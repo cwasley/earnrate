@@ -54,6 +54,7 @@ import {
   shortName,
 } from './format.ts'
 import { load, save } from './settings.ts'
+import { APP_STORE_URL, onIPhone } from '../app-store.ts'
 import {
   addOp,
   historyOp,
@@ -798,6 +799,40 @@ function InstallHint() {
   )
 }
 
+// On an iPhone, the App Store app comes first, and the Home Screen hint only
+// on a later visit once that's dismissed, so there's never more than one.
+function PhoneHint() {
+  const [hint, setHint] = useState<'app' | 'install' | null>(() =>
+    onIPhone() && !load('app-hint', { dismissed: false }).dismissed
+      ? 'app'
+      : 'install',
+  )
+  if (hint === null) return null
+  if (hint === 'install') return <InstallHint />
+  return (
+    <p class="callout install-hint">
+      <span>
+        There's an iPhone app too, with widgets, Siri and reminders. Cards saved
+        here don't carry over to it yet, so you'd add them again in the app. It
+        takes a minute.{' '}
+        <a href={APP_STORE_URL} data-count="app-store">
+          Get it on the App Store
+        </a>
+      </span>
+      <button
+        type="button"
+        class="link"
+        onClick={() => {
+          save('app-hint', { dismissed: true })
+          setHint(null)
+        }}
+      >
+        Dismiss
+      </button>
+    </p>
+  )
+}
+
 // A wallet file from the command line or Claude Desktop, read here. Synced,
 // it replaces the Claude wallet too, so it asks first.
 function useImport(
@@ -1468,7 +1503,7 @@ export function MyWallet({
               Check a statement
             </a>
           </p>
-          <InstallHint />
+          <PhoneHint />
         </section>
         <Memberships wallet={wallet} onChange={apply} locked={locked} />
         <PointValues wallet={wallet} onChange={apply} locked={locked} />
