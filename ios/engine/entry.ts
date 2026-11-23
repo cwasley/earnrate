@@ -15,7 +15,9 @@ import {
   PASS_NOTE_IN_APP,
   PASS_URL,
 } from '../../site/app/pass-request.ts'
+import { askAddText } from '../../site/app/add-from-link.ts'
 import { placeKinds } from '../../site/app/place-kinds.ts'
+import { decodeSheet, RAN_OUT, ranOut } from '../../site/sheet/link.ts'
 import {
   ABROAD_LABEL,
   ABROAD_WORDS,
@@ -300,6 +302,13 @@ import type { MerchantResolution, RankedCard } from '../../src/engine/types.ts'
 import { cardValuation, currencyValuation } from '../../src/engine/valuation.ts'
 import { oneRate } from '../../src/engine/wallet-report.ts'
 import { wherePhrase } from '../../src/engine/wallet-summary.ts'
+import {
+  addMoved,
+  decodeMove,
+  MOVE_DAMAGED,
+  replaceWithMoved,
+} from '../../src/engine/move-link.ts'
+import { appRoute, type AppRoute } from '../../src/engine/site-paths.ts'
 import {
   addToWallet,
   MAX_NIGHT_VALUE,
@@ -1584,6 +1593,45 @@ const TODO_SHOWN = 2
 
 const cardCount = (n: number) => `${String(n)} card${n === 1 ? '' : 's'}`
 
+// The cheat sheet's rows, as My wallet and a sent sheet show them.
+function sheetRows(
+  c: Catalog,
+  wallet: Wallet,
+  sheet: ReturnType<typeof cheatSheet>,
+): NonNullable<WalletHome['sheet']>['rows'] {
+  const { shortName } = names()
+  const onlyTakes = (merchantId: string): string | null => {
+    const m = resolveMerchantById(c, merchantId, null)
+    const takes = m?.accepts
+    if (!m || !takes) return null
+    const turnedAway = wallet.cards.some((h) => {
+      const card = c.cards.find((k) => k.id === h.id)
+      return card !== undefined && !card.only_at && !usableAt(card, m)
+    })
+    if (!turnedAway) return null
+    const where =
+      m.channel === 'in_store'
+        ? ' in-store'
+        : m.channel === 'online'
+          ? ' online'
+          : ''
+    return `${takes.map((n) => NETWORK_NAMES[n] ?? n).join(' or ')} only${where}`
+  }
+  return sheet.rows.map((row, i) => {
+    const item = EVERYDAY_PURCHASES[i]
+    return {
+      label: row.label,
+      query: item ? quickPickText(item) : null,
+      cardId: row.cardId,
+      name: row.cardId === null ? NO_CARD_OF_YOURS : shortName(row.cardId),
+      rate: row.effectiveReturnPct === null ? '' : pct(row.effectiveReturnPct),
+      note: row.note,
+      accepts: item && 'merchant' in item ? onlyTakes(item.merchant) : null,
+      art: row.cardId === null ? null : artOf(row.cardId),
+    }
+  })
+}
+
 // My wallet, top to bottom: the cheat sheet, the to-do, the cards and what
 // each needs, and how many cards the person used to have.
 export function walletHome(request: {
@@ -1650,23 +1698,6 @@ export function walletHome(request: {
       url: i.row.url ?? null,
     }))
   const sheet = cheatSheet(c, wallet, today)
-  const onlyTakes = (merchantId: string): string | null => {
-    const m = resolveMerchantById(c, merchantId, null)
-    const takes = m?.accepts
-    if (!m || !takes) return null
-    const turnedAway = wallet.cards.some((h) => {
-      const card = c.cards.find((k) => k.id === h.id)
-      return card !== undefined && !card.only_at && !usableAt(card, m)
-    })
-    if (!turnedAway) return null
-    const where =
-      m.channel === 'in_store'
-        ? ' in-store'
-        : m.channel === 'online'
-          ? ' online'
-          : ''
-    return `${takes.map((n) => NETWORK_NAMES[n] ?? n).join(' or ')} only${where}`
-  }
   return {
     ...base,
     reminderOffer: items.some((i) => reminderLead(i) !== null)
@@ -1695,20 +1726,7 @@ export function walletHome(request: {
         label: 'Add to Apple Wallet',
         note: PASS_NOTE_IN_APP,
       },
-      rows: sheet.rows.map((row, i) => {
-        const item = EVERYDAY_PURCHASES[i]
-        return {
-          label: row.label,
-          query: item ? quickPickText(item) : null,
-          cardId: row.cardId,
-          name: row.cardId === null ? NO_CARD_OF_YOURS : shortName(row.cardId),
-          rate:
-            row.effectiveReturnPct === null ? '' : pct(row.effectiveReturnPct),
-          note: row.note,
-          accepts: item && 'merchant' in item ? onlyTakes(item.merchant) : null,
-          art: row.cardId === null ? null : artOf(row.cardId),
-        }
-      }),
+      rows: sheetRows(c, wallet, sheet),
     },
     cards: wallet.cards
       .filter((h) => names().cards.has(h.id))
@@ -3731,6 +3749,156 @@ export function walletPass(request: {
   }
 }
 
+// ---------------------------------------------------------------------------
+// earnrate.dev links the app opens (src/engine/site-paths.ts): a store's or
+// card's page, a cheat sheet someone sent, and cards moved from the site.
+// Any link can name any cards, so nothing is added until the person taps.
+
+export function openLink(request: { url: string }): AppRoute {
+  return appRoute(loaded(), request.url)
+}
+
+const LINK_REFUSED = "Couldn't open this link"
+
+export type MoveOffer =
+  | {
+      ok: true
+      title: string
+      cards: CardRow[]
+      // Cards the link names that this app's card data doesn't have yet.
+      unknown: string | null
+      add: string
+      // Only when the app already has cards.
+      replace: string | null
+      cancel: string
+    }
+  | { ok: false; title: string; message: string; close: string }
+
+const refusedLink = (message: string) => ({
+  ok: false as const,
+  title: LINK_REFUSED,
+  message,
+  close: 'OK',
+})
+
+export function moveOffer(request: {
+  wallet?: unknown
+  fragment: string
+}): MoveOffer {
+  const c = loaded()
+  const decoded = decodeMove(c, request.fragment)
+  if (!decoded.ok) return refusedLink(decoded.message)
+  if (walletProblems(decoded.link.wallet, c).length > 0)
+    return refusedLink(MOVE_DAMAGED)
+  const wallet = walletOf(request.wallet)
+  const held = heldIds(wallet)
+  const { cards } = decoded.link.wallet
+  const { unknown } = decoded.link
+  return {
+    ok: true,
+    title: askAddText(cards.length),
+    cards: cards.map((h) => cardRow(h.id, held)),
+    unknown:
+      unknown === 0
+        ? null
+        : `${cardCount(unknown)} ${unknown === 1 ? "isn't" : "aren't"} in the app yet. Update the app to add ${unknown === 1 ? 'it' : 'them'}.`,
+    add: 'Add these cards',
+    replace: held.size > 0 ? 'Replace my wallet' : null,
+    cancel: 'Cancel',
+  }
+}
+
+// "Add these cards" or "Replace my wallet", from the same link.
+export function applyMove(request: {
+  wallet?: unknown
+  fragment: string
+  mode: 'add' | 'replace'
+  today?: string
+}): Change {
+  const c = loaded()
+  const today = request.today ?? localToday()
+  const decoded = decodeMove(c, request.fragment)
+  if (!decoded.ok) return { ok: false, error: decoded.message }
+  const moved = decoded.link.wallet
+  const next =
+    request.mode === 'replace'
+      ? replaceWithMoved(moved, today)
+      : addMoved(c, walletOf(request.wallet), moved, today)
+  if (walletProblems(next, c).length > 0)
+    return { ok: false, error: MOVE_DAMAGED }
+  return { ok: true, wallet: walletOf(next), notes: [] }
+}
+
+export type SentSheet =
+  | {
+      ok: true
+      title: string
+      subtitle: string
+      // When picks or activations in it have run out since it was sent.
+      old: string | null
+      rows: NonNullable<WalletHome['sheet']>['rows']
+      cards: CardRow[]
+      // Null when every card is already in My wallet.
+      add: string | null
+      ask: string
+      confirm: string
+      cancel: string
+    }
+  | { ok: false; title: string; message: string; close: string }
+
+// A cheat sheet someone sent (/sheet#s=…), worked out from the link alone.
+export function sentSheet(request: {
+  wallet?: unknown
+  fragment: string
+  today?: string
+}): SentSheet {
+  const c = loaded()
+  const today = request.today ?? localToday()
+  const decoded = decodeSheet(c, request.fragment)
+  if (!decoded.ok) return refusedLink(decoded.message)
+  const { link } = decoded
+  const held = heldIds(walletOf(request.wallet))
+  const sheet = cheatSheet(c, link.wallet, today)
+  const adding = link.wallet.cards.filter((h) => !held.has(h.id)).length
+  return {
+    ok: true,
+    title: 'Card cheat sheet',
+    subtitle: sheetPictureSubtitle(sheet.quarter),
+    old: ranOut(c, link, today) ? RAN_OUT : null,
+    // The sender's sheet: its rows don't open answers from this wallet.
+    rows: sheetRows(c, link.wallet, sheet).map((r) => ({
+      ...r,
+      query: null,
+      name: r.cardId === null ? 'None of these cards' : r.name,
+    })),
+    cards: link.wallet.cards.map((h) => cardRow(h.id, held)),
+    add:
+      adding === 0 ? null : adding === 1 ? 'Add this card' : 'Add these cards',
+    ask: askAddText(adding),
+    confirm: 'Add',
+    cancel: 'Cancel',
+  }
+}
+
+// The cards a sent sheet names, added by the wallet's usual rules; ones
+// already in it stay as they are.
+export function addCards(request: {
+  wallet?: unknown
+  ids: string[]
+  today?: string
+}): Change {
+  const c = loaded()
+  const today = request.today ?? localToday()
+  let wallet = walletOf(request.wallet)
+  for (const id of request.ids) {
+    if (heldIds(wallet).has(id) || !names().cards.has(id)) continue
+    const result = addToWallet(c, wallet, { id }, today)
+    if (!result.ok) return { ok: false, error: result.error }
+    wallet = result.wallet
+  }
+  return { ok: true, wallet, notes: [] }
+}
+
 // Tests hand the catalog over directly; the app parses it from the bundle.
 export function useCatalog(next: Catalog, version = ''): number {
   catalog = next
@@ -3802,6 +3970,11 @@ const engine = {
   brief: call(brief),
   places: () => JSON.stringify(places()),
   reminders: call(reminders),
+  openLink: call(openLink),
+  moveOffer: call(moveOffer),
+  applyMove: call(applyMove),
+  sentSheet: call(sentSheet),
+  addCards: call(addCards),
 }
 
 ;(globalThis as { earnrate?: typeof engine }).earnrate = engine

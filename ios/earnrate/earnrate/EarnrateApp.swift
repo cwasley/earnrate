@@ -12,10 +12,17 @@ import WidgetKit
                 .environment(model)
                 .task { await model.start() }
                 .onOpenURL { url in
-                    if let link = AppLink(url) { model.go(.link(link)) }
+                    if let link = AppLink(url) {
+                        model.go(.link(link))
+                    } else if url.scheme == "https" {
+                        model.go(.web(url))
+                    }
                 }
                 .onContinueUserActivity(CSSearchableItemActionType) { activity in
                     if let link = Spotlight.link(activity) { model.go(.link(link)) }
+                }
+                .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
+                    if let url = activity.webpageURL { model.go(.web(url)) }
                 }
         }
     }
@@ -67,6 +74,10 @@ struct RootView: View {
         }
         .sheet(isPresented: $model.addingCards) {
             AddCardsFlow()
+                .tint(Color("AccentColor"))
+        }
+        .sheet(item: $model.incoming) { link in
+            IncomingLinkView(link: link)
                 .tint(Color("AccentColor"))
         }
         #if DEBUG

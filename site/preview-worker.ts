@@ -7,6 +7,7 @@
 // the same short report links as earnrate.dev's, in a store of its own.
 import codes from 'earnrate:report-codes'
 import { api, type ApiEnv } from './api.ts'
+import { AASA_PATH, MOVE_POLICY } from './app-links.ts'
 import { reports, type ReportsEnv } from './reports.ts'
 import { headerPolicy, STATEMENT_PATHS } from './statement-policy.ts'
 
@@ -45,6 +46,9 @@ export default {
       'cache-control',
       cache ? `${cache}, no-transform` : 'no-transform',
     )
+    if (pathname === AASA_PATH) headers.set('content-type', 'application/json')
+    if (pathname === '/move')
+      headers.set('content-security-policy', MOVE_POLICY)
     if (STATEMENT_PATHS.includes(pathname) && response.ok) {
       // The page's own policy, which names its hashes, as earnrate.dev's
       // _headers sends it.

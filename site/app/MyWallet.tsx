@@ -12,6 +12,7 @@ import {
   RENEWAL_ASK,
   TRANSFER_POINTS_ASK,
 } from '../../src/engine/held-text.ts'
+import { movable, moveUrl } from '../../src/engine/move-link.ts'
 import { localToday } from '../../src/engine/periods.ts'
 import { VALUATION_PROFILES } from '../../src/engine/profiles.ts'
 import {
@@ -801,7 +802,9 @@ function InstallHint() {
 
 // On an iPhone, the App Store app comes first, and the Home Screen hint only
 // on a later visit once that's dismissed, so there's never more than one.
-function PhoneHint() {
+// The button's link carries the wallet after its # (src/engine/move-link.ts),
+// which the browser never sends anywhere.
+function PhoneHint({ wallet }: { wallet: Wallet }) {
   const [hint, setHint] = useState<'app' | 'install' | null>(() =>
     onIPhone() && !load('app-hint', { dismissed: false }).dismissed
       ? 'app'
@@ -809,14 +812,19 @@ function PhoneHint() {
   )
   if (hint === null) return null
   if (hint === 'install') return <InstallHint />
+  const move = movable(catalog, wallet)
+    ? moveUrl(catalog, wallet, localToday())
+    : null
   return (
-    <p class="callout install-hint">
-      <span>
-        There's an iPhone app too, with widgets, Siri and reminders. Cards saved
-        here don't carry over to it yet, so you'd add them again in the app. It
-        takes a minute.{' '}
+    <p class="callout install-hint app-hint">
+      <span class="app-hint-links">
+        {move === null ? null : (
+          <a class="button" href={move} rel="noreferrer" data-count="app-move">
+            Open my cards in the app
+          </a>
+        )}
         <a href={APP_STORE_URL} data-count="app-store">
-          Get it on the App Store
+          {move === null ? 'Get the iPhone app' : 'Get the app'}
         </a>
       </span>
       <button
@@ -1503,7 +1511,7 @@ export function MyWallet({
               Check a statement
             </a>
           </p>
-          <PhoneHint />
+          <PhoneHint wallet={wallet} />
         </section>
         <Memberships wallet={wallet} onChange={apply} locked={locked} />
         <PointValues wallet={wallet} onChange={apply} locked={locked} />

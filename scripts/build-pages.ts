@@ -73,7 +73,6 @@ import { allCreditsYear, nightValue } from '../src/engine/credits.ts'
 import { cardColor } from '../src/format/card-art.ts'
 import type { Card } from '../src/schema/card.ts'
 import type { Catalog } from '../src/schema/catalog.ts'
-import type { Category } from '../src/schema/category.ts'
 import type { Merchant } from '../src/schema/merchant.ts'
 import {
   OFFERS_MAY_DIFFER,
@@ -141,8 +140,8 @@ import {
   fitTitle,
   notifyTip,
   SITE,
-  slugify,
 } from './pages/site.ts'
+import { categoryAddress } from '../src/engine/site-paths.ts'
 import { ownCards } from './pages/store-cards.ts'
 import { EVERYDAY_PURCHASES } from '../src/engine/cheat-sheet.ts'
 import {
@@ -235,9 +234,6 @@ const EVERYDAY_LABELS = new Map(
 )
 const categoryLabel = (id: string) =>
   EVERYDAY_LABELS.get(id) ?? categoryPhrase(catalog, id)
-
-const categoryAddress = (cat: Category) =>
-  cat.slug ?? slugify(cat.aliases[0] ?? cat.name)
 
 function pages(c: Catalog): Page[] {
   const byId = new Map<string, Merchant>()

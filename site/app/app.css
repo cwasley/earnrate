@@ -427,6 +427,27 @@ input::-webkit-list-button {
   margin-top: 14px;
 }
 
+.app-hint {
+  align-items: center;
+}
+
+.app-hint-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+}
+
+.app-hint-links .button {
+  display: inline-block;
+  padding: 9px 14px;
+  border-radius: 10px;
+  background: var(--accent);
+  color: var(--surface);
+  font-weight: 600;
+  text-decoration: none;
+}
+
 .install-hint .link {
   flex: none;
   background: none;

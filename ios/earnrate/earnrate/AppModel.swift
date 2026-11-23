@@ -30,6 +30,7 @@ enum AppTab: Hashable {
         case link(AppLink)
         case card(String)
         case settings(String, SettingsFocus?)
+        case web(URL) // an earnrate.dev link (Universal Links)
     }
 
     private(set) var phase: Phase = .loading
@@ -61,6 +62,8 @@ enum AppTab: Hashable {
     var showingWelcome = false
     var addingCards = false
     var showingSettings = false
+    // A sent cheat sheet or moved cards, shown before anything is added.
+    var incoming: IncomingLink?
     private(set) var nudgeDismissed: Bool
     private(set) var remindersOn: Bool
     private(set) var reminderOfferAnswered: Bool
@@ -139,6 +142,9 @@ enum AppTab: Hashable {
             home = try await request("home", [:])
             try await refreshWallet()
             walletLoaded = true
+            // Someone who opened the app from a link sees what it opened,
+            // not the welcome.
+            let arriving = pending != nil
             if let pending {
                 self.pending = nil
                 go(pending)
@@ -148,7 +154,7 @@ enum AppTab: Hashable {
             #if DEBUG
             if let screen = UserDefaults.standard.string(forKey: "EarnrateOpen") { openForScreenshot(screen) }
             #endif
-            if !UserDefaults.standard.bool(forKey: Self.welcomedKey) && !hasCards {
+            if !arriving && !UserDefaults.standard.bool(forKey: Self.welcomedKey) && !hasCards {
                 showingWelcome = true
             }
         } catch {
@@ -186,6 +192,8 @@ enum AppTab: Hashable {
         case "card" where parts.count == 2:
             tab = .wallet
             walletPath = [.card(parts[1])]
+        case "web" where parts.count == 2:
+            if let url = URL(string: parts[1]) { go(.web(url)) }
         default: tab = .wallet
         }
     }
@@ -663,7 +671,49 @@ enum AppTab: Hashable {
         case .settings(let id, let focus):
             tab = .wallet
             walletPath = walletCards.contains { $0.id == id } ? [.settings(id, focus)] : []
+        case .web(let url):
+            Task { await openWeb(url) }
         }
+    }
+
+    // MARK: earnrate.dev links
+
+    // A store's or card's page opens its screen; a sent sheet or moved
+    // cards open a sheet that adds nothing until it's tapped.
+    private func openWeb(_ url: URL) async {
+        guard let route: WebRoute = try? await request("openLink", ["url": url.absoluteString]) else { return }
+        switch route.kind {
+        case "answer":
+            if let query = route.query { go(.link(.answer(query))) }
+        case "card":
+            if let id = route.id { go(.card(id)) }
+        case "cards":
+            tab = .cards
+            cardsPath = []
+        case "sheet":
+            incoming = .sheet(route.fragment ?? "")
+        case "move":
+            incoming = .move(route.fragment ?? "")
+        default:
+            tab = hasCards ? .wallet : .store
+        }
+    }
+
+    func moveOffer(_ fragment: String) async throws -> MoveOffer {
+        try await request("moveOffer", ["fragment": fragment], wallet: true)
+    }
+
+    // Adds the moved cards, or replaces the wallet with them.
+    func applyMove(_ fragment: String, replace: Bool) async -> String? {
+        await change("applyMove", ["fragment": fragment, "mode": replace ? "replace" : "add"])
+    }
+
+    func sentSheet(_ fragment: String) async throws -> SentSheet {
+        try await request("sentSheet", ["fragment": fragment], wallet: true)
+    }
+
+    func addCards(_ ids: [String]) async -> String? {
+        await change("addCards", ["ids": ids])
     }
 
     // One store's answer in a few words, for Siri and Shortcuts.

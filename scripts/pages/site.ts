@@ -5,6 +5,7 @@ import type { Catalog } from '../../src/schema/catalog.ts'
 import { cardArtSvg, cardColor } from '../../src/format/card-art.ts'
 import { TABS } from '../../site/tabs.ts'
 import { APP_BANNER } from '../../site/app-store.ts'
+import { slugify } from '../../src/engine/site-paths.ts'
 
 export const SITE = 'https://earnrate.dev'
 const ICON = '/favicon.svg?v=2'
@@ -65,13 +66,7 @@ export const esc = (s: string) =>
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
 
-export const slugify = (s: string) =>
-  s
-    .toLowerCase()
-    .replace(/&/g, ' and ')
-    .replace(/['’.+]/g, '')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '')
+export { slugify }
 
 // The app's tabs, so a visitor who lands here from a search can see what
 // else the site does. The home page has the tabs themselves.
