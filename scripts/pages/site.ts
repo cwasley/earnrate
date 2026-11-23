@@ -4,6 +4,7 @@
 import type { Catalog } from '../../src/schema/catalog.ts'
 import { cardArtSvg, cardColor } from '../../src/format/card-art.ts'
 import { TABS } from '../../site/tabs.ts'
+import { APP_BANNER } from '../../site/app-store.ts'
 
 export const SITE = 'https://earnrate.dev'
 const ICON = '/favicon.svg?v=2'
@@ -242,6 +243,7 @@ ${page.noindex ? '    <meta name="robots" content="noindex, follow" />\n' : ''} 
     <meta name="twitter:image" content="${image}" />
     <meta name="theme-color" content="#9a5020" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2" />
+    ${APP_BANNER}
     <link rel="icon" href="${ICON}" />
     ${PAGES_CSS}
     ${ld(page.jsonLd)}${page.crumbs.length > 0 ? `\n    ${ld(crumbsLd(page.crumbs))}` : ''}

@@ -62,6 +62,8 @@ export const EVENTS = [
   'copy-cli',
   'copy-cli-mcp',
   'desktop-download',
+  // The iPhone app's App Store link, on the home page and in My wallet
+  'app-store',
   'year-end-share', // the year-end pages' send button, beaconed by their own script
 ] as const
 
