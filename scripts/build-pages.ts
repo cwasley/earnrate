@@ -153,6 +153,7 @@ import {
   fitTitle,
   notifyTip,
   SITE,
+  slugify,
 } from './pages/site.ts'
 import { categoryAddress } from '../src/engine/site-paths.ts'
 import { ownCards } from './pages/store-cards.ts'
