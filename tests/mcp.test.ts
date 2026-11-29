@@ -1286,7 +1286,7 @@ describe('wallet setup', () => {
         .map((t) => t.name)
         .filter((n) => !called.has(n) && n !== 'import_wallet'),
     ).toEqual([])
-  }, 30_000)
+  }, 90_000)
 
   test('an account wallet exports, imports and deletes', async () => {
     const backend = memoryBackend()

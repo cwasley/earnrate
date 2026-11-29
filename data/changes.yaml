@@ -3,6 +3,714 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.11.28.5'
+  date: 2026-11-28
+  changes:
+    - cause: addition
+      categories: [government.taxes]
+      summary: "The IRS's two card processors for federal taxes and their fees (Pay1040 1.75% on a credit card, ACI Payments 1.85%, each with a $2.50 minimum), and how often a card can pay, are recorded from irs.gov in data/tax-payments.yaml. What taxes earn hasn't changed."
+      source: https://www.irs.gov/payments/pay-your-taxes-by-debit-or-credit-card
+
+- version: '2026.11.28.4'
+  date: 2026-11-28
+  changes:
+    - cause: wording
+      categories: [government.taxes]
+      field: note
+      was: null
+      now: "The IRS and most tax offices take cards only through payment processors that charge a fee on each payment, which can outweigh what a card earns. Check the fee first; it can still make sense when it gets you to a welcome offer's minimum spend."
+      summary: Taxes paid by card go through a processor that charges a fee, said before any ranking.
+
+- version: '2026.11.28.3'
+  date: 2026-11-28
+  changes:
+    - cause: addition
+      card: bank-of-america-premium-rewards
+      field: rules.travel-dining
+      summary: Tourist attractions and amusement parks earn the 2x on travel, as Bank of America's terms list them.
+    - cause: correction
+      categories: [entertainment.amusement_parks, entertainment.attractions]
+      summary: "Amusement parks (MCC 7996) and tourist attractions (MCC 7991) are kinds of live entertainment. The Venmo card's 3% on them never applied before, and Capital One Savor and Discover it Cash Back, whose entertainment rates name them, paid 1%."
+    - cause: correction
+      categories: [software]
+      summary: "Software and cloud services are a category, outside electronics stores, so the Amex Business Gold's and Business Platinum's rates on software and cloud system providers apply; they never did."
+    - cause: correction
+      categories: [transit.parking, transit.tolls]
+      summary: 'Parking (MCC 7523) and tolls (MCC 4784) are kinds of transit, so a plain "parking" or "tolls" search finds them, and the cards whose transit rates leave them out, U.S. Bank Cash+ and Atmos Rewards Ascent, answer those searches correctly.'
+    - cause: addition
+      categories: [pet_store, cosmetics, salons]
+      summary: "Pet stores (MCC 5995), cosmetics stores (MCC 5977) and hair salons and barbers (MCC 7230) are categories, so Citi Strata's Self-Select Category can be one of them."
+    - cause: correction
+      categories:
+        [education, government, government.taxes, medical, membership_orgs]
+      summary: "Schools, government services, taxes, doctors and hospitals, and membership organizations and charities are categories, so Bank of America Customized Cash Rewards' online shopping and U.S. Bank Smartly's Earning Bonus can leave them out, as their terms do."
+    - cause: correction
+      categories: [meal_kit]
+      summary: "Meal kits are a category, bought online and outside online grocery, so Chase Sapphire Preferred's 3x on online grocery, which includes them, applies."
+    - cause: correction
+      categories: [golf]
+      summary: "Golf courses (MCC 7992) are a category outside live entertainment, so the Venmo card's 3% on them applies; it never did."
+    - cause: correction
+      merchants:
+        [
+          parkmobile,
+          spothero,
+          paybyphone,
+          parkwhiz,
+          laz-parking,
+          the-parking-spot,
+          park-n-fly,
+          fast-park-and-relax,
+          sp-plus,
+        ]
+      field: category
+      was: transit
+      now: transit.parking
+      summary: The parking merchants count as parking. Their answers don't change.
+    - cause: correction
+      merchants:
+        [
+          e-zpass,
+          sunpass,
+          fastrak,
+          txtag,
+          i-pass,
+          peach-pass,
+          nc-quick-pass,
+          ez-tag,
+          tolltag,
+          e-pass,
+        ]
+      field: category
+      was: transit
+      now: transit.tolls
+      summary: The toll merchants count as tolls. Their answers don't change.
+    - cause: wording
+      merchants:
+        [
+          parkmobile,
+          spothero,
+          paybyphone,
+          parkwhiz,
+          laz-parking,
+          the-parking-spot,
+          park-n-fly,
+          fast-park-and-relax,
+          sp-plus,
+          e-zpass,
+          sunpass,
+          fastrak,
+          txtag,
+          i-pass,
+          peach-pass,
+          nc-quick-pass,
+          ez-tag,
+          tolltag,
+          e-pass,
+        ]
+      field: likely_mcc
+      now: null
+      summary: Their merchant code now comes from the parking or tolls category, so it isn't repeated on each merchant.
+    - cause: correction
+      merchants: [petco, petsmart, pet-supplies-plus]
+      field: category
+      was: other
+      now: pet_store
+      summary: 'Petco, PetSmart and Pet Supplies Plus count as pet stores in store. Their websites still count as online retail.'
+    - cause: correction
+      merchants: [ulta-beauty, sephora, bluemercury]
+      field: category
+      was: other
+      now: cosmetics
+      summary: 'Ulta Beauty, Sephora and Bluemercury count as cosmetics stores in store. Their websites still count as online retail.'
+    - cause: wording
+      merchants:
+        [petco, petsmart, pet-supplies-plus, ulta-beauty, sephora, bluemercury]
+      field: note
+      summary: The notes no longer say pet and cosmetics stores have no bonus category.
+    - cause: correction
+      merchants: [home-chef]
+      field: category
+      was: other
+      now: meal_kit
+      summary: 'Home Chef counts as a meal kit, so Chase Sapphire Preferred pays 3x on it as online grocery.'
+    - cause: quote
+      card: capital-one-savor
+      field: evidence
+      summary: Entertainment's amusement parks and tourist attractions are quoted from the card page and the rewards FAQ.
+    - cause: wording
+      card: capital-one-savor
+      field: todo
+      summary: The note on entertainment no longer lists amusement parks, tourist attractions or golf courses as having no category.
+    - cause: quote
+      card: discover-it-cash-back
+      field: evidence
+      summary: "October to December's entertainment quotes amusement parks and tourist attractions from the Cashback Calendar."
+    - cause: wording
+      card: discover-it-cash-back
+      field: todo
+      summary: The note on entertainment no longer lists amusement parks, tourist attractions or golf courses as having no category.
+    - cause: addition
+      card: venmo-credit-card
+      field: rules.entertainment.exclude
+      was: null
+      now:
+        {
+          categories:
+            [entertainment.amusement_parks, entertainment.attractions],
+        }
+      summary: "Amusement parks and tourist attractions earn their 3% from the rule for the codes on Venmo's list, whose note names them, rather than from the movie and concert rule."
+    - cause: addition
+      card: citi-strata
+      field: choices.self-select.options.cosmetics-barbers-salons
+      summary: The Self-Select Category can be Cosmetic Stores/Barber Shops/Hair Salons, as Citi's terms say.
+    - cause: addition
+      card: citi-strata
+      field: choices.self-select.options.pet-supply-stores
+      summary: The Self-Select Category can be Pet Supply Stores, as Citi's terms say.
+    - cause: correction
+      card: citi-strata
+      field: rules.self-select.exclude
+      was: null
+      now: { categories: [entertainment.attractions] }
+      summary: "Tourist attractions don't count as live entertainment, as Citi's terms say."
+    - cause: wording
+      card: citi-strata
+      field: rules.self-select.note
+      summary: The note names tourist attractions among live entertainment's exclusions and says what the cosmetics, salons and pet supply options cover.
+    - cause: quote
+      card: citi-strata
+      field: evidence
+      summary: The cosmetics, barbers and salons and pet supply options, and live entertainment's exclusion of tourist attractions, are quoted from the terms.
+    - cause: wording
+      card: citi-strata
+      field: todo
+      summary: "The note saying the cosmetics and pet supply options aren't offered is gone."
+    - cause: correction
+      card: citi-custom-cash
+      field: rules.top-category.exclude
+      was: { categories: [dining, gas.superstore] }
+      now: { categories: [dining, gas.superstore, entertainment.attractions] }
+      summary: "Tourist attractions don't count as live entertainment, as the card's ThankYou terms say."
+    - cause: quote
+      card: citi-custom-cash
+      field: evidence
+      summary: "Live entertainment's amusement parks, and its exclusion of tourist attractions, are quoted from the ThankYou terms."
+    - cause: addition
+      card: bank-of-america-customized-cash-rewards
+      field: choices.three-percent.options.travel
+      summary: 'Tourist attractions count toward the travel pick, as the category choices page says.'
+    - cause: addition
+      card: bank-of-america-customized-cash-rewards
+      field: choices.three-percent.options.online-shopping
+      summary: "Doctors and hospitals, government services and taxes, membership organizations and schools paid online don't count as online shopping, as Bank of America's terms say."
+    - cause: wording
+      card: bank-of-america-customized-cash-rewards
+      field: choices.three-percent.notes
+      was:
+        gas-ev-charging: Gas excludes EV charging billed by parking lots.
+        travel: Travel includes parking, transit, rideshare, tolls and campgrounds.
+        online-shopping: Online shopping is any purchase paid on a website or app, as reported by the merchant; ordered online but paid in store, in-store mobile wallet and phone or mail orders don't count, and doctors, government, insurance, membership organizations, schools, some utilities and other non-retail services are excluded.
+      now:
+        gas-ev-charging: Gas excludes EV charging billed by parking lots.
+        travel: Travel includes parking, transit, rideshare, tolls, campgrounds and tourist attractions.
+        online-shopping: Online shopping is any purchase paid on a website or app, as reported by the merchant; ordered online but paid in store, in-store mobile wallet and phone or mail orders don't count, and doctors, government, insurance, membership organizations, schools, some utilities and other non-retail services are excluded.
+      summary: The travel pick's note names tourist attractions.
+    - cause: wording
+      card: bank-of-america-customized-cash-rewards
+      field: todo
+      summary: "The note says Bank of America's excluded services are examples only."
+    - cause: correction
+      card: usbank-smartly
+      field: rules.everything-smartly-25.exclude
+      was: { categories: [insurance] }
+      now: { categories: [insurance, education, government.taxes] }
+      summary: Education and tax earn the 2% base rate and don't count toward the $10,000, as the card page says.
+    - cause: correction
+      card: usbank-smartly
+      field: rules.everything-smartly-50.exclude
+      was: { categories: [insurance] }
+      now: { categories: [insurance, education, government.taxes] }
+      summary: Education and tax earn the 2% base rate and don't count toward the $10,000, as the card page says.
+    - cause: correction
+      card: usbank-smartly
+      field: rules.everything-smartly-100.exclude
+      was: { categories: [insurance] }
+      now: { categories: [insurance, education, government.taxes] }
+      summary: Education and tax earn the 2% base rate and don't count toward the $10,000, as the card page says.
+    - cause: wording
+      card: usbank-smartly
+      field: todo
+      summary: 'The note no longer says education and tax have no category.'
+    - cause: addition
+      card: amex-business-gold
+      field: choices.top-two.options.us-electronics-software-cloud
+      summary: Software and cloud system providers count toward the electronics category, as the terms say.
+    - cause: addition
+      card: amex-business-gold
+      field: rules.top-two-us.match
+      was:
+        {
+          choice: top-two,
+          categories: [online_advertising, electronics, dining, gas, phone],
+        }
+      now:
+        {
+          choice: top-two,
+          categories:
+            [online_advertising, electronics, software, dining, gas, phone],
+        }
+      summary: Software and cloud system providers earn 4X in a top-two category, as the terms say.
+    - cause: wording
+      card: amex-business-gold
+      field: todo
+      summary: "The note saying software and cloud providers aren't modeled is gone."
+    - cause: addition
+      card: amex-business-platinum
+      field: rules.us-electronics-software-cloud.match
+      was: { categories: [electronics] }
+      now: { categories: [electronics, software] }
+      summary: Software and cloud system providers earn 2X, as the terms say.
+    - cause: wording
+      card: amex-business-platinum
+      field: todo
+      summary: "The note no longer says software and cloud providers aren't modeled."
+    - cause: addition
+      cards: [amex-blue-cash-everyday, amex-hilton-honors-surpass]
+      field: rules.us-online-retail.match
+      summary: Toy, pet and cosmetics stores paid online count as U.S. online retail, since they sell physical goods.
+    - cause: quote
+      cards: [amex-blue-cash-everyday, amex-hilton-honors-surpass]
+      field: evidence
+      summary: "Online retail's pet and toy stores are quoted from Amex's online retail page."
+    - cause: addition
+      card: chase-sapphire-preferred
+      field: rules.online-grocery.match
+      was: { categories: [grocery.online] }
+      now: { categories: [grocery.online, meal_kit] }
+      summary: Meal kit delivery earns 3x as online grocery, as Chase's rewards category FAQ says.
+    - cause: quote
+      card: chase-sapphire-preferred
+      field: evidence
+      summary: "Online grocery's meal kits are quoted from Chase's rewards category FAQ."
+    - cause: wording
+      cards: [usbank-altitude-connect, bank-of-america-premium-rewards]
+      field: todo
+      summary: "Altitude Connect's notes say U.S. Bank's travel list doesn't name campgrounds; Premium Rewards' say tourist attractions and amusement parks wait for a quote from Bank of America's terms."
+
+- version: '2026.11.28.2'
+  date: 2026-11-28
+  changes:
+    - cause: addition
+      card: bank-of-america-customized-cash-rewards
+      field: rules.two-percent
+      summary: Bakeries earn the 2% at grocery stores, as Bank of America's terms list them.
+    - cause: quote
+      card: bank-of-america-customized-cash-rewards
+      field: evidence
+      summary: The travel pick's campgrounds are quoted from the category choices page.
+    - cause: wording
+      card: bank-of-america-customized-cash-rewards
+      field: choices.three-percent.notes
+      was:
+        gas-ev-charging: Gas excludes EV charging billed by parking lots.
+        travel: Travel includes parking, transit, rideshare and tolls.
+        online-shopping: Online shopping is any purchase paid on a website or app, as reported by the merchant; ordered online but paid in store, in-store mobile wallet and phone or mail orders don't count, and doctors, government, insurance, membership organizations, schools, some utilities and other non-retail services are excluded.
+      now:
+        gas-ev-charging: Gas excludes EV charging billed by parking lots.
+        travel: Travel includes parking, transit, rideshare, tolls and campgrounds.
+        online-shopping: Online shopping is any purchase paid on a website or app, as reported by the merchant; ordered online but paid in store, in-store mobile wallet and phone or mail orders don't count, and doctors, government, insurance, membership organizations, schools, some utilities and other non-retail services are excluded.
+      summary: The travel pick's note names campgrounds.
+    - cause: correction
+      categories: [caterers]
+      summary: "Caterers (MCC 5811) are a category of their own, outside restaurants, since issuers split on them. The Verizon Visa's 4% and the Nordstrom Visa's 2% on caterers, and the Venmo card's 3%, never applied before: no category carried the code."
+    - cause: correction
+      categories: [dining.bars]
+      summary: "Bars and nightclubs (MCC 5813) are a kind of restaurant, so every dining rate still pays them unless its terms leave them out. The Amex Gold's, the three Delta SkyMiles cards' and the three Hilton Honors cards' exclusion of bars from their restaurant rates now applies; it never did."
+    - cause: correction
+      categories: [travel.campgrounds]
+      summary: 'Campgrounds and RV parks (MCC 7033) are a kind of travel. Campgrounds counted as travel agencies before, so Citi Strata Premier paid them 3x as one.'
+    - cause: correction
+      categories: [insurance]
+      summary: "Insurance (MCC 6300) is a category, so Bank of America Customized Cash Rewards' online shopping and U.S. Bank Smartly's Earning Bonus can leave it out, as their terms do."
+    - cause: correction
+      categories: [toy_store]
+      summary: "Toy and hobby stores (MCC 5945) are a category, so the Venmo card's 3% on them applies; it never did."
+    - cause: correction
+      categories: [bakery]
+      summary: "Bakeries (MCC 5462) are a category of their own, outside restaurants and grocery, since issuers split on them. The Nordstrom Visa's 2% on bakeries never applied before."
+    - cause: correction
+      categories: [liquor_store]
+      summary: "Liquor stores (MCC 5921) are a category, so the Nordstrom Visa's 2% on them applies; it never did."
+    - cause: correction
+      merchants: [koa, hipcamp]
+      field: category
+      was: travel
+      now: travel.campgrounds
+      summary: "KOA and Hipcamp count as campgrounds, not travel agencies, so the Costco Anywhere Visa cards' 3% on travel, which leaves campgrounds out, no longer pays them."
+    - cause: addition
+      merchants: [hipcamp]
+      field: ambiguity
+      summary: Hipcamp's charges may code as a travel booking rather than a campground.
+    - cause: correction
+      merchants: [greyhound, megabus, flixbus]
+      field: likely_mcc
+      was: null
+      now: 4131
+      summary: "Intercity buses code as bus lines (MCC 4131), which Wells Fargo Autograph's 3x on transit leaves out, so they earn 1x there."
+    - cause: correction
+      merchants: [total-wine, specs]
+      field: category
+      was: other
+      now: liquor_store
+      summary: "Total Wine and Spec's count as liquor stores, so the Nordstrom Visa pays its 2% on grocery there."
+    - cause: correction
+      merchants: [total-wine, specs]
+      field: likely_mcc
+      was: null
+      now: 5921
+      summary: They code as liquor stores (MCC 5921).
+    - cause: wording
+      merchants: [total-wine, specs]
+      field: note
+      summary: "The notes say each codes as a liquor store, not a supermarket, in place of saying issuers leave liquor stores out of grocery bonuses, which the Nordstrom Visa doesn't."
+    - cause: correction
+      merchants: [lego-store, build-a-bear]
+      field: category
+      was: other
+      now: toy_store
+      summary: 'The LEGO Store and Build-A-Bear count as toy stores in store, so the Venmo card pays 3% there. Their websites still count as online retail.'
+    - cause: wording
+      merchants: [lego-store, build-a-bear]
+      field: note
+      summary: The notes no longer say toy stores have no bonus category.
+    - cause: addition
+      cards:
+        [
+          bank-of-america-atmos-rewards-summit,
+          bank-of-america-atmos-rewards-business,
+        ]
+      field: rules.dining.match
+      was: { categories: [dining] }
+      now: { categories: [dining, caterers] }
+      summary: Caterers earn the dining rate, as Bank of America's terms say.
+    - cause: addition
+      cards:
+        [
+          bank-of-america-atmos-rewards-summit,
+          bank-of-america-atmos-rewards-business,
+        ]
+      field: rules.dining-with-boa-account.match
+      was: { categories: [dining] }
+      now: { categories: [dining, caterers] }
+      summary: Caterers earn the dining rate with the Bank of America account bonus too.
+    - cause: addition
+      card: discover-it-cash-back
+      field: rules.q4-2026-restaurants.match
+      was: { categories: [dining] }
+      now: { categories: [dining, caterers] }
+      summary: Caterers earn the October to December 2026 5% on restaurants, as Discover's calendar says.
+    - cause: addition
+      card: wells-fargo-autograph-journey
+      field: rules.restaurants.match
+      was: { categories: [dining] }
+      now: { categories: [dining, caterers] }
+      summary: Caterers earn 3x as restaurants, as the card page says.
+    - cause: addition
+      card: wells-fargo-autograph
+      field: rules.dining.match
+      was: { categories: [dining] }
+      now: { categories: [dining, caterers] }
+      summary: Caterers earn 3x as dining, as the card's terms say.
+    - cause: quote
+      card: wells-fargo-autograph
+      field: evidence
+      summary: "Dining's caterers are quoted from the card's terms, whose list of food and drink places starts with them."
+    - cause: addition
+      cards: [citi-costco-anywhere-visa, citi-costco-anywhere-visa-business]
+      field: rules.eligible-travel.exclude
+      was: null
+      now: { categories: [travel.campgrounds] }
+      summary: Campgrounds earn 1%, not 3% on travel, as the card pages say.
+    - cause: addition
+      card: bank-of-america-customized-cash-rewards
+      field: choices.three-percent.options.online-shopping
+      summary: Insurance paid online doesn't count as online shopping, as Bank of America's terms say.
+    - cause: addition
+      card: usbank-smartly
+      field: rules.everything-smartly-25.exclude
+      was: null
+      now: { categories: [insurance] }
+      summary: Insurance earns the 2% base rate and doesn't count toward the $10,000, as the card page says.
+    - cause: addition
+      card: usbank-smartly
+      field: rules.everything-smartly-50.exclude
+      was: null
+      now: { categories: [insurance] }
+      summary: Insurance earns the 2% base rate and doesn't count toward the $10,000, as the card page says.
+    - cause: addition
+      card: usbank-smartly
+      field: rules.everything-smartly-100.exclude
+      was: null
+      now: { categories: [insurance] }
+      summary: Insurance earns the 2% base rate and doesn't count toward the $10,000, as the card page says.
+    - cause: addition
+      card: capital-one-savor
+      field: rules.dining.match
+      was: { categories: [dining] }
+      now: { categories: [dining, bakery] }
+      summary: Bakeries earn 3% as dining, as the card page says.
+    - cause: addition
+      card: citi-aadvantage-mileup
+      field: rules.grocery-stores.match
+      was: { categories: [grocery, convenience_store] }
+      now: { categories: [grocery, convenience_store, bakery] }
+      summary: Bakeries earn 2x as grocery stores, as the card page says.
+    - cause: addition
+      card: citi-custom-cash
+      field: choices.top-category.options.grocery-stores
+      summary: Bakeries count toward grocery stores, as the card's ThankYou terms say.
+    - cause: quote
+      card: citi-custom-cash
+      field: evidence
+      summary: "Grocery stores' bakeries are quoted from the ThankYou terms."
+    - cause: wording
+      cards:
+        [bank-of-america-customized-cash-rewards, bilt-obsidian, usbank-smartly]
+      field: todo
+      summary: "The notes no longer say earnrate has no insurance category; Bilt Obsidian's says bakeries wait for a Bilt page the source check can read."
+
+- version: '2026.11.28.1'
+  date: 2026-11-28
+  changes:
+    - cause: wording
+      cards:
+        [
+          chase-aeroplan,
+          chase-freedom-flex,
+          chase-freedom-unlimited,
+          chase-ihg-one-rewards,
+          chase-ihg-one-rewards-business,
+          chase-ihg-one-rewards-premier,
+          chase-ihg-one-rewards-premier-select,
+          chase-ink-business-cash,
+          chase-marriott-bonvoy-boundless,
+          chase-prime-visa,
+          chase-sapphire-preferred,
+          chase-sapphire-reserve,
+          chase-united-business,
+          chase-united-club,
+          chase-united-explorer,
+          chase-united-quest,
+        ]
+      field: rules
+      summary: "The dining rules say bakeries, caterers, meal kit delivery and gift card merchants don't count as dining, quoted from Chase's rewards category FAQ."
+    - cause: quote
+      card: chase-freedom-unlimited
+      field: source_urls
+      summary: "Chase's rewards category FAQ, which the card's terms point to, is a source."
+    - cause: quote
+      cards: [chase-ihg-one-rewards-business, chase-ink-business-cash]
+      field: evidence
+      summary: The Expensify and Instacart credit quotes follow Chase's new wording on the card pages.
+
+- version: '2026.11.28'
+  date: 2026-11-28
+  changes:
+    - cause: quote
+      cards:
+        [chase-southwest-performance-business, chase-southwest-premier-business]
+      field: evidence
+      summary: Earning, exclusion and foreign-fee quotes move from the cardmember pages, which no longer list them, to the offer details and pricing terms.
+    - cause: quote
+      card: chase-united-explorer
+      field: evidence
+      summary: The $100 TravelBank cash quote comes from the card page's terms in place of a popup that doesn't show on every load.
+    - cause: quote
+      card: capital-one-spark-cash-plus
+      field: evidence
+      summary: The $150 fee refund is quoted from the card page's footnote, which both versions of the page Capital One serves show.
+
+- version: '2026.11.22.4'
+  date: 2026-11-22
+  changes:
+    - cause: issuer
+      card: bank-of-america-atmos-rewards-business
+      field: annual_fee
+      was: 70
+      now: 195
+      source: https://business.bankofamerica.com/en/credit-cards/atmos-rewards
+      detected: 2026-11-22
+    - cause: issuer
+      card: bank-of-america-atmos-rewards-business
+      field: welcome_offer
+      was: { points: 70000, spend: 4000, months: 3 }
+      now: { points: 90000, spend: 6000, months: 3 }
+      source: https://business.bankofamerica.com/en/credit-cards/atmos-rewards
+      detected: 2026-11-22
+    - cause: issuer
+      card: bank-of-america-atmos-rewards-business
+      field: rules.gas-ev-shipping-transit
+      was:
+        {
+          match: { categories: [gas, ev_charging, shipping, transit] },
+          exclude: { mccs: [7523] },
+          rate: 2,
+        }
+      now: null
+      source: https://business.bankofamerica.com/en/credit-cards/atmos-rewards
+      detected: 2026-11-22
+    - cause: issuer
+      card: bank-of-america-atmos-rewards-business
+      field: rules.gas-ev-shipping-transit-with-boa-account
+      was:
+        {
+          match: { categories: [gas, ev_charging, shipping, transit] },
+          exclude: { mccs: [7523] },
+          rate: 2.2,
+          requires: { membership: bank-of-america-small-business-account },
+        }
+      now: null
+      source: https://business.bankofamerica.com/en/credit-cards/atmos-rewards
+      detected: 2026-11-22
+    - cause: issuer
+      card: bank-of-america-atmos-rewards-business
+      field: rules.dining
+      was: null
+      now: { match: { categories: [dining] }, rate: 2 }
+      source: https://business.bankofamerica.com/en/credit-cards/atmos-rewards
+      detected: 2026-11-22
+    - cause: issuer
+      card: bank-of-america-atmos-rewards-business
+      field: rules.dining-with-boa-account
+      was: null
+      now:
+        {
+          match: { categories: [dining] },
+          rate: 2.2,
+          requires: { membership: bank-of-america-small-business-account },
+        }
+      source: https://business.bankofamerica.com/en/credit-cards/atmos-rewards
+      detected: 2026-11-22
+    - cause: issuer
+      card: bank-of-america-atmos-rewards-business
+      field: milestones.spend-6k
+      was:
+        {
+          spend: 6000,
+          period: cardmember_year,
+          rewards: [a $99 Companion Fare],
+        }
+      now: null
+      source: https://www.bankofamerica.com/smallbusiness/credit-cards/terms-and-conditions/?campaignid=4082063&productoffercode=K8&locale=en_US
+      detected: 2026-11-22
+    - cause: issuer
+      card: bank-of-america-atmos-rewards-business
+      field: milestones.spend-100k
+      was: null
+      now:
+        {
+          spend: 100000,
+          period: cardmember_year,
+          rewards: [a 50% Global Discount Code, '10,000 status points'],
+        }
+      source: https://www.bankofamerica.com/smallbusiness/credit-cards/terms-and-conditions/?campaignid=4082063&productoffercode=K8&locale=en_US
+      detected: 2026-11-22
+    - cause: issuer
+      card: bank-of-america-atmos-rewards-business
+      field: milestones.spend-200k
+      was: null
+      now:
+        {
+          spend: 200000,
+          period: cardmember_year,
+          rewards:
+            [a second 50% Global Discount Code, '10,000 more status points'],
+        }
+      source: https://www.bankofamerica.com/smallbusiness/credit-cards/terms-and-conditions/?campaignid=4082063&productoffercode=K8&locale=en_US
+      detected: 2026-11-22
+    - cause: quote
+      card: bank-of-america-atmos-rewards-business
+      field: evidence
+      summary: Every quote re-read from the new card page and its new terms page (a new campaign id).
+
+- version: '2026.11.22.3'
+  date: 2026-11-22
+  changes:
+    - cause: addition
+      card: verizon-visa-card
+      field: rules.grocery-stores.named
+      was: null
+      now: { not_earning: [walmart, target] }
+      summary: Verizon names Walmart and Target as stores where grocery purchases may not count as grocery store purchases. No rates changed.
+      source: https://www.verizon.com/support/verizon-visa-card-rewards-legal/
+
+- version: '2026.11.22.2'
+  date: 2026-11-22
+  changes:
+    - cause: correction
+      card: barclays-wyndham-rewards-earner
+      field: rules.gas-ev
+      summary: 3 points per $1 at gas stations and EV charging stations, from the card's Reward Rules; the card page doesn't list it.
+      source: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc49156
+    - cause: addition
+      card: pnc-cash-rewards-visa
+      field: foreign_transaction_fee
+      was: null
+      now: 3
+      summary: A 3% foreign transaction fee, from PNC's rates and fees table.
+      source: https://www.pnc.com/content/dam/pnc-com/pdf/personal/CreditCards/cash-rewards-rates.pdf
+
+- version: '2026.11.22.1'
+  date: 2026-11-22
+  changes:
+    - cause: addition
+      cards:
+        [
+          alliant-cashback-visa-signature,
+          barclays-wyndham-rewards-earner,
+          pnc-cash-rewards-visa,
+          robinhood-gold-card,
+        ]
+      summary: Four cards, each from the issuer's own pages. pnc.com refuses the source check, so PNC's quotes were confirmed in a browser.
+    - cause: addition
+      issuers: [alliant-credit-union, coastal-community-bank, pnc]
+      summary: New issuers.
+    - cause: addition
+      memberships: [alliant-credit-union, robinhood-gold]
+      summary: Alliant Credit Union membership, and Robinhood Gold's annual plan, which the Robinhood Gold Card needs.
+    - cause: addition
+      currencies: [robinhood-points, wyndham-rewards]
+      summary: Robinhood Gold Card points and Wyndham Rewards points.
+
+- version: '2026.11.22'
+  date: 2026-11-22
+  changes:
+    - cause: addition
+      card: amex-blue-business-cash
+      summary: American Express Blue Business Cash, 2% back on the first $50,000 a calendar year, then 1%; no annual fee.
+      source: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/bluebusinesscash-credit-card/45094-9-0
+    - cause: addition
+      card: capital-one-ventureone
+      summary: Capital One VentureOne Rewards, 1.25X miles on everything and 5X on hotels, vacation rentals, rental cars and activities booked through Capital One Travel; no annual fee.
+      source: https://disclosures.capitalone.com/disclosure.42723.en-US.html
+    - cause: addition
+      card: capital-one-spark-cash
+      summary: Capital One Spark Cash, 2% back on everything and 5% on hotels, vacation rentals and rental cars booked through Capital One Business Travel; $0 the first year, then $95.
+      source: https://disclosures.capitalone.com/disclosure.41743.en-US.html
+    - cause: addition
+      card: discover-it-miles
+      summary: Discover it Miles, 1.5X miles on everything, with Discover Match doubling the first year.
+      source: https://disclosures.capitalone.com/disclosure.42614.en-US.html
+    - cause: addition
+      card: discover-it-chrome
+      summary: Discover it Chrome, 2% back at gas stations and restaurants on up to $1,000 a quarter combined, then 1%, with Cashback Match doubling the first year.
+      source: https://disclosures.capitalone.com/disclosure.42603.en-US.html
+    - cause: addition
+      currencies: [discover-miles]
+      summary: Discover miles, worth 1¢ each in cash or as a travel statement credit.
+      source: https://www.discover.com/credit-cards/travel/
+
 - version: '2026.11.21'
   date: 2026-11-21
   changes:

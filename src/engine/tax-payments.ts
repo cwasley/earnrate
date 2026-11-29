@@ -1,0 +1,95 @@
+// What paying federal taxes by card costs, from the IRS's processors
+// (data/tax-payments.yaml), for the site's taxes page: the cheapest
+// processor's fee on a payment, and what a welcome offer is worth once
+// that fee is paid on its minimum. Node-free.
+import type { TaxPayments } from '../schema/tax-payments.ts'
+import { roundCents } from './text.ts'
+
+export type CardKind = 'credit_card' | 'commercial_card'
+type Processor = TaxPayments['processors'][number]
+
+export const percentFee = (
+  fee: { percent: number; minimum: number },
+  amount: number,
+) => roundCents(Math.max((fee.percent / 100) * amount, fee.minimum))
+
+// The processor charging the least on `amount`, and its fee. Ties go to the
+// processor listed first.
+export function cheapestFee(
+  tax: TaxPayments,
+  amount: number,
+  kind: CardKind = 'credit_card',
+): { processor: Processor; fee: number } {
+  const [first, ...rest] = tax.processors.map((processor) => ({
+    processor,
+    fee: percentFee(processor[kind], amount),
+  }))
+  if (first === undefined) throw new Error('no tax payment processors')
+  return rest.reduce((best, p) => (p.fee < best.fee ? p : best), first)
+}
+
+// The lowest percent any processor charges for a kind of card.
+export const lowestPercent = (tax: TaxPayments, kind: CardKind) =>
+  Math.min(...tax.processors.map((p) => p[kind].percent))
+
+// A welcome offer with its whole minimum paid as tax: the fee on the
+// minimum, and the first-year value less it. An offer with no minimum
+// needs no tax payment, so no fee.
+export function offerAfterTaxFee(
+  tax: TaxPayments,
+  offer: { spend: number; firstYearValue: number },
+  kind: CardKind,
+): { fee: number; net: number } {
+  const fee = offer.spend > 0 ? cheapestFee(tax, offer.spend, kind).fee : 0
+  return { fee, net: roundCents(offer.firstYearValue - fee) }
+}
+
+const dollars = (n: number) => `$${n.toFixed(2)}`
+
+// Each processor, limit and the e-file note needs a quote from one of the
+// file's pages, 3 to 20 words, that states its values as the file has them.
+export function taxPaymentProblems(tax: TaxPayments): string[] {
+  const problems: string[] = []
+  const pages = new Set(tax.source_urls.map((u) => u.split('#')[0]))
+  const quotes = (rule: string) =>
+    tax.evidence.filter((e) => e.rule === rule).map((e) => e.quote)
+  const needs = (rule: string, values: string[]) => {
+    const found = quotes(rule)
+    if (found.length === 0)
+      problems.push(`tax payments: no evidence for ${rule}`)
+    for (const v of values)
+      if (found.length > 0 && !found.some((q) => q.includes(v)))
+        problems.push(`tax payments ${rule}: no quote states ${v}`)
+  }
+  for (const p of tax.processors)
+    needs(p.id, [
+      p.name,
+      `${String(p.credit_card.percent)}%`,
+      `${dollars(p.credit_card.minimum)} minimum`,
+      dollars(p.debit_card),
+      `${String(p.commercial_card.percent)}%`,
+      `${dollars(p.commercial_card.minimum)} minimum`,
+    ])
+  for (const l of tax.limits)
+    needs(l.id, [l.form, `${String(l.count)} per ${l.per}`])
+  needs('e_file', ['e-file'])
+  const ids = new Set([
+    ...tax.processors.map((p) => p.id),
+    ...tax.limits.map((l) => l.id),
+    'e_file',
+  ])
+  for (const e of tax.evidence) {
+    if (!ids.has(e.rule))
+      problems.push(`tax payments evidence: unknown rule '${e.rule}'`)
+    if (!pages.has(e.url.split('#')[0]))
+      problems.push(
+        `tax payments evidence for ${e.rule}: ${e.url} isn't in source_urls`,
+      )
+    const words = e.quote.trim().split(/\s+/).length
+    if (words < 3 || words > 20)
+      problems.push(
+        `tax payments evidence for ${e.rule}: quote should be 3-20 words, not ${String(words)}`,
+      )
+  }
+  return problems
+}

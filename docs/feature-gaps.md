@@ -42,7 +42,6 @@ The engine picks the single best rule per purchase. Some bonuses add on top of a
 A choice option is a list of categories, a list of merchants, or "any online purchase except". Some issuers' options also need MCCs or a mix.
 
 - `citi-custom-cash`: select travel includes travel agencies (MCC 4722).
-- `bilt-obsidian`: the dining pick includes bakeries (MCC 5462), which earnrate's dining category doesn't cover, so bakery purchases earn 1x.
 
 ### Time-of-day rules
 
@@ -57,7 +56,7 @@ A choice option is a list of categories, a list of merchants, or "any online pur
 
 A purchase can say how it's paid (`card`, `apple-pay`, `google-pay` or `paypal`), and a rule can require one (`requires: { payment: apple-pay }`) or exclude some (`exclude: { payment: [paypal] }`). Apple Card and PayPal Cashback use it. What's left are exclusions the issuers word too loosely to model, or that the source check can't re-read:
 
-- `capital-one-savor`, `bank-of-america-customized-cash-rewards`, `bank-of-america-premium-rewards`, `barclays-jetblue-plus`, `discover-it-cash-back`: purchases through third-party payment accounts, mobile card readers or digital wallets "may not" earn the bonus, depending on how the merchant codes them. Not a rule earnrate can apply.
+- `capital-one-savor`, `bank-of-america-customized-cash-rewards`, `bank-of-america-premium-rewards`, `barclays-jetblue-plus`, `barclays-wyndham-rewards-earner`, `discover-it-cash-back`, `discover-it-chrome`: purchases through third-party payment accounts, mobile card readers or digital wallets "may not" earn the bonus, depending on how the merchant codes them. Not a rule earnrate can apply.
 - `amex-hilton-honors-surpass`: online retail at 4x excludes purchases "through a third-party payment account". PayPal is the usual one, but Amex doesn't name it.
 - `td-bank-nordstrom-credit-card`, `td-bank-nordstrom-visa`: through PayPal or another third-party processor, Nordstrom purchases earn only the member's 1 point, and the Rack discount excludes Apple Pay and PayPal. Nordstrom's pages block the source check, and on the Visa an excluded Nordstrom purchase would fall back to the card's 1x base rate, which the terms don't say it earns.
 - `venmo-credit-card`: 3% when the card is the linked payment method in Venmo (Venmo checkout, a business profile or a goods-and-services payment). Venmo isn't one of the payment methods a purchase can name, so it's modeled at each purchase's category rate.
@@ -66,12 +65,10 @@ A purchase can say how it's paid (`card`, `apple-pay`, `google-pay` or `paypal`)
 
 Merchant types some cards name that have no earnrate category, so they fall to `other`.
 
-- `bank-of-america-customized-cash-rewards`: Online Shopping excludes doctors and hospitals, government services and taxes, insurance and schools.
-- `capital-one-savor`: amusement parks, tourist attractions, aquariums, zoos, record stores, pool halls and bowling alleys earn 3% as entertainment; golf courses and collegiate sporting events are excluded.
-- `amex-business-gold`, `amex-business-platinum`: software and cloud system providers count with electronics stores.
-- `citi-strata`: the Self-Select Category's Cosmetic Stores/Barber Shops/Hair Salons and Pet Supply Stores options.
-- `bank-of-america-premium-rewards`: travel includes tourist attractions, galleries, amusement parks, aquariums and zoos.
-- `usbank-smartly`: education, gift cards, insurance, tax, business-to-business merchants and third-party bill payment earn 2% at every Smartly tier and don't count toward the $10,000.
+- `bank-of-america-customized-cash-rewards`: Online Shopping's excluded non-retail services are a list of examples; services it doesn't name, and charities, have no rule of their own.
+- `capital-one-savor`, `discover-it-cash-back`: aquariums, zoos, record stores, pool halls and bowling alleys earn the entertainment rate; collegiate sporting events are excluded.
+- `bank-of-america-premium-rewards`: travel includes art galleries, aquariums and zoos.
+- `usbank-smartly`: gift cards, business-to-business merchants and third-party bill payment earn 2% at every Smartly tier and don't count toward the $10,000.
 - `venmo-credit-card`: cable, satellite and pay TV earn 3% as entertainment, but earnrate's `tv_internet` also covers internet service, which earns 1%.
 
 ### Housing payments and second currencies
@@ -99,6 +96,7 @@ A welcome offer has one spend threshold and one bonus.
 - `navy-federal-cash-rewards`, `navy-federal-cash-rewards-plus`, `navy-federal-more-rewards-amex`: Navy Federal membership (the armed forces, veterans, DoD civilians and their families).
 - `verizon-visa-card`: a Verizon wireless or Fios account.
 - `capital-one-rei-co-op-mastercard`: an REI Co-op membership, whose price isn't on file.
+- `alliant-cashback-visa-signature`: Alliant Credit Union membership (anyone may apply to join), held 90 days before applying.
 
 ### One application, two cards
 
@@ -110,6 +108,13 @@ A `cardmember_year` milestone runs from the account anniversary date. Citi count
 
 - `citi-aadvantage-business`: $30,000 for the Companion Certificate.
 - `citi-aadvantage-platinum-select`: $20,000 for the $125 Flight Discount.
+- `barclays-wyndham-rewards-earner`: $15,000 for the 7,500-point anniversary bonus, counted through the billing cycle after the anniversary month.
+
+### Terms that depend on when the account opened
+
+A card has one foreign transaction fee for every cardholder.
+
+- `robinhood-gold-card`: no fee on accounts opened before July 1, 2026, 3% on accounts opened since. Modeled at 3%.
 
 ### Perks that offset the annual fee
 
