@@ -344,9 +344,12 @@ describe('the built static pages', () => {
     expect(taxes).toContain('<h2 id="fees">')
     expect(taxes).toContain('Pay1040')
     expect(taxes).toMatch(/minimum as tax costs \$/)
-    // The one sentence on these pages not from card data, said once each.
+    // The one sentence on these pages not from card data, said once each,
+    // except on taxes, where the IRS's own fee takes its place.
     for (const e of events)
-      expect(e.html.split(esc(CARD_SURCHARGE_NOTE)).length - 1, e.path).toBe(1)
+      expect(e.html.split(esc(CARD_SURCHARGE_NOTE)).length - 1, e.path).toBe(
+        e.path === '/welcome-offers/taxes' ? 0 : 1,
+      )
   })
 
   test('the store, card and bonus-rule lists share one search box and script, hidden until the script runs', () => {
