@@ -38,7 +38,7 @@ rules:
     named:
       earning: [ticketmaster]
   - id: entertainment-other
-    what: bookstores and newsstands, digital goods sellers, music and video stores, amusement parks and attractions, camps, bowling alleys, golf courses and arcades
+    what: bookstores and newsstands, caterers, digital goods sellers, music and video stores, toy and hobby stores, amusement parks and attractions, camps, bowling alleys, golf courses and arcades
     # Visa's codes for the rest of Venmo's "Eligible entertainment
     # categories" list. Betting (7995) is on the list but Synchrony treats
     # gambling as a cash advance, which earns nothing.
