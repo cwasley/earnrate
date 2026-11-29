@@ -3,6 +3,14 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.11.28.5'
+  date: 2026-11-28
+  changes:
+    - cause: addition
+      categories: [government.taxes]
+      summary: "The IRS's two card processors for federal taxes and their fees (Pay1040 1.75% on a credit card, ACI Payments 1.85%, each with a $2.50 minimum), and how often a card can pay, are recorded from irs.gov in data/tax-payments.yaml. What taxes earn hasn't changed."
+      source: https://www.irs.gov/payments/pay-your-taxes-by-debit-or-credit-card
+
 - version: '2026.11.28.4'
   date: 2026-11-28
   changes:

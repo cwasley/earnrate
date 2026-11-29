@@ -340,6 +340,10 @@ describe('the built static pages', () => {
     const gold = readFileSync(path.join(out, 'cards', 'amex-gold.html'), 'utf8')
     expect(gold).toContain('href="/welcome-offers"')
     expect(siteFooter()).toContain('href="/welcome-offers"')
+    const taxes = events.find((e) => e.path === '/welcome-offers/taxes')?.html
+    expect(taxes).toContain('<h2 id="fees">')
+    expect(taxes).toContain('Pay1040')
+    expect(taxes).toMatch(/minimum as tax costs \$/)
     // The one sentence on these pages not from card data, said once each.
     for (const e of events)
       expect(e.html.split(esc(CARD_SURCHARGE_NOTE)).length - 1, e.path).toBe(1)

@@ -2301,6 +2301,14 @@
       "lines": [
         "0d854f16aeb1f870"
       ]
+    },
+    "https://www.irs.gov/payments/pay-your-taxes-by-debit-or-credit-card": {
+      "checked": "2026-11-28",
+      "lines": []
+    },
+    "https://www.irs.gov/payments/frequency-limit-table-by-type-of-tax-payment": {
+      "checked": "2026-11-28",
+      "lines": []
     }
   }
 }

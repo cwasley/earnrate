@@ -33,9 +33,17 @@ import {
 import { FROM_OPENING, openFirst } from '../../src/engine/welcome-offers.ts'
 import { findMerchant, merchantFamily } from '../../src/merchants/resolve.ts'
 import type { Merchant } from '../../src/schema/merchant.ts'
+import type { TaxPayments } from '../../src/schema/tax-payments.ts'
 import type { GeneratedPage, PageContext } from './context.ts'
 import { quoteText } from './rules.ts'
 import { esc, finePrint, fitDescription, fitTitle, SITE } from './site.ts'
+import {
+  taxAnswer,
+  taxCost,
+  taxEverydayNote,
+  taxFeeSection,
+  taxWorthSection,
+} from './taxes.ts'
 import {
   HUB_PATH,
   HUB_SHORT,
@@ -71,6 +79,9 @@ export type LifeEvent = {
   travel?: boolean
   // Business cards too, for a bill a business may pay.
   business?: boolean
+  // Paid through the IRS's card processors: their fees (taxes.ts), and
+  // offers counted after the fee on their minimum.
+  taxes?: boolean
   related?: string[] // other events' slugs to name first
 }
 
@@ -184,6 +195,28 @@ export const LIFE_EVENTS: LifeEvent[] = [
       { label: 'Cruises', category: 'travel.cruise' },
     ],
     travel: true,
+  },
+  {
+    slug: 'taxes',
+    name: 'Taxes',
+    h1: 'Paying taxes with a credit card for a sign-up bonus',
+    titles: [
+      'Pay taxes with a credit card for a sign-up bonus',
+      'Paying taxes with a credit card',
+    ],
+    descriptions: [
+      "What the IRS's card processors charge, which welcome offers a tax payment unlocks, what each is worth after the fee, and the best card past the minimum.",
+      "What the IRS's card processors charge, which welcome offers a tax payment unlocks and what each is worth after the fee.",
+    ],
+    lines: [
+      {
+        label: 'Federal tax due with your return',
+        category: 'government.taxes',
+      },
+      { label: 'Estimated tax payments', category: 'government.taxes' },
+      { label: 'State and property taxes', category: 'government.taxes' },
+    ],
+    taxes: true,
   },
 ]
 
@@ -586,6 +619,7 @@ export function lifeEventPage(
   offers: Offers,
   links: EventLinks,
   lastmod: (cardIds: string[], ids: string[]) => string,
+  tax: TaxPayments,
 ): GeneratedPage {
   const path = eventPath(event)
   const { resolved, groups } = eventGroups(ctx, event)
@@ -600,7 +634,14 @@ export function lifeEventPage(
   const others = rest
     .slice(0, 2)
     .map((g) => `${esc(g.phrase)}, ${bestText(ctx, shown(ctx, g.personal))}`)
-  const answer = `<p class="answer">${lead}${others.length === 0 ? '' : ` ${capitalize(others.join('; '))}.`}</p>`
+  const everyday = main === undefined ? undefined : shown(ctx, main.personal)
+  const answer =
+    event.taxes && main !== undefined && everyday?.[0] !== undefined
+      ? taxAnswer(ctx, tax, offers, {
+          html: bestText(ctx, everyday),
+          pct: everyday[0].effectiveReturnPct,
+        })
+      : `<p class="answer">${lead}${others.length === 0 ? '' : ` ${capitalize(others.join('; '))}.`}</p>`
   const others2 = LIFE_EVENTS.filter((e) => e.slug !== event.slug).sort(
     (a, b) =>
       Number(event.related?.includes(b.slug) ?? false) -
@@ -630,13 +671,26 @@ export function lifeEventPage(
       <h2 id="codes">Where each purchase codes</h2>
       ${codingTable(ctx, resolved, groups, links)}
       ${terms.map((t) => t.html).join('')}
+      ${event.taxes ? taxFeeSection(ctx, tax) : ''}
       ${rankings(ctx, event, groups)}
+      ${event.taxes && everyday?.[0] !== undefined ? taxEverydayNote(tax, everyday[0].effectiveReturnPct) : ''}
       ${event.travel ? travelSites(ctx) : ''}
       ${travelLink}
-      ${offerPicker(ctx, offers, {
-        heading: 'Which welcome offers your budget unlocks',
-        lead: 'Tap about how much will go on a new card, and over how many months.',
-      })}
+      ${event.taxes ? taxWorthSection(ctx, tax, offers) : ''}
+      ${offerPicker(
+        ctx,
+        offers,
+        event.taxes
+          ? {
+              heading: 'Which welcome offers a tax payment unlocks',
+              lead: 'Tap about how much tax will go on a new card, and over how many months. Each offer is ranked after the fee on its minimum.',
+              cost: taxCost(tax),
+            }
+          : {
+              heading: 'Which welcome offers your budget unlocks',
+              lead: 'Tap about how much will go on a new card, and over how many months.',
+            },
+      )}
       ${businessLink}
       <h2 id="before">Before you pay</h2>
       <ul class="change-notes"><li>${esc(CARD_SURCHARGE_NOTE)}</li><li>${esc(FROM_OPENING)}</li><li>${esc(OFFERS_MAY_DIFFER)}</li></ul>

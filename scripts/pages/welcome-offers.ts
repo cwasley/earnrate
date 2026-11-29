@@ -119,24 +119,47 @@ export function usualMonths(offers: RankedOffer[]): number {
   return best?.[0] ?? PICKER_MONTHS[0] ?? 3
 }
 
-function pickRow(ctx: PageContext, o: RankedOffer, kind: string): string {
+// What reaching an offer costs on top of its card's fee (the processor's
+// fee on a tax payment): the offer's value after it, and the sentence that
+// says so. The picker shows that value and ranks on it.
+export type OfferKind = 'personal' | 'business'
+export type OfferCost = (
+  o: RankedOffer,
+  kind: OfferKind,
+) => { net: number; text: string }
+
+function pickRow(
+  ctx: PageContext,
+  o: RankedOffer,
+  kind: OfferKind,
+  cost?: OfferCost,
+): string {
   const fee =
     o.firstYearFee === null || o.firstYearFee === 0
       ? 'no fee the first year'
       : `less the ${wholeDollars(o.firstYearFee)} first-year fee`
-  return `<li data-kind="${kind}" data-unlocks="${unlockedAt(o).join(' ')}" hidden><div><span class="row-head"><a class="row-link" href="/cards/${esc(o.cardId)}">${esc(ctx.shortName(o.cardId))}</a> <span class="rate">${esc(wholeDollars(o.firstYearValue))}</span></span><span class="muted row-note">${esc(termsOf(ctx, o))}. ${esc(worthText(ctx, o))}, ${esc(fee)}.</span></div></li>`
+  const after = cost?.(o, kind)
+  const value = after?.net ?? o.firstYearValue
+  return `<li data-kind="${kind}" data-unlocks="${unlockedAt(o).join(' ')}" hidden><div><span class="row-head"><a class="row-link" href="/cards/${esc(o.cardId)}">${esc(ctx.shortName(o.cardId))}</a> <span class="rate">${esc(wholeDollars(value))}</span></span><span class="muted row-note">${esc(termsOf(ctx, o))}. ${esc(worthText(ctx, o))}, ${esc(fee)}.${after ? ` ${esc(after.text)}` : ''}</span></div></li>`
 }
+
+const byValue = (kind: OfferKind, offers: RankedOffer[], cost?: OfferCost) =>
+  cost === undefined
+    ? offers
+    : offers
+        .map((o) => ({ o, net: cost(o, kind).net }))
+        .sort((a, b) => b.net - a.net)
+        .map((x) => x.o)
 
 export function offerPicker(
   ctx: PageContext,
   offers: Offers,
-  { heading, lead }: { heading: string; lead: string },
+  { heading, lead, cost }: { heading: string; lead: string; cost?: OfferCost },
 ): string {
   const months = usualMonths(offers.personal)
-  const rows = [
-    ...offers.personal.map((o) => pickRow(ctx, o, 'personal')),
-    ...offers.business.map((o) => pickRow(ctx, o, 'business')),
-  ]
+  const rows = (['personal', 'business'] as const).flatMap((kind) =>
+    byValue(kind, offers[kind], cost).map((o) => pickRow(ctx, o, kind, cost)),
+  )
   return `<section class="picker" data-picker hidden>
       <h2 id="unlock">${esc(heading)}</h2>
       <p>${esc(lead)}</p>

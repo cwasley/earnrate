@@ -3,7 +3,12 @@
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { DATA_DIR, loadCatalog, loadChanges } from '../src/data/load.ts'
+import {
+  DATA_DIR,
+  loadCatalog,
+  loadChanges,
+  loadTaxPayments,
+} from '../src/data/load.ts'
 import {
   ALL_PERSONAL_CARDS,
   exploreCards,
@@ -176,6 +181,7 @@ const RELATED = 8
 
 const catalog = await loadCatalog()
 const releases = await loadChanges()
+const taxPayments = await loadTaxPayments()
 const dataVersion = (await readFile(`${DATA_DIR}VERSION`, 'utf8')).trim()
 const today = process.env.EARNRATE_PAGES_TODAY ?? localToday()
 const ctx = pageContext(catalog, { today, dataVersion })
@@ -2716,7 +2722,14 @@ const generated: GeneratedPage[] = [
       e,
       offers,
       { category: indexedCategory, store: bestHref },
-      offersDate,
+      e.taxes
+        ? (cardIds, ids) =>
+            latest([
+              offersDate(cardIds, ids),
+              filesDate(['data/tax-payments.yaml']),
+            ])
+        : offersDate,
+      taxPayments,
     ),
   ),
   ...quarterlyPages(

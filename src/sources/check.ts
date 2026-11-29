@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import type { Catalog } from '../schema/catalog.ts'
-import { OFFER_RULES } from '../schema/card.ts'
+import { OFFER_RULES, type Card } from '../schema/card.ts'
 import { containsQuote, earningLines, lineKey, pageKey } from './text.ts'
 
 export type PageLoad = {
@@ -53,12 +53,28 @@ export type SourcesReport = {
   varyingOffers: { cardId: string; url: string; quote: string }[]
 }
 
+// A data file other than a card that the check watches the same way, by its
+// pages and quotes (data/tax-payments.yaml). Reports name it by `id`.
+export type OtherSource = {
+  id: string
+  source_urls: string[]
+  evidence: Card['evidence']
+}
+
+type Sourced = OtherSource & { welcome_offer?: { varies?: boolean } }
+
+const sourced = (catalog: Catalog, others: OtherSource[]): Sourced[] => [
+  ...catalog.cards,
+  ...others,
+]
+
 export function sourceUrls(
   catalog: Catalog,
   only?: ReadonlySet<string>,
+  others: OtherSource[] = [],
 ): Map<string, string[]> {
   const pages = new Map<string, string[]>()
-  for (const card of catalog.cards) {
+  for (const card of sourced(catalog, others)) {
     if (only && !only.has(card.id)) continue
     for (const url of card.source_urls) {
       const key = pageKey(url)
@@ -124,6 +140,7 @@ export function compareSources(
   lock: SourcesLock,
   today: string,
   only?: ReadonlySet<string>,
+  others: OtherSource[] = [],
 ): { report: SourcesReport; nextLock: SourcesLock } {
   const report: SourcesReport = {
     missingEvidence: [],
@@ -138,7 +155,7 @@ export function compareSources(
     pages: only ? { ...lock.pages } : {},
   }
 
-  for (const [url, cards] of sourceUrls(catalog, only)) {
+  for (const [url, cards] of sourceUrls(catalog, only, others)) {
     const snap = snapshots.get(url)
     if (!snap || !snap.ok) {
       const kept = lock.pages[url]
@@ -148,7 +165,7 @@ export function compareSources(
         reason: snap?.ok === false ? snap.reason : 'not fetched',
         cards,
         lastRead: kept?.checked ?? null,
-        quotes: catalog.cards
+        quotes: sourced(catalog, others)
           .filter((c) => cards.includes(c.id))
           .flatMap((c) =>
             c.evidence
@@ -176,7 +193,7 @@ export function compareSources(
     nextLock.pages[url] = { checked: today, lines: [...seen].sort() }
   }
 
-  checkQuotes(catalog, snapshots, report, only)
+  checkQuotes(catalog, snapshots, report, only, undefined, others)
   return { report, nextLock }
 }
 
@@ -226,8 +243,9 @@ function checkQuotes(
   report: SourcesReport,
   only?: ReadonlySet<string>,
   rules?: ReadonlySet<string>,
+  others: OtherSource[] = [],
 ): void {
-  for (const card of catalog.cards) {
+  for (const card of sourced(catalog, others)) {
     if (only && !only.has(card.id)) continue
     for (const e of card.evidence) {
       if (rules && !rules.has(e.rule)) continue
