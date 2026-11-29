@@ -28,7 +28,7 @@ rules:
   - id: dining
     match: { categories: [dining] }
     rate: 3
-    note: Includes takeout and eligible delivery services.
+    note: "Includes takeout and eligible delivery services. Bakeries, caterers, meal kit delivery and gift card merchants don't count as dining."
   - id: gas-and-ev-charging
     match: { categories: [gas, ev_charging] }
     rate: 3
@@ -74,7 +74,7 @@ rules:
     rate: 3
     note: Only the "top streaming services" Chase lists at chase.com/RewardsCategoryFAQs. Peacock and Showtime are on the list too.
   - id: online-grocery
-    match: { categories: [grocery.online] }
+    match: { categories: [grocery.online, meal_kit] }
     exclude: { categories: [warehouse_club], merchants: [walmart, target] }
     rate: 3
     note: Online pickup and delivery orders from grocery stores, specialty food stores and grocery delivery services, including meal kits. Not Target, Walmart, wholesale clubs, liquor stores, supermarket pharmacies, memberships or gift cards.
@@ -123,6 +123,9 @@ evidence:
   - rule: online-grocery
     url: https://www.chase.com/personal/credit-cards/rewards-category-faq
     quote: "wholesale clubs such as Costco and BJ's, liquor stores and merchants that specialize in only a few grocery items"
+  - rule: online-grocery
+    url: https://www.chase.com/personal/credit-cards/rewards-category-faq
+    quote: 'Meal kit delivery services are included.'
   - rule: online-grocery.not_earning
     url: https://www.chase.com/personal/credit-cards/rewards-category-faq
     quote: 'Online grocery (excluding Target®, Walmart® and wholesale clubs)'
@@ -171,6 +174,9 @@ evidence:
   - rule: chase-travel-hotels
     url: https://creditcards.chase.com/rewards-credit-cards/sapphire/preferred
     quote: 'Earn up to $100 in statement credits each account anniversary year for hotel stays purchased through Chase Travel'
+  - rule: dining
+    url: https://www.chase.com/personal/credit-cards/rewards-category-faq
+    quote: 'Bakeries, caterers, meal kit delivery services, and gift card merchants are not included in the category.'
 todo:
   - "peloton: the $5,000 limit runs across the whole offer (4/1/2025 to 12/31/2027), which no cap period can express, and the $150 minimum per purchase isn't modeled."
   - "The issuer's terms don't say whether purchases a credit pays for earn rewards. Its credits are modeled as earning the card's rate on the whole purchase, with the credit on top."

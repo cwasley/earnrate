@@ -1,0 +1,49 @@
+# The IRS's approved processors for paying federal taxes by card, their
+# fees, and how often a card can pay, from irs.gov. State and local tax
+# offices set their own fees, which earnrate doesn't record.
+# Schema: src/schema/tax-payments.ts.
+
+last_verified: 2026-11-28
+verified_by: claude
+source_urls:
+  - https://www.irs.gov/payments/pay-your-taxes-by-debit-or-credit-card
+  - https://www.irs.gov/payments/frequency-limit-table-by-type-of-tax-payment
+processors:
+  - id: pay1040
+    name: Pay1040
+    credit_card: { percent: 1.75, minimum: 2.50 }
+    debit_card: 2.15
+    commercial_card: { percent: 2.89, minimum: 2.50 }
+  - id: aci-payments
+    name: ACI Payments
+    credit_card: { percent: 1.85, minimum: 2.50 }
+    debit_card: 2.10
+    commercial_card: { percent: 2.95, minimum: 2.50 }
+limits:
+  - id: balance-due
+    form: Form 1040
+    payment: tax due for the current year
+    count: 2
+    per: year
+  - id: estimated-tax
+    form: Form 1040-ES
+    payment: estimated tax
+    count: 2
+    per: quarter
+e_file_url: https://www.irs.gov/payments/pay-by-debit-or-credit-card-when-you-e-file
+evidence:
+  - rule: pay1040
+    url: https://www.irs.gov/payments/pay-your-taxes-by-debit-or-credit-card
+    quote: 'Pay1040 About Pay1040 Fees Debit card $2.15 Credit card 1.75% ($2.50 minimum) Commercial card 2.89% ($2.50 minimum)'
+  - rule: aci-payments
+    url: https://www.irs.gov/payments/pay-your-taxes-by-debit-or-credit-card
+    quote: 'ACI Payments About ACI Payments Fees Debit card $2.10 Credit card 1.85% ($2.50 minimum) Commercial card 2.95% ($2.50 minimum)'
+  - rule: e_file
+    url: https://www.irs.gov/payments/pay-your-taxes-by-debit-or-credit-card
+    quote: 'If you pay when you e-file, different card fees apply.'
+  - rule: balance-due
+    url: https://www.irs.gov/payments/frequency-limit-table-by-type-of-tax-payment
+    quote: 'Form 1040 Current Tax Due 2 per year'
+  - rule: estimated-tax
+    url: https://www.irs.gov/payments/frequency-limit-table-by-type-of-tax-payment
+    quote: 'Form 1040-ES Estimated Tax 2 per quarter'

@@ -13,6 +13,8 @@ import { CurrenciesFileSchema } from '../schema/currency.ts'
 import { IssuersFileSchema } from '../schema/issuer.ts'
 import { MembershipsFileSchema } from '../schema/membership.ts'
 import { MerchantsFileSchema } from '../schema/merchant.ts'
+import { TaxPaymentsSchema, type TaxPayments } from '../schema/tax-payments.ts'
+import { taxPaymentProblems } from '../engine/tax-payments.ts'
 import { WalletSchema, type Wallet } from '../schema/wallet.ts'
 import {
   CATALOG_FILE_FORMAT,
@@ -105,6 +107,18 @@ export async function catalogFile(dir = DATA_DIR): Promise<CatalogFile> {
   }
   const version = (await readFile(path.join(dir, 'VERSION'), 'utf8')).trim()
   return { format: CATALOG_FILE_FORMAT, version, data }
+}
+
+// The IRS's card processors for the site's taxes page; not part of the
+// catalog, so neither the app nor the hosted server reads it.
+export async function loadTaxPayments(dir = DATA_DIR): Promise<TaxPayments> {
+  const tax = await readYaml(
+    path.join(dir, 'tax-payments.yaml'),
+    TaxPaymentsSchema,
+  )
+  const problems = taxPaymentProblems(tax)
+  if (problems.length > 0) throw new Error(problems.join('\n'))
+  return tax
 }
 
 // The structured change record, newest release first.

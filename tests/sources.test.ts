@@ -440,6 +440,52 @@ describe('compareSources', () => {
   })
 })
 
+describe('a data file that is not a card', () => {
+  const irs =
+    'https://www.irs.gov/payments/pay-your-taxes-by-debit-or-credit-card'
+  const quote = 'Credit card 1.75% ($2.50 minimum)'
+  const tax = {
+    id: 'tax-payments',
+    source_urls: [irs],
+    evidence: [{ rule: 'pay1040', url: irs, quote }],
+  }
+  const snap = (text: string): PageSnapshot => ({
+    url: irs,
+    ok: true,
+    loads: [{ innerText: text, fullText: text, pageData: '' }],
+  })
+  const run = (text: string, only?: ReadonlySet<string>) =>
+    compareSources(
+      catalog,
+      new Map([
+        [url, ok(PAGE)],
+        [irs, snap(text)],
+      ]),
+      { version: 1, pages: {} },
+      'today',
+      only,
+      [tax],
+    )
+
+  test('has its pages checked beside the cards, alone with --cards', () => {
+    expect([...sourceUrls(catalog, undefined, [tax]).keys()]).toEqual([
+      url,
+      irs,
+    ])
+    expect([
+      ...sourceUrls(catalog, new Set(['tax-payments']), [tax]).keys(),
+    ]).toEqual([irs])
+    expect(run(`Pay1040 Fees ${quote}`).report.missingEvidence).toEqual([])
+  })
+
+  test('a fee whose quote is gone is reported under the file', () => {
+    const { report } = run('Pay1040 Fees Credit card 1.95% ($2.50 minimum)')
+    expect(report.missingEvidence).toEqual([
+      expect.objectContaining({ cardId: 'tax-payments', rule: 'pay1040' }),
+    ])
+  })
+})
+
 describe('offers-only check', () => {
   const offer = 'Earn a $300 bonus after you spend $3,000'
   const offerPage = 'https://example.com/card-offer'

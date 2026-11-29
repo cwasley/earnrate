@@ -2,7 +2,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
-import { DATA_DIR, loadCatalog } from '../data/load.ts'
+import { DATA_DIR, loadCatalog, loadTaxPayments } from '../data/load.ts'
 import { localToday } from '../engine/periods.ts'
 import {
   compareOfferSources,
@@ -14,6 +14,7 @@ import {
   takingTurns,
   withLoads,
   type LineCache,
+  type OtherSource,
   hasChanges,
   SourcesLockSchema,
   sourceUrls,
@@ -29,7 +30,7 @@ const { values } = parseArgs({
     update: { type: 'boolean' },
     report: { type: 'string' },
     dump: { type: 'string' },
-    // Comma-separated card ids: check only their pages.
+    // Comma-separated card ids (or tax-payments): check only their pages.
     cards: { type: 'string' },
     // Only the welcome offer quotes, on the pages that carry them (the
     // Thursday run). Reports only; the lock stays as it is.
@@ -62,6 +63,9 @@ try {
 }
 
 const catalog = await loadCatalog()
+// Pages that aren't a card's, checked the same way; `--cards` takes their ids.
+const tax = await loadTaxPayments()
+const others: OtherSource[] = [{ id: 'tax-payments', ...tax }]
 const only =
   values.cards === undefined
     ? undefined
@@ -72,7 +76,8 @@ const only =
           .filter(Boolean),
       )
 const unknown = [...(only ?? [])].filter(
-  (id) => !catalog.cards.some((c) => c.id === id),
+  (id) =>
+    !catalog.cards.some((c) => c.id === id) && !others.some((o) => o.id === id),
 )
 if (unknown.length > 0) {
   process.stderr.write(`Unknown card id: ${unknown.join(', ')}\n`)
@@ -80,7 +85,7 @@ if (unknown.length > 0) {
 }
 const urls = offersOnly
   ? takingTurns([...offerSourceUrls(catalog, only).keys()])
-  : [...sourceUrls(catalog, only).keys()]
+  : [...sourceUrls(catalog, only, others).keys()]
 let started = Date.now()
 const snapshots = await fetchSnapshots(
   urls,
@@ -122,7 +127,7 @@ const compare = (loaded: Map<string, PageSnapshot>) =>
         report: compareOfferSources(catalog, loaded, lock, only),
         nextLock: lock,
       }
-    : compareSources(catalog, loaded, lock, today, only)
+    : compareSources(catalog, loaded, lock, today, only, others)
 const first = compare(snapshots)
 const again = pagesToLoadAgain(catalog, first.report)
 const { report, nextLock } =
