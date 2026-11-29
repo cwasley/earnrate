@@ -288,9 +288,9 @@ export function categoryResolution(
 }
 
 // Words around a place that don't name it: "a restaurant", "the grocery
-// store", "a gas station near me".
+// store", "a gas station near me", "pay my taxes".
 const LEADING =
-  /^(?:(?:a|an|the|my|any|some|our|your|this|that|local|nearby|nearest)\s+)+/i
+  /^(?:(?:pay|paying|a|an|the|my|any|some|our|your|this|that|local|nearby|nearest)\s+)+/i
 const TRAILING = /\s+(?:near me|nearby|around here|close by)$/i
 
 // What someone typed: a store earnrate knows, else a category word
