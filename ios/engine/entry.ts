@@ -85,7 +85,7 @@ import {
   checklistRows,
   type ChecklistRowItem,
 } from '../../src/engine/checklist.ts'
-import { HALF_CENT } from '../../src/engine/compare.ts'
+import { EPSILON, HALF_CENT } from '../../src/engine/compare.ts'
 import {
   changedMarks,
   heldMarks,
@@ -255,6 +255,7 @@ import {
   cantUseLines,
   capitalize,
   askedScope,
+  bareRate,
   categoryAs,
   categoryScope,
   categorySingular,
@@ -451,6 +452,7 @@ export type Home = {
   working: { setups: string } // while the slow answers are worked out
   held: string // a card in My wallet, marked in lists of every card
   here: Here
+  nudges: StoreNudges
 }
 
 // What the store tab shows before anything is typed: the everyday purchases
@@ -482,6 +484,7 @@ export function home(): Home {
     working: { setups: BEST_SETUPS_WORKING },
     held: ANSWER_LABELS.held,
     here: here(),
+    nudges: storeNudges(),
   }
 }
 
@@ -3743,6 +3746,9 @@ export type NearbyRow = {
   // amount) and, for a place known only by its kind, that kind picked.
   query: string
   kind: string | null
+  // Which of the places passed it is (a store's nearest), so the app can
+  // watch that one for store nudges.
+  place: number
   // The best of the saved cards here, at a glance.
   card: { name: string; rate: string; art: CardArt } | null
 }
@@ -3786,6 +3792,54 @@ function placeByName(
     : asStore
 }
 
+// A place Apple Maps found, as earnrate takes it: a store it knows by name,
+// a place of a kind a category names, or a store it doesn't know, which
+// asks what kind of place it is. Other places (a park, an ATM) are left out.
+type MatchedPlace = {
+  name: string
+  query: string
+  kind: string | null
+  resolved: MerchantResolution
+  store: boolean // one of earnrate's stores, known by its name
+  index: number // among the places the app passed
+  meters: number
+}
+
+function matchedPlaces(c: Catalog, places: NearbyPlace[]): MatchedPlace[] {
+  const kinds = placeKinds(c)
+  const kindKeys = new Set([...kinds.quick, ...kinds.more].map((k) => k.key))
+  const out: MatchedPlace[] = []
+  const sorted = places
+    .map((place, index) => ({ place, index }))
+    .filter(
+      ({ place }) => place.name.trim() !== '' && Number.isFinite(place.meters),
+    )
+    .sort((a, b) => a.place.meters - b.place.meters)
+  for (const { place, index } of sorted) {
+    const name = place.name.trim()
+    const mapped = appleCategory(c, place.category)
+    const { resolved: byName, query } = placeByName(c, name, mapped)
+    const known = byName.source !== 'none'
+    const kind =
+      !known && mapped !== null && kindKeys.has(mapped) ? mapped : null
+    const unknownStore =
+      !known &&
+      kind === null &&
+      (place.category === null || place.category === APPLE_STORE)
+    if (!known && kind === null && !unknownStore) continue
+    out.push({
+      name,
+      query,
+      kind,
+      resolved: known ? byName : withCallerCategory(byName, mapped),
+      store: byName.source === 'seed' || byName.source === 'override',
+      index,
+      meters: place.meters,
+    })
+  }
+  return out
+}
+
 // The rows Card for here lists, nearest first: stores earnrate knows by
 // name (one row a store and answer, however many of its places are near),
 // places of a kind a category names, and stores it doesn't know, which ask
@@ -3807,34 +3861,18 @@ export function nearby(request: {
   const kindLabels = new Map(
     [...kinds.quick, ...kinds.more].map((k) => [k.key, k.label]),
   )
-  const kindKeys = new Set(kindLabels.keys())
   const { shortName } = names()
   const seen = new Set<string>()
   const rows: NearbyRow[] = []
   let dining = 0
   const perCategory = new Map<string, number>()
-  const sorted = [...request.places]
-    .filter((p) => p.name.trim() !== '' && Number.isFinite(p.meters))
-    .sort((a, b) => a.meters - b.meters)
-  for (const place of sorted) {
+  for (const place of matchedPlaces(c, request.places)) {
     if (rows.length === NEARBY_MAX) break
-    const name = place.name.trim()
-    const mapped = appleCategory(c, place.category)
-    const { resolved: byName, query } = placeByName(c, name, mapped)
-    const known = byName.source !== 'none'
-    const store = byName.source === 'seed' || byName.source === 'override'
-    const kind =
-      !known && mapped !== null && kindKeys.has(mapped) ? mapped : null
-    const unknownStore =
-      !known &&
-      kind === null &&
-      (place.category === null || place.category === APPLE_STORE)
-    if (!known && kind === null && !unknownStore) continue
+    const { name, query, kind, resolved, store } = place
     const key = store
       ? `store|${query.toLowerCase()}`
       : `${name.toLowerCase()}|${query.toLowerCase()}|${kind ?? ''}`
     if (seen.has(key)) continue
-    const resolved = known ? byName : withCallerCategory(byName, mapped)
     const capped = !store && resolved.source !== 'none'
     const isDining = capped && within(resolved.category, DINING)
     const ofKind = capped ? (perCategory.get(resolved.category) ?? 0) : 0
@@ -3879,10 +3917,344 @@ export function nearby(request: {
       distance: distanceText(place.meters),
       query,
       kind,
+      place: place.index,
       card,
     })
   }
   return { rows }
+}
+
+// ---------------------------------------------------------------------------
+// Store nudges: the person picks stores, the phone watches them (CLMonitor,
+// in the app), and on arriving at one the app shows what `arrival` says, or
+// nothing. The places and the watching stay on the phone; the engine sees a
+// store's name and kind, never where it is.
+
+export type StoreNudges = {
+  title: string
+  toggle: string
+  footer: string // the one-line privacy note under the setting
+  needsCards: string
+  none: string // no stores picked yet
+  add: string
+  watch: string // the button on a place's answer
+  watching: string // …once it's watched
+  stop: string
+  remove: string
+  muted: string
+  unmute: string
+  mute: string // the notification's action
+  full: string
+  max: number
+  denied: {
+    location: string
+    whileUsing: string
+    notifications: string
+    open: string
+  }
+  explainer: {
+    title: string
+    lead: string
+    quiet: string
+    privacy: string
+    always: string
+    on: string
+    later: string
+  }
+  near: {
+    title: string
+    finding: string
+    everyday: string
+    other: string
+    empty: { title: string; text: string }
+    denied: { title: string; text: string; button: string }
+    failed: { title: string; text: string; button: string }
+    footer: string
+    added: string
+  }
+  // Apple Maps' kinds of place to ask for when adding stores near you, one
+  // search each, and how far around, in meters.
+  searches: string[][]
+  radius: number
+}
+
+// iOS watches at most 20 places for an app; one is kept spare.
+const NUDGE_MAX = 19
+const NUDGE_SEARCH_RADIUS = 1600
+const NUDGE_EVERYDAY = ['grocery', 'gas', 'warehouse_club', 'drugstore']
+const everydayKind = (category: string) =>
+  NUDGE_EVERYDAY.some((id) => within(category, id))
+
+function storeNudges(): StoreNudges {
+  const near = here()
+  const everyday = Object.entries(applePoi)
+    .filter(([, id]) => everydayKind(id))
+    .map(([k]) => k)
+  return {
+    title: 'Store nudges',
+    toggle: 'Nudge me at stores I pick',
+    footer:
+      'Your iPhone watches these stores. Your location stays on your phone.',
+    needsCards: 'Add your cards first. Nudges pick from your cards.',
+    none: "No stores yet. Add some near you, or tap Nudge me when I'm here on a store in Card for here.",
+    add: 'Add stores near me',
+    watch: "Nudge me when I'm here",
+    watching: 'Nudges on here',
+    stop: 'Stop nudges here',
+    remove: 'Remove',
+    muted: 'Muted',
+    unmute: 'Unmute',
+    mute: 'Mute here',
+    full: `You can pick up to ${String(NUDGE_MAX)} stores. Remove one to add another.`,
+    max: NUDGE_MAX,
+    denied: {
+      location:
+        'Location for earnrate is off. Nudges need it set to Always in the Settings app.',
+      whileUsing:
+        'Location for earnrate is set to While Using. Nudges need Always in the Settings app.',
+      notifications: 'Notifications for earnrate are off in the Settings app.',
+      open: 'Open Settings',
+    },
+    explainer: {
+      title: 'Store nudges',
+      lead: 'Walk into a store you picked and earnrate tells you which card to use.',
+      quiet:
+        'It stays quiet when your everyday card is already the best there.',
+      privacy:
+        'Your iPhone watches the stores you pick. Your location stays on your phone, and earnrate never gets it.',
+      always:
+        'iOS will ask to let earnrate use your location Always. Nudges need that, and notifications.',
+      on: 'Turn on nudges',
+      later: 'Not now',
+    },
+    near: {
+      title: 'Stores near you',
+      finding: 'Finding stores near you',
+      everyday: 'Everyday',
+      other: 'Other stores',
+      empty: {
+        title: 'No stores nearby',
+        text: 'Apple Maps found no stores earnrate knows close by. Try again near the store.',
+      },
+      denied: near.denied,
+      failed: near.failed,
+      footer:
+        'Your location goes only to Apple Maps, to find these stores. earnrate never gets it.',
+      added: 'Added',
+    },
+    searches: [everyday, [APPLE_STORE]].filter((s) => s.length > 0),
+    radius: NUDGE_SEARCH_RADIUS,
+  }
+}
+
+export type NudgeStoreRow = {
+  id: string
+  title: string
+  subtitle: string | null // the kind of store: "Gas station"
+  distance: string
+  query: string
+  kind: string | null
+  place: number // which of the places passed it is
+}
+
+// A few of each store's places, so the one you go to is there.
+const NUDGE_STORE_PLACES = 3
+const NUDGE_STORES_MAX = 30
+
+// The stores to offer when adding stores near you, nearest first: the
+// everyday kinds (groceries, gas, warehouse clubs, drugstores), however
+// they're known, then other stores earnrate knows by name. Each place is
+// its own row, since each is watched on its own.
+export function nudgeStores(request: { places: NearbyPlace[] }): {
+  everyday: NudgeStoreRow[]
+  other: NudgeStoreRow[]
+} {
+  const c = loaded()
+  const everyday: NudgeStoreRow[] = []
+  const other: NudgeStoreRow[] = []
+  const perStore = new Map<string, number>()
+  for (const place of matchedPlaces(c, request.places)) {
+    if (everyday.length + other.length === NUDGE_STORES_MAX) break
+    const { name, query, kind, resolved, store } = place
+    if (resolved.source === 'none') continue
+    const isEveryday = everydayKind(resolved.category)
+    if (!isEveryday && !store) continue
+    const key = `${query.toLowerCase()}|${kind ?? ''}`
+    const count = perStore.get(key) ?? 0
+    if (count === NUDGE_STORE_PLACES) continue
+    perStore.set(key, count + 1)
+    ;(isEveryday ? everyday : other).push({
+      id: String(place.index),
+      title: store ? query : name,
+      subtitle: categorySingular(c, resolved.category),
+      distance: distanceText(place.meters),
+      query,
+      kind,
+      place: place.index,
+    })
+  }
+  return { everyday, other }
+}
+
+export type Arrival = { title: string; body: string }
+
+// The wallet's everyday card: its best for everything else.
+function everydayCard(c: Catalog, wallet: Wallet, today: string) {
+  const at = EVERYDAY_PURCHASES.findIndex(
+    (item) => 'category' in item && item.category === 'other',
+  )
+  return cheatSheet(c, wallet, today).rows[at]?.cardId ?? null
+}
+
+// "4% back, 4x at supermarkets", or "3% back at gas stations" for cash.
+function arrivalRate(c: Catalog, r: RankedCard, today: string): string {
+  const back = `${pct(r.effectiveReturnPct)} back`
+  const card = cardOf(r.cardId)
+  const rule = card.rules.find((x) => x.id === r.matchedRule)
+  const where =
+    rule !== undefined
+      ? wherePhrase(c, card, [rule])
+      : oneRate(c, card, today)
+        ? 'on everything'
+        : 'on everything else'
+  return r.currency === 'cash'
+    ? `${back} ${where}`
+    : `${back}, ${bareRate(rule?.rate ?? card.base_rate, r.currency)} ${where}`
+}
+
+function arrivalFor(
+  c: Catalog,
+  wallet: Wallet,
+  everyday: string | null,
+  query: string,
+  kind: string | null,
+  today: string,
+): Arrival | null {
+  const kinds = placeKinds(c)
+  const kindCategory =
+    kind === null
+      ? null
+      : ([...kinds.quick, ...kinds.more].find((k) => k.key === kind)
+          ?.category ?? null)
+  const merchant = query.trim()
+  const resolved = withCallerCategory(
+    resolvePlace(c, merchant, null),
+    kindCategory,
+  )
+  if (resolved.source === 'none') return null
+  const rec = recommend(
+    c,
+    wallet,
+    {
+      merchant,
+      amount: null,
+      channel: null,
+      date: today,
+      country: 'US',
+      payment: null,
+    },
+    resolved,
+    { today },
+  )
+  const title = titleOf(c, rec.merchant)
+  const pick = rec.decision
+  const why = reasonsOf(rec.excluded).join(' ')
+  if (why !== '')
+    return {
+      title,
+      body:
+        pick === null
+          ? `${NONE_OF_YOURS} ${why}`
+          : `${USE_CARD} ${narrowName(c, pick.cardId)}. ${why}`,
+    }
+  if (pick === null || pick.cardId === everyday) return null
+  const top = rec.ranked.find((r) => r.cardId === pick.cardId)
+  if (top === undefined) return null
+  const base = rec.ranked.find((r) => r.cardId === everyday)
+  if (
+    rec.bonus === null &&
+    base !== undefined &&
+    top.effectiveReturnPct <= base.effectiveReturnPct + EPSILON
+  )
+    return null
+  const name = narrowName(c, pick.cardId)
+  const rate = arrivalRate(c, top, today)
+  return {
+    title,
+    body:
+      rec.bonus === null
+        ? `${USE_CARD} ${name}: ${rate}.`
+        : `${USE_CARD} ${name} ${FOR_WELCOME_BONUS}: ${rate}.`,
+  }
+}
+
+// What to say on arriving at a store, or null to stay quiet: a nudge only
+// when the saved cards' best there beats the wallet's everyday card, or
+// one of them can't be used there. No saved cards, no nudge.
+export function arrival(request: {
+  query: string
+  kind?: string | null
+  wallet?: unknown
+  today?: string
+}): Arrival | null {
+  const c = loaded()
+  const today = request.today ?? localToday()
+  const wallet = walletOf(request.wallet)
+  if (
+    wallet === null ||
+    wallet.cards.length === 0 ||
+    walletProblems(wallet, c).length > 0
+  )
+    return null
+  return arrivalFor(
+    c,
+    wallet,
+    everydayCard(c, wallet, today),
+    request.query,
+    request.kind ?? null,
+    today,
+  )
+}
+
+export type ArrivalPeriod = {
+  from: string // YYYY-MM-DD: these hold from this day…
+  until: string // …through this one, the quarter's last day
+  nudges: Record<string, Arrival | null> // by the watched place's id
+}
+
+// Every watched place's nudge for this quarter and, ready for when it turns
+// over, the next, as the widgets' cheat sheet is: an arrival can come while
+// the phone is locked and the wallet can't be read, so the app works these
+// out ahead and keeps them with the watched places.
+export function arrivals(request: {
+  places: { id: string; query: string; kind?: string | null }[]
+  wallet?: unknown
+  today?: string
+}): { periods: ArrivalPeriod[] } {
+  const c = loaded()
+  const today = request.today ?? localToday()
+  const wallet = walletOf(request.wallet)
+  if (
+    wallet === null ||
+    wallet.cards.length === 0 ||
+    walletProblems(wallet, c).length > 0
+  )
+    return { periods: [] }
+  const periodFrom = (from: string): ArrivalPeriod => {
+    const everyday = everydayCard(c, wallet, from)
+    return {
+      from,
+      until: currentPeriodEnd('quarter', from, null) ?? from,
+      nudges: Object.fromEntries(
+        request.places.map((p) => [
+          p.id,
+          arrivalFor(c, wallet, everyday, p.query, p.kind ?? null, from),
+        ]),
+      ),
+    }
+  }
+  const now = periodFrom(today)
+  return { periods: [now, periodFrom(addDays(now.until, 1))] }
 }
 
 export type Reminder = {
@@ -4238,6 +4610,9 @@ const engine = {
   brief: call(brief),
   places: () => JSON.stringify(places()),
   nearby: call(nearby),
+  nudgeStores: call(nudgeStores),
+  arrival: call(arrival),
+  arrivals: call(arrivals),
   reminders: call(reminders),
   openLink: call(openLink),
   moveOffer: call(moveOffer),
