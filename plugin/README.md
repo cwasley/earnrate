@@ -1,6 +1,6 @@
 # earnrate for Claude
 
-Ask which credit card to use before you pay. earnrate checks each card against the issuer's own terms and explains its answer. With nothing set up it compares every card it knows; name your cards and it picks the best of yours; save them and it remembers the caps you've already spent and the bonus categories you've picked.
+Which credit card should I use? Ask before you pay. earnrate checks each card against the issuer's own terms and explains its answer. With nothing set up it compares every card it knows; name your cards and it picks the best of yours; save them and it remembers the caps you've already spent and the bonus categories you've picked.
 
 earnrate lists cards by product, like `amex-gold`, and never asks for card numbers, expiry dates, security codes or bank logins. There are no affiliate links: rankings depend only on the issuers' terms and your own cards.
 
@@ -17,11 +17,12 @@ In Claude Code:
 
 ## Try it
 
-- "What's the best card for groceries if I don't want an annual fee?"
-- "I have an Amex Gold, a Chase Sapphire Preferred and a Prime Visa. Which should I use for $80 at Whole Foods?"
+- "Which credit card should I use at Whole Foods?"
+- "What's the best credit card for groceries with no annual fee?"
+- "I have an Amex Gold, a Chase Sapphire Preferred and a Prime Visa. Which should I use at Target?"
 - "Save my cards in earnrate."
 - "Give me my cheat sheet for this quarter."
-- "I spend about $600 a month on groceries, $300 on dining and $1,000 on everything else. Which card would add the most to my wallet?"
+- "Which card would add the most to my wallet?"
 
 Claude asks about anything a card needs, such as this quarter's U.S. Bank Cash+ picks, Amazon Prime for Prime Visa's 5%, or Chase Freedom Flex activations.
 
@@ -35,17 +36,17 @@ Nothing on your computer. It connects Claude to earnrate's hosted MCP server at 
 ## What it reads, writes, sends and fetches
 
 - **Reads and writes** nothing on your computer.
-- **Sends** each question Claude asks earnrate to `mcp.earnrate.dev`: the store or kind of purchase, and anything else you gave for it, like an amount, your spending or the cards you named. The server answers without keeping the question; request logging is off.
-- **Stores** an anonymous wallet, made when you connect. It holds your cards by product ID, if you save any, and what you've told earnrate about them (checkout names, picks, activations, memberships, anniversaries, point values, cap and bonus totals), encrypted with a key only your recovery code or your connected apps can unlock. It's deleted when you ask, after 13 months unused (any question counts as use), or a week after it's started if it's never used.
+- **Sends** each question Claude asks earnrate to `mcp.earnrate.dev`: the store or kind of purchase, and anything else you gave for it, like an amount, a country, your spending or the cards you named. The server answers without keeping the question; request logging is off.
+- **Stores** an anonymous wallet, made when you connect. It holds your cards by product ID, if you save any, and what you've told earnrate about them (checkout names, picks, activations, opening and anniversary dates, welcome bonus progress, cap and yearly spending totals, credits and free nights used, memberships, point values, and the cards you've had), encrypted with a key only your recovery code or your connected apps can unlock. It's deleted when you ask, after 13 months unused (any question counts as use), or a week after it's started if it's never used.
 - **Fetches** nothing else.
 
 ## Privacy Policy
 
-No email, name or password: the wallet is anonymous. earnrate counts requests by method and tool name only, never what was asked. Claude's provider sees your conversation, including earnrate's answers, under its own privacy policy. Full policy: [earnrate.dev/privacy](https://earnrate.dev/privacy). Terms: [earnrate.dev/terms](https://earnrate.dev/terms). Contact: [hello@earnrate.dev](mailto:hello@earnrate.dev).
+No email, name or password: the wallet is anonymous. earnrate counts requests and errors by tool or page, with the kind of app they came from, and how many wallets are started and used each day, never what was asked. Claude's provider sees your conversation, including earnrate's answers, under its own privacy policy. Full policy: [earnrate.dev/privacy](https://earnrate.dev/privacy). Terms: [earnrate.dev/terms](https://earnrate.dev/terms). Contact: [hello@earnrate.dev](mailto:hello@earnrate.dev).
 
 ## Prefer it on your computer?
 
-earnrate also runs locally, with your wallet in a file you control (`~/.earnrate/wallet.yaml`): `npm install -g earnrate`, or [earnrate.mcpb](https://github.com/cwasley/earnrate/releases/latest/download/earnrate.mcpb) for Claude Desktop. Export a saved wallet with `export_wallet` and the local version reads it. See the [README](https://github.com/cwasley/earnrate#readme).
+earnrate also runs locally, with your wallet in a file you control (`~/.earnrate/wallet.yaml`): `npm install -g earnrate`, or [earnrate.mcpb](https://github.com/cwasley/earnrate/releases/latest/download/earnrate.mcpb) for Claude Desktop. Export a saved wallet with `export_wallet` and the local version reads it. Use the plugin or the local version, not both: each keeps its own wallet, and with both connected Claude may answer from either. See the [README](https://github.com/cwasley/earnrate#readme).
 
 ## Where it works
 
