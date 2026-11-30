@@ -17,7 +17,7 @@ import {
   moveUrl,
   replaceWithMoved,
 } from '../src/engine/move-link.ts'
-import { appRoute, categoryAddress } from '../src/engine/site-paths.ts'
+import { appRoute, categoryAddress, slugify } from '../src/engine/site-paths.ts'
 import { resolvePlace } from '../src/merchants/resolve.ts'
 import type { Wallet } from '../src/schema/wallet.ts'
 import { AASA_PATH, MOVE_POLICY } from '../site/app-links.ts'
@@ -364,6 +364,25 @@ describe('earnrate.dev links the app opens', () => {
         'category',
         page?.id,
       ])
+    }
+  })
+
+  test('a category named the way the site redirects opens its answer', () => {
+    const caterers = at('/best/caterers')
+    if (caterers.kind !== 'answer') throw new Error('/best/caterers')
+    expect(resolvePlace(catalog, caterers.query, null).category).toBe(
+      'caterers',
+    )
+    for (const cat of catalog.categories) {
+      const page =
+        cat.page === undefined
+          ? cat
+          : catalog.categories.find((c) => c.id === cat.page)
+      const slug = slugify(cat.name)
+      const route = at(`/best/${slug}`)
+      if (route.kind !== 'answer') throw new Error(`/best/${slug}`)
+      const r = resolvePlace(catalog, route.query, null)
+      if (r.source === 'category') expect(r.category, slug).toBe(page?.id)
     }
   })
 

@@ -47,7 +47,11 @@ function placeQuery(catalog: Catalog, slug: string): string | null {
       }) ?? merchant.name
     )
   }
-  const named = catalog.categories.find((c) => categoryAddress(c) === slug)
+  // The site sends a category's own name ("caterers") to its page's
+  // address ("caterer") with a redirect, so a link may come either way.
+  const named =
+    catalog.categories.find((c) => categoryAddress(c) === slug) ??
+    catalog.categories.find((c) => slugify(c.name) === slug)
   if (!named) return null
   const cat =
     named.page === undefined
