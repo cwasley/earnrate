@@ -503,7 +503,7 @@ describe('earnrate import', () => {
       /DoorDash\s+Sapphire Preferred\s+1 ×\s+\$30\.00\s+\$0\.90 → Gold \$1\.20/,
     )
     expect(stdout).toMatch(/CORNER MARKET\*/)
-    expect(stdout).toMatch(/\* earnrate doesn't know this merchant/)
+    expect(stdout).toMatch(/\* earnrate doesn't know this store/)
   })
 
   test('counts purchases toward an open welcome bonus once', async () => {

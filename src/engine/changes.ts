@@ -8,10 +8,12 @@ import type {
 import type { Catalog } from '../schema/catalog.ts'
 import type { Change, ChangeSubject, Release } from '../schema/changes.ts'
 import type { z } from 'zod'
+import { membershipName } from './memberships.ts'
 import { milestonePays } from './milestones.ts'
 import { offerTerms } from './offers.ts'
 import { creditName, rulePreposition, ruleWhat } from './rule-text.ts'
 import {
+  bareRate,
   creditBack,
   currencyName,
   earnText,
@@ -25,23 +27,78 @@ import {
   wholeDollars,
 } from './text.ts'
 
+// A membership tier's rate changed in the same release as the card's own
+// rate on the same purchases (Atmos Business's 2.2x with a Bank of America
+// account beside its 2x): said in the base change's line, not its own.
+export type TierChange = { membership: string; was: unknown; now: unknown }
+
 export type DatedChange = {
   version: string
   date: string // when it reached the data
-  change: Change
+  change: Change & { tier?: TierChange }
 }
 
-// Newest first.
+// Newest first, with each membership tier's rate change merged into its
+// base rate's.
 export function datedChanges(releases: Release[]): DatedChange[] {
   return releases
     .flatMap((r) =>
-      r.changes.map((change) => ({
+      mergeTiers(r.changes).map((change) => ({
         version: r.version,
         date: change.date ?? r.date,
         change,
       })),
     )
     .sort((a, b) => (a.date === b.date ? 0 : a.date < b.date ? 1 : -1))
+}
+
+type RuleValue = Pick<Rule, 'match' | 'exclude' | 'requires'>
+
+// A whole rule's value (`rules.dining`), so its match is the one that
+// changed, not today's.
+function changedRule(change: Change): RuleValue | null {
+  const parts = change.field?.split('.') ?? []
+  if (change.cause !== 'issuer' || parts.length !== 2 || parts[0] !== 'rules')
+    return null
+  const value = change.now ?? change.was
+  return isRecord(value) && isRecord(value.match)
+    ? (value as unknown as RuleValue)
+    : null
+}
+
+function mergeTiers(changes: Change[]): (Change & { tier?: TierChange })[] {
+  const merged = new Set<Change>()
+  const tiers = new Map<Change, TierChange>()
+  for (const tier of changes) {
+    const rule = changedRule(tier)
+    const membership = rule?.requires?.membership
+    if (rule === null || membership === undefined) continue
+    const base = changes.find((c) => {
+      const other = changedRule(c)
+      return (
+        c !== tier &&
+        !tiers.has(c) &&
+        other !== null &&
+        other.requires?.membership === undefined &&
+        c.cards?.[0] === tier.cards?.[0] &&
+        c.date === tier.date &&
+        c.source === tier.source &&
+        JSON.stringify(other.match) === JSON.stringify(rule.match) &&
+        JSON.stringify(other.exclude) === JSON.stringify(rule.exclude) &&
+        (c.was === null) === (tier.was === null) &&
+        (c.now === null) === (tier.now === null)
+      )
+    })
+    if (base === undefined) continue
+    merged.add(tier)
+    tiers.set(base, { membership, was: tier.was, now: tier.now })
+  }
+  return changes
+    .filter((c) => !merged.has(c))
+    .map((c) => {
+      const tier = tiers.get(c)
+      return tier === undefined ? c : { ...c, tier }
+    })
 }
 
 export const issuerChanges = (releases: Release[]) =>
@@ -129,7 +186,10 @@ const feeWords = (fee: unknown) =>
 
 // "Prime Visa's welcome offer: $150 → $200 with no spending required": one
 // plain line for an issuer change, from its old and new values.
-export function changeHeadline(catalog: Catalog, change: Change): string {
+export function changeHeadline(
+  catalog: Catalog,
+  change: Change & { tier?: TierChange },
+): string {
   const id = change.cards?.[0] ?? ''
   const card = catalog.cards.find((c) => c.id === id)
   if (!card) throw new Error(`no headline for a change to ${id}`)
@@ -137,7 +197,10 @@ export function changeHeadline(catalog: Catalog, change: Change): string {
 }
 
 // The headline after the card's name: "welcome offer: $150 → $200 …".
-export function changeWhat(catalog: Catalog, change: Change): string {
+export function changeWhat(
+  catalog: Catalog,
+  change: Change & { tier?: TierChange },
+): string {
   const id = change.cards?.[0] ?? ''
   const card = catalog.cards.find((c) => c.id === id)
   if (!card || change.field === undefined)
@@ -161,15 +224,14 @@ export function changeWhat(catalog: Catalog, change: Change): string {
       return `applications closed ${shortDate(String(now))}`
     case 'rules': {
       const rule = (card.rules.find((r) => r.id === item) ?? now ?? was) as Rule
-      const rate = (v: unknown) =>
+      const rateOf = (v: unknown) =>
+        typeof v === 'number' ? v : (v as Rule).rate
+      const tier = change.tier
+      const rate = (v: unknown, t: unknown) =>
         v === null
           ? 'none'
-          : earnText(
-              catalog,
-              typeof v === 'number' ? v : (v as Rule).rate,
-              card.currency,
-            )
-      return `rate ${rulePreposition(catalog, [rule])} ${ruleWhat(catalog, rule, card)}: ${rate(was)} → ${rate(now)}`
+          : `${earnText(catalog, rateOf(v), card.currency)}${tier === undefined || t === null ? '' : ` (${bareRate(rateOf(t), card.currency)} with ${membershipName(catalog, tier.membership)})`}`
+      return `rate ${rulePreposition(catalog, [rule])} ${ruleWhat(catalog, rule, card)}: ${rate(was, tier?.was ?? null)} → ${rate(now, tier?.now ?? null)}`
     }
     case 'milestones': {
       const m = (card.milestones.find((x) => x.id === item) ??

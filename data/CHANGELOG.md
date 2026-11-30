@@ -2,6 +2,10 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.11.29
+
+No rates changed. The My Best Buy Visa's note on its restaurant and grocery rate said the rule's own words again ("restaurants and grocery stores. Restaurants, bars and grocery stores."); it now says only that bars count as restaurants, as the card page's "restaurants, bars and grocery stores" does.
+
 ## 2026.11.28.6
 
 No rates changed. The Venmo card's 3% on other entertainment, which pays caterers and toy and hobby stores by their merchant codes since 2026.11.28.2, names them in the reason its answers give.

@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { emptyWallet, type AccountStore } from '../../data/store.ts'
 import { parseWalletYaml, walletYaml } from '../../format/wallet-yaml.ts'
 import { listed } from '../../engine/text.ts'
+import { cardText } from '../../format/card-text.ts'
 import { savedSettingsText } from '../../engine/wallet-summary.ts'
 import type { Catalog } from '../../schema/catalog.ts'
 import type { Wallet } from '../../schema/wallet.ts'
@@ -16,7 +17,9 @@ const cardsText = (n: number) => `${String(n)} ${n === 1 ? 'card' : 'cards'}`
 // Everything a saved wallet holds, in words; empty when there's nothing.
 const contentsOf = (catalog: Catalog, w: Wallet) => [
   ...(w.cards.length > 0
-    ? [`${cardsText(w.cards.length)} (${w.cards.map((c) => c.id).join(', ')})`]
+    ? [
+        `${cardsText(w.cards.length)} (${w.cards.map((c) => c.checkout_label ?? cardText(catalog).shortName(c.id)).join(', ')})`,
+      ]
     : []),
   ...savedSettingsText(catalog, w),
   ...((w.skipped_issuers ?? []).length > 0
@@ -26,7 +29,7 @@ const contentsOf = (catalog: Catalog, w: Wallet) => [
     : []),
   ...((w.past_cards ?? []).length > 0
     ? [
-        `a card history of ${cardsText((w.past_cards ?? []).length)} (${(w.past_cards ?? []).map((c) => c.id).join(', ')})`,
+        `a card history of ${cardsText((w.past_cards ?? []).length)} (${(w.past_cards ?? []).map((c) => cardText(catalog).shortName(c.id)).join(', ')})`,
       ]
     : []),
 ]
@@ -71,11 +74,18 @@ export function importHandler(
         return fail(
           `This would replace what's saved: ${listed(before)}. Ask the user, then call again with replace: true.`,
         )
+      if (current !== null && walletYaml(current) === walletYaml(parsed))
+        return ctx.changed(
+          { ok: true, wallet: current, created: false, notes: [] },
+          'The imported wallet is the same as what was saved, so nothing changed.',
+          { notes: false },
+        )
+      const now = contents(parsed)
       return ctx.changed(
         await store.replace(parsed),
         before.length > 0
-          ? `Replaced what was saved (${listed(before)}) with the imported wallet: ${listed(contents(parsed))}.`
-          : `Imported a wallet with ${listed(contents(parsed)) || 'nothing in it'}.`,
+          ? `Replaced what was saved with the imported wallet.\nBefore: ${before.join('; ')}.\nNow: ${now.length === 0 ? 'nothing' : now.join('; ')}.`
+          : `Imported a wallet with ${now.length === 0 ? 'nothing in it' : now.join('; ')}.`,
         { notes: false },
       )
     },
@@ -192,7 +202,7 @@ export function registerAccountTools(
         content: [
           {
             type: 'text',
-            text: "Deleted the saved wallet and its recovery code, and signed out every app connected to it, this one included. To keep using earnrate here, the user connects again on earnrate's page and starts a new wallet: call list_wallet now so the sign-in prompt appears in this turn.",
+            text: 'Deleted the saved wallet and its recovery code, and signed out every app connected to it, this one included. To keep using earnrate here, the user connects again on earnrate\'s page: call list_wallet now so the sign-in prompt appears in this turn. There they start a new wallet, or choose "Already have a wallet?" to reconnect another one with its recovery code, typed only on earnrate\'s sign-in page, never in this chat.',
           },
         ],
         structuredContent: { deleted: true },

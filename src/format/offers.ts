@@ -49,7 +49,7 @@ export function formatOffers(
     const pace =
       o.spend > 0 ? ` (about ${wholeDollars(o.spend / weeks)} a week)` : ''
     lines.push(
-      `${String(i + 1).padStart(2)}. ${o.cardName.padEnd(width)}  ${o.plan ? twoYearText(o.plan) : `about ${wholeDollars(o.firstYearValue)} the first year`}${offerPerksText(
+      `${String(i + 1).padStart(2)}. ${o.cardName.padEnd(width)}  ${o.ineligible !== null ? `likely not eligible, so it's listed last (the bonus alone would be about ${wholeDollars(o.firstYearValue)} the first year)` : o.plan ? twoYearText(o.plan) : `about ${wholeDollars(o.firstYearValue)} the first year`}${offerPerksText(
         o.credits,
         o.freeNights,
       )

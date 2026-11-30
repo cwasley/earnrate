@@ -1,29 +1,36 @@
 import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 import type { Catalog } from '../../schema/catalog.ts'
-import { membershipsFor, needsAnniversary } from '../../engine/setup.ts'
+import {
+  activationName,
+  membershipsFor,
+  needsAnniversary,
+} from '../../engine/setup.ts'
 import {
   choiceName,
   currencyLabel,
+  FREE_NIGHT_NAME,
   listed,
   money,
   shortDate,
+  wholeDollars,
   words,
 } from '../../engine/text.ts'
 import { tracksUse } from '../../engine/credits.ts'
-import { membershipName } from '../../engine/memberships.ts'
+import { membershipName, membershipText } from '../../engine/memberships.ts'
 import { profileText, VALUATION_PROFILES } from '../../engine/profiles.ts'
-import { optionName } from '../../engine/rule-text.ts'
+import { creditName, optionName } from '../../engine/rule-text.ts'
 import {
   currencyChanges,
   heldInHistoryLine,
 } from '../../engine/wallet-change.ts'
-import { walletSummary } from '../../engine/wallet-summary.ts'
+import { capLabel, walletSummary } from '../../engine/wallet-summary.ts'
 import { checklist } from '../../engine/checklist.ts'
 import { cardText, issuerName } from '../../format/card-text.ts'
 import {
   formatChecklist,
   formatWalletSummary,
+  pointValuesLine,
   recordedText,
   subscriptionCredit,
   subscriptionText,
@@ -66,10 +73,21 @@ function startedText(started: string, now: number): string {
   return `It was started ${ago}.`
 }
 
-// What update_card changed, so the reply confirms the values it saved.
+// What update_card changed, so the reply confirms the values it saved, in
+// words rather than the ids it was given.
 function changes(catalog: Catalog, args: z.infer<typeof CardChange>): string[] {
   const card = catalog.cards.find((c) => c.id === args.cardId)
   const out: string[] = []
+  const credit = (id: string) => {
+    const found = card?.credits.find((c) => c.id === id)
+    return found
+      ? `the ${creditName(catalog, found)} credit`
+      : `the ${words(id)} credit`
+  }
+  const credits = (ids: string[]) =>
+    `the ${listed(ids.map((id) => credit(id).replace(/^the | credit$/g, '')))} ${ids.length === 1 ? 'credit' : 'credits'}`
+  const night = (id: string) =>
+    card?.free_nights.length === 1 ? `its ${FREE_NIGHT_NAME}` : words(id)
   for (const [choice, options] of Object.entries(args.picks ?? {}))
     out.push(
       `${choiceName(choice)} picks: ${options.map((o) => (card ? optionName(catalog, card, choice, o) : words(o))).join('; ')}`,
@@ -85,39 +103,51 @@ function changes(catalog: Catalog, args: z.infer<typeof CardChange>): string[] {
     out.push(
       args.activated.length === 0
         ? 'nothing activated'
-        : `activated: ${args.activated.join(', ')}`,
+        : `activated: ${[
+            ...new Set(
+              args.activated.map((id) =>
+                card && card.rules.some((r) => r.id === id)
+                  ? activationName(catalog, card, id)
+                  : words(id),
+              ),
+            ),
+          ].join('; ')}`,
     )
   for (const [key, spent] of Object.entries(args.capSpent ?? {}))
-    out.push(`${money(spent)} already spent on ${key} this period`)
-  for (const [id, spent] of Object.entries(args.milestoneSpent ?? {}))
     out.push(
-      `${money(spent)} spent toward ${id} this ${card?.milestones.find((m) => m.id === id)?.period === 'cardmember_year' ? 'cardmember year' : 'year'}`,
+      `${money(spent)} already spent on ${card ? capLabel(catalog, card, key) : words(key)} this period`,
     )
+  for (const [id, spent] of Object.entries(args.milestoneSpent ?? {})) {
+    const m = card?.milestones.find((x) => x.id === id)
+    out.push(
+      `${money(spent)} spent toward ${m ? `its ${wholeDollars(m.spend)} spend bonus` : words(id)} this ${m?.period === 'cardmember_year' ? 'cardmember year' : 'year'}`,
+    )
+  }
   if (args.enrolled !== undefined)
     out.push(
       args.enrolled.length === 0
         ? 'no credits enrolled'
-        : `enrolled in: ${args.enrolled.join(', ')}`,
+        : `enrolled in ${credits(args.enrolled)}`,
     )
   for (const [id, used] of Object.entries(args.creditUsed ?? {})) {
-    const credit = card?.credits.find((c) => c.id === id)
+    const found = card?.credits.find((c) => c.id === id)
     out.push(
-      credit && !tracksUse(credit)
-        ? `nothing kept for the ${id} credit: it pays a subscription, counted in full each period`
-        : `${money(used)} of the ${id} credit used this period`,
+      found && !tracksUse(found)
+        ? `nothing kept for ${credit(id)}: it pays a subscription, counted in full each period`
+        : `${money(used)} of ${credit(id)} used this period`,
     )
   }
   if (args.skippedCredits !== undefined)
     out.push(
       args.skippedCredits.length === 0
         ? 'every credit counted'
-        : `credits not used: ${args.skippedCredits.join(', ')}`,
+        : `not using ${credits(args.skippedCredits)}`,
     )
   for (const [id, dollars] of Object.entries(args.nightValues ?? {}))
     out.push(
       dollars === null
-        ? `your value for ${id} cleared`
-        : `${id} worth ${money(dollars)} to you`,
+        ? `your value for ${night(id)} cleared`
+        : `${night(id)} worth ${money(dollars)} to you`,
     )
   if (args.bonusReceived === null) out.push('bonus month forgotten')
   else if (args.bonusReceived === 'none') out.push('never paid a welcome bonus')
@@ -188,7 +218,7 @@ export function walletHandlers(
         content: [
           {
             type: 'text',
-            text: `${when}${start === null ? '' : `${start}\n`}${formatChecklist(summary.checklist)}${formatWalletSummary(summary)}`,
+            text: `${when}${start === null ? '' : `${start}\n`}${summary.cards.length === 0 ? '' : formatChecklist(summary.checklist)}${formatWalletSummary(summary)}`,
           },
         ],
         structuredContent: summary,
@@ -241,7 +271,9 @@ export function walletHandlers(
       const result = await store.record(purchase, resolved.merchant)
       if (!result.ok) return fail(`Couldn't record it: ${result.error}`)
       const { cap: booking, bonus, milestones, credit } = result
-      const shortName = cardText(catalog).shortName(cardId)
+      const shortName =
+        w.cards.find((c) => c.id === cardId)?.checkout_label ??
+        cardText(catalog).shortName(cardId)
       const { paying, mark } = subscriptionCredit(
         catalog,
         w,
@@ -301,9 +333,23 @@ export function walletHandlers(
           : deps.savedWallets === 'account'
             ? ', the first card in your saved wallet'
             : `, starting a new wallet at ${store.where}`
+      const card = catalog.cards.find((c) => c.id === args.cardId)
+      const needs = card?.requires_membership
+      const more =
+        result.ok &&
+        needs !== undefined &&
+        !result.wallet.memberships.includes(needs)
+          ? [
+              {
+                kind: 'membership' as const,
+                text: `${ctx.cardName(args.cardId)} needs ${membershipText(catalog, needs)}, which isn't saved. Answers count it while the card is saved; if the user has it, save it with set_memberships (${needs}) so it stays saved.`,
+              },
+            ]
+          : []
       return ctx.changed(
         result,
         `Added ${ctx.cardName(args.cardId)} (${args.cardId})${started}.`,
+        { cardId: args.cardId, more },
       )
     },
   }
@@ -323,6 +369,7 @@ export function walletHandlers(
       return ctx.changed(
         await store.updateCard(cardInput(args), deps.today()),
         `Updated ${ctx.cardName(args.cardId)} (${args.cardId})${what.length > 0 ? `: ${what.join('; ')}` : ''}.${unused}`,
+        { cardId: args.cardId },
       )
     },
   }
@@ -353,6 +400,18 @@ export function walletHandlers(
   const setCardHistory: Handler<typeof HistoryInput> = {
     input: HistoryInput,
     run: async ({ pastCards }) => {
+      const before = (await store.load().catch(() => null))?.past_cards ?? []
+      const was = (p: (typeof before)[number]) => {
+        const months = [
+          ...(p.opened === undefined ? [] : [`opened ${p.opened}`]),
+          ...(p.closed === undefined ? [] : [`closed ${p.closed}`]),
+        ]
+        return `${ctx.cardName(p.id)}${months.length === 0 ? '' : ` (${months.join(', ')})`}`
+      }
+      const replaced =
+        before.length === 0
+          ? ' There was no card history before.'
+          : ` It replaced the earlier history: ${listed(before.map(was))}.`
       const result = await store.setPastCards(
         pastCards.map(pastCardInput),
         deps.today(),
@@ -367,8 +426,8 @@ export function walletHandlers(
       return ctx.changed(
         result,
         pastCards.length === 0
-          ? 'Card history cleared.'
-          : `Card history set to ${listed(pastCards.map((p) => ctx.cardName(p.cardId)))}. compare_welcome_offers now checks each issuer's repeat-bonus rule against it.${held === null ? '' : `\n${held}`}`,
+          ? `Card history cleared${before.length === 0 ? '; there was none' : `; it had ${listed(before.map(was))}`}.`
+          : `Card history set to ${listed(pastCards.map((p) => ctx.cardName(p.cardId)))}.${replaced} compare_welcome_offers now checks each issuer's repeat-bonus rule against it.${held === null ? '' : `\n${held}`}`,
         { notes: false },
       )
     },
@@ -447,9 +506,16 @@ export function walletHandlers(
           ? `${currencyLabel(catalog, id)} back to earnrate's default, ${String(catalog.currencies.find((c) => c.id === id)?.value_cents ?? 1)}¢`
           : `${currencyLabel(catalog, id)} at ${String(cents)}¢`,
       )
-      return ctx.changed(result, `Point values: ${set.join(', ')}.`, {
-        notes: false,
-      })
+      const saved = result.ok
+        ? ` ${pointValuesLine(walletSummary(catalog, result.wallet, deps.today()).pointValues)}`
+        : ''
+      return ctx.changed(
+        result,
+        `Point values changed: ${set.join(', ')}.${saved}`,
+        {
+          notes: false,
+        },
+      )
     },
   }
 

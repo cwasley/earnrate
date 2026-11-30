@@ -4,6 +4,7 @@ import {
   cardDetails,
   DETAILED_UP_TO,
   DETAILS_LEFT_OUT,
+  type CardDetails,
 } from '../../engine/card-details.ts'
 import { catalogCheatSheet, cheatSheet } from '../../engine/cheat-sheet.ts'
 import { exploreCards, topOf } from '../../engine/explore.ts'
@@ -65,8 +66,8 @@ import {
 import type { ServerDeps } from '../server.ts'
 
 const SOURCES: Record<MerchantResolution['source'], string> = {
-  override: "from earnrate's merchant list",
-  seed: "from earnrate's merchant list",
+  override: "from earnrate's store list",
+  seed: "from earnrate's store list",
   llm: 'classified by Claude',
   caller: 'from the category given with the request',
   category: 'a kind of purchase, not a store',
@@ -77,6 +78,13 @@ const EVERY_CARD_NOTE =
   "Picked from every card earnrate knows, as asked, not just the user's saved cards. The user's saved memberships and point values still apply."
 
 const TOP = 10
+
+// The point value is said in the text; the output keeps its own shape.
+const withoutPointValue = (d: CardDetails | undefined) => {
+  if (d === undefined) return undefined
+  const { pointValue: _, ...rest } = d
+  return rest
+}
 
 // The tools that answer without a saved wallet: from every card, the cards
 // named in the conversation, or a saved wallet if there is one.
@@ -217,7 +225,7 @@ export function registerAnswerTools(
         content: [
           {
             type: 'text',
-            text: `${retry}${noteOnly(rec) ? '' : ctx.fromCards(cards)}${formatRecommendation(output, purchase, catalog, { all: true })}`,
+            text: `${retry}${noteOnly(rec) ? '' : await ctx.fromCards(cards, { memberships, valuation })}${formatRecommendation(output, purchase, catalog, { all: true })}`,
           },
         ],
         structuredContent: output,
@@ -400,7 +408,7 @@ export function registerAnswerTools(
           {
             type: 'text',
             text:
-              (wallet === null ? '' : ctx.fromCards(args.cards)) +
+              (wallet === null ? '' : await ctx.fromCards(args.cards, args)) +
               formatOffers(
                 trimmed,
                 (id) => currencyName(catalog, id),
@@ -539,7 +547,7 @@ export function registerAnswerTools(
           ? withValuationProfile(wallet, args.valuation)
           : wallet
         const result = simulateAdditions(catalog, valued, lines, options)
-        const text = `${ctx.fromCards(args.cards)}${formatAdditions(result, catalog, false)}`
+        const text = `${await ctx.fromCards(args.cards, args)}${formatAdditions(result, catalog, false)}`
         return {
           content: [{ type: 'text', text: [...notes, text].join('\n\n') }],
           structuredContent: {
@@ -652,7 +660,7 @@ export function registerAnswerTools(
         content: [
           {
             type: 'text',
-            text: `${wallet === null ? '' : ctx.fromCards(args.cards)}${formatCheatSheet(sheet)}`,
+            text: `${wallet === null ? '' : await ctx.fromCards(args.cards, args)}${formatCheatSheet(sheet)}`,
           },
         ],
         structuredContent: sheet,
@@ -691,6 +699,7 @@ export function registerAnswerTools(
         result.cards.map((c) => c.id),
         held,
         today,
+        { valued: true },
       )
       const header = result.exact
         ? ''
@@ -699,7 +708,7 @@ export function registerAnswerTools(
           : `No card matched "${query ?? ''}". earnrate covers ${String(catalog.cards.length)} US cards; list them all by leaving the query out.`
       const cards = result.cards.map((c, i) => ({
         ...c,
-        ...(details?.[i] ?? {
+        ...(withoutPointValue(details?.[i]) ?? {
           earning: null,
           feeWorth: null,
           changes: null,

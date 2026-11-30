@@ -22,7 +22,7 @@ import {
   capitalize,
   choiceName,
   CREDIT_GROUP,
-  askedScope,
+  categoryScope,
   categoryTitleMid,
   CREDITS_APART,
   ENROLL_FIRST,
@@ -61,7 +61,12 @@ export function formatExploration(
       : m.source === 'none'
         ? `"${m.input}" (not recognized)`
         : m.resolvedName
-  const scope = askedScope(catalog, m)
+  // The title and what it ranks lead, then a category's note, as a single
+  // answer's do.
+  const scope =
+    m.source === 'category' && !noteOnly(r)
+      ? categoryScope(catalog, m.category)
+      : null
   const lead = r.categoryNote === null ? [] : [r.categoryNote, '']
   if (noteOnly(r) && r.membersOnly.length === 0)
     return `${[...lead, ...r.assumptions].join('\n').trimEnd()}\n`
@@ -70,6 +75,9 @@ export function formatExploration(
   const shown = all ? r.ranked : r.ranked.slice(0, TOP_BEST)
   const width = Math.max(...shown.map((e) => e.cardName.length))
   const lines = [
+    `Best cards for ${title}`,
+    ...(scope === null ? [] : [scope]),
+    '',
     ...lead,
     ...(r.credits.length === 0
       ? []
@@ -84,10 +92,7 @@ export function formatExploration(
           ]),
           '',
         ]),
-    ...(scope === null
-      ? [`Best cards for ${title}${r.credits.length === 0 ? '' : ' by rate'}:`]
-      : [`Best cards for ${title}`, scope]),
-    '',
+    ...(r.credits.length === 0 ? [] : ['By rate:', '']),
   ]
   shown.forEach((e: ExploreEntry, i) => {
     const earned = e.earned === null ? '' : `  ${dollarsAndCents(e.earned)}`

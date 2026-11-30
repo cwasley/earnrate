@@ -11,7 +11,11 @@ import {
   type Exploration,
   type ExploreOptions,
 } from './explore.ts'
-import { ifMemberLines } from './memberships.ts'
+import {
+  effectiveMemberships,
+  ifMemberLines,
+  membershipsAssumed,
+} from './memberships.ts'
 import { namedStore } from './text.ts'
 import { bonusStatus } from './bonus.ts'
 import { EPSILON, isClose } from './compare.ts'
@@ -28,6 +32,7 @@ import {
   money,
   paymentNote,
   pct,
+  pointValuesText,
   shortDate,
   possessive,
 } from './text.ts'
@@ -132,7 +137,8 @@ export function cheatSheet(
       note: top?.warnings[0] ?? null,
     }
   })
-  rows.push(abroadRow(catalog, wallet, date))
+  const abroad = abroadRow(catalog, wallet, date)
+  rows.push(abroad.row)
   const bonuses = wallet.cards.flatMap((held) => {
     const status = bonusStatus(catalog, wallet, held, date)
     if (status?.state !== 'open') return []
@@ -199,8 +205,33 @@ export function cheatSheet(
     rows,
     notes,
     membersOnly: [],
-    assumptions: [CREDITS_LEFT_OUT],
+    assumptions: sheetAssumptions(
+      catalog,
+      [...ranked.flatMap((r) => r.cards.slice(0, 1)), ...abroad.top],
+      effectiveMemberships(
+        catalog,
+        wallet.memberships,
+        wallet.cards.map((c) => c.id),
+      ),
+      true,
+    ),
   }
+}
+
+// What the rows counted: the memberships, and the point values of the
+// cards they pick.
+function sheetAssumptions(
+  catalog: Catalog,
+  picked: { currency: string; centsPerUnit: number }[],
+  memberships: string[],
+  own: boolean,
+): string[] {
+  const values = pointValuesText(catalog, picked)
+  return [
+    CREDITS_LEFT_OUT,
+    membershipsAssumed(catalog, memberships, own),
+    ...(values === null ? [] : [values]),
+  ]
 }
 
 const ABROAD_LABEL = 'Abroad'
@@ -211,7 +242,7 @@ function abroadRow(
   catalog: Catalog,
   wallet: Wallet,
   date: string,
-): CheatSheetRow {
+): { row: CheatSheetRow; top: RankedCard[] } {
   const merchant = categoryResolution(catalog, 'other', null)
   const rec = recommend(
     catalog,
@@ -232,14 +263,17 @@ function abroadRow(
   const allCharge =
     rec.ranked.length > 0 && rec.ranked.every((r) => knownFee(r.cardId) > 0)
   return {
-    label: ABROAD_LABEL,
-    cardId: top?.cardId ?? null,
-    cardName: top ? (top.checkoutLabel ?? top.cardName) : null,
-    effectiveReturnPct: top?.effectiveReturnPct ?? null,
-    matchedRule: top?.matchedRule ?? null,
-    note: allCharge
-      ? `Every card here charges a foreign transaction fee abroad; this one costs the least. ${top?.warnings[0] ?? ''}`.trim()
-      : (top?.warnings[0] ?? null),
+    row: {
+      label: ABROAD_LABEL,
+      cardId: top?.cardId ?? null,
+      cardName: top ? (top.checkoutLabel ?? top.cardName) : null,
+      effectiveReturnPct: top?.effectiveReturnPct ?? null,
+      matchedRule: top?.matchedRule ?? null,
+      note: allCharge
+        ? `Every card here charges a foreign transaction fee abroad; this one costs the least. ${top?.warnings[0] ?? ''}`.trim()
+        : (top?.warnings[0] ?? null),
+    },
+    top: top === undefined ? [] : [top],
   }
 }
 
@@ -327,7 +361,12 @@ export function catalogCheatSheet(
       ),
     ].filter((n) => n !== null),
     membersOnly: membersOnlyRows(catalog, beaten),
-    assumptions: [CREDITS_LEFT_OUT],
+    assumptions: sheetAssumptions(
+      catalog,
+      beaten.flatMap(({ r }) => r.ranked.slice(0, 1)),
+      options.memberships,
+      false,
+    ),
   }
 }
 

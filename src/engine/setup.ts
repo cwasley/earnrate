@@ -1,7 +1,7 @@
 import type { Card, Credit, Milestone } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
-import { isActivated, pickedCategories } from './evaluate.ts'
+import { activationGroup, isActivated, pickedCategories } from './evaluate.ts'
 import {
   effectiveMemberships,
   membership,
@@ -12,9 +12,16 @@ import { milestoneStarts, milestoneWhat } from './milestones.ts'
 import { daysBetween } from './periods.ts'
 import { rotationGap, rotationGapText } from './rotation.ts'
 import { currencyValuation } from './valuation.ts'
-import { creditName, creditWhere, introWhat } from './rule-text.ts'
+import {
+  creditName,
+  creditWhere,
+  introWhat,
+  pickName,
+  ruleParts,
+} from './rule-text.ts'
 import { nightStates } from './credits.ts'
 import {
+  choiceName,
   choicePhrase,
   creditBack,
   creditTerms,
@@ -23,13 +30,14 @@ import {
   ENROLL_FIRST,
   LISTED_CREDIT,
   freeNightText,
-  idList,
   NIGHT_NO_CAP,
   NIGHT_UNVALUED_SHORT,
   nightWorthText,
   listed,
   possessive,
+  quarterName,
   roundCents,
+  shortDate,
 } from './text.ts'
 import { yearlyPointsLine } from './yearly-points.ts'
 
@@ -173,6 +181,92 @@ export function needsAnniversary(card: Card): boolean {
     ) ||
     card.milestones.some((m) => m.period === 'cardmember_year')
   )
+}
+
+// A bonus activated with the issuer, by its group (one activation covers a
+// quarter's categories): "Q4 2026 (grocery stores, restaurants and American
+// Red Cross)", or its categories alone when it isn't dated.
+export function activationName(
+  catalog: Catalog,
+  card: Card,
+  ruleId: string,
+): string {
+  const group = activationGroup(card, ruleId)
+  const rules = card.rules.filter((r) => group.includes(r.id))
+  const first = rules[0]
+  const what = listed([
+    ...new Set(rules.flatMap((r) => ruleParts(catalog, r, card))),
+  ])
+  const from = first?.valid_from
+  const to = first?.valid_to
+  const when =
+    from === undefined || to === undefined
+      ? null
+      : (quarterName(from, to) ?? `${shortDate(from)} to ${shortDate(to)}`)
+  return when === null ? what : `${when} (${what})`
+}
+
+// Rules to activate in words, one per activation group, with the rule ids
+// update_card takes and when activation opens, where it's later:
+// "Q4 2026 (grocery stores and restaurants) (q4-2026-grocery, q4-2026-dining)".
+export function activationList(
+  catalog: Catalog,
+  card: Card,
+  ids: string[],
+  opens: Record<string, string> = {},
+): string {
+  const groups = new Map<string, string[]>()
+  for (const id of ids) {
+    const name = activationName(catalog, card, id)
+    groups.set(name, [...(groups.get(name) ?? []), id])
+  }
+  return [...groups]
+    .map(([name, group]) => {
+      const from = group.map((id) => opens[id]).find((d) => d !== undefined)
+      return `${name} (${group.join(', ')})${from === undefined ? '' : `, opens ${shortDate(from)}`}`
+    })
+    .join('; ')
+}
+
+// What a card's anniversary starts each year for, in words: "cap", "spend
+// bonuses", "statement credit", "free night".
+export function anniversaryUses(card: Card): {
+  words: string[]
+  many: boolean
+} {
+  const counts: [number, string, string][] = [
+    [
+      card.caps.filter((c) => c.period === 'cardmember_year').length +
+        card.rules.filter(
+          (r) =>
+            typeof r.cap === 'object' && r.cap.period === 'cardmember_year',
+        ).length,
+      'cap',
+      'caps',
+    ],
+    [
+      card.milestones.filter((m) => m.period === 'cardmember_year').length,
+      'spend bonus',
+      'spend bonuses',
+    ],
+    [
+      card.credits.filter((c) => c.period === 'cardmember_year').length,
+      'statement credit',
+      'statement credits',
+    ],
+    [card.free_nights.length, 'free night', 'free nights'],
+  ]
+  const used = counts.filter(([n]) => n > 0)
+  return {
+    words: used.map(([n, one, more]) => (n === 1 ? one : more)),
+    many: used.length > 1 || used.some(([n]) => n > 1),
+  }
+}
+
+// "its spend bonuses reset on the card's anniversary"
+export function anniversaryText(card: Card, owner: string): string {
+  const { words, many } = anniversaryUses(card)
+  return `${owner} ${listed(words)} ${many ? 'reset' : 'resets'} on the card's anniversary`
 }
 
 export function activationRules(card: Card, today: string): string[] {
@@ -421,15 +515,24 @@ export function setupNotes(
       held.chosen?.picks[choice.id] !== undefined &&
       (staleChoice === null || choice.period === 'until_changed')
     if (current) continue
-    const options = idList(Object.keys(choice.options))
+    // In words, with the ids update_card takes.
+    const named = (ids: string[]) =>
+      ids
+        .map((o) => {
+          const n = pickName(catalog, card, choice.id, o)
+          return n === o ? o : `${n} (${o})`
+        })
+        .join(', ')
+    const options = named(Object.keys(choice.options))
+    const which = `${choiceName(choice.id)} pick (${choice.id})`
     notes.push({
       kind: 'pick',
       text:
         choice.default && picked.has(choice.id)
-          ? `${possessive(name)} ${choice.id} pick is assumed to be ${idList(choice.default)}, the default. Set it if ${choice.automatic ? 'you expect a different one to have the most spending' : 'a different one was picked'} (${String(choice.pick)} of: ${options}).`
+          ? `${possessive(name)} ${which} is assumed to be ${named(choice.default)}, the default. Set it if ${choice.automatic ? 'you expect a different one to have the most spending' : 'a different one was picked'} (${String(choice.pick)} of: ${options}).`
           : choice.automatic
-            ? `${name} applies its bonus to ${choicePhrase(choice)}; set its ${choice.id} pick to the one you expect (${String(choice.pick)} of: ${options}). Until then those categories earn the base rate.`
-            : `${name} needs its ${choice.id} pick for this period (${String(choice.pick)} of: ${options}). Until then those categories earn the base rate.`,
+            ? `${name} applies its bonus to ${choicePhrase(choice)}; set its ${which} to the one you expect (${String(choice.pick)} of: ${options}). Until then those categories earn the base rate.`
+            : `${name} needs its ${which} for this period (${String(choice.pick)} of: ${options}). Until then those categories earn the base rate.`,
     })
   }
 
@@ -462,14 +565,14 @@ export function setupNotes(
   if (toActivate.length > 0) {
     notes.push({
       kind: 'activation',
-      text: `${name} has rates that apply only once activated with the issuer: ${idList(toActivate)}. Mark the ones already activated.`,
+      text: `${name} has rates that apply only once activated with the issuer: ${activationList(catalog, card, toActivate)}. Mark the ones already activated.`,
     })
   }
 
   if (needsAnniversary(card) && held.anniversary === undefined) {
     notes.push({
       kind: 'anniversary',
-      text: `${name} has a ${card.milestones.some((m) => m.period === 'cardmember_year') ? 'spend bonus' : 'cap'} that resets on the card's anniversary. Add the anniversary (MM-DD) so it can be tracked.`,
+      text: `${anniversaryText(card, possessive(name))}. Add the anniversary (MM-DD) so it can be tracked.`,
     })
   }
 

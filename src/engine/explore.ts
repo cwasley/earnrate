@@ -15,7 +15,7 @@ import {
   membershipName,
   membershipNeeded,
   missingMembership,
-  NO_MEMBERSHIPS,
+  membershipsAssumed,
   paidMemberships,
   placedAmong,
 } from './memberships.ts'
@@ -43,7 +43,6 @@ import {
   creditThen,
   creditTerms,
   earnText,
-  listed,
   onlineAssumption,
   paidText,
   PAYMENT_PHRASES,
@@ -683,11 +682,7 @@ function exploreAssumptions(
   assumptions.push(
     'Assumes each card is ready for this: its bonus category picked, any activation done and its spending cap not used up. A card you hold may differ.',
   )
-  assumptions.push(
-    options.memberships.length === 0
-      ? NO_MEMBERSHIPS
-      : `Assumes these memberships: ${listed(options.memberships.map((m) => membershipName(catalog, m)))}.`,
-  )
+  assumptions.push(membershipsAssumed(catalog, options.memberships))
   const values = pointValuesText(catalog, ranked.slice(0, 10))
   if (values !== null) assumptions.push(values)
   if (isForeign(purchase)) assumptions.push(FOREIGN_ASSUMPTION)

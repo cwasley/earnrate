@@ -151,13 +151,13 @@ function formatAnalysis(
       out.push(`  …and ${String(a.missed.length - 10)} more merchants`)
     if (shown.some((m) => m.categoryFromStatement))
       out.push(
-        "  * earnrate doesn't know this merchant, so it used the statement's category. Another issuer may code it differently.",
+        "  * earnrate doesn't know this store, so it used the statement's category. Another issuer may code it differently.",
       )
   }
   if (a.coding.length > 0) {
     out.push(
       '',
-      'Where the issuer coded a merchant differently than earnrate assumes:',
+      'Where the issuer coded a store differently than earnrate assumes:',
     )
     for (const c of a.coding) {
       out.push(

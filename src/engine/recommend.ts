@@ -4,7 +4,7 @@ import {
   resolveMerchant,
   resolveMerchantById,
 } from '../merchants/resolve.ts'
-import type { Card } from '../schema/card.ts'
+import type { Card, Rule } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
 import { bonusStatus, type BonusStatus } from './bonus.ts'
@@ -26,15 +26,17 @@ import {
 } from './milestones.ts'
 import { daysBetween } from './periods.ts'
 import { creditAt, creditDollars, type CreditState } from './credits.ts'
-import { pickName, ruleWhat } from './rule-text.ts'
+import { pickName, rulePreposition, ruleWhat } from './rule-text.ts'
 import { heldRotationGap } from './rotation.ts'
-import { namedBy, namesAsItsCategory } from './named.ts'
+import { leftOutBy, namedBy, namesAsItsCategory } from './named.ts'
 import { EPSILON, isClose } from './compare.ts'
 import {
   amountUnknownText,
+  bareRate,
   CAP_ADJECTIVES,
   capSentence,
   categoryNote,
+  categoryPhrase,
   categoryUnranked,
   codesAs,
   creditAnswerText,
@@ -341,12 +343,37 @@ const passedOnSpendBonus = (entries: Entry[]) => {
     : null
 }
 
+// "Chase's 3x at restaurants doesn't count caterers." The pick a store is
+// left out of, when the issuer says which, stands for the rule's picks.
+function leftOutText(
+  catalog: Catalog,
+  card: Card,
+  rule: Rule,
+  merchant: MerchantResolution,
+): string {
+  const issuer =
+    catalog.issuers.find((i) => i.id === card.issuer)?.name ?? card.issuer
+  const store =
+    merchant.merchantId !== null &&
+    rule.named?.not_earning?.includes(merchant.merchantId) === true
+  const pick = store
+    ? rule.named?.picks?.[merchant.merchantId ?? '']
+    : undefined
+  const what =
+    pick !== undefined && rule.match.choice !== undefined
+      ? `on ${pickName(catalog, card, rule.match.choice, pick)}`
+      : `${rulePreposition(catalog, [rule])} ${ruleWhat(catalog, rule, card)}`
+  return `${possessive(issuer)} ${bareRate(rule.rate, card.currency)} ${what} doesn't count ${store ? merchant.resolvedName : categoryPhrase(catalog, merchant.category)}.`
+}
+
 function reasoningFor(
   catalog: Catalog,
   wallet: Wallet,
   entry: Entry,
-  amount: number | null,
+  purchase: Purchase,
+  merchant: MerchantResolution,
 ): string[] {
+  const { amount } = purchase
   const { card, valuation, evaluation } = entry
   const { best } = evaluation
   const lines: string[] = []
@@ -396,7 +423,18 @@ function reasoningFor(
       )
     }
   } else {
-    lines.push(`${standard}, its base rate. No bonus category applies here.`)
+    const out = leftOutBy(
+      catalog,
+      card,
+      merchant,
+      purchase.date,
+      purchase.channel ?? merchant.channel,
+    )
+    lines.push(
+      out === null
+        ? `${standard}, its base rate. No bonus category applies here.`
+        : `${standard}, its base rate. ${leftOutText(catalog, card, out, merchant)}`,
+    )
   }
   if (intro)
     lines.push(
@@ -546,6 +584,7 @@ function toRanked(
   entry: Entry,
   purchase: Purchase,
   today: string,
+  merchant: MerchantResolution,
 ): RankedCard {
   const { card, held, valuation, evaluation } = entry
   return {
@@ -586,7 +625,7 @@ function toRanked(
       dollars: entry.creditDollars,
     },
     capped: evaluation.best.cap !== null,
-    reasoning: reasoningFor(catalog, wallet, entry, purchase.amount),
+    reasoning: reasoningFor(catalog, wallet, entry, purchase, merchant),
     warnings: warningsFor(catalog, entry, purchase, today),
   }
 }
@@ -869,7 +908,14 @@ export function recommend(
     options,
   )
   const ranked = entries.map((e) =>
-    toRanked(catalog, wallet, e, purchase, options.today ?? purchase.date),
+    toRanked(
+      catalog,
+      wallet,
+      e,
+      purchase,
+      options.today ?? purchase.date,
+      merchant,
+    ),
   )
   const winner = entries[0]
   const warnings: string[] = []
@@ -902,7 +948,7 @@ export function recommend(
       ? `, saved ${merchant.inference.classifiedOn}`
       : ''
     warnings.push(
-      `"${merchant.input}" isn't in earnrate's merchant list, so its category is Claude's guess (${merchant.inference.model}${saved}). Check how it codes on your statement.`,
+      `"${merchant.input}" isn't in earnrate's store list, so its category is Claude's guess (${merchant.inference.model}${saved}). Check how it codes on your statement.`,
     )
   }
 
@@ -1122,7 +1168,9 @@ export function recommend(
   }
 
   const note = categoryNote(catalog, merchant.category)
-  let confidence: Confidence = note === null ? merchant.confidence : 'low'
+  // The note leads the answer; the pick is as sure as the category's read,
+  // as resolve_merchant says it.
+  let confidence: Confidence = merchant.confidence
   // A store that may code another way is settled for a card whose issuer
   // names it as its usual category.
   if (

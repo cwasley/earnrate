@@ -1,7 +1,7 @@
 import type { Card } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Membership } from '../schema/membership.ts'
-import { money, pct, withArticle, words } from './text.ts'
+import { listed, money, pct, withArticle, words } from './text.ts'
 
 export type MembershipCost = {
   id: string
@@ -149,6 +149,18 @@ export function placedAmong<T, U>(
 
 export const NO_MEMBERSHIPS =
   'Assumes no memberships (like Amazon Prime). Cards and rates that need one are listed separately.'
+
+// The memberships an answer counted, as its assumptions say them. From the
+// person's own cards, none needs no note on where the others went.
+export function membershipsAssumed(
+  catalog: Catalog,
+  ids: string[],
+  own = false,
+): string {
+  if (ids.length === 0)
+    return own ? 'Assumes no memberships (like Amazon Prime).' : NO_MEMBERSHIPS
+  return `Assumes these memberships: ${listed(ids.map((m) => membershipName(catalog, m)))}.`
+}
 
 // "If you have a Verizon wireless or Fios account: Verizon Visa Card, 4%."
 // One line per membership, in the order first named.

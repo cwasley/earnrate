@@ -165,7 +165,7 @@ export function parseCliArgs(argv: string[]): ParsedArgs {
   if (typeof split === 'string') return { kind: 'error', message: split }
   const { text: merchant, amount } = split
   if (merchant === '') {
-    return { kind: 'error', message: 'Name a merchant, like "whole foods".' }
+    return { kind: 'error', message: 'Name a store, like "whole foods".' }
   }
 
   if (values.online && values['in-store'])

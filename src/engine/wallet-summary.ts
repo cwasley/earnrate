@@ -27,8 +27,9 @@ import {
 import { choicePeriod, daysBetween, inEffect, periodEnd } from './periods.ts'
 import { STALE_AFTER_DAYS } from './recommend.ts'
 import { rotationGap } from './rotation.ts'
-import { activationRules } from './setup.ts'
+import { activationName, activationRules } from './setup.ts'
 import {
+  backText,
   CAP_PERIODS,
   capitalize,
   creditBack,
@@ -136,6 +137,9 @@ export type CardSummary = {
   rates: string[] // the card's best rates right now, in words
   activated: string[]
   toActivate: string[] // bonuses current or starting soon, not yet activated, in words
+  // The same that are activated: "Q4 2026 (grocery stores, restaurants and
+  // American Red Cross)".
+  activatedNow: string[]
   anniversary: string | null
   opened: string | null // YYYY-MM-DD
   // For a card with intro rates: in effect today (through `until`), over, or
@@ -202,6 +206,7 @@ function capLimit(card: Card, shown: Rule[], rule: Rule): string {
 // Best first. Leaves out rates behind a membership the wallet lacks and a
 // lower tier an uncapped, always-on higher rate fully covers (Prime Visa's 3%
 // without Prime, once Prime is held). Rules at the same rate share a line.
+// With `cents`, a point rate also says what it's worth: "(3% back)".
 export function headlineRates(
   catalog: Catalog,
   wallet: Wallet,
@@ -209,7 +214,14 @@ export function headlineRates(
   held: WalletCard,
   currency: string,
   today: string,
+  cents: number | null = null,
 ): string[] {
+  const back = (rate: number) =>
+    cents === null || currency === 'cash' ? [] : [backText(rate, cents)]
+  const withBack = (line: string, rate: number, after: string[]) => {
+    const notes = [...back(rate), ...after.filter((a) => a !== '')]
+    return notes.length === 0 ? line : `${line} (${notes.join(', ')})`
+  }
   const has = effectiveMemberships(
     catalog,
     wallet.memberships,
@@ -251,19 +263,23 @@ export function headlineRates(
     const pending = r.requires?.activation && !isActivated(card, held, r.id)
     const payment = r.requires?.payment
     const key = [
-      earnText(catalog, r.rate, currency),
+      String(r.rate),
       capLimit(card, shown, r),
-      pending ? ', once activated' : '',
+      pending ? 'once activated' : '',
       payment === undefined ? '' : ` ${PAYMENT_PHRASES[payment]}`,
     ].join('|')
     lines.set(key, [...(lines.get(key) ?? []), r])
   }
+  const rated = [...lines].map(([key, rules]) => {
+    const [rate = '', limit = '', activate = '', paid = ''] = key.split('|')
+    return withBack(
+      `${earnText(catalog, Number(rate), currency)} ${wherePhrase(catalog, card, rules)}${paid}`,
+      Number(rate),
+      [limit, activate],
+    )
+  })
   return [
-    ...[...lines].map(([key, rules]) => {
-      const [head = '', limit = '', activate = '', paid = ''] = key.split('|')
-      const after = `${limit}${activate}`
-      return `${head} ${wherePhrase(catalog, card, rules)}${paid}${after === '' ? '' : ` (${after.replace(/^, /, '')})`}`
-    }),
+    ...rated,
     ...(shown.some(
       (r) =>
         r.match.any &&
@@ -273,8 +289,14 @@ export function headlineRates(
         r.rate > card.base_rate,
     )
       ? []
-      : [`${earnText(catalog, card.base_rate, currency)} on everything else`]),
-    ...unlockedBy(catalog, card, has, currency, today),
+      : [
+          withBack(
+            `${earnText(catalog, card.base_rate, currency)} on everything${rated.length > 0 ? ' else' : ''}`,
+            card.base_rate,
+            [],
+          ),
+        ]),
+    ...unlockedBy(catalog, card, has, currency, today, back),
   ]
 }
 
@@ -287,6 +309,7 @@ function unlockedBy(
   has: string[],
   currency: string,
   today: string,
+  back: (rate: number) => string[],
 ): string[] {
   const byMembership = new Map<string, Rule[]>()
   for (const r of card.rules) {
@@ -313,7 +336,10 @@ function unlockedBy(
     for (const r of [...rules].sort((a, b) => b.rate - a.rate))
       byRate.set(r.rate, [...(byRate.get(r.rate) ?? []), r])
     return [...byRate].map(([rate, same]) => {
-      const limit = [...new Set(same.map((r) => capLimit(card, rules, r)))]
+      const limit = [
+        ...back(rate),
+        ...new Set(same.map((r) => capLimit(card, rules, r))),
+      ]
         .filter((l) => l !== '')
         .join('; ')
       return `${earnText(catalog, rate, currency)} ${wherePhrase(catalog, card, same)} with ${membershipName(catalog, id)}${limit === '' ? '' : ` (${limit})`}`
@@ -405,6 +431,24 @@ export function activationsDue(
   return out
 }
 
+// Activation groups current or starting soon that the card has activated,
+// named by their quarter when they cover one.
+function activatedNow(
+  catalog: Catalog,
+  card: Card,
+  held: WalletCard,
+  today: string,
+): string[] {
+  const seen = new Set<string>()
+  const out: string[] = []
+  for (const id of activationRules(card, today)) {
+    if (seen.has(id) || !isActivated(card, held, id)) continue
+    for (const g of activationGroup(card, id)) seen.add(g)
+    out.push(activationName(catalog, card, id))
+  }
+  return out
+}
+
 function toActivate(
   catalog: Catalog,
   card: Card,
@@ -443,6 +487,23 @@ function picksUntil(card: Card, key: string): string | null {
   return period === null ? null : periodEnd(period, key, null)
 }
 
+// What a cap covers, in words: "supermarkets", "the rotating bonus
+// categories". `key` is a shared cap's id or a rule with its own cap.
+export function capLabel(catalog: Catalog, card: Card, key: string): string {
+  const shared = card.caps.find((c) => c.id === key)
+  if (shared?.rotating) return 'the rotating bonus categories'
+  const covered = card.rules.filter((r) =>
+    shared ? r.cap === key : r.id === key,
+  )
+  return (
+    listed(
+      directOrThrough([
+        ...new Set(covered.flatMap((r) => ruleParts(catalog, r, card))),
+      ]),
+    ) || words(key)
+  )
+}
+
 function capSummaries(
   catalog: Catalog,
   card: Card,
@@ -462,18 +523,9 @@ function capSummaries(
   }
   return [...caps].map(([key, { cap, rules }]) => {
     const { period: currentPeriod, spent } = capUsed(cap, key, held, today)
-    const covered = card.rules.filter((r) => rules.includes(r.id))
-    const shared = card.caps.find((c) => c.id === key)
-    const label = shared?.rotating
-      ? 'the rotating bonus categories'
-      : listed(
-          directOrThrough([
-            ...new Set(covered.flatMap((r) => ruleParts(catalog, r, card))),
-          ]),
-        ) || words(key)
     return {
       key,
-      label,
+      label: capLabel(catalog, card, key),
       rules,
       amount: cap.amount,
       period: cap.period,
@@ -563,6 +615,7 @@ export function walletSummary(
       ),
       activated: held.activated,
       toActivate: toActivate(catalog, card, held, today),
+      activatedNow: activatedNow(catalog, card, held, today),
       anniversary: held.anniversary ?? null,
       opened: openedOn(held),
       intro: introSummary(card, held, today),

@@ -1,4 +1,4 @@
-import { repeatRuleText } from './repeat-bonus.ts'
+import { repeatRuleSentence } from './repeat-bonus.ts'
 import type { Card } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import { WalletCardSchema, type Wallet } from '../schema/wallet.ts'
@@ -18,7 +18,8 @@ import {
 import { offerHigh, type OfferHigh } from './offer-history.ts'
 import { offerTerms } from './offers.ts'
 import { addDays, inEffect } from './periods.ts'
-import { currencyName, shortDate } from './text.ts'
+import { currencyLabel, currencyName, num, shortDate } from './text.ts'
+import { currencyValuation } from './valuation.ts'
 import { headlineRates } from './wallet-summary.ts'
 
 // A search weighs each card's fee only when it finds this many cards or
@@ -26,6 +27,12 @@ import { headlineRates } from './wallet-summary.ts'
 export const DETAILED_UP_TO = 3
 
 export const DETAILS_LEFT_OUT = `Earning rates and whether an annual fee is worth it come with a search that finds ${String(DETAILED_UP_TO)} cards or fewer: search for the card by name.`
+
+// What a detailed search says when there's nothing to show.
+export const NO_PUBLISHED_OFFER =
+  "there's no published welcome offer on the issuer's pages right now"
+export const NO_OFFER_HISTORY = "earnrate hasn't recorded a public offer for it"
+export const NO_RECENT_CHANGES = `none in the last ${String(HOLDER_NEWS_DAYS)} days`
 
 export type CardDetails = {
   earning: string[] // its rates now, best first, as the wallet list says them
@@ -37,12 +44,15 @@ export type CardDetails = {
   welcomeOffer: string | null
   // The highest public offer earnrate has recorded for the card.
   offerHigh: OfferHigh | null
+  // "Amex Membership Rewards (MR) at 1¢ (earnrate's default)" for a points
+  // card when asked for `valued`, which also gives each rate its % back.
+  pointValue: string | null
 }
 
 function welcomeOfferText(catalog: Catalog, card: Card, today: string) {
   const o = card.welcome_offer
   if (!o || !inEffect(o, today)) return null
-  return `${offerTerms(o, currencyName(catalog, card.currency))}${o.valid_to === undefined ? '' : `; the offer ends ${shortDate(o.valid_to)}`}.${o.note === undefined ? '' : ` ${o.note}`} Again? ${repeatRuleText(catalog, card)}`
+  return `${offerTerms(o, currencyName(catalog, card.currency))}${o.valid_to === undefined ? '' : `; the offer ends ${shortDate(o.valid_to)}`}.${o.note === undefined ? '' : ` ${o.note}`} ${repeatRuleSentence(catalog, card)}`
 }
 
 function recentChanges(catalog: Catalog, id: string, today: string) {
@@ -74,7 +84,7 @@ export function cardDetails(
   ids: string[],
   saved: Wallet | null,
   today: string,
-  options: { feeWorth?: boolean } = {},
+  options: { feeWorth?: boolean; valued?: boolean } = {},
 ): CardDetails[] | null {
   if (ids.length > DETAILED_UP_TO) return null
   const valuations = saved?.valuations ?? {}
@@ -107,8 +117,20 @@ export function cardDetails(
             )).feeWorth(card),
             cents,
           }
+    const value =
+      options.valued === true && card.currency !== 'cash'
+        ? currencyValuation(catalog, wallet, card.currency)
+        : null
     return {
-      earning: headlineRates(catalog, wallet, card, held, card.currency, today),
+      earning: headlineRates(
+        catalog,
+        wallet,
+        card,
+        held,
+        card.currency,
+        today,
+        value?.centsPerUnit ?? null,
+      ),
       feeWorth:
         worth === null
           ? null
@@ -116,6 +138,10 @@ export function cardDetails(
       changes: recentChanges(catalog, id, today),
       welcomeOffer: welcomeOfferText(catalog, card, today),
       offerHigh: offerHigh(catalog, card, today),
+      pointValue:
+        value === null
+          ? null
+          : `${currencyLabel(catalog, card.currency)} at ${num(value.centsPerUnit)}¢ (${valuations[card.currency] === undefined ? "earnrate's default" : 'your saved value'})`,
     }
   })
 }

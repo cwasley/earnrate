@@ -3,6 +3,16 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.11.29'
+  date: 2026-11-29
+  changes:
+    - cause: wording
+      card: citi-my-best-buy-visa
+      field: rules.restaurants-and-grocery.note
+      was: Restaurants, bars and grocery stores.
+      now: Bars count as restaurants here.
+      summary: The note on its restaurant and grocery rate no longer repeats the rule's own words; it says bars count as restaurants.
+
 - version: '2026.11.28.6'
   date: 2026-11-28
   changes:
