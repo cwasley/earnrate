@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, test } from 'vitest'
-import { loadCatalog } from '../src/data/load.ts'
+import { loadApplePoi, loadCatalog } from '../src/data/load.ts'
 import { recommend } from '../src/engine/recommend.ts'
 import type { Catalog } from '../src/schema/catalog.ts'
 import { WalletSchema } from '../src/schema/wallet.ts'
@@ -38,6 +38,7 @@ import {
   removeCard,
   setup,
   suggest,
+  useApplePoi,
   useCatalog,
   walletCards,
   walletHome,
@@ -64,6 +65,7 @@ let catalog: Catalog
 beforeAll(async () => {
   catalog = await loadCatalog()
   useCatalog(catalog)
+  useApplePoi(await loadApplePoi(undefined, catalog))
 })
 
 describe('the iPhone app bridge', () => {
@@ -1539,11 +1541,65 @@ describe('Card for here', () => {
     expect(opened.subtitle).toBeNull()
   })
 
-  test('the store tab asks Apple Maps for the kinds a category names, and stores', () => {
-    const asked = home().here.categories
-    expect(asked).toContain('MKPOICategoryFoodMarket')
-    expect(asked).toContain('MKPOICategoryStore')
-    expect(asked).not.toContain('MKPOICategoryPark')
+  test('Apple Maps is asked for dining kinds apart from the rest, and stores', () => {
+    const [rest = [], dining = []] = home().here.searches
+    expect(rest).toContain('MKPOICategoryFoodMarket')
+    expect(rest).toContain('MKPOICategoryGasStation')
+    expect(rest).toContain('MKPOICategoryStore')
+    expect(rest).not.toContain('MKPOICategoryRestaurant')
+    expect(dining).toEqual(
+      expect.arrayContaining(['MKPOICategoryRestaurant', 'MKPOICategoryCafe']),
+    )
+    expect([...rest, ...dining]).not.toContain('MKPOICategoryPark')
+  })
+
+  test("a store's places make one row, at the nearest, by the store's name", () => {
+    const rows = nearby({
+      places: [
+        {
+          name: 'Costco Wholesale',
+          category: 'MKPOICategoryStore',
+          meters: 45,
+        },
+        {
+          name: 'Costco Food Court',
+          category: 'MKPOICategoryRestaurant',
+          meters: 40,
+        },
+        { name: 'Costco Garage', category: 'MKPOICategoryParking', meters: 60 },
+        {
+          name: 'Costco Gasoline',
+          category: 'MKPOICategoryGasStation',
+          meters: 200,
+        },
+      ],
+      today,
+    }).rows
+    expect(rows.map((r) => [r.title, r.distance])).toEqual([
+      ['Costco', '130 ft'],
+      ['Costco Gas', '0.1 mi'],
+    ])
+    expect(rows[1]?.subtitle).toContain('gas')
+  })
+
+  test('a few restaurants at most, so stores and gas nearby still show', () => {
+    const restaurants = Array.from({ length: 30 }, (_, i) => ({
+      name: `Diner ${String.fromCharCode(65 + (i % 26))}${String(i)}x`,
+      category: 'MKPOICategoryRestaurant',
+      meters: 10 + i,
+    }))
+    const rows = nearby({
+      places: [
+        ...restaurants,
+        { name: 'Shell', category: 'MKPOICategoryGasStation', meters: 250 },
+        { name: 'Walgreens', category: 'MKPOICategoryPharmacy', meters: 260 },
+      ],
+      today,
+    }).rows
+    expect(
+      rows.filter((r) => r.subtitle === 'Counts as a restaurant'),
+    ).toHaveLength(6)
+    expect(rows.map((r) => r.title).slice(-2)).toEqual(['Shell', 'Walgreens'])
   })
 })
 

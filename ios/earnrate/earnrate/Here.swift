@@ -25,19 +25,26 @@ enum HereFinder {
         return status == .denied || status == .restricted
     }
 
-    static func find(categories: [String]) async -> Found {
+    // Each search is one MapKit request for some kinds of place, so one
+    // kind's crowd (a block of restaurants) can't use up another's results.
+    static func find(searches: [[String]]) async -> Found {
         if denied { return .denied }
         switch await locate() {
         case .denied: return .denied
         case .failed: return .failed
         case .at(let location):
-            do {
-                return .places(try await places(around: location, categories: categories))
-            } catch let error as MKError where error.code == .placemarkNotFound {
-                return .places([])
-            } catch {
-                return .failed
+            var found: [[String: Any]] = []
+            var failures = 0
+            for kinds in searches {
+                do {
+                    found += try await places(around: location, categories: kinds)
+                } catch let error as MKError where error.code == .placemarkNotFound {
+                    continue
+                } catch {
+                    failures += 1
+                }
             }
+            return failures == searches.count && !searches.isEmpty ? .failed : .places(found)
         }
     }
 
@@ -158,7 +165,7 @@ struct HereScreen: View {
     private func find() async {
         guard let here = model.home?.here else { return }
         if case .rows = state {} else { state = .finding }
-        switch await HereFinder.find(categories: here.categories) {
+        switch await HereFinder.find(searches: here.searches) {
         case .denied: state = .denied
         case .failed: state = .failed
         case .places(let places):

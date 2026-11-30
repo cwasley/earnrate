@@ -47,7 +47,7 @@ struct Home: Decodable {
     let here: Here
 }
 
-// Card for here's wording, and the Apple Maps kinds of place to ask for.
+// Card for here's wording, and the Apple Maps searches to run (kinds of place each).
 struct Here: Decodable {
     struct Notice: Decodable {
         let title: String
@@ -62,7 +62,7 @@ struct Here: Decodable {
     let denied: Notice
     let failed: Notice
     let footer: String
-    let categories: [String]
+    let searches: [[String]]
 }
 
 // A place near the phone, as the engine matched it.

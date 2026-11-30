@@ -3664,8 +3664,20 @@ export function places(): { places: Place[] } {
 // ---------------------------------------------------------------------------
 // Card for here: the places Apple Maps finds near the phone, each matched to
 // a store earnrate knows by its name, else to a category by Apple's kind of
-// place (`apple_poi` in data/categories.yaml). The location goes only to
-// Apple Maps; the engine sees names, kinds and distances.
+// place (data/apple-poi.yaml). The location goes only to Apple Maps; the
+// engine sees names, kinds and distances.
+
+// Apple's kind of place → category id. Kept out of the catalog, so the card
+// data the app downloads never carries it: scripts/build-ios-engine.ts puts
+// the file in front of the bundle as this global, and tests pass it with
+// useApplePoi.
+declare const EARNRATE_APPLE_POI: Record<string, string> | undefined
+let applePoi: Record<string, string> =
+  typeof EARNRATE_APPLE_POI === 'undefined' ? {} : EARNRATE_APPLE_POI
+
+export function useApplePoi(map: Record<string, string>): void {
+  applePoi = map
+}
 
 export type Here = {
   button: string
@@ -3675,15 +3687,22 @@ export type Here = {
   denied: { title: string; text: string; button: string }
   failed: { title: string; text: string; button: string }
   footer: string
-  // Apple Maps' kinds of place to ask for: those a category names, and
-  // stores of any kind.
-  categories: string[]
+  // Apple Maps' kinds of place to ask for, one search each: the dining kinds
+  // apart, so a block of restaurants can't use up the other search's
+  // results; then every other kind a category names, and stores of any kind.
+  searches: string[][]
 }
 
 const APPLE_STORE = 'MKPOICategoryStore'
+const DINING = 'dining'
+
+const within = (id: string, parent: string) =>
+  id === parent || id.startsWith(`${parent}.`)
 
 function here(): Here {
-  const c = loaded()
+  const kinds = Object.entries(applePoi)
+  const dining = kinds.filter(([, id]) => within(id, DINING)).map(([k]) => k)
+  const rest = kinds.filter(([, id]) => !within(id, DINING)).map(([k]) => k)
   return {
     button: 'Card for here',
     title: 'Near you',
@@ -3704,10 +3723,7 @@ function here(): Here {
     },
     footer:
       'Your location goes only to Apple Maps, to find these places. earnrate never gets it.',
-    categories: [
-      ...c.categories.flatMap((cat) => cat.apple_poi ?? []),
-      APPLE_STORE,
-    ],
+    searches: [[...rest, APPLE_STORE], dining].filter((s) => s.length > 0),
   }
 }
 
@@ -3719,9 +3735,11 @@ export type NearbyPlace = {
 
 export type NearbyRow = {
   id: string
-  title: string // the place's name, as Apple Maps gives it
+  // The store's own name for a store earnrate knows ("Costco", however many
+  // of its places are near), else the place's name as Apple Maps gives it.
+  title: string
   subtitle: string // "Counts as a supermarket"
-  distance: string // "150 ft"
+  distance: string // "150 ft", to the nearest of its places
   // What the answer opens with: the query (read whole, never for an
   // amount) and, for a place known only by its kind, that kind picked.
   query: string
@@ -3731,15 +3749,17 @@ export type NearbyRow = {
 }
 
 const NEARBY_MAX = 20
+// Restaurants come many to a block; past this many, the rows left go to
+// stores, gas and the rest.
+const NEARBY_DINING_MAX = 6
 const PICK_KIND = 'Pick what kind of place'
 
-const within = (id: string, parent: string) =>
-  id === parent || id.startsWith(`${parent}.`)
-
-// The category Apple's kind of place is, by the card data.
+// The category Apple's kind of place is, if the card data still has it.
 function appleCategory(c: Catalog, kind: string | null): string | null {
-  if (kind === null) return null
-  return c.categories.find((cat) => cat.apple_poi?.includes(kind))?.id ?? null
+  const id = kind === null ? undefined : applePoi[kind]
+  return id !== undefined && c.categories.some((cat) => cat.id === id)
+    ? id
+    : null
 }
 
 // A place by its name first, with the query its answer opens with. A store
@@ -3773,10 +3793,11 @@ function placeByName(
     : asStore
 }
 
-// The rows Card for here lists, nearest first: places earnrate knows by
-// name, places of a kind a category names, and stores it doesn't know,
-// which ask what kind of place they are. Other places (a park, an ATM)
-// aren't listed.
+// The rows Card for here lists, nearest first: stores earnrate knows by
+// name (one row a store and answer, however many of its places are near),
+// places of a kind a category names, and stores it doesn't know, which ask
+// what kind of place they are. Other places (a park, an ATM) aren't listed,
+// and no more than a few restaurants and cafes are.
 export function nearby(request: {
   places: NearbyPlace[]
   wallet?: unknown
@@ -3794,6 +3815,7 @@ export function nearby(request: {
   const { shortName } = names()
   const seen = new Set<string>()
   const rows: NearbyRow[] = []
+  let dining = 0
   const sorted = [...request.places]
     .filter((p) => p.name.trim() !== '' && Number.isFinite(p.meters))
     .sort((a, b) => a.meters - b.meters)
@@ -3803,6 +3825,7 @@ export function nearby(request: {
     const mapped = appleCategory(c, place.category)
     const { resolved: byName, query } = placeByName(c, name, mapped)
     const known = byName.source !== 'none'
+    const store = byName.source === 'seed' || byName.source === 'override'
     const kind =
       !known && mapped !== null && kindKeys.has(mapped) ? mapped : null
     const unknownStore =
@@ -3810,17 +3833,23 @@ export function nearby(request: {
       kind === null &&
       (place.category === null || place.category === APPLE_STORE)
     if (!known && kind === null && !unknownStore) continue
-    const key = `${name.toLowerCase()}|${query.toLowerCase()}|${kind ?? ''}`
+    const key = store
+      ? `store|${query.toLowerCase()}`
+      : `${name.toLowerCase()}|${query.toLowerCase()}|${kind ?? ''}`
     if (seen.has(key)) continue
-    seen.add(key)
     const resolved = known ? byName : withCallerCategory(byName, mapped)
+    const isDining =
+      resolved.source !== 'none' && within(resolved.category, DINING)
+    if (isDining && dining === NEARBY_DINING_MAX) continue
+    seen.add(key)
+    if (isDining) dining += 1
     let card: NearbyRow['card'] = null
     if (usable && resolved.source !== 'none') {
       const rec = recommend(
         c,
         wallet,
         {
-          merchant: name,
+          merchant: store ? query : name,
           amount: null,
           channel: null,
           date: today,
@@ -3840,7 +3869,7 @@ export function nearby(request: {
     }
     rows.push({
       id: String(rows.length),
-      title: name,
+      title: store ? query : name,
       subtitle:
         resolved.source === 'none'
           ? PICK_KIND

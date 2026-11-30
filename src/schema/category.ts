@@ -1,10 +1,6 @@
 import { z } from 'zod'
 import { CategoryId, KebabId, Mcc } from './common.ts'
 
-// The form of every raw value MapKit gives a kind of place; tests/apple-poi
-// checks each one used against the iOS SDK's list.
-const AppleCategory = z.string().regex(/^MKPOICategory[A-Z][A-Za-z]+$/)
-
 export const CategorySchema = z
   .strictObject({
     id: CategoryId,
@@ -41,10 +37,6 @@ export const CategorySchema = z
     // category id: superstores and warehouse clubs for supermarkets. An
     // answer about the category says they don't count.
     excludes: z.array(CategoryId).min(1).optional(),
-    // Apple Maps' kinds of place (MKPointOfInterestCategory raw values) that
-    // are this category, for a place the iPhone app finds near the person
-    // whose name earnrate doesn't know. Only kinds that plainly are it.
-    apple_poi: z.array(AppleCategory).min(1).optional(),
   })
   .refine((c) => !c.unranked || c.note !== undefined, {
     message: 'an unranked category needs a note to answer with',
@@ -60,15 +52,6 @@ export const CategorySchema = z
     { message: "each of a category's places is one of its aliases" },
   )
 
-export const CategoriesFileSchema = z
-  .array(CategorySchema)
-  .min(1)
-  .refine(
-    (cats) => {
-      const kinds = cats.flatMap((c) => c.apple_poi ?? [])
-      return new Set(kinds).size === kinds.length
-    },
-    { message: "an Apple Maps kind of place is one category's, not two" },
-  )
+export const CategoriesFileSchema = z.array(CategorySchema).min(1)
 
 export type Category = z.output<typeof CategorySchema>
