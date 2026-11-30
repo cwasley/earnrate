@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, test } from 'vitest'
-import { loadCatalog } from '../src/data/load.ts'
+import { loadApplePoi, loadCatalog } from '../src/data/load.ts'
 import { recommend } from '../src/engine/recommend.ts'
 import type { Catalog } from '../src/schema/catalog.ts'
 import { WalletSchema } from '../src/schema/wallet.ts'
@@ -28,6 +28,7 @@ import {
   editSettings,
   home,
   keepOrReplace,
+  nearby,
   nextCard,
   pastCards,
   places,
@@ -37,6 +38,7 @@ import {
   removeCard,
   setup,
   suggest,
+  useApplePoi,
   useCatalog,
   walletCards,
   walletHome,
@@ -63,6 +65,7 @@ let catalog: Catalog
 beforeAll(async () => {
   catalog = await loadCatalog()
   useCatalog(catalog)
+  useApplePoi(await loadApplePoi(undefined, catalog))
 })
 
 describe('the iPhone app bridge', () => {
@@ -968,6 +971,13 @@ describe('phase 2: widgets, Siri, Spotlight and reminders', () => {
       detail: 'Counts as a supermarket',
     })
     expect(found.some((p) => p.text === 'Everything else')).toBe(false)
+    expect(found.find((p) => p.text === 'Costco')?.detail).toBe(
+      'Counts as a warehouse club',
+    )
+    expect(found.find((p) => p.text === 'Groceries')?.detail).toBe(
+      "Ranks purchases at supermarkets; superstores and warehouse clubs don't count.",
+    )
+    expect(found.filter((p) => p.detail === null)).toEqual([])
     expect(new Set(found.map((p) => p.text.toLowerCase())).size).toBe(
       found.length,
     )
@@ -1307,6 +1317,34 @@ describe('the answer options and the wallet extras', () => {
   })
 })
 
+describe('a rotating or promotional rate says when it ends', () => {
+  test('on the pick, in the ranking and out loud', () => {
+    const flex = {
+      cards: [
+        { id: 'chase-freedom-flex', activated: ['q4-2026-grocery'] },
+        { id: 'citi-double-cash' },
+      ],
+    }
+    const yours = answer({ query: 'Groceries', wallet: flex, today })
+    expect(yours.pick?.cardId).toBe('chase-freedom-flex')
+    expect(yours.pick?.ends).toBe('This rate runs through Dec 31, 2026')
+    expect(brief({ query: 'Groceries', wallet: flex, today }).spoken).toContain(
+      'This rate runs through Dec 31, 2026.',
+    )
+    const other = answer({ query: 'Groceries', wallet: flex, today }).rows.find(
+      (r) => r.card.id === 'citi-double-cash',
+    )
+    expect(other?.lines).not.toContainEqual(
+      expect.stringContaining('runs through'),
+    )
+    const every = answer({ query: 'Groceries', today, all: true })
+    expect(
+      every.rows.find((r) => r.card.id === 'chase-freedom-flex')?.lines,
+    ).toContain('This rate runs through Dec 31, 2026')
+    expect(answer({ query: 'Whole Foods', today }).pick?.ends).toBeNull()
+  })
+})
+
 describe('answers say why where the pick is', () => {
   test('a welcome bonus pick carries its reason, not the notes', () => {
     const id = 'chase-sapphire-preferred'
@@ -1411,6 +1449,200 @@ describe('answers say why where the pick is', () => {
     })
     const none = walletHome({ wallet: walletWith(['citi-double-cash']), today })
     expect(none.cards[0]).toMatchObject({ note: null, quiet: false })
+  })
+})
+
+describe('Card for here', () => {
+  const places = [
+    {
+      name: 'Whole Foods Market',
+      category: 'MKPOICategoryFoodMarket',
+      meters: 120,
+    },
+    {
+      name: "Rosa's Corner Market",
+      category: 'MKPOICategoryFoodMarket',
+      meters: 60,
+    },
+    { name: 'Central Park', category: 'MKPOICategoryPark', meters: 10 },
+    { name: 'Little Shop', category: 'MKPOICategoryStore', meters: 30 },
+  ]
+
+  test('places come nearest first: by name, by Apple kind, or asking', () => {
+    const rows = nearby({ places, today }).rows
+    expect(rows.map((r) => r.title)).toEqual([
+      'Little Shop',
+      "Rosa's Corner Market",
+      'Whole Foods Market',
+    ])
+    expect(rows[0]).toMatchObject({
+      subtitle: 'Pick what kind of place',
+      distance: '100 ft',
+      query: 'Little Shop',
+      kind: null,
+      card: null,
+    })
+    expect(rows[1]).toMatchObject({
+      subtitle: 'Supermarket',
+      query: "Rosa's Corner Market",
+      kind: 'grocery.supermarket',
+    })
+    expect(rows[2]).toMatchObject({
+      subtitle: null,
+      distance: '390 ft',
+      query: 'Whole Foods Market',
+      kind: null,
+    })
+  })
+
+  test('a place Apple puts under another kind is that part of the store', () => {
+    const [gas] = nearby({
+      places: [
+        {
+          name: 'Costco Gasoline',
+          category: 'MKPOICategoryGasStation',
+          meters: 900,
+        },
+      ],
+      today,
+    }).rows
+    expect(gas?.distance).toBe('0.6 mi')
+    expect(gas?.subtitle).toBeNull()
+    expect(
+      answer({ query: gas?.query ?? '', today }).footer.join(' '),
+    ).toContain('gas')
+  })
+
+  test("a store's other places are that store, with no part of it guessed", () => {
+    const rows = nearby({
+      places: [
+        {
+          name: 'Whole Foods Market Parking',
+          category: 'MKPOICategoryParking',
+          meters: 40,
+        },
+        {
+          name: 'Whole Foods Market',
+          category: 'MKPOICategoryFoodMarket',
+          meters: 90,
+        },
+        {
+          name: 'Costco Pharmacy',
+          category: 'MKPOICategoryPharmacy',
+          meters: 100,
+        },
+        {
+          name: 'Costco Wholesale',
+          category: 'MKPOICategoryStore',
+          meters: 120,
+        },
+      ],
+      today,
+    }).rows
+    expect(rows.map((r) => [r.title, r.subtitle, r.distance])).toEqual([
+      ['Whole Foods Market', null, '130 ft'],
+      ['Costco', null, '330 ft'],
+    ])
+    expect(rows.every((r) => r.kind === null)).toBe(true)
+  })
+
+  test('with cards saved, each place shows the pick its answer opens with', () => {
+    const wallet = walletWith(['amex-gold', 'citi-double-cash'])
+    const rows = nearby({ places, wallet, today }).rows
+    for (const row of rows.filter((r) => r.card !== null)) {
+      const opened = answer({
+        query: row.query,
+        kind: row.kind,
+        whole: true,
+        wallet,
+        today,
+      })
+      expect(row.card?.name).toBe(opened.pick?.name)
+      expect(opened.title).toBe(row.title)
+    }
+    expect(rows[1]?.card).toMatchObject({ name: 'Amex Gold', rate: '4%' })
+    expect(rows[0]?.card).toBeNull()
+  })
+
+  test("a place's name is never read for an amount", () => {
+    const opened = answer({ query: 'Pier 39', whole: true, today })
+    expect(opened.title).toBe('“Pier 39”')
+    expect(opened.subtitle).toBeNull()
+  })
+
+  test('Apple Maps is asked for dining kinds apart from the rest, and stores', () => {
+    const [rest = [], dining = []] = home().here.searches
+    expect(rest).toContain('MKPOICategoryFoodMarket')
+    expect(rest).toContain('MKPOICategoryGasStation')
+    expect(rest).toContain('MKPOICategoryStore')
+    expect(rest).not.toContain('MKPOICategoryRestaurant')
+    expect(dining).toEqual(
+      expect.arrayContaining(['MKPOICategoryRestaurant', 'MKPOICategoryCafe']),
+    )
+    expect([...rest, ...dining]).not.toContain('MKPOICategoryPark')
+  })
+
+  test("a store's places make one row, at the nearest, by the store's name", () => {
+    const rows = nearby({
+      places: [
+        {
+          name: 'Costco Wholesale',
+          category: 'MKPOICategoryStore',
+          meters: 45,
+        },
+        {
+          name: 'Costco Food Court',
+          category: 'MKPOICategoryRestaurant',
+          meters: 40,
+        },
+        { name: 'Costco Garage', category: 'MKPOICategoryParking', meters: 60 },
+        {
+          name: 'Costco Gasoline',
+          category: 'MKPOICategoryGasStation',
+          meters: 200,
+        },
+      ],
+      today,
+    }).rows
+    expect(rows.map((r) => [r.title, r.distance])).toEqual([
+      ['Costco', '130 ft'],
+      ['Costco Gas', '0.1 mi'],
+    ])
+    expect(
+      answer({ query: rows[1]?.query ?? '', today }).footer.join(' '),
+    ).toContain('gas')
+  })
+
+  test('a few places of each kind at most, so the list stays varied', () => {
+    const many = (label: string, kind: string, from: number) =>
+      Array.from({ length: 12 }, (_, i) => ({
+        name: `${label} ${String.fromCharCode(65 + i)}q`,
+        category: kind,
+        meters: from + i,
+      }))
+    const rows = nearby({
+      places: [
+        ...many('Trainer', 'MKPOICategoryFitnessCenter', 10),
+        ...many('Diner', 'MKPOICategoryRestaurant', 30),
+        ...many('Cafe', 'MKPOICategoryCafe', 50),
+        ...many('Lounge', 'MKPOICategoryNightlife', 70),
+        { name: 'Starbucks', category: 'MKPOICategoryCafe', meters: 100 },
+        { name: 'Shell', category: 'MKPOICategoryGasStation', meters: 250 },
+        { name: 'Walgreens', category: 'MKPOICategoryPharmacy', meters: 260 },
+      ],
+      today,
+    }).rows
+    const count = (kind: string) => rows.filter((r) => r.kind === kind).length
+    expect(count('fitness')).toBe(3)
+    expect(count('dining')).toBe(3)
+    expect(count('dining.fast_food')).toBe(3)
+    expect(rows.find((r) => r.kind === 'fitness')?.subtitle).toBe('Gym')
+    expect(rows.filter((r) => r.kind?.startsWith('dining'))).toHaveLength(6)
+    expect(rows.map((r) => r.title).slice(-3)).toEqual([
+      'Starbucks',
+      'Shell',
+      'Walgreens',
+    ])
   })
 })
 

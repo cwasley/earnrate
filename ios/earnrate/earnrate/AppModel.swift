@@ -30,6 +30,7 @@ enum AppTab: Hashable {
         case link(AppLink)
         case card(String)
         case settings(String, SettingsFocus?)
+        case web(URL) // an earnrate.dev link (Universal Links)
     }
 
     private(set) var phase: Phase = .loading
@@ -61,6 +62,8 @@ enum AppTab: Hashable {
     var showingWelcome = false
     var addingCards = false
     var showingSettings = false
+    // A sent cheat sheet or moved cards, shown before anything is added.
+    var incoming: IncomingLink?
     private(set) var nudgeDismissed: Bool
     private(set) var remindersOn: Bool
     private(set) var reminderOfferAnswered: Bool
@@ -139,6 +142,9 @@ enum AppTab: Hashable {
             home = try await request("home", [:])
             try await refreshWallet()
             walletLoaded = true
+            // Someone who opened the app from a link sees what it opened,
+            // not the welcome.
+            let arriving = pending != nil
             if let pending {
                 self.pending = nil
                 go(pending)
@@ -148,7 +154,7 @@ enum AppTab: Hashable {
             #if DEBUG
             if let screen = UserDefaults.standard.string(forKey: "EarnrateOpen") { openForScreenshot(screen) }
             #endif
-            if !UserDefaults.standard.bool(forKey: Self.welcomedKey) && !hasCards {
+            if !arriving && !UserDefaults.standard.bool(forKey: Self.welcomedKey) && !hasCards {
                 showingWelcome = true
             }
         } catch {
@@ -160,7 +166,7 @@ enum AppTab: Hashable {
     }
 
     #if DEBUG
-    // `-EarnrateOpen next`, `answer:Whole Foods`, `card:amex-gold`,
+    // `-EarnrateOpen next`, `store`, `here` (Card for here), `answer:Whole Foods`, `card:amex-gold`,
     // `wallet:sheet` (scrolled to the cheat sheet) or `wallet:deck` (each
     // card brought forward in turn), `settings` (the wallet's settings) or
     // `brief:Whole Foods` (Siri's snippet for it), for screenshots and
@@ -174,6 +180,10 @@ enum AppTab: Hashable {
         switch parts.first {
         case "next": tab = .next
         case "cards": tab = .cards
+        case "store": tab = .store
+        case "here":
+            tab = .store
+            storePath = [.here]
         case "settings":
             tab = .wallet
             showingSettings = true
@@ -186,6 +196,8 @@ enum AppTab: Hashable {
         case "card" where parts.count == 2:
             tab = .wallet
             walletPath = [.card(parts[1])]
+        case "web" where parts.count == 2:
+            if let url = URL(string: parts[1]) { go(.web(url)) }
         default: tab = .wallet
         }
     }
@@ -352,10 +364,18 @@ enum AppTab: Hashable {
         return found?.suggestions ?? []
     }
 
+    // The places Apple Maps found near the phone, matched to stores and
+    // kinds of place, with the saved cards' pick for each.
+    func nearby(_ places: [[String: Any]]) async throws -> [NearbyRow] {
+        let found: NearbyRows = try await request("nearby", ["places": places], wallet: true)
+        return found.rows
+    }
+
     // `payment` and `abroad` are how this one purchase is paid, as the
-    // site's This purchase asks; neither is saved.
-    func answer(_ query: String, scope: Scope?, kind: String?, all: Bool, payment: String? = nil, abroad: Bool = false) async throws -> Answer {
-        var fields: [String: Any] = ["query": query, "all": all, "abroad": abroad]
+    // site's This purchase asks; neither is saved. `whole` reads the query
+    // as a place's name, never for an amount.
+    func answer(_ query: String, scope: Scope?, kind: String?, all: Bool, payment: String? = nil, abroad: Bool = false, whole: Bool = false) async throws -> Answer {
+        var fields: [String: Any] = ["query": query, "all": all, "abroad": abroad, "whole": whole]
         if let scope { fields["scope"] = scope.rawValue }
         if let kind { fields["kind"] = kind }
         if let payment { fields["payment"] = payment }
@@ -364,8 +384,8 @@ enum AppTab: Hashable {
 
     // "I used it": the purchase goes through the engine's record rules into
     // the saved wallet. The wallet as it was comes back for Undo.
-    func record(_ cardId: String, query: String, kind: String?, amount: Double) async throws -> Recorded {
-        var fields: [String: Any] = ["cardId": cardId, "query": query, "amount": amount]
+    func record(_ cardId: String, query: String, kind: String?, amount: Double, whole: Bool = false) async throws -> Recorded {
+        var fields: [String: Any] = ["cardId": cardId, "query": query, "amount": amount, "whole": whole]
         if let kind { fields["kind"] = kind }
         let before = wallet.load()
         let data = try await raw("recordPurchase", fields, wallet: true)
@@ -663,7 +683,49 @@ enum AppTab: Hashable {
         case .settings(let id, let focus):
             tab = .wallet
             walletPath = walletCards.contains { $0.id == id } ? [.settings(id, focus)] : []
+        case .web(let url):
+            Task { await openWeb(url) }
         }
+    }
+
+    // MARK: earnrate.dev links
+
+    // A store's or card's page opens its screen; a sent sheet or moved
+    // cards open a sheet that adds nothing until it's tapped.
+    private func openWeb(_ url: URL) async {
+        guard let route: WebRoute = try? await request("openLink", ["url": url.absoluteString]) else { return }
+        switch route.kind {
+        case "answer":
+            if let query = route.query { go(.link(.answer(query))) }
+        case "card":
+            if let id = route.id { go(.card(id)) }
+        case "cards":
+            tab = .cards
+            cardsPath = []
+        case "sheet":
+            incoming = .sheet(route.fragment ?? "")
+        case "move":
+            incoming = .move(route.fragment ?? "")
+        default:
+            tab = hasCards ? .wallet : .store
+        }
+    }
+
+    func moveOffer(_ fragment: String) async throws -> MoveOffer {
+        try await request("moveOffer", ["fragment": fragment], wallet: true)
+    }
+
+    // Adds the moved cards, or replaces the wallet with them.
+    func applyMove(_ fragment: String, replace: Bool) async -> String? {
+        await change("applyMove", ["fragment": fragment, "mode": replace ? "replace" : "add"])
+    }
+
+    func sentSheet(_ fragment: String) async throws -> SentSheet {
+        try await request("sentSheet", ["fragment": fragment], wallet: true)
+    }
+
+    func addCards(_ ids: [String]) async -> String? {
+        await change("addCards", ["ids": ids])
     }
 
     // One store's answer in a few words, for Siri and Shortcuts.

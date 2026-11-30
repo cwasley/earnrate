@@ -427,6 +427,89 @@ input::-webkit-list-button {
   margin-top: 14px;
 }
 
+/* The iPhone app, offered above the cheat sheet like an App Store card. */
+.app-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  gap: 4px 14px;
+  align-items: center;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--accent) 14%, var(--surface)),
+    var(--surface) 70%
+  );
+}
+
+.app-card-icon {
+  width: 52px;
+  height: 52px;
+  border-radius: 12px;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.25);
+}
+
+.app-card-text {
+  padding-right: 28px;
+}
+
+.app-card-text h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 650;
+}
+
+.app-card-text p {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.app-card-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.app-card-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  align-items: center;
+  margin-top: 12px;
+}
+
+.app-card-main {
+  flex: 1 1 auto;
+  padding: 11px 16px;
+  border-radius: 12px;
+  background: var(--accent);
+  color: var(--surface);
+  font-weight: 650;
+  text-align: center;
+  text-decoration: none;
+}
+
+.app-card-actions a:not(.app-card-main) {
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
 .install-hint .link {
   flex: none;
   background: none;

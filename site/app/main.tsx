@@ -1,4 +1,5 @@
 import { render } from 'preact'
+import { onIPhone } from '../app-store.ts'
 import { App } from './App.tsx'
 import { startMyLink } from './my-link.ts'
 import { copyButtons, trackClicks } from './track.ts'
@@ -8,6 +9,10 @@ import './app.css'
 trackClicks()
 copyButtons()
 startMyLink()
+
+if (onIPhone())
+  for (const spot of document.querySelectorAll<HTMLElement>('[data-iphone]'))
+    spot.hidden = false
 
 const root = document.getElementById('app')
 if (root) {

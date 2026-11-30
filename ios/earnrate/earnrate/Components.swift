@@ -250,6 +250,9 @@ struct DollarField: View {
                 }
             }
         }
+        // Without the on-screen keyboard (a hardware keyboard), the bar's
+        // Done floats over the tab bar, so the tab bar steps aside.
+        .toolbar(focused ? .hidden : .automatic, for: .tabBar)
         .onAppear { text = Self.format(value) }
         .onDisappear(perform: save)
         .onChange(of: text) { if focused { edited = true } }

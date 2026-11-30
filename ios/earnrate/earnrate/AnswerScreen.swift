@@ -4,12 +4,21 @@ import SwiftUI
 struct AnswerScreen: View {
     @Environment(AppModel.self) private var model
     let query: String
+    // A place found nearby: its name as Apple Maps gives it, and the kind
+    // of place it is when earnrate knows it only by that.
+    private let whole: Bool
 
     @State private var answer: Answer?
     @State private var failure: String?
     @State private var scope: Scope?
     @State private var kind: String?
     @State private var all = false
+
+    init(query: String, kind: String? = nil, whole: Bool = false) {
+        self.query = query
+        self.whole = whole
+        _kind = State(initialValue: kind)
+    }
     // How this purchase is paid, for this answer only: never saved.
     @State private var payment: String?
     @State private var abroad = false
@@ -49,7 +58,7 @@ struct AnswerScreen: View {
         .navigationBarTitleDisplayMode(.large)
         .task(id: Key(scope: scope, kind: kind, all: all, payment: payment, abroad: abroad, revision: model.revision)) {
             do {
-                answer = try await model.answer(query, scope: scope, kind: kind, all: all, payment: payment, abroad: abroad)
+                answer = try await model.answer(query, scope: scope, kind: kind, all: all, payment: payment, abroad: abroad, whole: whole)
                 failure = nil
             } catch {
                 failure = error.localizedDescription
@@ -61,7 +70,7 @@ struct AnswerScreen: View {
         .sensoryFeedback(.selection, trigger: abroad)
         .sheet(item: $recording) { target in
             if let ask = answer?.record {
-                RecordSheet(target: target, ask: ask, store: answer?.title ?? query, query: query, kind: kind)
+                RecordSheet(target: target, ask: ask, store: answer?.title ?? query, query: query, kind: kind, whole: whole)
             }
         }
     }
@@ -315,6 +324,11 @@ private struct PickText: View {
             Text(pick.reason)
                 .font(.subheadline)
                 .foregroundStyle(Color.inkSecondary)
+            if let ends = pick.ends {
+                Text(ends)
+                    .font(.footnote)
+                    .foregroundStyle(Color.inkSecondary)
+            }
             if let because = pick.because {
                 Text(because)
                     .font(.footnote)

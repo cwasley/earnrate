@@ -44,6 +44,46 @@ struct Home: Decodable {
     let startNote: StartNote
     let working: Working
     let held: String
+    let here: Here
+}
+
+// Card for here's wording, and the Apple Maps searches to run (kinds of place each).
+struct Here: Decodable {
+    struct Notice: Decodable {
+        let title: String
+        let text: String
+        let button: String?
+    }
+
+    let button: String
+    let title: String
+    let finding: String
+    let empty: Notice
+    let denied: Notice
+    let failed: Notice
+    let footer: String
+    let searches: [[String]]
+}
+
+// A place near the phone, as the engine matched it.
+struct NearbyRow: Decodable, Identifiable, Hashable {
+    struct Pick: Decodable, Hashable {
+        let name: String
+        let rate: String
+        let art: CardArt
+    }
+
+    let id: String
+    let title: String
+    let subtitle: String? // only for a place known by its kind, or not at all
+    let distance: String
+    let query: String
+    let kind: String?
+    let card: Pick?
+}
+
+struct NearbyRows: Decodable {
+    let rows: [NearbyRow]
 }
 
 nonisolated struct Suggestion: Decodable, Hashable {
@@ -78,6 +118,7 @@ struct Answer: Decodable {
         let name: String
         let detail: String
         let reason: String
+        let ends: String?
         let because: String?
         let warnings: [String]
         let art: CardArt
@@ -209,6 +250,56 @@ struct Removal: Decodable {
     let title: String
     let remove: String
     let keep: String?
+}
+
+// Where an earnrate.dev link goes in the app (src/engine/site-paths.ts).
+struct WebRoute: Decodable {
+    let kind: String // answer, card, cards, sheet, move or none
+    let query: String?
+    let id: String?
+    let fragment: String?
+}
+
+// A link the app opened: a sent cheat sheet or cards moved from the site.
+enum IncomingLink: Identifiable, Equatable {
+    case sheet(String)
+    case move(String)
+
+    var id: String {
+        switch self {
+        case .sheet(let fragment): "sheet#\(fragment)"
+        case .move(let fragment): "move#\(fragment)"
+        }
+    }
+}
+
+// Cards moved from earnrate.dev, offered before anything is added.
+struct MoveOffer: Decodable {
+    let ok: Bool
+    let title: String
+    let cards: [CardRow]?
+    let unknown: String?
+    let add: String?
+    let replace: String?
+    let cancel: String?
+    let message: String?
+    let close: String?
+}
+
+// A cheat sheet someone sent, worked out from its link.
+struct SentSheet: Decodable {
+    let ok: Bool
+    let title: String
+    let subtitle: String?
+    let old: String?
+    let rows: [WalletHome.Sheet.Row]?
+    let cards: [CardRow]?
+    let add: String?
+    let ask: String?
+    let confirm: String?
+    let cancel: String?
+    let message: String?
+    let close: String?
 }
 
 // Setup after adding cards, and a card's settings, share these.

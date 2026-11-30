@@ -76,6 +76,7 @@ import { ROOT } from './helpers.ts'
 import { PAGES_CSS_LINK } from '../scripts/pages/site.ts'
 import { FILTER_SCRIPT, filterScript } from '../scripts/pages/filter.ts'
 import { landingPage } from '../site/vite.config.ts'
+import { APP_BANNER, APP_STORE_URL } from '../site/app-store.ts'
 import { siteFooter } from '../scripts/pages/site.ts'
 import { eventPath, LIFE_EVENTS } from '../scripts/pages/life-events.ts'
 import { PICKER_SCRIPT } from '../scripts/pages/welcome-offers.ts'
@@ -161,6 +162,27 @@ describe('the built static pages', () => {
         )
     }
     expect(over).toEqual([])
+  })
+
+  test("every page but the statement check offers the iPhone app in Safari's banner", () => {
+    const head = (html: string) => html.slice(0, html.indexOf('</head>'))
+    const missing = pages
+      .filter(({ file }) => !file.endsWith('statement.html'))
+      .filter(({ html }) => head(html).split(APP_BANNER).length !== 2)
+      .map(({ file }) => file)
+    expect(missing).toEqual([])
+    const statement = pages.find(({ file }) => file.endsWith('statement.html'))
+    expect(statement?.html).not.toContain('apple-itunes-app')
+    const site = (file: string) =>
+      readFileSync(path.join(ROOT, 'site', file), 'utf8')
+    for (const file of ['index.html', 'rate.html', 'sheet.html'])
+      expect(site(file), file).toContain(APP_BANNER)
+    for (const file of ['index.html', 'privacy.html'])
+      expect(site(file), file).toContain(`href="${APP_STORE_URL}"`)
+    expect(
+      readFileSync(path.join(out, 'cards', 'amex-gold.html'), 'utf8'),
+    ).toContain(APP_BANNER)
+    expect(pages.length).toBeGreaterThan(100)
   })
 
   test('no page links to a page that does not exist', () => {
