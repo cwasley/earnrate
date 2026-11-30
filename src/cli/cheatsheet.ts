@@ -89,7 +89,7 @@ export async function runCheatSheet(argv: string[], io: Io): Promise<number> {
     io.stdout(
       values.json
         ? `${JSON.stringify(sheet, null, 2)}\n`
-        : `${formatCheatSheet(sheet)}${loaded === 'none' ? `\n${NO_WALLET_HINT}\n` : ''}`,
+        : `${formatCheatSheet(sheet, catalog)}${loaded === 'none' ? `\n${NO_WALLET_HINT}\n` : ''}`,
     )
     return 0
   }
@@ -101,7 +101,7 @@ export async function runCheatSheet(argv: string[], io: Io): Promise<number> {
   io.stdout(
     values.json
       ? `${JSON.stringify(sheet, null, 2)}\n`
-      : formatCheatSheet(sheet),
+      : formatCheatSheet(sheet, catalog),
   )
   return 0
 }

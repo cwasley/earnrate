@@ -137,6 +137,7 @@ export type CardSummary = {
   rates: string[] // the card's best rates right now, in words
   activated: string[]
   toActivate: string[] // bonuses current or starting soon, not yet activated, in words
+  toActivateIds: string[] // their rule ids
   // The same that are activated: "Q4 2026 (grocery stores, restaurants and
   // American Red Cross)".
   activatedNow: string[]
@@ -356,6 +357,7 @@ export type ActivationDue = {
   to: string | null
   activateFrom: string | null // when the issuer opens activation
   activateBy: string | null
+  ids: string[] // the group's rule ids, for update_card's activated
 }
 
 // Bonuses current or starting soon that the card hasn't activated, one per
@@ -426,6 +428,7 @@ export function activationsDue(
       to: first?.valid_to ?? null,
       activateFrom: first?.activate_from ?? null,
       activateBy: first?.activate_by ?? null,
+      ids: group,
     })
   }
   return out
@@ -615,6 +618,9 @@ export function walletSummary(
       ),
       activated: held.activated,
       toActivate: toActivate(catalog, card, held, today),
+      toActivateIds: activationsDue(catalog, card, held, today).flatMap(
+        (a) => a.ids,
+      ),
       activatedNow: activatedNow(catalog, card, held, today),
       anniversary: held.anniversary ?? null,
       opened: openedOn(held),

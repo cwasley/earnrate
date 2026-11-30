@@ -24,6 +24,7 @@ import {
   choiceName,
   choicePhrase,
   creditBack,
+  type IdGroup,
   creditTerms,
   currencyLabel,
   currencyName,
@@ -34,6 +35,7 @@ import {
   NIGHT_UNVALUED_SHORT,
   nightWorthText,
   listed,
+  optionList,
   possessive,
   quarterName,
   roundCents,
@@ -121,7 +123,8 @@ export type CardSearch = {
 
 export type SetupNote = {
   kind: 'pick' | 'membership' | 'activation' | 'anniversary' | 'rotation'
-  text: string
+  text: string // in words
+  ids?: IdGroup[] // what the agent sets it with, for the reply's ids line
 }
 
 // Rules that start, or open for activation, within this many days are worth
@@ -206,9 +209,9 @@ export function activationName(
   return when === null ? what : `${when} (${what})`
 }
 
-// Rules to activate in words, one per activation group, with the rule ids
-// update_card takes and when activation opens, where it's later:
-// "Q4 2026 (grocery stores and restaurants) (q4-2026-grocery, q4-2026-dining)".
+// Rules to activate in words, one per activation group, and when activation
+// opens, where it's later: "Q4 2026 (grocery stores and restaurants)". The ids
+// update_card takes go on an ids line.
 export function activationList(
   catalog: Catalog,
   card: Card,
@@ -223,7 +226,7 @@ export function activationList(
   return [...groups]
     .map(([name, group]) => {
       const from = group.map((id) => opens[id]).find((d) => d !== undefined)
-      return `${name} (${group.join(', ')})${from === undefined ? '' : `, opens ${shortDate(from)}`}`
+      return `${name}${from === undefined ? '' : `, opens ${shortDate(from)}`}`
     })
     .join('; ')
 }
@@ -515,18 +518,13 @@ export function setupNotes(
       held.chosen?.picks[choice.id] !== undefined &&
       (staleChoice === null || choice.period === 'until_changed')
     if (current) continue
-    // In words, with the ids update_card takes.
     const named = (ids: string[]) =>
-      ids
-        .map((o) => {
-          const n = pickName(catalog, card, choice.id, o)
-          return n === o ? o : `${n} (${o})`
-        })
-        .join(', ')
+      optionList(ids.map((o) => pickName(catalog, card, choice.id, o)))
     const options = named(Object.keys(choice.options))
-    const which = `${choiceName(choice.id)} pick (${choice.id})`
+    const which = `${choiceName(choice.id)} pick`
     notes.push({
       kind: 'pick',
+      ids: [[`${choice.id} options`, Object.keys(choice.options)]],
       text:
         choice.default && picked.has(choice.id)
           ? `${possessive(name)} ${which} is assumed to be ${named(choice.default)}, the default. Set it if ${choice.automatic ? 'you expect a different one to have the most spending' : 'a different one was picked'} (${String(choice.pick)} of: ${options}).`
@@ -548,8 +546,9 @@ export function setupNotes(
   if (missing.length > 0) {
     notes.push({
       kind: 'membership',
+      ids: [['memberships', missing]],
       text: `Some of ${possessive(name)} rates need ${listed(
-        missing.map((m) => `${membershipName(catalog, m)} (${m})`),
+        missing.map((m) => membershipName(catalog, m)),
         'or',
       )}; they're counted without ${missing.length > 1 ? 'one' : 'it'}.`,
     })
@@ -565,6 +564,7 @@ export function setupNotes(
   if (toActivate.length > 0) {
     notes.push({
       kind: 'activation',
+      ids: [['activations', toActivate]],
       text: `${name} has rates that apply only once activated with the issuer: ${activationList(catalog, card, toActivate)}. Mark the ones already activated.`,
     })
   }

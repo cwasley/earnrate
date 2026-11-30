@@ -44,12 +44,16 @@ export function formatOffers(
   const shown = all ? c.offers : c.offers.slice(0, TOP)
   const width = Math.max(...shown.map((o) => o.cardName.length))
   const lines: string[] = []
+  const ineligibleText =
+    shown.length > 1
+      ? "likely not eligible, so it's listed last"
+      : 'likely not eligible'
   shown.forEach((o, i) => {
     const weeks = (o.months * 52) / 12
     const pace =
       o.spend > 0 ? ` (about ${wholeDollars(o.spend / weeks)} a week)` : ''
     lines.push(
-      `${String(i + 1).padStart(2)}. ${o.cardName.padEnd(width)}  ${o.ineligible !== null ? `likely not eligible, so it's listed last (the bonus alone would be about ${wholeDollars(o.firstYearValue)} the first year)` : o.plan ? twoYearText(o.plan) : `about ${wholeDollars(o.firstYearValue)} the first year`}${offerPerksText(
+      `${String(i + 1).padStart(2)}. ${o.cardName.padEnd(width)}  ${o.ineligible !== null ? ineligibleText : o.plan ? twoYearText(o.plan) : `about ${wholeDollars(o.firstYearValue)} the first year`}${offerPerksText(
         o.credits,
         o.freeNights,
       )

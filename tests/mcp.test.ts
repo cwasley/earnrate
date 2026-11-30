@@ -521,7 +521,7 @@ describe('tools', () => {
 
     const listed = await client.callTool({ name: 'list_wallet', arguments: {} })
     expect(text(listed)).toMatch(
-      /Spend bonus \(spend-15k\): \$15,000 reached this year: 10,000 bonus points and Gold Elite status\./,
+      /Spend bonus: \$15,000 reached this year: 10,000 bonus points and Gold Elite status\./,
     )
 
     const wrong = await client.callTool({
@@ -669,7 +669,7 @@ describe('tools', () => {
       /Picks for Q4 2026, through Dec 31, 2026: 5%: /,
     )
     expect(text(result)).toMatch(
-      /Cap on the 2 categories you pick each quarter: .* \(cap key five-percent-combined\)/,
+      /Cap on the 2 categories you pick each quarter: [^\n]*\n {2}ids: [^\n]*cap keys five-percent-combined/,
     )
     expect(text(result)).toMatch(/^Memberships: /m)
     expect(text(result)).toMatch(
@@ -1488,7 +1488,7 @@ describe('wallet setup', () => {
       created: true,
       cardIds: ['amex-blue-cash-preferred'],
     })
-    expect(text(added)).toMatch(/Nothing else to set up/)
+    expect(text(added)).not.toMatch(/Still to set/)
 
     const prime = await client.callTool({
       name: 'add_card',
@@ -1621,7 +1621,7 @@ describe('wallet setup', () => {
     })
     expect(text(set)).toMatch(/\$40 of the Lululemon credit used this period/)
     expect(text(set)).toMatch(
-      /its to-do list has:\n- Use your \$75 Lululemon credit on Amex Platinum by Dec 31, 2026: \$35 left\./,
+      /Still on its to-do list:\n- Use your \$75 Lululemon credit on Amex Platinum by Dec 31, 2026: \$35 left\./,
     )
     const wallet = await client.callTool({ name: 'list_wallet', arguments: {} })
     const platinum = (wallet.structuredContent as WalletSummary).cards.find(
@@ -1631,7 +1631,7 @@ describe('wallet setup', () => {
       expect.objectContaining({ id: 'lululemon', enrolled: true, left: 35 }),
     )
     expect(text(wallet)).toMatch(
-      /Credit \(lululemon\): \$75 back each quarter at Lululemon: \$35 left this quarter/,
+      /Credit: \$75 back each quarter at Lululemon: \$35 left this quarter/,
     )
     expect(text(wallet)).toMatch(/Use your \$75 Lululemon credit on/)
     const best = await client.callTool({
@@ -1671,7 +1671,7 @@ describe('wallet setup', () => {
     const client = await connect(file)
     const wallet = await client.callTool({ name: 'list_wallet', arguments: {} })
     expect(text(wallet)).toMatch(
-      /Credit \(disney-streaming\): \$10 back each month at Disney\+, Hulu and ESPN: counted in full each month while the subscription is billed to the card\./,
+      /Credit: \$10 back each month at Disney\+, Hulu and ESPN: counted in full each month while the subscription is billed to the card\./,
     )
     expect(text(wallet)).not.toMatch(/Use your \$10/)
     const [bcp] = (wallet.structuredContent as WalletSummary).cards
@@ -1788,7 +1788,7 @@ describe('wallet setup', () => {
       expect.objectContaining({ id: 'airline-fee', listed: true, left: 140 }),
     )
     expect(text(wallet)).toMatch(
-      /Credit \(airline-fee\): \$200 back each calendar year on incidental fees charged by the one airline you select: \$140 left this year, through Dec 31, \d{4}; earnrate can't tell which purchases it pays on, so mark what you've used\./,
+      /Credit: \$200 back each calendar year on incidental fees charged by the one airline you select: \$140 left this year, through Dec 31, \d{4}; earnrate can't tell which purchases it pays on, so mark what you've used\./,
     )
     expect(text(wallet)).toMatch(/Use your \$200 airline fee credit on/)
   })
@@ -1812,7 +1812,7 @@ describe('wallet setup', () => {
     )
     expect(gold?.usedCredits).toBe(84)
     expect(text(wallet)).toMatch(
-      /Amex Gold's credits you use \(Dunkin'\) count against its fee: \$84 a year\./,
+      /Amex Gold's credit you use \(Dunkin'\) counts against its fee: \$84 a year\./,
     )
     const sim = await client.callTool({
       name: 'simulate_spending',
@@ -1883,7 +1883,7 @@ describe('wallet setup', () => {
     const client = await connect(file)
     const before = await client.callTool({ name: 'list_wallet', arguments: {} })
     expect(text(before)).toContain(
-      "Free night (anniversary-night): An anniversary free night each year, with no point cap: not counted against the annual fee until you say what it's worth to you.",
+      "Free night: An anniversary free night each year, with no point cap: not counted against the annual fee until you say what it's worth to you.",
     )
     expect(text(before)).not.toMatch(/Do you use [^?]*free night/)
     const set = await client.callTool({
@@ -1963,7 +1963,9 @@ describe('wallet setup', () => {
     expect(text(best)).toMatch(/With your Amazon Prime/)
     const listed = await client.callTool({ name: 'list_wallet', arguments: {} })
     expect(text(listed)).toMatch(/has no cards yet/)
-    expect(text(listed)).toMatch(/Memberships: Amazon Prime \(amazon-prime\)\./)
+    expect(text(listed)).toMatch(
+      /Memberships: Amazon Prime\.\n[^]*\nids: memberships amazon-prime$/,
+    )
   })
 })
 

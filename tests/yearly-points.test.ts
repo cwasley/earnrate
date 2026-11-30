@@ -113,7 +113,10 @@ describe("Claude's card answers name them", () => {
       },
     ])
     expect(formatCardInfo(catalog, info)).toContain(
-      'yearly points anniversary-miles: 10,000 Capital One miles every year (about $150 at 1.5¢ a point), with nothing to enroll in',
+      'yearly points: 10,000 Capital One miles every year (about $150 at 1.5¢ a point), with nothing to enroll in',
+    )
+    expect(formatCardInfo(catalog, info)).toMatch(
+      /\n {4}ids: [^\n]*yearly points anniversary-miles/,
     )
   })
 

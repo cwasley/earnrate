@@ -35,6 +35,7 @@ import {
   paymentNote,
   pct,
   roundCents,
+  periodKeysText,
   shortCardName,
   wholeDollars,
   possessive,
@@ -448,7 +449,7 @@ export function simulateWallet(
     ]
     if (gaps.length > 0)
       notes.push(
-        `${possessive(shortCardName(card.name))} rotating categories for ${gaps.join(', ')} aren't in earnrate's data yet, so those quarters count at its everyday rates.`,
+        `${possessive(shortCardName(card.name))} rotating categories for ${periodKeysText(gaps)} aren't in earnrate's data yet, so those quarters count at its everyday rates.`,
       )
     if (card.annual_fee === undefined)
       notes.push(

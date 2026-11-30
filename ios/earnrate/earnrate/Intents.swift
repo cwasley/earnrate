@@ -250,7 +250,7 @@ enum Spotlight {
     BriefSnippet(brief: Brief(
         query: "Whole Foods",
         title: "Whole Foods Market",
-        subtitle: "Counts as a supermarket",
+        subtitle: nil,
         label: "Use",
         name: "Amex Gold",
         detail: "4% back",

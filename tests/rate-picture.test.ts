@@ -245,10 +245,10 @@ describe("the report's picture", () => {
           reportStart(catalog, given, TODAY, spending),
           'test',
         )
-        expect(counted.join(' ')).toMatch(/credits you use \(/)
+        expect(counted.join(' ')).toMatch(/credits? you use \(/)
         expect(
           reportNotes(catalog, start, 'test', 'neutral').join(' '),
-        ).toMatch(/credits marked as used \(/)
+        ).toMatch(/credits? marked as used \(/)
       }
       const own_ = reportFeeCards(catalog, given, TODAY, spending)
       expect(own_.map((v) => v.verdict).join(' ')).toMatch(you)

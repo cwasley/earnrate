@@ -573,7 +573,7 @@ export type CreditRow = {
 
 export type Answer = {
   title: string // the store or kind of place, once
-  subtitle: string | null // "Counts as a supermarket · $80"
+  subtitle: string | null // "$80 · Ranks purchases at supermarkets."
   scope: 'yours' | 'every'
   canChooseScope: boolean // only with cards saved
   scopeNote: string | null
@@ -726,7 +726,7 @@ const PAYING_ASK = (() => {
 })()
 const PAYING_PICK = `Pick it under ${THIS_PURCHASE} to count it.`
 
-// "as a streaming service, bought online", as the site's answer heading says.
+// "as a streaming service, bought online", for a place's detail line.
 function countsAs(c: Catalog, m: MerchantResolution): string {
   const as = categoryAs(c, m.category)
   return onlineAssumption(c, m, null) !== null && !as.includes('online')
@@ -873,13 +873,9 @@ export function answer(request: {
   const subtitleOf = (m: MerchantResolution) => {
     const scope = askedScope(c, m)
     const parts = [
-      ...(m.source !== 'category' && m.source !== 'none'
-        ? [capitalize(`counts ${countsAs(c, m)}`)]
-        : []),
       ...(asked.amount === null ? [] : [money(asked.amount)]),
+      ...(scope === null ? [] : [scope]),
     ]
-    if (scope !== null)
-      return parts.length === 0 ? scope : `${parts.join(' · ')} · ${scope}`
     return parts.length === 0 ? null : parts.join(' · ')
   }
   const footerOf = (m: MerchantResolution, assumptions: string[]) => {

@@ -18,7 +18,13 @@ import {
 import { offerHigh, type OfferHigh } from './offer-history.ts'
 import { offerTerms } from './offers.ts'
 import { addDays, inEffect } from './periods.ts'
-import { currencyLabel, currencyName, num, shortDate } from './text.ts'
+import {
+  currencyLabel,
+  currencyName,
+  num,
+  shortDate,
+  YOUR_SAVED_VALUE,
+} from './text.ts'
 import { currencyValuation } from './valuation.ts'
 import { headlineRates } from './wallet-summary.ts'
 
@@ -141,7 +147,7 @@ export function cardDetails(
       pointValue:
         value === null
           ? null
-          : `${currencyLabel(catalog, card.currency)} at ${num(value.centsPerUnit)}¢ (${valuations[card.currency] === undefined ? "earnrate's default" : 'your saved value'})`,
+          : `${currencyLabel(catalog, card.currency)} at ${num(value.centsPerUnit)}¢ (${valuations[card.currency] === undefined ? "earnrate's default" : YOUR_SAVED_VALUE})`,
     }
   })
 }

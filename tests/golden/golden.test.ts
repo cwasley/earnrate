@@ -441,7 +441,7 @@ describe('#19 rotating categories missing from the data', () => {
       )
       expectSome(
         rec.warnings,
-        /Freedom Flex's rotating categories for 2027-Q2 aren't in earnrate's data yet/,
+        /Freedom Flex's rotating categories for Q2 2027 aren't in earnrate's data yet/,
       )
     },
   )
@@ -1121,7 +1121,7 @@ describe('#26 new cards', () => {
         wallet([{ id: 'discover-it-cash-back' }]),
         purchase('Chipotle', { channel: 'in_store', date: '2027-01-15' }),
       )
-      expectSome(nextYear.warnings, /rotating categories for 2027-Q1/)
+      expectSome(nextYear.warnings, /rotating categories for Q1 2027/)
     },
   )
 
@@ -3133,7 +3133,7 @@ describe('#40 keep or replace a fee card', () => {
       const marked = ask(reserve({ enrolled: RESERVE_CREDITS }))
       expect(k.unsaid.yearly).toBe(marked.renewal.credits)
       expect(keepOrReplaceUnsaid(k)).toBe(
-        `The Chase Sapphire Reserve's credits you haven't marked as used (${wholeDollars(k.unsaid.yearly)} a year: travel, StubHub, Lyft, Peloton membership and dining) aren't counted; with them all, it would add about ${wholeDollars(marked.added)} a year after its fee.`,
+        `The Chase Sapphire Reserve's credits you haven't marked as used (${wholeDollars(k.unsaid.yearly)} a year: travel, StubHub, Lyft, Peloton membership and the dining credit) aren't counted; with them all, it would add about ${wholeDollars(marked.added)} a year after its fee.`,
       )
     },
   )

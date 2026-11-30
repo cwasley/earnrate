@@ -29,6 +29,22 @@
         ]
       summary: "A new file, data/apple-poi.yaml, records the Apple Maps kinds of place each of these categories is, so the iPhone app's Card for here can answer for a nearby place whose name earnrate doesn't know. The app's engine bundles it when the app is built; it isn't part of the card data the app downloads, the site or the hosted server. What each category earns hasn't changed."
 
+- version: '2026.11.29.1'
+  date: 2026-11-29
+  changes:
+    - cause: wording
+      card: citi-my-best-buy-visa
+      field: rules.restaurants-and-grocery.what
+      was: null
+      now: restaurants, including bars, and grocery stores
+      summary: Its restaurant and grocery rate names bars in its own words, so a supermarket answer no longer adds that bars count as restaurants.
+    - cause: wording
+      card: citi-my-best-buy-visa
+      field: rules.restaurants-and-grocery.note
+      was: Bars count as restaurants here.
+      now: null
+      summary: The note on bars moves into the rule's own words.
+
 - version: '2026.11.29'
   date: 2026-11-29
   changes:

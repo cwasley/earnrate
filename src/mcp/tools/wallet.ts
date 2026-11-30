@@ -12,6 +12,7 @@ import {
   FREE_NIGHT_NAME,
   listed,
   money,
+  pastCardMonths,
   shortDate,
   wholeDollars,
   words,
@@ -19,6 +20,7 @@ import {
 import { tracksUse } from '../../engine/credits.ts'
 import { membershipName, membershipText } from '../../engine/memberships.ts'
 import { profileText, VALUATION_PROFILES } from '../../engine/profiles.ts'
+import { cardValuation, unpooledNotes } from '../../engine/valuation.ts'
 import { creditName, optionName } from '../../engine/rule-text.ts'
 import {
   currencyChanges,
@@ -342,7 +344,8 @@ export function walletHandlers(
           ? [
               {
                 kind: 'membership' as const,
-                text: `${ctx.cardName(args.cardId)} needs ${membershipText(catalog, needs)}, which isn't saved. Answers count it while the card is saved; if the user has it, save it with set_memberships (${needs}) so it stays saved.`,
+                ids: [['memberships', [needs]] as const],
+                text: `${ctx.cardName(args.cardId)} needs ${membershipText(catalog, needs)}, which isn't saved. Answers count it while the card is saved; if the user has it, save it with set_memberships so it stays saved.`,
               },
             ]
           : []
@@ -402,10 +405,13 @@ export function walletHandlers(
     run: async ({ pastCards }) => {
       const before = (await store.load().catch(() => null))?.past_cards ?? []
       const was = (p: (typeof before)[number]) => {
-        const months = [
-          ...(p.opened === undefined ? [] : [`opened ${p.opened}`]),
-          ...(p.closed === undefined ? [] : [`closed ${p.closed}`]),
-        ]
+        const months = pastCardMonths({
+          opened: p.opened ?? null,
+          closed: p.closed ?? null,
+          bonusReceived:
+            p.bonus_received === false ? 'none' : (p.bonus_received ?? null),
+          bonusMet: p.bonus_met ?? null,
+        })
         return `${ctx.cardName(p.id)}${months.length === 0 ? '' : ` (${months.join(', ')})`}`
       }
       const replaced =
@@ -427,7 +433,7 @@ export function walletHandlers(
         result,
         pastCards.length === 0
           ? `Card history cleared${before.length === 0 ? '; there was none' : `; it had ${listed(before.map(was))}`}.`
-          : `Card history set to ${listed(pastCards.map((p) => ctx.cardName(p.cardId)))}.${replaced} compare_welcome_offers now checks each issuer's repeat-bonus rule against it.${held === null ? '' : `\n${held}`}`,
+          : `Card history set to ${listed(result.ok ? (result.wallet.past_cards ?? []).map(was) : pastCards.map((p) => ctx.cardName(p.cardId)))}.${replaced} compare_welcome_offers now checks each issuer's repeat-bonus rule against it.${held === null ? '' : `\n${held}`}`,
         { notes: false },
       )
     },
@@ -463,11 +469,14 @@ export function walletHandlers(
         }),
       )
       const unused = memberships.filter((m) => !used.has(m))
+      const savedSkips = result.ok ? (result.wallet.skipped_issuers ?? []) : []
+      if (skipText === '' && savedSkips.length > 0)
+        skipText = `Next-card answers leave out: ${listed(savedSkips.map((i) => issuerName(catalog, i)))}.`
       return ctx.changed(
         result,
         `${
           memberships.length > 0
-            ? `Memberships set to ${memberships.map((m) => `${membershipName(catalog, m)} (${m})`).join(', ')}.`
+            ? `Memberships set to ${listed(memberships.map((m) => membershipName(catalog, m)))}.`
             : 'Memberships cleared.'
         }${skipText === '' ? '' : ` ${skipText}`}${unused.length > 0 ? ` ${listed(unused.map((m) => membershipName(catalog, m)))} ${unused.length === 1 ? "doesn't" : "don't"} change any saved card's rates yet; kept for cards that use ${unused.length === 1 ? 'it' : 'them'}.` : ''}`,
         { notes: false },
@@ -509,9 +518,28 @@ export function walletHandlers(
       const saved = result.ok
         ? ` ${pointValuesLine(walletSummary(catalog, result.wallet, deps.today()).pointValues)}`
         : ''
+      // A value saved for points a held card can't combine into yet.
+      const unused = result.ok
+        ? unpooledNotes(
+            catalog,
+            result.wallet.valuations,
+            result.wallet.cards.flatMap((held) => {
+              const card = catalog.cards.find((c) => c.id === held.id)
+              return card
+                ? [
+                    {
+                      cardId: card.id,
+                      currency: cardValuation(catalog, result.wallet, card)
+                        .currency,
+                    },
+                  ]
+                : []
+            }),
+          ).map((note) => ` ${note}`)
+        : []
       return ctx.changed(
         result,
-        `Point values changed: ${set.join(', ')}.${saved}`,
+        `Point values changed: ${set.join(', ')}.${saved}${unused.join('')}`,
         {
           notes: false,
         },
