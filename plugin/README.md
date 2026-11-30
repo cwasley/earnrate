@@ -4,6 +4,8 @@ Ask which credit card to use before you pay. earnrate checks each card against t
 
 earnrate lists cards by product, like `amex-gold`, and never asks for card numbers, expiry dates, security codes or bank logins. There are no affiliate links: rankings depend only on the issuers' terms and your own cards.
 
+earnrate's answers are information about card terms, not financial, credit or other professional advice. Issuers change their terms, and every answer names the rule it used, so check the card's issuer page before you apply for a card or make a big purchase.
+
 ## Install
 
 In Claude Code:
