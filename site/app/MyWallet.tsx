@@ -804,19 +804,28 @@ function InstallHint() {
 // on a later visit once that's dismissed, so there's never more than one.
 // The button's link carries the wallet after its # (src/engine/move-link.ts),
 // which the browser never sends anywhere.
-function PhoneHint({ wallet }: { wallet: Wallet }) {
+// The app's hint goes above the cheat sheet, where an iPhone visitor sees it;
+// the Home Screen hint stays under the cards.
+function PhoneHint({
+  wallet,
+  place,
+}: {
+  wallet: Wallet
+  place: 'top' | 'bottom'
+}) {
   const [hint, setHint] = useState<'app' | 'install' | null>(() =>
     onIPhone() && !load('app-hint', { dismissed: false }).dismissed
       ? 'app'
       : 'install',
   )
   if (hint === null) return null
-  if (hint === 'install') return <InstallHint />
+  if (hint === 'install') return place === 'bottom' ? <InstallHint /> : null
+  if (place === 'bottom') return null
   const move = movable(catalog, wallet)
     ? moveUrl(catalog, wallet, localToday())
     : null
   return (
-    <p class="callout install-hint app-hint">
+    <p class="callout install-hint app-hint app-hint-top">
       <span class="app-hint-links">
         {move === null ? null : (
           <a class="button" href={move} rel="noreferrer" data-count="app-move">
@@ -1478,6 +1487,7 @@ export function MyWallet({
     <div class="panels wallet-grid">
       {syncTop}
       {askAdd}
+      <PhoneHint wallet={wallet} place="top" />
       <CheatSheet wallet={wallet} />
       <div class="wallet-main">
         <ThisQuarter wallet={wallet} onOpenCard={openCardSettings} />
@@ -1511,7 +1521,7 @@ export function MyWallet({
               Check a statement
             </a>
           </p>
-          <PhoneHint wallet={wallet} />
+          <PhoneHint wallet={wallet} place="bottom" />
         </section>
         <Memberships wallet={wallet} onChange={apply} locked={locked} />
         <PointValues wallet={wallet} onChange={apply} locked={locked} />

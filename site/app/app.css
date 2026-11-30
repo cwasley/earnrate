@@ -431,6 +431,10 @@ input::-webkit-list-button {
   align-items: center;
 }
 
+.app-hint-top {
+  margin-top: 0;
+}
+
 .app-hint-links {
   display: flex;
   flex-wrap: wrap;
