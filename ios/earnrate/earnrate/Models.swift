@@ -45,6 +45,7 @@ struct Home: Decodable {
     let working: Working
     let held: String
     let here: Here
+    let nudges: NudgeText
 }
 
 // Card for here's wording, and the Apple Maps searches to run (kinds of place each).
@@ -79,11 +80,98 @@ struct NearbyRow: Decodable, Identifiable, Hashable {
     let distance: String
     let query: String
     let kind: String?
+    let place: Int // which of the places found it came from
     let card: Pick?
 }
 
 struct NearbyRows: Decodable {
     let rows: [NearbyRow]
+}
+
+// Store nudges' wording, the most stores, and the Apple Maps searches for
+// adding stores near you.
+struct NudgeText: Decodable {
+    struct Denied: Decodable {
+        let location: String
+        let whileUsing: String
+        let notifications: String
+        let open: String
+    }
+
+    struct Explainer: Decodable {
+        let title: String
+        let lead: String
+        let quiet: String
+        let privacy: String
+        let always: String
+        let on: String
+        let later: String
+    }
+
+    struct Near: Decodable {
+        let title: String
+        let finding: String
+        let everyday: String
+        let other: String
+        let empty: Here.Notice
+        let denied: Here.Notice
+        let failed: Here.Notice
+        let footer: String
+        let added: String
+    }
+
+    let title: String
+    let toggle: String
+    let footer: String
+    let needsCards: String
+    let none: String
+    let add: String
+    let watch: String
+    let watching: String
+    let stop: String
+    let remove: String
+    let muted: String
+    let unmute: String
+    let mute: String
+    let full: String
+    let max: Int
+    let denied: Denied
+    let explainer: Explainer
+    let near: Near
+    let searches: [[String]]
+    let radius: Double
+}
+
+// A store to offer when adding stores near you.
+struct NudgeStoreRow: Decodable, Identifiable, Hashable {
+    let id: String
+    let title: String
+    let subtitle: String?
+    let distance: String
+    let query: String
+    let kind: String?
+    let place: Int
+}
+
+struct NudgeStores: Decodable {
+    let everyday: [NudgeStoreRow]
+    let other: [NudgeStoreRow]
+}
+
+// What a watched place's arrival says, worked out ahead for a quarter.
+nonisolated struct Arrival: Codable, Hashable {
+    let title: String
+    let body: String
+}
+
+nonisolated struct ArrivalPeriod: Codable {
+    let from: String
+    let until: String
+    let nudges: [String: Arrival?]
+}
+
+nonisolated struct ArrivalPeriods: Decodable {
+    let periods: [ArrivalPeriod]
 }
 
 nonisolated struct Suggestion: Decodable, Hashable {

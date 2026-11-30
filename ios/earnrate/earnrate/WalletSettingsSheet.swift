@@ -1,8 +1,8 @@
 import SwiftUI
 import UIKit
 
-// Reminders, memberships and point values: most people never change them,
-// so they live behind the gear.
+// Reminders, store nudges, memberships and point values: most people never
+// change them, so they live behind the gear.
 struct WalletSettingsSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -29,6 +29,9 @@ struct WalletSettingsSheet: View {
                         Text(settings.reminders.title)
                     } footer: {
                         Text(settings.reminders.footer)
+                    }
+                    if let nudges = model.home?.nudges {
+                        StoreNudgesSection(text: nudges)
                     }
                     Section {
                         MembershipControls(toggles: settings.toggles, menus: settings.menus, refusal: $refusal)
@@ -75,6 +78,7 @@ struct WalletSettingsSheet: View {
             .task(id: model.revision) {
                 settings = try? await model.walletSettings()
                 await model.checkNotifications()
+                await StoreNudges.shared.refreshAccess()
             }
             .refusalAlert($refusal)
         }

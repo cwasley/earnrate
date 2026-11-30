@@ -68,11 +68,14 @@ enum ReminderSchedule {
     }
 }
 
-// Shows a reminder that arrives with the app open, and opens the card's
-// settings when one is tapped.
+// Shows a reminder or store nudge that arrives with the app open; a tapped
+// reminder opens the card's settings, a tapped nudge the store's answer.
+// Store nudges start watching here, at every launch, so an arrival that
+// launched the app in the background reaches them.
 final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         UNUserNotificationCenter.current().delegate = self
+        StoreNudges.shared.launch()
         return true
     }
 
@@ -82,6 +85,17 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         let info = response.notification.request.content.userInfo
+        if let place = info["nudge"] as? String {
+            let mute = response.actionIdentifier == StoreNudges.muteAction
+            await MainActor.run {
+                if mute {
+                    StoreNudges.shared.setMuted(place, true)
+                } else {
+                    AppModel.shared.go(.watched(place))
+                }
+            }
+            return
+        }
         guard let cardId = info["cardId"] as? String else { return }
         let focus = (info["focus"] as? String).flatMap(SettingsFocus.init(rawValue:))
         await MainActor.run {

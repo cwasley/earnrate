@@ -2,19 +2,34 @@ import CoreLocation
 import MapKit
 import SwiftUI
 
+// A place Apple Maps found. Where it is stays in Swift: the engine gets
+// its name, kind and distance (`engine`), and only a place the person picks
+// for store nudges is kept, on this phone (StoreNudges.swift).
+struct FoundPlace {
+    let name: String
+    let category: String?
+    let meters: Double
+    let coordinate: CLLocationCoordinate2D
+
+    var engine: [String: Any] {
+        ["name": name, "category": orNull(category), "meters": meters]
+    }
+}
+
 // Card for here: where the phone is, once, while the app is open, and the
 // places Apple Maps knows around it. The location goes only to Apple Maps
 // (the MapKit search); the engine gets the places' names, kinds and
-// distances. Never Always, never in the background, nothing kept.
+// distances. Nothing is kept unless the person picks a place for store
+// nudges.
 enum HereFinder {
     enum Found {
-        case places([[String: Any]])
+        case places([FoundPlace])
         case denied
         case failed
     }
 
     // About a block or two: the store you're in, and its neighbors.
-    static let radius: CLLocationDistance = 300
+    nonisolated static let radius: CLLocationDistance = 300
     // A fix this good is enough to stop looking.
     private static let goodEnough: CLLocationAccuracy = 65
     // How long to wait for a better fix once updates are coming.
@@ -27,17 +42,17 @@ enum HereFinder {
 
     // Each search is one MapKit request for some kinds of place, so one
     // kind's crowd (a block of restaurants) can't use up another's results.
-    static func find(searches: [[String]]) async -> Found {
+    static func find(searches: [[String]], radius: CLLocationDistance = radius) async -> Found {
         if denied { return .denied }
         switch await locate() {
         case .denied: return .denied
         case .failed: return .failed
         case .at(let location):
-            var found: [[String: Any]] = []
+            var found: [FoundPlace] = []
             var failures = 0
             for kinds in searches {
                 do {
-                    found += try await places(around: location, categories: kinds)
+                    found += try await places(around: location, radius: radius, categories: kinds)
                 } catch let error as MKError where error.code == .placemarkNotFound {
                     continue
                 } catch {
@@ -83,17 +98,18 @@ enum HereFinder {
         return best.map { .at($0) } ?? .failed
     }
 
-    private static func places(around location: CLLocation, categories: [String]) async throws -> [[String: Any]] {
+    private static func places(around location: CLLocation, radius: CLLocationDistance, categories: [String]) async throws -> [FoundPlace] {
         let request = MKLocalPointsOfInterestRequest(center: location.coordinate, radius: radius)
         request.pointOfInterestFilter = MKPointOfInterestFilter(including: categories.map { MKPointOfInterestCategory(rawValue: $0) })
         let response = try await MKLocalSearch(request: request).start()
         return response.mapItems.compactMap { item in
             guard let name = item.name else { return nil }
-            return [
-                "name": name,
-                "category": orNull(item.pointOfInterestCategory?.rawValue),
-                "meters": item.location.distance(from: location),
-            ]
+            return FoundPlace(
+                name: name,
+                category: item.pointOfInterestCategory?.rawValue,
+                meters: item.location.distance(from: location),
+                coordinate: item.location.coordinate
+            )
         }
     }
 }
@@ -110,7 +126,15 @@ struct HereScreen: View {
         case finding
         case denied
         case failed
-        case rows([NearbyRow])
+        case rows([NearbyRow], [FoundPlace])
+
+        static func == (a: Phase, b: Phase) -> Bool {
+            switch (a, b) {
+            case (.finding, .finding), (.denied, .denied), (.failed, .failed): true
+            case (.rows(let x, _), .rows(let y, _)): x == y
+            default: false
+            }
+        }
     }
 
     var body: some View {
@@ -140,13 +164,13 @@ struct HereScreen: View {
             }
         case .failed:
             Notice(notice: here.failed, symbol: "location.magnifyingglass") { attempt += 1 }
-        case .rows(let rows) where rows.isEmpty:
+        case .rows(let rows, _) where rows.isEmpty:
             Notice(notice: here.empty, symbol: "mappin.slash", action: nil)
-        case .rows(let rows):
+        case .rows(let rows, let found):
             List {
                 Section {
                     ForEach(rows) { row in
-                        NavigationLink(value: Route.place(row.query, kind: row.kind)) {
+                        NavigationLink(value: Route.place(row.query, kind: row.kind, at: Spot(row.title, place: row.place, in: found))) {
                             HereRow(row: row)
                         }
                     }
@@ -169,8 +193,8 @@ struct HereScreen: View {
         case .denied: state = .denied
         case .failed: state = .failed
         case .places(let places):
-            if let rows = try? await model.nearby(places) {
-                state = .rows(rows)
+            if let rows = try? await model.nearby(places.map(\.engine)) {
+                state = .rows(rows, places)
             } else {
                 state = .failed
             }
@@ -178,7 +202,7 @@ struct HereScreen: View {
     }
 }
 
-private struct Notice: View {
+struct Notice: View {
     let notice: Here.Notice
     let symbol: String
     let action: (() -> Void)?

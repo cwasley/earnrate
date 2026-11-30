@@ -31,7 +31,7 @@ import WidgetKit
 enum Route: Hashable {
     case answer(String)
     case here
-    case place(String, kind: String?) // a place Card for here found
+    case place(String, kind: String?, at: Spot? = nil) // a place Card for here found, or a watched one
     case card(String)
     case settings(String, SettingsFocus?)
     case pastCards
@@ -111,7 +111,7 @@ extension View {
             switch route {
             case .answer(let asked): AnswerScreen(query: asked).id(asked)
             case .here: HereScreen()
-            case .place(let name, let kind): AnswerScreen(query: name, kind: kind, whole: true).id("\(name)|\(kind ?? "")")
+            case .place(let name, let kind, let at): AnswerScreen(query: name, kind: kind, whole: true, at: at).id("\(name)|\(kind ?? "")")
             case .card(let id): CardPageView(id: id).id(id)
             case .settings(let id, let focus): CardSettingsView(id: id, focus: focus).id(id)
             case .pastCards: PastCardsView()

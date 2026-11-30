@@ -31,6 +31,7 @@ enum AppTab: Hashable {
         case card(String)
         case settings(String, SettingsFocus?)
         case web(URL) // an earnrate.dev link (Universal Links)
+        case watched(String) // a store nudge, by its place's id
     }
 
     private(set) var phase: Phase = .loading
@@ -84,6 +85,7 @@ enum AppTab: Hashable {
     @ObservationIgnored private var pending: Destination?
     @ObservationIgnored private var elsewhere: Task<Void, Never>?
     @ObservationIgnored private var elsewhereDay = ""
+    @ObservationIgnored private var nudging: Task<Void, Never>?
     private static let recentsKey = "recentSearches"
     private static let welcomedKey = "welcomed"
     private static let nudgeKey = "addCardsNudgeDismissed"
@@ -140,6 +142,7 @@ enum AppTab: Hashable {
             dataDownloaded = source.downloaded
             phase = .ready(engine)
             home = try await request("home", [:])
+            if let home { StoreNudges.shared.useText(home.nudges) }
             try await refreshWallet()
             walletLoaded = true
             // Someone who opened the app from a link sees what it opened,
@@ -369,6 +372,11 @@ enum AppTab: Hashable {
     func nearby(_ places: [[String: Any]]) async throws -> [NearbyRow] {
         let found: NearbyRows = try await request("nearby", ["places": places], wallet: true)
         return found.rows
+    }
+
+    // The stores near the phone to offer for store nudges.
+    func nudgeStores(_ places: [[String: Any]]) async throws -> NudgeStores {
+        try await request("nudgeStores", ["places": places])
     }
 
     // `payment` and `abroad` are how this one purchase is paid, as the
@@ -685,6 +693,16 @@ enum AppTab: Hashable {
             walletPath = walletCards.contains { $0.id == id } ? [.settings(id, focus)] : []
         case .web(let url):
             Task { await openWeb(url) }
+        case .watched(let id):
+            guard let place = StoreNudges.shared.places.first(where: { $0.id == id }) else { return }
+            let route = Route.place(place.query, kind: place.kind, at: Spot(place))
+            if hasCards {
+                tab = .wallet
+                walletPath = [route]
+            } else {
+                tab = .store
+                storePath = [route]
+            }
         }
     }
 
@@ -791,8 +809,32 @@ enum AppTab: Hashable {
             guard !Task.isCancelled else { return }
             await self.scheduleReminders()
             guard !Task.isCancelled else { return }
+            await self.workOutNudges()
+            guard !Task.isCancelled else { return }
             await self.indexSpotlight()
         }
+    }
+
+    // Each watched store's nudge, worked out again when the places change.
+    func updateNudges() {
+        nudging?.cancel()
+        nudging = Task { [weak self] in await self?.workOutNudges() }
+    }
+
+    // What each watched store's arrival says this quarter and the next, kept
+    // with the places so an arrival needs neither the wallet nor the engine.
+    private func workOutNudges() async {
+        let nudges = StoreNudges.shared
+        guard nudges.on else { return }
+        let places: [[String: Any]] = nudges.places.map { ["id": $0.id, "query": $0.query, "kind": orNull($0.kind)] }
+        guard let data = try? await raw("arrivals", ["places": places], wallet: true, worker: true),
+              let found = try? JSONDecoder().decode(ArrivalPeriods.self, from: data),
+              !Task.isCancelled
+        else { return }
+        nudges.useNudges(found.periods)
+        #if DEBUG
+        if UserDefaults.standard.bool(forKey: "EarnrateNudgeNow") { await nudges.nudgeNow() }
+        #endif
     }
 
     private func writeWidgets() async {

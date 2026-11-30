@@ -7,6 +7,8 @@ struct AnswerScreen: View {
     // A place found nearby: its name as Apple Maps gives it, and the kind
     // of place it is when earnrate knows it only by that.
     private let whole: Bool
+    // Where that place is, so it can be watched for store nudges.
+    private let at: Spot?
 
     @State private var answer: Answer?
     @State private var failure: String?
@@ -14,9 +16,10 @@ struct AnswerScreen: View {
     @State private var kind: String?
     @State private var all = false
 
-    init(query: String, kind: String? = nil, whole: Bool = false) {
+    init(query: String, kind: String? = nil, whole: Bool = false, at: Spot? = nil) {
         self.query = query
         self.whole = whole
+        self.at = at
         _kind = State(initialValue: kind)
     }
     // How this purchase is paid, for this answer only: never saved.
@@ -43,7 +46,8 @@ struct AnswerScreen: View {
                     all: $all,
                     payment: $payment,
                     abroad: $abroad,
-                    used: { recording = $0 }
+                    used: { recording = $0 },
+                    watch: at.flatMap { spot in model.hasCards ? (spot, query) : nil }
                 )
             } else if let failure {
                 ContentUnavailableView("No answer", systemImage: "exclamationmark.triangle", description: Text(failure))
@@ -88,6 +92,8 @@ private struct AnswerList: View {
     @Binding var payment: String?
     @Binding var abroad: Bool
     let used: (RecordTarget) -> Void
+    // A place from Card for here, and its query: offers store nudges.
+    let watch: (Spot, String)?
     @State private var open: Set<String> = []
 
     private var arts: [CardArt] {
@@ -140,6 +146,9 @@ private struct AnswerList: View {
                         }
                     } else if let verdict = answer.verdict {
                         VerdictText(verdict: verdict)
+                    }
+                    if let (spot, query) = watch {
+                        NudgeButton(spot: spot, query: query, kind: kind)
                     }
                 }
                 .textCase(nil)
