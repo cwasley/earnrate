@@ -203,11 +203,13 @@ private struct HereRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(row.title)
-                .font(.body.weight(.semibold))
-            Text("\(row.subtitle) · \(row.distance)")
-                .font(.footnote)
-                .foregroundStyle(Color.inkSecondary)
+            // "Costco · 130 ft": the distance quieter, on the name's line.
+            Text("\(Text(row.title).font(.body.weight(.semibold))) \(Text("· \(row.distance)").font(.subheadline).foregroundStyle(Color.inkSecondary))")
+            if let subtitle = row.subtitle {
+                Text(subtitle)
+                    .font(.footnote)
+                    .foregroundStyle(Color.inkSecondary)
+            }
             if let card = row.card {
                 HStack(spacing: 8) {
                     CardArtView(art: card.art, width: 26)

@@ -257,6 +257,7 @@ import {
   askedScope,
   categoryAs,
   categoryScope,
+  categorySingular,
   categoryTitle,
   CREDIT_GROUP,
   CREDIT_PERIODS,
@@ -3738,7 +3739,9 @@ export type NearbyRow = {
   // The store's own name for a store earnrate knows ("Costco", however many
   // of its places are near), else the place's name as Apple Maps gives it.
   title: string
-  subtitle: string // "Counts as a supermarket"
+  // Only for a place earnrate doesn't know by name: the kind of place it's
+  // taken for ("Supermarket"), or "Pick what kind of place".
+  subtitle: string | null
   distance: string // "150 ft", to the nearest of its places
   // What the answer opens with: the query (read whole, never for an
   // amount) and, for a place known only by its kind, that kind picked.
@@ -3749,8 +3752,10 @@ export type NearbyRow = {
 }
 
 const NEARBY_MAX = 20
-// Restaurants come many to a block; past this many, the rows left go to
-// stores, gas and the rest.
+// So one kind of place can't fill the list (a block of restaurants, a gym
+// building of personal trainers): places known only by their kind count
+// toward these, stores known by name don't.
+const NEARBY_PER_CATEGORY = 3
 const NEARBY_DINING_MAX = 6
 const PICK_KIND = 'Pick what kind of place'
 
@@ -3762,10 +3767,10 @@ function appleCategory(c: Catalog, kind: string | null): string | null {
     : null
 }
 
-// A place by its name first, with the query its answer opens with. A store
-// Apple puts under another kind is tried as that part of the store
-// ("Costco Gasoline" as "Costco gas"), and a name that ends in that kind's
-// own word ("Whole Foods Market Parking") is that kind, not the store.
+// A place by its name first, with the query its answer opens with. A store's
+// place of another kind is that store ("Costco Pharmacy" is Costco: how its
+// counter rings up isn't known), unless earnrate's merchant data has that
+// part of the store apart, as "Costco Gasoline" is Costco gas.
 function placeByName(
   c: Catalog,
   name: string,
@@ -3778,18 +3783,10 @@ function placeByName(
   const cat = c.categories.find((x) => x.id === mapped)
   if (cat === undefined || within(byName.category, cat.id)) return asStore
   const [word] = cat.aliases
-  if (word !== undefined) {
-    const part = resolvePlace(c, `${byName.resolvedName} ${word}`, null)
-    if (part.source !== 'none' && within(part.category, cat.id))
-      return { resolved: part, query: part.resolvedName }
-  }
-  const folded = fold(name)
-  const endsInKind = [cat.name, ...cat.aliases]
-    .map(fold)
-    .some((w) => folded.endsWith(` ${w}`))
-  const kind = resolvePlace(c, cat.name, null)
-  return endsInKind && within(kind.category, cat.id)
-    ? { resolved: kind, query: cat.name }
+  if (word === undefined) return asStore
+  const part = resolvePlace(c, `${byName.resolvedName} ${word}`, null)
+  return part.source !== 'none' && within(part.category, cat.id)
+    ? { resolved: part, query: part.resolvedName }
     : asStore
 }
 
@@ -3797,7 +3794,7 @@ function placeByName(
 // name (one row a store and answer, however many of its places are near),
 // places of a kind a category names, and stores it doesn't know, which ask
 // what kind of place they are. Other places (a park, an ATM) aren't listed,
-// and no more than a few restaurants and cafes are.
+// and only a few places of each kind are.
 export function nearby(request: {
   places: NearbyPlace[]
   wallet?: unknown
@@ -3811,11 +3808,15 @@ export function nearby(request: {
     wallet.cards.length > 0 &&
     walletProblems(wallet, c).length === 0
   const kinds = placeKinds(c)
-  const kindKeys = new Set([...kinds.quick, ...kinds.more].map((k) => k.key))
+  const kindLabels = new Map(
+    [...kinds.quick, ...kinds.more].map((k) => [k.key, k.label]),
+  )
+  const kindKeys = new Set(kindLabels.keys())
   const { shortName } = names()
   const seen = new Set<string>()
   const rows: NearbyRow[] = []
   let dining = 0
+  const perCategory = new Map<string, number>()
   const sorted = [...request.places]
     .filter((p) => p.name.trim() !== '' && Number.isFinite(p.meters))
     .sort((a, b) => a.meters - b.meters)
@@ -3838,10 +3839,13 @@ export function nearby(request: {
       : `${name.toLowerCase()}|${query.toLowerCase()}|${kind ?? ''}`
     if (seen.has(key)) continue
     const resolved = known ? byName : withCallerCategory(byName, mapped)
-    const isDining =
-      resolved.source !== 'none' && within(resolved.category, DINING)
+    const capped = !store && resolved.source !== 'none'
+    const isDining = capped && within(resolved.category, DINING)
+    const ofKind = capped ? (perCategory.get(resolved.category) ?? 0) : 0
+    if (ofKind === NEARBY_PER_CATEGORY) continue
     if (isDining && dining === NEARBY_DINING_MAX) continue
     seen.add(key)
+    if (capped) perCategory.set(resolved.category, ofKind + 1)
     if (isDining) dining += 1
     let card: NearbyRow['card'] = null
     if (usable && resolved.source !== 'none') {
@@ -3873,7 +3877,9 @@ export function nearby(request: {
       subtitle:
         resolved.source === 'none'
           ? PICK_KIND
-          : capitalize(`counts ${countsAs(c, resolved)}`),
+          : kind === null
+            ? null
+            : (categorySingular(c, kind) ?? kindLabels.get(kind) ?? null),
       distance: distanceText(place.meters),
       query,
       kind,

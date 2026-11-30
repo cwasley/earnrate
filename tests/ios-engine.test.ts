@@ -1475,12 +1475,12 @@ describe('Card for here', () => {
       card: null,
     })
     expect(rows[1]).toMatchObject({
-      subtitle: 'Counts as a supermarket',
+      subtitle: 'Supermarket',
       query: "Rosa's Corner Market",
       kind: 'grocery.supermarket',
     })
     expect(rows[2]).toMatchObject({
-      subtitle: 'Counts as a supermarket',
+      subtitle: null,
       distance: '390 ft',
       query: 'Whole Foods Market',
       kind: null,
@@ -1499,22 +1499,41 @@ describe('Card for here', () => {
       today,
     }).rows
     expect(gas?.distance).toBe('0.6 mi')
-    expect(answer({ query: gas?.query ?? '', today }).subtitle).toBe(
-      gas?.subtitle,
-    )
-    expect(gas?.subtitle).toContain('gas')
-    const [lot] = nearby({
+    expect(gas?.subtitle).toBeNull()
+    expect(answer({ query: gas?.query ?? '', today }).subtitle).toContain('gas')
+  })
+
+  test("a store's other places are that store, with no part of it guessed", () => {
+    const rows = nearby({
       places: [
         {
           name: 'Whole Foods Market Parking',
           category: 'MKPOICategoryParking',
           meters: 40,
         },
+        {
+          name: 'Whole Foods Market',
+          category: 'MKPOICategoryFoodMarket',
+          meters: 90,
+        },
+        {
+          name: 'Costco Pharmacy',
+          category: 'MKPOICategoryPharmacy',
+          meters: 100,
+        },
+        {
+          name: 'Costco Wholesale',
+          category: 'MKPOICategoryStore',
+          meters: 120,
+        },
       ],
       today,
     }).rows
-    expect(lot).toMatchObject({ query: 'Parking', kind: null })
-    expect(lot?.subtitle).toBe('Counts as parking')
+    expect(rows.map((r) => [r.title, r.subtitle, r.distance])).toEqual([
+      ['Whole Foods Market', null, '130 ft'],
+      ['Costco', null, '330 ft'],
+    ])
+    expect(rows.every((r) => r.kind === null)).toBe(true)
   })
 
   test('with cards saved, each place shows the pick its answer opens with', () => {
@@ -1529,7 +1548,7 @@ describe('Card for here', () => {
         today,
       })
       expect(row.card?.name).toBe(opened.pick?.name)
-      expect(opened.subtitle).toBe(row.subtitle)
+      expect(opened.title).toBe(row.title)
     }
     expect(rows[1]?.card).toMatchObject({ name: 'Amex Gold', rate: '4%' })
     expect(rows[0]?.card).toBeNull()
@@ -1579,27 +1598,41 @@ describe('Card for here', () => {
       ['Costco', '130 ft'],
       ['Costco Gas', '0.1 mi'],
     ])
-    expect(rows[1]?.subtitle).toContain('gas')
+    expect(answer({ query: rows[1]?.query ?? '', today }).subtitle).toContain(
+      'gas',
+    )
   })
 
-  test('a few restaurants at most, so stores and gas nearby still show', () => {
-    const restaurants = Array.from({ length: 30 }, (_, i) => ({
-      name: `Diner ${String.fromCharCode(65 + (i % 26))}${String(i)}x`,
-      category: 'MKPOICategoryRestaurant',
-      meters: 10 + i,
-    }))
+  test('a few places of each kind at most, so the list stays varied', () => {
+    const many = (label: string, kind: string, from: number) =>
+      Array.from({ length: 12 }, (_, i) => ({
+        name: `${label} ${String.fromCharCode(65 + i)}q`,
+        category: kind,
+        meters: from + i,
+      }))
     const rows = nearby({
       places: [
-        ...restaurants,
+        ...many('Trainer', 'MKPOICategoryFitnessCenter', 10),
+        ...many('Diner', 'MKPOICategoryRestaurant', 30),
+        ...many('Cafe', 'MKPOICategoryCafe', 50),
+        ...many('Lounge', 'MKPOICategoryNightlife', 70),
+        { name: 'Starbucks', category: 'MKPOICategoryCafe', meters: 100 },
         { name: 'Shell', category: 'MKPOICategoryGasStation', meters: 250 },
         { name: 'Walgreens', category: 'MKPOICategoryPharmacy', meters: 260 },
       ],
       today,
     }).rows
-    expect(
-      rows.filter((r) => r.subtitle === 'Counts as a restaurant'),
-    ).toHaveLength(6)
-    expect(rows.map((r) => r.title).slice(-2)).toEqual(['Shell', 'Walgreens'])
+    const count = (kind: string) => rows.filter((r) => r.kind === kind).length
+    expect(count('fitness')).toBe(3)
+    expect(count('dining')).toBe(3)
+    expect(count('dining.fast_food')).toBe(3)
+    expect(rows.find((r) => r.kind === 'fitness')?.subtitle).toBe('Gym')
+    expect(rows.filter((r) => r.kind?.startsWith('dining'))).toHaveLength(6)
+    expect(rows.map((r) => r.title).slice(-3)).toEqual([
+      'Starbucks',
+      'Shell',
+      'Walgreens',
+    ])
   })
 })
 

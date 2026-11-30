@@ -75,7 +75,7 @@ struct NearbyRow: Decodable, Identifiable, Hashable {
 
     let id: String
     let title: String
-    let subtitle: String
+    let subtitle: String? // only for a place known by its kind, or not at all
     let distance: String
     let query: String
     let kind: String?
