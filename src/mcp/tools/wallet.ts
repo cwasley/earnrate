@@ -20,6 +20,7 @@ import {
 import { tracksUse } from '../../engine/credits.ts'
 import { membershipName, membershipText } from '../../engine/memberships.ts'
 import { profileText, VALUATION_PROFILES } from '../../engine/profiles.ts'
+import { cardValuation, unpooledNotes } from '../../engine/valuation.ts'
 import { creditName, optionName } from '../../engine/rule-text.ts'
 import {
   currencyChanges,
@@ -517,9 +518,28 @@ export function walletHandlers(
       const saved = result.ok
         ? ` ${pointValuesLine(walletSummary(catalog, result.wallet, deps.today()).pointValues)}`
         : ''
+      // A value saved for points a held card can't combine into yet.
+      const unused = result.ok
+        ? unpooledNotes(
+            catalog,
+            result.wallet.valuations,
+            result.wallet.cards.flatMap((held) => {
+              const card = catalog.cards.find((c) => c.id === held.id)
+              return card
+                ? [
+                    {
+                      cardId: card.id,
+                      currency: cardValuation(catalog, result.wallet, card)
+                        .currency,
+                    },
+                  ]
+                : []
+            }),
+          ).map((note) => ` ${note}`)
+        : []
       return ctx.changed(
         result,
-        `Point values changed: ${set.join(', ')}.${saved}`,
+        `Point values changed: ${set.join(', ')}.${saved}${unused.join('')}`,
         {
           notes: false,
         },

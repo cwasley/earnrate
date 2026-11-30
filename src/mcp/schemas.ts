@@ -302,6 +302,7 @@ export const WalletSummarySchema = z.object({
       rates: z.array(z.string()),
       activated: z.array(z.string()),
       toActivate: z.array(z.string()),
+      toActivateIds: z.array(z.string()),
       activatedNow: z.array(z.string()),
       anniversary: z.string().nullable(),
       opened: z.string().nullable(),

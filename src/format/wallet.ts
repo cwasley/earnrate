@@ -137,6 +137,8 @@ export function formatWalletSummary(summary: WalletSummary): string {
       ...Object.entries(c.chosen?.picks ?? {}).map(
         ([choice, options]) => [`${choice} picks`, options] as const,
       ),
+      ['activated', c.activated],
+      ['to activate', c.toActivateIds],
       ['cap keys', c.caps.map((cap) => cap.key)],
       ['spend bonuses', c.milestones.map((m) => m.id)],
       ['credits', c.credits.map((credit) => credit.id)],

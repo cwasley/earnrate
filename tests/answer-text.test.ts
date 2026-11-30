@@ -569,6 +569,7 @@ describe('wallet replies', () => {
     expect(out).not.toMatch(
       /Not activated yet: grocery stores, restaurants and American Red Cross/,
     )
+    expect(out).toMatch(/\n {2}ids: [^\n]*activated q4-2026-dining/)
   })
 
   test('record_purchase names the card by its checkout label', async () => {
@@ -616,6 +617,20 @@ describe('wallet replies', () => {
     expect(out).toMatch(
       /^Point values changed: Chase Ultimate Rewards \(UR\) at 1\.5¢\. Point values in the wallet: SoFi Member Rewards at 1¢ \(redeemed into a SoFi account\), Chase Ultimate Rewards \(UR\) at 1\.5¢\./,
     )
+  })
+
+  test("set_point_values says when a held card can't use the value yet", async () => {
+    const out = await call(
+      await local('cards:\n  - id: chase-freedom-unlimited\n'),
+      'set_point_values',
+      { values: { UR: 1.5 } },
+    )
+    expect(out).toContain(
+      'Chase Freedom Unlimited counts as cash back at 1¢: your saved 1.5¢ for Chase Ultimate Rewards (UR) needs',
+    )
+    expect(
+      await call(await local(), 'set_point_values', { values: { UR: 1.5 } }),
+    ).not.toContain('counts as cash back')
   })
 
   test('set_card_history says what it replaced', async () => {
