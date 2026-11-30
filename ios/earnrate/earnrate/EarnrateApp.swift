@@ -103,11 +103,13 @@ struct RootView: View {
 // Every screen's destinations, in whichever tab it's pushed.
 extension View {
     func earnrateDestinations() -> some View {
+        // A link can swap the top screen for another of the same kind (Costco
+        // for Groceries); the id makes it a new screen that loads its own.
         navigationDestination(for: Route.self) { route in
             switch route {
-            case .answer(let asked): AnswerScreen(query: asked)
-            case .card(let id): CardPageView(id: id)
-            case .settings(let id, let focus): CardSettingsView(id: id, focus: focus)
+            case .answer(let asked): AnswerScreen(query: asked).id(asked)
+            case .card(let id): CardPageView(id: id).id(id)
+            case .settings(let id, let focus): CardSettingsView(id: id, focus: focus).id(id)
             case .pastCards: PastCardsView()
             case .bestSetups: BestSetupsView()
             case .bonusRules: BonusRulesView()
