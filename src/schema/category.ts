@@ -15,7 +15,7 @@ export const CategorySchema = z
     // shop" for fast food. Each is one of the aliases, so search finds it too.
     places: z.array(z.string().min(1)).optional(),
     // What a ranking here can't express, like whether the purchase can go on a
-    // card at all. Answers lead with it and their pick is low confidence.
+    // card at all. Answers lead with it.
     // Subcategories without one inherit it.
     note: z.string().min(1).optional(),
     // Cards the note names, linked beside it (the Bilt cards on rent): their

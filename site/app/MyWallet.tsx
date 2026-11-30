@@ -18,11 +18,17 @@ import { VALUATION_PROFILES } from '../../src/engine/profiles.ts'
 import {
   cardInfo,
   knownMemberships,
+  anniversaryText,
   membershipsUsed,
   setupNotes,
   type SetupNote,
 } from '../../src/engine/setup.ts'
-import { currencyLabel, listed } from '../../src/engine/text.ts'
+import {
+  capitalize,
+  currencyLabel,
+  listed,
+  possessive,
+} from '../../src/engine/text.ts'
 import { cardValuation } from '../../src/engine/valuation.ts'
 import type { PastCard, Wallet, WalletCard } from '../../src/schema/wallet.ts'
 import { countsForRepeat } from '../../src/engine/repeat-bonus.ts'
@@ -72,7 +78,16 @@ import {
 } from './sync.ts'
 
 // Setup notes name what to set in CLI terms; this says where on the page.
-function noteText(note: SetupNote, name: string): string {
+// "Amex Gold's cap resets on the card's anniversary", for what the card's
+// anniversary starts the year for.
+function anniversaryLead(cardId: string, name: string): string {
+  const card = catalog.cards.find((c) => c.id === cardId)
+  return card
+    ? capitalize(anniversaryText(card, possessive(name)))
+    : `${name} counts its year from your account anniversary`
+}
+
+function noteText(note: SetupNote, name: string, cardId: string): string {
   switch (note.kind) {
     case 'pick':
       return `${name} needs its bonus category picks: select it under Your cards.`
@@ -81,7 +96,7 @@ function noteText(note: SetupNote, name: string): string {
     case 'activation':
       return `${name} has bonuses you activate with the issuer: select it under Your cards to mark them.`
     case 'anniversary':
-      return `${name} has a cap that resets on your account anniversary: select it under Your cards to add it.`
+      return `${anniversaryLead(cardId, name)}: select it under Your cards to add the anniversary.`
     case 'rotation':
       return note.text
   }
@@ -1083,7 +1098,9 @@ export function MyWallet({
         ? {
             text: [
               ...new Set(
-                result.notes.map((n) => noteText(n, shortName(cardId ?? ''))),
+                result.notes.map((n) =>
+                  noteText(n, shortName(cardId ?? ''), cardId ?? ''),
+                ),
               ),
             ].join(' '),
             error: false,
@@ -1128,7 +1145,7 @@ export function MyWallet({
     const needs = wallet
       ? wallet.cards.flatMap((held) =>
           setupNotes(catalog, wallet, held, today).map((n) =>
-            noteText(n, shortName(held.id)),
+            noteText(n, shortName(held.id), held.id),
           ),
         )
       : []

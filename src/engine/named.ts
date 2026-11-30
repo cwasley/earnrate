@@ -2,7 +2,8 @@ import type { Card, Rule } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Merchant } from '../schema/merchant.ts'
 import { inEffect } from './periods.ts'
-import type { MerchantResolution } from './types.ts'
+import { onlineCategory } from '../merchants/resolve.ts'
+import type { Channel, MerchantResolution } from './types.ts'
 
 // A rule's `named` lists: stores the issuer names as examples of where the
 // rule pays (`earning`) or doesn't (`not_earning`).
@@ -154,4 +155,70 @@ export function namedBy(
     issuer: catalog.issuers.find((i) => i.id === id)?.name ?? id,
     cards,
   }))
+}
+
+const NEGATION =
+  /\b(not|no|don't|doesn't|aren't|isn't|excludes?|excluded|excluding|except)\b/i
+
+// The items of a list in a sentence, as compact words, minus a leading "not"
+// or "the": "Bakeries, caterers, meal kit delivery and …" gives "bakeries",
+// "caterers", "mealkitdelivery", …
+const listItems = (sentence: string) =>
+  sentence
+    .split(/,|;|\band\b|\bor\b/i)
+    .map((item) =>
+      compact(item.trim().replace(/^(not|no|the|including|such as)\s+/i, '')),
+    )
+    .filter((item) => item !== '')
+
+// The rule in effect whose issuer leaves this purchase out in so many words,
+// though its card doesn't pay it here: the store on its `not_earning` list,
+// or the purchase's category as an item of a list in a sentence of the
+// rule's note or quotes that says "not" ("Bakeries, caterers, meal kit
+// delivery and gift card merchants don't count as dining"). A rule paid
+// only on the other channel (online grocery, for a store visit) is beside
+// the point. Null without one.
+export function leftOutBy(
+  catalog: Catalog,
+  card: Card,
+  merchant: MerchantResolution,
+  date: string,
+  channel: Channel | null,
+): Rule | null {
+  const category = catalog.categories.find((c) => c.id === merchant.category)
+  const names = category
+    ? [category.name, ...category.aliases].map(compact).filter((n) => n !== '')
+    : []
+  const online = (r: Rule) =>
+    r.channel === 'online' ||
+    ((r.match.categories ?? []).length > 0 &&
+      (r.match.categories ?? []).every((c) => onlineCategory(catalog, c)))
+  const otherChannel = (r: Rule) =>
+    channel === 'in_store'
+      ? online(r)
+      : channel === 'online' && r.channel === 'in_store'
+  const rules = card.rules.filter(
+    (r) => inEffect(r, date) && r.rate > card.base_rate && !otherChannel(r),
+  )
+  const named = rules.find(
+    (r) =>
+      merchant.merchantId !== null &&
+      r.named?.not_earning?.includes(merchant.merchantId) === true,
+  )
+  if (named) return named
+  if (names.length === 0 || merchant.category === 'other') return null
+  return (
+    rules.find((r) =>
+      [
+        r.note ?? '',
+        ...card.evidence.filter((e) => e.rule === r.id).map((e) => e.quote),
+      ]
+        .flatMap((text) => text.split(/(?<=[.!?])\s+/))
+        .some(
+          (sentence) =>
+            NEGATION.test(sentence) &&
+            listItems(sentence).some((item) => names.includes(item)),
+        ),
+    ) ?? null
+  )
 }

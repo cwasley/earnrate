@@ -1,9 +1,13 @@
 import { walletProblems } from '../data/integrity.ts'
 import type { SetupResult } from '../data/store.ts'
-import { effectiveMemberships } from '../engine/memberships.ts'
+import { checklist, type ChecklistItem } from '../engine/checklist.ts'
+import type { SetupNote } from '../engine/setup.ts'
+import { effectiveMemberships, membershipName } from '../engine/memberships.ts'
 import { EMPTY_WALLET, walletFromCards } from '../engine/transient.ts'
 import type { Channel, MerchantResolution } from '../engine/types.ts'
-import { capitalize } from '../engine/text.ts'
+import { capitalize, currencyLabel, listed, num } from '../engine/text.ts'
+import { currencyValuation } from '../engine/valuation.ts'
+import { cardText } from '../format/card-text.ts'
 import { formatNotes } from '../format/cards.ts'
 import { resolvePlace, withCallerCategory } from '../merchants/resolve.ts'
 import type { Wallet } from '../schema/wallet.ts'
@@ -19,6 +23,15 @@ export const ALL_CARDS_NOTE =
   "No cards are saved or named, so this covers every card earnrate knows. That's a complete answer. If the user wants the best of their own cards, they can name them (pass them as `cards`); saving them is optional."
 
 export type Context = ReturnType<typeof makeContext>
+
+// To-do items a card change's setup notes already say.
+// News about the card's terms isn't something left to do for it.
+const LEFT_OUT: ChecklistItem['kind'][] = [
+  'pick',
+  'activate',
+  'rotation',
+  'change',
+]
 
 // What every tool shares: the saved wallet, merchant resolution, and which
 // cards an answer is about.
@@ -157,26 +170,44 @@ export function makeContext(deps: ServerDeps) {
     return read.start === null ? read.wallet : null
   }
 
-  // A card change reports what that card still needs; other changes don't.
+  // A card change reports what that card still needs, and what's on the
+  // to-do list for it that setting it up doesn't cover; other changes don't.
   function changed(
     result: SetupResult,
     message: string,
-    { notes = true }: { notes?: boolean } = {},
+    {
+      notes = true,
+      cardId,
+      more = [],
+    }: { notes?: boolean; cardId?: string; more?: SetupNote[] } = {},
   ) {
     if (!result.ok) return fail(result.error)
+    const setup = [...more, ...result.notes]
+    const todo =
+      notes && cardId !== undefined
+        ? checklist(
+            catalog,
+            result.wallet,
+            deps.today(),
+            undefined,
+            cardText(catalog).shortName,
+          )
+            .filter((i) => i.cardId === cardId && !LEFT_OUT.includes(i.kind))
+            .map((i) => i.text)
+        : []
     const output = {
       message,
       created: result.created,
       cardIds: result.wallet.cards.map((c) => c.id),
       memberships: result.wallet.memberships,
-      notes: result.notes,
+      notes: setup,
     }
     const text = [
       message,
       output.cardIds.length > 0
         ? `Saved in ${walletName}, which has ${String(output.cardIds.length)} ${output.cardIds.length === 1 ? 'card' : 'cards'}.`
         : `Saved in ${walletName}, which has no cards now; answers cover every card.`,
-      ...(notes ? [formatNotes(result.notes)] : []),
+      ...(notes ? [formatNotes(setup, todo)] : []),
     ].join('\n')
     return {
       content: [{ type: 'text' as const, text }],
@@ -187,11 +218,38 @@ export function makeContext(deps: ServerDeps) {
   const cardName = (id: string) =>
     catalog.cards.find((c) => c.id === id)?.name ?? id
 
-  // The first line of an answer from the user's own cards: which ones.
-  const fromCards = (named: unknown[] | undefined) =>
-    named !== undefined && named.length > 0
-      ? 'For the cards named in this conversation.\n'
-      : `From ${walletName}.\n`
+  // The first line of an answer from the user's own cards: which ones, and
+  // for cards named in the conversation, the saved point values and
+  // memberships the answer still counts, unless the call gave its own.
+  async function fromCards(
+    named: unknown[] | undefined,
+    given: {
+      memberships?: string[] | undefined
+      valuation?: string | undefined
+    } = {},
+  ): Promise<string> {
+    if (named === undefined || named.length === 0)
+      return `From ${walletName}.\n`
+    const { valuations, memberships } = await saved()
+    const values =
+      given.valuation === undefined
+        ? Object.keys(valuations)
+            .filter((id) => catalog.currencies.some((c) => c.id === id))
+            .map(
+              (id) =>
+                `${currencyLabel(catalog, id)} at ${num(currencyValuation(catalog, { valuations }, id).centsPerUnit)}¢`,
+            )
+        : []
+    const members =
+      given.memberships === undefined
+        ? memberships.map((m) => membershipName(catalog, m))
+        : []
+    const used = [
+      ...(values.length > 0 ? [`point values (${listed(values)})`] : []),
+      ...(members.length > 0 ? [`memberships (${listed(members)})`] : []),
+    ]
+    return `For the cards named in this conversation.${used.length === 0 ? '' : ` Using your saved ${used.join(' and ')}.`}\n`
+  }
 
   return {
     walletName,

@@ -358,6 +358,7 @@ export async function runWalletCommand(
       result.cards.map((c) => c.id),
       held,
       io.today,
+      { valued: true },
     )
     const footer = details === null ? `\n${DETAILS_LEFT_OUT}\n` : ''
     io.stdout(

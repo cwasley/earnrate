@@ -26,7 +26,7 @@ test('a card with no annual fee on file says so', () => {
 
 test('a category the issuer applies itself is described as such', () => {
   expect(search('citi-custom-cash')).toMatch(
-    /top-category: the issuer applies it to the one with the most spending; the wallet can set the expected one of restaurants, gas-stations,/,
+    /top-category: the issuer applies it to the one with the most spending; the wallet can set the expected one of restaurants, gas stations \(gas-stations\),/,
   )
 })
 
@@ -230,6 +230,6 @@ test('search names each pick in words, with the id the picks input takes', () =>
   expect(text).toContain('TV, internet & streaming (tv-internet-streaming)')
   expect(text).toContain('gyms and fitness (gyms-fitness)')
   expect(search('bank-of-america-customized-cash-rewards')).toMatch(
-    /three-percent: pick 1 of gas stations and EV charging \(gas-ev-charging\), online-shopping, restaurants \(dining\),[^\n]* \(default gas stations and EV charging \(gas-ev-charging\)\)/,
+    /three-percent: pick 1 of gas stations and EV charging \(gas-ev-charging\), online shopping \(online-shopping\), restaurants \(dining\),[^\n]* \(default gas stations and EV charging \(gas-ev-charging\)\)/,
   )
 })

@@ -307,7 +307,7 @@ export async function runSimulate(argv: string[], io: Io): Promise<number> {
   const unknown = lines.filter((l) => l.merchant.source === 'none')
   if (unknown.length > 0) {
     io.stderr(
-      `Not a category or a merchant earnrate knows: ${unknown.map((l) => `"${l.merchant.input}"`).join(', ')}. Categories include groceries, dining, gas, travel, streaming and other.\n`,
+      `Not a category or a store earnrate knows: ${unknown.map((l) => `"${l.merchant.input}"`).join(', ')}. Categories include groceries, dining, gas, travel, streaming and other.\n`,
     )
     return USAGE_ERROR
   }

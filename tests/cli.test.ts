@@ -128,7 +128,7 @@ describe('arguments', () => {
     expect(argError(['costco', '--date', '2026-02-30'])).toMatch(/isn't a date/)
     expect(argError(['costco', '--country', 'USA'])).toMatch(/country code/)
     expect(argError(['costco', '--fast'])).toMatch(/--fast/)
-    expect(argError([])).toMatch(/Name a merchant/)
+    expect(argError([])).toMatch(/Name a store/)
   })
 
   test('--category fills in for an unknown merchant only', async () => {
@@ -461,13 +461,13 @@ describe('comparing every card', () => {
       /isn't <what>=<dollars a month>/,
     )
     expect((await cli(['simulate', 'zzzshop=50'], noWallet)).stderr).toMatch(
-      /Not a category or a merchant earnrate knows: "zzzshop"/,
+      /Not a category or a store earnrate knows: "zzzshop"/,
     )
   })
 
   test('best states the merchant code it assumes, like a recommendation', async () => {
     expect((await cli(['best', 'expedia'], noWallet)).stdout).toMatch(
-      /Assumes Expedia counts as travel; for [^]*Bank of America names it as one\.\n[^]*Usual merchant code: MCC 4722\./,
+      /Assumes Expedia counts as travel; for [^]*Bank of America names it as one\.\n[^]*Usually codes as MCC 4722\./,
     )
   })
 
@@ -511,7 +511,9 @@ describe('no wallet needed', () => {
     const { code, stdout, stderr } = await cli(['restaurants'], noWallet)
     expect(code).toBe(0)
     expect(stderr).toBe('')
-    expect(stdout).toMatch(/^Best cards for restaurants:/)
+    expect(stdout).toMatch(
+      /^Best cards for restaurants\nRanks purchases at restaurants\.\n\n/,
+    )
     expect(stdout).toMatch(/name them with --cards/)
   })
 
@@ -555,7 +557,7 @@ describe('no wallet needed', () => {
   test('a category word with a wallet reads as a category, not an unknown store', async () => {
     const { stdout } = await cli(['dining'])
     expect(stdout).toMatch(/^Dining\nRanks purchases at restaurants\.\n/)
-    expect(stdout).not.toMatch(/merchant list/)
+    expect(stdout).not.toMatch(/store list/)
   })
 
   test("a category's own name titles its answer, with its scope at the end", async () => {

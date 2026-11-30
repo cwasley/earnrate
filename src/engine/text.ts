@@ -297,6 +297,10 @@ export function earnText(
     : `${num(rate)}x ${currencyName(catalog, currency)}`
 }
 
+// A point rate at a point value, in cents: "3% back".
+export const backText = (rate: number, cents: number) =>
+  `${pct(rate * cents)} back`
+
 // The rate alone, once earnText has named the currency: "2%", "3x".
 export const bareRate = (rate: number, currency: string) =>
   currency === 'cash' ? pct(rate) : `${num(rate)}x`
@@ -343,7 +347,7 @@ export function codesAs(
   return `Assumes ${merchant.resolvedName} counts ${categoryAs(catalog, merchant.category)}${named}.`
 }
 
-export const MERCHANT_CODE_LEAD = 'Usual merchant code:'
+export const MERCHANT_CODE_LEAD = 'Usually codes as'
 
 // Assumptions minus the merchant code, which says nothing to a shopper:
 // what earnrate.dev and the iPhone app show under an answer.

@@ -16,7 +16,7 @@ Use Cash+: 5% back. High confidence.
 
 Assumes Comcast Xfinity counts as TV and internet service; for Cash+, U.S. Bank names it as one.
 Point values: SoFi Member Rewards at 1¢, Chase Ultimate Rewards (UR) at 1¢ and Amex Membership Rewards (MR) at 1¢.
-Usual merchant code: MCC 4899.
+Usually codes as MCC 4899.
 "
 `;
 
@@ -26,12 +26,12 @@ exports[`output > costco, channel inferred 1`] = `
 Use Sapphire Preferred: 1% back. High confidence.
 
   1. Sapphire Preferred  1%
-     1x Chase Ultimate Rewards, its base rate. No bonus category applies here.
+     1x Chase Ultimate Rewards, its base rate. Chase's 3x on meal kits, online grocery and delivery doesn't count Costco.
      Valued at 1¢ per point: 1% back.
   2. Prime Visa          1%
      1% cash back, its base rate. No bonus category applies here.
   3. Cash+               1%
-     1% cash back, its base rate. No bonus category applies here.
+     1% cash back, its base rate. U.S. Bank's 5% on department stores doesn't count Costco.
 
 Prime Visa and Cash+ also earn 1% here. Sapphire Preferred wins the tie because its points can be worth more.
 Can't use here: Amex Gold, Blue Cash Preferred, Freedom Flex, Double Cash, Savor, SoFi. Costco takes only Visa in-store.
@@ -39,7 +39,7 @@ Can't use here: Amex Gold, Blue Cash Preferred, Freedom Flex, Double Cash, Savor
 Assumes Costco counts as a warehouse club.
 Assumes an in-store purchase. Costco takes cards differently online.
 Point values: Chase Ultimate Rewards (UR) at 1¢.
-Usual merchant code: MCC 5300.
+Usually codes as MCC 5300.
 "
 `;
 
@@ -146,6 +146,6 @@ Blue Cash Preferred beats Amex Gold here if Amex Membership Rewards (MR) points 
 
 Assumes Whole Foods Market counts as a supermarket; for Amex Gold and Blue Cash Preferred, American Express names it as one.
 Point values: Amex Membership Rewards (MR) at 1.7¢, SoFi Member Rewards at 1¢ and Chase Ultimate Rewards (UR) at 1.7¢.
-Usual merchant code: MCC 5411.
+Usually codes as MCC 5411.
 "
 `;

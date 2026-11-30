@@ -95,9 +95,7 @@ describe('the iPhone app bridge', () => {
     expect(a.rows[0]?.rank).toBe(2)
     expect(a.more).toBeGreaterThan(0)
     expect(a.moreLabel).toMatch(/^Show all \d+ cards$/)
-    expect(a.footer.some((l) => l.startsWith('Usual merchant code'))).toBe(
-      false,
-    )
+    expect(a.footer.some((l) => l.startsWith('Usually codes as'))).toBe(false)
     const all = answer({ query: 'Whole Foods', today, all: true })
     expect(all.more).toBe(0)
     expect(all.rows.length).toBeGreaterThan(8)

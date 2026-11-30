@@ -64,12 +64,16 @@ describe('merchant credit wording', () => {
       catalog,
       cardInfo(catalog, flex, null, '2026-12-01'),
     )
-    expect(before).toContain(`${opens.id} (opens Dec 15, 2026)`)
+    expect(before).toMatch(
+      new RegExp(
+        `Q1 2027 \\([^)]+\\) \\([^)]*${opens.id}[^)]*\\), opens Dec 15, 2026`,
+      ),
+    )
     const after = formatCardInfo(
       catalog,
       cardInfo(catalog, flex, null, '2026-12-20'),
     )
-    expect(after).not.toContain('(opens ')
+    expect(after).not.toContain(', opens ')
   })
 })
 

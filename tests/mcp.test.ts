@@ -186,8 +186,9 @@ describe('tools', () => {
       name: 'best_cards_for',
       arguments: { category: 'grocery.supermarket' },
     })
-    expect(text(named)).toMatch(/^Best cards for supermarkets:\n/)
-    expect(text(named)).toContain(`\n${scope}\n`)
+    expect(text(named)).toMatch(
+      new RegExp(`^Best cards for supermarkets\\n${scope}\\n\\n`),
+    )
   })
 
   test("a purchase in a quarter that isn't open for activation yet says when it opens", async () => {
@@ -355,7 +356,7 @@ describe('tools', () => {
       accepts: ['visa'],
       source: 'override',
     })
-    expect(text(result)).toMatch(/from earnrate's merchant list\./)
+    expect(text(result)).toMatch(/from earnrate's store list\./)
     expect(text(result)).toMatch(/Takes Visa only\./)
   })
 
@@ -408,7 +409,7 @@ describe('tools', () => {
       },
     })
     expect(text(earlier)).toMatch(
-      /Nothing was recorded: U.S. Bank Cash\+'s category picks on file are for Q4 2026, and this purchase is from Q3 2026/,
+      /Nothing was recorded: Cash\+'s category picks on file are for Q4 2026, and this purchase is from Q3 2026/,
     )
   })
 
@@ -484,7 +485,9 @@ describe('tools', () => {
       },
     })
     expect(set.isError, text(set)).toBeFalsy()
-    expect(text(set)).toMatch(/\$14,950 spent toward spend-15k this year/)
+    expect(text(set)).toMatch(
+      /\$14,950 spent toward its \$15,000 spend bonus this year/,
+    )
     const saved = await readFile(file, 'utf8')
     expect(saved).toContain('# the no-fee one')
     expect(saved).toMatch(
@@ -934,7 +937,7 @@ describe('wallet setup', () => {
       .ranked
     expect(ranked[0]?.cardId).toBe('amex-blue-cash-preferred')
     expect(ranked).toHaveLength(10)
-    expect(text(best)).toMatch(/^Best cards for supermarkets:/)
+    expect(text(best)).toMatch(/^Best cards for supermarkets\n/)
 
     const sim = await client.callTool({
       name: 'simulate_spending',
@@ -1335,14 +1338,21 @@ describe('wallet setup', () => {
     })
     expect(refused.isError).toBe(true)
     expect(text(refused)).toMatch(
-      /replace what's saved: 2 cards \(chase-prime-visa, amex-gold\) and Amazon Prime\./,
+      /replace what's saved: 2 cards \(Prime Visa, Gold\) and Amazon Prime\./,
     )
     const replaced = await client.callTool({
       name: 'import_wallet',
       arguments: { ...over, replace: true },
     })
     expect(text(replaced)).toMatch(
-      /Replaced what was saved \(.*\) with the imported wallet: 1 card \(amex-gold\)\./,
+      /^Replaced what was saved with the imported wallet\.\nBefore: 2 cards \(Prime Visa, Gold\); Amazon Prime\.\nNow: 1 card \(Amex Gold\)\.\n/,
+    )
+    const again = await client.callTool({
+      name: 'import_wallet',
+      arguments: { ...over, replace: true },
+    })
+    expect(text(again)).toMatch(
+      /^The imported wallet is the same as what was saved, so nothing changed\./,
     )
 
     const unconfirmed = await client.callTool({
@@ -1609,7 +1619,10 @@ describe('wallet setup', () => {
       name: 'update_card',
       arguments: { cardId: 'amex-platinum', creditUsed: { lululemon: 40 } },
     })
-    expect(text(set)).toMatch(/\$40 of the lululemon credit used this period/)
+    expect(text(set)).toMatch(/\$40 of the Lululemon credit used this period/)
+    expect(text(set)).toMatch(
+      /its to-do list has:\n- Use your \$75 Lululemon credit on Amex Platinum by Dec 31, 2026: \$35 left\./,
+    )
     const wallet = await client.callTool({ name: 'list_wallet', arguments: {} })
     const platinum = (wallet.structuredContent as WalletSummary).cards.find(
       (c) => c.cardId === 'amex-platinum',
@@ -1693,7 +1706,9 @@ describe('wallet setup', () => {
       },
     })
     expect(set.isError).toBeFalsy()
-    expect(text(set)).toMatch(/nothing kept for the disney-streaming credit/)
+    expect(text(set)).toMatch(
+      /nothing kept for the Disney\+, Hulu and ESPN credit/,
+    )
     expect(await readFile(file, 'utf8')).toContain(
       'disney-streaming: { period: 2026-10, used: 4 }',
     )
@@ -1789,7 +1804,7 @@ describe('wallet setup', () => {
         skippedCredits: ['uber-cash'],
       },
     })
-    expect(text(set)).toMatch(/credits not used: uber-cash/)
+    expect(text(set)).toMatch(/not using the Uber and Uber Eats credit/)
     const wallet = await client.callTool({ name: 'list_wallet', arguments: {} })
     const gold = (wallet.structuredContent as WalletSummary).cards[0]
     expect(gold?.credits).toContainEqual(
@@ -1879,7 +1894,7 @@ describe('wallet setup', () => {
       },
     })
     expect(set.isError).toBeFalsy()
-    expect(text(set)).toContain('anniversary-night worth $500 to you')
+    expect(text(set)).toContain('its anniversary free night worth $500 to you')
     const after = await client.callTool({ name: 'list_wallet', arguments: {} })
     const aspire = (after.structuredContent as WalletSummary).cards[0]
     expect(aspire?.freeNights).toEqual([
@@ -1926,7 +1941,7 @@ describe('wallet setup', () => {
       (result.structuredContent as { credits: { cardId: string }[] }).credits,
     ).toEqual([expect.objectContaining({ cardId: 'amex-platinum' })])
     expect(text(result)).toMatch(
-      /^With a statement credit at Lululemon:\n\n- The Platinum Card from American Express: \$75 back each quarter, then 1x Amex Membership Rewards \(enroll first\)/,
+      /^Best cards for Lululemon\n\nWith a statement credit at Lululemon:\n\n- The Platinum Card from American Express: \$75 back each quarter, then 1x Amex Membership Rewards \(enroll first\)[^]*\nBy rate:\n\n 1\. /,
     )
   })
 
@@ -2585,7 +2600,7 @@ describe('card history on a hosted wallet', () => {
     })
     expect(refused.isError).toBe(true)
     expect(text(refused)).toMatch(
-      /replace what's saved: a card history of 1 card \(chase-sapphire-preferred\)\./,
+      /replace what's saved: a card history of 1 card \(Chase Sapphire Preferred\)\./,
     )
     const replaced = await client.callTool({
       name: 'import_wallet',

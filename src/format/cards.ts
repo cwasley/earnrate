@@ -1,13 +1,18 @@
-import type { CardDetails } from '../engine/card-details.ts'
+import {
+  NO_OFFER_HISTORY,
+  NO_PUBLISHED_OFFER,
+  NO_RECENT_CHANGES,
+  type CardDetails,
+} from '../engine/card-details.ts'
 import { membershipName } from '../engine/memberships.ts'
 import { pickName } from '../engine/rule-text.ts'
+import { foreignFeeText, money, NETWORK_NAMES } from '../engine/text.ts'
 import {
-  foreignFeeText,
-  money,
-  NETWORK_NAMES,
-  shortDate,
-} from '../engine/text.ts'
-import type { CardInfo, SetupNote } from '../engine/setup.ts'
+  activationList,
+  anniversaryText,
+  type CardInfo,
+  type SetupNote,
+} from '../engine/setup.ts'
 import type { Catalog } from '../schema/catalog.ts'
 
 export function formatCardInfo(
@@ -21,21 +26,22 @@ export function formatCardInfo(
       : card.annualFee === 0
         ? ', no annual fee'
         : `, ${money(card.annualFee)} a year${card.firstYearFee === null ? '' : `, ${card.firstYearFee === 0 ? 'waived' : money(card.firstYearFee)} the first year`}`
+  const full = catalog.cards.find((k) => k.id === card.id)
   const needs = [
     ...(details && details.earning.length > 0
       ? [`earns: ${details.earning.join('; ')}`]
       : []),
+    ...(details?.pointValue ? [`point value: ${details.pointValue}`] : []),
     ...(card.ratesNote === null
       ? []
       : [`about these rates: ${card.ratesNote}`]),
     ...card.choices.map((c) => {
       // Named in words for people, with the id the picks input takes.
-      const full = catalog.cards.find((k) => k.id === card.id)
       const named = (ids: string[]) =>
         ids
           .map((o) => {
             const name = full ? pickName(catalog, full, c.id, o) : o
-            return name === o.replaceAll('-', ' ') ? o : `${name} (${o})`
+            return name === o ? o : `${name} (${o})`
           })
           .join(', ')
       return c.automatic
@@ -54,10 +60,10 @@ export function formatCardInfo(
       : []),
     ...(card.activation.length > 0
       ? [
-          `activate with the issuer: ${card.activation.map((id) => (card.activationOpens[id] === undefined ? id : `${id} (opens ${shortDate(card.activationOpens[id])})`)).join(', ')}`,
+          `activate with the issuer: ${full ? activationList(catalog, full, card.activation, card.activationOpens) : card.activation.join(', ')}`,
         ]
       : []),
-    ...(card.needsAnniversary ? ['cap resets on the card anniversary'] : []),
+    ...(card.needsAnniversary && full ? [anniversaryText(full, 'its')] : []),
     ...card.milestones.map((m) => `spend bonus: ${m.text} (${m.id})`),
     ...card.introRates.map(
       (i) => `new accounts: ${i.text}; needs the opening date`,
@@ -69,16 +75,22 @@ export function formatCardInfo(
     ),
     ...(card.onlyAt ? [`works only at ${card.onlyAt.join(', ')}`] : []),
     foreignFeeText(card.foreignTransactionFee).toLowerCase(),
-    ...(details?.welcomeOffer
-      ? [`welcome offer (published): ${details.welcomeOffer}`]
-      : []),
-    ...(details?.offerHigh
-      ? [`welcome offer history: ${details.offerHigh.text}`]
+    ...(details
+      ? [
+          details.welcomeOffer
+            ? `welcome offer (published): ${details.welcomeOffer}`
+            : `welcome offer: ${NO_PUBLISHED_OFFER}`,
+          `welcome offer history: ${details.offerHigh?.text ?? NO_OFFER_HISTORY}`,
+        ]
       : []),
     ...(details?.feeWorth
       ? [`is the fee worth it? ${details.feeWorth.text}`]
       : []),
-    ...(details?.changes ?? []).map((c) => `recent change: ${c}`),
+    ...(details
+      ? details.changes.length === 0
+        ? [`recent changes: ${NO_RECENT_CHANGES}`]
+        : details.changes.map((c) => `recent change: ${c}`)
+      : []),
   ]
   return [
     `${card.id}: ${card.name} (${NETWORK_NAMES[card.network] ?? card.network}${fee})${card.held ? ' [in wallet]' : ''}`,
@@ -86,8 +98,16 @@ export function formatCardInfo(
   ].join('\n')
 }
 
-export function formatNotes(notes: SetupNote[]): string {
+// What a changed card still needs set, then what else is on the to-do list
+// for it (credits to enroll in, a bonus to finish).
+export function formatNotes(notes: SetupNote[], todo: string[] = []): string {
+  const set =
+    notes.length === 0
+      ? `Nothing else to set up for it${todo.length === 0 ? '.' : ', but its to-do list has:'}`
+      : `Still to set:\n${notes.map((n) => `- ${n.text}`).join('\n')}`
+  if (todo.length === 0) return set
+  const items = todo.map((t) => `- ${t}`).join('\n')
   return notes.length === 0
-    ? 'Nothing else to set up for it.'
-    : `Still to set:\n${notes.map((n) => `- ${n.text}`).join('\n')}`
+    ? `${set}\n${items}`
+    : `${set}\nAlso on its to-do list:\n${items}`
 }

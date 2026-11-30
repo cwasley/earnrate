@@ -300,6 +300,15 @@ export function repeatRuleText(catalog: Catalog, card: Card): string {
   return label === null ? detail : `${label}: ${detail}`
 }
 
+// The rule as sentences after an offer's terms: "Getting it again: not
+// within 24 months. Chase counts from your last bonus on this card."
+export function repeatRuleSentence(catalog: Catalog, card: Card): string {
+  const { label, detail } = repeatRuleParts(catalog, card)
+  return label === null
+    ? detail
+    : `Getting it again: ${label.charAt(0).toLowerCase()}${label.slice(1)}. ${detail}`
+}
+
 // The rule's short label ("Once per card", "Not within 24 months"; null
 // when the issuer states none) and the sentence after it. A wait is said
 // as the restriction the issuer states, never as a promise after it, and

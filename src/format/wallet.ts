@@ -40,7 +40,7 @@ import {
 // "To do now", above the card details; nothing when all's done.
 export function formatChecklist(items: ChecklistItem[]): string {
   return items.length === 0
-    ? ''
+    ? 'To do now: nothing right now.\n\n'
     : `To do now:\n${items.map((i) => `- ${i.text}`).join('\n')}\n\n`
 }
 
@@ -69,6 +69,13 @@ export function formatPastCards(past: PastCardSummary[]): string {
     .join('\n')
 }
 
+// Every point value the wallet saves, as list_wallet and set_point_values
+// say them.
+export const pointValuesLine = (values: WalletSummary['pointValues']) =>
+  values.length > 0
+    ? `Point values in the wallet: ${values.map((v) => `${v.name} at ${String(v.centsPerUnit)}¢${v.redemption === null ? '' : ` (redeemed ${v.redemption})`}`).join(', ')}. Others use earnrate's defaults.`
+    : "Point values: earnrate's defaults."
+
 export function formatWalletSummary(summary: WalletSummary): string {
   const cards = summary.cards.map((c) => {
     const label = c.checkoutLabel
@@ -96,6 +103,8 @@ export function formatWalletSummary(summary: WalletSummary): string {
               : `  Picks for ${c.chosen.periodName}${until}: ${picks}. Pick again after that.`,
       )
     }
+    if (c.activatedNow.length > 0)
+      lines.push(`  Activated: ${c.activatedNow.join('; ')}.`)
     if (c.toActivate.length > 0)
       lines.push(
         `  Not activated yet: ${c.toActivate.join('; ')}. Activating once with the issuer covers each group.`,
@@ -140,10 +149,7 @@ export function formatWalletSummary(summary: WalletSummary): string {
     summary.memberships.length > 0
       ? `Memberships: ${summary.memberships.map((id, i) => `${summary.membershipNames[i] ?? id} (${id})`).join(', ')}.`
       : 'Memberships: none saved.'
-  const values =
-    summary.pointValues.length > 0
-      ? `Point values in the wallet: ${summary.pointValues.map((v) => `${v.name} at ${String(v.centsPerUnit)}¢${v.redemption === null ? '' : ` (redeemed ${v.redemption})`}`).join(', ')}. Others use earnrate's defaults.`
-      : "Point values: earnrate's defaults."
+  const values = pointValuesLine(summary.pointValues)
   const skipped =
     summary.skippedIssuers.length > 0
       ? [
@@ -233,7 +239,7 @@ export function stalePicksText(
   const period = choicePeriod(card)
   if (staleChoice === null || period === null) return null
   const key = periodKey(period, date, null) ?? ''
-  return `Nothing was recorded: ${cardText(catalog).shortName(cardId)}'s category picks on file are ${periodPhrase(period, staleChoice)}, and this purchase is from ${periodPhrase(period, key).replace(/^for /, '')}, so it can't be matched to that period's picks or cap.`
+  return `Nothing was recorded: ${held.checkout_label ?? cardText(catalog).shortName(cardId)}'s category picks on file are ${periodPhrase(period, staleChoice)}, and this purchase is from ${periodPhrase(period, key).replace(/^for /, '')}, so it can't be matched to that period's picks or cap.`
 }
 
 // A subscription credit pays in full each period, so nothing is booked
@@ -284,7 +290,9 @@ export function recordedText(
   addTotal?: string,
 ): { recorded: boolean; text: string } {
   const { cap, bonus, milestones, credit } = booked
-  const shortName = cardText(catalog).shortName(purchase.cardId)
+  const shortName =
+    wallet.cards.find((c) => c.id === purchase.cardId)?.checkout_label ??
+    cardText(catalog).shortName(purchase.cardId)
   if (cap || bonus || milestones.length > 0 || credit) {
     const capSummary = cap
       ? walletSummary(catalog, wallet, purchase.date)

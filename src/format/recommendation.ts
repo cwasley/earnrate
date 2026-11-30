@@ -58,6 +58,7 @@ function cardLines(
     ...cards.map((c) => pct(c.effectiveReturnPct).length),
   )
   const lines: string[] = []
+  const under = ' '.repeat(String(rankWidth).length + 4)
   cards.forEach((c) => {
     const earned =
       (c.earned === null ? '' : `  ${dollarsAndCents(c.earned)}`) +
@@ -70,8 +71,8 @@ function cardLines(
     lines.push(
       `  ${String(c.rank).padStart(String(rankWidth).length)}. ${label(c).padEnd(nameWidth)}  ${pct(c.effectiveReturnPct).padStart(pctWidth)}${earned}${pick}`,
     )
-    for (const r of c.reasoning) lines.push(style('dim', `     ${r}`))
-    for (const w of c.warnings) lines.push(style('yellow', `     ! ${w}`))
+    for (const r of c.reasoning) lines.push(style('dim', `${under}${r}`))
+    for (const w of c.warnings) lines.push(style('yellow', `${under}! ${w}`))
   })
   return lines
 }
