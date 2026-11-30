@@ -833,7 +833,7 @@ enum AppTab: Hashable {
         else { return }
         nudges.useNudges(found.periods)
         #if DEBUG
-        if UserDefaults.standard.bool(forKey: "EarnrateNudgeNow") { await nudges.nudgeNow() }
+        if let name = UserDefaults.standard.string(forKey: "EarnrateNudgeNow") { await nudges.nudgeNow(name) }
         #endif
     }
 

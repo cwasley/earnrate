@@ -1788,15 +1788,32 @@ describe('store nudges', () => {
           meters: 20,
         },
         { name: 'Shell', category: 'MKPOICategoryGasStation', meters: 1300 },
+        { name: 'United Airlines', category: null, meters: 400 },
       ],
     })
     expect(found.everyday.map((r) => [r.title, r.subtitle, r.place])).toEqual([
-      ["Rosa's Corner Market", 'Supermarket', 2],
       ['Shell', 'Gas station', 1],
       ['Costco', 'Warehouse club', 0],
       ['Shell', 'Gas station', 6],
+      ["Rosa's Corner Market", 'Supermarket', 2],
     ])
     expect(found.other.map((r) => r.title)).toEqual(['Target'])
+  })
+
+  test('places known only by their kind can’t crowd out the stores', () => {
+    const markets = Array.from({ length: 12 }, (_, i) => ({
+      name: `Corner Market ${String.fromCharCode(65 + i)}q`,
+      category: 'MKPOICategoryFoodMarket',
+      meters: 10 + i,
+    }))
+    const { everyday } = nudgeStores({
+      places: [
+        ...markets,
+        { name: 'Safeway', category: 'MKPOICategoryFoodMarket', meters: 900 },
+      ],
+    })
+    expect(everyday[0]?.title).toBe('Safeway')
+    expect(everyday).toHaveLength(9)
   })
 
   test('the setting’s words, the most stores and the searches', () => {

@@ -19,7 +19,7 @@ struct NudgeExplainer: View {
                         .font(.system(size: 44, weight: .semibold))
                         .foregroundStyle(Color.onAccent)
                         .frame(width: 92, height: 92)
-                        .background(Color.accentColor, in: Circle())
+                        .background(Color("AccentColor"), in: Circle())
                         .padding(.top, 44)
                         .accessibilityHidden(true)
                     Text(explainer.title)
@@ -38,6 +38,8 @@ struct NudgeExplainer: View {
                 .padding(.horizontal, 28)
                 .padding(.bottom, 24)
                 .frame(maxWidth: .infinity)
+                // Shown from an answer's header, whose quieter ink it would take.
+                .foregroundStyle(Color.primary)
             }
             VStack(spacing: 12) {
                 Button {
@@ -324,11 +326,26 @@ struct AddStoresView: View {
         case .failed: phase = .failed
         case .places(let places):
             if let stores = try? await model.nudgeStores(places.map(\.engine)) {
-                phase = .rows(stores, places)
+                phase = .rows(NudgeStores(everyday: distinct(stores.everyday, places), other: distinct(stores.other, places)), places)
             } else {
                 phase = .failed
             }
         }
+    }
+
+    // Apple Maps can list one store twice (an entrance, a department); of
+    // two with the same answer a short walk apart, the nearer is kept.
+    private func distinct(_ rows: [NudgeStoreRow], _ found: [FoundPlace]) -> [NudgeStoreRow] {
+        var kept: [(row: NudgeStoreRow, spot: Spot)] = []
+        for row in rows {
+            guard let spot = Spot(row.title, place: row.place, in: found) else { continue }
+            let again = kept.contains {
+                $0.row.query == row.query && $0.row.kind == row.kind
+                    && $0.spot.location.distance(from: spot.location) < StoreNudges.samePlace
+            }
+            if !again { kept.append((row, spot)) }
+        }
+        return kept.map(\.row)
     }
 
     private struct StoreRow: View {

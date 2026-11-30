@@ -4057,33 +4057,45 @@ export type NudgeStoreRow = {
   place: number // which of the places passed it is
 }
 
-// A few of each store's places, so the one you go to is there.
+// A few of each store's places, so the one you go to is there, and a few
+// places known only by their kind (a corner market), which can crowd out
+// the stores people mean.
 const NUDGE_STORE_PLACES = 3
+const NUDGE_KIND_PLACES = 8
 const NUDGE_STORES_MAX = 30
 
+// A store you walk into: not an airline's office or a store bought only
+// online.
+const walkIn = (c: Catalog, m: MerchantResolution) =>
+  !within(m.category, 'travel.flights') && onlineAssumption(c, m, null) === null
+
 // The stores to offer when adding stores near you, nearest first: the
-// everyday kinds (groceries, gas, warehouse clubs, drugstores), however
-// they're known, then other stores earnrate knows by name. Each place is
-// its own row, since each is watched on its own.
+// everyday kinds (groceries, gas, warehouse clubs, drugstores), stores
+// earnrate knows by name before places known only by their kind, then
+// other stores earnrate knows by name. Each place is its own row, since
+// each is watched on its own.
 export function nudgeStores(request: { places: NearbyPlace[] }): {
   everyday: NudgeStoreRow[]
   other: NudgeStoreRow[]
 } {
   const c = loaded()
-  const everyday: NudgeStoreRow[] = []
+  const named: NudgeStoreRow[] = []
+  const byKind: NudgeStoreRow[] = []
   const other: NudgeStoreRow[] = []
   const perStore = new Map<string, number>()
   for (const place of matchedPlaces(c, request.places)) {
-    if (everyday.length + other.length === NUDGE_STORES_MAX) break
     const { name, query, kind, resolved, store } = place
-    if (resolved.source === 'none') continue
+    if (resolved.source === 'none' || !walkIn(c, resolved)) continue
     const isEveryday = everydayKind(resolved.category)
     if (!isEveryday && !store) continue
+    const list = !isEveryday ? other : store ? named : byKind
+    if (list === byKind && byKind.length === NUDGE_KIND_PLACES) continue
+    if (named.length + other.length === NUDGE_STORES_MAX) continue
     const key = `${query.toLowerCase()}|${kind ?? ''}`
     const count = perStore.get(key) ?? 0
     if (count === NUDGE_STORE_PLACES) continue
     perStore.set(key, count + 1)
-    ;(isEveryday ? everyday : other).push({
+    list.push({
       id: String(place.index),
       title: store ? query : name,
       subtitle: categorySingular(c, resolved.category),
@@ -4093,7 +4105,7 @@ export function nudgeStores(request: { places: NearbyPlace[] }): {
       place: place.index,
     })
   }
-  return { everyday, other }
+  return { everyday: [...named, ...byKind], other }
 }
 
 export type Arrival = { title: string; body: string }

@@ -97,7 +97,7 @@ nonisolated struct NudgeState: Codable {
     private static let onKey = "storeNudgesOn"
     private static let monitorName = "earnrateStores"
     // Two places this close with the same answer are the same place.
-    private static let samePlace: CLLocationDistance = 150
+    static let samePlace: CLLocationDistance = 150
 
     private init() {
         state = Self.read() ?? NudgeState()
@@ -256,17 +256,23 @@ nonisolated struct NudgeState: Codable {
         #if DEBUG
         print("store nudges: \(event.identifier) \(event.state.rawValue) at \(event.date)")
         #endif
-        guard on, event.state == .satisfied,
-              Date.now.timeIntervalSince(event.date) < Self.late,
-              let place = places.first(where: { $0.id == event.identifier }), !place.muted
+        guard event.state == .satisfied, Date.now.timeIntervalSince(event.date) < Self.late,
+              let place = places.first(where: { $0.id == event.identifier })
         else { return }
+        await arrived(at: place)
+    }
+
+    // Quiet unless nudges are on, the place isn't muted, it hasn't nudged in
+    // the last four hours, and its nudge for today says something.
+    private func arrived(at place: WatchedPlace, after delay: TimeInterval? = nil) async {
+        guard on, !place.muted else { return }
         if let last = state.nudged[place.id], Date.now.timeIntervalSince(last) < Self.again { return }
         guard let nudge = nudge(for: place.id, on: Day.text(.now)) else { return }
         let task = UIApplication.shared.beginBackgroundTask(withName: "store nudge")
         defer { UIApplication.shared.endBackgroundTask(task) }
         state.nudged[place.id] = .now
         save()
-        await post(nudge, for: place)
+        await post(nudge, for: place, after: delay)
     }
 
     // The nudge worked out for this place for the period today is in, if
@@ -277,7 +283,7 @@ nonisolated struct NudgeState: Codable {
     }
 
     // A plain banner: no sound, not Time Sensitive.
-    private func post(_ nudge: Arrival, for place: WatchedPlace) async {
+    private func post(_ nudge: Arrival, for place: WatchedPlace, after delay: TimeInterval?) async {
         let content = UNMutableNotificationContent()
         content.title = nudge.title
         content.body = nudge.body
@@ -286,7 +292,8 @@ nonisolated struct NudgeState: Codable {
         content.categoryIdentifier = Self.category
         content.threadIdentifier = Self.category
         content.userInfo = ["nudge": place.id]
-        let request = UNNotificationRequest(identifier: "nudge.\(place.id)", content: content, trigger: nil)
+        let trigger = delay.map { UNTimeIntervalNotificationTrigger(timeInterval: $0, repeats: false) }
+        let request = UNNotificationRequest(identifier: "nudge.\(place.id)", content: content, trigger: trigger)
         try? await UNUserNotificationCenter.current().add(request)
     }
 
@@ -298,12 +305,14 @@ nonisolated struct NudgeState: Codable {
     }
 
     #if DEBUG
-    // `-EarnrateNudgeNow YES`: the first watched place's nudge, as if just
-    // arrived, ignoring the four hours, to see one without walking.
-    func nudgeNow() async {
-        guard let place = places.first(where: { !$0.muted }),
-              let nudge = nudge(for: place.id, on: Day.text(.now)) else { return }
-        await post(nudge, for: place)
+    // `-EarnrateNudgeNow Costco`: an arrival at the watched place of that
+    // name, through the same checks as a real one but the four hours, shown
+    // ten seconds later so the phone can be locked first. For seeing a
+    // nudge (or the quiet) without walking in.
+    func nudgeNow(_ name: String) async {
+        guard let place = places.first(where: { $0.name == name }) else { return }
+        state.nudged[place.id] = nil
+        await arrived(at: place, after: 10)
     }
     #endif
 
@@ -351,12 +360,13 @@ private final class LocationAsk {
         return StoreNudges.access(manager.authorizationStatus)
     }
 
-    // A prompt makes the app inactive while it shows; one iOS won't show
-    // again (Always asked before) never does, and nothing changes.
+    // A prompt makes the app inactive while it shows, often a second after
+    // the request; one iOS won't show again (Always asked before) never
+    // does, and nothing changes.
     private func ask(_ request: () -> Void) async {
         let before = manager.authorizationStatus
         request()
-        for _ in 0..<10 {
+        for _ in 0..<30 {
             if manager.authorizationStatus != before { return }
             if UIApplication.shared.applicationState != .active { break }
             try? await Task.sleep(for: .milliseconds(100))
