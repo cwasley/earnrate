@@ -256,6 +256,7 @@ import {
   capitalize,
   askedScope,
   categoryAs,
+  categoryScope,
   categoryTitle,
   CREDIT_GROUP,
   CREDIT_PERIODS,
@@ -578,6 +579,7 @@ export type Answer = {
     name: string
     detail: string
     reason: string
+    ends: string | null // "This rate runs through Dec 31", for a rotating or promotional rate
     // Why a welcome bonus puts this card over a better earner, shown with
     // the rate it explains rather than among the notes.
     because: string | null
@@ -747,6 +749,17 @@ function shortReason(r: RankedCard, today: string): string {
     : `${base} on everything else`
 }
 
+// A rotating or promotional rate says when it ends, as the site does.
+function rateEnds(cardId: string, ruleId: string | null): string | null {
+  const ends = cardOf(cardId).rules.find((x) => x.id === ruleId)?.valid_to
+  return ends === undefined ? null : shortDate(ends)
+}
+
+function endsLine(cardId: string, ruleId: string | null): string | null {
+  const ends = rateEnds(cardId, ruleId)
+  return ends === null ? null : `This rate runs through ${ends}`
+}
+
 function everyRow(
   e: ExploreEntry,
   rank: number,
@@ -760,7 +773,11 @@ function everyRow(
     rate: pct(e.effectiveReturnPct),
     reason: shortReason(e, today),
     lines: [
-      ...requirementLines(e.cardId, e.requirements),
+      ...requirementLines(
+        e.cardId,
+        e.requirements,
+        rateEnds(e.cardId, e.matchedRule),
+      ),
       `${issuerName(e.issuer)} · ${feeLabel(e.cardId, { membership: e.needsMembership !== null })}`,
     ],
     warnings: e.warnings,
@@ -774,12 +791,16 @@ function yourRow(
   held: Set<string>,
   today: string,
 ): AnswerRow {
+  const ends = endsLine(r.cardId, r.matchedRule)
   return {
     rank,
     card: cardRow(r.cardId, held),
     rate: pct(r.effectiveReturnPct),
     reason: shortReason(r, today),
-    lines: r.credit ? [creditShort(r.credit, r.credit.dollars)] : [],
+    lines: [
+      ...(r.credit ? [creditShort(r.credit, r.credit.dollars)] : []),
+      ...(ends === null ? [] : [ends]),
+    ],
     warnings: r.warnings,
     why: r.reasoning,
   }
@@ -913,6 +934,7 @@ export function answer(request: {
                 top.credit ?? null,
               ),
               reason: shortReason(top, today),
+              ends: endsLine(top.cardId, top.matchedRule),
               because,
               warnings: top.warnings,
               art: artOf(decided.cardId),
@@ -983,6 +1005,7 @@ export function answer(request: {
             name: shortName(first.cardId),
             detail: `${pct(first.effectiveReturnPct)} back`,
             reason: shortReason(first, today),
+            ends: endsLine(first.cardId, first.matchedRule),
             because: null,
             warnings: first.warnings,
             art: artOf(first.cardId),
@@ -3537,6 +3560,7 @@ export function brief(request: {
       return `earnrate doesn't know “${m.input}” yet, so only base rates apply. ${pick.name} earns the most on those, ${pick.detail}.`
     const earns = [
       `It earns ${pick.detail}, ${pick.reason}.`,
+      ...(pick.ends === null ? [] : [`${pick.ends}.`]),
       ...a.accepts,
     ].join(' ')
     if (a.scope === 'every')
@@ -3589,12 +3613,21 @@ export function places(): { places: Place[] } {
     seen.add(key)
     out.push(p)
   }
+  // Spotlight shows the detail under the name: "Counts as a warehouse
+  // club", or what a kind of purchase ranks.
+  const storeDetail = (id: string) => {
+    const m = resolveMerchantById(c, id, null)
+    return m === null ? null : capitalize(`counts ${countsAs(c, m)}`)
+  }
   for (const item of EVERYDAY_PURCHASES)
     if (!('category' in item && item.category === 'other'))
       add({
         text: quickPickText(item),
         kind: 'merchant' in item ? 'store' : 'place',
-        detail: null,
+        detail:
+          'merchant' in item
+            ? storeDetail(item.merchant)
+            : categoryScope(c, item.category),
         keywords: [],
       })
   for (const cat of c.categories)
@@ -3602,18 +3635,16 @@ export function places(): { places: Place[] } {
       add({
         text: cat.name,
         kind: 'place',
-        detail: null,
+        detail: categoryScope(c, cat.id),
         keywords: cat.aliases,
       })
-  for (const merchant of [...c.merchants.overrides, ...c.merchants.seed]) {
-    const m = resolveMerchantById(c, merchant.id, null)
+  for (const merchant of [...c.merchants.overrides, ...c.merchants.seed])
     add({
       text: merchant.name,
       kind: 'store',
-      detail: m === null ? null : capitalize(`counts ${countsAs(c, m)}`),
+      detail: storeDetail(merchant.id),
       keywords: merchant.aliases,
     })
-  }
   return { places: out }
 }
 

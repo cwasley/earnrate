@@ -78,6 +78,7 @@ struct Answer: Decodable {
         let name: String
         let detail: String
         let reason: String
+        let ends: String?
         let because: String?
         let warnings: [String]
         let art: CardArt
