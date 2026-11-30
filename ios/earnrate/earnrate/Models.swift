@@ -44,6 +44,46 @@ struct Home: Decodable {
     let startNote: StartNote
     let working: Working
     let held: String
+    let here: Here
+}
+
+// Card for here's wording, and the Apple Maps kinds of place to ask for.
+struct Here: Decodable {
+    struct Notice: Decodable {
+        let title: String
+        let text: String
+        let button: String?
+    }
+
+    let button: String
+    let title: String
+    let finding: String
+    let empty: Notice
+    let denied: Notice
+    let failed: Notice
+    let footer: String
+    let categories: [String]
+}
+
+// A place near the phone, as the engine matched it.
+struct NearbyRow: Decodable, Identifiable, Hashable {
+    struct Pick: Decodable, Hashable {
+        let name: String
+        let rate: String
+        let art: CardArt
+    }
+
+    let id: String
+    let title: String
+    let subtitle: String
+    let distance: String
+    let query: String
+    let kind: String?
+    let card: Pick?
+}
+
+struct NearbyRows: Decodable {
+    let rows: [NearbyRow]
 }
 
 nonisolated struct Suggestion: Decodable, Hashable {

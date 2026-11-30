@@ -166,7 +166,7 @@ enum AppTab: Hashable {
     }
 
     #if DEBUG
-    // `-EarnrateOpen next`, `answer:Whole Foods`, `card:amex-gold`,
+    // `-EarnrateOpen next`, `store`, `here` (Card for here), `answer:Whole Foods`, `card:amex-gold`,
     // `wallet:sheet` (scrolled to the cheat sheet) or `wallet:deck` (each
     // card brought forward in turn), `settings` (the wallet's settings) or
     // `brief:Whole Foods` (Siri's snippet for it), for screenshots and
@@ -180,6 +180,10 @@ enum AppTab: Hashable {
         switch parts.first {
         case "next": tab = .next
         case "cards": tab = .cards
+        case "store": tab = .store
+        case "here":
+            tab = .store
+            storePath = [.here]
         case "settings":
             tab = .wallet
             showingSettings = true
@@ -360,10 +364,18 @@ enum AppTab: Hashable {
         return found?.suggestions ?? []
     }
 
+    // The places Apple Maps found near the phone, matched to stores and
+    // kinds of place, with the saved cards' pick for each.
+    func nearby(_ places: [[String: Any]]) async throws -> [NearbyRow] {
+        let found: NearbyRows = try await request("nearby", ["places": places], wallet: true)
+        return found.rows
+    }
+
     // `payment` and `abroad` are how this one purchase is paid, as the
-    // site's This purchase asks; neither is saved.
-    func answer(_ query: String, scope: Scope?, kind: String?, all: Bool, payment: String? = nil, abroad: Bool = false) async throws -> Answer {
-        var fields: [String: Any] = ["query": query, "all": all, "abroad": abroad]
+    // site's This purchase asks; neither is saved. `whole` reads the query
+    // as a place's name, never for an amount.
+    func answer(_ query: String, scope: Scope?, kind: String?, all: Bool, payment: String? = nil, abroad: Bool = false, whole: Bool = false) async throws -> Answer {
+        var fields: [String: Any] = ["query": query, "all": all, "abroad": abroad, "whole": whole]
         if let scope { fields["scope"] = scope.rawValue }
         if let kind { fields["kind"] = kind }
         if let payment { fields["payment"] = payment }
@@ -372,8 +384,8 @@ enum AppTab: Hashable {
 
     // "I used it": the purchase goes through the engine's record rules into
     // the saved wallet. The wallet as it was comes back for Undo.
-    func record(_ cardId: String, query: String, kind: String?, amount: Double) async throws -> Recorded {
-        var fields: [String: Any] = ["cardId": cardId, "query": query, "amount": amount]
+    func record(_ cardId: String, query: String, kind: String?, amount: Double, whole: Bool = false) async throws -> Recorded {
+        var fields: [String: Any] = ["cardId": cardId, "query": query, "amount": amount, "whole": whole]
         if let kind { fields["kind"] = kind }
         let before = wallet.load()
         let data = try await raw("recordPurchase", fields, wallet: true)

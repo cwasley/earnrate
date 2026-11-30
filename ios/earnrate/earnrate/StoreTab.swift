@@ -92,6 +92,20 @@ private struct StartList: View {
 
     var body: some View {
         List {
+            if let here = model.home?.here {
+                Section {
+                    NavigationLink(value: Route.here) {
+                        Label {
+                            Text(here.button)
+                                .fontWeight(.semibold)
+                        } icon: {
+                            Image(systemName: "location.fill")
+                                .foregroundStyle(.tint)
+                        }
+                    }
+                }
+                .surfaceRows()
+            }
             if model.showsNudge, let nudge = model.home?.nudge {
                 Section {
                     NudgeCard(nudge: nudge)

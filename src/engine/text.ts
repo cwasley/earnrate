@@ -21,6 +21,15 @@ export const pct = (n: number) => `${num(n)}%`
 export const percentagePoints = (n: number) =>
   `${num(n)} percentage ${n === 1 ? 'point' : 'points'}`
 export const roundCents = (n: number) => Math.round(n * 100) / 100
+
+// How far a place is, as U.S. maps say it: "150 ft" up close (to the
+// nearest 10), "0.3 mi" past a tenth of a mile.
+export function distanceText(meters: number): string {
+  const feet = meters / 0.3048
+  if (feet < 528)
+    return `${String(Math.max(10, Math.round(feet / 10) * 10))} ft`
+  return `${(feet / 5280).toFixed(1)} mi`
+}
 // Ids for a message: "amex-gold, citi-double-cash".
 export const idList = (ids: string[]) => ids.join(', ')
 export const capitalize = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)

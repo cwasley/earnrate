@@ -2,6 +2,10 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.11.30
+
+No rates changed. Seventeen categories name the Apple Maps kinds of place they are (`apple_poi`), for the iPhone app's Card for here, which lists the places near you and answers for one whose name earnrate doesn't know by its kind: food markets count as supermarkets, gas stations as gas, pharmacies as drugstores, restaurants as restaurants, cafes as fast food (where coffee shops already were), nightlife as bars, bakeries, EV chargers, parking, hotels, car rentals, campgrounds and RV parks, hospitals as doctors and hospitals, movie theaters, amusement parks, fitness centers and golf. A store earnrate knows by name still answers as that store. Apple's kinds that don't plainly match one category (stores in general, breweries, stadiums, museums) map to none, so a store among them asks what kind of place it is. Transit stops map to none too: a fare is rarely paid at the stop.
+
 ## 2026.11.29
 
 No rates changed. The My Best Buy Visa's note on its restaurant and grocery rate said the rule's own words again ("restaurants and grocery stores. Restaurants, bars and grocery stores."); it now says only that bars count as restaurants, as the card page's "restaurants, bars and grocery stores" does.

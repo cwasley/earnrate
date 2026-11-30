@@ -66,6 +66,7 @@ struct RecordSheet: View {
     let store: String
     let query: String
     let kind: String?
+    var whole = false
 
     @State private var text = ""
     @State private var recorded: Recorded?
@@ -172,7 +173,7 @@ struct RecordSheet: View {
         working = true
         defer { working = false }
         do {
-            recorded = try await model.record(target.cardId, query: query, kind: kind, amount: amount)
+            recorded = try await model.record(target.cardId, query: query, kind: kind, amount: amount, whole: whole)
             failure = nil
         } catch {
             failure = error.localizedDescription

@@ -264,6 +264,7 @@ import {
   creditShort,
   currencyLabel,
   currencyName,
+  distanceText,
   earnText,
   ENROLL_FIRST,
   EVERY_CARD_NOTE,
@@ -448,6 +449,7 @@ export type Home = {
   startNote: { yours: string; every: string }
   working: { setups: string } // while the slow answers are worked out
   held: string // a card in My wallet, marked in lists of every card
+  here: Here
 }
 
 // What the store tab shows before anything is typed: the everyday purchases
@@ -478,6 +480,7 @@ export function home(): Home {
     },
     working: { setups: BEST_SETUPS_WORKING },
     held: ANSWER_LABELS.held,
+    here: here(),
   }
 }
 
@@ -825,6 +828,9 @@ export function answer(request: {
   payment?: PaymentMethod | null
   abroad?: boolean
   today?: string
+  // A place's name as Apple Maps gives it ("Pier 39"), never read for an
+  // amount.
+  whole?: boolean
 }): Answer {
   const c = loaded()
   const today = request.today ?? localToday()
@@ -836,7 +842,10 @@ export function answer(request: {
     hasCards && problems.length === 0 && request.scope !== 'every'
       ? 'yours'
       : 'every'
-  const asked = splitPurchaseText(request.query)
+  const asked =
+    request.whole === true
+      ? { merchant: request.query.trim(), amount: null }
+      : splitPurchaseText(request.query)
   const kinds = placeKinds(c)
   const kindKey = request.kind ?? null
   const kindCategory =
@@ -1064,6 +1073,7 @@ export function recordPurchase(request: {
   kind?: string | null
   amount: number
   today?: string
+  whole?: boolean // as the answer's
 }): Recorded {
   const c = loaded()
   const today = request.today ?? localToday()
@@ -1073,7 +1083,10 @@ export function recordPurchase(request: {
   if (!(request.amount > 0) || !Number.isFinite(request.amount))
     return { ok: false, error: 'Enter the amount you paid.' }
   const amount = Math.round(request.amount * 100) / 100
-  const asked = splitPurchaseText(request.query)
+  const asked =
+    request.whole === true
+      ? { merchant: request.query.trim(), amount: null }
+      : splitPurchaseText(request.query)
   const kinds = placeKinds(c)
   const kindCategory =
     request.kind === undefined || request.kind === null
@@ -3648,6 +3661,199 @@ export function places(): { places: Place[] } {
   return { places: out }
 }
 
+// ---------------------------------------------------------------------------
+// Card for here: the places Apple Maps finds near the phone, each matched to
+// a store earnrate knows by its name, else to a category by Apple's kind of
+// place (`apple_poi` in data/categories.yaml). The location goes only to
+// Apple Maps; the engine sees names, kinds and distances.
+
+export type Here = {
+  button: string
+  title: string
+  finding: string
+  empty: { title: string; text: string }
+  denied: { title: string; text: string; button: string }
+  failed: { title: string; text: string; button: string }
+  footer: string
+  // Apple Maps' kinds of place to ask for: those a category names, and
+  // stores of any kind.
+  categories: string[]
+}
+
+const APPLE_STORE = 'MKPOICategoryStore'
+
+function here(): Here {
+  const c = loaded()
+  return {
+    button: 'Card for here',
+    title: 'Near you',
+    finding: 'Finding places near you',
+    empty: {
+      title: 'Nothing nearby',
+      text: 'Apple Maps found no stores close by. Search for the store instead.',
+    },
+    denied: {
+      title: 'Location is off',
+      text: 'Location for earnrate is off in the Settings app. Turn it on to see places near you, or search for the store.',
+      button: 'Open Settings',
+    },
+    failed: {
+      title: "Couldn't find where you are",
+      text: 'Try again, or search for the store.',
+      button: 'Try again',
+    },
+    footer:
+      'Your location goes only to Apple Maps, to find these places. earnrate never gets it.',
+    categories: [
+      ...c.categories.flatMap((cat) => cat.apple_poi ?? []),
+      APPLE_STORE,
+    ],
+  }
+}
+
+export type NearbyPlace = {
+  name: string
+  category: string | null // Apple's MKPointOfInterestCategory raw value
+  meters: number
+}
+
+export type NearbyRow = {
+  id: string
+  title: string // the place's name, as Apple Maps gives it
+  subtitle: string // "Counts as a supermarket"
+  distance: string // "150 ft"
+  // What the answer opens with: the query (read whole, never for an
+  // amount) and, for a place known only by its kind, that kind picked.
+  query: string
+  kind: string | null
+  // The best of the saved cards here, at a glance.
+  card: { name: string; rate: string; art: CardArt } | null
+}
+
+const NEARBY_MAX = 20
+const PICK_KIND = 'Pick what kind of place'
+
+const within = (id: string, parent: string) =>
+  id === parent || id.startsWith(`${parent}.`)
+
+// The category Apple's kind of place is, by the card data.
+function appleCategory(c: Catalog, kind: string | null): string | null {
+  if (kind === null) return null
+  return c.categories.find((cat) => cat.apple_poi?.includes(kind))?.id ?? null
+}
+
+// A place by its name first, with the query its answer opens with. A store
+// Apple puts under another kind is tried as that part of the store
+// ("Costco Gasoline" as "Costco gas"), and a name that ends in that kind's
+// own word ("Whole Foods Market Parking") is that kind, not the store.
+function placeByName(
+  c: Catalog,
+  name: string,
+  mapped: string | null,
+): { resolved: MerchantResolution; query: string } {
+  const byName = resolvePlace(c, name, null)
+  if (byName.source === 'none' || byName.source === 'category')
+    return { resolved: byName, query: name }
+  const asStore = { resolved: byName, query: byName.resolvedName }
+  const cat = c.categories.find((x) => x.id === mapped)
+  if (cat === undefined || within(byName.category, cat.id)) return asStore
+  const [word] = cat.aliases
+  if (word !== undefined) {
+    const part = resolvePlace(c, `${byName.resolvedName} ${word}`, null)
+    if (part.source !== 'none' && within(part.category, cat.id))
+      return { resolved: part, query: part.resolvedName }
+  }
+  const folded = fold(name)
+  const endsInKind = [cat.name, ...cat.aliases]
+    .map(fold)
+    .some((w) => folded.endsWith(` ${w}`))
+  const kind = resolvePlace(c, cat.name, null)
+  return endsInKind && within(kind.category, cat.id)
+    ? { resolved: kind, query: cat.name }
+    : asStore
+}
+
+// The rows Card for here lists, nearest first: places earnrate knows by
+// name, places of a kind a category names, and stores it doesn't know,
+// which ask what kind of place they are. Other places (a park, an ATM)
+// aren't listed.
+export function nearby(request: {
+  places: NearbyPlace[]
+  wallet?: unknown
+  today?: string
+}): { rows: NearbyRow[] } {
+  const c = loaded()
+  const today = request.today ?? localToday()
+  const wallet = walletOf(request.wallet)
+  const usable =
+    wallet !== null &&
+    wallet.cards.length > 0 &&
+    walletProblems(wallet, c).length === 0
+  const kinds = placeKinds(c)
+  const kindKeys = new Set([...kinds.quick, ...kinds.more].map((k) => k.key))
+  const { shortName } = names()
+  const seen = new Set<string>()
+  const rows: NearbyRow[] = []
+  const sorted = [...request.places]
+    .filter((p) => p.name.trim() !== '' && Number.isFinite(p.meters))
+    .sort((a, b) => a.meters - b.meters)
+  for (const place of sorted) {
+    if (rows.length === NEARBY_MAX) break
+    const name = place.name.trim()
+    const mapped = appleCategory(c, place.category)
+    const { resolved: byName, query } = placeByName(c, name, mapped)
+    const known = byName.source !== 'none'
+    const kind =
+      !known && mapped !== null && kindKeys.has(mapped) ? mapped : null
+    const unknownStore =
+      !known &&
+      kind === null &&
+      (place.category === null || place.category === APPLE_STORE)
+    if (!known && kind === null && !unknownStore) continue
+    const key = `${name.toLowerCase()}|${query.toLowerCase()}|${kind ?? ''}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    const resolved = known ? byName : withCallerCategory(byName, mapped)
+    let card: NearbyRow['card'] = null
+    if (usable && resolved.source !== 'none') {
+      const rec = recommend(
+        c,
+        wallet,
+        {
+          merchant: name,
+          amount: null,
+          channel: null,
+          date: today,
+          country: 'US',
+          payment: null,
+        },
+        resolved,
+        { today },
+      )
+      const pick = rec.decision
+      if (pick)
+        card = {
+          name: shortName(pick.cardId),
+          rate: pct(pick.effectiveReturnPct),
+          art: artOf(pick.cardId),
+        }
+    }
+    rows.push({
+      id: String(rows.length),
+      title: name,
+      subtitle:
+        resolved.source === 'none'
+          ? PICK_KIND
+          : capitalize(`counts ${countsAs(c, resolved)}`),
+      distance: distanceText(place.meters),
+      query,
+      kind,
+      card,
+    })
+  }
+  return { rows }
+}
+
 export type Reminder = {
   id: string // the same item keeps its id, so a reschedule replaces it
   cardId: string
@@ -4000,6 +4206,7 @@ const engine = {
   widgets: call(widgets),
   brief: call(brief),
   places: () => JSON.stringify(places()),
+  nearby: call(nearby),
   reminders: call(reminders),
   openLink: call(openLink),
   moveOffer: call(moveOffer),

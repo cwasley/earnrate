@@ -19,6 +19,7 @@
       food delivery,
     ]
   mccs: [5812, 5813, 5814]
+  apple_poi: [MKPOICategoryRestaurant]
 - id: dining.fast_food
   name: Fast food
   preposition: on
@@ -26,10 +27,12 @@
     [fast food restaurants, coffee shop, coffee shops, coffee, cafe, cafes]
   places: [Coffee shop]
   mccs: [5814]
+  apple_poi: [MKPOICategoryCafe]
 - id: dining.bars
   name: Bars and nightclubs
   aliases: [bar, pub, tavern, nightclub, cocktail lounge]
   mccs: [5813]
+  apple_poi: [MKPOICategoryNightlife]
 # Not under dining: some issuers count caterers as restaurants and others
 # leave them out, and most dining terms don't say.
 - id: caterers
@@ -48,6 +51,7 @@
   aliases: [groceries, grocery, grocery stores, supermarket]
   excludes: [superstore, warehouse_club]
   mccs: [5411]
+  apple_poi: [MKPOICategoryFoodMarket]
 - id: grocery.online
   name: Online grocery and delivery
   preposition: on
@@ -80,6 +84,7 @@
   name: Bakeries
   aliases: [bakery, bake shop, pastry shop]
   mccs: [5462]
+  apple_poi: [MKPOICategoryBakery]
 - id: liquor_store
   name: Liquor stores
   aliases:
@@ -97,6 +102,7 @@
   name: Gas stations
   aliases: [gas, fuel, gas station, gas stations]
   mccs: [5541, 5542]
+  apple_poi: [MKPOICategoryGasStation]
 - id: gas.grocery_store
   name: Gas at grocery stores
   preposition: on
@@ -108,6 +114,7 @@
   name: EV charging
   aliases: [ev, charging]
   mccs: [5552]
+  apple_poi: [MKPOICategoryEVCharger]
 
 - id: transit
   preposition: on
@@ -125,6 +132,7 @@
   aliases:
     [parking, parking garage, parking garages, parking lot, parking meter]
   mccs: [7523]
+  apple_poi: [MKPOICategoryParking]
 - id: transit.tolls
   name: Tolls
   preposition: on
@@ -144,11 +152,13 @@
   name: Hotels
   aliases: [hotel, hotels, motel, motels]
   mccs: [7011]
+  apple_poi: [MKPOICategoryHotel]
 - id: travel.car_rental
   name: Car rentals
   preposition: on
   aliases: [car rental, rental cars]
   mccs: [7512]
+  apple_poi: [MKPOICategoryCarRental]
 - id: travel.cruise
   name: Cruises
   preposition: on
@@ -158,6 +168,7 @@
   name: Campgrounds and RV parks
   aliases: [campground, camping, campsite, rv park, trailer park]
   mccs: [7033]
+  apple_poi: [MKPOICategoryCampground, MKPOICategoryRVPark]
 
 - id: streaming
   preposition: on
@@ -256,6 +267,7 @@
       urgent care,
     ]
   mccs: [8011, 8021, 8062, 8099]
+  apple_poi: [MKPOICategoryHospital]
 - id: membership_orgs
   preposition: on
   name: Membership organizations and charities
@@ -277,10 +289,12 @@
   name: Drugstores and pharmacies
   aliases: [drugstores, pharmacy, pharmacies]
   mccs: [5912]
+  apple_poi: [MKPOICategoryPharmacy]
 - id: movie_theaters
   name: Movie theaters
   aliases: [movies, movie theater]
   mccs: [7832]
+  apple_poi: [MKPOICategoryMovieTheater]
 - id: entertainment
   preposition: on
   name: Live entertainment and events
@@ -298,6 +312,7 @@
       circus,
     ]
   mccs: [7996]
+  apple_poi: [MKPOICategoryAmusementPark]
 - id: entertainment.attractions
   name: Tourist attractions
   aliases: [tourist attraction, tourist attractions, attraction, attractions]
@@ -306,12 +321,14 @@
   name: Gyms and fitness
   aliases: [gym, gyms, fitness]
   mccs: [7997]
+  apple_poi: [MKPOICategoryFitnessCenter]
 # Not under entertainment: Capital One and Discover leave golf courses out
 # of it.
 - id: golf
   name: Golf courses
   aliases: [golf, golf course, golf courses, green fees, driving range]
   mccs: [7992]
+  apple_poi: [MKPOICategoryGolf]
 # Code inferred.
 - id: salons
   name: Hair salons and barbers
