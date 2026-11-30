@@ -154,7 +154,9 @@ struct StoreNudgesSection: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openURL) private var openURL
     let text: NudgeText
-    @State private var explaining = false
+    // Owned by the settings sheet: a sheet attached inside the form is torn
+    // down when the form redraws, which turning nudges on makes it do.
+    @Binding var explaining: Bool
 
     var body: some View {
         let nudges = StoreNudges.shared
@@ -229,9 +231,6 @@ struct StoreNudgesSection: View {
             Text(text.title)
         } footer: {
             Text(text.footer)
-        }
-        .sheet(isPresented: $explaining) {
-            NudgeExplainer(text: text) {}
         }
     }
 

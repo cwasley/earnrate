@@ -9,6 +9,7 @@ struct WalletSettingsSheet: View {
     @Environment(\.openURL) private var openURL
     @State private var settings: WalletSettings?
     @State private var refusal: String?
+    @State private var explainingNudges = false
 
     var body: some View {
         NavigationStack {
@@ -31,7 +32,7 @@ struct WalletSettingsSheet: View {
                         Text(settings.reminders.footer)
                     }
                     if let nudges = model.home?.nudges {
-                        StoreNudgesSection(text: nudges)
+                        StoreNudgesSection(text: nudges, explaining: $explainingNudges)
                     }
                     Section {
                         MembershipControls(toggles: settings.toggles, menus: settings.menus, refusal: $refusal)
@@ -81,6 +82,11 @@ struct WalletSettingsSheet: View {
                 await StoreNudges.shared.refreshAccess()
             }
             .refusalAlert($refusal)
+            .sheet(isPresented: $explainingNudges) {
+                if let nudges = model.home?.nudges {
+                    NudgeExplainer(text: nudges) {}
+                }
+            }
         }
         .presentationDetents([.medium, .large])
     }
