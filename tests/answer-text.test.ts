@@ -433,27 +433,34 @@ describe('answers', () => {
       merchant: 'uber eats',
       cards: gold,
     })
-    expect(uber).toMatch(
-      /^For the cards named in this conversation\. Using your saved point values \(Amex Membership Rewards \(MR\) at 1\.7¢\)\.\n/,
+    expect(uber).toMatch(/^For the cards named in this conversation\.\n/)
+    expect(uber).toContain(
+      '\nPoint values: Amex Membership Rewards (MR) at 1.7¢ (your saved value).',
     )
-    expect(uber).not.toMatch(/SoFi|Hilton|BofA|Amazon Prime|\nPoint values:/)
+    expect(uber.match(/\(MR\) at 1\.7¢/g)).toHaveLength(1)
+    expect(uber).not.toMatch(/SoFi|Hilton|BofA|Amazon Prime/)
     const bofa = [
       { cardId: 'amex-gold' },
       { cardId: 'bank-of-america-customized-cash-rewards' },
     ]
     const sheet = await call(client, 'cheat_sheet', { cards: bofa })
     expect(sheet).toMatch(
-      /^For the cards named in this conversation\. Using your saved point values \(Amex Membership Rewards \(MR\) at 1\.7¢\) and memberships \(BofA Rewards Preferred Plus\)\.\n/,
+      /^For the cards named in this conversation\. Using your saved memberships \(BofA Rewards Preferred Plus\)\.\n/,
     )
-    expect(sheet).not.toMatch(
-      /Assumes these memberships|\nPoint values:|Amazon Prime/,
+    expect(sheet).toContain(
+      'Amex Membership Rewards (MR) at 1.7¢ (your saved value)',
     )
+    expect(sheet.match(/1\.7¢ \(your saved value\)/g)).toHaveLength(1)
+    expect(sheet).not.toMatch(/Assumes these memberships|Amazon Prime/)
     for (const [name, args] of [
       ['simulate_spending', { cards: gold }],
       ['compare_welcome_offers', { cards: gold }],
     ] as const) {
       const out = await call(client, name, args)
       expect(out, name).toMatch(/^For the cards named in this conversation\./m)
+      expect(out, name).toContain(
+        '\nPoint values: Amex Membership Rewards (MR) at 1.7¢ (your saved value).\n',
+      )
       expect(out, name).not.toMatch(
         /SoFi Member Rewards at|Hilton Honors points at/,
       )
@@ -462,8 +469,9 @@ describe('answers', () => {
       cards: bofa,
       memberships: ['bofa-rewards-preferred-plus'],
     })
+    expect(own).toMatch(/^For the cards named in this conversation\.\n/)
     expect(own).toContain(
-      'For the cards named in this conversation. Using your saved point values (Amex Membership Rewards (MR) at 1.7¢).\n',
+      'Amex Membership Rewards (MR) at 1.7¢ (your saved value)',
     )
     expect(own).toContain(
       'Assumes these memberships: BofA Rewards Preferred Plus.',
@@ -701,9 +709,9 @@ describe('wallet replies', () => {
 
 // Words where the user reads, never earnrate's internal ids: a rule, cap,
 // credit, spend bonus, pick or category id, or a store's or membership's.
-// Allowed, for the agent's next call: a line that starts "ids:", a card id in
-// parentheses after the card's name ("American Express Gold Card
-// (amex-gold)"), and a search result's leading card id.
+// Allowed, for the agent's next call: a line that starts "ids:" and a card
+// id in parentheses after the card's name ("American Express Gold Card
+// (amex-gold)").
 describe('answers never show internal ids', () => {
   const ids = new Set<string>()
   const add = (id: string) => {
@@ -728,7 +736,6 @@ describe('answers never show internal ids', () => {
   const ID = /[a-z0-9]+(?:[-._][a-z0-9]+)+/g
 
   const IDS_LINE = /^ *ids: .*$/gm
-  const LEADING_CARD = /^ *([a-z0-9]+(?:-[a-z0-9]+)+): /gm
   const AFTER_NAME = /([A-Za-z+&'’)]) \(([a-z0-9]+(?:-[a-z0-9]+)+)\)/g
 
   function shownIds(out: string): string[] {
@@ -736,7 +743,6 @@ describe('answers never show internal ids', () => {
       .replace(/https?:\/\/\S+/g, '')
       .replace(/\/\S+\.yaml/g, '')
       .replace(IDS_LINE, ' ')
-      .replace(LEADING_CARD, (all, id: string) => (cardIds.has(id) ? ' ' : all))
       .replace(AFTER_NAME, (all, before: string, id: string) =>
         cardIds.has(id) ? before : all,
       )
@@ -755,6 +761,9 @@ describe('answers never show internal ids', () => {
     ])
     expect(shownIds('American Express Gold Card (amex-gold)')).toEqual([])
     expect(shownIds('Use amex-gold here.')).toEqual(['amex-gold'])
+    expect(shownIds('amex-gold: American Express Gold Card')).toEqual([
+      'amex-gold',
+    ])
     expect(shownIds('Cap on supermarkets (cap key us-supermarkets).')).toEqual([
       'us-supermarkets',
     ])

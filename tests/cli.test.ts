@@ -222,7 +222,7 @@ describe('wallet setup commands', () => {
   test('cards finds a card and what it needs', async () => {
     const { code, stdout } = await cli(['cards', 'cash+'])
     expect(code).toBe(0)
-    expect(stdout).toMatch(/^usbank-cash-plus: U\.S\. Bank Cash\+/m)
+    expect(stdout).toMatch(/^U\.S\. Bank Cash\+ .*\(usbank-cash-plus\): Visa/m)
     expect(stdout).toMatch(/5%: pick 2 of/)
     expect(stdout).toMatch(/^ {4}ids: five-percent options /m)
     expect(stdout).toMatch(/\[in wallet\]/)

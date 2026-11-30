@@ -49,7 +49,9 @@ describe('merchant credit wording', () => {
       catalog,
       cardInfo(catalog, card('amex-delta-skymiles-gold'), null, '2026-11-05'),
     )
-    expect(deltaGold).toMatch(/\$150 a year, waived the first year\)/)
+    expect(deltaGold).toMatch(
+      /: American Express, \$150 a year, waived the first year\n/,
+    )
     const penfed = formatCardInfo(
       catalog,
       cardInfo(catalog, card('penfed-power-cash-rewards'), null, '2026-11-05'),

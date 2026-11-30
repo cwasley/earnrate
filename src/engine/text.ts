@@ -173,15 +173,19 @@ export const namedStore = (label: string) =>
   /\((.+)\)$/.exec(label.trim())?.[1] ?? null
 
 // One of a category, from its name: "Gas station" for "Gas stations", "Gym"
-// for "Gyms and fitness", but only when the engine reads that word back as
-// the same category. Null for a name with no such singular ("Travel",
-// "Home utilities").
+// for "Gyms and fitness", "Bakery" for "Bakeries", "Tax" for "Taxes", but
+// only when the engine reads that word back as the same category. Null for
+// a name with no such singular ("Travel", "Fast food").
 export function categorySingular(catalog: Catalog, id: string): string | null {
   const name = catalog.categories.find((c) => c.id === id)?.name
   if (name === undefined) return null
   const first = name.split(' and ')[0] ?? name
-  if (!/[^s]s$/.test(first) || /ies$/.test(first)) return null
-  const one = first.slice(0, -1)
+  if (!/[^s]s$/.test(first)) return null
+  const one = /[^aeiou]ies$/.test(first)
+    ? `${first.slice(0, -3)}y`
+    : /(x|ch|sh|ss)es$/.test(first)
+      ? first.slice(0, -2)
+      : first.slice(0, -1)
   return findCategory(catalog, one) === id ? one : null
 }
 
@@ -492,21 +496,24 @@ export const unpooledText = (
 ) =>
   `${listed(p.cards.map(shortCardName))} ${p.cards.length === 1 ? 'counts' : 'count'} as ${midSentence(currencyName(catalog, p.own))} at ${num(p.ownCents)}¢: your saved ${num(p.savedCents)}¢ for ${currencyLabel(catalog, p.pool)} needs ${withArticle(listed(p.with.map(shortCardName), 'or'))} to combine ${p.cards.length === 1 ? 'its' : 'their'} rewards with.`
 
-// "Point values: Membership Rewards (MR) at 1¢." for the currencies an
-// answer ranks, but the ones `stated` (said elsewhere in the answer), or
-// null when every card shown earns cash.
+export const YOUR_SAVED_VALUE = 'your saved value'
+
+// "Point values: Membership Rewards (MR) at 1.7¢ (your saved value) and
+// Citi ThankYou points (TYP) at 1¢." for the currencies an answer ranks,
+// marking the ones `saved` says are the person's own, or null when every
+// card shown earns cash.
 export function pointValuesText(
   catalog: Catalog,
   shown: { currency: string; centsPerUnit: number }[],
-  stated: readonly string[] = [],
+  saved: readonly string[] = [],
 ): string | null {
   const values = new Map<string, number>()
   for (const e of shown)
-    if (e.currency !== 'cash' && !stated.includes(e.currency))
-      values.set(e.currency, e.centsPerUnit)
+    if (e.currency !== 'cash') values.set(e.currency, e.centsPerUnit)
   if (values.size === 0) return null
   const list = [...values].map(
-    ([id, cents]) => `${currencyLabel(catalog, id)} at ${num(cents)}¢`,
+    ([id, cents]) =>
+      `${currencyLabel(catalog, id)} at ${num(cents)}¢${saved.includes(id) ? ` (${YOUR_SAVED_VALUE})` : ''}`,
   )
   return `Point values: ${listed(list)}.`
 }

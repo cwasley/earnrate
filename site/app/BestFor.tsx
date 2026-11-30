@@ -25,7 +25,6 @@ import {
   capitalize,
   CATEGORY_CARDS_LEAD,
   categoryCards,
-  categoryAs,
   categoryTitleMid,
   CREDIT_GROUP,
   CREDIT_PERIODS,
@@ -33,7 +32,6 @@ import {
   hostname,
   leftOutLines,
   money,
-  onlineAssumption,
   shortDate,
 } from '../../src/engine/text.ts'
 import {
@@ -106,15 +104,6 @@ function explore(
           kindCategory(kind),
         ),
   )
-}
-
-// "as a streaming service, bought online": a store bought only online says
-// so, as "as online retail" already does.
-function countsAs(m: MerchantResolution): string {
-  const as = categoryAs(catalog, m.category)
-  return onlineAssumption(catalog, m, null) !== null && !as.includes('online')
-    ? `${as}, bought online`
-    : as
 }
 
 function title(m: MerchantResolution): string {
@@ -614,10 +603,6 @@ export function BestFor({
               {abroad ? <span class="muted">{ABROAD_NOTE}</span> : null}
               {payment ? (
                 <span class="muted">{payingNote(payment)}</span>
-              ) : null}
-              {answer.merchant.source !== 'category' &&
-              answer.merchant.source !== 'none' ? (
-                <span class="muted"> · counts {countsAs(answer.merchant)}</span>
               ) : null}
             </h3>
             {ranks !== null && !noteOnly(answer) ? (

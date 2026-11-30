@@ -112,7 +112,7 @@ export function formatCardInfo(
     ['yearly points', card.yearlyPoints.map((y) => y.id)],
   ])
   return [
-    `${card.id}: ${card.name} (${NETWORK_NAMES[card.network] ?? card.network}${fee})${card.held ? ' [in wallet]' : ''}`,
+    `${card.name} (${card.id}): ${NETWORK_NAMES[card.network] ?? card.network}${fee}${card.held ? ' [in wallet]' : ''}`,
     ...[...needs, ...(ids === null ? [] : [ids])].map((n) => `    ${n}`),
   ].join('\n')
 }

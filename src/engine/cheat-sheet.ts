@@ -97,8 +97,9 @@ export type CheatSheet = {
 }
 
 // The best card in the wallet for each everyday kind of purchase on `date`,
-// with caps, picks and activations as the wallet has them. Point values and
-// memberships the caller states itself (`stated`) aren't repeated.
+// with caps, picks and activations as the wallet has them. Memberships the
+// caller states itself (`stated`) aren't repeated; point values it names are
+// marked as the person's saved ones.
 export function cheatSheet(
   catalog: Catalog,
   wallet: Wallet,

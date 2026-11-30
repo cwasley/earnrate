@@ -173,9 +173,9 @@ export type RecommendOptions = {
   // The day asked, for a purchase dated ahead: whether its bonus is open for
   // activation yet. The purchase's date when not given.
   today?: string
-  // Point values the caller states itself (saved ones, for cards named in a
-  // conversation), left out of the assumptions.
-  statedValues?: readonly string[]
+  // Currencies valued at the person's saved values, for cards named in a
+  // conversation: the assumptions say so.
+  savedValues?: readonly string[]
 }
 
 function rankEntries(
@@ -738,7 +738,7 @@ function assumptionsFor(
   purchase: Purchase,
   entries: Entry[],
   valuations: Wallet['valuations'],
-  statedValues: readonly string[] = [],
+  savedValues: readonly string[] = [],
 ): string[] {
   const assumptions: string[] = []
   if (merchant.source === 'none') {
@@ -809,7 +809,7 @@ function assumptionsFor(
   const values = pointValuesText(
     catalog,
     entries.map((e) => e.valuation),
-    statedValues,
+    savedValues,
   )
   if (values !== null) assumptions.push(values)
   assumptions.push(
@@ -1224,7 +1224,7 @@ export function recommend(
       purchase,
       entries,
       wallet.valuations,
-      options.statedValues,
+      options.savedValues,
     ),
     warnings,
     notes,

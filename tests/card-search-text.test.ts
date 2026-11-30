@@ -20,7 +20,7 @@ const search = (id: string) => {
 
 test('a card with no annual fee on file says so', () => {
   expect(search('citi-custom-cash')).toMatch(
-    /^citi-custom-cash: .+\(Mastercard, annual fee not on file\)/,
+    /^Citi Custom Cash Card \(citi-custom-cash\): Mastercard, annual fee not on file\n/,
   )
 })
 

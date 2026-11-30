@@ -10,7 +10,7 @@ import {
 } from '../engine/memberships.ts'
 import { EMPTY_WALLET, walletFromCards } from '../engine/transient.ts'
 import type { Channel, MerchantResolution } from '../engine/types.ts'
-import { capitalize, currencyLabel, listed, num } from '../engine/text.ts'
+import { capitalize, listed, pointValuesText } from '../engine/text.ts'
 import { cardValuation, currencyValuation } from '../engine/valuation.ts'
 import { cardText } from '../format/card-text.ts'
 import { formatNotes } from '../format/cards.ts'
@@ -232,9 +232,10 @@ export function makeContext(deps: ServerDeps) {
     catalog.cards.find((c) => c.id === id)?.name ?? id
 
   // For cards named in the conversation, the saved point values and
-  // memberships an answer counts (unless the call gave its own), which its
-  // first line states, so the rest of the answer leaves them out. None for
-  // the saved wallet's own answers.
+  // memberships an answer counts (unless the call gave its own). Its first
+  // line states the memberships, so the rest of the answer leaves them out;
+  // the point values are marked as saved where the answer gives its point
+  // values. None for the saved wallet's own answers.
   async function savedForNamed(
     named: unknown[] | undefined,
     given: Given = {},
@@ -254,9 +255,7 @@ export function makeContext(deps: ServerDeps) {
   }
 
   // The first line of an answer from the user's own cards: which ones, and
-  // for cards named in the conversation, the saved point values and
-  // memberships that changed something in it: the currencies of the cards
-  // it shows and the memberships its rows need.
+  // for cards named in the conversation, the saved memberships its rows need.
   async function fromCards(
     named: unknown[] | undefined,
     given: Given,
@@ -264,24 +263,37 @@ export function makeContext(deps: ServerDeps) {
   ): Promise<string> {
     if (named === undefined || named.length === 0)
       return `From ${walletName}.\n`
-    const { valuations } = await saved()
     const stated = await savedForNamed(named, given)
-    const values = stated.values
-      .filter((id) => leaned.currencies.includes(id))
-      .map(
-        (id) =>
-          `${currencyLabel(catalog, id)} at ${num(currencyValuation(catalog, { valuations }, id).centsPerUnit)}¢`,
-      )
     const members = membershipsThatCount(
       catalog,
       stated.memberships,
       leaned.memberships,
     ).map((m) => membershipName(catalog, m))
-    const used = [
-      ...(values.length > 0 ? [`point values (${listed(values)})`] : []),
-      ...(members.length > 0 ? [`memberships (${listed(members)})`] : []),
-    ]
-    return `For the cards named in this conversation.${used.length === 0 ? '' : ` Using your saved ${used.join(' and ')}.`}\n`
+    return `For the cards named in this conversation.${members.length === 0 ? '' : ` Using your saved memberships (${listed(members)}).`}\n`
+  }
+
+  // For an answer that gives no point values of its own (welcome offers,
+  // cards to add), the saved ones it counted for cards named in the
+  // conversation, as its last line: the currencies of the cards it shows.
+  async function savedValuesLine(
+    named: unknown[] | undefined,
+    given: Given,
+    leaned: Leaned,
+  ): Promise<string> {
+    const { values } = await savedForNamed(named, given)
+    const used = values.filter((id) => leaned.currencies.includes(id))
+    if (used.length === 0) return ''
+    const { valuations } = await saved()
+    const text = pointValuesText(
+      catalog,
+      used.map((id) => ({
+        currency: id,
+        centsPerUnit: currencyValuation(catalog, { valuations }, id)
+          .centsPerUnit,
+      })),
+      used,
+    )
+    return text === null ? '' : `\n${text}\n`
   }
 
   // What an answer leaned on: the currencies of the cards it shows (after
@@ -308,6 +320,7 @@ export function makeContext(deps: ServerDeps) {
   return {
     walletName,
     fromCards,
+    savedValuesLine,
     savedForNamed,
     leanedOn,
     walletUse,
