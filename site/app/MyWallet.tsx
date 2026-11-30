@@ -824,29 +824,57 @@ function PhoneHint({
   const move = movable(catalog, wallet)
     ? moveUrl(catalog, wallet, localToday())
     : null
+  const dismiss = () => {
+    save('app-hint', { dismissed: true })
+    setHint(null)
+  }
   return (
-    <p class="callout install-hint app-hint app-hint-top">
-      <span class="app-hint-links">
-        {move === null ? null : (
-          <a class="button" href={move} rel="noreferrer" data-count="app-move">
-            Open my cards in the app
-          </a>
-        )}
-        <a href={APP_STORE_URL} data-count="app-store">
-          {move === null ? 'Get the iPhone app' : 'Get the app'}
-        </a>
-      </span>
+    <section class="app-card" aria-labelledby="app-card-title">
+      <img
+        class="app-card-icon"
+        src="/apple-touch-icon.png"
+        alt=""
+        width="52"
+        height="52"
+      />
+      <div class="app-card-text">
+        <h3 id="app-card-title">earnrate for iPhone</h3>
+        <p>
+          {move === null
+            ? 'Your cheat sheet as a widget, and Siri for any store.'
+            : 'Bring these cards over in one tap, with widgets and Siri.'}
+        </p>
+      </div>
       <button
         type="button"
-        class="link"
-        onClick={() => {
-          save('app-hint', { dismissed: true })
-          setHint(null)
-        }}
+        class="app-card-close"
+        aria-label="Dismiss"
+        onClick={dismiss}
       >
-        Dismiss
+        ×
       </button>
-    </p>
+      <div class="app-card-actions">
+        {move === null ? (
+          <a class="app-card-main" href={APP_STORE_URL} data-count="app-store">
+            Get the app
+          </a>
+        ) : (
+          <>
+            <a
+              class="app-card-main"
+              href={move}
+              rel="noreferrer"
+              data-count="app-move"
+            >
+              Open my cards in the app
+            </a>
+            <a href={APP_STORE_URL} data-count="app-store">
+              Get it on the App Store
+            </a>
+          </>
+        )}
+      </div>
+    </section>
   )
 }
 
