@@ -9,6 +9,7 @@ import {
   FOR_WELCOME_BONUS,
   NONE_OF_YOURS,
   shopperAssumptions,
+  shortDate,
   USE_CARD,
   verdictDetail,
 } from '../../src/engine/text.ts'
@@ -157,6 +158,15 @@ export function WalletAnswer({
               {r.credit ? (
                 <p class="upgrade">{creditShort(r.credit, r.credit.dollars)}</p>
               ) : null}
+              {(() => {
+                // A rotating or promotional rate says when it ends.
+                const ends = catalog.cards
+                  .find((c) => c.id === r.cardId)
+                  ?.rules.find((rule) => rule.id === r.matchedRule)?.valid_to
+                return ends === undefined ? null : (
+                  <p class="muted">This rate runs through {shortDate(ends)}</p>
+                )
+              })()}
               {r.warnings.map((w) => (
                 <p class="warn" key={w}>
                   {w}

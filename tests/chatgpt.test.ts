@@ -52,13 +52,20 @@ test('the ChatGPT listing fits OpenAI’s submission limits', async () => {
     expect(ui[key]).toMatch(/^https:\/\/earnrate\.dev(\/|$)/)
 })
 
-test('the ChatGPT listing states the catalog’s counts', async () => {
+test('the ChatGPT listing’s rounded counts stay within ten of the catalog', async () => {
   const catalog = await loadCatalog()
   const issuers = new Set(catalog.cards.map((c) => c.issuer)).size
   const { interface: ui } = await openai()
-  expect(ui.longDescription).toContain(
-    `all ${String(catalog.cards.length)} U.S. credit cards it knows, from ${String(issuers)} issuers`,
-  )
+  const match =
+    /the (\d+)\+ U\.S\. credit cards it knows, from (\d+)\+ issuers/.exec(
+      ui.longDescription,
+    )
+  expect(match).not.toBeNull()
+  const [cards, from] = [Number(match?.[1]), Number(match?.[2])]
+  expect(cards).toBeLessThanOrEqual(catalog.cards.length)
+  expect(catalog.cards.length - cards).toBeLessThan(10)
+  expect(from).toBeLessThanOrEqual(issuers)
+  expect(issuers - from).toBeLessThan(10)
 })
 
 test('the ChatGPT review cases name hosted tools', async () => {

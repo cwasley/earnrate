@@ -86,3 +86,24 @@ describe('everyday words for a kind of purchase', () => {
     expect(r.assumptions).toContain(GROCERIES)
   })
 })
+
+describe('a bill named by paying it', () => {
+  test.each([
+    ['pay my taxes', 'government.taxes'],
+    ['paying taxes', 'government.taxes'],
+    ['pay rent', 'housing'],
+    ['pay the car insurance', 'insurance'],
+  ])('"%s" is %s', (words, category) => {
+    const m = place(words)
+    expect(m.source).toBe('category')
+    expect(m.category).toBe(category)
+  })
+
+  test('a store whose name starts with Pay keeps it', () => {
+    expect(place('Payless Car Rental').merchantId).toBe('payless-car-rental')
+  })
+
+  test('the word alone names nothing', () => {
+    expect(place('pay').source).toBe('none')
+  })
+})

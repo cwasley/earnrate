@@ -34,6 +34,7 @@ import {
   leftOutLines,
   money,
   onlineAssumption,
+  shortDate,
 } from '../../src/engine/text.ts'
 import {
   cards,
@@ -154,7 +155,16 @@ function CardRow({
         <span class="rate">{pct(entry.effectiveReturnPct)}</span>
       </div>
       {(() => {
-        const lines = requirementLines(entry.cardId, entry.requirements)
+        // A rotating or promotional rate says when it ends, as the static
+        // pages do.
+        const ends = card?.rules.find(
+          (r) => r.id === entry.matchedRule,
+        )?.valid_to
+        const lines = requirementLines(
+          entry.cardId,
+          entry.requirements,
+          ends === undefined ? null : shortDate(ends),
+        )
         return lines.length > 0 ? (
           <ul class="needs">
             {lines.map((l) => (

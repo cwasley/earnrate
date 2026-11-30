@@ -2,6 +2,10 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.11.28.6
+
+No rates changed. The Venmo card's 3% on other entertainment, which pays caterers and toy and hobby stores by their merchant codes since 2026.11.28.2, names them in the reason its answers give.
+
 ## 2026.11.28.5
 
 No rates changed. A new file, `data/tax-payments.yaml`, records the IRS's two approved processors for paying federal taxes by card and their fees, from the IRS's [card payment page](https://www.irs.gov/payments/pay-your-taxes-by-debit-or-credit-card), read 2026-11-28: Pay1040 charges 1.75% on a credit card ($2.50 minimum), $2.15 on a debit card and 2.89% on a commercial card; ACI Payments charges 1.85% ($2.50 minimum), $2.10 and 2.95%. It also records how often a card can pay, from the IRS's [frequency limit table](https://www.irs.gov/payments/frequency-limit-table-by-type-of-tax-payment): twice a year toward Form 1040's current tax due, twice a quarter toward Form 1040-ES estimated tax. Taxes (`government.taxes`) earn what they did; the file feeds earnrate.dev's taxes page and the weekly source check watches both pages. State and local tax offices' fees aren't recorded.

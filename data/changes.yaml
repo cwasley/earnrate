@@ -3,6 +3,16 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.11.28.6'
+  date: 2026-11-28
+  changes:
+    - cause: wording
+      card: venmo-credit-card
+      field: rules.entertainment-other.what
+      was: bookstores and newsstands, digital goods sellers, music and video stores, amusement parks and attractions, camps, bowling alleys, golf courses and arcades
+      now: bookstores and newsstands, caterers, digital goods sellers, music and video stores, toy and hobby stores, amusement parks and attractions, camps, bowling alleys, golf courses and arcades
+      summary: The reason for its 3% names caterers and toy and hobby stores, which it pays.
+
 - version: '2026.11.28.5'
   date: 2026-11-28
   changes:
