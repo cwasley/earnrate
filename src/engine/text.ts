@@ -23,6 +23,18 @@ export const percentagePoints = (n: number) =>
 export const roundCents = (n: number) => Math.round(n * 100) / 100
 // Ids for a message: "amex-gold, citi-double-cash".
 export const idList = (ids: string[]) => ids.join(', ')
+
+// The ids an agent passes back, on one line of their own so the lines people
+// read stay in words: "ids: cap keys restaurants, us-supermarkets; credits
+// dunkin". Each group is listed in the order its lines above are; null when
+// there are none.
+export type IdGroup = readonly [label: string, ids: readonly string[]]
+export function idsLine(groups: readonly IdGroup[]): string | null {
+  const shown = groups.filter(([, ids]) => ids.length > 0)
+  return shown.length === 0
+    ? null
+    : `ids: ${shown.map(([label, ids]) => `${label} ${ids.join(', ')}`).join('; ')}`
+}
 export const capitalize = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
 
 // "usbank.com" from "https://www.usbank.com/credit-cards/...".
@@ -51,6 +63,30 @@ export const longDate = (date: string) =>
   dateWords(date, { month: 'long', day: 'numeric', year: 'numeric' })
 export const monthYear = (date: string) =>
   dateWords(date, { month: 'long', year: 'numeric' })
+// From YYYY-MM: "Jan 2023".
+export const shortMonth = (month: string) =>
+  dateWords(`${month}-01`, { month: 'short', year: 'numeric' })
+
+// A card someone used to have, in months: "opened Jan 2023", "closed Jun
+// 2025", "bonus posted Mar 2023". `bonusReceived` is a month or 'none'.
+export function pastCardMonths(p: {
+  opened: string | null
+  closed: string | null
+  bonusReceived: string | null
+  bonusMet: string | null
+}): string[] {
+  return [
+    ...(p.opened === null ? [] : [`opened ${shortMonth(p.opened)}`]),
+    ...(p.closed === null ? [] : [`closed ${shortMonth(p.closed)}`]),
+    ...(p.bonusReceived === 'none'
+      ? ['no welcome bonus']
+      : p.bonusReceived !== null
+        ? [`bonus posted ${shortMonth(p.bonusReceived)}`]
+        : p.bonusMet !== null
+          ? [`bonus spending reached ${shortMonth(p.bonusMet)}`]
+          : []),
+  ]
+}
 
 // "Oct 27 – Nov 15, 2026", "Dec 20, 2026 – Jan 4, 2027", or one day.
 export function dateRange(from: string, to: string): string {
@@ -137,15 +173,19 @@ export const namedStore = (label: string) =>
   /\((.+)\)$/.exec(label.trim())?.[1] ?? null
 
 // One of a category, from its name: "Gas station" for "Gas stations", "Gym"
-// for "Gyms and fitness", but only when the engine reads that word back as
-// the same category. Null for a name with no such singular ("Travel",
-// "Home utilities").
+// for "Gyms and fitness", "Bakery" for "Bakeries", "Tax" for "Taxes", but
+// only when the engine reads that word back as the same category. Null for
+// a name with no such singular ("Travel", "Fast food").
 export function categorySingular(catalog: Catalog, id: string): string | null {
   const name = catalog.categories.find((c) => c.id === id)?.name
   if (name === undefined) return null
   const first = name.split(' and ')[0] ?? name
-  if (!/[^s]s$/.test(first) || /ies$/.test(first)) return null
-  const one = first.slice(0, -1)
+  if (!/[^s]s$/.test(first)) return null
+  const one = /[^aeiou]ies$/.test(first)
+    ? `${first.slice(0, -3)}y`
+    : /(x|ch|sh|ss)es$/.test(first)
+      ? first.slice(0, -2)
+      : first.slice(0, -1)
   return findCategory(catalog, one) === id ? one : null
 }
 
@@ -438,18 +478,42 @@ export function merchantCodeText(
   return mcc === null ? null : `${MERCHANT_CODE_LEAD} MCC ${String(mcc)}.`
 }
 
-// "Point values: Membership Rewards (MR) at 1¢." for the currencies an
-// answer ranks, or null when every card shown earns cash.
+// Cards ranked at their own currency's value, though the person saved a
+// higher one for the currency they'd combine into with another card: "Chase
+// Freedom Unlimited counts as cash back at 1¢: your saved 1.5¢ for Chase
+// Ultimate Rewards (UR) needs a Chase Sapphire Preferred, Chase Sapphire
+// Reserve or Chase Ink Business Preferred to combine its rewards with."
+export const unpooledText = (
+  catalog: Catalog,
+  p: {
+    cards: string[]
+    own: string
+    ownCents: number
+    pool: string
+    savedCents: number
+    with: string[]
+  },
+) =>
+  `${listed(p.cards.map(shortCardName))} ${p.cards.length === 1 ? 'counts' : 'count'} as ${midSentence(currencyName(catalog, p.own))} at ${num(p.ownCents)}¢: your saved ${num(p.savedCents)}¢ for ${currencyLabel(catalog, p.pool)} needs ${withArticle(listed(p.with.map(shortCardName), 'or'))} to combine ${p.cards.length === 1 ? 'its' : 'their'} rewards with.`
+
+export const YOUR_SAVED_VALUE = 'your saved value'
+
+// "Point values: Membership Rewards (MR) at 1.7¢ (your saved value) and
+// Citi ThankYou points (TYP) at 1¢." for the currencies an answer ranks,
+// marking the ones `saved` says are the person's own, or null when every
+// card shown earns cash.
 export function pointValuesText(
   catalog: Catalog,
   shown: { currency: string; centsPerUnit: number }[],
+  saved: readonly string[] = [],
 ): string | null {
   const values = new Map<string, number>()
   for (const e of shown)
     if (e.currency !== 'cash') values.set(e.currency, e.centsPerUnit)
   if (values.size === 0) return null
   const list = [...values].map(
-    ([id, cents]) => `${currencyLabel(catalog, id)} at ${num(cents)}¢`,
+    ([id, cents]) =>
+      `${currencyLabel(catalog, id)} at ${num(cents)}¢${saved.includes(id) ? ` (${YOUR_SAVED_VALUE})` : ''}`,
   )
   return `Point values: ${listed(list)}.`
 }
@@ -571,6 +635,11 @@ export const listedFew = (parts: string[], room = 36) => {
   return `${first.join(', ')} and ${String(parts.length - first.length)} more`
 }
 
+// Options to pick from, in order: semicolons when a name has its own comma
+// ("TV, internet & streaming").
+export const optionList = (names: string[]) =>
+  names.join(names.some((n) => n.includes(',')) ? '; ' : ', ')
+
 // Like `listed`, in the given order: when a part has its own "and", the
 // last joiner takes a comma so the parts stay apart.
 export const inOrder = (parts: string[], joiner = 'and') =>
@@ -640,6 +709,52 @@ export function periodPhrase(kind: Credit['period'], key: string): string {
     case 'calendar_year':
       return `for ${key}`
   }
+}
+
+// A period key in words, without "for": "Q2 2027", "November 2026",
+// "July through December 2026", "2026".
+export function periodKeyWords(key: string): string {
+  const year = key.slice(0, 4)
+  const rest = key.slice(5)
+  if (/^Q[1-4]$/.test(rest)) return `${rest} ${year}`
+  if (rest === 'H1' || rest === 'H2')
+    return periodPhrase('half_year', key).slice('for '.length)
+  if (/^\d{2}$/.test(rest))
+    return periodPhrase('month', key).slice('for '.length)
+  return key
+}
+
+// Several period keys: a year's quarters in a row read as one range, "Q2–Q4
+// 2027"; "Q4 2026 and Q1 2027".
+export function periodKeysText(keys: readonly string[]): string {
+  const parts: string[] = []
+  let run: number[] = []
+  let runYear = ''
+  const flush = () => {
+    const first = run[0]
+    const last = run.at(-1)
+    if (first === undefined || last === undefined) return
+    parts.push(
+      first === last
+        ? `Q${String(first)} ${runYear}`
+        : `Q${String(first)}–Q${String(last)} ${runYear}`,
+    )
+    run = []
+  }
+  for (const key of keys) {
+    const quarter = /^(\d{4})-Q([1-4])$/.exec(key)
+    if (!quarter) {
+      flush()
+      parts.push(periodKeyWords(key))
+      continue
+    }
+    const [, year = '', q = ''] = quarter
+    if (year !== runYear || run.at(-1) !== Number(q) - 1) flush()
+    runYear = year
+    run.push(Number(q))
+  }
+  flush()
+  return listed(parts)
 }
 
 // "Cash+'s supermarkets cap"; a label that's a phrase of its own ("the 2
@@ -1033,11 +1148,13 @@ export function creditsCountedText(
       ? `${possessive(card)} ${c.names[0] ?? ''}${used} counts against its fee: ${amount}.`
       : `${possessive(card)} ${c.names[0] ?? ''}${used} adds ${amount}.`
   }
-  const noun = nightCount(c) > 0 ? perksNoun(c, false) : 'credits'
+  const one = c.names.length === 1
+  const noun =
+    nightCount(c) > 0 ? perksNoun(c, false) : one ? 'credit' : 'credits'
   const use = voice === 'you' ? 'you use' : 'marked as used'
   return fee > 0
-    ? `${possessive(card)} ${noun} ${use} (${listed(c.names)}) count against its fee: ${amount}.`
-    : `${possessive(card)} ${noun} ${use} (${listed(c.names)}) add ${amount}.`
+    ? `${possessive(card)} ${noun} ${use} (${listed(c.names)}) ${one ? 'counts' : 'count'} against its fee: ${amount}.`
+    : `${possessive(card)} ${noun} ${use} (${listed(c.names)}) ${one ? 'adds' : 'add'} ${amount}.`
 }
 
 // Rankings of cards the person doesn't hold: the honest figure leaves

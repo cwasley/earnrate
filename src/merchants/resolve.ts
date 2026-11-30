@@ -249,10 +249,16 @@ const plainWords = (s: string) =>
 export function findCategory(catalog: Catalog, text: string): string | null {
   const wanted = plainWords(text)
   if (wanted === '') return null
-  // "grocery store" finds "grocery stores", and "drugstore" "drugstores".
+  // "grocery store" finds "grocery stores", "drugstore" "drugstores", and
+  // "home utility" "home utilities".
   const forms = [
     wanted,
     wanted.endsWith('s') ? wanted.slice(0, -1) : `${wanted}s`,
+    ...(wanted.endsWith('ies')
+      ? [`${wanted.slice(0, -3)}y`]
+      : /[^aeiou]y$/.test(wanted)
+        ? [`${wanted.slice(0, -1)}ies`]
+        : []),
   ]
   for (const form of forms) {
     const by = (key: (c: Catalog['categories'][number]) => string[]) =>

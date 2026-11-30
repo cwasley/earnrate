@@ -88,7 +88,12 @@ describe('the iPhone app bridge', () => {
     expect(a.canChooseScope).toBe(false)
     expect(a.scopeNote).toMatch(/every personal card/)
     expect(a.title).toBe('Whole Foods Market')
-    expect(a.subtitle).toBe('Counts as a supermarket')
+    expect(a.subtitle).toBeNull()
+    expect(
+      a.footer.some((l) =>
+        l.startsWith('Assumes Whole Foods Market counts as a supermarket'),
+      ),
+    ).toBe(true)
     expect(a.pick?.label).toBe('Best card')
     expect(a.rows).toHaveLength(7)
     expect(a.rows.map((r) => r.card.id)).not.toContain(a.pick?.cardId)
@@ -125,7 +130,7 @@ describe('the iPhone app bridge', () => {
       detail: '4% back, about $3.20',
       reason: '4x Amex Membership Rewards at supermarkets',
     })
-    expect(a.subtitle).toBe('Counts as a supermarket · $80')
+    expect(a.subtitle).toBe('$80')
     expect(a.rows.map((r) => r.card.id)).toEqual(
       rec.ranked.slice(1).map((r) => r.cardId),
     )
@@ -205,10 +210,10 @@ describe('the iPhone app bridge', () => {
       ['Groceries', groceries],
       ['Dining', 'Ranks purchases at restaurants.'],
       ['Gas', 'Ranks purchases at gas stations.'],
-      ['Amazon', 'Counts as online retail'],
-      ['Costco', 'Counts as a warehouse club'],
+      ['Amazon', null],
+      ['Costco', null],
       ['Travel', null],
-      ['Netflix', 'Counts as a streaming service, bought online'],
+      ['Netflix', null],
       ['Drugstores', 'Ranks purchases at drugstores and pharmacies.'],
       ['Everything else', null],
     ])
@@ -218,7 +223,10 @@ describe('the iPhone app bridge', () => {
     expect(own.footer).toContain(groceries)
     const store = answer({ query: 'Whole Foods', today })
     expect(store.title).toBe('Whole Foods Market')
-    expect(store.subtitle).toBe('Counts as a supermarket')
+    expect(store.subtitle).toBeNull()
+    expect(answer({ query: 'Costco', today }).footer).toContain(
+      'Assumes Costco counts as a warehouse club.',
+    )
   })
 
   test('cards come common first, then by issuer with business cards apart', () => {
@@ -1110,7 +1118,7 @@ describe('the answer options and the wallet extras', () => {
     )
     expect(paid.pick?.cardId).toBe(rec.decision?.cardId)
     expect(paid.pick?.cardId).toBe('apple-card')
-    expect(paid.subtitle).toBe('Counts as a drugstore')
+    expect(paid.subtitle).toBeNull()
     expect(paid.purchase).toMatchObject({
       payment: 'apple-pay',
       summary: 'Apple Pay',

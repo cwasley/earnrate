@@ -5,11 +5,13 @@ import { ALL_PERSONAL_CARDS, exploreCards } from '../src/engine/explore.ts'
 import {
   askedScope,
   askedWords,
+  categoryAs,
   categoryScope,
+  categorySingular,
   categoryTitle,
   categoryTitleMid,
 } from '../src/engine/text.ts'
-import { resolvePlace } from '../src/merchants/resolve.ts'
+import { findCategory, resolvePlace } from '../src/merchants/resolve.ts'
 import { TODAY } from './golden/fixtures.ts'
 
 const catalog = await loadCatalog()
@@ -105,5 +107,30 @@ describe('a bill named by paying it', () => {
 
   test('the word alone names nothing', () => {
     expect(place('pay').source).toBe('none')
+  })
+})
+
+describe('one of a kind of purchase', () => {
+  test.each([
+    ['bakery', 'Bakery', 'as a bakery'],
+    ['utilities', 'Home utility', 'as a home utility'],
+    ['government.taxes', 'Tax', 'as a tax'],
+    ['travel.cruise', 'Cruise', 'as a cruise'],
+    ['gas', 'Gas station', 'as a gas station'],
+    ['fitness', 'Gym', 'as a gym'],
+    ['travel', null, 'as travel'],
+    ['dining.fast_food', null, 'as fast food'],
+  ])('%s reads as "%s"', (id, one, as) => {
+    expect(categorySingular(catalog, id)).toBe(one)
+    expect(categoryAs(catalog, id)).toBe(as)
+  })
+
+  test('every singular is a word the engine reads back as its category', () => {
+    for (const c of catalog.categories) {
+      const one = categorySingular(catalog, c.id)
+      if (one === null) continue
+      expect(one, c.id).not.toMatch(/(ie|xe)$/)
+      expect(findCategory(catalog, one), c.id).toBe(c.id)
+    }
   })
 })

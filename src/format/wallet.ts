@@ -25,6 +25,9 @@ import {
   money,
   NETWORK_NAMES,
   capNamed,
+  idsLine,
+  periodKeyWords,
+  pastCardMonths,
   periodPhrase,
   roundCents,
   shortDate,
@@ -47,17 +50,7 @@ export function formatChecklist(items: ChecklistItem[]): string {
 export function formatPastCards(past: PastCardSummary[]): string {
   return past
     .map((p) => {
-      const known = [
-        p.opened === null ? null : `opened ${p.opened}`,
-        p.closed === null ? null : `closed ${p.closed}`,
-        p.bonusReceived === 'none'
-          ? 'no welcome bonus'
-          : p.bonusReceived !== null
-            ? `bonus posted ${p.bonusReceived}`
-            : p.bonusMet !== null
-              ? `bonus spending reached ${p.bonusMet}`
-              : null,
-      ].filter((t) => t !== null)
+      const known = pastCardMonths(p)
       const again =
         p.bonusAgain === null
           ? ''
@@ -111,20 +104,17 @@ export function formatWalletSummary(summary: WalletSummary): string {
       )
     if (c.rotationGap !== null)
       lines.push(
-        `  Rotating categories for ${c.rotationGap} aren't in earnrate yet.`,
+        `  Rotating categories for ${periodKeyWords(c.rotationGap)} aren't in earnrate yet.`,
       )
     for (const cap of c.caps)
       lines.push(
         cap.remaining === null
-          ? `  Cap on ${cap.label}: ${money(cap.amount)} ${CAP_PERIODS[cap.period]}; give the card's anniversary to track it (cap key ${cap.key}).`
-          : `  Cap on ${cap.label}: ${money(Math.min(cap.spent, cap.amount))} of ${money(cap.amount)} used ${periodPhrase(cap.period, cap.currentPeriod ?? '')}${cap.until === null ? '' : `, through ${shortDate(cap.until)}`}${cap.spent > cap.amount ? `; the ${money(cap.spent - cap.amount)} past it earned ${cap.afterCap}` : ''} (cap key ${cap.key}).`,
+          ? `  Cap on ${cap.label}: ${money(cap.amount)} ${CAP_PERIODS[cap.period]}; give the card's anniversary to track it.`
+          : `  Cap on ${cap.label}: ${money(Math.min(cap.spent, cap.amount))} of ${money(cap.amount)} used ${periodPhrase(cap.period, cap.currentPeriod ?? '')}${cap.until === null ? '' : `, through ${shortDate(cap.until)}`}${cap.spent > cap.amount ? `; the ${money(cap.spent - cap.amount)} past it earned ${cap.afterCap}` : ''}.`,
       )
-    for (const m of c.milestones)
-      lines.push(`  Spend bonus (${m.id}): ${m.text}`)
-    for (const credit of c.credits)
-      lines.push(`  Credit (${credit.id}): ${credit.text}`)
-    for (const night of c.freeNights)
-      lines.push(`  Free night (${night.id}): ${night.text}`)
+    for (const m of c.milestones) lines.push(`  Spend bonus: ${m.text}`)
+    for (const credit of c.credits) lines.push(`  Credit: ${credit.text}`)
+    for (const night of c.freeNights) lines.push(`  Free night: ${night.text}`)
     if (c.usedCreditsText !== null) lines.push(`  ${c.usedCreditsText}`)
     if (c.anniversary !== null)
       lines.push(`  Account anniversary: ${c.anniversary}.`)
@@ -143,27 +133,59 @@ export function formatWalletSummary(summary: WalletSummary): string {
         `  Welcome bonus: ${money(b.spent)} of ${money(b.spend)} spent, due ${b.deadline === null ? 'by its deadline' : shortDate(b.deadline)}.`,
       )
     else if (b) lines.push(`  Welcome bonus: ${b.state}.`)
+    const ids = idsLine([
+      ...Object.entries(c.chosen?.picks ?? {}).map(
+        ([choice, options]) => [`${choice} picks`, options] as const,
+      ),
+      ['activated', c.activated],
+      ['to activate', c.toActivateIds],
+      ['cap keys', c.caps.map((cap) => cap.key)],
+      ['spend bonuses', c.milestones.map((m) => m.id)],
+      ['credits', c.credits.map((credit) => credit.id)],
+      ['free nights', c.freeNights.map((night) => night.id)],
+    ])
+    if (ids !== null) lines.push(`  ${ids}`)
     return lines.join('\n')
   })
+  return [...cards, ...savedLines(summary), ...history(summary)].join('\n')
+}
+
+// What the wallet saves besides cards, in words, then the ids set_memberships
+// takes.
+export function savedLines(
+  summary: Pick<
+    WalletSummary,
+    'memberships' | 'membershipNames' | 'skippedIssuers' | 'pointValues'
+  >,
+): string[] {
   const memberships =
     summary.memberships.length > 0
-      ? `Memberships: ${summary.memberships.map((id, i) => `${summary.membershipNames[i] ?? id} (${id})`).join(', ')}.`
+      ? `Memberships: ${summary.memberships.map((id, i) => summary.membershipNames[i] ?? id).join(', ')}.`
       : 'Memberships: none saved.'
-  const values = pointValuesLine(summary.pointValues)
   const skipped =
     summary.skippedIssuers.length > 0
       ? [
-          `Next-card answers leave out: ${summary.skippedIssuers.map((i) => `${i.name} (${i.id})`).join(', ')}.`,
+          `Next-card answers leave out: ${summary.skippedIssuers.map((i) => i.name).join(', ')}.`,
         ]
       : []
-  const history =
-    summary.pastCards.length > 0
-      ? [
-          `Cards you've had, for issuers' repeat-bonus rules:\n${formatPastCards(summary.pastCards)}`,
-        ]
-      : []
-  return [...cards, memberships, ...skipped, values, ...history].join('\n')
+  const ids = idsLine([
+    ['memberships', summary.memberships],
+    ['issuers left out', summary.skippedIssuers.map((i) => i.id)],
+  ])
+  return [
+    memberships,
+    ...skipped,
+    pointValuesLine(summary.pointValues),
+    ...(ids === null ? [] : [ids]),
+  ]
 }
+
+const history = (summary: WalletSummary) =>
+  summary.pastCards.length > 0
+    ? [
+        `Cards you've had, for issuers' repeat-bonus rules:\n${formatPastCards(summary.pastCards)}`,
+      ]
+    : []
 
 export function formatBooking(
   amount: number,

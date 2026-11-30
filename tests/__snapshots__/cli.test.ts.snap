@@ -26,12 +26,12 @@ exports[`output > costco, channel inferred 1`] = `
 Use Sapphire Preferred: 1% back. High confidence.
 
   1. Sapphire Preferred  1%
-     1x Chase Ultimate Rewards, its base rate. Chase's 3x on meal kits, online grocery and delivery doesn't count Costco.
+     1x Chase Ultimate Rewards, its base rate. No bonus category applies here.
      Valued at 1¢ per point: 1% back.
   2. Prime Visa          1%
      1% cash back, its base rate. No bonus category applies here.
   3. Cash+               1%
-     1% cash back, its base rate. U.S. Bank's 5% on department stores doesn't count Costco.
+     1% cash back, its base rate. No bonus category applies here.
 
 Prime Visa and Cash+ also earn 1% here. Sapphire Preferred wins the tie because its points can be worth more.
 Can't use here: Amex Gold, Blue Cash Preferred, Freedom Flex, Double Cash, Savor, SoFi. Costco takes only Visa in-store.

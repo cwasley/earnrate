@@ -2,6 +2,10 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.11.29.1
+
+No rates changed. The My Best Buy Visa's 2% back at restaurants and grocery stores now says where it pays as the card page does, "restaurants, including bars, and grocery stores", in place of a note that bars count as restaurants, which its answers also gave at supermarkets.
+
 ## 2026.11.29
 
 No rates changed. The My Best Buy Visa's note on its restaurant and grocery rate said the rule's own words again ("restaurants and grocery stores. Restaurants, bars and grocery stores."); it now says only that bars count as restaurants, as the card page's "restaurants, bars and grocery stores" does.

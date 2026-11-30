@@ -20,13 +20,13 @@ const search = (id: string) => {
 
 test('a card with no annual fee on file says so', () => {
   expect(search('citi-custom-cash')).toMatch(
-    /^citi-custom-cash: .+\(Mastercard, annual fee not on file\)/,
+    /^Citi Custom Cash Card \(citi-custom-cash\): Mastercard, annual fee not on file\n/,
   )
 })
 
 test('a category the issuer applies itself is described as such', () => {
   expect(search('citi-custom-cash')).toMatch(
-    /top-category: the issuer applies it to the one with the most spending; the wallet can set the expected one of restaurants, gas stations \(gas-stations\),/,
+    /\n {4}top category: the issuer applies it to the one with the most spending; the wallet can set the expected one of restaurants; gas stations; supermarkets, convenience stores and bakeries; [^\n]*\n[^]*\n {4}ids: top-category options restaurants, gas-stations,/,
   )
 })
 
@@ -225,11 +225,14 @@ test('a credit the user says they use gets its use-by reminder', async () => {
   expect(items(['uber-cash']).map((i) => i.ref)).toContain('uber-cash')
 })
 
-test('search names each pick in words, with the id the picks input takes', () => {
+test('search names each pick in words, with the ids on their own line', () => {
   const text = search('usbank-cash-plus')
-  expect(text).toContain('TV, internet & streaming (tv-internet-streaming)')
-  expect(text).toContain('gyms and fitness (gyms-fitness)')
+  expect(text).toContain('gyms and fitness; home utilities; movie theaters')
+  expect(text).toContain('sporting goods stores; TV, internet & streaming\n')
+  expect(text).toMatch(
+    /\n {4}ids: five-percent options cell-phone, [^\n]*gyms-fitness, [^\n]*tv-internet-streaming; two-percent options /,
+  )
   expect(search('bank-of-america-customized-cash-rewards')).toMatch(
-    /three-percent: pick 1 of gas stations and EV charging \(gas-ev-charging\), online shopping \(online-shopping\), restaurants \(dining\),[^\n]* \(default gas stations and EV charging \(gas-ev-charging\)\)/,
+    /3%: pick 1 of gas stations and EV charging; online shopping; restaurants;[^\n]* \(default gas stations and EV charging\)\n[^]*ids: three-percent options gas-ev-charging, online-shopping, dining,/,
   )
 })

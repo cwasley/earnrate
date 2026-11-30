@@ -222,8 +222,9 @@ describe('wallet setup commands', () => {
   test('cards finds a card and what it needs', async () => {
     const { code, stdout } = await cli(['cards', 'cash+'])
     expect(code).toBe(0)
-    expect(stdout).toMatch(/^usbank-cash-plus: U\.S\. Bank Cash\+/m)
-    expect(stdout).toMatch(/five-percent: pick 2 of/)
+    expect(stdout).toMatch(/^U\.S\. Bank Cash\+ .*\(usbank-cash-plus\): Visa/m)
+    expect(stdout).toMatch(/5%: pick 2 of/)
+    expect(stdout).toMatch(/^ {4}ids: five-percent options /m)
     expect(stdout).toMatch(/\[in wallet\]/)
   })
 
@@ -363,7 +364,7 @@ describe('wallet setup commands', () => {
       file,
     )
     expect(updated.code).toBe(0)
-    expect(updated.stdout).toMatch(/Nothing else to set up/)
+    expect(updated.stdout).not.toMatch(/Still to set/)
 
     expect((await cli(['add', 'chase-prime-visa'], file)).code).toBe(0)
     expect((await cli(['memberships', 'amazon-prime'], file)).code).toBe(0)

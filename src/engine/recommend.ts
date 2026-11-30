@@ -61,6 +61,7 @@ import {
   pointValuesText,
   possessive,
   roundCents,
+  periodKeyWords,
   shortCardName,
   shortDate,
   wholeDollars,
@@ -74,7 +75,7 @@ import type {
   RankedCard,
   Recommendation,
 } from './types.ts'
-import { cardValuation, type Valuation } from './valuation.ts'
+import { cardValuation, unpooledNotes, type Valuation } from './valuation.ts'
 
 export const STALE_AFTER_DAYS = 180
 
@@ -172,6 +173,9 @@ export type RecommendOptions = {
   // The day asked, for a purchase dated ahead: whether its bonus is open for
   // activation yet. The purchase's date when not given.
   today?: string
+  // Currencies valued at the person's saved values, for cards named in a
+  // conversation: the assumptions say so.
+  savedValues?: readonly string[]
 }
 
 function rankEntries(
@@ -429,6 +433,7 @@ function reasoningFor(
       merchant,
       purchase.date,
       purchase.channel ?? merchant.channel,
+      entry.held,
     )
     lines.push(
       out === null
@@ -732,6 +737,8 @@ function assumptionsFor(
   merchant: MerchantResolution,
   purchase: Purchase,
   entries: Entry[],
+  valuations: Wallet['valuations'],
+  savedValues: readonly string[] = [],
 ): string[] {
   const assumptions: string[] = []
   if (merchant.source === 'none') {
@@ -802,8 +809,19 @@ function assumptionsFor(
   const values = pointValuesText(
     catalog,
     entries.map((e) => e.valuation),
+    savedValues,
   )
   if (values !== null) assumptions.push(values)
+  assumptions.push(
+    ...unpooledNotes(
+      catalog,
+      valuations,
+      entries.map((e) => ({
+        cardId: e.card.id,
+        currency: e.valuation.currency,
+      })),
+    ),
+  )
   if (isForeign(purchase)) assumptions.push(FOREIGN_ASSUMPTION)
   if (purchase.payment) assumptions.push(paidText(purchase.payment))
   const winner = entries[0]
@@ -1036,7 +1054,7 @@ export function recommend(
     if (card && gap !== null) {
       const name = held.checkout_label ?? card.name
       warnings.push(
-        `${possessive(name)} rotating categories for ${gap} aren't in earnrate's data yet, so it's ranked without them. If this purchase is in that period's categories, ${name} may earn more. An earnrate update adds them once the issuer announces them.`,
+        `${possessive(name)} rotating categories for ${periodKeyWords(gap)} aren't in earnrate's data yet, so it's ranked without them. If this purchase is in that period's categories, ${name} may earn more. An earnrate update adds them once the issuer announces them.`,
       )
     }
   }
@@ -1200,7 +1218,14 @@ export function recommend(
     categoryNote: note,
     ranked,
     excluded,
-    assumptions: assumptionsFor(catalog, merchant, purchase, entries),
+    assumptions: assumptionsFor(
+      catalog,
+      merchant,
+      purchase,
+      entries,
+      wallet.valuations,
+      options.savedValues,
+    ),
     warnings,
     notes,
     sensitivity:

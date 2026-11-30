@@ -1,12 +1,17 @@
 import { walletProblems } from '../data/integrity.ts'
 import type { SetupResult } from '../data/store.ts'
 import { checklist, type ChecklistItem } from '../engine/checklist.ts'
-import type { SetupNote } from '../engine/setup.ts'
-import { effectiveMemberships, membershipName } from '../engine/memberships.ts'
+import { membershipsFor, type SetupNote } from '../engine/setup.ts'
+import {
+  effectiveMemberships,
+  membershipName,
+  membershipsThatCount,
+  rowMembership,
+} from '../engine/memberships.ts'
 import { EMPTY_WALLET, walletFromCards } from '../engine/transient.ts'
 import type { Channel, MerchantResolution } from '../engine/types.ts'
-import { capitalize, currencyLabel, listed, num } from '../engine/text.ts'
-import { currencyValuation } from '../engine/valuation.ts'
+import { capitalize, listed, pointValuesText } from '../engine/text.ts'
+import { cardValuation, currencyValuation } from '../engine/valuation.ts'
 import { cardText } from '../format/card-text.ts'
 import { formatNotes } from '../format/cards.ts'
 import { resolvePlace, withCallerCategory } from '../merchants/resolve.ts'
@@ -23,6 +28,12 @@ export const ALL_CARDS_NOTE =
   "No cards are saved or named, so this covers every card earnrate knows. That's a complete answer. If the user wants the best of their own cards, they can name them (pass them as `cards`); saving them is optional."
 
 export type Context = ReturnType<typeof makeContext>
+
+type Given = {
+  memberships?: string[] | undefined
+  valuation?: string | undefined
+}
+type Leaned = { currencies: readonly string[]; memberships: readonly string[] }
 
 // To-do items a card change's setup notes already say.
 // News about the card's terms isn't something left to do for it.
@@ -208,7 +219,9 @@ export function makeContext(deps: ServerDeps) {
         ? `Saved in ${walletName}, which has ${String(output.cardIds.length)} ${output.cardIds.length === 1 ? 'card' : 'cards'}.`
         : `Saved in ${walletName}, which has no cards now; answers cover every card.`,
       ...(notes ? [formatNotes(setup, todo)] : []),
-    ].join('\n')
+    ]
+      .filter((line) => line !== '')
+      .join('\n')
     return {
       content: [{ type: 'text' as const, text }],
       structuredContent: output,
@@ -218,42 +231,98 @@ export function makeContext(deps: ServerDeps) {
   const cardName = (id: string) =>
     catalog.cards.find((c) => c.id === id)?.name ?? id
 
+  // For cards named in the conversation, the saved point values and
+  // memberships an answer counts (unless the call gave its own). Its first
+  // line states the memberships, so the rest of the answer leaves them out;
+  // the point values are marked as saved where the answer gives its point
+  // values. None for the saved wallet's own answers.
+  async function savedForNamed(
+    named: unknown[] | undefined,
+    given: Given = {},
+  ): Promise<{ values: string[]; memberships: string[] }> {
+    if (named === undefined || named.length === 0)
+      return { values: [], memberships: [] }
+    const { valuations, memberships } = await saved()
+    return {
+      values:
+        given.valuation === undefined
+          ? Object.keys(valuations).filter((id) =>
+              catalog.currencies.some((c) => c.id === id),
+            )
+          : [],
+      memberships: given.memberships === undefined ? memberships : [],
+    }
+  }
+
   // The first line of an answer from the user's own cards: which ones, and
-  // for cards named in the conversation, the saved point values and
-  // memberships the answer still counts, unless the call gave its own.
+  // for cards named in the conversation, the saved memberships its rows need.
   async function fromCards(
     named: unknown[] | undefined,
-    given: {
-      memberships?: string[] | undefined
-      valuation?: string | undefined
-    } = {},
+    given: Given,
+    leaned: Leaned,
   ): Promise<string> {
     if (named === undefined || named.length === 0)
       return `From ${walletName}.\n`
-    const { valuations, memberships } = await saved()
-    const values =
-      given.valuation === undefined
-        ? Object.keys(valuations)
-            .filter((id) => catalog.currencies.some((c) => c.id === id))
-            .map(
-              (id) =>
-                `${currencyLabel(catalog, id)} at ${num(currencyValuation(catalog, { valuations }, id).centsPerUnit)}¢`,
-            )
-        : []
-    const members =
-      given.memberships === undefined
-        ? memberships.map((m) => membershipName(catalog, m))
-        : []
-    const used = [
-      ...(values.length > 0 ? [`point values (${listed(values)})`] : []),
-      ...(members.length > 0 ? [`memberships (${listed(members)})`] : []),
-    ]
-    return `For the cards named in this conversation.${used.length === 0 ? '' : ` Using your saved ${used.join(' and ')}.`}\n`
+    const stated = await savedForNamed(named, given)
+    const members = membershipsThatCount(
+      catalog,
+      stated.memberships,
+      leaned.memberships,
+    ).map((m) => membershipName(catalog, m))
+    return `For the cards named in this conversation.${members.length === 0 ? '' : ` Using your saved memberships (${listed(members)}).`}\n`
+  }
+
+  // For an answer that gives no point values of its own (welcome offers,
+  // cards to add), the saved ones it counted for cards named in the
+  // conversation, as its last line: the currencies of the cards it shows.
+  async function savedValuesLine(
+    named: unknown[] | undefined,
+    given: Given,
+    leaned: Leaned,
+  ): Promise<string> {
+    const { values } = await savedForNamed(named, given)
+    const used = values.filter((id) => leaned.currencies.includes(id))
+    if (used.length === 0) return ''
+    const { valuations } = await saved()
+    const text = pointValuesText(
+      catalog,
+      used.map((id) => ({
+        currency: id,
+        centsPerUnit: currencyValuation(catalog, { valuations }, id)
+          .centsPerUnit,
+      })),
+      used,
+    )
+    return text === null ? '' : `\n${text}\n`
+  }
+
+  // What an answer leaned on: the currencies of the cards it shows (after
+  // pooling) and the memberships the cards need: with `rows`, only those
+  // the shown rows' rates need.
+  function leanedOn(
+    wallet: Wallet,
+    cardIds: readonly string[],
+    rows?: readonly { cardId: string | null; matchedRule: string | null }[],
+  ): Leaned {
+    const cards = catalog.cards.filter((c) => cardIds.includes(c.id))
+    return {
+      currencies: cards.map((c) => cardValuation(catalog, wallet, c).currency),
+      memberships: [
+        ...(rows === undefined ? cards.flatMap((c) => membershipsFor(c)) : []),
+        ...(rows ?? []).flatMap((r) => {
+          const m = rowMembership(catalog, r.cardId, r.matchedRule)
+          return m === null ? [] : [m]
+        }),
+      ],
+    }
   }
 
   return {
     walletName,
     fromCards,
+    savedValuesLine,
+    savedForNamed,
+    leanedOn,
     walletUse,
     wallet,
     readableWallet,

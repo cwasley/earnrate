@@ -141,7 +141,7 @@ function splitText(sim: Simulation, name: (id: string) => string): string[] {
   return [...byCard].map(([id, labels]) => `${labels.join(', ')} → ${name(id)}`)
 }
 
-const TOP_SIMULATED = 5
+export const TOP_SIMULATED = 5
 
 export function formatCatalogSimulation(
   r: CatalogSimulation,
