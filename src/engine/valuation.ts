@@ -1,6 +1,7 @@
 import type { Card } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet } from '../schema/wallet.ts'
+import { unpooledText } from './text.ts'
 
 export type Valuation = {
   currency: string
@@ -49,4 +50,42 @@ export function cardValuation(
     ...currencyValuation(catalog, wallet, card.currency),
     pooledFrom: null,
   }
+}
+
+// Shown cards that earn their own currency here though they combine into one
+// the person saved a higher value for, since no card they'd combine through
+// is in the wallet: one sentence per currency they'd combine into.
+export function unpooledNotes(
+  catalog: Catalog,
+  valuations: Wallet['valuations'],
+  shown: readonly { cardId: string; currency: string }[],
+): string[] {
+  const cents = (id: string) =>
+    currencyValuation(catalog, { valuations }, id).centsPerUnit
+  const byPool = new Map<string, Card[]>()
+  for (const s of shown) {
+    const card = catalog.cards.find((c) => c.id === s.cardId)
+    const pool = card?.pools_into
+    if (!card || !pool || s.currency !== card.currency) continue
+    if (valuations[pool.currency] === undefined) continue
+    if (cents(pool.currency) <= cents(card.currency)) continue
+    const cards = byPool.get(pool.currency) ?? []
+    if (!cards.includes(card)) byPool.set(pool.currency, [...cards, card])
+  }
+  return [...byPool].map(([pool, cards]) => {
+    const own = cards[0]?.currency ?? ''
+    const through = [
+      ...new Set(cards.flatMap((c) => c.pools_into?.when_wallet_has ?? [])),
+    ]
+    return unpooledText(catalog, {
+      cards: cards.map((c) => c.name),
+      own,
+      ownCents: cents(own),
+      pool,
+      savedCents: cents(pool),
+      with: through.map(
+        (id) => catalog.cards.find((c) => c.id === id)?.name ?? id,
+      ),
+    })
+  })
 }

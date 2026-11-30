@@ -41,7 +41,10 @@ describe('merchant credit wording', () => {
       catalog,
       cardInfo(catalog, card('amex-platinum'), null, '2026-11-05'),
     )
-    expect(platinum).toMatch(/statement credit lululemon: .* at Lululemon/)
+    expect(platinum).toMatch(/statement credit: .* at Lululemon/)
+    expect(platinum).toMatch(
+      /\n {4}ids: spend bonuses spend-75k; credits lululemon, /,
+    )
     const deltaGold = formatCardInfo(
       catalog,
       cardInfo(catalog, card('amex-delta-skymiles-gold'), null, '2026-11-05'),
@@ -52,7 +55,7 @@ describe('merchant credit wording', () => {
       cardInfo(catalog, card('penfed-power-cash-rewards'), null, '2026-11-05'),
     )
     expect(penfed).toMatch(
-      /rates that need a membership: PenFed Honors Advantage \(membership id penfed-honors-advantage\)/,
+      /rates that need a membership: PenFed Honors Advantage\n[^]*\n {4}ids: memberships penfed-honors-advantage/,
     )
   })
 
@@ -66,7 +69,7 @@ describe('merchant credit wording', () => {
     )
     expect(before).toMatch(
       new RegExp(
-        `Q1 2027 \\([^)]+\\) \\([^)]*${opens.id}[^)]*\\), opens Dec 15, 2026`,
+        `Q1 2027 \\([^)]+\\), opens Dec 15, 2026[^]*\\n    ids: activations [^\\n]*${opens.id}`,
       ),
     )
     const after = formatCardInfo(

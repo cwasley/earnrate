@@ -15,6 +15,8 @@ import {
   effectiveMemberships,
   ifMemberLines,
   membershipsAssumed,
+  membershipsThatCount,
+  rowMembership,
 } from './memberships.ts'
 import { namedStore } from './text.ts'
 import { bonusStatus } from './bonus.ts'
@@ -77,6 +79,7 @@ export type CheatSheetRow = {
   cardName: string | null // the checkout label when the wallet has one
   effectiveReturnPct: number | null
   matchedRule: string | null
+  membership: string | null // the membership its rate needs
   note: string | null // the top card's first warning, e.g. a cap nearly used
 }
 
@@ -94,13 +97,20 @@ export type CheatSheet = {
 }
 
 // The best card in the wallet for each everyday kind of purchase on `date`,
-// with caps, picks and activations as the wallet has them.
+// with caps, picks and activations as the wallet has them. Point values and
+// memberships the caller states itself (`stated`) aren't repeated.
 export function cheatSheet(
   catalog: Catalog,
   wallet: Wallet,
   date: string,
   items: CheatSheetItem[] = EVERYDAY_PURCHASES,
+  stated: { values?: readonly string[]; memberships?: readonly string[] } = {},
 ): CheatSheet {
+  const held = effectiveMemberships(
+    catalog,
+    wallet.memberships,
+    wallet.cards.map((c) => c.id),
+  )
   const ranked: { phrase: string; cards: RankedCard[] }[] = []
   const rows = items.map((item): CheatSheetRow => {
     const merchant =
@@ -134,6 +144,11 @@ export function cheatSheet(
       cardName: top ? (top.checkoutLabel ?? top.cardName) : null,
       effectiveReturnPct: top?.effectiveReturnPct ?? null,
       matchedRule: top?.matchedRule ?? null,
+      membership: rowMembership(
+        catalog,
+        top?.cardId ?? null,
+        top?.matchedRule ?? null,
+      ),
       note: top?.warnings[0] ?? null,
     }
   })
@@ -170,8 +185,7 @@ export function cheatSheet(
       }`,
     ]
   })
-  // Picks and activations in plain words, as the to-do list says them; the
-  // setup notes name ids for an agent to set.
+  // Picks and activations as the to-do list says them, with dates.
   const todo = checklist(catalog, wallet, date).filter(
     (i) => i.kind === 'pick' || i.kind === 'activate',
   )
@@ -182,11 +196,7 @@ export function cheatSheet(
       ...wallet.cards.flatMap((held) =>
         setupNotes(catalog, wallet, held, date)
           .filter((n) => n.kind !== 'pick' && n.kind !== 'activation')
-          .map((n) =>
-            n.kind === 'membership'
-              ? n.text.replace(/ \([a-z0-9-]+\)/g, '')
-              : n.text,
-          ),
+          .map((n) => n.text),
       ),
     ]),
   ]
@@ -208,28 +218,37 @@ export function cheatSheet(
     assumptions: sheetAssumptions(
       catalog,
       [...ranked.flatMap((r) => r.cards.slice(0, 1)), ...abroad.top],
-      effectiveMemberships(
+      membershipsThatCount(
         catalog,
-        wallet.memberships,
-        wallet.cards.map((c) => c.id),
+        held,
+        rows.flatMap((r) => (r.membership === null ? [] : [r.membership])),
       ),
       true,
+      stated,
+      held,
     ),
   }
 }
 
 // What the rows counted: the memberships, and the point values of the
-// cards they pick.
+// cards they pick. From the person's own cards, `memberships` are the ones
+// a row needs, of those they have (`held`): when they have some but no row
+// needs one, nothing is said.
 function sheetAssumptions(
   catalog: Catalog,
   picked: { currency: string; centsPerUnit: number }[],
   memberships: string[],
   own: boolean,
+  stated: { values?: readonly string[]; memberships?: readonly string[] } = {},
+  held: readonly string[] = [],
 ): string[] {
-  const values = pointValuesText(catalog, picked)
+  const values = pointValuesText(catalog, picked, stated.values)
+  const said = stated.memberships ?? []
+  const counted = memberships.filter((m) => !said.includes(m))
+  const quiet = own && counted.length === 0 && held.length > 0
   return [
     CREDITS_LEFT_OUT,
-    membershipsAssumed(catalog, memberships, own),
+    ...(quiet ? [] : [membershipsAssumed(catalog, counted, own)]),
     ...(values === null ? [] : [values]),
   ]
 }
@@ -269,6 +288,11 @@ function abroadRow(
       cardName: top ? (top.checkoutLabel ?? top.cardName) : null,
       effectiveReturnPct: top?.effectiveReturnPct ?? null,
       matchedRule: top?.matchedRule ?? null,
+      membership: rowMembership(
+        catalog,
+        top?.cardId ?? null,
+        top?.matchedRule ?? null,
+      ),
       note: allCharge
         ? `Every card here charges a foreign transaction fee abroad; this one costs the least. ${top?.warnings[0] ?? ''}`.trim()
         : (top?.warnings[0] ?? null),
@@ -318,6 +342,7 @@ export function catalogCheatSheet(
       cardName: top?.cardName ?? null,
       effectiveReturnPct: top?.effectiveReturnPct ?? null,
       matchedRule: top?.matchedRule ?? null,
+      membership: top?.requirements.membership ?? null,
       note: top
         ? [fee, ...top.conditions].filter((n) => n !== null).join(' ')
         : null,
@@ -343,6 +368,7 @@ export function catalogCheatSheet(
     cardName: abroad?.cardName ?? null,
     effectiveReturnPct: abroad?.effectiveReturnPct ?? null,
     matchedRule: abroad?.matchedRule ?? null,
+    membership: abroad?.requirements.membership ?? null,
     note: abroad
       ? [`${capitalize(feeText(abroad))}.`, ...abroad.conditions].join(' ')
       : null,

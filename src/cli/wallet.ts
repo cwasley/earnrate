@@ -228,7 +228,8 @@ function report(
   }
   const lines = [message]
   if (cardId !== null) {
-    lines.push(formatNotes(result.notes))
+    const notes = formatNotes(result.notes)
+    if (notes !== '') lines.push(notes)
     const hints = [...new Set(result.notes.map((n) => n.kind))]
       .map((kind) => HINTS[kind]?.(cardId))
       .filter((h) => h !== undefined)

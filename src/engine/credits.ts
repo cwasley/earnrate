@@ -287,7 +287,7 @@ export type CreditsYear = {
   cardId: string
   yearly: number // dollars a year, nights included
   creditIds: string[] // credit ids, then the ids of nights counted
-  names: string[] // creditLabel of each credit, then each night's name
+  names: string[] // creditLabel of each credit ("the hotel credit" for a listed one), then each night's name
   nights: number // the dollars of `yearly` from nights at their cap
   nightIds: string[] // every night counted
   ownNights: number // the dollars of `yearly` from nights at the cardholder's value
@@ -328,7 +328,11 @@ function creditsYear(
     ),
     creditIds: [...live.map((c) => c.id), ...counted.map((n) => n.night.id)],
     names: [
-      ...live.map((c) => creditLabel(catalog, c)),
+      ...live.map((c) =>
+        c.listed
+          ? `the ${creditLabel(catalog, c)} credit`
+          : creditLabel(catalog, c),
+      ),
       ...counted.map((n) =>
         n.own === null ? FREE_NIGHT_NAME : ownNightName(n.own),
       ),

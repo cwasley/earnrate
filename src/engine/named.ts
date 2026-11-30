@@ -1,6 +1,8 @@
 import type { Card, Rule } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Merchant } from '../schema/merchant.ts'
+import type { WalletCard } from '../schema/wallet.ts'
+import { pickedCategories } from './evaluate.ts'
 import { inEffect } from './periods.ts'
 import { onlineCategory } from '../merchants/resolve.ts'
 import type { Channel, MerchantResolution } from './types.ts'
@@ -171,54 +173,82 @@ const listItems = (sentence: string) =>
     )
     .filter((item) => item !== '')
 
+// One category inside the other, or the same: "dining" and "dining.caterer".
+const related = (a: string, b: string) =>
+  a === b || b.startsWith(`${a}.`) || a.startsWith(`${b}.`)
+
 // The rule in effect whose issuer leaves this purchase out in so many words,
 // though its card doesn't pay it here: the store on its `not_earning` list,
 // or the purchase's category as an item of a list in a sentence of the
 // rule's note or quotes that says "not" ("Bakeries, caterers, meal kit
-// delivery and gift card merchants don't count as dining"). A rule paid
-// only on the other channel (online grocery, for a store visit) is beside
-// the point. Null without one.
+// delivery and gift card merchants don't count as dining"). Only a rule the
+// cardholder could have expected here counts: not one paid on the other
+// channel (online grocery, for a purchase not said to be online), and for a
+// rule on picked categories, only a current pick the store is left out of
+// or whose categories hold the purchase's; with no wallet, none. Null
+// without one.
 export function leftOutBy(
   catalog: Catalog,
   card: Card,
   merchant: MerchantResolution,
   date: string,
   channel: Channel | null,
+  held: WalletCard | null,
 ): Rule | null {
   const category = catalog.categories.find((c) => c.id === merchant.category)
   const names = category
     ? [category.name, ...category.aliases].map(compact).filter((n) => n !== '')
     : []
-  const online = (r: Rule) =>
-    r.channel === 'online' ||
-    ((r.match.categories ?? []).length > 0 &&
-      (r.match.categories ?? []).every((c) => onlineCategory(catalog, c)))
+  const online = (categories: string[]) =>
+    categories.some((c) => onlineCategory(catalog, c))
   const otherChannel = (r: Rule) =>
-    channel === 'in_store'
-      ? online(r)
-      : channel === 'online' && r.channel === 'in_store'
+    channel === 'online'
+      ? r.channel === 'in_store'
+      : r.channel === 'online' || online(r.match.categories ?? [])
+  const picked = held ? pickedCategories(card, held, date).picked : null
+  const store = merchant.merchantId
+  // For a rule on picked categories, the picks it stands for here.
+  const picks = (r: Rule, fromStore: boolean) => {
+    const choice = r.match.choice
+    if (choice === undefined) return true
+    const options = (picked?.get(choice)?.options ?? []).filter(
+      (o) => !online(o.coverage.categories) || channel === 'online',
+    )
+    if (fromStore) {
+      const pick = r.named?.picks?.[store ?? '']
+      return pick === undefined
+        ? options.length > 0
+        : options.some((o) => o.id === pick)
+    }
+    return options.some((o) =>
+      o.coverage.categories.some((c) => related(c, merchant.category)),
+    )
+  }
   const rules = card.rules.filter(
     (r) => inEffect(r, date) && r.rate > card.base_rate && !otherChannel(r),
   )
   const named = rules.find(
     (r) =>
-      merchant.merchantId !== null &&
-      r.named?.not_earning?.includes(merchant.merchantId) === true,
+      store !== null &&
+      r.named?.not_earning?.includes(store) === true &&
+      picks(r, true),
   )
   if (named) return named
   if (names.length === 0 || merchant.category === 'other') return null
   return (
-    rules.find((r) =>
-      [
-        r.note ?? '',
-        ...card.evidence.filter((e) => e.rule === r.id).map((e) => e.quote),
-      ]
-        .flatMap((text) => text.split(/(?<=[.!?])\s+/))
-        .some(
-          (sentence) =>
-            NEGATION.test(sentence) &&
-            listItems(sentence).some((item) => names.includes(item)),
-        ),
+    rules.find(
+      (r) =>
+        picks(r, false) &&
+        [
+          r.note ?? '',
+          ...card.evidence.filter((e) => e.rule === r.id).map((e) => e.quote),
+        ]
+          .flatMap((text) => text.split(/(?<=[.!?])\s+/))
+          .some(
+            (sentence) =>
+              NEGATION.test(sentence) &&
+              listItems(sentence).some((item) => names.includes(item)),
+          ),
     ) ?? null
   )
 }

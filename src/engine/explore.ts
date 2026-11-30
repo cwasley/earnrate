@@ -12,12 +12,12 @@ import {
 import { creditName } from './rule-text.ts'
 import {
   ifMemberLines,
-  membershipName,
   membershipNeeded,
   missingMembership,
   membershipsAssumed,
   paidMemberships,
   placedAmong,
+  withYourText,
 } from './memberships.ts'
 import { choicePeriod, periodKey } from './periods.ts'
 import {
@@ -59,7 +59,7 @@ import type {
   Purchase,
   RankedCard,
 } from './types.ts'
-import { cardValuation } from './valuation.ts'
+import { cardValuation, unpooledNotes } from './valuation.ts'
 import { EPSILON } from './compare.ts'
 import { namedBy } from './named.ts'
 import { supportingQuote } from './quotes.ts'
@@ -318,7 +318,7 @@ function conditionsText(
   if (r.activation !== null)
     conditions.push('Needs its bonus activated with the issuer (free).')
   if (r.membership !== null)
-    conditions.push(`With your ${membershipName(catalog, r.membership)}.`)
+    conditions.push(withYourText(catalog, r.membership))
   if (r.cap) {
     conditions.push(
       `${capSentence(r.cap, earnText(catalog, r.cap.thenRate, r.cap.currency))}.`,
@@ -685,6 +685,9 @@ function exploreAssumptions(
   assumptions.push(membershipsAssumed(catalog, options.memberships))
   const values = pointValuesText(catalog, ranked.slice(0, 10))
   if (values !== null) assumptions.push(values)
+  assumptions.push(
+    ...unpooledNotes(catalog, options.valuations, ranked.slice(0, 10)),
+  )
   if (isForeign(purchase)) assumptions.push(FOREIGN_ASSUMPTION)
   if (purchase.payment) assumptions.push(paidText(purchase.payment))
   const top = ranked[0]

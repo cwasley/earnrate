@@ -586,6 +586,7 @@ export const WalletChangeSchema = z.object({
         'rotation',
       ]),
       text: z.string(),
+      ids: z.array(z.tuple([z.string(), z.array(z.string())])).optional(),
     }),
   ),
 })
@@ -782,6 +783,7 @@ export const CheatSheetSchema = z.object({
       cardName: z.string().nullable(),
       effectiveReturnPct: z.number().nullable(),
       matchedRule: z.string().nullable(),
+      membership: z.string().nullable(),
       note: z.string().nullable(),
     }),
   ),

@@ -6,7 +6,14 @@ import {
 } from '../engine/card-details.ts'
 import { membershipName } from '../engine/memberships.ts'
 import { pickName } from '../engine/rule-text.ts'
-import { foreignFeeText, money, NETWORK_NAMES } from '../engine/text.ts'
+import {
+  choiceName,
+  foreignFeeText,
+  idsLine,
+  money,
+  NETWORK_NAMES,
+  optionList,
+} from '../engine/text.ts'
 import {
   activationList,
   anniversaryText,
@@ -36,26 +43,23 @@ export function formatCardInfo(
       ? []
       : [`about these rates: ${card.ratesNote}`]),
     ...card.choices.map((c) => {
-      // Named in words for people, with the id the picks input takes.
       const named = (ids: string[]) =>
-        ids
-          .map((o) => {
-            const name = full ? pickName(catalog, full, c.id, o) : o
-            return name === o ? o : `${name} (${o})`
-          })
-          .join(', ')
+        optionList(
+          ids.map((o) => (full ? pickName(catalog, full, c.id, o) : o)),
+        )
+      const one = c.pick === 1 ? 'one' : String(c.pick)
       return c.automatic
-        ? `${c.id}: the issuer applies it to the ${c.pick === 1 ? 'one' : String(c.pick)} with the most spending; the wallet can set the expected ${c.pick === 1 ? 'one' : String(c.pick)} of ${named(c.options)}${c.default ? ` (assumed ${named(c.default)})` : ''}`
-        : `${c.id}: pick ${String(c.pick)} of ${named(c.options)}${c.default ? ` (default ${named(c.default)})` : ''}`
+        ? `${choiceName(c.id)}: the issuer applies it to the ${one} with the most spending; the wallet can set the expected ${one} of ${named(c.options)}${c.default ? ` (assumed ${named(c.default)})` : ''}`
+        : `${choiceName(c.id)}: pick ${String(c.pick)} of ${named(c.options)}${c.default ? ` (default ${named(c.default)})` : ''}`
     }),
     ...(card.requiresMembership
       ? [
-          `needs ${card.requiresMembership.name} (${money(card.requiresMembership.annualFee)} a year; membership id ${card.requiresMembership.id})`,
+          `needs ${card.requiresMembership.name} (${money(card.requiresMembership.annualFee)} a year)`,
         ]
       : []),
     ...(card.memberships.length > 0
       ? [
-          `rates that need a membership: ${card.memberships.map((id) => `${membershipName(catalog, id)} (membership id ${id})`).join(', ')}`,
+          `rates that need a membership: ${card.memberships.map((id) => membershipName(catalog, id)).join(', ')}`,
         ]
       : []),
     ...(card.activation.length > 0
@@ -64,14 +68,14 @@ export function formatCardInfo(
         ]
       : []),
     ...(card.needsAnniversary && full ? [anniversaryText(full, 'its')] : []),
-    ...card.milestones.map((m) => `spend bonus: ${m.text} (${m.id})`),
+    ...card.milestones.map((m) => `spend bonus: ${m.text}`),
     ...card.introRates.map(
       (i) => `new accounts: ${i.text}; needs the opening date`,
     ),
-    ...card.credits.map((c) => `statement credit ${c.id}: ${c.text}`),
-    ...card.freeNights.map((n) => `free night ${n.id}: ${n.text}`),
+    ...card.credits.map((c) => `statement credit: ${c.text}`),
+    ...card.freeNights.map((n) => `free night: ${n.text}`),
     ...card.yearlyPoints.map(
-      (y) => `yearly points ${y.id}: ${y.text}, with nothing to enroll in`,
+      (y) => `yearly points: ${y.text}, with nothing to enroll in`,
     ),
     ...(card.onlyAt ? [`works only at ${card.onlyAt.join(', ')}`] : []),
     foreignFeeText(card.foreignTransactionFee).toLowerCase(),
@@ -92,22 +96,42 @@ export function formatCardInfo(
         : details.changes.map((c) => `recent change: ${c}`)
       : []),
   ]
+  const ids = idsLine([
+    ...card.choices.map((c) => [`${c.id} options`, c.options] as const),
+    ['activations', card.activation],
+    [
+      'memberships',
+      [
+        ...(card.requiresMembership ? [card.requiresMembership.id] : []),
+        ...card.memberships,
+      ],
+    ],
+    ['spend bonuses', card.milestones.map((m) => m.id)],
+    ['credits', card.credits.map((c) => c.id)],
+    ['free nights', card.freeNights.map((n) => n.id)],
+    ['yearly points', card.yearlyPoints.map((y) => y.id)],
+  ])
   return [
     `${card.id}: ${card.name} (${NETWORK_NAMES[card.network] ?? card.network}${fee})${card.held ? ' [in wallet]' : ''}`,
-    ...needs.map((n) => `    ${n}`),
+    ...[...needs, ...(ids === null ? [] : [ids])].map((n) => `    ${n}`),
   ].join('\n')
 }
 
 // What a changed card still needs set, then what else is on the to-do list
-// for it (credits to enroll in, a bonus to finish).
+// for it (credits to enroll in, a bonus to finish), then the ids to set them
+// with; empty when there's nothing.
 export function formatNotes(notes: SetupNote[], todo: string[] = []): string {
-  const set =
-    notes.length === 0
-      ? `Nothing else to set up for it${todo.length === 0 ? '.' : ', but its to-do list has:'}`
-      : `Still to set:\n${notes.map((n) => `- ${n.text}`).join('\n')}`
-  if (todo.length === 0) return set
-  const items = todo.map((t) => `- ${t}`).join('\n')
-  return notes.length === 0
-    ? `${set}\n${items}`
-    : `${set}\nAlso on its to-do list:\n${items}`
+  const list = (items: string[]) => items.map((t) => `- ${t}`).join('\n')
+  const ids = idsLine(notes.flatMap((n) => n.ids ?? []))
+  return [
+    ...(notes.length > 0
+      ? [`Still to set:\n${list(notes.map((n) => n.text))}`]
+      : []),
+    ...(todo.length > 0
+      ? [
+          `${notes.length > 0 ? 'Also on' : 'Still on'} its to-do list:\n${list(todo)}`,
+        ]
+      : []),
+    ...(ids === null ? [] : [ids]),
+  ].join('\n')
 }

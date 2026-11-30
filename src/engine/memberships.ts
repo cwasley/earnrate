@@ -33,6 +33,38 @@ export function membershipUpgradeText(
   return `${upgrades.length > 1 ? 'Up to ' : ''}${pct(best.effectiveReturnPct)} with ${membershipName(catalog, best.membership)}`
 }
 
+// A row whose rate needs a membership: "With your BofA Rewards Preferred
+// Plus."
+export const withYourText = (catalog: Catalog, id: string) =>
+  `With your ${membershipName(catalog, id)}.`
+
+// The membership a card's rate here needs: its matched rule's, else the one
+// the card itself needs (Costco Anywhere). Null for neither.
+export function rowMembership(
+  catalog: Catalog,
+  cardId: string | null,
+  ruleId: string | null,
+): string | null {
+  const card = catalog.cards.find((c) => c.id === cardId)
+  return (
+    card?.rules.find((r) => r.id === ruleId)?.requires?.membership ??
+    card?.requires_membership ??
+    null
+  )
+}
+
+// Of the memberships a person has, the ones the needed ones stand for: the
+// same, or another tier of one.
+export function membershipsThatCount(
+  catalog: Catalog,
+  held: readonly string[],
+  needed: readonly string[],
+): string[] {
+  return held.filter((m) =>
+    needed.some((n) => n === m || sameGroup(catalog, m, n)),
+  )
+}
+
 // Tiers of one membership: holding one, the others in its group aren't
 // missing (BofA Preferred Rewards).
 export function sameGroup(catalog: Catalog, a: string, b: string): boolean {

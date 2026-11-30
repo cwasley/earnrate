@@ -129,8 +129,9 @@ export const RuleSchema = z
     // Set when a rule isn't confirmed against the issuer's terms. The engine
     // warns when an unverified rule decides the winner.
     unverified: z.string().optional(),
-    // The kinds of stores a rule matched only by MCC covers, in words, for
-    // answers that would otherwise read out the codes: "caterers".
+    // Where the rule pays, in words, in place of its categories' or codes'
+    // names: "caterers" for a rule matched only by MCC, or "restaurants,
+    // including bars, and grocery stores".
     what: z.string().min(1).optional(),
     // Stores the issuer's own pages name as examples of where the rule pays
     // or doesn't. What the issuer says, not matching: `match` and `exclude`

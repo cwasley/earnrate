@@ -251,7 +251,8 @@ describe('setupNotes', () => {
       'usbank-cash-plus',
     )
     expect(note?.kind).toBe('pick')
-    expect(note?.text).toMatch(/five-percent.*2 of/)
+    expect(note?.text).toMatch(/5% pick .*2 of: cell phone service; /)
+    expect(note?.ids?.[0]?.[0]).toBe('five-percent options')
   })
 
   test('a missing membership is named', () => {
@@ -260,7 +261,8 @@ describe('setupNotes', () => {
       'chase-prime-visa',
     )
     expect(missing.map((n) => n.kind)).toEqual(['membership'])
-    expect(missing[0]?.text).toMatch(/amazon-prime/)
+    expect(missing[0]?.text).toMatch(/Amazon Prime/)
+    expect(missing[0]?.ids).toEqual([['memberships', ['amazon-prime']]])
     expect(
       notes(
         { memberships: ['amazon-prime'], cards: [{ id: 'chase-prime-visa' }] },
@@ -275,7 +277,8 @@ describe('setupNotes', () => {
       'chase-freedom-flex',
     )
     expect(note?.kind).toBe('activation')
-    expect(note?.text).toMatch(/q4-2026-grocery/)
+    expect(note?.text).toMatch(/Q4 2026 \(grocery stores/)
+    expect(note?.ids?.[0]?.[1]).toContain('q4-2026-grocery')
   })
 
   test("a quarter whose activation hasn't opened isn't asked to be marked", () => {
@@ -283,12 +286,12 @@ describe('setupNotes', () => {
     const held = wallet.cards[0]
     if (!held) throw new Error('no card')
     const before = setupNotes(catalog, wallet, held, '2026-12-01')
-      .map((n) => n.text)
+      .flatMap((n) => n.ids?.flatMap(([, ids]) => ids) ?? [])
       .join(' ')
     expect(before).toMatch(/q4-2026-grocery/)
     expect(before).not.toMatch(/q1-2027/)
     const after = setupNotes(catalog, wallet, held, '2026-12-16')
-      .map((n) => n.text)
+      .flatMap((n) => n.ids?.flatMap(([, ids]) => ids) ?? [])
       .join(' ')
     expect(after).toMatch(/q1-2027-grocery/)
   })
@@ -319,7 +322,7 @@ describe('wallet operations', () => {
       period: '2026-Q4',
       picks: { 'five-percent': ['tv-internet-streaming', 'fast-food'] },
     })
-    expect(result.notes.map((n) => n.text).join('\n')).toMatch(/two-percent/)
+    expect(result.notes.map((n) => n.text).join('\n')).toMatch(/2% pick/)
     expect(await readFile(file, 'utf8')).toContain('# paid off monthly')
   })
 

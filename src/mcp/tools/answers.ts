@@ -36,6 +36,7 @@ import { formatCardInfo } from '../../format/cards.ts'
 import { formatCheatSheet } from '../../format/cheat-sheet.ts'
 import {
   formatAdditions,
+  TOP_SIMULATED,
   formatCatalogSimulation,
   formatExploration,
 } from '../../format/explore.ts'
@@ -213,19 +214,27 @@ export function registerAnswerTools(
           },
         }
       }
+      const given = { memberships, valuation }
+      const stated = await ctx.savedForNamed(cards, given)
       const rec = recommend(catalog, wallet, purchase, resolved.merchant, {
         today: deps.today(),
+        statedValues: stated.values,
       })
       const output = {
         ...rec,
         warnings: [...rec.warnings, ...resolved.notices],
         allCards: null,
       }
+      const leaned = ctx.leanedOn(
+        wallet,
+        rec.ranked.map((r) => r.cardId),
+        rec.ranked,
+      )
       return {
         content: [
           {
             type: 'text',
-            text: `${retry}${noteOnly(rec) ? '' : await ctx.fromCards(cards, { memberships, valuation })}${formatRecommendation(output, purchase, catalog, { all: true })}`,
+            text: `${retry}${noteOnly(rec) ? '' : await ctx.fromCards(cards, given, leaned)}${formatRecommendation(output, purchase, catalog, { all: true })}`,
           },
         ],
         structuredContent: output,
@@ -408,7 +417,17 @@ export function registerAnswerTools(
           {
             type: 'text',
             text:
-              (wallet === null ? '' : await ctx.fromCards(args.cards, args)) +
+              (wallet === null
+                ? ''
+                : await ctx.fromCards(
+                    args.cards,
+                    args,
+                    ctx.leanedOn(wallet, [
+                      ...wallet.cards.map((c) => c.id),
+                      ...trimmed.offers.map((o) => o.cardId),
+                      ...trimmed.membersOnly.map((o) => o.cardId),
+                    ]),
+                  )) +
               formatOffers(
                 trimmed,
                 (id) => currencyName(catalog, id),
@@ -547,7 +566,14 @@ export function registerAnswerTools(
           ? withValuationProfile(wallet, args.valuation)
           : wallet
         const result = simulateAdditions(catalog, valued, lines, options)
-        const text = `${await ctx.fromCards(args.cards, args)}${formatAdditions(result, catalog, false)}`
+        const leaned = ctx.leanedOn(valued, [
+          ...valued.cards.map((c) => c.id),
+          ...result.additions
+            .filter((a) => a.gain > 0)
+            .slice(0, TOP_SIMULATED)
+            .map((a) => a.cardId),
+        ])
+        const text = `${await ctx.fromCards(args.cards, args, leaned)}${formatAdditions(result, catalog, false)}`
         return {
           content: [{ type: 'text', text: [...notes, text].join('\n\n') }],
           structuredContent: {
@@ -637,8 +663,12 @@ export function registerAnswerTools(
           : await ctx.cardsFor(args.cards, args.memberships)
       if (typeof wallet === 'string') return fail(wallet)
       const date = args.date ?? deps.today()
+      const valued =
+        wallet !== null && args.valuation
+          ? withValuationProfile(wallet, args.valuation)
+          : wallet
       const sheet =
-        wallet === null
+        valued === null
           ? {
               ...catalogCheatSheet(
                 catalog,
@@ -651,16 +681,30 @@ export function registerAnswerTools(
             }
           : cheatSheet(
               catalog,
-              args.valuation
-                ? withValuationProfile(wallet, args.valuation)
-                : wallet,
+              valued,
               date,
+              undefined,
+              await ctx.savedForNamed(args.cards, args),
+            )
+      const first =
+        valued === null
+          ? ''
+          : await ctx.fromCards(
+              args.cards,
+              args,
+              ctx.leanedOn(
+                valued,
+                sheet.rows.flatMap((r) =>
+                  r.cardId === null ? [] : [r.cardId],
+                ),
+                sheet.rows,
+              ),
             )
       return {
         content: [
           {
             type: 'text',
-            text: `${wallet === null ? '' : await ctx.fromCards(args.cards, args)}${formatCheatSheet(sheet)}`,
+            text: `${first}${formatCheatSheet(sheet, catalog)}`,
           },
         ],
         structuredContent: sheet,

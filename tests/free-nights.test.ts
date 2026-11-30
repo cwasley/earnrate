@@ -240,7 +240,7 @@ describe('where a free night is listed', () => {
       },
     ])
     expect(formatCardInfo(catalog, info)).toMatch(
-      /free night anniversary-night: an anniversary free night each year/,
+      /free night: an anniversary free night each year[^]*\n {4}ids: [^\n]*free nights anniversary-night/,
     )
   })
 
