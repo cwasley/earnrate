@@ -200,6 +200,7 @@ struct StoreNudgesSection: View {
                     .accessibilityElement(children: .combine)
                     .swipeActions {
                         Button(text.remove, role: .destructive) { nudges.remove(place.id) }
+                            .tint(.red)
                         if place.muted {
                             Button(text.unmute) { nudges.setMuted(place.id, false) }
                                 .tint(Color.accentColor)
