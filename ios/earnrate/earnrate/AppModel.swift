@@ -69,6 +69,8 @@ enum AppTab: Hashable {
     private(set) var reminderOfferAnswered: Bool
     // The phone has notifications off for earnrate, so reminders can't be.
     private(set) var notificationsDenied = false
+    // Goes up each time RootView may ask iOS for its rating prompt.
+    private(set) var ratingRequests = 0
 
     private let wallet = WalletFile()
     // The card data the engines were loaded from, for the second engine.
@@ -92,6 +94,10 @@ enum AppTab: Hashable {
     private static let remindersKey = "remindersOn"
     private static let reminderOfferKey = "reminderOfferAnswered"
     private static let indexedKey = "spotlightIndexedPlaces"
+    private static let firstOpenedKey = "firstOpenedDay"
+    private static let lastOpenedKey = "lastOpenedDay"
+    private static let daysOpenedKey = "daysOpened"
+    private static let ratingAskedKey = "ratingAskedDay"
     private static let recentsKept = 8
 
     var isReady: Bool {
@@ -125,6 +131,7 @@ enum AppTab: Hashable {
     // card data.
     func start() async {
         guard case .loading = phase else { return }
+        noteOpened()
         do {
             let clock = ContinuousClock()
             let began = clock.now
@@ -345,6 +352,35 @@ enum AppTab: Hashable {
         UserDefaults.standard.set(true, forKey: Self.welcomedKey)
         showingWelcome = false
         if addCards { addingCards = true }
+    }
+
+    // The days the app is opened on, kept only on this phone, for when it
+    // may ask for a rating.
+    func noteOpened() {
+        let defaults = UserDefaults.standard
+        let today = Day.text(.now)
+        if defaults.string(forKey: Self.firstOpenedKey) == nil { defaults.set(today, forKey: Self.firstOpenedKey) }
+        guard defaults.string(forKey: Self.lastOpenedKey) != today else { return }
+        defaults.set(today, forKey: Self.lastOpenedKey)
+        defaults.set(defaults.integer(forKey: Self.daysOpenedKey) + 1, forKey: Self.daysOpenedKey)
+    }
+
+    // After an answer whose pick beat the everyday card: asks the engine's
+    // gate, and never over the welcome or another sheet. `leaving` is the
+    // answer just left; if it's still in a tab's path, it was only covered.
+    func answerPaidOff(leaving query: String? = nil) async {
+        let defaults = UserDefaults.standard
+        var fields: [String: Any] = ["daysOpened": defaults.integer(forKey: Self.daysOpenedKey)]
+        for (field, key) in [("firstOpened", Self.firstOpenedKey), ("lastAsked", Self.ratingAskedKey), ("refused", CardData.refusedKey)] {
+            if let value = defaults.string(forKey: key) { fields[field] = value }
+        }
+        guard isReady,
+              let moment: RatingMoment = try? await request("ratingMoment", fields), moment.ask,
+              !showingWelcome, !addingCards, !showingSettings, incoming == nil
+        else { return }
+        if let query, [storePath, walletPath, nextPath, cardsPath].contains(where: { $0.contains(.answer(query)) }) { return }
+        defaults.set(Day.text(.now), forKey: Self.ratingAskedKey)
+        ratingRequests += 1
     }
 
     func dismissNudge() {

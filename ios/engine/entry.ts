@@ -85,7 +85,7 @@ import {
   checklistRows,
   type ChecklistRowItem,
 } from '../../src/engine/checklist.ts'
-import { HALF_CENT } from '../../src/engine/compare.ts'
+import { EPSILON, HALF_CENT } from '../../src/engine/compare.ts'
 import {
   changedMarks,
   heldMarks,
@@ -334,6 +334,7 @@ import {
   subscriptionText,
 } from '../../src/format/wallet.ts'
 import {
+  categoryResolution,
   resolveMerchantById,
   resolvePlace,
   splitPurchaseText,
@@ -347,6 +348,8 @@ import {
   type Wallet,
   type WalletCard,
 } from '../../src/schema/wallet.ts'
+import { APP_STORE_URL } from '../../site/app-store.ts'
+import { ratingDue } from './rating.ts'
 import { installURL } from './url.ts'
 
 installURL()
@@ -585,6 +588,10 @@ export type Answer = {
     because: string | null
     warnings: string[]
     art: CardArt
+    // A saved card other than the everyday one (the cheat sheet's
+    // Everything else) that earns more than it here: when the app may ask
+    // for a rating.
+    beatsEveryday: boolean
   } | null
   // "None of your cards work here.", in the pick's place.
   verdict: string | null
@@ -806,6 +813,38 @@ function yourRow(
   }
 }
 
+// The saved card the cheat sheet puts on Everything else, and whether the
+// pick earns more than it at this store.
+function beatsEveryday(
+  c: Catalog,
+  wallet: Wallet,
+  ranked: RankedCard[],
+  pick: RankedCard,
+  today: string,
+): boolean {
+  const other = categoryResolution(c, 'other', null)
+  const rec = recommend(
+    c,
+    wallet,
+    {
+      merchant: other.input,
+      amount: null,
+      channel: null,
+      date: today,
+      country: 'US',
+    },
+    other,
+    { credits: false },
+  )
+  const everyday = rec.decision ? rec.ranked[0]?.cardId : undefined
+  if (everyday === undefined || everyday === pick.cardId) return false
+  const own = ranked.find((r) => r.cardId === everyday)
+  return (
+    own !== undefined &&
+    pick.effectiveReturnPct - own.effectiveReturnPct > EPSILON
+  )
+}
+
 const ANSWER_LABELS = {
   yours: 'Your cards',
   every: 'Every card',
@@ -934,6 +973,7 @@ export function answer(request: {
               because,
               warnings: top.warnings,
               art: artOf(decided.cardId),
+              beatsEveryday: beatsEveryday(c, wallet, rec.ranked, top, today),
             }
           : null,
       verdict: none ? NONE_OF_YOURS : null,
@@ -1005,6 +1045,7 @@ export function answer(request: {
             because: null,
             warnings: first.warnings,
             art: artOf(first.cardId),
+            beatsEveryday: false,
           },
     verdict: null,
     callouts: [
@@ -2777,6 +2818,12 @@ export function about(request: {
       { id: 'privacy', title: 'Privacy', detail: null, url: `${SITE}/privacy` },
       { id: 'terms', title: 'Terms', detail: null, url: `${SITE}/terms` },
       {
+        id: 'rate',
+        title: 'Rate earnrate',
+        detail: null,
+        url: `${APP_STORE_URL}?action=write-review`,
+      },
+      {
         id: 'source',
         title: 'Source code',
         detail: 'On GitHub. Code MIT; card data CC BY-NC 4.0.',
@@ -2784,6 +2831,32 @@ export function about(request: {
       },
     ],
     notes: ['No affiliate links, apply links or sponsored placements.'],
+  }
+}
+
+// Whether the app may ask iOS for its rating prompt now, from what the
+// phone keeps (the day it was first opened, how many different days it's
+// been opened on, when it last asked). Never while the phone has refused
+// newer card data.
+export function ratingMoment(request: {
+  firstOpened?: string | null
+  daysOpened?: number
+  lastAsked?: string | null
+  refused?: string | null
+  today?: string
+}): { ask: boolean } {
+  const refused = request.refused ?? null
+  if (refused !== null && compareDataVersions(refused, dataVersion) > 0)
+    return { ask: false }
+  return {
+    ask: ratingDue(
+      {
+        firstOpened: request.firstOpened ?? null,
+        daysOpened: request.daysOpened ?? 0,
+        lastAsked: request.lastAsked ?? null,
+      },
+      request.today ?? localToday(),
+    ),
   }
 }
 
@@ -3968,6 +4041,7 @@ const engine = {
   checkCatalog,
   catalogInfo: () => JSON.stringify(catalogInfo()),
   about: call(about),
+  ratingMoment: call(ratingMoment),
   cardFeeWorth: call(cardFeeWorth),
   home: call(home),
   suggest: call(suggest),

@@ -60,6 +60,10 @@ struct Suggestions: Decodable {
     let suggestions: [Suggestion]
 }
 
+struct RatingMoment: Decodable {
+    let ask: Bool
+}
+
 enum Scope: String, Codable, Hashable {
     case yours
     case every
@@ -82,6 +86,7 @@ struct Answer: Decodable {
         let because: String?
         let warnings: [String]
         let art: CardArt
+        let beatsEveryday: Bool
     }
 
     struct Row: Decodable, Identifiable {

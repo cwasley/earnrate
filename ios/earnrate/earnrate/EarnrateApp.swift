@@ -1,4 +1,5 @@
 import CoreSpotlight
+import StoreKit
 import SwiftUI
 import WidgetKit
 
@@ -40,6 +41,7 @@ enum Route: Hashable {
 struct RootView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.requestReview) private var requestReview
 
     var body: some View {
         @Bindable var model = model
@@ -61,10 +63,13 @@ struct RootView: View {
         .onChange(of: scenePhase) {
             CardLight.shared.setActive(scenePhase == .active)
             if scenePhase == .active {
+                model.noteOpened()
                 model.refreshElsewhereIfNewDay()
                 Task { await model.checkForData() }
             }
         }
+        // Apple's own prompt, which iOS shows or not, at most 3 times a year.
+        .onChange(of: model.ratingRequests) { requestReview() }
         .sheet(isPresented: $model.showingWelcome) {
             if let welcome = model.home?.welcome {
                 WelcomeView(welcome: welcome)

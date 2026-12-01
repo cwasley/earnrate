@@ -14,6 +14,8 @@ struct AnswerScreen: View {
     @State private var payment: String?
     @State private var abroad = false
     @State private var recording: RecordTarget?
+    // "I used it" on a pick that beats the everyday card, still recorded.
+    @State private var recordedOverEveryday = false
 
     private struct Key: Equatable {
         let scope: Scope?
@@ -59,10 +61,21 @@ struct AnswerScreen: View {
         .sensoryFeedback(.selection, trigger: scope)
         .sensoryFeedback(.selection, trigger: payment)
         .sensoryFeedback(.selection, trigger: abroad)
-        .sheet(item: $recording) { target in
+        .sheet(item: $recording, onDismiss: {
+            guard recordedOverEveryday else { return }
+            recordedOverEveryday = false
+            Task { await model.answerPaidOff() }
+        }) { target in
             if let ask = answer?.record {
-                RecordSheet(target: target, ask: ask, store: answer?.title ?? query, query: query, kind: kind)
+                RecordSheet(target: target, ask: ask, store: answer?.title ?? query, query: query, kind: kind) { kept in
+                    recordedOverEveryday = kept && target.beatsEveryday
+                }
             }
+        }
+        // Leaving an answer whose pick beat the everyday card.
+        .onDisappear {
+            guard failure == nil, answer?.pick?.beatsEveryday == true else { return }
+            Task { await model.answerPaidOff(leaving: query) }
         }
     }
 
@@ -126,7 +139,7 @@ private struct AnswerList: View {
                         PickText(pick: pick)
                         if let ask = answer.record, canRecord(pick.cardId) {
                             UsedButton(label: ask.label, name: pick.name) {
-                                used(RecordTarget(cardId: pick.cardId, name: pick.name, art: pick.art))
+                                used(RecordTarget(cardId: pick.cardId, name: pick.name, art: pick.art, beatsEveryday: pick.beatsEveryday))
                             }
                         }
                     } else if let verdict = answer.verdict {
