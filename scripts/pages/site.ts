@@ -7,6 +7,8 @@ import { TABS } from '../../site/tabs.ts'
 
 export const SITE = 'https://earnrate.dev'
 const ICON = '/favicon.svg?v=2'
+// Stripe's hosted payment page; the site only links to it.
+export const TIP_URL = 'https://buy.stripe.com/6oU00d7ND9bcdzHbSddQQ00'
 
 // The footer every page shares, the home page and the policy pages
 // included (site/vite.config.ts fills their <!--earnrate:footer-->).
@@ -38,6 +40,7 @@ const FOOTER_GROUPS: [string, [string, string][]][] = [
     'earnrate',
     [
       ['/support', 'Support'],
+      [TIP_URL, 'Leave a tip'],
       ['/companies', 'For companies'],
       ['/privacy', 'Privacy'],
       ['/terms', 'Terms'],
