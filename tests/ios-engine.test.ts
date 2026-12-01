@@ -24,6 +24,8 @@ import {
   cardPage,
   cards,
   catalogInfo,
+  compareCards,
+  comparePicker,
   checkCatalog,
   cardSettings,
   editCard,
@@ -2249,6 +2251,190 @@ function ok(change: Change): unknown {
   if (!change.ok) throw new Error(change.error)
   return change.wallet
 }
+
+describe('card vs card', () => {
+  const pair = { a: 'amex-gold', b: 'chase-sapphire-preferred', today }
+
+  test('the verdict is for you with a wallet, and typical without one', () => {
+    const plain = compareCards(pair)
+    expect(plain.title).toBe('Amex Gold vs Chase Sapphire Preferred')
+    expect(plain.verdict).toMatch(
+      /^At typical U\.S\. spending, the (Amex Gold|Chase Sapphire Preferred) nets about \$[\d,]+ more a year than the (Amex Gold|Chase Sapphire Preferred)\.$/,
+    )
+    expect(plain.year.title).toBe('A typical year')
+    expect(plain.basis).toMatch(
+      /^On typical U\.S\. spending, about \$[\d,]+ a month\./,
+    )
+    expect(plain.basis).toContain('1¢ for Amex Membership Rewards')
+    expect(plain.transfer).toMatch(/^Counting .* at 1\.7¢ a point/)
+    expect(plain.transfer).not.toMatch(/amex-gold|chase-sapphire/)
+
+    const valued = compareCards({
+      ...pair,
+      wallet: { version: 1, valuations: { MR: 2 }, memberships: [], cards: [] },
+    })
+    expect(valued.verdict).toMatch(/^For you, /)
+    expect(valued.year.title).toBe('Your year')
+    expect(valued.basis).toContain(
+      '2¢ for Amex Membership Rewards (your value)',
+    )
+    const net = (s: typeof plain, side: 'a' | 'b') =>
+      s.year.rows.find((r) => r.id === 'net')?.[side]
+    expect(net(valued, 'a')).not.toBe(net(plain, 'a'))
+    expect(net(valued, 'b')).toBe(net(plain, 'b'))
+  })
+
+  test('a card the store refuses says so in its row', () => {
+    const c = compareCards(pair)
+    const costco = c.wins.rows.find((r) => r.label === 'Costco')
+    expect(costco?.a).toEqual({
+      rate: 'Not accepted',
+      note: null,
+      usable: false,
+    })
+    expect(costco?.winner).toBe('b')
+    expect(costco?.spoken).toBe(
+      `Costco: Amex Gold Not accepted, Chase Sapphire Preferred ${costco?.b.rate ?? ''}. The Chase Sapphire Preferred earns more.`,
+    )
+    expect(c.wins.notes).toContain('Costco takes only Visa in-store.')
+    expect(c.wins.rows.at(-1)?.label).toBe('Everything else')
+    expect(c.wins.more?.label).toBe(
+      `${String(c.wins.more?.rows.length)} more purchases`,
+    )
+  })
+
+  test('Together shows only when one of the two cards is held', () => {
+    expect(compareCards(pair).together).toBeNull()
+    expect(
+      compareCards({
+        ...pair,
+        wallet: walletWith(['amex-gold', 'chase-sapphire-preferred']),
+      }).together,
+    ).toBeNull()
+    expect(
+      compareCards({ ...pair, wallet: walletWith(['citi-double-cash']) })
+        .together,
+    ).toBeNull()
+    const one = compareCards({ ...pair, wallet: walletWith(['amex-gold']) })
+    expect(one.together?.card.id).toBe('chase-sapphire-preferred')
+    expect(one.together?.lines[0]).toMatch(
+      /^Beside your Amex Gold, the Chase Sapphire Preferred would /,
+    )
+    const two = compareCards({
+      a: 'chase-sapphire-preferred',
+      b: 'amex-gold',
+      wallet: walletWith(['amex-gold', 'citi-double-cash']),
+      today,
+    })
+    expect(two.together?.lines[0]).toMatch(/^Beside your 2 cards, /)
+    const next = nextCard({
+      wallet: walletWith(['amex-gold', 'citi-double-cash']),
+      today,
+      all: true,
+    })
+    const row = next.rows.find((r) => r.card.id === 'chase-sapphire-preferred')
+    expect(row?.total).toMatch(/^\+\$/)
+    expect(two.together?.lines[1]).toContain(
+      `about ${row?.total.replace('+', '') ?? ''} over the first two years`,
+    )
+  })
+
+  test('offers say whether this person can get each bonus', () => {
+    const c = compareCards({ ...pair, wallet: walletWith(['amex-gold']) })
+    const [gold, sapphire] = c.offers.cards
+    expect(gold?.yours).toBe(
+      'American Express says you may not get this bonus again, since you have this card now.',
+    )
+    expect(gold?.warn).toBe(true)
+    expect(gold?.again).toMatch(/^Once per card/)
+    expect(sapphire?.yours).toBeNull()
+    expect(sapphire?.terms).toMatch(
+      /Chase Ultimate Rewards after \$[\d,]+ in purchases/,
+    )
+    expect(c.offers.mayDiffer).toMatch(/^Yours may differ/)
+
+    const had = compareCards({
+      ...pair,
+      wallet: {
+        version: 1,
+        valuations: {},
+        memberships: [],
+        cards: [],
+        past_cards: [{ id: 'chase-sapphire-preferred' }],
+      },
+    })
+    expect(had.offers.cards[1]?.yours).toMatch(/^Chase says/)
+  })
+
+  test("a held card's year counts only the credits marked used", () => {
+    const c = compareCards({
+      ...pair,
+      wallet: {
+        version: 1,
+        valuations: {},
+        memberships: [],
+        cards: [{ id: 'amex-gold', enrolled: ['dining'] }],
+      },
+    })
+    const credits = c.year.rows.find((r) => r.id === 'credits')
+    expect(credits?.a).toBe('+$120')
+    expect(credits?.b).toBe('Not counted')
+    expect(c.year.notes[0]).toMatch(
+      /^The Amex Gold's credits you haven't marked as used \(\$[\d,]+ a year: /,
+    )
+    expect(c.year.notes[1]).toMatch(
+      /^If you'd use all the Chase Sapphire Preferred's statement credits/,
+    )
+  })
+
+  test('the same pair comes out the same every time', () => {
+    const wallet = walletWith(['amex-gold', 'citi-double-cash'])
+    expect(JSON.stringify(compareCards({ ...pair, wallet }))).toBe(
+      JSON.stringify(compareCards({ ...pair, wallet })),
+    )
+    expect(() =>
+      compareCards({ a: 'amex-gold', b: 'amex-gold', today }),
+    ).toThrow()
+  })
+
+  test('the picker lists your cards, then the usual rivals, then every card', () => {
+    const wallet = walletWith(['amex-gold', 'citi-double-cash'])
+    const p = comparePicker({ id: 'amex-gold', wallet })
+    expect(p.title).toBe('Compare Amex Gold with')
+    expect(p.groups.map((g) => g.title)).toEqual([
+      'Your cards',
+      'Often compared',
+      'Every card',
+    ])
+    expect(p.groups[0]?.cards.map((c) => c.id)).toEqual(['citi-double-cash'])
+    expect(p.groups[1]?.cards.map((c) => c.id)).toContain(
+      'chase-sapphire-preferred',
+    )
+    const ids = p.groups.flatMap((g) => g.cards.map((c) => c.id))
+    expect(ids).not.toContain('amex-gold')
+    expect(new Set(ids).size).toBe(ids.length)
+    expect(ids.length).toBe(catalog.cards.length - 1)
+
+    const typed = comparePicker({ id: 'amex-gold', wallet, query: 'sapphire' })
+    expect(typed.groups.map((g) => g.title)).toEqual([
+      'Often compared',
+      'Every card',
+    ])
+    const first = comparePicker({ wallet })
+    expect(first.lead).toBe('Pick the first card to compare.')
+    expect(first.groups[0]?.cards.map((c) => c.id)).toEqual([
+      'amex-gold',
+      'citi-double-cash',
+    ])
+    expect(comparePicker({ query: 'zzzz' }).groups).toEqual([])
+  })
+
+  test('card pages and Next card offer it', () => {
+    expect(cardPage({ id: 'amex-gold', today }).compare).toBe('Compare')
+    expect(nextCard({ today }).compare.title).toBe('Compare two cards')
+    expect(home().failed.compare).toBe("Couldn't compare these cards")
+  })
+})
 
 describe('when the app may ask for a rating', () => {
   const day = '2026-12-01'

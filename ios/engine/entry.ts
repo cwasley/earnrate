@@ -62,6 +62,18 @@ import {
 } from '../../src/engine/card-search.ts'
 import { cardDetails } from '../../src/engine/card-details.ts'
 import {
+  additionText,
+  additionTo,
+  comparePartners,
+  comparisonKit,
+  PLAIN,
+  transferText as compareTransferText,
+  verdictText,
+  walletInput,
+  type CompareCell,
+  type CompareRow,
+} from '../../src/engine/card-vs-card.ts'
+import {
   EARNING_ONLY,
   feeWorthAnswer,
   feeWorthCredits,
@@ -98,6 +110,7 @@ import {
   creditChoices,
   creditStates,
   nightStates,
+  unsaidCreditsYear,
 } from '../../src/engine/credits.ts'
 import { activationGroup, usableAt } from '../../src/engine/evaluate.ts'
 import {
@@ -133,6 +146,7 @@ import {
   effectiveMemberships,
   ifMemberLines,
   membershipName,
+  membershipText,
   placedAmong,
   sameGroup,
   tierGroups,
@@ -186,6 +200,7 @@ import {
 import {
   compareOffers,
   historyOf,
+  offerEligibility,
   OFFERS_MAY_DIFFER,
   offerCheckedOn,
   offerOrder,
@@ -293,6 +308,9 @@ import {
   pct,
   perksNoun,
   placeKindAsk,
+  possessive,
+  creditsYearText,
+  withArticle,
   shopperAssumptions,
   shortCardName,
   shortDate,
@@ -482,6 +500,7 @@ export type Failed = {
   cards: string
   bonusRules: string
   keep: string
+  compare: string
   settings: string
   about: string
 }
@@ -496,6 +515,7 @@ const FAILED: Failed = {
   cards: "Couldn't load the cards",
   bonusRules: "Couldn't load the bonus rules",
   keep: "Couldn't compare cheaper cards",
+  compare: "Couldn't compare these cards",
   settings: "Couldn't load your settings",
   about: "Couldn't load About earnrate",
 }
@@ -2562,6 +2582,7 @@ export type CardPage = {
   // A saved fee card's Keep or replace, asked for before it's worked out
   // (keepOrReplace), as the site's card settings do.
   keep: { title: string; lead: string; button: string } | null
+  compare: string // the button that opens the picker for a second card
 }
 
 // "4x Amex Membership Rewards at restaurants" as "4x at restaurants", with
@@ -2658,6 +2679,7 @@ export function cardPage(request: {
             button: COMPARE_CHEAPER,
           }
         : null,
+    compare: COMPARE.button,
   }
 }
 
@@ -2732,6 +2754,502 @@ export function keepOrReplace(request: {
       assumes: keepOrReplaceAssumes(c, k),
       cardPage: ANSWER_LABELS.cardPage,
     },
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Card vs card: the site's /compare pages, with the saved wallet's point
+// values, memberships and its own setup of either card.
+
+const COMPARE = {
+  button: 'Compare',
+  title: 'Compare two cards',
+  text: 'Where each earns more, and what each nets in a year',
+  pickFirst: 'Pick the first card to compare.',
+  prompt: 'Search cards',
+  none: 'No cards match',
+  yours: 'Your cards',
+  often: 'Often compared',
+  every: 'Every card',
+  swap: 'Swap the cards',
+  wins: 'Where each wins',
+  earnsMore: 'Earns more',
+  together: 'Together',
+  offers: 'Welcome offers',
+  small: 'Small print',
+}
+
+export type ComparePicker = {
+  title: string
+  lead: string | null
+  prompt: string
+  none: string
+  groups: { id: string; title: string; cards: CardRow[] }[]
+}
+
+// The cards to compare a card with: the person's own, then the ones it's
+// usually weighed against (its closest sibling and the site's matchups),
+// then every card, narrowed by what's typed. With no first card, every
+// card to start from.
+export function comparePicker(request: {
+  id?: string | null
+  query?: string
+  wallet?: unknown
+}): ComparePicker {
+  const c = loaded()
+  const wallet = walletOf(request.wallet)
+  const held = heldIds(wallet)
+  const { shortName } = names()
+  const first = request.id ? cardOf(request.id) : null
+  const query = request.query?.trim() ?? ''
+  const shown = new Set(first ? [first.id] : [])
+  const take = (list: Card[]) =>
+    list
+      .filter((card) => {
+        if (shown.has(card.id)) return false
+        if (!matchesTyped(cardSearchWords(c, card, shortName), query))
+          return false
+        shown.add(card.id)
+        return true
+      })
+      .map((card) => cardRow(card.id, held))
+  const yours = take(
+    (wallet?.cards ?? []).flatMap((h) => names().cards.get(h.id) ?? []),
+  )
+  const often = first ? take(comparePartners(c, first)) : []
+  const closeness = (card: Card) => {
+    const { spoken, abbreviated } = cardNames(card, shortName)
+    return query === ''
+      ? 0
+      : typedCloseness([...spoken, ...abbreviated, shortName(card.id)], query)
+  }
+  const every = take(
+    c.cards
+      .map((card) => ({ card, close: closeness(card) }))
+      .sort(
+        (x, y) =>
+          x.close - y.close ||
+          Number(x.card.business) - Number(y.card.business) ||
+          shortName(x.card.id).localeCompare(shortName(y.card.id)),
+      )
+      .map((x) => x.card),
+  )
+  return {
+    title: first ? `Compare ${shortName(first.id)} with` : COMPARE.title,
+    lead: first ? null : COMPARE.pickFirst,
+    prompt: COMPARE.prompt,
+    none: COMPARE.none,
+    groups: [
+      { id: 'yours', title: COMPARE.yours, cards: yours },
+      { id: 'often', title: COMPARE.often, cards: often },
+      { id: 'every', title: COMPARE.every, cards: every },
+    ].filter((g) => g.cards.length > 0),
+  }
+}
+
+export type CompareCellText = {
+  rate: string // "4%", or why the card can't be used there
+  note: string | null // what earning it takes
+  usable: boolean
+}
+
+export type CompareRateRow = {
+  id: string
+  label: string
+  a: CompareCellText
+  b: CompareCellText
+  winner: 'a' | 'b' | null
+  spoken: string // the row for VoiceOver
+}
+
+export type CompareLine = {
+  id: string
+  label: string
+  a: string
+  b: string
+  winner: 'a' | 'b' | null
+  total: boolean // the line the others add up to
+}
+
+export type CompareOffer = {
+  card: CardRow
+  terms: string
+  asOf: string | null
+  firstYear: string | null
+  again: string | null // the issuer's repeat-bonus rule
+  yours: string | null // what the rule means for this person
+  warn: boolean // they likely can't get it
+  ask: Ask
+}
+
+export type CompareScreen = {
+  title: string
+  a: CardRow
+  b: CardRow
+  swap: string
+  verdict: string
+  transfer: string | null
+  basis: string
+  earnsMore: string
+  wins: {
+    title: string
+    rows: CompareRateRow[]
+    more: { label: string; rows: CompareRateRow[] } | null
+    notes: string[]
+  }
+  year: { title: string; rows: CompareLine[]; notes: string[] }
+  together: { title: string; card: CardRow; lines: string[] } | null
+  offers: { title: string; cards: CompareOffer[]; mayDiffer: string }
+  small: { title: string; rows: CompareLine[] }
+  cardPage: string
+}
+
+const plural = (n: number, one: string, many: string) =>
+  `${String(n)} ${n === 1 ? one : many}`
+
+// Two cards side by side, as the site's /compare page has them, on typical
+// spending (the app has none of its own) and the saved wallet: its point
+// values and memberships, and for a card it holds, its picks and the
+// credits marked used. Slow-ish, like Keep or replace.
+export function compareCards(request: {
+  a: string
+  b: string
+  wallet?: unknown
+  today?: string
+}): CompareScreen {
+  const c = loaded()
+  const today = request.today ?? localToday()
+  const wallet = usableWallet(request.wallet)
+  const { shortName, feeLabel, requirementLines, membershipName } = names()
+  const a = cardOf(request.a)
+  const b = cardOf(request.b)
+  if (a.id === b.id) throw new Error('Pick two different cards.')
+  const held = heldIds(wallet)
+  const input = walletInput(c, wallet)
+  const r = comparisonKit(c, today, input)(a, b)
+  const yours =
+    held.has(a.id) ||
+    held.has(b.id) ||
+    input.memberships.length > 0 ||
+    Object.keys(input.valuations).length > 0
+  const side = { a, b }
+  const name = (id: string) => shortName(id)
+
+  const cellText = (cell: CompareCell): CompareCellText => {
+    const e = cell.entry
+    if (!e)
+      return {
+        rate: cell.excluded ? 'Not accepted' : 'Not usable',
+        note: null,
+        usable: false,
+      }
+    const lines = requirementLines(
+      e.cardId,
+      e.requirements,
+      rateEnds(e.cardId, e.matchedRule),
+    )
+    if (cardOf(e.cardId).rules.find((x) => x.id === e.matchedRule)?.unverified)
+      lines.push('Not yet confirmed')
+    return {
+      rate: pct(e.effectiveReturnPct),
+      note: lines.length === 0 ? null : `${lines.join('. ')}.`,
+      usable: true,
+    }
+  }
+  const rateRow = (row: CompareRow, i: number): CompareRateRow => {
+    const [ta, tb] = [cellText(row.a), cellText(row.b)]
+    const win = row.winner === null ? null : side[row.winner]
+    return {
+      id: `${String(i)}|${row.label}`,
+      label: row.label,
+      a: ta,
+      b: tb,
+      winner: row.winner,
+      spoken: `${row.label}: ${name(a.id)} ${ta.rate}, ${name(b.id)} ${tb.rate}.${win ? ` The ${name(win.id)} earns more.` : ''}`,
+    }
+  }
+  const rows = r.rows.map(rateRow)
+  const last = r.rows.length - 1
+  const everyday = rows.filter((_, i) => r.rows[i]?.weight === 2 || i === last)
+  const more = rows.filter((row) => !everyday.includes(row))
+  const refused = [
+    ...new Set(
+      r.rows.flatMap((row) =>
+        [row.a.excluded, row.b.excluded].filter((x) => x !== null),
+      ),
+    ),
+  ]
+  // Said once, not in every row the membership raises.
+  const members = (['a', 'b'] as const).flatMap((s) => {
+    const best = r.rows
+      .flatMap((row) => row[s].entry?.withMembership.slice(0, 1) ?? [])
+      .sort((x, y) => y.effectiveReturnPct - x.effectiveReturnPct)[0]
+    return best
+      ? [
+          `With ${membershipName(best.membership)}, the ${name(side[s].id)} earns more, up to ${pct(best.effectiveReturnPct)}.`,
+        ]
+      : []
+  })
+
+  const sims = { a: r.year.a, b: r.year.b }
+  const winnerOf = (x: number, y: number): 'a' | 'b' | null =>
+    Math.round(x) > Math.round(y)
+      ? 'a'
+      : Math.round(y) > Math.round(x)
+        ? 'b'
+        : null
+  const feeText = (card: Card) => {
+    const fee = card.annual_fee ?? 0
+    const first = card.first_year_fee
+    if (fee === 0) return 'None'
+    return !held.has(card.id) && first !== undefined && first !== fee
+      ? `${wholeDollars(-fee)} (${first === 0 ? '$0' : wholeDollars(first)} the first year)`
+      : wholeDollars(-fee)
+  }
+  const creditText = (s: 'a' | 'b') => {
+    const sim = sims[s]
+    if (held.has(side[s].id))
+      return sim.heldCredits > 0 ? `+${wholeDollars(sim.heldCredits)}` : '$0'
+    return sim.otherCredits > 0 ? 'Not counted' : 'None'
+  }
+  const anyCredits = (['a', 'b'] as const).some(
+    (s) => sims[s].credits.length > 0,
+  )
+  const anyMembership = (['a', 'b'] as const).some(
+    (s) => sims[s].membershipFees > 0,
+  )
+  const yearRows: CompareLine[] = [
+    {
+      id: 'rewards',
+      label: 'Rewards',
+      a: wholeDollars(sims.a.rewards),
+      b: wholeDollars(sims.b.rewards),
+      winner: winnerOf(sims.a.rewards, sims.b.rewards),
+      total: false,
+    },
+    {
+      id: 'fee',
+      label: 'Annual fee',
+      a: feeText(a),
+      b: feeText(b),
+      winner: null,
+      total: false,
+    },
+    ...(anyMembership
+      ? [
+          {
+            id: 'membership',
+            label: 'Membership it needs',
+            a:
+              sims.a.membershipFees > 0
+                ? wholeDollars(-sims.a.membershipFees)
+                : 'None',
+            b:
+              sims.b.membershipFees > 0
+                ? wholeDollars(-sims.b.membershipFees)
+                : 'None',
+            winner: null,
+            total: false,
+          },
+        ]
+      : []),
+    ...(anyCredits
+      ? [
+          {
+            id: 'credits',
+            label: 'Credits you use',
+            a: creditText('a'),
+            b: creditText('b'),
+            winner: null,
+            total: false,
+          },
+        ]
+      : []),
+    {
+      id: 'net',
+      label: 'Net a year',
+      a: wholeDollars(sims.a.net),
+      b: wholeDollars(sims.b.net),
+      winner: winnerOf(sims.a.net, sims.b.net),
+      total: true,
+    },
+  ]
+  const yearNotes = (['a', 'b'] as const).flatMap((s) => {
+    const card = side[s]
+    const sim = sims[s]
+    const owner = `the ${possessive(name(card.id))}`
+    const holding = wallet?.cards.find((h) => h.id === card.id)
+    if (holding) {
+      const u = unsaidCreditsYear(c, card, holding, today, input.valuations)
+      if (u.yearly <= 0) return []
+      const one = u.names.length === 1
+      return [
+        `${capitalize(owner)} ${perksNoun(u, false, true)} you haven't marked as used (${creditsYearText(u)}) ${one ? "isn't" : "aren't"} counted.`,
+      ]
+    }
+    return sim.credits
+      .filter((k) => !k.held)
+      .map((k) => ifCreditsUsedText(k, sim.netIfCreditsUsed, 'nets', owner))
+  })
+  const simNotes = [
+    ...new Set(
+      [...sims.a.notes, ...sims.b.notes].filter(
+        (n) => !n.startsWith('Statement credits'),
+      ),
+    ),
+  ]
+  const programs = [
+    ...new Map(
+      [r.value.a, r.value.b]
+        .filter((v) => v.currency !== 'cash')
+        .map((v) => [v.currency, v]),
+    ).values(),
+  ]
+  const valueText =
+    programs.length === 0
+      ? 'Both earn cash back.'
+      : `Points count at ${listed(
+          programs.map(
+            (v) =>
+              `${num(v.centsPerUnit)}¢ for ${currencyName(c, v.currency)}${input.valuations[v.currency] === undefined ? '' : ' (your value)'}`,
+          ),
+        )}.`
+  const ownSetup = [a, b]
+    .filter((k) => held.has(k.id) && k.choices.length > 0)
+    .map((k) => `Your ${name(k.id)} runs with your picks.`)
+  const monthly = monthlyOf(c, input.lines)
+
+  const heldOne = [a, b].filter((k) => held.has(k.id))
+  const other =
+    heldOne.length === 1 ? [a, b].find((k) => !held.has(k.id)) : undefined
+  const add =
+    wallet && other ? additionTo(c, wallet, other, input.lines, today) : null
+  const besideWords =
+    wallet?.cards.length === 1
+      ? `your ${name(heldOne[0]?.id ?? '')}`
+      : `your ${plural(wallet?.cards.length ?? 0, 'card', 'cards')}`
+  const together =
+    add && other
+      ? {
+          title: COMPARE.together,
+          card: cardRow(other.id, held),
+          lines: [
+            ...additionText(add, besideWords, name(other.id)),
+            ...(add.membership === null
+              ? []
+              : [
+                  `Counted as if you had ${withArticle(membershipName(add.membership))}, which it needs.`,
+                ]),
+          ],
+        }
+      : null
+
+  const offerOf = (card: Card): CompareOffer => {
+    const o = card.welcome_offer
+    const live = o !== undefined && inEffect(o, today) ? o : null
+    const checked = shortDate(offerCheckedOn(card))
+    const fee = card.annual_fee
+    const first = card.first_year_fee
+    const e = wallet
+      ? offerEligibility(c, wallet, card.id, today, held.has(card.id))
+      : null
+    return {
+      card: cardRow(card.id, held),
+      terms: live
+        ? `${offerTerms(live, currencyName(c, card.currency))}${live.valid_to ? `, through ${shortDate(live.valid_to)}` : ''}.`
+        : `No public welcome offer on its issuer's page as of ${checked}.`,
+      asOf: live ? `Per the issuer's page as of ${checked}.` : null,
+      firstYear:
+        fee !== undefined && first !== undefined && first !== fee
+          ? `Annual fee ${first === 0 ? 'waived' : wholeDollars(first)} the first year, then ${wholeDollars(fee)}.`
+          : null,
+      again: live ? repeatRuleText(c, card) : null,
+      yours: live ? (e?.ineligible ?? e?.eligibilityNote ?? null) : null,
+      warn: live !== null && e?.ineligible != null,
+      ask: live ? askOf(e?.monthAsk ?? null) : null,
+    }
+  }
+
+  const fx = (k: Card) => {
+    const f = k.foreign_transaction_fee
+    return f === null ? 'Not on file' : f === 0 ? 'None' : pct(f)
+  }
+  const line = (
+    id: string,
+    label: string,
+    f: (k: Card) => string,
+  ): CompareLine => ({
+    id,
+    label,
+    a: f(a),
+    b: f(b),
+    winner: null,
+    total: false,
+  })
+  const small = [
+    line('fee', 'Annual fee', (k) => feeLabel(k.id, { membership: false })),
+    line('fx', 'Foreign transaction fee', fx),
+    line('network', 'Network', (k) => NETWORK_NAMES[k.network] ?? k.network),
+    line('earns', 'Earns', (k) => capitalize(earnUnit(c, k.currency))),
+    ...(a.requires_membership !== undefined ||
+    b.requires_membership !== undefined
+      ? [
+          line('needs', 'Membership needed', (k) =>
+            k.requires_membership === undefined
+              ? 'None'
+              : capitalize(membershipText(c, k.requires_membership)),
+          ),
+        ]
+      : []),
+    line('checked', 'Checked against the issuer', (k) =>
+      shortDate(k.last_verified),
+    ),
+  ]
+
+  const transfer = compareTransferText(c, r, { ...PLAIN, name }).trim()
+  return {
+    title: `${name(a.id)} vs ${name(b.id)}`,
+    a: cardRow(a.id, held),
+    b: cardRow(b.id, held),
+    swap: COMPARE.swap,
+    verdict: verdictText(r, name, yours),
+    transfer: transfer === '' ? null : transfer,
+    basis: [
+      spendingBasisText(true, monthly),
+      'Each card is used alone for everything, with its best bonus picks.',
+      ...ownSetup,
+      valueText,
+    ].join(' '),
+    earnsMore: COMPARE.earnsMore,
+    wins: {
+      title: COMPARE.wins,
+      rows: everyday,
+      more:
+        more.length === 0
+          ? null
+          : {
+              label: plural(more.length, 'more purchase', 'more purchases'),
+              rows: more,
+            },
+      notes: [
+        'What each purchase earns back, with each card set up at its best for it: the right bonus pick, any activation done, no cap used up yet.',
+        ...refused,
+        ...members,
+      ],
+    },
+    year: {
+      title: yours ? 'Your year' : 'A typical year',
+      rows: yearRows,
+      notes: [...yearNotes, ...simNotes],
+    },
+    together,
+    offers: {
+      title: COMPARE.offers,
+      cards: [offerOf(a), offerOf(b)],
+      mayDiffer: OFFERS_MAY_DIFFER,
+    },
+    small: { title: COMPARE.small, rows: small },
+    cardPage: ANSWER_LABELS.cardPage,
   }
 }
 
@@ -3037,6 +3555,7 @@ export type NextCard = {
   noMatch: { title: string; clear: string } | null
   best: { title: string; text: string }
   rules: { title: string; text: string }
+  compare: { title: string; text: string }
 }
 
 const OFFERS_SHOWN = 10
@@ -3198,6 +3717,7 @@ export function nextCard(request: {
     noMatch,
     best: { title: BEST_SETUPS, text: BEST_SETUPS_LEAD },
     rules: { title: BONUS_RULES_SHORT, text: BONUS_RULES_TITLE },
+    compare: { title: COMPARE.title, text: COMPARE.text },
   }
 }
 
@@ -5131,6 +5651,8 @@ const engine = {
   pastCards: call(pastCards),
   editPastCards: call(editPastCards),
   cardPage: call(cardPage),
+  comparePicker: call(comparePicker),
+  compareCards: call(compareCards),
   nextCard: call(nextCard),
   bestSetups: call(bestSetups),
   cardIndex: call(cardIndex),
