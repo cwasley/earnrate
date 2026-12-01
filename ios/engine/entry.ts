@@ -4061,7 +4061,7 @@ function storeNudges(): StoreNudges {
     explainer: {
       title: 'Store nudges',
       lead: "Walk into a store where your usual card isn't the best, and earnrate tells you which card to use.",
-      quiet: `It's quiet where your usual card is the best, says the same thing at a store only twice, and nudges at most ${String(NUDGES_A_DAY)} times a day.`,
+      quiet: `It speaks up only where another card earns at least ${String(NUDGE_GAIN)}% more than your usual one, says the same thing at a store only twice, and nudges at most ${String(NUDGES_A_DAY)} times a day.`,
       privacy: `When you've moved, Apple Maps finds the stores around you, at most every ${String(NUDGE_AUTO_EVERY / 60)} minutes. earnrate never gets your location.`,
       always:
         'iOS will ask to let earnrate use your location Always. Nudges need that, and notifications.',
@@ -4197,6 +4197,10 @@ function arrivalFor(
   return arrivalAt(c, wallet, everyday, merchant, resolved, today).arrival
 }
 
+// Percentage points a card must beat the everyday card by to be worth a
+// nudge (Collin's call): 4% against a 2% card nudges, 3% stays quiet.
+const NUDGE_GAIN = 2
+
 // The nudge for a place earnrate has resolved, and whether a saved card is
 // turned away there (a store that takes only some networks).
 function arrivalAt(
@@ -4244,7 +4248,7 @@ function arrivalAt(
   if (
     rec.bonus === null &&
     base !== undefined &&
-    top.effectiveReturnPct <= base.effectiveReturnPct + EPSILON
+    top.effectiveReturnPct < base.effectiveReturnPct + NUDGE_GAIN - EPSILON
   )
     return quiet
   const name = narrowName(c, pick.cardId)
@@ -4262,8 +4266,9 @@ function arrivalAt(
 }
 
 // What to say on arriving at a store, or null to stay quiet: a nudge only
-// when the saved cards' best there beats the wallet's everyday card, or
-// one of them can't be used there. No saved cards, no nudge.
+// when the saved cards' best there beats the wallet's everyday card by
+// NUDGE_GAIN points, or one of them can't be used there. No saved cards,
+// no nudge.
 export function arrival(request: {
   query: string
   kind?: string | null

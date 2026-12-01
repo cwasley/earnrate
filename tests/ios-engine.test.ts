@@ -1671,7 +1671,7 @@ describe('Card for here', () => {
 describe('store nudges', () => {
   const gold = () => walletWith(['amex-gold', 'citi-double-cash'])
 
-  test('a store where the best card beats the everyday card nudges', () => {
+  test('a store where a card beats the everyday card by 2 points nudges', () => {
     expect(arrival({ query: 'Whole Foods', wallet: gold(), today })).toEqual({
       title: 'Whole Foods Market',
       body: 'Use Amex Gold: 4% back, 4x at supermarkets.',
@@ -1681,8 +1681,8 @@ describe('store nudges', () => {
         query: 'Shell',
         wallet: walletWith(['amex-blue-cash-preferred', 'citi-double-cash']),
         today,
-      })?.body,
-    ).toBe('Use Blue Cash Preferred: 3% back at gas stations.')
+      }),
+    ).toBeNull()
     expect(
       arrival({
         query: "Rosa's Corner Market",
@@ -1894,7 +1894,6 @@ describe('automatic store nudges', () => {
   test('EV chargers stay out, like restaurants', () => {
     const t = targetsFor(['chase-sapphire-preferred', 'citi-double-cash'])
     expect(t.kinds).not.toContain('MKPOICategoryEVCharger')
-    expect(t.kinds).toContain('MKPOICategoryGasStation')
     expect(t.watching).not.toMatch(/EV/)
   })
 
@@ -1975,14 +1974,13 @@ describe('automatic store nudges', () => {
       ],
     })
     expect(rows.map((r) => [r.title, r.place, r.kind])).toEqual([
-      ['Shell', 5, null],
       ['Whole Foods Market', 0, null],
       ['Costco', 1, null],
       ['Whole Foods Market', 6, null],
       ["Rosa's Corner Market", 2, 'grocery.supermarket'],
       ['Zzyx Fresh Market', 8, 'grocery.supermarket'],
     ])
-    expect(rows[4]?.nudges).toEqual([
+    expect(rows[3]?.nudges).toEqual([
       {
         title: "Rosa's Corner Market",
         body: 'Use Amex Gold: 4% back, 4x at supermarkets.',
@@ -1992,7 +1990,7 @@ describe('automatic store nudges', () => {
         body: 'Use Amex Gold: 4% back, 4x at supermarkets.',
       },
     ])
-    expect(rows[2]?.nudges[0]?.body).toBe(
+    expect(rows[1]?.nudges[0]?.body).toBe(
       'Use Sapphire Preferred. Costco takes only Visa in-store.',
     )
   })
