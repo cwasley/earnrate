@@ -557,9 +557,9 @@
           nothing about you, your cards or your searches, and no cookies.
           Cloudflare handles your IP address to serve them, as for any download,
           and earnrate.dev keeps no log of them. Apart from Add to Apple Wallet
-          and Card for here (below), the app sends nothing else; store nudges
-          send nothing at all. Its links to earnrate.dev and issuers' pages open
-          in Safari.
+          and Card for here and store nudges' searches of Apple Maps (below),
+          the app sends nothing else. Its links to earnrate.dev and issuers'
+          pages open in Safari.
         </p>
         <p>
           With the app installed, earnrate.dev links to a store, a card, a sent
@@ -609,19 +609,30 @@
         </p>
         <p id="store-nudges">
           Store nudges are off until you turn them on in the app's settings.
-          Then you pick stores (from Card for here, or Add stores near me, which
-          searches Apple Maps the same way), and when you walk into one, the app
-          shows a notification saying which of your cards to use there, or
-          nothing when your everyday card is already the best. They need
-          location set to Always, which iOS asks for when you turn them on: your
-          iPhone watches the stores you picked (Core Location's monitoring,
-          which runs in iOS) and wakes the app when you arrive. The stores you
-          picked, where they are, when one last nudged you and what each nudge
-          says are kept only on the phone, in the app's own storage, readable
-          after the phone's first unlock so a nudge can come while it's locked.
-          Your location, the stores and your arrivals are never sent to earnrate
-          or anywhere else. Turning nudges off stops the watching; deleting the
-          app deletes the stores.
+          Then, when you walk into a store where your usual card isn't the best,
+          the app shows a notification saying which of your cards to use there.
+          They need location set to Always, which iOS asks for when you turn
+          them on. By default they're automatic: when your iPhone has moved a
+          good way (iOS's significant location changes, which can wake the app
+          in the background), at most every 15 minutes, the app sends your
+          location to Apple Maps to find the stores within about a kilometer of
+          you of the kinds where one of your cards earns more (supermarkets,
+          say), and Costco or another store that takes only some cards when one
+          of yours can't be used there. With "Only stores I pick", the app makes
+          no searches in the background: you pick stores yourself (from Card for
+          here, or Add stores near me, which searches Apple Maps the same way).
+          Either way, your iPhone watches the stores (Core Location's
+          monitoring, which runs in iOS) and wakes the app when you arrive. A
+          store stays quiet once the same nudge has shown there twice, until the
+          answer changes, and there are at most 3 nudges a day. The stores,
+          where they are, what each nudge says and the nudges you were shown are
+          kept only on the phone, in the app's own storage, readable after the
+          phone's first unlock so a nudge can come while it's locked. Your
+          location, the stores and your arrivals are never sent to earnrate;
+          your location goes only to Apple Maps, as above, and how Apple handles
+          those searches is up to Apple. Turning nudges off, or choosing "Only
+          stores I pick", stops the automatic searches; deleting the app deletes
+          the stores.
         </p>
       </section>
 
@@ -723,7 +734,11 @@
           app's Card for here, which sends your location to Apple Maps, never to
           earnrate, only when you tap it. Also November 30: the iPhone app's
           optional store nudges, which watch stores you pick on the phone with
-          Always location and send nothing anywhere.
+          Always location and send nothing anywhere. Also November 30: store
+          nudges' automatic mode, the default once they're on, which sends your
+          location to Apple Maps when you've moved, at most every 15 minutes, to
+          find the stores near you where another of your cards earns more; never
+          to earnrate.
         </p>
       </section>
 

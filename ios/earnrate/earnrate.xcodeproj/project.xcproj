@@ -58,7 +58,7 @@
         "INFOPLIST_KEY_CFBundleDisplayName": "earnrate",
         "INFOPLIST_KEY_ITSAppUsesNonExemptEncryption": "NO",
         "INFOPLIST_KEY_LSApplicationCategoryType": "public.app-category.finance",
-        "INFOPLIST_KEY_NSLocationAlwaysAndWhenInUseUsageDescription": "Only if you turn on store nudges: your iPhone watches the stores you picked, and earnrate says which card to use when you walk in. Your location stays on your phone.",
+        "INFOPLIST_KEY_NSLocationAlwaysAndWhenInUseUsageDescription": "Only if you turn on store nudges: when you've moved, Apple Maps finds the stores near you (at most every 15 minutes), and your iPhone tells you which card to use when you walk into one where your usual card isn't the best. earnrate never gets your location.",
         "INFOPLIST_KEY_NSLocationWhenInUseUsageDescription": "Only when you tap Card for here or Add stores near me, Apple Maps uses your location to find the stores near you. earnrate never gets it.",
         "INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]": "YES",
         "INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]": "YES",

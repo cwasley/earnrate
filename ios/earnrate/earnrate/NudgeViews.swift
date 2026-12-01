@@ -6,6 +6,8 @@ import UIKit
 struct NudgeExplainer: View {
     @Environment(\.dismiss) private var dismiss
     let text: NudgeText
+    // My wallet's offer turns automatic nudges on; elsewhere the last choice stays.
+    var mode: StoreNudges.Mode? = nil
     // After turning on: add the store the button was tapped on.
     let turnedOn: () -> Void
     @State private var asking = false
@@ -45,7 +47,7 @@ struct NudgeExplainer: View {
                 Button {
                     asking = true
                     Task {
-                        await StoreNudges.shared.turnOn()
+                        await StoreNudges.shared.turnOn(mode: mode)
                         turnedOn()
                         dismiss()
                     }
@@ -109,10 +111,15 @@ struct NudgeButton: View {
         if let text = model.home?.nudges {
             let nudges = StoreNudges.shared
             Group {
-                if let place = nudges.watched(query: query, kind: kind, near: spot) {
+                if let place = nudges.watched(query: query, kind: kind, near: spot), place.picked || !place.muted {
                     SwiftUI.Menu {
                         Button(text.stop, systemImage: "bell.slash", role: .destructive) {
-                            nudges.remove(place.id)
+                            // An automatic place would only be found again.
+                            if place.picked {
+                                nudges.remove(place.id)
+                            } else {
+                                nudges.setMuted(place.id, true)
+                            }
                         }
                     } label: {
                         Label(place.muted ? "\(text.watching) · \(text.muted)" : text.watching, systemImage: "bell.fill")
@@ -148,7 +155,8 @@ struct NudgeButton: View {
     }
 }
 
-// The setting: on or off, what's missing, the watched stores, and adding
+// The setting: on or off, automatic or only picked stores, what's missing,
+// what automatic nudges watch near you, the stores picked, and adding
 // stores near you.
 struct StoreNudgesSection: View {
     @Environment(AppModel.self) private var model
@@ -160,6 +168,7 @@ struct StoreNudgesSection: View {
 
     var body: some View {
         let nudges = StoreNudges.shared
+        let auto = nudges.mode == .auto
         Section {
             SwiftUI.Toggle(text.toggle, isOn: Binding(get: { nudges.on }, set: { on in
                 if on {
@@ -174,6 +183,15 @@ struct StoreNudgesSection: View {
                     .foregroundStyle(Color.inkSecondary)
             }
             if nudges.on {
+                Picker(text.modes.title, selection: Binding(get: { nudges.mode }, set: { nudges.setMode($0) })) {
+                    Text(text.modes.auto).tag(StoreNudges.Mode.auto)
+                    Text(text.modes.picked).tag(StoreNudges.Mode.picked)
+                }
+                if auto, let targets = nudges.targets {
+                    Text(targets.watching ?? text.nothing)
+                        .font(.subheadline)
+                        .foregroundStyle(Color.inkSecondary)
+                }
                 if nudges.access != .always {
                     Problem(text: nudges.access == .whileUsing ? text.denied.whileUsing : text.denied.location, button: text.denied.open) {
                         if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
@@ -184,38 +202,35 @@ struct StoreNudgesSection: View {
                         if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
                     }
                 }
-                if nudges.places.isEmpty {
+            }
+        } header: {
+            Text(text.title)
+        } footer: {
+            if !nudges.on { Text(text.footer) }
+        }
+        if nudges.on {
+            if auto, let targets = nudges.targets, !targets.empty {
+                Section(text.nearNow) {
+                    if nudges.nearby.isEmpty {
+                        Text(nudges.looked == nil ? text.notYet : text.near.empty.title)
+                            .font(.subheadline)
+                            .foregroundStyle(Color.inkSecondary)
+                    }
+                    ForEach(nudges.nearby) { place in
+                        PlaceRow(place: place, text: text, removable: false)
+                    }
+                }
+            }
+            Section {
+                if nudges.picked.isEmpty && !auto {
                     Text(text.none)
                         .font(.subheadline)
                         .foregroundStyle(Color.inkSecondary)
                 }
-                ForEach(nudges.places) { place in
-                    HStack {
-                        Text(place.name)
-                        Spacer()
-                        if place.muted {
-                            Label(text.muted, systemImage: "bell.slash")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(Color.inkSecondary)
-                        }
-                    }
-                    .accessibilityElement(children: .combine)
-                    .swipeActions {
-                        Button(text.remove, role: .destructive) { nudges.remove(place.id) }
-                            .tint(.red)
-                        if place.muted {
-                            Button(text.unmute) { nudges.setMuted(place.id, false) }
-                                .tint(Color.accentColor)
-                        }
-                    }
-                    .contextMenu {
-                        if place.muted {
-                            Button(text.unmute, systemImage: "bell") { nudges.setMuted(place.id, false) }
-                        }
-                        Button(text.remove, systemImage: "trash", role: .destructive) { nudges.remove(place.id) }
-                    }
+                ForEach(nudges.picked) { place in
+                    PlaceRow(place: place, text: text, removable: true)
                 }
-                if nudges.places.count >= text.max {
+                if nudges.picked.count >= text.max {
                     Text(text.full)
                         .font(.subheadline)
                         .foregroundStyle(Color.inkSecondary)
@@ -226,11 +241,56 @@ struct StoreNudgesSection: View {
                         Label(text.add, systemImage: "location.magnifyingglass")
                     }
                 }
+            } header: {
+                Text(text.picked)
+            } footer: {
+                Text(auto ? text.autoFooter : text.footer)
             }
-        } header: {
-            Text(text.title)
-        } footer: {
-            Text(text.footer)
+        }
+    }
+
+    // A watched place: a picked one can be removed; an automatic one is
+    // muted instead, since the next look would only find it again.
+    private struct PlaceRow: View {
+        let place: WatchedPlace
+        let text: NudgeText
+        let removable: Bool
+
+        var body: some View {
+            let nudges = StoreNudges.shared
+            HStack {
+                Text(place.name)
+                Spacer()
+                if place.muted {
+                    Label(text.muted, systemImage: "bell.slash")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Color.inkSecondary)
+                }
+            }
+            .accessibilityElement(children: .combine)
+            .swipeActions {
+                if removable {
+                    Button(text.remove, role: .destructive) { nudges.remove(place.id) }
+                        .tint(.red)
+                }
+                if place.muted {
+                    Button(text.unmute) { nudges.setMuted(place.id, false) }
+                        .tint(Color.accentColor)
+                } else if !removable {
+                    Button(text.mute) { nudges.setMuted(place.id, true) }
+                        .tint(.orange)
+                }
+            }
+            .contextMenu {
+                if place.muted {
+                    Button(text.unmute, systemImage: "bell") { nudges.setMuted(place.id, false) }
+                } else if !removable {
+                    Button(text.mute, systemImage: "bell.slash") { nudges.setMuted(place.id, true) }
+                }
+                if removable {
+                    Button(text.remove, systemImage: "trash", role: .destructive) { nudges.remove(place.id) }
+                }
+            }
         }
     }
 

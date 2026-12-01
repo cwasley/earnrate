@@ -1,4 +1,5 @@
 import AppIntents
+import CoreLocation
 import Foundation
 import Observation
 import WidgetKit
@@ -637,7 +638,7 @@ enum AppTab: Hashable {
 
     // Siri and Shortcuts can ask before the screens have loaded the engine,
     // or with no screen at all; they wait for the same one.
-    private func raw(_ name: String, _ fields: [String: Any], wallet withWallet: Bool, worker onWorker: Bool = false) async throws -> Data {
+    func raw(_ name: String, _ fields: [String: Any], wallet withWallet: Bool, worker onWorker: Bool = false) async throws -> Data {
         let main: Engine
         if case .ready(let ready) = phase {
             main = ready
@@ -822,10 +823,15 @@ enum AppTab: Hashable {
     }
 
     // What each watched store's arrival says this quarter and the next, kept
-    // with the places so an arrival needs neither the wallet nor the engine.
+    // with the places so an arrival needs neither the wallet nor the engine,
+    // and what automatic nudges look for, kept so a look near the phone
+    // needs no wallet either.
     private func workOutNudges() async {
         let nudges = StoreNudges.shared
         guard nudges.on else { return }
+        if let data = try? await raw("nudgeTargets", [:], wallet: true, worker: true), !Task.isCancelled {
+            nudges.useTargets(String(decoding: data, as: UTF8.self))
+        }
         let places: [[String: Any]] = nudges.places.map { ["id": $0.id, "query": $0.query, "kind": orNull($0.kind)] }
         guard let data = try? await raw("arrivals", ["places": places], wallet: true, worker: true),
               let found = try? JSONDecoder().decode(ArrivalPeriods.self, from: data),
@@ -833,9 +839,34 @@ enum AppTab: Hashable {
         else { return }
         nudges.useNudges(found.periods)
         #if DEBUG
-        if let name = UserDefaults.standard.string(forKey: "EarnrateNudgeNow") { await nudges.nudgeNow(name) }
+        await debugNudges(nudges)
         #endif
     }
+
+    #if DEBUG
+    @ObservationIgnored private var debugLooked = false
+    @ObservationIgnored private var debugNudged = false
+
+    // `-EarnrateNudgeRefresh 37.7749,-122.4194`: automatic nudges' look as
+    // if the phone had just moved there, once a launch, since the Simulator
+    // keeps no CLMonitor conditions to show them by. `-EarnrateNudgeNow
+    // Costco` then shows that place's arrival (StoreNudges.nudgeNow).
+    private func debugNudges(_ nudges: StoreNudges) async {
+        if !debugLooked, let at = UserDefaults.standard.string(forKey: "EarnrateNudgeRefresh") {
+            let parts = at.split(separator: ",").compactMap { Double($0.trimmingCharacters(in: .whitespaces)) }
+            if parts.count == 2 {
+                debugLooked = true
+                await nudges.look(near: CLLocation(latitude: parts[0], longitude: parts[1]), now: true)
+                return
+            }
+        }
+        if !debugNudged, let name = UserDefaults.standard.string(forKey: "EarnrateNudgeNow"),
+           nudges.places.contains(where: { $0.name == name }) {
+            debugNudged = true
+            await nudges.nudgeNow(name)
+        }
+    }
+    #endif
 
     private func writeWidgets() async {
         guard let data = try? await raw("widgets", [:], wallet: true, worker: true) else { return }

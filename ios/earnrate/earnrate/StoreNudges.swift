@@ -1,4 +1,5 @@
 import CoreLocation
+import MapKit
 import Observation
 import UIKit
 import UserNotifications
@@ -38,28 +39,74 @@ nonisolated struct WatchedPlace: Codable, Identifiable, Hashable {
     let latitude: Double
     let longitude: Double
     var muted: Bool
+    // Found by automatic nudges, not picked; replaced on the next look.
+    var auto: Bool? = nil
 
     var coordinate: CLLocationCoordinate2D {
         CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
     }
+
+    var location: CLLocation { CLLocation(latitude: latitude, longitude: longitude) }
+
+    var picked: Bool { auto != true }
 }
 
 // Everything store nudges keep, in one file on this phone: the watched
 // places, what each one's arrival says (worked out ahead by the engine,
 // since an arrival can come while the phone is locked and the wallet can't
-// be read), when each last nudged, and the notification's Mute here label.
+// be read), the engine's log of nudges shown, the notification's Mute here
+// label, and for automatic nudges what to look for and when it last looked.
+// Fields added after 1.2's first builds are optional, so their files still
+// read.
 nonisolated struct NudgeState: Codable {
     var places: [WatchedPlace] = []
     var periods: [ArrivalPeriod] = []
-    var nudged: [String: Date] = [:]
     var mute: String?
+    var log: String? // the engine's NudgeLog, as it wrote it
+    var targets: String? // the engine's NudgeTargets, as it wrote it
+    var looked: Date? // automatic nudges' last look near the phone
+    var autoNudges: [String: [Arrival?]]? // by place, one for each of the targets' periods
+    var mutedNearby: [WatchedPlace]? // automatic places muted, kept out of later looks
 }
 
-// Store nudges: off until the person turns them on. Then the phone watches
-// the stores they picked (CLMonitor, one circle each), and on arriving at
-// one shows the nudge the engine worked out for it, or nothing. Where the
-// stores are and when the phone is at one stay on this phone: nothing is
-// sent anywhere.
+// What the engine worked out for automatic nudges: the part Swift reads.
+nonisolated struct NudgeTargets: Decodable, Equatable {
+    struct Period: Decodable, Equatable {
+        let from: String
+        let until: String
+    }
+
+    let kinds: [String]
+    let search: String?
+    let watching: String?
+    let periods: [Period]
+
+    var empty: Bool { kinds.isEmpty && search == nil }
+
+    static func read(_ json: String?) -> NudgeTargets? {
+        json.flatMap { try? JSONDecoder().decode(NudgeTargets.self, from: Data($0.utf8)) }
+    }
+}
+
+nonisolated struct NudgeWatchRow: Decodable {
+    let place: Int
+    let title: String
+    let query: String
+    let kind: String?
+    let nudges: [Arrival?]
+}
+
+nonisolated struct NudgeWatchRows: Decodable {
+    let rows: [NudgeWatchRow]
+}
+
+// Store nudges: off until the person turns them on. Then, automatically,
+// the phone looks for the stores near it where the usual card isn't the
+// best each time it has moved (at most every 15 minutes, through Apple
+// Maps), and watches them and any the person picked (CLMonitor, one circle
+// each). On arriving at one it shows the nudge the engine worked out for
+// it, unless the engine's log says to stay quiet. Where the stores are and
+// when the phone is at one stay on this phone: nothing is sent to earnrate.
 @Observable final class StoreNudges {
     static let shared = StoreNudges()
 
@@ -70,15 +117,33 @@ nonisolated struct NudgeState: Codable {
         case denied
     }
 
+    enum Mode: String {
+        case auto
+        case picked
+    }
+
     private(set) var on: Bool
+    private(set) var mode: Mode
     private(set) var places: [WatchedPlace]
     private(set) var access: Access = .unasked
     private(set) var notificationsDenied = false
+    // What automatic nudges look for, once the engine has worked it out.
+    private(set) var targets: NudgeTargets?
+    private(set) var mutedNearby: [WatchedPlace]
+    private(set) var looked: Date?
+
+    var picked: [WatchedPlace] { places.filter(\.picked) }
+    var nearby: [WatchedPlace] { places.filter { !$0.picked } }
 
     @ObservationIgnored private var state: NudgeState
+    // False while the file exists but can't be read yet (before the phone's
+    // first unlock): nothing is saved over it until it's read.
+    @ObservationIgnored private var stateRead: Bool
     @ObservationIgnored private var session: CLServiceSession?
     @ObservationIgnored private var monitor: CLMonitor?
     @ObservationIgnored private var watching: Task<Void, Never>?
+    @ObservationIgnored private var moves: MoveWatcher?
+    @ObservationIgnored private var looking = false
     // A place added while the phone is at it starts as arrived, so adding
     // it doesn't nudge then and there.
     @ObservationIgnored private var assumed: [String: CLMonitor.Event.State] = [:]
@@ -86,29 +151,42 @@ nonisolated struct NudgeState: Codable {
     // A store's circle. Around 100 m is what region monitoring resolves
     // reliably; the store's own door is usually well inside it.
     static let radius: CLLocationDistance = 100
-    // At most one nudge a place every four hours, so a flicker at the door
-    // or a walk to the car and back doesn't nudge twice.
-    static let again: TimeInterval = 4 * 60 * 60
     // An arrival delivered this late (the phone was off, or locked before
     // its first unlock) is let go.
     static let late: TimeInterval = 30 * 60
     static let category = "storeNudge"
     nonisolated static let muteAction = "mute"
     private static let onKey = "storeNudgesOn"
+    private static let modeKey = "storeNudgesMode"
+    private static let offerKey = "storeNudgesOfferDismissed"
     private static let monitorName = "earnrateStores"
     // Two places this close with the same answer are the same place.
     static let samePlace: CLLocationDistance = 150
+    // Automatic nudges' defaults, until the engine's wording has loaded.
+    private static let lookRadius: CLLocationDistance = 1000
+    private static let lookEvery: TimeInterval = 15 * 60
+    private static let mutedKept = 50
+
+    private(set) var offerDismissed: Bool
 
     private init() {
-        state = Self.read() ?? NudgeState()
+        let read = Self.read()
+        state = read.state ?? NudgeState()
+        stateRead = read.state != nil || !read.exists
         places = state.places
+        targets = NudgeTargets.read(state.targets)
+        mutedNearby = state.mutedNearby ?? []
+        looked = state.looked
         on = UserDefaults.standard.bool(forKey: Self.onKey)
+        mode = Mode(rawValue: UserDefaults.standard.string(forKey: Self.modeKey) ?? "") ?? .auto
+        offerDismissed = UserDefaults.standard.bool(forKey: Self.offerKey)
         access = Self.access(CLLocationManager().authorizationStatus)
     }
 
     // At every launch, before anything else: the session that lets Always
-    // be used, and the monitor under the same name, so an arrival that
-    // launched the app in the background is received.
+    // be used, the monitor under the same name, so an arrival that launched
+    // the app in the background is received, and for automatic nudges the
+    // significant-change service, so a move that launched it is too.
     func launch() {
         registerCategory()
         if on { start() }
@@ -117,12 +195,18 @@ nonisolated struct NudgeState: Codable {
     // MARK: Turning on and off
 
     // The explainer's button: Always location, then notifications. Nudges
-    // are on either way; the setting says what's missing until it's given.
-    func turnOn() async {
+    // are on either way, automatic unless the person chose only their own
+    // stores; the setting says what's missing until it's given.
+    func turnOn(mode: Mode? = nil) async {
         access = await LocationAsk().always()
         notificationsDenied = !(await ReminderSchedule.allow())
+        if let mode {
+            self.mode = mode
+            UserDefaults.standard.set(mode.rawValue, forKey: Self.modeKey)
+        }
         on = true
         UserDefaults.standard.set(true, forKey: Self.onKey)
+        dismissOffer()
         start()
         AppModel.shared.updateNudges()
     }
@@ -130,55 +214,93 @@ nonisolated struct NudgeState: Codable {
     func turnOff() async {
         on = false
         UserDefaults.standard.set(false, forKey: Self.onKey)
+        stopMoves()
+        dropNearby()
         session?.invalidate()
         session = nil
         await sync()
+    }
+
+    func setMode(_ mode: Mode) {
+        guard mode != self.mode else { return }
+        self.mode = mode
+        UserDefaults.standard.set(mode.rawValue, forKey: Self.modeKey)
+        if mode == .auto {
+            state.looked = nil
+            looked = nil
+            save()
+            startMoves()
+        } else {
+            stopMoves()
+            dropNearby()
+            Task { await sync() }
+        }
+    }
+
+    // The card on My wallet that offers nudges, closed for good.
+    func dismissOffer() {
+        offerDismissed = true
+        UserDefaults.standard.set(true, forKey: Self.offerKey)
     }
 
     // Whether location or notifications were changed in the Settings app.
     func refreshAccess() async {
         access = Self.access(CLLocationManager().authorizationStatus)
         notificationsDenied = await ReminderSchedule.denied()
+        if on { startMoves() }
     }
 
     // MARK: The places
 
     func watched(query: String, kind: String?, near spot: Spot) -> WatchedPlace? {
         places.first { place in
-            place.query == query && place.kind == kind
-                && CLLocation(latitude: place.latitude, longitude: place.longitude).distance(from: spot.location) < Self.samePlace
+            place.query == query && place.kind == kind && place.location.distance(from: spot.location) < Self.samePlace
         }
     }
 
-    // False when as many places as the setting allows are watched already.
+    // A picked place comes before the automatic ones: when the phone's
+    // places are full, the farthest automatic place makes room. False when
+    // as many places as the setting allows are picked already.
     @discardableResult
     func add(_ spot: Spot, query: String, kind: String?, max: Int) -> Bool {
-        if watched(query: query, kind: kind, near: spot) != nil { return true }
-        guard places.count < max else { return false }
+        if let place = watched(query: query, kind: kind, near: spot) {
+            if place.picked { return true }
+            places.removeAll { $0.id == place.id }
+        }
+        guard picked.count < max else { return false }
         let place = WatchedPlace(
             id: UUID().uuidString, name: spot.name, query: query, kind: kind,
             latitude: spot.latitude, longitude: spot.longitude, muted: false
         )
         if spot.meters <= Self.radius { assumed[place.id] = .satisfied }
-        places.append(place)
+        places = picked + [place] + nearby
+        while places.count > max, let last = places.last, !last.picked {
+            places.removeLast()
+        }
         changed()
         return true
     }
 
     func remove(_ id: String) {
         places.removeAll { $0.id == id }
-        state.nudged[id] = nil
         changed()
     }
 
+    // An automatic place muted stays muted on later looks.
     func setMuted(_ id: String, _ muted: Bool) {
-        guard let i = places.firstIndex(where: { $0.id == id }) else { return }
-        places[i].muted = muted
+        if let i = places.firstIndex(where: { $0.id == id }) {
+            places[i].muted = muted
+            if muted, !places[i].picked {
+                mutedNearby = Array(([places[i]] + mutedNearby.filter { $0.id != id }).prefix(Self.mutedKept))
+            }
+        }
+        if !muted { mutedNearby.removeAll { $0.id == id } }
         changed()
     }
 
     private func changed() {
         state.places = places
+        state.mutedNearby = mutedNearby
         save()
         Task { await sync() }
         AppModel.shared.updateNudges()
@@ -190,12 +312,165 @@ nonisolated struct NudgeState: Codable {
         save()
     }
 
+    // What automatic nudges look for, from the engine (AppModel). When it
+    // changes (a card added, a new quarter), the next move looks again
+    // without waiting.
+    func useTargets(_ json: String) {
+        let next = NudgeTargets.read(json)
+        state.targets = json
+        if next?.kinds != targets?.kinds || next?.search != targets?.search {
+            state.looked = nil
+            looked = nil
+        }
+        targets = next
+        if next?.empty ?? true { dropNearby() }
+        save()
+    }
+
     // The notification's action, in the engine's words.
     func useText(_ text: NudgeText) {
         guard state.mute != text.mute else { return }
         state.mute = text.mute
         save()
         registerCategory()
+    }
+
+    private func dropNearby() {
+        guard !nearby.isEmpty || state.autoNudges != nil else { return }
+        places = picked
+        state.places = places
+        state.autoNudges = nil
+        save()
+        Task { await sync() }
+    }
+
+    // MARK: Looking near the phone (automatic)
+
+    private var lookingAllowed: Bool { on && mode == .auto && access == .always }
+
+    private func startMoves() {
+        guard lookingAllowed, CLLocationManager.significantLocationChangeMonitoringAvailable() else {
+            stopMoves()
+            return
+        }
+        if moves == nil {
+            moves = MoveWatcher { [weak self] location in
+                Task { await self?.moved(to: location) }
+            }
+        }
+        moves?.start()
+    }
+
+    private func stopMoves() {
+        moves?.stop()
+        moves = nil
+    }
+
+    // A significant change: the phone has moved several hundred meters or
+    // more. At most one look every 15 minutes.
+    private func moved(to location: CLLocation) async {
+        #if DEBUG
+        print("store nudges: moved to \(location.coordinate.latitude),\(location.coordinate.longitude) ±\(Int(location.horizontalAccuracy)) m")
+        #endif
+        await look(near: location)
+    }
+
+    // The stores near the phone to watch: one Apple Maps search for the
+    // kinds of place the wallet needs, and one by name for a store that
+    // turns a saved card away, if any; then the engine picks the nearest
+    // that would nudge, and as many as fit beside the picked stores replace
+    // the last look's.
+    func look(near location: CLLocation, now: Bool = false) async {
+        guard lookingAllowed || now, on, mode == .auto, stateRead, !looking,
+              let targets, !targets.empty, let json = state.targets
+        else { return }
+        let text = AppModel.shared.home?.nudges
+        let every = text.map { TimeInterval($0.auto.every) } ?? Self.lookEvery
+        if !now, let last = state.looked, Date.now.timeIntervalSince(last) < every { return }
+        looking = true
+        defer { looking = false }
+        let task = UIApplication.shared.beginBackgroundTask(withName: "store nudges look")
+        defer { UIApplication.shared.endBackgroundTask(task) }
+        state.looked = .now
+        looked = .now
+        save()
+        let radius = text.map { CLLocationDistance($0.auto.radius) } ?? Self.lookRadius
+        // Offline, the last look's places stay.
+        guard let found = await Self.find(near: location, radius: radius, kinds: targets.kinds, search: targets.search),
+              let parsed = try? JSONSerialization.jsonObject(with: Data(json.utf8)),
+              let data = try? await AppModel.shared.raw("nudgeWatch", ["places": found.map(\.engine), "targets": parsed], wallet: false),
+              let rows = try? JSONDecoder().decode(NudgeWatchRows.self, from: data).rows
+        else { return }
+        replaceNearby(rows, found: found, max: text?.max ?? 19)
+    }
+
+    // Nil when every search failed (offline); none found is an empty list.
+    private static func find(near location: CLLocation, radius: CLLocationDistance, kinds: [String], search: String?) async -> [FoundPlace]? {
+        var requests: [MKLocalSearch] = []
+        if !kinds.isEmpty {
+            let request = MKLocalPointsOfInterestRequest(center: location.coordinate, radius: radius)
+            request.pointOfInterestFilter = MKPointOfInterestFilter(including: kinds.map { MKPointOfInterestCategory(rawValue: $0) })
+            requests.append(MKLocalSearch(request: request))
+        }
+        if let search {
+            let request = MKLocalSearch.Request()
+            request.naturalLanguageQuery = search
+            request.resultTypes = .pointOfInterest
+            request.region = MKCoordinateRegion(center: location.coordinate, latitudinalMeters: radius * 2, longitudinalMeters: radius * 2)
+            requests.append(MKLocalSearch(request: request))
+        }
+        var found: [FoundPlace] = []
+        var failures = 0
+        for search in requests {
+            do {
+                found += places(try await search.start(), from: location, within: radius)
+            } catch let error as MKError where error.code == .placemarkNotFound {
+                continue
+            } catch {
+                failures += 1
+            }
+        }
+        return failures == requests.count && !requests.isEmpty ? nil : found
+    }
+
+    private static func places(_ response: MKLocalSearch.Response, from location: CLLocation, within radius: CLLocationDistance) -> [FoundPlace] {
+        response.mapItems.compactMap { item in
+            guard let name = item.name else { return nil }
+            let meters = item.location.distance(from: location)
+            guard meters <= radius else { return nil }
+            return FoundPlace(name: name, category: item.pointOfInterestCategory?.rawValue, meters: meters, coordinate: item.location.coordinate)
+        }
+    }
+
+    // Keeps a place's id (and so its circle and what the log remembers of
+    // it) when the same store turns up again.
+    private func replaceNearby(_ rows: [NudgeWatchRow], found: [FoundPlace], max: Int) {
+        let before = nearby
+        var kept: [WatchedPlace] = []
+        var nudges: [String: [Arrival?]] = [:]
+        let room = Swift.max(0, max - picked.count)
+        for row in rows where kept.count < room {
+            guard let spot = Spot(row.title, place: row.place, in: found) else { continue }
+            let same = { (p: WatchedPlace) in
+                p.query == row.query && p.kind == row.kind && p.location.distance(from: spot.location) < Self.samePlace
+            }
+            if picked.contains(where: same) || kept.contains(where: same) || mutedNearby.contains(where: same) { continue }
+            let id = before.first(where: same)?.id ?? UUID().uuidString
+            kept.append(WatchedPlace(
+                id: id, name: spot.name, query: row.query, kind: row.kind,
+                latitude: spot.latitude, longitude: spot.longitude, muted: false, auto: true
+            ))
+            nudges[id] = row.nudges
+        }
+        #if DEBUG
+        print("store nudges: watching nearby \(kept.map(\.name))")
+        #endif
+        places = picked + kept
+        state.places = places
+        state.autoNudges = nudges
+        save()
+        Task { await sync() }
+        AppModel.shared.updateNudges()
     }
 
     // MARK: Watching
@@ -207,6 +482,7 @@ nonisolated struct NudgeState: Codable {
         } else {
             Task { await sync() }
         }
+        startMoves()
     }
 
     // One monitor for the process's life: only one of a name can be open,
@@ -219,6 +495,7 @@ nonisolated struct NudgeState: Codable {
                 break
             }
         }
+        reread()
         let monitor = await CLMonitor(Self.monitorName)
         self.monitor = monitor
         await sync()
@@ -231,6 +508,19 @@ nonisolated struct NudgeState: Codable {
             print("store nudges: \(error.localizedDescription)")
             #endif
         }
+    }
+
+    // The file, if it couldn't be read at launch.
+    private func reread() {
+        guard !stateRead else { return }
+        let read = Self.read()
+        guard read.state != nil || !read.exists else { return }
+        state = read.state ?? NudgeState()
+        stateRead = true
+        places = state.places
+        targets = NudgeTargets.read(state.targets)
+        mutedNearby = state.mutedNearby ?? []
+        looked = state.looked
     }
 
     // The monitor's circles: one for each place that isn't muted, while on.
@@ -262,24 +552,54 @@ nonisolated struct NudgeState: Codable {
         await arrived(at: place)
     }
 
-    // Quiet unless nudges are on, the place isn't muted, it hasn't nudged in
-    // the last four hours, and its nudge for today says something.
-    private func arrived(at place: WatchedPlace, after delay: TimeInterval? = nil) async {
-        guard on, !place.muted else { return }
-        if let last = state.nudged[place.id], Date.now.timeIntervalSince(last) < Self.again { return }
-        guard let nudge = nudge(for: place.id, on: Day.text(.now)) else { return }
+    // Quiet unless nudges are on and the engine's log says to show it: the
+    // place isn't muted, it hasn't nudged in four hours, there haven't been
+    // three today, the same nudge hasn't shown there twice already, and its
+    // nudge for today says something.
+    private func arrived(at place: WatchedPlace, after delay: TimeInterval? = nil, again: Bool = false) async {
+        guard on, stateRead else { return }
         let task = UIApplication.shared.beginBackgroundTask(withName: "store nudge")
         defer { UIApplication.shared.endBackgroundTask(task) }
-        state.nudged[place.id] = .now
-        save()
+        let nudge = nudge(for: place.id, on: Day.text(.now))
+        var fields: [String: Any] = [
+            "id": place.id,
+            "nudge": nudge.map { ["title": $0.title, "body": $0.body] as [String: Any] } ?? NSNull(),
+            "muted": place.muted,
+            "now": Date.now.timeIntervalSince1970 * 1000,
+            "day": Day.text(.now),
+            "again": again,
+        ]
+        if let log = state.log, let parsed = try? JSONSerialization.jsonObject(with: Data(log.utf8)) {
+            fields["log"] = parsed
+        }
+        guard let data = try? await AppModel.shared.raw("nudgeGate", fields, wallet: false),
+              let gate = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let show = gate["show"] as? Bool
+        else { return }
+        #if DEBUG
+        print("store nudges: \(place.name) \(show ? "shown" : "quiet: \(gate["quiet"] ?? "")")")
+        #endif
+        if let log = gate["log"], let logData = try? JSONSerialization.data(withJSONObject: log) {
+            state.log = String(decoding: logData, as: UTF8.self)
+            save()
+        }
+        guard show, let nudge else { return }
         await post(nudge, for: place, after: delay)
     }
 
     // The nudge worked out for this place for the period today is in, if
-    // it says anything.
+    // it says anything: from the wallet's own answers when those have been
+    // worked out since the place was found, else from automatic nudges' look.
     private func nudge(for id: String, on day: String) -> Arrival? {
-        guard let period = state.periods.first(where: { $0.from <= day && day <= $0.until }) else { return nil }
-        return period.nudges[id] ?? nil
+        if let period = state.periods.first(where: { $0.from <= day && day <= $0.until }),
+           let found = period.nudges[id] {
+            return found
+        }
+        guard let periods = targets?.periods, let nudges = state.autoNudges?[id],
+              let i = periods.firstIndex(where: { $0.from <= day && day <= $0.until }),
+              nudges.indices.contains(i)
+        else { return nil }
+        return nudges[i]
     }
 
     // A plain banner: no sound, not Time Sensitive.
@@ -311,8 +631,7 @@ nonisolated struct NudgeState: Codable {
     // nudge (or the quiet) without walking in.
     func nudgeNow(_ name: String) async {
         guard let place = places.first(where: { $0.name == name }) else { return }
-        state.nudged[place.id] = nil
-        await arrived(at: place, after: 10)
+        await arrived(at: place, after: 10, again: true)
     }
     #endif
 
@@ -322,15 +641,18 @@ nonisolated struct NudgeState: Codable {
         URL.applicationSupportDirectory.appending(path: "store-nudges.json")
     }
 
-    private static func read() -> NudgeState? {
-        guard let data = try? Data(contentsOf: url) else { return nil }
-        return try? JSONDecoder().decode(NudgeState.self, from: data)
+    private static func read() -> (state: NudgeState?, exists: Bool) {
+        guard let data = try? Data(contentsOf: url) else {
+            return (nil, FileManager.default.fileExists(atPath: url.path(percentEncoded: false)))
+        }
+        return (try? JSONDecoder().decode(NudgeState.self, from: data), true)
     }
 
     // Readable after the phone's first unlock, as the widgets' cheat sheet
-    // is, since an arrival can come while it's locked.
+    // is, since an arrival or a move can come while it's locked.
     private func save() {
-        guard let data = try? JSONEncoder().encode(state) else { return }
+        reread()
+        guard stateRead, let data = try? JSONEncoder().encode(state) else { return }
         try? FileManager.default.createDirectory(at: URL.applicationSupportDirectory, withIntermediateDirectories: true)
         try? data.write(to: Self.url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }
@@ -342,6 +664,40 @@ nonisolated struct NudgeState: Codable {
         case .denied, .restricted: .denied
         default: .unasked
         }
+    }
+}
+
+// The significant-change service: the phone tells the app each time it has
+// moved a good way (several hundred meters, from cell towers and Wi-Fi), and
+// launches the app in the background for it when it isn't running. Started
+// again at every launch, which is how a relaunch receives its move.
+private final class MoveWatcher: NSObject, CLLocationManagerDelegate {
+    private let manager = CLLocationManager()
+    private let moved: (CLLocation) -> Void
+
+    init(moved: @escaping (CLLocation) -> Void) {
+        self.moved = moved
+        super.init()
+        manager.delegate = self
+    }
+
+    func start() {
+        manager.startMonitoringSignificantLocationChanges()
+    }
+
+    func stop() {
+        manager.stopMonitoringSignificantLocationChanges()
+    }
+
+    nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        guard let last = locations.last else { return }
+        Task { @MainActor in self.moved(last) }
+    }
+
+    nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: any Error) {
+        #if DEBUG
+        print("store nudges: moves \(error.localizedDescription)")
+        #endif
     }
 }
 

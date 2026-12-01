@@ -120,9 +120,35 @@ struct NudgeText: Decodable {
         let added: String
     }
 
+    struct Modes: Decodable {
+        let title: String
+        let auto: String
+        let picked: String
+    }
+
+    struct Auto: Decodable {
+        let radius: Double
+        let every: Double
+    }
+
+    struct Offer: Decodable {
+        let title: String
+        let text: String
+        let button: String
+        let close: String
+    }
+
     let title: String
     let toggle: String
     let footer: String
+    let autoFooter: String
+    let modes: Modes
+    let picked: String
+    let nearNow: String
+    let notYet: String
+    let nothing: String
+    let auto: Auto
+    let offer: Offer
     let needsCards: String
     let none: String
     let add: String

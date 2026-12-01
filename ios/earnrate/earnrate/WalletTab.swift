@@ -88,6 +88,7 @@ private struct WalletList: View {
     @State private var removed = 0
     @State private var allTodo = false
     @State private var front: String?
+    @State private var explainingNudges = false
 
     private var frontCard: WalletHome.Held? {
         home.cards.first { $0.id == front } ?? home.cards.first
@@ -134,6 +135,11 @@ private struct WalletList: View {
         }
         .refusalAlert($refusal)
         .sensoryFeedback(.success, trigger: removed)
+        .sheet(isPresented: $explainingNudges) {
+            if let text = model.home?.nudges {
+                NudgeExplainer(text: text, mode: .auto) {}
+            }
+        }
     }
 
     private var list: some View {
@@ -168,6 +174,13 @@ private struct WalletList: View {
                     .padding(.bottom, 6)
                     .textCase(nil)
                 }
+            }
+
+            if let text = model.home?.nudges, !home.cards.isEmpty, !StoreNudges.shared.on, !StoreNudges.shared.offerDismissed {
+                Section {
+                    NudgeOffer(text: text) { explainingNudges = true }
+                }
+                .surfaceRows()
             }
 
             if let sheet = home.sheet {
@@ -360,6 +373,49 @@ private struct TodoRow: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
+    }
+}
+
+// Store nudges, offered once near the top of My wallet while they're off:
+// the button explains them first (and turns on automatic nudges), the X
+// puts the card away for good. The setting stays in Settings.
+private struct NudgeOffer: View {
+    let text: NudgeText
+    let open: () -> Void
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: "bell.badge.fill")
+                .font(.title3)
+                .foregroundStyle(Color.onAccent)
+                .frame(width: 40, height: 40)
+                .background(Color("AccentColor"), in: RoundedRectangle(cornerRadius: 10))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(text.offer.title)
+                    .font(.subheadline.weight(.semibold))
+                Text(text.offer.text)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button(text.offer.button, action: open)
+                    .buttonStyle(AccentButtonStyle())
+                    .padding(.top, 6)
+            }
+            Spacer(minLength: 0)
+            Button {
+                withAnimation { StoreNudges.shared.dismissOffer() }
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 28, height: 28)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(text.offer.close)
+        }
+        .padding(.vertical, 4)
     }
 }
 
