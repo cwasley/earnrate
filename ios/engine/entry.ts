@@ -4017,8 +4017,10 @@ export type StoreNudges = {
   notYet: string // automatic, before its first look
   nothing: string // automatic, with nothing to watch for these cards
   // How automatic mode looks: within this many meters, at most once in
-  // this many seconds, and only after the phone has moved.
-  auto: { radius: number; every: number }
+  // this many seconds, and again only once the phone is this far from the
+  // last look. A stop (iOS's visits) looks at once, and nudges for a store
+  // within `visit` meters of it.
+  auto: { radius: number; every: number; moved: number; visit: number }
   // The card on My wallet that offers nudges once.
   offer: { title: string; text: string; button: string; close: string }
   needsCards: string
@@ -4069,7 +4071,11 @@ export type StoreNudges = {
 const NUDGE_MAX = 19
 const NUDGE_SEARCH_RADIUS = 1600
 const NUDGE_AUTO_RADIUS = 1000
-const NUDGE_AUTO_EVERY = 15 * 60
+const NUDGE_AUTO_EVERY = 2 * 60
+const NUDGE_AUTO_MOVED = 500
+// A visit's spot is rough; farther than this, a neighbor's store could be
+// taken for the one you're in.
+const NUDGE_VISIT_NEAR = 150
 // At most one nudge a place every four hours, so a flicker at the door or
 // a walk to the car and back doesn't nudge twice.
 const NUDGE_AGAIN_MS = 4 * 60 * 60 * 1000
@@ -4092,7 +4098,8 @@ function storeNudges(): StoreNudges {
     toggle: "Nudge me when my usual card isn't the best",
     footer:
       'Your iPhone watches these stores. Your location stays on your phone.',
-    autoFooter: `When you've moved, Apple Maps finds the stores within about a kilometer, at most every ${String(NUDGE_AUTO_EVERY / 60)} minutes. earnrate never gets your location.`,
+    autoFooter:
+      "When you've moved or stopped somewhere, Apple Maps finds the stores within about a kilometer. earnrate never gets your location.",
     modes: {
       title: 'Stores',
       auto: 'Automatic',
@@ -4103,7 +4110,12 @@ function storeNudges(): StoreNudges {
     notYet: 'Stores near you show here once you’ve moved.',
     nothing:
       'Nothing to watch for these cards: your usual card is already the best at the stores earnrate watches.',
-    auto: { radius: NUDGE_AUTO_RADIUS, every: NUDGE_AUTO_EVERY },
+    auto: {
+      radius: NUDGE_AUTO_RADIUS,
+      every: NUDGE_AUTO_EVERY,
+      moved: NUDGE_AUTO_MOVED,
+      visit: NUDGE_VISIT_NEAR,
+    },
     offer: {
       title: 'Get a nudge at the register',
       text: 'A heads-up as you walk into a store where another card earns more.',
@@ -4134,7 +4146,8 @@ function storeNudges(): StoreNudges {
       title: 'Store nudges',
       lead: "Walk into a store where your usual card isn't the best, and earnrate tells you which card to use.",
       quiet: `It speaks up only where another card earns at least ${String(NUDGE_GAIN)}% more than your usual one, says the same thing at a store only twice, and nudges at most ${String(NUDGES_A_DAY)} times a day.`,
-      privacy: `When you've moved, Apple Maps finds the stores around you, at most every ${String(NUDGE_AUTO_EVERY / 60)} minutes. earnrate never gets your location.`,
+      privacy:
+        "When you've moved or stopped somewhere, Apple Maps finds the stores around you. earnrate never gets your location.",
       always:
         'iOS will ask to let earnrate use your location Always. Nudges need that, and notifications.',
       on: 'Turn on nudges',

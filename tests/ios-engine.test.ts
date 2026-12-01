@@ -1868,8 +1868,13 @@ describe('store nudges', () => {
     )
     expect(nudges.searches[0]).not.toContain('MKPOICategoryRestaurant')
     expect(nudges.toggle).toBe("Nudge me when my usual card isn't the best")
-    expect(nudges.auto).toEqual({ radius: 1000, every: 900 })
-    expect(nudges.autoFooter).toContain('15 minutes')
+    expect(nudges.auto).toEqual({
+      radius: 1000,
+      every: 120,
+      moved: 500,
+      visit: 150,
+    })
+    expect(nudges.autoFooter).toContain('stopped somewhere')
     expect(nudges.explainer.quiet).toContain('3 times a day')
   })
 })
@@ -2039,6 +2044,10 @@ describe('automatic store nudges', () => {
     expect(page).toContain(
       `at most every ${String(nudges.auto.every / 60)} minutes`,
     )
+    expect(page).toContain(
+      `about ${String(nudges.auto.moved)} meters from where it last looked`,
+    )
+    expect(page).toContain(`within ${String(nudges.auto.visit)} meters`)
     expect(nudges.auto.radius).toBe(1000)
     expect(page).toContain('within about a kilometer')
     expect(page).toContain('at most 3 nudges a day')

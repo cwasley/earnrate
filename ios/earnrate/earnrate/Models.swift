@@ -129,6 +129,8 @@ struct NudgeText: Decodable {
     struct Auto: Decodable {
         let radius: Double
         let every: Double
+        let moved: Double
+        let visit: Double
     }
 
     struct Offer: Decodable {

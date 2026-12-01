@@ -887,12 +887,22 @@ enum AppTab: Hashable {
     // if the phone had just moved there, once a launch, since the Simulator
     // keeps no CLMonitor conditions to show them by. `-EarnrateNudgeNow
     // Costco` then shows that place's arrival (StoreNudges.nudgeNow).
+    // `-EarnrateNudgeVisit 37.7749,-122.4194`: a stop there, as iOS's
+    // visits report one: a look, then the nearest store's arrival.
     private func debugNudges(_ nudges: StoreNudges) async {
         if !debugLooked, let at = UserDefaults.standard.string(forKey: "EarnrateNudgeRefresh") {
             let parts = at.split(separator: ",").compactMap { Double($0.trimmingCharacters(in: .whitespaces)) }
             if parts.count == 2 {
                 debugLooked = true
                 await nudges.look(near: CLLocation(latitude: parts[0], longitude: parts[1]), now: true)
+                return
+            }
+        }
+        if !debugLooked, let at = UserDefaults.standard.string(forKey: "EarnrateNudgeVisit") {
+            let parts = at.split(separator: ",").compactMap { Double($0.trimmingCharacters(in: .whitespaces)) }
+            if parts.count == 2 {
+                debugLooked = true
+                await nudges.stopped(at: CLLocation(latitude: parts[0], longitude: parts[1]), arrived: .now)
                 return
             }
         }

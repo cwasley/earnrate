@@ -65,6 +65,7 @@ nonisolated struct NudgeState: Codable {
     var log: String? // the engine's NudgeLog, as it wrote it
     var targets: String? // the engine's NudgeTargets, as it wrote it
     var looked: Date? // automatic nudges' last look near the phone
+    var lookedAt: [Double]? // …and where, as latitude and longitude
     var autoNudges: [String: [Arrival?]]? // by place, one for each of the targets' periods
     var mutedNearby: [WatchedPlace]? // automatic places muted, kept out of later looks
 }
@@ -102,10 +103,10 @@ nonisolated struct NudgeWatchRows: Decodable {
 
 // Store nudges: off until the person turns them on. Then, automatically,
 // the phone looks for the stores near it where the usual card isn't the
-// best each time it has moved (at most every 15 minutes, through Apple
-// Maps), and watches them and any the person picked (CLMonitor, one circle
-// each). On arriving at one it shows the nudge the engine worked out for
-// it, unless the engine's log says to stay quiet. Where the stores are and
+// best each time it has moved a good way or stopped somewhere (through
+// Apple Maps), and watches them and any the person picked (CLMonitor, one
+// circle each). On arriving at one, or stopping at one, it shows the nudge
+// the engine worked out for it, unless the engine's log says to stay quiet. Where the stores are and
 // when the phone is at one stay on this phone: nothing is sent to earnrate.
 @Observable final class StoreNudges {
     static let shared = StoreNudges()
@@ -144,6 +145,9 @@ nonisolated struct NudgeWatchRows: Decodable {
     @ObservationIgnored private var watching: Task<Void, Never>?
     @ObservationIgnored private var moves: MoveWatcher?
     @ObservationIgnored private var looking = false
+    // Arrivals being decided: a circle and a stop at the same store can
+    // come together, and the log only knows of the first once it's done.
+    @ObservationIgnored private var gating: Set<String> = []
     // A place added while the phone is at it starts as arrived, so adding
     // it doesn't nudge then and there.
     @ObservationIgnored private var assumed: [String: CLMonitor.Event.State] = [:]
@@ -164,7 +168,9 @@ nonisolated struct NudgeWatchRows: Decodable {
     static let samePlace: CLLocationDistance = 150
     // Automatic nudges' defaults, until the engine's wording has loaded.
     private static let lookRadius: CLLocationDistance = 1000
-    private static let lookEvery: TimeInterval = 15 * 60
+    private static let lookEvery: TimeInterval = 2 * 60
+    private static let lookMoved: CLLocationDistance = 500
+    private static let visitNear: CLLocationDistance = 150
     private static let mutedKept = 50
 
     private(set) var offerDismissed: Bool
@@ -227,6 +233,7 @@ nonisolated struct NudgeWatchRows: Decodable {
         UserDefaults.standard.set(mode.rawValue, forKey: Self.modeKey)
         if mode == .auto {
             state.looked = nil
+            state.lookedAt = nil
             looked = nil
             save()
             startMoves()
@@ -320,6 +327,7 @@ nonisolated struct NudgeWatchRows: Decodable {
         state.targets = json
         if next?.kinds != targets?.kinds || next?.search != targets?.search {
             state.looked = nil
+            state.lookedAt = nil
             looked = nil
         }
         targets = next
@@ -356,6 +364,8 @@ nonisolated struct NudgeWatchRows: Decodable {
         if moves == nil {
             moves = MoveWatcher { [weak self] location in
                 Task { await self?.moved(to: location) }
+            } stopped: { [weak self] visit in
+                Task { await self?.stopped(at: visit.location, arrived: visit.arrivalDate) }
             }
         }
         moves?.start()
@@ -367,12 +377,35 @@ nonisolated struct NudgeWatchRows: Decodable {
     }
 
     // A significant change: the phone has moved several hundred meters or
-    // more. At most one look every 15 minutes.
+    // more. A look, if it's far enough from the last one.
     private func moved(to location: CLLocation) async {
         #if DEBUG
         print("store nudges: moved to \(location.coordinate.latitude),\(location.coordinate.longitude) ±\(Int(location.horizontalAccuracy)) m")
         #endif
         await look(near: location)
+    }
+
+    // A stop (iOS's visits): the phone has stayed somewhere a few minutes.
+    // Moves come on the way, so the last look may not have reached this
+    // store: a look here now, then the arrival at the nearest watched store
+    // within reach of the stop, through the same quiet rules as a circle's.
+    func stopped(at location: CLLocation, arrived: Date) async {
+        #if DEBUG
+        print("store nudges: stopped at \(location.coordinate.latitude),\(location.coordinate.longitude) ±\(Int(location.horizontalAccuracy)) m since \(arrived)")
+        #endif
+        guard on, mode == .auto, Date.now.timeIntervalSince(arrived) < Self.late else { return }
+        for _ in 0..<50 where looking {
+            try? await Task.sleep(for: .milliseconds(200))
+        }
+        await look(near: location, now: true)
+        let reach = (AppModel.shared.home?.nudges.auto.visit).map { CLLocationDistance($0) } ?? Self.visitNear
+        let near = places
+            .filter { !$0.muted }
+            .map { (place: $0, meters: $0.location.distance(from: location)) }
+            .filter { $0.meters <= reach }
+            .min { $0.meters < $1.meters }
+        guard let near else { return }
+        await self.arrived(at: near.place)
     }
 
     // The stores near the phone to watch: one Apple Maps search for the
@@ -385,13 +418,19 @@ nonisolated struct NudgeWatchRows: Decodable {
               let targets, !targets.empty, let json = state.targets
         else { return }
         let text = AppModel.shared.home?.nudges
-        let every = text.map { TimeInterval($0.auto.every) } ?? Self.lookEvery
-        if !now, let last = state.looked, Date.now.timeIntervalSince(last) < every { return }
+        if !now, let last = state.looked {
+            let every = text.map { TimeInterval($0.auto.every) } ?? Self.lookEvery
+            let moved = text.map { CLLocationDistance($0.auto.moved) } ?? Self.lookMoved
+            if Date.now.timeIntervalSince(last) < every { return }
+            if let at = state.lookedAt, at.count == 2,
+               CLLocation(latitude: at[0], longitude: at[1]).distance(from: location) < moved { return }
+        }
         looking = true
         defer { looking = false }
         let task = UIApplication.shared.beginBackgroundTask(withName: "store nudges look")
         defer { UIApplication.shared.endBackgroundTask(task) }
         state.looked = .now
+        state.lookedAt = [location.coordinate.latitude, location.coordinate.longitude]
         looked = .now
         save()
         let radius = text.map { CLLocationDistance($0.auto.radius) } ?? Self.lookRadius
@@ -562,7 +601,9 @@ nonisolated struct NudgeWatchRows: Decodable {
     // three today, the same nudge hasn't shown there twice already, and its
     // nudge for today says something.
     private func arrived(at place: WatchedPlace, after delay: TimeInterval? = nil, again: Bool = false) async {
-        guard on, stateRead else { return }
+        guard on, stateRead, !gating.contains(place.id) else { return }
+        gating.insert(place.id)
+        defer { gating.remove(place.id) }
         let task = UIApplication.shared.beginBackgroundTask(withName: "store nudge")
         defer { UIApplication.shared.endBackgroundTask(task) }
         let nudge = nudge(for: place.id, on: Day.text(.now))
@@ -677,31 +718,56 @@ nonisolated struct NudgeWatchRows: Decodable {
     }
 }
 
-// The significant-change service: the phone tells the app each time it has
-// moved a good way (several hundred meters, from cell towers and Wi-Fi), and
-// launches the app in the background for it when it isn't running. Started
-// again at every launch, which is how a relaunch receives its move.
+// The significant-change and visits services: the phone tells the app each
+// time it has moved a good way (several hundred meters, from cell towers and
+// Wi-Fi) and when it has stopped somewhere, and launches the app in the
+// background for either when it isn't running. Both are the low-power
+// services: no GPS kept on. Started again at every launch, which is how a
+// relaunch receives its event.
 private final class MoveWatcher: NSObject, CLLocationManagerDelegate {
+    struct Stop {
+        let location: CLLocation
+        let arrivalDate: Date
+    }
+
     private let manager = CLLocationManager()
     private let moved: (CLLocation) -> Void
+    private let stopped: (Stop) -> Void
 
-    init(moved: @escaping (CLLocation) -> Void) {
+    init(moved: @escaping (CLLocation) -> Void, stopped: @escaping (Stop) -> Void) {
         self.moved = moved
+        self.stopped = stopped
         super.init()
         manager.delegate = self
     }
 
     func start() {
         manager.startMonitoringSignificantLocationChanges()
+        manager.startMonitoringVisits()
     }
 
     func stop() {
         manager.stopMonitoringSignificantLocationChanges()
+        manager.stopMonitoringVisits()
     }
 
     nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         guard let last = locations.last else { return }
         Task { @MainActor in self.moved(last) }
+    }
+
+    // Only arrivals: a visit that has a departure is the phone leaving.
+    nonisolated func locationManager(_ manager: CLLocationManager, didVisit visit: CLVisit) {
+        guard visit.departureDate == .distantFuture, visit.arrivalDate != .distantPast else { return }
+        let stop = Stop(
+            location: CLLocation(
+                coordinate: visit.coordinate, altitude: 0,
+                horizontalAccuracy: visit.horizontalAccuracy, verticalAccuracy: -1,
+                timestamp: visit.arrivalDate
+            ),
+            arrivalDate: visit.arrivalDate
+        )
+        Task { @MainActor in self.stopped(stop) }
     }
 
     nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: any Error) {
