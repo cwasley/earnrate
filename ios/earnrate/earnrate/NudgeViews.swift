@@ -259,7 +259,14 @@ struct StoreNudgesSection: View {
         var body: some View {
             let nudges = StoreNudges.shared
             HStack {
-                Text(place.name)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(place.name)
+                    if !place.muted, let nudge = nudges.today(place.id) {
+                        Text(nudge.body)
+                            .font(.footnote)
+                            .foregroundStyle(Color.inkSecondary)
+                    }
+                }
                 Spacer()
                 if place.muted {
                     Label(text.muted, systemImage: "bell.slash")

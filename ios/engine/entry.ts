@@ -4034,7 +4034,7 @@ function storeNudges(): StoreNudges {
     auto: { radius: NUDGE_AUTO_RADIUS, every: NUDGE_AUTO_EVERY },
     offer: {
       title: 'Get a nudge at the register',
-      text: 'When another of your cards earns more at a store, your iPhone tells you as you walk in.',
+      text: 'A heads-up as you walk into a store where another card earns more.',
       button: 'See how it works',
       close: 'Close',
     },
@@ -4061,8 +4061,8 @@ function storeNudges(): StoreNudges {
     explainer: {
       title: 'Store nudges',
       lead: "Walk into a store where your usual card isn't the best, and earnrate tells you which card to use.",
-      quiet: `It's quiet where your usual card is the best, stops repeating itself after twice at a store, and nudges at most ${String(NUDGES_A_DAY)} times a day.`,
-      privacy: `When you've moved, Apple Maps finds the stores around you, at most every ${String(NUDGE_AUTO_EVERY / 60)} minutes. Your location stays on your phone, and earnrate never gets it.`,
+      quiet: `It's quiet where your usual card is the best, says the same thing at a store only twice, and nudges at most ${String(NUDGES_A_DAY)} times a day.`,
+      privacy: `When you've moved, Apple Maps finds the stores around you, at most every ${String(NUDGE_AUTO_EVERY / 60)} minutes. earnrate never gets your location.`,
       always:
         'iOS will ask to let earnrate use your location Always. Nudges need that, and notifications.',
       on: 'Turn on nudges',
@@ -4475,14 +4475,17 @@ export type NudgeWatchRow = {
   nudges: (Arrival | null)[] // one for each of the targets' periods
 }
 
-// Of each store, its nearest few places; of a kind of place, a few more.
+// Of each store, its nearest two places. Places known only by their kind
+// come after the stores and are fewer: Apple's kind is a guess (a wine
+// shop can be a "food market"), and a wrong nudge is worse than none.
 const AUTO_STORE_PLACES = 2
-const AUTO_KIND_PLACES = 4
+const AUTO_KIND_PLACES = 2
 
-// Which of the places Apple Maps found to watch, nearest first: those whose
-// nudge says something this quarter or the next. Needs no wallet, only what
-// `nudgeTargets` worked out from it. The app keeps as many as there's room
-// for beside the stores the person picked.
+// Which of the places Apple Maps found to watch: those whose nudge says
+// something this quarter or the next, stores earnrate knows by name
+// first, each nearest first. Needs no wallet, only what `nudgeTargets`
+// worked out from it. The app keeps as many as there's room for beside the
+// stores the person picked.
 export function nudgeWatch(request: {
   places: NearbyPlace[]
   targets: NudgeTargets
@@ -4490,9 +4493,9 @@ export function nudgeWatch(request: {
   const c = loaded()
   const { periods } = request.targets
   const rows: NudgeWatchRow[] = []
+  const byKind: NudgeWatchRow[] = []
   const perStore = new Map<string, number>()
   for (const place of matchedPlaces(c, request.places)) {
-    if (rows.length === NUDGE_MAX) break
     const { name, query, kind, resolved, store } = place
     if (resolved.source === 'none' || !autoCategory(resolved.category)) continue
     const id = resolved.merchantId
@@ -4511,7 +4514,8 @@ export function nudgeWatch(request: {
     if (count === (kind === null ? AUTO_STORE_PLACES : AUTO_KIND_PLACES))
       continue
     perStore.set(key, count + 1)
-    rows.push({
+    const list = kind === null ? rows : byKind
+    list.push({
       place: place.index,
       title: store ? query : name,
       query,
@@ -4519,7 +4523,7 @@ export function nudgeWatch(request: {
       nudges,
     })
   }
-  return { rows }
+  return { rows: [...rows, ...byKind].slice(0, NUDGE_MAX) }
 }
 
 // What the app remembers of the nudges it showed, kept on the phone with

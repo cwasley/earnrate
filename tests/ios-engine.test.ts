@@ -1910,7 +1910,7 @@ describe('automatic store nudges', () => {
     expect(t.periods[0]?.stores.walmart).toBeUndefined()
   })
 
-  test('the places to watch are the nearest that would nudge', () => {
+  test('the places to watch are those that would nudge, stores by name first', () => {
     const targets = targetsFor([
       'amex-gold',
       'chase-sapphire-preferred',
@@ -1955,16 +1955,27 @@ describe('automatic store nudges', () => {
           category: 'MKPOICategoryFoodMarket',
           meters: 900,
         },
+        {
+          name: 'Zzyx Fresh Market',
+          category: 'MKPOICategoryFoodMarket',
+          meters: 150,
+        },
+        {
+          name: 'Qorvo Corner Market',
+          category: 'MKPOICategoryFoodMarket',
+          meters: 160,
+        },
       ],
     })
     expect(rows.map((r) => [r.title, r.place, r.kind])).toEqual([
       ['Shell', 5, null],
-      ["Rosa's Corner Market", 2, 'grocery.supermarket'],
       ['Whole Foods Market', 0, null],
       ['Costco', 1, null],
       ['Whole Foods Market', 6, null],
+      ["Rosa's Corner Market", 2, 'grocery.supermarket'],
+      ['Zzyx Fresh Market', 8, 'grocery.supermarket'],
     ])
-    expect(rows[1]?.nudges).toEqual([
+    expect(rows[4]?.nudges).toEqual([
       {
         title: "Rosa's Corner Market",
         body: 'Use Amex Gold: 4% back, 4x at supermarkets.',
@@ -1974,7 +1985,7 @@ describe('automatic store nudges', () => {
         body: 'Use Amex Gold: 4% back, 4x at supermarkets.',
       },
     ])
-    expect(rows[3]?.nudges[0]?.body).toBe(
+    expect(rows[2]?.nudges[0]?.body).toBe(
       'Use Sapphire Preferred. Costco takes only Visa in-store.',
     )
   })

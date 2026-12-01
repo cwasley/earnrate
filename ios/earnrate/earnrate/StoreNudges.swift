@@ -447,6 +447,7 @@ nonisolated struct NudgeWatchRows: Decodable {
     private func replaceNearby(_ rows: [NudgeWatchRow], found: [FoundPlace], max: Int) {
         let before = nearby
         var kept: [WatchedPlace] = []
+        var quiet: [WatchedPlace] = [] // muted ones found again: listed, not watched
         var nudges: [String: [Arrival?]] = [:]
         let room = Swift.max(0, max - picked.count)
         for row in rows where kept.count < room {
@@ -454,7 +455,11 @@ nonisolated struct NudgeWatchRows: Decodable {
             let same = { (p: WatchedPlace) in
                 p.query == row.query && p.kind == row.kind && p.location.distance(from: spot.location) < Self.samePlace
             }
-            if picked.contains(where: same) || kept.contains(where: same) || mutedNearby.contains(where: same) { continue }
+            if picked.contains(where: same) || kept.contains(where: same) || quiet.contains(where: same) { continue }
+            if let muted = mutedNearby.first(where: same) {
+                quiet.append(muted)
+                continue
+            }
             let id = before.first(where: same)?.id ?? UUID().uuidString
             kept.append(WatchedPlace(
                 id: id, name: spot.name, query: row.query, kind: row.kind,
@@ -465,7 +470,7 @@ nonisolated struct NudgeWatchRows: Decodable {
         #if DEBUG
         print("store nudges: watching nearby \(kept.map(\.name))")
         #endif
-        places = picked + kept
+        places = picked + kept + quiet
         state.places = places
         state.autoNudges = nudges
         save()
@@ -585,6 +590,11 @@ nonisolated struct NudgeWatchRows: Decodable {
         }
         guard show, let nudge else { return }
         await post(nudge, for: place, after: delay)
+    }
+
+    // What a watched place's nudge says today, for the setting's list.
+    func today(_ id: String) -> Arrival? {
+        nudge(for: id, on: Day.text(.now))
     }
 
     // The nudge worked out for this place for the period today is in, if
