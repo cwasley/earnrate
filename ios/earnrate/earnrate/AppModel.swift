@@ -66,6 +66,8 @@ enum AppTab: Hashable {
     var showingSettings = false
     // A sent cheat sheet or moved cards, shown before anything is added.
     var incoming: IncomingLink?
+    // An earnrate.dev link the app has no screen for, shown as the page.
+    var webPage: WebPage?
     private(set) var nudgeDismissed: Bool
     private(set) var remindersOn: Bool
     private(set) var reminderOfferAnswered: Bool
@@ -526,6 +528,14 @@ enum AppTab: Hashable {
         try JSONDecoder().decode(BestSetups.self, from: try await slow(setupsKey, "bestSetups", ["filters": filters.json]))
     }
 
+    // Next card's empty state: the filters back to none, and any issuers
+    // left out (saved with the wallet) back in.
+    func clearFilters(_ menu: FilterMenu) async -> String? {
+        filters = NextFilters()
+        guard menu.issuers?.rows.contains(where: \.on) == true else { return nil }
+        return await editSettings(["skippedIssuers": [String]()])
+    }
+
     private var filtersKey: String {
         "\(filters.kind)|\(filters.noAnnualFee)|\(filters.business)"
     }
@@ -746,9 +756,14 @@ enum AppTab: Hashable {
     // MARK: earnrate.dev links
 
     // A store's or card's page opens its screen; a sent sheet or moved
-    // cards open a sheet that adds nothing until it's tapped.
+    // cards open a sheet that adds nothing until it's tapped. Any other
+    // page opens in an in-app Safari view, never UIApplication.open: that
+    // would hand a universal link straight back to this app.
     private func openWeb(_ url: URL) async {
-        guard let route: WebRoute = try? await request("openLink", ["url": url.absoluteString]) else { return }
+        guard let route: WebRoute = try? await request("openLink", ["url": url.absoluteString]) else {
+            showWeb(url)
+            return
+        }
         switch route.kind {
         case "answer":
             if let query = route.query { go(.link(.answer(query))) }
@@ -762,8 +777,13 @@ enum AppTab: Hashable {
         case "move":
             incoming = .move(route.fragment ?? "")
         default:
-            tab = hasCards ? .wallet : .store
+            showWeb(url)
         }
+    }
+
+    private func showWeb(_ url: URL) {
+        guard url.scheme == "https" else { return }
+        webPage = WebPage(url: url)
     }
 
     func moveOffer(_ fragment: String) async throws -> MoveOffer {

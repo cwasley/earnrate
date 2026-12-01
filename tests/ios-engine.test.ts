@@ -31,6 +31,7 @@ import {
   editSettings,
   home,
   keepOrReplace,
+  moveOffer,
   nearby,
   nextCard,
   nudgeGate,
@@ -81,6 +82,21 @@ describe('the iPhone app bridge', () => {
   test('the store tab starts with the everyday purchases', () => {
     expect(home().quick).toContain('Groceries')
     expect(home().quick).toContain('Costco')
+    expect(home().searchPrompt).toBe('Store or category')
+    expect(home().noCards).toBe('No cards yet')
+  })
+
+  test('a screen the engine could not answer says what failed and offers a retry', () => {
+    const { failed } = home()
+    expect(failed.retry).toBe('Try again')
+    expect(failed.pastCards).toBe("Couldn't load your past cards")
+    expect(failed.change).toBe("Couldn't change My wallet")
+    expect(failed.link).toBe(moveOffer({ fragment: 'nonsense' }).title)
+    for (const text of Object.values(failed)) expect(text).not.toBe('')
+    const wallet = walletWith(['amex-gold'])
+    const mine = walletHome({ wallet, today })
+    expect(mine.cardPage).toBe('Card page')
+    expect(mine.sheet?.pass.failed).toBe(walletPass({ wallet, today })?.failed)
   })
 
   test('suggestions name stores and kinds of places, names first', () => {
@@ -692,6 +708,57 @@ describe('Next card and Cards in the app', () => {
       all.rows.find((r) => r.card.id === 'chase-sapphire-preferred')
         ?.ineligible,
     ).toMatch(/you've had this card before/)
+  })
+
+  test('issuers left out of next cards save with the wallet, as on the site', () => {
+    const wallet = ok(
+      editSettings({
+        wallet: walletWith(['amex-gold']),
+        edit: { skippedIssuers: ['chase', 'citi'] },
+      }),
+    )
+    expect((wallet as { skipped_issuers?: string[] }).skipped_issuers).toEqual([
+      'chase',
+      'citi',
+    ])
+    const next = nextCard({ wallet, today, all: true })
+    const issuers = next.rows.map(
+      (r) => catalog.cards.find((c) => c.id === r.card.id)?.issuer,
+    )
+    expect(issuers).not.toContain('chase')
+    expect(issuers).not.toContain('citi')
+    expect(next.how.join(' ')).toMatch(/Leaves out cards from .*Chase/)
+    const rows = next.filters.issuers?.rows ?? []
+    expect(rows.filter((r) => r.on).map((r) => r.id)).toEqual(['chase', 'citi'])
+    expect(rows.find((r) => r.id === 'chase')?.label).toBe('Chase')
+    expect(next.filters.issuers?.title).toBe('Issuers to leave out')
+    expect(next.filters.active).toBe(2)
+    expect(bestSetups({ wallet, today }).filters.issuers).toBeNull()
+    const cleared = ok(editSettings({ wallet, edit: { skippedIssuers: [] } }))
+    expect(cleared).not.toHaveProperty('skipped_issuers')
+    expect(
+      editSettings({ wallet, edit: { skippedIssuers: ['nobody'] } }).ok,
+    ).toBe(false)
+  })
+
+  test('filters that leave no card say so, with a way to clear them', () => {
+    const everyIssuer = nextCard({ today }).filters.issuers?.rows ?? []
+    const wallet = ok(
+      editSettings({
+        wallet: null,
+        edit: { skippedIssuers: everyIssuer.map((r) => r.id) },
+      }),
+    )
+    const none = nextCard({ wallet, today })
+    expect(none.rows).toEqual([])
+    expect(none.noMatch).toEqual({
+      title: 'No cards match these filters',
+      clear: 'Clear filters',
+    })
+    expect(none.empty).toBeNull()
+    const unfiltered = nextCard({ today })
+    expect(unfiltered.noMatch).toBeNull()
+    expect(unfiltered.filters.active).toBe(0)
   })
 
   test("best setups are the site's single cards and pairs on typical spending", () => {

@@ -25,6 +25,7 @@ private struct NextCardList: View {
     @Environment(AppModel.self) private var model
     @State private var next: NextCard?
     @State private var failure: String?
+    @State private var attempt = 0
     @State private var all = false
     @State private var working = false
     @State private var refusal: String?
@@ -37,14 +38,27 @@ private struct NextCardList: View {
         let filters: NextFilters
         let revision: Int
         let all: Bool
+        let attempt: Int
     }
 
     var body: some View {
         Group {
-            if let next {
+            if let next, let noMatch = next.noMatch {
+                ContentUnavailableView {
+                    Label(noMatch.title, systemImage: "line.3.horizontal.decrease.circle")
+                } actions: {
+                    Button(noMatch.clear) {
+                        Task { refusal = await model.clearFilters(next.filters) }
+                    }
+                    .buttonStyle(AccentButtonStyle())
+                }
+            } else if let next {
                 list(next)
             } else if let failure {
-                ContentUnavailableView("No answer", systemImage: "exclamationmark.triangle", description: Text(failure))
+                LoadFailed(title: model.home?.failed.answer ?? "", message: failure) {
+                    self.failure = nil
+                    attempt += 1
+                }
             } else {
                 ProgressView()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -53,11 +67,11 @@ private struct NextCardList: View {
         .toolbar {
             if let menu = next?.filters {
                 ToolbarItem(placement: .primaryAction) {
-                    FiltersMenu(menu: menu)
+                    FiltersMenu(menu: menu, refusal: $refusal)
                 }
             }
         }
-        .task(id: Key(filters: model.filters, revision: model.revision, all: all)) {
+        .task(id: Key(filters: model.filters, revision: model.revision, all: all, attempt: attempt)) {
             if let ready = model.cachedNextCard(all: all) {
                 next = ready
                 failure = nil
@@ -415,6 +429,7 @@ struct AskField: View {
 struct FiltersMenu: View {
     @Environment(AppModel.self) private var model
     let menu: FilterMenu
+    @Binding var refusal: String?
 
     var body: some View {
         @Bindable var model = model
@@ -428,6 +443,16 @@ struct FiltersMenu: View {
             Section {
                 Toggle(menu.noFee.label, isOn: $model.filters.noAnnualFee)
                 Toggle(menu.business.label, isOn: $model.filters.business)
+            }
+            if let issuers = menu.issuers {
+                Menu(issuers.title) {
+                    ForEach(issuers.rows) { row in
+                        Toggle(row.label, isOn: Binding(get: { row.on }, set: { on in
+                            let skipped = issuers.rows.filter { $0.id == row.id ? on : $0.on }.map(\.id)
+                            Task { refusal = await model.editSettings(["skippedIssuers": skipped]) }
+                        }))
+                    }
+                }
             }
         } label: {
             Label(menu.title, systemImage: menu.active > 0

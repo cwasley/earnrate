@@ -1,3 +1,4 @@
+import SafariServices
 import SwiftUI
 
 // What an earnrate.dev link opened: cards moved from the site, or a cheat
@@ -19,6 +20,8 @@ private struct MoveSheet: View {
     @Environment(\.dismiss) private var dismiss
     let fragment: String
     @State private var offer: MoveOffer?
+    @State private var failure: String?
+    @State private var attempt = 0
     @State private var saving = false
     @State private var error: String?
     @State private var finished = 0
@@ -53,6 +56,11 @@ private struct MoveSheet: View {
                     .safeAreaInset(edge: .bottom) { buttons(offer) }
                 } else if let offer {
                     Refused(title: offer.title, message: offer.message, close: offer.close) { dismiss() }
+                } else if let failure {
+                    LoadFailed(title: model.home?.failed.link ?? "", message: failure) {
+                        self.failure = nil
+                        attempt += 1
+                    }
                 } else {
                     ProgressView()
                 }
@@ -65,7 +73,13 @@ private struct MoveSheet: View {
             }
             .navigationBarTitleDisplayMode(.inline)
         }
-        .task { offer = try? await model.moveOffer(fragment) }
+        .task(id: attempt) {
+            do {
+                offer = try await model.moveOffer(fragment)
+            } catch {
+                failure = error.localizedDescription
+            }
+        }
         .alert(error ?? "", isPresented: Binding { error != nil } set: { if !$0 { error = nil } }) {}
         .sensoryFeedback(.success, trigger: finished)
         .interactiveDismissDisabled(saving)
@@ -119,6 +133,8 @@ private struct SentSheetView: View {
     @Environment(\.dismiss) private var dismiss
     let fragment: String
     @State private var sheet: SentSheet?
+    @State private var failure: String?
+    @State private var attempt = 0
     @State private var asking = false
     @State private var saving = false
     @State private var error: String?
@@ -162,6 +178,11 @@ private struct SentSheetView: View {
                     }
                 } else if let sheet {
                     Refused(title: sheet.title, message: sheet.message, close: sheet.close) { dismiss() }
+                } else if let failure {
+                    LoadFailed(title: model.home?.failed.link ?? "", message: failure) {
+                        self.failure = nil
+                        attempt += 1
+                    }
                 } else {
                     ProgressView()
                 }
@@ -173,7 +194,13 @@ private struct SentSheetView: View {
             }
             .navigationBarTitleDisplayMode(.inline)
         }
-        .task { sheet = try? await model.sentSheet(fragment) }
+        .task(id: attempt) {
+            do {
+                sheet = try await model.sentSheet(fragment)
+            } catch {
+                failure = error.localizedDescription
+            }
+        }
         .alert(error ?? "", isPresented: Binding { error != nil } set: { if !$0 { error = nil } }) {}
         .sensoryFeedback(.success, trigger: finished)
     }
@@ -209,6 +236,31 @@ private struct Refused: View {
         } actions: {
             Button(close ?? "OK", action: done)
                 .buttonStyle(.glass)
+        }
+    }
+}
+
+// An earnrate.dev page the app has no screen for (AppModel.openWeb).
+struct SafariView: UIViewControllerRepresentable {
+    let url: URL
+    let finish: () -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator(finish: finish) }
+
+    func makeUIViewController(context: Context) -> SFSafariViewController {
+        let controller = SFSafariViewController(url: url)
+        controller.delegate = context.coordinator
+        return controller
+    }
+
+    func updateUIViewController(_ controller: SFSafariViewController, context: Context) {}
+
+    final class Coordinator: NSObject, SFSafariViewControllerDelegate {
+        let finish: () -> Void
+        init(finish: @escaping () -> Void) { self.finish = finish }
+
+        func safariViewControllerDidFinish(_ controller: SFSafariViewController) {
+            finish()
         }
     }
 }

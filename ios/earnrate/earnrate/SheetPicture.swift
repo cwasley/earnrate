@@ -237,11 +237,18 @@ struct SheetActions: View {
         guard !making else { return }
         making = true
         defer { making = false }
-        guard let request = try? await model.walletPass() else { return }
         do {
-            pass = try await PassRequest.make(request)
+            guard let request = try await model.walletPass() else {
+                failure = (sheet.pass.failed, "")
+                return
+            }
+            do {
+                pass = try await PassRequest.make(request)
+            } catch {
+                failure = (request.failed, error.localizedDescription)
+            }
         } catch {
-            failure = (request.failed, error.localizedDescription)
+            failure = (sheet.pass.failed, error.localizedDescription)
         }
     }
 }

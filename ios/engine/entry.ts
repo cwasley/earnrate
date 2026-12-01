@@ -171,6 +171,7 @@ import {
   showMoreText,
   signedDollars,
   SINGLE_CARD,
+  SKIP_ISSUERS,
   spendingBasisText,
   splitParts,
   tiesText,
@@ -323,6 +324,7 @@ import {
   updateInWallet,
   withMemberships,
   withPastCards,
+  withSkippedIssuers,
   withValuations,
   type CardInput,
   type WalletChange,
@@ -440,6 +442,11 @@ function cardRow(id: string, held: Set<string>): CardRow {
   }
 }
 
+const LINK_REFUSED = "Couldn't open this link"
+const NO_CARDS_MATCH = 'No cards match these filters'
+const CLEAR_FILTERS = 'Clear filters'
+const PASS_FAILED = "Couldn't make the pass"
+
 // The words the app's own screens need around the engine's answers.
 export type Home = {
   quick: string[]
@@ -456,8 +463,41 @@ export type Home = {
   startNote: { yours: string; every: string }
   working: { setups: string } // while the slow answers are worked out
   held: string // a card in My wallet, marked in lists of every card
+  noCards: string
+  searchPrompt: string
+  failed: Failed
   here: Here
   nudges: StoreNudges
+}
+
+// What a screen says when the engine couldn't answer it, with a button to
+// ask again.
+export type Failed = {
+  retry: string
+  answer: string
+  change: string // a change to the saved wallet the engine refused
+  notHeld: string
+  link: string
+  pastCards: string
+  cards: string
+  bonusRules: string
+  keep: string
+  settings: string
+  about: string
+}
+
+const FAILED: Failed = {
+  retry: 'Try again',
+  answer: 'No answer',
+  change: "Couldn't change My wallet",
+  notHeld: 'Not in My wallet',
+  link: LINK_REFUSED,
+  pastCards: "Couldn't load your past cards",
+  cards: "Couldn't load the cards",
+  bonusRules: "Couldn't load the bonus rules",
+  keep: "Couldn't compare cheaper cards",
+  settings: "Couldn't load your settings",
+  about: "Couldn't load About earnrate",
 }
 
 // What the store tab shows before anything is typed: the everyday purchases
@@ -488,6 +528,9 @@ export function home(): Home {
     },
     working: { setups: BEST_SETUPS_WORKING },
     held: ANSWER_LABELS.held,
+    noCards: 'No cards yet',
+    searchPrompt: 'Store or category',
+    failed: FAILED,
     here: here(),
     nudges: storeNudges(),
   }
@@ -1618,7 +1661,7 @@ export type WalletHome = {
       filename: string
     }
     // The site's cheat-sheet pass (walletPass says what's sent).
-    pass: { label: string; note: string }
+    pass: { label: string; note: string; failed: string }
   } | null
   cardsTitle: string
   // Under the front card: what it's waiting for. `quiet` is a detail
@@ -1630,6 +1673,7 @@ export type WalletHome = {
     quiet: boolean
     action: string
   }[]
+  cardPage: string // the front card's page
   addCards: string
   // Hidden while there are no cards and no past cards: Bonus rules links
   // to the list for someone who wants to add those first.
@@ -1729,6 +1773,7 @@ export function walletHome(request: {
     todoTitle: 'To do',
     todoFewer: 'Show fewer',
     cardsTitle: 'Your cards',
+    cardPage: ANSWER_LABELS.cardPage,
     addCards: 'Add cards',
     past: {
       title: "Cards you've had",
@@ -1804,6 +1849,7 @@ export function walletHome(request: {
       pass: {
         label: 'Add to Apple Wallet',
         note: PASS_NOTE_IN_APP,
+        failed: PASS_FAILED,
       },
       rows: sheetRows(c, wallet, sheet),
     },
@@ -2259,6 +2305,7 @@ export type SettingsEdit =
   | { tier: { group: string; id: string | null } }
   | { transfer: boolean }
   | { pointValue: { id: string; cents: number | null } }
+  | { skippedIssuers: string[] } // the whole list, as the site's checkboxes
 
 export function editSettings(request: {
   wallet?: unknown
@@ -2288,6 +2335,8 @@ export function editSettings(request: {
       ]),
     )
   }
+  if ('skippedIssuers' in edit)
+    return changed(withSkippedIssuers(c, wallet, edit.skippedIssuers))
   if ('transfer' in edit) {
     const ids =
       walletSettings({ wallet })
@@ -2898,10 +2947,27 @@ export type FilterMenu = {
   kind: CardFilters['kind']
   noFee: Toggle
   business: Toggle
+  // Next card only, as on the site. Saved with the wallet, not in
+  // NextFilters: a tap sends editSettings the whole new list.
+  issuers: { title: string; rows: Toggle[] } | null
   active: number // how many are on, for the menu's badge
 }
 
-function filterMenu(f: NextFilters): FilterMenu {
+// Issuers with a card a new-card answer can suggest, by name (the site's
+// SKIPPABLE).
+function skippableIssuers(c: Catalog): string[] {
+  const { issuerName } = names()
+  return [
+    ...new Set(
+      c.cards
+        .filter((card) => !card.business && card.network !== 'store')
+        .map((card) => card.issuer),
+    ),
+  ].sort((a, b) => issuerName(a).localeCompare(issuerName(b)))
+}
+
+function filterMenu(f: NextFilters, skipped: string[] | null): FilterMenu {
+  const { issuerName } = names()
   return {
     title: 'Filters',
     kindLabel: 'Rewards',
@@ -2909,8 +2975,22 @@ function filterMenu(f: NextFilters): FilterMenu {
     kind: f.kind,
     noFee: { id: 'noAnnualFee', label: NO_FEE_FILTER, on: f.noAnnualFee },
     business: { id: 'business', label: BUSINESS_FILTER, on: f.business },
+    issuers:
+      skipped === null
+        ? null
+        : {
+            title: SKIP_ISSUERS,
+            rows: skippableIssuers(loaded()).map((id) => ({
+              id,
+              label: issuerName(id),
+              on: skipped.includes(id),
+            })),
+          },
     active:
-      Number(f.kind !== 'any') + Number(f.noAnnualFee) + Number(f.business),
+      Number(f.kind !== 'any') +
+      Number(f.noAnnualFee) +
+      Number(f.business) +
+      (skipped?.length ?? 0),
   }
 }
 
@@ -2953,6 +3033,8 @@ export type NextCard = {
   how: string[]
   mayDiffer: string
   filters: FilterMenu
+  // When the filters leave nothing to show, in the list's place.
+  noMatch: { title: string; clear: string } | null
   best: { title: string; text: string }
   rules: { title: string; text: string }
 }
@@ -3079,6 +3161,19 @@ export function nextCard(request: {
     offerOrder,
   ).map((o) => `${shortName(o.cardId)} ${signedDollars(o.plan?.twoYears ?? 0)}`)
   const left = ahead.length - shown.length
+  const menu = filterMenu(filters, saved?.skipped_issuers ?? [])
+  const matched =
+    comparison.offers.length +
+      comparison.membersOnly.length +
+      comparison.withoutOffer.length >
+    0
+  const noMatch =
+    ahead.length === 0 && menu.active > 0
+      ? {
+          title: matched ? NO_OFFER_AHEAD : NO_CARDS_MATCH,
+          clear: CLEAR_FILTERS,
+        }
+      : null
   return {
     lead: hasCards ? NEXT_CARD_LEAD.yours : NEXT_CARD_LEAD.every,
     basis: `${spendingBasisText(true, monthlyOf(c, lines))} ${TWO_YEARS_LEAD}`,
@@ -3091,7 +3186,7 @@ export function nextCard(request: {
     ),
     shown: shown.length,
     moreLabel: left > 0 ? showMoreText(left) : null,
-    empty: ahead.length === 0 ? NO_OFFER_AHEAD : null,
+    empty: ahead.length === 0 && noMatch === null ? NO_OFFER_AHEAD : null,
     members:
       members.length === 0
         ? []
@@ -3099,7 +3194,8 @@ export function nextCard(request: {
     howTitle: HOW_RANKED,
     how: comparison.notes,
     mayDiffer: OFFERS_MAY_DIFFER,
-    filters: filterMenu(filters),
+    filters: menu,
+    noMatch,
     best: { title: BEST_SETUPS, text: BEST_SETUPS_LEAD },
     rules: { title: BONUS_RULES_SHORT, text: BONUS_RULES_TITLE },
   }
@@ -3164,7 +3260,7 @@ export function bestSetups(request: {
     singlesTitle: SINGLE_CARD,
     pairsTitle: TWO_CARDS,
     howTitle: HOW_CALCULATED,
-    filters: filterMenu(f),
+    filters: filterMenu(f, null),
     held: ANSWER_LABELS.held,
   }
   const nothing = nothingCounted(c, lines)
@@ -4817,7 +4913,7 @@ export function walletPass(request: {
       { name: 'wallet', value: form.wallet },
       { name: 'date', value: form.date },
     ],
-    failed: "Couldn't make the pass",
+    failed: PASS_FAILED,
     offline:
       "earnrate's server didn't answer. Check the connection and try again.",
   }
@@ -4831,8 +4927,6 @@ export function walletPass(request: {
 export function openLink(request: { url: string }): AppRoute {
   return appRoute(loaded(), request.url)
 }
-
-const LINK_REFUSED = "Couldn't open this link"
 
 export type MoveOffer =
   | {

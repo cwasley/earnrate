@@ -5,6 +5,8 @@ import SwiftUI
 struct AboutView: View {
     @Environment(AppModel.self) private var model
     @State private var about: About?
+    @State private var failure: String?
+    @State private var attempt = 0
 
     var body: some View {
         List {
@@ -60,10 +62,24 @@ struct AboutView: View {
                 }
             }
         }
+        .overlay {
+            if let failure {
+                LoadFailed(title: model.home?.failed.about ?? "", message: failure) {
+                    self.failure = nil
+                    attempt += 1
+                }
+            }
+        }
         .navigationTitle(about?.title ?? "")
         .navigationBarTitleDisplayMode(.inline)
-        .task(id: model.dataVersion) {
-            about = try? await model.about()
+        .task(id: "\(model.dataVersion)|\(attempt)") {
+            do {
+                about = try await model.about()
+                failure = nil
+            } catch {
+                about = nil
+                failure = error.localizedDescription
+            }
         }
     }
 }

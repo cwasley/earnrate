@@ -8,6 +8,8 @@ struct WalletSettingsSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @State private var settings: WalletSettings?
+    @State private var failure: String?
+    @State private var attempt = 0
     @State private var refusal: String?
     @State private var explainingNudges = false
 
@@ -64,6 +66,17 @@ struct WalletSettingsSheet: View {
                             Text(points.range)
                         }
                     }
+                } else if let failure {
+                    Section {
+                        Button(model.home?.failed.retry ?? "") {
+                            self.failure = nil
+                            attempt += 1
+                        }
+                    } header: {
+                        Label(model.home?.failed.settings ?? "", systemImage: "exclamationmark.triangle")
+                    } footer: {
+                        Text(failure)
+                    }
                 }
                 Section {
                     NavigationLink("About earnrate") { AboutView() }
@@ -76,8 +89,14 @@ struct WalletSettingsSheet: View {
                     Button("Done") { dismiss() }
                 }
             }
-            .task(id: model.revision) {
-                settings = try? await model.walletSettings()
+            .task(id: "\(model.revision)|\(attempt)") {
+                do {
+                    settings = try await model.walletSettings()
+                    failure = nil
+                } catch {
+                    settings = nil
+                    failure = error.localizedDescription
+                }
                 await model.checkNotifications()
                 await StoreNudges.shared.refreshAccess()
             }

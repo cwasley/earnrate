@@ -29,6 +29,7 @@ import {
   offerAsOfText,
   showMoreText,
   signedDollars,
+  SKIP_ISSUERS,
   TWO_YEARS_LEAD,
   TWO_YEARS_PER,
   withMembershipText,
@@ -129,7 +130,7 @@ function SkipIssuers({
       <details class="filters whatif-more skip-issuers">
         <summary>Can't get cards from some issuers? Leave them out</summary>
         <fieldset class="lock" disabled={locked}>
-          <legend class="visually-hidden">Issuers to leave out</legend>
+          <legend class="visually-hidden">{SKIP_ISSUERS}</legend>
           <div class="issuer-checks">
             {SKIPPABLE.map((id) => (
               <label class="check" key={id}>

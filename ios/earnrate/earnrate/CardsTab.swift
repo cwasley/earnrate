@@ -21,10 +21,13 @@ private struct CardsList: View {
     @Environment(AppModel.self) private var model
     @State private var query = ""
     @State private var index: CardIndex?
+    @State private var failure: String?
+    @State private var attempt = 0
 
     private struct Key: Equatable {
         let query: String
         let revision: Int
+        let attempt: Int
     }
 
     var body: some View {
@@ -68,15 +71,27 @@ private struct CardsList: View {
         .cardBackdrop([])
         .listSectionIndexVisibility(query.isEmpty ? .visible : .hidden)
         .overlay {
-            if let index, index.groups.isEmpty {
+            if let failure {
+                LoadFailed(title: model.home?.failed.cards ?? "", message: failure) {
+                    self.failure = nil
+                    attempt += 1
+                }
+            } else if let index, index.groups.isEmpty {
                 ContentUnavailableView(index.none, systemImage: "magnifyingglass")
             }
         }
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: index?.searchPrompt ?? "")
         .autocorrectionDisabled()
         .textInputAutocapitalization(.never)
-        .task(id: Key(query: query, revision: model.revision)) {
-            index = try? await model.cardIndex(matching: query)
+        .task(id: Key(query: query, revision: model.revision, attempt: attempt)) {
+            do {
+                index = try await model.cardIndex(matching: query)
+                failure = nil
+            } catch {
+                guard !Task.isCancelled else { return }
+                index = nil
+                failure = error.localizedDescription
+            }
         }
     }
 }
@@ -105,11 +120,14 @@ struct BonusRulesView: View {
     @Environment(AppModel.self) private var model
     @State private var query = ""
     @State private var rules: BonusRules?
+    @State private var failure: String?
+    @State private var attempt = 0
     @State private var refusal: String?
 
     private struct Key: Equatable {
         let query: String
         let revision: Int
+        let attempt: Int
     }
 
     var body: some View {
@@ -148,7 +166,12 @@ struct BonusRulesView: View {
         }
         .cardBackdrop([])
         .overlay {
-            if let rules, rules.groups.isEmpty {
+            if let failure {
+                LoadFailed(title: model.home?.failed.bonusRules ?? "", message: failure) {
+                    self.failure = nil
+                    attempt += 1
+                }
+            } else if let rules, rules.groups.isEmpty {
                 ContentUnavailableView(rules.none, systemImage: "magnifyingglass")
             }
         }
@@ -157,8 +180,15 @@ struct BonusRulesView: View {
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .automatic), prompt: rules?.searchPrompt ?? "")
         .autocorrectionDisabled()
         .textInputAutocapitalization(.never)
-        .task(id: Key(query: query, revision: model.revision)) {
-            rules = try? await model.bonusRules(matching: query)
+        .task(id: Key(query: query, revision: model.revision, attempt: attempt)) {
+            do {
+                rules = try await model.bonusRules(matching: query)
+                failure = nil
+            } catch {
+                guard !Task.isCancelled else { return }
+                rules = nil
+                failure = error.localizedDescription
+            }
         }
         .refusalAlert($refusal)
     }

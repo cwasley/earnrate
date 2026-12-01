@@ -37,6 +37,21 @@ struct Home: Decodable {
         let setups: String
     }
 
+    // A screen's title when the engine couldn't answer it, and the retry.
+    struct Failed: Decodable {
+        let retry: String
+        let answer: String
+        let change: String
+        let notHeld: String
+        let link: String
+        let pastCards: String
+        let cards: String
+        let bonusRules: String
+        let keep: String
+        let settings: String
+        let about: String
+    }
+
     let quick: [String]
     let months: [String]
     let welcome: Welcome
@@ -44,6 +59,9 @@ struct Home: Decodable {
     let startNote: StartNote
     let working: Working
     let held: String
+    let noCards: String
+    let searchPrompt: String
+    let failed: Failed
     let here: Here
     let nudges: NudgeText
 }
@@ -382,6 +400,11 @@ struct WebRoute: Decodable {
 }
 
 // A link the app opened: a sent cheat sheet or cards moved from the site.
+struct WebPage: Identifiable, Equatable {
+    let url: URL
+    var id: URL { url }
+}
+
 enum IncomingLink: Identifiable, Equatable {
     case sheet(String)
     case move(String)
@@ -565,6 +588,7 @@ struct WalletHome: Decodable {
         struct Pass: Decodable {
             let label: String
             let note: String
+            let failed: String
         }
 
         let title: String
@@ -599,6 +623,7 @@ struct WalletHome: Decodable {
     let sheet: Sheet?
     let cardsTitle: String
     let cards: [Held]
+    let cardPage: String
     let addCards: String
     let past: Past
     let settings: String
@@ -613,7 +638,7 @@ struct WalletHome: Decodable {
 
     static let empty = WalletHome(
         searchPrompt: "", todoTitle: "", todoShown: 3, todoMore: nil, todoFewer: "", todo: [], notes: [], sheet: nil, cardsTitle: "",
-        cards: [], addCards: "", past: Past(title: "", count: "", shown: false), settings: "", problems: [], reminderOffer: nil
+        cards: [], cardPage: "", addCards: "", past: Past(title: "", count: "", shown: false), settings: "", problems: [], reminderOffer: nil
     )
 }
 
@@ -898,7 +923,14 @@ struct FilterMenu: Decodable {
     let kind: String
     let noFee: OnOff
     let business: OnOff
+    let issuers: Issuers?
     let active: Int
+
+    // Saved with the wallet (Next card only), not in NextFilters.
+    struct Issuers: Decodable {
+        let title: String
+        let rows: [OnOff]
+    }
 }
 
 // The month a repeat-bonus note asks for, beside the note.
@@ -949,8 +981,14 @@ struct NextCard: Decodable {
     let how: [String]
     let mayDiffer: String
     let filters: FilterMenu
+    let noMatch: NoMatch?
     let best: Link
     let rules: Link
+
+    struct NoMatch: Decodable {
+        let title: String
+        let clear: String
+    }
 }
 
 struct BestSetups: Decodable {

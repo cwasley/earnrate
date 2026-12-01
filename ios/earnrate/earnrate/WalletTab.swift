@@ -49,7 +49,7 @@ private struct EmptyWallet: View {
                             .padding(.top, 28)
                             .padding(.bottom, 12)
                     }
-                    Text("No cards yet")
+                    Text(model.home?.noCards ?? "")
                         .font(.title2.bold())
                     Text(model.home?.startNote.every ?? "")
                         .font(.subheadline)
@@ -295,7 +295,12 @@ private struct WalletList: View {
 
     private func askRemove(_ card: CardRow) async {
         removing = card
-        removal = try? await model.removal(card.id)
+        do {
+            removal = try await model.removal(card.id)
+        } catch {
+            removing = nil
+            refusal = error.localizedDescription
+        }
     }
 
     private func remove(_ card: CardRow, keep: Bool) async {
@@ -309,6 +314,7 @@ private struct WalletList: View {
 // Under the deck: what the front card is waiting for, and its page. (A
 // tap on the card itself opens its settings.)
 private struct FrontControls: View {
+    @Environment(AppModel.self) private var model
     let held: WalletHome.Held
     let open: () -> Void
     let page: () -> Void
@@ -332,7 +338,7 @@ private struct FrontControls: View {
             Button(held.action, action: open)
                 .buttonStyle(AccentButtonStyle())
         }
-        Button("Card page", action: page)
+        Button(model.walletHome.cardPage, action: page)
             .buttonStyle(PlateButtonStyle())
     }
 }

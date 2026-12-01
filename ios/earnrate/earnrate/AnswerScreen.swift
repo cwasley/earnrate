@@ -12,6 +12,7 @@ struct AnswerScreen: View {
 
     @State private var answer: Answer?
     @State private var failure: String?
+    @State private var attempt = 0
     @State private var scope: Scope?
     @State private var kind: String?
     @State private var all = false
@@ -36,6 +37,7 @@ struct AnswerScreen: View {
         let payment: String?
         let abroad: Bool
         let revision: Int
+        let attempt: Int
     }
 
     var body: some View {
@@ -52,7 +54,10 @@ struct AnswerScreen: View {
                     watch: at.flatMap { spot in model.hasCards ? (spot, query) : nil }
                 )
             } else if let failure {
-                ContentUnavailableView("No answer", systemImage: "exclamationmark.triangle", description: Text(failure))
+                LoadFailed(title: model.home?.failed.answer ?? "", message: failure) {
+                    self.failure = nil
+                    attempt += 1
+                }
             } else {
                 ProgressView()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -62,7 +67,7 @@ struct AnswerScreen: View {
         // "groceries") isn't always the title, and a title that changes flashes.
         .navigationTitle(answer?.title ?? (failure == nil ? "" : query))
         .navigationBarTitleDisplayMode(.large)
-        .task(id: Key(scope: scope, kind: kind, all: all, payment: payment, abroad: abroad, revision: model.revision)) {
+        .task(id: Key(scope: scope, kind: kind, all: all, payment: payment, abroad: abroad, revision: model.revision, attempt: attempt)) {
             do {
                 answer = try await model.answer(query, scope: scope, kind: kind, all: all, payment: payment, abroad: abroad, whole: whole)
                 failure = nil

@@ -25,7 +25,7 @@ private struct StoreSearch: View {
 
     var body: some View {
         StartList(open: open)
-            .searchable(text: $query, isPresented: $searching, placement: .navigationBarDrawer(displayMode: .always), prompt: "Store or category")
+            .searchable(text: $query, isPresented: $searching, placement: .navigationBarDrawer(displayMode: .always), prompt: model.home?.searchPrompt ?? "")
             .searchSuggestions {
                 SuggestionRows(suggestions: suggestions, open: open)
             }
