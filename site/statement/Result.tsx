@@ -11,6 +11,7 @@ import {
 import { cardValuation } from '../../src/engine/valuation.ts'
 import type { Wallet } from '../../src/schema/wallet.ts'
 import { cards, shortName } from '../app/format.ts'
+import { TipThanks } from '../app/TipThanks.tsx'
 import { Bar, DataTable, useMore } from './charts.tsx'
 import {
   dateRange,
@@ -172,6 +173,7 @@ export function Result({
             : "Spending caps start empty at the file's first purchase."}
         </p>
       </details>
+      <TipThanks gain={gain} per="statement" />
 
       {check.unknown.length > 0 ? (
         <>

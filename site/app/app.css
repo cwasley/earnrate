@@ -1426,6 +1426,17 @@ p[data-tone='warn']::before {
   font-size: 14px;
 }
 
+[data-tip-thanks] a {
+  color: var(--accent);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+[data-tip-thanks] svg {
+  margin-right: 4px;
+  vertical-align: -1px;
+}
+
 .row-note {
   display: block;
   font-size: 13px;

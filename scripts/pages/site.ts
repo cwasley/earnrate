@@ -4,11 +4,10 @@
 import type { Catalog } from '../../src/schema/catalog.ts'
 import { cardArtSvg, cardColor } from '../../src/format/card-art.ts'
 import { TABS } from '../../site/tabs.ts'
+import { TIP_ICON, TIP_URL } from '../../site/tip.ts'
 
 export const SITE = 'https://earnrate.dev'
 const ICON = '/favicon.svg?v=2'
-// Stripe's hosted payment page; the site only links to it.
-export const TIP_URL = 'https://buy.stripe.com/6oU00d7ND9bcdzHbSddQQ00'
 
 // The footer every page shares, the home page and the policy pages
 // included (site/vite.config.ts fills their <!--earnrate:footer-->).
@@ -47,10 +46,6 @@ const FOOTER_GROUPS: [string, [string, string][]][] = [
     ],
   ],
 ]
-
-// The tip link stands out a little from the others: a heart, in the accent.
-const TIP_ICON =
-  '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M8 14.3 6.9 13.3C3 9.8.5 7.5.5 4.7.5 2.4 2.3.7 4.5.7c1.3 0 2.6.6 3.5 1.6C8.9 1.3 10.2.7 11.5.7c2.2 0 4 1.7 4 4 0 2.8-2.5 5.1-6.4 8.6L8 14.3Z"/></svg>'
 
 const footerLink = (href: string, label: string) =>
   href === TIP_URL

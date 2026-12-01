@@ -50,6 +50,7 @@ import {
 import { QuickCards } from '../app/QuickCards.tsx'
 import { loadWallet } from '../app/saved-wallet.ts'
 import { SearchInput } from '../app/SearchInput.tsx'
+import { TipThanks } from '../app/TipThanks.tsx'
 import { myLink, startMyLink } from '../app/my-link.ts'
 import type { LinkState, LinkUpdater } from '../app/report-link.ts'
 import { sameRows } from '../app/spending-rows.ts'
@@ -546,9 +547,11 @@ function FeeLines({
 function Next({
   next,
   busy,
+  after,
 }: {
   next: Addition | null | undefined
   busy: boolean
+  after?: ComponentChildren
 }) {
   return (
     <section class="panel rate-part" aria-busy={busy}>
@@ -570,6 +573,7 @@ function Next({
               </a>
             </p>
           ) : null}
+          {after}
         </>
       )}
     </section>
@@ -656,6 +660,7 @@ function Report({
   editors,
   answers,
   voice,
+  thanks,
   nothing = null,
 }: {
   start: ReportStart
@@ -666,6 +671,8 @@ function Report({
   editors: ComponentChildren
   answers: ComponentChildren
   voice: Voice
+  // Under the card to add: only the visitor's own report passes it.
+  thanks?: ComponentChildren
   // Why there's nothing to rate: the only spending is a kind no card is
   // ranked on, like rent.
   nothing?: string | null
@@ -754,7 +761,7 @@ function Report({
         />
         {share}
         <FeeCards start={start} fees={fees} busy={busy} voice={voice} />
-        <Next next={next} busy={busy('next')} />
+        <Next next={next} busy={busy('next')} after={thanks} />
         <Gaps gaps={gaps} busy={busy('gaps')} voice={voice} />
         {closing}
       </div>
@@ -1280,6 +1287,7 @@ function Rated({
       parts={parts}
       busy={busy}
       voice="you"
+      thanks={<TipThanks gain={parts.next?.gain} per="year" />}
       nothing={
         spending.typical ? null : nothingCounted(catalog, spending.lines)
       }
