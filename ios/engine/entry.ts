@@ -2987,6 +2987,7 @@ export type CompareOffer = {
 
 export type CompareScreen = {
   title: string
+  titleSwapped: string // after the swap button
   a: CardRow
   b: CardRow
   swap: string
@@ -3312,6 +3313,7 @@ export function compareCards(request: {
   const transfer = compareTransferText(c, r, { ...PLAIN, name }).trim()
   return {
     title: `${name(a.id)} vs ${name(b.id)}`,
+    titleSwapped: `${name(b.id)} vs ${name(a.id)}`,
     a: cardRow(a.id, held),
     b: cardRow(b.id, held),
     swap: COMPARE.swap,

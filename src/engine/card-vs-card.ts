@@ -271,11 +271,19 @@ function bonusRows(
   taken: Set<string>,
 ): RowQuery[] {
   const found = new Map<string, { row: RowQuery; rate: number }>()
+  // A rule on a broader category (Freedom Flex's "grocery stores") would
+  // repeat a fixed row's answer (Groceries is supermarkets).
+  const takenCategories = [...taken]
+    .filter((k) => k.startsWith('c:'))
+    .map((k) => k.slice(2))
+  const broader = (id: string) =>
+    takenCategories.some((t) => t.startsWith(`${id}.`))
   for (const card of cards)
     for (const rule of card.rules) {
       if (rule.rate <= card.base_rate || !inEffect(rule, today)) continue
       const rows: RowQuery[] = []
       for (const id of rule.match.categories ?? []) {
+        if (broader(id)) continue
         const name = catalog.categories.find((c) => c.id === id)?.name
         if (name) rows.push(categoryRow(catalog, id, name))
       }

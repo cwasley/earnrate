@@ -50,6 +50,16 @@ test('a card Costco refuses says why in its row', () => {
   expect(costco?.winner).toBe('b')
 })
 
+test('a rule on a broader category than a fixed row adds no row', () => {
+  const c = comparisonKit(catalog, TODAY)(
+    card('chase-freedom-flex'),
+    card('chase-freedom-unlimited'),
+  )
+  const labels = c.rows.map((r) => r.label)
+  expect(labels).toContain('Groceries')
+  expect(labels).not.toContain('Grocery stores')
+})
+
 test("the wallet's point values and marked credits change the year", () => {
   const plain = comparisonKit(catalog, TODAY)(
     card('amex-gold'),

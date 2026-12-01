@@ -18,6 +18,11 @@ struct CompareView: View {
     @State private var width: CGFloat = 400
     @Environment(\.dynamicTypeSize) private var size
 
+    private var title: String {
+        guard let screen else { return "" }
+        return flipped ? screen.titleSwapped : screen.title
+    }
+
     var body: some View {
         Group {
             if let screen {
@@ -32,12 +37,12 @@ struct CompareView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .navigationTitle(screen?.title ?? "")
+        .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             // Two long names shrink to fit rather than lose the second one.
             ToolbarItem(placement: .principal) {
-                Text(screen?.title ?? "")
+                Text(title)
                     .font(.headline)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)

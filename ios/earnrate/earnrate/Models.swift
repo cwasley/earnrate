@@ -989,6 +989,7 @@ struct CompareScreen: Decodable {
     }
 
     let title: String
+    let titleSwapped: String
     let a: CardRow
     let b: CardRow
     let swap: String
