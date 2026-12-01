@@ -2,6 +2,20 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.01
+
+Discover posted its January to March 2027 5% categories on the [Cashback Calendar](https://www.discover.com/credit-cards/cash-back/cashback-calendar.html), seen by the source check on 2026-12-01. **Discover it Cash Back** (`discover-it-cash-back`) earns 5% from January 1 to March 31, 2027, on up to $1,500 in combined purchases, with activation (open now; 5% applies only from the day you activate, through March 31), at U.S. merchants:
+
+- **Grocery stores** (`q1-2027-grocery`): supermarkets, meat lockers, bakeries, local grocers and grocery delivery services ("Grocery Store purchases include those made at supermarkets, meat lockers, bakeries, family-owned or local grocers, and grocery delivery services."). Walmart and Target are left out by name ("All purchases made from Walmart or Target are not eligible."); wholesale clubs, convenience stores and discount stores may not qualify.
+- **Home improvement stores** (`q1-2027-home-improvement`): home improvement and building supply stores and home furnishing stores, online or in store ("home furnishing stores, home appliance stores and floor covering stores, as well as lawn, nursery and garden supply stores"). Appliance and garden stores have no earnrate category yet, so they aren't matched; the card's todo says so.
+- **Department stores** (`q1-2027-department-stores`): major department store chains. Superstores, Target and Walmart among them, wholesale clubs, discount, electronics and specialty stores don't count ("Purchases made at superstores (including Target and Walmart), wholesale clubs, discount merchandise stores, electronic stores, specialty stores").
+
+April to June 2027 is "Announcing on Mar 1".
+
+No rates changed for the **Capital One Spark Cash Plus** (`capital-one-spark-cash-plus`). Its card page no longer shows the "No foreign transaction fees" benefit (the text is only in the page's embedded data), so the 0% foreign transaction fee is now quoted from Capital One's [foreign transaction fee article](https://www.capitalone.com/learn-grow/money-management/foreign-transaction-fees/) ("Capital One doesn’t charge foreign transaction fees."), read 2026-12-01 and added to the card's sources.
+
+No rates changed for the **IHG One Rewards Business** card (`chase-ihg-one-rewards-business`): its [card page](https://creditcards.chase.com/business-credit-cards/IHG/business) now words the Expensify credit "Up to $100 in statement credits for Expensify purchases each calendar year", and the quote follows it. The earning lines the source check flagged on that page and on the IHG One Rewards and Aeroplan card pages are the same sentences as before, split by the pages' offer-details buttons; their rates haven't changed.
+
 ## 2026.11.29.1
 
 No rates changed. The My Best Buy Visa's 2% back at restaurants and grocery stores now says where it pays as the card page does, "restaurants, including bars, and grocery stores", in place of a note that bars count as restaurants, which its answers also gave at supermarkets.

@@ -164,7 +164,7 @@ evidence:
     quote: 'up to a maximum accumulation of $100 in a calendar year'
   - rule: expensify
     url: https://creditcards.chase.com/business-credit-cards/IHG/business
-    quote: 'Enjoy up to $100 in statement credits towards Expensify purchases each calendar year.'
+    quote: 'Up to $100 in statement credits for Expensify purchases each calendar year.'
   - rule: anniversary-night
     url: https://creditcards.chase.com/business-credit-cards/IHG/business
     quote: 'with a point redemption value of 50,000 points or less'
