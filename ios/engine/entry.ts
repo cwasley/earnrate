@@ -4198,8 +4198,9 @@ function arrivalFor(
 }
 
 // Percentage points a card must beat the everyday card by to be worth a
-// nudge (Collin's call): 4% against a 2% card nudges, 3% stays quiet.
-const NUDGE_GAIN = 2
+// nudge (Collin's call): 3% against a 2% card nudges. A nudge never says to
+// use the everyday card; checking a store in the app still shows it.
+const NUDGE_GAIN = 1
 
 // The nudge for a place earnrate has resolved, and whether a saved card is
 // turned away there (a store that takes only some networks).
@@ -4230,7 +4231,8 @@ function arrivalAt(
   const title = titleOf(c, rec.merchant)
   const pick = rec.decision
   const why = reasonsOf(rec.excluded).join(' ')
-  if (why !== '')
+  const everydayRefused = rec.excluded.some((e) => e.cardId === everyday)
+  if (why !== '' && (pick === null || everydayRefused))
     return {
       arrival: {
         title,

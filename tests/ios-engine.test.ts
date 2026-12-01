@@ -1671,7 +1671,7 @@ describe('Card for here', () => {
 describe('store nudges', () => {
   const gold = () => walletWith(['amex-gold', 'citi-double-cash'])
 
-  test('a store where a card beats the everyday card by 2 points nudges', () => {
+  test('a store where a card beats the everyday card by a point nudges', () => {
     expect(arrival({ query: 'Whole Foods', wallet: gold(), today })).toEqual({
       title: 'Whole Foods Market',
       body: 'Use Amex Gold: 4% back, 4x at supermarkets.',
@@ -1681,8 +1681,8 @@ describe('store nudges', () => {
         query: 'Shell',
         wallet: walletWith(['amex-blue-cash-preferred', 'citi-double-cash']),
         today,
-      }),
-    ).toBeNull()
+      })?.body,
+    ).toBe('Use Blue Cash Preferred: 3% back at gas stations.')
     expect(
       arrival({
         query: "Rosa's Corner Market",
@@ -1694,6 +1694,18 @@ describe('store nudges', () => {
       title: "Rosa's Corner Market",
       body: 'Use Amex Gold: 4% back, 4x at supermarkets.',
     })
+  })
+
+  test('Costco stays quiet when the everyday card works there and is best', () => {
+    const visa = walletWith(['wells-fargo-active-cash', 'amex-gold'])
+    expect(arrival({ query: 'Costco', wallet: visa, today })).toBeNull()
+    expect(
+      arrival({
+        query: 'Costco',
+        wallet: walletWith(['citi-double-cash', 'chase-sapphire-preferred']),
+        today,
+      })?.body,
+    ).toBe('Use Sapphire Preferred. Costco takes only Visa in-store.')
   })
 
   test('a store where the everyday card is already best stays quiet', () => {
@@ -1974,13 +1986,14 @@ describe('automatic store nudges', () => {
       ],
     })
     expect(rows.map((r) => [r.title, r.place, r.kind])).toEqual([
+      ['Shell', 5, null],
       ['Whole Foods Market', 0, null],
       ['Costco', 1, null],
       ['Whole Foods Market', 6, null],
       ["Rosa's Corner Market", 2, 'grocery.supermarket'],
       ['Zzyx Fresh Market', 8, 'grocery.supermarket'],
     ])
-    expect(rows[3]?.nudges).toEqual([
+    expect(rows[4]?.nudges).toEqual([
       {
         title: "Rosa's Corner Market",
         body: 'Use Amex Gold: 4% back, 4x at supermarkets.',
@@ -1990,7 +2003,7 @@ describe('automatic store nudges', () => {
         body: 'Use Amex Gold: 4% back, 4x at supermarkets.',
       },
     ])
-    expect(rows[1]?.nudges[0]?.body).toBe(
+    expect(rows[2]?.nudges[0]?.body).toBe(
       'Use Sapphire Preferred. Costco takes only Visa in-store.',
     )
   })
