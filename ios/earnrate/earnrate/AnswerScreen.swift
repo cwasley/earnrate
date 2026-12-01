@@ -315,6 +315,11 @@ private struct PickText: View {
             Text(pick.reason)
                 .font(.subheadline)
                 .foregroundStyle(Color.inkSecondary)
+            if let ends = pick.ends {
+                Text(ends)
+                    .font(.footnote)
+                    .foregroundStyle(Color.inkSecondary)
+            }
             if let because = pick.because {
                 Text(because)
                     .font(.footnote)

@@ -12,10 +12,17 @@ import WidgetKit
                 .environment(model)
                 .task { await model.start() }
                 .onOpenURL { url in
-                    if let link = AppLink(url) { model.go(.link(link)) }
+                    if let link = AppLink(url) {
+                        model.go(.link(link))
+                    } else if url.scheme == "https" {
+                        model.go(.web(url))
+                    }
                 }
                 .onContinueUserActivity(CSSearchableItemActionType) { activity in
                     if let link = Spotlight.link(activity) { model.go(.link(link)) }
+                }
+                .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
+                    if let url = activity.webpageURL { model.go(.web(url)) }
                 }
         }
     }
@@ -69,6 +76,10 @@ struct RootView: View {
             AddCardsFlow()
                 .tint(Color("AccentColor"))
         }
+        .sheet(item: $model.incoming) { link in
+            IncomingLinkView(link: link)
+                .tint(Color("AccentColor"))
+        }
         #if DEBUG
         .overlay {
             if model.screenshotDetail == "lock" || model.screenshotDetail == "home", let snapshot = SharedSheet.read() {
@@ -92,11 +103,13 @@ struct RootView: View {
 // Every screen's destinations, in whichever tab it's pushed.
 extension View {
     func earnrateDestinations() -> some View {
+        // A link can swap the top screen for another of the same kind (Costco
+        // for Groceries); the id makes it a new screen that loads its own.
         navigationDestination(for: Route.self) { route in
             switch route {
-            case .answer(let asked): AnswerScreen(query: asked)
-            case .card(let id): CardPageView(id: id)
-            case .settings(let id, let focus): CardSettingsView(id: id, focus: focus)
+            case .answer(let asked): AnswerScreen(query: asked).id(asked)
+            case .card(let id): CardPageView(id: id).id(id)
+            case .settings(let id, let focus): CardSettingsView(id: id, focus: focus).id(id)
             case .pastCards: PastCardsView()
             case .bestSetups: BestSetupsView()
             case .bonusRules: BonusRulesView()

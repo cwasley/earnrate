@@ -968,6 +968,13 @@ describe('phase 2: widgets, Siri, Spotlight and reminders', () => {
       detail: 'Counts as a supermarket',
     })
     expect(found.some((p) => p.text === 'Everything else')).toBe(false)
+    expect(found.find((p) => p.text === 'Costco')?.detail).toBe(
+      'Counts as a warehouse club',
+    )
+    expect(found.find((p) => p.text === 'Groceries')?.detail).toBe(
+      "Ranks purchases at supermarkets; superstores and warehouse clubs don't count.",
+    )
+    expect(found.filter((p) => p.detail === null)).toEqual([])
     expect(new Set(found.map((p) => p.text.toLowerCase())).size).toBe(
       found.length,
     )
@@ -1304,6 +1311,34 @@ describe('the answer options and the wallet extras', () => {
         ),
       ).toBe(true)
     expect(walletPass({ today })).toBeNull()
+  })
+})
+
+describe('a rotating or promotional rate says when it ends', () => {
+  test('on the pick, in the ranking and out loud', () => {
+    const flex = {
+      cards: [
+        { id: 'chase-freedom-flex', activated: ['q4-2026-grocery'] },
+        { id: 'citi-double-cash' },
+      ],
+    }
+    const yours = answer({ query: 'Groceries', wallet: flex, today })
+    expect(yours.pick?.cardId).toBe('chase-freedom-flex')
+    expect(yours.pick?.ends).toBe('This rate runs through Dec 31, 2026')
+    expect(brief({ query: 'Groceries', wallet: flex, today }).spoken).toContain(
+      'This rate runs through Dec 31, 2026.',
+    )
+    const other = answer({ query: 'Groceries', wallet: flex, today }).rows.find(
+      (r) => r.card.id === 'citi-double-cash',
+    )
+    expect(other?.lines).not.toContainEqual(
+      expect.stringContaining('runs through'),
+    )
+    const every = answer({ query: 'Groceries', today, all: true })
+    expect(
+      every.rows.find((r) => r.card.id === 'chase-freedom-flex')?.lines,
+    ).toContain('This rate runs through Dec 31, 2026')
+    expect(answer({ query: 'Whole Foods', today }).pick?.ends).toBeNull()
   })
 })
 

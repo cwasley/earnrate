@@ -3,14 +3,16 @@ import SwiftUI
 // The cheat sheet as a pocket card: one screenshot's worth of paper, each
 // purchase a line with its rate and, under it, the card to use.
 struct PocketCard: View {
-    let sheet: WalletHome.Sheet
+    let title: String
+    let subtitle: String
+    let rows: [WalletHome.Sheet.Row]
     let open: (String) -> Void
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline) {
-                Text(sheet.title)
+                Text(title)
                     .font(.title2.bold())
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 8)
@@ -19,14 +21,14 @@ struct PocketCard: View {
                     .foregroundStyle(.tint)
                     .accessibilityHidden(true)
             }
-            Text(sheet.subtitle)
+            Text(subtitle)
                 .font(.footnote)
                 .foregroundStyle(Color.inkSecondary)
                 .padding(.top, 2)
             TearLine()
                 .padding(.top, 12)
                 .padding(.bottom, 4)
-            ForEach(sheet.rows) { row in
+            ForEach(rows) { row in
                 if let query = row.query {
                     Button {
                         open(query)
@@ -45,6 +47,12 @@ struct PocketCard: View {
         .padding(.bottom, 10)
         .background(Color.surface, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
         .shadow(color: .black.opacity(scheme == .dark ? 0.4 : 0.08), radius: 14, y: 6)
+    }
+}
+
+extension PocketCard {
+    init(sheet: WalletHome.Sheet, open: @escaping (String) -> Void) {
+        self.init(title: sheet.title, subtitle: sheet.subtitle, rows: sheet.rows, open: open)
     }
 }
 
