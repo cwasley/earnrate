@@ -7,7 +7,7 @@ import {
 import type { Card, Rule } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
-import { bonusStatus, type BonusStatus } from './bonus.ts'
+import { behindPace, bonusStatus, type BonusStatus } from './bonus.ts'
 import {
   amountUpgrade,
   evaluateCard,
@@ -1240,21 +1240,6 @@ export function recommend(
       earn: p.earn,
     })),
   }
-}
-
-// Behind a steady pace by more than a week's share of the spending, or by
-// anything in the last two weeks. A smaller shortfall closes with ordinary
-// spending, so it doesn't justify a card that earns less.
-function behindPace(status: BonusStatus, date: string): boolean {
-  if (status.spend === null || status.deadline === null) return false
-  const window = Math.max(1, daysBetween(status.opened, status.deadline))
-  const elapsed = Math.min(window, daysBetween(status.opened, date))
-  const short = (status.spend * elapsed) / window - status.spent
-  if (short <= 0) return false
-  return (
-    short > (status.spend * 7) / window ||
-    daysBetween(date, status.deadline) <= 14
-  )
 }
 
 // The open welcome bonus that most needs this purchase: the one with the most

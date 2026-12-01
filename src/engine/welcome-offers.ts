@@ -18,9 +18,11 @@ import { inEffect } from './periods.ts'
 import {
   capitalize,
   listed,
+  num,
   possessive,
   roundCents,
   shortCardName,
+  wholeDollars,
 } from './text.ts'
 
 export type RankedOffer = OfferSummary & {
@@ -103,6 +105,43 @@ export function reachesMinimum(
 // months.
 export const PICKER_AMOUNTS = [1000, 2500, 5000, 10000, 15000, 25000]
 export const PICKER_MONTHS = [1, 3, 6, 12]
+
+// The picker's words, on the site and in the app.
+export const PICKER_TEXT = {
+  amount: 'About how much',
+  months: 'Over how many months',
+  personal: 'Personal cards',
+  business: 'Business cards',
+  none: 'Tap an amount to see which offers it unlocks.',
+  empty: "No offer's minimum is reached at that amount over that many months.",
+  reach: 'offers reach their minimum, highest first:',
+}
+
+export const amountWords = (n: number) =>
+  n >= 1000 ? `$${String(n / 1000)}k` : wholeDollars(n)
+
+export const monthsWords = (m: number) => `${String(m)} mo`
+
+export const reachText = (shown: number, all: number) =>
+  `${String(shown)} of ${String(all)} ${PICKER_TEXT.reach}`
+
+const centsWords = (cents: number) => `${num(cents)}¢`
+
+// "Worth $1,750 at 1¢ each; $2,975 if you transfer points (1.7¢)"
+export function worthText(o: RankedOffer): string {
+  const at = o.points === null ? '' : ` at ${centsWords(o.centsPerUnit)} each`
+  const transfer =
+    o.transfer === null
+      ? ''
+      : `; ${wholeDollars(o.transfer.value)} if you transfer points (${centsWords(o.transfer.cents)})`
+  return `Worth ${wholeDollars(o.bonusValue)}${at}${transfer}`
+}
+
+// "less the $95 first-year fee", or "no fee the first year"
+export const firstYearFeeWords = (o: Pick<RankedOffer, 'firstYearFee'>) =>
+  o.firstYearFee === null || o.firstYearFee === 0
+    ? 'no fee the first year'
+    : `less the ${wholeDollars(o.firstYearFee)} first-year fee`
 
 export const pickerKey = (total: number, months: number) =>
   `${String(total)}-${String(months)}`

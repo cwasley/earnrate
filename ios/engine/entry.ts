@@ -112,6 +112,7 @@ import {
   nightStates,
   unsaidCreditsYear,
 } from '../../src/engine/credits.ts'
+import { bonusStatus } from '../../src/engine/bonus.ts'
 import { activationGroup, usableAt } from '../../src/engine/evaluate.ts'
 import {
   ALL_PERSONAL_CARDS,
@@ -125,6 +126,7 @@ import {
   activationLabel,
   anniversaryLabel,
   bonusLine,
+  bonusPace,
   cents,
   creditDetailText,
   creditWorth,
@@ -145,14 +147,49 @@ import {
   askText,
   effectiveMemberships,
   ifMemberLines,
+  membershipNeeded,
+  paidMemberships,
   membershipName,
   membershipText,
   placedAmong,
   sameGroup,
   tierGroups,
 } from '../../src/engine/memberships.ts'
+import {
+  codingRows,
+  eventAnswer,
+  eventGroups,
+  LIFE_EVENTS,
+  noCategoryNote,
+  PLAIN_MARKS,
+  storeCodingNotes,
+} from '../../src/engine/life-events.ts'
 import { milestoneSummaries } from '../../src/engine/milestones.ts'
+import {
+  amountWords,
+  EVEN_SPENDING,
+  firstYearFeeWords,
+  FROM_OPENING,
+  leftOutText,
+  monthsWords,
+  PICKER_AMOUNTS,
+  PICKER_MONTHS,
+  PICKER_TEXT,
+  rankedOffers,
+  reachText,
+  unlockedOffers,
+  usualMonths,
+  worthText,
+} from '../../src/engine/welcome-offers.ts'
 import { offerHistoryText } from '../../src/engine/offer-history.ts'
+import {
+  offerNews as watchedOfferNews,
+  watchable,
+  WATCH_OFFER,
+  watchOffer as watchedOffer,
+  type OfferNews,
+  type WatchedOffer,
+} from '../../src/engine/offer-watch.ts'
 import {
   backBeforeFeesText,
   backBeforeFeeText,
@@ -1645,6 +1682,20 @@ export type TodoRow = {
   button: string | null
   url: string | null // the issuer's page, or one of earnrate.dev's
   focus: 'picks' | 'activations' | 'credits' | 'bonus' | 'anniversary' | null
+  // A welcome bonus's spending to finish it, and whether it's on pace.
+  pace: { text: string; behind: boolean } | null
+}
+
+// The pace of a saved card's open welcome bonus, if it has one.
+function paceOf(
+  c: Catalog,
+  wallet: Wallet,
+  cardId: string,
+  today: string,
+): ReturnType<typeof bonusPace> {
+  const h = wallet.cards.find((k) => k.id === cardId)
+  const status = h ? bonusStatus(c, wallet, h, today) : null
+  return status ? bonusPace(status, today) : null
 }
 
 export type WalletHome = {
@@ -1833,6 +1884,11 @@ export function walletHome(request: {
       button: i.row.button,
       url: i.row.url ?? null,
       focus: focusOf(i.kind),
+      pace: (() => {
+        const pace =
+          i.kind === 'bonus' ? paceOf(c, wallet, i.cardId, today) : null
+        return pace ? { text: pace.short, behind: pace.behind } : null
+      })(),
     }))
   const notes = items
     .filter((i) => i.row.note === true)
@@ -1947,6 +2003,8 @@ export type CardSettings = {
     opened: string | null
     spentLabel: string
     spent: number
+    // What's left by when, a month, and whether it's on pace.
+    pace: { text: string; behind: boolean } | null
   } | null
   milestone: {
     title: string
@@ -2058,6 +2116,10 @@ export function cardSettings(request: {
             opened: h.bonus?.opened ?? h.opened ?? null,
             spentLabel: 'Spent toward it so far',
             spent: h.bonus?.spent ?? 0,
+            pace: (() => {
+              const pace = paceOf(c, wallet, card.id, today)
+              return pace ? { text: pace.text, behind: pace.behind } : null
+            })(),
           }
         : null,
     milestone:
@@ -2583,6 +2645,14 @@ export type CardPage = {
   // (keepOrReplace), as the site's card settings do.
   keep: { title: string; lead: string; button: string } | null
   compare: string // the button that opens the picker for a second card
+  // "Tell me when this offer goes up", for a card with a public offer
+  // that isn't held; which cards are watched is kept by the app.
+  watch: {
+    label: string
+    note: string
+    denied: string
+    openSettings: string
+  } | null
 }
 
 // "4x Amex Membership Rewards at restaurants" as "4x at restaurants", with
@@ -2680,7 +2750,40 @@ export function cardPage(request: {
           }
         : null,
     compare: COMPARE.button,
+    watch:
+      !row.held && watchable(card, today)
+        ? {
+            ...WATCH_OFFER,
+            denied: REMINDER_SETTING.denied,
+            openSettings: REMINDER_SETTING.openSettings,
+          }
+        : null,
   }
+}
+
+// What the app keeps for a watched offer, from the card data now.
+export function watchOffer(request: {
+  id: string
+  today?: string
+}): WatchedOffer {
+  return watchedOffer(
+    loaded(),
+    cardOf(request.id),
+    request.today ?? localToday(),
+  )
+}
+
+// Run after the app takes new card data: the notifications to post, and
+// the watches to keep in place of those sent.
+export function offerNews(request: {
+  watched: WatchedOffer[]
+  today?: string
+}): { news: OfferNews[]; watched: WatchedOffer[] } {
+  return watchedOfferNews(
+    loaded(),
+    request.watched,
+    request.today ?? localToday(),
+  )
 }
 
 export type KeepAnswer = {
@@ -3556,6 +3659,7 @@ export type NextCard = {
   best: { title: string; text: string }
   rules: { title: string; text: string }
   compare: { title: string; text: string }
+  bigPurchase: { title: string; text: string }
 }
 
 const OFFERS_SHOWN = 10
@@ -3718,6 +3822,216 @@ export function nextCard(request: {
     best: { title: BEST_SETUPS, text: BEST_SETUPS_LEAD },
     rules: { title: BONUS_RULES_SHORT, text: BONUS_RULES_TITLE },
     compare: { title: COMPARE.title, text: COMPARE.text },
+    bigPurchase: { title: BIG_PURCHASE.title, text: BIG_PURCHASE.text },
+  }
+}
+
+// ---------------------------------------------------------------------------
+// A big purchase coming up: which welcome offers a planned amount unlocks,
+// as the site's /welcome-offers picker ranks them (the bonus less the first
+// year's fee), for someone with these cards and this card history. An event
+// also says where its purchases code, as its /welcome-offers/<event> page
+// does. The taxes event is left out: its page counts the IRS processors'
+// fees, which aren't in the app's card data.
+
+export type BigPurchaseRow = {
+  rank: number
+  card: CardRow
+  value: string // "$1,655": the bonus less the first year's fee
+  terms: string
+  worth: string // "Worth $1,750 at 1¢ each, less the $95 first-year fee."
+  membership: string | null // "Needs a Costco membership ($65 a year)."
+  history: string | null
+  note: string | null // a repeat-bonus rule that needs a month
+  ask: Ask
+}
+
+export type BigPurchase = {
+  title: string
+  lead: string
+  eventsLabel: string
+  events: { id: string; label: string; on: boolean }[]
+  amountLabel: string
+  amounts: { value: number; label: string; on: boolean }[]
+  monthsLabel: string
+  months: { value: number; label: string; on: boolean }[]
+  kinds: { id: 'personal' | 'business'; label: string; on: boolean }[]
+  event: {
+    name: string
+    answer: string
+    codesTitle: string
+    rows: {
+      id: string
+      label: string
+      codes: string // what it counts as
+      card: string | null // the card that earns the most there
+      rate: string | null // "2%", "5% through Mar 31, 2027"
+    }[]
+    notes: string[]
+  } | null
+  prompt: string | null // before an amount is tapped
+  count: string | null
+  empty: string | null
+  rows: BigPurchaseRow[]
+  moreLabel: string | null
+  leftOut: string | null
+  assumes: string
+  mayDiffer: string
+}
+
+const BIG_PURCHASE = {
+  title: 'A big purchase coming up',
+  text: 'Which welcome offers it unlocks',
+  lead: "Tap what it's for, or just how much will go on a new card and over how many months.",
+  eventsLabel: "What it's for",
+  codesTitle: 'Where each purchase codes',
+}
+
+const BIG_PURCHASE_SHOWN = 10
+
+const APP_EVENTS = LIFE_EVENTS.filter((e) => e.taxes !== true)
+
+// Every offer ranked from no cards, worked out once a day and card data.
+let rankedCache: {
+  catalog: Catalog
+  today: string
+  offers: ReturnType<typeof rankedOffers>
+} | null = null
+
+function rankedFor(c: Catalog, today: string) {
+  if (rankedCache?.catalog !== c || rankedCache.today !== today)
+    rankedCache = { catalog: c, today, offers: rankedOffers(c, today) }
+  return rankedCache.offers
+}
+
+export function bigPurchase(request: {
+  wallet?: unknown
+  event?: string | null
+  amount?: number | null
+  months?: number | null
+  business?: boolean
+  all?: boolean
+  today?: string
+}): BigPurchase {
+  const c = loaded()
+  const today = request.today ?? localToday()
+  const wallet = usableWallet(request.wallet)
+  const held = heldIds(wallet)
+  const ranked = rankedFor(c, today)
+  const kind = request.business === true ? 'business' : 'personal'
+  const list = ranked[kind]
+  const amount =
+    request.amount !== undefined &&
+    request.amount !== null &&
+    PICKER_AMOUNTS.includes(request.amount)
+      ? request.amount
+      : null
+  const months =
+    request.months !== undefined &&
+    request.months !== null &&
+    PICKER_MONTHS.includes(request.months)
+      ? request.months
+      : usualMonths(ranked.personal)
+  const event = APP_EVENTS.find((e) => e.slug === request.event) ?? null
+  const { shortName } = names()
+
+  const coding = (() => {
+    if (event === null) return null
+    const { resolved, groups } = eventGroups(c, today, event)
+    return {
+      name: event.name,
+      answer: eventAnswer(c, resolved, groups, PLAIN_MARKS),
+      codesTitle: BIG_PURCHASE.codesTitle,
+      rows: codingRows(c, resolved, groups).map((r, i) => ({
+        id: `${String(i)}-${r.resolved.line.label}`,
+        label: r.resolved.line.label,
+        codes: r.category,
+        card: r.top === null ? null : shortName(r.top.cardId),
+        rate:
+          r.top === null
+            ? null
+            : `${pct(r.top.effectiveReturnPct)}${r.ends === null ? '' : ` through ${r.ends}`}`,
+      })),
+      notes: [
+        ...storeCodingNotes(c, resolved, {
+          ...PLAIN_MARKS,
+          store: (m) => m.name,
+        }),
+        ...[noCategoryNote(c, resolved, PLAIN_MARKS)].filter((n) => n !== null),
+      ],
+    }
+  })()
+
+  const unlocked =
+    amount === null
+      ? null
+      : unlockedOffers(c, list, wallet, today, amount, months)
+  const paid = paidMemberships(c, {
+    memberships: wallet?.memberships ?? [],
+    heldCards: [...held],
+    merchantIds: [],
+  })
+  const offers = unlocked?.offers ?? []
+  const shown =
+    request.all === true ? offers : offers.slice(0, BIG_PURCHASE_SHOWN)
+  const reached =
+    unlocked === null
+      ? 0
+      : offers.length + unlocked.held.length + unlocked.ruledOut.length
+  return {
+    title: BIG_PURCHASE.title,
+    lead: BIG_PURCHASE.lead,
+    eventsLabel: BIG_PURCHASE.eventsLabel,
+    events: APP_EVENTS.map((e) => ({
+      id: e.slug,
+      label: e.name,
+      on: e === event,
+    })),
+    amountLabel: PICKER_TEXT.amount,
+    amounts: PICKER_AMOUNTS.map((a) => ({
+      value: a,
+      label: amountWords(a),
+      on: a === amount,
+    })),
+    monthsLabel: PICKER_TEXT.months,
+    months: PICKER_MONTHS.map((m) => ({
+      value: m,
+      label: monthsWords(m),
+      on: m === months,
+    })),
+    kinds: (['personal', 'business'] as const).map((k) => ({
+      id: k,
+      label: PICKER_TEXT[k],
+      on: k === kind,
+    })),
+    event: coding,
+    prompt: amount === null ? PICKER_TEXT.none : null,
+    count:
+      unlocked === null || reached === 0
+        ? null
+        : reachText(reached, list.length),
+    empty: unlocked !== null && reached === 0 ? PICKER_TEXT.empty : null,
+    rows: shown.map((o, i) => {
+      const card = cardOf(o.cardId)
+      return {
+        rank: i + 1,
+        card: cardRow(o.cardId, held),
+        value: wholeDollars(o.firstYearValue),
+        terms: offerShortTerms(o, currencyName(c, o.currency)),
+        worth: `${worthText(o)}, ${firstYearFeeWords(o)}.`,
+        membership: membershipNeeded(c, card, paid)[0] ?? null,
+        history: o.offerHigh?.text ?? null,
+        note: o.eligibilityNote,
+        ask: askOf(o.monthAsk),
+      }
+    }),
+    moreLabel:
+      offers.length > shown.length
+        ? showMoreText(offers.length - shown.length)
+        : null,
+    leftOut: unlocked === null ? null : leftOutText(c, unlocked),
+    assumes: `${EVEN_SPENDING} ${FROM_OPENING}`,
+    mayDiffer: OFFERS_MAY_DIFFER,
   }
 }
 
@@ -5387,13 +5701,21 @@ export function reminders(request: { wallet?: unknown; today?: string }): {
       const id = `${item.kind}-${item.cardId}-${item.ref ?? item.row.title}-${item.due}`
       if (found.has(id)) continue
       const on = addDays(item.due, -lead)
+      // A bonus's pace is said as it will stand that morning, if nothing
+      // more is recorded; recording more works the reminders out again.
+      const body =
+        item.kind === 'bonus' && on > today
+          ? (checklistRows(c, wallet, on, undefined, shortName).find(
+              (i) => i.kind === 'bonus' && i.cardId === item.cardId,
+            )?.text ?? item.text)
+          : item.text
       found.set(id, {
         id,
         cardId: item.cardId,
         focus: focusOf(item.kind),
         title: item.row.title,
         card: item.row.card,
-        body: item.text,
+        body,
         due: item.due,
         remindOn: on < today ? today : on,
       })
@@ -5654,6 +5976,7 @@ const engine = {
   comparePicker: call(comparePicker),
   compareCards: call(compareCards),
   nextCard: call(nextCard),
+  bigPurchase: call(bigPurchase),
   bestSetups: call(bestSetups),
   cardIndex: call(cardIndex),
   bonusRules: call(bonusRulesScreen),
@@ -5668,6 +5991,8 @@ const engine = {
   nudgeWatch: call(nudgeWatch),
   nudgeGate: call(nudgeGate),
   reminders: call(reminders),
+  watchOffer: call(watchOffer),
+  offerNews: call(offerNews),
   openLink: call(openLink),
   moveOffer: call(moveOffer),
   applyMove: call(applyMove),
