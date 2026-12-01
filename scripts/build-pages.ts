@@ -112,7 +112,8 @@ import {
   offerCardIds,
   welcomeOffersHub,
 } from './pages/welcome-offers.ts'
-import { eventPath, LIFE_EVENTS, lifeEventPage } from './pages/life-events.ts'
+import { LIFE_EVENTS } from '../src/engine/life-events.ts'
+import { eventPath, lifeEventPage } from './pages/life-events.ts'
 import { rankedOffers } from '../src/engine/welcome-offers.ts'
 import { categoryPageFor, categoryPages } from './pages/categories.ts'
 import {

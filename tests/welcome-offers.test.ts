@@ -17,8 +17,8 @@ import {
   eventGroups,
   LIFE_EVENTS,
   resolveLine,
-  termsNotes,
-} from '../scripts/pages/life-events.ts'
+} from '../src/engine/life-events.ts'
+import { termsNotes } from '../scripts/pages/life-events.ts'
 import { PICKER_SCRIPT } from '../scripts/pages/welcome-offers.ts'
 
 const catalog = await loadCatalog()
@@ -148,7 +148,7 @@ describe('life events', () => {
   test('every purchase line resolves to a real store or category, or to none earnrate has', () => {
     for (const event of LIFE_EVENTS)
       for (const line of event.lines) {
-        const r = resolveLine(ctx, line)
+        const r = resolveLine(catalog, line)
         expect(
           catalog.categories.some((c) => c.id === r.category),
           line.label,
@@ -171,7 +171,7 @@ describe('life events', () => {
     if (!wedding) throw new Error('no wedding')
     const category = (label: string) =>
       resolveLine(
-        ctx,
+        catalog,
         wedding.lines.find((l) => l.label === label) ?? { label },
       ).category
     expect(category('Engagement and wedding rings')).toBe('other')
@@ -185,7 +185,7 @@ describe('life events', () => {
 
   test("each event's rankings differ from every other event's", () => {
     const keys = LIFE_EVENTS.map((e) =>
-      eventGroups(ctx, e)
+      eventGroups(catalog, today, e)
         .groups.map((g) => g.key)
         .sort()
         .join(' / '),

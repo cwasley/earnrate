@@ -25,6 +25,7 @@ import {
   PICKER_MONTHS,
   rankedOffers,
   unlockedAt,
+  usualMonths,
   type OpenFirst,
   type RankedOffer,
 } from '../../src/engine/welcome-offers.ts'
@@ -107,16 +108,6 @@ function seg(
         `<label><input type="radio" name="${name}" value="${esc(value)}"${value === checked ? ' checked' : ''} />${esc(text)}</label>`,
     )
     .join('')}</div>`
-}
-
-// The window most offers give, so the months start where most offers are.
-export function usualMonths(offers: RankedOffer[]): number {
-  const counts = new Map<number, number>()
-  for (const o of offers) counts.set(o.months, (counts.get(o.months) ?? 0) + 1)
-  const best = [...counts.entries()]
-    .filter(([m]) => PICKER_MONTHS.includes(m))
-    .sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]
-  return best?.[0] ?? PICKER_MONTHS[0] ?? 3
 }
 
 // What reaching an offer costs on top of its card's fee (the processor's
