@@ -405,7 +405,6 @@ describe('earnrate.dev links the app opens', () => {
       '/',
       '/best/',
       '/best/no-such-store',
-      '/cards/',
       '/compare/amex-gold-vs-chase-sapphire-preferred',
       '/rate',
       '/rate#w=1/abcd',
@@ -421,6 +420,7 @@ describe('earnrate.dev links the app opens', () => {
       '/cards/amex-gold/more',
     ])
       expect(at(p), p).toEqual({ kind: 'none' })
+    expect(at('/cards/')).toEqual({ kind: 'cards' })
     for (const url of [
       'http://earnrate.dev/cards/amex-gold',
       'https://preview.earnrate.dev/cards/amex-gold',

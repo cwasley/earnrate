@@ -90,7 +90,7 @@ export function appRoute(catalog: Catalog, url: string): AppRoute {
       return query === null ? { kind: 'none' } : { kind: 'answer', query }
     }
     case 'cards':
-      if (slug === '') return { kind: 'none' }
+      if (slug === '') return { kind: 'cards' }
       return catalog.cards.some((c) => c.id === slug)
         ? { kind: 'card', id: slug }
         : { kind: 'cards' }
