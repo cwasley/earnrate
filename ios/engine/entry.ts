@@ -3841,7 +3841,6 @@ export type BigPurchaseRow = {
   terms: string
   worth: string // "Worth $1,750 at 1¢ each, less the $95 first-year fee."
   membership: string | null // "Needs a Costco membership ($65 a year)."
-  history: string | null
   note: string | null // a repeat-bonus rule that needs a month
   ask: Ask
 }
@@ -4020,7 +4019,6 @@ export function bigPurchase(request: {
         terms: offerShortTerms(o, currencyName(c, o.currency)),
         worth: `${worthText(o)}, ${firstYearFeeWords(o)}.`,
         membership: membershipNeeded(c, card, paid)[0] ?? null,
-        history: o.offerHigh?.text ?? null,
         note: o.eligibilityNote,
         ask: askOf(o.monthAsk),
       }

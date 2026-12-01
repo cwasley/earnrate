@@ -240,9 +240,9 @@ describe('watching an offer', () => {
     const first = offerNews(catalog, [w], today)
     expect(first.news).toHaveLength(1)
     expect(first.news[0]?.cardId).toBe('chase-aeroplan')
-    expect(first.news[0]?.title).toMatch(/offer went up$/)
+    expect(first.news[0]?.title).toBe('Chase Air Canada Aeroplan')
     expect(first.news[0]?.body).toMatch(
-      /^It's now [\d,]+ Aeroplan points after/,
+      /^Its public offer went up: [\d,]+ Aeroplan points after/,
     )
     const again = offerNews(catalog, first.watched, today)
     expect(again.news).toEqual([])
@@ -256,9 +256,8 @@ describe('watching an offer', () => {
       terms: 'an older offer',
     }
     const { news } = offerNews(catalog, [w], today)
-    expect(news[0]?.title).toMatch(/offer is at its highest$/)
     expect(news[0]?.body).toMatch(
-      /the highest public offer earnrate has recorded\.$/,
+      /^Its public offer is now .*, the highest earnrate has recorded\.$/,
     )
   })
 
@@ -268,8 +267,8 @@ describe('watching an offer', () => {
       value: null,
       terms: null,
     }
-    expect(offerNews(catalog, [w], today).news[0]?.title).toMatch(
-      /offer is back$/,
+    expect(offerNews(catalog, [w], today).news[0]?.body).toMatch(
+      /^It has a public offer again: /,
     )
   })
 

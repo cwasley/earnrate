@@ -6,7 +6,7 @@ import type { Catalog } from '../schema/catalog.ts'
 import { bonusDollars } from './bonus.ts'
 import { offerHigh, periodTerms } from './offer-history.ts'
 import { inEffect } from './periods.ts'
-import { possessive, roundCents, shortCardName } from './text.ts'
+import { roundCents, shortCardName } from './text.ts'
 import { currencyValuation } from './valuation.ts'
 
 export type WatchedOffer = {
@@ -125,13 +125,11 @@ function newsText(
         })
   return {
     cardId: now.card.id,
-    title: atHigh
-      ? `${possessive(short)} offer is at its highest`
-      : again
-        ? `${possessive(short)} offer is back`
-        : `${possessive(short)} offer went up`,
+    title: short,
     body: atHigh
-      ? `It's now ${terms}, the highest public offer earnrate has recorded.`
-      : `It's now ${terms}.`,
+      ? `Its public offer is now ${terms}, the highest earnrate has recorded.`
+      : again
+        ? `It has a public offer again: ${terms}.`
+        : `Its public offer went up: ${terms}.`,
   }
 }
