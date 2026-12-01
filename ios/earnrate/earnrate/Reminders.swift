@@ -96,6 +96,10 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
             }
             return
         }
+        if let offer = info["offer"] as? String {
+            await MainActor.run { AppModel.shared.go(.card(offer)) }
+            return
+        }
         guard let cardId = info["cardId"] as? String else { return }
         let focus = (info["focus"] as? String).flatMap(SettingsFocus.init(rawValue:))
         await MainActor.run {

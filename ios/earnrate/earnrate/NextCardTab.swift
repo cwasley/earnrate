@@ -146,6 +146,7 @@ private struct NextCardList: View {
             // the bottom, so the first card shows on the first screen.
             if !size.isAccessibilitySize {
                 Section {
+                    bigPurchaseLink(next)
                     bestSetupsLink(next)
                     compareLink(next)
                 }
@@ -184,6 +185,7 @@ private struct NextCardList: View {
                     }
                 }
                 if size.isAccessibilitySize {
+                    bigPurchaseLink(next)
                     bestSetupsLink(next)
                     compareLink(next)
                 }
@@ -200,6 +202,12 @@ private struct NextCardList: View {
     private static let carousel = 5
 
     private var tileWidth: CGFloat { max(240, min(carouselWidth - 40, 360)) }
+
+    private func bigPurchaseLink(_ next: NextCard) -> some View {
+        NavigationLink(value: Route.bigPurchase) {
+            LinkRow(title: next.bigPurchase.title, text: next.bigPurchase.text, symbol: "cart.badge.plus")
+        }
+    }
 
     private func bestSetupsLink(_ next: NextCard) -> some View {
         NavigationLink(value: Route.bestSetups) {

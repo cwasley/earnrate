@@ -451,6 +451,11 @@ private struct BonusSection: View {
                         unsaved = dollars
                     }
                 }
+                if bonus.tracking, let pace = bonus.pace {
+                    Text(pace.text)
+                        .font(.subheadline)
+                        .foregroundStyle(pace.behind ? AnyShapeStyle(Color.caution) : AnyShapeStyle(.secondary))
+                }
             }
         } header: {
             Text(bonus.title)

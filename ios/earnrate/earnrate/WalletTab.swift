@@ -362,6 +362,11 @@ private struct TodoRow: View {
                         .font(.subheadline.weight(.semibold))
                     meta
                         .font(.footnote)
+                    if let pace = item.pace {
+                        Text(pace.text)
+                            .font(.footnote)
+                            .foregroundStyle(pace.behind ? AnyShapeStyle(Color.caution) : AnyShapeStyle(.secondary))
+                    }
                 }
                 if !size.isAccessibilitySize { Spacer(minLength: 8) }
                 if let button = item.button {

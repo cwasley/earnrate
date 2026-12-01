@@ -26,6 +26,9 @@ import WidgetKit
                     if let url = activity.webpageURL { model.go(.web(url)) }
                 }
         }
+        .backgroundTask(.appRefresh(OfferWatch.refreshTask)) {
+            await AppModel.shared.refreshInBackground()
+        }
     }
 }
 
@@ -39,6 +42,7 @@ enum Route: Hashable {
     case pastCards
     case bestSetups
     case bonusRules
+    case bigPurchase
 }
 
 struct RootView: View {
@@ -69,6 +73,8 @@ struct RootView: View {
                 model.noteOpened()
                 model.refreshElsewhereIfNewDay()
                 Task { await model.checkForData() }
+            } else if scenePhase == .background {
+                OfferWatch.scheduleRefresh()
             }
         }
         // Apple's own prompt, which iOS shows or not, at most 3 times a year.
@@ -128,6 +134,7 @@ extension View {
             case .pastCards: PastCardsView()
             case .bestSetups: BestSetupsView()
             case .bonusRules: BonusRulesView()
+            case .bigPurchase: BigPurchaseView()
             }
         }
     }

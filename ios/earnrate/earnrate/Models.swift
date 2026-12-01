@@ -556,6 +556,7 @@ struct WalletHome: Decodable {
         let button: String?
         let url: String?
         let focus: SettingsFocus?
+        let pace: Pace?
     }
 
     struct Note: Decodable, Hashable {
@@ -706,6 +707,7 @@ struct CardSettings: Decodable {
         let opened: String?
         let spentLabel: String
         let spent: Double
+        let pace: Pace?
     }
 
     struct Milestone: Decodable {
@@ -851,11 +853,19 @@ struct CardPage: Decodable {
     let sources: [String]
     let keep: Keep?
     let compare: String
+    let watch: Watch?
 
     struct Keep: Decodable {
         let title: String
         let lead: String
         let button: String
+    }
+
+    struct Watch: Decodable {
+        let label: String
+        let note: String
+        let denied: String
+        let openSettings: String
     }
 }
 
@@ -1097,6 +1107,7 @@ struct NextCard: Decodable {
     let best: Link
     let rules: Link
     let compare: Link
+    let bigPurchase: Link
 
     struct NoMatch: Decodable {
         let title: String
@@ -1256,4 +1267,94 @@ nonisolated struct Reminders: Decodable {
     }
 
     let reminders: [Item]
+}
+
+// A welcome bonus's spending still to do, and whether it's on pace.
+struct Pace: Decodable, Hashable {
+    let text: String
+    let behind: Bool
+}
+
+// A big purchase coming up: the events and amounts to tap, where the
+// event's purchases code, and the welcome offers the amount unlocks.
+struct BigPurchase: Decodable {
+    struct Choice: Decodable, Identifiable, Hashable {
+        let id: String
+        let label: String
+        let on: Bool
+    }
+
+    struct Amount: Decodable, Identifiable, Hashable {
+        let value: Int
+        let label: String
+        let on: Bool
+        var id: Int { value }
+    }
+
+    struct Event: Decodable {
+        struct Row: Decodable, Identifiable {
+            let id: String
+            let label: String
+            let codes: String
+            let card: String?
+            let rate: String?
+        }
+
+        let name: String
+        let answer: String
+        let codesTitle: String
+        let rows: [Row]
+        let notes: [String]
+    }
+
+    struct Row: Decodable, Identifiable {
+        let rank: Int
+        let card: CardRow
+        let value: String
+        let terms: String
+        let worth: String
+        let membership: String?
+        let note: String?
+        let ask: AskRow?
+        var id: String { card.id }
+    }
+
+    let title: String
+    let lead: String
+    let eventsLabel: String
+    let events: [Choice]
+    let amountLabel: String
+    let amounts: [Amount]
+    let monthsLabel: String
+    let months: [Amount]
+    let kinds: [Choice]
+    let event: Event?
+    let prompt: String?
+    let count: String?
+    let empty: String?
+    let rows: [Row]
+    let moreLabel: String?
+    let leftOut: String?
+    let assumes: String
+    let mayDiffer: String
+}
+
+// What the phone keeps for a watched offer (the engine's WatchedOffer), and
+// the news new card data brings.
+struct WatchedOffer: Codable, Hashable {
+    let id: String
+    let value: Double?
+    let terms: String?
+    let notified: String?
+}
+
+struct OfferNews: Decodable {
+    struct News: Decodable {
+        let cardId: String
+        let title: String
+        let body: String
+    }
+
+    let news: [News]
+    let watched: [WatchedOffer]
 }

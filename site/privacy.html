@@ -90,7 +90,7 @@
           so that only your recovery code or the apps you connect can open it.
           Here's where your data goes, and where it doesn't.
         </p>
-        <p class="updated">Updated November 30, 2026.</p>
+        <p class="updated">Updated December 1, 2026.</p>
       </header>
 
       <section aria-labelledby="leaves">
@@ -550,16 +550,17 @@
         </p>
         <p>
           To keep its card data current between app updates, the app checks
-          earnrate.dev when you open it, at most once a day. It downloads a
-          small file with the card data's version, and, when there's a newer
-          release, the card data itself (under <code>earnrate.dev/app/</code>),
-          once per release, which it checks before using. Those requests carry
-          nothing about you, your cards or your searches, and no cookies.
-          Cloudflare handles your IP address to serve them, as for any download,
-          and earnrate.dev keeps no log of them. Apart from Add to Apple Wallet
-          and Card for here and store nudges' searches of Apple Maps (below),
-          the app sends nothing else. Its links to earnrate.dev and issuers'
-          pages open in Safari.
+          earnrate.dev when you open it, at most once a day. While you watch an
+          offer, iOS may also let it make the same check in the background,
+          still at most once a day. It downloads a small file with the card
+          data's version, and, when there's a newer release, the card data
+          itself (under <code>earnrate.dev/app/</code>), once per release, which
+          it checks before using. Those requests carry nothing about you, your
+          cards or your searches, and no cookies. Cloudflare handles your IP
+          address to serve them, as for any download, and earnrate.dev keeps no
+          log of them. Apart from Add to Apple Wallet and Card for here and
+          store nudges' searches of Apple Maps (below), the app sends nothing
+          else. Its links to earnrate.dev and issuers' pages open in Safari.
         </p>
         <p>
           With the app installed, earnrate.dev links to a store, a card, a sent
@@ -594,7 +595,10 @@
           the names of your saved cards are added to the phone's own Spotlight
           index, so searching one opens it in the app. Reminders are off until
           you turn them on; they're notifications the app schedules on the
-          phone, and nothing about them is sent anywhere.
+          phone, and nothing about them is sent anywhere. The same goes for
+          offers you watch with Tell me when this offer goes up: which cards you
+          watch is kept only on the phone, and when new card data arrives the
+          app compares their offers on the phone and notifies you there.
         </p>
         <p id="card-for-here">
           Card for here, on the At a store tab, lists the stores near you. Only
@@ -742,7 +746,9 @@
           nudges' automatic mode, the default once they're on, which sends your
           location to Apple Maps when you've moved or stopped somewhere, to find
           the stores near you where another of your cards earns more; never to
-          earnrate.
+          earnrate. December 1, 2026: the iPhone app's watched offers, kept on
+          the phone, and its card data check in the background while you watch
+          one, the same request as when you open it.
         </p>
       </section>
 

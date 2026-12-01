@@ -95,7 +95,7 @@ enum AppTab: Hashable {
     private static let welcomedKey = "welcomed"
     private static let nudgeKey = "addCardsNudgeDismissed"
     private static let filtersKey = "nextCardFilters"
-    private static let dataCheckedKey = "cardDataChecked"
+    nonisolated private static let dataCheckedKey = "cardDataChecked"
     private static let remindersKey = "remindersOn"
     private static let reminderOfferKey = "reminderOfferAnswered"
     private static let indexedKey = "spotlightIndexedPlaces"
@@ -166,6 +166,9 @@ enum AppTab: Hashable {
             }
             #if DEBUG
             if let screen = UserDefaults.standard.string(forKey: "EarnrateOpen") { openForScreenshot(screen) }
+            if let id = UserDefaults.standard.string(forKey: "EarnrateOfferWatchTest") {
+                Task { await debugOfferWatch(id, engine) }
+            }
             #endif
             if !arriving && !UserDefaults.standard.bool(forKey: Self.welcomedKey) && !hasCards {
                 showingWelcome = true
@@ -179,7 +182,7 @@ enum AppTab: Hashable {
     }
 
     #if DEBUG
-    // `-EarnrateOpen next`, `store`, `here` (Card for here), `answer:Whole Foods`, `card:amex-gold`,
+    // `-EarnrateOpen next`, `big` (A big purchase coming up), `store`, `here` (Card for here), `answer:Whole Foods`, `card:amex-gold`,
     // `compare:amex-gold,chase-sapphire-preferred` (from the first card's page),
     // `wallet:sheet` (scrolled to the cheat sheet) or `wallet:deck` (each
     // card brought forward in turn), `settings` (the wallet's settings) or
@@ -193,6 +196,9 @@ enum AppTab: Hashable {
         screenshotDetail = parts.count == 2 ? parts[1] : nil
         switch parts.first {
         case "next": tab = .next
+        case "big":
+            tab = .next
+            nextPath = [.bigPurchase]
         case "cards": tab = .cards
         case "store": tab = .store
         case "here":
@@ -236,28 +242,60 @@ enum AppTab: Hashable {
 
     // MARK: Card data updates
 
-    // At most once a day (on launch, or back in the foreground): asks
-    // earnrate.dev for its card data's version and, only when that's newer
-    // than the data here, downloads it, checks it with a fresh engine and
-    // stores it. Offline, or with data the engine can't read, nothing
-    // changes.
+    // At most once a day (on launch, back in the foreground, or when iOS
+    // runs the background refresh): asks earnrate.dev for its card data's
+    // version and, only when that's newer than the data here, downloads
+    // it, checks it with a fresh engine and stores it. Offline, or with
+    // data the engine can't read, nothing changes. New data is then checked
+    // against the offers being watched.
     func checkForData() async {
         guard case .ready(let engine) = phase, !checkingData else { return }
-        let base = Self.dataBase
-        let defaults = UserDefaults.standard
-        if base == CardDataFetcher.site,
-           let last = defaults.object(forKey: Self.dataCheckedKey) as? Date,
-           Date.now.timeIntervalSince(last) < 24 * 60 * 60 {
-            return
-        }
         checkingData = true
         defer { checkingData = false }
+        guard let (fresh, stored, version) = await Self.downloadNewer(engine) else { return }
+        guard case .ready = phase else { return }
+        source = CardData.Source(catalog: stored, downloaded: true)
+        worker = nil
+        phase = .ready(fresh)
+        dataVersion = version.version
+        dataDownloaded = true
+        home = try? await request("home", [:])
+        try? await refreshWallet()
+        await OfferWatch.check(fresh)
+    }
+
+    // The background refresh. In a process iOS launched just for it, the
+    // screens haven't opened an engine: the check runs on the process's
+    // first engine, and the screens open whatever data is stored by then.
+    func refreshInBackground() async {
+        OfferWatch.scheduleRefresh()
+        if isReady {
+            await checkForData()
+            return
+        }
+        guard let engine = try? await EngineLoader.open().0,
+              let (fresh, _, _) = await Self.downloadNewer(engine)
+        else { return }
+        if !isReady { EngineLoader.reset() }
+        await OfferWatch.check(fresh)
+    }
+
+    // A newer release from earnrate.dev, checked and stored, with an engine
+    // on it; nil when there's none, it's been checked today, or it fails.
+    nonisolated private static func downloadNewer(_ engine: Engine) async -> (Engine, String, CatalogVersion)? {
+        let base = dataBase
+        let defaults = UserDefaults.standard
+        if base == CardDataFetcher.site,
+           let last = defaults.object(forKey: dataCheckedKey) as? Date,
+           Date.now.timeIntervalSince(last) < 24 * 60 * 60 {
+            return nil
+        }
         do {
             let current = try await engine.info()
             let fetcher = CardDataFetcher(base: base)
             let latest = try await fetcher.latest(etag: defaults.string(forKey: CardData.etagKey))
-            defaults.set(Date.now, forKey: Self.dataCheckedKey)
-            guard case .version(let release, let etag) = latest else { return }
+            defaults.set(Date.now, forKey: dataCheckedKey)
+            guard case .version(let release, let etag) = latest else { return nil }
             // The ETag is kept once this release is dealt with, so a check
             // that fails partway is tried again. A release this engine
             // refused once isn't downloaded again.
@@ -266,7 +304,7 @@ enum AppTab: Hashable {
                   defaults.string(forKey: CardData.refusedKey) != release.version
             else {
                 defaults.set(etag, forKey: CardData.etagKey)
-                return
+                return nil
             }
             let file = try await fetcher.catalog(release.version)
             #if DEBUG
@@ -286,10 +324,10 @@ enum AppTab: Hashable {
             #if DEBUG
             print("card data: \(release.version) checked in \(began.duration(to: clock.now)): \(checked.map { _ in "used" })")
             #endif
-            let fresh: Engine, stored: String, version: CatalogVersion
             switch checked {
             case .success(let result):
-                (fresh, stored, version) = result
+                defaults.set(etag, forKey: CardData.etagKey)
+                return result
             case .failure(let error as Engine.Failure):
                 defaults.set(etag, forKey: CardData.etagKey)
                 defaults.set(release.version, forKey: CardData.refusedKey)
@@ -297,26 +335,18 @@ enum AppTab: Hashable {
             case .failure(let error):
                 throw error
             }
-            defaults.set(etag, forKey: CardData.etagKey)
-            guard case .ready = phase else { return }
-            source = CardData.Source(catalog: stored, downloaded: true)
-            worker = nil
-            phase = .ready(fresh)
-            dataVersion = version.version
-            dataDownloaded = true
-            home = try? await request("home", [:])
-            try? await refreshWallet()
         } catch {
             #if DEBUG
             print("card data: \(error.localizedDescription)")
             #endif
+            return nil
         }
     }
 
     // Debug builds can point at another copy of the site, such as
     // site-dist served on this Mac: launch with -EarnrateCardData <url>.
     // That also checks on every launch.
-    private static var dataBase: URL {
+    nonisolated private static var dataBase: URL {
         #if DEBUG
         if let given = UserDefaults.standard.string(forKey: "EarnrateCardData"),
            let url = URL(string: given) {
@@ -558,6 +588,16 @@ enum AppTab: Hashable {
 
     func bestSetups() async throws -> BestSetups {
         try JSONDecoder().decode(BestSetups.self, from: try await slow(setupsKey, "bestSetups", ["filters": filters.json]))
+    }
+
+    // A big purchase's offers: every offer is ranked once, on the second
+    // engine, so each tap after the first is quick.
+    func cachedBigPurchase(_ pick: BigPurchasePick) -> BigPurchase? {
+        done[pick.key].flatMap { try? JSONDecoder().decode(BigPurchase.self, from: $0) }
+    }
+
+    func bigPurchase(_ pick: BigPurchasePick) async throws -> BigPurchase {
+        try JSONDecoder().decode(BigPurchase.self, from: try await slow(pick.key, "bigPurchase", pick.fields))
     }
 
     // Next card's empty state: the filters back to none, and any issuers
@@ -879,6 +919,34 @@ enum AppTab: Hashable {
         if allowed { await scheduleReminders() }
     }
 
+    // Watching an offer needs notifications; refused, it stays off.
+    func watchOffer(_ id: String, _ on: Bool) async -> Bool {
+        guard on else {
+            OfferWatch.remove(id)
+            return true
+        }
+        guard await ReminderSchedule.allow() else {
+            notificationsDenied = true
+            return false
+        }
+        notificationsDenied = false
+        guard let offer: WatchedOffer = try? await request("watchOffer", ["id": id]) else { return false }
+        OfferWatch.add(offer)
+        return true
+    }
+
+    #if DEBUG
+    // `-EarnrateOfferWatchTest amex-gold`: watches that card as if its offer
+    // had been worth nothing at the last look, then checks the card data
+    // here, as new data would be, so the notification shows.
+    private func debugOfferWatch(_ id: String, _ engine: Engine) async {
+        guard await ReminderSchedule.allow() else { return }
+        OfferWatch.add(WatchedOffer(id: id, value: 0, terms: nil, notified: nil))
+        try? await Task.sleep(for: .seconds(2))
+        await OfferWatch.check(engine)
+    }
+    #endif
+
     func answerReminderOffer() {
         reminderOfferAnswered = true
         UserDefaults.standard.set(true, forKey: Self.reminderOfferKey)
@@ -1018,6 +1086,12 @@ enum EngineLoader {
             opening = nil
             throw error
         }
+    }
+
+    // After a background refresh stored newer data, so the screens open
+    // that and not the engine the refresh started from.
+    static func reset() {
+        opening = nil
     }
 }
 
