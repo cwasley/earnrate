@@ -64,6 +64,8 @@ enum AppTab: Hashable {
     var showingSettings = false
     // A sent cheat sheet or moved cards, shown before anything is added.
     var incoming: IncomingLink?
+    // An earnrate.dev link the app has no screen for, shown as the page.
+    var webPage: WebPage?
     private(set) var nudgeDismissed: Bool
     private(set) var remindersOn: Bool
     private(set) var reminderOfferAnswered: Bool
@@ -376,7 +378,7 @@ enum AppTab: Hashable {
         }
         guard isReady,
               let moment: RatingMoment = try? await request("ratingMoment", fields), moment.ask,
-              !showingWelcome, !addingCards, !showingSettings, incoming == nil
+              !showingWelcome, !addingCards, !showingSettings, incoming == nil, webPage == nil
         else { return }
         if let query, [storePath, walletPath, nextPath, cardsPath].contains(where: { $0.contains(.answer(query)) }) { return }
         defaults.set(Day.text(.now), forKey: Self.ratingAskedKey)
@@ -715,9 +717,14 @@ enum AppTab: Hashable {
     // MARK: earnrate.dev links
 
     // A store's or card's page opens its screen; a sent sheet or moved
-    // cards open a sheet that adds nothing until it's tapped.
+    // cards open a sheet that adds nothing until it's tapped. Any other
+    // page opens in an in-app Safari view, never UIApplication.open: that
+    // would hand a universal link straight back to this app.
     private func openWeb(_ url: URL) async {
-        guard let route: WebRoute = try? await request("openLink", ["url": url.absoluteString]) else { return }
+        guard let route: WebRoute = try? await request("openLink", ["url": url.absoluteString]) else {
+            showWeb(url)
+            return
+        }
         switch route.kind {
         case "answer":
             if let query = route.query { go(.link(.answer(query))) }
@@ -731,8 +738,13 @@ enum AppTab: Hashable {
         case "move":
             incoming = .move(route.fragment ?? "")
         default:
-            tab = hasCards ? .wallet : .store
+            showWeb(url)
         }
+    }
+
+    private func showWeb(_ url: URL) {
+        guard url.scheme == "https" else { return }
+        webPage = WebPage(url: url)
     }
 
     func moveOffer(_ fragment: String) async throws -> MoveOffer {

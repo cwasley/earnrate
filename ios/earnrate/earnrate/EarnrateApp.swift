@@ -85,6 +85,10 @@ struct RootView: View {
             IncomingLinkView(link: link)
                 .tint(Color("AccentColor"))
         }
+        .sheet(item: $model.webPage) { page in
+            SafariView(url: page.url) { model.webPage = nil }
+                .ignoresSafeArea()
+        }
         #if DEBUG
         .overlay {
             if model.screenshotDetail == "lock" || model.screenshotDetail == "home", let snapshot = SharedSheet.read() {

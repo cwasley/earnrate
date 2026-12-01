@@ -1,3 +1,4 @@
+import SafariServices
 import SwiftUI
 
 // What an earnrate.dev link opened: cards moved from the site, or a cheat
@@ -209,6 +210,31 @@ private struct Refused: View {
         } actions: {
             Button(close ?? "OK", action: done)
                 .buttonStyle(.glass)
+        }
+    }
+}
+
+// An earnrate.dev page the app has no screen for (AppModel.openWeb).
+struct SafariView: UIViewControllerRepresentable {
+    let url: URL
+    let finish: () -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator(finish: finish) }
+
+    func makeUIViewController(context: Context) -> SFSafariViewController {
+        let controller = SFSafariViewController(url: url)
+        controller.delegate = context.coordinator
+        return controller
+    }
+
+    func updateUIViewController(_ controller: SFSafariViewController, context: Context) {}
+
+    final class Coordinator: NSObject, SFSafariViewControllerDelegate {
+        let finish: () -> Void
+        init(finish: @escaping () -> Void) { self.finish = finish }
+
+        func safariViewControllerDidFinish(_ controller: SFSafariViewController) {
+            finish()
         }
     }
 }

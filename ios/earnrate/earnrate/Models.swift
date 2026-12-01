@@ -226,6 +226,11 @@ struct WebRoute: Decodable {
 }
 
 // A link the app opened: a sent cheat sheet or cards moved from the site.
+struct WebPage: Identifiable, Equatable {
+    let url: URL
+    var id: URL { url }
+}
+
 enum IncomingLink: Identifiable, Equatable {
     case sheet(String)
     case move(String)
