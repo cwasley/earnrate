@@ -8,6 +8,7 @@ struct RecordTarget: Identifiable {
     let cardId: String
     let name: String
     let art: CardArt
+    var beatsEveryday = false
     var id: String { cardId }
 }
 
@@ -67,6 +68,8 @@ struct RecordSheet: View {
     let query: String
     let kind: String?
     var whole = false
+    // Whether a purchase stays recorded (Undo takes it back out).
+    var kept: (Bool) -> Void = { _ in }
 
     @State private var text = ""
     @State private var recorded: Recorded?
@@ -173,8 +176,10 @@ struct RecordSheet: View {
         working = true
         defer { working = false }
         do {
-            recorded = try await model.record(target.cardId, query: query, kind: kind, amount: amount, whole: whole)
+            let result = try await model.record(target.cardId, query: query, kind: kind, amount: amount, whole: whole)
+            recorded = result
             failure = nil
+            kept(result.changed)
         } catch {
             failure = error.localizedDescription
         }
@@ -187,6 +192,7 @@ struct RecordSheet: View {
             try await model.undo(recorded)
             undone = true
             failure = nil
+            kept(false)
         } catch {
             failure = error.localizedDescription
         }
