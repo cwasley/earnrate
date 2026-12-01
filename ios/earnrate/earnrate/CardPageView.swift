@@ -14,6 +14,7 @@ struct CardPageView: View {
     @State private var failure: String?
     @State private var refusal: String?
     @State private var removal: Removal?
+    @State private var comparing = false
     @State private var width: CGFloat = 400
 
     private var held: Bool { model.walletCards.contains { $0.id == id } }
@@ -50,6 +51,10 @@ struct CardPageView: View {
             }
         }
         .refusalAlert($refusal)
+        .sheet(isPresented: $comparing) {
+            ComparePickerSheet(first: id)
+                .tint(Color("AccentColor"))
+        }
     }
 
     private func content(_ page: CardPage) -> some View {
@@ -71,13 +76,21 @@ struct CardPageView: View {
                             .foregroundStyle(Color.inkSecondary)
                     }
                     .multilineTextAlignment(.center)
-                    if !held {
-                        Button {
-                            Task { refusal = await model.add(id) }
-                        } label: {
-                            Label("Add to My wallet", systemImage: "plus.circle")
+                    HStack(spacing: 10) {
+                        if !held {
+                            Button {
+                                Task { refusal = await model.add(id) }
+                            } label: {
+                                Label("Add to My wallet", systemImage: "plus.circle")
+                            }
+                            .buttonStyle(AccentButtonStyle())
                         }
-                        .buttonStyle(AccentButtonStyle())
+                        Button {
+                            comparing = true
+                        } label: {
+                            Label(page.compare, systemImage: "rectangle.on.rectangle")
+                        }
+                        .buttonStyle(PlateButtonStyle())
                     }
                 }
                 .frame(maxWidth: .infinity)

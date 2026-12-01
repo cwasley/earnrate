@@ -180,6 +180,7 @@ enum AppTab: Hashable {
 
     #if DEBUG
     // `-EarnrateOpen next`, `store`, `here` (Card for here), `answer:Whole Foods`, `card:amex-gold`,
+    // `compare:amex-gold,chase-sapphire-preferred` (from the first card's page),
     // `wallet:sheet` (scrolled to the cheat sheet) or `wallet:deck` (each
     // card brought forward in turn), `settings` (the wallet's settings) or
     // `brief:Whole Foods` (Siri's snippet for it), for screenshots and
@@ -209,6 +210,12 @@ enum AppTab: Hashable {
         case "card" where parts.count == 2:
             tab = .wallet
             walletPath = [.card(parts[1])]
+        case "compare" where parts.count == 2:
+            let ids = parts[1].split(separator: ",").map(String.init)
+            if ids.count == 2 {
+                tab = .wallet
+                walletPath = [.card(ids[0]), .compare(ids[0], ids[1])]
+            }
         case "web" where parts.count == 2:
             if let url = URL(string: parts[1]) { go(.web(url)) }
         default: tab = .wallet
@@ -462,6 +469,31 @@ enum AppTab: Hashable {
     func keepOrReplace(_ id: String) async throws -> KeepAnswer? {
         let data = try await slow("keep|\(id)", "keepOrReplace", ["id": id])
         return try JSONDecoder().decode(KeepResult.self, from: data).answer
+    }
+
+    // Two cards side by side: on the second engine, like Keep or replace.
+    func compareCards(_ a: String, _ b: String) async throws -> CompareScreen {
+        let data = try await slow("compare|\(a)|\(b)", "compareCards", ["a": a, "b": b])
+        return try JSONDecoder().decode(CompareScreen.self, from: data)
+    }
+
+    func cachedCompare(_ a: String, _ b: String) -> CompareScreen? {
+        done["compare|\(a)|\(b)"].flatMap { try? JSONDecoder().decode(CompareScreen.self, from: $0) }
+    }
+
+    // The cards to compare `first` with, or to start from with none.
+    func comparePicker(first: String?, matching query: String) async throws -> ComparePicker {
+        try await request("comparePicker", ["id": orNull(first), "query": query], wallet: true)
+    }
+
+    // Opens a screen on top of the tab that's showing.
+    func push(_ route: Route) {
+        switch tab {
+        case .store: storePath.append(route)
+        case .wallet: walletPath.append(route)
+        case .next: nextPath.append(route)
+        case .cards: cardsPath.append(route)
+        }
     }
 
     // The form the site's Add to Apple Wallet button posts, for the saved
@@ -772,6 +804,15 @@ enum AppTab: Hashable {
         case "cards":
             tab = .cards
             cardsPath = []
+        case "compare":
+            guard let a = route.a, let b = route.b else { return }
+            if hasCards {
+                tab = .wallet
+                walletPath = [.compare(a, b)]
+            } else {
+                tab = .cards
+                cardsPath = [.compare(a, b)]
+            }
         case "sheet":
             incoming = .sheet(route.fragment ?? "")
         case "move":

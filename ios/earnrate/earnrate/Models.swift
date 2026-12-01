@@ -48,6 +48,7 @@ struct Home: Decodable {
         let cards: String
         let bonusRules: String
         let keep: String
+        let compare: String
         let settings: String
         let about: String
     }
@@ -393,9 +394,11 @@ struct Removal: Decodable {
 
 // Where an earnrate.dev link goes in the app (src/engine/site-paths.ts).
 struct WebRoute: Decodable {
-    let kind: String // answer, card, cards, sheet, move or none
+    let kind: String // answer, card, cards, compare, sheet, move or none
     let query: String?
     let id: String?
+    let a: String? // compare's two cards
+    let b: String?
     let fragment: String?
 }
 
@@ -847,6 +850,7 @@ struct CardPage: Decodable {
     let checked: String
     let sources: [String]
     let keep: Keep?
+    let compare: String
 
     struct Keep: Decodable {
         let title: String
@@ -879,6 +883,114 @@ struct KeepAnswer: Decodable {
     let perks: String
     let assumesTitle: String
     let assumes: [String]
+    let cardPage: String
+}
+
+// The cards to compare a card with, or to start a comparison from.
+struct ComparePicker: Decodable {
+    struct Group: Decodable, Identifiable {
+        let id: String
+        let title: String
+        let cards: [CardRow]
+    }
+
+    let title: String
+    let lead: String?
+    let prompt: String
+    let none: String
+    let groups: [Group]
+}
+
+// Two cards side by side, every word from the engine (compareCards).
+struct CompareScreen: Decodable {
+    enum Side: String, Decodable {
+        case a, b
+    }
+
+    struct Cell: Decodable, Hashable {
+        let rate: String
+        let note: String?
+        let usable: Bool
+    }
+
+    struct RateRow: Decodable, Identifiable, Hashable {
+        let id: String
+        let label: String
+        let a: Cell
+        let b: Cell
+        let winner: Side?
+        let spoken: String
+    }
+
+    struct Line: Decodable, Identifiable, Hashable {
+        let id: String
+        let label: String
+        let a: String
+        let b: String
+        let winner: Side?
+        let total: Bool
+    }
+
+    struct Wins: Decodable {
+        struct More: Decodable {
+            let label: String
+            let rows: [RateRow]
+        }
+
+        let title: String
+        let rows: [RateRow]
+        let more: More?
+        let notes: [String]
+    }
+
+    struct Year: Decodable {
+        let title: String
+        let rows: [Line]
+        let notes: [String]
+    }
+
+    struct Together: Decodable {
+        let title: String
+        let card: CardRow
+        let lines: [String]
+    }
+
+    struct Offer: Decodable, Identifiable {
+        let card: CardRow
+        let terms: String
+        let asOf: String?
+        let firstYear: String?
+        let again: String?
+        let yours: String?
+        let warn: Bool
+        let ask: AskRow?
+        var id: String { card.id }
+    }
+
+    struct Offers: Decodable {
+        let title: String
+        let cards: [Offer]
+        let mayDiffer: String
+    }
+
+    struct Small: Decodable {
+        let title: String
+        let rows: [Line]
+    }
+
+    let title: String
+    let a: CardRow
+    let b: CardRow
+    let swap: String
+    let verdict: String
+    let transfer: String?
+    let basis: String
+    let earnsMore: String
+    let wins: Wins
+    let year: Year
+    let together: Together?
+    let offers: Offers
+    let small: Small
     let cardPage: String
 }
 
@@ -984,6 +1096,7 @@ struct NextCard: Decodable {
     let noMatch: NoMatch?
     let best: Link
     let rules: Link
+    let compare: Link
 
     struct NoMatch: Decodable {
         let title: String

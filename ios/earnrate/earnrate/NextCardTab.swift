@@ -32,6 +32,7 @@ private struct NextCardList: View {
     @State private var open: Set<String> = []
     @State private var focused: String?
     @State private var carouselWidth: CGFloat = 400
+    @State private var comparing = false
     @Environment(\.dynamicTypeSize) private var size
 
     private struct Key: Equatable {
@@ -87,6 +88,10 @@ private struct NextCardList: View {
             }
         }
         .onChange(of: model.filters) { all = false }
+        .sheet(isPresented: $comparing) {
+            ComparePickerSheet(first: nil)
+                .tint(Color("AccentColor"))
+        }
         .sensoryFeedback(.selection, trigger: open)
         .refusalAlert($refusal)
     }
@@ -142,6 +147,7 @@ private struct NextCardList: View {
             if !size.isAccessibilitySize {
                 Section {
                     bestSetupsLink(next)
+                    compareLink(next)
                 }
                 .surfaceRows()
             }
@@ -177,7 +183,10 @@ private struct NextCardList: View {
                             .foregroundStyle(.secondary)
                     }
                 }
-                if size.isAccessibilitySize { bestSetupsLink(next) }
+                if size.isAccessibilitySize {
+                    bestSetupsLink(next)
+                    compareLink(next)
+                }
                 NavigationLink(value: Route.bonusRules) {
                     LinkRow(title: next.rules.title, text: next.rules.text, symbol: "arrow.trianglehead.2.clockwise")
                 }
@@ -196,6 +205,24 @@ private struct NextCardList: View {
         NavigationLink(value: Route.bestSetups) {
             LinkRow(title: next.best.title, text: next.best.text, symbol: "square.stack.3d.up")
         }
+    }
+
+    // A sheet, not a pushed screen, so it draws the chevron its neighbors'
+    // NavigationLinks get for free.
+    private func compareLink(_ next: NextCard) -> some View {
+        Button {
+            comparing = true
+        } label: {
+            HStack {
+                LinkRow(title: next.compare.title, text: next.compare.text, symbol: "rectangle.on.rectangle")
+                Spacer(minLength: 4)
+                Image(systemName: "chevron.forward")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     private func toggle(_ id: String) {
