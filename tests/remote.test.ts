@@ -1593,7 +1593,6 @@ describe('wallet vault', () => {
     const vault = new WalletVault(storage, catalog, () => now)
     const keys = await keysFromCode(newRecoveryCode())
     await vault.create(keys.walletId, await wrapWalletKey(newWalletKey(), keys))
-    // An app's setup requests aren't use.
     expect(await vault.checkIn(false, null)).toEqual(NOT_FIRST)
     now += 60_000
     expect(await vault.checkIn(true, null)).toEqual({
@@ -1617,7 +1616,6 @@ describe('wallet vault', () => {
       firstThisWeek: true,
     })
     expect(await vault.checkIn(true, null)).toEqual(NOT_FIRST)
-    // Nothing about the week but its start is kept.
     expect(storage.values.get('meta')).toMatchObject({
       activeWeek: Date.UTC(2026, 10, 8),
     })
