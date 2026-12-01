@@ -1891,6 +1891,13 @@ describe('automatic store nudges', () => {
     expect(visa.periods[0]?.stores.costco).toBeUndefined()
   })
 
+  test('EV chargers stay out, like restaurants', () => {
+    const t = targetsFor(['chase-sapphire-preferred', 'citi-double-cash'])
+    expect(t.kinds).not.toContain('MKPOICategoryEVCharger')
+    expect(t.kinds).toContain('MKPOICategoryGasStation')
+    expect(t.watching).not.toMatch(/EV/)
+  })
+
   test('nothing to watch when the usual card is the best at every kind', () => {
     expect(targetsFor(['wells-fargo-active-cash'])).toEqual({
       kinds: [],

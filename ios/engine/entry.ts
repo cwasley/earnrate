@@ -4356,8 +4356,10 @@ export type NudgeTargets = {
 }
 
 // The dining group is left out: restaurants line every street, and the
-// nudges would never stop.
-const autoCategory = (id: string) => !within(id, DINING)
+// nudges would never stop. EV charging too: most people don't drive one,
+// and chargers would take watch slots from stores they do visit.
+const autoCategory = (id: string) =>
+  !within(id, DINING) && !within(id, 'ev_charging')
 
 const categoryOf = (c: Catalog, id: string) => {
   const found = c.categories.find((cat) => cat.id === id)
