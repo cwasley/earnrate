@@ -42,15 +42,11 @@ Nothing on your computer. It connects Claude to earnrate's hosted MCP server at 
 
 ## Privacy Policy
 
-No email, name or password: the wallet is anonymous. earnrate counts requests and errors by tool or page, with the kind of app they came from, and how many wallets are started and used each day, never what was asked. Claude's provider sees your conversation, including earnrate's answers, under its own privacy policy. Full policy: [earnrate.dev/privacy](https://earnrate.dev/privacy). Terms: [earnrate.dev/terms](https://earnrate.dev/terms). Contact: [hello@earnrate.dev](mailto:hello@earnrate.dev).
-
-## Prefer it on your computer?
-
-earnrate also runs locally, with your wallet in a file you control (`~/.earnrate/wallet.yaml`): `npm install -g earnrate`, or [earnrate.mcpb](https://github.com/cwasley/earnrate/releases/latest/download/earnrate.mcpb) for Claude Desktop. Export a saved wallet with `export_wallet` and the local version reads it. Use the plugin or the local version, not both: each keeps its own wallet, and with both connected Claude may answer from either. See the [README](https://github.com/cwasley/earnrate#readme).
+No email, name or password: the wallet is anonymous. earnrate counts requests and errors by tool or page, with the kind of app they came from, and how many wallets are started and used each day and each week, never what was asked. Claude's provider sees your conversation, including earnrate's answers, under its own privacy policy. Full policy: [earnrate.dev/privacy](https://earnrate.dev/privacy). Terms: [earnrate.dev/terms](https://earnrate.dev/terms). Contact: [hello@earnrate.dev](mailto:hello@earnrate.dev).
 
 ## Where it works
 
-Claude Code and Cowork. In claude.ai and the Claude apps, add `https://mcp.earnrate.dev` as a custom connector instead. There's also a browser version at [earnrate.dev](https://earnrate.dev).
+Claude Code and Cowork. There's also a browser version at [earnrate.dev](https://earnrate.dev).
 
 ## Support
 
