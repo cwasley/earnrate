@@ -58,7 +58,7 @@ test('a cap named by a phrase reads after "its cap on"', () => {
       booking,
       null,
       [],
-      null,
+      [],
       'the category you spend the most in each month',
     ),
   ).toMatch(
@@ -71,7 +71,7 @@ test('a cap named by a phrase reads after "its cap on"', () => {
       booking,
       null,
       [],
-      null,
+      [],
       'supermarkets',
     ),
   ).toMatch(/toward its supermarkets cap:/)
@@ -166,7 +166,7 @@ test('a cap past its limit says so, and cap names read in a sentence', () => {
       booking,
       null,
       [],
-      null,
+      [],
       'the 2 categories you pick each quarter',
     ),
   ).toMatch(

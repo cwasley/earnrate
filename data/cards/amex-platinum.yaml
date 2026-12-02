@@ -65,7 +65,7 @@ credits:
     enroll: true
     note: U.S. lululemon stores, lululemon.com and the lululemon app. Not outlets, lululemon Studio, Like New, warehouse or event sales, gift cards, or orders shipped outside the U.S.
   - id: uber-cash
-    match: { merchants: [uber, uber-eats] }
+    match: { merchants: [uber, uber-eats, postmates] }
     amount: 15
     period: month
     month_amounts: { 12: 35 }
@@ -212,6 +212,9 @@ evidence:
   - rule: uber-cash
     url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/platinum-card/25330-10-0#offer-terms
     quote: 'eligible for $15 Uber Cash each month plus an additional $20 Uber Cash in December'
+  - rule: uber-cash
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/platinum-card/25330-10-0#offer-terms
+    quote: 'the latest version of the Uber, Uber Eats and/or Postmates apps'
   - rule: uber-one
     url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/platinum-card/25330-10-0#offer-terms
     quote: 'eligible to receive up to $120 in statement credits per calendar year on Uber One membership fees'

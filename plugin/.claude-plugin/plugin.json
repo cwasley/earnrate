@@ -1,7 +1,7 @@
 {
   "name": "earnrate",
   "displayName": "earnrate",
-  "version": "0.2.8",
+  "version": "0.2.10",
   "description": "Which credit card earns the most at a store, and why. Checks each card against the issuer's own terms, compares every card it knows, and, if you save your cards, tracks the caps you've spent and categories you've picked. No account, no card numbers, ever.",
   "author": {
     "name": "Collin Wasley",
@@ -18,7 +18,7 @@
     "points",
     "personal finance"
   ],
-  "icon": "./icon.png",
+  "icon": "./.claude-plugin/icon.png",
   "documentationUrl": "https://github.com/cwasley/earnrate#readme",
   "supportUrl": "https://github.com/cwasley/earnrate/issues",
   "privacyPolicyUrl": "https://earnrate.dev/privacy"

@@ -2,6 +2,34 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.02
+
+**Uber Cash** on the **Amex Gold** (`amex-gold`) and **Amex Platinum** (`amex-platinum`) is no statement credit: the [Gold](https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/gold-card/25330-10-0) and [Platinum](https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/platinum-card/25330-10-0) terms say "you must select an American Express Card as the payment method for your transaction" and "the Amex Card selected for the transaction will be charged for the difference". A new file, `data/perks.yaml`, records that, and answers now add a wallet's Uber Cash into one balance spent with whichever Amex earns the most on the rest, counting points only on what that card is charged. Both credits now match Postmates, which the terms name ("the latest version of the Uber, Uber Eats and/or Postmates apps"). The amounts are unchanged.
+
+**DashPass**: `data/perks.yaml` records the Chase cards whose own pages include it, when to activate it by and for how long, and that it applies only to orders paid with the card that activated it ("you must use the Chase Sapphire Preferred card at checkout that you used to activate"): Sapphire Preferred and Sapphire Reserve (activate by December 31, 2029; until then or 12 months, whichever is longer), Freedom Unlimited, Freedom Flex and Freedom Rise (6 months, activated by December 31, 2029), Ink Business Preferred (at least 12 months, activated by December 31, 2027), and the Aeroplan, IHG One Rewards (all four), Marriott Bonvoy Bold and Boundless and Southwest (all five) cards (12 months, activated by December 31, 2027). DoorDash publishes no dollar value for it, so it's never counted.
+
+DoorDash promos, from each card's page:
+
+- **Sapphire Reserve** (`chase-sapphire-reserve`): $15 off one DoorDash order a month at checkout once DashPass is activated (`doordash`, "including a $15 monthly promo on any qualifying DoorDash order", "Available through 12/31/29"), and two $10 promos a month on non-restaurant orders, listed and counted as one (`doordash-non-restaurant`).
+- **Sapphire Preferred** (`chase-sapphire-preferred`) and **Ink Business Preferred** (`chase-ink-business-preferred`): $10 a month on one non-restaurant DoorDash order, listed.
+- **Freedom Unlimited**, **Freedom Flex** and **Freedom Rise**: $10 a quarter on one non-restaurant DoorDash order, listed (Flex's page says through December 31, 2029).
+
+The co-brand cards' $10 non-restaurant promos aren't recorded: they're monthly or quarterly depending on when DashPass was first activated.
+
+## 2026.12.01
+
+Discover posted its January to March 2027 5% categories on the [Cashback Calendar](https://www.discover.com/credit-cards/cash-back/cashback-calendar.html), seen by the source check on 2026-12-01. **Discover it Cash Back** (`discover-it-cash-back`) earns 5% from January 1 to March 31, 2027, on up to $1,500 in combined purchases, with activation (open now; 5% applies only from the day you activate, through March 31), at U.S. merchants:
+
+- **Grocery stores** (`q1-2027-grocery`): supermarkets, meat lockers, bakeries, local grocers and grocery delivery services ("Grocery Store purchases include those made at supermarkets, meat lockers, bakeries, family-owned or local grocers, and grocery delivery services."). Walmart and Target are left out by name ("All purchases made from Walmart or Target are not eligible."); wholesale clubs, convenience stores and discount stores may not qualify.
+- **Home improvement stores** (`q1-2027-home-improvement`): home improvement and building supply stores and home furnishing stores, online or in store ("home furnishing stores, home appliance stores and floor covering stores, as well as lawn, nursery and garden supply stores"). Appliance and garden stores have no earnrate category yet, so they aren't matched; the card's todo says so.
+- **Department stores** (`q1-2027-department-stores`): major department store chains. Superstores, Target and Walmart among them, wholesale clubs, discount, electronics and specialty stores don't count ("Purchases made at superstores (including Target and Walmart), wholesale clubs, discount merchandise stores, electronic stores, specialty stores").
+
+April to June 2027 is "Announcing on Mar 1".
+
+No rates changed for the **Capital One Spark Cash Plus** (`capital-one-spark-cash-plus`). Its card page no longer shows the "No foreign transaction fees" benefit (the text is only in the page's embedded data), so the 0% foreign transaction fee is now quoted from Capital One's [foreign transaction fee article](https://www.capitalone.com/learn-grow/money-management/foreign-transaction-fees/) ("Capital One doesn’t charge foreign transaction fees."), read 2026-12-01 and added to the card's sources.
+
+No rates changed for the **IHG One Rewards Business** card (`chase-ihg-one-rewards-business`): its [card page](https://creditcards.chase.com/business-credit-cards/IHG/business) now words the Expensify credit "Up to $100 in statement credits for Expensify purchases each calendar year", and the quote follows it. The earning lines the source check flagged on that page and on the IHG One Rewards and Aeroplan card pages are the same sentences as before, split by the pages' offer-details buttons; their rates haven't changed.
+
 ## 2026.11.29.1
 
 No rates changed. The My Best Buy Visa's 2% back at restaurants and grocery stores now says where it pays as the card page does, "restaurants, including bars, and grocery stores", in place of a note that bars count as restaurants, which its answers also gave at supermarkets.

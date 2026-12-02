@@ -49,7 +49,7 @@
       ]
     },
     "https://www.americanexpress.com/us/content/rewards-info/retail.html": {
-      "checked": "2026-11-28",
+      "checked": "2026-12-02",
       "lines": [
         "df29fd27d91d1ea7"
       ]
@@ -236,7 +236,7 @@
       ]
     },
     "https://www.americanexpress.com/us/credit-cards/card/gold-card/": {
-      "checked": "2026-11-11",
+      "checked": "2026-12-02",
       "lines": [
         "31ba20d70d984bc1",
         "61db2ce75727ce33",
@@ -245,7 +245,7 @@
       ]
     },
     "https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/gold-card/25330-10-0": {
-      "checked": "2026-11-17",
+      "checked": "2026-12-02",
       "lines": [
         "0232396b0a8716b1",
         "3e0d74aebc3b1eb1",
@@ -406,11 +406,11 @@
       ]
     },
     "https://www.americanexpress.com/us/credit-cards/card/platinum/": {
-      "checked": "2026-11-28",
+      "checked": "2026-12-02",
       "lines": []
     },
     "https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/platinum-card/25330-10-0": {
-      "checked": "2026-11-28",
+      "checked": "2026-12-02",
       "lines": [
         "0232396b0a8716b1",
         "1e1c9e465bade44e",
@@ -815,7 +815,7 @@
       ]
     },
     "https://www.capitalone.com/small-business/credit-cards/spark-cash-plus/": {
-      "checked": "2026-11-28",
+      "checked": "2026-12-01",
       "lines": [
         "2b1a946f503b7064",
         "87af96444529bc13",
@@ -824,7 +824,7 @@
       ]
     },
     "https://disclosures.capitalone.com/disclosure.41737.en-US.html": {
-      "checked": "2026-11-28",
+      "checked": "2026-12-01",
       "lines": [
         "50c2d54fdd6014d6",
         "6944597d56228dd0",
@@ -892,7 +892,7 @@
       ]
     },
     "https://creditcards.chase.com/travel-credit-cards/aircanada/aeroplan": {
-      "checked": "2026-11-28",
+      "checked": "2026-12-01",
       "lines": [
         "045cff53b6976deb",
         "1427a0313d2d1042",
@@ -903,18 +903,17 @@
         "62ccb3a97362c17a",
         "77a048be026aa331",
         "91cbc2433ad66957",
-        "9a3f7a23c12debca",
         "9feaab1ef91be730",
         "a900b0b412beb502",
         "e9c470409462e562"
       ]
     },
     "https://www.chase.com/personal/credit-cards/rewards-category-faq": {
-      "checked": "2026-11-28",
+      "checked": "2026-12-02",
       "lines": []
     },
     "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65070.html": {
-      "checked": "2026-11-28",
+      "checked": "2026-12-01",
       "lines": [
         "07e263573004b121",
         "1661d1dd310f3cb0",
@@ -924,8 +923,9 @@
       ]
     },
     "https://creditcards.chase.com/cash-back-credit-cards/freedom/flex": {
-      "checked": "2026-11-28",
+      "checked": "2026-12-02",
       "lines": [
+        "0be1973dd1080ca4",
         "8d5b43ecfae20c4f",
         "c4aa062a6cebb860",
         "c8d1771b5db67c2a",
@@ -934,14 +934,14 @@
       ]
     },
     "https://www.chase.com/personal/credit-cards/education/rewards-benefits/how-to-combine-chase-credit-card-points-in-household": {
-      "checked": "2026-11-28",
+      "checked": "2026-12-02",
       "lines": [
         "143c532e0f7f1e5a",
         "4d1bf77c451033bf"
       ]
     },
     "https://www.chase.com/personal/credit-cards/freedom/flex-learnmore": {
-      "checked": "2026-11-28",
+      "checked": "2026-12-02",
       "lines": [
         "171083c20b5bc170",
         "2c28b6aed108a5f2",
@@ -955,7 +955,7 @@
       ]
     },
     "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65280.html": {
-      "checked": "2026-11-28",
+      "checked": "2026-12-02",
       "lines": [
         "33839a64c41979a9",
         "38f76b2bdb0cb431",
@@ -967,14 +967,14 @@
       ]
     },
     "https://creditcards.chase.com/cash-back-credit-cards/freedom/rise": {
-      "checked": "2026-11-05",
+      "checked": "2026-12-02",
       "lines": [
         "3b2fd53e363814f0",
         "64b637d68285804c"
       ]
     },
     "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65397.html": {
-      "checked": "2026-11-05",
+      "checked": "2026-12-02",
       "lines": [
         "1661d1dd310f3cb0",
         "444f2a7b16b80787",
@@ -985,16 +985,17 @@
       ]
     },
     "https://creditcards.chase.com/cash-back-credit-cards/freedom/unlimited": {
-      "checked": "2026-11-28",
+      "checked": "2026-12-02",
       "lines": [
         "9768a41fb6c19bf8",
         "bea12cf09f1d17f7",
+        "cf73ce4399c7cc0a",
         "e405536e5a8932b3",
         "f8dd9b3fb42e70fc"
       ]
     },
     "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC61498.html": {
-      "checked": "2026-11-28",
+      "checked": "2026-12-02",
       "lines": [
         "33839a64c41979a9",
         "38f76b2bdb0cb431",
@@ -1007,19 +1008,18 @@
       ]
     },
     "https://creditcards.chase.com/business-credit-cards/IHG/business": {
-      "checked": "2026-11-28",
+      "checked": "2026-12-01",
       "lines": [
         "12bcf148c4a01c6e",
         "59c29fd1dce3a50a",
         "84cdd69d82f821c7",
         "a84a7edc4f0e4060",
         "abac929775c267af",
-        "f47bd5c2d556b8d7",
         "f81d8f58196adb33"
       ]
     },
     "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65355.html": {
-      "checked": "2026-11-28",
+      "checked": "2026-12-01",
       "lines": [
         "1661d1dd310f3cb0",
         "29f2aac9a943305c",
@@ -1072,10 +1072,11 @@
       ]
     },
     "https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/one-rewards": {
-      "checked": "2026-11-28",
+      "checked": "2026-12-01",
       "lines": [
         "06ad7fcb06f7294d",
         "0b0cee3df4a6021f",
+        "31ed9091bc25b31c",
         "688e7d2d1a9370d8",
         "99f426c28bdea280",
         "a7e9b1401312bc81",
@@ -1083,7 +1084,7 @@
       ]
     },
     "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65295.html": {
-      "checked": "2026-11-28",
+      "checked": "2026-12-01",
       "lines": [
         "1661d1dd310f3cb0",
         "444f2a7b16b80787",
@@ -1116,7 +1117,7 @@
       ]
     },
     "https://creditcards.chase.com/business-credit-cards/ink/business-preferred": {
-      "checked": "2026-11-17",
+      "checked": "2026-12-02",
       "lines": [
         "31889854f5e20444",
         "96aab39b6978a389",
@@ -1124,7 +1125,7 @@
       ]
     },
     "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC63764.html": {
-      "checked": "2026-11-17",
+      "checked": "2026-12-02",
       "lines": [
         "1661d1dd310f3cb0",
         "29f2aac9a943305c",
@@ -1222,13 +1223,13 @@
       ]
     },
     "https://creditcards.chase.com/rewards-credit-cards/sapphire/preferred": {
-      "checked": "2026-11-28",
+      "checked": "2026-12-02",
       "lines": [
         "f3bb77a579cdd25f"
       ]
     },
     "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65222.html": {
-      "checked": "2026-11-28",
+      "checked": "2026-12-02",
       "lines": [
         "0ab32a7b5346dc8f",
         "1661d1dd310f3cb0",
@@ -1238,14 +1239,14 @@
       ]
     },
     "https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve": {
-      "checked": "2026-11-28",
+      "checked": "2026-12-02",
       "lines": [
         "2b2df50c7248b432",
         "faddb298329961b5"
       ]
     },
     "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC64842.html": {
-      "checked": "2026-11-28",
+      "checked": "2026-12-02",
       "lines": [
         "1661d1dd310f3cb0",
         "444f2a7b16b80787",
@@ -1618,7 +1619,7 @@
       ]
     },
     "https://www.discover.com/credit-cards/cash-back/it-card/": {
-      "checked": "2026-11-28",
+      "checked": "2026-12-01",
       "lines": [
         "7a419d2907b1b9e0",
         "80e17d45b0edf793",
@@ -1627,7 +1628,7 @@
       ]
     },
     "https://disclosures.capitalone.com/disclosure.42300.en-US.html": {
-      "checked": "2026-11-28",
+      "checked": "2026-12-01",
       "lines": [
         "0e9ac1e1d90ceec6",
         "0fc353e78464cc6c",
@@ -1643,24 +1644,20 @@
       ]
     },
     "https://www.discover.com/credit-cards/cash-back/cashback-calendar.html": {
-      "checked": "2026-11-28",
+      "checked": "2026-12-01",
       "lines": [
+        "025e22d1770cdbdf",
         "0d6db959891b759a",
-        "27465d9877e40886",
         "27e461f756709910",
+        "59c9f1ff48b03973",
         "7e53c8c2bdcf809c",
-        "80c304dd37a4cea0",
-        "9c8c3dc1285de52f",
-        "ab6be5eac59716ab",
-        "ba249013fbdaafd0",
         "c6205f40c1b94719",
-        "e12d08ecc4d50abe",
-        "e796b326ab53684f",
+        "f266778c66bd1128",
         "f7f6d90d5683f319"
       ]
     },
     "https://www.discover.com/credit-cards/cash-back/cashback-bonus.html": {
-      "checked": "2026-11-28",
+      "checked": "2026-12-01",
       "lines": [
         "0660085a08511401",
         "0d6db959891b759a",
@@ -1672,7 +1669,7 @@
       ]
     },
     "https://www.discover.com/credit-cards/card-smarts/using-cashback-bonus/": {
-      "checked": "2026-11-28",
+      "checked": "2026-12-01",
       "lines": [
         "1cfa3090ce6b26a3",
         "2e6f455d338c8a88",
@@ -1691,7 +1688,7 @@
       ]
     },
     "https://www.discover.com/credit-cards/card-smarts/best-international-travel-credit-card/": {
-      "checked": "2026-11-28",
+      "checked": "2026-12-01",
       "lines": [
         "852946f210d2ad39"
       ]
@@ -2309,6 +2306,18 @@
     "https://www.irs.gov/payments/frequency-limit-table-by-type-of-tax-payment": {
       "checked": "2026-11-28",
       "lines": []
+    },
+    "https://www.capitalone.com/learn-grow/money-management/foreign-transaction-fees/": {
+      "checked": "2026-12-01",
+      "lines": [
+        "05ee306f7544c1a4",
+        "30a180ef9f27727b",
+        "5e875249203addb5",
+        "a679036c73c38b5f",
+        "dab78e88dd55d6b8",
+        "f87344f56fb7ded7",
+        "f9c93a94e651df97"
+      ]
     }
   }
 }

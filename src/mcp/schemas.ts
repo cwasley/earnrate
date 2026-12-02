@@ -34,6 +34,20 @@ export const MerchantResolutionSchema = z.object({
     .nullable(),
 })
 
+const CreditBookingSchema = z.object({
+  cardId: z.string(),
+  creditId: z.string(),
+  name: z.string(),
+  called: z.string().nullable(), // "Uber Cash"
+  checkout: z.boolean(), // taken off at checkout: the card was charged the rest
+  label: z.string(),
+  period: z.string(),
+  periodKind: CreditPeriod,
+  amount: z.number(),
+  before: z.number(),
+  after: z.number(),
+})
+
 const RankedCardSchema = z.object({
   cardId: z.string(),
   cardName: z.string(),
@@ -44,6 +58,9 @@ const RankedCardSchema = z.object({
   centsPerUnit: z.number(),
   effectiveReturnPct: z.number(),
   earned: z.number().nullable(),
+  // What the card is charged, with an amount: less a credit taken off at
+  // checkout (credit.checkout), which earns nothing.
+  charged: z.number().nullable(),
   foreignFee: z.number().nullable(),
   milestoneBonus: z
     .object({ points: z.number(), dollars: z.number() })
@@ -52,6 +69,16 @@ const RankedCardSchema = z.object({
     .object({
       id: z.string(),
       name: z.string(),
+      // The issuer's name for it ("Uber Cash"): say it, not "<name> credit".
+      called: z.string().nullable(),
+      checkout: z.boolean(), // taken off at checkout, not a statement credit
+      // A balance any card on this network spends (Uber Cash): what each
+      // held card adds. Every such row has all of it in left and dollars.
+      from: z
+        .array(
+          z.object({ cardId: z.string(), label: z.string(), left: z.number() }),
+        )
+        .nullable(),
       amount: z.number(),
       month_amounts: z.record(z.string(), z.number()).optional(),
       periodAmount: z.number(),
@@ -62,6 +89,7 @@ const RankedCardSchema = z.object({
       dollars: z.number().nullable(),
     })
     .nullable(),
+  leadsOnCredit: z.boolean(),
   capped: z.boolean(),
   reasoning: z.array(z.string()),
   warnings: z.array(z.string()),
@@ -112,6 +140,53 @@ const RecommendationSchema = z.object({
       costHere: z.number().nullable(),
     })
     .nullable(),
+  // No amount given: a held card leads on a credit here that's ready to use.
+  creditLead: z
+    .object({
+      cardId: z.string(),
+      creditId: z.string(),
+      left: z.number(),
+      then: z.string().nullable(),
+      detail: z.string(),
+      after: z.string().nullable(),
+      text: z.string(),
+    })
+    .nullable(),
+  // Uber Cash and the like: one balance from the user's cards that any card
+  // on `network` spends. `cardId` is the card to pay with; `text` says it.
+  balance: z
+    .object({
+      name: z.string(),
+      network: z.string(),
+      left: z.number(),
+      period: CreditPeriod,
+      from: z.array(z.object({ cardId: z.string(), left: z.number() })),
+      cardId: z.string(),
+      applied: z.number().nullable(),
+      charged: z.number().nullable(),
+      text: z.string(),
+    })
+    .nullable(),
+  // A perk at this store a held card gives only when it pays (DashPass),
+  // when the pick is another card: say each line right under the pick.
+  perks: z.array(
+    z.object({
+      cardId: z.string(),
+      perkId: z.string(),
+      name: z.string(),
+      more: z.number().nullable(),
+      text: z.string(),
+    }),
+  ),
+  // Cards whose credit here pays once enrolled, ranked right after the pick.
+  ifEnrolled: z.array(
+    z.object({
+      cardId: z.string(),
+      creditId: z.string(),
+      left: z.number(),
+      text: z.string(),
+    }),
+  ),
   // Ways of paying that would put a card at the top, when payment is unknown.
   ifPaying: IfPayingSchema,
 })
@@ -251,6 +326,8 @@ export const WalletSummarySchema = z.object({
         z.object({
           id: z.string(),
           name: z.string(),
+          called: z.string().nullable(), // "Uber Cash": say it, not "<name> credit"
+          checkout: z.boolean(), // taken off at checkout, not a statement credit
           amount: z.number(),
           periodAmount: z.number(), // this period's: a month can pay more
           period: CreditPeriod,
@@ -357,18 +434,9 @@ export const RecordResultSchema = z.object({
       started: z.boolean(),
     }),
   ),
-  credit: z
-    .object({
-      cardId: z.string(),
-      creditId: z.string(),
-      name: z.string(),
-      period: z.string(),
-      periodKind: CreditPeriod,
-      amount: z.number(),
-      before: z.number(),
-      after: z.number(),
-    })
-    .nullable(),
+  credit: CreditBookingSchema.nullable(), // the first of credits
+  // Uber Cash spent with any Amex comes from each card that adds to it.
+  credits: z.array(CreditBookingSchema),
   message: z.string(),
 })
 
@@ -516,6 +584,17 @@ export const CardSearchSchema = z.object({
           period: CreditPeriod,
           enroll: z.boolean(),
           listed: z.boolean(), // never counted toward a purchase
+          checkout: z.boolean(), // taken off at checkout, like Uber Cash
+          text: z.string(),
+        }),
+      ),
+      // Memberships it includes at a store (DashPass), worth no set dollars.
+      perks: z.array(
+        z.object({
+          id: z.string(),
+          name: z.string(),
+          at: z.array(z.string()),
+          activateBy: z.string(),
           text: z.string(),
         }),
       ),
@@ -640,7 +719,8 @@ export const ExplorationSchema = z.object({
   merchant: MerchantResolutionSchema,
   // About this kind of purchase; shown before the ranking.
   categoryNote: z.string().nullable(),
-  // Cards with a statement credit at this store, shown before the ranking.
+  // Cards with a credit at this store (a statement credit, or Uber Cash at
+  // checkout), shown before the ranking.
   credits: z.array(
     z.object({
       cardId: z.string(),
@@ -651,6 +731,9 @@ export const ExplorationSchema = z.object({
       firstYearFee: z.number().nullable(),
       creditId: z.string(),
       name: z.string(),
+      called: z.string().nullable(), // "Uber Cash"
+      checkout: z.boolean(), // taken off at checkout, not a statement credit
+      anyCard: z.string().nullable(), // spent with any card on this network
       amount: z.number(),
       period: CreditPeriod,
       enroll: z.boolean(),
@@ -660,6 +743,16 @@ export const ExplorationSchema = z.object({
       earn: z.string(),
       text: z.string(),
       evidence: z.object({ quote: z.string(), url: z.string() }).nullable(),
+    }),
+  ),
+  // Perks some cards include at this store (DashPass), never ranked: say
+  // each line after the ranking.
+  perks: z.array(
+    z.object({
+      perkId: z.string(),
+      name: z.string(),
+      cardIds: z.array(z.string()),
+      text: z.string(),
     }),
   ),
   ranked: z.array(ExploreEntrySchema),

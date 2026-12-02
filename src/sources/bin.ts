@@ -19,6 +19,7 @@ import {
   SourcesLockSchema,
   sourceUrls,
   type SourcesLock,
+  withPerkEvidence,
 } from './check.ts'
 import { fetchSnapshots } from './fetch.ts'
 import { earningLines } from './text.ts'
@@ -62,7 +63,8 @@ try {
   if (!(e instanceof Error && 'code' in e && e.code === 'ENOENT')) throw e
 }
 
-const catalog = await loadCatalog()
+// data/perks.yaml's quotes are read with their card's pages, as its own.
+const catalog = withPerkEvidence(await loadCatalog())
 // Pages that aren't a card's, checked the same way; `--cards` takes their ids.
 const tax = await loadTaxPayments()
 const others: OtherSource[] = [{ id: 'tax-payments', ...tax }]

@@ -21,6 +21,7 @@ import { tracksUse } from '../../engine/credits.ts'
 import { membershipName, membershipText } from '../../engine/memberships.ts'
 import { profileText, VALUATION_PROFILES } from '../../engine/profiles.ts'
 import { cardValuation, unpooledNotes } from '../../engine/valuation.ts'
+import { checkoutOf } from '../../engine/checkout.ts'
 import { creditName, optionName } from '../../engine/rule-text.ts'
 import {
   currencyChanges,
@@ -80,14 +81,21 @@ function startedText(started: string, now: number): string {
 function changes(catalog: Catalog, args: z.infer<typeof CardChange>): string[] {
   const card = catalog.cards.find((c) => c.id === args.cardId)
   const out: string[] = []
+  const called = (id: string) =>
+    card ? (checkoutOf(catalog, card.id, id)?.name ?? null) : null
   const credit = (id: string) => {
     const found = card?.credits.find((c) => c.id === id)
+    const name = called(id)
+    if (name !== null) return `the ${name}`
     return found
       ? `the ${creditName(catalog, found)} credit`
       : `the ${words(id)} credit`
   }
+  // "the Dunkin' and Resy credits"; Uber Cash goes by its own name.
   const credits = (ids: string[]) =>
-    `the ${listed(ids.map((id) => credit(id).replace(/^the | credit$/g, '')))} ${ids.length === 1 ? 'credit' : 'credits'}`
+    ids.some((id) => called(id) !== null)
+      ? listed(ids.map(credit))
+      : `the ${listed(ids.map((id) => credit(id).replace(/^the | credit$/g, '')))} ${ids.length === 1 ? 'credit' : 'credits'}`
   const night = (id: string) =>
     card?.free_nights.length === 1 ? `its ${FREE_NIGHT_NAME}` : words(id)
   for (const [choice, options] of Object.entries(args.picks ?? {}))
@@ -272,7 +280,7 @@ export function walletHandlers(
         )
       const result = await store.record(purchase, resolved.merchant)
       if (!result.ok) return fail(`Couldn't record it: ${result.error}`)
-      const { cap: booking, bonus, milestones, credit } = result
+      const { cap: booking, bonus, milestones, credit, credits } = result
       const shortName =
         w.cards.find((c) => c.id === cardId)?.checkout_label ??
         cardText(catalog).shortName(cardId)
@@ -304,13 +312,22 @@ export function walletHandlers(
         `Saved in ${ctx.walletName}.`,
       )
       const output = recorded
-        ? { recorded: true, booking, bonus, milestones, credit, message: text }
+        ? {
+            recorded: true,
+            booking,
+            bonus,
+            milestones,
+            credit,
+            credits,
+            message: text,
+          }
         : {
             recorded: false,
             booking: null,
             bonus: null,
             milestones: [],
             credit: null,
+            credits: [],
             message: text,
           }
       return {

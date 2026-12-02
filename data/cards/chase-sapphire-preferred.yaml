@@ -94,8 +94,21 @@ credits:
     amount: 100
     period: cardmember_year
     note: 'Hotel stays bought through Chase Travel only, applied automatically.'
+  # Listed, never applied to a purchase: earnrate can't tell a
+  # non-restaurant DoorDash order from a restaurant one.
+  - id: doordash-non-restaurant
+    listed:
+      name: DoorDash non-restaurant
+      on: one non-restaurant DoorDash order a month, such as groceries or retail
+    amount: 10
+    period: month
+    enroll: true
+    note: 'A $10 promo once DashPass is activated with the card, taken off the subtotal at checkout when you pay with this card. Unused value is forfeited.'
 # Issuer text backing each rule; `yarn check-sources` checks it weekly.
 evidence:
+  - rule: doordash-non-restaurant
+    url: https://creditcards.chase.com/rewards-credit-cards/sapphire/preferred
+    quote: 'you will receive a $10 off promotion each calendar month at checkout on one qualifying non-restaurant order'
   - rule: base_rate
     url: https://creditcards.chase.com/rewards-credit-cards/sapphire/preferred
     quote: 'You’ll earn 1 point for each $1 spent on all other purchases'

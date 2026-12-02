@@ -1116,12 +1116,38 @@ describe('#26 new cards', () => {
       )
       expect(not.effectiveReturnPct).toBeCloseTo(1)
       expectSome(not.warnings, /Activate this bonus/)
-      const nextYear = recommend(
+      const unposted = recommend(
         catalog,
         wallet([{ id: 'discover-it-cash-back' }]),
-        purchase('Chipotle', { channel: 'in_store', date: '2027-01-15' }),
+        purchase('Chipotle', { channel: 'in_store', date: '2027-04-15' }),
       )
-      expectSome(nextYear.warnings, /rotating categories for Q1 2027/)
+      expectSome(unposted.warnings, /rotating categories for Q2 2027/)
+    },
+  )
+
+  goldenTest(
+    "#26d2 Discover it: Q1 2027's 5% at grocery, home improvement and department stores, not Walmart",
+    () => {
+      const held = wallet([
+        {
+          id: 'discover-it-cash-back',
+          activated: [
+            'q1-2027-grocery',
+            'q1-2027-home-improvement',
+            'q1-2027-department-stores',
+          ],
+        },
+      ])
+      const on = (store: string) =>
+        recommend(
+          catalog,
+          held,
+          purchase(store, { channel: 'in_store', date: '2027-01-15' }),
+        ).decision?.effectiveReturnPct
+      expect(on('Kroger')).toBeCloseTo(5)
+      expect(on('Home Depot')).toBeCloseTo(5)
+      expect(on("Macy's")).toBeCloseTo(5)
+      expect(on('Walmart')).toBeCloseTo(1)
     },
   )
 
@@ -1987,10 +2013,14 @@ describe('#32 merchant statement credits', () => {
   )
 
   goldenTest(
-    '#32f with no amount the credit and what is left show beside the ranking',
+    '#32f with no amount the card leads on what is left of the credit',
     () => {
       const rec = recommend(catalog, wallet(enrolled(40)), lululemon(null))
-      expect(rec.decision?.cardId).toBe('citi-double-cash')
+      expect(rec.decision?.cardId).toBe('amex-platinum')
+      expect(rec.creditLead).toMatchObject({
+        left: 35,
+        then: 'citi-double-cash',
+      })
       const it = entry(rec, 'amex-platinum')
       expect(it.credit).toMatchObject({ left: 35, dollars: null })
       expectSome(it.reasoning, /\$35 left this quarter/)
@@ -2188,7 +2218,8 @@ describe('#33 merchant credits across issuers', () => {
         cardId: 'amex-platinum',
         creditId: 'uber-cash',
         enroll: false,
-        text: '$15 back each month ($35 in December), then 1x Amex Membership Rewards',
+        called: 'Uber Cash',
+        text: '$15 of Uber Cash each month ($35 in December), spent with any Amex card',
       })
       const cards = credits.map((c) => c.cardId)
       expect(cards).toEqual(
@@ -3037,6 +3068,8 @@ describe('#40 keep or replace a fee card', () => {
     'stubhub',
     'lyft-credit',
     'peloton-credit',
+    'doordash',
+    'doordash-non-restaurant',
     'exclusive-tables',
   ]
   const PLATINUM_CREDITS = [
@@ -3133,7 +3166,7 @@ describe('#40 keep or replace a fee card', () => {
       const marked = ask(reserve({ enrolled: RESERVE_CREDITS }))
       expect(k.unsaid.yearly).toBe(marked.renewal.credits)
       expect(keepOrReplaceUnsaid(k)).toBe(
-        `The Chase Sapphire Reserve's credits you haven't marked as used (${wholeDollars(k.unsaid.yearly)} a year: travel, StubHub, Lyft, Peloton membership and the dining credit) aren't counted; with them all, it would add about ${wholeDollars(marked.added)} a year after its fee.`,
+        `The Chase Sapphire Reserve's credits you haven't marked as used (${wholeDollars(k.unsaid.yearly)} a year: travel, StubHub, Lyft, Peloton membership, DoorDash, the DoorDash non-restaurant credit and the dining credit) aren't counted; with them all, it would add about ${wholeDollars(marked.added)} a year after its fee.`,
       )
     },
   )
@@ -4030,4 +4063,514 @@ describe('#43 more merchant types with a code of their own', () => {
       expect(bce.effectiveReturnPct).toBeCloseTo(3)
     },
   )
+})
+
+describe('#44 a held card leads on its credit when no amount is given', () => {
+  const wallet = (cards: object[]) =>
+    withProfile(WalletSchema.parse({ cards }), 'flat')
+  const uberWallet = (gold: object = {}) =>
+    wallet([
+      { id: 'amex-platinum' },
+      { id: 'amex-gold', ...gold },
+      { id: 'amex-blue-cash-preferred' },
+      { id: 'sofi-unlimited-2' },
+    ])
+  const uber = (overrides: Partial<Omit<Purchase, 'merchant'>> = {}) =>
+    purchase('Uber', overrides)
+  const order = (rec: Recommendation) => rec.ranked.map((r) => r.cardId)
+
+  goldenTest(
+    '#44a Uber with no amount: the Uber Cash leads once, paid with the best Amex here',
+    () => {
+      const rec = recommend(catalog, uberWallet(), uber())
+      expect(rec.decision?.cardId).toBe('amex-blue-cash-preferred')
+      expect(order(rec)[0]).toBe('amex-blue-cash-preferred')
+      expect(
+        rec.ranked.filter((r) => r.leadsOnCredit).map((r) => r.cardId),
+      ).toEqual(['amex-blue-cash-preferred'])
+      expect(rec.creditLead).toMatchObject({
+        cardId: 'amex-blue-cash-preferred',
+        creditId: 'uber-cash',
+        left: 25,
+      })
+      expect(rec.creditLead?.text).toBe(
+        'Your Uber Cash covers up to $25 this month ($15 from Amex Platinum and $10 from Amex Gold). Pay with Amex Blue Cash Preferred, also an Amex, for 3% on anything over.',
+      )
+      expect(rec.decision?.effectiveReturnPct).toBeCloseTo(3)
+      expect(rec.sensitivity).toBeNull()
+      expect(rec.ifEnrolled).toEqual([])
+    },
+  )
+
+  goldenTest('#44b December pays $45, other months $25', () => {
+    const december = recommend(
+      catalog,
+      uberWallet(),
+      uber({ date: '2026-12-05' }),
+    )
+    expect(december.creditLead?.left).toBe(45)
+    expect(december.creditLead?.text).toMatch(
+      /covers up to \$45 this month \(\$35 from Amex Platinum and \$10 from Amex Gold\)/,
+    )
+    const november = recommend(
+      catalog,
+      uberWallet(),
+      uber({ date: '2026-11-05' }),
+    )
+    expect(november.creditLead?.left).toBe(25)
+  })
+
+  goldenTest(
+    '#44c with an amount, the Uber Cash pays first and any Amex spends it',
+    () => {
+      const rec = recommend(catalog, uberWallet(), uber({ amount: 25 }))
+      expect(rec.decision?.cardId).toBe('amex-blue-cash-preferred')
+      expect(rec.creditLead).toBeNull()
+      expect(rec.ranked.every((r) => !r.leadsOnCredit)).toBe(true)
+      const bcp = entry(rec, 'amex-blue-cash-preferred')
+      expect(bcp.credit?.dollars).toBe(25)
+      expect(bcp.charged).toBe(0)
+      expect(entry(rec, 'sofi-unlimited-2').credit).toBeNull()
+      expect(entry(rec, 'sofi-unlimited-2').charged).toBe(25)
+    },
+  )
+
+  goldenTest(
+    "#44d Gold's Uber Cash used up: Platinum's alone leads, and with none left the rates decide",
+    () => {
+      const used = {
+        credit_usage: { 'uber-cash': { period: '2026-10', used: 10 } },
+      }
+      const rec = recommend(catalog, uberWallet(used), uber())
+      expect(rec.creditLead).toMatchObject({
+        cardId: 'amex-blue-cash-preferred',
+        left: 15,
+      })
+      expect(rec.creditLead?.text).toMatch(/\(\$15 from Amex Platinum\)/)
+      expect(entry(rec, 'amex-gold').leadsOnCredit).toBe(false)
+      const alone = recommend(
+        catalog,
+        wallet([
+          { id: 'amex-gold', ...used },
+          { id: 'amex-blue-cash-preferred' },
+        ]),
+        uber(),
+      )
+      expect(alone.decision?.cardId).toBe('amex-blue-cash-preferred')
+      expect(alone.creditLead).toBeNull()
+      expect(alone.balance).toBeNull()
+    },
+  )
+
+  const lululemonWallet = (platinum: object = {}) =>
+    wallet([
+      { id: 'amex-platinum', ...platinum },
+      { id: 'amex-gold' },
+      { id: 'chase-freedom-unlimited' },
+      { id: 'citi-double-cash' },
+    ])
+  const lululemon = (amount: number | null = null) =>
+    purchase('Lululemon', { amount, channel: 'in_store' })
+
+  goldenTest(
+    '#44e Lululemon, Platinum not enrolled: the rate pick, then Platinum with what enrolling would give',
+    () => {
+      const rec = recommend(catalog, lululemonWallet(), lululemon())
+      expect(rec.decision?.cardId).toBe('citi-double-cash')
+      expect(order(rec).slice(0, 3)).toEqual([
+        'citi-double-cash',
+        'amex-platinum',
+        'chase-freedom-unlimited',
+      ])
+      expect(rec.creditLead).toBeNull()
+      expect(rec.ifEnrolled).toEqual([
+        {
+          cardId: 'amex-platinum',
+          creditId: 'lululemon',
+          left: 75,
+          text: "Or Amex Platinum, if you've enrolled its Lululemon credit: $75 left this quarter.",
+        },
+      ])
+      const priced = recommend(catalog, lululemonWallet(), lululemon(100))
+      expect(priced.decision?.cardId).toBe('citi-double-cash')
+      expect(order(priced)[1]).toBe('amex-platinum')
+      expect(priced.ifEnrolled.map((l) => l.cardId)).toEqual(['amex-platinum'])
+    },
+  )
+
+  goldenTest('#44f enrolled, Platinum leads at Lululemon', () => {
+    const rec = recommend(
+      catalog,
+      lululemonWallet({ enrolled: ['lululemon'] }),
+      lululemon(),
+    )
+    expect(rec.decision?.cardId).toBe('amex-platinum')
+    expect(rec.creditLead?.text).toBe(
+      "Use Amex Platinum: its Lululemon credit has $75 left this quarter, so a purchase up to $75 costs you nothing. Over that, or once it's used, Citi Double Cash earns 2%.",
+    )
+    expect(rec.ifEnrolled).toEqual([])
+  })
+
+  goldenTest('#44g every-card answers rank by rate alone', () => {
+    const rec = recommend(catalog, uberWallet(), uber(), undefined, {
+      credits: false,
+    })
+    expect(rec.creditLead).toBeNull()
+    expect(rec.ifEnrolled).toEqual([])
+    expect(rec.decision?.cardId).toBe('amex-blue-cash-preferred')
+    const every = exploreCards(
+      catalog,
+      {
+        merchant: 'Uber',
+        category: null,
+        amount: null,
+        channel: null,
+        date: TODAY,
+      },
+      { filters: ALL_PERSONAL_CARDS, memberships: [], valuations: {} },
+    )
+    expect(every.ranked[0]?.cardId).not.toBe('amex-platinum')
+  })
+
+  goldenTest(
+    '#44h a listed credit, or one that needs a minimum purchase, never leads',
+    () => {
+      const delta = recommend(
+        catalog,
+        wallet([
+          { id: 'amex-platinum', enrolled: ['airline-fee'] },
+          { id: 'citi-double-cash' },
+        ]),
+        purchase('Delta'),
+      )
+      expect(delta.creditLead).toBeNull()
+      expect(delta.ranked.every((r) => !r.leadsOnCredit)).toBe(true)
+      const vacation = recommend(
+        catalog,
+        wallet([{ id: 'barclays-jetblue-plus' }, { id: 'citi-double-cash' }]),
+        purchase('JetBlue Vacations'),
+      )
+      expect(vacation.creditLead).toBeNull()
+    },
+  )
+})
+
+describe('#45 Uber Cash, DashPass and DoorDash promos', () => {
+  const wallet = (cards: object[]) =>
+    withProfile(WalletSchema.parse({ cards }), 'flat')
+  const DECEMBER = '2026-12-02'
+  const amexThree = () =>
+    wallet([
+      { id: 'amex-platinum' },
+      { id: 'amex-gold' },
+      { id: 'amex-blue-cash-preferred' },
+    ])
+  const at = (
+    merchant: string,
+    overrides: Partial<Omit<Purchase, 'merchant'>> = {},
+  ) => purchase(merchant, { date: DECEMBER, ...overrides })
+  const every = (merchant: string) =>
+    exploreCards(
+      catalog,
+      { merchant, category: null, amount: null, channel: null, date: DECEMBER },
+      { filters: ALL_PERSONAL_CARDS, memberships: [], valuations: {} },
+    )
+
+  goldenTest(
+    '#45a Uber, no amount: $45 of Uber Cash leads, paid with Blue Cash Preferred',
+    () => {
+      const rec = recommend(catalog, amexThree(), at('Uber'))
+      expect(rec.decision?.cardId).toBe('amex-blue-cash-preferred')
+      expect(rec.creditLead?.text).toBe(
+        'Your Uber Cash covers up to $45 this month ($35 from Amex Platinum and $10 from Amex Gold). Pay with Amex Blue Cash Preferred, also an Amex, for 3% on anything over.',
+      )
+      expect(rec.balance).toMatchObject({
+        name: 'Uber Cash',
+        network: 'amex',
+        left: 45,
+        cardId: 'amex-blue-cash-preferred',
+        applied: null,
+        charged: null,
+        from: [
+          { cardId: 'amex-platinum', left: 35 },
+          { cardId: 'amex-gold', left: 10 },
+        ],
+      })
+      // One balance, never two rival picks.
+      expect(rec.ranked.filter((r) => r.leadsOnCredit)).toHaveLength(1)
+      expect(entry(rec, 'amex-gold').credit).toMatchObject({
+        called: 'Uber Cash',
+        checkout: true,
+        left: 45,
+      })
+      for (const r of rec.ranked)
+        expect([...r.reasoning, ...rec.notes].join(' ')).not.toMatch(
+          /statement credit/,
+        )
+    },
+  )
+
+  goldenTest('#45b Uber, $25: the Uber Cash covers it, charged $0', () => {
+    const rec = recommend(catalog, amexThree(), at('Uber', { amount: 25 }))
+    expect(rec.decision?.cardId).toBe('amex-blue-cash-preferred')
+    const top = entry(rec, 'amex-blue-cash-preferred')
+    expect(top.charged).toBe(0)
+    expect(top.earned).toBe(0)
+    expect(top.credit?.dollars).toBe(25)
+    expect(rec.balance).toMatchObject({ applied: 25, charged: 0 })
+    expect(rec.balance?.text).toBe(
+      'Your Uber Cash covers all $25 of this ($35 from Amex Platinum and $10 from Amex Gold this month), so any Amex card costs you nothing here; Amex Blue Cash Preferred earns the most, 3%, if the total comes to more.',
+    )
+    // Every Amex ties at the top, which isn't a tie worth a note.
+    expect(rec.notes.some((n) => /also earn/.test(n))).toBe(false)
+  })
+
+  goldenTest(
+    '#45c Uber, $60: $45 of Uber Cash, then 3% on the $15 Blue Cash Preferred is charged',
+    () => {
+      const rec = recommend(catalog, amexThree(), at('Uber', { amount: 60 }))
+      expect(rec.decision?.cardId).toBe('amex-blue-cash-preferred')
+      const top = entry(rec, 'amex-blue-cash-preferred')
+      expect(top.charged).toBe(15)
+      expect(top.earned).toBe(0.45)
+      expect(top.credit?.dollars).toBe(45)
+      expect(rec.balance).toMatchObject({ applied: 45, charged: 15 })
+      expect(rec.balance?.text).toBe(
+        '$45 of your Uber Cash pays first ($35 from Amex Platinum and $10 from Amex Gold this month), so Amex Blue Cash Preferred is charged the other $15 and earns 3% on it.',
+      )
+      expect(rec.notes).toContain(rec.balance?.text)
+      // Platinum earns 1% on the same $15, not on all $60.
+      expect(entry(rec, 'amex-platinum').earned).toBe(0.15)
+    },
+  )
+
+  goldenTest(
+    '#45d Uber Eats, $30, Gold and Platinum: the Uber Cash covers it, Gold for any remainder',
+    () => {
+      const both = wallet([{ id: 'amex-gold' }, { id: 'amex-platinum' }])
+      const december = recommend(catalog, both, at('Uber Eats', { amount: 30 }))
+      expect(december.decision?.cardId).toBe('amex-gold')
+      expect(entry(december, 'amex-gold').charged).toBe(0)
+      const november = recommend(
+        catalog,
+        both,
+        at('Uber Eats', { amount: 30, date: '2026-11-10' }),
+      )
+      expect(november.decision?.cardId).toBe('amex-gold')
+      expect(entry(november, 'amex-gold').charged).toBe(5)
+      expect(entry(november, 'amex-gold').earned).toBe(0.2)
+      expect(november.balance?.text).toMatch(
+        /^\$25 of your Uber Cash pays first .* so Amex Gold is charged the other \$5 and earns 4% on it\.$/,
+      )
+    },
+  )
+
+  goldenTest('#45e no Amex in the wallet: no Uber Cash', () => {
+    const rec = recommend(
+      catalog,
+      wallet([{ id: 'chase-sapphire-preferred' }, { id: 'citi-double-cash' }]),
+      at('Uber', { amount: 30 }),
+    )
+    expect(rec.balance).toBeNull()
+    expect(rec.ranked.every((r) => r.credit === null)).toBe(true)
+    expect(rec.ranked.every((r) => r.charged === 30)).toBe(true)
+  })
+
+  goldenTest(
+    '#45f a non-Amex card that earns more: selecting it gives up the Uber Cash',
+    () => {
+      const rec = recommend(
+        catalog,
+        wallet([{ id: 'amex-gold' }, { id: 'chase-sapphire-preferred' }]),
+        at('Uber'),
+      )
+      expect(rec.decision?.cardId).toBe('amex-gold')
+      expect(rec.creditLead?.text).toBe(
+        'Your Uber Cash covers up to $10 this month ($10 from Amex Gold). Pay with Amex Gold for 1% on anything over. Chase Sapphire Preferred earns 2% here, but selecting a non-Amex card means giving up the Uber Cash.',
+      )
+    },
+  )
+
+  goldenTest('#45g Postmates resolves and gets the Uber Cash', () => {
+    const rec = recommend(catalog, amexThree(), at('Postmates'))
+    expect(rec.merchant.merchantId).toBe('postmates')
+    expect(rec.decision?.cardId).toBe('amex-gold')
+    expect(rec.creditLead?.left).toBe(45)
+    expect(rec.creditLead?.text).toMatch(/^Your Uber Cash covers up to \$45/)
+  })
+
+  const goldAndPreferred = () =>
+    wallet([{ id: 'amex-gold' }, { id: 'chase-sapphire-preferred' }])
+
+  goldenTest(
+    "#45h DoorDash, $40, Gold and Sapphire Preferred: Gold, with Sapphire Preferred's DashPass said under it",
+    () => {
+      const rec = recommend(
+        catalog,
+        goldAndPreferred(),
+        at('DoorDash', { amount: 40 }),
+      )
+      expect(rec.decision?.cardId).toBe('amex-gold')
+      expect(rec.perks).toEqual([
+        {
+          cardId: 'chase-sapphire-preferred',
+          perkId: 'dashpass',
+          name: 'DashPass',
+          more: 0.4,
+          text: "Amex Gold earns $0.40 more on this $40 order. Chase Sapphire Preferred's DashPass ($0 delivery fees and reduced service fees on eligible orders) applies only when you pay with it, so if those fees would come to more than $0.40, pay with Chase Sapphire Preferred.",
+        },
+      ])
+      const noAmount = recommend(catalog, goldAndPreferred(), at('DoorDash'))
+      expect(noAmount.perks[0]?.text).toBe(
+        "Amex Gold earns 4% here, Chase Sapphire Preferred 3%. Chase Sapphire Preferred's DashPass ($0 delivery fees and reduced service fees on eligible orders) applies only when you pay with it, so weigh the fees it saves against that difference.",
+      )
+      // The pick is the DashPass card itself: nothing to say.
+      const alone = recommend(
+        catalog,
+        wallet([
+          { id: 'chase-sapphire-preferred' },
+          { id: 'citi-double-cash' },
+        ]),
+        at('DoorDash', { amount: 40 }),
+      )
+      expect(alone.decision?.cardId).toBe('chase-sapphire-preferred')
+      expect(alone.perks).toEqual([])
+      // Past the last day to activate, earnrate can't tell, so it says nothing.
+      const late = recommend(
+        catalog,
+        wallet([{ id: 'amex-gold' }, { id: 'chase-ihg-one-rewards' }]),
+        at('DoorDash', { date: '2028-02-01' }),
+      )
+      expect(late.perks).toEqual([])
+    },
+  )
+
+  goldenTest(
+    "#45i DoorDash with Sapphire Reserve: its $15 promo leads once it's activated",
+    () => {
+      const reserve = (enrolled: string[]) =>
+        wallet([
+          { id: 'chase-sapphire-reserve', enrolled },
+          { id: 'amex-gold' },
+        ])
+      const ready = recommend(catalog, reserve(['doordash']), at('DoorDash'))
+      expect(ready.decision?.cardId).toBe('chase-sapphire-reserve')
+      expect(ready.creditLead?.text).toBe(
+        "Use Chase Sapphire Reserve: its DoorDash credit has $15 left this month, so a purchase up to $15 costs you nothing. Over that, or once it's used, Amex Gold earns 4%.",
+      )
+      expect(ready.perks).toEqual([])
+      const notYet = recommend(catalog, reserve([]), at('DoorDash'))
+      expect(notYet.decision?.cardId).toBe('amex-gold')
+      expect(notYet.ifEnrolled.map((e) => e.cardId)).toEqual([
+        'chase-sapphire-reserve',
+      ])
+      expect(notYet.perks.map((p) => p.cardId)).toEqual([
+        'chase-sapphire-reserve',
+      ])
+      // Taken off at checkout: the card earns only on what it's charged.
+      const priced = recommend(
+        catalog,
+        reserve(['doordash']),
+        at('DoorDash', { amount: 40 }),
+      )
+      const sr = entry(priced, 'chase-sapphire-reserve')
+      expect(sr.credit).toMatchObject({ checkout: true, dollars: 15 })
+      expect(sr.charged).toBe(25)
+      expect(sr.earned).toBe(0.75)
+      expect(priced.decision?.cardId).toBe('chase-sapphire-reserve')
+    },
+  )
+
+  goldenTest('#45j every-card DoorDash names the DashPass cards', () => {
+    const r = every('DoorDash')
+    expect(r.perks).toHaveLength(1)
+    const [dashpass] = r.perks
+    expect(dashpass?.cardIds.slice(0, 2)).toEqual([
+      'chase-sapphire-preferred',
+      'chase-sapphire-reserve',
+    ])
+    expect(dashpass?.cardIds).not.toContain('amex-gold')
+    expect(dashpass?.text).toMatch(
+      /^DashPass \(\$0 delivery fees and reduced service fees on eligible orders\) comes free for a time with Chase Sapphire Preferred, Chase Sapphire Reserve, .* and \d+ more Chase cards once you activate it, and applies only to orders paid with that card\.$/,
+    )
+    expect(r.credits.map((c) => c.cardId)).toEqual(['chase-sapphire-reserve'])
+    expect(formatExploration(r, catalog, true)).toContain(dashpass?.text)
+  })
+
+  goldenTest(
+    '#45k every-card Uber calls Uber Cash by its name, spent with any Amex',
+    () => {
+      const r = every('Uber')
+      const gold = r.credits.find((c) => c.cardId === 'amex-gold')
+      expect(gold).toMatchObject({
+        called: 'Uber Cash',
+        checkout: true,
+        anyCard: 'Amex',
+        text: '$10 of Uber Cash each month, spent with any Amex card',
+      })
+      const lines = formatExploration(r, catalog, true).split('\n')
+      const uberCash = lines.filter((l) => /Uber Cash/.test(l))
+      expect(uberCash.length).toBeGreaterThan(0)
+      for (const line of uberCash) expect(line).not.toMatch(/statement credit/)
+    },
+  )
+
+  goldenTest(
+    '#45m recording an Uber ride on any Amex spends the Uber Cash, the most left first',
+    () => {
+      const ride = (amount: number) =>
+        bookPurchase(catalog, amexThree(), {
+          cardId: 'amex-blue-cash-preferred',
+          merchant: 'Uber',
+          amount,
+          date: DECEMBER,
+          channel: null,
+        })
+      expect(
+        ride(40).credits.map((c) => [c.cardId, c.after - c.before]),
+      ).toEqual([
+        ['amex-platinum', 35],
+        ['amex-gold', 5],
+      ])
+      const statement = bookPurchase(
+        catalog,
+        wallet([{ id: 'chase-sapphire-preferred' }, { id: 'amex-gold' }]),
+        {
+          cardId: 'chase-sapphire-preferred',
+          merchant: 'Uber',
+          amount: 40,
+          date: DECEMBER,
+          channel: null,
+        },
+      )
+      expect(statement.credits).toEqual([])
+    },
+  )
+
+  goldenTest('#45l card info lists DashPass with its activate-by date', () => {
+    const sapphire = catalog.cards.find(
+      (c) => c.id === 'chase-sapphire-preferred',
+    )
+    if (!sapphire) throw new Error('missing card')
+    const info = cardInfo(catalog, sapphire, null, DECEMBER)
+    expect(info.perks).toEqual([
+      {
+        id: 'dashpass',
+        name: 'DashPass',
+        at: ['doordash', 'caviar'],
+        activateBy: '2029-12-31',
+        text: "DashPass at DoorDash and Caviar ($0 delivery fees and reduced service fees on eligible orders), only when you pay with this card: free for 12 months from activation, or through Dec 31, 2029 if that's later; activate by Dec 31, 2029.",
+      },
+    ])
+    const gold = catalog.cards.find((c) => c.id === 'amex-gold')
+    if (!gold) throw new Error('missing card')
+    expect(
+      cardInfo(catalog, gold, null, DECEMBER).credits.find(
+        (c) => c.id === 'uber-cash',
+      ),
+    ).toMatchObject({
+      checkout: true,
+      text: '$10 of Uber Cash each month at Uber, Uber Eats and Postmates, spent with any Amex card',
+    })
+  })
 })

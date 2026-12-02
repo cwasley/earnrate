@@ -334,7 +334,8 @@ export function makeWorker<E extends Env>(
       return whenDown()
     }
     if (checked === 'refused') return challenge(resource, true)
-    if (checked === 'first-use-today') count(env, 'wallet-active', tally.kind)
+    if (checked.firstToday) count(env, 'wallet-active', tally.kind)
+    if (checked.firstThisWeek) count(env, 'wallet-active-week', tally.kind)
     const store = new VaultWalletStore(
       vault,
       grant.walletKey,

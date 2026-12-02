@@ -13,6 +13,10 @@ source_urls:
   # The card page's "View important rates and disclosures" (pricing and
   # rewards FAQ); the number is the page's offer id and changes with it.
   - https://disclosures.capitalone.com/disclosure.41737.en-US.html
+  # Capital One's article on foreign transaction fees: the card page's
+  # "No foreign transaction fees" benefit is no longer shown, and the
+  # disclosure's fee table has no row for it.
+  - https://www.capitalone.com/learn-grow/money-management/foreign-transaction-fees/
 base_rate: 2
 annual_fee: 150
 foreign_transaction_fee: 0
@@ -77,8 +81,8 @@ evidence:
     url: https://www.capitalone.com/small-business/credit-cards/spark-cash-plus/
     quote: 'The bonuses may not be available for existing or previous Capital One Business card holders'
   - rule: foreign_transaction_fee
-    url: https://www.capitalone.com/small-business/credit-cards/spark-cash-plus/
-    quote: 'Pay zero foreign transaction fees on purchases made outside of the United States'
+    url: https://www.capitalone.com/learn-grow/money-management/foreign-transaction-fees/
+    quote: 'Capital One doesn’t charge foreign transaction fees.'
 todo:
   - "The first-year bonus of $2,000 for every $500,000 spent within 12 months of enrollment isn't modeled: a milestone pays once a period, not once per multiple of a spend total."
-  - The rates disclosure lists no foreign transaction fee in its fee table; the 0 comes from the card page's "Pay zero foreign transaction fees".
+  - The rates disclosure lists no foreign transaction fee in its fee table, and since 2026-12-01 the card page no longer shows its "No foreign transaction fees" benefit (it's only in the page's embedded data). The 0 comes from Capital One's foreign transaction fee article, "Capital One doesn’t charge foreign transaction fees.", which covers every Capital One card.

@@ -3,6 +3,110 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.02'
+  date: 2026-12-02
+  changes:
+    - cause: correction
+      cards: [amex-gold, amex-platinum]
+      field: credits.uber-cash
+      summary: Uber Cash is taken off at checkout, not paid back as a statement credit, and any Amex card spends it. data/perks.yaml now says so, so answers add a wallet's Uber Cash into one balance, pick the Amex that earns the most on the rest, and count points only on what that card is charged.
+    - cause: correction
+      cards: [amex-gold, amex-platinum]
+      field: credits.uber-cash.match
+      was: { merchants: [uber, uber-eats] }
+      now: { merchants: [uber, uber-eats, postmates] }
+      summary: The Uber Cash terms name the Postmates app too, so Postmates orders use it.
+    - cause: addition
+      card: chase-sapphire-reserve
+      field: credits.doordash
+      was: null
+      now: { amount: 15, period: month, enroll: true, valid_to: 2029-12-31 }
+      summary: A $15 promo on one DoorDash order a month once DashPass is activated with the card, taken off at checkout, through 2029.
+    - cause: addition
+      card: chase-sapphire-reserve
+      field: credits.doordash-non-restaurant
+      was: null
+      now: { amount: 10, period: month, enroll: true, valid_to: 2029-12-31 }
+      summary: Chase's two $10 monthly promos on non-restaurant DoorDash orders, listed (earnrate can't tell a non-restaurant order) and counted as one.
+    - cause: addition
+      cards: [chase-sapphire-preferred, chase-ink-business-preferred]
+      field: credits.doordash-non-restaurant
+      was: null
+      now: { amount: 10, period: month, enroll: true }
+      summary: A $10 monthly promo on one non-restaurant DoorDash order once DashPass is activated with the card, listed, since earnrate can't tell a non-restaurant order.
+    - cause: addition
+      cards: [chase-freedom-unlimited, chase-freedom-rise]
+      field: credits.doordash-non-restaurant
+      was: null
+      now: { amount: 10, period: quarter, enroll: true }
+      summary: A $10 quarterly promo on one non-restaurant DoorDash order once DashPass is activated with the card, listed, since earnrate can't tell a non-restaurant order.
+    - cause: addition
+      card: chase-freedom-flex
+      field: credits.doordash-non-restaurant
+      was: null
+      now: { amount: 10, period: quarter, enroll: true, valid_to: 2029-12-31 }
+      summary: A $10 quarterly promo on one non-restaurant DoorDash order once DashPass is activated with the card, through 2029, listed, since earnrate can't tell a non-restaurant order.
+    - cause: addition
+      merchants: [doordash, caviar]
+      summary: Which Chase cards include DashPass, when to activate it by, for how long, and that it works only on orders paid with the card that activated it, are recorded from each card's page in data/perks.yaml. DoorDash publishes no dollar value for it, so it's never counted.
+
+- version: '2026.12.01'
+  date: 2026-12-01
+  changes:
+    - cause: issuer
+      card: discover-it-cash-back
+      field: rules.q1-2027-grocery
+      was: null
+      now:
+        {
+          match: { categories: [grocery, bakery] },
+          exclude: { merchants: [walmart, target] },
+          rate: 5,
+          valid_from: 2027-01-01,
+          valid_to: 2027-03-31,
+        }
+      source: https://www.discover.com/credit-cards/cash-back/cashback-calendar.html
+      detected: 2026-12-01
+    - cause: issuer
+      card: discover-it-cash-back
+      field: rules.q1-2027-home-improvement
+      was: null
+      now:
+        {
+          match: { categories: [home_improvement, furniture] },
+          rate: 5,
+          valid_from: 2027-01-01,
+          valid_to: 2027-03-31,
+        }
+      source: https://www.discover.com/credit-cards/cash-back/cashback-calendar.html
+      detected: 2026-12-01
+    - cause: issuer
+      card: discover-it-cash-back
+      field: rules.q1-2027-department-stores
+      was: null
+      now:
+        {
+          match: { categories: [department_store] },
+          rate: 5,
+          valid_from: 2027-01-01,
+          valid_to: 2027-03-31,
+        }
+      source: https://www.discover.com/credit-cards/cash-back/cashback-calendar.html
+      detected: 2026-12-01
+    - cause: wording
+      card: discover-it-cash-back
+      field: todo
+      summary: The todo says January to March 2027 is the last quarter Discover has posted, and names the stores the new quarter pays that have no earnrate category.
+    - cause: quote
+      card: capital-one-spark-cash-plus
+      field: evidence
+      summary: 'The card page no longer shows its "No foreign transaction fees" benefit, so the 0% foreign transaction fee is quoted from Capital One''s foreign transaction fee article, now among the card''s sources.'
+      source: https://www.capitalone.com/learn-grow/money-management/foreign-transaction-fees/
+    - cause: quote
+      card: chase-ihg-one-rewards-business
+      field: evidence
+      summary: 'The Expensify credit is quoted in the card page''s new wording, "Up to $100 in statement credits for Expensify purchases each calendar year"; the old sentence is left only in the page''s embedded data.'
+
 - version: '2026.11.29.1'
   date: 2026-11-29
   changes:

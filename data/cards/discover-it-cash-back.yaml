@@ -87,6 +87,41 @@ rules:
     valid_to: 2026-12-31
     activate_by: 2026-12-31
     note: Residential electricity, natural gas and water, plus internet, cable, satellite TV and mobile and landline phone service paid by phone or online. Paying for those at a physical store, through a landlord, property manager or HOA, home fuel delivery and standalone streaming services may not qualify. Earns 5% only from the day you activate.
+  - id: q1-2027-grocery
+    match: { categories: [grocery, bakery] }
+    exclude: { merchants: [walmart, target] }
+    rate: 5
+    geography: us_only
+    cap: five-percent-quarterly
+    requires: { activation: true }
+    valid_from: 2027-01-01
+    valid_to: 2027-03-31
+    activate_by: 2027-03-31
+    note: Supermarkets, meat lockers, bakeries, family-owned or local grocers and grocery delivery services. Walmart and Target never count; wholesale clubs, convenience stores and discount stores may not. Earns 5% only from the day you activate (any time through March 31, 2027).
+    named:
+      not_earning: [walmart, target]
+  - id: q1-2027-home-improvement
+    match: { categories: [home_improvement, furniture] }
+    rate: 5
+    geography: us_only
+    cap: five-percent-quarterly
+    requires: { activation: true }
+    valid_from: 2027-01-01
+    valid_to: 2027-03-31
+    activate_by: 2027-03-31
+    note: Home improvement and building supply stores (lumber, paint and hardware stores), home furnishing, home appliance and floor covering stores, and lawn, nursery and garden supply stores, online or in store. Items or services bought through a contractor may not qualify. Earns 5% only from the day you activate.
+  - id: q1-2027-department-stores
+    match: { categories: [department_store] }
+    rate: 5
+    geography: us_only
+    cap: five-percent-quarterly
+    requires: { activation: true }
+    valid_from: 2027-01-01
+    valid_to: 2027-03-31
+    activate_by: 2027-03-31
+    note: Major department store chains selling a wide range of goods across separate departments. Superstores (including Target and Walmart), wholesale clubs, discount, electronics and specialty stores, and shops inside a department store don't count. Earns 5% only from the day you activate.
+    named:
+      not_earning: [walmart, target]
 intro_rates:
   # Discover matches the cash back a new cardmember earns, paid after the
   # match period, so every rate counts double for those 365 days.
@@ -95,7 +130,8 @@ intro_rates:
     multiply: 2
     note: Cashback Match, for new cardmembers. Discover matches all the cash back earned from the day the account is approved through the first 365 days, with no limit, and adds it within two billing periods after; cash back processed after the match period isn't matched.
 todo:
-  - 'Discover has published only 2026 on its 5% calendar (Oct-Dec 2026 is the last quarter shown). Add 2027 quarters when Discover posts them.'
+  - 'Discover''s 5% calendar shows January to March 2027 as the last posted quarter; April to June 2027 says "Announcing on Mar 1". Add each quarter when Discover posts it.'
+  - Home appliance stores and lawn, nursery and garden supply stores earn 5% as Q1 2027 home improvement but have no earnrate category, so they aren't matched. Discover also leaves "discount merchandise stores" out of Q1 2027 department stores; off-price chains earnrate counts as department stores (Nordstrom Rack, Saks Off 5th, Century 21) earn 5% only if their merchant code is a department store's.
   - Discover's 5% activation isn't retroactive (5% applies "from 10/1/26 (or the date on which you activate 5%, whichever is later)"), and you can activate until the quarter's last day. The schema's activate_by can't say that purchases before activation earn 1%; it's set to the quarter's last day and the rule notes say so.
   - The card page's and application terms' Cashback Match terms say "through your first 365 days"; the Cashback Bonus page says "your first 12 consecutive billing periods or 365 days, whichever is longer". Modeled as 365 days, the shorter. Cash back is matched only when processed within the period, so a purchase in its last days may post too late; earnrate goes by the purchase date.
   - Discover says 5% purchases "must be made with merchants in the U.S." The application terms put that sentence in the general earning paragraph, so it may also apply to the 1% base and Capital One Travel; only the rotating rules are marked us_only.
@@ -163,6 +199,39 @@ evidence:
   - rule: q4-2026-utilities
     url: https://www.discover.com/credit-cards/card-smarts/using-cashback-bonus/
     quote: 'you need to activate to earn each quarter'
+  - rule: q1-2027-grocery
+    url: https://www.discover.com/credit-cards/cash-back/cashback-calendar.html
+    quote: 'Earn 5% Cashback Bonus at Grocery Stores, Home Improvement Stores and Department Stores, January 1 to March 31, 2027'
+  - rule: q1-2027-grocery
+    url: https://www.discover.com/credit-cards/cash-back/cashback-calendar.html
+    quote: 'from 1/1/27 (or the date on which you activate 5%, whichever is later) through 3/31/27'
+  - rule: q1-2027-grocery
+    url: https://www.discover.com/credit-cards/cash-back/cashback-calendar.html
+    quote: 'Grocery Store purchases include those made at supermarkets, meat lockers, bakeries, family-owned or local grocers, and grocery delivery services.'
+  - rule: q1-2027-grocery
+    url: https://www.discover.com/credit-cards/cash-back/cashback-calendar.html
+    quote: 'Purchases from wholesale clubs, convenience stores and discount stores may not qualify.'
+  - rule: q1-2027-grocery.not_earning
+    url: https://www.discover.com/credit-cards/cash-back/cashback-calendar.html
+    quote: 'All purchases made from Walmart or Target are not eligible.'
+  - rule: q1-2027-home-improvement
+    url: https://www.discover.com/credit-cards/cash-back/cashback-calendar.html
+    quote: 'Home Improvement Store purchases include online and in-store purchases at home improvement retail stores, building supply stores'
+  - rule: q1-2027-home-improvement
+    url: https://www.discover.com/credit-cards/cash-back/cashback-calendar.html
+    quote: 'home furnishing stores, home appliance stores and floor covering stores, as well as lawn, nursery and garden supply stores'
+  - rule: q1-2027-home-improvement
+    url: https://www.discover.com/credit-cards/cash-back/cashback-calendar.html
+    quote: 'Items or services purchased through a contractor rather than directly from a retail store may not qualify.'
+  - rule: q1-2027-department-stores
+    url: https://www.discover.com/credit-cards/cash-back/cashback-calendar.html
+    quote: 'Department Store purchases include purchases at major department store chains specializing in a wide range of goods'
+  - rule: q1-2027-department-stores
+    url: https://www.discover.com/credit-cards/cash-back/cashback-calendar.html
+    quote: 'stand-alone stores within physical department store locations do not qualify'
+  - rule: q1-2027-department-stores.not_earning
+    url: https://www.discover.com/credit-cards/cash-back/cashback-calendar.html
+    quote: 'Purchases made at superstores (including Target and Walmart), wholesale clubs, discount merchandise stores, electronic stores, specialty stores'
   - rule: annual_fee
     url: https://disclosures.capitalone.com/disclosure.42300.en-US.html
     quote: 'Annual Fee None.'

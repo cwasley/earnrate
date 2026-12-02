@@ -55,6 +55,34 @@ export type SourcesReport = {
 
 // A data file other than a card that the check watches the same way, by its
 // pages and quotes (data/tax-payments.yaml). Reports name it by `id`.
+// The catalog with data/perks.yaml's quotes added to their cards' evidence,
+// under `<credit>.checkout` or the perk's id, so `--cards` checks them too.
+export function withPerkEvidence(catalog: Catalog): Catalog {
+  const perks = catalog.perks
+  if (!perks) return catalog
+  const extra = new Map<string, Card['evidence']>()
+  const add = (
+    card: string,
+    rule: string,
+    quotes: { url: string; quote: string }[],
+  ) =>
+    extra.set(card, [
+      ...(extra.get(card) ?? []),
+      ...quotes.map((q) => ({ rule, url: q.url, quote: q.quote })),
+    ])
+  for (const c of perks.checkout)
+    add(c.card, `${c.credit}.checkout`, c.evidence)
+  for (const p of perks.perks)
+    for (const c of p.cards) add(c.card, p.id, c.evidence)
+  return {
+    ...catalog,
+    cards: catalog.cards.map((card) => ({
+      ...card,
+      evidence: [...card.evidence, ...(extra.get(card.id) ?? [])],
+    })),
+  }
+}
+
 export type OtherSource = {
   id: string
   source_urls: string[]

@@ -535,6 +535,70 @@ function cardProblems(
   return problems
 }
 
+// data/perks.yaml: every card, credit and store it names exists, a
+// checkout credit is matched (never listed), and each quote is 3-20 words
+// from one of its card's source_urls, so the source check reads it.
+function perksProblems(
+  catalog: Catalog,
+  merchantIds: ReadonlySet<string>,
+): string[] {
+  const perks = catalog.perks
+  if (!perks) return []
+  const problems: string[] = []
+  const evidence = (
+    where: string,
+    cardId: string,
+    quotes: { url: string; quote: string }[],
+  ) => {
+    const card = catalog.cards.find((c) => c.id === cardId)
+    if (!card) {
+      problems.push(`${where}: card '${cardId}' is not in the catalog`)
+      return
+    }
+    const pages = new Set(card.source_urls.map((u) => u.split('#')[0]))
+    for (const e of quotes) {
+      if (!pages.has(e.url.split('#')[0]))
+        problems.push(`${where}: ${e.url} isn't in ${cardId}'s source_urls`)
+      const words = e.quote.trim().split(/\s+/).length
+      if (words < 3 || words > 20)
+        problems.push(
+          `${where}: quote should be 3-20 words, not ${String(words)}`,
+        )
+    }
+  }
+  const seen = new Set<string>()
+  for (const c of perks.checkout) {
+    const where = `perks checkout ${c.card} ${c.credit}`
+    if (seen.has(`${c.card} ${c.credit}`))
+      problems.push(`${where}: listed twice`)
+    seen.add(`${c.card} ${c.credit}`)
+    evidence(where, c.card, c.evidence)
+    const card = catalog.cards.find((x) => x.id === c.card)
+    const credit = card?.credits.find((x) => x.id === c.credit)
+    if (card && !credit)
+      problems.push(`${where}: ${c.card} has no credit '${c.credit}'`)
+    else if (credit && credit.match === undefined)
+      problems.push(`${where}: a listed credit can't be taken off at checkout`)
+    if (card && c.any_card !== undefined && c.any_card !== card.network)
+      problems.push(`${where}: any_card isn't the card's own network`)
+  }
+  for (const perk of perks.perks) {
+    for (const m of perk.at)
+      if (!merchantIds.has(m))
+        problems.push(`perk ${perk.id}: '${m}' is not a merchant`)
+    const cards = new Set<string>()
+    for (const c of perk.cards) {
+      const where = `perk ${perk.id} ${c.card}`
+      if (cards.has(c.card)) problems.push(`${where}: listed twice`)
+      cards.add(c.card)
+      evidence(where, c.card, c.evidence)
+      if (c.until !== undefined && c.until < c.activate_by)
+        problems.push(`${where}: until is before activate_by`)
+    }
+  }
+  return problems
+}
+
 export function catalogProblems(catalog: Catalog): string[] {
   const problems: string[] = []
   const categories = new Set(catalog.categories.map((c) => c.id))
@@ -611,6 +675,7 @@ export function catalogProblems(catalog: Catalog): string[] {
         problems.push(
           `membership ${m.id}: members_shop_at '${id}' is not a merchant`,
         )
+  problems.push(...perksProblems(catalog, merchantIds))
   const issuers = new Set(catalog.issuers.map((i) => i.id))
   for (const card of catalog.cards) {
     problems.push(...cardProblems(card, catalog, merchantIds))

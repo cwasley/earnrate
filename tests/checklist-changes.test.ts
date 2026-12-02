@@ -287,7 +287,7 @@ test('corrections to several held cards share one line', () => {
     .filter((i) => i.kind === 'change')
     .filter((i) => i.ref === 'corrections')
   expect(fixes.map((i) => i.text)).toEqual([
-    "Answers for Prime Visa and American Express Gold Card now use corrected terms; earnrate had them wrong, and their issuers didn't change anything. Asking about a card shows what changed, and so does its page on earnrate.dev, under Recent changes.",
+    "Answers for American Express Gold Card and Prime Visa now use corrected terms; earnrate had them wrong, and their issuers didn't change anything. Asking about a card shows what changed, and so does its page on earnrate.dev, under Recent changes.",
   ])
 })
 
