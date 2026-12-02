@@ -70,6 +70,9 @@ export type RankedCard = {
     until: string | null
     dollars: number | null
   } | null
+  // Ranked ahead of the rates on its credit's dollars left (no amount given,
+  // see `Recommendation.creditLead`): show `credit.left`, not a percent.
+  leadsOnCredit: boolean
   capped: boolean // the winning rule has a cap
   reasoning: string[]
   warnings: string[]
@@ -109,6 +112,28 @@ export type Recommendation = {
     value: number | null // dollars, at the wallet's point values
     costHere: number | null // dollars less than the best earner, when the amount is known
   } | null
+  // With no amount, a held card's credit here that's ready to use (needs no
+  // enrolling or is marked enrolled, money left this period, no minimum
+  // purchase) puts the card first: it's the decision, though
+  // `decision.effectiveReturnPct` stays its rate. Several: the most left
+  // first. Never for every-card answers or listed credits.
+  creditLead: {
+    cardId: string
+    creditId: string
+    left: number // dollars this period
+    then: string | null // the best card by rate past the credit, when another
+    detail: string // "its Uber credit has $35 left this month, so…"
+    after: string | null // "Over that, or once it's used, … earns 3%."
+    text: string // the whole answer: "Use Amex Platinum: …"
+  } | null
+  // Other cards whose credit here pays only once enrolled, which the wallet
+  // doesn't mark: ranked right after the pick, each with a line for under it.
+  ifEnrolled: {
+    cardId: string
+    creditId: string
+    left: number
+    text: string // "Or Amex Platinum, if you've enrolled its Lululemon credit: …"
+  }[]
   // With the payment unknown: ways of paying that would put a card at the
   // top or raise the winner, the same ones the assumptions name.
   ifPaying: {

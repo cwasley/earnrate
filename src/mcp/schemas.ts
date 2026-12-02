@@ -62,6 +62,7 @@ const RankedCardSchema = z.object({
       dollars: z.number().nullable(),
     })
     .nullable(),
+  leadsOnCredit: z.boolean(),
   capped: z.boolean(),
   reasoning: z.array(z.string()),
   warnings: z.array(z.string()),
@@ -112,6 +113,27 @@ const RecommendationSchema = z.object({
       costHere: z.number().nullable(),
     })
     .nullable(),
+  // No amount given: a held card leads on a credit here that's ready to use.
+  creditLead: z
+    .object({
+      cardId: z.string(),
+      creditId: z.string(),
+      left: z.number(),
+      then: z.string().nullable(),
+      detail: z.string(),
+      after: z.string().nullable(),
+      text: z.string(),
+    })
+    .nullable(),
+  // Cards whose credit here pays once enrolled, ranked right after the pick.
+  ifEnrolled: z.array(
+    z.object({
+      cardId: z.string(),
+      creditId: z.string(),
+      left: z.number(),
+      text: z.string(),
+    }),
+  ),
   // Ways of paying that would put a card at the top, when payment is unknown.
   ifPaying: IfPayingSchema,
 })

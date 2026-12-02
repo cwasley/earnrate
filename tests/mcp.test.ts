@@ -165,6 +165,30 @@ describe('tools', () => {
     expect(bad.isError).toBe(true)
   })
 
+  test('with no amount, a held credit leads and says so in the JSON', async () => {
+    const client = await connect(await walletCopy())
+    const result = await client.callTool({
+      name: 'best_card_for_purchase',
+      arguments: {
+        merchant: 'Uber',
+        cards: [
+          { cardId: 'amex-platinum' },
+          { cardId: 'amex-blue-cash-preferred' },
+        ],
+      },
+    })
+    expect(result.isError, text(result)).toBeFalsy()
+    const rec = result.structuredContent as Recommendation
+    expect(rec.decision?.cardId).toBe('amex-platinum')
+    expect(rec.ranked[0]?.leadsOnCredit).toBe(true)
+    expect(rec.creditLead).toMatchObject({
+      cardId: 'amex-platinum',
+      creditId: 'uber-cash',
+      then: 'amex-blue-cash-preferred',
+    })
+    expect(text(result)).toContain(rec.creditLead?.detail ?? '-')
+  })
+
   test('an everyday word titles the answer text, with the category it ranks under it', async () => {
     const client = await connect(await walletCopy())
     const scope =

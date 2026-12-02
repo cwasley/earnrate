@@ -2,6 +2,8 @@ import {
   askedScope,
   capitalize,
   categoryTitle,
+  creditLeadText,
+  creditLeftFigure,
   dollarsAndCents,
   money,
   pct,
@@ -22,6 +24,12 @@ export const plain: Style = (_format, text) => text
 const TOP = 3
 
 const label = (c: RankedCard | ExcludedCard) => c.checkoutLabel ?? c.cardName
+
+// A card that leads on its credit shows what's left of it, not a percent.
+const figure = (c: RankedCard) =>
+  c.leadsOnCredit && c.credit?.left != null
+    ? creditLeftFigure(c.credit.left)
+    : pct(c.effectiveReturnPct)
 
 function header(
   catalog: Catalog,
@@ -54,9 +62,7 @@ function cardLines(
 ): string[] {
   const rankWidth = Math.max(...cards.map((c) => c.rank))
   const nameWidth = Math.max(...cards.map((c) => label(c).length))
-  const pctWidth = Math.max(
-    ...cards.map((c) => pct(c.effectiveReturnPct).length),
-  )
+  const pctWidth = Math.max(...cards.map((c) => figure(c).length))
   const lines: string[] = []
   const under = ' '.repeat(String(rankWidth).length + 4)
   cards.forEach((c) => {
@@ -69,7 +75,7 @@ function cardLines(
     const pick =
       c.cardId === bonusPick ? '  ← the pick, for its welcome bonus' : ''
     lines.push(
-      `  ${String(c.rank).padStart(String(rankWidth).length)}. ${label(c).padEnd(nameWidth)}  ${pct(c.effectiveReturnPct).padStart(pctWidth)}${earned}${pick}`,
+      `  ${String(c.rank).padStart(String(rankWidth).length)}. ${label(c).padEnd(nameWidth)}  ${figure(c).padStart(pctWidth)}${earned}${pick}`,
     )
     for (const r of c.reasoning) lines.push(style('dim', `${under}${r}`))
     for (const w of c.warnings) lines.push(style('yellow', `${under}! ${w}`))
@@ -112,7 +118,16 @@ export function formatRecommendation(
     const after = [...said, ...assumptions.map((a) => style('dim', a))]
     return `${[...lines, ...after].join('\n').trimEnd()}\n`
   }
-  if (rec.decision && top) {
+  if (rec.decision && top && rec.creditLead) {
+    const { detail, after } = rec.creditLead
+    lines.push(
+      [
+        style('bold', creditLeadText(label(top), detail, null)),
+        ...(after === null ? [] : [after]),
+        `${capitalize(rec.decision.confidence)} confidence.`,
+      ].join(' '),
+    )
+  } else if (rec.decision && top) {
     const earned =
       top.earned === null ? '' : `, about ${dollarsAndCents(top.earned)}`
     const milestone =
@@ -131,6 +146,7 @@ export function formatRecommendation(
   } else {
     lines.push(style('bold', noCard))
   }
+  for (const e of rec.ifEnrolled) lines.push(e.text)
 
   const bonusPick = rec.bonus?.cardId ?? null
   const ranked = rec.ranked.map((c, i) => ({ ...c, rank: i + 1 }))

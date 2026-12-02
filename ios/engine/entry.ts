@@ -258,6 +258,8 @@ import {
   CREDIT_GROUP,
   CREDIT_PERIODS,
   CREDIT_THIS_PERIOD,
+  creditLeadLine,
+  creditLeftFigure,
   creditShort,
   currencyLabel,
   currencyName,
@@ -577,6 +579,9 @@ export type Answer = {
   } | null
   // "None of your cards work here.", in the pick's place.
   verdict: string | null
+  // The whole answer when a held card leads on its credit (no amount
+  // given), for Siri; the pick shows it in parts.
+  lead: string | null
   callouts: string[]
   // The callouts on cards a store doesn't take ("Costco takes only Visa
   // in-store. Can't use: Amex Gold."), for Siri's shorter answer, and
@@ -765,12 +770,22 @@ function yourRow(
   held: Set<string>,
   today: string,
 ): AnswerRow {
+  const leads = r.leadsOnCredit && r.credit?.left != null
   return {
     rank,
     card: cardRow(r.cardId, held),
-    rate: pct(r.effectiveReturnPct),
+    rate:
+      leads && r.credit?.left != null
+        ? creditLeftFigure(r.credit.left)
+        : pct(r.effectiveReturnPct),
     reason: shortReason(r, today),
-    lines: r.credit ? [creditShort(r.credit, r.credit.dollars)] : [],
+    lines: r.credit
+      ? [
+          leads
+            ? creditLeadLine(r.credit)
+            : creditShort(r.credit, r.credit.dollars),
+        ]
+      : [],
     warnings: r.warnings,
     why: r.reasoning,
   }
@@ -879,7 +894,15 @@ export function answer(request: {
     const top = rec.ranked.find((r) => r.cardId === decided?.cardId)
     const only = noteOnly(rec)
     const rows = rec.ranked.map((r, i) => yourRow(r, i + 1, held, today))
-    const because = rec.bonus ? (rec.notes[0] ?? null) : null
+    const lead = rec.creditLead
+    const because = lead
+      ? [
+          capitalize(lead.detail) + '.',
+          ...(lead.after ? [lead.after] : []),
+        ].join(' ')
+      : rec.bonus
+        ? (rec.notes[0] ?? null)
+        : null
     const none = !only && !decided
     const cantUse = cantUseLines(rec.excluded, shortName)
     return {
@@ -894,21 +917,29 @@ export function answer(request: {
               cardId: decided.cardId,
               label: rec.bonus ? `${USE_CARD}, ${FOR_WELCOME_BONUS}` : USE_CARD,
               name: shortName(decided.cardId),
-              detail: verdictDetail(
-                decided.effectiveReturnPct,
-                top.earned,
-                top.credit ?? null,
-              ),
-              reason: shortReason(top, today),
+              detail:
+                lead && top.credit
+                  ? creditLeftFigure(lead.left)
+                  : verdictDetail(
+                      decided.effectiveReturnPct,
+                      top.earned,
+                      top.credit ?? null,
+                    ),
+              reason:
+                lead && top.credit
+                  ? creditLeadLine(top.credit)
+                  : shortReason(top, today),
               because,
               warnings: top.warnings,
               art: artOf(decided.cardId),
             }
           : null,
       verdict: none ? NONE_OF_YOURS : null,
+      lead: lead?.text ?? null,
       // The engine's own "None of your cards work at…" says the verdict
       // again, so it goes.
       callouts: [
+        ...rec.ifEnrolled.map((e) => e.text),
         ...(rec.categoryNote ? [rec.categoryNote] : []),
         ...cantUse,
         ...tapInstead(rec.merchant, rec.warnings).filter(
@@ -975,6 +1006,7 @@ export function answer(request: {
             art: artOf(first.cardId),
           },
     verdict: null,
+    lead: null,
     callouts: [
       ...problems.map(
         (p) => `The wallet saved on this phone has a problem: ${p}`,
@@ -3513,6 +3545,7 @@ export function brief(request: {
       return [a.verdict ?? NONE_OF_YOURS, ...a.callouts.slice(0, 1)].join(' ')
     if (m.source === 'none')
       return `earnrate doesn't know “${m.input}” yet, so only base rates apply. ${pick.name} earns the most on those, ${pick.detail}.`
+    if (a.lead !== null) return [a.lead, ...a.accepts].join(' ')
     const earns = [
       `It earns ${pick.detail}, ${pick.reason}.`,
       ...a.accepts,

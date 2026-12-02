@@ -364,7 +364,7 @@ describe("Aspire's Hilton Resort Credit", () => {
       },
     ).ranked[0]
     expect(r?.reasoning.join(' ')).toMatch(
-      /give the amount to count it\. Purchases made directly with a participating Hilton Resort/,
+      /so it comes first while no amount is given\. Purchases made directly with a participating Hilton Resort/,
     )
   })
 
@@ -382,12 +382,12 @@ describe("Aspire's Hilton Resort Credit", () => {
         payment: null,
       })
     const none = ask(null)
-    expect(none.decision?.cardId).toBe('amex-blue-cash-preferred')
+    expect(none.decision?.cardId).toBe('amex-platinum')
     const platinum = none.ranked.find((r) => r.cardId === 'amex-platinum')
     expect(platinum?.reasoning.join(' ')).toContain(
-      'has $15 left this month; give the amount to count it.',
+      'has $15 left this month, so it comes first while no amount is given.',
     )
-    expect(none.notes.join(' ')).not.toContain('give the amount')
+    expect(none.notes.join(' ')).not.toContain('left this month')
   })
 
   test('not at a plain Hilton, which earns the same', () => {

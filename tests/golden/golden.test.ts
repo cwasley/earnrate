@@ -2013,10 +2013,14 @@ describe('#32 merchant statement credits', () => {
   )
 
   goldenTest(
-    '#32f with no amount the credit and what is left show beside the ranking',
+    '#32f with no amount the card leads on what is left of the credit',
     () => {
       const rec = recommend(catalog, wallet(enrolled(40)), lululemon(null))
-      expect(rec.decision?.cardId).toBe('citi-double-cash')
+      expect(rec.decision?.cardId).toBe('amex-platinum')
+      expect(rec.creditLead).toMatchObject({
+        left: 35,
+        then: 'citi-double-cash',
+      })
       const it = entry(rec, 'amex-platinum')
       expect(it.credit).toMatchObject({ left: 35, dollars: null })
       expectSome(it.reasoning, /\$35 left this quarter/)
@@ -4054,6 +4058,195 @@ describe('#43 more merchant types with a code of their own', () => {
       const bce = entry(rec, 'amex-blue-cash-everyday')
       expect(bce.matchedRule).toBe('us-online-retail')
       expect(bce.effectiveReturnPct).toBeCloseTo(3)
+    },
+  )
+})
+
+describe('#44 a held card leads on its credit when no amount is given', () => {
+  const wallet = (cards: object[]) =>
+    withProfile(WalletSchema.parse({ cards }), 'flat')
+  const uberWallet = (gold: object = {}) =>
+    wallet([
+      { id: 'amex-platinum' },
+      { id: 'amex-gold', ...gold },
+      { id: 'amex-blue-cash-preferred' },
+      { id: 'sofi-unlimited-2' },
+    ])
+  const uber = (overrides: Partial<Omit<Purchase, 'merchant'>> = {}) =>
+    purchase('Uber', overrides)
+  const order = (rec: Recommendation) => rec.ranked.map((r) => r.cardId)
+
+  goldenTest(
+    '#44a Uber with no amount: Platinum leads on its Uber credit, Gold next, then the rates',
+    () => {
+      const rec = recommend(catalog, uberWallet(), uber())
+      expect(rec.decision?.cardId).toBe('amex-platinum')
+      expect(order(rec).slice(0, 3)).toEqual([
+        'amex-platinum',
+        'amex-gold',
+        'amex-blue-cash-preferred',
+      ])
+      expect(rec.ranked.map((r) => r.leadsOnCredit).slice(0, 3)).toEqual([
+        true,
+        true,
+        false,
+      ])
+      expect(rec.creditLead).toMatchObject({
+        cardId: 'amex-platinum',
+        creditId: 'uber-cash',
+        left: 15,
+        then: 'amex-blue-cash-preferred',
+      })
+      expect(rec.creditLead?.text).toBe(
+        "Use Amex Platinum: its Uber and Uber Eats credit has $15 left this month, so a purchase up to $15 costs you nothing. Over that, or once it's used, Amex Blue Cash Preferred earns 3%.",
+      )
+      expect(rec.decision?.effectiveReturnPct).toBeCloseTo(1)
+      expect(rec.sensitivity).toBeNull()
+      expect(rec.ifEnrolled).toEqual([])
+    },
+  )
+
+  goldenTest('#44b December pays $35, other months $15', () => {
+    const december = recommend(
+      catalog,
+      uberWallet(),
+      uber({ date: '2026-12-05' }),
+    )
+    expect(december.creditLead?.left).toBe(35)
+    expect(december.creditLead?.text).toMatch(
+      /has \$35 left this month, so a purchase up to \$35 costs you nothing/,
+    )
+    const november = recommend(
+      catalog,
+      uberWallet(),
+      uber({ date: '2026-11-05' }),
+    )
+    expect(november.creditLead?.left).toBe(15)
+  })
+
+  goldenTest('#44c with an amount, the credit dollars rank as before', () => {
+    const rec = recommend(catalog, uberWallet(), uber({ amount: 25 }))
+    expect(rec.decision?.cardId).toBe('amex-platinum')
+    expect(rec.creditLead).toBeNull()
+    expect(rec.ranked.every((r) => !r.leadsOnCredit)).toBe(true)
+    expect(entry(rec, 'amex-platinum').credit?.dollars).toBe(15)
+    expect(order(rec).slice(0, 2)).toEqual(['amex-platinum', 'amex-gold'])
+  })
+
+  goldenTest(
+    "#44d Gold's credit used up: it doesn't lead, and alone the rates decide",
+    () => {
+      const used = {
+        credit_usage: { 'uber-cash': { period: '2026-10', used: 10 } },
+      }
+      const rec = recommend(catalog, uberWallet(used), uber())
+      expect(order(rec).slice(0, 2)).toEqual([
+        'amex-platinum',
+        'amex-blue-cash-preferred',
+      ])
+      expect(entry(rec, 'amex-gold').leadsOnCredit).toBe(false)
+      const alone = recommend(
+        catalog,
+        wallet([
+          { id: 'amex-gold', ...used },
+          { id: 'amex-blue-cash-preferred' },
+        ]),
+        uber(),
+      )
+      expect(alone.decision?.cardId).toBe('amex-blue-cash-preferred')
+      expect(alone.creditLead).toBeNull()
+    },
+  )
+
+  const lululemonWallet = (platinum: object = {}) =>
+    wallet([
+      { id: 'amex-platinum', ...platinum },
+      { id: 'amex-gold' },
+      { id: 'chase-freedom-unlimited' },
+      { id: 'citi-double-cash' },
+    ])
+  const lululemon = (amount: number | null = null) =>
+    purchase('Lululemon', { amount, channel: 'in_store' })
+
+  goldenTest(
+    '#44e Lululemon, Platinum not enrolled: the rate pick, then Platinum with what enrolling would give',
+    () => {
+      const rec = recommend(catalog, lululemonWallet(), lululemon())
+      expect(rec.decision?.cardId).toBe('citi-double-cash')
+      expect(order(rec).slice(0, 3)).toEqual([
+        'citi-double-cash',
+        'amex-platinum',
+        'chase-freedom-unlimited',
+      ])
+      expect(rec.creditLead).toBeNull()
+      expect(rec.ifEnrolled).toEqual([
+        {
+          cardId: 'amex-platinum',
+          creditId: 'lululemon',
+          left: 75,
+          text: "Or Amex Platinum, if you've enrolled its Lululemon credit: $75 left this quarter.",
+        },
+      ])
+      const priced = recommend(catalog, lululemonWallet(), lululemon(100))
+      expect(priced.decision?.cardId).toBe('citi-double-cash')
+      expect(order(priced)[1]).toBe('amex-platinum')
+      expect(priced.ifEnrolled.map((l) => l.cardId)).toEqual(['amex-platinum'])
+    },
+  )
+
+  goldenTest('#44f enrolled, Platinum leads at Lululemon', () => {
+    const rec = recommend(
+      catalog,
+      lululemonWallet({ enrolled: ['lululemon'] }),
+      lululemon(),
+    )
+    expect(rec.decision?.cardId).toBe('amex-platinum')
+    expect(rec.creditLead?.text).toBe(
+      "Use Amex Platinum: its Lululemon credit has $75 left this quarter, so a purchase up to $75 costs you nothing. Over that, or once it's used, Citi Double Cash earns 2%.",
+    )
+    expect(rec.ifEnrolled).toEqual([])
+  })
+
+  goldenTest('#44g every-card answers rank by rate alone', () => {
+    const rec = recommend(catalog, uberWallet(), uber(), undefined, {
+      credits: false,
+    })
+    expect(rec.creditLead).toBeNull()
+    expect(rec.ifEnrolled).toEqual([])
+    expect(rec.decision?.cardId).toBe('amex-blue-cash-preferred')
+    const every = exploreCards(
+      catalog,
+      {
+        merchant: 'Uber',
+        category: null,
+        amount: null,
+        channel: null,
+        date: TODAY,
+      },
+      { filters: ALL_PERSONAL_CARDS, memberships: [], valuations: {} },
+    )
+    expect(every.ranked[0]?.cardId).not.toBe('amex-platinum')
+  })
+
+  goldenTest(
+    '#44h a listed credit, or one that needs a minimum purchase, never leads',
+    () => {
+      const delta = recommend(
+        catalog,
+        wallet([
+          { id: 'amex-platinum', enrolled: ['airline-fee'] },
+          { id: 'citi-double-cash' },
+        ]),
+        purchase('Delta'),
+      )
+      expect(delta.creditLead).toBeNull()
+      expect(delta.ranked.every((r) => !r.leadsOnCredit)).toBe(true)
+      const vacation = recommend(
+        catalog,
+        wallet([{ id: 'barclays-jetblue-plus' }, { id: 'citi-double-cash' }]),
+        purchase('JetBlue Vacations'),
+      )
+      expect(vacation.creditLead).toBeNull()
     },
   )
 })

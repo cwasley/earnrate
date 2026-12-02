@@ -971,13 +971,70 @@ export function creditFirstText(
     )
   if (welcome !== null)
     parts.push(
-      `${possessive(welcome.card)} welcome bonus can catch up on other purchases (${money(welcome.remaining)} more to spend by ${shortDate(welcome.deadline)}).`,
+      welcomeCatchUpText(welcome.card, welcome.remaining, welcome.deadline),
     )
   return parts.join(' ')
 }
 
+// A card that leads on its credit (no amount given) shows this in place of
+// a percent: "$35 credit left".
+export const CREDIT_LEFT = 'credit left'
+export const creditLeftFigure = (left: number) =>
+  `${money(left)} ${CREDIT_LEFT}`
+
+// Under a card that leads on its credit: "Uber and Uber Eats credit: $15
+// back each month ($35 in December)".
+export const creditLeadLine = (
+  c: Pick<CreditWords, 'name' | 'amount' | 'period' | 'month_amounts'>,
+) => `${c.name} credit: ${creditBack(c)}`
+
+// Why a card leads on its credit: "its Uber credit has $35 left this month,
+// so a purchase up to $35 costs you nothing". A subscription credit's use
+// isn't tracked, so it says what it pays instead.
+export function creditLeadDetail(
+  c: Pick<CreditWords, 'name' | 'period' | 'periodAmount'>,
+  left: number,
+  subscription: boolean,
+): string {
+  if (subscription)
+    return `its ${c.name} credit pays ${money(c.periodAmount)} of this subscription ${CREDIT_PERIODS[c.period]}`
+  return `its ${c.name} credit has ${creditLeft(left, c.period)}, so a purchase up to ${money(left)} costs you nothing`
+}
+
+// Past the credit: another card earns more, or the leader earns the most anyway.
+export const creditThenText = (card: string, returnPct: number) =>
+  `Over that, or once it's used, ${card} earns ${pct(returnPct)}.`
+export const creditOwnRateText = (returnPct: number) =>
+  `It earns ${pct(returnPct)} on the purchase too, as much as any of your cards here.`
+
+export const creditLeadText = (
+  card: string,
+  detail: string,
+  after: string | null,
+) => `${USE_CARD} ${card}: ${detail}.${after === null ? '' : ` ${after}`}`
+
+// A credit here that pays once enrolled, for a card that isn't the pick.
+export const ifEnrolledText = (
+  card: string,
+  c: Pick<CreditWords, 'name' | 'period'>,
+  left: number,
+) =>
+  `Or ${card}, if you've enrolled its ${c.name} credit: ${creditLeft(left, c.period)}.`
+
+// The welcome bonus a credit's pick passes over can catch up elsewhere.
+export const welcomeCatchUpText = (
+  card: string,
+  remaining: number,
+  deadline: string,
+) =>
+  `${possessive(card)} welcome bonus can catch up on other purchases (${money(remaining)} more to spend by ${shortDate(deadline)}).`
+
 // A line for an answer that uses the card's credit, or says why it doesn't.
-export function creditAnswerText(c: CreditWords, dollars: number | null) {
+export function creditAnswerText(
+  c: CreditWords,
+  dollars: number | null,
+  leads = false,
+) {
   const min = c.minAmount ?? null
   const credit = `${c.name} credit (${creditBack(c, true)})`
   if (!c.enrolled)
@@ -986,6 +1043,8 @@ export function creditAnswerText(c: CreditWords, dollars: number | null) {
     return `Has ${withArticle(credit)} here; give the card's anniversary to track it.`
   if (c.left <= 0)
     return `Its ${c.name} credit is used up ${CREDIT_THIS_PERIOD[c.period]}${c.until === null ? '' : `; it renews after ${shortDate(c.until)}`}.`
+  if (dollars === null && leads)
+    return `Its ${credit} has ${creditLeft(c.left, c.period)}, so it comes first while no amount is given.`
   if (dollars === null)
     return `Its ${credit} has ${creditLeft(c.left, c.period)}; give the amount to count it${min === null ? '' : ` (it needs ${minPurchase(min)})`}.`
   if (dollars <= 0 && min !== null)

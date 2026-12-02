@@ -686,6 +686,26 @@ describe('named cards with credits and opening dates', () => {
     expect(wrong.stderr).toMatch(/amex-gold has no credit 'lululemon'/)
   })
 
+  test('with no amount a card leads on its credit, showing what is left', async () => {
+    const out = await cli([
+      'uber',
+      '--cards',
+      'amex-platinum,amex-blue-cash-preferred',
+    ])
+    expect(out.stdout).toMatch(
+      /Use The Platinum Card from American Express: its Uber and Uber Eats credit has \$15 left this month, so a purchase up to \$15 costs you nothing\. Over that, or once it's used, Amex Blue Cash Preferred earns 3%\./,
+    )
+    expect(out.stdout).toMatch(/1\. The Platinum Card .* \$15 credit left/)
+    const enroll = await cli([
+      'lululemon',
+      '--cards',
+      'amex-platinum,citi-double-cash',
+    ])
+    expect(enroll.stdout).toMatch(
+      /2% back\. High confidence\.\nOr Amex Platinum, if you've enrolled its Lululemon credit: \$75 left this quarter\./,
+    )
+  })
+
   test('--enrolled counts a credit and --opened a first-year rate', async () => {
     const plain = await cli(['lululemon', '100', '--cards', 'amex-platinum'])
     expect(plain.stdout).not.toMatch(/back from its Lululemon credit/)

@@ -1,12 +1,16 @@
 import { Fragment, type ComponentChildren } from 'preact'
+import { useState } from 'preact/hooks'
 import { catalog } from 'virtual:catalog'
 import { localToday } from '../../src/engine/periods.ts'
 import { ABROAD, noteOnly, recommend } from '../../src/engine/recommend.ts'
 import {
   askedScope,
   cantUseLines,
+  CREDIT_LEFT,
+  creditLeadLine,
   creditShort,
   FOR_WELCOME_BONUS,
+  money,
   NONE_OF_YOURS,
   shopperAssumptions,
   shortDate,
@@ -28,6 +32,31 @@ import { kindCategory } from './place-kinds.ts'
 // A lower-ranked card still shows when it has a credit to use here.
 const creditHere = (c: RankedCard['credit']) =>
   c !== null && c.enrolled && (c.left ?? 0) > 0 && c.dollars !== 0
+
+const SHOWN = 3
+
+// The ranking with the rows it hides folded into "N more" where they'd be,
+// so a row's rank never skips a number without saying why.
+type Item = { row: RankedCard; rank: number } | { more: number; rank: number }
+function rankedItems(rec: Recommendation, all: boolean): Item[] {
+  const items: Item[] = []
+  rec.ranked.forEach((row, i) => {
+    const rank = i + 1
+    if (
+      all ||
+      rank <= SHOWN ||
+      row.cardId === rec.bonus?.cardId ||
+      creditHere(row.credit)
+    ) {
+      items.push({ row, rank })
+      return
+    }
+    const last = items[items.length - 1]
+    if (last && 'more' in last) last.more += 1
+    else items.push({ more: 1, rank })
+  })
+  return items
+}
 
 // Which of the wallet's cards to use for one purchase: the engine's
 // recommend() with the saved wallet as it is, so memberships, picks,
@@ -89,6 +118,9 @@ export function WalletAnswer({
   const decided = rec.decision
   const top = rec.ranked.find((r) => r.cardId === decided?.cardId)
   const held = wallet.cards.find((c) => c.id === decided?.cardId)
+  const lead = rec.creditLead
+  // Opened for this answer only: the next search folds again.
+  const [allFor, setAllFor] = useState<Recommendation | null>(null)
   if (noteOnly(rec))
     return (
       <div class="answer">
@@ -99,7 +131,14 @@ export function WalletAnswer({
   return (
     <div class="answer">
       {rec.categoryNote ? <p class="callout">{rec.categoryNote}</p> : null}
-      {decided && held ? (
+      {decided && held && lead ? (
+        <>
+          <p class="verdict">
+            {USE_CARD} <strong>{shortName(held.id)}</strong>: {lead.detail}.
+          </p>
+          {lead.after === null ? null : <p class="muted">{lead.after}</p>}
+        </>
+      ) : decided && held ? (
         <p class="verdict">
           {USE_CARD} <strong>{shortName(held.id)}</strong>
           {rec.bonus ? ` ${FOR_WELCOME_BONUS}` : ''}:{' '}
@@ -113,6 +152,11 @@ export function WalletAnswer({
       ) : (
         <p class="verdict">{NONE_OF_YOURS}</p>
       )}
+      {rec.ifEnrolled.map((e) => (
+        <p class="muted" key={e.cardId}>
+          {e.text}
+        </p>
+      ))}
       {cantUseLines(rec.excluded, shortName).map((line) => (
         <p class="callout" key={line}>
           {line}
@@ -134,15 +178,21 @@ export function WalletAnswer({
         </p>
       ))}
       <ol class="result-list">
-        {rec.ranked
-          .map((r, i) => ({ r, rank: i + 1 }))
-          .filter(
-            ({ r, rank }) =>
-              rank <= 3 ||
-              r.cardId === rec.bonus?.cardId ||
-              creditHere(r.credit),
-          )
-          .map(({ r, rank }) => (
+        {rankedItems(rec, allFor === rec).map((item) => {
+          if ('more' in item)
+            return (
+              <li key={`more-${String(item.rank)}`}>
+                <button
+                  type="button"
+                  class="more"
+                  onClick={() => setAllFor(rec)}
+                >
+                  Show {item.more} more {item.more === 1 ? 'card' : 'cards'}
+                </button>
+              </li>
+            )
+          const { row: r, rank } = item
+          return (
             <li class="result" key={r.cardId}>
               <div class="result-top">
                 <span class="rank">{rank}</span>
@@ -153,10 +203,20 @@ export function WalletAnswer({
                     <span class="muted">The pick, for its welcome bonus</span>
                   ) : null}
                 </div>
-                <span class="rate">{pct(r.effectiveReturnPct)}</span>
+                {r.leadsOnCredit && r.credit?.left != null ? (
+                  <span class="rate">
+                    {money(r.credit.left)} <small>{CREDIT_LEFT}</small>
+                  </span>
+                ) : (
+                  <span class="rate">{pct(r.effectiveReturnPct)}</span>
+                )}
               </div>
               {r.credit ? (
-                <p class="upgrade">{creditShort(r.credit, r.credit.dollars)}</p>
+                <p class="upgrade">
+                  {r.leadsOnCredit
+                    ? creditLeadLine(r.credit)
+                    : creditShort(r.credit, r.credit.dollars)}
+                </p>
               ) : null}
               {(() => {
                 // A rotating or promotional rate says when it ends.
@@ -182,7 +242,8 @@ export function WalletAnswer({
                 </p>
               </details>
             </li>
-          ))}
+          )
+        })}
       </ol>
       {rec.sensitivity ? <p class="muted">{rec.sensitivity}</p> : null}
       <Assumes

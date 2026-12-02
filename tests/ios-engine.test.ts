@@ -956,6 +956,46 @@ describe('phase 2: widgets, Siri, Spotlight and reminders', () => {
     expect(unknown.note).toMatch(/Tap the kind of place/)
   })
 
+  test('with no amount a held credit leads: the pick shows what is left, and Siri says why', () => {
+    const wallet = walletWith([
+      'amex-platinum',
+      'amex-gold',
+      'amex-blue-cash-preferred',
+    ])
+    const a = answer({ query: 'Uber', wallet, scope: 'yours', today })
+    expect(a.pick).toMatchObject({
+      cardId: 'amex-platinum',
+      label: 'Use',
+      detail: '$15 credit left',
+      reason:
+        'Uber and Uber Eats credit: $15 back each month ($35 in December)',
+      because:
+        "Its Uber and Uber Eats credit has $15 left this month, so a purchase up to $15 costs you nothing. Over that, or once it's used, Amex Blue Cash Preferred earns 3%.",
+    })
+    expect(a.rows[0]).toMatchObject({ rank: 2, rate: '$10 credit left' })
+    expect(a.rows[1]).toMatchObject({ rank: 3, rate: '3%' })
+    expect(brief({ query: 'Uber', wallet, today }).spoken).toBe(a.lead)
+    const december = answer({
+      query: 'Uber',
+      wallet,
+      scope: 'yours',
+      today: '2026-12-05',
+    })
+    expect(december.pick?.detail).toBe('$35 credit left')
+    const lulu = answer({
+      query: 'Lululemon',
+      wallet: walletWith(['amex-platinum', 'citi-double-cash']),
+      scope: 'yours',
+      today,
+    })
+    expect(lulu.pick?.cardId).toBe('citi-double-cash')
+    expect(lulu.lead).toBeNull()
+    expect(lulu.callouts[0]).toBe(
+      "Or Amex Platinum, if you've enrolled its Lululemon credit: $75 left this quarter.",
+    )
+    expect(lulu.rows[0]?.card.id).toBe('amex-platinum')
+  })
+
   test('Spotlight gets every store and kind of place, everyday ones first', () => {
     const { places: found } = places()
     expect(found.slice(0, 3).map((p) => p.text)).toEqual([
