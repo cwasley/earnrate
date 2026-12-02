@@ -11,6 +11,7 @@ struct Spot: Hashable {
     let latitude: Double
     let longitude: Double
     let meters: Double
+    var mapID: String? = nil
 
     init?(_ name: String, place: Int, in found: [FoundPlace]) {
         guard found.indices.contains(place) else { return nil }
@@ -19,6 +20,7 @@ struct Spot: Hashable {
         latitude = found.coordinate.latitude
         longitude = found.coordinate.longitude
         meters = found.meters
+        mapID = found.mapID
     }
 
     init(_ place: WatchedPlace) {
@@ -81,8 +83,9 @@ nonisolated struct NudgeTargets: Decodable, Equatable {
     let search: String?
     let watching: String?
     let periods: [Period]
+    let picks: [String]? // kinds the person picked for places, that nudge
 
-    var empty: Bool { kinds.isEmpty && search == nil }
+    var empty: Bool { kinds.isEmpty && search == nil && (picks ?? []).isEmpty }
 
     static func read(_ json: String?) -> NudgeTargets? {
         json.flatMap { try? JSONDecoder().decode(NudgeTargets.self, from: Data($0.utf8)) }
@@ -325,7 +328,7 @@ nonisolated struct NudgeWatchRows: Decodable {
     func useTargets(_ json: String) {
         let next = NudgeTargets.read(json)
         state.targets = json
-        if next?.kinds != targets?.kinds || next?.search != targets?.search {
+        if next?.kinds != targets?.kinds || next?.search != targets?.search || next?.picks != targets?.picks {
             state.looked = nil
             state.lookedAt = nil
             looked = nil
@@ -435,12 +438,31 @@ nonisolated struct NudgeWatchRows: Decodable {
         save()
         let radius = text.map { CLLocationDistance($0.auto.radius) } ?? Self.lookRadius
         // Offline, the last look's places stay.
-        guard let found = await Self.find(near: location, radius: radius, kinds: targets.kinds, search: targets.search),
-              let parsed = try? JSONSerialization.jsonObject(with: Data(json.utf8)),
+        guard let searched = await Self.find(near: location, radius: radius, kinds: targets.kinds, search: targets.search) else { return }
+        let found = searched + Self.picked(near: location, radius: radius, kinds: targets.picks ?? [], besides: searched)
+        guard let parsed = try? JSONSerialization.jsonObject(with: Data(json.utf8)),
               let data = try? await AppModel.shared.raw("nudgeWatch", ["places": found.map(\.engine), "targets": parsed], wallet: false),
               let rows = try? JSONDecoder().decode(NudgeWatchRows.self, from: data).rows
         else { return }
         replaceNearby(rows, found: found, max: text?.max ?? 19)
+    }
+
+    // Places the person said the kind of, of a kind that nudges, that the
+    // searches didn't find: Apple Maps files most under "store", which
+    // automatic nudges don't search for.
+    private static func picked(near location: CLLocation, radius: CLLocationDistance, kinds: [String], besides found: [FoundPlace]) -> [FoundPlace] {
+        guard !kinds.isEmpty else { return [] }
+        return PlaceKinds.shared.near(location, within: radius)
+            .filter { pick in
+                kinds.contains(pick.kind)
+                    && !found.contains { PlaceKinds.same(pick, name: $0.name, mapID: $0.mapID, at: $0.location) }
+            }
+            .map { pick in
+                FoundPlace(
+                    name: pick.name, category: nil, meters: pick.location.distance(from: location),
+                    coordinate: pick.coordinate, mapID: pick.mapID
+                )
+            }
     }
 
     // Nil when every search failed (offline); none found is an empty list.
@@ -477,7 +499,7 @@ nonisolated struct NudgeWatchRows: Decodable {
             guard let name = item.name else { return nil }
             let meters = item.location.distance(from: location)
             guard meters <= radius else { return nil }
-            return FoundPlace(name: name, category: item.pointOfInterestCategory?.rawValue, meters: meters, coordinate: item.location.coordinate)
+            return FoundPlace(name: name, category: item.pointOfInterestCategory?.rawValue, meters: meters, coordinate: item.location.coordinate, mapID: item.identifier?.rawValue)
         }
     }
 

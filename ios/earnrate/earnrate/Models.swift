@@ -99,6 +99,7 @@ struct NearbyRow: Decodable, Identifiable, Hashable {
     let distance: String
     let query: String
     let kind: String?
+    let kindFrom: String? // "apple", "picked" or "guess", with the kind
     let place: Int // which of the places found it came from
     let card: Pick?
 }
@@ -284,6 +285,7 @@ struct Answer: Decodable {
 
     struct Kinds: Decodable {
         let lead: String?
+        let confirm: String? // only for a guess from the name
         let prompt: String
         let quick: [PlaceKind]
         let moreLabel: String

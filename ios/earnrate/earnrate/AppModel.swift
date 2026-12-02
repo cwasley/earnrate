@@ -458,10 +458,12 @@ enum AppTab: Hashable {
     // `payment` and `abroad` are how this one purchase is paid, as the
     // site's This purchase asks; neither is saved. `whole` reads the query
     // as a place's name, never for an amount.
-    func answer(_ query: String, scope: Scope?, kind: String?, all: Bool, payment: String? = nil, abroad: Bool = false, whole: Bool = false) async throws -> Answer {
+    // `kindFrom` says where `kind` came from, for a place Card for here found.
+    func answer(_ query: String, scope: Scope?, kind: String?, kindFrom: String? = nil, all: Bool, payment: String? = nil, abroad: Bool = false, whole: Bool = false) async throws -> Answer {
         var fields: [String: Any] = ["query": query, "all": all, "abroad": abroad, "whole": whole]
         if let scope { fields["scope"] = scope.rawValue }
         if let kind { fields["kind"] = kind }
+        if let kindFrom { fields["kindFrom"] = kindFrom }
         if let payment { fields["payment"] = payment }
         return try await request("answer", fields, wallet: true)
     }
@@ -814,7 +816,8 @@ enum AppTab: Hashable {
             Task { await openWeb(url) }
         case .watched(let id):
             guard let place = StoreNudges.shared.places.first(where: { $0.id == id }) else { return }
-            let route = Route.place(place.query, kind: place.kind, at: Spot(place))
+            let picked = place.kind != nil && PlaceKinds.shared.kind(name: place.name, mapID: nil, at: place.location) == place.kind
+            let route = Route.place(place.query, kind: place.kind, from: picked ? "picked" : nil, at: Spot(place))
             if hasCards {
                 tab = .wallet
                 walletPath = [route]
@@ -994,7 +997,7 @@ enum AppTab: Hashable {
     private func workOutNudges() async {
         let nudges = StoreNudges.shared
         guard nudges.on else { return }
-        if let data = try? await raw("nudgeTargets", [:], wallet: true, worker: true), !Task.isCancelled {
+        if let data = try? await raw("nudgeTargets", ["picked": PlaceKinds.shared.kinds], wallet: true, worker: true), !Task.isCancelled {
             nudges.useTargets(String(decoding: data, as: UTF8.self))
         }
         let places: [[String: Any]] = nudges.places.map { ["id": $0.id, "query": $0.query, "kind": orNull($0.kind)] }

@@ -16,7 +16,10 @@ import {
   PASS_URL,
 } from '../../site/app/pass-request.ts'
 import { askAddText } from '../../site/app/add-from-link.ts'
-import { placeKinds } from '../../site/app/place-kinds.ts'
+import {
+  kindCategory as kindCategoryOf,
+  placeKinds,
+} from '../../site/app/place-kinds.ts'
 import { decodeSheet, RAN_OUT, ranOut } from '../../site/sheet/link.ts'
 import {
   ABROAD_LABEL,
@@ -314,6 +317,7 @@ import {
   categoryScope,
   categorySingular,
   categoryTitle,
+  callerCategoryWarning,
   CREDIT_GROUP,
   CREDIT_PERIODS,
   CREDIT_THIS_PERIOD,
@@ -333,6 +337,7 @@ import {
   listed,
   leftOutLines,
   minimumSpendText,
+  midSentence,
   money,
   MONTH_NAMES,
   NETWORK_NAMES,
@@ -719,7 +724,10 @@ export type Answer = {
   footer: string[]
   // What kind of place an unknown store is, to answer for that instead.
   kinds: {
-    lead: string | null // only for a store not known at all
+    // For a store not known at all, or the kind the person said it is
+    // ("You said this is a toy and hobby store."), or guessed from its name.
+    lead: string | null
+    confirm: string | null // only for a guess: keeps it as the person's pick
     prompt: string
     quick: { key: string; label: string }[]
     moreLabel: string
@@ -976,6 +984,8 @@ export function answer(request: {
   // A place's name as Apple Maps gives it ("Pier 39"), never read for an
   // amount.
   whole?: boolean
+  // Where `kind` came from, for a place Card for here found.
+  kindFrom?: KindFrom | null
 }): Answer {
   const c = loaded()
   const today = request.today ?? localToday()
@@ -998,10 +1008,15 @@ export function answer(request: {
       ? null
       : ([...kinds.quick, ...kinds.more].find((k) => k.key === kindKey)
           ?.category ?? null)
-  const resolved = withCallerCategory(
+  const asKind = withCallerCategory(
     resolvePlace(c, asked.merchant, null),
     kindCategory,
   )
+  const kindFrom = kindKey === null ? null : (request.kindFrom ?? null)
+  const guess = kindFrom === 'guess' && asKind.source === 'caller'
+  const resolved: MerchantResolution = guess
+    ? { ...asKind, confidence: 'low' }
+    : asKind
   const payment = request.payment ?? null
   const abroad = request.abroad === true
   const purchase = {
@@ -1036,10 +1051,21 @@ export function answer(request: {
   // "give its category" warning gives way to one that says to tap.
   const asksKind = (m: MerchantResolution) =>
     m.source === 'none' || m.source === 'caller'
+  const kindLead = (m: MerchantResolution) =>
+    m.source === 'none'
+      ? unknownStoreTapText(m.input)
+      : kindKey === null || m.source !== 'caller'
+        ? null
+        : kindFrom === 'picked'
+          ? `${pickedText(c, kindKey)}.`
+          : guess
+            ? `${guessText(c, kindKey)}.`
+            : null
   const kindsFor = (m: MerchantResolution): Answer['kinds'] =>
     asksKind(m)
       ? {
-          lead: m.source === 'none' ? unknownStoreTapText(m.input) : null,
+          lead: kindLead(m),
+          confirm: guess ? GUESS_RIGHT : null,
           prompt: placeKindAsk(m.resolvedName),
           quick: kinds.quick.map((k) => ({ key: k.key, label: k.label })),
           moreLabel: SOMETHING_ELSE,
@@ -1047,6 +1073,7 @@ export function answer(request: {
           clear: 'Not sure',
         }
       : null
+  // A guess says so where the engine says the kind came with the question.
   const tapInstead = (m: MerchantResolution, warnings: string[]) =>
     m.source === 'none'
       ? warnings.filter(
@@ -1054,7 +1081,15 @@ export function answer(request: {
             w !== unknownStoreWarning(m.input) &&
             w !== unknownStoreExploreWarning(m.input),
         )
-      : warnings
+      : guess
+        ? [
+            GUESS_LOW,
+            ...warnings.filter(
+              (w) =>
+                w !== callerCategoryWarning(m.input, categoryAs(c, m.category)),
+            ),
+          ]
+        : warnings
   const { shortName } = names()
 
   if (scope === 'yours' && wallet) {
@@ -4684,6 +4719,73 @@ export function useApplePoi(map: Record<string, string>): void {
   applePoi = map
 }
 
+// Words in a place's name → category id, or null for words that name no
+// kind (data/place-words.yaml), for guessing a store earnrate doesn't know.
+// Bundled like EARNRATE_APPLE_POI; tests pass it with usePlaceWords.
+declare const EARNRATE_PLACE_WORDS: Record<string, string | null> | undefined
+type PlaceWord = { words: string[]; category: string | null }
+let placeWords: PlaceWord[] = placeWordsOf(
+  typeof EARNRATE_PLACE_WORDS === 'undefined' ? {} : EARNRATE_PLACE_WORDS,
+)
+
+function placeWordsOf(map: Record<string, string | null>): PlaceWord[] {
+  return Object.entries(map).map(([words, category]) => ({
+    words: words.split(' '),
+    category,
+  }))
+}
+
+export function usePlaceWords(map: Record<string, string | null>): void {
+  placeWords = placeWordsOf(map)
+}
+
+// "Joe’s Bar & Grill" → joes, bar, and, grill: the form the word list is
+// written in.
+const nameWords = (name: string) =>
+  name
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/&/g, ' and ')
+    .replace(/['’]/g, '')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+    .split(' ')
+    .filter((w) => w !== '')
+
+// The kind a name's words suggest, or null. Words inside a longer key found
+// in the name don't count; a key that names no kind stops the guess, and so
+// do words pointing at different kinds, unless one is the others' parent.
+function guessedKind(c: Catalog, name: string, keys: Set<string>) {
+  const words = nameWords(name)
+  const found: { from: number; to: number; category: string | null }[] = []
+  for (const entry of placeWords) {
+    const n = entry.words.length
+    for (let i = 0; i + n <= words.length; i += 1)
+      if (entry.words.every((w, j) => words[i + j] === w))
+        found.push({ from: i, to: i + n, category: entry.category })
+  }
+  const kept = found.filter(
+    (f) =>
+      !found.some(
+        (g) =>
+          g.to - g.from > f.to - f.from && g.from <= f.from && f.to <= g.to,
+      ),
+  )
+  if (kept.length === 0) return null
+  const ids = new Set<string>()
+  for (const f of kept) {
+    if (f.category === null) return null
+    ids.add(f.category)
+  }
+  const parent = [...ids].find((id) => [...ids].every((x) => within(x, id)))
+  return parent !== undefined &&
+    keys.has(parent) &&
+    c.categories.some((cat) => cat.id === parent)
+    ? parent
+    : null
+}
+
 export type Here = {
   button: string
   title: string
@@ -4736,7 +4838,14 @@ export type NearbyPlace = {
   name: string
   category: string | null // Apple's MKPointOfInterestCategory raw value
   meters: number
+  // The kind of place the person said this one is (a kind's key), which
+  // the app keeps on the phone and matches to the place itself.
+  picked?: string | null
 }
+
+// Where a place's kind came from: Apple Maps' kind of place, the person's
+// own pick, or a guess from its name (data/place-words.yaml).
+export type KindFrom = 'apple' | 'picked' | 'guess'
 
 export type NearbyRow = {
   id: string
@@ -4744,13 +4853,15 @@ export type NearbyRow = {
   // of its places are near), else the place's name as Apple Maps gives it.
   title: string
   // Only for a place earnrate doesn't know by name: the kind of place it's
-  // taken for ("Supermarket"), or "Pick what kind of place".
+  // taken for ("Supermarket", "You said this is a toy and hobby store",
+  // "Guessed from the name: a drugstore"), or "Pick what kind of place".
   subtitle: string | null
   distance: string // "150 ft", to the nearest of its places
   // What the answer opens with: the query (read whole, never for an
   // amount) and, for a place known only by its kind, that kind picked.
   query: string
   kind: string | null
+  kindFrom: KindFrom | null // what the answer is told, with the kind
   // Which of the places passed it is (a store's nearest), so the app can
   // watch that one for store nudges.
   place: number
@@ -4765,6 +4876,35 @@ const NEARBY_MAX = 20
 const NEARBY_PER_CATEGORY = 3
 const NEARBY_DINING_MAX = 6
 const PICK_KIND = 'Pick what kind of place'
+
+// A kind of place as a noun in a sentence: "a toy and hobby store", "a
+// coffee shop", "a home improvement store", "fast food".
+function kindNoun(c: Catalog, key: string): string {
+  const { quick, more } = placeKinds(c)
+  const kind = [...quick, ...more].find((k) => k.key === key)
+  const id = kind?.category ?? kindCategoryOf(key)
+  const one =
+    kind !== undefined && kind.key !== kind.category
+      ? kind.label
+      : categorySingular(c, id)
+  if (one !== null && !one.includes(' at '))
+    return withArticle(midSentence(one))
+  const cat = c.categories.find((x) => x.id === id)
+  const name = midSentence(cat?.name ?? id)
+  if (name.endsWith(' stores') && !name.includes(' at '))
+    return withArticle(name.slice(0, -1))
+  return cat?.aliases.includes(`${name} store`) === true
+    ? withArticle(`${name} store`)
+    : name
+}
+
+const pickedText = (c: Catalog, key: string) =>
+  `You said this is ${kindNoun(c, key)}`
+const guessText = (c: Catalog, key: string) =>
+  `Guessed from the name: ${kindNoun(c, key)}`
+const GUESS_LOW =
+  'A guess from the name, so low confidence. Your statement shows how it really counts.'
+const GUESS_RIGHT = 'That’s right'
 
 // The category Apple's kind of place is, if the card data still has it.
 function appleCategory(c: Catalog, kind: string | null): string | null {
@@ -4804,13 +4944,19 @@ type MatchedPlace = {
   name: string
   query: string
   kind: string | null
+  from: KindFrom | null
   resolved: MerchantResolution
   store: boolean // one of earnrate's stores, known by its name
   index: number // among the places the app passed
   meters: number
 }
 
-function matchedPlaces(c: Catalog, places: NearbyPlace[]): MatchedPlace[] {
+// Only Card for here guesses from a name: a guess never makes a nudge.
+function matchedPlaces(
+  c: Catalog,
+  places: NearbyPlace[],
+  guesses = false,
+): MatchedPlace[] {
   const kinds = placeKinds(c)
   const kindKeys = new Set([...kinds.quick, ...kinds.more].map((k) => k.key))
   const out: MatchedPlace[] = []
@@ -4825,18 +4971,42 @@ function matchedPlaces(c: Catalog, places: NearbyPlace[]): MatchedPlace[] {
     const mapped = appleCategory(c, place.category)
     const { resolved: byName, query } = placeByName(c, name, mapped)
     const known = byName.source !== 'none'
-    const kind =
-      !known && mapped !== null && kindKeys.has(mapped) ? mapped : null
-    const unknownStore =
-      !known &&
-      kind === null &&
-      (place.category === null || place.category === APPLE_STORE)
-    if (!known && kind === null && !unknownStore) continue
+    const storeKind = place.category === null || place.category === APPLE_STORE
+    const picked =
+      place.picked !== undefined &&
+      place.picked !== null &&
+      kindKeys.has(place.picked)
+        ? place.picked
+        : null
+    const apple = mapped !== null && kindKeys.has(mapped) ? mapped : null
+    const guessed =
+      guesses && storeKind && picked === null && apple === null
+        ? guessedKind(c, name, kindKeys)
+        : null
+    const [kind, from]: [string | null, KindFrom | null] = known
+      ? [null, null]
+      : picked !== null
+        ? [picked, 'picked']
+        : apple !== null
+          ? [apple, 'apple']
+          : guessed !== null
+            ? [guessed, 'guess']
+            : [null, null]
+    if (!known && kind === null && !storeKind) continue
+    const asKind = withCallerCategory(
+      byName,
+      kind === null ? mapped : kindCategoryOf(kind),
+    )
     out.push({
       name,
       query,
       kind,
-      resolved: known ? byName : withCallerCategory(byName, mapped),
+      from,
+      resolved: known
+        ? byName
+        : from === 'guess'
+          ? { ...asKind, confidence: 'low' }
+          : asKind,
       store: byName.source === 'seed' || byName.source === 'override',
       index,
       meters: place.meters,
@@ -4871,9 +5041,9 @@ export function nearby(request: {
   const rows: NearbyRow[] = []
   let dining = 0
   const perCategory = new Map<string, number>()
-  for (const place of matchedPlaces(c, request.places)) {
+  for (const place of matchedPlaces(c, request.places, true)) {
     if (rows.length === NEARBY_MAX) break
-    const { name, query, kind, resolved, store } = place
+    const { name, query, kind, from, resolved, store } = place
     const key = store
       ? `store|${query.toLowerCase()}`
       : `${name.toLowerCase()}|${query.toLowerCase()}|${kind ?? ''}`
@@ -4918,10 +5088,15 @@ export function nearby(request: {
           ? PICK_KIND
           : kind === null
             ? null
-            : (categorySingular(c, kind) ?? kindLabels.get(kind) ?? null),
+            : from === 'picked'
+              ? pickedText(c, kind)
+              : from === 'guess'
+                ? guessText(c, kind)
+                : (categorySingular(c, kind) ?? kindLabels.get(kind) ?? null),
       distance: distanceText(place.meters),
       query,
       kind,
+      kindFrom: from,
       place: place.index,
       card,
     })
@@ -5375,6 +5550,9 @@ export type NudgeTargets = {
   search: string | null // the one store to search for by name
   watching: string | null // what the setting says is watched; null: nothing
   periods: NudgeTargetPeriod[]
+  // Of the kinds the person said places are, those that would nudge: the
+  // app watches its places of these kinds near the phone too.
+  picks: string[]
 }
 
 // The dining group is left out: restaurants line every street, and the
@@ -5392,10 +5570,12 @@ const categoryOf = (c: Catalog, id: string) => {
 // The kinds of place where the wallet's best card beats its usual one (its
 // best for everything else) this quarter or the next, and the stores of
 // those kinds or that turn a saved card away (Costco takes only Visa), with
-// what each would say then.
+// what each would say then. `picked` are the kinds the person said places
+// are (kept on the phone, with the places), so those places can nudge too.
 export function nudgeTargets(request: {
   wallet?: unknown
   today?: string
+  picked?: string[]
 }): NudgeTargets {
   const c = loaded()
   const today = request.today ?? localToday()
@@ -5405,20 +5585,45 @@ export function nudgeTargets(request: {
     search: null,
     watching: null,
     periods: [],
+    picks: [],
   }
   if (wallet === null || wallet.cards.length === 0) return none
   const { quick, more } = placeKinds(c)
   const kindKeys = new Set([...quick, ...more].map((k) => k.key))
-  const categories = [...new Set(Object.values(applePoi))].filter(
+  const usable = (id: string) =>
+    autoCategory(id) &&
+    kindKeys.has(id) &&
+    c.categories.some((cat) => cat.id === id)
+  const categories = [...new Set(Object.values(applePoi))].filter(usable)
+  const picked = [...new Set(request.picked ?? [])].filter((key) =>
+    kindKeys.has(key),
+  )
+  const pickedCategories = [
+    ...new Set(picked.map((key) => kindCategoryOf(key))),
+  ].filter(
     (id) =>
+      !categories.includes(id) &&
       autoCategory(id) &&
-      kindKeys.has(id) &&
       c.categories.some((cat) => cat.id === id),
   )
   const watched = new Set<string>()
+  const said = new Set<string>()
   const periodFrom = (from: string): NudgeTargetPeriod => {
     const everyday = everydayCard(c, wallet, from)
     const kinds: Record<string, string> = {}
+    for (const id of pickedCategories) {
+      const { arrival } = arrivalAt(
+        c,
+        wallet,
+        everyday,
+        categoryOf(c, id).name,
+        categoryResolution(c, id, null),
+        from,
+      )
+      if (arrival === null) continue
+      kinds[id] = arrival.body
+      said.add(id)
+    }
     for (const id of categories) {
       const { arrival } = arrivalAt(
         c,
@@ -5480,14 +5685,31 @@ export function nudgeTargets(request: {
       .map((id) => categoryPhrase(c, id)),
     ...(search === null ? [] : [search]),
   ]
-  if (names.length === 0) return none
+  const picks = picked.filter((key) => {
+    const id = kindCategoryOf(key)
+    return watched.has(id) || said.has(id)
+  })
+  const saidNames = pickedCategories
+    .filter((id) => said.has(id))
+    .map((id) => categoryPhrase(c, id))
+  if (names.length === 0 && picks.length === 0) return none
+  const places =
+    saidNames.length === 0 ? null : `places you said are ${listed(saidNames)}`
   return {
     kinds: Object.entries(applePoi)
       .filter(([, id]) => watched.has(id))
       .map(([kind]) => kind),
     search,
-    watching: `Watching ${listed(names)} near you.`,
+    watching:
+      names.length === 0
+        ? places === null
+          ? null
+          : `Watching ${places} near you.`
+        : places === null
+          ? `Watching ${listed(names)} near you.`
+          : `Watching ${listed(names)} near you, and ${places}.`,
     periods,
+    picks,
   }
 }
 
@@ -5499,17 +5721,19 @@ export type NudgeWatchRow = {
   nudges: (Arrival | null)[] // one for each of the targets' periods
 }
 
-// Of each store, its nearest two places. Places known only by their kind
+// Of each store, its nearest two places. Places known only by Apple's kind
 // come after the stores and are fewer: Apple's kind is a guess (a wine
-// shop can be a "food market"), and a wrong nudge is worse than none.
+// shop can be a "food market"), and a wrong nudge is worse than none. A
+// place the person said the kind of counts as a store.
 const AUTO_STORE_PLACES = 2
 const AUTO_KIND_PLACES = 2
 
 // Which of the places Apple Maps found to watch: those whose nudge says
-// something this quarter or the next, stores earnrate knows by name
-// first, each nearest first. Needs no wallet, only what `nudgeTargets`
-// worked out from it. The app keeps as many as there's room for beside the
-// stores the person picked.
+// something this quarter or the next, stores earnrate knows by name and
+// places the person said the kind of first, each nearest first. Never a
+// guess from a name. Needs no wallet, only what `nudgeTargets` worked out
+// from it. The app keeps as many as there's room for beside the stores the
+// person picked.
 export function nudgeWatch(request: {
   places: NearbyPlace[]
   targets: NudgeTargets
@@ -5520,7 +5744,7 @@ export function nudgeWatch(request: {
   const byKind: NudgeWatchRow[] = []
   const perStore = new Map<string, number>()
   for (const place of matchedPlaces(c, request.places)) {
-    const { name, query, kind, resolved, store } = place
+    const { name, query, kind, from, resolved, store } = place
     if (resolved.source === 'none' || !autoCategory(resolved.category)) continue
     const id = resolved.merchantId
     const nudges: (Arrival | null)[] =
@@ -5533,12 +5757,14 @@ export function nudgeWatch(request: {
           ? periods.map((p) => p.stores[id] ?? null)
           : []
     if (nudges.every((n) => n === null)) continue
-    const key = kind === null ? `store|${query.toLowerCase()}` : `kind|${kind}`
+    const byApple = from === 'apple'
+    const key = byApple
+      ? `kind|${kind ?? ''}`
+      : `store|${query.toLowerCase()}|${kind ?? ''}`
     const count = perStore.get(key) ?? 0
-    if (count === (kind === null ? AUTO_STORE_PLACES : AUTO_KIND_PLACES))
-      continue
+    if (count === (byApple ? AUTO_KIND_PLACES : AUTO_STORE_PLACES)) continue
     perStore.set(key, count + 1)
-    const list = kind === null ? rows : byKind
+    const list = byApple ? byKind : rows
     list.push({
       place: place.index,
       title: store ? query : name,

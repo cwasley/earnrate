@@ -15,13 +15,17 @@ struct AnswerScreen: View {
     @State private var attempt = 0
     @State private var scope: Scope?
     @State private var kind: String?
+    // Where the kind came from: "apple", "picked" (the person said so) or
+    // "guess" (from the name).
+    @State private var kindFrom: String?
     @State private var all = false
 
-    init(query: String, kind: String? = nil, whole: Bool = false, at: Spot? = nil) {
+    init(query: String, kind: String? = nil, kindFrom: String? = nil, whole: Bool = false, at: Spot? = nil) {
         self.query = query
         self.whole = whole
         self.at = at
         _kind = State(initialValue: kind)
+        _kindFrom = State(initialValue: kind == nil ? nil : kindFrom)
     }
     // How this purchase is paid, for this answer only: never saved.
     @State private var payment: String?
@@ -33,6 +37,7 @@ struct AnswerScreen: View {
     private struct Key: Equatable {
         let scope: Scope?
         let kind: String?
+        let kindFrom: String?
         let all: Bool
         let payment: String?
         let abroad: Bool
@@ -46,12 +51,14 @@ struct AnswerScreen: View {
                 AnswerList(
                     answer: answer,
                     scope: scopeBinding(answer),
-                    kind: $kind,
+                    kind: kindBinding,
                     all: $all,
                     payment: $payment,
                     abroad: $abroad,
                     used: { recording = $0 },
-                    watch: at.flatMap { spot in model.hasCards ? (spot, query) : nil }
+                    confirm: { pick(kind) },
+                    // A guess from the name never makes a nudge.
+                    watch: at.flatMap { spot in model.hasCards && kindFrom != "guess" ? (spot, query) : nil }
                 )
             } else if let failure {
                 LoadFailed(title: model.home?.failed.answer ?? "", message: failure) {
@@ -67,9 +74,9 @@ struct AnswerScreen: View {
         // "groceries") isn't always the title, and a title that changes flashes.
         .navigationTitle(answer?.title ?? (failure == nil ? "" : query))
         .navigationBarTitleDisplayMode(.large)
-        .task(id: Key(scope: scope, kind: kind, all: all, payment: payment, abroad: abroad, revision: model.revision, attempt: attempt)) {
+        .task(id: Key(scope: scope, kind: kind, kindFrom: kindFrom, all: all, payment: payment, abroad: abroad, revision: model.revision, attempt: attempt)) {
             do {
-                answer = try await model.answer(query, scope: scope, kind: kind, all: all, payment: payment, abroad: abroad, whole: whole)
+                answer = try await model.answer(query, scope: scope, kind: kind, kindFrom: kindFrom, all: all, payment: payment, abroad: abroad, whole: whole)
                 failure = nil
             } catch {
                 failure = error.localizedDescription
@@ -100,6 +107,19 @@ struct AnswerScreen: View {
     private func scopeBinding(_ answer: Answer) -> Binding<Scope> {
         Binding(get: { answer.scope }, set: { scope = $0; all = false })
     }
+
+    // A kind tapped is the person's pick for this place, kept on the phone
+    // for a place Card for here found; "Not sure" forgets it.
+    private var kindBinding: Binding<String?> {
+        Binding(get: { kind }, set: { pick($0) })
+    }
+
+    private func pick(_ next: String?) {
+        kind = next
+        guard let at else { return }
+        kindFrom = next == nil ? nil : "picked"
+        PlaceKinds.shared.set(next, for: at)
+    }
 }
 
 private struct AnswerList: View {
@@ -110,6 +130,7 @@ private struct AnswerList: View {
     @Binding var payment: String?
     @Binding var abroad: Bool
     let used: (RecordTarget) -> Void
+    let confirm: () -> Void
     // A place from Card for here, and its query: offers store nudges.
     let watch: (Spot, String)?
     @State private var open: Set<String> = []
@@ -152,7 +173,7 @@ private struct AnswerList: View {
                     // What kind of place it is comes before a pick that
                     // only knows base rates, and stays there once tapped.
                     if let kinds = answer.kinds {
-                        KindsAsk(kinds: kinds, kind: $kind)
+                        KindsAsk(kinds: kinds, kind: $kind, confirm: confirm)
                     }
                     if let pick = answer.pick {
                         AnswerHero(pick: pick, behind: Array(answer.rows.prefix(3)))
@@ -265,6 +286,7 @@ private struct AnswerList: View {
 private struct KindsAsk: View {
     let kinds: Answer.Kinds
     @Binding var kind: String?
+    let confirm: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -278,6 +300,12 @@ private struct KindsAsk: View {
                 .foregroundStyle(Color.primary)
                 .accessibilityAddTraits(.isHeader)
             KindChips(kinds: kinds, kind: $kind)
+            if let right = kinds.confirm {
+                Button(right, systemImage: "checkmark", action: confirm)
+                    .font(.subheadline.weight(.semibold))
+                    .buttonStyle(.bordered)
+                    .buttonBorderShape(.capsule)
+            }
         }
         .multilineTextAlignment(.leading)
         .padding(16)

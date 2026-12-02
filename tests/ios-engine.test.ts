@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { beforeAll, describe, expect, test } from 'vitest'
-import { loadApplePoi, loadCatalog } from '../src/data/load.ts'
+import { loadApplePoi, loadCatalog, loadPlaceWords } from '../src/data/load.ts'
 import { recommend } from '../src/engine/recommend.ts'
 import type { Catalog } from '../src/schema/catalog.ts'
 import { WalletSchema } from '../src/schema/wallet.ts'
@@ -51,6 +51,7 @@ import {
   suggest,
   useApplePoi,
   useCatalog,
+  usePlaceWords,
   walletCards,
   walletHome,
   walletPass,
@@ -78,6 +79,7 @@ beforeAll(async () => {
   catalog = await loadCatalog()
   useCatalog(catalog)
   useApplePoi(await loadApplePoi(undefined, catalog))
+  usePlaceWords(await loadPlaceWords(undefined, catalog))
 })
 
 describe('the iPhone app bridge', () => {
@@ -2011,6 +2013,7 @@ describe('automatic store nudges', () => {
       search: null,
       watching: null,
       periods: [],
+      picks: [],
     })
     expect(nudgeTargets({ today }).watching).toBeNull()
   })
@@ -2135,6 +2138,260 @@ describe('automatic store nudges', () => {
       ],
     })
     expect(rows).toEqual([])
+  })
+})
+
+describe('places earnrate doesn’t know by name', () => {
+  const store = (name: string, meters = 10, picked?: string) => ({
+    name,
+    category: 'MKPOICategoryStore',
+    meters,
+    ...(picked === undefined ? {} : { picked }),
+  })
+  const rowFor = (place: ReturnType<typeof store>) =>
+    nearby({ places: [place], today }).rows[0]
+  const pharmacies = () =>
+    walletWith(['chase-freedom-unlimited', 'citi-double-cash'])
+
+  test('a kind the person picked answers as that kind and says so', () => {
+    const row = rowFor(store('RWT Collective', 10, 'toy_store'))
+    expect(row).toMatchObject({
+      title: 'RWT Collective',
+      subtitle: 'You said this is a toy and hobby store',
+      kind: 'toy_store',
+      kindFrom: 'picked',
+    })
+    const opened = answer({
+      query: row?.query ?? '',
+      kind: row?.kind ?? null,
+      kindFrom: row?.kindFrom ?? null,
+      whole: true,
+      wallet: walletWith(['amex-gold', 'citi-double-cash']),
+      today,
+    })
+    expect(opened.title).toBe('RWT Collective')
+    expect(opened.kinds).toMatchObject({
+      lead: 'You said this is a toy and hobby store.',
+      confirm: null,
+      prompt: 'What kind of place is “RWT Collective”?',
+    })
+    expect(opened.kind).toBe('toy_store')
+  })
+
+  test('a pick comes before Apple’s kind and a guess, never before a store’s name', () => {
+    const [market, pizza, costco] = nearby({
+      places: [
+        {
+          name: 'Bay Wine Market',
+          category: 'MKPOICategoryFoodMarket',
+          meters: 10,
+          picked: 'liquor_store',
+        },
+        store('Corner Pizza', 20, 'dining.fast_food|Coffee shop'),
+        store('Costco Wholesale', 30, 'toy_store'),
+      ],
+      today,
+    }).rows
+    expect(market).toMatchObject({
+      kind: 'liquor_store',
+      kindFrom: 'picked',
+      subtitle: 'You said this is a liquor store',
+    })
+    expect(pizza).toMatchObject({
+      kind: 'dining.fast_food|Coffee shop',
+      subtitle: 'You said this is a coffee shop',
+    })
+    expect(costco).toMatchObject({ title: 'Costco', kind: null })
+  })
+
+  test('a store Apple files under no kind is guessed from its name', () => {
+    const guessed = (name: string) => {
+      const row = rowFor(store(name))
+      return [row?.kind, row?.kindFrom, row?.subtitle]
+    }
+    expect(guessed('Main Street Hardware')).toEqual([
+      'home_improvement',
+      'guess',
+      'Guessed from the name: a home improvement store',
+    ])
+    expect(guessed('Oak Pharmacy')).toEqual([
+      'drugstore',
+      'guess',
+      'Guessed from the name: a drugstore',
+    ])
+    expect(guessed('Bay Wine & Spirits')[0]).toBe('liquor_store')
+    expect(guessed('Paws Pet Supplies')[0]).toBe('pet_store')
+    expect(guessed('Galaxy Comics & Cards')[0]).toBe('toy_store')
+    expect(guessed('Cards and Games Unlimited')[0]).toBe('toy_store')
+    expect(guessed('Taqueria El Sol')[0]).toBe('dining')
+    expect(guessed('Fiesta Supermercado')[0]).toBe('grocery.supermarket')
+    expect(guessed('Downtown Gas')[0]).toBe('gas')
+    expect(guessed('Joe’s Café')[0]).toBe('dining.fast_food')
+    expect(guessed("Joe's Bar & Grill")[0]).toBe('dining')
+    expect(guessed('The Wine Bar')[0]).toBe('dining.bars')
+    expect(guessed('Cafe & Grill')[0]).toBe('dining')
+  })
+
+  test('generic or mixed names aren’t guessed', () => {
+    for (const name of [
+      'RWT Collective',
+      'Little Shop',
+      'Main Street Market',
+      'General Store',
+      'Smith & Sons',
+      'Gift Shop',
+      'Bargain Outlet',
+      'Gastown Antiques',
+      'Fuel Cafe',
+      'Pet Grooming Plus',
+      'Nail Salon Deluxe',
+      'Mini Golf Park',
+    ])
+      expect([name, rowFor(store(name))?.subtitle]).toEqual([
+        name,
+        'Pick what kind of place',
+      ])
+  })
+
+  test('only a store Apple files under no kind is guessed', () => {
+    expect(
+      rowFor({
+        name: 'Rosa’s Pizza Market',
+        category: 'MKPOICategoryFoodMarket',
+        meters: 10,
+      }),
+    ).toMatchObject({ kind: 'grocery.supermarket', kindFrom: 'apple' })
+    expect(
+      nearby({
+        places: [
+          { name: 'Pizza Park', category: 'MKPOICategoryPark', meters: 10 },
+        ],
+        today,
+      }).rows,
+    ).toEqual([])
+  })
+
+  test('a guessed answer says so, with low confidence and a way to keep or change it', () => {
+    const row = rowFor(store('Oak Pharmacy'))
+    const opened = (wallet?: unknown) =>
+      answer({
+        query: row?.query ?? '',
+        kind: row?.kind ?? null,
+        kindFrom: row?.kindFrom ?? null,
+        whole: true,
+        wallet,
+        today,
+      })
+    for (const a of [opened(), opened(pharmacies())]) {
+      expect(a.kinds).toMatchObject({
+        lead: 'Guessed from the name: a drugstore.',
+        confirm: 'That’s right',
+      })
+      expect(a.callouts[0]).toBe(
+        'A guess from the name, so low confidence. Your statement shows how it really counts.',
+      )
+      expect(a.callouts.join(' ')).not.toContain("so it's treated")
+      expect(a.kinds?.quick.some((k) => k.key === 'drugstore')).toBe(true)
+    }
+    expect(opened(pharmacies()).pick?.name).toBe('Chase Freedom Unlimited')
+  })
+
+  test('a corrected or kept guess becomes a pick', () => {
+    const guess = rowFor(store('Oak Pharmacy'))
+    expect(guess?.kindFrom).toBe('guess')
+    const kept = rowFor(store('Oak Pharmacy', 10, 'drugstore'))
+    expect(kept).toMatchObject({
+      kind: 'drugstore',
+      kindFrom: 'picked',
+      subtitle: 'You said this is a drugstore',
+    })
+    const changed = rowFor(store('Oak Pharmacy', 10, 'cosmetics'))
+    expect(changed).toMatchObject({ kind: 'cosmetics', kindFrom: 'picked' })
+    expect(
+      answer({
+        query: 'Oak Pharmacy',
+        kind: 'cosmetics',
+        kindFrom: 'picked',
+        whole: true,
+        today,
+      }).kinds?.lead,
+    ).toBe('You said this is a cosmetics store.')
+  })
+
+  test('a guess never makes a nudge; a pick of a kind that nudges does', () => {
+    const targets = nudgeTargets({ wallet: pharmacies(), today })
+    expect(targets.kinds).toContain('MKPOICategoryPharmacy')
+    expect(
+      nudgeWatch({ targets, places: [store('Oak Pharmacy')] }).rows,
+    ).toEqual([])
+    expect(nudgeStores({ places: [store('Oak Pharmacy')] }).everyday).toEqual(
+      [],
+    )
+    const { rows } = nudgeWatch({
+      targets,
+      places: [store('Oak Pharmacy', 10, 'drugstore')],
+    })
+    expect(rows.map((r) => [r.title, r.kind])).toEqual([
+      ['Oak Pharmacy', 'drugstore'],
+    ])
+    expect(rows[0]?.nudges[0]?.body).toBe(
+      arrival({
+        query: 'Oak Pharmacy',
+        kind: 'drugstore',
+        wallet: pharmacies(),
+        today,
+      })?.body,
+    )
+    expect(
+      nudgeStores({ places: [store('Oak Pharmacy', 10, 'drugstore')] })
+        .everyday[0],
+    ).toMatchObject({ kind: 'drugstore', subtitle: 'Drugstore' })
+  })
+
+  test('a picked kind Apple Maps has no kind for is watched too', () => {
+    const wallet = ok(
+      editCard({
+        wallet: walletWith(['citi-strata', 'citi-double-cash']),
+        id: 'citi-strata',
+        edit: { pick: { choice: 'self-select', option: 'pet-supply-stores' } },
+        today,
+      }),
+    )
+    const without = nudgeTargets({ wallet, today })
+    expect(without.picks).toEqual([])
+    expect(without.periods[0]?.kinds.pet_store).toBeUndefined()
+    const targets = nudgeTargets({
+      wallet,
+      today,
+      picked: ['pet_store', 'toy_store'],
+    })
+    expect(targets.picks).toEqual(['pet_store'])
+    expect(targets.kinds).toEqual(without.kinds)
+    expect(targets.watching).toBe(
+      `${without.watching?.slice(0, -1) ?? ''}, and places you said are pet stores.`,
+    )
+    const { rows } = nudgeWatch({
+      targets,
+      places: [
+        store('Paws Pet Supplies', 10),
+        { name: 'Bark Place', category: null, meters: 20, picked: 'pet_store' },
+        store('RWT Collective', 30, 'toy_store'),
+      ],
+    })
+    expect(rows.map((r) => [r.title, r.kind])).toEqual([
+      ['Bark Place', 'pet_store'],
+    ])
+    expect(rows[0]?.nudges[0]?.body).toMatch(/^Use Citi Strata: 3% back/)
+  })
+
+  test('with only picked places to watch, the setting says so', () => {
+    const targets = nudgeTargets({
+      wallet: walletWith(['wells-fargo-active-cash']),
+      today,
+      picked: ['toy_store'],
+    })
+    expect(targets.picks).toEqual([])
+    expect(targets.watching).toBeNull()
   })
 })
 

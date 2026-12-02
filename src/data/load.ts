@@ -14,6 +14,7 @@ import { CurrenciesFileSchema } from '../schema/currency.ts'
 import { IssuersFileSchema } from '../schema/issuer.ts'
 import { MembershipsFileSchema } from '../schema/membership.ts'
 import { MerchantsFileSchema } from '../schema/merchant.ts'
+import { PlaceWordsSchema, type PlaceWords } from '../schema/place-words.ts'
 import { TaxPaymentsSchema, type TaxPayments } from '../schema/tax-payments.ts'
 import { taxPaymentProblems } from '../engine/tax-payments.ts'
 import { WalletSchema, type Wallet } from '../schema/wallet.ts'
@@ -138,6 +139,34 @@ export async function loadApplePoi(
     throw new Error(
       unknown
         .map(([kind, id]) => `apple-poi.yaml: ${kind} names no category ${id}`)
+        .join('\n'),
+    )
+  return map
+}
+
+// Words in a place's name and the category each suggests, for Card for
+// here's guesses; like apple-poi.yaml, only the app's engine build reads it.
+export async function loadPlaceWords(
+  dir = DATA_DIR,
+  catalog?: Catalog,
+): Promise<PlaceWords> {
+  const map = await readYaml(
+    path.join(dir, 'place-words.yaml'),
+    PlaceWordsSchema,
+  )
+  const ids = new Set(
+    (catalog ?? (await loadCatalog(dir))).categories.map((c) => c.id),
+  )
+  const unknown = Object.entries(map).filter(
+    ([, id]) => id !== null && !ids.has(id),
+  )
+  if (unknown.length > 0)
+    throw new Error(
+      unknown
+        .map(
+          ([words, id]) =>
+            `place-words.yaml: "${words}" names no category ${String(id)}`,
+        )
         .join('\n'),
     )
   return map

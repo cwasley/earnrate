@@ -606,10 +606,16 @@
           permission, only while you're using the app) and sends that location
           to Apple Maps to find the places around it. Your location is never
           sent to earnrate. The app matches the places Apple Maps returns to
-          stores and kinds of places on the phone, and keeps neither the
-          location nor the list. Apart from store nudges (below), it doesn't
-          check where you are at any other time or in the background. How Apple
-          handles the search is up to Apple and its privacy policy.
+          stores and kinds of places on the phone, guessing from a store's name
+          when it has nothing else to go on, and keeps neither the location nor
+          the list. When you tell it what kind of place a store is, it keeps
+          that on the phone, in the app's own storage: the store's name, Apple
+          Maps' identifier for it and where it is (to about 10 meters), so Card
+          for here and store nudges know it next time. That's never sent
+          anywhere, and choosing Not sure there forgets it. Apart from store
+          nudges (below), it doesn't check where you are at any other time or in
+          the background. How Apple handles the search is up to Apple and its
+          privacy policy.
         </p>
         <p id="store-nudges">
           Store nudges are off until you turn them on in the app's settings.
@@ -624,23 +630,25 @@
           your location to Apple Maps to find the stores within about a
           kilometer of you of the kinds where one of your cards earns more
           (supermarkets, say), and Costco or another store that takes only some
-          cards when one of yours can't be used there. When you've stopped
-          within 150 meters of one of those stores, the app takes it as arriving
-          there. With "Only stores I pick", the app makes no searches in the
-          background: you pick stores yourself (from Card for here, or Add
-          stores near me, which searches Apple Maps the same way). Either way,
-          your iPhone watches the stores (Core Location's monitoring, which runs
-          in iOS) and wakes the app when you arrive. A store stays quiet once
-          the same nudge has shown there twice, until the answer changes, and
-          there are at most 3 nudges a day. The stores, where they are, what
-          each nudge says and the nudges you were shown are kept only on the
-          phone, in the app's own storage, readable after the phone's first
-          unlock so a nudge can come while it's locked. Your location, the
-          stores and your arrivals are never sent to earnrate; your location
-          goes only to Apple Maps, as above, and how Apple handles those
-          searches is up to Apple. Turning nudges off, or choosing "Only stores
-          I pick", stops the automatic searches; deleting the app deletes the
-          stores.
+          cards when one of yours can't be used there. It also watches stores
+          within that kilometer that you told Card for here the kind of, when
+          one of your cards earns more there; it finds those on the phone,
+          without a search. When you've stopped within 150 meters of one of
+          those stores, the app takes it as arriving there. With "Only stores I
+          pick", the app makes no searches in the background: you pick stores
+          yourself (from Card for here, or Add stores near me, which searches
+          Apple Maps the same way). Either way, your iPhone watches the stores
+          (Core Location's monitoring, which runs in iOS) and wakes the app when
+          you arrive. A store stays quiet once the same nudge has shown there
+          twice, until the answer changes, and there are at most 3 nudges a day.
+          The stores, where they are, what each nudge says and the nudges you
+          were shown are kept only on the phone, in the app's own storage,
+          readable after the phone's first unlock so a nudge can come while it's
+          locked. Your location, the stores and your arrivals are never sent to
+          earnrate; your location goes only to Apple Maps, as above, and how
+          Apple handles those searches is up to Apple. Turning nudges off, or
+          choosing "Only stores I pick", stops the automatic searches; deleting
+          the app deletes the stores.
         </p>
       </section>
 
@@ -764,7 +772,9 @@
           are used each week too, without saying which. Also December 1: the
           iPhone app's watched offers, kept on the phone, and its card data
           check in the background while you watch one, the same request as when
-          you open it.
+          you open it. Also December 1: the kinds of place you pick in the
+          iPhone app's Card for here, kept on the phone with the place's name
+          and where it is, and sent nowhere.
         </p>
       </section>
 

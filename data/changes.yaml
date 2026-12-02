@@ -3,6 +3,41 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.01.1'
+  date: 2026-12-01
+  changes:
+    - cause: addition
+      categories:
+        [
+          dining,
+          dining.fast_food,
+          dining.bars,
+          grocery.supermarket,
+          convenience_store,
+          liquor_store,
+          gas,
+          drugstore,
+          bakery,
+          home_improvement,
+          toy_store,
+          pet_store,
+          clothing,
+          electronics,
+          furniture,
+          sporting_goods,
+          cosmetics,
+          department_store,
+          office_supply,
+          salons,
+          fitness,
+          travel.hotels,
+          transit.parking,
+          movie_theaters,
+          golf,
+          medical,
+        ]
+      summary: 'A new file, data/place-words.yaml, records words in a store''s name that suggest each of these categories ("hardware" a home improvement store, "pharmacy" a drugstore, "comics" a toy and hobby store), so the iPhone app''s Card for here can guess the kind of a nearby store whose name earnrate doesn''t know and that Apple Maps files under no kind. The app says it''s a guess and asks what kind of place it is; a guess never makes a store nudge. The app''s engine bundles the file when the app is built; it isn''t part of the card data the app downloads, the site or the hosted server. What each category earns hasn''t changed.'
+
 - version: '2026.12.01'
   date: 2026-12-01
   changes:

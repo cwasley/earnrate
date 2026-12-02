@@ -66,6 +66,7 @@ import {
   shortDate,
   wholeDollars,
   unknownStoreWarning,
+  callerCategoryWarning,
 } from './text.ts'
 import type {
   Confidence,
@@ -958,7 +959,10 @@ export function recommend(
   }
   if (merchant.source === 'caller') {
     warnings.push(
-      `earnrate doesn't know "${merchant.input}", so it's treated ${categoryAs(catalog, merchant.category)} here; your statement shows how it really counts.`,
+      callerCategoryWarning(
+        merchant.input,
+        categoryAs(catalog, merchant.category),
+      ),
     )
   }
   if (merchant.inference) {
