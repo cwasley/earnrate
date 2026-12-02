@@ -8,14 +8,14 @@
     "url": "https://github.com/cwasley/earnrate",
     "source": "github"
   },
-  "version": "0.2.32",
+  "version": "0.2.33",
   "remotes": [{ "type": "streamable-http", "url": "https://mcp.earnrate.dev" }],
   "packages": [
     {
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "earnrate",
-      "version": "0.2.32",
+      "version": "0.2.33",
       "runtimeHint": "npx",
       "transport": { "type": "stdio" },
       "packageArguments": [{ "type": "positional", "value": "mcp" }],

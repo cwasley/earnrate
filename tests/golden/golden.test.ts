@@ -1116,12 +1116,38 @@ describe('#26 new cards', () => {
       )
       expect(not.effectiveReturnPct).toBeCloseTo(1)
       expectSome(not.warnings, /Activate this bonus/)
-      const nextYear = recommend(
+      const unposted = recommend(
         catalog,
         wallet([{ id: 'discover-it-cash-back' }]),
-        purchase('Chipotle', { channel: 'in_store', date: '2027-01-15' }),
+        purchase('Chipotle', { channel: 'in_store', date: '2027-04-15' }),
       )
-      expectSome(nextYear.warnings, /rotating categories for Q1 2027/)
+      expectSome(unposted.warnings, /rotating categories for Q2 2027/)
+    },
+  )
+
+  goldenTest(
+    "#26d2 Discover it: Q1 2027's 5% at grocery, home improvement and department stores, not Walmart",
+    () => {
+      const held = wallet([
+        {
+          id: 'discover-it-cash-back',
+          activated: [
+            'q1-2027-grocery',
+            'q1-2027-home-improvement',
+            'q1-2027-department-stores',
+          ],
+        },
+      ])
+      const on = (store: string) =>
+        recommend(
+          catalog,
+          held,
+          purchase(store, { channel: 'in_store', date: '2027-01-15' }),
+        ).decision?.effectiveReturnPct
+      expect(on('Kroger')).toBeCloseTo(5)
+      expect(on('Home Depot')).toBeCloseTo(5)
+      expect(on("Macy's")).toBeCloseTo(5)
+      expect(on('Walmart')).toBeCloseTo(1)
     },
   )
 
