@@ -6,11 +6,18 @@ import { bonusStatus, countsTowardBonus } from './bonus.ts'
 import {
   evaluateCard,
   purchaseContext,
+  usableAt,
   type PurchaseContext,
 } from './evaluate.ts'
-import { creditAt, creditDollars, tracksUse } from './credits.ts'
+import {
+  counts,
+  creditAt,
+  creditDollars,
+  tracksUse,
+  type CreditState,
+} from './credits.ts'
 import { milestoneProgress } from './milestones.ts'
-import { roundCents } from './text.ts'
+import { roundCents, shortCardName } from './text.ts'
 import type { MerchantResolution, RecordedPurchase } from './types.ts'
 
 export type CapBooking = {
@@ -212,6 +219,10 @@ export type CreditBooking = {
   cardId: string
   creditId: string
   name: string // what the credit is for, in words
+  called: string | null // the issuer's name for it: "Uber Cash"
+  // Taken off at checkout: the card that paid was charged only the rest.
+  checkout: boolean
+  label: string // the card it's on, as its rows name it
   period: string
   periodKind: Credit['period']
   amount: number // the credit's dollars this period
@@ -245,16 +256,77 @@ export function creditBooking(
     back <= 0
   )
     return null
-  return {
-    cardId: card.id,
-    creditId: state.credit.id,
-    name: state.name,
-    period: state.key,
-    periodKind: state.period,
-    amount: state.periodAmount,
-    before: state.used,
-    after: roundCents(state.used + back),
+  // A statement shows only what the card was charged, after a credit
+  // taken off at checkout, so its lines never use one up.
+  if (state.checkout) return null
+  return toBooking(card, held, state, back)
+}
+
+const toBooking = (
+  card: { id: string; name: string },
+  held: { checkout_label?: string | undefined },
+  state: CreditState,
+  dollars: number,
+): CreditBooking | null =>
+  state.key === null
+    ? null
+    : {
+        cardId: card.id,
+        creditId: state.credit.id,
+        name: state.name,
+        called: state.called ?? null,
+        checkout: state.checkout === true,
+        label: held.checkout_label ?? shortCardName(card.name),
+        period: state.key,
+        periodKind: state.period,
+        amount: state.periodAmount,
+        before: state.used,
+        after: roundCents(state.used + dollars),
+      }
+
+// What a purchase uses of the credits that pay on it: the paying card's own,
+// or, for a balance any card on its network spends (Uber Cash), the wallet's
+// cards that add to it, the most left first.
+export function creditBookings(
+  catalog: Catalog,
+  wallet: Wallet,
+  purchase: RecordedPurchase,
+  merchant: MerchantResolution = resolveMerchant(
+    catalog,
+    purchase.merchant,
+    purchase.channel,
+  ),
+): CreditBooking[] {
+  const held = wallet.cards.find((c) => c.id === purchase.cardId)
+  const card = catalog.cards.find((c) => c.id === purchase.cardId)
+  if (!held || !card) return []
+  const own = creditAt(catalog, card, held, merchant, purchase.date)
+  if (own && counts(own) && !own.anyCard) {
+    if (!tracksUse(own.credit)) return []
+    const back = creditDollars(own, purchase.amount) ?? 0
+    const booking = back > 0 ? toBooking(card, held, own, back) : null
+    return booking ? [booking] : []
   }
+  const sources = wallet.cards.flatMap((h) => {
+    const c = catalog.cards.find((x) => x.id === h.id)
+    if (!c || c.network !== card.network || !usableAt(c, merchant)) return []
+    const state = creditAt(catalog, c, h, merchant, purchase.date)
+    return state?.anyCard && counts(state) && tracksUse(state.credit)
+      ? [{ card: c, held: h, state }]
+      : []
+  })
+  sources.sort((a, b) => (b.state.left ?? 0) - (a.state.left ?? 0))
+  let rest = purchase.amount
+  const bookings: CreditBooking[] = []
+  for (const { card: c, held: h, state } of sources) {
+    if (rest <= 0) break
+    const dollars = roundCents(Math.min(rest, state.left ?? 0))
+    const booking = dollars > 0 ? toBooking(c, h, state, dollars) : null
+    if (!booking) continue
+    bookings.push(booking)
+    rest = roundCents(rest - dollars)
+  }
+  return bookings
 }
 
 export function applyCreditBooking(
@@ -282,7 +354,9 @@ export type BookedPurchase = {
   cap: CapBooking | null
   bonus: BonusBooking | null
   milestones: MilestoneBooking[]
-  credit: CreditBooking | null
+  credit: CreditBooking | null // the first of `credits`
+  // Uber Cash can come from several cards: one booking for each.
+  credits: CreditBooking[]
 }
 
 export function bookPurchase(
@@ -291,13 +365,29 @@ export function bookPurchase(
   purchase: RecordedPurchase,
   merchant?: MerchantResolution,
 ): BookedPurchase {
-  const cap = capBooking(catalog, wallet, purchase, merchant)
-  const bonus = bonusBooking(catalog, wallet, purchase)
-  const milestones = milestoneBookings(catalog, wallet, purchase)
-  const credit = creditBooking(catalog, wallet, purchase, merchant)
+  const credits = creditBookings(catalog, wallet, purchase, merchant)
+  // A credit taken off at checkout was never charged to the card, so caps
+  // and spending totals count only the rest.
+  const off = credits
+    .filter((c) => c.checkout)
+    .reduce((sum, c) => sum + c.after - c.before, 0)
+  const charged = { ...purchase, amount: roundCents(purchase.amount - off) }
+  const cap =
+    charged.amount > 0 ? capBooking(catalog, wallet, charged, merchant) : null
+  const bonus =
+    charged.amount > 0 ? bonusBooking(catalog, wallet, charged) : null
+  const milestones =
+    charged.amount > 0 ? milestoneBookings(catalog, wallet, charged) : []
   let next = cap ? applyBooking(wallet, cap) : wallet
   if (bonus) next = applyBonusBooking(next, bonus)
   for (const m of milestones) next = applyMilestoneBooking(next, m)
-  if (credit) next = applyCreditBooking(next, credit)
-  return { wallet: next, cap, bonus, milestones, credit }
+  for (const c of credits) next = applyCreditBooking(next, c)
+  return {
+    wallet: next,
+    cap,
+    bonus,
+    milestones,
+    credit: credits[0] ?? null,
+    credits,
+  }
 }

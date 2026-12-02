@@ -1,0 +1,243 @@
+# Card facts the card files' strict schema has no field for, kept out of
+# the catalog file the iPhone app downloads (an installed app refuses a
+# release with a field its schema doesn't know) and built into the engine
+# for the site, the hosted server, the command line and the app. Every quote
+# is from one of its card's `source_urls`; `yarn check-sources` reads them
+# with the card's. Schema: src/schema/perks.ts.
+
+# Credits taken off at checkout rather than paid back as a statement credit:
+# the card is charged only the rest. Uber Cash goes into one balance that
+# any Amex card spends, so a wallet's Gold and Platinum Uber Cash add up.
+checkout:
+  - card: amex-gold
+    credit: uber-cash
+    name: Uber Cash
+    any_card: amex
+    evidence:
+      - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/gold-card/25330-10-0#offer-terms
+        quote: 'you must select an American Express Card as the payment method for your transaction'
+      - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/gold-card/25330-10-0#offer-terms
+        quote: 'the Amex Card selected for the transaction will be charged for the difference'
+  - card: amex-platinum
+    credit: uber-cash
+    name: Uber Cash
+    any_card: amex
+    evidence:
+      - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/platinum-card/25330-10-0#offer-terms
+        quote: 'you must select an American Express Card as the payment method for your transaction'
+      - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/platinum-card/25330-10-0#offer-terms
+        quote: 'the Amex Card selected for the transaction will be charged for the difference'
+  - card: chase-sapphire-reserve
+    credit: doordash
+    evidence:
+      - url: https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve
+        quote: 'you will receive a $15 off promotion each calendar month at checkout'
+      - url: https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve
+        quote: 'Discount applies to subtotal only; does not apply to fees, taxes, and gratuity.'
+
+# Memberships some cards include at a store. DoorDash publishes no dollar
+# value for DashPass's savings, so earnrate names it and never counts it.
+perks:
+  - id: dashpass
+    name: DashPass
+    at: [doordash, caviar]
+    gives: $0 delivery fees and reduced service fees on eligible orders
+    pay_with_card: true
+    cards:
+      - card: chase-sapphire-preferred
+        activate_by: 2029-12-31
+        months: 12
+        until: 2029-12-31
+        evidence:
+          - url: https://creditcards.chase.com/rewards-credit-cards/sapphire/preferred
+            quote: 'activate complimentary DashPass with an eligible Chase Sapphire Preferred Credit Card by December 31, 2029'
+          - url: https://creditcards.chase.com/rewards-credit-cards/sapphire/preferred
+            quote: 'from activation until December 31, 2029 or for 12 months, whichever is longer'
+          - url: https://creditcards.chase.com/rewards-credit-cards/sapphire/preferred
+            quote: 'you must use the Chase Sapphire Preferred card at checkout that you used to activate'
+      - card: chase-sapphire-reserve
+        activate_by: 2029-12-31
+        months: 12
+        until: 2029-12-31
+        evidence:
+          - url: https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve
+            quote: 'activate complimentary DashPass with an eligible Chase Sapphire Reserve Credit Card by December 31, 2029'
+          - url: https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve
+            quote: 'from activation until December 31, 2029 or for 12 months, whichever is longer'
+          - url: https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve
+            quote: 'you must use the Chase Sapphire Reserve card at checkout that you used to activate'
+      - card: chase-freedom-unlimited
+        activate_by: 2029-12-31
+        months: 6
+        note: After the 6 months, DoorDash charges its monthly DashPass rate until you cancel.
+        evidence:
+          - url: https://creditcards.chase.com/cash-back-credit-cards/freedom/unlimited
+            quote: 'When the membership is activated for the first time between 02/01/2025 and 12/31/2029'
+          - url: https://creditcards.chase.com/cash-back-credit-cards/freedom/unlimited
+            quote: 'your Chase Freedom Unlimited account will receive 6 months of complimentary DashPass'
+          - url: https://creditcards.chase.com/cash-back-credit-cards/freedom/unlimited
+            quote: 'you must use your Chase Freedom Unlimited card for payment at checkout'
+      - card: chase-freedom-flex
+        activate_by: 2029-12-31
+        months: 6
+        note: After the 6 months, DoorDash charges its monthly DashPass rate until you cancel.
+        evidence:
+          - url: https://creditcards.chase.com/cash-back-credit-cards/freedom/flex
+            quote: 'When the membership is activated for the first time between 02/01/2025 and 12/31/2029'
+          - url: https://creditcards.chase.com/cash-back-credit-cards/freedom/flex
+            quote: 'your Chase Freedom Flex account will receive 6 months of complimentary DashPass'
+          - url: https://creditcards.chase.com/cash-back-credit-cards/freedom/flex
+            quote: 'you must use your Chase Freedom Flex card for payment at checkout'
+      - card: chase-freedom-rise
+        activate_by: 2029-12-31
+        months: 6
+        note: After the 6 months, DoorDash charges its monthly DashPass rate until you cancel.
+        evidence:
+          - url: https://creditcards.chase.com/cash-back-credit-cards/freedom/rise
+            quote: 'When the membership is activated for the first time between 02/01/2025 and 12/31/2029'
+          - url: https://creditcards.chase.com/cash-back-credit-cards/freedom/rise
+            quote: 'your Chase Freedom Rise account will receive 6 months of complimentary DashPass'
+          - url: https://creditcards.chase.com/cash-back-credit-cards/freedom/rise
+            quote: 'you must use your Chase Freedom Rise card for payment at checkout'
+      - card: chase-ink-business-preferred
+        activate_by: 2027-12-31
+        months: 12
+        evidence:
+          - url: https://creditcards.chase.com/business-credit-cards/ink/business-preferred
+            quote: 'will receive at least 12 months of complimentary DashPass'
+          - url: https://creditcards.chase.com/business-credit-cards/ink/business-preferred
+            quote: 'when the membership is activated with a Chase Ink Business Preferred card by 12/31/2027'
+          - url: https://creditcards.chase.com/business-credit-cards/ink/business-preferred
+            quote: 'you must use your Chase Ink card for payment at checkout'
+      - card: chase-aeroplan
+        activate_by: 2027-12-31
+        months: 12
+        note: After the 12 months, DoorDash charges its monthly DashPass rate until you cancel.
+        evidence:
+          - url: https://creditcards.chase.com/travel-credit-cards/aircanada/aeroplan
+            quote: 'activated for the first time with your eligible Chase card between 02/01/2025 and 12/31/2027'
+          - url: https://creditcards.chase.com/travel-credit-cards/aircanada/aeroplan
+            quote: 'you will receive 12 months of complimentary DashPass'
+          - url: https://creditcards.chase.com/travel-credit-cards/aircanada/aeroplan
+            quote: 'you must use your eligible Chase card for payment at checkout'
+      - card: chase-ihg-one-rewards
+        activate_by: 2027-12-31
+        months: 12
+        note: After the 12 months, DoorDash charges its monthly DashPass rate until you cancel.
+        evidence:
+          - url: https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/one-rewards
+            quote: 'activated for the first time with your eligible Chase card between 02/01/2025 and 12/31/2027'
+          - url: https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/one-rewards
+            quote: 'you will receive 12 months of complimentary DashPass'
+          - url: https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/one-rewards
+            quote: 'you must use your eligible Chase card for payment at checkout'
+      - card: chase-ihg-one-rewards-premier
+        activate_by: 2027-12-31
+        months: 12
+        note: After the 12 months, DoorDash charges its monthly DashPass rate until you cancel.
+        evidence:
+          - url: https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/premier
+            quote: 'activated for the first time with your eligible Chase card between 02/01/2025 and 12/31/2027'
+          - url: https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/premier
+            quote: 'you will receive 12 months of complimentary DashPass'
+          - url: https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/premier
+            quote: 'you must use your eligible Chase card for payment at checkout'
+      - card: chase-ihg-one-rewards-premier-select
+        activate_by: 2027-12-31
+        months: 12
+        note: After the 12 months, DoorDash charges its monthly DashPass rate until you cancel.
+        evidence:
+          - url: https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/premier-select
+            quote: 'activated for the first time with your eligible Chase card between 02/01/2025 and 12/31/2027'
+          - url: https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/premier-select
+            quote: 'you will receive 12 months of complimentary DashPass'
+          - url: https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/premier-select
+            quote: 'you must use your eligible Chase card for payment at checkout'
+      - card: chase-ihg-one-rewards-business
+        activate_by: 2027-12-31
+        months: 12
+        note: After the 12 months, DoorDash charges its monthly DashPass rate until you cancel.
+        evidence:
+          - url: https://creditcards.chase.com/business-credit-cards/IHG/business
+            quote: 'activated for the first time with your eligible Chase card between 02/01/2025 and 12/31/2027'
+          - url: https://creditcards.chase.com/business-credit-cards/IHG/business
+            quote: 'you will receive 12 months of complimentary DashPass'
+          - url: https://creditcards.chase.com/business-credit-cards/IHG/business
+            quote: 'you must use your eligible Chase card for payment at checkout'
+      - card: chase-marriott-bonvoy-bold
+        activate_by: 2027-12-31
+        months: 12
+        note: After the 12 months, DoorDash charges its monthly DashPass rate until you cancel.
+        evidence:
+          - url: https://creditcards.chase.com/travel-credit-cards/marriott-bonvoy/bold
+            quote: 'activated for the first time with your eligible Chase card between 02/01/2025 and 12/31/2027'
+          - url: https://creditcards.chase.com/travel-credit-cards/marriott-bonvoy/bold
+            quote: 'you will receive 12 months of complimentary DashPass'
+          - url: https://creditcards.chase.com/travel-credit-cards/marriott-bonvoy/bold
+            quote: 'you must use your eligible Chase card for payment at checkout'
+      - card: chase-marriott-bonvoy-boundless
+        activate_by: 2027-12-31
+        months: 12
+        note: After the 12 months, DoorDash charges its monthly DashPass rate until you cancel.
+        evidence:
+          - url: https://creditcards.chase.com/travel-credit-cards/marriott-bonvoy/boundless
+            quote: 'activated for the first time with your eligible Chase card between 02/01/2025 and 12/31/2027'
+          - url: https://creditcards.chase.com/travel-credit-cards/marriott-bonvoy/boundless
+            quote: 'you will receive 12 months of complimentary DashPass'
+          - url: https://creditcards.chase.com/travel-credit-cards/marriott-bonvoy/boundless
+            quote: 'you must use your eligible Chase card for payment at checkout'
+      - card: chase-southwest-plus
+        activate_by: 2027-12-31
+        months: 12
+        note: After the 12 months, DoorDash charges its monthly DashPass rate until you cancel.
+        evidence:
+          - url: https://creditcards.chase.com/travel-credit-cards/southwest/plus
+            quote: 'activated for the first time with your eligible Chase card between 02/01/2025 and 12/31/2027'
+          - url: https://creditcards.chase.com/travel-credit-cards/southwest/plus
+            quote: 'you will receive 12 months of complimentary DashPass'
+          - url: https://creditcards.chase.com/travel-credit-cards/southwest/plus
+            quote: 'you must use your eligible Chase card for payment at checkout'
+      - card: chase-southwest-premier
+        activate_by: 2027-12-31
+        months: 12
+        note: After the 12 months, DoorDash charges its monthly DashPass rate until you cancel.
+        evidence:
+          - url: https://creditcards.chase.com/travel-credit-cards/southwest/premier
+            quote: 'activated for the first time with your eligible Chase card between 02/01/2025 and 12/31/2027'
+          - url: https://creditcards.chase.com/travel-credit-cards/southwest/premier
+            quote: 'you will receive 12 months of complimentary DashPass'
+          - url: https://creditcards.chase.com/travel-credit-cards/southwest/premier
+            quote: 'you must use your eligible Chase card for payment at checkout'
+      - card: chase-southwest-priority
+        activate_by: 2027-12-31
+        months: 12
+        note: After the 12 months, DoorDash charges its monthly DashPass rate until you cancel.
+        evidence:
+          - url: https://creditcards.chase.com/travel-credit-cards/southwest/priority
+            quote: 'activated for the first time with your eligible Chase card between 02/01/2025 and 12/31/2027'
+          - url: https://creditcards.chase.com/travel-credit-cards/southwest/priority
+            quote: 'you will receive 12 months of complimentary DashPass'
+          - url: https://creditcards.chase.com/travel-credit-cards/southwest/priority
+            quote: 'you must use your eligible Chase card for payment at checkout'
+      - card: chase-southwest-performance-business
+        activate_by: 2027-12-31
+        months: 12
+        note: After the 12 months, DoorDash charges its monthly DashPass rate until you cancel.
+        evidence:
+          - url: https://creditcards.chase.com/southwest/performance-business-credit-card
+            quote: 'activated for the first time with your eligible Chase card between 02/01/2025 and 12/31/2027'
+          - url: https://creditcards.chase.com/southwest/performance-business-credit-card
+            quote: 'you will receive 12 months of complimentary DashPass'
+          - url: https://creditcards.chase.com/southwest/performance-business-credit-card
+            quote: 'you must use your eligible Chase card for payment at checkout'
+      - card: chase-southwest-premier-business
+        activate_by: 2027-12-31
+        months: 12
+        note: After the 12 months, DoorDash charges its monthly DashPass rate until you cancel.
+        evidence:
+          - url: https://creditcards.chase.com/southwest/premier-business-credit-card
+            quote: 'activated for the first time with your eligible Chase card between 02/01/2025 and 12/31/2027'
+          - url: https://creditcards.chase.com/southwest/premier-business-credit-card
+            quote: 'you will receive 12 months of complimentary DashPass'
+          - url: https://creditcards.chase.com/southwest/premier-business-credit-card
+            quote: 'you must use your eligible Chase card for payment at checkout'

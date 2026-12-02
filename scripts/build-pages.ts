@@ -41,9 +41,7 @@ import {
   categoryAs,
   categoryAsMany,
   categoryPhrase,
-  creditBack,
-  creditTerms,
-  CREDIT_GROUP,
+  creditGroupTitle,
   creditsOnlyIf,
   currencyName,
   earnText,
@@ -75,6 +73,12 @@ import {
   withArticle,
 } from '../src/engine/text.ts'
 import { allCreditsYear, nightValue } from '../src/engine/credits.ts'
+import {
+  cardPerks,
+  checkoutOf,
+  creditSummary,
+  perkSummary,
+} from '../src/engine/checkout.ts'
 import { cardColor } from '../src/format/card-art.ts'
 import type { Card } from '../src/schema/card.ts'
 import type { Catalog } from '../src/schema/catalog.ts'
@@ -93,7 +97,6 @@ import {
 } from '../src/engine/yearly-points.ts'
 import {
   creditName,
-  creditWhere,
   introWhat,
   pickName,
   rulePreposition,
@@ -188,7 +191,7 @@ const dataVersion = (await readFile(`${DATA_DIR}VERSION`, 'utf8')).trim()
 const today = process.env.EARNRATE_PAGES_TODAY ?? localToday()
 const ctx = pageContext(catalog, { today, dataVersion })
 const { thisQuarter, dayWords, art, layout } = ctx
-const { ruleWhat, ruleWhatRaw, ruleConditions, evidenceFor } = ctx
+const { ruleWhat, ruleWhatRaw, ruleConditions, evidenceFor, quoteHtml } = ctx
 const { exclusionLine } = ctx
 const { merchantName, readsOn } = ctx
 const {
@@ -726,10 +729,10 @@ function creditGroup(r: Exploration): string {
   const rows = r.credits
     .map((c) => {
       const ev = c.evidence
-      return `<li>${art(c.cardId)}<div><span class="row-head"><a class="row-link" href="/cards/${c.cardId}">${esc(shortName(c.cardId))}</a> <span class="rate">${esc(money(c.amount))} back</span></span><span class="muted row-note">${esc(issuerName(c.issuer))} · ${esc(feeLabel(c.cardId))}</span><ul><li>${esc(capitalize(c.text))}${c.enroll ? `. ${esc(capitalize(ENROLL_FIRST))}` : ''}.</li>${c.note ? `<li>${esc(c.note)}</li>` : ''}</ul>${ev ? `<p class="muted">“${esc(ev.quote)}” <a href="${esc(ev.url)}" rel="nofollow noopener">${esc(hostname(ev.url))}</a></p>` : ''}</div></li>`
+      return `<li>${art(c.cardId)}<div><span class="row-head"><a class="row-link" href="/cards/${c.cardId}">${esc(shortName(c.cardId))}</a> <span class="rate">${esc(money(c.amount))} ${esc(c.called ?? (c.checkout ? 'off' : 'back'))}</span></span><span class="muted row-note">${esc(issuerName(c.issuer))} · ${esc(feeLabel(c.cardId))}</span><ul><li>${esc(capitalize(c.text))}${c.enroll ? `. ${esc(capitalize(ENROLL_FIRST))}` : ''}.</li>${c.note ? `<li>${esc(c.note)}</li>` : ''}</ul>${ev ? `<p class="muted">“${esc(ev.quote)}” <a href="${esc(ev.url)}" rel="nofollow noopener">${esc(hostname(ev.url))}</a></p>` : ''}</div></li>`
     })
     .join('')
-  return `<h2>${esc(CREDIT_GROUP)}</h2><ol class="cards credits">${rows}</ol>`
+  return `<h2>${esc(creditGroupTitle(r.credits))}</h2><ol class="cards credits">${rows}</ol>`
 }
 
 const ranked = (r: Exploration) =>
@@ -866,7 +869,9 @@ function renderPage(page: Page, all: Page[], r: Exploration): string {
           own && !(tied.length > 1 && ownTied) ? [own.text] : [],
           credit
             ? [
-                `${shortName(credit.cardId)} gives ${credit.back} ${where} with its statement credit.`,
+                credit.called
+                  ? `${shortName(credit.cardId)} gives ${credit.back} ${where}.`
+                  : `${shortName(credit.cardId)} gives ${credit.back} ${where} with its ${credit.checkout ? 'credit' : 'statement credit'}.`,
               ]
             : [],
           tied.length > 1
@@ -922,6 +927,7 @@ function renderPage(page: Page, all: Page[], r: Exploration): string {
       <h2>Top ${String(shown.length)} cards${r.credits.length > 0 ? ' by rate' : ''} ${page.merchant === null ? 'for' : 'at'} ${esc(subject)}</h2>
       ${table(shown)}
       ${membersOnly(r)}
+      ${r.perks.map((p) => `<p>${esc(p.text)}</p>`).join('')}
       ${businessLine(lead)}
       ${brandsLine(page)}
       ${hidden.length > 0 ? `<p class="muted">Not ranked: ${hidden.map((e) => esc(shortName(e.cardId))).join(', ')}, whose rate here isn't confirmed against the issuer's terms yet.</p>` : ''}
@@ -1189,8 +1195,11 @@ function milestonesText(card: Card): string {
 function creditsText(card: Card): string {
   if (card.credits.length === 0) return ''
   const items = card.credits.map((c) => {
-    return `<li><strong>${esc(capitalize(`${creditBack(c)} ${creditWhere(catalog, c)}${creditTerms(c)}`))}</strong>${c.enroll ? ` (${esc(ENROLL_FIRST)})` : ''}${noteAndQuote(card, c.id, c.note)}</li>`
+    return `<li><strong>${esc(capitalize(creditSummary(catalog, card, c)))}</strong>${c.enroll ? ` (${esc(ENROLL_FIRST)})` : ''}${noteAndQuote(card, c.id, c.note)}</li>`
   })
+  const checkout = card.credits.some(
+    (c) => checkoutOf(catalog, card.id, c.id) !== undefined,
+  )
   const all = allCreditsYear(catalog, card, today, {})
   const year = all.yearly - all.nights
   const yearEndLine = yearEnd.get(card.id)
@@ -1204,7 +1213,19 @@ function creditsText(card: Card): string {
             ? ''
             : ` earnrate can't tell which purchases the ${names} ${unmatched.length === 1 ? 'credit pays on, so it never counts it toward one; say in your wallet whether you use it.' : 'credits pay on, so it never counts them toward one; say in your wallet which you use.'}`
         }`
-  return `<h2>Statement credits</h2><p>${esc(intro)}</p><ul>${items.join('')}</ul>${yearEndLine?.credits ? yearEndLine.html : ''}`
+  return `<h2>${checkout ? 'Credits' : 'Statement credits'}</h2><p>${esc(intro)}</p><ul>${items.join('')}</ul>${yearEndLine?.credits ? yearEndLine.html : ''}`
+}
+
+// Memberships the card includes at a store (DashPass): no dollar value, so
+// never in the card's figures.
+function perksSection(card: Card): string {
+  const perks = cardPerks(catalog, card.id)
+  if (perks.length === 0) return ''
+  const items = perks.map(({ perk, card: part }) => {
+    const [quote] = part.evidence
+    return `<li><strong>${esc(perkSummary(catalog, perk, part))}</strong>${quote ? finePrint([`<p class="muted">${quoteHtml({ ...quote, rule: perk.id })}</p>`]) : ''}</li>`
+  })
+  return `<h2>Perks</h2><p>Memberships the card includes at a store. The store publishes no dollar value for them, so earnrate never counts them in the card's figures; answers at the store say when paying with another card gives one up.</p><ul>${items.join('')}</ul>`
 }
 
 // Valued like points: the night's cap at earnrate's default point value.
@@ -1783,6 +1804,7 @@ function renderCard(
       }
       ${introRatesText(card)}
       ${creditsText(card)}
+      ${perksSection(card)}
       ${freeNightsText(card)}
       ${yearlyPointsSection(card)}
       ${foreignFeeSection(card)}

@@ -1059,6 +1059,102 @@ describe('phase 2: widgets, Siri, Spotlight and reminders', () => {
     expect(unknown.note).toMatch(/Tap the kind of place/)
   })
 
+  test('with no amount a held credit leads: the pick shows what is left, and Siri says why', () => {
+    const wallet = walletWith([
+      'amex-platinum',
+      'amex-gold',
+      'amex-blue-cash-preferred',
+    ])
+    const a = answer({ query: 'Uber', wallet, scope: 'yours', today })
+    expect(a.pick).toMatchObject({
+      cardId: 'amex-blue-cash-preferred',
+      label: 'Use',
+      detail: '$25 Uber Cash left',
+      reason:
+        'Uber Cash: $25 left this month ($15 from Amex Platinum and $10 from Amex Gold)',
+      because:
+        'Your Uber Cash covers up to $25 this month ($15 from Amex Platinum and $10 from Amex Gold). Pay with Amex Blue Cash Preferred, also an Amex, for 3% on anything over.',
+    })
+    expect(a.rows[0]).toMatchObject({ rank: 2, rate: '1%' })
+    expect(a.rows[1]).toMatchObject({ rank: 3, rate: '1%' })
+    expect(brief({ query: 'Uber', wallet, today }).spoken).toBe(a.lead)
+    const december = answer({
+      query: 'Uber',
+      wallet,
+      scope: 'yours',
+      today: '2026-12-05',
+    })
+    expect(december.pick?.detail).toBe('$45 Uber Cash left')
+    const priced = answer({
+      query: 'Uber $60',
+      wallet,
+      scope: 'yours',
+      today: '2026-12-05',
+    })
+    expect(priced.pick).toMatchObject({
+      cardId: 'amex-blue-cash-preferred',
+      detail: '3% back, about $0.45, plus $45 of your Uber Cash',
+      because:
+        '$45 of your Uber Cash pays first ($35 from Amex Platinum and $10 from Amex Gold this month), so Amex Blue Cash Preferred is charged the other $15 and earns 3% on it.',
+    })
+    expect(priced.callouts).not.toContain(priced.pick?.because)
+    expect(
+      brief({ query: 'Uber $60', wallet, today: '2026-12-05' }).spoken,
+    ).toBe(
+      'Use Amex Blue Cash Preferred. $45 of your Uber Cash pays first ($35 from Amex Platinum and $10 from Amex Gold this month), so Amex Blue Cash Preferred is charged the other $15 and earns 3% on it.',
+    )
+    const covered = answer({
+      query: 'Uber $25',
+      wallet,
+      scope: 'yours',
+      today: '2026-12-05',
+    })
+    expect(covered.pick?.detail).toBe('$25 of your Uber Cash covers all of it')
+    const dash = answer({
+      query: 'DoorDash $40',
+      wallet: walletWith(['amex-gold', 'chase-sapphire-preferred']),
+      scope: 'yours',
+      today,
+    })
+    expect(dash.pick?.cardId).toBe('amex-gold')
+    expect(dash.callouts[0]).toMatch(
+      /^Amex Gold earns \$0\.\d\d more on this \$40 order\. Chase Sapphire Preferred's DashPass/,
+    )
+    expect(
+      brief({
+        query: 'DoorDash $40',
+        wallet: walletWith(['amex-gold', 'chase-sapphire-preferred']),
+        today,
+      }).spoken,
+    ).toContain("Chase Sapphire Preferred's DashPass")
+    const every = answer({ query: 'Uber', scope: 'every', today })
+    expect(every.creditsTitle).toBe('With a credit')
+    expect(every.credits.find((c) => c.card.id === 'amex-gold')).toMatchObject({
+      amount: '$10 Uber Cash',
+      text: 'Each month, spent with any Amex card.',
+    })
+    const page = cardPage({
+      id: 'chase-sapphire-preferred',
+      today,
+      feeWorth: false,
+    })
+    expect(page.perks[0]).toMatch(
+      /^DashPass at DoorDash and Caviar .* activate by Dec 31, 2029\.$/,
+    )
+    const lulu = answer({
+      query: 'Lululemon',
+      wallet: walletWith(['amex-platinum', 'citi-double-cash']),
+      scope: 'yours',
+      today,
+    })
+    expect(lulu.pick?.cardId).toBe('citi-double-cash')
+    expect(lulu.lead).toBeNull()
+    expect(lulu.callouts[0]).toBe(
+      "Or Amex Platinum, if you've enrolled its Lululemon credit: $75 left this quarter.",
+    )
+    expect(lulu.rows[0]?.card.id).toBe('amex-platinum')
+  })
+
   test('Spotlight gets every store and kind of place, everyday ones first', () => {
     const { places: found } = places()
     expect(found.slice(0, 3).map((p) => p.text)).toEqual([
@@ -1107,7 +1203,7 @@ describe('phase 2: widgets, Siri, Spotlight and reminders', () => {
       ['2027-01-31', '2027-01-28'],
     ])
     expect(uber[0]).toMatchObject({
-      title: 'Use Uber and Uber Eats credit',
+      title: 'Use Uber Cash',
       card: 'Amex Platinum',
       focus: 'credits',
     })

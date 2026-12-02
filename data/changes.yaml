@@ -3,6 +3,53 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.02'
+  date: 2026-12-02
+  changes:
+    - cause: correction
+      cards: [amex-gold, amex-platinum]
+      field: credits.uber-cash
+      summary: Uber Cash is taken off at checkout, not paid back as a statement credit, and any Amex card spends it. data/perks.yaml now says so, so answers add a wallet's Uber Cash into one balance, pick the Amex that earns the most on the rest, and count points only on what that card is charged.
+    - cause: correction
+      cards: [amex-gold, amex-platinum]
+      field: credits.uber-cash.match
+      was: { merchants: [uber, uber-eats] }
+      now: { merchants: [uber, uber-eats, postmates] }
+      summary: The Uber Cash terms name the Postmates app too, so Postmates orders use it.
+    - cause: addition
+      card: chase-sapphire-reserve
+      field: credits.doordash
+      was: null
+      now: { amount: 15, period: month, enroll: true, valid_to: 2029-12-31 }
+      summary: A $15 promo on one DoorDash order a month once DashPass is activated with the card, taken off at checkout, through 2029.
+    - cause: addition
+      card: chase-sapphire-reserve
+      field: credits.doordash-non-restaurant
+      was: null
+      now: { amount: 10, period: month, enroll: true, valid_to: 2029-12-31 }
+      summary: Chase's two $10 monthly promos on non-restaurant DoorDash orders, listed (earnrate can't tell a non-restaurant order) and counted as one.
+    - cause: addition
+      cards: [chase-sapphire-preferred, chase-ink-business-preferred]
+      field: credits.doordash-non-restaurant
+      was: null
+      now: { amount: 10, period: month, enroll: true }
+      summary: A $10 monthly promo on one non-restaurant DoorDash order once DashPass is activated with the card, listed, since earnrate can't tell a non-restaurant order.
+    - cause: addition
+      cards: [chase-freedom-unlimited, chase-freedom-rise]
+      field: credits.doordash-non-restaurant
+      was: null
+      now: { amount: 10, period: quarter, enroll: true }
+      summary: A $10 quarterly promo on one non-restaurant DoorDash order once DashPass is activated with the card, listed, since earnrate can't tell a non-restaurant order.
+    - cause: addition
+      card: chase-freedom-flex
+      field: credits.doordash-non-restaurant
+      was: null
+      now: { amount: 10, period: quarter, enroll: true, valid_to: 2029-12-31 }
+      summary: A $10 quarterly promo on one non-restaurant DoorDash order once DashPass is activated with the card, through 2029, listed, since earnrate can't tell a non-restaurant order.
+    - cause: addition
+      merchants: [doordash, caviar]
+      summary: Which Chase cards include DashPass, when to activate it by, for how long, and that it works only on orders paid with the card that activated it, are recorded from each card's page in data/perks.yaml. DoorDash publishes no dollar value for it, so it's never counted.
+
 - version: '2026.12.01.1'
   date: 2026-12-01
   changes:

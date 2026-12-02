@@ -34,7 +34,11 @@ describe('checklist', () => {
       'pick:usbank-cash-plus',
       'bonus:amex-blue-cash-preferred',
       'enroll:amex-blue-cash-preferred',
+      'enroll:chase-freedom-flex',
     ])
+    expect(items[6]?.text).toBe(
+      "Set up Chase Freedom Flex's $10 DoorDash non-restaurant credit with Chase (it pays on one non-restaurant DoorDash order a quarter, such as groceries or retail), then say you use it.",
+    )
     expect(items[0]).toMatchObject({ due: '2026-12-14' })
     expect(items[0]?.text).toMatch(/by Dec 14, 2026\.$/)
     expect(items[1]).toMatchObject({ due: '2026-12-15' })
@@ -62,6 +66,7 @@ describe('checklist', () => {
         {
           id: 'chase-freedom-flex',
           activated: ['q4-2026-grocery', 'q1-2027-grocery'],
+          skipped_credits: ['doordash-non-restaurant'],
         },
         {
           id: 'usbank-cash-plus',

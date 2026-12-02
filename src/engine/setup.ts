@@ -12,20 +12,18 @@ import { milestoneStarts, milestoneWhat } from './milestones.ts'
 import { daysBetween } from './periods.ts'
 import { rotationGap, rotationGapText } from './rotation.ts'
 import { currencyValuation } from './valuation.ts'
-import {
-  creditName,
-  creditWhere,
-  introWhat,
-  pickName,
-  ruleParts,
-} from './rule-text.ts'
+import { creditName, introWhat, pickName, ruleParts } from './rule-text.ts'
 import { nightStates } from './credits.ts'
+import {
+  cardPerks,
+  checkoutOf,
+  creditSummary,
+  perkSummary,
+} from './checkout.ts'
 import {
   choiceName,
   choicePhrase,
-  creditBack,
   type IdGroup,
-  creditTerms,
   currencyLabel,
   currencyName,
   ENROLL_FIRST,
@@ -91,11 +89,21 @@ export type CardInfo = {
     period: Credit['period']
     enroll: boolean
     listed: boolean // never counted toward a purchase
+    checkout: boolean // taken off at checkout (Uber Cash), not a statement credit
     text: string
   }[]
   // One a year each, after the account anniversary: "an anniversary free
   // night each year, up to 50,000 IHG One Rewards points (up to $250 at
   // 0.5¢ a point)". Marked used or not like a credit, by id.
+  // Memberships it includes at a store (DashPass at DoorDash), worth no set
+  // dollars: never counted, only listed.
+  perks: {
+    id: string
+    name: string
+    at: string[] // merchant ids
+    activateBy: string
+    text: string
+  }[]
   freeNights: {
     id: string
     points: number | null // in the card's currency; null without a cap
@@ -385,9 +393,17 @@ export function cardInfo(
         period: c.period,
         enroll: c.enroll === true,
         listed: c.listed !== undefined,
-        text: `${creditBack(c)} ${creditWhere(catalog, c)}${creditTerms(c)}${c.enroll ? `, ${ENROLL_FIRST}` : ''}${c.listed ? `; ${LISTED_CREDIT}` : ''}`,
+        checkout: checkoutOf(catalog, card.id, c.id) !== undefined,
+        text: `${creditSummary(catalog, card, c)}${c.enroll ? `, ${ENROLL_FIRST}` : ''}${c.listed ? `; ${LISTED_CREDIT}` : ''}`,
       }
     }),
+    perks: cardPerks(catalog, card.id).map(({ perk, card: part }) => ({
+      id: perk.id,
+      name: perk.name,
+      at: perk.at,
+      activateBy: part.activate_by,
+      text: perkSummary(catalog, perk, part),
+    })),
     freeNights: nightStates(
       catalog,
       wallet?.valuations ?? {},

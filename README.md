@@ -160,6 +160,8 @@ Every purchase on the card counts. Once earnrate knows how much you've spent on 
 
 Some cards give dollars back for spending at a named store, up to a limit each period: Amex Platinum's $75 a quarter at lululemon, Amex Gold's $7 a month at Dunkin', Blue Cash Preferred's $10 a month on Disney+, Hulu or ESPN subscriptions. The purchase still earns the card's rate; the credit comes on top. Asking about the store with no cards saved lists the cards with a credit there first, "With a statement credit", in dollars ("$75 back each quarter, then 1x Amex Membership Rewards"), then the usual ranking by rate. A search for a kind of purchase ("clothing") doesn't.
 
+Uber Cash isn't a statement credit: Uber takes it off at checkout, and any Amex card spends it. With Amex Gold or Platinum saved, an answer at Uber, Uber Eats or Postmates adds up their Uber Cash and says which of your Amex cards earns the most on the rest, counting points only on what that card is charged. DashPass, which many Chase cards include, gets no dollar value, since DoorDash publishes none; at DoorDash, when the pick is another card, the answer says what it earns over your DashPass card, because DashPass applies only when you pay with the card that activated it.
+
 With a saved wallet, a credit that needs enrolling with the issuer counts only once you mark it enrolled, one that doesn't (like Amex Gold's Uber Cash) counts right away, and either only while some is left this period. Given an amount, its dollars count toward that card's return and can make it the pick; without one, the answer shows what's left. Recording a purchase from an AI assistant uses it up, and `earnrate todo` reminds you to enroll and to use what's left before the period ends:
 
 ```sh

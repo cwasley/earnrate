@@ -22,6 +22,7 @@ import {
   listedFew,
   nearDate,
   askCreditText,
+  creditCalled,
   enrollCreditText,
   introEndsText,
   listed,
@@ -353,7 +354,13 @@ export function checklistRows(
         kind: 'enroll',
         cardId: card.id,
         ref: c.id,
-        text: setUpCreditText(name, issuerOf(catalog, card.issuer), c, on),
+        text: setUpCreditText(
+          name,
+          issuerOf(catalog, card.issuer),
+          c,
+          on,
+          (card.annual_fee ?? 0) > 0,
+        ),
         due: null,
         row: row(`Set up ${creditsNamed([c.name])}`, 'Set up'),
       })
@@ -375,7 +382,7 @@ export function checklistRows(
           text: useCreditText(name, c, c.left),
           due: c.until,
           row: row(
-            `Use ${c.name} credit`,
+            `Use ${creditCalled(c)}`,
             'Mark used',
             c.until === null ? null : `by ${near(c.until)}`,
             `${money(c.left)} left`,

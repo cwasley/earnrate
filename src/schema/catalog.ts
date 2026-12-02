@@ -5,6 +5,7 @@ import type { Currency } from './currency.ts'
 import type { Issuer } from './issuer.ts'
 import type { Membership } from './membership.ts'
 import type { Merchant } from './merchant.ts'
+import type { Perks } from './perks.ts'
 
 export type Catalog = {
   categories: Category[]
@@ -18,4 +19,7 @@ export type Catalog = {
   changes?: Release[]
   // Each card's welcome offer starts and issuer changes, for its history.
   offerRecords?: OfferRecord[]
+  // Checkout credits and store perks from data/perks.yaml: built into the
+  // engine, never in the catalog file the iPhone app downloads.
+  perks?: Perks
 }

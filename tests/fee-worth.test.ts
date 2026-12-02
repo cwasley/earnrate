@@ -61,11 +61,11 @@ describe('is the annual fee worth it', () => {
 
   test('one credit reads in the singular, several in the plural', () => {
     const { feeWorth } = feeWorthKit(catalog, TODAY)
-    const one = feeWorth(cardOf('chase-sapphire-preferred'))
+    const one = feeWorth(cardOf('citi-strata-premier'))
     const several = feeWorth(cardOf('amex-gold'))
     if (!one || !several) throw new Error('no fee math')
     expect(feeWorthCredits(catalog, one)).toMatch(
-      /^If you'd use its statement credit \(\$100 a year at Chase Travel\), it's worth more .* It's worth that only if you'd spend there anyway\.$/,
+      /^If you'd use its statement credit \(\$100 a year at hotels through Citi Travel\), it's worth more .* It's worth that only if you'd spend there anyway\.$/,
     )
     expect(feeWorthCredits(catalog, several)).toMatch(
       /^If you'd use all its statement credits \(\$424 a year: .*\), they're worth more .* They're worth that only if/,

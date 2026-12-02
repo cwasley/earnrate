@@ -3,6 +3,7 @@ import type { Cap, Card, Credit, PaymentMethod } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
 import { creditCovers, creditPerYear, liveCredits } from './credits.ts'
+import { creditKind, perkOpen, perksAt } from './checkout.ts'
 import {
   amountUpgrade,
   evaluateCard,
@@ -41,6 +42,9 @@ import {
   merchantCodeText,
   creditBack,
   creditThen,
+  NETWORK_SHORT,
+  perkCardsText,
+  shortCardName,
   creditTerms,
   earnText,
   onlineAssumption,
@@ -162,6 +166,10 @@ export type CreditPick = {
   firstYearFee: number | null
   creditId: string
   name: string // what the credit is for: "Lululemon"
+  called: string | null // the issuer's name for it: "Uber Cash"
+  checkout: boolean // taken off at checkout, not paid back later
+  // Spent with any card on this network, not just this one (Uber Cash).
+  anyCard: string | null
   amount: number // dollars each period
   period: Credit['period']
   enroll: boolean // the cardholder must enroll first
@@ -178,6 +186,9 @@ export type Exploration = {
   merchant: MerchantResolution
   categoryNote: string | null
   credits: CreditPick[]
+  // Perks at this store some cards include, worth no set dollars (DashPass):
+  // never ranked, one line each naming the cards.
+  perks: { perkId: string; name: string; cardIds: string[]; text: string }[]
   ranked: ExploreEntry[]
   // Cards that need a membership the person hasn't given (Verizon Visa),
   // ranked as for a member: out of `ranked`, and named after it.
@@ -397,6 +408,7 @@ export function exploreCards(
       merchant,
       categoryNote: categoryNote(catalog, merchant.category),
       credits: [],
+      perks: [],
       ranked: [],
       membersOnly: [],
       excluded: [],
@@ -511,6 +523,7 @@ export function exploreCards(
     merchant,
     categoryNote: categoryNote(catalog, merchant.category),
     credits: creditPicks(catalog, merchant, open, query.date),
+    perks: storePerks(catalog, merchant, open, query.date),
     ranked: open,
     membersOnly,
     excluded,
@@ -602,6 +615,9 @@ function creditPicks(
         .map((credit): CreditPick => {
           const earn = earnText(catalog, entry.rate, entry.currency)
           const evidence = card?.evidence.find((e) => e.rule === credit.id)
+          const kind = creditKind(catalog, { id: entry.cardId }, credit)
+          const anyCard =
+            kind.anyCard === null ? null : (NETWORK_SHORT[kind.anyCard] ?? null)
           return {
             cardId: entry.cardId,
             cardName: entry.cardName,
@@ -611,14 +627,17 @@ function creditPicks(
             firstYearFee: entry.firstYearFee,
             creditId: credit.id,
             name: creditName(catalog, credit),
+            called: kind.called,
+            checkout: kind.checkout,
+            anyCard,
             amount: credit.amount,
             period: credit.period,
             enroll: credit.enroll === true,
             note: credit.note ?? null,
-            back: `${creditBack(credit)}${creditTerms(credit)}`,
+            back: `${creditBack({ ...credit, ...kind })}${creditTerms(credit)}`,
             terms: creditTerms(credit),
             earn,
-            text: creditThen(credit, earn),
+            text: creditThen({ ...credit, ...kind, anyCard }, earn),
             evidence: evidence
               ? { quote: evidence.quote, url: evidence.url }
               : null,
@@ -630,6 +649,42 @@ function creditPicks(
     (a, b) =>
       creditPerYear(b) - creditPerYear(a) || a.cardId.localeCompare(b.cardId),
   )
+}
+
+// "DashPass (…) comes free for a time with Sapphire Preferred, …": the
+// ranked cards that include a perk here, still open to activate.
+function storePerks(
+  catalog: Catalog,
+  merchant: MerchantResolution,
+  ranked: ExploreEntry[],
+  date: string,
+): Exploration['perks'] {
+  if (merchant.source === 'category' || merchant.source === 'none') return []
+  return perksAt(catalog, merchant.merchantId).flatMap((perk) => {
+    const shown = new Set(ranked.map((e) => e.cardId))
+    // In the data's order: the cards it's best known for come first.
+    const cards = perk.cards
+      .filter((c) => shown.has(c.card) && perkOpen(c, date))
+      .flatMap((c) => catalog.cards.find((x) => x.id === c.card) ?? [])
+    if (cards.length === 0) return []
+    const issuers = new Set(cards.map((c) => c.issuer))
+    const [issuer] = issuers
+    return [
+      {
+        perkId: perk.id,
+        name: perk.name,
+        cardIds: cards.map((c) => c.id),
+        text: perkCardsText(
+          perk.name,
+          perk.gives,
+          cards.map((c) => shortCardName(c.name)),
+          issuers.size === 1 && issuer !== undefined
+            ? (catalog.issuers.find((i) => i.id === issuer)?.name ?? null)
+            : null,
+        ),
+      },
+    ]
+  })
 }
 
 type PaidUpgrade = {

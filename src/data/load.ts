@@ -15,6 +15,7 @@ import { IssuersFileSchema } from '../schema/issuer.ts'
 import { MembershipsFileSchema } from '../schema/membership.ts'
 import { MerchantsFileSchema } from '../schema/merchant.ts'
 import { PlaceWordsSchema, type PlaceWords } from '../schema/place-words.ts'
+import { PerksFileSchema } from '../schema/perks.ts'
 import { TaxPaymentsSchema, type TaxPayments } from '../schema/tax-payments.ts'
 import { taxPaymentProblems } from '../engine/tax-payments.ts'
 import { WalletSchema, type Wallet } from '../schema/wallet.ts'
@@ -64,6 +65,7 @@ export async function loadCatalog(dir = DATA_DIR): Promise<Catalog> {
     seed,
     overrides,
     releases,
+    perks,
   ] = await Promise.all([
     readYaml(path.join(dir, 'categories.yaml'), CategoriesFileSchema),
     readYaml(path.join(dir, 'currencies.yaml'), CurrenciesFileSchema),
@@ -76,16 +78,20 @@ export async function loadCatalog(dir = DATA_DIR): Promise<Catalog> {
       MerchantsFileSchema,
     ),
     loadChanges(dir),
+    readYaml(path.join(dir, 'perks.yaml'), PerksFileSchema),
   ])
-  return catalogOf({
-    categories,
-    currencies,
-    issuers,
-    memberships,
-    cards,
-    merchants: { seed, overrides },
-    releases,
-  })
+  return {
+    ...catalogOf({
+      categories,
+      currencies,
+      issuers,
+      memberships,
+      cards,
+      merchants: { seed, overrides },
+      releases,
+    }),
+    perks,
+  }
 }
 
 // The data files as written, with the data version, for the iPhone app's

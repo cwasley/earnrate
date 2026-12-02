@@ -26,7 +26,7 @@ import {
   CATEGORY_CARDS_LEAD,
   categoryCards,
   categoryTitleMid,
-  CREDIT_GROUP,
+  creditGroupTitle,
   CREDIT_PERIODS,
   ENROLL_FIRST,
   hostname,
@@ -206,12 +206,17 @@ function CreditRow({ pick }: { pick: CreditPick }) {
           </span>
         </div>
         <span class="rate">
-          {money(pick.amount)} <small>back</small>
+          {money(pick.amount)}{' '}
+          <small>{pick.called ?? (pick.checkout ? 'off' : 'back')}</small>
         </span>
       </div>
       <p>
         {capitalize(CREDIT_PERIODS[pick.period])}
-        {pick.terms}, then {pick.earn}.
+        {pick.terms}
+        {pick.anyCard
+          ? `, spent with any ${pick.anyCard} card`
+          : `, then ${pick.earn}`}
+        .
         {pick.enroll ? (
           <strong class="credit-enroll"> {capitalize(ENROLL_FIRST)}.</strong>
         ) : null}
@@ -644,7 +649,9 @@ export function BestFor({
                 />
                 {result.credits.length > 0 ? (
                   <>
-                    <h4 class="credit-group">{CREDIT_GROUP}</h4>
+                    <h4 class="credit-group">
+                      {creditGroupTitle(result.credits)}
+                    </h4>
                     <ul class="result-list">
                       {result.credits.map((c) => (
                         <CreditRow pick={c} key={`${c.cardId} ${c.creditId}`} />
@@ -679,6 +686,11 @@ export function BestFor({
                 ).map((m) => (
                   <p class="muted small" key={m}>
                     {m}
+                  </p>
+                ))}
+                {result.perks.map((p) => (
+                  <p class="muted small" key={p.perkId}>
+                    {p.text}
                   </p>
                 ))}
                 <Assumes
