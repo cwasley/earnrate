@@ -53,6 +53,7 @@ import {
   shortDate,
   wholeDollars,
   words,
+  NETWORK_SHORT,
 } from './text.ts'
 import { cardValuation, currencyValuation } from './valuation.ts'
 
@@ -72,6 +73,8 @@ export type CapSummary = {
 export type CreditSummary = {
   id: string // what enrolled and credit_usage call it
   name: string // what it's for: "Lululemon"
+  called: string | null // the issuer's name for it: "Uber Cash"
+  checkout: boolean // taken off at checkout, not a statement credit
   amount: number // dollars each period
   periodAmount: number // this period's dollars: a month can pay more
   period: Credit['period']
@@ -731,6 +734,8 @@ function creditSummaries(
     return {
       id: s.credit.id,
       name: s.name,
+      called: s.called ?? null,
+      checkout: s.checkout === true,
       amount: s.amount,
       periodAmount: s.periodAmount,
       period: s.period,
@@ -746,7 +751,7 @@ function creditSummaries(
         tracksUse(s.credit) && held.credit_usage?.[s.credit.id] !== undefined,
       listed: s.credit.listed !== undefined,
       subscription: !tracksUse(s.credit),
-      text: `${creditBack(s)} ${creditWhere(catalog, s.credit)}${creditTerms(s.credit)}: ${status}.`,
+      text: `${creditBack(s)} ${creditWhere(catalog, s.credit)}${creditTerms(s.credit)}${s.anyCard ? `, spent with any ${NETWORK_SHORT[s.anyCard] ?? s.anyCard} card` : ''}: ${status}.`,
     }
   })
 }

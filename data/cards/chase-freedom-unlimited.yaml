@@ -46,8 +46,22 @@ rules:
     rate: 2
     valid_to: 2027-09-30
     note: Limited-time offer, for Lyft products bought in the Lyft app.
+# Listed, never applied to a purchase: earnrate can't tell a
+# non-restaurant DoorDash order from a restaurant one.
+credits:
+  - id: doordash-non-restaurant
+    listed:
+      name: DoorDash non-restaurant
+      on: one non-restaurant DoorDash order a quarter, such as groceries or retail
+    amount: 10
+    period: quarter
+    enroll: true
+    note: 'A $10 promo once DashPass is activated with the card, taken off at checkout when you pay with this card. It does not roll over.'
 # Issuer text backing each rule; `yarn check-sources` checks it weekly.
 evidence:
+  - rule: doordash-non-restaurant
+    url: https://creditcards.chase.com/cash-back-credit-cards/freedom/unlimited
+    quote: 'you will receive a $10 off discount each calendar quarter at checkout on one qualifying non-restaurant order'
   - rule: base_rate
     url: https://creditcards.chase.com/cash-back-credit-cards/freedom/unlimited
     quote: 'Earn 1.5% on all other purchases'

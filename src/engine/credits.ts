@@ -2,6 +2,7 @@ import { merchantFamily } from '../merchants/resolve.ts'
 import type { Card, Credit, FreeNight } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
+import { creditKind, type CreditKind } from './checkout.ts'
 import { categoryMatches } from './evaluate.ts'
 import { inEffect, periodEnd, periodKey } from './periods.ts'
 import { creditLabel, creditName } from './rule-text.ts'
@@ -19,6 +20,7 @@ import { currencyValuation } from './valuation.ts'
 
 export type CreditState = CreditWords & {
   credit: Credit
+  anyCard: CreditKind['anyCard']
   skipped: boolean // the cardholder doesn't use it
   confirmed: boolean // the cardholder said they use it (creditConfirmed)
   key: string | null // the period, like 2026-Q4; null for a cardmember year without an anniversary
@@ -84,6 +86,7 @@ export function periodAmount(
 
 function creditState(
   catalog: Catalog,
+  card: Card,
   credit: Credit,
   held: WalletCard,
   date: string,
@@ -97,10 +100,15 @@ function creditState(
       ? usage.used
       : 0
   const amount = periodAmount(credit, period)
+  const kind = creditKind(catalog, card, credit)
   return {
     credit,
     key: period,
     name: creditName(catalog, credit),
+    called: kind.called,
+    checkout: kind.checkout,
+    anyCard: kind.anyCard,
+    from: null,
     amount: credit.amount,
     month_amounts: credit.month_amounts,
     periodAmount: amount,
@@ -125,7 +133,8 @@ export const creditStates = (
   card: Card,
   held: WalletCard,
   date: string,
-) => liveCredits(card, date).map((c) => creditState(catalog, c, held, date))
+) =>
+  liveCredits(card, date).map((c) => creditState(catalog, card, c, held, date))
 
 export const counts = (s: CreditState) =>
   s.enrolled && !s.skipped && s.left !== null && s.left > 0
@@ -141,7 +150,7 @@ export function creditAt(
 ): CreditState | null {
   const here = liveCredits(card, date)
     .filter((c) => !isSkipped(c, held) && creditCovers(catalog, c, merchant))
-    .map((c) => creditState(catalog, c, held, date))
+    .map((c) => creditState(catalog, card, c, held, date))
     .sort(
       (a, b) =>
         Number(counts(b)) - Number(counts(a)) || (b.left ?? 0) - (a.left ?? 0),

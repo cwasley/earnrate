@@ -72,7 +72,10 @@ export function formatCardInfo(
     ...card.introRates.map(
       (i) => `new accounts: ${i.text}; needs the opening date`,
     ),
-    ...card.credits.map((c) => `statement credit: ${c.text}`),
+    ...card.credits.map(
+      (c) => `${c.checkout ? 'credit' : 'statement credit'}: ${c.text}`,
+    ),
+    ...card.perks.map((p) => `perk: ${p.text}`),
     ...card.freeNights.map((n) => `free night: ${n.text}`),
     ...card.yearlyPoints.map(
       (y) => `yearly points: ${y.text}, with nothing to enroll in`,

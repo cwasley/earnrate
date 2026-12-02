@@ -2,6 +2,9 @@ import {
   askedScope,
   capitalize,
   categoryTitle,
+  creditLeadText,
+  creditPlus,
+  creditLeftFigure,
   dollarsAndCents,
   money,
   pct,
@@ -22,6 +25,12 @@ export const plain: Style = (_format, text) => text
 const TOP = 3
 
 const label = (c: RankedCard | ExcludedCard) => c.checkoutLabel ?? c.cardName
+
+// A card that leads on its credit shows what's left of it, not a percent.
+const figure = (c: RankedCard) =>
+  c.leadsOnCredit && c.credit?.left != null
+    ? creditLeftFigure(c.credit.left, c.credit.called)
+    : pct(c.effectiveReturnPct)
 
 function header(
   catalog: Catalog,
@@ -54,9 +63,7 @@ function cardLines(
 ): string[] {
   const rankWidth = Math.max(...cards.map((c) => c.rank))
   const nameWidth = Math.max(...cards.map((c) => label(c).length))
-  const pctWidth = Math.max(
-    ...cards.map((c) => pct(c.effectiveReturnPct).length),
-  )
+  const pctWidth = Math.max(...cards.map((c) => figure(c).length))
   const lines: string[] = []
   const under = ' '.repeat(String(rankWidth).length + 4)
   cards.forEach((c) => {
@@ -65,11 +72,13 @@ function cardLines(
       (c.milestoneBonus === null
         ? ''
         : ` + ${money(c.milestoneBonus.dollars)} spend bonus`) +
-      (c.credit?.dollars ? ` + ${money(c.credit.dollars)} credit` : '')
+      (c.credit?.dollars
+        ? ` + ${money(c.credit.dollars)} ${c.credit.called ?? 'credit'}`
+        : '')
     const pick =
       c.cardId === bonusPick ? '  ← the pick, for its welcome bonus' : ''
     lines.push(
-      `  ${String(c.rank).padStart(String(rankWidth).length)}. ${label(c).padEnd(nameWidth)}  ${pct(c.effectiveReturnPct).padStart(pctWidth)}${earned}${pick}`,
+      `  ${String(c.rank).padStart(String(rankWidth).length)}. ${label(c).padEnd(nameWidth)}  ${figure(c).padStart(pctWidth)}${earned}${pick}`,
     )
     for (const r of c.reasoning) lines.push(style('dim', `${under}${r}`))
     for (const w of c.warnings) lines.push(style('yellow', `${under}! ${w}`))
@@ -112,7 +121,27 @@ export function formatRecommendation(
     const after = [...said, ...assumptions.map((a) => style('dim', a))]
     return `${[...lines, ...after].join('\n').trimEnd()}\n`
   }
-  if (rec.decision && top) {
+  // With an amount, what a balance like Uber Cash pays goes right under the
+  // pick; the notes have it too, for surfaces that show only those.
+  const balanceLine =
+    rec.balance && !rec.creditLead && rec.notes.includes(rec.balance.text)
+      ? rec.balance.text
+      : null
+  if (rec.decision && top && rec.creditLead) {
+    const { detail, after } = rec.creditLead
+    lines.push(
+      [
+        style(
+          'bold',
+          top.credit?.from
+            ? `${detail}.`
+            : creditLeadText(label(top), detail, null),
+        ),
+        ...(after === null ? [] : [after]),
+        `${capitalize(rec.decision.confidence)} confidence.`,
+      ].join(' '),
+    )
+  } else if (rec.decision && top) {
     const earned =
       top.earned === null ? '' : `, about ${dollarsAndCents(top.earned)}`
     const milestone =
@@ -120,17 +149,25 @@ export function formatRecommendation(
         ? ''
         : `, plus a spend bonus worth about ${money(top.milestoneBonus.dollars)}`
     const credit = top.credit?.dollars
-      ? `, plus ${money(top.credit.dollars)} back from its ${top.credit.name} credit`
+      ? `, plus ${creditPlus(top.credit, top.credit.dollars)}`
       : ''
     const confidence = rec.decision.confidence
     const why = rec.bonus ? ' for its welcome bonus' : ''
+    // A credit at checkout that pays it all leaves nothing to earn on.
+    const covered =
+      top.charged === 0 && top.credit?.dollars
+        ? `${capitalize(creditPlus(top.credit, top.credit.dollars))} covers all of it`
+        : null
     lines.push(
-      `${style('bold', `Use ${label(top)}${why}: ${pct(top.effectiveReturnPct)} back${earned}${milestone}${credit}.`)} ${capitalize(confidence)} confidence.`,
+      `${style('bold', `Use ${label(top)}${why}: ${covered ?? `${pct(top.effectiveReturnPct)} back${earned}${milestone}${credit}`}.`)} ${capitalize(confidence)} confidence.`,
     )
     if (rec.bonus && rec.notes[0]) lines.push(rec.notes[0])
   } else {
     lines.push(style('bold', noCard))
   }
+  if (balanceLine) lines.push(balanceLine)
+  for (const p of rec.perks) lines.push(p.text)
+  for (const e of rec.ifEnrolled) lines.push(e.text)
 
   const bonusPick = rec.bonus?.cardId ?? null
   const ranked = rec.ranked.map((c, i) => ({ ...c, rank: i + 1 }))
@@ -148,7 +185,9 @@ export function formatRecommendation(
     )
   }
 
-  const notes = rec.bonus ? rec.notes.slice(1) : rec.notes
+  const notes = (rec.bonus ? rec.notes.slice(1) : rec.notes).filter(
+    (n) => n !== balanceLine,
+  )
   const extras = [...notes, ...excludedLines(rec.excluded)]
   if (extras.length > 0) lines.push('', ...extras)
 

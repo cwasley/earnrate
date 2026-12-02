@@ -10,6 +10,7 @@ import type { Wallet, WalletCard } from '../schema/wallet.ts'
 import { bonusStatus, type BonusStatus } from './bonus.ts'
 import {
   amountUpgrade,
+  categoryMatches,
   evaluateCard,
   paymentUpgrade,
   purchaseContext,
@@ -25,13 +26,18 @@ import {
   type MilestoneHit,
 } from './milestones.ts'
 import { daysBetween } from './periods.ts'
-import { creditAt, creditDollars, type CreditState } from './credits.ts'
+import { counts, creditAt, creditDollars, type CreditState } from './credits.ts'
+import { perkOpen, perksAt } from './checkout.ts'
 import { pickName, rulePreposition, ruleWhat } from './rule-text.ts'
 import { heldRotationGap } from './rotation.ts'
 import { leftOutBy, namedBy, namesAsItsCategory } from './named.ts'
 import { EPSILON, isClose } from './compare.ts'
 import {
   amountUnknownText,
+  balanceAmountText,
+  balanceLeadDetail,
+  balancePayText,
+  balanceTradeText,
   bareRate,
   CAP_ADJECTIVES,
   capSentence,
@@ -43,9 +49,14 @@ import {
   categoryAs,
   categoryScope,
   creditFirstText,
+  creditLeadDetail,
+  creditLeadText,
+  creditOwnRateText,
+  creditThenText,
   currencyLabel,
   currencyName,
   earnText,
+  ifEnrolledText,
   introRateText,
   introUnknownText,
   listed,
@@ -53,7 +64,9 @@ import {
   money,
   onlineAssumption,
   NETWORK_NAMES,
+  NETWORK_SHORT,
   num,
+  perkTradeText,
   paidText,
   paymentUnknownText,
   pct,
@@ -66,6 +79,7 @@ import {
   shortDate,
   wholeDollars,
   unknownStoreWarning,
+  welcomeCatchUpText,
 } from './text.ts'
 import type {
   Confidence,
@@ -124,6 +138,9 @@ type Entry = {
   credit: CreditState | null
   creditDollars: number | null
   creditPct: number
+  // What the card is charged: the amount less a credit taken off at
+  // checkout, which earns nothing. Null without an amount.
+  charged: number | null
   effectiveReturnPct: number // net of `fee`, with `creditPct`
   upside: number // return at the top of the currency's value range
   // With no opening date on file: what an intro rate would make this
@@ -161,6 +178,10 @@ function compareEntries(a: Entry, b: Entry): number {
   if (Math.abs(byReturn) > EPSILON) return byReturn
   const byUpside = b.upside - a.upside
   if (Math.abs(byUpside) > EPSILON) return byUpside
+  // A credit at checkout that covers the whole purchase ties every card
+  // that spends it: the best rate takes whatever's over.
+  const byRate = b.rateReturnPct - a.rateReturnPct
+  if (Math.abs(byRate) > EPSILON) return byRate
   const aCapped = a.evaluation.best.cap !== null
   const bCapped = b.evaluation.best.cap !== null
   if (aCapped !== bCapped) return aCapped ? 1 : -1
@@ -178,6 +199,77 @@ export type RecommendOptions = {
   savedValues?: readonly string[]
 }
 
+// One balance a wallet's credits here go into, which any card on its
+// network spends (Uber Cash): the held cards' credits added up as one.
+type Balance = { network: string; state: CreditState }
+
+function balancesAt(
+  catalog: Catalog,
+  wallet: Wallet,
+  merchant: MerchantResolution,
+  date: string,
+): Balance[] {
+  const found = new Map<
+    string,
+    {
+      network: string
+      parts: { card: Card; held: WalletCard; state: CreditState }[]
+    }
+  >()
+  for (const held of wallet.cards) {
+    const card = catalog.cards.find((c) => c.id === held.id)
+    if (!card || !usableAt(card, merchant)) continue
+    const state = creditAt(catalog, card, held, merchant, date)
+    if (!state?.anyCard || !state.enrolled) continue
+    const key = `${state.anyCard} ${state.called ?? state.credit.id}`
+    const group = found.get(key) ?? { network: state.anyCard, parts: [] }
+    group.parts.push({ card, held, state })
+    found.set(key, group)
+  }
+  return [...found.values()].flatMap(({ network, parts }) => {
+    const [first] = parts
+    if (!first) return []
+    const sum = (f: (s: CreditState) => number) =>
+      roundCents(parts.reduce((t, p) => t + f(p.state), 0))
+    const months = [
+      ...new Set(
+        parts.flatMap((p) => Object.keys(p.state.month_amounts ?? {})),
+      ),
+    ]
+    const monthAmounts =
+      months.length === 0
+        ? undefined
+        : Object.fromEntries(
+            months.map((m) => [
+              m,
+              sum((s) => s.month_amounts?.[m] ?? s.amount),
+            ]),
+          )
+    return [
+      {
+        network,
+        state: {
+          ...first.state,
+          amount: sum((s) => s.amount),
+          month_amounts: monthAmounts,
+          periodAmount: sum((s) => s.periodAmount),
+          confirmed: parts.some((p) => p.state.confirmed),
+          used: sum((s) => s.used),
+          left: sum((s) => s.left ?? 0),
+          from: parts
+            .filter((p) => (p.state.left ?? 0) > 0)
+            .sort((a, b) => (b.state.left ?? 0) - (a.state.left ?? 0))
+            .map((p) => ({
+              cardId: p.card.id,
+              label: p.held.checkout_label ?? shortCardName(p.card.name),
+              left: p.state.left ?? 0,
+            })),
+        },
+      },
+    ]
+  })
+}
+
 function rankEntries(
   catalog: Catalog,
   wallet: Wallet,
@@ -189,6 +281,10 @@ function rankEntries(
   const ctx = purchaseContext(catalog, wallet, merchant, category, purchase)
   const entries: Entry[] = []
   const excluded: ExcludedCard[] = []
+  const balances =
+    options.credits === false
+      ? []
+      : balancesAt(catalog, wallet, { ...merchant, category }, purchase.date)
 
   for (const held of wallet.cards) {
     const card = catalog.cards.find((c) => c.id === held.id)
@@ -218,12 +314,32 @@ function rankEntries(
     }
     const valuation = cardValuation(catalog, wallet, card)
     const evaluation = evaluateCard(card, held, ctx)
-    const milestones = milestonesReached(
-      card,
-      held,
-      purchase.date,
-      purchase.amount,
-    )
+    const own =
+      options.credits === false
+        ? null
+        : creditAt(
+            catalog,
+            card,
+            held,
+            { ...merchant, category },
+            purchase.date,
+          )
+    // A credit of its own that counts here and isn't the balance stays the
+    // card's; otherwise a card on the balance's network spends the balance.
+    const balance = balances.find((b) => b.network === card.network)
+    const credit =
+      balance && !(own && counts(own) && !own.anyCard) ? balance.state : own
+    const back = credit ? creditDollars(credit, purchase.amount) : null
+    const charged =
+      purchase.amount === null
+        ? null
+        : credit?.checkout
+          ? roundCents(Math.max(0, purchase.amount - (back ?? 0)))
+          : purchase.amount
+    // The share of the purchase the card is charged, which is all it earns on.
+    const share =
+      purchase.amount && charged !== null ? charged / purchase.amount : 1
+    const milestones = milestonesReached(card, held, purchase.date, charged)
     const bonusPoints = milestonePoints(milestones)
     const perDollar =
       evaluation.best.rate +
@@ -246,17 +362,6 @@ function rankEntries(
         : null
     const paid = paymentUpgrade(card, held, ctx, evaluation.best.rate)
     const larger = amountUpgrade(card, held, ctx, evaluation.best.rate)
-    const credit =
-      options.credits === false
-        ? null
-        : creditAt(
-            catalog,
-            card,
-            held,
-            { ...merchant, category },
-            purchase.date,
-          )
-    const back = credit ? creditDollars(credit, purchase.amount) : null
     const creditPct =
       back !== null && back > 0 && purchase.amount
         ? (back / purchase.amount) * 100
@@ -272,11 +377,19 @@ function rankEntries(
       credit,
       creditDollars: back,
       creditPct,
-      effectiveReturnPct: perDollar * valuation.centsPerUnit - fee + creditPct,
+      charged,
+      effectiveReturnPct:
+        (evaluation.best.rate * valuation.centsPerUnit - fee) * share +
+        (perDollar - evaluation.best.rate) * valuation.centsPerUnit +
+        creditPct,
       rateReturnPct: evaluation.best.rate * valuation.centsPerUnit - fee,
       upside:
-        perDollar * (valuation.range?.[1] ?? valuation.centsPerUnit) -
-        fee +
+        (evaluation.best.rate *
+          (valuation.range?.[1] ?? valuation.centsPerUnit) -
+          fee) *
+          share +
+        (perDollar - evaluation.best.rate) *
+          (valuation.range?.[1] ?? valuation.centsPerUnit) +
         creditPct,
       ifNew: ifNew && { ...ifNew, returnPct: ifNew.returnPct + creditPct },
       ifPaid: paid
@@ -370,12 +483,38 @@ function leftOutText(
   return `${possessive(issuer)} ${bareRate(rule.rate, card.currency)} ${what} doesn't count ${store ? merchant.resolvedName : categoryPhrase(catalog, merchant.category)}.`
 }
 
+const issuerName = (catalog: Catalog, card: Card) =>
+  catalog.issuers.find((i) => i.id === card.issuer)?.name ?? card.issuer
+
+// A bonus rule on this store's category that leaves the store out by name
+// (Wells Fargo's 3x at restaurants and DoorDash): its note says why, in the
+// issuer's words.
+function excludedBy(
+  catalog: Catalog,
+  card: Card,
+  merchant: MerchantResolution,
+): Rule | null {
+  const family = merchantFamily(catalog, merchant.merchantId)
+  if (family.length === 0) return null
+  return (
+    card.rules.find(
+      (r) =>
+        r.rate > card.base_rate &&
+        (r.match.categories ?? []).some((c) =>
+          categoryMatches(c, merchant.category),
+        ) &&
+        (r.exclude?.merchants ?? []).some((m) => family.includes(m)),
+    ) ?? null
+  )
+}
+
 function reasoningFor(
   catalog: Catalog,
   wallet: Wallet,
   entry: Entry,
   purchase: Purchase,
   merchant: MerchantResolution,
+  leadsOnCredit: boolean,
 ): string[] {
   const { amount } = purchase
   const { card, valuation, evaluation } = entry
@@ -435,10 +574,13 @@ function reasoningFor(
       purchase.channel ?? merchant.channel,
       entry.held,
     )
+    const skips = out === null ? excludedBy(catalog, card, merchant) : null
     lines.push(
-      out === null
-        ? `${standard}, its base rate. No bonus category applies here.`
-        : `${standard}, its base rate. ${leftOutText(catalog, card, out, merchant)}`,
+      out !== null
+        ? `${standard}, its base rate. ${leftOutText(catalog, card, out, merchant)}`
+        : skips
+          ? `${standard}, its base rate: earnrate leaves ${merchant.resolvedName} out of ${possessive(issuerName(catalog, card))} ${bareRate(skips.rate, card.currency)} ${rulePreposition(catalog, [skips])} ${ruleWhat(catalog, skips, card)}.${skips.note ? ` ${skips.note}` : ''}`
+          : `${standard}, its base rate. No bonus category applies here.`,
     )
   }
   if (intro)
@@ -464,12 +606,16 @@ function reasoningFor(
   if (entry.credit) {
     const { left, credit } = entry.credit
     const note = credit.note
+    // A balance's note is about the card it comes from, so it's said only
+    // on those cards' rows.
+    const carries = entry.credit.from?.some((f) => f.cardId === card.id) ?? true
     const pays =
       note !== undefined &&
+      carries &&
       (left === null || left > 0) &&
       (entry.creditDollars === null || entry.creditDollars > 0)
     lines.push(
-      `${creditAnswerText(entry.credit, entry.creditDollars)}${pays ? ` ${note}` : ''}`,
+      `${creditAnswerText(entry.credit, entry.creditDollars, leadsOnCredit)}${pays ? ` ${note}` : ''}`,
     )
   }
 
@@ -590,6 +736,7 @@ function toRanked(
   purchase: Purchase,
   today: string,
   merchant: MerchantResolution,
+  leadsOnCredit: boolean,
 ): RankedCard {
   const { card, held, valuation, evaluation } = entry
   return {
@@ -603,9 +750,10 @@ function toRanked(
     effectiveReturnPct: entry.rateReturnPct,
     foreignFee: entry.fee > 0 ? entry.fee : null,
     earned:
-      purchase.amount === null
+      entry.charged === null
         ? null
-        : Math.round(purchase.amount * entry.rateReturnPct) / 100,
+        : Math.round(entry.charged * entry.rateReturnPct) / 100,
+    charged: entry.charged,
     milestoneBonus:
       entry.milestones.length === 0
         ? null
@@ -620,6 +768,9 @@ function toRanked(
     credit: entry.credit && {
       id: entry.credit.credit.id,
       name: entry.credit.name,
+      called: entry.credit.called ?? null,
+      checkout: entry.credit.checkout === true,
+      from: entry.credit.from ?? null,
       amount: entry.credit.amount,
       month_amounts: entry.credit.month_amounts,
       periodAmount: entry.credit.periodAmount,
@@ -629,8 +780,16 @@ function toRanked(
       until: entry.credit.until,
       dollars: entry.creditDollars,
     },
+    leadsOnCredit,
     capped: evaluation.best.cap !== null,
-    reasoning: reasoningFor(catalog, wallet, entry, purchase, merchant),
+    reasoning: reasoningFor(
+      catalog,
+      wallet,
+      entry,
+      purchase,
+      merchant,
+      leadsOnCredit,
+    ),
     warnings: warningsFor(catalog, entry, purchase, today),
   }
 }
@@ -873,6 +1032,42 @@ function assumptionsFor(
   return assumptions
 }
 
+// With no amount, nobody counts a credit's dollars, so a held card whose
+// credit here is ready leads on it: the most left first. A credit that needs
+// a minimum purchase can't be counted on without the amount.
+function creditLeads(
+  entries: Entry[],
+  purchase: Purchase,
+  options: RecommendOptions,
+): Entry[] {
+  if (purchase.amount !== null || options.credits === false) return []
+  // A balance every card on a network spends leads once, on the network's
+  // best earner here: the first of them by rate.
+  const balances = new Set<CreditState>()
+  return entries
+    .filter((e) => {
+      if (
+        e.credit === null ||
+        !counts(e.credit) ||
+        e.credit.credit.min_amount !== undefined
+      )
+        return false
+      if (!e.credit.from) return true
+      if (balances.has(e.credit)) return false
+      balances.add(e.credit)
+      return true
+    })
+    .sort((a, b) => (b.credit?.left ?? 0) - (a.credit?.left ?? 0))
+}
+
+// A credit here that would pay on this purchase once enrolled.
+function paysIfEnrolled(e: Entry, amount: number | null): boolean {
+  const c = e.credit
+  if (!c || c.enrolled || c.left === null || c.left <= 0) return false
+  if (amount === null) return true
+  return amount > 0 && amount >= (c.credit.min_amount ?? 0)
+}
+
 // An unranked category's answer (rent): its note, and no cards at all.
 export const noteOnly = (r: {
   categoryNote: string | null
@@ -915,6 +1110,10 @@ export function recommend(
       notes: [],
       sensitivity: null,
       bonus: null,
+      creditLead: null,
+      balance: null,
+      ifEnrolled: [],
+      perks: [],
       ifPaying: [],
     }
   const { entries, excluded } = rankEntries(
@@ -925,7 +1124,21 @@ export function recommend(
     merchant.category,
     options,
   )
-  const ranked = entries.map((e) =>
+  const winner = entries[0]
+  const leads = creditLeads(entries, purchase, options)
+  const leader = leads[0]
+  const first = leader ?? winner
+  const enrollable = entries.filter(
+    (e) =>
+      e !== first && !leads.includes(e) && paysIfEnrolled(e, purchase.amount),
+  )
+  const head = leads.length > 0 ? leads : first ? [first] : []
+  const order = [
+    ...head,
+    ...enrollable,
+    ...entries.filter((e) => !head.includes(e) && !enrollable.includes(e)),
+  ]
+  const ranked = order.map((e) =>
     toRanked(
       catalog,
       wallet,
@@ -933,9 +1146,9 @@ export function recommend(
       purchase,
       options.today ?? purchase.date,
       merchant,
+      leads.includes(e),
     ),
   )
-  const winner = entries[0]
   const warnings: string[] = []
   const notes: string[] = []
   const charging = entries.filter(
@@ -1035,15 +1248,16 @@ export function recommend(
         `Ordering online instead? ${displayName(alt)} works there (${pct(alt.rateReturnPct)}).`,
       )
   } else if (
+    first &&
     merchant.accepts === null &&
-    (winner.card.network === 'amex' || winner.card.network === 'discover')
+    (first.card.network === 'amex' || first.card.network === 'discover')
   ) {
-    const backup = entries.find((e) => e.card.network !== winner.card.network)
+    const backup = entries.find((e) => e.card.network !== first.card.network)
     const fallback = backup
       ? ` If it's declined, ${displayName(backup)} is your best card on another network.`
       : ''
     warnings.push(
-      `Not every business takes ${NETWORK_NAMES[winner.card.network] ?? winner.card.network}.${fallback}`,
+      `Not every business takes ${NETWORK_NAMES[first.card.network] ?? first.card.network}.${fallback}`,
     )
   }
 
@@ -1086,23 +1300,25 @@ export function recommend(
       ? winner.effectiveReturnPct - open.entry.effectiveReturnPct
       : Infinity
   // Already the best card, it's the pick anyway: a tie needs no note.
-  const isBest = open !== null && open.entry === winner
+  const isBest = open !== null && open.entry === first
   const ties = !isBest && gap <= EPSILON
   // Unused credit ends with its period; the bonus's spending can move to
   // other purchases. Any card ranked above the bonus card counts: a spend
   // bonus can put another card first.
   const creditEntry =
-    open?.behind && !isBest && !ties
+    !leader && open?.behind && !isBest && !ties
       ? entries
           .slice(0, entries.indexOf(open.entry))
           .find(
             (e) =>
               e.credit !== null &&
-              (e.creditDollars ?? e.credit.left ?? e.credit.amount) > 0,
+              counts(e.credit) &&
+              (e.creditDollars ?? e.credit.left ?? 0) > 0,
           )
       : undefined
-  const bonus = open && !creditEntry && (open.behind || ties) ? open : null
-  const passed = passedOnSpendBonus(entries)
+  const bonus =
+    open && !leader && !creditEntry && (open.behind || ties) ? open : null
+  const passed = leader ? null : passedOnSpendBonus(entries)
   const firstCredit = creditEntry ?? (passed ? winner : undefined)
   if (firstCredit?.credit)
     notes.push(
@@ -1119,6 +1335,14 @@ export function recommend(
           : null,
       ),
     )
+  if (leader && open?.behind && !isBest)
+    notes.push(
+      welcomeCatchUpText(
+        displayName(open.entry),
+        open.status.remaining ?? 0,
+        open.status.deadline ?? purchase.date,
+      ),
+    )
   const best = winner?.effectiveReturnPct ?? 0
   const toGo = open
     ? `${money(open.status.remaining ?? 0)} more by ${shortDate(open.status.deadline ?? purchase.date)}`
@@ -1129,6 +1353,7 @@ export function recommend(
     )
   else if (
     open &&
+    !leader &&
     !bonus &&
     !creditEntry &&
     isClose(open.entry.effectiveReturnPct, best)
@@ -1136,25 +1361,33 @@ export function recommend(
     notes.push(
       `${displayName(open.entry)} earns ${pct(open.entry.rateReturnPct)} here, ${percentagePoints(gap)} less than ${pct(best)}, and would help its welcome bonus (${toGo}). You're on pace, so this uses the higher rate.`,
     )
-  const chosen = bonus?.entry ?? creditEntry ?? winner
-  // A tie among the top cards doesn't matter when a welcome bonus decides.
-  const tie = bonus || creditEntry ? null : tieNote(entries)
+  const chosen = leader ?? bonus?.entry ?? creditEntry ?? winner
+  // A balance that covers the whole purchase ties every card that spends
+  // it, which says nothing about their rates.
+  const covered =
+    winner?.credit?.from != null &&
+    winner.charged === 0 &&
+    (winner.creditDollars ?? 0) > 0
+  // A tie among the top cards doesn't matter when a welcome bonus or a
+  // credit decides.
+  const tie =
+    leader || bonus || creditEntry || covered ? null : tieNote(entries)
   if (tie) notes.push(tie)
   const top = ranked.find((r) => r.cardId === chosen?.card.id)
-  const first = ranked[0]
+  const rateFirst = winner && ranked.find((r) => r.cardId === winner.card.id)
   let bonusResult: Recommendation['bonus'] = null
-  if (bonus && top && first) {
+  if (bonus && top && rateFirst) {
     const { status } = bonus
     const remaining = status.remaining ?? 0
     const deadline = status.deadline ?? purchase.date
     const daysLeft = status.daysLeft ?? 0
     const costHere =
-      ties || top.earned === null || first.earned === null
+      ties || top.earned === null || rateFirst.earned === null
         ? null
         : // A spend bonus isn't lost here, only moved to a later purchase.
           roundCents(
-            first.earned +
-              (first.credit?.dollars ?? 0) -
+            rateFirst.earned +
+              (rateFirst.credit?.dollars ?? 0) -
               (top.earned + (top.credit?.dollars ?? 0)),
           )
     bonusResult = {
@@ -1179,7 +1412,7 @@ export function recommend(
             isBest
               ? ''
               : costHere === null
-                ? ` It earns ${pct(top.effectiveReturnPct)} here against ${pct(first.effectiveReturnPct)} on ${displayName(entries[0] ?? bonus.entry)}, which the bonus outweighs.`
+                ? ` It earns ${pct(top.effectiveReturnPct)} here against ${pct(rateFirst.effectiveReturnPct)} on ${displayName(entries[0] ?? bonus.entry)}, which the bonus outweighs.`
                 : ` Using it here earns ${money(costHere)} less than ${displayName(entries[0] ?? bonus.entry)}, which the bonus outweighs.`
           }`,
     )
@@ -1203,6 +1436,134 @@ export function recommend(
       daysBetween(chosen.card.last_verified, purchase.date) > STALE_AFTER_DAYS
     if (unverified || stale) confidence = 'medium'
   }
+
+  const leadCredit = leader?.credit
+  const then = entries.find((e) => !leads.includes(e))
+  let creditLead: Recommendation['creditLead'] = null
+  // The balance's network, its best earner here and the best card off it.
+  const spender = chosen?.credit?.from ? chosen : undefined
+  const network = spender ? (NETWORK_SHORT[spender.card.network] ?? '') : ''
+  const offNetwork = spender
+    ? entries.find(
+        (e) =>
+          e.card.network !== spender.card.network &&
+          e.rateReturnPct > spender.rateReturnPct + EPSILON,
+      )
+    : undefined
+  const tradeLine =
+    spender?.credit && offNetwork
+      ? balanceTradeText(
+          displayName(offNetwork),
+          offNetwork.rateReturnPct,
+          network,
+          spender.credit,
+        )
+      : null
+  let balance: Recommendation['balance'] = null
+  if (spender?.credit?.from) {
+    const c = spender.credit
+    const from = c.from ?? []
+    const left = c.left ?? 0
+    const carries = from.some((f) => f.cardId === spender.card.id)
+    const pay = balancePayText(
+      displayName(spender),
+      network,
+      carries,
+      spender.rateReturnPct,
+    )
+    const applied = spender.creditDollars
+    const text =
+      purchase.amount === null || applied === null
+        ? [
+            `${balanceLeadDetail({ ...c, from }, left)}.`,
+            pay,
+            ...(tradeLine ? [tradeLine] : []),
+          ].join(' ')
+        : [
+            balanceAmountText(
+              { ...c, from },
+              displayName(spender),
+              network,
+              applied,
+              spender.charged ?? 0,
+              spender.rateReturnPct,
+            ),
+            ...(tradeLine ? [tradeLine] : []),
+          ].join(' ')
+    if (left > 0)
+      balance = {
+        name: c.called ?? c.name,
+        network: spender.card.network,
+        left,
+        period: c.period,
+        from: from.map((f) => ({ cardId: f.cardId, left: f.left })),
+        cardId: spender.card.id,
+        applied,
+        charged: spender.charged,
+        text,
+      }
+    if (balance && purchase.amount !== null && applied !== null && applied > 0)
+      notes.push(text)
+  }
+  if (leader && leadCredit?.from && leadCredit.left !== null && balance) {
+    const detail = balanceLeadDetail(
+      { ...leadCredit, from: leadCredit.from },
+      leadCredit.left,
+    )
+    const after = [
+      balancePayText(
+        displayName(leader),
+        network,
+        leadCredit.from.some((f) => f.cardId === leader.card.id),
+        leader.rateReturnPct,
+      ),
+      ...(tradeLine ? [tradeLine] : []),
+    ].join(' ')
+    creditLead = {
+      cardId: leader.card.id,
+      creditId: leadCredit.credit.id,
+      left: leadCredit.left,
+      then: offNetwork?.card.id ?? null,
+      detail,
+      after,
+      text: `${detail}. ${after}`,
+    }
+  } else if (leader && leadCredit && leadCredit.left !== null) {
+    const detail = creditLeadDetail(
+      leadCredit,
+      leadCredit.left,
+      leadCredit.credit.subscription === true,
+    )
+    const after =
+      then === undefined
+        ? null
+        : leader.rateReturnPct >= then.rateReturnPct - EPSILON
+          ? creditOwnRateText(leader.rateReturnPct)
+          : creditThenText(displayName(then), then.rateReturnPct)
+    creditLead = {
+      cardId: leader.card.id,
+      creditId: leadCredit.credit.id,
+      left: leadCredit.left,
+      then: then?.card.id ?? null,
+      detail,
+      after,
+      text: creditLeadText(displayName(leader), detail, after),
+    }
+  }
+  const ifEnrolled = enrollable.flatMap((e) =>
+    e !== chosen && e.credit && e.credit.left !== null
+      ? [
+          {
+            cardId: e.card.id,
+            creditId: e.credit.credit.id,
+            left: e.credit.left,
+            text: ifEnrolledText(displayName(e), e.credit, e.credit.left),
+          },
+        ]
+      : [],
+  )
+
+  const perks = perkLines(catalog, entries, chosen, merchant, purchase)
 
   return {
     decision:
@@ -1229,10 +1590,17 @@ export function recommend(
     warnings,
     notes,
     sensitivity:
-      bonusResult || (creditEntry && creditEntry !== winner)
+      leader ||
+      bonusResult ||
+      balance ||
+      (creditEntry && creditEntry !== winner)
         ? null
         : sensitivity(catalog, entries),
     bonus: bonusResult,
+    creditLead,
+    balance,
+    ifEnrolled,
+    perks,
     ifPaying: ifPaying(catalog, entries).map((p) => ({
       cardId: p.cardId,
       cardName: p.cardName,
@@ -1240,6 +1608,56 @@ export function recommend(
       earn: p.earn,
     })),
   }
+}
+
+// A perk at this store (DashPass) that a held card gives only when it pays,
+// when the pick is another card: what the pick earns over it, and what the
+// perk does. No dollar value for the perk: the store publishes none.
+function perkLines(
+  catalog: Catalog,
+  entries: Entry[],
+  chosen: Entry | undefined,
+  merchant: MerchantResolution,
+  purchase: Purchase,
+): Recommendation['perks'] {
+  if (!chosen || merchant.source === 'category' || merchant.source === 'none')
+    return []
+  return perksAt(catalog, merchant.merchantId).flatMap((perk) => {
+    const holders = entries.filter((e) =>
+      perk.cards.some(
+        (c) => c.card === e.card.id && perkOpen(c, purchase.date),
+      ),
+    )
+    const holder = holders[0]
+    if (!holder || holders.includes(chosen) || perk.pay_with_card !== true)
+      return []
+    const amount = purchase.amount
+    const more =
+      amount === null
+        ? null
+        : roundCents(
+            (amount * (chosen.effectiveReturnPct - holder.effectiveReturnPct)) /
+              100,
+          )
+    return [
+      {
+        cardId: holder.card.id,
+        perkId: perk.id,
+        name: perk.name,
+        more: more !== null && more > 0 ? more : null,
+        text: perkTradeText({
+          pick: displayName(chosen),
+          holder: displayName(holder),
+          perk: perk.name,
+          gives: perk.gives,
+          amount,
+          more: more !== null && more > 0 ? more : null,
+          pickPct: chosen.rateReturnPct,
+          holderPct: holder.rateReturnPct,
+        }),
+      },
+    ]
+  })
 }
 
 // Behind a steady pace by more than a week's share of the spending, or by

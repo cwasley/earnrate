@@ -21,7 +21,7 @@ import {
 import {
   capitalize,
   choiceName,
-  CREDIT_GROUP,
+  creditGroupTitle,
   categoryScope,
   categoryTitleMid,
   CREDITS_APART,
@@ -82,7 +82,7 @@ export function formatExploration(
     ...(r.credits.length === 0
       ? []
       : [
-          `${CREDIT_GROUP} at ${title}:`,
+          `${creditGroupTitle(r.credits)} at ${title}:`,
           '',
           ...r.credits.flatMap((c) => [
             `- ${c.cardName}: ${c.text}${c.enroll ? ` (${ENROLL_FIRST})` : ''}. ${capitalize(feeText(c))}.`,
@@ -94,6 +94,7 @@ export function formatExploration(
         ]),
     ...(r.credits.length === 0 ? [] : ['By rate:', '']),
   ]
+  const perks = r.perks.map((p) => p.text)
   shown.forEach((e: ExploreEntry, i) => {
     const earned = e.earned === null ? '' : `  ${dollarsAndCents(e.earned)}`
     lines.push(
@@ -113,6 +114,7 @@ export function formatExploration(
     all ? r.membersOnly : topOf(r, TOP_BEST).membersOnly,
   )
   if (members.length > 0) lines.push('', ...members)
+  if (perks.length > 0) lines.push('', ...perks)
   for (const w of r.warnings) lines.push('', `! ${w}`)
   lines.push('', ...r.assumptions.filter((a) => a !== scope))
   return `${lines.join('\n')}\n`

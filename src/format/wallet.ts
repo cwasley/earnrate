@@ -31,6 +31,7 @@ import {
   periodPhrase,
   roundCents,
   shortDate,
+  creditCalled,
   possessive,
   subscriptionPaidText,
 } from '../engine/text.ts'
@@ -193,16 +194,16 @@ export function formatBooking(
   cap: CapBooking | null,
   bonus: BonusBooking | null,
   milestones: MilestoneBooking[] = [],
-  credit: CreditBooking | null = null,
+  credits: CreditBooking[] = [],
   capLabel: string | null = null, // what the cap covers, in words
   afterCap: string | null = null, // what spending past it earns: "1% cash back"
   // How to count spending from before tracking began.
   addTotal = 'give the total so far (milestoneSpent)',
 ): string {
   const messages: string[] = []
-  if (credit)
+  for (const credit of credits)
     messages.push(
-      `Used ${money(roundCents(credit.after - credit.before))} of ${possessive(name)} ${credit.name} credit: ${money(credit.after)} of ${money(credit.amount)} ${periodPhrase(credit.periodKind, credit.period)}, ${money(roundCents(Math.max(0, credit.amount - credit.after)))} left.`,
+      `Used ${money(roundCents(credit.after - credit.before))} of ${possessive(credit.label)} ${creditCalled(credit)}: ${money(credit.after)} of ${money(credit.amount)} ${periodPhrase(credit.periodKind, credit.period)}, ${money(roundCents(Math.max(0, credit.amount - credit.after)))} left.`,
     )
   if (cap) {
     const left = Math.max(0, cap.capAmount - cap.after)
@@ -306,12 +307,15 @@ export function recordedText(
   catalog: Catalog,
   wallet: Wallet,
   purchase: { cardId: string; amount: number; date: string },
-  booked: Pick<BookedPurchase, 'cap' | 'bonus' | 'milestones' | 'credit'>,
+  booked: Pick<
+    BookedPurchase,
+    'cap' | 'bonus' | 'milestones' | 'credit' | 'credits'
+  >,
   subscription: string | null,
   saved: string,
   addTotal?: string,
 ): { recorded: boolean; text: string } {
-  const { cap, bonus, milestones, credit } = booked
+  const { cap, bonus, milestones, credit, credits } = booked
   const shortName =
     wallet.cards.find((c) => c.id === purchase.cardId)?.checkout_label ??
     cardText(catalog).shortName(purchase.cardId)
@@ -323,7 +327,7 @@ export function recordedText(
       : undefined
     return {
       recorded: true,
-      text: `${formatBooking(purchase.amount, shortName, cap, bonus, milestones, credit, capSummary?.label ?? null, capSummary?.afterCap ?? null, addTotal)}${subscription === null ? '' : ` ${subscription}`} ${saved}`,
+      text: `${formatBooking(purchase.amount, shortName, cap, bonus, milestones, credits, capSummary?.label ?? null, capSummary?.afterCap ?? null, addTotal)}${subscription === null ? '' : ` ${subscription}`} ${saved}`,
     }
   }
   return {
