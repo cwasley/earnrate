@@ -175,7 +175,7 @@ describe('#41 rate my wallet', () => {
     '#41c one no-fee card held alone, against the best no-fee card with one rate for everything',
     () => {
       const r = report(
-        input(['chase-freedom-unlimited']),
+        input(['capital-one-quicksilver']),
         spending(['everything else', 1000]),
       )
       expect(r.net).toBe(180)
@@ -189,7 +189,7 @@ describe('#41 rate my wallet', () => {
       expect(flat && flatRateCard(catalog, flat, TODAY)).toBe(true)
       const text = walletReportText(catalog, r)
       expect(text).toMatch(
-        /^Your Chase Freedom Unlimited nets about \$180 a year in rewards, with no annual fee, on your spending of \$1,000 a month\./,
+        /^Your Capital One Quicksilver Cash Rewards nets about \$180 a year in rewards, with no annual fee, on your spending of \$1,000 a month\./,
       )
       expect(text).toMatch(
         /That's about \$60 a year less than the .+ alone, the best no-fee card with one rate for everything \(2%(; \d+ others? earns? the same)?\)\. No pair of cards nets more on this spending than the .+ alone, at about \$240 a year, about \$60 more than yours\./,

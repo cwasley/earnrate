@@ -258,8 +258,10 @@ import {
   CREDIT_GROUP,
   CREDIT_PERIODS,
   CREDIT_THIS_PERIOD,
+  creditGroupTitle,
   creditLeadLine,
   creditLeftFigure,
+  creditPlus,
   creditShort,
   currencyLabel,
   currencyName,
@@ -580,8 +582,12 @@ export type Answer = {
   // "None of your cards work here.", in the pick's place.
   verdict: string | null
   // The whole answer when a held card leads on its credit (no amount
-  // given), for Siri; the pick shows it in parts.
+  // given) or Uber Cash pays some of it, for Siri; the pick shows it in
+  // parts.
   lead: string | null
+  // What paying with the pick gives up at this store (DashPass), for Siri;
+  // the callouts have them too.
+  perks: string[]
   callouts: string[]
   // The callouts on cards a store doesn't take ("Costco takes only Visa
   // in-store. Can't use: Amex Gold."), for Siri's shorter answer, and
@@ -776,7 +782,7 @@ function yourRow(
     card: cardRow(r.cardId, held),
     rate:
       leads && r.credit?.left != null
-        ? creditLeftFigure(r.credit.left)
+        ? creditLeftFigure(r.credit.left, r.credit.called)
         : pct(r.effectiveReturnPct),
     reason: shortReason(r, today),
     lines: r.credit
@@ -895,6 +901,8 @@ export function answer(request: {
     const only = noteOnly(rec)
     const rows = rec.ranked.map((r, i) => yourRow(r, i + 1, held, today))
     const lead = rec.creditLead
+    // With an amount, what Uber Cash pays and what the card is charged.
+    const balance = rec.balance && !lead ? rec.balance.text : null
     const because = lead
       ? [
           capitalize(lead.detail) + '.',
@@ -902,7 +910,7 @@ export function answer(request: {
         ].join(' ')
       : rec.bonus
         ? (rec.notes[0] ?? null)
-        : null
+        : balance
     const none = !only && !decided
     const cantUse = cantUseLines(rec.excluded, shortName)
     return {
@@ -919,12 +927,14 @@ export function answer(request: {
               name: shortName(decided.cardId),
               detail:
                 lead && top.credit
-                  ? creditLeftFigure(lead.left)
-                  : verdictDetail(
-                      decided.effectiveReturnPct,
-                      top.earned,
-                      top.credit ?? null,
-                    ),
+                  ? creditLeftFigure(lead.left, top.credit.called)
+                  : top.charged === 0 && top.credit?.dollars
+                    ? `${creditPlus(top.credit, top.credit.dollars)} covers all of it`
+                    : verdictDetail(
+                        decided.effectiveReturnPct,
+                        top.earned,
+                        top.credit ?? null,
+                      ),
               reason:
                 lead && top.credit
                   ? creditLeadLine(top.credit)
@@ -935,10 +945,16 @@ export function answer(request: {
             }
           : null,
       verdict: none ? NONE_OF_YOURS : null,
-      lead: lead?.text ?? null,
+      lead:
+        lead?.text ??
+        (balance && decided
+          ? `${USE_CARD} ${shortName(decided.cardId)}. ${balance}`
+          : null),
+      perks: rec.perks.map((p) => p.text),
       // The engine's own "None of your cards work at…" says the verdict
       // again, so it goes.
       callouts: [
+        ...rec.perks.map((p) => p.text),
         ...rec.ifEnrolled.map((e) => e.text),
         ...(rec.categoryNote ? [rec.categoryNote] : []),
         ...cantUse,
@@ -1007,6 +1023,7 @@ export function answer(request: {
           },
     verdict: null,
     lead: null,
+    perks: [],
     callouts: [
       ...problems.map(
         (p) => `The wallet saved on this phone has a problem: ${p}`,
@@ -1017,11 +1034,11 @@ export function answer(request: {
     ],
     accepts: leftOut,
     acceptsWhy: reasonsOf(r.excluded),
-    creditsTitle: CREDIT_GROUP,
+    creditsTitle: creditGroupTitle(r.credits),
     credits: r.credits.map((p) => ({
       card: cardRow(p.cardId, held),
-      amount: `${money(p.amount)} back`,
-      text: `${capitalize(CREDIT_PERIODS[p.period])}${p.terms}, then ${p.earn}.${p.enroll ? ` ${capitalize(ENROLL_FIRST)}.` : ''}`,
+      amount: `${money(p.amount)} ${p.called ?? (p.checkout ? 'off' : 'back')}`,
+      text: `${capitalize(CREDIT_PERIODS[p.period])}${p.terms}${p.anyCard ? `, spent with any ${p.anyCard} card` : `, then ${p.earn}`}.${p.enroll ? ` ${capitalize(ENROLL_FIRST)}.` : ''}`,
     })),
     rankingTitle:
       shown.ranked.length > 1
@@ -1034,6 +1051,7 @@ export function answer(request: {
     moreLabel: more > 0 ? `Show all ${String(r.ranked.length)} cards` : null,
     footer: [
       ...membersOnlyLines(c, shown.membersOnly, (e) => shortName(e.cardId)),
+      ...r.perks.map((p) => p.text),
       ...footerOf(r.merchant, r.assumptions),
     ],
     kinds: only ? null : kindsFor(r.merchant),
@@ -2516,6 +2534,7 @@ export function cardPage(request: {
     offerHistory: offerHistoryText(c, card, today)?.lead ?? null,
     credits: info.credits.map((k) => capitalize(k.text)),
     perks: [
+      ...info.perks.map((p) => capitalize(p.text)),
       ...info.freeNights.map((n) => capitalize(n.text)),
       ...info.yearlyPoints.map((y) => capitalize(y.text)),
       ...info.milestones.map((m) => capitalize(m.text)),
@@ -3548,6 +3567,7 @@ export function brief(request: {
     if (a.lead !== null) return [a.lead, ...a.accepts].join(' ')
     const earns = [
       `It earns ${pick.detail}, ${pick.reason}.`,
+      ...a.perks,
       ...a.accepts,
     ].join(' ')
     if (a.scope === 'every')
@@ -3784,8 +3804,13 @@ export function checkCatalog(json: string): string {
   if (dataVersion !== '' && compareDataVersions(version, dataVersion) <= 0) {
     throw new Error(`Card data ${version} is not newer than ${dataVersion}.`)
   }
-  useCatalog(next, version)
-  return JSON.stringify({ version, catalog: next } satisfies StoredCatalog)
+  // The downloaded file never has data/perks.yaml's facts (an app that
+  // didn't know them would refuse it): they stay those of the data the
+  // app already runs on, from its bundle or an earlier update.
+  const perks = next.perks ?? catalog?.perks
+  const kept = perks === undefined ? next : { ...next, perks }
+  useCatalog(kept, version)
+  return JSON.stringify({ version, catalog: kept } satisfies StoredCatalog)
 }
 
 // Each call takes one JSON request and answers with JSON.

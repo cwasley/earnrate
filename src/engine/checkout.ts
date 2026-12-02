@@ -1,0 +1,108 @@
+// Credits taken off at checkout and store perks (data/perks.yaml): what the
+// card files can't say. Node-free: earnrate.dev and the iPhone app run it.
+import { merchantFamily } from '../merchants/resolve.ts'
+import type { Card, Credit } from '../schema/card.ts'
+import type { Catalog } from '../schema/catalog.ts'
+import type { Network } from '../schema/common.ts'
+import type { PerkCard, StorePerk } from '../schema/perks.ts'
+import type { z } from 'zod'
+import { creditWhere, merchantName } from './rule-text.ts'
+import {
+  creditBack,
+  creditTerms,
+  listed,
+  NETWORK_SHORT,
+  shortDate,
+} from './text.ts'
+
+export const checkoutOf = (
+  catalog: Catalog,
+  cardId: string,
+  creditId: string,
+) =>
+  catalog.perks?.checkout.find(
+    (c) => c.card === cardId && c.credit === creditId,
+  )
+
+// How a credit is paid, for its words and its math: `called` is the
+// issuer's name for it ("Uber Cash"), `checkout` that it comes off the
+// total at checkout, `anyCard` the network whose cards all spend it.
+export type CreditKind = {
+  called: string | null
+  checkout: boolean
+  anyCard: z.infer<typeof Network> | null
+}
+
+export function creditKind(
+  catalog: Catalog,
+  card: Pick<Card, 'id'>,
+  credit: Pick<Credit, 'id'>,
+): CreditKind {
+  const found = checkoutOf(catalog, card.id, credit.id)
+  return {
+    called: found?.name ?? null,
+    checkout: found !== undefined,
+    anyCard:
+      found?.any_card === undefined || found.any_card === 'store'
+        ? null
+        : found.any_card,
+  }
+}
+
+export type HeldPerk = { perk: StorePerk; card: PerkCard }
+
+// A card's store perks, in the file's order.
+export const cardPerks = (catalog: Catalog, cardId: string): HeldPerk[] =>
+  (catalog.perks?.perks ?? []).flatMap((perk) =>
+    perk.cards.filter((c) => c.card === cardId).map((card) => ({ perk, card })),
+  )
+
+// Perks at this store (or the store it's a brand of), with the cards that
+// include each.
+export function perksAt(
+  catalog: Catalog,
+  merchantId: string | null,
+): StorePerk[] {
+  const family = merchantFamily(catalog, merchantId)
+  return (catalog.perks?.perks ?? []).filter((p) =>
+    p.at.some((m) => family.includes(m)),
+  )
+}
+
+// Activation still open on `date`: past its last day, earnrate can't tell
+// whether the cardholder activated in time, so it says nothing.
+export const perkOpen = (card: PerkCard, date: string) =>
+  date <= card.activate_by
+
+// "$10 of Uber Cash each month at Uber, Uber Eats and Postmates, spent with
+// any Amex card": a credit as card pages and search_cards list it.
+export function creditSummary(
+  catalog: Catalog,
+  card: Pick<Card, 'id'>,
+  credit: Credit,
+): string {
+  const kind = creditKind(catalog, card, credit)
+  const how = kind.anyCard
+    ? `, spent with any ${NETWORK_SHORT[kind.anyCard] ?? kind.anyCard} card`
+    : kind.checkout
+      ? ', taken off at checkout'
+      : ''
+  return `${creditBack({ ...credit, ...kind })} ${creditWhere(catalog, credit)}${creditTerms(credit)}${how}`
+}
+
+// "DashPass at DoorDash and Caviar ($0 delivery fees and reduced service
+// fees on eligible orders), only when you pay with this card: free for 12
+// months from activation, or through Dec 31, 2029 if that's later; activate
+// by Dec 31, 2029."
+export function perkSummary(
+  catalog: Catalog,
+  perk: StorePerk,
+  card: PerkCard,
+): string {
+  const length = `free for ${String(card.months)} months from activation${
+    card.until === undefined
+      ? ''
+      : `, or through ${shortDate(card.until)} if that's later`
+  }`
+  return `${perk.name} at ${listed(perk.at.map((m) => merchantName(catalog, m)))} (${perk.gives})${perk.pay_with_card ? ', only when you pay with this card' : ''}: ${length}; activate by ${shortDate(card.activate_by)}.${card.note ? ` ${card.note}` : ''}`
+}

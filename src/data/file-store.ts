@@ -199,7 +199,7 @@ export class FileWalletStore implements WalletStore {
             booked.cap ? [booked.cap] : [],
             booked.bonus ? [booked.bonus] : [],
             booked.milestones,
-            booked.credit ? [booked.credit] : [],
+            booked.credits,
           )
       } catch (e) {
         return failed(errorText(e))

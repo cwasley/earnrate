@@ -167,7 +167,7 @@ describe('a monthly credit that pays more in one month', () => {
     const states = creditStates(catalog, withCredits([uber]), holding, TODAY)
     expect(creditBack(uber)).toBe('$15 back each month ($35 in December)')
     expect(states[0] && creditBack(states[0])).toBe(
-      '$15 back each month ($35 in December)',
+      '$15 of Uber Cash each month ($35 in December)',
     )
   })
 
@@ -382,10 +382,12 @@ describe("Aspire's Hilton Resort Credit", () => {
         payment: null,
       })
     const none = ask(null)
-    expect(none.decision?.cardId).toBe('amex-platinum')
-    const platinum = none.ranked.find((r) => r.cardId === 'amex-platinum')
-    expect(platinum?.reasoning.join(' ')).toContain(
-      'has $15 left this month, so it comes first while no amount is given.',
+    expect(none.decision?.cardId).toBe('amex-blue-cash-preferred')
+    const pick = none.ranked.find(
+      (r) => r.cardId === 'amex-blue-cash-preferred',
+    )
+    expect(pick?.reasoning.join(' ')).toContain(
+      'Paying with it spends your Uber Cash first: $15 left this month ($15 from Amex Platinum), so it comes first while no amount is given.',
     )
     expect(none.notes.join(' ')).not.toContain('left this month')
   })

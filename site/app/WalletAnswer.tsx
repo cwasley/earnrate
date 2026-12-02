@@ -8,6 +8,7 @@ import {
   cantUseLines,
   CREDIT_LEFT,
   creditLeadLine,
+  creditPlus,
   creditShort,
   FOR_WELCOME_BONUS,
   money,
@@ -119,6 +120,8 @@ export function WalletAnswer({
   const top = rec.ranked.find((r) => r.cardId === decided?.cardId)
   const held = wallet.cards.find((c) => c.id === decided?.cardId)
   const lead = rec.creditLead
+  // With an amount, what Uber Cash pays goes right under the pick.
+  const balanceLine = rec.balance && !lead ? rec.balance.text : null
   // Opened for this answer only: the next search folds again.
   const [allFor, setAllFor] = useState<Recommendation | null>(null)
   if (noteOnly(rec))
@@ -131,13 +134,23 @@ export function WalletAnswer({
   return (
     <div class="answer">
       {rec.categoryNote ? <p class="callout">{rec.categoryNote}</p> : null}
-      {decided && held && lead ? (
+      {decided && held && lead && top?.credit?.from ? (
+        <>
+          <p class="verdict">{lead.detail}.</p>
+          {lead.after === null ? null : <p class="muted">{lead.after}</p>}
+        </>
+      ) : decided && held && lead ? (
         <>
           <p class="verdict">
             {USE_CARD} <strong>{shortName(held.id)}</strong>: {lead.detail}.
           </p>
           {lead.after === null ? null : <p class="muted">{lead.after}</p>}
         </>
+      ) : decided && held && top?.charged === 0 && top.credit?.dollars ? (
+        <p class="verdict">
+          {USE_CARD} <strong>{shortName(held.id)}</strong>:{' '}
+          {creditPlus(top.credit, top.credit.dollars)} covers all of it.
+        </p>
       ) : decided && held ? (
         <p class="verdict">
           {USE_CARD} <strong>{shortName(held.id)}</strong>
@@ -152,6 +165,12 @@ export function WalletAnswer({
       ) : (
         <p class="verdict">{NONE_OF_YOURS}</p>
       )}
+      {balanceLine ? <p class="muted">{balanceLine}</p> : null}
+      {rec.perks.map((p) => (
+        <p class="muted" key={p.perkId}>
+          {p.text}
+        </p>
+      ))}
       {rec.ifEnrolled.map((e) => (
         <p class="muted" key={e.cardId}>
           {e.text}
@@ -172,11 +191,13 @@ export function WalletAnswer({
       ))}
       {rec.warnings.length === 0 ? kinds : null}
       <PayingHints answer={rec} onPick={onPayment} />
-      {rec.notes.map((n) => (
-        <p class="muted" key={n}>
-          {n}
-        </p>
-      ))}
+      {rec.notes
+        .filter((n) => n !== balanceLine)
+        .map((n) => (
+          <p class="muted" key={n}>
+            {n}
+          </p>
+        ))}
       <ol class="result-list">
         {rankedItems(rec, allFor === rec).map((item) => {
           if ('more' in item)
@@ -205,7 +226,12 @@ export function WalletAnswer({
                 </div>
                 {r.leadsOnCredit && r.credit?.left != null ? (
                   <span class="rate">
-                    {money(r.credit.left)} <small>{CREDIT_LEFT}</small>
+                    {money(r.credit.left)}{' '}
+                    <small>
+                      {r.credit.called
+                        ? `${r.credit.called} left`
+                        : CREDIT_LEFT}
+                    </small>
                   </span>
                 ) : (
                   <span class="rate">{pct(r.effectiveReturnPct)}</span>

@@ -86,7 +86,7 @@ credits:
     enroll: true
     note: "At U.S. Dunkin' locations, bought directly: not through a delivery app or caterer, or at a Dunkin' inside an airport or gas station. Not gift cards."
   - id: uber-cash
-    match: { merchants: [uber, uber-eats] }
+    match: { merchants: [uber, uber-eats, postmates] }
     amount: 10
     period: month
     note: 'Uber Cash, added to your Uber account each month once the card is in it. Only on U.S. rides and orders paid with an Amex card; not for a card added through Apple Pay or PayPal.'
@@ -194,6 +194,9 @@ evidence:
   - rule: uber-cash
     url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/gold-card/25330-10-0#offer-terms
     quote: 'are eligible for $10 in Uber Cash each month'
+  - rule: uber-cash
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/gold-card/25330-10-0#offer-terms
+    quote: 'the latest version of the Uber, Uber Eats and/or Postmates apps'
   - rule: dining
     url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/gold-card/25330-10-0#offer-terms
     quote: 'eligible for up to a $10 statement credit per month'

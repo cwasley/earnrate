@@ -6,6 +6,12 @@ When a card's `todo:` says the schema or engine can't model something, add it he
 
 ## Candidates
 
+### A credit's period set by when it was activated
+
+Chase's co-brand cards give $10 off one non-restaurant DoorDash order a month if DashPass was first activated from September 1, 2026, and a quarter if before. A wallet has no field for when a perk was activated, so these promos aren't recorded (DashPass itself is, in `data/perks.yaml`).
+
+- `chase-aeroplan`, the four IHG One Rewards cards, `chase-marriott-bonvoy-bold`, `chase-marriott-bonvoy-boundless` and the five Southwest cards.
+
 ### Activation that isn't retroactive
 
 `activate_by` treats an activated bonus as covering its whole period. Some issuers pay the bonus only on purchases from the day you activate.

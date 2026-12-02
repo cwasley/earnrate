@@ -317,6 +317,7 @@ test("search_cards' description names what it returns", async () => {
     milestones: 'spend bonuses',
     introRates: 'first-year rates',
     credits: 'statement credits',
+    perks: 'perks it includes at a store',
     freeNights: 'yearly free nights',
     yearlyPoints: 'points it gives every year',
   }

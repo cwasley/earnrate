@@ -665,7 +665,7 @@ describe('paying abroad', () => {
 describe('named cards with credits and opening dates', () => {
   test('--skipped-credits leaves a credit out of the answer', async () => {
     const plain = await cli(['uber', '30', '--cards', 'amex-gold'])
-    expect(plain.stdout).toMatch(/\$10 back from its Uber and Uber Eats credit/)
+    expect(plain.stdout).toMatch(/plus \$10 of your Uber Cash\./)
     const skipped = await cli([
       'uber',
       '30',
@@ -675,7 +675,7 @@ describe('named cards with credits and opening dates', () => {
       'amex-gold=uber-cash',
     ])
     expect(skipped.code).toBe(0)
-    expect(skipped.stdout).not.toMatch(/credit/)
+    expect(skipped.stdout).not.toMatch(/credit|Uber Cash/)
     const wrong = await cli([
       'uber',
       '--cards',
@@ -693,9 +693,11 @@ describe('named cards with credits and opening dates', () => {
       'amex-platinum,amex-blue-cash-preferred',
     ])
     expect(out.stdout).toMatch(
-      /Use The Platinum Card from American Express: its Uber and Uber Eats credit has \$15 left this month, so a purchase up to \$15 costs you nothing\. Over that, or once it's used, Amex Blue Cash Preferred earns 3%\./,
+      /Your Uber Cash covers up to (\$\d+) this month \(\1 from Amex Platinum\)\. Pay with Amex Blue Cash Preferred, also an Amex, for 3% on anything over\./,
     )
-    expect(out.stdout).toMatch(/1\. The Platinum Card .* \$15 credit left/)
+    expect(out.stdout).toMatch(
+      /1\. American Express Blue Cash Preferred Card +\$\d+ Uber Cash left/,
+    )
     const enroll = await cli([
       'lululemon',
       '--cards',

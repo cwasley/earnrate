@@ -529,7 +529,7 @@ describe('the built static pages', () => {
       path.join(out, 'cards', 'amex-platinum.html'),
       'utf8',
     )
-    const section = credits.slice(credits.indexOf('<h2>Statement credits</h2>'))
+    const section = credits.slice(credits.indexOf('<h2>Credits</h2>'))
     expect(section.slice(0, section.indexOf('<h2>', 4))).toContain(
       `href="/year-end/${String(year)}/amex-platinum"`,
     )
@@ -930,7 +930,7 @@ describe('the built static pages', () => {
   test("a card page lists the credits earnrate can't match to a purchase with the rest, says so, and counts them in the year's total", () => {
     const section = (id: string) => {
       const html = readFileSync(path.join(out, 'cards', `${id}.html`), 'utf8')
-      const start = html.indexOf('<h2>Statement credits</h2>')
+      const start = html.search(/<h2>(Statement credits|Credits)<\/h2>/)
       return unescape(html.slice(start, html.indexOf('</ul>', start)))
     }
     const platinum = section('amex-platinum')
@@ -953,6 +953,28 @@ describe('the built static pages', () => {
       /^<h2>Statement credits<\/h2><p>Dollars back on these purchases: \$200 a year if you'd use them all\. earnrate can't tell which purchases they pay on, so it never counts them toward one\./,
     )
     expect(globe).not.toContain('counts one toward a purchase')
+  })
+
+  test('Uber Cash is no statement credit, and DashPass is a perk with its activate-by date', () => {
+    const page = (id: string) =>
+      unescape(readFileSync(path.join(out, 'cards', `${id}.html`), 'utf8'))
+    const gold = page('amex-gold')
+    expect(gold).toContain('<h2>Credits</h2>')
+    expect(gold).toContain(
+      '$10 of Uber Cash each month at Uber, Uber Eats and Postmates, spent with any Amex card',
+    )
+    const preferred = page('chase-sapphire-preferred')
+    const perks = preferred.slice(preferred.indexOf('<h2>Perks</h2>'))
+    expect(perks).toContain(
+      "DashPass at DoorDash and Caviar ($0 delivery fees and reduced service fees on eligible orders), only when you pay with this card: free for 12 months from activation, or through Dec 31, 2029 if that's later; activate by Dec 31, 2029.",
+    )
+    const doordash = unescape(
+      readFileSync(path.join(out, 'best', 'doordash.html'), 'utf8'),
+    )
+    expect(doordash).toMatch(/<h2>With a credit<\/h2>/)
+    expect(doordash).toMatch(
+      /<p>DashPass \(\$0 delivery fees and reduced service fees on eligible orders\) comes free for a time with Chase Sapphire Preferred, Chase Sapphire Reserve, /,
+    )
   })
 
   test("rent's page links the cards its note names", () => {

@@ -179,14 +179,39 @@ describe('tools', () => {
     })
     expect(result.isError, text(result)).toBeFalsy()
     const rec = result.structuredContent as Recommendation
-    expect(rec.decision?.cardId).toBe('amex-platinum')
+    expect(rec.decision?.cardId).toBe('amex-blue-cash-preferred')
     expect(rec.ranked[0]?.leadsOnCredit).toBe(true)
     expect(rec.creditLead).toMatchObject({
-      cardId: 'amex-platinum',
+      cardId: 'amex-blue-cash-preferred',
       creditId: 'uber-cash',
-      then: 'amex-blue-cash-preferred',
+    })
+    expect(rec.balance).toMatchObject({
+      name: 'Uber Cash',
+      network: 'amex',
+      cardId: 'amex-blue-cash-preferred',
+      from: [{ cardId: 'amex-platinum' }],
+    })
+    expect(rec.ranked[0]?.credit).toMatchObject({
+      called: 'Uber Cash',
+      checkout: true,
     })
     expect(text(result)).toContain(rec.creditLead?.detail ?? '-')
+    const priced = await client.callTool({
+      name: 'best_card_for_purchase',
+      arguments: {
+        merchant: 'DoorDash',
+        amount: 40,
+        cards: [
+          { cardId: 'amex-gold' },
+          { cardId: 'chase-sapphire-preferred' },
+        ],
+      },
+    })
+    const dash = priced.structuredContent as Recommendation
+    expect(dash.perks.map((p) => [p.cardId, p.perkId])).toEqual([
+      ['chase-sapphire-preferred', 'dashpass'],
+    ])
+    expect(text(priced)).toContain(dash.perks[0]?.text ?? '-')
   })
 
   test('an everyday word titles the answer text, with the category it ranks under it', async () => {
@@ -1828,7 +1853,7 @@ describe('wallet setup', () => {
         skippedCredits: ['uber-cash'],
       },
     })
-    expect(text(set)).toMatch(/not using the Uber and Uber Eats credit/)
+    expect(text(set)).toMatch(/not using the Uber Cash/)
     const wallet = await client.callTool({ name: 'list_wallet', arguments: {} })
     const gold = (wallet.structuredContent as WalletSummary).cards[0]
     expect(gold?.credits).toContainEqual(
