@@ -34,6 +34,9 @@ type Meta = {
   wrappedKey: string // the wallet key, wrapped by the recovery code
   created: number
   lastUsed: number
+  // When the week of the wallet's latest counted use began (ms since 1970).
+  // Absent until its first use after weekly counting started.
+  activeWeek?: number
 }
 
 const DELETED =
@@ -43,6 +46,17 @@ const DELETED =
 // it for 13 months from then.
 const DAY_MS = 24 * 60 * 60 * 1000
 const UNUSED_NEW_WALLET_MS = UNUSED_NEW_WALLET.days * DAY_MS
+
+// Weeks run Sunday to Saturday in UTC, the weeks Analytics Engine's
+// toStartOfWeek() groups by, so a week's 'wallet-active-week' rows add up to
+// the wallets used that week.
+export function weekStart(now: number): number {
+  const day = new Date(now)
+  return (
+    Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate()) -
+    day.getUTCDay() * DAY_MS
+  )
+}
 
 // Signed-out sign-in grants: a SHA-256 hash of each grant id, never a token,
 // with when the grant would have expired anyway (ms since 1970).
@@ -146,9 +160,10 @@ export class WalletVault {
   }
 
   // Any tool call counts as use, so a wallet used only for questions isn't
-  // deleted; an app's own setup requests don't. Written at most once a day,
-  // and that write is 'first-use-today', which the Worker counts with no id.
-  // 'refused' when the wallet is gone or the request's grant was signed out.
+  // deleted; an app's own setup requests don't. Written at most once a day
+  // and once a week, and those writes are the wallet's first use today and
+  // this week, which the Worker counts with no id. 'refused' when the wallet
+  // is gone or the request's grant was signed out.
   checkIn(used: boolean, grantId: string | null): Promise<CheckIn> {
     return this.serialized(async (): Promise<CheckIn> => {
       const meta = await this.storage.get<Meta>('meta')
@@ -162,15 +177,20 @@ export class WalletVault {
         if (grantId !== null && (await grantHash(grantId)) in kept)
           return 'refused'
       }
-      if (
+      const week = weekStart(now)
+      const firstToday =
         used &&
         (meta.lastUsed === meta.created || now - meta.lastUsed >= DAY_MS)
-      ) {
-        await this.storage.put('meta', { ...meta, lastUsed: now })
-        await this.storage.setAlarm(retentionEnd(now))
-        return 'first-use-today'
+      const firstThisWeek = used && meta.activeWeek !== week
+      if (firstToday || firstThisWeek) {
+        await this.storage.put('meta', {
+          ...meta,
+          lastUsed: firstToday ? now : meta.lastUsed,
+          activeWeek: week,
+        })
+        if (firstToday) await this.storage.setAlarm(retentionEnd(now))
       }
-      return 'ok'
+      return { firstToday, firstThisWeek }
     })
   }
 
@@ -293,7 +313,8 @@ export class WalletVault {
   }
 }
 
-export type CheckIn = 'refused' | 'ok' | 'first-use-today'
+export type CheckIn =
+  'refused' | { firstToday: boolean; firstThisWeek: boolean }
 
 const failed = () => ({ ok: false as const, error: DELETED })
 

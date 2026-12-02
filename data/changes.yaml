@@ -3,6 +3,63 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.01'
+  date: 2026-12-01
+  changes:
+    - cause: issuer
+      card: discover-it-cash-back
+      field: rules.q1-2027-grocery
+      was: null
+      now:
+        {
+          match: { categories: [grocery, bakery] },
+          exclude: { merchants: [walmart, target] },
+          rate: 5,
+          valid_from: 2027-01-01,
+          valid_to: 2027-03-31,
+        }
+      source: https://www.discover.com/credit-cards/cash-back/cashback-calendar.html
+      detected: 2026-12-01
+    - cause: issuer
+      card: discover-it-cash-back
+      field: rules.q1-2027-home-improvement
+      was: null
+      now:
+        {
+          match: { categories: [home_improvement, furniture] },
+          rate: 5,
+          valid_from: 2027-01-01,
+          valid_to: 2027-03-31,
+        }
+      source: https://www.discover.com/credit-cards/cash-back/cashback-calendar.html
+      detected: 2026-12-01
+    - cause: issuer
+      card: discover-it-cash-back
+      field: rules.q1-2027-department-stores
+      was: null
+      now:
+        {
+          match: { categories: [department_store] },
+          rate: 5,
+          valid_from: 2027-01-01,
+          valid_to: 2027-03-31,
+        }
+      source: https://www.discover.com/credit-cards/cash-back/cashback-calendar.html
+      detected: 2026-12-01
+    - cause: wording
+      card: discover-it-cash-back
+      field: todo
+      summary: The todo says January to March 2027 is the last quarter Discover has posted, and names the stores the new quarter pays that have no earnrate category.
+    - cause: quote
+      card: capital-one-spark-cash-plus
+      field: evidence
+      summary: 'The card page no longer shows its "No foreign transaction fees" benefit, so the 0% foreign transaction fee is quoted from Capital One''s foreign transaction fee article, now among the card''s sources.'
+      source: https://www.capitalone.com/learn-grow/money-management/foreign-transaction-fees/
+    - cause: quote
+      card: chase-ihg-one-rewards-business
+      field: evidence
+      summary: 'The Expensify credit is quoted in the card page''s new wording, "Up to $100 in statement credits for Expensify purchases each calendar year"; the old sentence is left only in the page''s embedded data.'
+
 - version: '2026.11.30'
   date: 2026-11-30
   changes:

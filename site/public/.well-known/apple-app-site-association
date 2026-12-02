@@ -6,6 +6,7 @@
         "components": [
           { "/": "/best/?*", "comment": "a store's or category's answer" },
           { "/": "/cards/?*", "comment": "a card's page" },
+          { "/": "/compare/?*", "comment": "two cards compared" },
           { "/": "/sheet", "#": "s=*", "comment": "a cheat sheet someone sent" },
           { "/": "/move", "comment": "cards moved from earnrate.dev" }
         ]

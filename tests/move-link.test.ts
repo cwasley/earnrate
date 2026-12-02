@@ -464,6 +464,7 @@ describe("the app's Universal Links file", () => {
     expect(details?.components.map(({ comment: _, ...c }) => c)).toEqual([
       { '/': '/best/?*' },
       { '/': '/cards/?*' },
+      { '/': '/compare/?*' },
       { '/': '/sheet', '#': 's=*' },
       { '/': '/move' },
     ])
@@ -481,7 +482,6 @@ describe("the app's Universal Links file", () => {
       '/',
       '/best/',
       '/cards/',
-      '/compare/a-vs-b',
       '/rate',
       '/statement',
       '/changes',
@@ -497,6 +497,7 @@ describe("the app's Universal Links file", () => {
     ])
       expect(opens(p), p).toBe(false)
     expect(opens('/sheet')).toBe(false)
+    expect(opens('/compare/amex-gold-vs-chase-sapphire-preferred')).toBe(true)
   })
 
   test('is served as JSON, and /move with a policy that lets nothing leave', () => {

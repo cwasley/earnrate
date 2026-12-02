@@ -6,6 +6,7 @@ import { cardArtSvg, cardColor } from '../../src/format/card-art.ts'
 import { TABS } from '../../site/tabs.ts'
 import { APP_BANNER } from '../../site/app-store.ts'
 import { slugify } from '../../src/engine/site-paths.ts'
+import { TIP_ICON, TIP_URL } from '../../site/tip.ts'
 
 export const SITE = 'https://earnrate.dev'
 const ICON = '/favicon.svg?v=2'
@@ -40,6 +41,7 @@ const FOOTER_GROUPS: [string, [string, string][]][] = [
     'earnrate',
     [
       ['/support', 'Support'],
+      [TIP_URL, 'Leave a tip'],
       ['/companies', 'For companies'],
       ['/privacy', 'Privacy'],
       ['/terms', 'Terms'],
@@ -47,10 +49,15 @@ const FOOTER_GROUPS: [string, [string, string][]][] = [
   ],
 ]
 
+const footerLink = (href: string, label: string) =>
+  href === TIP_URL
+    ? `<a class="footer-tip" href="${href}">${TIP_ICON}${esc(label)}</a>`
+    : `<a href="${href}">${esc(label)}</a>`
+
 export const siteFooter = (before = '') =>
   `<footer>${before}<nav class="footer-cols" aria-label="More from earnrate">${FOOTER_GROUPS.map(
     ([head, links]) =>
-      `<div><p class="footer-head">${head}</p><ul>${links.map(([href, label]) => `<li><a href="${href}">${esc(label)}</a></li>`).join('')}</ul></div>`,
+      `<div><p class="footer-head">${head}</p><ul>${links.map(([href, label]) => `<li>${footerLink(href, label)}</li>`).join('')}</ul></div>`,
   ).join(
     '',
   )}</nav><p>No affiliate links. Code MIT; card data CC BY-NC 4.0, free for personal use and <a href="mailto:licensing@earnrate.dev">licensed</a> for commercial use.</p></footer>`

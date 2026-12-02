@@ -15,7 +15,7 @@ import {
   unwrapWalletKey,
   wrapWalletKey,
 } from '../remote/src/vault-crypto.ts'
-import { WalletVault } from '../remote/src/vault.ts'
+import { WalletVault, weekStart } from '../remote/src/vault.ts'
 import { PAGE_SCRIPT, PAGE_SCRIPT_HASH } from '../remote/src/pages.ts'
 import { claimedLimitKey } from '../remote/src/requests.ts'
 import {
@@ -35,6 +35,7 @@ import {
 } from './remote-helpers.ts'
 
 const CALLBACK = 'https://claude.ai/api/mcp/auth_callback'
+const NOT_FIRST = { firstToday: false, firstThisWeek: false }
 
 test('serves the OpenAI domain-verification token as plain text', async () => {
   const d = deployment()
@@ -422,6 +423,14 @@ describe('remote connector', () => {
     ])
     expect(points.filter((p) => p.blobs?.[0] === 'wallet-active')).toHaveLength(
       1,
+    )
+    expect(points.filter((p) => p.blobs?.[0] === 'wallet-active-week')).toEqual(
+      [
+        {
+          blobs: ['wallet-active-week', 'claude'],
+          indexes: ['wallet-active-week'],
+        },
+      ],
     )
     const recorded = JSON.stringify(points)
     expect(recorded).not.toContain('Trader')
@@ -1578,6 +1587,43 @@ describe('wallet vault', () => {
     await expect(vault.load(newWalletKey())).rejects.toThrow()
   })
 
+  test('a wallet is counted once a day and once a week, Sunday to Saturday UTC', async () => {
+    const storage = memoryStorage()
+    let now = Date.UTC(2026, 10, 3, 12) // a Tuesday
+    const vault = new WalletVault(storage, catalog, () => now)
+    const keys = await keysFromCode(newRecoveryCode())
+    await vault.create(keys.walletId, await wrapWalletKey(newWalletKey(), keys))
+    expect(await vault.checkIn(false, null)).toEqual(NOT_FIRST)
+    now += 60_000
+    expect(await vault.checkIn(true, null)).toEqual({
+      firstToday: true,
+      firstThisWeek: true,
+    })
+    expect(await vault.checkIn(true, null)).toEqual(NOT_FIRST)
+    now += 24 * 60 * 60 * 1000 // Wednesday
+    expect(await vault.checkIn(true, null)).toEqual({
+      firstToday: true,
+      firstThisWeek: false,
+    })
+    now = Date.UTC(2026, 10, 7, 23) // Saturday night
+    expect(await vault.checkIn(true, null)).toEqual({
+      firstToday: true,
+      firstThisWeek: false,
+    })
+    now = Date.UTC(2026, 10, 8, 1) // Sunday, under a day later
+    expect(await vault.checkIn(true, null)).toEqual({
+      firstToday: false,
+      firstThisWeek: true,
+    })
+    expect(await vault.checkIn(true, null)).toEqual(NOT_FIRST)
+    expect(storage.values.get('meta')).toMatchObject({
+      activeWeek: Date.UTC(2026, 10, 8),
+    })
+    expect(weekStart(Date.UTC(2026, 10, 14, 23, 59))).toBe(
+      Date.UTC(2026, 10, 8),
+    )
+  })
+
   test('signed-out grants are kept as hashes and dropped once they would have expired', async () => {
     const storage = memoryStorage()
     let now = Date.UTC(2026, 10, 3)
@@ -1596,10 +1642,10 @@ describe('wallet vault', () => {
 
     expect(await vault.checkIn(false, 'grant-a')).toBe('refused')
     expect(await vault.checkIn(false, 'grant-b')).toBe('refused')
-    expect(await vault.checkIn(false, 'grant-c')).toBe('ok')
+    expect(await vault.checkIn(false, 'grant-c')).toEqual(NOT_FIRST)
 
     now += 120_000
-    expect(await vault.checkIn(false, 'grant-a')).toBe('ok')
+    expect(await vault.checkIn(false, 'grant-a')).toEqual(NOT_FIRST)
     expect(await vault.checkIn(false, 'grant-b')).toBe('refused')
     expect(
       Object.keys(storage.values.get('signed-out') as object),
