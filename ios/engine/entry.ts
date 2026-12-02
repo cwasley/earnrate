@@ -4801,6 +4801,7 @@ export type Here = {
 }
 
 const APPLE_STORE = 'MKPOICategoryStore'
+const APPLE_FOOD_MARKET = 'MKPOICategoryFoodMarket'
 const DINING = 'dining'
 
 const within = (id: string, parent: string) =>
@@ -4979,15 +4980,27 @@ function matchedPlaces(
         ? place.picked
         : null
     const apple = mapped !== null && kindKeys.has(mapped) ? mapped : null
-    const guessed =
-      guesses && storeKind && picked === null && apple === null
+    const foodMarket = place.category === APPLE_FOOD_MARKET
+    const nameKind =
+      !known && picked === null && (storeKind || foodMarket)
         ? guessedKind(c, name, kindKeys)
         : null
+    // Apple files some shops as food markets (a wine shop); a name that says
+    // otherwise wins, but only as a guess, so the place never nudges. Dining
+    // words don't: a pizza or taqueria market is usually still a market.
+    const overruled =
+      foodMarket &&
+      nameKind !== null &&
+      nameKind !== apple &&
+      !within(kindCategoryOf(nameKind), DINING)
+    if (overruled && !guesses) continue
+    const guessed =
+      guesses && (overruled || (storeKind && apple === null)) ? nameKind : null
     const [kind, from]: [string | null, KindFrom | null] = known
       ? [null, null]
       : picked !== null
         ? [picked, 'picked']
-        : apple !== null
+        : apple !== null && !overruled
           ? [apple, 'apple']
           : guessed !== null
             ? [guessed, 'guess']

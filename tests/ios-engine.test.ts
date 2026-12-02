@@ -2253,6 +2253,27 @@ describe('places earnrate doesn’t know by name', () => {
       ])
   })
 
+  test('a name that says otherwise beats Apple’s food market, as a guess', () => {
+    expect(
+      rowFor({
+        name: 'Val De Cole Wines & Spirits',
+        category: 'MKPOICategoryFoodMarket',
+        meters: 10,
+      }),
+    ).toMatchObject({
+      kind: 'liquor_store',
+      kindFrom: 'guess',
+      subtitle: 'Guessed from the name: a liquor store',
+    })
+    expect(
+      rowFor({
+        name: 'Oak Pharmacy',
+        category: 'MKPOICategoryFoodMarket',
+        meters: 10,
+      }),
+    ).toMatchObject({ kind: 'drugstore', kindFrom: 'guess' })
+  })
+
   test('only a store Apple files under no kind is guessed', () => {
     expect(
       rowFor({
@@ -2346,6 +2367,24 @@ describe('places earnrate doesn’t know by name', () => {
       nudgeStores({ places: [store('Oak Pharmacy', 10, 'drugstore')] })
         .everyday[0],
     ).toMatchObject({ kind: 'drugstore', subtitle: 'Drugstore' })
+  })
+
+  test('a food market whose name says otherwise isn’t watched as a supermarket', () => {
+    const wallet = walletWith(['amex-gold', 'citi-double-cash'])
+    const targets = nudgeTargets({ wallet, today })
+    const market = (name: string, meters: number) => ({
+      name,
+      category: 'MKPOICategoryFoodMarket',
+      meters,
+    })
+    const { rows } = nudgeWatch({
+      targets,
+      places: [
+        market('Val De Cole Wines & Spirits', 10),
+        market('Corner Market', 20),
+      ],
+    })
+    expect(rows.map((r) => r.title)).toEqual(['Corner Market'])
   })
 
   test('a picked kind Apple Maps has no kind for is watched too', () => {
