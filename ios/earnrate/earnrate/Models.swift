@@ -252,6 +252,7 @@ struct MoveOffer: Decodable {
     let add: String?
     let replace: String?
     let cancel: String?
+    let held: String?
     let message: String?
     let close: String?
 }

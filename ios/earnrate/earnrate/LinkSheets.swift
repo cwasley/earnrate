@@ -31,15 +31,17 @@ private struct MoveSheet: View {
                     List {
                         Section {
                             ForEach(cards) { card in
-                                HStack {
+                                HStack(spacing: 12) {
                                     CardListRow(card: card)
-                                    Spacer()
+                                        .opacity(card.held ? 0.5 : 1)
                                     if card.held {
-                                        Image(systemName: "checkmark.circle.fill")
-                                            .foregroundStyle(.tint)
-                                            .accessibilityLabel(model.home?.held ?? "")
+                                        Spacer(minLength: 4)
+                                        Text(offer.held ?? "")
+                                            .font(.caption.weight(.semibold))
+                                            .foregroundStyle(.secondary)
                                     }
                                 }
+                                .accessibilityElement(children: .combine)
                             }
                         } header: {
                             Text(offer.title)
