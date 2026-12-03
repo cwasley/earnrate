@@ -60,6 +60,7 @@ import {
   shortName,
 } from './format.ts'
 import { load, save } from './settings.ts'
+import { APP_STORE_URL, onIPhone } from '../app-store.ts'
 import {
   addOp,
   historyOp,
@@ -818,6 +819,53 @@ function InstallHint() {
   )
 }
 
+// On an iPhone, the App Store app comes first, and the Home Screen hint only
+// on a later visit once that's dismissed, so there's never more than one.
+// The app's hint goes above the cheat sheet, where an iPhone visitor sees it;
+// the Home Screen hint stays under the cards.
+function PhoneHint({ place }: { place: 'top' | 'bottom' }) {
+  const [hint, setHint] = useState<'app' | 'install' | null>(() =>
+    onIPhone() && !load('app-hint', { dismissed: false }).dismissed
+      ? 'app'
+      : 'install',
+  )
+  if (hint === null) return null
+  if (hint === 'install') return place === 'bottom' ? <InstallHint /> : null
+  if (place === 'bottom') return null
+  const dismiss = () => {
+    save('app-hint', { dismissed: true })
+    setHint(null)
+  }
+  return (
+    <section class="app-card" aria-labelledby="app-card-title">
+      <img
+        class="app-card-icon"
+        src="/apple-touch-icon.png"
+        alt=""
+        width="52"
+        height="52"
+      />
+      <div class="app-card-text">
+        <h3 id="app-card-title">earnrate for iPhone</h3>
+        <p>Your cheat sheet as a widget, and Siri for any store.</p>
+      </div>
+      <button
+        type="button"
+        class="app-card-close"
+        aria-label="Dismiss"
+        onClick={dismiss}
+      >
+        ×
+      </button>
+      <div class="app-card-actions">
+        <a class="app-card-main" href={APP_STORE_URL} data-count="app-store">
+          Get the app
+        </a>
+      </div>
+    </section>
+  )
+}
+
 // A wallet file from the command line or Claude Desktop, read here. Synced,
 // it replaces the Claude wallet too, so it asks first.
 function useImport(
@@ -1457,6 +1505,7 @@ export function MyWallet({
     <div class="panels wallet-grid">
       {syncTop}
       {askAdd}
+      <PhoneHint place="top" />
       <CheatSheet wallet={wallet} />
       <div class="wallet-main">
         <ThisQuarter wallet={wallet} onOpenCard={openCardSettings} />
@@ -1490,7 +1539,7 @@ export function MyWallet({
               Check a statement
             </a>
           </p>
-          <InstallHint />
+          <PhoneHint place="bottom" />
         </section>
         <Memberships wallet={wallet} onChange={apply} locked={locked} />
         <PointValues wallet={wallet} onChange={apply} locked={locked} />

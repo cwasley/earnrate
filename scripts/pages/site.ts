@@ -4,6 +4,7 @@
 import type { Catalog } from '../../src/schema/catalog.ts'
 import { cardArtSvg, cardColor } from '../../src/format/card-art.ts'
 import { TABS } from '../../site/tabs.ts'
+import { APP_BANNER, APP_STORE_URL } from '../../site/app-store.ts'
 import { TIP_ICON, TIP_URL } from '../../site/tip.ts'
 
 export const SITE = 'https://earnrate.dev'
@@ -32,6 +33,7 @@ const FOOTER_GROUPS: [string, [string, string][]][] = [
       ['/how-stores-code', 'How stores code'],
       ['/changes', 'Card term changes'],
       ['/#claude', 'Use it in Claude or ChatGPT'],
+      [APP_STORE_URL, 'iPhone app'],
       ['https://github.com/cwasley/earnrate', 'Source code'],
     ],
   ],
@@ -253,6 +255,7 @@ ${page.noindex ? '    <meta name="robots" content="noindex, follow" />\n' : ''} 
     <meta name="twitter:image" content="${image}" />
     <meta name="theme-color" content="#9a5020" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2" />
+    ${APP_BANNER}
     <link rel="icon" href="${ICON}" />
     ${PAGES_CSS}
     ${ld(page.jsonLd)}${page.crumbs.length > 0 ? `\n    ${ld(crumbsLd(page.crumbs))}` : ''}

@@ -31,6 +31,7 @@
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="theme-color" content="#9a5020" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2" />
+    <meta name="apple-itunes-app" content="app-id=6837844691" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="apple-mobile-web-app-title" content="earnrate" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -307,6 +308,20 @@
         display: flex;
         flex-direction: column;
         gap: 10px;
+      }
+      .get-app {
+        margin-top: 16px;
+        color: var(--muted);
+      }
+      .get-app a {
+        display: block;
+        width: fit-content;
+        margin-top: 10px;
+        padding: 8px 14px;
+        border-radius: 999px;
+        border: 1px solid var(--accent);
+        font-weight: 600;
+        text-decoration: none;
       }
       .tile p {
         margin: 0;
@@ -1328,6 +1343,14 @@
             <p>Costco takes only Visa, so your Amex never comes up there.</p>
           </li>
         </ul>
+        <p class="get-app" data-iphone hidden>
+          There's an iPhone app too, with widgets, Siri and reminders.
+          <a
+            href="https://apps.apple.com/app/id6837844691"
+            data-count="app-store"
+            >Get it on the App Store</a
+          >
+        </p>
       </section>
 
       <section>
@@ -1613,7 +1636,8 @@
               earnrate's server, encrypted so only your recovery code or your
               connected apps can open it. To use that one here too, choose "Use
               the same wallet as Claude or ChatGPT" in My wallet. On the command
-              line, in a file on your computer. The
+              line, in a file on your computer. In the iPhone app, on your
+              phone. The
               <a href="/privacy">privacy page</a> has the details.
             </p>
           </details>
