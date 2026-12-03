@@ -12,10 +12,11 @@ import { EMPTY_WALLET, walletFromCards } from '../engine/transient.ts'
 import type { Channel, MerchantResolution } from '../engine/types.ts'
 import { capitalize, listed, pointValuesText } from '../engine/text.ts'
 import { cardValuation, currencyValuation } from '../engine/valuation.ts'
+import { isValuationProfile, savedValueIds } from '../engine/profiles.ts'
 import { cardText } from '../format/card-text.ts'
 import { formatNotes } from '../format/cards.ts'
 import { resolvePlace, withCallerCategory } from '../merchants/resolve.ts'
-import type { Wallet } from '../schema/wallet.ts'
+import type { Wallet, WalletCard } from '../schema/wallet.ts'
 import { defined, type NamedCard } from './inputs.ts'
 import type { ServerDeps } from './server.ts'
 
@@ -131,7 +132,9 @@ export function makeContext(deps: ServerDeps) {
   // Saved point values and memberships apply to every answer, not just ones
   // from saved cards. A wallet that can't be read has none.
   async function saved(): Promise<
-    Pick<Wallet, 'valuations' | 'memberships' | 'skipped_issuers'>
+    Pick<Wallet, 'valuations' | 'memberships' | 'skipped_issuers'> & {
+      heldCards: WalletCard[]
+    }
   > {
     try {
       const wallet = await deps.store.load()
@@ -146,9 +149,10 @@ export function makeContext(deps: ServerDeps) {
         ...(wallet?.skipped_issuers
           ? { skipped_issuers: wallet.skipped_issuers }
           : {}),
+        heldCards: wallet?.cards ?? [],
       }
     } catch {
-      return { valuations: {}, memberships: [] }
+      return { valuations: {}, memberships: [], heldCards: [] }
     }
   }
 
@@ -231,26 +235,29 @@ export function makeContext(deps: ServerDeps) {
   const cardName = (id: string) =>
     catalog.cards.find((c) => c.id === id)?.name ?? id
 
-  // For cards named in the conversation, the saved point values and
-  // memberships an answer counts (unless the call gave its own). Its first
-  // line states the memberships, so the rest of the answer leaves them out;
-  // the point values are marked as saved where the answer gives its point
-  // values. None for the saved wallet's own answers.
-  async function savedForNamed(
+  // The saved point values an answer counts (unless the call gave its own),
+  // marked as saved where the answer gives its point values; and for cards
+  // named in the conversation, the saved memberships, which its first line
+  // states so the rest of the answer leaves them out.
+  async function savedStated(
     named: unknown[] | undefined,
-    given: Given = {},
+    given: Given,
   ): Promise<{ values: string[]; memberships: string[] }> {
-    if (named === undefined || named.length === 0)
-      return { values: [], memberships: [] }
     const { valuations, memberships } = await saved()
+    const profile =
+      given.valuation !== undefined && isValuationProfile(given.valuation)
+        ? given.valuation
+        : null
     return {
-      values:
-        given.valuation === undefined
-          ? Object.keys(valuations).filter((id) =>
-              catalog.currencies.some((c) => c.id === id),
-            )
-          : [],
-      memberships: given.memberships === undefined ? memberships : [],
+      values: savedValueIds(valuations, profile).filter((id) =>
+        catalog.currencies.some((c) => c.id === id),
+      ),
+      memberships:
+        named === undefined ||
+        named.length === 0 ||
+        given.memberships !== undefined
+          ? []
+          : memberships,
     }
   }
 
@@ -263,7 +270,7 @@ export function makeContext(deps: ServerDeps) {
   ): Promise<string> {
     if (named === undefined || named.length === 0)
       return `From ${walletName}.\n`
-    const stated = await savedForNamed(named, given)
+    const stated = await savedStated(named, given)
     const members = membershipsThatCount(
       catalog,
       stated.memberships,
@@ -280,7 +287,8 @@ export function makeContext(deps: ServerDeps) {
     given: Given,
     leaned: Leaned,
   ): Promise<string> {
-    const { values } = await savedForNamed(named, given)
+    if (named === undefined || named.length === 0) return ''
+    const { values } = await savedStated(named, given)
     const used = values.filter((id) => leaned.currencies.includes(id))
     if (used.length === 0) return ''
     const { valuations } = await saved()
@@ -321,7 +329,7 @@ export function makeContext(deps: ServerDeps) {
     walletName,
     fromCards,
     savedValuesLine,
-    savedForNamed,
+    savedStated,
     leanedOn,
     walletUse,
     wallet,

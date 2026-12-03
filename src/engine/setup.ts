@@ -17,6 +17,7 @@ import { nightStates } from './credits.ts'
 import {
   cardPerks,
   checkoutOf,
+  creditSetup,
   creditSummary,
   perkSummary,
 } from './checkout.ts'
@@ -26,7 +27,7 @@ import {
   type IdGroup,
   currencyLabel,
   currencyName,
-  ENROLL_FIRST,
+  setUpFirst,
   LISTED_CREDIT,
   freeNightText,
   NIGHT_NO_CAP,
@@ -394,7 +395,7 @@ export function cardInfo(
         enroll: c.enroll === true,
         listed: c.listed !== undefined,
         checkout: checkoutOf(catalog, card.id, c.id) !== undefined,
-        text: `${creditSummary(catalog, card, c)}${c.enroll ? `, ${ENROLL_FIRST}` : ''}${c.listed ? `; ${LISTED_CREDIT}` : ''}`,
+        text: `${creditSummary(catalog, card, c)}${c.enroll ? `, ${setUpFirst(creditSetup(catalog, card.id, c.id))}` : ''}${c.listed ? `; ${LISTED_CREDIT}` : ''}`,
       }
     }),
     perks: cardPerks(catalog, card.id).map(({ perk, card: part }) => ({

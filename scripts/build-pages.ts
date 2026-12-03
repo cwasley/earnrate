@@ -45,7 +45,7 @@ import {
   creditsOnlyIf,
   currencyName,
   earnText,
-  ENROLL_FIRST,
+  setUpFirst,
   hostname,
   ifCreditsUsedText,
   listed,
@@ -76,6 +76,7 @@ import { allCreditsYear, nightValue } from '../src/engine/credits.ts'
 import {
   cardPerks,
   checkoutOf,
+  creditSetup,
   creditSummary,
   perkSummary,
 } from '../src/engine/checkout.ts'
@@ -730,7 +731,7 @@ function creditGroup(r: Exploration): string {
   const rows = r.credits
     .map((c) => {
       const ev = c.evidence
-      return `<li>${art(c.cardId)}<div><span class="row-head"><a class="row-link" href="/cards/${c.cardId}">${esc(shortName(c.cardId))}</a> <span class="rate">${esc(money(c.amount))} ${esc(c.called ?? (c.checkout ? 'off' : 'back'))}</span></span><span class="muted row-note">${esc(issuerName(c.issuer))} · ${esc(feeLabel(c.cardId))}</span><ul><li>${esc(capitalize(c.text))}${c.enroll ? `. ${esc(capitalize(ENROLL_FIRST))}` : ''}.</li>${c.note ? `<li>${esc(c.note)}</li>` : ''}</ul>${ev ? `<p class="muted">“${esc(ev.quote)}” <a href="${esc(ev.url)}" rel="nofollow noopener">${esc(hostname(ev.url))}</a></p>` : ''}</div></li>`
+      return `<li>${art(c.cardId)}<div><span class="row-head"><a class="row-link" href="/cards/${c.cardId}">${esc(shortName(c.cardId))}</a> <span class="rate">${esc(money(c.amount))} ${esc(c.called ?? (c.checkout ? 'off' : 'back'))}</span></span><span class="muted row-note">${esc(issuerName(c.issuer))} · ${esc(feeLabel(c.cardId))}</span><ul><li>${esc(capitalize(c.text))}${c.enroll ? `. ${esc(capitalize(setUpFirst(c.setup)))}` : ''}.</li>${c.note ? `<li>${esc(c.note)}</li>` : ''}</ul>${ev ? `<p class="muted">“${esc(ev.quote)}” <a href="${esc(ev.url)}" rel="nofollow noopener">${esc(hostname(ev.url))}</a></p>` : ''}</div></li>`
     })
     .join('')
   return `<h2>${esc(creditGroupTitle(r.credits))}</h2><ol class="cards credits">${rows}</ol>`
@@ -1196,7 +1197,7 @@ function milestonesText(card: Card): string {
 function creditsText(card: Card): string {
   if (card.credits.length === 0) return ''
   const items = card.credits.map((c) => {
-    return `<li><strong>${esc(capitalize(creditSummary(catalog, card, c)))}</strong>${c.enroll ? ` (${esc(ENROLL_FIRST)})` : ''}${noteAndQuote(card, c.id, c.note)}</li>`
+    return `<li><strong>${esc(capitalize(creditSummary(catalog, card, c)))}</strong>${c.enroll ? ` (${esc(setUpFirst(creditSetup(catalog, card.id, c.id)))})` : ''}${noteAndQuote(card, c.id, c.note)}</li>`
   })
   const checkout = card.credits.some(
     (c) => checkoutOf(catalog, card.id, c.id) !== undefined,

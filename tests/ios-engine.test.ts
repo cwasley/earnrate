@@ -970,7 +970,7 @@ describe('phase 2: widgets, Siri, Spotlight and reminders', () => {
       reason:
         'Uber Cash: $25 left this month ($15 from Amex Platinum and $10 from Amex Gold)',
       because:
-        'Your Uber Cash covers up to $25 this month ($15 from Amex Platinum and $10 from Amex Gold). Pay with Amex Blue Cash Preferred, also an Amex, for 3% on anything over.',
+        'Your Uber Cash covers up to $25 this month ($15 from Amex Platinum and $10 from Amex Gold). Pay with Amex Blue Cash Preferred, also an Amex, for 3% on anything over. Only on U.S. rides and orders paid with an Amex card; not for a card added through Apple Pay or PayPal.',
     })
     expect(a.rows[0]).toMatchObject({ rank: 2, rate: '1%' })
     expect(a.rows[1]).toMatchObject({ rank: 3, rate: '1%' })
@@ -992,13 +992,13 @@ describe('phase 2: widgets, Siri, Spotlight and reminders', () => {
       cardId: 'amex-blue-cash-preferred',
       detail: '3% back, about $0.45, plus $45 of your Uber Cash',
       because:
-        '$45 of your Uber Cash pays first ($35 from Amex Platinum and $10 from Amex Gold this month), so Amex Blue Cash Preferred is charged the other $15 and earns 3% on it.',
+        '$45 of your Uber Cash pays first ($35 from Amex Platinum and $10 from Amex Gold this month), so Amex Blue Cash Preferred is charged the other $15 and earns 3% on it. Only on U.S. rides and orders paid with an Amex card; not for a card added through Apple Pay or PayPal.',
     })
     expect(priced.callouts).not.toContain(priced.pick?.because)
     expect(
       brief({ query: 'Uber $60', wallet, today: '2026-12-05' }).spoken,
     ).toBe(
-      'Use Amex Blue Cash Preferred. $45 of your Uber Cash pays first ($35 from Amex Platinum and $10 from Amex Gold this month), so Amex Blue Cash Preferred is charged the other $15 and earns 3% on it.',
+      'Use Amex Blue Cash Preferred. $45 of your Uber Cash pays first ($35 from Amex Platinum and $10 from Amex Gold this month), so Amex Blue Cash Preferred is charged the other $15 and earns 3% on it. Only on U.S. rides and orders paid with an Amex card; not for a card added through Apple Pay or PayPal.',
     )
     const covered = answer({
       query: 'Uber $25',

@@ -77,8 +77,13 @@ function startedText(started: string, now: number): string {
 }
 
 // What update_card changed, so the reply confirms the values it saved, in
-// words rather than the ids it was given.
-function changes(catalog: Catalog, args: z.infer<typeof CardChange>): string[] {
+// words rather than the ids it was given. `enrolledBefore` is the card's
+// list before the change, so credits already enrolled aren't news.
+function changes(
+  catalog: Catalog,
+  args: z.infer<typeof CardChange>,
+  enrolledBefore: readonly string[] = [],
+): string[] {
   const card = catalog.cards.find((c) => c.id === args.cardId)
   const out: string[] = []
   const called = (id: string) =>
@@ -133,12 +138,25 @@ function changes(catalog: Catalog, args: z.infer<typeof CardChange>): string[] {
       `${money(spent)} spent toward ${m ? `its ${wholeDollars(m.spend)} spend bonus` : words(id)} this ${m?.period === 'cardmember_year' ? 'cardmember year' : 'year'}`,
     )
   }
-  if (args.enrolled !== undefined)
-    out.push(
-      args.enrolled.length === 0
-        ? 'no credits enrolled'
-        : `enrolled in ${credits(args.enrolled)}`,
-    )
+  if (args.enrolled !== undefined) {
+    const now = args.enrolled
+    const added = now.filter((id) => !enrolledBefore.includes(id))
+    const kept = now.filter((id) => enrolledBefore.includes(id))
+    const dropped = enrolledBefore.filter((id) => !now.includes(id))
+    const already =
+      kept.length === 0
+        ? ''
+        : `${credits(kept)} ${kept.length === 1 ? 'was' : 'were'} already`
+    if (added.length > 0)
+      out.push(
+        `now enrolled in ${credits(added)}${already === '' ? '' : ` (${already})`}`,
+      )
+    else if (already !== '') out.push(`${already} enrolled`)
+    if (dropped.length > 0)
+      out.push(`no longer enrolled in ${credits(dropped)}`)
+    if (now.length === 0 && dropped.length === 0)
+      out.push('no credits enrolled')
+  }
   for (const [id, used] of Object.entries(args.creditUsed ?? {})) {
     const found = card?.credits.find((c) => c.id === id)
     out.push(
@@ -377,7 +395,14 @@ export function walletHandlers(
   const updateCard: Handler<typeof CardChange> = {
     input: CardChange,
     run: async (args) => {
-      const what = changes(catalog, args)
+      const before = await ctx.wallet()
+      const what = changes(
+        catalog,
+        args,
+        typeof before === 'string'
+          ? []
+          : (before.cards.find((c) => c.id === args.cardId)?.enrolled ?? []),
+      )
       const card = catalog.cards.find((c) => c.id === args.cardId)
       const unused =
         args.anniversary !== undefined &&

@@ -146,16 +146,32 @@ describe('search_cards', () => {
     const out = await call(await local(), 'search_cards', {
       query: 'sapphire preferred',
     })
-    expect(out).not.toContain('Again?')
+    expect(out).not.toMatch(/Again\?|Getting it again/)
     expect(out).toContain(
-      'Getting it again: once per card. Chase says the bonus may not be available if you have or have had this card.',
+      'Chase says the bonus may not be available if you have or have had this card.',
     )
     const card = catalog.cards.find(
       (c) => c.id === 'bank-of-america-customized-cash-rewards',
     )
     if (!card) throw new Error('no card')
     expect(repeatRuleSentence(catalog, card)).toBe(
-      'Getting it again: maybe not within 24 months. Bank of America counts from when you last had this card.',
+      'Bank of America may not pay it again within 24 months of when you last had this card.',
+    )
+  })
+
+  test("an offer whose note states its wait doesn't say it again", async () => {
+    const out = await call(await local(), 'search_cards', {
+      query: 'discover it cash back',
+    })
+    expect(out.match(/48 months/g)).toHaveLength(1)
+    expect(out).not.toContain('Getting it again')
+    expect(out).toContain(
+      'Existing or previous cardmembers may not be eligible if they received a new cardmember bonus for this product in the past 48 months.',
+    )
+    const card = catalog.cards.find((c) => c.id === 'discover-it-cash-back')
+    if (!card) throw new Error('no card')
+    expect(repeatRuleSentence(catalog, card)).toBe(
+      'Discover may not pay it again within 48 months of your last bonus on this card.',
     )
   })
 
@@ -303,6 +319,17 @@ describe('answers', () => {
     expect(everyCard).not.toContain("U.S. Bank's 5% on department stores")
   })
 
+  test("a rule paid only at another store isn't named", async () => {
+    const out = await call(await local(), 'best_card_for_purchase', {
+      merchant: 'lululemon',
+      cards: [{ cardId: 'chase-sapphire-preferred' }],
+    })
+    expect(out).not.toContain('Peloton')
+    expect(out).toContain(
+      '1x Chase Ultimate Rewards, its base rate. No bonus category applies here.',
+    )
+  })
+
   test('an offer ruled out by a held card says so in its heading', async () => {
     const out = await call(await local(), 'compare_welcome_offers', {
       compare: ['chase-sapphire-preferred', 'capital-one-venture-x'],
@@ -392,7 +419,7 @@ describe('answers', () => {
   })
 
   test("a saved point value a card can't use here says why", async () => {
-    const client = await local()
+    const client = await local('cards:\n  - id: citi-double-cash\n')
     await call(client, 'set_point_values', { values: { UR: 1.5 } })
     const said =
       'Chase Freedom Unlimited counts as cash back at 1¢: your saved 1.5¢ for Chase Ultimate Rewards (UR) needs a Chase Sapphire Preferred, Chase Sapphire Reserve or Ink Business Preferred to combine its rewards with.'
@@ -414,6 +441,80 @@ describe('answers', () => {
     })
     expect(pooled).not.toContain('to combine')
     expect(pooled).toContain('Chase Ultimate Rewards (UR) at 1.5¢')
+  })
+
+  test('every card ranks a card that combines through a held one as it would in the wallet', async () => {
+    const client = await local(
+      'valuations:\n  UR: 1.5\ncards:\n  - id: chase-sapphire-preferred\n  - id: chase-freedom-unlimited\n',
+    )
+    const every = await call(client, 'best_cards_for', { merchant: 'costco' })
+    expect(every).not.toContain('to combine')
+    expect(every).toMatch(/Chase Freedom Unlimited +2\.25%/)
+    expect(every).toContain(
+      'Chase Freedom Unlimited counts as Chase Ultimate Rewards (UR) at 1.5¢, combined with your Chase Sapphire Preferred.',
+    )
+    const own = await call(client, 'best_card_for_purchase', {
+      merchant: 'costco',
+    })
+    expect(own).toMatch(/Freedom Unlimited +2\.25%/)
+  })
+
+  test("a credit's line says its period once and closes its aside before the date", async () => {
+    const out = await call(
+      await local('cards:\n  - id: chase-freedom-flex\n'),
+      'list_wallet',
+    )
+    expect(out).toContain(
+      'Credit: $10 back each quarter on one non-restaurant DoorDash order, such as groceries or retail, through Dec 31, 2029: activate DashPass first, then mark it enrolled.',
+    )
+  })
+
+  test("a credit the issuer activates says so in the issuer's word", async () => {
+    const client = await local(
+      'cards:\n  - id: chase-sapphire-reserve\n  - id: amex-gold\n  - id: amex-platinum\n',
+    )
+    const dash = await call(client, 'best_card_for_purchase', {
+      merchant: 'doordash',
+    })
+    expect(dash).toContain(
+      "Or Chase Sapphire Reserve, if you've activated DashPass with it: its DoorDash credit has $15 left this month.",
+    )
+    expect(dash).toContain(
+      'Has a DoorDash credit ($15 off each month) here; activate DashPass with the card first, then mark it enrolled in your wallet.',
+    )
+    const lulu = await call(client, 'best_card_for_purchase', {
+      merchant: 'lululemon',
+    })
+    expect(lulu).toContain("if you've enrolled its Lululemon credit")
+    const todo = await call(client, 'list_wallet')
+    expect(todo).toContain(
+      "Activate Chase Sapphire Reserve's Peloton membership, StubHub and viagogo credits with the issuer, then mark them enrolled.",
+    )
+    expect(todo).toContain(
+      'Activate DashPass with Chase Sapphire Reserve for its DoorDash credit, then mark it enrolled.',
+    )
+    expect(todo).toContain("Enroll in Amex Platinum's")
+  })
+
+  test('every card at DoorDash names only shown cards, and every membership card that ties the last one', async () => {
+    const out = await call(
+      await local(
+        'memberships: [amazon-prime, bofa-rewards-preferred-plus]\nvaluations:\n  MR: 1.7\n  hilton-honors: 0.5\ncards:\n  - id: amex-gold\n',
+      ),
+      'best_cards_for',
+      { merchant: 'doordash' },
+    )
+    expect(out).toMatch(/\n10\. PNC Cash Rewards Visa Credit Card +3%/)
+    expect(out).toContain(
+      'If you have a Robinhood Gold membership: Robinhood Gold Card, 3%.',
+    )
+    expect(out).toContain(
+      "If you have a Sam's Club membership: Sam's Club Mastercard, 3%.",
+    )
+    expect(out).toContain(
+      'Assumes DoorDash counts as a restaurant; for Venmo Credit Card, Synchrony names it as one.\n',
+    )
+    expect(out).not.toContain('Cash+')
   })
 
   test('a store code reads as how it usually codes', async () => {
@@ -476,6 +577,32 @@ describe('answers', () => {
     expect(own).toContain(
       'Assumes these memberships: BofA Rewards Preferred Plus.',
     )
+  })
+
+  test('saved point values are marked in answers from the saved wallet and every card', async () => {
+    const client = await local(
+      'valuations:\n  sofi-rewards: { redemption: sofi-account }\n  MR: 1.7\ncards:\n  - id: amex-gold\n  - id: sofi-unlimited-2\n',
+    )
+    const own = await call(client, 'best_card_for_purchase', {
+      merchant: 'whole foods',
+    })
+    expect(own).toMatch(/^From the wallet file/)
+    expect(own).toContain(
+      '\nPoint values: Amex Membership Rewards (MR) at 1.7¢ and SoFi Member Rewards at 1¢ (your saved values).',
+    )
+    const every = await call(client, 'best_cards_for', {
+      merchant: 'whole foods',
+    })
+    expect(every).toContain(
+      'Amex Membership Rewards (MR) at 1.7¢ (your saved value)',
+    )
+    const flat = await call(client, 'best_card_for_purchase', {
+      merchant: 'whole foods',
+      valuation: 'flat',
+    })
+    expect(flat).toContain('Amex Membership Rewards (MR) at 1¢')
+    expect(flat).not.toContain('(MR) at 1¢ (your saved value)')
+    expect(flat).toContain('SoFi Member Rewards at 1¢ (your saved value)')
   })
 
   test('a cheat sheet row says when its rate needs a membership', async () => {
@@ -603,7 +730,7 @@ describe('wallet replies', () => {
       enrolled: ['dunkin'],
     })
     expect(out).toContain(
-      "$80 already spent on supermarkets this period; enrolled in the Dunkin' credit.",
+      "$80 already spent on supermarkets this period; now enrolled in the Dunkin' credit.",
     )
     expect(out).not.toContain('Nothing else to set up')
     expect(out).toContain('\nStill on its to-do list:\n')
@@ -616,6 +743,34 @@ describe('wallet replies', () => {
       { cardId: 'citi-double-cash', checkoutLabel: 'DC' },
     )
     expect(done).not.toMatch(/to-do|Still to set|Nothing else/)
+  })
+
+  test('update_card says which credits it newly enrolled', async () => {
+    const client = await local(
+      'cards:\n  - id: amex-platinum\n    enrolled: [hotel]\n',
+    )
+    const out = await call(client, 'update_card', {
+      cardId: 'amex-platinum',
+      enrolled: ['hotel', 'lululemon'],
+    })
+    expect(out).toMatch(
+      /^Updated The Platinum Card from American Express \(amex-platinum\): now enrolled in the Lululemon credit \(the [^)]* credit was already\)\./,
+    )
+    expect(out).toContain('\nStill on its to-do list:\n')
+    const same = await call(client, 'update_card', {
+      cardId: 'amex-platinum',
+      enrolled: ['hotel', 'lululemon'],
+    })
+    expect(same).toMatch(
+      /: the [^.]* and Lululemon credits were already enrolled\./,
+    )
+    const fewer = await call(client, 'update_card', {
+      cardId: 'amex-platinum',
+      enrolled: ['lululemon'],
+    })
+    expect(fewer).toMatch(
+      /: the Lululemon credit was already enrolled; no longer enrolled in the [^.]* credit\./,
+    )
   })
 
   test('set_point_values lists every saved value afterwards', async () => {
@@ -678,6 +833,28 @@ describe('wallet replies', () => {
     expect(out).toContain('recovery code')
     expect(out).toContain(
       "typed only on earnrate's sign-in page, never in this chat",
+    )
+    expect(out).toMatch(
+      /^Deleted the saved wallet \(no cards, nothing else saved\) and its recovery code/,
+    )
+  })
+
+  test('delete_wallet says what it deleted', async () => {
+    const client = await hosted(
+      JSON.stringify({
+        version: 1,
+        memberships: ['amazon-prime'],
+        valuations: {},
+        cards: [{ id: 'citi-double-cash', cap_usage: {}, activated: [] }],
+      }),
+    )
+    const out = await call(client, 'delete_wallet', {
+      confirm: true,
+      cards: 1,
+      saved: 1,
+    })
+    expect(out).toMatch(
+      /^Deleted the saved wallet \(1 card, Amazon Prime\) and its recovery code,/,
     )
   })
 

@@ -48,9 +48,19 @@ export const StorePerkSchema = z.strictObject({
   cards: z.array(PerkCardSchema).min(1),
 })
 
+// A card's credits its issuer says to activate, not enroll in (Chase), so
+// answers use that word. With `with`, what's activated is a membership the
+// credits come with, activated with the card (DashPass, Instacart+).
+export const ActivatedCreditsSchema = z.strictObject({
+  card: KebabId,
+  credits: z.array(KebabId).min(1),
+  with: z.string().min(1).optional(),
+})
+
 export const PerksFileSchema = z.strictObject({
   checkout: z.array(CheckoutCreditSchema).default([]),
   perks: z.array(StorePerkSchema).default([]),
+  activate: z.array(ActivatedCreditsSchema).default([]),
 })
 
 export type CheckoutCredit = z.output<typeof CheckoutCreditSchema>

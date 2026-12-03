@@ -16,6 +16,7 @@ import {
   bareRate,
   creditBack,
   currencyName,
+  dateRange,
   earnText,
   listed,
   MILESTONE_PERIODS,
@@ -181,6 +182,18 @@ function offerChange(catalog: Catalog, card: Card, was: Offer, now: Offer) {
   return `${terms(was)} → ${terms(now)}`
 }
 
+// A new rule's dates, so a rate that starts later doesn't read as today's:
+// ", Jan 1 – Mar 31, 2027, once activated", ", from Jan 1, 2027".
+function ruleDates(now: unknown, rule: Rule): string {
+  if (!isRecord(now) || typeof now.valid_from !== 'string') return ''
+  const to = typeof now.valid_to === 'string' ? now.valid_to : null
+  const when =
+    to === null
+      ? `from ${shortDate(now.valid_from)}`
+      : dateRange(now.valid_from, to)
+  return `, ${when}${rule.requires?.activation === true ? ', once activated' : ''}`
+}
+
 const feeWords = (fee: unknown) =>
   typeof fee === 'number' ? (fee === 0 ? 'none' : money(fee)) : 'not on file'
 
@@ -231,7 +244,7 @@ export function changeWhat(
         v === null
           ? 'none'
           : `${earnText(catalog, rateOf(v), card.currency)}${tier === undefined || t === null ? '' : ` (${bareRate(rateOf(t), card.currency)} with ${membershipName(catalog, tier.membership)})`}`
-      return `rate ${rulePreposition(catalog, [rule])} ${ruleWhat(catalog, rule, card)}: ${rate(was, tier?.was ?? null)} → ${rate(now, tier?.now ?? null)}`
+      return `rate ${rulePreposition(catalog, [rule])} ${ruleWhat(catalog, rule, card)}: ${rate(was, tier?.was ?? null)} → ${rate(now, tier?.now ?? null)}${ruleDates(now, rule)}`
     }
     case 'milestones': {
       const m = (card.milestones.find((x) => x.id === item) ??

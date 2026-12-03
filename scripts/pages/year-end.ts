@@ -4,6 +4,7 @@
 // categories and next quarter's) and the calendar-year caps that start over
 // on January 1, straight from the card files. Cards saved on earnrate.dev
 // come first, chosen in the visitor's browser.
+import { creditSetup } from '../../src/engine/checkout.ts'
 import { periodAmount } from '../../src/engine/credits.ts'
 import { creditWhere } from '../../src/engine/rule-text.ts'
 import { activationText } from '../../src/engine/text.ts'
@@ -18,10 +19,12 @@ import {
 import {
   capitalize,
   capSentence,
+  creditBack,
   creditTerms,
+  creditTermsAfter,
   currencyName,
   earnText,
-  ENROLL_FIRST,
+  setUpFirst,
   listed,
   longDate,
   hostname,
@@ -688,10 +691,13 @@ function creditItem(ctx: PageContext, card: Card, item: CreditItem): string {
   const { credit } = item
   const what = `${money(periodAmount(credit, item.key))} back ${creditWhere(ctx.catalog, credit)}`
   const min = creditTerms({ min_amount: credit.min_amount })
+  const setup = creditSetup(ctx.catalog, card.id, credit.id)
   const enroll = credit.enroll
-    ? `<p>${esc(`${capitalize(ENROLL_FIRST)} with ${ctx.issuerName(card.issuer)}.`)}</p>`
+    ? `<p>${esc(`${capitalize(setUpFirst(setup))} with ${setup.with === null ? ctx.issuerName(card.issuer) : 'the card'}.`)}</p>`
     : ''
-  const tag = credit.enroll ? ' <span class="ye-tag">Enroll</span>' : ''
+  const tag = credit.enroll
+    ? ` <span class="ye-tag">${setup.verb === 'enroll' ? 'Enroll' : 'Activate'}</span>`
+    : ''
   const more = `${enroll}${noteHtml(credit.note)}${firstQuote(ctx, card, credit.id, periodAmount(credit, item.key) === credit.amount ? undefined : MONTH_NAMES[Number(item.key.slice(5, 7)) - 1])}`
   const line = `<strong>${esc(what)}</strong> <span class="muted">${esc(`${periodPhrase(credit.period, item.key)}${min}`)}</span>${tag}`
   return more === ''
@@ -755,7 +761,7 @@ function endingSection(v: View): string {
       )
     for (const c of items.credits)
       lines.push(
-        `<li><p><strong>${esc(`${money(c.amount)} back ${creditWhere(ctx.catalog, c)}`)}</strong>${esc(creditTerms(c))}.</p>${noteHtml(c.note)}${firstQuote(ctx, card, c.id)}</li>`,
+        `<li><p><strong>${esc(`${creditBack(c)} ${creditWhere(ctx.catalog, c)}`)}</strong>${esc(creditTermsAfter(creditWhere(ctx.catalog, c), c))}.</p>${noteHtml(c.note)}${firstQuote(ctx, card, c.id)}</li>`,
       )
     for (const r of items.rules)
       lines.push(

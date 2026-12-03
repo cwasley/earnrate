@@ -10,6 +10,12 @@ import { CardNetwork, Network } from '../schema/common.ts'
 const Confidence = z.enum(['high', 'medium', 'low'])
 const Channel = z.enum(['online', 'in_store'])
 
+// The issuer's word for turning a credit on (enroll, or activate), and the
+// membership activated with the card that it comes with (DashPass), if any.
+const CreditSetupSchema = z.object({
+  verb: z.enum(['enroll', 'activate']),
+  with: z.string().nullable(),
+})
 export const MerchantResolutionSchema = z.object({
   input: z.string(),
   merchantId: z.string().nullable(),
@@ -87,6 +93,7 @@ const RankedCardSchema = z.object({
       left: z.number().nullable(),
       until: z.string().nullable(),
       dollars: z.number().nullable(),
+      setup: CreditSetupSchema,
     })
     .nullable(),
   leadsOnCredit: z.boolean(),
@@ -332,6 +339,7 @@ export const WalletSummarySchema = z.object({
           periodAmount: z.number(), // this period's: a month can pay more
           period: CreditPeriod,
           enroll: z.boolean(),
+          setup: CreditSetupSchema,
           enrolled: z.boolean(),
           skipped: z.boolean(), // the user doesn't use it: not counted anywhere
           confirmed: z.boolean(), // said in use: counts against the annual fee
@@ -737,6 +745,7 @@ export const ExplorationSchema = z.object({
       amount: z.number(),
       period: CreditPeriod,
       enroll: z.boolean(),
+      setup: CreditSetupSchema,
       note: z.string().nullable(),
       back: z.string(),
       terms: z.string(),

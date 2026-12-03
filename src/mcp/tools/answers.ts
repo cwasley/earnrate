@@ -215,7 +215,7 @@ export function registerAnswerTools(
         }
       }
       const given = { memberships, valuation }
-      const stated = await ctx.savedForNamed(cards, given)
+      const stated = await ctx.savedStated(cards, given)
       const rec = recommend(catalog, wallet, purchase, resolved.merchant, {
         today: deps.today(),
         savedValues: stated.values,
@@ -370,7 +370,8 @@ export function registerAnswerTools(
     async (args) => {
       const wallet = await ctx.cardsFor(args.cards, args.memberships)
       if (typeof wallet === 'string') return fail(wallet)
-      const found = wallet ?? { ...EMPTY_WALLET, ...(await ctx.saved()) }
+      const { heldCards: _, ...kept } = await ctx.saved()
+      const found = wallet ?? { ...EMPTY_WALLET, ...kept }
       const spending = spendingFrom(args.spending ?? [])
       if (typeof spending === 'string') return fail(spending)
       for (const id of args.compare ?? []) {
@@ -687,7 +688,7 @@ export function registerAnswerTools(
               valued,
               date,
               undefined,
-              await ctx.savedForNamed(args.cards, args),
+              await ctx.savedStated(args.cards, args),
             )
       const first =
         valued === null

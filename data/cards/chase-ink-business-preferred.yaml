@@ -61,7 +61,7 @@ credits:
   - id: doordash-non-restaurant
     listed:
       name: DoorDash non-restaurant
-      on: one non-restaurant DoorDash order a month, such as grocery or retail
+      on: one non-restaurant DoorDash order, such as grocery or retail
     amount: 10
     period: month
     enroll: true

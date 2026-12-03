@@ -2077,7 +2077,7 @@ describe('#32 merchant statement credits', () => {
       )
       expect(enroll[1]?.text).not.toMatch(/airline/)
       expect(enroll[2]?.text).toBe(
-        "Set up The Platinum Card from American Express' $200 airline fee credit with American Express (it pays on incidental fees charged by the one airline you select), then say you use it and it counts against the annual fee.",
+        "Set up The Platinum Card from American Express' airline fee credit with American Express ($200 each calendar year on incidental fees charged by the one airline you select), then say you use it and it counts against the annual fee.",
       )
     },
   )
@@ -4094,7 +4094,7 @@ describe('#44 a held card leads on its credit when no amount is given', () => {
         left: 25,
       })
       expect(rec.creditLead?.text).toBe(
-        'Your Uber Cash covers up to $25 this month ($15 from Amex Platinum and $10 from Amex Gold). Pay with Amex Blue Cash Preferred, also an Amex, for 3% on anything over.',
+        'Your Uber Cash covers up to $25 this month ($15 from Amex Platinum and $10 from Amex Gold). Pay with Amex Blue Cash Preferred, also an Amex, for 3% on anything over. Only on U.S. rides and orders paid with an Amex card; not for a card added through Apple Pay or PayPal.',
       )
       expect(rec.decision?.effectiveReturnPct).toBeCloseTo(3)
       expect(rec.sensitivity).toBeNull()
@@ -4282,7 +4282,7 @@ describe('#45 Uber Cash, DashPass and DoorDash promos', () => {
       const rec = recommend(catalog, amexThree(), at('Uber'))
       expect(rec.decision?.cardId).toBe('amex-blue-cash-preferred')
       expect(rec.creditLead?.text).toBe(
-        'Your Uber Cash covers up to $45 this month ($35 from Amex Platinum and $10 from Amex Gold). Pay with Amex Blue Cash Preferred, also an Amex, for 3% on anything over.',
+        'Your Uber Cash covers up to $45 this month ($35 from Amex Platinum and $10 from Amex Gold). Pay with Amex Blue Cash Preferred, also an Amex, for 3% on anything over. Only on U.S. rides and orders paid with an Amex card; not for a card added through Apple Pay or PayPal.',
       )
       expect(rec.balance).toMatchObject({
         name: 'Uber Cash',
@@ -4307,6 +4307,16 @@ describe('#45 Uber Cash, DashPass and DoorDash promos', () => {
         expect([...r.reasoning, ...rec.notes].join(' ')).not.toMatch(
           /statement credit/,
         )
+      // The lead says how much and from which cards, and the caveat every
+      // card's Uber Cash shares, once; the rows don't repeat them.
+      const rows = rec.ranked.flatMap((r) => r.reasoning).join(' ')
+      expect(rows).not.toMatch(/\$35 from Amex Platinum|Apple Pay/)
+      expect(entry(rec, 'amex-gold').reasoning).toContain(
+        '1x Amex Membership Rewards, its base rate. No bonus category applies here.',
+      )
+      expect(entry(rec, 'amex-platinum').reasoning.join(' ')).toContain(
+        'Paying with it spends your Uber Cash first. Uber Cash, added to your Uber account each month once the card is in it, plus an extra $20 in December.',
+      )
     },
   )
 
@@ -4319,7 +4329,7 @@ describe('#45 Uber Cash, DashPass and DoorDash promos', () => {
     expect(top.credit?.dollars).toBe(25)
     expect(rec.balance).toMatchObject({ applied: 25, charged: 0 })
     expect(rec.balance?.text).toBe(
-      'Your Uber Cash covers all $25 of this ($35 from Amex Platinum and $10 from Amex Gold this month), so any Amex card costs you nothing here; Amex Blue Cash Preferred earns the most, 3%, if the total comes to more.',
+      'Your Uber Cash covers all $25 of this ($35 from Amex Platinum and $10 from Amex Gold this month), so any Amex card costs you nothing here; Amex Blue Cash Preferred earns the most, 3%, if the total comes to more. Only on U.S. rides and orders paid with an Amex card; not for a card added through Apple Pay or PayPal.',
     )
     // Every Amex ties at the top, which isn't a tie worth a note.
     expect(rec.notes.some((n) => /also earn/.test(n))).toBe(false)
@@ -4336,7 +4346,7 @@ describe('#45 Uber Cash, DashPass and DoorDash promos', () => {
       expect(top.credit?.dollars).toBe(45)
       expect(rec.balance).toMatchObject({ applied: 45, charged: 15 })
       expect(rec.balance?.text).toBe(
-        '$45 of your Uber Cash pays first ($35 from Amex Platinum and $10 from Amex Gold this month), so Amex Blue Cash Preferred is charged the other $15 and earns 3% on it.',
+        '$45 of your Uber Cash pays first ($35 from Amex Platinum and $10 from Amex Gold this month), so Amex Blue Cash Preferred is charged the other $15 and earns 3% on it. Only on U.S. rides and orders paid with an Amex card; not for a card added through Apple Pay or PayPal.',
       )
       expect(rec.notes).toContain(rec.balance?.text)
       // Platinum earns 1% on the same $15, not on all $60.
@@ -4360,7 +4370,7 @@ describe('#45 Uber Cash, DashPass and DoorDash promos', () => {
       expect(entry(november, 'amex-gold').charged).toBe(5)
       expect(entry(november, 'amex-gold').earned).toBe(0.2)
       expect(november.balance?.text).toMatch(
-        /^\$25 of your Uber Cash pays first .* so Amex Gold is charged the other \$5 and earns 4% on it\.$/,
+        /^\$25 of your Uber Cash pays first .* so Amex Gold is charged the other \$5 and earns 4% on it\. Only on U\.S\. rides/,
       )
     },
   )
@@ -4386,7 +4396,7 @@ describe('#45 Uber Cash, DashPass and DoorDash promos', () => {
       )
       expect(rec.decision?.cardId).toBe('amex-gold')
       expect(rec.creditLead?.text).toBe(
-        'Your Uber Cash covers up to $10 this month ($10 from Amex Gold). Pay with Amex Gold for 1% on anything over. Chase Sapphire Preferred earns 2% here, but selecting a non-Amex card means giving up the Uber Cash.',
+        'Your Uber Cash covers up to $10 this month ($10 from Amex Gold). Pay with Amex Gold for 1% on anything over. Only on U.S. rides and orders paid with an Amex card; not for a card added through Apple Pay or PayPal. Chase Sapphire Preferred earns 2% here, but selecting a non-Amex card means giving up the Uber Cash.',
       )
     },
   )

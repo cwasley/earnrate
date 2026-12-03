@@ -494,12 +494,23 @@ export const unpooledText = (
 ) =>
   `${listed(p.cards.map(shortCardName))} ${p.cards.length === 1 ? 'counts' : 'count'} as ${midSentence(currencyName(catalog, p.own))} at ${num(p.ownCents)}¢: your saved ${num(p.savedCents)}¢ for ${currencyLabel(catalog, p.pool)} needs ${withArticle(listed(p.with.map(shortCardName), 'or'))} to combine ${p.cards.length === 1 ? 'its' : 'their'} rewards with.`
 
+// Cards ranked from every card at the value of the currency they'd combine
+// into through a card the person holds: "Chase Freedom Unlimited counts as
+// Chase Ultimate Rewards (UR) at 1.5¢, combined with your Sapphire
+// Preferred."
+export const pooledText = (
+  catalog: Catalog,
+  p: { cards: string[]; pool: string; cents: number; with: string[] },
+) =>
+  `${listed(p.cards.map(shortCardName))} ${p.cards.length === 1 ? 'counts' : 'count'} as ${currencyLabel(catalog, p.pool)} at ${num(p.cents)}¢, combined with your ${listed(p.with)}.`
+
 export const YOUR_SAVED_VALUE = 'your saved value'
 
 // "Point values: Membership Rewards (MR) at 1.7¢ (your saved value) and
 // Citi ThankYou points (TYP) at 1¢." for the currencies an answer ranks,
 // marking the ones `saved` says are the person's own, or null when every
-// card shown earns cash.
+// card shown earns cash. Two or more saved come first, marked together:
+// "UR at 1.5¢ and SoFi Member Rewards at 1¢ (your saved values); MR at 1¢."
 export function pointValuesText(
   catalog: Catalog,
   shown: { currency: string; centsPerUnit: number }[],
@@ -509,11 +520,18 @@ export function pointValuesText(
   for (const e of shown)
     if (e.currency !== 'cash') values.set(e.currency, e.centsPerUnit)
   if (values.size === 0) return null
-  const list = [...values].map(
-    ([id, cents]) =>
-      `${currencyLabel(catalog, id)} at ${num(cents)}¢${saved.includes(id) ? ` (${YOUR_SAVED_VALUE})` : ''}`,
-  )
-  return `Point values: ${listed(list)}.`
+  const at = ([id, cents]: [string, number]) =>
+    `${currencyLabel(catalog, id)} at ${num(cents)}¢`
+  const own = [...values].filter(([id]) => saved.includes(id))
+  if (own.length < 2)
+    return `Point values: ${listed(
+      [...values].map(
+        (v) =>
+          `${at(v)}${saved.includes(v[0]) ? ` (${YOUR_SAVED_VALUE})` : ''}`,
+      ),
+    )}.`
+  const rest = [...values].filter(([id]) => !saved.includes(id))
+  return `Point values: ${listed(own.map(at))} (${YOUR_SAVED_VALUE}s)${rest.length === 0 ? '' : `; ${listed(rest.map(at))}`}.`
 }
 
 export const NETWORK_NAMES: Record<string, string> = {
@@ -877,6 +895,25 @@ export const CREDIT_THIS_PERIOD: Record<Credit['period'], string> = {
 
 export const ENROLL_FIRST = 'enroll first'
 
+// How a credit is set up, in its issuer's word: enrolled in, or activated
+// (Chase), and `with` the membership activated with the card that it comes
+// with (DashPass), when it isn't the credit itself.
+export type CreditSetup = { verb: 'enroll' | 'activate'; with: string | null }
+export const ENROLLED: CreditSetup = { verb: 'enroll', with: null }
+
+// "enroll first", "activate first", "activate DashPass first"
+export const setUpFirst = (s: CreditSetup = ENROLLED) =>
+  s.with === null ? `${s.verb} first` : `${s.verb} ${s.with} first`
+
+const DONE = { enroll: 'enrolled', activate: 'activated' } as const
+
+// The issuer's step before marking a credit enrolled in the wallet: "enroll
+// first with the issuer", "activate DashPass with the card first".
+const setUpStep = (s: CreditSetup = ENROLLED) =>
+  s.with === null
+    ? `${s.verb} first with the issuer`
+    : `${s.verb} ${s.with} with the card first`
+
 // The group of cards with a credit at the store, shown before the ranking.
 export const CREDIT_GROUP = 'With a statement credit'
 
@@ -964,6 +1001,17 @@ export const creditTerms = (c: Pick<Credit, 'valid_to' | 'min_amount'>) =>
     c.valid_to === undefined ? '' : ` through ${shortDate(c.valid_to)}`
   }`
 
+// The terms after where a credit pays, set off by a comma when that has an
+// aside of its own: "on one DoorDash order, such as groceries or retail,
+// through Dec 31, 2029", not "…or retail through Dec 31, 2029".
+export const creditTermsAfter = (
+  where: string,
+  c: Pick<Credit, 'valid_to' | 'min_amount'>,
+) => {
+  const terms = creditTerms(c)
+  return terms !== '' && where.includes(',') ? `,${terms}` : terms
+}
+
 // "$75 back each quarter, then 1x Amex Membership Rewards"; a balance any
 // card on a network spends: "$10 of Uber Cash each month, spent with any
 // Amex card".
@@ -1023,6 +1071,7 @@ export type CreditWords = {
   left: number | null // this period, before the purchase
   until: string | null // the period's last day
   minAmount?: number | null // it pays only on a purchase this large
+  setup?: CreditSetup // how the issuer has it set up; enrolled in if not given
 }
 
 export type CreditSource = { cardId: string; label: string; left: number }
@@ -1181,13 +1230,19 @@ export const creditLeadText = (
   after: string | null,
 ) => `${USE_CARD} ${card}: ${detail}.${after === null ? '' : ` ${after}`}`
 
-// A credit here that pays once enrolled, for a card that isn't the pick.
+// A credit here that pays once enrolled, for a card that isn't the pick:
+// "if you've enrolled its Lululemon credit", "if you've activated DashPass
+// with it", in the issuer's word.
 export const ifEnrolledText = (
   card: string,
-  c: Pick<CreditWords, 'name' | 'period' | 'called'>,
+  c: Pick<CreditWords, 'name' | 'period' | 'called' | 'setup'>,
   left: number,
-) =>
-  `Or ${card}, if you've enrolled its ${creditCalled(c)}: ${creditLeft(left, c.period)}.`
+) => {
+  const s = c.setup ?? ENROLLED
+  return s.with === null
+    ? `Or ${card}, if you've ${DONE[s.verb]} its ${creditCalled(c)}: ${creditLeft(left, c.period)}.`
+    : `Or ${card}, if you've ${DONE[s.verb]} ${s.with} with it: its ${creditCalled(c)} has ${creditLeft(left, c.period)}.`
+}
 
 // The welcome bonus a credit's pick passes over can catch up elsewhere.
 export const welcomeCatchUpText = (
@@ -1208,7 +1263,7 @@ export function creditAnswerText(
   const credit = `${creditCalled(c)} (${creditBack(c, true)})`
   const has = c.called ? credit : withArticle(credit)
   if (!c.enrolled)
-    return `Has ${has} here; ${ENROLL_FIRST} with the issuer, then mark it enrolled in your wallet. It isn't counted until then.`
+    return `Has ${has} here; ${setUpStep(c.setup)}, then mark it enrolled in your wallet. It isn't counted until then.`
   if (c.left === null)
     return `Has ${has} here; give the card's anniversary to track it.`
   if (c.left <= 0)
@@ -1228,30 +1283,30 @@ export function creditAnswerText(
 }
 
 // A ranked card's line for a balance any card on its network spends: every
-// such card gets the same dollars, so it says what paying with this one does.
+// such card gets the same dollars, and the answer's lead says how much and
+// from which cards, so the row says only what paying with this one does.
 function balanceAnswerText(
   c: CreditWords & { from: CreditSource[] },
   dollars: number | null,
   leads: boolean,
 ): string {
   const left = c.left ?? 0
-  const sources = `(${creditSources(c.from)})`
   if (left <= 0)
     return `Your ${creditCalled(c)} is used up ${CREDIT_THIS_PERIOD[c.period]}.`
   if (dollars === null)
     return leads
-      ? `Paying with it spends your ${creditCalled(c)} first: ${creditLeft(left, c.period)} ${sources}, so it comes first while no amount is given.`
-      : `Paying with it spends your ${creditCalled(c)} first: ${creditLeft(left, c.period)} ${sources}.`
+      ? `Paying with it spends your ${creditCalled(c)} first, so it comes first while no amount is given.`
+      : `Paying with it spends your ${creditCalled(c)} first.`
   return dollars < left
-    ? `${money(dollars)} of your ${creditCalled(c)} pays at checkout ${sources}, so the card is charged nothing, with ${creditLeft(roundCents(left - dollars), c.period)} after this.`
-    : `${money(dollars)} of your ${creditCalled(c)} pays at checkout ${sources}, and the card is charged the rest and earns only on that.`
+    ? `Your ${creditCalled(c)} pays all of it, with ${creditLeft(roundCents(left - dollars), c.period)} after this.`
+    : `Your ${creditCalled(c)} pays ${money(dollars)} of it; the card earns only on the rest.`
 }
 
 // One short line beside a ranked card: "+ $35 back from its Lululemon
 // credit", "Lululemon credit: $35 left this quarter".
 export function creditShort(c: CreditWords, dollars: number | null): string {
   const called = creditCalled(c)
-  if (!c.enrolled) return `${called}: ${creditBack(c)}, ${ENROLL_FIRST}`
+  if (!c.enrolled) return `${called}: ${creditBack(c)}, ${setUpFirst(c.setup)}`
   if (c.left === null) return `${called}: ${creditBack(c)}`
   if (c.left <= 0) return `${called} used up ${CREDIT_THIS_PERIOD[c.period]}`
   if (dollars === null || dollars <= 0)
@@ -1266,22 +1321,59 @@ export const useCreditText = (card: string, c: CreditWords, left: number) =>
     ? `Use your ${money(c.periodAmount)} of ${c.called} from ${card}${c.until === null ? '' : ` by ${shortDate(c.until)}`}: ${money(left)} left.`
     : `Use your ${money(c.periodAmount)} ${creditCalled(c)} on ${card}${c.until === null ? '' : ` by ${shortDate(c.until)}`}: ${money(left)} left.`
 
-export const enrollCreditText = (card: string, names: string[]) =>
-  names.length === 1
-    ? `Enroll in ${possessive(card)} ${names[0] ?? ''} credit with the issuer, then mark it enrolled.`
-    : `Enroll in ${possessive(card)} ${listed(names)} credits with the issuer, then mark them enrolled.`
+export const enrollCreditText = (
+  card: string,
+  names: string[],
+  s: CreditSetup = ENROLLED,
+) => {
+  const credits =
+    names.length === 1 ? `${names[0] ?? ''} credit` : `${listed(names)} credits`
+  const mark = `then mark ${names.length === 1 ? 'it' : 'them'} enrolled.`
+  if (s.with !== null)
+    return `${capitalize(s.verb)} ${s.with} with ${card} for its ${credits}, ${mark}`
+  return s.verb === 'enroll'
+    ? `Enroll in ${possessive(card)} ${credits} with the issuer, ${mark}`
+    : `Activate ${possessive(card)} ${credits} with the issuer, ${mark}`
+}
+
+// A to-do row's words and button for credits to set up: "Enroll in the
+// Lululemon credit", "Activate DashPass for the DoorDash credit".
+export const enrollCreditRow = (named: string, s: CreditSetup = ENROLLED) =>
+  s.with !== null
+    ? {
+        text: `${capitalize(s.verb)} ${s.with} for ${named}`,
+        button: capitalize(s.verb),
+      }
+    : s.verb === 'enroll'
+      ? { text: `Enroll in ${named}`, button: 'Enroll' }
+      : { text: `Activate ${named}`, button: 'Activate' }
 
 // A listed credit that needs setting up with the issuer first (choosing the
 // airline an airline fee credit pays on): enrolling there is a choice, not a
-// button, so the to-do says what the credit pays on.
+// button, so the to-do says what the credit pays on. One that comes with a
+// membership says to activate that: "Activate DashPass with Sapphire
+// Preferred for its DoorDash non-restaurant credit (…)".
 export const setUpCreditText = (
   card: string,
   issuer: string,
-  c: { periodAmount: number; name: string },
+  c: {
+    periodAmount: number
+    name: string
+    period: Credit['period']
+    setup?: CreditSetup
+  },
   on: string,
   fee = true,
-) =>
-  `Set up ${possessive(card)} ${money(c.periodAmount)} ${c.name} credit with ${issuer} (it pays on ${on}), then say you use it${fee ? ' and it counts against the annual fee' : ''}.`
+) => {
+  const what = `${c.name} credit`
+  const terms = `(${money(c.periodAmount)} ${CREDIT_PERIODS[c.period]} on ${on})`
+  const s = c.setup ?? ENROLLED
+  const step =
+    s.with === null
+      ? `Set up ${possessive(card)} ${what} with ${issuer} ${terms}`
+      : `${capitalize(s.verb)} ${s.with} with ${card} for its ${what} ${terms}`
+  return `${step}, then say you use it${fee ? ' and it counts against the annual fee' : ''}.`
+}
 
 // Credits that need no enrolling and free nights, before the cardholder
 // says whether they use them: they don't offset the annual fee until then.

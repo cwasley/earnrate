@@ -56,6 +56,7 @@ import {
   currencyLabel,
   currencyName,
   earnText,
+  ENROLLED,
   ifEnrolledText,
   introRateText,
   introUnknownText,
@@ -125,6 +126,8 @@ type Entry = {
   card: Card
   held: WalletCard
   valuation: Valuation
+  // The held cards it combines its points through.
+  poolsWith: WalletCard[]
   evaluation: CardEvaluation
   // Spend milestones this purchase reaches, whose points count toward it.
   milestones: MilestoneHit[]
@@ -194,9 +197,12 @@ export type RecommendOptions = {
   // The day asked, for a purchase dated ahead: whether its bonus is open for
   // activation yet. The purchase's date when not given.
   today?: string
-  // Currencies valued at the person's saved values, for cards named in a
-  // conversation: the assumptions say so.
+  // Currencies valued at the person's own saved values: the point values
+  // line marks them.
   savedValues?: readonly string[]
+  // Cards the person holds outside this wallet (every-card rankings): a
+  // card combines its points through them as it would in their wallet.
+  poolWith?: readonly WalletCard[]
 }
 
 // One balance a wallet's credits here go into, which any card on its
@@ -312,7 +318,7 @@ function rankEntries(
       })
       continue
     }
-    const valuation = cardValuation(catalog, wallet, card)
+    const valuation = cardValuation(catalog, wallet, card, options.poolWith)
     const evaluation = evaluateCard(card, held, ctx)
     const own =
       options.credits === false
@@ -370,6 +376,12 @@ function rankEntries(
       card,
       held,
       valuation,
+      poolsWith:
+        valuation.pooledFrom === null
+          ? []
+          : [...wallet.cards, ...(options.poolWith ?? [])].filter((h) =>
+              card.pools_into?.when_wallet_has.includes(h.id),
+            ),
       evaluation,
       milestones,
       perDollar,
@@ -458,6 +470,38 @@ const passedOnSpendBonus = (entries: Entry[]) => {
       ? second
       : null
     : null
+}
+
+const sentencesOf = (text: string) => text.split(/(?<=[.!?])\s+/)
+
+// What the notes of every card whose credit goes into this balance say
+// alike ("Only on U.S. rides and orders paid with an Amex card; …"), said
+// once with the balance; null when they share nothing.
+function balanceCaveat(catalog: Catalog, c: CreditState): string | null {
+  const notes = (catalog.perks?.checkout ?? []).flatMap((e) => {
+    if (e.any_card !== c.anyCard || (e.name ?? null) !== c.called) return []
+    const note = catalog.cards
+      .find((x) => x.id === e.card)
+      ?.credits.find((x) => x.id === e.credit)?.note
+    return note === undefined ? [] : [sentencesOf(note)]
+  })
+  const [first, ...rest] = notes
+  if (first === undefined || rest.length === 0) return null
+  const shared = first.filter((s) => rest.every((r) => r.includes(s)))
+  return shared.length === 0 ? null : shared.join(' ')
+}
+
+// A card's own note on a balance's credit, less what the balance says.
+function ownNote(
+  card: Card,
+  creditId: string,
+  caveat: string | null,
+): string | undefined {
+  const note = card.credits.find((c) => c.id === creditId)?.note
+  if (note === undefined || caveat === null) return note
+  const said = sentencesOf(caveat)
+  const left = sentencesOf(note).filter((s) => !said.includes(s))
+  return left.length === 0 ? undefined : left.join(' ')
 }
 
 // "Chase's 3x at restaurants doesn't count caterers." The pick a store is
@@ -604,14 +648,18 @@ function reasoningFor(
   for (const hit of entry.milestones)
     lines.push(reachedText(card, hit, valuation.centsPerUnit))
   if (entry.credit) {
-    const { left, credit } = entry.credit
-    const note = credit.note
+    const { left, credit, from } = entry.credit
     // A balance's note is about the card it comes from, so it's said only
-    // on those cards' rows.
-    const carries = entry.credit.from?.some((f) => f.cardId === card.id) ?? true
+    // on that card's row, less what every such card's note says, which the
+    // answer's lead says once.
+    const note =
+      from === null || from === undefined
+        ? credit.note
+        : from.some((f) => f.cardId === card.id)
+          ? ownNote(card, credit.id, balanceCaveat(catalog, entry.credit))
+          : undefined
     const pays =
       note !== undefined &&
-      carries &&
       (left === null || left > 0) &&
       (entry.creditDollars === null || entry.creditDollars > 0)
     lines.push(
@@ -620,14 +668,11 @@ function reasoningFor(
   }
 
   if (valuation.pooledFrom !== null) {
-    const partners = card.pools_into?.when_wallet_has ?? []
-    const heldPartners = wallet.cards
-      .filter((h) => partners.includes(h.id))
-      .map(
-        (h) =>
-          h.checkout_label ??
-          shortCardName(catalog.cards.find((c) => c.id === h.id)?.name ?? h.id),
-      )
+    const heldPartners = entry.poolsWith.map(
+      (h) =>
+        h.checkout_label ??
+        shortCardName(catalog.cards.find((c) => c.id === h.id)?.name ?? h.id),
+    )
     lines.push(
       `Pools into ${currencyName(catalog, currency)} because you hold ${listed(heldPartners)}.`,
     )
@@ -779,6 +824,7 @@ function toRanked(
       left: entry.credit.left,
       until: entry.credit.until,
       dollars: entry.creditDollars,
+      setup: entry.credit.setup ?? ENROLLED,
     },
     leadsOnCredit,
     capped: evaluation.best.cap !== null,
@@ -1472,11 +1518,13 @@ export function recommend(
       spender.rateReturnPct,
     )
     const applied = spender.creditDollars
+    const caveat = balanceCaveat(catalog, c)
     const text =
       purchase.amount === null || applied === null
         ? [
             `${balanceLeadDetail({ ...c, from }, left)}.`,
             pay,
+            ...(caveat ? [caveat] : []),
             ...(tradeLine ? [tradeLine] : []),
           ].join(' ')
         : [
@@ -1488,6 +1536,7 @@ export function recommend(
               spender.charged ?? 0,
               spender.rateReturnPct,
             ),
+            ...(caveat ? [caveat] : []),
             ...(tradeLine ? [tradeLine] : []),
           ].join(' ')
     if (left > 0)
@@ -1510,6 +1559,7 @@ export function recommend(
       { ...leadCredit, from: leadCredit.from },
       leadCredit.left,
     )
+    const caveat = balanceCaveat(catalog, leadCredit)
     const after = [
       balancePayText(
         displayName(leader),
@@ -1517,6 +1567,7 @@ export function recommend(
         leadCredit.from.some((f) => f.cardId === leader.card.id),
         leader.rateReturnPct,
       ),
+      ...(caveat ? [caveat] : []),
       ...(tradeLine ? [tradeLine] : []),
     ].join(' ')
     creditLead = {

@@ -28,7 +28,7 @@ import {
   categoryTitleMid,
   creditGroupTitle,
   CREDIT_PERIODS,
-  ENROLL_FIRST,
+  setUpFirst,
   hostname,
   leftOutLines,
   money,
@@ -218,7 +218,10 @@ function CreditRow({ pick }: { pick: CreditPick }) {
           : `, then ${pick.earn}`}
         .
         {pick.enroll ? (
-          <strong class="credit-enroll"> {capitalize(ENROLL_FIRST)}.</strong>
+          <strong class="credit-enroll">
+            {' '}
+            {capitalize(setUpFirst(pick.setup))}.
+          </strong>
         ) : null}
       </p>
       <details>

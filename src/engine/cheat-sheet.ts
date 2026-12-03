@@ -393,6 +393,7 @@ export function catalogCheatSheet(
       beaten.flatMap(({ r }) => r.ranked.slice(0, 1)),
       options.memberships,
       false,
+      { values: options.savedValues ?? [] },
     ),
   }
 }
@@ -408,7 +409,7 @@ function membersOnlyRows(
     { membership: string; card: string; rate: string; phrases: string[] }
   >()
   for (const { phrase, r } of rows) {
-    for (const e of topOf(r, 1).membersOnly) {
+    for (const e of topOf(r, 1, true).membersOnly) {
       const rate = pct(e.effectiveReturnPct)
       const key = `${e.cardId} ${rate}`
       const entry = found.get(key) ?? {

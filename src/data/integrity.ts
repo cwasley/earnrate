@@ -596,6 +596,27 @@ function perksProblems(
         problems.push(`${where}: until is before activate_by`)
     }
   }
+  const activated = new Set<string>()
+  for (const a of perks.activate) {
+    const where = `perks activate ${a.card}`
+    const card = catalog.cards.find((x) => x.id === a.card)
+    if (!card) {
+      problems.push(`${where}: card '${a.card}' is not in the catalog`)
+      continue
+    }
+    for (const id of a.credits) {
+      const credit = card.credits.find((x) => x.id === id)
+      if (!credit) problems.push(`${where}: ${a.card} has no credit '${id}'`)
+      else if (credit.enroll !== true)
+        problems.push(`${where}: '${id}' needs no setting up`)
+      if (activated.has(`${a.card} ${id}`))
+        problems.push(`${where}: '${id}' listed twice`)
+      activated.add(`${a.card} ${id}`)
+    }
+    const perk = perks.perks.find((p) => p.name === a.with)
+    if (perk && !perk.cards.some((c) => c.card === a.card))
+      problems.push(`${where}: ${a.card} doesn't include ${perk.name}`)
+  }
   return problems
 }
 

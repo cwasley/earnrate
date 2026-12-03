@@ -3,6 +3,62 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.02.1'
+  date: 2026-12-02
+  changes:
+    - cause: wording
+      cards:
+        [
+          chase-sapphire-reserve,
+          chase-sapphire-preferred,
+          chase-ink-business-preferred,
+          chase-freedom-unlimited,
+          chase-freedom-flex,
+          chase-freedom-rise,
+        ]
+      field: credits.doordash-non-restaurant.listed.on
+      summary: Says what the promo pays on without repeating how often, which its period already says.
+    - cause: wording
+      cards:
+        [
+          chase-sapphire-reserve,
+          chase-sapphire-preferred,
+          chase-ink-business-preferred,
+          chase-freedom-unlimited,
+          chase-freedom-flex,
+          chase-freedom-rise,
+        ]
+      field: credits.doordash-non-restaurant
+      summary: Answers say to activate DashPass with the card, Chase's word, not to enroll.
+    - cause: wording
+      card: chase-sapphire-reserve
+      field: credits.doordash
+      summary: Answers say to activate DashPass with the card, Chase's word, not to enroll.
+    - cause: wording
+      card: chase-sapphire-reserve
+      field: credits.stubhub
+      summary: Answers say to activate it, Chase's word, not to enroll.
+    - cause: wording
+      card: chase-sapphire-reserve
+      field: credits.peloton-credit
+      summary: Answers say to activate it, Chase's word, not to enroll.
+    - cause: wording
+      cards:
+        [
+          chase-ihg-one-rewards-business,
+          chase-ihg-one-rewards-premier,
+          chase-ihg-one-rewards-premier-select,
+          chase-ink-business-cash,
+          chase-ink-business-unlimited,
+          chase-united-business,
+          chase-united-club,
+          chase-united-club-business,
+          chase-united-explorer,
+          chase-united-quest,
+        ]
+      field: credits.instacart
+      summary: Answers say to activate Instacart+ with the card, Chase's word, not to enroll.
+
 - version: '2026.12.02'
   date: 2026-12-02
   changes:

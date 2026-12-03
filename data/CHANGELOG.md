@@ -2,6 +2,12 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.02.1
+
+Wording only; no rates, credits or offers changed. The non-restaurant DoorDash promos on **Sapphire Reserve** (`chase-sapphire-reserve`), **Sapphire Preferred** (`chase-sapphire-preferred`), **Ink Business Preferred** (`chase-ink-business-preferred`), **Freedom Unlimited** (`chase-freedom-unlimited`), **Freedom Flex** (`chase-freedom-flex`) and **Freedom Rise** (`chase-freedom-rise`) say what they pay on without repeating how often, which their period already says, so a wallet's line reads "$10 back each quarter on one non-restaurant DoorDash order, such as groceries or retail, through Dec 31, 2029", not "each quarter … a quarter".
+
+`data/perks.yaml` records the Chase credits that are activated, not enrolled in, as each card's notes say: Sapphire Reserve's StubHub and Peloton credits ("Activate once on chase.com"), the DoorDash promos above and Sapphire Reserve's $15 DoorDash promo, which come with DashPass activated with the card, and the Instacart credits on the IHG One Rewards Premier, Premier Select and Business, Ink Business Cash and Unlimited and five United cards, which come with Instacart+ activated with the card. Answers and to-do lists now say "activate DashPass with the card first" or "if you've activated DashPass with it" for those, in place of "enroll".
+
 ## 2026.12.02
 
 **Uber Cash** on the **Amex Gold** (`amex-gold`) and **Amex Platinum** (`amex-platinum`) is no statement credit: the [Gold](https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/gold-card/25330-10-0) and [Platinum](https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/platinum-card/25330-10-0) terms say "you must select an American Express Card as the payment method for your transaction" and "the Amex Card selected for the transaction will be charged for the difference". A new file, `data/perks.yaml`, records that, and answers now add a wallet's Uber Cash into one balance spent with whichever Amex earns the most on the rest, counting points only on what that card is charged. Both credits now match Postmates, which the terms name ("the latest version of the Uber, Uber Eats and/or Postmates apps"). The amounts are unchanged.

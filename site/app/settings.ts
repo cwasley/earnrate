@@ -35,6 +35,8 @@ export function engineOptions(
   filters: CardFilters
   memberships: string[]
   valuations: Wallet['valuations']
+  savedValues: string[]
+  heldCards: Wallet['cards']
 } {
   return {
     filters: {
@@ -52,6 +54,8 @@ export function engineOptions(
     valuations: s.pointsHeavy
       ? VALUATION_PROFILES['points-heavy']
       : saved.valuations,
+    savedValues: s.pointsHeavy ? [] : Object.keys(saved.valuations),
+    heldCards: saved.cards ?? [],
   }
 }
 

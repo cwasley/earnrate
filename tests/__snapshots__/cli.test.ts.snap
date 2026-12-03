@@ -15,7 +15,7 @@ Use Cash+: 5% back. High confidence.
   + 6 more cards (--all lists them)
 
 Assumes Comcast Xfinity counts as TV and internet service; for Cash+, U.S. Bank names it as one.
-Point values: SoFi Member Rewards at 1¢, Chase Ultimate Rewards (UR) at 1¢ and Amex Membership Rewards (MR) at 1¢.
+Point values: SoFi Member Rewards at 1¢ (your saved value), Chase Ultimate Rewards (UR) at 1¢ and Amex Membership Rewards (MR) at 1¢.
 Usually codes as MCC 4899.
 "
 `;
@@ -61,7 +61,7 @@ Use Savor: 3% back, about $1.20. Medium confidence.
 ! If it counts as a restaurant, Freedom Flex wins (3%).
 
 Assumes Dodger Stadium counts as live entertainment and events.
-Point values: SoFi Member Rewards at 1¢, Chase Ultimate Rewards (UR) at 1¢ and Amex Membership Rewards (MR) at 1¢.
+Point values: SoFi Member Rewards at 1¢ (your saved value), Chase Ultimate Rewards (UR) at 1¢ and Amex Membership Rewards (MR) at 1¢.
 "
 `;
 
@@ -97,7 +97,7 @@ Use Sapphire Preferred: 3% back. High confidence.
 Blue Cash Preferred also earns 3% here. Sapphire Preferred wins the tie because its points can be worth more.
 
 Assumes Shell counts as a gas station; for Cash+, U.S. Bank names it as one.
-Point values: Chase Ultimate Rewards (UR) at 1¢, SoFi Member Rewards at 1¢ and Amex Membership Rewards (MR) at 1¢.
+Point values: Chase Ultimate Rewards (UR) at 1¢, SoFi Member Rewards at 1¢ (your saved value) and Amex Membership Rewards (MR) at 1¢.
 "
 `;
 
@@ -124,7 +124,7 @@ SoFi also earns 2% here. Double Cash wins the tie by a fixed order; either works
 Freedom Flex beats Double Cash here if Chase Ultimate Rewards (UR) points are worth more than 2¢ (valued here at 1¢).
 
 Treats "Joe's Hardware Santa Monica" as an everyday purchase with no bonus category.
-Point values: SoFi Member Rewards at 1¢, Chase Ultimate Rewards (UR) at 1¢ and Amex Membership Rewards (MR) at 1¢.
+Point values: SoFi Member Rewards at 1¢ (your saved value), Chase Ultimate Rewards (UR) at 1¢ and Amex Membership Rewards (MR) at 1¢.
 "
 `;
 
@@ -145,7 +145,7 @@ Use Amex Gold: 6.8% back, about $5.44. High confidence.
 Blue Cash Preferred beats Amex Gold here if Amex Membership Rewards (MR) points are worth less than 1.5¢ (valued here at 1.7¢).
 
 Assumes Whole Foods Market counts as a supermarket; for Amex Gold and Blue Cash Preferred, American Express names it as one.
-Point values: Amex Membership Rewards (MR) at 1.7¢, SoFi Member Rewards at 1¢ and Chase Ultimate Rewards (UR) at 1.7¢.
+Point values: Amex Membership Rewards (MR) at 1.7¢, SoFi Member Rewards at 1¢ (your saved value) and Chase Ultimate Rewards (UR) at 1.7¢.
 Usually codes as MCC 5411.
 "
 `;

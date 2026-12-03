@@ -33,11 +33,13 @@ import {
   CAP_PERIODS,
   capitalize,
   creditBack,
-  creditTerms,
+  creditTermsAfter,
   creditsCountedText,
   creditLeft,
   subscriptionCreditStatus,
-  ENROLL_FIRST,
+  setUpFirst,
+  type CreditSetup,
+  ENROLLED,
   choiceName,
   currencyLabel,
   CREDIT_SKIPPED,
@@ -79,6 +81,7 @@ export type CreditSummary = {
   periodAmount: number // this period's dollars: a month can pay more
   period: Credit['period']
   enroll: boolean // the cardholder must enroll first
+  setup: CreditSetup // the issuer's word for it: enroll, or activate
   enrolled: boolean // enrolled, or no enrollment needed
   skipped: boolean // the cardholder doesn't use it: counted nowhere
   confirmed: boolean // said in use, so it counts against the annual fee
@@ -725,7 +728,7 @@ function creditSummaries(
     const status = s.skipped
       ? CREDIT_SKIPPED
       : !s.enrolled
-        ? `${ENROLL_FIRST}, then mark it enrolled`
+        ? `${setUpFirst(s.setup)}, then mark it enrolled`
         : !tracksUse(s.credit)
           ? subscriptionCreditStatus(s.period, s.confirmed)
           : s.left === null
@@ -740,6 +743,7 @@ function creditSummaries(
       periodAmount: s.periodAmount,
       period: s.period,
       enroll: s.credit.enroll === true,
+      setup: s.setup ?? ENROLLED,
       enrolled: s.enrolled,
       skipped: s.skipped,
       confirmed: s.confirmed,
@@ -751,7 +755,7 @@ function creditSummaries(
         tracksUse(s.credit) && held.credit_usage?.[s.credit.id] !== undefined,
       listed: s.credit.listed !== undefined,
       subscription: !tracksUse(s.credit),
-      text: `${creditBack(s)} ${creditWhere(catalog, s.credit)}${creditTerms(s.credit)}${s.anyCard ? `, spent with any ${NETWORK_SHORT[s.anyCard] ?? s.anyCard} card` : ''}: ${status}.`,
+      text: `${creditBack(s)} ${creditWhere(catalog, s.credit)}${creditTermsAfter(creditWhere(catalog, s.credit), s.credit)}${s.anyCard ? `, spent with any ${NETWORK_SHORT[s.anyCard] ?? s.anyCard} card` : ''}: ${status}.`,
     }
   })
 }

@@ -387,7 +387,7 @@ describe("Aspire's Hilton Resort Credit", () => {
       (r) => r.cardId === 'amex-blue-cash-preferred',
     )
     expect(pick?.reasoning.join(' ')).toContain(
-      'Paying with it spends your Uber Cash first: $15 left this month ($15 from Amex Platinum), so it comes first while no amount is given.',
+      'Paying with it spends your Uber Cash first, so it comes first while no amount is given.',
     )
     expect(none.notes.join(' ')).not.toContain('left this month')
   })
