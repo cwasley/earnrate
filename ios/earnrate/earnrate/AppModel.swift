@@ -33,6 +33,7 @@ enum AppTab: Hashable {
         case settings(String, SettingsFocus?)
         case web(URL) // an earnrate.dev link (Universal Links)
         case watched(String) // a store nudge, by its place's id
+        case purchases // the Apple Pay purchases logged
     }
 
     private(set) var phase: Phase = .loading
@@ -169,6 +170,9 @@ enum AppTab: Hashable {
             if let id = UserDefaults.standard.string(forKey: "EarnrateOfferWatchTest") {
                 Task { await debugOfferWatch(id, engine) }
             }
+            if let taps = UserDefaults.standard.string(forKey: "EarnrateLogPurchase") {
+                Task { await debugLogPurchases(taps) }
+            }
             #endif
             if !arriving && !UserDefaults.standard.bool(forKey: Self.welcomedKey) && !hasCards {
                 showingWelcome = true
@@ -178,11 +182,12 @@ enum AppTab: Hashable {
             return
         }
         EarnrateShortcuts.updateAppShortcutParameters()
+        await ApplePayLog.shared.process()
         await checkForData()
     }
 
     #if DEBUG
-    // `-EarnrateOpen next`, `big` (A big purchase coming up), `store`, `here` (Card for here), `answer:Whole Foods`, `card:amex-gold`,
+    // `-EarnrateOpen next`, `big` (A big purchase coming up), `store`, `here` (Card for here), `purchases` (Apple Pay purchases), `answer:Whole Foods`, `card:amex-gold`,
     // `compare:amex-gold,chase-sapphire-preferred` (from the first card's page),
     // `wallet:sheet` (scrolled to the cheat sheet) or `wallet:deck` (each
     // card brought forward in turn), `settings` (the wallet's settings) or
@@ -207,6 +212,9 @@ enum AppTab: Hashable {
         case "settings":
             tab = .wallet
             showingSettings = true
+        case "purchases":
+            tab = .wallet
+            walletPath = [.purchases]
         case "brief" where parts.count == 2:
             tab = .wallet
             Task { screenshotBrief = try? await brief(parts[1]) }
@@ -488,6 +496,38 @@ enum AppTab: Hashable {
         try wallet.save(JSONSerialization.data(withJSONObject: next, options: [.sortedKeys]))
         try await refreshWallet()
         return Recorded(message: message, changed: true, before: before)
+    }
+
+    // An Apple Pay purchase, through the same rules as "I used it". The
+    // wallet is saved only when the engine recorded something.
+    func logPurchase(_ cardId: String, merchant: String, amount: Double, kind: String?) async throws -> LoggedPurchase {
+        var fields: [String: Any] = ["cardId": cardId, "merchant": merchant, "amount": amount]
+        if let kind { fields["kind"] = kind }
+        let data = try await raw("logPurchase", fields, wallet: true)
+        guard let result = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            throw Engine.Failure.script("The engine's answer didn't make sense.")
+        }
+        if result["status"] as? String == "recorded", let next = result["wallet"], !(next is NSNull) {
+            try wallet.save(JSONSerialization.data(withJSONObject: next, options: [.sortedKeys]))
+            try await refreshWallet()
+        }
+        return try JSONDecoder().decode(LoggedPurchase.self, from: data)
+    }
+
+    // Takes a logged purchase back out of the wallet as it is now.
+    func undoLogged(_ undo: String) async throws {
+        guard let object = try? JSONSerialization.jsonObject(with: Data(undo.utf8)) else { return }
+        let data = try await raw("undoLogged", ["undo": object], wallet: true)
+        guard let result = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let next = result["wallet"], !(next is NSNull)
+        else { return }
+        try wallet.save(JSONSerialization.data(withJSONObject: next, options: [.sortedKeys]))
+        try await refreshWallet()
+    }
+
+    // Which saved card a card's name in Apple Wallet is, if only one fits.
+    func matchCard(_ name: String) async throws -> CardNameMatch {
+        try await request("matchCard", ["name": name], wallet: true)
     }
 
     // Puts the wallet back as it was before a purchase was recorded.
@@ -814,6 +854,9 @@ enum AppTab: Hashable {
             walletPath = walletCards.contains { $0.id == id } ? [.settings(id, focus)] : []
         case .web(let url):
             Task { await openWeb(url) }
+        case .purchases:
+            tab = .wallet
+            walletPath = [.purchases]
         case .watched(let id):
             guard let place = StoreNudges.shared.places.first(where: { $0.id == id }) else { return }
             let picked = place.kind != nil && PlaceKinds.shared.kind(name: place.name, mapID: nil, at: place.location) == place.kind
@@ -947,6 +990,24 @@ enum AppTab: Hashable {
         OfferWatch.add(WatchedOffer(id: id, value: 0, terms: nil, notified: nil))
         try? await Task.sleep(for: .seconds(2))
         await OfferWatch.check(engine)
+    }
+    #endif
+
+    #if DEBUG
+    // `-EarnrateLogPurchase "Whole Foods Market|42.10|Gold Card;Blue Bottle|5.25|Sapphire"`:
+    // runs Log a Purchase once for each, as the Transaction automation
+    // would, since the Simulator has no Apple Pay to set one off.
+    private func debugLogPurchases(_ taps: String) async {
+        for tap in taps.split(separator: ";") {
+            let parts = tap.split(separator: "|", omittingEmptySubsequences: false).map(String.init)
+            guard parts.count == 3 else { continue }
+            let intent = LogPurchaseIntent()
+            intent.merchant = parts[0]
+            intent.amount = Double(parts[1])
+            intent.card = parts[2]
+            let said = try? await intent.perform().value
+            print("log purchase: \(tap) → \(said ?? "nil")")
+        }
     }
     #endif
 

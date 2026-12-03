@@ -89,6 +89,39 @@ struct WhichCardIntent: AppIntent {
     }
 }
 
+// For Shortcuts' Transaction automation ("When I tap a card in Wallet"),
+// which hands over the store, the amount and the card's name in Apple
+// Wallet. iOS doesn't let an app make that automation, so the person adds
+// this action to it (Settings → Log Apple Pay purchases walks through it).
+// Every parameter is optional: a required one Wallet left empty would stop
+// an automation set to run immediately and ask.
+struct LogPurchaseIntent: AppIntent {
+    static let title: LocalizedStringResource = "Log a Purchase"
+    static let description = IntentDescription("Counts an Apple Pay purchase toward the card's bonus limits, welcome bonus and credits in earnrate. Add it to a Transaction automation and set each field from Shortcut Input.")
+    static let supportedModes: IntentModes = .background
+    // Runs while the phone is locked; the purchase waits there until it's
+    // unlocked, when the wallet can be read (ApplePayLog).
+    static let authenticationPolicy: IntentAuthenticationPolicy = .alwaysAllowed
+
+    @Parameter(title: "Store")
+    var merchant: String?
+
+    @Parameter(title: "Amount")
+    var amount: Double?
+
+    @Parameter(title: "Card")
+    var card: String?
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Log \(\.$amount) at \(\.$merchant) on \(\.$card)")
+    }
+
+    func perform() async throws -> some IntentResult & ReturnsValue<String> {
+        let said = await ApplePayLog.shared.receive(merchant: merchant, amount: amount, card: card)
+        return .result(value: said)
+    }
+}
+
 struct OpenStoreIntent: OpenIntent {
     static let title: LocalizedStringResource = "Open a Store's Answer"
 

@@ -96,6 +96,10 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
             }
             return
         }
+        if info["applePay"] != nil {
+            await MainActor.run { AppModel.shared.go(.purchases) }
+            return
+        }
         if let offer = info["offer"] as? String {
             await MainActor.run { AppModel.shared.go(.card(offer)) }
             return

@@ -176,6 +176,16 @@ private struct WalletList: View {
                 }
             }
 
+            if let text = model.home?.applePay, ApplePayLog.shared.attention > 0 {
+                let count = ApplePayLog.shared.attention
+                Section {
+                    NavigationLink(value: Route.purchases) {
+                        Label(count == 1 ? text.list.attentionOne : "\(count) \(text.list.attention)", systemImage: "wallet.pass")
+                    }
+                }
+                .surfaceRows()
+            }
+
             if let text = model.home?.nudges, !home.cards.isEmpty, !StoreNudges.shared.on, !StoreNudges.shared.offerDismissed {
                 Section {
                     NudgeOffer(text: text) { explainingNudges = true }
@@ -227,6 +237,9 @@ private struct WalletList: View {
 
             Section {
                 Button(home.addCards, systemImage: "plus.circle") { model.addingCards = true }
+                if let text = model.home?.applePay, !ApplePayLog.shared.entries.isEmpty {
+                    NavigationLink(text.list.title, value: Route.purchases)
+                }
                 if home.past.shown {
                     NavigationLink(value: Route.pastCards) {
                         LabeledContent(home.past.title, value: home.past.count)

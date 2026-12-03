@@ -281,7 +281,12 @@ import {
   noteOnly,
   recommend,
 } from '../../src/engine/recommend.ts'
-import { bookPurchase } from '../../src/engine/record.ts'
+import {
+  purchaseUndo,
+  undoPurchase,
+  type PurchaseUndo,
+} from '../../src/engine/purchase-undo.ts'
+import { bookPurchase, type BookedPurchase } from '../../src/engine/record.ts'
 import { anniversaryOf } from '../../src/engine/renewal.ts'
 import {
   bonusEligibility,
@@ -312,6 +317,8 @@ import {
   capitalize,
   askedScope,
   bareRate,
+  dollarsAndCents,
+  roundCents,
   categoryAs,
   categoryPhrase,
   categoryScope,
@@ -371,6 +378,10 @@ import {
 } from '../../src/engine/text.ts'
 import type { MerchantResolution, RankedCard } from '../../src/engine/types.ts'
 import { cardValuation, currencyValuation } from '../../src/engine/valuation.ts'
+import {
+  matchWalletCard,
+  walletCardName,
+} from '../../src/engine/wallet-card-name.ts'
 import { oneRate } from '../../src/engine/wallet-report.ts'
 import { wherePhrase } from '../../src/engine/wallet-summary.ts'
 import {
@@ -532,6 +543,7 @@ export type Home = {
   failed: Failed
   here: Here
   nudges: StoreNudges
+  applePay: ApplePayText
 }
 
 // What a screen says when the engine couldn't answer it, with a button to
@@ -599,6 +611,7 @@ export function home(): Home {
     failed: FAILED,
     here: here(),
     nudges: storeNudges(),
+    applePay: applePayText(),
   }
 }
 
@@ -1303,6 +1316,43 @@ export function recordPurchase(request: {
   today?: string
   whole?: boolean // as the answer's
 }): Recorded {
+  const done = recordInto(request)
+  return done.ok
+    ? {
+        ok: true,
+        recorded: done.recorded,
+        wallet: done.wallet,
+        message: done.message,
+      }
+    : done
+}
+
+type RecordedInto =
+  | {
+      ok: true
+      recorded: boolean
+      wallet: Wallet | null
+      message: string
+      before: Wallet
+      merchant: MerchantResolution
+      amount: number
+      today: string
+      booked: BookedPurchase
+      marked: string | null // a subscription credit marked as used
+    }
+  | { ok: false; error: string; unknownStore?: boolean }
+
+// `kind` may also be `other`: a store earnrate doesn't know that the person
+// says is none of the kinds offered.
+function recordInto(request: {
+  wallet?: unknown
+  cardId: string
+  query: string
+  kind?: string | null
+  amount: number
+  today?: string
+  whole?: boolean
+}): RecordedInto {
   const c = loaded()
   const today = request.today ?? localToday()
   const wallet = walletOf(request.wallet)
@@ -1319,14 +1369,20 @@ export function recordPurchase(request: {
   const kindCategory =
     request.kind === undefined || request.kind === null
       ? null
-      : ([...kinds.quick, ...kinds.more].find((k) => k.key === request.kind)
-          ?.category ?? null)
+      : request.kind === EVERYTHING_ELSE
+        ? EVERYTHING_ELSE
+        : ([...kinds.quick, ...kinds.more].find((k) => k.key === request.kind)
+            ?.category ?? null)
   const merchant = withCallerCategory(
     resolvePlace(c, asked.merchant, null),
     kindCategory,
   )
   if (merchant.source === 'none')
-    return { ok: false, error: placeKindAsk(merchant.resolvedName) }
+    return {
+      ok: false,
+      error: placeKindAsk(merchant.resolvedName),
+      unknownStore: true,
+    }
   const purchase = {
     cardId: request.cardId,
     merchant: asked.merchant,
@@ -1343,7 +1399,7 @@ export function recordPurchase(request: {
     today,
   )
   let next = booked.wallet
-  let marked = false
+  let marked: string | null = null
   if (paying && mark) {
     const held = next.cards.find((h) => h.id === request.cardId)
     const change = updateInWallet(
@@ -1357,7 +1413,7 @@ export function recordPurchase(request: {
     )
     if (change.ok) {
       next = change.wallet
-      marked = true
+      marked = paying.credit.id
     }
   }
   const { recorded, text } = recordedText(
@@ -1365,15 +1421,313 @@ export function recordPurchase(request: {
     wallet,
     purchase,
     booked,
-    subscriptionText(names().shortName(request.cardId), paying, marked),
+    subscriptionText(
+      names().shortName(request.cardId),
+      paying,
+      marked !== null,
+    ),
     'Saved in My wallet.',
     "add the total so far in the card's settings",
   )
+  const changed = recorded || marked !== null
   return {
     ok: true,
-    recorded: recorded || marked,
-    wallet: recorded || marked ? next : wallet,
+    recorded: changed,
+    wallet: changed ? next : wallet,
     message: text,
+    before: wallet,
+    merchant,
+    amount,
+    today,
+    booked,
+    marked,
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Apple Pay purchases: Shortcuts' Transaction automation hands the app the
+// store, the amount and the card's name in Apple Wallet each time the
+// person pays, and the app records it here through the same rules as "I
+// used it". Everything stays on the phone.
+
+// A store earnrate doesn't know that's none of the kinds offered: counted
+// as everything else, toward the welcome bonus and spend bonuses only.
+const EVERYTHING_ELSE = 'other'
+
+export type ApplePayText = {
+  title: string
+  lead: string
+  privacy: string
+  stepsTitle: string
+  steps: string[]
+  open: string
+  limitsTitle: string
+  limits: string[]
+  status: { waiting: string; working: string }
+  better: { toggle: string; footer: string }
+  list: {
+    title: string
+    empty: string
+    needsCard: string // a section heading
+    needsKind: string
+    logged: string
+    pick: string // the menu on a purchase that needs its card
+    notMine: string
+    countOn: string // the menu on one taken back out
+    undo: string
+    undone: string
+    notCounted: string
+    other: string // a store that's none of the kinds offered
+    names: string // the Apple Wallet names remembered
+    namesFooter: string
+    forget: string
+    attention: string // on My wallet, when some need a tap
+    attentionOne: string
+  }
+}
+
+function applePayText(): ApplePayText {
+  return {
+    title: 'Log Apple Pay purchases',
+    lead: "Pay with Apple Pay and earnrate counts it toward that card's bonus limits, welcome bonus and credits. No typing, and no bank login.",
+    privacy:
+      "Shortcuts hands earnrate the store, the amount and the card's name. They stay on this phone.",
+    stepsTitle: 'Set it up in Shortcuts',
+    steps: [
+      'Open Shortcuts and tap Automation.',
+      'Tap +, then Transaction.',
+      'Pick the cards you added to earnrate. Choose Run Immediately, then tap Next.',
+      'Tap New Blank Automation, then Add Action. Search for earnrate and tap Log a Purchase.',
+      'Tap Store, then Shortcut Input, then Merchant. Do the same for Amount (pick Amount) and Card (pick Card or Pass).',
+      'Tap Done. Your next Apple Pay purchase shows up here.',
+    ],
+    open: 'Open Shortcuts',
+    limitsTitle: 'Good to know',
+    limits: [
+      "Only Apple Pay purchases are logged. A swiped card or a card number typed online isn't seen.",
+      "The amount is what Wallet shows when you pay, so a tip added later isn't counted.",
+      'You can take any purchase back out below.',
+    ],
+    status: {
+      waiting:
+        "Not working yet. Once it's set up, pay with Apple Pay and check back here.",
+      working: 'Working. Last logged',
+    },
+    better: {
+      toggle: 'Tell me when another card earns more',
+      footer: `A quiet notification after a purchase where another of your cards would have earned at least ${String(NUDGE_GAIN)}% more. At most once a week for each store.`,
+    },
+    list: {
+      title: 'Apple Pay purchases',
+      empty: 'Nothing logged yet.',
+      needsCard: 'Which card?',
+      needsKind: 'What kind of place?',
+      logged: 'Logged',
+      pick: 'Pick the card',
+      notMine: 'Not one of my cards',
+      countOn: 'Count it on…',
+      undo: 'Undo',
+      undone: 'Taken back out of My wallet.',
+      notCounted: 'Not counted',
+      other: 'None of these',
+      names: 'Card names in Apple Wallet',
+      namesFooter:
+        'earnrate remembers which card each name is. Forget one to be asked again.',
+      forget: 'Forget',
+      attention: 'Apple Pay purchases need a tap',
+      attentionOne: 'An Apple Pay purchase needs a tap',
+    },
+  }
+}
+
+export type CardNameMatch = {
+  name: string // as kept: never a card number or a last four
+  cardId: string | null
+  candidates: string[]
+  ask: string // "Which card is “Gold Card”?"
+}
+
+// Which saved card a card's name in Apple Wallet means, only when exactly
+// one fits.
+export function matchCard(request: {
+  wallet?: unknown
+  name: string
+}): CardNameMatch {
+  const c = loaded()
+  const wallet = walletOf(request.wallet) ?? EMPTY
+  const name = walletCardName(request.name)
+  return {
+    name,
+    ...matchWalletCard(c, wallet, name),
+    ask: name === '' ? 'Which card did you use?' : `Which card is “${name}”?`,
+  }
+}
+
+export type LoggedPurchase = {
+  // recorded: saved in the wallet; nothing: nothing to track on this card
+  // here; store: earnrate doesn't know the store and asks its kind;
+  // failed: not counted, with why.
+  status: 'recorded' | 'nothing' | 'store' | 'failed'
+  message: string
+  store: string
+  // One store however Wallet spells it, for the better-card note's limit.
+  storeKey: string | null
+  wallet: Wallet | null
+  undo: PurchaseUndo | null
+  better: string | null
+  kinds: {
+    quick: { key: string; label: string }[]
+    moreLabel: string
+    more: { key: string; label: string }[]
+    other: { key: string; label: string }
+  } | null
+}
+
+// One Apple Pay purchase on a saved card, recorded as "I used it" records
+// it, with what it added (for Undo later) and, when another saved card
+// would have earned at least NUDGE_GAIN points more, a note saying so.
+export function logPurchase(request: {
+  wallet?: unknown
+  cardId: string
+  merchant: string
+  amount: number
+  kind?: string | null
+  today?: string
+}): LoggedPurchase {
+  const c = loaded()
+  const store = request.merchant.trim()
+  const quiet = {
+    store,
+    storeKey: null,
+    wallet: null,
+    undo: null,
+    better: null,
+    kinds: null,
+  }
+  if (store === '')
+    return {
+      ...quiet,
+      status: 'failed',
+      message: "Wallet didn't say the store.",
+    }
+  const done = recordInto({
+    wallet: request.wallet,
+    cardId: request.cardId,
+    query: store,
+    kind: request.kind ?? null,
+    amount: request.amount,
+    today: request.today ?? localToday(),
+    whole: true,
+  })
+  if (!done.ok) {
+    if (done.unknownStore !== true)
+      return { ...quiet, status: 'failed', message: done.error }
+    const kinds = placeKinds(c)
+    const row = (k: { key: string; label: string }) => ({
+      key: k.key,
+      label: k.label,
+    })
+    return {
+      ...quiet,
+      status: 'store',
+      message: done.error,
+      kinds: {
+        quick: kinds.quick.map(row),
+        moreLabel: SOMETHING_ELSE,
+        more: kinds.more.map(row),
+        other: { key: EVERYTHING_ELSE, label: applePayText().list.other },
+      },
+    }
+  }
+  const base = {
+    ...quiet,
+    message: done.message,
+    store:
+      done.merchant.source === 'caller' ? store : titleOf(c, done.merchant),
+    storeKey: done.merchant.merchantId ?? fold(store),
+    // A credit paid some of it back, which the rates alone don't show.
+    better:
+      done.booked.credits.length > 0
+        ? null
+        : betterCard(
+            c,
+            done.before,
+            request.cardId,
+            done.merchant,
+            done.amount,
+            done.today,
+          ),
+  }
+  if (!done.recorded || done.wallet === null)
+    return { ...base, status: 'nothing' }
+  return {
+    ...base,
+    status: 'recorded',
+    wallet: done.wallet,
+    undo: purchaseUndo(request.cardId, done.booked, done.marked),
+  }
+}
+
+// "Amex Gold would have earned 4x here: about $1.20 more.", ranked on the
+// wallet as it was before the purchase, by the cards' own rates (no credits
+// or welcome bonus), paying with Apple Pay.
+function betterCard(
+  c: Catalog,
+  wallet: Wallet,
+  used: string,
+  merchant: MerchantResolution,
+  amount: number,
+  today: string,
+): string | null {
+  const rec = recommend(
+    c,
+    wallet,
+    {
+      merchant: merchant.input,
+      amount,
+      channel: null,
+      date: today,
+      country: 'US',
+      payment: 'apple-pay',
+    },
+    merchant,
+    { credits: false, today },
+  )
+  const own = rec.ranked.find((r) => r.cardId === used)
+  if (own === undefined) return null
+  const best = rec.ranked.reduce<RankedCard | null>(
+    (top, r) =>
+      top === null || r.effectiveReturnPct > top.effectiveReturnPct + EPSILON
+        ? r
+        : top,
+    null,
+  )
+  if (
+    best === null ||
+    best.cardId === used ||
+    best.effectiveReturnPct < own.effectiveReturnPct + NUDGE_GAIN - EPSILON
+  )
+    return null
+  const more = roundCents((best.earned ?? 0) - (own.earned ?? 0))
+  if (more < 0.01) return null
+  const card = cardOf(best.cardId)
+  const rule = card.rules.find((x) => x.id === best.matchedRule)
+  const rate =
+    best.currency === 'cash'
+      ? `${pct(best.effectiveReturnPct)} back`
+      : bareRate(rule?.rate ?? card.base_rate, best.currency)
+  return `${narrowName(c, best.cardId)} would have earned ${rate} here: about ${dollarsAndCents(more)} more.`
+}
+
+// Takes a logged purchase back out of the wallet as it is now.
+export function undoLogged(request: { wallet?: unknown; undo: PurchaseUndo }): {
+  ok: true
+  wallet: Wallet | null
+} {
+  const wallet = walletOf(request.wallet)
+  return {
+    ok: true,
+    wallet: wallet === null ? null : undoPurchase(wallet, request.undo),
   }
 }
 
@@ -6254,6 +6608,9 @@ const engine = {
   suggest: call(suggest),
   answer: call(answer),
   recordPurchase: call(recordPurchase),
+  logPurchase: call(logPurchase),
+  undoLogged: call(undoLogged),
+  matchCard: call(matchCard),
   keepOrReplace: call(keepOrReplace),
   walletPass: call(walletPass),
   cards: call(cards),

@@ -43,6 +43,7 @@ enum Route: Hashable {
     case bestSetups
     case bonusRules
     case bigPurchase
+    case purchases
 }
 
 struct RootView: View {
@@ -72,7 +73,10 @@ struct RootView: View {
             if scenePhase == .active {
                 model.noteOpened()
                 model.refreshElsewhereIfNewDay()
-                Task { await model.checkForData() }
+                Task {
+                    await ApplePayLog.shared.process()
+                    await model.checkForData()
+                }
             } else if scenePhase == .background {
                 OfferWatch.scheduleRefresh()
             }
@@ -135,6 +139,7 @@ extension View {
             case .bestSetups: BestSetupsView()
             case .bonusRules: BonusRulesView()
             case .bigPurchase: BigPurchaseView()
+            case .purchases: PurchaseLogView()
             }
         }
     }
