@@ -43,6 +43,7 @@ private struct MoveSheet: View {
                                     }
                                 }
                                 .accessibilityElement(children: .combine)
+                                .surfaceRows()
                             }
                         } header: {
                             Text(offer.title)
@@ -54,6 +55,8 @@ private struct MoveSheet: View {
                             if let unknown = offer.unknown { Text(unknown) }
                         }
                     }
+                    .scrollContentBackground(.hidden)
+                    .background(Color.canvas)
                     .safeAreaInset(edge: .bottom) { buttons(offer) }
                 } else if let offer {
                     Refused(title: offer.title, message: offer.message, close: offer.close) { dismiss() }
@@ -62,9 +65,12 @@ private struct MoveSheet: View {
                 }
             }
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(offer?.cancel ?? "Cancel", systemImage: "xmark") { dismiss() }
-                        .disabled(saving)
+                // A refused link has its own OK.
+                if offer?.ok != false {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button(offer?.cancel ?? "Cancel", systemImage: "xmark") { dismiss() }
+                            .disabled(saving)
+                    }
                 }
             }
             .navigationBarTitleDisplayMode(.inline)
@@ -182,8 +188,10 @@ private struct SentSheetView: View {
                 }
             }
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Close", systemImage: "xmark") { dismiss() }
+                if sheet?.ok != false {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Close", systemImage: "xmark") { dismiss() }
+                    }
                 }
             }
             .navigationBarTitleDisplayMode(.inline)
@@ -225,6 +233,8 @@ private struct Refused: View {
             Button(close ?? "OK", action: done)
                 .buttonStyle(.glass)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color.canvas)
     }
 }
 
