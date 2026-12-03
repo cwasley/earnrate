@@ -409,7 +409,7 @@ describe('tools', () => {
       source: 'override',
     })
     expect(text(result)).toMatch(/from earnrate's store list\./)
-    expect(text(result)).toMatch(/Takes only Visa\./)
+    expect(text(result)).toMatch(/Takes only Visa in-store\./)
     const lulu = await client.callTool({
       name: 'resolve_merchant',
       arguments: { merchant: 'lululemon' },

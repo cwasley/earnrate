@@ -122,7 +122,7 @@ describe('search_cards', () => {
       "point value: Robinhood Gold Card points at 1¢ (earnrate's default)",
     )
     expect(out).toContain(
-      "welcome offer: there's no published welcome offer on the issuer's pages right now",
+      "welcome offer: there's no published welcome offer on Robinhood's pages right now",
     )
     expect(out).toContain(
       "welcome offer history: earnrate hasn't recorded a public offer for it",
@@ -248,6 +248,36 @@ describe('answers', () => {
     const printed = await cli(['cheatsheet'])
     expect(printed).toContain('Assumes these memberships: Amazon Prime.')
     expect(printed).toMatch(/Point values: [^\n]*Amex Membership Rewards/)
+  })
+
+  test("a store's network limit says which way of buying it applies to", async () => {
+    const client = await local()
+    const lookup = (args: Record<string, string>) =>
+      call(client, 'resolve_merchant', args)
+    expect(await lookup({ merchant: 'Costco' })).toContain(
+      'Takes only Visa in-store.',
+    )
+    expect(await lookup({ merchant: 'Costco', channel: 'online' })).toContain(
+      'Takes only Visa and Mastercard online.',
+    )
+    expect(await lookup({ merchant: 'Lululemon' })).toContain(
+      'Takes Visa, Mastercard, American Express and Discover.',
+    )
+  })
+
+  test('a store whose category names what it sells reads as its seller', async () => {
+    const client = await local()
+    const answer = (merchant: string) =>
+      call(client, 'best_card_for_purchase', { merchant })
+    expect(await answer('Delta Air Lines')).toContain(
+      'Assumes Delta Air Lines counts as airfare.',
+    )
+    expect(await answer('Carnival Cruise Line')).toContain(
+      'Assumes Carnival Cruise Line counts as a cruise line.',
+    )
+    expect(await answer('Uber')).toContain(
+      'Assumes Uber counts as a rideshare or taxi.',
+    )
   })
 
   test('"pay my taxes" is as sure as the category read', async () => {
@@ -505,6 +535,33 @@ describe('answers', () => {
       'Activate DashPass with Chase Sapphire Reserve for its DoorDash credit, then mark it enrolled.',
     )
     expect(todo).toContain("Enroll in Amex Platinum's")
+  })
+
+  test('a credit the issuer has you opt in to each year says so', async () => {
+    const client = await local(
+      'cards:\n  - id: chase-united-explorer\n  - id: citi-double-cash\n',
+    )
+    const uber = await call(client, 'best_card_for_purchase', {
+      merchant: 'uber',
+    })
+    expect(uber).toContain(
+      'Has a rideshare and taxis credit ($5 back each month) here: opt in with Chase each year, then mark it enrolled in your wallet.',
+    )
+    expect(uber).toContain(
+      "Or United Explorer, if you've opted in to its rideshare and taxis credit: $5 left this month.",
+    )
+    const todo = await call(client, 'list_wallet')
+    expect(todo).toContain(
+      "Opt in to United Explorer's rideshare and taxis credit with Chase each year, then mark it enrolled.",
+    )
+    expect(todo).toContain(
+      'rideshare and taxis: opt in each year, then mark it enrolled.',
+    )
+    expect(
+      await call(client, 'search_cards', { query: 'united explorer' }),
+    ).toContain(
+      'statement credit: $5 back each month on rideshare and taxis: opt in each year',
+    )
   })
 
   test('a missing rotating quarter names the issuer that posts it', async () => {

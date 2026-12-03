@@ -85,6 +85,11 @@ function anniversaryLead(cardId: string, name: string): string {
     : `${name} counts its year from your account anniversary`
 }
 
+const activatesWith = (cardId: string) => {
+  const issuer = cards.get(cardId)?.issuer
+  return issuer === undefined ? 'the issuer' : issuerName(issuer)
+}
+
 function noteText(note: SetupNote, name: string, cardId: string): string {
   switch (note.kind) {
     case 'pick':
@@ -92,7 +97,7 @@ function noteText(note: SetupNote, name: string, cardId: string): string {
     case 'membership':
       return `${name} earns more with a membership: check Memberships below.`
     case 'activation':
-      return `${name} has bonuses you activate with the issuer: mark them in its Settings under Your cards.`
+      return `${name} has bonuses you activate with ${activatesWith(cardId)}: mark them in its Settings under Your cards.`
     case 'anniversary':
       return `${anniversaryLead(cardId, name)}: add the anniversary in its Settings under Your cards.`
     case 'rotation':

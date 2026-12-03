@@ -113,6 +113,7 @@ export type CardSummary = {
   cardName: string
   checkoutLabel: string | null
   issuer: string
+  issuerName: string
   network: Card['network']
   onlyAt: string[] | null // merchant ids, for a store card
   bonus: BonusStatus | null
@@ -181,12 +182,16 @@ export type WalletSummary = {
 export type PastCardSummary = {
   cardId: string
   cardName: string
+  issuerName: string
   opened: string | null
   closed: string | null
   bonusReceived: string | null // a month, or 'none'
   bonusMet: string | null
   bonusAgain: BonusEligibility | null
 }
+
+const issuerNamed = (catalog: Catalog, id: string) =>
+  catalog.issuers.find((i) => i.id === id)?.name ?? id
 
 const matchKeys = (rule: Rule) =>
   rule.match.choice !== undefined
@@ -579,6 +584,7 @@ export function walletSummary(
       cardName: card.name,
       checkoutLabel: held.checkout_label ?? null,
       issuer: card.issuer,
+      issuerName: issuerNamed(catalog, card.issuer),
       network: card.network,
       onlyAt: card.only_at ?? null,
       bonus: bonusStatus(catalog, wallet, held, today),
@@ -643,6 +649,7 @@ export function walletSummary(
         {
           cardId: p.id,
           cardName: card.name,
+          issuerName: issuerNamed(catalog, card.issuer),
           opened: p.opened ?? null,
           closed: p.closed ?? null,
           bonusReceived:
@@ -660,7 +667,7 @@ export function walletSummary(
     }),
     skippedIssuers: (wallet.skipped_issuers ?? []).map((id) => ({
       id,
-      name: catalog.issuers.find((i) => i.id === id)?.name ?? id,
+      name: issuerNamed(catalog, id),
     })),
     pointValues: pointValues(catalog, wallet),
     started: null,

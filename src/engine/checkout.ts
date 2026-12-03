@@ -46,7 +46,11 @@ export function creditSetup(
     (a) => a.card === cardId && a.credits.includes(creditId),
   )
   return found
-    ? { verb: 'activate', with: found.with ?? null }
+    ? {
+        verb: found.verb ?? 'activate',
+        with: found.with ?? null,
+        ...(found.each === 'year' ? { yearly: true } : {}),
+      }
     : { verb: 'enroll', with: null }
 }
 

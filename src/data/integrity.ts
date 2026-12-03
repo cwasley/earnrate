@@ -611,6 +611,13 @@ function perksProblems(
         problems.push(`${where}: '${id}' needs no setting up`)
       if (activated.has(`${a.card} ${id}`))
         problems.push(`${where}: '${id}' listed twice`)
+      const quotes = card.evidence
+        .filter((e) => e.rule === id)
+        .map((e) => e.quote)
+      if (a.verb === 'opt in' && !quotes.some((q) => /\bopt[- ]in\b/i.test(q)))
+        problems.push(`${where}: no quote for '${id}' says to opt in`)
+      if (a.each === 'year' && !quotes.some((q) => /\byear(ly)?\b/i.test(q)))
+        problems.push(`${where}: no quote for '${id}' says it's each year`)
       activated.add(`${a.card} ${id}`)
     }
     const perk = perks.perks.find((p) => p.name === a.with)

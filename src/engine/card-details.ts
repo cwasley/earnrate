@@ -22,6 +22,7 @@ import {
   currencyLabel,
   currencyName,
   num,
+  possessive,
   shortDate,
   YOUR_SAVED_VALUE,
 } from './text.ts'
@@ -35,8 +36,8 @@ export const DETAILED_UP_TO = 3
 export const DETAILS_LEFT_OUT = `To see a card's earning rates and whether its annual fee is worth it, search for it by name: those show when a search finds ${String(DETAILED_UP_TO)} cards or fewer.`
 
 // What a detailed search says when there's nothing to show.
-export const NO_PUBLISHED_OFFER =
-  "there's no published welcome offer on the issuer's pages right now"
+export const noPublishedOffer = (issuer: string) =>
+  `there's no published welcome offer on ${possessive(issuer)} pages right now`
 export const NO_OFFER_HISTORY = "earnrate hasn't recorded a public offer for it"
 export const NO_RECENT_CHANGES = `none in the last ${String(HOLDER_NEWS_DAYS)} days`
 
@@ -61,7 +62,10 @@ function welcomeOfferText(catalog: Catalog, card: Card, today: string) {
   return `${offerTerms(o, currencyName(catalog, card.currency))}${o.valid_to === undefined ? '' : `; the offer ends ${shortDate(o.valid_to)}`}.${o.note === undefined ? '' : ` ${o.note}`}${noteStatesWait(card) ? '' : ` ${repeatRuleSentence(catalog, card)}`}`
 }
 
-function recentChanges(catalog: Catalog, id: string, today: string) {
+function recentChanges(catalog: Catalog, card: Card, today: string) {
+  const id = card.id
+  const issuer =
+    catalog.issuers.find((i) => i.id === card.issuer)?.name ?? card.issuer
   const from = addDays(today, -HOLDER_NEWS_DAYS)
   return datedChanges(catalog.changes ?? [])
     .filter(
@@ -74,8 +78,8 @@ function recentChanges(catalog: Catalog, id: string, today: string) {
     .sort((a, b) => changeSeen(b).localeCompare(changeSeen(a)))
     .map((d) =>
       d.change.cause === 'correction'
-        ? `${shortDate(d.date)}, earnrate corrected its own data (the issuer didn't change anything): ${d.change.summary ?? ''}`
-        : `${shortDate(changeSeen(d))}, the issuer changed it: ${changeHeadline(catalog, d.change)}${d.change.source === undefined ? '' : ` (${d.change.source})`}`,
+        ? `${shortDate(d.date)}, earnrate corrected its own data (${issuer} didn't change anything): ${d.change.summary ?? ''}`
+        : `${shortDate(changeSeen(d))}, ${issuer} changed it: ${changeHeadline(catalog, d.change)}${d.change.source === undefined ? '' : ` (${d.change.source})`}`,
     )
 }
 
@@ -141,7 +145,7 @@ export function cardDetails(
         worth === null
           ? null
           : feeWorthAnswer(catalog, worth, valuations, transfer),
-      changes: recentChanges(catalog, id, today),
+      changes: recentChanges(catalog, card, today),
       welcomeOffer: welcomeOfferText(catalog, card, today),
       offerHigh: offerHigh(catalog, card, today),
       pointValue:

@@ -297,3 +297,23 @@ activate:
   - card: chase-united-quest
     credits: [instacart]
     with: Instacart+
+  - card: chase-united-explorer
+    credits: [rideshare]
+    verb: opt in
+    each: year
+  - card: chase-united-quest
+    credits: [rideshare]
+    verb: opt in
+    each: year
+  - card: chase-united-club
+    credits: [rideshare]
+    verb: opt in
+    each: year
+  - card: chase-united-business
+    credits: [rideshare]
+    verb: opt in
+    each: year
+  - card: chase-united-club-business
+    credits: [rideshare]
+    verb: opt in
+    each: year

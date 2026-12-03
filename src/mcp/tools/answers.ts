@@ -32,6 +32,7 @@ import type { Spending } from '../../engine/renewal.ts'
 import { EMPTY_WALLET } from '../../engine/transient.ts'
 import { findCatalogCard } from '../../engine/wallet-change.ts'
 import type { MerchantResolution } from '../../engine/types.ts'
+import type { Catalog } from '../../schema/catalog.ts'
 import { formatCardInfo } from '../../format/cards.ts'
 import { formatCheatSheet } from '../../format/cheat-sheet.ts'
 import {
@@ -42,7 +43,11 @@ import {
 } from '../../format/explore.ts'
 import { formatOffers } from '../../format/offers.ts'
 import { formatRecommendation } from '../../format/recommendation.ts'
-import { resolvePlace, withCallerCategory } from '../../merchants/resolve.ts'
+import {
+  findMerchant,
+  resolvePlace,
+  withCallerCategory,
+} from '../../merchants/resolve.ts'
 import { ALL_CARDS_NOTE, fail, type Context } from '../context.ts'
 import {
   CardId,
@@ -73,6 +78,15 @@ const SOURCES: Record<MerchantResolution['source'], string> = {
   caller: 'from the category given with the request',
   category: 'a kind of purchase, not a store',
   none: 'not recognized',
+}
+
+// The channel a store's network list belongs to, when its data gives one
+// for how it's bought (Costco's registers, not Costco.com).
+const limitedChannel = (catalog: Catalog, m: MerchantResolution) => {
+  if (m.merchantId === null || m.channel === null) return null
+  const found = findMerchant(catalog, m.merchantId)
+  const view = m.channel === 'in_store' ? found?.in_store : found?.online
+  return view?.accepts === undefined ? null : m.channel
 }
 
 const EVERY_CARD_NOTE =
@@ -277,7 +291,7 @@ export function registerAnswerTools(
           ? m.source === 'none'
             ? 'Which card networks it takes is unknown.'
             : 'Takes all major card networks.'
-          : takesNetworks(m.accepts),
+          : takesNetworks(m.accepts, limitedChannel(catalog, m)),
         ...(m.ambiguity ? [m.ambiguity.note] : []),
         ...(m.inference
           ? [`Claude's reasoning: ${m.inference.rationale}`]

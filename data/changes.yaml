@@ -3,6 +3,34 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.03.2'
+  date: 2026-12-03
+  changes:
+    - cause: wording
+      cards:
+        [
+          chase-united-explorer,
+          chase-united-quest,
+          chase-united-club,
+          chase-united-business,
+          chase-united-club-business,
+        ]
+      field: credits.rideshare
+      summary: Answers say to opt in with Chase each year, Chase's words ("Yearly opt-in is required."), not to enroll.
+    - cause: wording
+      cards:
+        [
+          chase-united-explorer,
+          chase-united-quest,
+          chase-united-club,
+          chase-united-business,
+          chase-united-club-business,
+        ]
+      field: credits.rideshare.note
+      was: 'Rideshare rides. Opt in each year.'
+      now: 'Rideshare rides.'
+      summary: The answer's own step now says to opt in each year, so the note no longer repeats it.
+
 - version: '2026.12.03.1'
   date: 2026-12-03
   changes:

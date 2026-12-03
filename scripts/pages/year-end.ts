@@ -696,7 +696,7 @@ function creditItem(ctx: PageContext, card: Card, item: CreditItem): string {
     ? `<p>${esc(`${capitalize(setUpFirst(setup))} with ${setup.with === null ? ctx.issuerName(card.issuer) : 'the card'}.`)}</p>`
     : ''
   const tag = credit.enroll
-    ? ` <span class="ye-tag">${setup.verb === 'enroll' ? 'Enroll' : 'Activate'}</span>`
+    ? ` <span class="ye-tag">${capitalize(setup.verb)}</span>`
     : ''
   const more = `${enroll}${noteHtml(credit.note)}${firstQuote(ctx, card, credit.id, periodAmount(credit, item.key) === credit.amount ? undefined : MONTH_NAMES[Number(item.key.slice(5, 7)) - 1])}`
   const line = `<strong>${esc(what)}</strong> <span class="muted">${esc(`${periodPhrase(credit.period, item.key)}${min}`)}</span>${tag}`

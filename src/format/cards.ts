@@ -1,6 +1,6 @@
 import {
   NO_OFFER_HISTORY,
-  NO_PUBLISHED_OFFER,
+  noPublishedOffer,
   NO_RECENT_CHANGES,
   type CardDetails,
 } from '../engine/card-details.ts'
@@ -88,7 +88,7 @@ export function formatCardInfo(
       ? [
           details.welcomeOffer
             ? `welcome offer (published): ${details.welcomeOffer}`
-            : `welcome offer: ${NO_PUBLISHED_OFFER}`,
+            : `welcome offer: ${noPublishedOffer(issuer)}`,
           `welcome offer history: ${details.offerHigh?.text ?? NO_OFFER_HISTORY}`,
         ]
       : []),

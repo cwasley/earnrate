@@ -190,11 +190,31 @@ export function categorySingular(catalog: Catalog, id: string): string | null {
   return findCategory(catalog, one) === id ? one : null
 }
 
+// Categories whose name says what's bought, not who sells it, so a store
+// there doesn't read as one of it ("Delta Air Lines counts as a flight").
+// Kept out of data/categories.yaml: a new category field makes installed
+// iPhone apps refuse every later data release.
+const STORE_COUNTS_AS: Record<string, string> = {
+  'travel.flights': 'airfare',
+  'travel.cruise': 'a cruise line',
+  'travel.car_rental': 'a car rental agency',
+  'transit.rideshare': 'a rideshare or taxi',
+  'transit.tolls': 'tolls',
+  'government.taxes': 'taxes',
+  medical: 'medical care',
+  meal_kit: 'a meal kit service',
+  toy_store: 'a toy or hobby store',
+  shipping: 'shipping',
+  entertainment: 'live entertainment',
+}
+
 // What a purchase counts as, for "counts as a supermarket": "as a
 // supermarket", "as travel", "as a purchase at grocery stores" (a plural
 // with no reliable singular), and "as an everyday purchase" for the rest.
 export function categoryAs(catalog: Catalog, id: string): string {
   if (id === 'other') return 'as an everyday purchase'
+  const said = STORE_COUNTS_AS[id]
+  if (said !== undefined) return `as ${said}`
   const one = categorySingular(catalog, id)
   if (one !== null && !one.includes(' at '))
     return `as ${withArticle(/^[A-Z]{2}/.test(one) ? one : one.charAt(0).toLowerCase() + one.slice(1))}`
@@ -537,14 +557,20 @@ export const NETWORK_NAMES: Record<string, string> = {
   store: 'store card',
 }
 
-// "Takes only Visa." for a store that leaves a major network out, and
+// "Takes only Visa." for a store that leaves a major network out ("Takes
+// only Visa in-store." when that's only how it's bought there), and
 // "Takes Visa, Mastercard, American Express and Discover." for one that
 // takes them all.
-export function takesNetworks(accepts: readonly string[]): string {
+export function takesNetworks(
+  accepts: readonly string[],
+  channel: Channel | null = null,
+): string {
   const names = listed(accepts.map((n) => NETWORK_NAMES[n] ?? n))
+  const where =
+    channel === 'in_store' ? ' in-store' : channel === 'online' ? ' online' : ''
   return Network.options.every((n) => accepts.includes(n))
     ? `Takes ${names}.`
-    : `Takes only ${names}.`
+    : `Takes only ${names}${where}.`
 }
 
 // A network as people say it at checkout: "an Amex", "a non-Amex card".
@@ -900,23 +926,45 @@ export const CREDIT_THIS_PERIOD: Record<Credit['period'], string> = {
 
 export const ENROLL_FIRST = 'enroll first'
 
-// How a credit is set up, in its issuer's word: enrolled in, or activated
-// (Chase), and `with` the membership activated with the card that it comes
-// with (DashPass), when it isn't the credit itself.
-export type CreditSetup = { verb: 'enroll' | 'activate'; with: string | null }
+// How a credit is set up, in its issuer's word: enrolled in, activated or
+// opted in to (Chase), and `with` the membership activated with the card
+// that it comes with (DashPass), when it isn't the credit itself. `yearly`:
+// the issuer wants it done again each year.
+export type CreditVerb = 'enroll' | 'activate' | 'opt in'
+export type CreditSetup = {
+  verb: CreditVerb
+  with: string | null
+  yearly?: boolean
+}
 export const ENROLLED: CreditSetup = { verb: 'enroll', with: null }
 
-// "enroll first", "activate first", "activate DashPass first"
-export const setUpFirst = (s: CreditSetup = ENROLLED) =>
-  s.with === null ? `${s.verb} first` : `${s.verb} ${s.with} first`
+const eachYear = (s: CreditSetup) => (s.yearly === true ? ' each year' : '')
 
-const DONE = { enroll: 'enrolled', activate: 'activated' } as const
+// "enroll first", "activate first", "activate DashPass first", "opt in
+// each year"
+export const setUpFirst = (s: CreditSetup = ENROLLED) =>
+  s.with !== null
+    ? `${s.verb} ${s.with} first`
+    : s.yearly === true
+      ? `${s.verb} each year`
+      : `${s.verb} first`
+
+const DONE: Record<CreditVerb, string> = {
+  enroll: 'enrolled',
+  activate: 'activated',
+  'opt in': 'opted in to',
+}
+
+// "Enroll in", "Activate", "Opt in to": the verb before what's set up.
+const verbOn = (verb: CreditVerb) =>
+  verb === 'enroll' ? 'Enroll in' : verb === 'opt in' ? 'Opt in to' : 'Activate'
 
 // The issuer's step before marking a credit enrolled in the wallet: "enroll
-// with American Express", "activate DashPass with the card".
+// with American Express", "activate DashPass with the card", "opt in with
+// Chase each year".
 const setUpStep = (s: CreditSetup = ENROLLED, issuer = 'the issuer') =>
   s.with === null
-    ? `${s.verb} with ${issuer}`
+    ? `${s.verb} with ${issuer}${eachYear(s)}`
     : `${s.verb} ${s.with} with the card`
 
 // The group of cards with a credit at the store, shown before the ranking.
@@ -1339,9 +1387,7 @@ export const enrollCreditText = (
   const mark = `then mark ${names.length === 1 ? 'it' : 'them'} enrolled.`
   if (s.with !== null)
     return `${capitalize(s.verb)} ${s.with} with ${card} for its ${credits}, ${mark}`
-  return s.verb === 'enroll'
-    ? `Enroll in ${possessive(card)} ${credits} with ${issuer}, ${mark}`
-    : `Activate ${possessive(card)} ${credits} with ${issuer}, ${mark}`
+  return `${verbOn(s.verb)} ${possessive(card)} ${credits} with ${issuer}${eachYear(s)}, ${mark}`
 }
 
 // A to-do row's words and button for credits to set up: "Enroll in the
@@ -1352,9 +1398,7 @@ export const enrollCreditRow = (named: string, s: CreditSetup = ENROLLED) =>
         text: `${capitalize(s.verb)} ${s.with} for ${named}`,
         button: capitalize(s.verb),
       }
-    : s.verb === 'enroll'
-      ? { text: `Enroll in ${named}`, button: 'Enroll' }
-      : { text: `Activate ${named}`, button: 'Activate' }
+    : { text: `${verbOn(s.verb)} ${named}`, button: capitalize(s.verb) }
 
 // A listed credit that needs setting up with the issuer first (choosing the
 // airline an airline fee credit pays on): enrolling there is a choice, not a

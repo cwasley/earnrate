@@ -33,10 +33,10 @@ test('a category the issuer applies itself is described as such', () => {
 test("search shows a card's recent issuer changes and earnrate's corrections", () => {
   const text = search('chase-prime-visa')
   expect(text).toMatch(
-    /recent change: Nov 7, 2026, the issuer changed it: Prime Visa's welcome offer: \$150 → \$200/,
+    /recent change: Nov 7, 2026, Chase changed it: Prime Visa's welcome offer: \$150 → \$200/,
   )
   expect(text).toMatch(
-    /recent change: Nov 2, 2026, earnrate corrected its own data \(the issuer didn't change anything\): 5% at Whole Foods applies in the U\.S\. only/,
+    /recent change: Nov 2, 2026, earnrate corrected its own data \(Chase didn't change anything\): 5% at Whole Foods applies in the U\.S\. only/,
   )
 })
 
@@ -77,6 +77,15 @@ test('a cap named by a phrase reads after "its cap on"', () => {
   ).toMatch(/toward its supermarkets cap:/)
 })
 
+test("the wallet's activation line names the issuer", () => {
+  const wallet = WalletSchema.parse({ cards: [{ id: 'chase-freedom-flex' }] })
+  const text = formatWalletSummary(walletSummary(catalog, wallet, TODAY))
+  expect(text).toMatch(
+    /\n {2}Not activated yet: [^\n]+\. Activating once with Chase covers each group\.\n/,
+  )
+  expect(text).not.toContain('the issuer')
+})
+
 test('picks the issuer applies itself read as expected, by month name', () => {
   const wallet = WalletSchema.parse({
     cards: [
@@ -90,7 +99,7 @@ test('picks the issuer applies itself read as expected, by month name', () => {
     ],
   })
   expect(formatWalletSummary(walletSummary(catalog, wallet, TODAY))).toMatch(
-    /Expected for November 2026, through Nov 30, 2026: top category: restaurants\. The issuer applies the bonus where the most is spent; set the expected category again after that\./,
+    /Expected for November 2026, through Nov 30, 2026: top category: restaurants\. Citi applies the bonus where the most is spent; set the expected category again after that\./,
   )
 })
 

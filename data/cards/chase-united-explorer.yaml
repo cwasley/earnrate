@@ -63,7 +63,7 @@ credits:
     amount: 5
     period: month
     enroll: true
-    note: 'Rideshare rides. Opt in each year.'
+    note: 'Rideshare rides.'
   - id: jsx
     match: { merchants: [jsx] }
     amount: 100

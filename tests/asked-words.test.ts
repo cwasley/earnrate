@@ -114,8 +114,9 @@ describe('one of a kind of purchase', () => {
   test.each([
     ['bakery', 'Bakery', 'as a bakery'],
     ['utilities', 'Home utility', 'as a home utility'],
-    ['government.taxes', 'Tax', 'as a tax'],
-    ['travel.cruise', 'Cruise', 'as a cruise'],
+    ['government.taxes', 'Tax', 'as taxes'],
+    ['travel.cruise', 'Cruise', 'as a cruise line'],
+    ['travel.flights', 'Flight', 'as airfare'],
     ['gas', 'Gas station', 'as a gas station'],
     ['fitness', 'Gym', 'as a gym'],
     ['travel', null, 'as travel'],
