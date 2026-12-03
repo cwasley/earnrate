@@ -4,7 +4,11 @@
 import type { Catalog } from '../../src/schema/catalog.ts'
 import { cardArtSvg, cardColor } from '../../src/format/card-art.ts'
 import { TABS } from '../../site/tabs.ts'
-import { APP_BANNER, APP_STORE_URL } from '../../site/app-store.ts'
+import {
+  APP_BANNER,
+  APP_STORE_URL,
+  IN_APP_SCRIPT,
+} from '../../site/app-store.ts'
 import { slugify } from '../../src/engine/site-paths.ts'
 import { TIP_ICON, TIP_URL } from '../../site/tip.ts'
 
@@ -251,6 +255,7 @@ ${page.noindex ? '    <meta name="robots" content="noindex, follow" />\n' : ''} 
     <meta name="theme-color" content="#9a5020" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2" />
     ${APP_BANNER}
+    ${IN_APP_SCRIPT}
     <link rel="icon" href="${ICON}" />
     ${PAGES_CSS}
     ${ld(page.jsonLd)}${page.crumbs.length > 0 ? `\n    ${ld(crumbsLd(page.crumbs))}` : ''}

@@ -76,7 +76,12 @@ import { ROOT } from './helpers.ts'
 import { PAGES_CSS_LINK } from '../scripts/pages/site.ts'
 import { FILTER_SCRIPT, filterScript } from '../scripts/pages/filter.ts'
 import { landingPage } from '../site/vite.config.ts'
-import { APP_BANNER, APP_STORE_URL } from '../site/app-store.ts'
+import {
+  APP_BANNER,
+  APP_STORE_URL,
+  IN_APP_MARK,
+  IN_APP_SCRIPT,
+} from '../site/app-store.ts'
 import { siteFooter } from '../scripts/pages/site.ts'
 import { eventPath, LIFE_EVENTS } from '../scripts/pages/life-events.ts'
 import { PICKER_SCRIPT } from '../scripts/pages/welcome-offers.ts'
@@ -184,6 +189,34 @@ describe('the built static pages', () => {
     ).toContain(APP_BANNER)
     expect(pages.length).toBeGreaterThan(100)
   })
+
+  test("pages take Safari's banner out in the app's Safari view, except those that promise no storage or script", async () => {
+    const plugin = landingPage()
+    const transform = plugin.transformIndexHtml as unknown as (
+      html: string,
+      ctx: { filename: string },
+    ) => Promise<string>
+    const KEEP = ['statement.html', 'rate.html', 'sheet.html', 'move.html']
+    const wrong: string[] = []
+    for (const { file, html } of pages) {
+      const built = file.startsWith(out)
+        ? html
+        : await transform(html, { filename: file })
+      const head = built.slice(0, built.indexOf('</head>'))
+      const keep = KEEP.some((f) => file.endsWith(`${path.sep}${f}`))
+      const ok = keep
+        ? !built.includes(IN_APP_MARK)
+        : head.includes(`${APP_BANNER}\n    ${IN_APP_SCRIPT}`)
+      if (!ok) wrong.push(path.relative(ROOT, file))
+    }
+    expect(wrong).toEqual([])
+    const swift = readFileSync(
+      path.join(ROOT, 'ios/earnrate/earnrate/LinkSheets.swift'),
+      'utf8',
+    )
+    expect(swift).toContain(`"${IN_APP_MARK}"`)
+    expect(swift).toContain(`"&${IN_APP_MARK}"`)
+  }, 30_000)
 
   test('no page links to a page that does not exist', () => {
     const exists = (href: string) => {
@@ -1779,5 +1812,61 @@ describe("Safari's Notify Me line", () => {
       })
       expect(tip.hidden, name).toBe(!safariOnApple(ua))
     }
+  })
+})
+
+describe("the app's Safari view", () => {
+  const run = (hash: string, stored: Record<string, string> = {}) => {
+    const store = { ...stored }
+    let url = `/compare/a-vs-b${hash}`
+    let removed = false
+    runInNewContext(IN_APP_SCRIPT.replace(/^<script>|<\/script>$/g, ''), {
+      location: { hash, pathname: '/compare/a-vs-b', search: '' },
+      history: {
+        state: null,
+        replaceState: (_: unknown, __: string, next: string) => {
+          url = next
+        },
+      },
+      sessionStorage: {
+        getItem: (k: string) => store[k] ?? null,
+        setItem: (k: string, v: string) => {
+          store[k] = v
+        },
+      },
+      document: {
+        querySelector: () => ({
+          remove: () => {
+            removed = true
+          },
+        }),
+      },
+    })
+    return { url, removed, store }
+  }
+
+  test('a page opened by the app drops the banner and the mark, and keeps its own anchor', () => {
+    expect(run(`#${IN_APP_MARK}`)).toEqual({
+      url: '/compare/a-vs-b',
+      removed: true,
+      store: { [IN_APP_MARK]: '1' },
+    })
+    expect(run(`#costco&${IN_APP_MARK}`)).toMatchObject({
+      url: '/compare/a-vs-b#costco',
+      removed: true,
+    })
+  })
+
+  test('later pages in the same view drop it too, and Safari keeps it', () => {
+    expect(run('#costco', { [IN_APP_MARK]: '1' })).toMatchObject({
+      url: '/compare/a-vs-b#costco',
+      removed: true,
+    })
+    expect(run('')).toEqual({
+      url: '/compare/a-vs-b',
+      removed: false,
+      store: {},
+    })
+    expect(run(`#x${IN_APP_MARK}`).removed).toBe(false)
   })
 })
