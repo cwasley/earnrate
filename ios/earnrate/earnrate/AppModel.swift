@@ -30,6 +30,7 @@ enum AppTab: Hashable {
         case link(AppLink)
         case card(String)
         case settings(String, SettingsFocus?)
+        case web(URL) // an earnrate.dev link (Universal Links)
     }
 
     private(set) var phase: Phase = .loading
@@ -61,11 +62,17 @@ enum AppTab: Hashable {
     var showingWelcome = false
     var addingCards = false
     var showingSettings = false
+    // A sent cheat sheet or moved cards, shown before anything is added.
+    var incoming: IncomingLink?
+    // An earnrate.dev link the app has no screen for, shown as the page.
+    var webPage: WebPage?
     private(set) var nudgeDismissed: Bool
     private(set) var remindersOn: Bool
     private(set) var reminderOfferAnswered: Bool
     // The phone has notifications off for earnrate, so reminders can't be.
     private(set) var notificationsDenied = false
+    // Goes up each time RootView may ask iOS for its rating prompt.
+    private(set) var ratingRequests = 0
 
     private let wallet = WalletFile()
     // The card data the engines were loaded from, for the second engine.
@@ -89,6 +96,10 @@ enum AppTab: Hashable {
     private static let remindersKey = "remindersOn"
     private static let reminderOfferKey = "reminderOfferAnswered"
     private static let indexedKey = "spotlightIndexedPlaces"
+    private static let firstOpenedKey = "firstOpenedDay"
+    private static let lastOpenedKey = "lastOpenedDay"
+    private static let daysOpenedKey = "daysOpened"
+    private static let ratingAskedKey = "ratingAskedDay"
     private static let recentsKept = 8
 
     var isReady: Bool {
@@ -122,6 +133,7 @@ enum AppTab: Hashable {
     // card data.
     func start() async {
         guard case .loading = phase else { return }
+        noteOpened()
         do {
             let clock = ContinuousClock()
             let began = clock.now
@@ -139,6 +151,9 @@ enum AppTab: Hashable {
             home = try await request("home", [:])
             try await refreshWallet()
             walletLoaded = true
+            // Someone who opened the app from a link sees what it opened,
+            // not the welcome.
+            let arriving = pending != nil
             if let pending {
                 self.pending = nil
                 go(pending)
@@ -148,7 +163,7 @@ enum AppTab: Hashable {
             #if DEBUG
             if let screen = UserDefaults.standard.string(forKey: "EarnrateOpen") { openForScreenshot(screen) }
             #endif
-            if !UserDefaults.standard.bool(forKey: Self.welcomedKey) && !hasCards {
+            if !arriving && !UserDefaults.standard.bool(forKey: Self.welcomedKey) && !hasCards {
                 showingWelcome = true
             }
         } catch {
@@ -186,6 +201,8 @@ enum AppTab: Hashable {
         case "card" where parts.count == 2:
             tab = .wallet
             walletPath = [.card(parts[1])]
+        case "web" where parts.count == 2:
+            if let url = URL(string: parts[1]) { go(.web(url)) }
         default: tab = .wallet
         }
     }
@@ -337,6 +354,35 @@ enum AppTab: Hashable {
         UserDefaults.standard.set(true, forKey: Self.welcomedKey)
         showingWelcome = false
         if addCards { addingCards = true }
+    }
+
+    // The days the app is opened on, kept only on this phone, for when it
+    // may ask for a rating.
+    func noteOpened() {
+        let defaults = UserDefaults.standard
+        let today = Day.text(.now)
+        if defaults.string(forKey: Self.firstOpenedKey) == nil { defaults.set(today, forKey: Self.firstOpenedKey) }
+        guard defaults.string(forKey: Self.lastOpenedKey) != today else { return }
+        defaults.set(today, forKey: Self.lastOpenedKey)
+        defaults.set(defaults.integer(forKey: Self.daysOpenedKey) + 1, forKey: Self.daysOpenedKey)
+    }
+
+    // After an answer whose pick beat the everyday card: asks the engine's
+    // gate, and never over the welcome or another sheet. `leaving` is the
+    // answer just left; if it's still in a tab's path, it was only covered.
+    func answerPaidOff(leaving query: String? = nil) async {
+        let defaults = UserDefaults.standard
+        var fields: [String: Any] = ["daysOpened": defaults.integer(forKey: Self.daysOpenedKey)]
+        for (field, key) in [("firstOpened", Self.firstOpenedKey), ("lastAsked", Self.ratingAskedKey), ("refused", CardData.refusedKey)] {
+            if let value = defaults.string(forKey: key) { fields[field] = value }
+        }
+        guard isReady,
+              let moment: RatingMoment = try? await request("ratingMoment", fields), moment.ask,
+              !showingWelcome, !addingCards, !showingSettings, incoming == nil, webPage == nil
+        else { return }
+        if let query, [storePath, walletPath, nextPath, cardsPath].contains(where: { $0.contains(.answer(query)) }) { return }
+        defaults.set(Day.text(.now), forKey: Self.ratingAskedKey)
+        ratingRequests += 1
     }
 
     func dismissNudge() {
@@ -663,7 +709,59 @@ enum AppTab: Hashable {
         case .settings(let id, let focus):
             tab = .wallet
             walletPath = walletCards.contains { $0.id == id } ? [.settings(id, focus)] : []
+        case .web(let url):
+            Task { await openWeb(url) }
         }
+    }
+
+    // MARK: earnrate.dev links
+
+    // A store's or card's page opens its screen; a sent sheet or moved
+    // cards open a sheet that adds nothing until it's tapped. Any other
+    // page opens in an in-app Safari view, never UIApplication.open: that
+    // would hand a universal link straight back to this app.
+    private func openWeb(_ url: URL) async {
+        guard let route: WebRoute = try? await request("openLink", ["url": url.absoluteString]) else {
+            showWeb(url)
+            return
+        }
+        switch route.kind {
+        case "answer":
+            if let query = route.query { go(.link(.answer(query))) }
+        case "card":
+            if let id = route.id { go(.card(id)) }
+        case "cards":
+            tab = .cards
+            cardsPath = []
+        case "sheet":
+            incoming = .sheet(route.fragment ?? "")
+        case "move":
+            incoming = .move(route.fragment ?? "")
+        default:
+            showWeb(url)
+        }
+    }
+
+    private func showWeb(_ url: URL) {
+        guard url.scheme == "https" else { return }
+        webPage = WebPage(url: url)
+    }
+
+    func moveOffer(_ fragment: String) async throws -> MoveOffer {
+        try await request("moveOffer", ["fragment": fragment], wallet: true)
+    }
+
+    // Adds the moved cards, or replaces the wallet with them.
+    func applyMove(_ fragment: String, replace: Bool) async -> String? {
+        await change("applyMove", ["fragment": fragment, "mode": replace ? "replace" : "add"])
+    }
+
+    func sentSheet(_ fragment: String) async throws -> SentSheet {
+        try await request("sentSheet", ["fragment": fragment], wallet: true)
+    }
+
+    func addCards(_ ids: [String]) async -> String? {
+        await change("addCards", ["ids": ids])
     }
 
     // One store's answer in a few words, for Siri and Shortcuts.

@@ -31,3 +31,11 @@
 /.well-known/apple-app-site-association
   Content-Type: application/json
   Cache-Control: public, max-age=3600
+
+# A wallet moved to the iPhone app is in /move's address after the #. The
+# page runs no script and makes no request, and no-transform keeps
+# Cloudflare from adding its analytics script to it.
+/move
+  Content-Security-Policy: default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'
+  Cache-Control: no-transform
+  X-Robots-Tag: noindex

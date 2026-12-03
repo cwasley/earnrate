@@ -12,6 +12,7 @@ import {
   RENEWAL_ASK,
   TRANSFER_POINTS_ASK,
 } from '../../src/engine/held-text.ts'
+import { movable, moveUrl } from '../../src/engine/move-link.ts'
 import { localToday } from '../../src/engine/periods.ts'
 import { VALUATION_PROFILES } from '../../src/engine/profiles.ts'
 import {
@@ -821,9 +822,17 @@ function InstallHint() {
 
 // On an iPhone, the App Store app comes first, and the Home Screen hint only
 // on a later visit once that's dismissed, so there's never more than one.
+// The button's link carries the wallet after its # (src/engine/move-link.ts),
+// which the browser never sends anywhere.
 // The app's hint goes above the cheat sheet, where an iPhone visitor sees it;
 // the Home Screen hint stays under the cards.
-function PhoneHint({ place }: { place: 'top' | 'bottom' }) {
+function PhoneHint({
+  wallet,
+  place,
+}: {
+  wallet: Wallet
+  place: 'top' | 'bottom'
+}) {
   const [hint, setHint] = useState<'app' | 'install' | null>(() =>
     onIPhone() && !load('app-hint', { dismissed: false }).dismissed
       ? 'app'
@@ -832,6 +841,9 @@ function PhoneHint({ place }: { place: 'top' | 'bottom' }) {
   if (hint === null) return null
   if (hint === 'install') return place === 'bottom' ? <InstallHint /> : null
   if (place === 'bottom') return null
+  const move = movable(catalog, wallet)
+    ? moveUrl(catalog, wallet, localToday())
+    : null
   const dismiss = () => {
     save('app-hint', { dismissed: true })
     setHint(null)
@@ -847,7 +859,11 @@ function PhoneHint({ place }: { place: 'top' | 'bottom' }) {
       />
       <div class="app-card-text">
         <h3 id="app-card-title">earnrate for iPhone</h3>
-        <p>Your cheat sheet as a widget, and Siri for any store.</p>
+        <p>
+          {move === null
+            ? 'Your cheat sheet as a widget, and Siri for any store.'
+            : 'Bring these cards over in one tap, with widgets and Siri.'}
+        </p>
       </div>
       <button
         type="button"
@@ -858,9 +874,25 @@ function PhoneHint({ place }: { place: 'top' | 'bottom' }) {
         ×
       </button>
       <div class="app-card-actions">
-        <a class="app-card-main" href={APP_STORE_URL} data-count="app-store">
-          Get the app
-        </a>
+        {move === null ? (
+          <a class="app-card-main" href={APP_STORE_URL} data-count="app-store">
+            Get the app
+          </a>
+        ) : (
+          <>
+            <a
+              class="app-card-main"
+              href={move}
+              rel="noreferrer"
+              data-count="app-move"
+            >
+              Open my cards in the app
+            </a>
+            <a href={APP_STORE_URL} data-count="app-store">
+              Get it on the App Store
+            </a>
+          </>
+        )}
       </div>
     </section>
   )
@@ -1505,7 +1537,7 @@ export function MyWallet({
     <div class="panels wallet-grid">
       {syncTop}
       {askAdd}
-      <PhoneHint place="top" />
+      <PhoneHint wallet={wallet} place="top" />
       <CheatSheet wallet={wallet} />
       <div class="wallet-main">
         <ThisQuarter wallet={wallet} onOpenCard={openCardSettings} />
@@ -1539,7 +1571,7 @@ export function MyWallet({
               Check a statement
             </a>
           </p>
-          <PhoneHint place="bottom" />
+          <PhoneHint wallet={wallet} place="bottom" />
         </section>
         <Memberships wallet={wallet} onChange={apply} locked={locked} />
         <PointValues wallet={wallet} onChange={apply} locked={locked} />

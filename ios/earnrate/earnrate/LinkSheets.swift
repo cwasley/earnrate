@@ -1,0 +1,240 @@
+import SafariServices
+import SwiftUI
+
+// What an earnrate.dev link opened: cards moved from the site, or a cheat
+// sheet someone sent. Any website can link here naming any cards, so
+// nothing is added until a button here is tapped.
+struct IncomingLinkView: View {
+    let link: IncomingLink
+
+    var body: some View {
+        switch link {
+        case .move(let fragment): MoveSheet(fragment: fragment)
+        case .sheet(let fragment): SentSheetView(fragment: fragment)
+        }
+    }
+}
+
+private struct MoveSheet: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    let fragment: String
+    @State private var offer: MoveOffer?
+    @State private var saving = false
+    @State private var error: String?
+    @State private var finished = 0
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if let offer, offer.ok, let cards = offer.cards {
+                    List {
+                        Section {
+                            ForEach(cards) { card in
+                                HStack {
+                                    CardListRow(card: card)
+                                    Spacer()
+                                    if card.held {
+                                        Image(systemName: "checkmark.circle.fill")
+                                            .foregroundStyle(.tint)
+                                            .accessibilityLabel(model.home?.held ?? "")
+                                    }
+                                }
+                            }
+                        } header: {
+                            Text(offer.title)
+                                .font(.title2.bold())
+                                .foregroundStyle(Color.primary)
+                                .textCase(nil)
+                                .padding(.bottom, 4)
+                        } footer: {
+                            if let unknown = offer.unknown { Text(unknown) }
+                        }
+                    }
+                    .safeAreaInset(edge: .bottom) { buttons(offer) }
+                } else if let offer {
+                    Refused(title: offer.title, message: offer.message, close: offer.close) { dismiss() }
+                } else {
+                    ProgressView()
+                }
+            }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(offer?.cancel ?? "Cancel", systemImage: "xmark") { dismiss() }
+                        .disabled(saving)
+                }
+            }
+            .navigationBarTitleDisplayMode(.inline)
+        }
+        .task { offer = try? await model.moveOffer(fragment) }
+        .alert(error ?? "", isPresented: Binding { error != nil } set: { if !$0 { error = nil } }) {}
+        .sensoryFeedback(.success, trigger: finished)
+        .interactiveDismissDisabled(saving)
+    }
+
+    private func buttons(_ offer: MoveOffer) -> some View {
+        VStack(spacing: 10) {
+            if let add = offer.add {
+                Button { save(replace: false) } label: {
+                    Text(add)
+                        .font(.headline)
+                        .foregroundStyle(Color.onAccent)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 6)
+                }
+                .buttonStyle(.glassProminent)
+            }
+            if let replace = offer.replace {
+                Button(role: .destructive) { save(replace: true) } label: {
+                    Text(replace)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 6)
+                }
+                .buttonStyle(.glass)
+            }
+        }
+        .disabled(saving)
+        .padding(.horizontal, 24)
+        .padding(.bottom, 8)
+    }
+
+    private func save(replace: Bool) {
+        saving = true
+        Task {
+            let failed = await model.applyMove(fragment, replace: replace)
+            saving = false
+            if let failed {
+                error = failed
+                return
+            }
+            finished += 1
+            model.tab = .wallet
+            model.walletPath = []
+            dismiss()
+        }
+    }
+}
+
+private struct SentSheetView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    let fragment: String
+    @State private var sheet: SentSheet?
+    @State private var asking = false
+    @State private var saving = false
+    @State private var error: String?
+    @State private var finished = 0
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if let sheet, sheet.ok, let rows = sheet.rows {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 12) {
+                            PocketCard(title: sheet.title, subtitle: sheet.subtitle ?? "", rows: rows) { _ in }
+                            if let old = sheet.old {
+                                Text(old)
+                                    .font(.footnote)
+                                    .foregroundStyle(Color.inkSecondary)
+                                    .padding(.horizontal, 6)
+                            }
+                        }
+                        .padding(16)
+                    }
+                    .background(Color.canvas)
+                    .safeAreaInset(edge: .bottom) {
+                        if let add = sheet.add {
+                            Button { asking = true } label: {
+                                Text(add)
+                                    .font(.headline)
+                                    .foregroundStyle(Color.onAccent)
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 6)
+                            }
+                            .buttonStyle(.glassProminent)
+                            .disabled(saving)
+                            .padding(.horizontal, 24)
+                            .padding(.bottom, 8)
+                        }
+                    }
+                    .confirmationDialog(sheet.ask ?? "", isPresented: $asking, titleVisibility: .visible) {
+                        Button(sheet.confirm ?? "Add") { add(sheet.cards ?? []) }
+                        Button(sheet.cancel ?? "Cancel", role: .cancel) {}
+                    }
+                } else if let sheet {
+                    Refused(title: sheet.title, message: sheet.message, close: sheet.close) { dismiss() }
+                } else {
+                    ProgressView()
+                }
+            }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Close", systemImage: "xmark") { dismiss() }
+                }
+            }
+            .navigationBarTitleDisplayMode(.inline)
+        }
+        .task { sheet = try? await model.sentSheet(fragment) }
+        .alert(error ?? "", isPresented: Binding { error != nil } set: { if !$0 { error = nil } }) {}
+        .sensoryFeedback(.success, trigger: finished)
+    }
+
+    private func add(_ cards: [CardRow]) {
+        saving = true
+        Task {
+            let failed = await model.addCards(cards.filter { !$0.held }.map(\.id))
+            saving = false
+            if let failed {
+                error = failed
+                return
+            }
+            finished += 1
+            model.tab = .wallet
+            model.walletPath = []
+            dismiss()
+        }
+    }
+}
+
+private struct Refused: View {
+    let title: String
+    let message: String?
+    let close: String?
+    let done: () -> Void
+
+    var body: some View {
+        ContentUnavailableView {
+            Label(title, systemImage: "link")
+        } description: {
+            if let message { Text(message) }
+        } actions: {
+            Button(close ?? "OK", action: done)
+                .buttonStyle(.glass)
+        }
+    }
+}
+
+// An earnrate.dev page the app has no screen for (AppModel.openWeb).
+struct SafariView: UIViewControllerRepresentable {
+    let url: URL
+    let finish: () -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator(finish: finish) }
+
+    func makeUIViewController(context: Context) -> SFSafariViewController {
+        let controller = SFSafariViewController(url: url)
+        controller.delegate = context.coordinator
+        return controller
+    }
+
+    func updateUIViewController(_ controller: SFSafariViewController, context: Context) {}
+
+    final class Coordinator: NSObject, SFSafariViewControllerDelegate {
+        let finish: () -> Void
+        init(finish: @escaping () -> Void) { self.finish = finish }
+
+        func safariViewControllerDidFinish(_ controller: SFSafariViewController) {
+            finish()
+        }
+    }
+}

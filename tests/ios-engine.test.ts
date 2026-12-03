@@ -31,6 +31,7 @@ import {
   nextCard,
   pastCards,
   places,
+  ratingMoment,
   recordPurchase,
   reminders,
   removal,
@@ -45,6 +46,7 @@ import {
   widgets,
   type Change,
 } from '../ios/engine/entry.ts'
+import { ratingDue } from '../ios/engine/rating.ts'
 import { passForm } from '../site/app/pass-request.ts'
 import { keepOrReplace as weigh } from '../src/engine/keep-or-replace.ts'
 import { ABROAD } from '../src/engine/recommend.ts'
@@ -141,6 +143,25 @@ describe('the iPhone app bridge', () => {
         plain.pick?.reason,
     ).toBe('1x Amex Membership Rewards on everything else')
     expect(a.rows[0]?.why).toEqual(rec.ranked[1]?.reasoning)
+  })
+
+  test('a pick says when it beats the everyday card', () => {
+    const wallet = { cards: [{ id: 'amex-gold' }, { id: 'citi-double-cash' }] }
+    const beats = (query: string, extra: { scope?: 'every' } = {}) =>
+      answer({ query, wallet, today, ...extra }).pick?.beatsEveryday
+    expect(beats('Whole Foods')).toBe(true)
+    expect(beats('Target')).toBe(false)
+    expect(beats('Whole Foods', { scope: 'every' })).toBe(false)
+    expect(answer({ query: 'Whole Foods', today }).pick?.beatsEveryday).toBe(
+      false,
+    )
+    expect(
+      answer({
+        query: 'Whole Foods',
+        wallet: { cards: [{ id: 'amex-gold' }] },
+        today,
+      }).pick?.beatsEveryday,
+    ).toBe(false)
   })
 
   test('someone with cards can still ask every card, with theirs marked', () => {
@@ -882,6 +903,7 @@ describe('phase 1d: lighter next cards, card pages, card data updates', () => {
         'https://earnrate.dev/support',
         'https://earnrate.dev/privacy',
         'https://earnrate.dev/terms',
+        'https://apps.apple.com/app/id6837844691?action=write-review',
         'https://github.com/cwasley/earnrate',
       ])
       expect(a.privacy).toMatch(/sends nothing else/)
@@ -1064,6 +1086,13 @@ describe('phase 2: widgets, Siri, Spotlight and reminders', () => {
       detail: 'Counts as a supermarket',
     })
     expect(found.some((p) => p.text === 'Everything else')).toBe(false)
+    expect(found.find((p) => p.text === 'Costco')?.detail).toBe(
+      'Counts as a warehouse club',
+    )
+    expect(found.find((p) => p.text === 'Groceries')?.detail).toBe(
+      "Ranks purchases at supermarkets; superstores and warehouse clubs don't count.",
+    )
+    expect(found.filter((p) => p.detail === null)).toEqual([])
     expect(new Set(found.map((p) => p.text.toLowerCase())).size).toBe(
       found.length,
     )
@@ -1403,6 +1432,34 @@ describe('the answer options and the wallet extras', () => {
   })
 })
 
+describe('a rotating or promotional rate says when it ends', () => {
+  test('on the pick, in the ranking and out loud', () => {
+    const flex = {
+      cards: [
+        { id: 'chase-freedom-flex', activated: ['q4-2026-grocery'] },
+        { id: 'citi-double-cash' },
+      ],
+    }
+    const yours = answer({ query: 'Groceries', wallet: flex, today })
+    expect(yours.pick?.cardId).toBe('chase-freedom-flex')
+    expect(yours.pick?.ends).toBe('This rate runs through Dec 31, 2026')
+    expect(brief({ query: 'Groceries', wallet: flex, today }).spoken).toContain(
+      'This rate runs through Dec 31, 2026.',
+    )
+    const other = answer({ query: 'Groceries', wallet: flex, today }).rows.find(
+      (r) => r.card.id === 'citi-double-cash',
+    )
+    expect(other?.lines).not.toContainEqual(
+      expect.stringContaining('runs through'),
+    )
+    const every = answer({ query: 'Groceries', today, all: true })
+    expect(
+      every.rows.find((r) => r.card.id === 'chase-freedom-flex')?.lines,
+    ).toContain('This rate runs through Dec 31, 2026')
+    expect(answer({ query: 'Whole Foods', today }).pick?.ends).toBeNull()
+  })
+})
+
 describe('answers say why where the pick is', () => {
   test('a welcome bonus pick carries its reason, not the notes', () => {
     const id = 'chase-sapphire-preferred'
@@ -1520,3 +1577,39 @@ function ok(change: Change): unknown {
   if (!change.ok) throw new Error(change.error)
   return change.wallet
 }
+
+describe('when the app may ask for a rating', () => {
+  const day = '2026-12-01'
+  const ready = { firstOpened: '2026-11-24', daysOpened: 4, lastAsked: null }
+
+  test('a week after first opening, on the fourth day opened', () => {
+    expect(ratingDue(ready, day)).toBe(true)
+    expect(ratingDue({ ...ready, firstOpened: '2026-11-25' }, day)).toBe(false)
+    expect(ratingDue({ ...ready, daysOpened: 3 }, day)).toBe(false)
+    expect(ratingDue({ ...ready, firstOpened: null }, day)).toBe(false)
+  })
+
+  test('never twice within 120 days', () => {
+    expect(ratingDue({ ...ready, lastAsked: '2026-08-03' }, day)).toBe(true)
+    expect(ratingDue({ ...ready, lastAsked: '2026-08-04' }, day)).toBe(false)
+  })
+
+  test('the bridge asks only while no newer card data was refused', () => {
+    const asked = { ...ready, today: day }
+    try {
+      useCatalog(catalog, '2026.11.20')
+      expect(ratingMoment(asked).ask).toBe(true)
+      expect(ratingMoment({ ...asked, refused: '2099.1.1' }).ask).toBe(false)
+      expect(ratingMoment({ ...asked, refused: '2020.1.1' }).ask).toBe(true)
+      expect(ratingMoment({ today: day }).ask).toBe(false)
+    } finally {
+      useCatalog(catalog)
+    }
+  })
+
+  test('the app can call it', () => {
+    const table = (globalThis as { earnrate?: Record<string, unknown> })
+      .earnrate
+    expect(table?.ratingMoment).toBeTypeOf('function')
+  })
+})

@@ -60,6 +60,10 @@ struct Suggestions: Decodable {
     let suggestions: [Suggestion]
 }
 
+struct RatingMoment: Decodable {
+    let ask: Bool
+}
+
 enum Scope: String, Codable, Hashable {
     case yours
     case every
@@ -78,9 +82,11 @@ struct Answer: Decodable {
         let name: String
         let detail: String
         let reason: String
+        let ends: String?
         let because: String?
         let warnings: [String]
         let art: CardArt
+        let beatsEveryday: Bool
     }
 
     struct Row: Decodable, Identifiable {
@@ -209,6 +215,61 @@ struct Removal: Decodable {
     let title: String
     let remove: String
     let keep: String?
+}
+
+// Where an earnrate.dev link goes in the app (src/engine/site-paths.ts).
+struct WebRoute: Decodable {
+    let kind: String // answer, card, cards, sheet, move or none
+    let query: String?
+    let id: String?
+    let fragment: String?
+}
+
+// A link the app opened: a sent cheat sheet or cards moved from the site.
+struct WebPage: Identifiable, Equatable {
+    let url: URL
+    var id: URL { url }
+}
+
+enum IncomingLink: Identifiable, Equatable {
+    case sheet(String)
+    case move(String)
+
+    var id: String {
+        switch self {
+        case .sheet(let fragment): "sheet#\(fragment)"
+        case .move(let fragment): "move#\(fragment)"
+        }
+    }
+}
+
+// Cards moved from earnrate.dev, offered before anything is added.
+struct MoveOffer: Decodable {
+    let ok: Bool
+    let title: String
+    let cards: [CardRow]?
+    let unknown: String?
+    let add: String?
+    let replace: String?
+    let cancel: String?
+    let message: String?
+    let close: String?
+}
+
+// A cheat sheet someone sent, worked out from its link.
+struct SentSheet: Decodable {
+    let ok: Bool
+    let title: String
+    let subtitle: String?
+    let old: String?
+    let rows: [WalletHome.Sheet.Row]?
+    let cards: [CardRow]?
+    let add: String?
+    let ask: String?
+    let confirm: String?
+    let cancel: String?
+    let message: String?
+    let close: String?
 }
 
 // Setup after adding cards, and a card's settings, share these.

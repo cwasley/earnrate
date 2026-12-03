@@ -8,7 +8,13 @@ import { SheetDownload, WalletPass } from '../app/CheatSheetParts.tsx'
 import { pct, shortName } from '../app/format.ts'
 import { Logo } from '../app/Logo.tsx'
 import { track } from '../app/track.ts'
-import { ranOut, sentSheet, sheetPart, type SheetLink } from './link.ts'
+import {
+  RAN_OUT,
+  ranOut,
+  sentSheet,
+  sheetPart,
+  type SheetLink,
+} from './link.ts'
 
 // A cheat sheet someone sent, read from the address alone: nothing saved in
 // this browser is read or written here.
@@ -70,12 +76,7 @@ function Sent({ link }: { link: SheetLink }) {
             <Logo class="sheet-logo" chip="var(--accent)" />
           </div>
         </div>
-        {old ? (
-          <p class="sheet-old">
-            Some picks or activations in this link have run out since it was
-            sent, so those cards show their usual rates. Ask for a new link.
-          </p>
-        ) : null}
+        {old ? <p class="sheet-old">{RAN_OUT}</p> : null}
         <ol class="sheet-rows">
           {sheet.rows.map((row) => (
             <li key={row.label}>

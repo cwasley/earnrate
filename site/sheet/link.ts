@@ -7,14 +7,20 @@
 // they change the sheet. Whoever opens the link works the sheet out from it
 // in their own browser.
 import { cheatSheet } from '../../src/engine/cheat-sheet.ts'
-import { choicePeriod, periodKey } from '../../src/engine/periods.ts'
+import {
+  codeTables,
+  currentPicks,
+  liveActivations,
+  optionKey,
+  pickPeriod,
+  realDate,
+  shortCode,
+} from '../../src/engine/link-codes.ts'
 import { num } from '../../src/engine/text.ts'
 import { currencyValuation } from '../../src/engine/valuation.ts'
-import type { Card } from '../../src/schema/card.ts'
 import type { Catalog } from '../../src/schema/catalog.ts'
 import type { Wallet, WalletCard } from '../../src/schema/wallet.ts'
 import { MAX_CARDS } from '../report-policy.ts'
-import { codeTables, optionKey, shortCode } from '../rate/link.ts'
 
 export const SHEET_VERSION = '1'
 
@@ -31,46 +37,6 @@ const UNKNOWN = (what: string) =>
   `This link names ${what} earnrate doesn't list any more. Ask for a new link.`
 
 class Refused extends Error {}
-
-// The period a card's picks are filed under on `date`, as My wallet files
-// them; null when its picks run on different schedules.
-const pickPeriod = (card: Card, date: string) => {
-  const period = choicePeriod(card)
-  return period === null ? null : periodKey(period, date, null)
-}
-
-// The picks the engine uses on `date`, by choice: none from an earlier
-// period.
-function currentPicks(
-  card: Card,
-  held: WalletCard,
-  date: string,
-): Record<string, string[]> {
-  const chosen = held.chosen
-  if (!chosen) return {}
-  return Object.fromEntries(
-    card.choices.flatMap((choice) => {
-      const current =
-        choice.period === 'until_changed' ||
-        chosen.period === periodKey(choice.period, date, null)
-      const picks = (chosen.picks[choice.id] ?? []).filter(
-        (o) => o in choice.options,
-      )
-      return current && picks.length > 0 ? [[choice.id, picks]] : []
-    }),
-  )
-}
-
-// Activations of rules that haven't ended by `date`.
-const liveActivations = (card: Card, held: WalletCard, date: string) =>
-  card.rules
-    .filter(
-      (r) =>
-        r.requires?.activation === true &&
-        held.activated.includes(r.id) &&
-        (r.valid_to === undefined || r.valid_to >= date),
-    )
-    .map((r) => r.id)
 
 const rowsOf = (catalog: Catalog, wallet: Wallet, date: string) =>
   JSON.stringify(
@@ -194,10 +160,6 @@ export function decodeSheet(catalog: Catalog, fragment: string): DecodedSheet {
   }
 }
 
-const realDate = (d: string) =>
-  /^\d{4}-\d{2}-\d{2}$/.test(d) &&
-  new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) === d
-
 function readSheet(catalog: Catalog, text: string): SheetLink {
   const parts = text.split('/')
   const [version, made = '', cardPart = '', memberPart = '', valuePart = ''] =
@@ -290,6 +252,9 @@ function readSheet(catalog: Catalog, text: string): SheetLink {
   }
   return { made, wallet: { valuations, memberships, cards } }
 }
+
+export const RAN_OUT =
+  'Some picks or activations in this link have run out since it was sent, so those cards show their usual rates. Ask for a new link.'
 
 // Whether picks or activations the link carried have run out by `today`,
 // so the sheet shows those cards at their usual rates.

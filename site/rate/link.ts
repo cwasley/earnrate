@@ -11,6 +11,12 @@ import {
 } from '../../src/merchants/resolve.ts'
 import type { Picks } from '../../src/engine/explore.ts'
 import type { ResolvedLine } from '../../src/engine/simulate.ts'
+import {
+  codeTables,
+  creditIds,
+  optionKey,
+  shortCode,
+} from '../../src/engine/link-codes.ts'
 import { num } from '../../src/engine/text.ts'
 import type { ReportInput } from '../../src/engine/wallet-report.ts'
 import type { Catalog } from '../../src/schema/catalog.ts'
@@ -19,6 +25,8 @@ import { MAX_CARDS, MAX_LINES, SPEND_STEP, spendOk } from '../report-policy.ts'
 
 export const LINK_VERSION = '1'
 
+export { codeTables, creditIds, optionKey, shortCode }
+
 export type ReportLink = {
   input: ReportInput
   lines: ResolvedLine[] | null // null: typical spending
@@ -26,72 +34,6 @@ export type ReportLink = {
 
 export type Decoded =
   { ok: true; link: ReportLink } | { ok: false; message: string }
-
-// Codes never change once a link carries them. If a new id's code is taken
-// in its kind (tests/rate-link.test.ts fails), pin the new id to an unused
-// code here, as "kind:id": "code"; never re-pin an id that's been shipped.
-const PINNED: Record<string, string> = {}
-
-type Kind =
-  | 'card'
-  | 'category'
-  | 'membership'
-  | 'currency'
-  | 'option'
-  | 'credit'
-  | 'activation'
-
-// FNV-1a, 32 bits, to four base-36 characters.
-export function shortCode(kind: Kind, id: string): string {
-  const pinned = PINNED[`${kind}:${id}`]
-  if (pinned !== undefined) return pinned
-  let h = 0x811c9dc5
-  for (const ch of `${kind}:${id}`) {
-    h ^= ch.charCodeAt(0)
-    h = Math.imul(h, 0x01000193) >>> 0
-  }
-  return (h % 36 ** 4).toString(36).padStart(4, '0')
-}
-
-export const optionKey = (choice: string, option: string) =>
-  `${choice}/${option}`
-
-// A card's statement credits and free nights share one id space.
-export const creditIds = (card: Catalog['cards'][number]) => [
-  ...card.credits.map((c) => c.id),
-  ...card.free_nights.map((n) => n.id),
-]
-
-// Every code in use, by kind, to read a link back; a code two ids share in
-// one kind reads as neither.
-export function codeTables(catalog: Catalog) {
-  const table = (kind: Kind, ids: string[]) => {
-    const map = new Map<string, string | null>()
-    for (const id of ids) {
-      const c = shortCode(kind, id)
-      map.set(c, map.has(c) && map.get(c) !== id ? null : id)
-    }
-    return map
-  }
-  return {
-    card: table(
-      'card',
-      catalog.cards.map((c) => c.id),
-    ),
-    category: table(
-      'category',
-      catalog.categories.map((c) => c.id),
-    ),
-    membership: table(
-      'membership',
-      catalog.memberships.map((m) => m.id),
-    ),
-    currency: table(
-      'currency',
-      catalog.currencies.map((c) => c.id),
-    ),
-  }
-}
 
 // The codes the short-link Worker checks a report against.
 export function reportCodes(catalog: Catalog): ReportCodes {
