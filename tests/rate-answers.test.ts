@@ -427,7 +427,7 @@ describe("Rate my wallet's credit answers", () => {
     ).not.toBeNull()
   })
 
-  test('the enroll line reminds that used credits pay only once enrolled, with their issuer', () => {
+  test('the enroll line reminds to enroll in used credits with their issuer', () => {
     const held = saved('amex-gold', [], []).cards[0]
     if (!held) throw new Error('no card')
     const line = (used: string[], skipped: string[] = []) =>
@@ -446,10 +446,10 @@ describe("Rate my wallet's credit answers", () => {
     expect(line(['uber-cash'])).toBeNull()
     expect(line(['uber-cash'], ['resy', 'dining'])).toBeNull()
     expect(line(['resy'])).toBe(
-      "Resy pays only once you've enrolled with American Express.",
+      'Remember to enroll in Resy with American Express.',
     )
     expect(line(['uber-cash', 'resy', 'dining'])).toBe(
-      "Grubhub and Resy pay only once you've enrolled with American Express.",
+      'Remember to enroll in Grubhub and Resy with American Express.',
     )
   })
 })
