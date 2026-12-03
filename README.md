@@ -263,7 +263,7 @@ claude mcp add --transport http earnrate https://mcp.earnrate.dev
 
 Or install it as a Claude Code plugin, which connects Claude Code and Cowork to the same server: `/plugin marketplace add cwasley/earnrate`, then `/plugin install earnrate@earnrate`.
 
-**In ChatGPT, nothing to install:** open Plugins in ChatGPT's sidebar, search for earnrate and connect it. It's the same server as the Claude connector, with the same tools and the same earnrate sign-in page. To use the wallet you already have in Claude, choose "Already have a wallet?" on that page and type its recovery code.
+**In ChatGPT, nothing to install:** open [earnrate in ChatGPT's plugin directory](https://chatgpt.com/plugins/plugin_asdk_app_6aea9b7f6a508191840c485b05f5672b) and connect it, or find it under Plugins in ChatGPT's sidebar. It's the same server as the Claude connector, with the same tools and the same earnrate sign-in page. To use the wallet you already have in Claude, choose "Already have a wallet?" on that page and type its recovery code.
 
 Use the connector (or plugin) or the local extension, not both: each keeps its own wallet, and with both connected Claude may answer from either. Each one says which wallet it used.
 

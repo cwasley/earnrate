@@ -55,6 +55,7 @@ export const EVENTS = [
   'decide-best',
   // The setup section
   'setup-chatgpt',
+  'chatgpt-listing',
   'setup-code',
   'setup-desktop',
   'setup-cli',
