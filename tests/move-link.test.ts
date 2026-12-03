@@ -339,6 +339,7 @@ describe("the app's choice for a moved wallet", () => {
       title: 'Add these 6 cards to your wallet?',
       add: 'Add these cards',
       replace: null,
+      confirmReplace: null,
     })
     expect(offer.cards.map((c) => c.id)).toEqual(moved.cards.map((c) => c.id))
     expect(offer.cards.some((c) => c.held)).toBe(false)
@@ -374,6 +375,35 @@ describe("the app's choice for a moved wallet", () => {
     expect(moveOffer({ fragment, wallet: allButOne })).toMatchObject({
       title: 'Add 1 new card to your wallet?',
       add: 'Add 1 card',
+    })
+  })
+
+  test('Replace my wallet asks first, counting both wallets', () => {
+    const fragment = encodeMove(catalog, moved, TODAY)
+    expect(moveOffer({ fragment, wallet: app })).toMatchObject({
+      confirmReplace: {
+        title: 'Replace your wallet?',
+        message:
+          'Your card and its settings will be replaced by the 6 cards from earnrate.dev.',
+        replace: 'Replace',
+      },
+    })
+    const one = { ...moved, cards: moved.cards.slice(0, 1) }
+    const single = { ...app, cards: moved.cards.slice(2, 3) }
+    expect(
+      moveOffer({ fragment: encodeMove(catalog, one, TODAY), wallet: single }),
+    ).toMatchObject({
+      confirmReplace: {
+        message:
+          'Your card and its settings will be replaced by the card from earnrate.dev.',
+      },
+    })
+    const several = { ...app, cards: moved.cards.slice(1, 4) }
+    expect(moveOffer({ fragment, wallet: several })).toMatchObject({
+      confirmReplace: {
+        message:
+          'Your 3 cards and their settings will be replaced by the 6 cards from earnrate.dev.',
+      },
     })
   })
 

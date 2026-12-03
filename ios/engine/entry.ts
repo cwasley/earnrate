@@ -3924,6 +3924,8 @@ export type MoveOffer =
       add: string | null
       // Only when the app already has cards.
       replace: string | null
+      // Asked before Replace, which has no undo. Null with replace.
+      confirmReplace: { title: string; message: string; replace: string } | null
       cancel: string
       // Marks the rows already in My wallet.
       held: string
@@ -3962,9 +3964,29 @@ export function moveOffer(request: {
         : `${cardCount(unknown)} ${unknown === 1 ? "isn't" : "aren't"} in the app yet. Update the app to add ${unknown === 1 ? 'it' : 'them'}.`,
     add: moveAdd(cards.length, fresh.length),
     replace: held.size > 0 ? 'Replace my wallet' : null,
+    confirmReplace:
+      held.size > 0
+        ? {
+            title: 'Replace your wallet?',
+            message: replaceMessage(held.size, cards.length),
+            replace: 'Replace',
+          }
+        : null,
     cancel: 'Cancel',
     held: 'In your wallet',
   }
+}
+
+const replaceMessage = (current: number, moving: number) => {
+  const yours =
+    current === 1
+      ? 'Your card and its settings'
+      : `Your ${String(current)} cards and their settings`
+  const theirs =
+    moving === 1
+      ? 'the card from earnrate.dev'
+      : `the ${String(moving)} cards from earnrate.dev`
+  return `${yours} will be replaced by ${theirs}.`
 }
 
 const moveTitle = (total: number, adding: number) => {

@@ -21,6 +21,7 @@ private struct MoveSheet: View {
     let fragment: String
     @State private var offer: MoveOffer?
     @State private var saving = false
+    @State private var replacing = false
     @State private var error: String?
     @State private var finished = 0
 
@@ -87,12 +88,23 @@ private struct MoveSheet: View {
                 .buttonStyle(.glassProminent)
             }
             if let replace = offer.replace {
-                Button(role: .destructive) { save(replace: true) } label: {
+                Button(role: .destructive) {
+                    if offer.confirmReplace == nil { save(replace: true) } else { replacing = true }
+                } label: {
                     Text(replace)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 6)
                 }
                 .buttonStyle(.glass)
+                // On the button, so the question points at it.
+                .confirmationDialog(offer.confirmReplace?.title ?? "", isPresented: $replacing, titleVisibility: .visible) {
+                    if let ask = offer.confirmReplace {
+                        Button(ask.replace, role: .destructive) { save(replace: true) }
+                        Button(offer.cancel ?? "Cancel", role: .cancel) {}
+                    }
+                } message: {
+                    if let ask = offer.confirmReplace { Text(ask.message) }
+                }
             }
         }
         .disabled(saving)
