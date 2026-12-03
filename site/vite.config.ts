@@ -16,7 +16,6 @@ import {
   siteFooter,
 } from '../scripts/pages/site.ts'
 import { RATE_FRAME } from './rate/frame.ts'
-import { APP_BANNER, IN_APP_SCRIPT } from './app-store.ts'
 
 const CATALOG = 'virtual:catalog'
 
@@ -42,16 +41,6 @@ export function catalogModule(): Plugin {
 
 const FILLED = ['/index.html', '/companies.html']
 
-// Not /rate (a shared report reads no storage), /sheet (reads no storage) or
-// /move (runs no script): they keep the banner even in the app's Safari view.
-const IN_APP_PAGES = [
-  '/index.html',
-  '/privacy.html',
-  '/terms.html',
-  '/companies.html',
-  '/support.html',
-]
-
 // Every page's shared footer (renderLanding fills it too, for the pages it
 // fills), the page-to-page fade's opt-in, and /rate's outline of a report. The home page's counts, sample
 // cheat sheet and quoted answer, and the companies page's counts and recent
@@ -66,11 +55,6 @@ export function landingPage(): Plugin {
         .replace('<!--earnrate:header-->', PAGE_HEADER)
         .replace('<!--earnrate:rate-frame-->', RATE_FRAME)
         .replace(PAGES_CSS_LINK, PAGES_CSS)
-        .replace(APP_BANNER, (banner) =>
-          IN_APP_PAGES.some((f) => ctx.filename.endsWith(f))
-            ? `${banner}\n    ${IN_APP_SCRIPT}`
-            : banner,
-        )
       if (!FILLED.some((f) => ctx.filename.endsWith(f))) return html
       const [catalog, sample, releases, version] = await Promise.all([
         loadCatalog(),

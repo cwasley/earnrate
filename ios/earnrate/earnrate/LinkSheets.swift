@@ -224,18 +224,9 @@ struct SafariView: UIViewControllerRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator(finish: finish) }
 
     func makeUIViewController(context: Context) -> SFSafariViewController {
-        let controller = SFSafariViewController(url: Self.inApp(url))
+        let controller = SFSafariViewController(url: url)
         controller.delegate = context.coordinator
         return controller
-    }
-
-    // After the #, so the server never sees it: earnrate.dev then leaves out
-    // Safari's banner offering this app (IN_APP_MARK in site/app-store.ts).
-    static func inApp(_ url: URL) -> URL {
-        guard var parts = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return url }
-        let fragment = parts.percentEncodedFragment ?? ""
-        parts.percentEncodedFragment = fragment.isEmpty ? "earnrate-app" : fragment + "&earnrate-app"
-        return parts.url ?? url
     }
 
     func updateUIViewController(_ controller: SFSafariViewController, context: Context) {}
