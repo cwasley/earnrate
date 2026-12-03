@@ -54,6 +54,7 @@ export const EVENTS = [
   'decide-quarterly',
   'decide-best',
   // The setup section
+  'setup-chatgpt',
   'setup-code',
   'setup-desktop',
   'setup-cli',

@@ -1190,7 +1190,7 @@ function milestonesText(card: Card): string {
     (m) =>
       `<li><strong>${esc(capitalize(`${milestoneWhat(m).replace(/^the /, '')}${milestoneStarts(m, today)}`))}</strong>${noteAndQuote(card, m.id, m.note)}</li>`,
   )
-  return `<h2>Spend bonuses</h2><p>Every purchase on the card counts. earnrate adds the bonus points to the purchase that reaches the total, once you track your spending on earnrate.dev, in Claude or with the command line; status, night credits and free nights aren't given a value.</p><ul>${items.join('')}</ul>`
+  return `<h2>Spend bonuses</h2><p>Every purchase on the card counts. earnrate adds the bonus points to the purchase that reaches the total, once you track your spending on earnrate.dev, in Claude or ChatGPT, or with the command line; status, night credits and free nights aren't given a value.</p><ul>${items.join('')}</ul>`
 }
 
 function creditsText(card: Card): string {

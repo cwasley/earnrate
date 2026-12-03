@@ -486,7 +486,7 @@
         margin: 20px 0 0;
         border-radius: 12px;
         background: var(--accent-soft);
-        overflow-x: auto;
+        flex-wrap: wrap;
       }
       .tablist label {
         flex: 1 1 auto;
@@ -508,6 +508,7 @@
         margin-top: 10px;
       }
       #tab-claude:checked ~ .tablist [for='tab-claude'],
+      #tab-chatgpt:checked ~ .tablist [for='tab-chatgpt'],
       #tab-code:checked ~ .tablist [for='tab-code'],
       #tab-desktop:checked ~ .tablist [for='tab-desktop'],
       #tab-cli:checked ~ .tablist [for='tab-cli'] {
@@ -516,6 +517,7 @@
         box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
       }
       #tab-claude:checked ~ .where-claude,
+      #tab-chatgpt:checked ~ .where-chatgpt,
       #tab-code:checked ~ .where-code,
       #tab-desktop:checked ~ .where-desktop,
       #tab-cli:checked ~ .where-cli {
@@ -712,7 +714,7 @@
             >earnrate</a
           >
           <a class="header-cta" href="#claude" data-count="cta-claude"
-            >Use it in Claude</a
+            >Use it in AI apps</a
           >
         </div>
         <h1>Which credit card should I use?</h1>
@@ -1363,14 +1365,16 @@
       </section>
 
       <section id="claude">
-        <h2>Use it in Claude or on your computer</h2>
+        <h2>Use it in Claude, ChatGPT or on your computer</h2>
         <div class="where">
           <input type="radio" name="where" id="tab-claude" checked />
+          <input type="radio" name="where" id="tab-chatgpt" />
           <input type="radio" name="where" id="tab-code" />
           <input type="radio" name="where" id="tab-desktop" />
           <input type="radio" name="where" id="tab-cli" />
           <div class="tablist">
             <label for="tab-claude">Claude</label>
+            <label for="tab-chatgpt" data-count="setup-chatgpt">ChatGPT</label>
             <label for="tab-code" data-count="setup-code">Claude Code</label>
             <label for="tab-desktop" data-count="setup-desktop"
               >Desktop app</label
@@ -1408,6 +1412,20 @@
               caps and welcome bonuses. To use the same wallet on this site,
               choose "Use the same wallet as Claude" in My wallet.
             </p>
+          </div>
+          <div class="where-panel where-chatgpt">
+            <ol class="steps">
+              <li>
+                In ChatGPT, open Plugins in the sidebar, search for earnrate and
+                connect it.
+              </li>
+              <li>
+                An earnrate page opens once to start an anonymous wallet, with
+                no email. If you already have one from Claude, connect it there
+                with its recovery code.
+              </li>
+              <li>Ask which card to use at a store, or for a cheat sheet.</li>
+            </ol>
           </div>
           <div class="where-panel where-code">
             <ol class="steps">
@@ -1563,8 +1581,9 @@
               No. earnrate never connects to a bank or asks for a bank login.
               You pick your cards by name, or skip that. To check a statement,
               you download the file from your card's site yourself, and it's
-              read on your device without being sent anywhere. In Claude, you
-              start an anonymous wallet once, with no email, name or bank.
+              read on your device without being sent anywhere. In Claude or
+              ChatGPT, you start an anonymous wallet once, with no email, name
+              or bank.
             </p>
           </details>
           <details>
@@ -1579,12 +1598,12 @@
             <summary>Where does my wallet live?</summary>
             <p>
               On this site, in your browser's storage; clearing site data
-              deletes it. In Claude, in an anonymous wallet on earnrate's
-              server, encrypted so only your recovery code or your connected
-              apps can open it. To use that one here too, choose "Use the same
-              wallet as Claude" in My wallet. On the command line, in a file on
-              your computer. The <a href="/privacy">privacy page</a> has the
-              details.
+              deletes it. In Claude or ChatGPT, in an anonymous wallet on
+              earnrate's server, encrypted so only your recovery code or your
+              connected apps can open it. To use that one here too, choose "Use
+              the same wallet as Claude" in My wallet. On the command line, in a
+              file on your computer. The <a href="/privacy">privacy page</a> has
+              the details.
             </p>
           </details>
           <details>

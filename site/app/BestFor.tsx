@@ -340,7 +340,7 @@ function NextSteps({
         </p>
       ) : null}
       <p>
-        Ask the same thing from Claude, by name or with your cards:{' '}
+        Ask the same thing in Claude or ChatGPT, by name or with your cards:{' '}
         <a href="#claude" data-count="cta-after-answer">
           connect earnrate
         </a>
