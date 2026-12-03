@@ -246,8 +246,17 @@ const STEPS: Step[] = [
       const classes = async () =>
         (await marks(page)).map((m) => /class="([^"]*)"/.exec(m)?.[1] ?? '')
       const before = new Set(await classes())
-      await page.locator('.editor .credit-use').first().click()
-      await page.waitForSelector('.editor .credit-use[aria-pressed="true"]')
+      // Earlier steps may have left a tile used, and tapping that one
+      // unmarks it, so tap one that isn't.
+      const tile = page
+        .locator('.editor .credit-tile')
+        .filter({ has: page.locator('.credit-use[aria-pressed="false"]') })
+        .first()
+      const credit = await tile.getAttribute('data-credit')
+      await tile.locator('.credit-use').click()
+      await page.waitForSelector(
+        `.editor .credit-tile[data-credit="${String(credit)}"] .credit-use[aria-pressed="true"]`,
+      )
       await page
         .getByRole('button', { name: /^I (use none of|don't use)/ })
         .first()
