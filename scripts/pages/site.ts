@@ -4,7 +4,7 @@
 import type { Catalog } from '../../src/schema/catalog.ts'
 import { cardArtSvg, cardColor } from '../../src/format/card-art.ts'
 import { TABS } from '../../site/tabs.ts'
-import { APP_BANNER } from '../../site/app-store.ts'
+import { APP_BANNER, APP_STORE_URL } from '../../site/app-store.ts'
 import { slugify } from '../../src/engine/site-paths.ts'
 import { TIP_ICON, TIP_URL } from '../../site/tip.ts'
 
@@ -34,6 +34,7 @@ const FOOTER_GROUPS: [string, [string, string][]][] = [
       ['/how-stores-code', 'How stores code'],
       ['/changes', 'Card term changes'],
       ['/#claude', 'Use it in Claude or ChatGPT'],
+      [APP_STORE_URL, 'iPhone app'],
       ['https://github.com/cwasley/earnrate', 'Source code'],
     ],
   ],
