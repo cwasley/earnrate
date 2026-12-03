@@ -135,7 +135,7 @@ export type Recommendation = {
     left: number // dollars this period
     then: string | null // the best card by rate past the credit, when another
     detail: string // "its Uber credit has $35 left this month, so…"
-    after: string | null // "Over that, or once it's used, … earns 3%."
+    after: string | null // "Once it's used up, … earns 2%."
     text: string // the whole answer: "Use Amex Platinum: …"
   } | null
   // A balance from the wallet's cards that any card on one network spends
