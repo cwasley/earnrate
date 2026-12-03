@@ -53,7 +53,7 @@ credits:
     period: month
     enroll: true
     valid_to: 2027-12-31
-    note: "Instacart credits, which need an active Instacart+ membership: activate Chase's complimentary one with the card. Each credit applies to one order."
+    note: 'Needs an active Instacart+ membership, which Chase includes with the card. Each credit applies to one order.'
   - id: rideshare
     match: { categories: [transit.rideshare] }
     amount: 12

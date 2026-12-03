@@ -8,6 +8,7 @@ import type {
   Rule,
 } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
+import { Network } from '../schema/common.ts'
 import type { WalletCard } from '../schema/wallet.ts'
 import { findCategory, onlineCategory } from '../merchants/resolve.ts'
 import { singleMcc } from './evaluate.ts'
@@ -534,6 +535,16 @@ export const NETWORK_NAMES: Record<string, string> = {
   amex: 'American Express',
   discover: 'Discover',
   store: 'store card',
+}
+
+// "Takes only Visa." for a store that leaves a major network out, and
+// "Takes Visa, Mastercard, American Express and Discover." for one that
+// takes them all.
+export function takesNetworks(accepts: readonly string[]): string {
+  const names = listed(accepts.map((n) => NETWORK_NAMES[n] ?? n))
+  return Network.options.every((n) => accepts.includes(n))
+    ? `Takes ${names}.`
+    : `Takes only ${names}.`
 }
 
 // A network as people say it at checkout: "an Amex", "a non-Amex card".

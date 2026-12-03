@@ -675,14 +675,18 @@ function reasoningFor(
             issuerName(catalog, card),
           )
     // Once the row says to activate the membership a credit comes with, a
-    // note's sentence saying so again is left out.
+    // note's sentence saying it's needed or to activate it is left out.
     const setup = entry.credit.setup
     const shown =
       note === undefined || entry.credit.enrolled || !setup?.with
         ? note
         : sentencesOf(note)
             .filter(
-              (t) => !(/\bactivate\b/i.test(t) && t.includes(setup.with ?? '')),
+              (t) =>
+                !(
+                  /\b(activate|needs?)\b/i.test(t) &&
+                  t.includes(setup.with ?? '')
+                ),
             )
             .join(' ')
     const line = [said, pays ? (shown ?? '') : '']

@@ -26,8 +26,7 @@ import {
 import {
   categoryPhrase,
   currencyName,
-  listed,
-  NETWORK_NAMES,
+  takesNetworks,
 } from '../../engine/text.ts'
 import type { Spending } from '../../engine/renewal.ts'
 import { EMPTY_WALLET } from '../../engine/transient.ts'
@@ -278,7 +277,7 @@ export function registerAnswerTools(
           ? m.source === 'none'
             ? 'Which card networks it takes is unknown.'
             : 'Takes all major card networks.'
-          : `Takes only ${listed(m.accepts.map((n) => NETWORK_NAMES[n] ?? n))}.`,
+          : takesNetworks(m.accepts),
         ...(m.ambiguity ? [m.ambiguity.note] : []),
         ...(m.inference
           ? [`Claude's reasoning: ${m.inference.rationale}`]

@@ -410,6 +410,14 @@ describe('tools', () => {
     })
     expect(text(result)).toMatch(/from earnrate's store list\./)
     expect(text(result)).toMatch(/Takes only Visa\./)
+    const lulu = await client.callTool({
+      name: 'resolve_merchant',
+      arguments: { merchant: 'lululemon' },
+    })
+    expect(text(lulu)).toContain(
+      '\nTakes Visa, Mastercard, American Express and Discover.',
+    )
+    expect(text(lulu)).not.toContain('only')
   })
 
   test('recording at an unknown merchant asks for its category', async () => {

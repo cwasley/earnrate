@@ -2,6 +2,10 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.03.1
+
+Wording only; no rates, credits or offers changed. The Instacart credit notes on the **United Explorer** (`chase-united-explorer`), **United Quest** (`chase-united-quest`), **United Club** (`chase-united-club`), **United Business** (`chase-united-business`), **United Club Business** (`chase-united-club-business`), **IHG One Rewards Premier** (`chase-ihg-one-rewards-premier`), **Premier Select** (`chase-ihg-one-rewards-premier-select`) and **Business** (`chase-ihg-one-rewards-business`), and **Ink Business Cash** (`chase-ink-business-cash`) and **Unlimited** (`chase-ink-business-unlimited`) are full sentences that stay true once Instacart+ is activated ("Needs an active Instacart+ membership, which Chase includes with the card."), so an answer for a card marked enrolled no longer tells the person to activate it.
+
 ## 2026.12.03
 
 Wording only; no rates, credits or offers changed. The Uber Cash notes on the **Amex Gold** (`amex-gold`) and **Amex Platinum** (`amex-platinum`) are full sentences ("Uber Cash is added to your Uber account each month…"), so they read on their own under a card that isn't the pick.

@@ -526,14 +526,16 @@ describe('answers', () => {
     expect(row).toMatch(
       /\n {5}Has an Instacart credit \(\$10 back each month\) here: activate Instacart\+ with the card, then mark it enrolled in your wallet\. It isn't counted until then\.\n/,
     )
+    expect(row).not.toContain('Needs an active Instacart+')
     const enrolled = await call(
       await local(`${explorer}    enrolled: [instacart]\n`),
       'best_card_for_purchase',
       { merchant: 'instacart' },
     )
     expect(enrolled).toContain(
-      "Instacart credits, which need an active Instacart+ membership: activate Chase's complimentary one with the card.",
+      'Needs an active Instacart+ membership, which Chase includes with the card.',
     )
+    expect(enrolled).not.toContain('activate')
     const search = await call(await local(), 'search_cards', {
       query: 'united explorer',
     })
