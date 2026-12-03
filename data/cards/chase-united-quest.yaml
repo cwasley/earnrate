@@ -98,7 +98,7 @@ credits:
     period: month
     month_amounts: { 12: 12 }
     enroll: true
-    note: 'Rideshare rides.'
+    note: 'Chase pays it on rideshare purchases.'
   - id: jsx
     match: { merchants: [jsx] }
     amount: 150

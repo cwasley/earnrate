@@ -2,6 +2,10 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.03.3
+
+Wording only; no rates or credits changed. The rideshare credit's note on the **United Explorer** (`chase-united-explorer`), **United Quest** (`chase-united-quest`), **United Club** (`chase-united-club`), **United Business** (`chase-united-business`) and **United Club Business** (`chase-united-club-business`) cards reads "Chase pays it on rideshare purchases.", as Chase's pages word it ("each month on rideshare purchases"), in place of the fragment "Rideshare rides."
+
 ## 2026.12.03.2
 
 Wording only; no rates, credits or offers changed. `data/perks.yaml` records that the rideshare credits on the **United Explorer** (`chase-united-explorer`), **United Quest** (`chase-united-quest`), **United Club** (`chase-united-club`), **United Business** (`chase-united-business`) and **United Club Business** (`chase-united-club-business`) are opted in to each year, as each card's page says ("Yearly opt-in is required."). Answers and to-do lists now say "opt in with Chase each year" for them, in place of "enroll", and the cards' notes no longer repeat it.

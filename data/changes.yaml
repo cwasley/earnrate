@@ -3,6 +3,23 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.03.3'
+  date: 2026-12-03
+  changes:
+    - cause: wording
+      cards:
+        [
+          chase-united-explorer,
+          chase-united-quest,
+          chase-united-club,
+          chase-united-business,
+          chase-united-club-business,
+        ]
+      field: credits.rideshare.note
+      was: 'Rideshare rides.'
+      now: 'Chase pays it on rideshare purchases.'
+      summary: The note is a sentence, in Chase's words, instead of a fragment.
+
 - version: '2026.12.03.2'
   date: 2026-12-03
   changes:
