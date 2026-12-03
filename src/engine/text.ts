@@ -1079,9 +1079,10 @@ export const creditLeadLine = (
     ? `${creditCalled(c)}: ${creditLeft(c.left, c.period)} (${creditSources(c.from)})`
     : `${creditCalled(c)}: ${creditBack(c)}`
 
-// Why a card leads on its credit: "its Uber credit has $35 left this month,
-// so a purchase up to $35 costs you nothing". A subscription credit's use
-// isn't tracked, so it says what it pays instead.
+// Why a card leads on its credit: "its Lululemon credit is worth up to $75
+// this quarter". It pays only on what this card is charged, so nothing
+// suggests splitting the purchase with another card. A subscription credit's use isn't tracked, so it
+// says what it pays instead.
 export function creditLeadDetail(
   c: Pick<CreditWords, 'name' | 'period' | 'periodAmount' | 'called'>,
   left: number,
@@ -1089,7 +1090,7 @@ export function creditLeadDetail(
 ): string {
   if (subscription)
     return `its ${creditCalled(c)} pays ${money(c.periodAmount)} of this subscription ${CREDIT_PERIODS[c.period]}`
-  return `its ${creditCalled(c)} has ${creditLeft(left, c.period)}, so a purchase up to ${money(left)} costs you nothing`
+  return `its ${creditCalled(c)} is worth up to ${money(left)} ${CREDIT_THIS_PERIOD[c.period]}`
 }
 
 // A balance any card on a network spends leads the answer, not one card:
@@ -1170,7 +1171,7 @@ export function balanceAmountText(
 
 // Past the credit: another card earns more, or the leader earns the most anyway.
 export const creditThenText = (card: string, returnPct: number) =>
-  `Over that, or once it's used, ${card} earns ${pct(returnPct)}.`
+  `Once it's used up, ${card} earns ${pct(returnPct)}.`
 export const creditOwnRateText = (returnPct: number) =>
   `It earns ${pct(returnPct)} on the purchase too, as much as any of your cards here.`
 
