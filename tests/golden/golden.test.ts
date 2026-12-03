@@ -4330,7 +4330,7 @@ describe('#45 Uber Cash, DashPass and DoorDash promos', () => {
         entry(rec, 'amex-blue-cash-preferred').reasoning.join(' '),
       ).toContain('Paying with it spends your Uber Cash first')
       expect(entry(rec, 'amex-platinum').reasoning.join(' ')).toContain(
-        'Uber Cash, added to your Uber account each month once the card is in it, plus an extra $20 in December.',
+        'Uber Cash is added to your Uber account each month once the card is in it, plus an extra $20 in December.',
       )
       for (const id of ['amex-gold', 'amex-platinum'])
         expect(entry(rec, id).reasoning.join(' ')).not.toMatch(

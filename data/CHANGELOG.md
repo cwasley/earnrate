@@ -2,6 +2,10 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.03
+
+Wording only; no rates, credits or offers changed. The Uber Cash notes on the **Amex Gold** (`amex-gold`) and **Amex Platinum** (`amex-platinum`) are full sentences ("Uber Cash is added to your Uber account each month…"), so they read on their own under a card that isn't the pick.
+
 ## 2026.12.02.1
 
 Wording only; no rates, credits or offers changed. The non-restaurant DoorDash promos on **Sapphire Reserve** (`chase-sapphire-reserve`), **Sapphire Preferred** (`chase-sapphire-preferred`), **Ink Business Preferred** (`chase-ink-business-preferred`), **Freedom Unlimited** (`chase-freedom-unlimited`), **Freedom Flex** (`chase-freedom-flex`) and **Freedom Rise** (`chase-freedom-rise`) say what they pay on without repeating how often, which their period already says, so a wallet's line reads "$10 back each quarter on one non-restaurant DoorDash order, such as groceries or retail, through Dec 31, 2029", not "each quarter … a quarter".

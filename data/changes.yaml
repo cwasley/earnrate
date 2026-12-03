@@ -3,6 +3,22 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.03'
+  date: 2026-12-03
+  changes:
+    - cause: wording
+      card: amex-gold
+      field: credits.uber-cash.note
+      was: 'Uber Cash, added to your Uber account each month once the card is in it. Only on U.S. rides and orders paid with an Amex card; not for a card added through Apple Pay or PayPal.'
+      now: 'Uber Cash is added to your Uber account each month once the card is in it. Only on U.S. rides and orders paid with an Amex card; not for a card added through Apple Pay or PayPal.'
+      summary: The note is a full sentence, so it reads on its own under a card that isn't the pick.
+    - cause: wording
+      card: amex-platinum
+      field: credits.uber-cash.note
+      was: 'Uber Cash, added to your Uber account each month once the card is in it, plus an extra $20 in December. Only on U.S. rides and orders paid with an Amex card; not for a card added through Apple Pay or PayPal.'
+      now: 'Uber Cash is added to your Uber account each month once the card is in it, plus an extra $20 in December. Only on U.S. rides and orders paid with an Amex card; not for a card added through Apple Pay or PayPal.'
+      summary: The note is a full sentence, so it reads on its own under a card that isn't the pick.
+
 - version: '2026.12.02.1'
   date: 2026-12-02
   changes:
