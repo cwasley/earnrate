@@ -85,7 +85,19 @@ struct WhichCardIntent: AppIntent {
     func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog & ShowsSnippetView {
         let brief = try await AppModel.shared.brief(store.id)
         await AppModel.shared.remember(store.id)
-        return .result(value: brief.spoken, dialog: IntentDialog(stringLiteral: brief.spoken), view: BriefSnippet(brief: brief))
+        return .result(value: brief.spoken, dialog: IntentDialog(stringLiteral: brief.spoken), view: BriefSnippet(brief: brief).modifier(SystemAppearance()))
+    }
+}
+
+// Shortcuts and Siri hand the snippet light in dark mode until the phone's
+// appearance changes after they start; their dark is always right. The app's
+// own trait covers the rest, though it can lag while the app is suspended.
+nonisolated private struct SystemAppearance: ViewModifier {
+    @Environment(\.colorScheme) private var given
+
+    func body(content: Content) -> some View {
+        let own: ColorScheme = UITraitCollection.current.userInterfaceStyle == .dark ? .dark : .light
+        content.environment(\.colorScheme, given == .dark ? .dark : own)
     }
 }
 
