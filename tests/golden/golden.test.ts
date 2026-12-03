@@ -4206,7 +4206,7 @@ describe('#44 a held card leads on its credit when no amount is given', () => {
     )
     expect(rec.decision?.cardId).toBe('amex-platinum')
     expect(rec.creditLead?.text).toBe(
-      "Use Amex Platinum: its Lululemon credit has $75 left this quarter, so a purchase up to $75 costs you nothing. Over that, or once it's used, Citi Double Cash earns 2%.",
+      "Use Amex Platinum: its Lululemon credit is worth up to $75 this quarter. Once it's used up, Citi Double Cash earns 2%.",
     )
     expect(rec.ifEnrolled).toEqual([])
   })
@@ -4456,7 +4456,7 @@ describe('#45 Uber Cash, DashPass and DoorDash promos', () => {
       const ready = recommend(catalog, reserve(['doordash']), at('DoorDash'))
       expect(ready.decision?.cardId).toBe('chase-sapphire-reserve')
       expect(ready.creditLead?.text).toBe(
-        "Use Chase Sapphire Reserve: its DoorDash credit has $15 left this month, so a purchase up to $15 costs you nothing. Over that, or once it's used, Amex Gold earns 4%.",
+        "Use Chase Sapphire Reserve: its DoorDash credit is worth up to $15 this month. Once it's used up, Amex Gold earns 4%.",
       )
       expect(ready.perks).toEqual([])
       const notYet = recommend(catalog, reserve([]), at('DoorDash'))
