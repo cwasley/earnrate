@@ -42,7 +42,8 @@ for (const item of [
 ])
   await cp(path.join(ROOT, item), path.join(STAGE, item), {
     recursive: true,
-    filter: (src) => !src.endsWith('sources.lock.json'),
+    filter: (src) =>
+      !src.endsWith('sources.lock.json') && !src.endsWith('CLAUDE.md'),
   })
 await cp(path.join(ROOT, 'mcpb', 'icon.png'), path.join(STAGE, 'icon.png'))
 await writeFile(
