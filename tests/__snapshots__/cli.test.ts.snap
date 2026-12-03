@@ -8,14 +8,14 @@ Use Cash+: 5% back. High confidence.
   1. Cash+        5%
      5% cash back on TV, internet & streaming, your pick.
   2. Double Cash  2%
-     2% cash back, its base rate. No bonus category applies here.
+     2% cash back, its base rate (no bonus here).
   3. SoFi         2%
-     2x SoFi Member Rewards, its base rate. No bonus category applies here.
+     2x SoFi Member Rewards, its base rate (no bonus here).
      Valued at 1¢ per point: 2% back.
   + 6 more cards (--all lists them)
 
 Assumes Comcast Xfinity counts as TV and internet service; for Cash+, U.S. Bank names it as one.
-Point values: SoFi Member Rewards at 1¢, Chase Ultimate Rewards (UR) at 1¢ and Amex Membership Rewards (MR) at 1¢.
+Point values: SoFi Member Rewards at 1¢ (your saved value); Chase Ultimate Rewards (UR) at 1¢ and Amex Membership Rewards (MR) at 1¢.
 Usually codes as MCC 4899.
 "
 `;
@@ -26,12 +26,12 @@ exports[`output > costco, channel inferred 1`] = `
 Use Sapphire Preferred: 1% back. High confidence.
 
   1. Sapphire Preferred  1%
-     1x Chase Ultimate Rewards, its base rate. No bonus category applies here.
+     1x Chase Ultimate Rewards, its base rate (no bonus here).
      Valued at 1¢ per point: 1% back.
   2. Prime Visa          1%
-     1% cash back, its base rate. No bonus category applies here.
+     1% cash back, its base rate (no bonus here).
   3. Cash+               1%
-     1% cash back, its base rate. No bonus category applies here.
+     1% cash back, its base rate (no bonus here).
 
 Prime Visa and Cash+ also earn 1% here. Sapphire Preferred wins the tie because its points can be worth more.
 Can't use here: Amex Gold, Blue Cash Preferred, Freedom Flex, Double Cash, Savor, SoFi. Costco takes only Visa in-store.
@@ -51,17 +51,17 @@ Use Savor: 3% back, about $1.20. Medium confidence.
   1. Savor        3%  $1.20
      3% cash back on movie theaters, live entertainment and events. Tickets at movie theaters, professional and semi-professional sports promoters, theatrical and concert promoters, amusement parks, tourist attractions, aquariums, zoos, dance halls, record stores, pool halls and bowling alleys. Golf courses, country clubs, collegiate sporting events, charities that put on live entertainment, cable, streaming and membership services don't count, and neither do tickets bought through a third-party site or packages coded as travel or hotel.
   2. Double Cash  2%  $0.80
-     2% cash back, its base rate. No bonus category applies here.
+     2% cash back, its base rate (no bonus here).
   3. SoFi         2%  $0.80
-     2x SoFi Member Rewards, its base rate. No bonus category applies here.
+     2x SoFi Member Rewards, its base rate (no bonus here).
      Valued at 1¢ per point: 2% back.
   + 6 more cards (--all lists them)
 
 ! Dodger Stadium may count as a restaurant instead: Concession stands and stadium restaurants usually code as the venue (entertainment), not as restaurants.
 ! If it counts as a restaurant, Freedom Flex wins (3%).
 
-Assumes Dodger Stadium counts as live entertainment and events.
-Point values: SoFi Member Rewards at 1¢, Chase Ultimate Rewards (UR) at 1¢ and Amex Membership Rewards (MR) at 1¢.
+Assumes Dodger Stadium counts as live entertainment.
+Point values: SoFi Member Rewards at 1¢ (your saved value); Chase Ultimate Rewards (UR) at 1¢ and Amex Membership Rewards (MR) at 1¢.
 "
 `;
 
@@ -78,26 +78,26 @@ Use Sapphire Preferred: 3% back. High confidence.
   3. Prime Visa           2%
      2% cash back on gas stations.
   4. Double Cash          2%
-     2% cash back, its base rate. No bonus category applies here.
+     2% cash back, its base rate (no bonus here).
   5. SoFi                 2%
-     2x SoFi Member Rewards, its base rate. No bonus category applies here.
+     2x SoFi Member Rewards, its base rate (no bonus here).
      Valued at 1¢ per point: 2% back.
   6. Cash+                2%
      2% cash back on gas stations and EV charging, your pick.
   7. Freedom Flex         1%
-     1x Chase Ultimate Rewards, its base rate. No bonus category applies here.
+     1x Chase Ultimate Rewards, its base rate (no bonus here).
      Pools into Chase Ultimate Rewards because you hold Sapphire Preferred.
      Valued at 1¢ per point: 1% back.
   8. Amex Gold            1%
-     1x Amex Membership Rewards, its base rate. No bonus category applies here.
+     1x Amex Membership Rewards, its base rate (no bonus here).
      Valued at 1¢ per point: 1% back.
   9. Savor                1%
-     1% cash back, its base rate. No bonus category applies here.
+     1% cash back, its base rate (no bonus here).
 
 Blue Cash Preferred also earns 3% here. Sapphire Preferred wins the tie because its points can be worth more.
 
 Assumes Shell counts as a gas station; for Cash+, U.S. Bank names it as one.
-Point values: Chase Ultimate Rewards (UR) at 1¢, SoFi Member Rewards at 1¢ and Amex Membership Rewards (MR) at 1¢.
+Point values: SoFi Member Rewards at 1¢ (your saved value); Chase Ultimate Rewards (UR) at 1¢ and Amex Membership Rewards (MR) at 1¢.
 "
 `;
 
@@ -107,12 +107,12 @@ exports[`output > unknown merchant 1`] = `
 Use Double Cash: 2% back, about $0.50. Low confidence.
 
   1. Double Cash   2%  $0.50
-     2% cash back, its base rate. No bonus category applies here.
+     2% cash back, its base rate (no bonus here).
   2. SoFi          2%  $0.50
-     2x SoFi Member Rewards, its base rate. No bonus category applies here.
+     2x SoFi Member Rewards, its base rate (no bonus here).
      Valued at 1¢ per point: 2% back.
   3. Freedom Flex  1%  $0.25
-     1x Chase Ultimate Rewards, its base rate. No bonus category applies here.
+     1x Chase Ultimate Rewards, its base rate (no bonus here).
      Pools into Chase Ultimate Rewards because you hold Sapphire Preferred.
      Valued at 1¢ per point: 1% back.
   + 6 more cards (--all lists them)
@@ -124,7 +124,7 @@ SoFi also earns 2% here. Double Cash wins the tie by a fixed order; either works
 Freedom Flex beats Double Cash here if Chase Ultimate Rewards (UR) points are worth more than 2¢ (valued here at 1¢).
 
 Treats "Joe's Hardware Santa Monica" as an everyday purchase with no bonus category.
-Point values: SoFi Member Rewards at 1¢, Chase Ultimate Rewards (UR) at 1¢ and Amex Membership Rewards (MR) at 1¢.
+Point values: SoFi Member Rewards at 1¢ (your saved value); Chase Ultimate Rewards (UR) at 1¢ and Amex Membership Rewards (MR) at 1¢.
 "
 `;
 
@@ -145,7 +145,7 @@ Use Amex Gold: 6.8% back, about $5.44. High confidence.
 Blue Cash Preferred beats Amex Gold here if Amex Membership Rewards (MR) points are worth less than 1.5¢ (valued here at 1.7¢).
 
 Assumes Whole Foods Market counts as a supermarket; for Amex Gold and Blue Cash Preferred, American Express names it as one.
-Point values: Amex Membership Rewards (MR) at 1.7¢, SoFi Member Rewards at 1¢ and Chase Ultimate Rewards (UR) at 1.7¢.
+Point values: SoFi Member Rewards at 1¢ (your saved value); Amex Membership Rewards (MR) at 1.7¢ and Chase Ultimate Rewards (UR) at 1.7¢.
 Usually codes as MCC 5411.
 "
 `;

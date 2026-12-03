@@ -66,7 +66,7 @@ export class WalletBoundary extends Component<
         <p>
           Start over clears that wallet and reloads the page.
           {text === null ? '' : ' Download it first to keep a copy.'}
-          {syncedNow() ? ' Your Claude wallet stays as it is.' : ''}
+          {syncedNow() ? ' Your Claude or ChatGPT wallet stays as it is.' : ''}
         </p>
         <div class="row-buttons">
           {text === null ? null : (

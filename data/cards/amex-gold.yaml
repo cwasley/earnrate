@@ -89,7 +89,7 @@ credits:
     match: { merchants: [uber, uber-eats, postmates] }
     amount: 10
     period: month
-    note: 'Uber Cash, added to your Uber account each month once the card is in it. Only on U.S. rides and orders paid with an Amex card; not for a card added through Apple Pay or PayPal.'
+    note: 'Uber Cash is added to your Uber account each month once the card is in it. Only on U.S. rides and orders paid with an Amex card; not for a card added through Apple Pay or PayPal.'
   - id: dining
     match:
       {

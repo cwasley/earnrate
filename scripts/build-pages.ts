@@ -45,7 +45,7 @@ import {
   creditsOnlyIf,
   currencyName,
   earnText,
-  ENROLL_FIRST,
+  setUpFirst,
   hostname,
   ifCreditsUsedText,
   listed,
@@ -76,6 +76,7 @@ import { allCreditsYear, nightValue } from '../src/engine/credits.ts'
 import {
   cardPerks,
   checkoutOf,
+  creditSetup,
   creditSummary,
   perkSummary,
 } from '../src/engine/checkout.ts'
@@ -727,7 +728,7 @@ function creditGroup(r: Exploration): string {
   const rows = r.credits
     .map((c) => {
       const ev = c.evidence
-      return `<li>${art(c.cardId)}<div><span class="row-head"><a class="row-link" href="/cards/${c.cardId}">${esc(shortName(c.cardId))}</a> <span class="rate">${esc(money(c.amount))} ${esc(c.called ?? (c.checkout ? 'off' : 'back'))}</span></span><span class="muted row-note">${esc(issuerName(c.issuer))} · ${esc(feeLabel(c.cardId))}</span><ul><li>${esc(capitalize(c.text))}${c.enroll ? `. ${esc(capitalize(ENROLL_FIRST))}` : ''}.</li>${c.note ? `<li>${esc(c.note)}</li>` : ''}</ul>${ev ? `<p class="muted">“${esc(ev.quote)}” <a href="${esc(ev.url)}" rel="nofollow noopener">${esc(hostname(ev.url))}</a></p>` : ''}</div></li>`
+      return `<li>${art(c.cardId)}<div><span class="row-head"><a class="row-link" href="/cards/${c.cardId}">${esc(shortName(c.cardId))}</a> <span class="rate">${esc(money(c.amount))} ${esc(c.called ?? (c.checkout ? 'off' : 'back'))}</span></span><span class="muted row-note">${esc(issuerName(c.issuer))} · ${esc(feeLabel(c.cardId))}</span><ul><li>${esc(capitalize(c.text))}${c.enroll ? `. ${esc(capitalize(setUpFirst(c.setup)))}` : ''}.</li>${c.note ? `<li>${esc(c.note)}</li>` : ''}</ul>${ev ? `<p class="muted">“${esc(ev.quote)}” <a href="${esc(ev.url)}" rel="nofollow noopener">${esc(hostname(ev.url))}</a></p>` : ''}</div></li>`
     })
     .join('')
   return `<h2>${esc(creditGroupTitle(r.credits))}</h2><ol class="cards credits">${rows}</ol>`
@@ -1187,13 +1188,13 @@ function milestonesText(card: Card): string {
     (m) =>
       `<li><strong>${esc(capitalize(`${milestoneWhat(m).replace(/^the /, '')}${milestoneStarts(m, today)}`))}</strong>${noteAndQuote(card, m.id, m.note)}</li>`,
   )
-  return `<h2>Spend bonuses</h2><p>Every purchase on the card counts. earnrate adds the bonus points to the purchase that reaches the total, once you track your spending on earnrate.dev, in Claude or with the command line; status, night credits and free nights aren't given a value.</p><ul>${items.join('')}</ul>`
+  return `<h2>Spend bonuses</h2><p>Every purchase on the card counts. earnrate adds the bonus points to the purchase that reaches the total, once you track your spending on earnrate.dev, in Claude or ChatGPT, or with the command line; status, night credits and free nights aren't given a value.</p><ul>${items.join('')}</ul>`
 }
 
 function creditsText(card: Card): string {
   if (card.credits.length === 0) return ''
   const items = card.credits.map((c) => {
-    return `<li><strong>${esc(capitalize(creditSummary(catalog, card, c)))}</strong>${c.enroll ? ` (${esc(ENROLL_FIRST)})` : ''}${noteAndQuote(card, c.id, c.note)}</li>`
+    return `<li><strong>${esc(capitalize(creditSummary(catalog, card, c)))}</strong>${c.enroll ? ` (${esc(setUpFirst(creditSetup(catalog, card.id, c.id)))})` : ''}${noteAndQuote(card, c.id, c.note)}</li>`
   })
   const checkout = card.credits.some(
     (c) => checkoutOf(catalog, card.id, c.id) !== undefined,
@@ -2387,7 +2388,7 @@ function renderCompareIndex(pairs: ComparePair[]): string {
     body: `
       <h1>Credit cards compared</h1>
       <p class="updated">Updated ${esc(dayWords(dataDate))}</p>
-      <p>${String(pairs.length)} side-by-side comparisons, each from the issuers' own terms. Each pairs two of one issuer's cards that earn the same rewards, or two cards from different issuers that people often weigh against each other. Business cards are compared only with business cards.</p>
+      <p>${String(pairs.length)} side-by-side comparisons from the issuers' own terms. A comparison pairs two of one issuer's cards that earn the same rewards, or two cards from different issuers that people often weigh against each other. Business cards are compared only with business cards.</p>
       ${sections}`,
     jsonLd: {
       '@context': 'https://schema.org',

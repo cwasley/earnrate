@@ -254,6 +254,17 @@ describe('headlines', () => {
     )
     expect(() => line('todo', [], [])).toThrow()
   })
+
+  test('a new rule that starts later says when, and that it needs activating', () => {
+    const grocery = issuerChanges(releases).find(
+      (d) =>
+        d.change.cards?.[0] === 'discover-it-cash-back' &&
+        d.change.field === 'rules.q1-2027-grocery',
+    )
+    expect(grocery && changeHeadline(catalog, grocery.change)).toBe(
+      "Discover it Cash Back's rate at grocery stores and bakeries: none → 5% cash back, Jan 1 – Mar 31, 2027, once activated",
+    )
+  })
 })
 
 test('freshness facts come from the record and the cards', () => {

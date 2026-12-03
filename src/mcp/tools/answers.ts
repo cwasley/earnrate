@@ -26,12 +26,13 @@ import {
 import {
   categoryPhrase,
   currencyName,
-  NETWORK_NAMES,
+  takesNetworks,
 } from '../../engine/text.ts'
 import type { Spending } from '../../engine/renewal.ts'
 import { EMPTY_WALLET } from '../../engine/transient.ts'
 import { findCatalogCard } from '../../engine/wallet-change.ts'
 import type { MerchantResolution } from '../../engine/types.ts'
+import type { Catalog } from '../../schema/catalog.ts'
 import { formatCardInfo } from '../../format/cards.ts'
 import { formatCheatSheet } from '../../format/cheat-sheet.ts'
 import {
@@ -42,7 +43,11 @@ import {
 } from '../../format/explore.ts'
 import { formatOffers } from '../../format/offers.ts'
 import { formatRecommendation } from '../../format/recommendation.ts'
-import { resolvePlace, withCallerCategory } from '../../merchants/resolve.ts'
+import {
+  findMerchant,
+  resolvePlace,
+  withCallerCategory,
+} from '../../merchants/resolve.ts'
 import { ALL_CARDS_NOTE, fail, type Context } from '../context.ts'
 import {
   CardId,
@@ -73,6 +78,15 @@ const SOURCES: Record<MerchantResolution['source'], string> = {
   caller: 'from the category given with the request',
   category: 'a kind of purchase, not a store',
   none: 'not recognized',
+}
+
+// The channel a store's network list belongs to, when its data gives one
+// for how it's bought (Costco's registers, not Costco.com).
+const limitedChannel = (catalog: Catalog, m: MerchantResolution) => {
+  if (m.merchantId === null || m.channel === null) return null
+  const found = findMerchant(catalog, m.merchantId)
+  const view = m.channel === 'in_store' ? found?.in_store : found?.online
+  return view?.accepts === undefined ? null : m.channel
 }
 
 const EVERY_CARD_NOTE =
@@ -215,7 +229,7 @@ export function registerAnswerTools(
         }
       }
       const given = { memberships, valuation }
-      const stated = await ctx.savedForNamed(cards, given)
+      const stated = await ctx.savedStated(cards, given)
       const rec = recommend(catalog, wallet, purchase, resolved.merchant, {
         today: deps.today(),
         savedValues: stated.values,
@@ -245,7 +259,7 @@ export function registerAnswerTools(
   server.registerTool(
     'resolve_merchant',
     {
-      title: 'Resolve a merchant',
+      title: 'Look up a store',
       description:
         'Shows how earnrate identifies a merchant: its spend category, likely MCC, which card networks it takes, confidence, and whether that came from curated data, Claude, or nowhere. Use it to explain or double-check a recommendation.',
       inputSchema: strictInput(
@@ -258,7 +272,7 @@ export function registerAnswerTools(
       ),
       outputSchema: MerchantResolutionSchema,
       annotations: {
-        title: 'Resolve a merchant',
+        title: 'Look up a store',
         readOnlyHint: true,
         destructiveHint: false,
         openWorldHint: deps.llm !== null,
@@ -277,7 +291,7 @@ export function registerAnswerTools(
           ? m.source === 'none'
             ? 'Which card networks it takes is unknown.'
             : 'Takes all major card networks.'
-          : `Takes ${m.accepts.map((n) => NETWORK_NAMES[n] ?? n).join(', ')} only.`,
+          : takesNetworks(m.accepts, limitedChannel(catalog, m)),
         ...(m.ambiguity ? [m.ambiguity.note] : []),
         ...(m.inference
           ? [`Claude's reasoning: ${m.inference.rationale}`]
@@ -370,7 +384,8 @@ export function registerAnswerTools(
     async (args) => {
       const wallet = await ctx.cardsFor(args.cards, args.memberships)
       if (typeof wallet === 'string') return fail(wallet)
-      const found = wallet ?? { ...EMPTY_WALLET, ...(await ctx.saved()) }
+      const { heldCards: _, ...kept } = await ctx.saved()
+      const found = wallet ?? { ...EMPTY_WALLET, ...kept }
       const spending = spendingFrom(args.spending ?? [])
       if (typeof spending === 'string') return fail(spending)
       for (const id of args.compare ?? []) {
@@ -687,7 +702,7 @@ export function registerAnswerTools(
               valued,
               date,
               undefined,
-              await ctx.savedForNamed(args.cards, args),
+              await ctx.savedStated(args.cards, args),
             )
       const first =
         valued === null

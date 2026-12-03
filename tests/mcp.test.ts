@@ -128,6 +128,9 @@ describe('tools', () => {
       readOnlyHint: false,
       idempotentHint: false,
     })
+    expect(tools.find((t) => t.name === 'resolve_merchant')?.title).toBe(
+      'Look up a store',
+    )
     const best = tools.find((t) => t.name === 'best_card_for_purchase')
     expect(best?.annotations).toMatchObject({
       readOnlyHint: true,
@@ -247,7 +250,7 @@ describe('tools', () => {
       arguments: { merchant: 'Safeway', amount: 100, date: '2027-01-15' },
     })
     expect(text(result)).toMatch(
-      /Activation opens Dec 15, 2026: activate this bonus with the issuer \(it's free\) to earn 5x Chase Ultimate Rewards here through Mar 31, 2027\./,
+      /Activation opens Dec 15, 2026: activate this bonus with Chase \(it's free\) to earn 5x Chase Ultimate Rewards here through Mar 31, 2027\./,
     )
   })
 
@@ -406,7 +409,15 @@ describe('tools', () => {
       source: 'override',
     })
     expect(text(result)).toMatch(/from earnrate's store list\./)
-    expect(text(result)).toMatch(/Takes Visa only\./)
+    expect(text(result)).toMatch(/Takes only Visa in-store\./)
+    const lulu = await client.callTool({
+      name: 'resolve_merchant',
+      arguments: { merchant: 'lululemon' },
+    })
+    expect(text(lulu)).toContain(
+      '\nTakes Visa, Mastercard, American Express and Discover.',
+    )
+    expect(text(lulu)).not.toContain('only')
   })
 
   test('recording at an unknown merchant asks for its category', async () => {
@@ -2631,6 +2642,9 @@ describe('search_cards: is the annual fee worth it', () => {
     expect(result.detailed).toBe(false)
     expect(result.cards.every((c) => c.feeWorth === null)).toBe(true)
     expect(answer).toContain(DETAILS_LEFT_OUT)
+    expect(answer).toMatch(
+      /\n\nTo see a card's earning rates and whether its annual fee is worth it, search for it by name: those show when a search finds 3 cards or fewer\.$/,
+    )
   })
 })
 

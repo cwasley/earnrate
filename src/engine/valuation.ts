@@ -1,7 +1,7 @@
 import type { Card } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
-import type { Wallet } from '../schema/wallet.ts'
-import { unpooledText } from './text.ts'
+import type { Wallet, WalletCard } from '../schema/wallet.ts'
+import { pooledText, shortCardName, unpooledText } from './text.ts'
 
 export type Valuation = {
   currency: string
@@ -33,12 +33,15 @@ export function currencyValuation(
   return { currency: currencyId, centsPerUnit: cents, range }
 }
 
+// `alsoHeld`: cards the person holds outside `wallet`, which a card ranked
+// on its own combines its points through all the same.
 export function cardValuation(
   catalog: Catalog,
   wallet: Wallet,
   card: Card,
+  alsoHeld: readonly { id: string }[] = [],
 ): Valuation {
-  const held = new Set(wallet.cards.map((c) => c.id))
+  const held = new Set([...wallet.cards, ...alsoHeld].map((c) => c.id))
   const pool = card.pools_into
   if (pool && pool.when_wallet_has.some((id) => held.has(id))) {
     return {
@@ -88,4 +91,52 @@ export function unpooledNotes(
       ),
     })
   })
+}
+
+// Shown cards ranked from every card that combine their points through a
+// card the person holds, as they would in their wallet: one sentence per
+// currency and the held cards it goes through.
+export function pooledNotes(
+  catalog: Catalog,
+  valuations: Wallet['valuations'],
+  held: readonly WalletCard[],
+  shown: readonly { cardId: string; currency: string }[],
+): string[] {
+  const cents = (id: string) =>
+    currencyValuation(catalog, { valuations }, id).centsPerUnit
+  const groups = new Map<
+    string,
+    { pool: string; cards: string[]; with: string[] }
+  >()
+  for (const s of shown) {
+    const card = catalog.cards.find((c) => c.id === s.cardId)
+    const pool = card?.pools_into
+    if (!card || !pool || s.currency !== pool.currency) continue
+    if (card.currency === pool.currency) continue
+    if (cents(pool.currency) <= cents(card.currency)) continue
+    const through = held
+      .filter((h) => pool.when_wallet_has.includes(h.id))
+      .map(
+        (h) =>
+          h.checkout_label ??
+          shortCardName(catalog.cards.find((c) => c.id === h.id)?.name ?? h.id),
+      )
+    if (through.length === 0) continue
+    const key = `${pool.currency} ${through.join(',')}`
+    const group = groups.get(key) ?? {
+      pool: pool.currency,
+      cards: [],
+      with: through,
+    }
+    if (!group.cards.includes(card.name)) group.cards.push(card.name)
+    groups.set(key, group)
+  }
+  return [...groups.values()].map((g) =>
+    pooledText(catalog, {
+      cards: g.cards,
+      pool: g.pool,
+      cents: cents(g.pool),
+      with: g.with,
+    }),
+  )
 }

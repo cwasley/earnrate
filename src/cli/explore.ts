@@ -4,7 +4,7 @@ import { loadCatalog, walletPath } from '../data/load.ts'
 import {
   ALL_PERSONAL_CARDS,
   exploreCards,
-  type CardFilters,
+  type ExploreOptions,
 } from '../engine/explore.ts'
 import {
   isValuationProfile,
@@ -28,7 +28,7 @@ import {
   formatExploration,
 } from '../format/explore.ts'
 import type { Catalog } from '../schema/catalog.ts'
-import type { Wallet } from '../schema/wallet.ts'
+import type { Wallet, WalletCard } from '../schema/wallet.ts'
 import {
   BOTH_CHANNELS,
   cardList,
@@ -58,7 +58,7 @@ const FILTER_OPTIONS = `  --cash, --points        Cash back cards only, or point
                           (${profileText('points-heavy')}), instead of your
                           saved point values.`
 
-const BEST_HELP = `Usage: ${CLI_NAME} best <merchant or category> [amount] [options]
+const BEST_HELP = `Usage: ${CLI_NAME} best <store or category> [amount] [options]
 
 Ranks every card in earnrate's catalog for one purchase, not just yours. Each
 card is set up at its best: the right category pick, activated, cap unused.
@@ -70,7 +70,7 @@ Examples:
 
 Options:
 ${FILTER_OPTIONS}
-  --online, --in-store    How you're paying. Default: inferred from the merchant.
+  --online, --in-store    How you're paying. Default: inferred from the store.
   --date <YYYY-MM-DD>     Purchase date. Default: today.
   --country <code>        Where you're paying. Abroad, cards rank after their
                           foreign transaction fees. Default: US.
@@ -85,7 +85,7 @@ const SIMULATE_HELP = `Usage: ${CLI_NAME} simulate [<what>=<dollars a month>...]
 
 Spends this much every month for a year and ranks the cards, and the
 two-card pairs, that earn the most after annual fees. Each <what> is a
-category (groceries, dining, gas, travel, streaming, other) or a merchant
+category (groceries, dining, gas, travel, streaming, other) or a store
 (amazon, costco). With no amounts, it uses typical ones for a U.S. household.
 
 Examples:
@@ -128,16 +128,14 @@ type FilterValues = {
   valuation?: string | undefined
 }
 
-type Settings = {
-  filters: CardFilters
-  memberships: string[]
-  valuations: Wallet['valuations']
-}
+type Settings = ExploreOptions
 
 function settingsFrom(
   values: FilterValues,
   catalog: Catalog,
-  saved: Pick<Wallet, 'valuations' | 'memberships'>,
+  saved: Pick<Wallet, 'valuations' | 'memberships'> & {
+    heldCards: WalletCard[]
+  },
 ): Settings | string {
   if (values.cash && values.points) return 'Pick --cash or --points, not both.'
   const problem =
@@ -161,6 +159,9 @@ function settingsFrom(
       values.valuation !== undefined && isValuationProfile(values.valuation)
         ? VALUATION_PROFILES[values.valuation]
         : saved.valuations,
+    savedValues:
+      values.valuation === undefined ? Object.keys(saved.valuations) : [],
+    heldCards: saved.heldCards,
   }
 }
 

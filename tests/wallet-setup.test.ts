@@ -711,7 +711,7 @@ describe('merchant credits', () => {
       enroll: true,
       listed: false,
       checkout: false,
-      text: '$75 back each quarter at Lululemon, enroll first',
+      text: '$75 back each quarter at Lululemon: enroll first',
     })
     expect(card?.credits.find((c) => c.id === 'airline-fee')).toEqual({
       id: 'airline-fee',
@@ -721,7 +721,7 @@ describe('merchant credits', () => {
       enroll: true,
       listed: true,
       checkout: false,
-      text: "$200 back each calendar year on incidental fees charged by the one airline you select, enroll first; earnrate can't tell which purchases it pays on, so it never counts it toward one",
+      text: "$200 back each calendar year on incidental fees charged by the one airline you select: enroll first; earnrate can't tell which purchases it pays on, so purchase answers never count it",
     })
   })
 })

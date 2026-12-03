@@ -56,6 +56,7 @@ import {
   currencyLabel,
   currencyName,
   earnText,
+  ENROLLED,
   ifEnrolledText,
   introRateText,
   introUnknownText,
@@ -125,6 +126,8 @@ type Entry = {
   card: Card
   held: WalletCard
   valuation: Valuation
+  // The held cards it combines its points through.
+  poolsWith: WalletCard[]
   evaluation: CardEvaluation
   // Spend milestones this purchase reaches, whose points count toward it.
   milestones: MilestoneHit[]
@@ -194,9 +197,12 @@ export type RecommendOptions = {
   // The day asked, for a purchase dated ahead: whether its bonus is open for
   // activation yet. The purchase's date when not given.
   today?: string
-  // Currencies valued at the person's saved values, for cards named in a
-  // conversation: the assumptions say so.
+  // Currencies valued at the person's own saved values: the point values
+  // line marks them.
   savedValues?: readonly string[]
+  // Cards the person holds outside this wallet (every-card rankings): a
+  // card combines its points through them as it would in their wallet.
+  poolWith?: readonly WalletCard[]
 }
 
 // One balance a wallet's credits here go into, which any card on its
@@ -312,7 +318,7 @@ function rankEntries(
       })
       continue
     }
-    const valuation = cardValuation(catalog, wallet, card)
+    const valuation = cardValuation(catalog, wallet, card, options.poolWith)
     const evaluation = evaluateCard(card, held, ctx)
     const own =
       options.credits === false
@@ -370,6 +376,12 @@ function rankEntries(
       card,
       held,
       valuation,
+      poolsWith:
+        valuation.pooledFrom === null
+          ? []
+          : [...wallet.cards, ...(options.poolWith ?? [])].filter((h) =>
+              card.pools_into?.when_wallet_has.includes(h.id),
+            ),
       evaluation,
       milestones,
       perDollar,
@@ -460,6 +472,38 @@ const passedOnSpendBonus = (entries: Entry[]) => {
     : null
 }
 
+const sentencesOf = (text: string) => text.split(/(?<=[.!?])\s+/)
+
+// What the notes of every card whose credit goes into this balance say
+// alike ("Only on U.S. rides and orders paid with an Amex card; …"), said
+// once with the balance; null when they share nothing.
+function balanceCaveat(catalog: Catalog, c: CreditState): string | null {
+  const notes = (catalog.perks?.checkout ?? []).flatMap((e) => {
+    if (e.any_card !== c.anyCard || (e.name ?? null) !== c.called) return []
+    const note = catalog.cards
+      .find((x) => x.id === e.card)
+      ?.credits.find((x) => x.id === e.credit)?.note
+    return note === undefined ? [] : [sentencesOf(note)]
+  })
+  const [first, ...rest] = notes
+  if (first === undefined || rest.length === 0) return null
+  const shared = first.filter((s) => rest.every((r) => r.includes(s)))
+  return shared.length === 0 ? null : shared.join(' ')
+}
+
+// A card's own note on a balance's credit, less what the balance says.
+function ownNote(
+  card: Card,
+  creditId: string,
+  caveat: string | null,
+): string | undefined {
+  const note = card.credits.find((c) => c.id === creditId)?.note
+  if (note === undefined || caveat === null) return note
+  const said = sentencesOf(caveat)
+  const left = sentencesOf(note).filter((s) => !said.includes(s))
+  return left.length === 0 ? undefined : left.join(' ')
+}
+
 // "Chase's 3x at restaurants doesn't count caterers." The pick a store is
 // left out of, when the issuer says which, stands for the rule's picks.
 function leftOutText(
@@ -515,6 +559,7 @@ function reasoningFor(
   purchase: Purchase,
   merchant: MerchantResolution,
   leadsOnCredit: boolean,
+  isPick: boolean,
 ): string[] {
   const { amount } = purchase
   const { card, valuation, evaluation } = entry
@@ -580,7 +625,7 @@ function reasoningFor(
         ? `${standard}, its base rate. ${leftOutText(catalog, card, out, merchant)}`
         : skips
           ? `${standard}, its base rate: earnrate leaves ${merchant.resolvedName} out of ${possessive(issuerName(catalog, card))} ${bareRate(skips.rate, card.currency)} ${rulePreposition(catalog, [skips])} ${ruleWhat(catalog, skips, card)}.${skips.note ? ` ${skips.note}` : ''}`
-          : `${standard}, its base rate. No bonus category applies here.`,
+          : `${standard}, its base rate (no bonus here).`,
     )
   }
   if (intro)
@@ -604,30 +649,58 @@ function reasoningFor(
   for (const hit of entry.milestones)
     lines.push(reachedText(card, hit, valuation.centsPerUnit))
   if (entry.credit) {
-    const { left, credit } = entry.credit
-    const note = credit.note
+    const { left, credit, from } = entry.credit
     // A balance's note is about the card it comes from, so it's said only
-    // on those cards' rows.
-    const carries = entry.credit.from?.some((f) => f.cardId === card.id) ?? true
+    // on that card's row, less what every such card's note says, which the
+    // answer's lead says once.
+    const note =
+      from === null || from === undefined
+        ? credit.note
+        : from.some((f) => f.cardId === card.id)
+          ? ownNote(card, credit.id, balanceCaveat(catalog, entry.credit))
+          : undefined
     const pays =
       note !== undefined &&
-      carries &&
       (left === null || left > 0) &&
       (entry.creditDollars === null || entry.creditDollars > 0)
-    lines.push(
-      `${creditAnswerText(entry.credit, entry.creditDollars, leadsOnCredit)}${pays ? ` ${note}` : ''}`,
-    )
+    // The answer's lead says how a shared balance pays, so only the pick's
+    // row repeats it.
+    const said =
+      from !== null && from !== undefined && !isPick && (left ?? 0) > 0
+        ? ''
+        : creditAnswerText(
+            entry.credit,
+            entry.creditDollars,
+            leadsOnCredit,
+            issuerName(catalog, card),
+          )
+    // Once the row says to activate the membership a credit comes with, a
+    // note's sentence saying it's needed or to activate it is left out.
+    const setup = entry.credit.setup
+    const shown =
+      note === undefined || entry.credit.enrolled || !setup?.with
+        ? note
+        : sentencesOf(note)
+            .filter(
+              (t) =>
+                !(
+                  /\b(activate|needs?)\b/i.test(t) &&
+                  t.includes(setup.with ?? '')
+                ),
+            )
+            .join(' ')
+    const line = [said, pays ? (shown ?? '') : '']
+      .filter((t) => t !== '')
+      .join(' ')
+    if (line !== '') lines.push(line)
   }
 
   if (valuation.pooledFrom !== null) {
-    const partners = card.pools_into?.when_wallet_has ?? []
-    const heldPartners = wallet.cards
-      .filter((h) => partners.includes(h.id))
-      .map(
-        (h) =>
-          h.checkout_label ??
-          shortCardName(catalog.cards.find((c) => c.id === h.id)?.name ?? h.id),
-      )
+    const heldPartners = entry.poolsWith.map(
+      (h) =>
+        h.checkout_label ??
+        shortCardName(catalog.cards.find((c) => c.id === h.id)?.name ?? h.id),
+    )
     lines.push(
       `Pools into ${currencyName(catalog, currency)} because you hold ${listed(heldPartners)}.`,
     )
@@ -702,7 +775,7 @@ function warningsFor(
   }
   if (evaluation.staleChoice !== null) {
     warnings.push(
-      `Your chosen categories are set for ${evaluation.staleChoice}, not the current period, so chosen-category bonuses don't apply until you update them.`,
+      `Your chosen categories are set for ${periodKeyWords(evaluation.staleChoice)}, not the current period, so chosen-category bonuses don't apply until you update them.`,
     )
   }
   const windows = introWindows(card, entry.held, purchase.date)
@@ -723,7 +796,7 @@ function warningsFor(
         ? `Activation opens ${shortDate(rule.activate_from)}: activate`
         : 'Activate'
     warnings.push(
-      `${opens} this bonus with the issuer (it's free)${rule.activate_by === undefined ? '' : ` by ${shortDate(rule.activate_by)}`} to earn ${rate} here${rule.valid_to === undefined ? '' : ` through ${shortDate(rule.valid_to)}`}.`,
+      `${opens} this bonus with ${issuerName(catalog, card)} (it's free)${rule.activate_by === undefined ? '' : ` by ${shortDate(rule.activate_by)}`} to earn ${rate} here${rule.valid_to === undefined ? '' : ` through ${shortDate(rule.valid_to)}`}.`,
     )
   }
   return warnings
@@ -737,6 +810,7 @@ function toRanked(
   today: string,
   merchant: MerchantResolution,
   leadsOnCredit: boolean,
+  isPick: boolean,
 ): RankedCard {
   const { card, held, valuation, evaluation } = entry
   return {
@@ -779,6 +853,7 @@ function toRanked(
       left: entry.credit.left,
       until: entry.credit.until,
       dollars: entry.creditDollars,
+      setup: entry.credit.setup ?? ENROLLED,
     },
     leadsOnCredit,
     capped: evaluation.best.cap !== null,
@@ -789,6 +864,7 @@ function toRanked(
       purchase,
       merchant,
       leadsOnCredit,
+      isPick,
     ),
     warnings: warningsFor(catalog, entry, purchase, today),
   }
@@ -1138,7 +1214,7 @@ export function recommend(
     ...enrollable,
     ...entries.filter((e) => !head.includes(e) && !enrollable.includes(e)),
   ]
-  const ranked = order.map((e) =>
+  const ranked = order.map((e, i) =>
     toRanked(
       catalog,
       wallet,
@@ -1147,6 +1223,7 @@ export function recommend(
       options.today ?? purchase.date,
       merchant,
       leads.includes(e),
+      i === 0,
     ),
   )
   const warnings: string[] = []
@@ -1268,7 +1345,7 @@ export function recommend(
     if (card && gap !== null) {
       const name = held.checkout_label ?? card.name
       warnings.push(
-        `${possessive(name)} rotating categories for ${periodKeyWords(gap)} aren't in earnrate's data yet, so it's ranked without them. If this purchase is in that period's categories, ${name} may earn more. An earnrate update adds them once the issuer announces them.`,
+        `${possessive(name)} rotating categories for ${periodKeyWords(gap)} aren't in earnrate's data yet, so it's ranked without them. If this purchase is in that period's categories, ${name} may earn more. An earnrate update adds them once ${issuerName(catalog, card)} announces them.`,
       )
     }
   }
@@ -1472,11 +1549,13 @@ export function recommend(
       spender.rateReturnPct,
     )
     const applied = spender.creditDollars
+    const caveat = balanceCaveat(catalog, c)
     const text =
       purchase.amount === null || applied === null
         ? [
             `${balanceLeadDetail({ ...c, from }, left)}.`,
             pay,
+            ...(caveat ? [caveat] : []),
             ...(tradeLine ? [tradeLine] : []),
           ].join(' ')
         : [
@@ -1488,6 +1567,7 @@ export function recommend(
               spender.charged ?? 0,
               spender.rateReturnPct,
             ),
+            ...(caveat ? [caveat] : []),
             ...(tradeLine ? [tradeLine] : []),
           ].join(' ')
     if (left > 0)
@@ -1510,6 +1590,7 @@ export function recommend(
       { ...leadCredit, from: leadCredit.from },
       leadCredit.left,
     )
+    const caveat = balanceCaveat(catalog, leadCredit)
     const after = [
       balancePayText(
         displayName(leader),
@@ -1517,6 +1598,7 @@ export function recommend(
         leadCredit.from.some((f) => f.cardId === leader.card.id),
         leader.rateReturnPct,
       ),
+      ...(caveat ? [caveat] : []),
       ...(tradeLine ? [tradeLine] : []),
     ].join(' ')
     creditLead = {

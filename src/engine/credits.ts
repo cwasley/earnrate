@@ -108,6 +108,7 @@ function creditState(
     called: kind.called,
     checkout: kind.checkout,
     anyCard: kind.anyCard,
+    setup: kind.setup,
     from: null,
     amount: credit.amount,
     month_amounts: credit.month_amounts,

@@ -141,7 +141,7 @@ describe('a listed credit', () => {
     ).filter((i) => i.cardId === 'amex-platinum' && i.kind === 'enroll')
     const setup = items.find((i) => i.ref === 'airline-fee')
     expect(setup?.text).toBe(
-      "Set up Amex Platinum's $200 airline fee credit with American Express (it pays on incidental fees charged by the one airline you select), then say you use it and it counts against the annual fee.",
+      "Set up Amex Platinum's airline fee credit with American Express ($200 each calendar year on incidental fees charged by the one airline you select). Once you say you use it, it counts against the annual fee.",
     )
     expect(setup?.row).toMatchObject({
       title: 'Set up airline fee credit',

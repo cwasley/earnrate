@@ -539,9 +539,10 @@ export type SyncResult =
 
 export const LIMITED = 'Too many changes at once. Try again in a minute.'
 export const NEEDS_CONNECTION = 'Changes need a connection.'
-export const ENDED = 'This browser was signed out of your Claude wallet.'
+export const ENDED =
+  'This browser was signed out of your Claude or ChatGPT wallet.'
 export const NOT_SAVED =
-  "That change didn't reach your Claude wallet. Try it again."
+  "That change didn't reach your Claude or ChatGPT wallet. Try it again."
 
 // Whether the synced wallet, read after a change's answer was lost, already
 // has the change: the card added or gone, or the change making no

@@ -8,8 +8,9 @@ import type { PerkCard, StorePerk } from '../schema/perks.ts'
 import type { z } from 'zod'
 import { creditWhere, merchantName } from './rule-text.ts'
 import {
+  type CreditSetup,
   creditBack,
-  creditTerms,
+  creditTermsAfter,
   listed,
   NETWORK_SHORT,
   shortDate,
@@ -26,11 +27,31 @@ export const checkoutOf = (
 
 // How a credit is paid, for its words and its math: `called` is the
 // issuer's name for it ("Uber Cash"), `checkout` that it comes off the
-// total at checkout, `anyCard` the network whose cards all spend it.
+// total at checkout, `anyCard` the network whose cards all spend it, and
+// `setup` the issuer's word for turning it on.
 export type CreditKind = {
   called: string | null
   checkout: boolean
   anyCard: z.infer<typeof Network> | null
+  setup: CreditSetup
+}
+
+// Enrolled in, unless its issuer says to activate it (data/perks.yaml).
+export function creditSetup(
+  catalog: Catalog,
+  cardId: string,
+  creditId: string,
+): CreditSetup {
+  const found = catalog.perks?.activate.find(
+    (a) => a.card === cardId && a.credits.includes(creditId),
+  )
+  return found
+    ? {
+        verb: found.verb ?? 'activate',
+        with: found.with ?? null,
+        ...(found.each === 'year' ? { yearly: true } : {}),
+      }
+    : { verb: 'enroll', with: null }
 }
 
 export function creditKind(
@@ -46,6 +67,7 @@ export function creditKind(
       found?.any_card === undefined || found.any_card === 'store'
         ? null
         : found.any_card,
+    setup: creditSetup(catalog, card.id, credit.id),
   }
 }
 
@@ -80,6 +102,7 @@ export function creditSummary(
   catalog: Catalog,
   card: Pick<Card, 'id'>,
   credit: Credit,
+  comma = false, // before its terms, as when more follows: ", through Dec 31"
 ): string {
   const kind = creditKind(catalog, card, credit)
   const how = kind.anyCard
@@ -87,7 +110,8 @@ export function creditSummary(
     : kind.checkout
       ? ', taken off at checkout'
       : ''
-  return `${creditBack({ ...credit, ...kind })} ${creditWhere(catalog, credit)}${creditTerms(credit)}${how}`
+  const where = creditWhere(catalog, credit)
+  return `${creditBack({ ...credit, ...kind })} ${where}${creditTermsAfter(where, credit, comma)}${how}`
 }
 
 // "DashPass at DoorDash and Caviar ($0 delivery fees and reduced service

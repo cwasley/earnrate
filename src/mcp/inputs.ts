@@ -8,7 +8,7 @@ import { PaymentMethod } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import { IsoDate, YearMonth } from '../schema/common.ts'
 import { COUNTRY_CODE } from '../schema/common.ts'
-import type { Wallet } from '../schema/wallet.ts'
+import type { Wallet, WalletCard } from '../schema/wallet.ts'
 
 // "compare_welcome_offers doesn't take `only`. It takes: cards, compare, …"
 export const unknownParamsText = (
@@ -369,7 +369,9 @@ type FilterArgs = {
 // a valuation profile asked for win over the user's saved ones.
 export const settings = (
   args: FilterArgs,
-  saved: Pick<Wallet, 'valuations' | 'memberships'> = {
+  saved: Pick<Wallet, 'valuations' | 'memberships'> & {
+    heldCards?: WalletCard[]
+  } = {
     valuations: {},
     memberships: [],
   },
@@ -385,4 +387,6 @@ export const settings = (
   valuations: args.valuation
     ? VALUATION_PROFILES[args.valuation]
     : saved.valuations,
+  savedValues: args.valuation ? [] : Object.keys(saved.valuations),
+  heldCards: saved.heldCards ?? [],
 })
