@@ -111,7 +111,9 @@
               </td>
             </tr>
             <tr>
-              <th scope="row"><a href="#sync">Sync with Claude</a></th>
+              <th scope="row">
+                <a href="#sync">Sync with Claude or ChatGPT</a>
+              </th>
               <td>Your wallet, stored encrypted. Off unless you turn it on.</td>
             </tr>
             <tr>
@@ -135,12 +137,12 @@
           the spending simulator and your wallet. The card data loads with the
           page, and the stores, amounts, cards and settings you enter are never
           sent anywhere, except when you add the cheat sheet to Apple Wallet,
-          turn on syncing your wallet with Claude, or make a short link to a
-          wallet report (all below). The site does count which of its parts get
-          used, by name only (also below). Your wallet, your spending amounts
-          and your settings are saved in your browser's storage on that device,
-          so they're there next time. Deleting the wallet on the page, or
-          clearing the site's data in your browser, removes them. An exported
+          turn on syncing your wallet with Claude or ChatGPT, or make a short
+          link to a wallet report (all below). The site does count which of its
+          parts get used, by name only (also below). Your wallet, your spending
+          amounts and your settings are saved in your browser's storage on that
+          device, so they're there next time. Deleting the wallet on the page,
+          or clearing the site's data in your browser, removes them. An exported
           wallet file goes only where you save it.
         </p>
         <p>
@@ -174,7 +176,7 @@
           privacy terms. It doesn't check back with earnrate for updates: when
           the quarter ends it expires, and you make a new one.
         </p>
-        <h3 id="sync">If you sync with Claude</h3>
+        <h3 id="sync">If you sync with Claude or ChatGPT</h3>
         <p>
           Syncing is off unless you turn it on in My wallet. With it on,
           earnrate.dev uses the same saved wallet as earnrate in Claude or
@@ -346,8 +348,8 @@
             out, not which ones), <code>wallet-keep-or-replace</code> (asked
             Keep or replace? about a card, not which one),
             <code>wallet-sync-on</code> (pressed Use the same wallet as Claude
-            or Connect again), <code>wallet-sync-off</code> (pressed Stop
-            syncing)
+            or ChatGPT, or Connect again), <code>wallet-sync-off</code> (pressed
+            Stop syncing)
           </li>
           <li>
             Following a link to set up earnrate elsewhere:
@@ -611,19 +613,20 @@
         <p>
           earnrate.dev is a static site. Its only server code adds up the counts
           described above, keeps the short report links you make, and, if you
-          turn on syncing with Claude, passes your wallet to earnrate's server;
-          that sign-in cookie is its only cookie. It counts visits with
-          Cloudflare Web Analytics, a small script that records which page you
-          opened, the site that linked you here, how fast the page loaded, and
-          your country, browser and device type. Its speed figures also name the
-          part of the page that was slowest to respond or moved while loading,
-          by that element's labels in the page's code; those labels never
-          include your cards or anything you typed. It doesn't recognize you
-          from one visit to the next. Cloudflare hosts the site and, like any
-          host, handles your IP address and request details to serve the page
-          and block abuse. Its dashboard shows me aggregate counts, not who
-          visited. Logging is off. The sign-in pages on mcp.earnrate.dev don't
-          load the analytics script, and the statement check's policy blocks it.
+          turn on syncing with Claude or ChatGPT, passes your wallet to
+          earnrate's server; that sign-in cookie is its only cookie. It counts
+          visits with Cloudflare Web Analytics, a small script that records
+          which page you opened, the site that linked you here, how fast the
+          page loaded, and your country, browser and device type. Its speed
+          figures also name the part of the page that was slowest to respond or
+          moved while loading, by that element's labels in the page's code;
+          those labels never include your cards or anything you typed. It
+          doesn't recognize you from one visit to the next. Cloudflare hosts the
+          site and, like any host, handles your IP address and request details
+          to serve the page and block abuse. Its dashboard shows me aggregate
+          counts, not who visited. Logging is off. The sign-in pages on
+          mcp.earnrate.dev don't load the analytics script, and the statement
+          check's policy blocks it.
         </p>
       </section>
 

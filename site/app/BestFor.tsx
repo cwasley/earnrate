@@ -357,8 +357,8 @@ function NextSteps({
 function StartWallet() {
   return (
     <section class="add-yours" aria-labelledby="add-yours-title">
-      <h3 id="add-yours-title">Want to check with your own cards?</h3>
-      <p>Save them in My wallet, and this answers from them.</p>
+      <h3 id="add-yours-title">Check with your own cards</h3>
+      <p>Save them in My wallet, and this tab answers from them.</p>
       <div class="row-buttons">
         <a class="row-link primary" href="#wallet">
           Start a wallet

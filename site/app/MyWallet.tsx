@@ -88,13 +88,13 @@ function anniversaryLead(cardId: string, name: string): string {
 function noteText(note: SetupNote, name: string, cardId: string): string {
   switch (note.kind) {
     case 'pick':
-      return `${name} needs its bonus category picks: select it under Your cards.`
+      return `${name} needs its bonus categories picked: open its Settings under Your cards.`
     case 'membership':
       return `${name} earns more with a membership: check Memberships below.`
     case 'activation':
-      return `${name} has bonuses you activate with the issuer: select it under Your cards to mark them.`
+      return `${name} has bonuses you activate with the issuer: mark them in its Settings under Your cards.`
     case 'anniversary':
-      return `${anniversaryLead(cardId, name)}: select it under Your cards to add the anniversary.`
+      return `${anniversaryLead(cardId, name)}: add the anniversary in its Settings under Your cards.`
     case 'rotation':
       return note.text
   }
@@ -915,8 +915,8 @@ function Transfer({
       </summary>
       <p class="muted">
         {synced
-          ? 'Your wallet is synced with earnrate in Claude. Download a backup to keep a copy or use it with the command line; importing a file replaces the synced wallet.'
-          : 'Your wallet is saved only in this browser. Download a backup to keep a copy, or to use it with the command line or earnrate for Claude Desktop; import one to bring it here.'}
+          ? 'Your wallet is synced with earnrate in Claude or ChatGPT. Download a backup to keep a copy or use it with the command line. Importing a file replaces the synced wallet.'
+          : 'Your wallet is saved only in this browser. Download a backup to keep a copy or to use it with the command line or earnrate for Claude Desktop. Import one to bring it here.'}
       </p>
       <fieldset class="lock" disabled={locked}>
         <div class="row-buttons">
@@ -933,8 +933,8 @@ function Transfer({
       {file.error}
       {synced ? (
         <p class="muted small">
-          To delete the synced wallet, ask earnrate in Claude to delete it. Stop
-          syncing keeps a copy in this browser.
+          To delete the synced wallet, ask earnrate in Claude or ChatGPT to
+          delete it. Stop syncing keeps a copy in this browser.
         </p>
       ) : (
         <fieldset class="lock delete-wallet" disabled={locked}>
@@ -986,7 +986,7 @@ export function MyWallet({
   locked: boolean
   lockNote: string | null
   syncTop: ComponentChildren // sync status, the first-connection choice
-  connect: ComponentChildren // "Use the same wallet as Claude"
+  connect: ComponentChildren // "Use the same wallet as Claude or ChatGPT"
 }) {
   const [message, setMessage] = useState<{
     text: string
@@ -1340,14 +1340,14 @@ export function MyWallet({
           {count === 0 ? (
             <p>
               {synced
-                ? "Tap the ones you have, and earnrate tells you which to use anywhere. They're saved in your Claude wallet too: never a card number."
+                ? "Tap the ones you have, and earnrate tells you which to use anywhere. They're saved in your Claude or ChatGPT wallet too, by name, never by card number."
                 : 'Tap the ones you have, and earnrate tells you which to use anywhere. Your wallet is saved only in this browser: no account, and never a card number.'}
             </p>
           ) : null}
           {wallet?.cards.some((c) => !gridAdded.includes(c.id)) ? (
             <p class="muted small">
-              Cards you already had show In your wallet: change or remove those
-              under Your cards.
+              Cards already in your wallet are marked In your wallet. Change or
+              remove them under Your cards.
             </p>
           ) : null}
           <CardPicker

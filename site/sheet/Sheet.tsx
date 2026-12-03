@@ -36,7 +36,10 @@ export function Sheet() {
       {source.kind === 'bad' ? (
         <p class="callout">{source.message}</p>
       ) : (
-        <p>This page shows a cheat sheet someone sent you. Open their link.</p>
+        <p>
+          There's no cheat sheet here yet. This page opens one when you follow
+          the link someone sent you.
+        </p>
       )}
       <p>
         To make your own, add your cards in <a href="/#wallet">My wallet</a>.
