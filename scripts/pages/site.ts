@@ -4,7 +4,7 @@
 import type { Catalog } from '../../src/schema/catalog.ts'
 import { cardArtSvg, cardColor } from '../../src/format/card-art.ts'
 import { TABS } from '../../site/tabs.ts'
-import { APP_BANNER } from '../../site/app-store.ts'
+import { APP_BANNER, APP_STORE_URL } from '../../site/app-store.ts'
 import { slugify } from '../../src/engine/site-paths.ts'
 import { TIP_ICON, TIP_URL } from '../../site/tip.ts'
 
@@ -33,7 +33,8 @@ const FOOTER_GROUPS: [string, [string, string][]][] = [
       ['/categories/', 'What each category covers'],
       ['/how-stores-code', 'How stores code'],
       ['/changes', 'Card term changes'],
-      ['/#claude', 'Use it in Claude'],
+      ['/#claude', 'Use it in Claude or ChatGPT'],
+      [APP_STORE_URL, 'iPhone app'],
       ['https://github.com/cwasley/earnrate', 'Source code'],
     ],
   ],
@@ -260,7 +261,7 @@ ${page.noindex ? '    <meta name="robots" content="noindex, follow" />\n' : ''} 
       ${page.crumbs.length > 0 ? crumbsHtml(page.crumbs) : ''}
 ${page.body}
       <aside class="next" aria-label="Use it with your own cards">
-        <p class="actions"><a class="button" href="/#wallet">Add your cards</a><a class="button quiet" href="/#claude">Ask in Claude</a></p>
+        <p class="actions"><a class="button" href="/#wallet">Add your cards</a><a class="button quiet" href="/#claude">Ask in Claude or ChatGPT</a></p>
         <p class="muted">Rates from each issuer's terms, card data ${esc(context.dataVersion)}. Rates change; check before you apply. <a href="/support">Wrong rate?</a></p>
       </aside>
       ${siteFooter()}

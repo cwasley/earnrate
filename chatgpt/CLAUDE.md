@@ -1,0 +1,3 @@
+# ChatGPT package (`chatgpt/`)
+
+- `chatgpt/` is the ChatGPT plugin-directory package (`plugin.json` with the listing and the reviewers' test cases, `mcp.json` pointing at the hosted server with OAuth); `yarn chatgpt:pack` writes `earnrate-chatgpt.zip` for OpenAI's portal, and `tests/chatgpt.test.ts` keeps it within OpenAI's limits and in step with the catalog and tools. Server changes reach ChatGPT through OpenAI's daily scan (new tools wait for approval); listing or test-case changes need a new ZIP with a version bump. The hosted server serves the portal's domain token from the `OPENAI_APPS_CHALLENGE` secret at `/.well-known/openai-apps-challenge`. OpenAI's listing rules forbid comparing with other products, so the benchmark stays out of it.

@@ -17,6 +17,7 @@ import { ALL_PERSONAL_CARDS, exploreCards } from '../engine/explore.ts'
 import { effectiveMemberships } from '../engine/memberships.ts'
 import {
   profileText,
+  savedValueIds,
   VALUATION_PROFILES,
   withValuationProfile,
 } from '../engine/profiles.ts'
@@ -36,7 +37,7 @@ import { llmEnabled, openLlmSession } from '../merchants/from-env.ts'
 import { missedPath, missLogAt } from '../merchants/missed.ts'
 import { resolvePlace, withCallerCategory } from '../merchants/resolve.ts'
 import type { Catalog } from '../schema/catalog.ts'
-import type { Wallet } from '../schema/wallet.ts'
+import type { Wallet, WalletCard } from '../schema/wallet.ts'
 import { packageVersion } from '../version.ts'
 import { membershipProblem, PAYING_HELP, parseCliArgs } from './args.ts'
 import { runCheatSheet } from './cheatsheet.ts'
@@ -56,7 +57,7 @@ export type Io = {
   classifier?: Classifier // replaces the Anthropic classifier in tests
 }
 
-const HELP = `Usage: ${CLI_NAME} <merchant> [amount] [options]
+const HELP = `Usage: ${CLI_NAME} <store> [amount] [options]
 
 Picks the card that earns the most at a store, and says why: from your
 wallet if you've saved one, from cards you name with --cards, or else from
@@ -68,7 +69,7 @@ Examples:
   ${CLI_NAME} delta.com 450 --valuation points-heavy
 
 Compare every card, no wallet needed:
-  ${CLI_NAME} best <merchant or category>          Rank all cards for one purchase.
+  ${CLI_NAME} best <store or category>             Rank all cards for one purchase.
   ${CLI_NAME} simulate groceries=600 dining=300    Best cards and pairs for a year of spending.
 
 Save your cards (optional):
@@ -91,7 +92,7 @@ Other commands:
   Add --help to any command for its options.
 
 Options:
-  --online, --in-store   How you're paying. Default: inferred from the merchant.
+  --online, --in-store   How you're paying. Default: inferred from the store.
   --valuation <profile>  flat (${profileText('flat')}) or points-heavy (${profileText('points-heavy')}),
                          instead of your saved point values.
                          Default: the values in your wallet.
@@ -114,9 +115,9 @@ Options:
   --opened <card>=<date> For a named card, the day it opened (YYYY-MM-DD), for
                          a first-year rate. Repeat per card.
   --member <name>        A membership you have, in place of the saved ones.
-  --category <id>        For a merchant earnrate doesn't know: its category,
-                         e.g. grocery.supermarket. Ignored for known merchants.
-  --llm, --no-llm        Ask Claude to classify merchants earnrate doesn't know.
+  --category <id>        For a store earnrate doesn't know: its category,
+                         e.g. grocery.supermarket. Ignored for known stores.
+  --llm, --no-llm        Ask Claude to classify stores earnrate doesn't know.
                          Off unless you pass --llm or set ${LLM_ENV_VAR}=on.
   -h, --help             Show this help.
   -v, --version          Show the version.
@@ -124,8 +125,8 @@ Options:
 Wallet: $${WALLET_ENV_VAR}, or ~/${CONFIG_DIR}/wallet.yaml.
 
 Claude lookups use your own key (ANTHROPIC_API_KEY) and send only the
-merchant text you typed, never amounts or cards. Results are saved in
-~/${CONFIG_DIR}/merchant-cache.json (or $${MERCHANT_CACHE_ENV_VAR}), so each merchant is
+store name you typed, never amounts or cards. Results are saved in
+~/${CONFIG_DIR}/merchant-cache.json (or $${MERCHANT_CACHE_ENV_VAR}), so each store is
 looked up once. ${LLM_MODEL_ENV_VAR} picks the model (default ${DEFAULT_LLM_MODEL}).
 ${LLM_MAX_CALLS_ENV_VAR} caps calls per session (default ${String(DEFAULT_MAX_CALLS)}).
 `
@@ -211,12 +212,17 @@ export async function cardsToUse(
 export const NO_WALLET_HINT = `These are every card earnrate knows. For the best of your own cards, name them with --cards amex-gold,chase-prime-visa, or save them: ${CLI_NAME} add <card-id> (${CLI_NAME} cards finds ids).`
 
 // The point values and memberships saved in the wallet, which every answer
-// uses unless --valuation or --member says otherwise. No wallet, or one that
-// can't be read, has none.
+// uses unless --valuation or --member says otherwise, and its cards, which
+// cards ranked from every card combine their points through. No wallet, or
+// one that can't be read, has none.
 export async function savedSettings(
   io: Io,
   catalog: Catalog,
-): Promise<Pick<Wallet, 'valuations' | 'memberships' | 'skipped_issuers'>> {
+): Promise<
+  Pick<Wallet, 'valuations' | 'memberships' | 'skipped_issuers'> & {
+    heldCards: WalletCard[]
+  }
+> {
   try {
     const { valuations, memberships, skipped_issuers, cards } =
       await loadWallet(walletPath(io.env))
@@ -229,9 +235,10 @@ export async function savedSettings(
         cards.map((c) => c.id),
       ),
       ...(skipped_issuers ? { skipped_issuers } : {}),
+      heldCards: cards,
     }
   } catch {
-    return { valuations: {}, memberships: [] }
+    return { valuations: {}, memberships: [], heldCards: [] }
   }
 }
 
@@ -363,6 +370,7 @@ export async function run(argv: string[], io: Io): Promise<number> {
         valuations: options.valuation
           ? VALUATION_PROFILES[options.valuation]
           : saved.valuations,
+        savedValues: options.valuation ? [] : Object.keys(saved.valuations),
       },
       merchant,
     )
@@ -380,6 +388,7 @@ export async function run(argv: string[], io: Io): Promise<number> {
     : loaded
   const rec = recommend(catalog, wallet, purchase, merchant, {
     today: io.today,
+    savedValues: savedValueIds(loaded.valuations, options.valuation),
   })
 
   if (options.json) {

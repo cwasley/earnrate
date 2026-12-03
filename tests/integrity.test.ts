@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { parse } from 'yaml'
 import { catalogProblems, walletProblems } from '../src/data/integrity.ts'
+import { loadCatalog } from '../src/data/load.ts'
 import { CardSchema } from '../src/schema/card.ts'
 import type { Catalog } from '../src/schema/catalog.ts'
 import { CategoriesFileSchema } from '../src/schema/category.ts'
@@ -531,4 +532,29 @@ cards:
       walletProblems(wallet('cards: [{ id: amex-centurion }]'), catalog()),
     ).toEqual(['wallet card amex-centurion: not in the card catalog'])
   })
+})
+
+test("an opt-in credit's verb and yearly wait are backed by its card's quotes", async () => {
+  const real = await loadCatalog()
+  expect(catalogProblems(real)).toEqual([])
+  const perks = real.perks ?? { checkout: [], perks: [], activate: [] }
+  const broken: Catalog = {
+    ...real,
+    perks: {
+      ...perks,
+      activate: [
+        ...perks.activate,
+        {
+          card: 'amex-platinum',
+          credits: ['lululemon'],
+          verb: 'opt in',
+          each: 'year',
+        },
+      ],
+    },
+  }
+  expect(catalogProblems(broken)).toEqual([
+    "perks activate amex-platinum: no quote for 'lululemon' says to opt in",
+    "perks activate amex-platinum: no quote for 'lululemon' says it's each year",
+  ])
 })

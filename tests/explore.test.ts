@@ -73,7 +73,7 @@ describe('best cards for a purchase', () => {
     )
     expect(flex?.effectiveReturnPct).toBe(5)
     expect(flex?.conditions[0]).toBe(
-      'Needs its bonus activated with the issuer (free).',
+      'Activate its bonus with Chase first (free).',
     )
   })
 
@@ -87,6 +87,15 @@ describe('best cards for a purchase', () => {
       'Needs fast food as its 5% pick (picked each quarter).',
       'Up to $2,000 of spending a quarter, then 1% cash back.',
     ])
+  })
+
+  test('a pick that stays until changed says it is kept', () => {
+    const bofa = top({ category: 'dining' }).find(
+      (e) => e.cardId === 'bank-of-america-customized-cash-rewards',
+    )
+    expect(bofa?.conditions[0]).toBe(
+      'Needs restaurants as its 3% pick (kept until you change it).',
+    )
   })
 
   test('membership rates are listed separately unless the person has it', () => {

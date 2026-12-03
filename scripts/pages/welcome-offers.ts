@@ -309,7 +309,7 @@ export function welcomeOffersHub(
       <p>${esc(OPEN_FIRST_LEAD)}</p>
       ${finePrint(openFirstList(ctx, pairs), `The ${String(pairs.length)} cards to open first`)}
       <p>Every card's rule for earning its bonus again: <a href="/bonus-rules">bonus rules</a>.</p>
-      <h2>Planning a big expense?</h2>
+      <h2>Cards for a big expense</h2>
       <ul class="chip-links">${events.map((e) => `<li><a href="${e.path}">${esc(e.name)}</a></li>`).join('')}</ul>
       <p class="muted">${esc(FROM_OPENING)} Statement credits and what a card earns after the bonus aren't counted here; each card's page has them. Each row gives the point value it uses, and Amex and Chase points also at what transferring them to airlines and hotels can be worth.</p>`
   return {

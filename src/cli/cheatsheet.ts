@@ -5,6 +5,7 @@ import { catalogCheatSheet, cheatSheet } from '../engine/cheat-sheet.ts'
 import { ALL_PERSONAL_CARDS } from '../engine/explore.ts'
 import {
   isValuationProfile,
+  savedValueIds,
   VALUATION_PROFILES,
   withValuationProfile,
 } from '../engine/profiles.ts'
@@ -85,6 +86,8 @@ export async function runCheatSheet(argv: string[], io: Io): Promise<number> {
         values.valuation !== undefined && isValuationProfile(values.valuation)
           ? VALUATION_PROFILES[values.valuation]
           : saved.valuations,
+      savedValues:
+        values.valuation === undefined ? Object.keys(saved.valuations) : [],
     })
     io.stdout(
       values.json
@@ -97,7 +100,14 @@ export async function runCheatSheet(argv: string[], io: Io): Promise<number> {
     values.valuation !== undefined && isValuationProfile(values.valuation)
       ? withValuationProfile(loaded, values.valuation)
       : loaded
-  const sheet = cheatSheet(catalog, wallet, date)
+  const sheet = cheatSheet(catalog, wallet, date, undefined, {
+    values: savedValueIds(
+      loaded.valuations,
+      values.valuation !== undefined && isValuationProfile(values.valuation)
+        ? values.valuation
+        : null,
+    ),
+  })
   io.stdout(
     values.json
       ? `${JSON.stringify(sheet, null, 2)}\n`

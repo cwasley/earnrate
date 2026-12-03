@@ -33,11 +33,13 @@ import {
   CAP_PERIODS,
   capitalize,
   creditBack,
-  creditTerms,
+  creditTermsAfter,
   creditsCountedText,
   creditLeft,
   subscriptionCreditStatus,
-  ENROLL_FIRST,
+  setUpFirst,
+  type CreditSetup,
+  ENROLLED,
   choiceName,
   currencyLabel,
   CREDIT_SKIPPED,
@@ -79,6 +81,7 @@ export type CreditSummary = {
   periodAmount: number // this period's dollars: a month can pay more
   period: Credit['period']
   enroll: boolean // the cardholder must enroll first
+  setup: CreditSetup // the issuer's word for it: enroll, or activate
   enrolled: boolean // enrolled, or no enrollment needed
   skipped: boolean // the cardholder doesn't use it: counted nowhere
   confirmed: boolean // said in use, so it counts against the annual fee
@@ -110,6 +113,7 @@ export type CardSummary = {
   cardName: string
   checkoutLabel: string | null
   issuer: string
+  issuerName: string
   network: Card['network']
   onlyAt: string[] | null // merchant ids, for a store card
   bonus: BonusStatus | null
@@ -178,12 +182,16 @@ export type WalletSummary = {
 export type PastCardSummary = {
   cardId: string
   cardName: string
+  issuerName: string
   opened: string | null
   closed: string | null
   bonusReceived: string | null // a month, or 'none'
   bonusMet: string | null
   bonusAgain: BonusEligibility | null
 }
+
+const issuerNamed = (catalog: Catalog, id: string) =>
+  catalog.issuers.find((i) => i.id === id)?.name ?? id
 
 const matchKeys = (rule: Rule) =>
   rule.match.choice !== undefined
@@ -576,6 +584,7 @@ export function walletSummary(
       cardName: card.name,
       checkoutLabel: held.checkout_label ?? null,
       issuer: card.issuer,
+      issuerName: issuerNamed(catalog, card.issuer),
       network: card.network,
       onlyAt: card.only_at ?? null,
       bonus: bonusStatus(catalog, wallet, held, today),
@@ -640,6 +649,7 @@ export function walletSummary(
         {
           cardId: p.id,
           cardName: card.name,
+          issuerName: issuerNamed(catalog, card.issuer),
           opened: p.opened ?? null,
           closed: p.closed ?? null,
           bonusReceived:
@@ -657,7 +667,7 @@ export function walletSummary(
     }),
     skippedIssuers: (wallet.skipped_issuers ?? []).map((id) => ({
       id,
-      name: catalog.issuers.find((i) => i.id === id)?.name ?? id,
+      name: issuerNamed(catalog, id),
     })),
     pointValues: pointValues(catalog, wallet),
     started: null,
@@ -725,7 +735,7 @@ function creditSummaries(
     const status = s.skipped
       ? CREDIT_SKIPPED
       : !s.enrolled
-        ? `${ENROLL_FIRST}, then mark it enrolled`
+        ? `${setUpFirst(s.setup)}, then mark it enrolled`
         : !tracksUse(s.credit)
           ? subscriptionCreditStatus(s.period, s.confirmed)
           : s.left === null
@@ -740,6 +750,7 @@ function creditSummaries(
       periodAmount: s.periodAmount,
       period: s.period,
       enroll: s.credit.enroll === true,
+      setup: s.setup ?? ENROLLED,
       enrolled: s.enrolled,
       skipped: s.skipped,
       confirmed: s.confirmed,
@@ -751,7 +762,7 @@ function creditSummaries(
         tracksUse(s.credit) && held.credit_usage?.[s.credit.id] !== undefined,
       listed: s.credit.listed !== undefined,
       subscription: !tracksUse(s.credit),
-      text: `${creditBack(s)} ${creditWhere(catalog, s.credit)}${creditTerms(s.credit)}${s.anyCard ? `, spent with any ${NETWORK_SHORT[s.anyCard] ?? s.anyCard} card` : ''}: ${status}.`,
+      text: `${creditBack(s)} ${creditWhere(catalog, s.credit)}${creditTermsAfter(creditWhere(catalog, s.credit), s.credit)}${s.anyCard ? `, spent with any ${NETWORK_SHORT[s.anyCard] ?? s.anyCard} card` : ''}: ${status}.`,
     }
   })
 }

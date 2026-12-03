@@ -1,6 +1,7 @@
 import type { z } from 'zod'
 import type { Credit, PaymentMethod } from '../schema/card.ts'
 import type { Network } from '../schema/common.ts'
+import type { CreditSetup } from './text.ts'
 
 export type Channel = 'online' | 'in_store'
 
@@ -81,6 +82,9 @@ export type RankedCard = {
     left: number | null // this period, before this purchase
     until: string | null
     dollars: number | null
+    // The issuer's word for turning it on: enroll, or activate (with the
+    // membership it comes with, like DashPass).
+    setup: CreditSetup
   } | null
   // Ranked ahead of the rates on its credit's dollars left (no amount given,
   // see `Recommendation.creditLead`): show `credit.left`, not a percent.

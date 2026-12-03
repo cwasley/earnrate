@@ -956,7 +956,7 @@ function PicksEditor({
   )
 }
 
-// What a link holds, in a line: "Holds your cards, picks, credits used and
+// What a link holds, in a line: "The link holds your cards, picks, credits used and
 // spending (rounded to $5)."
 function holds(input: ReportInput, lines: ResolvedLine[] | null): string {
   const parts = [
@@ -976,7 +976,7 @@ function holds(input: ReportInput, lines: ResolvedLine[] | null): string {
       : []),
     ...(lines === null ? [] : ['spending (rounded to $5)']),
   ]
-  return `Holds ${listed(parts)}.`
+  return `The link holds ${listed(parts)}.`
 }
 
 function useLinkState(mine: LinkUpdater | null): LinkState | null {

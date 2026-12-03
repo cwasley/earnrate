@@ -37,7 +37,7 @@ describe('checklist', () => {
       'enroll:chase-freedom-flex',
     ])
     expect(items[6]?.text).toBe(
-      "Set up Chase Freedom Flex's $10 DoorDash non-restaurant credit with Chase (it pays on one non-restaurant DoorDash order a quarter, such as groceries or retail), then say you use it.",
+      'Activate DashPass with Chase Freedom Flex for its DoorDash non-restaurant credit ($10 each quarter on one non-restaurant DoorDash order, such as groceries or retail), then say you use it.',
     )
     expect(items[0]).toMatchObject({ due: '2026-12-14' })
     expect(items[0]?.text).toMatch(/by Dec 14, 2026\.$/)

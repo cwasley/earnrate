@@ -189,6 +189,7 @@ export function registerAccountTools(
     async ({ cards, saved }) => {
       // An unreadable wallet can still be deleted: the user confirmed it.
       const loaded = await store.load().catch(() => undefined)
+      let held = ''
       if (loaded !== undefined) {
         const current = loaded ?? emptyWallet()
         const settings = savedSettingsText(catalog, current)
@@ -196,13 +197,15 @@ export function registerAccountTools(
           return fail(
             `This saved wallet holds ${listed(contents(current)) || 'nothing'}, not what the user confirmed (${cardsText(cards)}${saved === undefined ? '' : ` and ${String(saved)} memberships and point values`}); it may have changed, or be a different wallet. Show it with list_wallet, confirm again, and pass cards: ${String(current.cards.length)} and saved: ${String(settings.length)}.`,
           )
+        const rest = contents({ ...current, cards: [] })
+        held = ` (${current.cards.length === 0 ? 'no cards' : cardsText(current.cards.length)}, ${rest.length === 0 ? 'nothing else saved' : listed(rest)})`
       }
       await store.erase()
       return {
         content: [
           {
             type: 'text',
-            text: 'Deleted the saved wallet and its recovery code, and signed out every app connected to it, this one included. To keep using earnrate here, the user connects again on earnrate\'s page: call list_wallet now so the sign-in prompt appears in this turn. There they start a new wallet, or choose "Already have a wallet?" to reconnect another one with its recovery code, typed only on earnrate\'s sign-in page, never in this chat.',
+            text: `Deleted the saved wallet${held} and its recovery code, and signed out every app connected to it, this one included. To keep using earnrate here, the user connects again on earnrate's page: call list_wallet now so the sign-in prompt appears in this turn. There they start a new wallet, or choose "Already have a wallet?" to reconnect another one with its recovery code, typed only on earnrate's sign-in page, never in this chat.`,
           },
         ],
         structuredContent: { deleted: true },

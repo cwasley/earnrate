@@ -100,7 +100,7 @@ credits:
   - id: doordash-non-restaurant
     listed:
       name: DoorDash non-restaurant
-      on: a non-restaurant DoorDash order each month, such as groceries or everyday essentials
+      on: a non-restaurant DoorDash order, such as groceries or everyday essentials
     amount: 10
     period: month
     enroll: true

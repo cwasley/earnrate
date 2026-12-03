@@ -501,7 +501,7 @@
         margin: 20px 0 0;
         border-radius: 12px;
         background: var(--accent-soft);
-        overflow-x: auto;
+        flex-wrap: wrap;
       }
       .tablist label {
         flex: 1 1 auto;
@@ -523,6 +523,7 @@
         margin-top: 10px;
       }
       #tab-claude:checked ~ .tablist [for='tab-claude'],
+      #tab-chatgpt:checked ~ .tablist [for='tab-chatgpt'],
       #tab-code:checked ~ .tablist [for='tab-code'],
       #tab-desktop:checked ~ .tablist [for='tab-desktop'],
       #tab-cli:checked ~ .tablist [for='tab-cli'] {
@@ -531,6 +532,7 @@
         box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
       }
       #tab-claude:checked ~ .where-claude,
+      #tab-chatgpt:checked ~ .where-chatgpt,
       #tab-code:checked ~ .where-code,
       #tab-desktop:checked ~ .where-desktop,
       #tab-cli:checked ~ .where-cli {
@@ -727,7 +729,7 @@
             >earnrate</a
           >
           <a class="header-cta" href="#claude" data-count="cta-claude"
-            >Use it in Claude</a
+            >Use it in AI apps</a
           >
         </div>
         <h1>Which credit card should I use?</h1>
@@ -1207,8 +1209,8 @@
         <p>
           A few cards into the points hobby, I was standing in Whole Foods
           trying to work out whether my Prime Visa or my Amex Gold earned more
-          there. Browser extensions can help when you shop online, but nothing
-          helps at a register.
+          there. Browser extensions can help when you shop online, but at the
+          register you're on your own.
         </p>
         <p>
           My first idea was a ghost card: one physical card that charges
@@ -1255,7 +1257,7 @@
                 </tr>
               </table>
             </div>
-            <p>Finds the card that adds the most.</p>
+            <p>The card that would add the most to the ones you have.</p>
           </li>
           <li class="tile">
             <div class="viz" aria-hidden="true">
@@ -1277,7 +1279,7 @@
                 <!--earnrate:cheat-->
               </table>
             </div>
-            <p>One screen for the checkout line, in Apple Wallet.</p>
+            <p>A cheat sheet for the checkout line, also in Apple Wallet.</p>
           </li>
           <li class="tile">
             <div class="viz" aria-hidden="true">
@@ -1317,7 +1319,9 @@
               </div>
               <div class="bar"><span style="width: 45%"></span></div>
             </div>
-            <p>Keeps you on pace for a welcome bonus.</p>
+            <p>
+              How close you are to a welcome bonus, and whether you're on pace.
+            </p>
           </li>
           <li class="tile">
             <div class="viz" aria-hidden="true">
@@ -1327,14 +1331,16 @@
               </div>
               <div class="bar"><span style="width: 36%"></span></div>
             </div>
-            <p>Switches cards when a bonus cap runs out.</p>
+            <p>
+              When a bonus cap runs out, answers move to your next-best card.
+            </p>
           </li>
           <li class="tile">
             <div class="viz" aria-hidden="true">
               <span class="pill">Costco · Visa only</span>
               <span class="pill no">Amex Gold</span>
             </div>
-            <p>Knows Costco takes only Visa.</p>
+            <p>Costco takes only Visa, so your Amex never comes up there.</p>
           </li>
         </ul>
         <p class="get-app" data-iphone hidden>
@@ -1348,7 +1354,7 @@
       </section>
 
       <section>
-        <h2>Every rate, in the issuer's words</h2>
+        <h2>Where each rate comes from</h2>
         <div class="receipt">
           <div class="answer">
             <p class="kicker">
@@ -1386,14 +1392,16 @@
       </section>
 
       <section id="claude">
-        <h2>Use it in Claude or on your computer</h2>
+        <h2>Use it in Claude, ChatGPT or on your computer</h2>
         <div class="where">
           <input type="radio" name="where" id="tab-claude" checked />
+          <input type="radio" name="where" id="tab-chatgpt" />
           <input type="radio" name="where" id="tab-code" />
           <input type="radio" name="where" id="tab-desktop" />
           <input type="radio" name="where" id="tab-cli" />
           <div class="tablist">
             <label for="tab-claude">Claude</label>
+            <label for="tab-chatgpt" data-count="setup-chatgpt">ChatGPT</label>
             <label for="tab-code" data-count="setup-code">Claude Code</label>
             <label for="tab-desktop" data-count="setup-desktop"
               >Desktop app</label
@@ -1418,8 +1426,8 @@
                 </div>
               </li>
               <li>
-                An earnrate page opens once to start an anonymous wallet: a
-                recovery code to keep, and no email or sign-up.
+                An earnrate page opens once to start an anonymous wallet. You
+                get a recovery code to keep, with no email or sign-up.
               </li>
               <li>
                 Ask, as in the Trader Joe's example above. It works in Claude on
@@ -1429,8 +1437,27 @@
             <p class="note">
               Name your cards for answers about your own, and save them to track
               caps and welcome bonuses. To use the same wallet on this site,
-              choose "Use the same wallet as Claude" in My wallet.
+              choose "Use the same wallet as Claude or ChatGPT" in My wallet.
             </p>
+          </div>
+          <div class="where-panel where-chatgpt">
+            <ol class="steps">
+              <li>
+                Open
+                <a
+                  href="https://chatgpt.com/plugins/plugin_asdk_app_6aea9b7f6a508191840c485b05f5672b"
+                  data-count="chatgpt-listing"
+                  >earnrate in ChatGPT's plugin directory</a
+                >
+                and connect it, or find it under Plugins in ChatGPT's sidebar.
+              </li>
+              <li>
+                An earnrate page opens once to start an anonymous wallet, with
+                no email. If you already have one from Claude, connect it there
+                with its recovery code.
+              </li>
+              <li>Ask which card to use at a store, or for a cheat sheet.</li>
+            </ol>
           </div>
           <div class="where-panel where-code">
             <ol class="steps">
@@ -1521,18 +1548,20 @@
               </li>
             </ol>
             <p class="note">
-              It can also read Amex and Chase activity downloads to catch up
-              your caps; options are in the
+              It can also read Amex and Chase activity downloads to bring your
+              cap totals up to date. The
               <a href="https://github.com/cwasley/earnrate#readme"
                 >README on GitHub</a
-              >. Export your wallet from this page and it works there too.
+              >
+              lists the options. A wallet exported from this page works there
+              too.
             </p>
           </div>
         </div>
       </section>
 
       <section>
-        <h2>Deciding on a card?</h2>
+        <h2>Choosing a new card</h2>
         <p class="intro">
           <!--earnrate:cards-->
           cards from
@@ -1586,8 +1615,9 @@
               No. earnrate never connects to a bank or asks for a bank login.
               You pick your cards by name, or skip that. To check a statement,
               you download the file from your card's site yourself, and it's
-              read on your device without being sent anywhere. In Claude, you
-              start an anonymous wallet once, with no email, name or bank.
+              read on your device without being sent anywhere. In Claude or
+              ChatGPT, you start an anonymous wallet once, with no email, name
+              or bank.
             </p>
           </details>
           <details>
@@ -1602,28 +1632,30 @@
             <summary>Where does my wallet live?</summary>
             <p>
               On this site, in your browser's storage; clearing site data
-              deletes it. In Claude, in an anonymous wallet on earnrate's
-              server, encrypted so only your recovery code or your connected
-              apps can open it. To use that one here too, choose "Use the same
-              wallet as Claude" in My wallet. On the command line, in a file on
-              your computer. The <a href="/privacy">privacy page</a> has the
-              details.
+              deletes it. In Claude or ChatGPT, in an anonymous wallet on
+              earnrate's server, encrypted so only your recovery code or your
+              connected apps can open it. To use that one here too, choose "Use
+              the same wallet as Claude or ChatGPT" in My wallet. On the command
+              line, in a file on your computer. In the iPhone app, on your
+              phone. The
+              <a href="/privacy">privacy page</a> has the details.
             </p>
           </details>
           <details>
             <summary>How do you check the rates?</summary>
             <p>
               Every rule comes from the issuer's own pages and carries a short
-              quote from them. A check reloads those pages automatically and
-              flags any change, so the fine print is watched too.
+              quote from them. An automatic check reloads those pages and flags
+              any change, fine print included.
             </p>
           </details>
           <details>
             <summary>Why don't some perks count?</summary>
             <p>
               earnrate compares what a card earns. Store cards only come up at
-              their own stores, and airline and hotel perks like bags or free
-              nights aren't counted.
+              their own stores, and perks like free checked bags or lounge
+              visits aren't counted. A hotel card's yearly free night counts
+              once you say you use it.
             </p>
           </details>
           <details>

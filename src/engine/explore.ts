@@ -54,6 +54,7 @@ import {
   pct,
   pickCondition,
   pointValuesText,
+  type CreditSetup,
   unknownStoreExploreWarning,
 } from './text.ts'
 import type {
@@ -63,7 +64,7 @@ import type {
   Purchase,
   RankedCard,
 } from './types.ts'
-import { cardValuation, unpooledNotes } from './valuation.ts'
+import { cardValuation, pooledNotes, unpooledNotes } from './valuation.ts'
 import { EPSILON } from './compare.ts'
 import { namedBy } from './named.ts'
 import { supportingQuote } from './quotes.ts'
@@ -173,6 +174,7 @@ export type CreditPick = {
   amount: number // dollars each period
   period: Credit['period']
   enroll: boolean // the cardholder must enroll first
+  setup: CreditSetup // in the issuer's word: enroll, or activate
   note: string | null
   back: string // "$75 back each quarter"
   terms: string // " with a purchase of $500 or more", or ""
@@ -220,6 +222,12 @@ export type ExploreOptions = {
   filters: CardFilters
   memberships: string[] // the ones the person has; none assumed otherwise
   valuations: Wallet['valuations']
+  // Currencies valued at the person's own saved values: the point values
+  // line marks them.
+  savedValues?: readonly string[]
+  // The cards the person holds: a card ranked here that combines its points
+  // through one of them is valued as it would be in their wallet.
+  heldCards?: readonly WalletCard[]
 }
 
 function walletOf(
@@ -275,6 +283,7 @@ function requirementsFor(
   wallet: Wallet,
   merchant: MerchantResolution,
   purchase: Purchase,
+  alsoHeld: readonly WalletCard[] = [],
 ): Requirements {
   const ctx = purchaseContext(
     catalog,
@@ -309,7 +318,7 @@ function requirementsFor(
           amount: cap.amount,
           period: cap.period,
           thenRate: best.afterCap ?? cap.then_rate,
-          currency: cardValuation(catalog, wallet, card).currency,
+          currency: cardValuation(catalog, wallet, card, alsoHeld).currency,
         }
       : null,
   }
@@ -327,7 +336,9 @@ function conditionsText(
     )
   }
   if (r.activation !== null)
-    conditions.push('Needs its bonus activated with the issuer (free).')
+    conditions.push(
+      `Activate its bonus with ${catalog.issuers.find((i) => i.id === card.issuer)?.name ?? card.issuer} first (free).`,
+    )
   if (r.membership !== null)
     conditions.push(withYourText(catalog, r.membership))
   if (r.cap) {
@@ -364,7 +375,7 @@ function membershipUpgrades(
     const fee = foreignFeeFor(card, purchase)
     const pct =
       evaluateCard(card, held, ctx).best.rate *
-        cardValuation(catalog, wallet, card).centsPerUnit -
+        cardValuation(catalog, wallet, card, options.heldCards).centsPerUnit -
       fee
     if (pct > current + EPSILON)
       upgrades.push({ membership, effectiveReturnPct: pct })
@@ -439,6 +450,7 @@ export function exploreCards(
     const wallet = walletOf(held, options)
     const rec = recommend(catalog, wallet, purchase, merchant, {
       credits: false,
+      ...(options.heldCards ? { poolWith: options.heldCards } : {}),
     })
     const top = rec.ranked[0]
     if (!top) {
@@ -452,6 +464,7 @@ export function exploreCards(
       wallet,
       merchant,
       purchase,
+      options.heldCards,
     )
     const paid = paymentUpgrade(
       card,
@@ -546,13 +559,26 @@ export function exploreCards(
   }
 }
 
+// A members-only card is named only when it earns more than the last card
+// shown. A tie isn't: the ranking's tie-break would otherwise decide by fee
+// or name which memberships an answer mentions, and differ between answers.
+function placesBy(a: ExploreEntry, b: ExploreEntry): number {
+  const byReturn = b.effectiveReturnPct - a.effectiveReturnPct
+  return Math.abs(byReturn) > EPSILON ? byReturn : 1
+}
+
 // The first `n` of the ranking, with the members-only cards that would have
-// placed among them.
-export function topOf(r: Exploration, n: number): Exploration {
+// placed among them; `beats`: only those ranked above the last one.
+export function topOf(r: Exploration, n: number, beats = false): Exploration {
   return {
     ...r,
     ranked: r.ranked.slice(0, n),
-    membersOnly: placedAmong(r.membersOnly, r.ranked, n, compareExplored),
+    membersOnly: placedAmong(
+      r.membersOnly,
+      r.ranked,
+      n,
+      beats ? compareExplored : placesBy,
+    ),
   }
 }
 
@@ -633,6 +659,7 @@ function creditPicks(
             amount: credit.amount,
             period: credit.period,
             enroll: credit.enroll === true,
+            setup: kind.setup,
             note: credit.note ?? null,
             back: `${creditBack({ ...credit, ...kind })}${creditTerms(credit)}`,
             terms: creditTerms(credit),
@@ -696,6 +723,9 @@ type PaidUpgrade = {
 
 type LargerUpgrade = Omit<PaidUpgrade, 'payment'> & { amount: number }
 
+// The cards an answer shows, which its assumptions speak for.
+const SHOWN = 10
+
 function exploreAssumptions(
   catalog: Catalog,
   merchant: MerchantResolution,
@@ -716,7 +746,7 @@ function exploreAssumptions(
         namedBy(
           catalog,
           merchant,
-          ranked.flatMap((e) => {
+          ranked.slice(0, SHOWN).flatMap((e) => {
             const card = catalog.cards.find((c) => c.id === e.cardId)
             return card
               ? [
@@ -738,10 +768,20 @@ function exploreAssumptions(
     'Assumes each card is ready for this: its bonus category picked, any activation done and its spending cap not used up. A card you hold may differ.',
   )
   assumptions.push(membershipsAssumed(catalog, options.memberships))
-  const values = pointValuesText(catalog, ranked.slice(0, 10))
+  const values = pointValuesText(
+    catalog,
+    ranked.slice(0, SHOWN),
+    options.savedValues,
+  )
   if (values !== null) assumptions.push(values)
   assumptions.push(
-    ...unpooledNotes(catalog, options.valuations, ranked.slice(0, 10)),
+    ...pooledNotes(
+      catalog,
+      options.valuations,
+      options.heldCards ?? [],
+      ranked.slice(0, SHOWN),
+    ),
+    ...unpooledNotes(catalog, options.valuations, ranked.slice(0, SHOWN)),
   )
   if (isForeign(purchase)) assumptions.push(FOREIGN_ASSUMPTION)
   if (purchase.payment) assumptions.push(paidText(purchase.payment))

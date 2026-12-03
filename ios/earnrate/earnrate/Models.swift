@@ -425,9 +425,17 @@ struct MoveOffer: Decodable {
     let unknown: String?
     let add: String?
     let replace: String?
+    let confirmReplace: ReplaceAsk?
     let cancel: String?
+    let held: String?
     let message: String?
     let close: String?
+}
+
+struct ReplaceAsk: Decodable {
+    let title: String
+    let message: String
+    let replace: String
 }
 
 // A cheat sheet someone sent, worked out from its link.

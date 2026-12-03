@@ -41,19 +41,22 @@ function ConnectButton({
   )
 }
 
-// For someone not syncing: one wallet for this site and Claude. What sync
+// For someone not syncing: one wallet for this site, Claude and ChatGPT. What sync
 // stores is listed on the privacy page.
 export function ConnectPanel({ note }: { note: string | null }) {
   return (
     <section class="panel sync-panel">
-      <h3>Sync with Claude</h3>
+      <h3>Sync with Claude or ChatGPT</h3>
       <p class="muted small">
-        Use one wallet here and in earnrate in Claude. It's stored encrypted on
-        earnrate's server; searches never leave your browser.{' '}
-        <a href="/privacy#sync">What's stored</a>
+        Use one wallet here and in earnrate in Claude or ChatGPT. It's stored
+        encrypted on earnrate's server, and your searches never leave your
+        browser. <a href="/privacy#sync">What's stored</a>
       </p>
       <div class="row-buttons">
-        <ConnectButton label="Use the same wallet as Claude" primary={false} />
+        <ConnectButton
+          label="Use the same wallet as Claude or ChatGPT"
+          primary={false}
+        />
       </div>
       {note ? <p class="callout">{note}</p> : null}
     </section>
@@ -65,7 +68,7 @@ export function Connecting() {
     <section class="panel sync-panel" aria-live="polite">
       <p class="sync-status">
         <span class="sync-dot busy" aria-hidden="true" />
-        Connecting to your Claude wallet…
+        Connecting to your Claude or ChatGPT wallet…
       </p>
     </section>
   )
@@ -87,7 +90,7 @@ export function SyncStatus({
       <p class="sync-status">
         <span class={online ? 'sync-dot' : 'sync-dot off'} aria-hidden="true" />
         <span>
-          {online ? 'Synced with your Claude wallet' : 'Offline'}
+          {online ? 'Synced with your Claude or ChatGPT wallet' : 'Offline'}
           {busy ? <span class="muted"> · saving…</span> : null}
         </span>
         <button
@@ -114,7 +117,7 @@ const cardList = (w: Wallet) => w.cards.map((c) => shortName(c.id)).join(', ')
 
 const count = (n: number) => `${String(n)} card${n === 1 ? '' : 's'}`
 
-// The first connection, when this browser and the Claude wallet both have
+// The first connection, when this browser and the synced wallet both have
 // cards: nothing is merged without asking.
 export function FirstChoice({
   claude,
@@ -140,11 +143,11 @@ export function FirstChoice({
       <h3>Which wallet should earnrate keep?</h3>
       <p>
         {sameCards
-          ? 'Your Claude wallet and this browser have the same cards, set up differently.'
-          : 'Your Claude wallet and this browser both have cards.'}
+          ? 'Your Claude or ChatGPT wallet has the same cards as this browser, set up differently.'
+          : 'Your Claude or ChatGPT wallet and this browser both have cards.'}
       </p>
       <dl class="sync-sides">
-        <dt>In Claude</dt>
+        <dt>In Claude or ChatGPT</dt>
         <dd>
           {count(claude.cards.length)}: {cardList(claude)}
         </dd>
@@ -163,7 +166,7 @@ export function FirstChoice({
         <ul class="sync-options">
           <li>
             <button type="button" onClick={() => onChoose('claude')}>
-              Use my Claude wallet
+              Use my Claude or ChatGPT wallet
             </button>
             <span class="muted small">
               This browser's {sameCards ? 'copy is' : 'cards are'} replaced.
@@ -174,8 +177,8 @@ export function FirstChoice({
               Replace it with this browser's
             </button>
             <span class="muted small">
-              The Claude wallet's {sameCards ? 'copy is' : 'cards are'}{' '}
-              replaced.
+              The Claude or ChatGPT wallet's{' '}
+              {sameCards ? 'copy is' : 'cards are'} replaced.
             </span>
           </li>
           <li>
@@ -183,8 +186,8 @@ export function FirstChoice({
               Combine them
             </button>
             <span class="muted small">
-              Every card from both, and point values from both. Where both set
-              the same thing, the Claude wallet's wins.
+              Every card and point value from both. Where both set the same
+              thing, the Claude or ChatGPT wallet's wins.
             </span>
           </li>
         </ul>
@@ -203,9 +206,10 @@ export function Ended({ onKeep }: { onKeep: () => void }) {
     <section class="panel sync-panel" aria-live="polite">
       <h3>This browser stopped syncing</h3>
       <p>
-        It was signed out of your Claude wallet: the recovery code was changed,
-        the wallet was deleted, or this browser went 90 days without using it.
-        Your cards from it are still here, saved in this browser only.
+        It was signed out of your Claude or ChatGPT wallet: the recovery code
+        was changed, the wallet was deleted, or this browser went 90 days
+        without using it. Your cards from it are still here, saved in this
+        browser only.
       </p>
       <div class="row-buttons">
         <ConnectButton label="Connect again" />

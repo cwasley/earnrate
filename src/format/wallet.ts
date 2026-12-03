@@ -56,7 +56,7 @@ export function formatPastCards(past: PastCardSummary[]): string {
         p.bonusAgain === null
           ? ''
           : p.bonusAgain.state === 'eligible'
-            ? " Its bonus is available again under the issuer's rule."
+            ? ` Its bonus is available again under ${possessive(p.issuerName)} rule.`
             : ` ${p.bonusAgain.text ?? ''}`
       return `- ${p.cardName} (${p.cardId})${known.length > 0 ? `: ${known.join(', ')}` : ''}.${again}`
     })
@@ -76,7 +76,7 @@ export function formatWalletSummary(summary: WalletSummary): string {
       ? `, shown at checkout as "${c.checkoutLabel}"`
       : ''
     const lines = [
-      `- ${c.cardName} (${c.cardId})${label}: ${NETWORK_NAMES[c.network] ?? c.network}, ${c.currencyName} at ${String(c.centsPerUnit)}¢. Data checked ${c.lastVerified}${c.dataIsStale ? ' (old; check the issuer)' : ''}.`,
+      `- ${c.cardName} (${c.cardId})${label}: ${NETWORK_NAMES[c.network] ?? c.network}, ${c.currencyName} at ${String(c.centsPerUnit)}¢. Data checked ${c.lastVerified}${c.dataIsStale ? ` (old; check with ${c.issuerName})` : ''}.`,
       `  Earns: ${c.rates.join('; ')}.`,
     ]
     if (c.onlyAt) lines.push(`  Works only at ${c.onlyAt.join(', ')}.`)
@@ -93,7 +93,7 @@ export function formatWalletSummary(summary: WalletSummary): string {
           : c.chosen.until === null
             ? `  Picks: ${picks}. They stay until the user changes them.`
             : c.chosen.automatic
-              ? `  Expected for ${c.chosen.periodName}${until}: ${picks}. The issuer applies the bonus where the most is spent; set the expected category again after that.`
+              ? `  Expected for ${c.chosen.periodName}${until}: ${picks}. ${c.issuerName} applies the bonus where the most is spent; set the expected category again after that.`
               : `  Picks for ${c.chosen.periodName}${until}: ${picks}. Pick again after that.`,
       )
     }
@@ -101,7 +101,7 @@ export function formatWalletSummary(summary: WalletSummary): string {
       lines.push(`  Activated: ${c.activatedNow.join('; ')}.`)
     if (c.toActivate.length > 0)
       lines.push(
-        `  Not activated yet: ${c.toActivate.join('; ')}. Activating once with the issuer covers each group.`,
+        `  Not activated yet: ${c.toActivate.join('; ')}. Activating once with ${c.issuerName} covers each group.`,
       )
     if (c.rotationGap !== null)
       lines.push(
