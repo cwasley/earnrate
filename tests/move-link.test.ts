@@ -531,7 +531,7 @@ describe('/move without the app', () => {
     expect(page).not.toMatch(/<script|\son[a-z]+=|localStorage|fetch\(/i)
     expect(page).toContain('<meta name="robots" content="noindex, nofollow" />')
     expect(page).toContain('href="https://apps.apple.com/app/id6837844691"')
-    expect(page).toContain('open this link again')
+    expect(page).toContain('or update it, then open this link again')
     const vite = readFileSync(path.join(ROOT, 'site/vite.config.ts'), 'utf8')
     expect(vite).toContain('move.html')
     const pages = readFileSync(
