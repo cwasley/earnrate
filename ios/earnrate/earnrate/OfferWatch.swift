@@ -9,7 +9,7 @@ import UserNotifications
 // ios/engine/entry.ts) and the news is posted as a local notification.
 // While anything is watched, iOS may also wake the app to check for card
 // data (the same request as in the foreground, carrying nothing about the
-// person).
+// person). Saved cards' changes ride on the same refresh (CardChanges).
 enum OfferWatch {
     static let refreshTask = "dev.earnrate.app.card-data"
     private static let key = "watchedOffers"
@@ -66,11 +66,12 @@ enum OfferWatch {
         }
     }
 
-    // A refresh some hours out while anything is watched; none otherwise.
-    // iOS decides when, or whether, it runs.
+    // A refresh some hours out while any offer is watched or saved cards
+    // may change (CardChanges); none otherwise. iOS decides when, or
+    // whether, it runs.
     static func scheduleRefresh() {
         let scheduler = BGTaskScheduler.shared
-        guard !watched.isEmpty else {
+        guard !watched.isEmpty || CardChanges.wantsRefresh else {
             scheduler.cancel(taskRequestWithIdentifier: refreshTask)
             return
         }

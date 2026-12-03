@@ -69,7 +69,8 @@ enum ReminderSchedule {
 }
 
 // Shows a reminder or store nudge that arrives with the app open; a tapped
-// reminder opens the card's settings, a tapped nudge the store's answer.
+// reminder opens the card's settings, a tapped nudge the store's answer,
+// and a tapped card change What changed.
 // Store nudges start watching here, at every launch, so an arrival that
 // launched the app in the background reaches them.
 final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
@@ -94,6 +95,10 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
                     AppModel.shared.go(.watched(place))
                 }
             }
+            return
+        }
+        if info["changes"] != nil {
+            await MainActor.run { AppModel.shared.go(.changes) }
             return
         }
         if info["applePay"] != nil {

@@ -194,6 +194,14 @@ import {
   type WatchedOffer,
 } from '../../src/engine/offer-watch.ts'
 import {
+  cardNews as cardNewsOf,
+  recentCardChanges,
+  type CardChange,
+  type CardNews,
+  type WatchedCard,
+} from '../../src/engine/card-news.ts'
+import { HOLDER_NEWS_DAYS } from '../../src/engine/changes.ts'
+import {
   backBeforeFeesText,
   backBeforeFeeText,
   BEST_SETUPS,
@@ -561,6 +569,7 @@ export type Failed = {
   compare: string
   settings: string
   about: string
+  changes: string
 }
 
 const FAILED: Failed = {
@@ -576,6 +585,7 @@ const FAILED: Failed = {
   compare: "Couldn't compare these cards",
   settings: "Couldn't load your settings",
   about: "Couldn't load About earnrate",
+  changes: "Couldn't load what changed",
 }
 
 // What the store tab shows before anything is typed: the everyday purchases
@@ -2193,6 +2203,8 @@ export type WalletHome = {
   // Asked once, beside the to-do, when something in it has a deadline a
   // reminder could fall before.
   reminderOffer: { text: string; yes: string; no: string } | null
+  // The What changed list's row, while there are saved cards.
+  changes: { title: string; count: string } | null
 }
 
 const focusOf = (kind: string): TodoRow['focus'] => {
@@ -2293,6 +2305,20 @@ export function walletHome(request: {
     settings: 'Settings',
     problems,
     reminderOffer: null,
+    changes:
+      wallet && wallet.cards.length > 0
+        ? {
+            title: WHAT_CHANGED.title,
+            count: changeCount(
+              recentCardChanges(
+                c,
+                wallet.cards.map((h) => h.id),
+                today,
+                names().shortName,
+              ).length,
+            ),
+          }
+        : null,
   }
   if (!wallet || wallet.cards.length === 0 || problems.length > 0)
     return {
@@ -2726,6 +2752,7 @@ export type WalletSettings = {
     denied: string // when the phone has notifications off for earnrate
     openSettings: string
   }
+  cardChanges: { title: string; label: string; footer: string }
   points: {
     title: string
     transfer: Toggle | null
@@ -2790,6 +2817,7 @@ export function walletSettings(request: { wallet?: unknown }): WalletSettings {
     otherToggles: toggles.filter((t) => !relevant(t.id)),
     otherMenus: menus.filter((m) => !tiersUsed(m)),
     reminders: REMINDER_SETTING,
+    cardChanges: CARD_CHANGES_SETTING,
     points:
       ids.length === 0
         ? null
@@ -3224,6 +3252,66 @@ export function offerNews(request: {
     request.watched,
     request.today ?? localToday(),
   )
+}
+
+// ---------------------------------------------------------------------------
+// "Your cards changed": what an issuer changed on the saved cards, from the
+// change record in the card data. The app keeps which cards to tell about
+// and since when, readable while the phone is locked, so a background
+// refresh needs no wallet.
+
+const WHAT_CHANGED = {
+  title: 'What changed',
+  lead: `What issuers changed on your cards in the last ${String(HOLDER_NEWS_DAYS)} days, from their own pages.`,
+  empty: `Nothing in the last ${String(HOLDER_NEWS_DAYS)} days.`,
+}
+
+const CARD_CHANGES_SETTING = {
+  title: 'Card changes',
+  label: 'Tell me when my cards change',
+  footer:
+    'When new card data shows an issuer changed a rate, fee or credit on one of your cards. Worked out on this phone, and nothing is sent anywhere.',
+}
+
+const changeCount = (n: number) =>
+  n === 0 ? 'None lately' : `${String(n)} ${n === 1 ? 'change' : 'changes'}`
+
+export type WhatChanged = {
+  title: string
+  lead: string
+  empty: string
+  changes: (CardChange & { art: CardArt })[]
+}
+
+export function whatChanged(request: {
+  wallet?: unknown
+  today?: string
+}): WhatChanged {
+  const ids = walletOf(request.wallet)?.cards.map((h) => h.id) ?? []
+  return {
+    ...WHAT_CHANGED,
+    changes: recentCardChanges(
+      loaded(),
+      ids.filter((id) => names().cards.has(id)),
+      request.today ?? localToday(),
+      names().shortName,
+    ).map((change) => ({ ...change, art: artOf(change.cardId) })),
+  }
+}
+
+// Run after the app takes new card data, with the version it had before:
+// the one notification to post, if any.
+export function cardNews(request: { cards: WatchedCard[]; after: string }): {
+  news: CardNews | null
+} {
+  return {
+    news: cardNewsOf(
+      loaded(),
+      request.cards.filter((h) => names().cards.has(h.id)),
+      request.after,
+      names().shortName,
+    ),
+  }
 }
 
 export type KeepAnswer = {
@@ -6647,6 +6735,8 @@ const engine = {
   reminders: call(reminders),
   watchOffer: call(watchOffer),
   offerNews: call(offerNews),
+  cardNews: call(cardNews),
+  whatChanged: call(whatChanged),
   openLink: call(openLink),
   moveOffer: call(moveOffer),
   applyMove: call(applyMove),
