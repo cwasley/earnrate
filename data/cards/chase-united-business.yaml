@@ -60,14 +60,14 @@ credits:
     period: month
     enroll: true
     valid_to: 2027-12-31
-    note: "Instacart credits, which need an active Instacart+ membership: activate Chase's complimentary one with the card."
+    note: 'Needs an active Instacart+ membership, which Chase includes with the card.'
   - id: rideshare
     match: { categories: [transit.rideshare] }
     amount: 8
     period: month
     month_amounts: { 12: 12 }
     enroll: true
-    note: 'Rideshare rides. Opt in each year.'
+    note: 'Chase pays it on rideshare purchases.'
   - id: jsx
     match: { merchants: [jsx] }
     amount: 100

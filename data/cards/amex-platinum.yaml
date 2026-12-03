@@ -69,7 +69,7 @@ credits:
     amount: 15
     period: month
     month_amounts: { 12: 35 }
-    note: 'Uber Cash, added to your Uber account each month once the card is in it, plus an extra $20 in December. Only on U.S. rides and orders paid with an Amex card; not for a card added through Apple Pay or PayPal.'
+    note: 'Uber Cash is added to your Uber account each month once the card is in it, plus an extra $20 in December. Only on U.S. rides and orders paid with an Amex card; not for a card added through Apple Pay or PayPal.'
   - id: uber-one
     match: { merchants: [uber-one] }
     amount: 120

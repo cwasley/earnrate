@@ -330,6 +330,102 @@ describe("the app's choice for a moved wallet", () => {
       title: "Couldn't open this link",
     })
   })
+
+  test('an empty wallet is asked to add every card in the link', () => {
+    const fragment = encodeMove(catalog, moved, TODAY)
+    const offer = moveOffer({ fragment, wallet: { ...app, cards: [] } })
+    if (!offer.ok) throw new Error(offer.message)
+    expect(offer).toMatchObject({
+      title: 'Add these 6 cards to your wallet?',
+      add: 'Add these cards',
+      replace: null,
+      confirmReplace: null,
+    })
+    expect(offer.cards.map((c) => c.id)).toEqual(moved.cards.map((c) => c.id))
+    expect(offer.cards.some((c) => c.held)).toBe(false)
+    const one = { ...moved, cards: moved.cards.slice(0, 1) }
+    expect(
+      moveOffer({ fragment: encodeMove(catalog, one, TODAY) }),
+    ).toMatchObject({
+      title: 'Add this card to your wallet?',
+      add: 'Add this card',
+    })
+  })
+
+  test('with some cards held, the app counts only the new ones and lists them first', () => {
+    const fragment = encodeMove(catalog, moved, TODAY)
+    const offer = moveOffer({ fragment, wallet: app })
+    if (!offer.ok) throw new Error(offer.message)
+    expect(offer).toMatchObject({
+      title: 'Add 5 new cards to your wallet?',
+      add: 'Add 5 cards',
+      replace: 'Replace my wallet',
+      held: 'In your wallet',
+    })
+    expect(offer.cards.map((c) => [c.id, c.held])).toEqual([
+      ...moved.cards
+        .filter((c) => c.id !== 'amex-gold')
+        .map((c) => [c.id, false]),
+      ['amex-gold', true],
+    ])
+    const allButOne = {
+      ...app,
+      cards: moved.cards.slice(1).map((c) => ({ ...c, added: TODAY })),
+    }
+    expect(moveOffer({ fragment, wallet: allButOne })).toMatchObject({
+      title: 'Add 1 new card to your wallet?',
+      add: 'Add 1 card',
+    })
+  })
+
+  test('Replace my wallet asks first, counting both wallets', () => {
+    const fragment = encodeMove(catalog, moved, TODAY)
+    expect(moveOffer({ fragment, wallet: app })).toMatchObject({
+      confirmReplace: {
+        title: 'Replace your wallet?',
+        message:
+          'Your card and its settings will be replaced by the 6 cards from earnrate.dev.',
+        replace: 'Replace',
+      },
+    })
+    const one = { ...moved, cards: moved.cards.slice(0, 1) }
+    const single = { ...app, cards: moved.cards.slice(2, 3) }
+    expect(
+      moveOffer({ fragment: encodeMove(catalog, one, TODAY), wallet: single }),
+    ).toMatchObject({
+      confirmReplace: {
+        message:
+          'Your card and its settings will be replaced by the card from earnrate.dev.',
+      },
+    })
+    const several = { ...app, cards: moved.cards.slice(1, 4) }
+    expect(moveOffer({ fragment, wallet: several })).toMatchObject({
+      confirmReplace: {
+        message:
+          'Your 3 cards and their settings will be replaced by the 6 cards from earnrate.dev.',
+      },
+    })
+  })
+
+  test('with every card held, the app offers only Replace my wallet', () => {
+    const fragment = encodeMove(catalog, moved, TODAY)
+    const offer = moveOffer({ fragment, wallet: moved })
+    if (!offer.ok) throw new Error(offer.message)
+    expect(offer).toMatchObject({
+      title: 'These cards are already in your wallet.',
+      add: null,
+      replace: 'Replace my wallet',
+      cancel: 'Cancel',
+    })
+    expect(offer.cards.every((c) => c.held)).toBe(true)
+    const one = { ...moved, cards: moved.cards.slice(0, 1) }
+    expect(
+      moveOffer({ fragment: encodeMove(catalog, one, TODAY), wallet: moved }),
+    ).toMatchObject({
+      title: 'This card is already in your wallet.',
+      add: null,
+    })
+  })
 })
 
 describe('earnrate.dev links the app opens', () => {
@@ -553,7 +649,7 @@ describe('/move without the app', () => {
     expect(page).not.toMatch(/<script|\son[a-z]+=|localStorage|fetch\(/i)
     expect(page).toContain('<meta name="robots" content="noindex, nofollow" />')
     expect(page).toContain('href="https://apps.apple.com/app/id6837844691"')
-    expect(page).toContain('open this link again')
+    expect(page).toContain('or update it, then open this link again')
     const vite = readFileSync(path.join(ROOT, 'site/vite.config.ts'), 'utf8')
     expect(vite).toContain('move.html')
     const pages = readFileSync(

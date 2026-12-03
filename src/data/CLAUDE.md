@@ -1,0 +1,5 @@
+# Data loading and wallet files (`src/data/`)
+
+- Wallet file edits (`src/data/wallet-edit.ts`) splice lines into the user's YAML and must re-parse to exactly the expected wallet before the atomic rename. Never re-serialize the wallet: it drops the user's comments. The CLI and the MCP server change a saved wallet only through a `WalletStore` (`src/data/store.ts`), except `earnrate import --apply`, which writes its totals with `writeProgress`: `FileWalletStore` (`src/data/file-store.ts`, the YAML file) or `JsonWalletStore` (JSON in a key-value backend, Node-free; the hosted server's vaults use it). The add/update/remove/memberships/point-values rules live in `src/engine/wallet-change.ts` (also used by the browser wallet on earnrate.dev) and the purchase rules in `src/engine/record.ts` (pure).
+- Only `src/data/`, `src/merchants/cache.ts` and `src/merchants/missed.ts` may use Node imports; the rest of the engine is bundled into earnrate.dev and the hosted server (`src/engine/CLAUDE.md`).
+- `data/perks.yaml` is bundled everywhere through `loadCatalog()` but kept out of the catalog file the app downloads (`catalogFile()`): see `data/CLAUDE.md`.

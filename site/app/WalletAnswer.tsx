@@ -85,6 +85,7 @@ export function askWallet(
       resolvePlace(catalog, merchant, null),
       kind === null ? null : kindCategory(kind),
     ),
+    { savedValues: Object.keys(wallet.valuations) },
   )
 }
 

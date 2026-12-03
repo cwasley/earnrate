@@ -300,13 +300,29 @@ export function repeatRuleText(catalog: Catalog, card: Card): string {
   return label === null ? detail : `${label}: ${detail}`
 }
 
-// The rule as sentences after an offer's terms: "Getting it again: not
-// within 24 months. Chase counts from your last bonus on this card."
+// The rule as one sentence after an offer's terms: "Chase doesn't pay it
+// again within 24 months of your last bonus on this card."
 export function repeatRuleSentence(catalog: Catalog, card: Card): string {
-  const { label, detail } = repeatRuleParts(catalog, card)
-  return label === null
-    ? detail
-    : `Getting it again: ${label.charAt(0).toLowerCase()}${label.slice(1)}. ${detail}`
+  return repeatRuleParts(catalog, card).sentence
+}
+
+const NUMBER_WORDS = ['', 'one', 'two', 'three', 'four', 'five', 'six']
+
+// Whether an offer's own note already states its rule's wait ("in the past
+// 48 months", "in the last five years"), so the rule isn't said twice.
+export function noteStatesWait(card: Card): boolean {
+  const o = card.welcome_offer
+  const months = o?.repeat?.after_months
+  if (o?.note === undefined || months === undefined) return false
+  const note = o.note.toLowerCase()
+  const years = months % 12 === 0 ? months / 12 : null
+  return [
+    `${String(months)} months`,
+    waitWords(months),
+    ...(years === null
+      ? []
+      : [`${String(years)} years`, `${NUMBER_WORDS[years] ?? ''} years`]),
+  ].some((w) => note.includes(w))
 }
 
 // The rule's short label ("Once per card", "Not within 24 months"; null
@@ -316,28 +332,30 @@ export function repeatRuleSentence(catalog: Catalog, card: Card): string {
 export function repeatRuleParts(
   catalog: Catalog,
   card: Card,
-): { label: string | null; detail: string } {
+): { label: string | null; detail: string; sentence: string } {
   const issuer =
     catalog.issuers.find((i) => i.id === card.issuer)?.name ?? card.issuer
   const r = card.welcome_offer?.repeat
-  if (!r)
-    return {
-      label: null,
-      detail: `${issuer}'s pages don't say whether you can earn it again after having the card.`,
-    }
+  if (!r) {
+    const detail = `${issuer}'s pages don't say whether you can earn it again after having the card.`
+    return { label: null, detail, sentence: detail }
+  }
   const others = (r.also ?? []).map((id) => cardName(catalog, id))
   const scope =
     others.length === 0 ? 'this card' : listed(['this card', ...others], 'or')
-  if (r.after_months === undefined || r.from === undefined)
+  if (r.after_months === undefined || r.from === undefined) {
+    const detail = r.may
+      ? `${issuer} says the bonus may not be available if you have or have had ${scope}.`
+      : `${issuer} says the bonus isn't available if you have or have had ${scope}.`
     return {
       label:
         others.length === 0
           ? 'Once per card'
           : `Once per card, counting ${listed(others)}`,
-      detail: r.may
-        ? `${issuer} says the bonus may not be available if you have or have had ${scope}.`
-        : `${issuer} says the bonus isn't available if you have or have had ${scope}.`,
+      detail,
+      sentence: detail,
     }
+  }
   const from = {
     bonus: `your last bonus on ${scope}`,
     opened: `when you last opened ${scope}, even if it's closed`,
@@ -346,6 +364,7 @@ export function repeatRuleParts(
   return {
     label: `${r.may ? 'Maybe not' : 'Not'} within ${waitWords(r.after_months)}`,
     detail: `${issuer} counts from ${from}.`,
+    sentence: `${issuer} ${r.may ? 'may not pay' : "doesn't pay"} it again within ${waitWords(r.after_months)} of ${from}.`,
   }
 }
 

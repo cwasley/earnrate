@@ -158,7 +158,7 @@ describe('arguments', () => {
   test('--help prints usage', async () => {
     const { code, stdout } = await cli(['--help'])
     expect(code).toBe(0)
-    expect(stdout).toMatch(/^Usage: earnrate <merchant> \[amount\]/)
+    expect(stdout).toMatch(/^Usage: earnrate <store> \[amount\]/)
   })
 
   test.each([['--version'], ['-v']])('%s prints the version', async (flag) => {

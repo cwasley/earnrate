@@ -387,7 +387,7 @@ describe("Aspire's Hilton Resort Credit", () => {
       (r) => r.cardId === 'amex-blue-cash-preferred',
     )
     expect(pick?.reasoning.join(' ')).toContain(
-      'Paying with it spends your Uber Cash first: $15 left this month ($15 from Amex Platinum), so it comes first while no amount is given.',
+      'Paying with it spends your Uber Cash first, so it comes first while no amount is given.',
     )
     expect(none.notes.join(' ')).not.toContain('left this month')
   })
@@ -522,7 +522,7 @@ describe('asking about credits that need no enrolling', () => {
 
   test('asks once, until the credit is marked used or not used', () => {
     expect(asks({}).map((i) => i.text)).toEqual([
-      "Do you use American Express Gold Card's Uber credit? Say you use it and it counts against the annual fee.",
+      "Do you use American Express Gold Card's Uber credit? Once you say you do, it counts against the annual fee.",
     ])
     expect(asks({ enrolled: ['uber-cash'] })).toEqual([])
     expect(asks({ skipped_credits: ['uber-cash'] })).toEqual([])

@@ -241,3 +241,79 @@ perks:
             quote: 'you will receive 12 months of complimentary DashPass'
           - url: https://creditcards.chase.com/southwest/premier-business-credit-card
             quote: 'you must use your eligible Chase card for payment at checkout'
+
+# Credits Chase says to activate, not enroll in, so answers use its word;
+# `with` names the membership activated with the card that the credits come
+# with. The cards' own notes say so ("Activate once on chase.com", "once
+# DashPass is activated with the card").
+activate:
+  - card: chase-sapphire-reserve
+    credits: [stubhub, peloton-credit]
+  - card: chase-sapphire-reserve
+    credits: [doordash, doordash-non-restaurant]
+    with: DashPass
+  - card: chase-sapphire-preferred
+    credits: [doordash-non-restaurant]
+    with: DashPass
+  - card: chase-freedom-unlimited
+    credits: [doordash-non-restaurant]
+    with: DashPass
+  - card: chase-freedom-flex
+    credits: [doordash-non-restaurant]
+    with: DashPass
+  - card: chase-freedom-rise
+    credits: [doordash-non-restaurant]
+    with: DashPass
+  - card: chase-ink-business-preferred
+    credits: [doordash-non-restaurant]
+    with: DashPass
+  - card: chase-ihg-one-rewards-business
+    credits: [instacart]
+    with: Instacart+
+  - card: chase-ihg-one-rewards-premier
+    credits: [instacart]
+    with: Instacart+
+  - card: chase-ihg-one-rewards-premier-select
+    credits: [instacart]
+    with: Instacart+
+  - card: chase-ink-business-cash
+    credits: [instacart]
+    with: Instacart+
+  - card: chase-ink-business-unlimited
+    credits: [instacart]
+    with: Instacart+
+  - card: chase-united-business
+    credits: [instacart]
+    with: Instacart+
+  - card: chase-united-club
+    credits: [instacart]
+    with: Instacart+
+  - card: chase-united-club-business
+    credits: [instacart]
+    with: Instacart+
+  - card: chase-united-explorer
+    credits: [instacart]
+    with: Instacart+
+  - card: chase-united-quest
+    credits: [instacart]
+    with: Instacart+
+  - card: chase-united-explorer
+    credits: [rideshare]
+    verb: opt in
+    each: year
+  - card: chase-united-quest
+    credits: [rideshare]
+    verb: opt in
+    each: year
+  - card: chase-united-club
+    credits: [rideshare]
+    verb: opt in
+    each: year
+  - card: chase-united-business
+    credits: [rideshare]
+    verb: opt in
+    each: year
+  - card: chase-united-club-business
+    credits: [rideshare]
+    verb: opt in
+    each: year

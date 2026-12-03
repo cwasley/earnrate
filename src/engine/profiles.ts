@@ -30,3 +30,13 @@ export function withValuationProfile(
     valuations: { ...wallet.valuations, ...VALUATION_PROFILES[profile] },
   }
 }
+
+// The currencies valued at the person's own saved values: every one saved,
+// less those a profile asked for in its place.
+export const savedValueIds = (
+  valuations: Wallet['valuations'],
+  profile?: ValuationProfile | null,
+): string[] =>
+  Object.keys(valuations).filter(
+    (id) => !profile || !Object.hasOwn(VALUATION_PROFILES[profile], id),
+  )

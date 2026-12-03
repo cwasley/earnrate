@@ -17,6 +17,10 @@ import {
 
 const TOP = 10
 
+// "3 matching cards have", "1 matching card has"
+const matching = (n: number) =>
+  n === 1 ? '1 matching card has' : `${String(n)} matching cards have`
+
 export function formatOffers(
   c: OfferComparison,
   currencyName: (id: string) => string,
@@ -39,7 +43,7 @@ export function formatOffers(
           })),
         )
   if (c.offers.length === 0) {
-    return `${[`No published welcome offers match.${c.withoutOffer.length > 0 ? ` ${String(c.withoutOffer.length)} matching card(s) have none on file.` : ''}`, ...members].join('\n')}\n`
+    return `${[`No published welcome offers match.${c.withoutOffer.length > 0 ? ` ${matching(c.withoutOffer.length)} none on file.` : ''}`, ...members].join('\n')}\n`
   }
   const shown = all ? c.offers : c.offers.slice(0, TOP)
   const width = Math.max(...shown.map((o) => o.cardName.length))
@@ -88,7 +92,7 @@ export function formatOffers(
   if (c.withoutOffer.length > 0)
     lines.push(
       '',
-      `${String(c.withoutOffer.length)} matching card(s) have no published offer on file.`,
+      `${matching(c.withoutOffer.length)} no published offer on file.`,
     )
   lines.push('', ...c.notes)
   return `${lines.join('\n')}\n`

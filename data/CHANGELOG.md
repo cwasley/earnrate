@@ -2,6 +2,32 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.03.4
+
+No rates changed. A new file, `data/place-words.yaml`, lists words in a store's name and the category each suggests, for the iPhone app's Card for here: a nearby store whose name earnrate doesn't know, and that Apple Maps files under no kind (its generic "store"), is guessed from its name. "Hardware" suggests a home improvement store, "pharmacy" or "drug" a drugstore, "liquor" or "wine & spirits" a liquor store, "pet supplies" a pet store, "comics" or "cards and games" a toy and hobby store, "grill", "pizza", "taqueria" or "sushi" a restaurant, "cafe" or "coffee" fast food (where coffee shops are), "gas" or "fuel" a gas station and "supermarket" or "grocery" a supermarket, among others. Generic words ("market", "shop", "store") suggest nothing, since a market can be a supermarket, a fish market or a flea market, and neither does a name whose words point at different kinds. Florists and bookstores have no earnrate category, so they aren't guessed. The app says the kind is a guess from the name, with low confidence, and asks what kind of place it is; a guess never makes a store nudge. The app's engine bundles the file when the app is built; it stays out of the card data the app downloads, the site and the hosted server, and a change to it reaches people with the next app update.
+
+## 2026.12.03.3
+
+Wording only; no rates or credits changed. The rideshare credit's note on the **United Explorer** (`chase-united-explorer`), **United Quest** (`chase-united-quest`), **United Club** (`chase-united-club`), **United Business** (`chase-united-business`) and **United Club Business** (`chase-united-club-business`) cards reads "Chase pays it on rideshare purchases.", as Chase's pages word it ("each month on rideshare purchases"), in place of the fragment "Rideshare rides."
+
+## 2026.12.03.2
+
+Wording only; no rates, credits or offers changed. `data/perks.yaml` records that the rideshare credits on the **United Explorer** (`chase-united-explorer`), **United Quest** (`chase-united-quest`), **United Club** (`chase-united-club`), **United Business** (`chase-united-business`) and **United Club Business** (`chase-united-club-business`) are opted in to each year, as each card's page says ("Yearly opt-in is required."). Answers and to-do lists now say "opt in with Chase each year" for them, in place of "enroll", and the cards' notes no longer repeat it.
+
+## 2026.12.03.1
+
+Wording only; no rates, credits or offers changed. The Instacart credit notes on the **United Explorer** (`chase-united-explorer`), **United Quest** (`chase-united-quest`), **United Club** (`chase-united-club`), **United Business** (`chase-united-business`), **United Club Business** (`chase-united-club-business`), **IHG One Rewards Premier** (`chase-ihg-one-rewards-premier`), **Premier Select** (`chase-ihg-one-rewards-premier-select`) and **Business** (`chase-ihg-one-rewards-business`), and **Ink Business Cash** (`chase-ink-business-cash`) and **Unlimited** (`chase-ink-business-unlimited`) are full sentences that stay true once Instacart+ is activated ("Needs an active Instacart+ membership, which Chase includes with the card."), so an answer for a card marked enrolled no longer tells the person to activate it.
+
+## 2026.12.03
+
+Wording only; no rates, credits or offers changed. The Uber Cash notes on the **Amex Gold** (`amex-gold`) and **Amex Platinum** (`amex-platinum`) are full sentences ("Uber Cash is added to your Uber account each month…"), so they read on their own under a card that isn't the pick.
+
+## 2026.12.02.1
+
+Wording only; no rates, credits or offers changed. The non-restaurant DoorDash promos on **Sapphire Reserve** (`chase-sapphire-reserve`), **Sapphire Preferred** (`chase-sapphire-preferred`), **Ink Business Preferred** (`chase-ink-business-preferred`), **Freedom Unlimited** (`chase-freedom-unlimited`), **Freedom Flex** (`chase-freedom-flex`) and **Freedom Rise** (`chase-freedom-rise`) say what they pay on without repeating how often, which their period already says, so a wallet's line reads "$10 back each quarter on one non-restaurant DoorDash order, such as groceries or retail, through Dec 31, 2029", not "each quarter … a quarter".
+
+`data/perks.yaml` records the Chase credits that are activated, not enrolled in, as each card's notes say: Sapphire Reserve's StubHub and Peloton credits ("Activate once on chase.com"), the DoorDash promos above and Sapphire Reserve's $15 DoorDash promo, which come with DashPass activated with the card, and the Instacart credits on the IHG One Rewards Premier, Premier Select and Business, Ink Business Cash and Unlimited and five United cards, which come with Instacart+ activated with the card. Answers and to-do lists now say "activate DashPass with the card first" or "if you've activated DashPass with it" for those, in place of "enroll".
+
 ## 2026.12.02
 
 **Uber Cash** on the **Amex Gold** (`amex-gold`) and **Amex Platinum** (`amex-platinum`) is no statement credit: the [Gold](https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/gold-card/25330-10-0) and [Platinum](https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/platinum-card/25330-10-0) terms say "you must select an American Express Card as the payment method for your transaction" and "the Amex Card selected for the transaction will be charged for the difference". A new file, `data/perks.yaml`, records that, and answers now add a wallet's Uber Cash into one balance spent with whichever Amex earns the most on the rest, counting points only on what that card is charged. Both credits now match Postmates, which the terms name ("the latest version of the Uber, Uber Eats and/or Postmates apps"). The amounts are unchanged.
@@ -15,10 +41,6 @@ DoorDash promos, from each card's page:
 - **Freedom Unlimited**, **Freedom Flex** and **Freedom Rise**: $10 a quarter on one non-restaurant DoorDash order, listed (Flex's page says through December 31, 2029).
 
 The co-brand cards' $10 non-restaurant promos aren't recorded: they're monthly or quarterly depending on when DashPass was first activated.
-
-## 2026.12.01.1
-
-No rates changed. A new file, `data/place-words.yaml`, lists words in a store's name and the category each suggests, for the iPhone app's Card for here: a nearby store whose name earnrate doesn't know, and that Apple Maps files under no kind (its generic "store"), is guessed from its name. "Hardware" suggests a home improvement store, "pharmacy" or "drug" a drugstore, "liquor" or "wine & spirits" a liquor store, "pet supplies" a pet store, "comics" or "cards and games" a toy and hobby store, "grill", "pizza", "taqueria" or "sushi" a restaurant, "cafe" or "coffee" fast food (where coffee shops are), "gas" or "fuel" a gas station and "supermarket" or "grocery" a supermarket, among others. Generic words ("market", "shop", "store") suggest nothing, since a market can be a supermarket, a fish market or a flea market, and neither does a name whose words point at different kinds. Florists and bookstores have no earnrate category, so they aren't guessed. The app says the kind is a guess from the name, with low confidence, and asks what kind of place it is; a guess never makes a store nudge. The app's engine bundles the file when the app is built; it stays out of the card data the app downloads, the site and the hosted server, and a change to it reaches people with the next app update.
 
 ## 2026.12.01
 

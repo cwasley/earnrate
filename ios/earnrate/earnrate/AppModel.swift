@@ -423,7 +423,7 @@ enum AppTab: Hashable {
         }
         guard isReady,
               let moment: RatingMoment = try? await request("ratingMoment", fields), moment.ask,
-              !showingWelcome, !addingCards, !showingSettings, incoming == nil
+              !showingWelcome, !addingCards, !showingSettings, incoming == nil, webPage == nil
         else { return }
         if let query, [storePath, walletPath, nextPath, cardsPath].contains(where: { $0.contains(.answer(query)) }) { return }
         defaults.set(Day.text(.now), forKey: Self.ratingAskedKey)

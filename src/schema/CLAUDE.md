@@ -1,0 +1,5 @@
+# Schemas (`src/schema/`)
+
+- The iPhone app (`ios/`) downloads a release once, checks it with its own engine's schemas and integrity rules (strict schemas, so a release with a field an older app doesn't know waits for an app update), and answers from the stored copy offline.
+- Facts the card schema can't hold without breaking installed iPhone apps (a new card field makes them refuse every later data release) live in `data/perks.yaml` (`src/schema/perks.ts`): `checkout` marks a credit paid at checkout rather than as a statement credit, and spendable with any card of a network (Amex's Uber Cash: one balance across a wallet's Amex cards, the card selected is charged the rest and earns only on that), and `perks` holds card benefits with no dollar value earnrate can count, such as DashPass (only on orders paid with the activating Chase card). It's kept out of the catalog file the app downloads (`catalogFile()`), bundled everywhere else through `loadCatalog()`, quoted like card rules (`withPerkEvidence` feeds the source check), and changes reach the app only with an app update.
+- Details in `data/CLAUDE.md` and `ios/CLAUDE.md`.

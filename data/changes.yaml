@@ -3,6 +3,187 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.03.4'
+  date: 2026-12-03
+  changes:
+    - cause: addition
+      categories:
+        [
+          dining,
+          dining.fast_food,
+          dining.bars,
+          grocery.supermarket,
+          convenience_store,
+          liquor_store,
+          gas,
+          drugstore,
+          bakery,
+          home_improvement,
+          toy_store,
+          pet_store,
+          clothing,
+          electronics,
+          furniture,
+          sporting_goods,
+          cosmetics,
+          department_store,
+          office_supply,
+          salons,
+          fitness,
+          travel.hotels,
+          transit.parking,
+          movie_theaters,
+          golf,
+          medical,
+        ]
+      summary: 'A new file, data/place-words.yaml, records words in a store''s name that suggest each of these categories ("hardware" a home improvement store, "pharmacy" a drugstore, "comics" a toy and hobby store), so the iPhone app''s Card for here can guess the kind of a nearby store whose name earnrate doesn''t know and that Apple Maps files under no kind. The app says it''s a guess and asks what kind of place it is; a guess never makes a store nudge. The app''s engine bundles the file when the app is built; it isn''t part of the card data the app downloads, the site or the hosted server. What each category earns hasn''t changed.'
+
+- version: '2026.12.03.3'
+  date: 2026-12-03
+  changes:
+    - cause: wording
+      cards:
+        [
+          chase-united-explorer,
+          chase-united-quest,
+          chase-united-club,
+          chase-united-business,
+          chase-united-club-business,
+        ]
+      field: credits.rideshare.note
+      was: 'Rideshare rides.'
+      now: 'Chase pays it on rideshare purchases.'
+      summary: The note is a sentence, in Chase's words, instead of a fragment.
+
+- version: '2026.12.03.2'
+  date: 2026-12-03
+  changes:
+    - cause: wording
+      cards:
+        [
+          chase-united-explorer,
+          chase-united-quest,
+          chase-united-club,
+          chase-united-business,
+          chase-united-club-business,
+        ]
+      field: credits.rideshare
+      summary: Answers say to opt in with Chase each year, Chase's words ("Yearly opt-in is required."), not to enroll.
+    - cause: wording
+      cards:
+        [
+          chase-united-explorer,
+          chase-united-quest,
+          chase-united-club,
+          chase-united-business,
+          chase-united-club-business,
+        ]
+      field: credits.rideshare.note
+      was: 'Rideshare rides. Opt in each year.'
+      now: 'Rideshare rides.'
+      summary: The answer's own step now says to opt in each year, so the note no longer repeats it.
+
+- version: '2026.12.03.1'
+  date: 2026-12-03
+  changes:
+    - cause: wording
+      cards:
+        [
+          chase-united-explorer,
+          chase-united-business,
+          chase-ihg-one-rewards-premier,
+          chase-ihg-one-rewards-premier-select,
+          chase-ihg-one-rewards-business,
+        ]
+      field: credits.instacart.note
+      was: "Instacart credits, which need an active Instacart+ membership: activate Chase's complimentary one with the card."
+      now: 'Needs an active Instacart+ membership, which Chase includes with the card.'
+      summary: The note is a full sentence that stays true once Instacart+ is activated, so it no longer tells someone who has activated it to do so.
+    - cause: wording
+      cards: [chase-united-quest, chase-united-club, chase-united-club-business]
+      field: credits.instacart.note
+      was: "Instacart credits, which need an active Instacart+ membership: activate Chase's complimentary one with the card. Each credit applies to one order."
+      now: 'Needs an active Instacart+ membership, which Chase includes with the card. Each credit applies to one order.'
+      summary: The note is a full sentence that stays true once Instacart+ is activated, so it no longer tells someone who has activated it to do so.
+    - cause: wording
+      cards: [chase-ink-business-cash, chase-ink-business-unlimited]
+      field: credits.instacart.note
+      was: "Instacart credits in an Instacart Business account, which need an active Instacart+ membership: activate Chase's complimentary one with the card."
+      now: 'The credits apply in an Instacart Business account. Needs an active Instacart+ membership, which Chase includes with the card.'
+      summary: The note is a full sentence that stays true once Instacart+ is activated, so it no longer tells someone who has activated it to do so.
+
+- version: '2026.12.03'
+  date: 2026-12-03
+  changes:
+    - cause: wording
+      card: amex-gold
+      field: credits.uber-cash.note
+      was: 'Uber Cash, added to your Uber account each month once the card is in it. Only on U.S. rides and orders paid with an Amex card; not for a card added through Apple Pay or PayPal.'
+      now: 'Uber Cash is added to your Uber account each month once the card is in it. Only on U.S. rides and orders paid with an Amex card; not for a card added through Apple Pay or PayPal.'
+      summary: The note is a full sentence, so it reads on its own under a card that isn't the pick.
+    - cause: wording
+      card: amex-platinum
+      field: credits.uber-cash.note
+      was: 'Uber Cash, added to your Uber account each month once the card is in it, plus an extra $20 in December. Only on U.S. rides and orders paid with an Amex card; not for a card added through Apple Pay or PayPal.'
+      now: 'Uber Cash is added to your Uber account each month once the card is in it, plus an extra $20 in December. Only on U.S. rides and orders paid with an Amex card; not for a card added through Apple Pay or PayPal.'
+      summary: The note is a full sentence, so it reads on its own under a card that isn't the pick.
+
+- version: '2026.12.02.1'
+  date: 2026-12-02
+  changes:
+    - cause: wording
+      cards:
+        [
+          chase-sapphire-reserve,
+          chase-sapphire-preferred,
+          chase-ink-business-preferred,
+          chase-freedom-unlimited,
+          chase-freedom-flex,
+          chase-freedom-rise,
+        ]
+      field: credits.doordash-non-restaurant.listed.on
+      summary: Says what the promo pays on without repeating how often, which its period already says.
+    - cause: wording
+      cards:
+        [
+          chase-sapphire-reserve,
+          chase-sapphire-preferred,
+          chase-ink-business-preferred,
+          chase-freedom-unlimited,
+          chase-freedom-flex,
+          chase-freedom-rise,
+        ]
+      field: credits.doordash-non-restaurant
+      summary: Answers say to activate DashPass with the card, Chase's word, not to enroll.
+    - cause: wording
+      card: chase-sapphire-reserve
+      field: credits.doordash
+      summary: Answers say to activate DashPass with the card, Chase's word, not to enroll.
+    - cause: wording
+      card: chase-sapphire-reserve
+      field: credits.stubhub
+      summary: Answers say to activate it, Chase's word, not to enroll.
+    - cause: wording
+      card: chase-sapphire-reserve
+      field: credits.peloton-credit
+      summary: Answers say to activate it, Chase's word, not to enroll.
+    - cause: wording
+      cards:
+        [
+          chase-ihg-one-rewards-business,
+          chase-ihg-one-rewards-premier,
+          chase-ihg-one-rewards-premier-select,
+          chase-ink-business-cash,
+          chase-ink-business-unlimited,
+          chase-united-business,
+          chase-united-club,
+          chase-united-club-business,
+          chase-united-explorer,
+          chase-united-quest,
+        ]
+      field: credits.instacart
+      summary: Answers say to activate Instacart+ with the card, Chase's word, not to enroll.
+
 - version: '2026.12.02'
   date: 2026-12-02
   changes:
@@ -49,41 +230,6 @@
     - cause: addition
       merchants: [doordash, caviar]
       summary: Which Chase cards include DashPass, when to activate it by, for how long, and that it works only on orders paid with the card that activated it, are recorded from each card's page in data/perks.yaml. DoorDash publishes no dollar value for it, so it's never counted.
-
-- version: '2026.12.01.1'
-  date: 2026-12-01
-  changes:
-    - cause: addition
-      categories:
-        [
-          dining,
-          dining.fast_food,
-          dining.bars,
-          grocery.supermarket,
-          convenience_store,
-          liquor_store,
-          gas,
-          drugstore,
-          bakery,
-          home_improvement,
-          toy_store,
-          pet_store,
-          clothing,
-          electronics,
-          furniture,
-          sporting_goods,
-          cosmetics,
-          department_store,
-          office_supply,
-          salons,
-          fitness,
-          travel.hotels,
-          transit.parking,
-          movie_theaters,
-          golf,
-          medical,
-        ]
-      summary: 'A new file, data/place-words.yaml, records words in a store''s name that suggest each of these categories ("hardware" a home improvement store, "pharmacy" a drugstore, "comics" a toy and hobby store), so the iPhone app''s Card for here can guess the kind of a nearby store whose name earnrate doesn''t know and that Apple Maps files under no kind. The app says it''s a guess and asks what kind of place it is; a guess never makes a store nudge. The app''s engine bundles the file when the app is built; it isn''t part of the card data the app downloads, the site or the hosted server. What each category earns hasn''t changed.'
 
 - version: '2026.12.01'
   date: 2026-12-01

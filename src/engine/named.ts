@@ -4,7 +4,7 @@ import type { Merchant } from '../schema/merchant.ts'
 import type { WalletCard } from '../schema/wallet.ts'
 import { pickedCategories } from './evaluate.ts'
 import { inEffect } from './periods.ts'
-import { onlineCategory } from '../merchants/resolve.ts'
+import { merchantFamily, onlineCategory } from '../merchants/resolve.ts'
 import type { Channel, MerchantResolution } from './types.ts'
 
 // A rule's `named` lists: stores the issuer names as examples of where the
@@ -183,7 +183,8 @@ const related = (a: string, b: string) =>
 // rule's note or quotes that says "not" ("Bakeries, caterers, meal kit
 // delivery and gift card merchants don't count as dining"). Only a rule the
 // cardholder could have expected here counts: not one paid on the other
-// channel (online grocery, for a purchase not said to be online), and for a
+// channel (online grocery, for a purchase not said to be online), not one
+// paid only at other stores it names (Peloton, at Lululemon), and for a
 // rule on picked categories, only a current pick the store is left out of
 // or whose categories hold the purchase's; with no wallet, none. Null
 // without one.
@@ -235,9 +236,18 @@ export function leftOutBy(
   )
   if (named) return named
   if (names.length === 0 || merchant.category === 'other') return null
+  const family = merchantFamily(catalog, store)
+  // A rule paid only at stores it names (Peloton) says nothing about others.
+  const reaches = (r: Rule) =>
+    r.match.categories !== undefined ||
+    r.match.choice !== undefined ||
+    r.match.mccs !== undefined ||
+    r.match.any === true ||
+    (r.match.merchants ?? []).some((m) => family.includes(m))
   return (
     rules.find(
       (r) =>
+        reaches(r) &&
         picks(r, false) &&
         [
           r.note ?? '',

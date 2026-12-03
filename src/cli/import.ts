@@ -10,6 +10,7 @@ import { loadCatalog, walletPath } from '../data/load.ts'
 import { writeProgress } from '../data/wallet-edit.ts'
 import { isValuationProfile, withValuationProfile } from '../engine/profiles.ts'
 import { cardValuation } from '../engine/valuation.ts'
+import { capLabel } from '../engine/wallet-summary.ts'
 import {
   analyzeStatement,
   type CardLine,
@@ -39,7 +40,7 @@ const IMPORT_HELP = `Usage: ${CLI_NAME} import <statement.csv> --card <card-id> 
 
 Reads card statements (Amex and Chase activity CSVs) and reports:
   - what the same purchases would have earned on earnrate's picks
-  - where the issuer coded a merchant differently than earnrate assumes
+  - where the issuer coded a store differently than earnrate assumes
   - the cap usage, welcome-bonus and spend-bonus spending, and statement
     credits used that it would record for the current period
 
@@ -107,6 +108,7 @@ function formatAnalysis(
   labelOf: (cardId: string) => string,
   valuation: string,
   categoryName: (id: string) => string,
+  capName: (cardId: string, key: string) => string,
 ): string {
   const several = a.byCard.length > 1
   const names = a.byCard.map((t) => labelOf(t.cardId))
@@ -148,7 +150,7 @@ function formatAnalysis(
       )
     }
     if (a.missed.length > 10)
-      out.push(`  …and ${String(a.missed.length - 10)} more merchants`)
+      out.push(`  …and ${String(a.missed.length - 10)} more stores`)
     if (shown.some((m) => m.categoryFromStatement))
       out.push(
         "  * earnrate doesn't know this store, so it used the statement's category. Another issuer may code it differently.",
@@ -181,7 +183,9 @@ function formatAnalysis(
     const last = new Map<string, number>()
     for (const { cardId, booking } of a.bookings)
       last.set(
-        several ? `${labelOf(cardId)} ${booking.capKey}` : booking.capKey,
+        several
+          ? `${labelOf(cardId)} ${capName(cardId, booking.capKey)}`
+          : capName(cardId, booking.capKey),
         booking.after,
       )
     out.push(
@@ -189,7 +193,7 @@ function formatAnalysis(
     )
   } else if (a.alreadyImported > 0) {
     out.push(
-      `Caps: nothing new to record. ${String(a.alreadyImported)} purchase(s) were recorded by an earlier import.`,
+      `Caps: nothing new to record. ${a.alreadyImported === 1 ? 'One purchase was' : `${String(a.alreadyImported)} purchases were`} recorded by an earlier import.`,
     )
   } else if (a.outsideCurrentPeriod > 0) {
     out.push(
@@ -333,7 +337,11 @@ export async function runImport(argv: string[], io: Io): Promise<number> {
     ],
     values.valuation,
   )
-  io.stdout(formatAnalysis(analysis, labelOf, valuation, categoryName))
+  const capName = (cardId: string, key: string) => {
+    const card = catalog.cards.find((c) => c.id === cardId)
+    return card ? capLabel(catalog, card, key) : key
+  }
+  io.stdout(formatAnalysis(analysis, labelOf, valuation, categoryName, capName))
 
   const bonusEntries = analysis.bonuses.flatMap((b) => b.entries)
   // A purchase counts toward each of its card's milestones; record it once.
@@ -346,7 +354,9 @@ export async function runImport(argv: string[], io: Io): Promise<number> {
   ]
   const toRecord = [
     ...(analysis.bookings.length > 0
-      ? [`${String(analysis.bookings.length)} purchase(s) against your caps`]
+      ? [
+          `${String(analysis.bookings.length)} ${analysis.bookings.length === 1 ? 'purchase' : 'purchases'} against your caps`,
+        ]
       : []),
     ...(bonusEntries.length > 0
       ? [`${String(bonusEntries.length)} toward welcome bonuses`]

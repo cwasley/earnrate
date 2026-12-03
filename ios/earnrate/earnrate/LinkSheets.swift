@@ -23,6 +23,7 @@ private struct MoveSheet: View {
     @State private var failure: String?
     @State private var attempt = 0
     @State private var saving = false
+    @State private var replacing = false
     @State private var error: String?
     @State private var finished = 0
 
@@ -33,15 +34,18 @@ private struct MoveSheet: View {
                     List {
                         Section {
                             ForEach(cards) { card in
-                                HStack {
+                                HStack(spacing: 12) {
                                     CardListRow(card: card)
-                                    Spacer()
+                                        .opacity(card.held ? 0.5 : 1)
                                     if card.held {
-                                        Image(systemName: "checkmark.circle.fill")
-                                            .foregroundStyle(.tint)
-                                            .accessibilityLabel(model.home?.held ?? "")
+                                        Spacer(minLength: 4)
+                                        Text(offer.held ?? "")
+                                            .font(.caption.weight(.semibold))
+                                            .foregroundStyle(.secondary)
                                     }
                                 }
+                                .accessibilityElement(children: .combine)
+                                .surfaceRows()
                             }
                         } header: {
                             Text(offer.title)
@@ -53,6 +57,8 @@ private struct MoveSheet: View {
                             if let unknown = offer.unknown { Text(unknown) }
                         }
                     }
+                    .scrollContentBackground(.hidden)
+                    .background(Color.canvas)
                     .safeAreaInset(edge: .bottom) { buttons(offer) }
                 } else if let offer {
                     Refused(title: offer.title, message: offer.message, close: offer.close) { dismiss() }
@@ -66,9 +72,12 @@ private struct MoveSheet: View {
                 }
             }
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(offer?.cancel ?? "Cancel", systemImage: "xmark") { dismiss() }
-                        .disabled(saving)
+                // A refused link has its own OK.
+                if offer?.ok != false {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button(offer?.cancel ?? "Cancel", systemImage: "xmark") { dismiss() }
+                            .disabled(saving)
+                    }
                 }
             }
             .navigationBarTitleDisplayMode(.inline)
@@ -98,12 +107,23 @@ private struct MoveSheet: View {
                 .buttonStyle(.glassProminent)
             }
             if let replace = offer.replace {
-                Button(role: .destructive) { save(replace: true) } label: {
+                Button(role: .destructive) {
+                    if offer.confirmReplace == nil { save(replace: true) } else { replacing = true }
+                } label: {
                     Text(replace)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 6)
                 }
                 .buttonStyle(.glass)
+                // On the button, so the question points at it.
+                .confirmationDialog(offer.confirmReplace?.title ?? "", isPresented: $replacing, titleVisibility: .visible) {
+                    if let ask = offer.confirmReplace {
+                        Button(ask.replace, role: .destructive) { save(replace: true) }
+                        Button(offer.cancel ?? "Cancel", role: .cancel) {}
+                    }
+                } message: {
+                    if let ask = offer.confirmReplace { Text(ask.message) }
+                }
             }
         }
         .disabled(saving)
@@ -188,8 +208,10 @@ private struct SentSheetView: View {
                 }
             }
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Close", systemImage: "xmark") { dismiss() }
+                if sheet?.ok != false {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Close", systemImage: "xmark") { dismiss() }
+                    }
                 }
             }
             .navigationBarTitleDisplayMode(.inline)
@@ -237,6 +259,8 @@ private struct Refused: View {
             Button(close ?? "OK", action: done)
                 .buttonStyle(.glass)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color.canvas)
     }
 }
 

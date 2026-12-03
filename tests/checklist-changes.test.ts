@@ -230,7 +230,7 @@ describe('changes on the to-do list', () => {
         kind: 'change',
         cardId: 'chase-prime-visa',
         ref: 'corrections',
-        text: "Answers for Prime Visa now use corrected terms (2 fixes); earnrate had them wrong, and Chase didn't change anything. See what changed: https://earnrate.dev/cards/chase-prime-visa#recent-changes",
+        text: "Answers for Prime Visa now use corrected terms (2 fixes). earnrate had them wrong; Chase didn't change anything. See what changed: https://earnrate.dev/cards/chase-prime-visa#recent-changes",
         url: 'https://earnrate.dev/cards/chase-prime-visa#recent-changes',
         due: null,
       },
@@ -287,7 +287,7 @@ test('corrections to several held cards share one line', () => {
     .filter((i) => i.kind === 'change')
     .filter((i) => i.ref === 'corrections')
   expect(fixes.map((i) => i.text)).toEqual([
-    "Answers for American Express Gold Card and Prime Visa now use corrected terms; earnrate had them wrong, and their issuers didn't change anything. Asking about a card shows what changed, and so does its page on earnrate.dev, under Recent changes.",
+    "Answers for American Express Gold Card and Prime Visa now use corrected terms. earnrate had them wrong; the issuers didn't change anything. To see what changed, ask about a card or open Recent changes on its earnrate.dev page.",
   ])
 })
 

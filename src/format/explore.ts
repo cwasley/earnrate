@@ -25,7 +25,7 @@ import {
   categoryScope,
   categoryTitleMid,
   CREDITS_APART,
-  ENROLL_FIRST,
+  setUpFirst,
   HELD_CREDITS_COUNTED,
   ifCreditsShort,
   perksTotal,
@@ -85,7 +85,7 @@ export function formatExploration(
           `${creditGroupTitle(r.credits)} at ${title}:`,
           '',
           ...r.credits.flatMap((c) => [
-            `- ${c.cardName}: ${c.text}${c.enroll ? ` (${ENROLL_FIRST})` : ''}. ${capitalize(feeText(c))}.`,
+            `- ${c.cardName}: ${c.text}${c.enroll ? ` (${setUpFirst(c.setup)})` : ''}. ${capitalize(feeText(c))}.`,
             ...(c.evidence
               ? [`    "${c.evidence.quote}" (${hostname(c.evidence.url)})`]
               : []),

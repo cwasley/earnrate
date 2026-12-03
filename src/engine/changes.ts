@@ -16,6 +16,7 @@ import {
   bareRate,
   creditBack,
   currencyName,
+  dateRange,
   earnText,
   listed,
   MILESTONE_PERIODS,
@@ -181,6 +182,18 @@ function offerChange(catalog: Catalog, card: Card, was: Offer, now: Offer) {
   return `${terms(was)} → ${terms(now)}`
 }
 
+// A new rule's dates, so a rate that starts later doesn't read as today's:
+// ", Jan 1 – Mar 31, 2027, once activated", ", from Jan 1, 2027".
+function ruleDates(now: unknown, rule: Rule): string {
+  if (!isRecord(now) || typeof now.valid_from !== 'string') return ''
+  const to = typeof now.valid_to === 'string' ? now.valid_to : null
+  const when =
+    to === null
+      ? `from ${shortDate(now.valid_from)}`
+      : dateRange(now.valid_from, to)
+  return `, ${when}${rule.requires?.activation === true ? ', once activated' : ''}`
+}
+
 const feeWords = (fee: unknown) =>
   typeof fee === 'number' ? (fee === 0 ? 'none' : money(fee)) : 'not on file'
 
@@ -231,7 +244,7 @@ export function changeWhat(
         v === null
           ? 'none'
           : `${earnText(catalog, rateOf(v), card.currency)}${tier === undefined || t === null ? '' : ` (${bareRate(rateOf(t), card.currency)} with ${membershipName(catalog, tier.membership)})`}`
-      return `rate ${rulePreposition(catalog, [rule])} ${ruleWhat(catalog, rule, card)}: ${rate(was, tier?.was ?? null)} → ${rate(now, tier?.now ?? null)}`
+      return `rate ${rulePreposition(catalog, [rule])} ${ruleWhat(catalog, rule, card)}: ${rate(was, tier?.was ?? null)} → ${rate(now, tier?.now ?? null)}${ruleDates(now, rule)}`
     }
     case 'milestones': {
       const m = (card.milestones.find((x) => x.id === item) ??
@@ -316,7 +329,7 @@ export function holderFixesText(
   }
   const url = cardChangesUrl(cardId)
   return {
-    text: `Answers for ${name} now use corrected terms (${String(fixes.length)} fixes); earnrate had them wrong, and ${issuer} didn't change anything. See what changed: ${url}`,
+    text: `Answers for ${name} now use corrected terms (${String(fixes.length)} fixes). earnrate had them wrong; ${issuer} didn't change anything. See what changed: ${url}`,
     url,
   }
 }
@@ -324,7 +337,7 @@ export function holderFixesText(
 // One to-do line for earnrate's recent corrections across several held
 // cards: none of them asks anything of the user, so they share a line.
 export const holderFixesAcrossText = (names: string[]) =>
-  `Answers for ${listed(names.length > 4 ? [...names.slice(0, 3), `${String(names.length - 3)} more of your cards`] : names)} now use corrected terms; earnrate had them wrong, and their issuers didn't change anything. Asking about a card shows what changed, and so does its page on earnrate.dev, under Recent changes.`
+  `Answers for ${listed(names.length > 4 ? [...names.slice(0, 3), `${String(names.length - 3)} more of your cards`] : names)} now use corrected terms. earnrate had them wrong; the issuers didn't change anything. To see what changed, ask about a card or open Recent changes on its earnrate.dev page.`
 
 export type Freshness = {
   issuerChanges: number

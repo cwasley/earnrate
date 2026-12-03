@@ -1,6 +1,6 @@
 {
   "name": "earnrate",
-  "version": "0.2.35",
+  "version": "0.2.36",
   "description": "Which credit card earns the most at a store, from your cards or every card, and why",
   "keywords": [
     "credit cards",
@@ -31,6 +31,7 @@
     "dist",
     "data",
     "!data/sources.lock.json",
+    "!data/CLAUDE.md",
     "wallet.example.yaml"
   ],
   "scripts": {

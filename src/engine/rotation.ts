@@ -33,5 +33,9 @@ export function heldRotationGap(
 
 // What answers say about a gap: "Freedom Flex's rotating categories for
 // Q2 2027 aren't in earnrate's data yet. ..."
-export const rotationGapText = (name: string, gap: string) =>
-  `${possessive(name)} rotating categories for ${periodKeyWords(gap)} aren't in earnrate's data yet. An earnrate update adds them once the issuer announces them.`
+export const rotationGapText = (
+  name: string,
+  gap: string,
+  issuer = 'the issuer',
+) =>
+  `${possessive(name)} rotating categories for ${periodKeyWords(gap)} aren't in earnrate's data yet. An earnrate update adds them once ${issuer} announces them.`

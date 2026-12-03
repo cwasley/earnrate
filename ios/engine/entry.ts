@@ -6069,10 +6069,15 @@ export type MoveOffer =
       cards: CardRow[]
       // Cards the link names that this app's card data doesn't have yet.
       unknown: string | null
-      add: string
+      // Null when every card is already in My wallet.
+      add: string | null
       // Only when the app already has cards.
       replace: string | null
+      // Asked before Replace, which has no undo. Null with replace.
+      confirmReplace: { title: string; message: string; replace: string } | null
       cancel: string
+      // Marks the rows already in My wallet.
+      held: string
     }
   | { ok: false; title: string; message: string; close: string }
 
@@ -6096,18 +6101,56 @@ export function moveOffer(request: {
   const held = heldIds(wallet)
   const { cards } = decoded.link.wallet
   const { unknown } = decoded.link
+  const fresh = cards.filter((h) => !held.has(h.id))
+  const kept = cards.filter((h) => held.has(h.id))
   return {
     ok: true,
-    title: askAddText(cards.length),
-    cards: cards.map((h) => cardRow(h.id, held)),
+    title: moveTitle(cards.length, fresh.length),
+    cards: [...fresh, ...kept].map((h) => cardRow(h.id, held)),
     unknown:
       unknown === 0
         ? null
         : `${cardCount(unknown)} ${unknown === 1 ? "isn't" : "aren't"} in the app yet. Update the app to add ${unknown === 1 ? 'it' : 'them'}.`,
-    add: 'Add these cards',
+    add: moveAdd(cards.length, fresh.length),
     replace: held.size > 0 ? 'Replace my wallet' : null,
+    confirmReplace:
+      held.size > 0
+        ? {
+            title: 'Replace your wallet?',
+            message: replaceMessage(held.size, cards.length),
+            replace: 'Replace',
+          }
+        : null,
     cancel: 'Cancel',
+    held: 'In your wallet',
   }
+}
+
+const replaceMessage = (current: number, moving: number) => {
+  const yours =
+    current === 1
+      ? 'Your card and its settings'
+      : `Your ${String(current)} cards and their settings`
+  const theirs =
+    moving === 1
+      ? 'the card from earnrate.dev'
+      : `the ${String(moving)} cards from earnrate.dev`
+  return `${yours} will be replaced by ${theirs}.`
+}
+
+const moveTitle = (total: number, adding: number) => {
+  if (adding === total) return askAddText(total)
+  if (adding === 0)
+    return total === 1
+      ? 'This card is already in your wallet.'
+      : 'These cards are already in your wallet.'
+  return `Add ${String(adding)} new ${adding === 1 ? 'card' : 'cards'} to your wallet?`
+}
+
+const moveAdd = (total: number, adding: number) => {
+  if (adding === 0) return null
+  if (adding < total) return `Add ${cardCount(adding)}`
+  return adding === 1 ? 'Add this card' : 'Add these cards'
 }
 
 // "Add these cards" or "Replace my wallet", from the same link.

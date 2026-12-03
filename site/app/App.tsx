@@ -325,7 +325,7 @@ function Filters({
 }
 
 const CANCELED = 'Sign-in was canceled. Nothing changed.'
-const FAILED = "Couldn't connect to your Claude wallet. Try again."
+const FAILED = "Couldn't connect to your Claude or ChatGPT wallet. Try again."
 const UNREACHABLE =
   "Couldn't reach earnrate's server to finish connecting. Try again when you're online."
 
@@ -448,12 +448,12 @@ export function App() {
     const local = wallet
     switch (firstConnection(claude, local)) {
       case 'same':
-        finish(claude, 'Synced with your Claude wallet.')
+        finish(claude, 'Synced with your Claude or ChatGPT wallet.')
         return
       case 'claude':
         finish(
           claude,
-          `Synced: My wallet now shows your Claude wallet (${cardCount(claude.cards.length)}).`,
+          `Synced: My wallet now shows your Claude or ChatGPT wallet (${cardCount(claude.cards.length)}).`,
         )
         return
       case 'browser': {
@@ -464,7 +464,7 @@ export function App() {
         else
           finish(
             merged,
-            "Synced: your Claude wallet had no cards, so it now holds this browser's.",
+            "Synced: your Claude or ChatGPT wallet had no cards, so it now holds this browser's.",
           )
         return
       }
@@ -477,7 +477,10 @@ export function App() {
     if (sync.state !== 'choose' || !wallet) return
     const { claude } = sync
     if (choice === 'claude') {
-      finish(claude, 'Synced: My wallet now shows your Claude wallet.')
+      finish(
+        claude,
+        'Synced: My wallet now shows your Claude or ChatGPT wallet.',
+      )
       return
     }
     setSync({ ...sync, busy: true, error: null })
@@ -485,7 +488,10 @@ export function App() {
       const error = await replaceClaude(wallet)
       if (error) setSync({ ...sync, busy: false, error })
       else
-        finish(wallet, "Synced: your Claude wallet now holds this browser's.")
+        finish(
+          wallet,
+          "Synced: your Claude or ChatGPT wallet now holds this browser's.",
+        )
       return
     }
     let latest = claude
@@ -501,7 +507,7 @@ export function App() {
           error:
             result.kind === 'limited'
               ? LIMITED
-              : `${UNREACHABLE} Your Claude wallet may have some of this browser's cards already.`,
+              : `${UNREACHABLE} Your Claude or ChatGPT wallet may already have some of this browser's cards.`,
         })
         return
       }
@@ -555,7 +561,7 @@ export function App() {
     if (now === 'connecting' || now === 'choose')
       return {
         ok: false,
-        error: 'Finish connecting to your Claude wallet first.',
+        error: 'Finish connecting to your Claude or ChatGPT wallet first.',
       }
     if (now === 'on') {
       if (!online) return { ok: false, error: NEEDS_CONNECTION }

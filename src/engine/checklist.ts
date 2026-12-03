@@ -23,6 +23,7 @@ import {
   nearDate,
   askCreditText,
   creditCalled,
+  enrollCreditRow,
   enrollCreditText,
   introEndsText,
   listed,
@@ -44,6 +45,7 @@ import { renewalCheck, renewalDue, type Spending } from './renewal.ts'
 import { creditLabel, optionName } from './rule-text.ts'
 import {
   activationsDue,
+  type CreditSummary,
   walletSummary,
   type WalletSummary,
 } from './wallet-summary.ts'
@@ -329,24 +331,34 @@ export function checklistRows(
         ),
       })
     }
-    const toEnroll = s.credits.filter(
-      (c) => !c.enrolled && !c.skipped && !c.listed,
-    )
-    if (toEnroll.length > 0)
+    // One item per way the issuer has them set up: enrolled in, activated,
+    // or activated with a membership (DashPass).
+    const toEnroll = new Map<string, CreditSummary[]>()
+    for (const c of s.credits)
+      if (!c.enrolled && !c.skipped && !c.listed) {
+        const key = `${c.setup.verb} ${c.setup.with ?? ''}`
+        toEnroll.set(key, [...(toEnroll.get(key) ?? []), c])
+      }
+    for (const group of toEnroll.values()) {
+      const setup = group[0]?.setup
+      const named = enrollCreditRow(
+        creditsNamed(group.map((c) => c.name)),
+        setup,
+      )
       items.push({
         kind: 'enroll',
         cardId: card.id,
-        ref: toEnroll.map((c) => c.id).join(','),
+        ref: group.map((c) => c.id).join(','),
         text: enrollCreditText(
           name,
-          toEnroll.map((c) => c.name),
+          group.map((c) => c.name),
+          setup,
+          issuerOf(catalog, card.issuer),
         ),
         due: null,
-        row: row(
-          `Enroll in ${creditsNamed(toEnroll.map((c) => c.name))}`,
-          'Enroll',
-        ),
+        row: row(named.text, named.button),
       })
+    }
     for (const c of s.credits) {
       const on = card.credits.find((x) => x.id === c.id)?.listed?.on
       if (c.enrolled || c.skipped || on === undefined) continue
@@ -446,7 +458,7 @@ export function checklistRows(
       items.push({
         kind: 'rotation',
         cardId: card.id,
-        text: `${possessive(name)} ${periodKeyWords(s.rotationGap)} categories aren't out yet; earnrate adds them once the issuer posts them.`,
+        text: `${possessive(name)} ${periodKeyWords(s.rotationGap)} categories aren't out yet; earnrate adds them once ${issuerOf(catalog, card.issuer)} posts them.`,
         due: null,
         row: row(
           `${periodKeyWords(s.rotationGap)} categories not out yet`,

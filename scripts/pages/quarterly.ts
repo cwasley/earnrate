@@ -326,7 +326,7 @@ function cardSection(ctx: PageContext, q: Quarter, qc: QuarterCard): string {
     return `<section class="quarter-card">${head}<p>Its picks apply from ${esc(shortDate(q.start))} to ${esc(shortDate(q.end))}, and you choose again each quarter.${unpicked}</p><ul>${picks.join('')}</ul>${finePrint(ruleItems(ctx, card, qc.rules))}</section>`
   }
   if (qc.rules.length === 0)
-    return `<section class="quarter-card">${head}<p class="answer">${esc(rotationGapText(ctx.shortName(card.id), qc.gap ?? q.key))}</p></section>`
+    return `<section class="quarter-card">${head}<p class="answer">${esc(rotationGapText(ctx.shortName(card.id), qc.gap ?? q.key, issuer))}</p></section>`
   const { cap } = qc
   const needsActivation = qc.rules.some((r) => r.requires?.activation === true)
   const from = qc.rules.map((r) => r.valid_from ?? q.start).sort()[0] ?? q.start

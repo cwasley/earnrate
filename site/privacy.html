@@ -84,13 +84,13 @@
         <p class="lede">
           earnrate needs no account, no email and no card numbers. On
           earnrate.dev, on your computer and in the iPhone app it runs on your
-          own device. In Claude it runs on earnrate's server, which answers
-          without keeping your questions, and keeps an anonymous wallet, started
-          when you connect it and holding cards only if you save some, encrypted
-          so that only your recovery code or the apps you connect can open it.
-          Here's where your data goes, and where it doesn't.
+          own device. In Claude and ChatGPT it runs on earnrate's server, which
+          answers without keeping your questions, and keeps an anonymous wallet,
+          started when you connect it and holding cards only if you save some,
+          encrypted so that only your recovery code or the apps you connect can
+          open it. Here's where your data goes, and where it doesn't.
         </p>
-        <p class="updated">Updated December 1, 2026.</p>
+        <p class="updated">Updated December 3, 2026.</p>
       </header>
 
       <section aria-labelledby="leaves">
@@ -112,7 +112,9 @@
               </td>
             </tr>
             <tr>
-              <th scope="row"><a href="#sync">Sync with Claude</a></th>
+              <th scope="row">
+                <a href="#sync">Sync with Claude or ChatGPT</a>
+              </th>
               <td>Your wallet, stored encrypted. Off unless you turn it on.</td>
             </tr>
             <tr>
@@ -136,12 +138,12 @@
           the spending simulator and your wallet. The card data loads with the
           page, and the stores, amounts, cards and settings you enter are never
           sent anywhere, except when you add the cheat sheet to Apple Wallet,
-          turn on syncing your wallet with Claude, or make a short link to a
-          wallet report (all below). The site does count which of its parts get
-          used, by name only (also below). Your wallet, your spending amounts
-          and your settings are saved in your browser's storage on that device,
-          so they're there next time. Deleting the wallet on the page, or
-          clearing the site's data in your browser, removes them. An exported
+          turn on syncing your wallet with Claude or ChatGPT, or make a short
+          link to a wallet report (all below). The site does count which of its
+          parts get used, by name only (also below). Your wallet, your spending
+          amounts and your settings are saved in your browser's storage on that
+          device, so they're there next time. Deleting the wallet on the page,
+          or clearing the site's data in your browser, removes them. An exported
           wallet file goes only where you save it.
         </p>
         <p>
@@ -175,27 +177,27 @@
           privacy terms. It doesn't check back with earnrate for updates: when
           the quarter ends it expires, and you make a new one.
         </p>
-        <h3 id="sync">If you sync with Claude</h3>
+        <h3 id="sync">If you sync with Claude or ChatGPT</h3>
         <p>
           Syncing is off unless you turn it on in My wallet. With it on,
-          earnrate.dev uses the same saved wallet as earnrate in Claude. You
-          sign in on earnrate's sign-in page, the one Claude opens, by starting
-          a wallet or typing your recovery code there. Your wallet then goes to
-          earnrate's server at mcp.earnrate.dev and is stored encrypted, like
-          the connector's (see Your saved wallet, below): your cards, the day
-          you added each, any names you gave them for checkout, their picks and
-          activations, anniversary and opening dates, welcome bonus progress and
-          its terms, the months your welcome bonuses posted, cap and spending
-          totals, the statement credits and free nights you use and the ones you
-          don't, how much of each credit you've used, what a free night is worth
-          to you, memberships, point values (with any redemption notes in a
-          wallet file you import), any card issuers you've left out of next-card
-          answers, and the cards you've had, with the months you opened and
-          closed them and their bonuses posted, and the month you reached a
-          bonus's spending if earnrate tracked it. A card you remove goes there
-          only if you tap to keep it. Searches, stores and amounts you ask about
-          still never leave your browser: answers are still worked out on the
-          page.
+          earnrate.dev uses the same saved wallet as earnrate in Claude or
+          ChatGPT. You sign in on earnrate's sign-in page, the one those apps
+          open, by starting a wallet or typing your recovery code there. Your
+          wallet then goes to earnrate's server at mcp.earnrate.dev and is
+          stored encrypted, like the connector's (see Your saved wallet, below):
+          your cards, the day you added each, any names you gave them for
+          checkout, their picks and activations, anniversary and opening dates,
+          welcome bonus progress and its terms, the months your welcome bonuses
+          posted, cap and spending totals, the statement credits and free nights
+          you use and the ones you don't, how much of each credit you've used,
+          what a free night is worth to you, memberships, point values (with any
+          redemption notes in a wallet file you import), any card issuers you've
+          left out of next-card answers, and the cards you've had, with the
+          months you opened and closed them and their bonuses posted, and the
+          month you reached a bonus's spending if earnrate tracked it. A card
+          you remove goes there only if you tap to keep it. Searches, stores and
+          amounts you ask about still never leave your browser: answers are
+          still worked out on the page.
         </p>
         <p>
           The sign-in is kept in a cookie that your browser sends only to
@@ -359,8 +361,8 @@
             out, not which ones), <code>wallet-keep-or-replace</code> (asked
             Keep or replace? about a card, not which one),
             <code>wallet-sync-on</code> (pressed Use the same wallet as Claude
-            or Connect again), <code>wallet-sync-off</code> (pressed Stop
-            syncing)
+            or ChatGPT, or Connect again), <code>wallet-sync-off</code> (pressed
+            Stop syncing)
           </li>
           <li>
             Following a link to set up earnrate elsewhere:
@@ -403,9 +405,11 @@
             <code>decide-quarterly</code>, <code>decide-best</code>
           </li>
           <li>
-            In the setup section: <code>setup-code</code>,
-            <code>setup-desktop</code>, <code>setup-cli</code> (opening those
-            tabs), <code>copy-connector</code>, <code>copy-plugin</code>,
+            In the setup section: <code>setup-chatgpt</code>,
+            <code>setup-code</code>, <code>setup-desktop</code>,
+            <code>setup-cli</code> (opening those tabs),
+            <code>chatgpt-listing</code> (opening earnrate's ChatGPT page),
+            <code>copy-connector</code>, <code>copy-plugin</code>,
             <code>copy-cli</code>, <code>copy-cli-mcp</code> (copying a
             command),
             <code>desktop-download</code>
@@ -419,15 +423,16 @@
       </section>
 
       <section>
-        <h2>In Claude, through earnrate's server</h2>
+        <h2>In Claude and ChatGPT, through earnrate's server</h2>
         <p>
-          When you add earnrate to Claude as a connector, Claude sends each
-          question it asks earnrate to earnrate's server at mcp.earnrate.dev:
-          the store or kind of purchase, and whatever else you've given for that
-          question, like an amount, the country you're paying in, your monthly
-          spending, the cards you named or your bonus picks and memberships. The
-          server works out the answer and sends it back. It doesn't keep the
-          question or the answer, and request logging is turned off.
+          When you add earnrate to Claude as a connector, or to ChatGPT, the app
+          sends each question it asks earnrate to earnrate's server at
+          mcp.earnrate.dev: the store or kind of purchase, and whatever else
+          you've given for that question, like an amount, the country you're
+          paying in, your monthly spending, the cards you named or your bonus
+          picks and memberships. The server works out the answer and sends it
+          back. It doesn't keep the question or the answer, and request logging
+          is turned off.
         </p>
         <p>
           It counts how often each kind of request is made, like "best card for
@@ -449,13 +454,13 @@
       <section>
         <h2>Your saved wallet</h2>
         <p>
-          Adding earnrate to Claude opens an earnrate page where you start a
-          wallet, or reconnect one you have. There's no email and no name. The
-          wallet can stay empty: earnrate then answers from every card, or from
-          the cards you name in the conversation. You get a recovery code, shown
-          once, which is the only way to connect the wallet from another app or
-          device. You type it only on that earnrate page, never in the chat.
-          earnrate can't look it up or reset it.
+          Adding earnrate to Claude or ChatGPT opens an earnrate page where you
+          start a wallet, or reconnect one you have. There's no email and no
+          name. The wallet can stay empty: earnrate then answers from every
+          card, or from the cards you name in the conversation. You get a
+          recovery code, shown once, which is the only way to connect the wallet
+          from another app or device. You type it only on that earnrate page,
+          never in the chat. earnrate can't look it up or reset it.
         </p>
         <p>
           The wallet holds the cards you saved, by product (like
@@ -690,19 +695,20 @@
         <p>
           earnrate.dev is a static site. Its only server code adds up the counts
           described above, keeps the short report links you make, and, if you
-          turn on syncing with Claude, passes your wallet to earnrate's server;
-          that sign-in cookie is its only cookie. It counts visits with
-          Cloudflare Web Analytics, a small script that records which page you
-          opened, the site that linked you here, how fast the page loaded, and
-          your country, browser and device type. Its speed figures also name the
-          part of the page that was slowest to respond or moved while loading,
-          by that element's labels in the page's code; those labels never
-          include your cards or anything you typed. It doesn't recognize you
-          from one visit to the next. Cloudflare hosts the site and, like any
-          host, handles your IP address and request details to serve the page
-          and block abuse. Its dashboard shows me aggregate counts, not who
-          visited. Logging is off. The sign-in pages on mcp.earnrate.dev don't
-          load the analytics script, and the statement check's policy blocks it.
+          turn on syncing with Claude or ChatGPT, passes your wallet to
+          earnrate's server; that sign-in cookie is its only cookie. It counts
+          visits with Cloudflare Web Analytics, a small script that records
+          which page you opened, the site that linked you here, how fast the
+          page loaded, and your country, browser and device type. Its speed
+          figures also name the part of the page that was slowest to respond or
+          moved while loading, by that element's labels in the page's code;
+          those labels never include your cards or anything you typed. It
+          doesn't recognize you from one visit to the next. Cloudflare hosts the
+          site and, like any host, handles your IP address and request details
+          to serve the page and block abuse. Its dashboard shows me aggregate
+          counts, not who visited. Logging is off. The sign-in pages on
+          mcp.earnrate.dev don't load the analytics script, and the statement
+          check's policy blocks it.
         </p>
       </section>
 
@@ -774,7 +780,13 @@
           check in the background while you watch one, the same request as when
           you open it. Also December 1: the kinds of place you pick in the
           iPhone app's Card for here, kept on the phone with the place's name
-          and where it is, and sent nowhere.
+          and where it is, and sent nowhere. December 2, 2026: earnrate is in
+          ChatGPT too, through the same server, sign-in page and saved wallets
+          as in Claude. December 3, 2026: the iPhone app is on the App Store,
+          and earnrate.dev counts taps on its link there, by name only. Also
+          December 3: earnrate.dev links open in the iPhone app, and My wallet
+          can move your cards to it in a link earnrate never receives; taps on
+          that button are counted by name only.
         </p>
       </section>
 
