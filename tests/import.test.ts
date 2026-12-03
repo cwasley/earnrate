@@ -421,22 +421,24 @@ describe('earnrate import', () => {
     expect(stdout).toMatch(
       /Apple Store: earnrate assumes electronics stores; the statement says Merchandise & Supplies-Internet Purchase \(1×\)/,
     )
-    expect(stdout).toMatch(/Run again with --apply to record 3 purchase\(s\)/)
+    expect(stdout).toMatch(/Run again with --apply to record 3 purchases/)
     expect(await readFile(wallet, 'utf8')).toBe(WALLET)
   })
 
   test('--apply records cap usage once, however often it runs', async () => {
     const { wallet, csv } = await setup()
-    expect(
-      (await cli([csv, '--card', 'amex-gold', '--apply'], wallet)).code,
-    ).toBe(0)
+    const first = await cli([csv, '--card', 'amex-gold', '--apply'], wallet)
+    expect(first.code).toBe(0)
+    expect(first.stdout).toMatch(
+      /\nCap usage for the current period: supermarkets \$80\.00, restaurants \$40\.00\.\n/,
+    )
     const after = await readFile(wallet, 'utf8')
     expect(after).toMatch(/us-supermarkets: \{ period: "2026", spent: 80 \}/)
     expect(after).toMatch(/restaurants: \{ period: "2026", spent: 40 \}/)
 
     const again = await cli([csv, '--card', 'amex-gold', '--apply'], wallet)
     expect(again.stdout).toMatch(
-      /Caps: nothing new to record\. 3 purchase\(s\) were recorded by an earlier import\.\nNothing was written\.\n$/,
+      /Caps: nothing new to record\. 3 purchases were recorded by an earlier import\.\nNothing was written\.\n$/,
     )
     expect(await readFile(wallet, 'utf8')).toBe(after)
   })

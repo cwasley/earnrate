@@ -186,7 +186,7 @@ describe('rule conditions', () => {
     const rec = recommend(catalog, wallet(), purchase('Chipotle'))
     expect(testEntry(rec).rate).toBe(3)
     expect(testEntry(rec).warnings.join(' ')).toMatch(
-      /Activate this bonus with the issuer/,
+      /Activate this bonus with test \(it's free\)/,
     )
 
     const activated = recommend(

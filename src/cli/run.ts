@@ -57,7 +57,7 @@ export type Io = {
   classifier?: Classifier // replaces the Anthropic classifier in tests
 }
 
-const HELP = `Usage: ${CLI_NAME} <merchant> [amount] [options]
+const HELP = `Usage: ${CLI_NAME} <store> [amount] [options]
 
 Picks the card that earns the most at a store, and says why: from your
 wallet if you've saved one, from cards you name with --cards, or else from
@@ -69,7 +69,7 @@ Examples:
   ${CLI_NAME} delta.com 450 --valuation points-heavy
 
 Compare every card, no wallet needed:
-  ${CLI_NAME} best <merchant or category>          Rank all cards for one purchase.
+  ${CLI_NAME} best <store or category>             Rank all cards for one purchase.
   ${CLI_NAME} simulate groceries=600 dining=300    Best cards and pairs for a year of spending.
 
 Save your cards (optional):
@@ -92,7 +92,7 @@ Other commands:
   Add --help to any command for its options.
 
 Options:
-  --online, --in-store   How you're paying. Default: inferred from the merchant.
+  --online, --in-store   How you're paying. Default: inferred from the store.
   --valuation <profile>  flat (${profileText('flat')}) or points-heavy (${profileText('points-heavy')}),
                          instead of your saved point values.
                          Default: the values in your wallet.
@@ -115,9 +115,9 @@ Options:
   --opened <card>=<date> For a named card, the day it opened (YYYY-MM-DD), for
                          a first-year rate. Repeat per card.
   --member <name>        A membership you have, in place of the saved ones.
-  --category <id>        For a merchant earnrate doesn't know: its category,
-                         e.g. grocery.supermarket. Ignored for known merchants.
-  --llm, --no-llm        Ask Claude to classify merchants earnrate doesn't know.
+  --category <id>        For a store earnrate doesn't know: its category,
+                         e.g. grocery.supermarket. Ignored for known stores.
+  --llm, --no-llm        Ask Claude to classify stores earnrate doesn't know.
                          Off unless you pass --llm or set ${LLM_ENV_VAR}=on.
   -h, --help             Show this help.
   -v, --version          Show the version.
@@ -125,8 +125,8 @@ Options:
 Wallet: $${WALLET_ENV_VAR}, or ~/${CONFIG_DIR}/wallet.yaml.
 
 Claude lookups use your own key (ANTHROPIC_API_KEY) and send only the
-merchant text you typed, never amounts or cards. Results are saved in
-~/${CONFIG_DIR}/merchant-cache.json (or $${MERCHANT_CACHE_ENV_VAR}), so each merchant is
+store name you typed, never amounts or cards. Results are saved in
+~/${CONFIG_DIR}/merchant-cache.json (or $${MERCHANT_CACHE_ENV_VAR}), so each store is
 looked up once. ${LLM_MODEL_ENV_VAR} picks the model (default ${DEFAULT_LLM_MODEL}).
 ${LLM_MAX_CALLS_ENV_VAR} caps calls per session (default ${String(DEFAULT_MAX_CALLS)}).
 `

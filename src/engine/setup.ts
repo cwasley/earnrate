@@ -395,7 +395,7 @@ export function cardInfo(
         enroll: c.enroll === true,
         listed: c.listed !== undefined,
         checkout: checkoutOf(catalog, card.id, c.id) !== undefined,
-        text: `${creditSummary(catalog, card, c)}${c.enroll ? `, ${setUpFirst(creditSetup(catalog, card.id, c.id))}` : ''}${c.listed ? `; ${LISTED_CREDIT}` : ''}`,
+        text: `${creditSummary(catalog, card, c, c.enroll === true)}${c.enroll ? `: ${setUpFirst(creditSetup(catalog, card.id, c.id))}` : ''}${c.listed ? `; ${LISTED_CREDIT}` : ''}`,
       }
     }),
     perks: cardPerks(catalog, card.id).map(({ perk, card: part }) => ({
@@ -597,7 +597,11 @@ export function setupNotes(
   if (gap !== null) {
     notes.push({
       kind: 'rotation',
-      text: rotationGapText(name, gap),
+      text: rotationGapText(
+        name,
+        gap,
+        catalog.issuers.find((i) => i.id === card.issuer)?.name,
+      ),
     })
   }
   return notes

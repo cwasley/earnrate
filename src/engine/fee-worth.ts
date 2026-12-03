@@ -397,7 +397,7 @@ export function highText(w: FeeWorth): string {
   const edge = Math.round(h.edgeCents * 10) / 10
   return edge <= 0
     ? ''
-    : `${typical}, because it earns about ${num(edge)}¢ more per dollar than the ${h.rival}, a no-fee card, and that has to add up to its ${wholeDollars(w.card.annual_fee ?? 0)} fee.`
+    : `${typical}. It earns only about ${num(edge)}¢ more per dollar than the ${h.rival}, a no-fee card, and that extra has to add up to its ${wholeDollars(w.card.annual_fee ?? 0)} fee.`
 }
 
 // "If you transfer Chase Ultimate Rewards to airlines and hotels and count

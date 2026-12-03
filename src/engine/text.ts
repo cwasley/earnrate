@@ -506,11 +506,11 @@ export const pooledText = (
 
 export const YOUR_SAVED_VALUE = 'your saved value'
 
-// "Point values: Membership Rewards (MR) at 1.7¢ (your saved value) and
-// Citi ThankYou points (TYP) at 1¢." for the currencies an answer ranks,
-// marking the ones `saved` says are the person's own, or null when every
-// card shown earns cash. Two or more saved come first, marked together:
-// "UR at 1.5¢ and SoFi Member Rewards at 1¢ (your saved values); MR at 1¢."
+// "Point values: Membership Rewards (MR) at 1.7¢ (your saved value); Citi
+// ThankYou points (TYP) at 1¢." for the currencies an answer ranks, the ones
+// `saved` says are the person's own first, or null when every card shown
+// earns cash: "UR at 1.5¢ and SoFi Member Rewards at 1¢ (your saved values);
+// MR at 1¢."
 export function pointValuesText(
   catalog: Catalog,
   shown: { currency: string; centsPerUnit: number }[],
@@ -523,15 +523,9 @@ export function pointValuesText(
   const at = ([id, cents]: [string, number]) =>
     `${currencyLabel(catalog, id)} at ${num(cents)}¢`
   const own = [...values].filter(([id]) => saved.includes(id))
-  if (own.length < 2)
-    return `Point values: ${listed(
-      [...values].map(
-        (v) =>
-          `${at(v)}${saved.includes(v[0]) ? ` (${YOUR_SAVED_VALUE})` : ''}`,
-      ),
-    )}.`
   const rest = [...values].filter(([id]) => !saved.includes(id))
-  return `Point values: ${listed(own.map(at))} (${YOUR_SAVED_VALUE}s)${rest.length === 0 ? '' : `; ${listed(rest.map(at))}`}.`
+  if (own.length === 0) return `Point values: ${listed(rest.map(at))}.`
+  return `Point values: ${listed(own.map(at))} (${YOUR_SAVED_VALUE}${own.length === 1 ? '' : 's'})${rest.length === 0 ? '' : `; ${listed(rest.map(at))}`}.`
 }
 
 export const NETWORK_NAMES: Record<string, string> = {
@@ -842,7 +836,7 @@ export function pickCondition(
       ? `Counts when ${options} is the category you spend the most in${period}`
       : `Counts when ${options} is one of the ${String(c.pick)} categories you spend the most in${period}`
   }
-  return `Needs ${options} as its ${name} pick (${c.period === 'until_changed' ? '' : 'picked '}${PICK_PERIODS[c.period]})`
+  return `Needs ${options} as its ${name} pick (${c.period === 'until_changed' ? 'kept ' : 'picked '}${PICK_PERIODS[c.period]})`
 }
 
 // Intro rates (a card's first 365 days): "first year", "first 90 days".
@@ -908,11 +902,11 @@ export const setUpFirst = (s: CreditSetup = ENROLLED) =>
 const DONE = { enroll: 'enrolled', activate: 'activated' } as const
 
 // The issuer's step before marking a credit enrolled in the wallet: "enroll
-// first with the issuer", "activate DashPass with the card first".
-const setUpStep = (s: CreditSetup = ENROLLED) =>
+// with American Express", "activate DashPass with the card".
+const setUpStep = (s: CreditSetup = ENROLLED, issuer = 'the issuer') =>
   s.with === null
-    ? `${s.verb} first with the issuer`
-    : `${s.verb} ${s.with} with the card first`
+    ? `${s.verb} with ${issuer}`
+    : `${s.verb} ${s.with} with the card`
 
 // The group of cards with a credit at the store, shown before the ranking.
 export const CREDIT_GROUP = 'With a statement credit'
@@ -923,7 +917,7 @@ export const CREDIT_SKIPPED = "marked as one you don't use, so it isn't counted"
 // A listed credit (`listed` on a card's credit): shown and counted against
 // the fee like any other, never toward a purchase.
 export const LISTED_CREDIT =
-  "earnrate can't tell which purchases it pays on, so it never counts it toward one"
+  "earnrate can't tell which purchases it pays on, so purchase answers never count it"
 export const LISTED_CREDIT_USED =
   "earnrate can't tell which purchases it pays on, so mark what you've used"
 
@@ -1007,9 +1001,10 @@ export const creditTerms = (c: Pick<Credit, 'valid_to' | 'min_amount'>) =>
 export const creditTermsAfter = (
   where: string,
   c: Pick<Credit, 'valid_to' | 'min_amount'>,
+  comma = false,
 ) => {
   const terms = creditTerms(c)
-  return terms !== '' && where.includes(',') ? `,${terms}` : terms
+  return terms !== '' && (comma || where.includes(',')) ? `,${terms}` : terms
 }
 
 // "$75 back each quarter, then 1x Amex Membership Rewards"; a balance any
@@ -1257,13 +1252,14 @@ export function creditAnswerText(
   c: CreditWords,
   dollars: number | null,
   leads = false,
+  issuer?: string,
 ) {
   const min = c.minAmount ?? null
   if (c.from) return balanceAnswerText({ ...c, from: c.from }, dollars, leads)
   const credit = `${creditCalled(c)} (${creditBack(c, true)})`
   const has = c.called ? credit : withArticle(credit)
   if (!c.enrolled)
-    return `Has ${has} here; ${setUpStep(c.setup)}, then mark it enrolled in your wallet. It isn't counted until then.`
+    return `Has ${has} here: ${setUpStep(c.setup, issuer)}, then mark it enrolled in your wallet. It isn't counted until then.`
   if (c.left === null)
     return `Has ${has} here; give the card's anniversary to track it.`
   if (c.left <= 0)
@@ -1325,6 +1321,7 @@ export const enrollCreditText = (
   card: string,
   names: string[],
   s: CreditSetup = ENROLLED,
+  issuer = 'the issuer',
 ) => {
   const credits =
     names.length === 1 ? `${names[0] ?? ''} credit` : `${listed(names)} credits`
@@ -1332,8 +1329,8 @@ export const enrollCreditText = (
   if (s.with !== null)
     return `${capitalize(s.verb)} ${s.with} with ${card} for its ${credits}, ${mark}`
   return s.verb === 'enroll'
-    ? `Enroll in ${possessive(card)} ${credits} with the issuer, ${mark}`
-    : `Activate ${possessive(card)} ${credits} with the issuer, ${mark}`
+    ? `Enroll in ${possessive(card)} ${credits} with ${issuer}, ${mark}`
+    : `Activate ${possessive(card)} ${credits} with ${issuer}, ${mark}`
 }
 
 // A to-do row's words and button for credits to set up: "Enroll in the
@@ -1372,7 +1369,9 @@ export const setUpCreditText = (
     s.with === null
       ? `Set up ${possessive(card)} ${what} with ${issuer} ${terms}`
       : `${capitalize(s.verb)} ${s.with} with ${card} for its ${what} ${terms}`
-  return `${step}, then say you use it${fee ? ' and it counts against the annual fee' : ''}.`
+  return fee
+    ? `${step}. Once you say you use it, it counts against the annual fee.`
+    : `${step}, then say you use it.`
 }
 
 // Credits that need no enrolling and free nights, before the cardholder
@@ -1389,8 +1388,8 @@ export function askCreditText(card: string, names: string[], nights = 0) {
     ...(nights === 0 ? [] : [FREE_NIGHT_NAME]),
   ]
   return names.length + nights === 1
-    ? `Do you use ${possessive(card)} ${parts[0] ?? ''}? Say you use it and it counts against the annual fee.`
-    : `Do you use ${possessive(card)} ${listed(parts)}? Say which you use and they count against the annual fee.`
+    ? `Do you use ${possessive(card)} ${parts[0] ?? ''}? Once you say you do, it counts against the annual fee.`
+    : `Do you use ${possessive(card)} ${listed(parts)}? Each one you say you use counts against the annual fee.`
 }
 
 // A free night given each cardmember year, valued at its point cap.

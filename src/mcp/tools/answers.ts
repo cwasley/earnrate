@@ -26,6 +26,7 @@ import {
 import {
   categoryPhrase,
   currencyName,
+  listed,
   NETWORK_NAMES,
 } from '../../engine/text.ts'
 import type { Spending } from '../../engine/renewal.ts'
@@ -245,7 +246,7 @@ export function registerAnswerTools(
   server.registerTool(
     'resolve_merchant',
     {
-      title: 'Resolve a merchant',
+      title: 'Look up a store',
       description:
         'Shows how earnrate identifies a merchant: its spend category, likely MCC, which card networks it takes, confidence, and whether that came from curated data, Claude, or nowhere. Use it to explain or double-check a recommendation.',
       inputSchema: strictInput(
@@ -258,7 +259,7 @@ export function registerAnswerTools(
       ),
       outputSchema: MerchantResolutionSchema,
       annotations: {
-        title: 'Resolve a merchant',
+        title: 'Look up a store',
         readOnlyHint: true,
         destructiveHint: false,
         openWorldHint: deps.llm !== null,
@@ -277,7 +278,7 @@ export function registerAnswerTools(
           ? m.source === 'none'
             ? 'Which card networks it takes is unknown.'
             : 'Takes all major card networks.'
-          : `Takes ${m.accepts.map((n) => NETWORK_NAMES[n] ?? n).join(', ')} only.`,
+          : `Takes only ${listed(m.accepts.map((n) => NETWORK_NAMES[n] ?? n))}.`,
         ...(m.ambiguity ? [m.ambiguity.note] : []),
         ...(m.inference
           ? [`Claude's reasoning: ${m.inference.rationale}`]

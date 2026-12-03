@@ -83,7 +83,7 @@ describe('is the annual fee worth it', () => {
       /That's far more than typical spending on these \(about \$\d+ a month\), because the Ink Business Cash, a no-fee card, earns more on cell phone service, and TV and internet service until its spending cap runs out\.$/,
     )
     expect(feeWorthVerdict(gold, 'Amex Gold')).toMatch(
-      /, because it earns about [\d.]+¢ more per dollar than the .+, a no-fee card, and that has to add up to its \$\d+ fee\.$/,
+      /\)\. It earns only about [\d.]+¢ more per dollar than the .+, a no-fee card, and that extra has to add up to its \$\d+ fee\.$/,
     )
     expect(everyday.high).toBeNull()
     expect(feeWorthVerdict(everyday, 'Blue Cash Preferred')).not.toContain(

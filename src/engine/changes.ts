@@ -329,7 +329,7 @@ export function holderFixesText(
   }
   const url = cardChangesUrl(cardId)
   return {
-    text: `Answers for ${name} now use corrected terms (${String(fixes.length)} fixes); earnrate had them wrong, and ${issuer} didn't change anything. See what changed: ${url}`,
+    text: `Answers for ${name} now use corrected terms (${String(fixes.length)} fixes). earnrate had them wrong; ${issuer} didn't change anything. See what changed: ${url}`,
     url,
   }
 }
@@ -337,7 +337,7 @@ export function holderFixesText(
 // One to-do line for earnrate's recent corrections across several held
 // cards: none of them asks anything of the user, so they share a line.
 export const holderFixesAcrossText = (names: string[]) =>
-  `Answers for ${listed(names.length > 4 ? [...names.slice(0, 3), `${String(names.length - 3)} more of your cards`] : names)} now use corrected terms; earnrate had them wrong, and their issuers didn't change anything. Asking about a card shows what changed, and so does its page on earnrate.dev, under Recent changes.`
+  `Answers for ${listed(names.length > 4 ? [...names.slice(0, 3), `${String(names.length - 3)} more of your cards`] : names)} now use corrected terms. earnrate had them wrong; the issuers didn't change anything. To see what changed, ask about a card or open Recent changes on its earnrate.dev page.`
 
 export type Freshness = {
   issuerChanges: number

@@ -113,7 +113,7 @@ describe('a credit that pays a subscription billed to the card', () => {
       [
         'enroll',
         expect.stringMatching(
-          /^Enroll in .*Disney\+, Hulu and ESPN credit with the issuer, then mark it enrolled\.$/,
+          /^Enroll in .*Disney\+, Hulu and ESPN credit with American Express, then mark it enrolled\.$/,
         ),
       ],
     ])

@@ -5,6 +5,7 @@ import {
   type CardDetails,
 } from '../engine/card-details.ts'
 import { membershipName } from '../engine/memberships.ts'
+import { issuerName } from './card-text.ts'
 import { pickName } from '../engine/rule-text.ts'
 import {
   choiceName,
@@ -34,6 +35,7 @@ export function formatCardInfo(
         ? ', no annual fee'
         : `, ${money(card.annualFee)} a year${card.firstYearFee === null ? '' : `, ${card.firstYearFee === 0 ? 'waived' : money(card.firstYearFee)} the first year`}`
   const full = catalog.cards.find((k) => k.id === card.id)
+  const issuer = full ? issuerName(catalog, full.issuer) : 'the issuer'
   const needs = [
     ...(details && details.earning.length > 0
       ? [`earns: ${details.earning.join('; ')}`]
@@ -49,7 +51,7 @@ export function formatCardInfo(
         )
       const one = c.pick === 1 ? 'one' : String(c.pick)
       return c.automatic
-        ? `${choiceName(c.id)}: the issuer applies it to the ${one} with the most spending; the wallet can set the expected ${one} of ${named(c.options)}${c.default ? ` (assumed ${named(c.default)})` : ''}`
+        ? `${choiceName(c.id)}: ${issuer} pays it on the ${one} you spend the most on, and the wallet can save the ${one} you expect. Options: ${named(c.options)}${c.default ? ` (assumed ${named(c.default)})` : ''}`
         : `${choiceName(c.id)}: pick ${String(c.pick)} of ${named(c.options)}${c.default ? ` (default ${named(c.default)})` : ''}`
     }),
     ...(card.requiresMembership
@@ -64,7 +66,7 @@ export function formatCardInfo(
       : []),
     ...(card.activation.length > 0
       ? [
-          `activate with the issuer: ${full ? activationList(catalog, full, card.activation, card.activationOpens) : card.activation.join(', ')}`,
+          `activate with ${issuer}: ${full ? activationList(catalog, full, card.activation, card.activationOpens) : card.activation.join(', ')}`,
         ]
       : []),
     ...(card.needsAnniversary && full ? [anniversaryText(full, 'its')] : []),

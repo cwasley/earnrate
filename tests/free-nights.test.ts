@@ -155,12 +155,12 @@ describe('a free night over a year', () => {
 describe('asking about a free night', () => {
   test('asks once per card, folded into its credits question', () => {
     expect(asks([{ id: IHG }]).map((i) => i.text)).toEqual([
-      "Do you use IHG One Rewards Premier Credit Card's anniversary free night? Say you use it and it counts against the annual fee.",
+      "Do you use IHG One Rewards Premier Credit Card's anniversary free night? Once you say you do, it counts against the annual fee.",
     ])
     const brilliant = asks([{ id: 'amex-marriott-bonvoy-brilliant' }])
     expect(brilliant).toHaveLength(1)
     expect(brilliant[0]?.text).toBe(
-      "Do you use Marriott Bonvoy Brilliant American Express Card's restaurants credit and anniversary free night? Say which you use and they count against the annual fee.",
+      "Do you use Marriott Bonvoy Brilliant American Express Card's restaurants credit and anniversary free night? Each one you say you use counts against the annual fee.",
     )
     expect(brilliant[0]?.ref).toBe('dining,anniversary-night')
     expect(asks([{ id: IHG, enrolled: ['anniversary-night'] }])).toEqual([])
@@ -171,10 +171,10 @@ describe('asking about a free night', () => {
 
   test('the plain question text', () => {
     expect(askCreditText('IHG Premier', [], 1)).toBe(
-      "Do you use IHG Premier's anniversary free night? Say you use it and it counts against the annual fee.",
+      "Do you use IHG Premier's anniversary free night? Once you say you do, it counts against the annual fee.",
     )
     expect(askCreditText('Amex Gold', ['Uber'])).toBe(
-      "Do you use Amex Gold's Uber credit? Say you use it and it counts against the annual fee.",
+      "Do you use Amex Gold's Uber credit? Once you say you do, it counts against the annual fee.",
     )
   })
 })

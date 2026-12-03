@@ -352,6 +352,7 @@ export function checklistRows(
           name,
           group.map((c) => c.name),
           setup,
+          issuerOf(catalog, card.issuer),
         ),
         due: null,
         row: row(named.text, named.button),
@@ -456,7 +457,7 @@ export function checklistRows(
       items.push({
         kind: 'rotation',
         cardId: card.id,
-        text: `${possessive(name)} ${periodKeyWords(s.rotationGap)} categories aren't out yet; earnrate adds them once the issuer posts them.`,
+        text: `${possessive(name)} ${periodKeyWords(s.rotationGap)} categories aren't out yet; earnrate adds them once ${issuerOf(catalog, card.issuer)} posts them.`,
         due: null,
         row: row(
           `${periodKeyWords(s.rotationGap)} categories not out yet`,

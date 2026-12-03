@@ -336,7 +336,9 @@ function conditionsText(
     )
   }
   if (r.activation !== null)
-    conditions.push('Needs its bonus activated with the issuer (free).')
+    conditions.push(
+      `Activate its bonus with ${catalog.issuers.find((i) => i.id === card.issuer)?.name ?? card.issuer} first (free).`,
+    )
   if (r.membership !== null)
     conditions.push(withYourText(catalog, r.membership))
   if (r.cap) {
@@ -557,14 +559,12 @@ export function exploreCards(
   }
 }
 
-// A members-only card ties the last card shown when it earns as much for
-// no more annual fee: it would have placed too, so it's named. The rest of
-// the ranking's tie-break (conditions, then id) only orders cards, and
-// would otherwise decide by name which memberships an answer mentions.
+// A members-only card is named only when it earns more than the last card
+// shown. A tie isn't: the ranking's tie-break would otherwise decide by fee
+// or name which memberships an answer mentions, and differ between answers.
 function placesBy(a: ExploreEntry, b: ExploreEntry): number {
   const byReturn = b.effectiveReturnPct - a.effectiveReturnPct
-  if (Math.abs(byReturn) > EPSILON) return byReturn
-  return (a.annualFee ?? Infinity) <= (b.annualFee ?? Infinity) ? -1 : 1
+  return Math.abs(byReturn) > EPSILON ? byReturn : 1
 }
 
 // The first `n` of the ranking, with the members-only cards that would have

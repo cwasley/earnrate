@@ -98,6 +98,7 @@ export function creditSummary(
   catalog: Catalog,
   card: Pick<Card, 'id'>,
   credit: Credit,
+  comma = false, // before its terms, as when more follows: ", through Dec 31"
 ): string {
   const kind = creditKind(catalog, card, credit)
   const how = kind.anyCard
@@ -106,7 +107,7 @@ export function creditSummary(
       ? ', taken off at checkout'
       : ''
   const where = creditWhere(catalog, credit)
-  return `${creditBack({ ...credit, ...kind })} ${where}${creditTermsAfter(where, credit)}${how}`
+  return `${creditBack({ ...credit, ...kind })} ${where}${creditTermsAfter(where, credit, comma)}${how}`
 }
 
 // "DashPass at DoorDash and Caviar ($0 delivery fees and reduced service

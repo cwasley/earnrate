@@ -151,7 +151,8 @@ function changes(
       out.push(
         `now enrolled in ${credits(added)}${already === '' ? '' : ` (${already})`}`,
       )
-    else if (already !== '') out.push(`${already} enrolled`)
+    else if (already !== '' && dropped.length === 0)
+      out.push(`${already} enrolled`)
     if (dropped.length > 0)
       out.push(`no longer enrolled in ${credits(dropped)}`)
     if (now.length === 0 && dropped.length === 0)

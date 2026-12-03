@@ -32,7 +32,7 @@ import { headlineRates } from './wallet-summary.ts'
 // fewer: the fee math simulates a year of spending at many amounts.
 export const DETAILED_UP_TO = 3
 
-export const DETAILS_LEFT_OUT = `Earning rates and whether an annual fee is worth it come with a search that finds ${String(DETAILED_UP_TO)} cards or fewer: search for the card by name.`
+export const DETAILS_LEFT_OUT = `To see a card's earning rates and whether its annual fee is worth it, search for it by name: those show when a search finds ${String(DETAILED_UP_TO)} cards or fewer.`
 
 // What a detailed search says when there's nothing to show.
 export const NO_PUBLISHED_OFFER =

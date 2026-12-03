@@ -559,6 +559,7 @@ function reasoningFor(
   purchase: Purchase,
   merchant: MerchantResolution,
   leadsOnCredit: boolean,
+  isPick: boolean,
 ): string[] {
   const { amount } = purchase
   const { card, valuation, evaluation } = entry
@@ -624,7 +625,7 @@ function reasoningFor(
         ? `${standard}, its base rate. ${leftOutText(catalog, card, out, merchant)}`
         : skips
           ? `${standard}, its base rate: earnrate leaves ${merchant.resolvedName} out of ${possessive(issuerName(catalog, card))} ${bareRate(skips.rate, card.currency)} ${rulePreposition(catalog, [skips])} ${ruleWhat(catalog, skips, card)}.${skips.note ? ` ${skips.note}` : ''}`
-          : `${standard}, its base rate. No bonus category applies here.`,
+          : `${standard}, its base rate (no bonus here).`,
     )
   }
   if (intro)
@@ -662,9 +663,32 @@ function reasoningFor(
       note !== undefined &&
       (left === null || left > 0) &&
       (entry.creditDollars === null || entry.creditDollars > 0)
-    lines.push(
-      `${creditAnswerText(entry.credit, entry.creditDollars, leadsOnCredit)}${pays ? ` ${note}` : ''}`,
-    )
+    // The answer's lead says how a shared balance pays, so only the pick's
+    // row repeats it.
+    const said =
+      from !== null && from !== undefined && !isPick && (left ?? 0) > 0
+        ? ''
+        : creditAnswerText(
+            entry.credit,
+            entry.creditDollars,
+            leadsOnCredit,
+            issuerName(catalog, card),
+          )
+    // Once the row says to activate the membership a credit comes with, a
+    // note's sentence saying so again is left out.
+    const setup = entry.credit.setup
+    const shown =
+      note === undefined || entry.credit.enrolled || !setup?.with
+        ? note
+        : sentencesOf(note)
+            .filter(
+              (t) => !(/\bactivate\b/i.test(t) && t.includes(setup.with ?? '')),
+            )
+            .join(' ')
+    const line = [said, pays ? (shown ?? '') : '']
+      .filter((t) => t !== '')
+      .join(' ')
+    if (line !== '') lines.push(line)
   }
 
   if (valuation.pooledFrom !== null) {
@@ -747,7 +771,7 @@ function warningsFor(
   }
   if (evaluation.staleChoice !== null) {
     warnings.push(
-      `Your chosen categories are set for ${evaluation.staleChoice}, not the current period, so chosen-category bonuses don't apply until you update them.`,
+      `Your chosen categories are set for ${periodKeyWords(evaluation.staleChoice)}, not the current period, so chosen-category bonuses don't apply until you update them.`,
     )
   }
   const windows = introWindows(card, entry.held, purchase.date)
@@ -768,7 +792,7 @@ function warningsFor(
         ? `Activation opens ${shortDate(rule.activate_from)}: activate`
         : 'Activate'
     warnings.push(
-      `${opens} this bonus with the issuer (it's free)${rule.activate_by === undefined ? '' : ` by ${shortDate(rule.activate_by)}`} to earn ${rate} here${rule.valid_to === undefined ? '' : ` through ${shortDate(rule.valid_to)}`}.`,
+      `${opens} this bonus with ${issuerName(catalog, card)} (it's free)${rule.activate_by === undefined ? '' : ` by ${shortDate(rule.activate_by)}`} to earn ${rate} here${rule.valid_to === undefined ? '' : ` through ${shortDate(rule.valid_to)}`}.`,
     )
   }
   return warnings
@@ -782,6 +806,7 @@ function toRanked(
   today: string,
   merchant: MerchantResolution,
   leadsOnCredit: boolean,
+  isPick: boolean,
 ): RankedCard {
   const { card, held, valuation, evaluation } = entry
   return {
@@ -835,6 +860,7 @@ function toRanked(
       purchase,
       merchant,
       leadsOnCredit,
+      isPick,
     ),
     warnings: warningsFor(catalog, entry, purchase, today),
   }
@@ -1184,7 +1210,7 @@ export function recommend(
     ...enrollable,
     ...entries.filter((e) => !head.includes(e) && !enrollable.includes(e)),
   ]
-  const ranked = order.map((e) =>
+  const ranked = order.map((e, i) =>
     toRanked(
       catalog,
       wallet,
@@ -1193,6 +1219,7 @@ export function recommend(
       options.today ?? purchase.date,
       merchant,
       leads.includes(e),
+      i === 0,
     ),
   )
   const warnings: string[] = []
@@ -1314,7 +1341,7 @@ export function recommend(
     if (card && gap !== null) {
       const name = held.checkout_label ?? card.name
       warnings.push(
-        `${possessive(name)} rotating categories for ${periodKeyWords(gap)} aren't in earnrate's data yet, so it's ranked without them. If this purchase is in that period's categories, ${name} may earn more. An earnrate update adds them once the issuer announces them.`,
+        `${possessive(name)} rotating categories for ${periodKeyWords(gap)} aren't in earnrate's data yet, so it's ranked without them. If this purchase is in that period's categories, ${name} may earn more. An earnrate update adds them once ${issuerName(catalog, card)} announces them.`,
       )
     }
   }

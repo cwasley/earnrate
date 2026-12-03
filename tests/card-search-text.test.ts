@@ -26,7 +26,7 @@ test('a card with no annual fee on file says so', () => {
 
 test('a category the issuer applies itself is described as such', () => {
   expect(search('citi-custom-cash')).toMatch(
-    /\n {4}top category: the issuer applies it to the one with the most spending; the wallet can set the expected one of restaurants; gas stations; supermarkets, convenience stores and bakeries; [^\n]*\n[^]*\n {4}ids: top-category options restaurants, gas-stations,/,
+    /\n {4}top category: Citi pays it on the one you spend the most on, and the wallet can save the one you expect\. Options: restaurants; gas stations; supermarkets, convenience stores and bakeries; [^\n]*\n[^]*\n {4}ids: top-category options restaurants, gas-stations,/,
   )
 })
 
