@@ -264,8 +264,8 @@ struct StoreNudgesSection: View {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(place.name)
-                    if !place.muted, let nudge = nudges.today(place.id) {
-                        Text(nudge.body)
+                    if !place.muted, let line = nudges.today(place.id)?.body ?? nudges.quiet(place.id) {
+                        Text(line)
                             .font(.footnote)
                             .foregroundStyle(Color.inkSecondary)
                     }

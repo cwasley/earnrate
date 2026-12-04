@@ -241,6 +241,10 @@ private struct HereRow: View {
                         .font(.subheadline.weight(.medium))
                 }
                 .padding(.top, 3)
+            } else if let note = row.note {
+                Text(note)
+                    .font(.footnote)
+                    .foregroundStyle(Color.inkSecondary)
             }
         }
         .padding(.vertical, 2)

@@ -3975,6 +3975,8 @@ export type NearbyRow = {
   place: number
   // The best of the saved cards here, at a glance.
   card: { name: string; rate: string; art: CardArt } | null
+  // In its place when none of the saved cards can be used here: why.
+  note: string | null
 }
 
 const NEARBY_MAX = 20
@@ -4106,6 +4108,7 @@ export function nearby(request: {
     if (capped) perCategory.set(resolved.category, ofKind + 1)
     if (isDining) dining += 1
     let card: NearbyRow['card'] = null
+    let note: string | null = null
     if (usable && resolved.source !== 'none') {
       const rec = recommend(
         c,
@@ -4122,12 +4125,14 @@ export function nearby(request: {
         { today },
       )
       const pick = rec.decision
+      const why = reasonsOf(rec.excluded).join(' ')
       if (pick)
         card = {
           name: shortName(pick.cardId),
           rate: pct(pick.effectiveReturnPct),
           art: artOf(pick.cardId),
         }
+      else if (why !== '') note = `${NONE_OF_YOURS} ${why}`
     }
     rows.push({
       id: String(rows.length),
@@ -4143,6 +4148,7 @@ export function nearby(request: {
       kind,
       place: place.index,
       card,
+      note,
     })
   }
   return { rows }
@@ -4424,7 +4430,7 @@ function arrivalFor(
   query: string,
   kind: string | null,
   today: string,
-): Arrival | null {
+): { arrival: Arrival | null; quiet: string | null } {
   const kinds = placeKinds(c)
   const kindCategory =
     kind === null
@@ -4436,7 +4442,7 @@ function arrivalFor(
     resolvePlace(c, merchant, null),
     kindCategory,
   )
-  return arrivalAt(c, wallet, everyday, merchant, resolved, today).arrival
+  return arrivalAt(c, wallet, everyday, merchant, resolved, today)
 }
 
 // Percentage points a card must beat the everyday card by to be worth a
@@ -4444,8 +4450,13 @@ function arrivalFor(
 // use the everyday card; checking a store in the app still shows it.
 const NUDGE_GAIN = 1
 
-// The nudge for a place earnrate has resolved, and whether a saved card is
-// turned away there (a store that takes only some networks).
+// Why a watched store stays quiet, for the setting's list.
+const USUAL_IS_BEST = 'Your usual card is the best here.'
+const USUAL_IS_CLOSE = 'Your usual card is close to the best here.'
+
+// The nudge for a place earnrate has resolved, whether a saved card is
+// turned away there (a store that takes only some networks), and when
+// there's no nudge, why, if it's because of the usual card.
 function arrivalAt(
   c: Catalog,
   wallet: Wallet,
@@ -4453,9 +4464,13 @@ function arrivalAt(
   merchant: string,
   resolved: MerchantResolution,
   today: string,
-): { arrival: Arrival | null; refused: boolean } {
-  const quiet = { arrival: null, refused: false }
-  if (resolved.source === 'none') return quiet
+): { arrival: Arrival | null; refused: boolean; quiet: string | null } {
+  const quiet = (why: string | null = null) => ({
+    arrival: null,
+    refused: false,
+    quiet: why,
+  })
+  if (resolved.source === 'none') return quiet()
   const rec = recommend(
     c,
     wallet,
@@ -4484,17 +4499,19 @@ function arrivalAt(
             : `${USE_CARD} ${narrowName(c, pick.cardId)}. ${why}`,
       },
       refused: true,
+      quiet: null,
     }
-  if (pick === null || pick.cardId === everyday) return quiet
+  if (pick === null) return quiet()
+  if (pick.cardId === everyday) return quiet(USUAL_IS_BEST)
   const top = rec.ranked.find((r) => r.cardId === pick.cardId)
-  if (top === undefined) return quiet
+  if (top === undefined) return quiet()
   const base = rec.ranked.find((r) => r.cardId === everyday)
   if (
     rec.bonus === null &&
     base !== undefined &&
     top.effectiveReturnPct < base.effectiveReturnPct + NUDGE_GAIN - EPSILON
   )
-    return quiet
+    return quiet(USUAL_IS_CLOSE)
   const name = narrowName(c, pick.cardId)
   const rate = arrivalRate(c, top, today)
   return {
@@ -4506,6 +4523,7 @@ function arrivalAt(
           : `${USE_CARD} ${name} ${FOR_WELCOME_BONUS}: ${rate}.`,
     },
     refused: false,
+    quiet: null,
   }
 }
 
@@ -4535,13 +4553,15 @@ export function arrival(request: {
     request.query,
     request.kind ?? null,
     today,
-  )
+  ).arrival
 }
 
 export type ArrivalPeriod = {
   from: string // YYYY-MM-DD: these hold from this day…
   until: string // …through this one, the quarter's last day
   nudges: Record<string, Arrival | null> // by the watched place's id
+  // Why a place with no nudge stays quiet, when the usual card is why.
+  quiet: Record<string, string>
 }
 
 // Every watched place's nudge for this quarter and, ready for when it turns
@@ -4564,14 +4584,19 @@ export function arrivals(request: {
     return { periods: [] }
   const periodFrom = (from: string): ArrivalPeriod => {
     const everyday = everydayCard(c, wallet, from)
+    const found = request.places.map(
+      (p) =>
+        [
+          p.id,
+          arrivalFor(c, wallet, everyday, p.query, p.kind ?? null, from),
+        ] as const,
+    )
     return {
       from,
       until: currentPeriodEnd('quarter', from, null) ?? from,
-      nudges: Object.fromEntries(
-        request.places.map((p) => [
-          p.id,
-          arrivalFor(c, wallet, everyday, p.query, p.kind ?? null, from),
-        ]),
+      nudges: Object.fromEntries(found.map(([id, f]) => [id, f.arrival])),
+      quiet: Object.fromEntries(
+        found.flatMap(([id, f]) => (f.quiet === null ? [] : [[id, f.quiet]])),
       ),
     }
   }

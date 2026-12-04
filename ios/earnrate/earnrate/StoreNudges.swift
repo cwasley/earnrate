@@ -667,6 +667,16 @@ nonisolated struct NudgeWatchRows: Decodable {
         return nudge(for: id, on: Day.text(.now))
     }
 
+    // Why a watched place has no nudge today, when the engine says why.
+    func quiet(_ id: String) -> String? {
+        _ = nudgesWorkedOut
+        let day = Day.text(.now)
+        guard let period = state.periods.first(where: { $0.from <= day && day <= $0.until }),
+              let found = period.nudges[id], found == nil
+        else { return nil }
+        return period.quiet?[id]
+    }
+
     // The nudge worked out for this place for the period today is in, if
     // it says anything: from the wallet's own answers when those have been
     // worked out since the place was found, else from automatic nudges' look.

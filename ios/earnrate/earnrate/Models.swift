@@ -100,6 +100,7 @@ struct NearbyRow: Decodable, Identifiable, Hashable {
     let kind: String?
     let place: Int // which of the places found it came from
     let card: Pick?
+    let note: String? // why there's no card, when none of the saved cards work here
 }
 
 struct NearbyRows: Decodable {
@@ -217,6 +218,8 @@ nonisolated struct ArrivalPeriod: Codable {
     let from: String
     let until: String
     let nudges: [String: Arrival?]
+    // Why a place with no nudge stays quiet; missing in files from before build 40.
+    let quiet: [String: String]?
 }
 
 nonisolated struct ArrivalPeriods: Decodable {
