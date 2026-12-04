@@ -144,6 +144,7 @@ nonisolated struct NudgeWatchRows: Decodable {
     @ObservationIgnored private var monitor: CLMonitor?
     @ObservationIgnored private var watching: Task<Void, Never>?
     @ObservationIgnored private var moves: MoveWatcher?
+    @ObservationIgnored private var accessWatcher: AccessWatcher?
     @ObservationIgnored private var looking = false
     // Arrivals being decided: a circle and a stop at the same store can
     // come together, and the log only knows of the first once it's done.
@@ -195,6 +196,9 @@ nonisolated struct NudgeWatchRows: Decodable {
     // significant-change service, so a move that launched it is too.
     func launch() {
         registerCategory()
+        accessWatcher = AccessWatcher { [weak self] in
+            Task { await self?.refreshAccess() }
+        }
         if on { start() }
     }
 
@@ -204,7 +208,8 @@ nonisolated struct NudgeWatchRows: Decodable {
     // are on either way, automatic unless the person chose only their own
     // stores; the setting says what's missing until it's given.
     func turnOn(mode: Mode? = nil) async {
-        access = await LocationAsk().always()
+        _ = await LocationAsk().always()
+        access = Self.access(CLLocationManager().authorizationStatus)
         notificationsDenied = !(await ReminderSchedule.allow())
         if let mode {
             self.mode = mode
@@ -774,6 +779,24 @@ private final class MoveWatcher: NSObject, CLLocationManagerDelegate {
         #if DEBUG
         print("store nudges: moves \(error.localizedDescription)")
         #endif
+    }
+}
+
+// Location permission whenever it changes. iOS reports Always a moment
+// after its prompt has gone, and a change in the Settings app on return;
+// until then automatic nudges wouldn't start.
+private final class AccessWatcher: NSObject, CLLocationManagerDelegate {
+    private let manager = CLLocationManager()
+    private let changed: () -> Void
+
+    init(changed: @escaping () -> Void) {
+        self.changed = changed
+        super.init()
+        manager.delegate = self
+    }
+
+    nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        Task { @MainActor in self.changed() }
     }
 }
 
