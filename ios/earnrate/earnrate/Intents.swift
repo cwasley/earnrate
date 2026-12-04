@@ -106,10 +106,11 @@ nonisolated private struct SystemAppearance: ViewModifier {
 // Wallet. iOS doesn't let an app make that automation, so the person adds
 // this action to it (Settings → Log Apple Pay purchases walks through it).
 // Every parameter is optional: a required one Wallet left empty would stop
-// an automation set to run immediately and ask.
+// an automation set to run immediately and ask. App Store processing refuses
+// a build whose intent metadata says "Apple" (tests/ios-intents.test.ts).
 struct LogPurchaseIntent: AppIntent {
     static let title: LocalizedStringResource = "Log a Purchase"
-    static let description = IntentDescription("Counts an Apple Pay purchase toward the card's bonus limits, welcome bonus and credits in earnrate. Add it to a Transaction automation and set each field from Shortcut Input.")
+    static let description = IntentDescription("Logs a purchase toward the card's bonus limits, welcome bonus and credits in earnrate. Add it to a Transaction automation in Shortcuts and set each field from Shortcut Input.")
     static let supportedModes: IntentModes = .background
     // Runs while the phone is locked; the purchase waits there until it's
     // unlocked, when the wallet can be read (ApplePayLog).
