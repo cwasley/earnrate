@@ -5003,6 +5003,7 @@ type MatchedPlace = {
   from: KindFrom | null
   resolved: MerchantResolution
   store: boolean // one of earnrate's stores, known by its name
+  apple: string | null // the category Apple's kind of place is
   index: number // among the places the app passed
   meters: number
 }
@@ -5076,6 +5077,7 @@ function matchedPlaces(
           ? { ...asKind, confidence: 'low' }
           : asKind,
       store: byName.source === 'seed' || byName.source === 'override',
+      apple: mapped,
       index,
       meters: place.meters,
     })
@@ -5260,6 +5262,12 @@ const NUDGE_VISIT_NEAR = 150
 // At most one nudge a place every four hours, so a flicker at the door or
 // a walk to the car and back doesn't nudge twice.
 const NUDGE_AGAIN_MS = 4 * 60 * 60 * 1000
+// One nudge a stop: places this close share a building or a lot (two
+// circles that can hold the phone at once are at most 200 m apart, and a
+// visit nudges up to 150 m from its spot), so after one nudges, the others
+// stay quiet for an hour, whatever they'd say.
+const NUDGE_STOP_METERS = 250
+const NUDGE_STOP_MS = 60 * 60 * 1000
 const NUDGES_A_DAY = 3
 // After the same nudge twice at a place, it's taken as known there until
 // the nudge changes (a new quarter, a new card, a cap used up).
@@ -5419,7 +5427,9 @@ export function nudgeStores(request: { places: NearbyPlace[] }): {
   return { everyday: [...named, ...byKind], other }
 }
 
-export type Arrival = { title: string; body: string }
+// `card` is the card it says to use, by its short name; none when none of
+// the cards work there.
+export type Arrival = { title: string; body: string; card?: string }
 
 // The wallet's everyday card: its best for everything else.
 function everydayCard(c: Catalog, wallet: Wallet, today: string) {
@@ -5519,6 +5529,7 @@ function arrivalAt(
           pick === null
             ? `${NONE_OF_YOURS} ${why}`
             : `${USE_CARD} ${narrowName(c, pick.cardId)}. ${why}`,
+        ...(pick === null ? {} : { card: narrowName(c, pick.cardId) }),
       },
       refused: true,
       quiet: null,
@@ -5543,6 +5554,7 @@ function arrivalAt(
         rec.bonus === null
           ? `${USE_CARD} ${name}: ${rate}.`
           : `${USE_CARD} ${name} ${FOR_WELCOME_BONUS}: ${rate}.`,
+      card: name,
     },
     refused: false,
     quiet: null,
@@ -5640,6 +5652,8 @@ export type NudgeTargetPeriod = {
   // A place known only by its kind: the nudge's text, by category id (its
   // title is the place's own name).
   kinds: Record<string, string>
+  // …and the card it says to use, by category id.
+  cards?: Record<string, string>
   // A store earnrate knows by name: its nudge, by merchant id.
   stores: Record<string, Arrival | null>
 }
@@ -5657,8 +5671,34 @@ export type NudgeTargets = {
 // The dining group is left out: restaurants line every street, and the
 // nudges would never stop. EV charging too: most people don't drive one,
 // and chargers would take watch slots from stores they do visit.
+const EV_CHARGING = 'ev_charging'
 const autoCategory = (id: string) =>
-  !within(id, DINING) && !within(id, 'ev_charging')
+  !within(id, DINING) && !within(id, EV_CHARGING)
+
+// The category's own words, cut to a stem, so "Charger" and "Chargers" read
+// as its "charging".
+const stem = (word: string) =>
+  word.length > 3 ? word.replace(/(?:ing|ers|er|s)$/, '') : word
+const wordsOf = (text: string) =>
+  text
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((w) => w !== '')
+    .map(stem)
+
+// A charger can reach automatic nudges as something else: a store's name
+// ("Whole Foods Market EV Charging"), or a name earnrate doesn't know under
+// a kind it watches, as when Apple Maps files a charger with gas stations,
+// which a card paying on gas and EV charging watches. Apple's kind or the
+// category's words in its name keep it out.
+function autoPlace(c: Catalog, place: MatchedPlace): boolean {
+  if (!autoCategory(place.resolved.category)) return false
+  if (place.apple !== null && within(place.apple, EV_CHARGING)) return false
+  const ev = c.categories.find((cat) => cat.id === EV_CHARGING)
+  if (ev === undefined) return true
+  const charging = new Set(wordsOf([ev.name, ...ev.aliases].join(' ')))
+  return !wordsOf(place.name).some((w) => charging.has(w))
+}
 
 const categoryOf = (c: Catalog, id: string) => {
   const found = c.categories.find((cat) => cat.id === id)
@@ -5710,6 +5750,7 @@ export function nudgeTargets(request: {
   const periodFrom = (from: string): NudgeTargetPeriod => {
     const everyday = everydayCard(c, wallet, from)
     const kinds: Record<string, string> = {}
+    const cards: Record<string, string> = {}
     for (const id of pickedCategories) {
       const { arrival } = arrivalAt(
         c,
@@ -5721,6 +5762,7 @@ export function nudgeTargets(request: {
       )
       if (arrival === null) continue
       kinds[id] = arrival.body
+      if (arrival.card !== undefined) cards[id] = arrival.card
       said.add(id)
     }
     for (const id of categories) {
@@ -5734,12 +5776,14 @@ export function nudgeTargets(request: {
       )
       if (arrival === null) continue
       kinds[id] = arrival.body
+      if (arrival.card !== undefined) cards[id] = arrival.card
       watched.add(id)
     }
     return {
       from,
       until: currentPeriodEnd('quarter', from, null) ?? from,
       kinds,
+      cards,
       stores: {},
     }
   }
@@ -5844,13 +5888,16 @@ export function nudgeWatch(request: {
   const perStore = new Map<string, number>()
   for (const place of matchedPlaces(c, request.places)) {
     const { name, query, kind, from, resolved, store } = place
-    if (resolved.source === 'none' || !autoCategory(resolved.category)) continue
+    if (resolved.source === 'none' || !autoPlace(c, place)) continue
     const id = resolved.merchantId
     const nudges: (Arrival | null)[] =
       kind !== null
         ? periods.map((p) => {
             const body = p.kinds[resolved.category]
-            return body === undefined ? null : { title: name, body }
+            const card = p.cards?.[resolved.category]
+            return body === undefined
+              ? null
+              : { title: name, body, ...(card === undefined ? {} : { card }) }
           })
         : store && id !== null
           ? periods.map((p) => p.stores[id] ?? null)
@@ -5883,6 +5930,22 @@ export type NudgeLog = {
   places: Record<string, { text: string; times: number; at: number }>
   day: string
   shown: number
+  // The last nudge shown, and where its place is.
+  last?: { at: number; latitude: number; longitude: number }
+}
+
+type Spot = { latitude: number; longitude: number }
+
+function metersBetween(a: Spot, b: Spot): number {
+  const rad = Math.PI / 180
+  const dLat = (b.latitude - a.latitude) * rad
+  const dLon = (b.longitude - a.longitude) * rad
+  const h =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(a.latitude * rad) *
+      Math.cos(b.latitude * rad) *
+      Math.sin(dLon / 2) ** 2
+  return 2 * 6_371_000 * Math.asin(Math.sqrt(h))
 }
 
 export type NudgeQuiet =
@@ -5891,19 +5954,100 @@ export type NudgeQuiet =
   | 'recent' // nudged there in the last few hours
   | 'daily' // enough nudges today
   | 'known' // the same nudge shown there twice already
+  | 'stop' // another place at the same stop nudged just now
 
-// Whether to show a place's nudge on arriving there, and the log to keep
-// after. `again` is for the app's debug hook: it skips the four hours.
-export function nudgeGate(request: {
+// The main store at a stop, when several places are arrived at together:
+// one the person picked, then a store earnrate knows by name (or the one
+// automatic nudges searched for), then a whole store (a supermarket,
+// pharmacy, warehouse club or big box, department store or gas station)
+// over a counter, café or bakery inside or beside it, then the closest.
+// Apple Maps' point for a charger or a counter is often nearer the parking
+// spot than the store's own, so closest comes last.
+const NUDGE_WHOLE_STORES = [...NUDGE_EVERYDAY, 'superstore', 'department_store']
+// Other places named after the main store's nudge, and how many at most.
+const NUDGE_ALSO_HERE = 2
+
+export type NudgeStopPlace = {
   id: string
   nudge: Arrival | null
   muted?: boolean
+  picked?: boolean
+  query?: string
+  kind?: string | null
+  at?: Spot | null // where the place is
+  meters?: number | null // how far the phone is from it
+}
+
+function stopRank(
+  c: Catalog,
+  place: NudgeStopPlace,
+  search: string | null,
+): number[] {
+  const kind = place.kind ?? null
+  const byName =
+    kind === null && place.query !== undefined
+      ? resolvePlace(c, place.query, null)
+      : null
+  const known =
+    byName !== null &&
+    (byName.source === 'seed' || byName.source === 'override')
+  const searched =
+    known &&
+    search !== null &&
+    byName.merchantId === resolvePlace(c, search, null).merchantId
+  const category = kind ?? byName?.category ?? null
+  const whole =
+    category !== null && NUDGE_WHOLE_STORES.some((id) => within(category, id))
+  return [
+    place.picked === true ? 0 : 1,
+    known || searched ? 0 : 1,
+    whole ? 0 : 1,
+    place.meters ?? Number.POSITIVE_INFINITY,
+  ]
+}
+
+function byRank(a: number[], b: number[]): number {
+  for (let i = 0; i < a.length; i++) {
+    const d = (a[i] ?? 0) - (b[i] ?? 0)
+    if (d !== 0) return d
+  }
+  return 0
+}
+
+// "Cocina, use Sapphire Preferred", or where none of the cards work.
+const alsoHere = (n: Arrival) =>
+  n.card === undefined
+    ? `${n.title}, where none of your cards work`
+    : `${n.title}, ${USE_CARD.toLowerCase()} ${n.card}`
+
+// What to show on arriving at a stop: the places arrived at together (the
+// circles of one building or lot, or the watched places a stop is at) make
+// one notification, titled with the main store and saying its nudge, then
+// "Also here:" and up to two others that take a different card. Quiet
+// unless the engine's log says to show it: each place counts only if it
+// isn't muted, has something to say, hasn't nudged in four hours and hasn't
+// said the same thing twice; then the main store's spot mustn't be within
+// a stop that just nudged, and there mustn't have been three today. The
+// stop counts once toward the day, and every place it covers as nudged.
+// `again` is for the app's debug hook: it skips the four hours and the
+// stop's hour.
+export function nudgeStop(request: {
+  places: NudgeStopPlace[]
+  search?: string | null // the store automatic nudges search for by name
   log?: NudgeLog | null
   now: number // milliseconds since 1970
   day: string // YYYY-MM-DD, on the phone's clock
   again?: boolean
-}): { show: boolean; quiet: NudgeQuiet | null; log: NudgeLog } {
-  const { id, nudge, now, day } = request
+}): {
+  show: boolean
+  quiet: NudgeQuiet | null
+  id: string | null // the main store's place, which a tap opens
+  nudge: Arrival | null // the notification's title and body
+  log: NudgeLog
+} {
+  const c = loaded()
+  const { now, day } = request
+  const again = request.again === true
   const old = request.log ?? { places: {}, day, shown: 0 }
   const places = Object.fromEntries(
     Object.entries(old.places).filter(
@@ -5914,34 +6058,90 @@ export function nudgeGate(request: {
     places,
     day,
     shown: old.day === day ? old.shown : 0,
+    ...(old.last === undefined ? {} : { last: old.last }),
   }
-  const quiet = (why: NudgeQuiet) => ({ show: false, quiet: why, log })
-  if (request.muted === true) return quiet('muted')
-  if (nudge === null) return quiet('nothing')
-  const last = places[id]
+  const textOf = (n: Arrival) => `${n.title}\n${n.body}`
+  const quietWhy = (p: NudgeStopPlace): NudgeQuiet | null => {
+    if (p.muted === true) return 'muted'
+    if (p.nudge === null) return 'nothing'
+    const last = places[p.id]
+    if (last === undefined) return null
+    if (!again && now - last.at < NUDGE_AGAIN_MS) return 'recent'
+    return last.text === textOf(p.nudge) && last.times >= NUDGE_REPEATS
+      ? 'known'
+      : null
+  }
+  const search = request.search ?? null
+  const ranked = request.places
+    .map((place) => ({ place, rank: stopRank(c, place, search) }))
+    .sort((a, b) => byRank(a.rank, b.rank))
+    .map(({ place }) => place)
+  const quiet = (why: NudgeQuiet) => ({
+    show: false,
+    quiet: why,
+    id: null,
+    nudge: null,
+    log,
+  })
+  const ready = ranked.filter((p) => quietWhy(p) === null)
+  const lead = ready[0]
+  if (lead === undefined || lead.nudge === null) {
+    const first = ranked[0]
+    return quiet(
+      first === undefined ? 'nothing' : (quietWhy(first) ?? 'nothing'),
+    )
+  }
+  const main = lead.nudge
+  const at = lead.at ?? null
   if (
-    last !== undefined &&
-    request.again !== true &&
-    now - last.at < NUDGE_AGAIN_MS
+    at !== null &&
+    log.last !== undefined &&
+    !again &&
+    now - log.last.at < NUDGE_STOP_MS &&
+    metersBetween(at, log.last) <= NUDGE_STOP_METERS
   )
-    return quiet('recent')
+    return quiet('stop')
   if (log.shown >= NUDGES_A_DAY) return quiet('daily')
-  const text = `${nudge.title}\n${nudge.body}`
-  if (last?.text === text && last.times >= NUDGE_REPEATS) return quiet('known')
+  const others: Arrival[] = []
+  for (const p of ready.slice(1)) {
+    const n = p.nudge
+    if (n === null || n.card === main.card || n.title === main.title) continue
+    if (others.some((o) => o.title === n.title && o.card === n.card)) continue
+    others.push(n)
+  }
+  const named = others.slice(0, NUDGE_ALSO_HERE).map(alsoHere)
+  const more = others.length - named.length
+  const also =
+    named.length === 0
+      ? ''
+      : `\nAlso here: ${named.join('; ')}${more > 0 ? `; and ${String(more)} more` : ''}.`
+  const covered = { ...places }
+  for (const p of ready) {
+    if (p.nudge === null) continue
+    const text = textOf(p.nudge)
+    const last = places[p.id]
+    covered[p.id] = {
+      text,
+      times: last?.text === text ? last.times + 1 : 1,
+      at: now,
+    }
+  }
   return {
     show: true,
     quiet: null,
+    id: lead.id,
+    nudge: { title: main.title, body: `${main.body}${also}` },
     log: {
-      places: {
-        ...places,
-        [id]: {
-          text,
-          times: last?.text === text ? last.times + 1 : 1,
-          at: now,
-        },
-      },
+      places: covered,
       day,
       shown: log.shown + 1,
+      ...(at === null
+        ? log.last === undefined
+          ? {}
+          : { last: log.last }
+        : {
+            last: { at: now, latitude: at.latitude, longitude: at.longitude },
+          }),
     },
   }
 }
@@ -6362,7 +6562,7 @@ const engine = {
   arrivals: call(arrivals),
   nudgeTargets: call(nudgeTargets),
   nudgeWatch: call(nudgeWatch),
-  nudgeGate: call(nudgeGate),
+  nudgeStop: call(nudgeStop),
   reminders: call(reminders),
   watchOffer: call(watchOffer),
   offerNews: call(offerNews),
