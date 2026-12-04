@@ -2044,6 +2044,8 @@ describe('store nudges', () => {
       expect(words).toMatch(/never (to earnrate|gets it)/)
     }
     expect(nudges.explainer.quiet).toContain('3 times a day')
+    expect(nudges.explainer.pickedPrivacy).toContain('no searches')
+    expect(nudges.explainer.pickedPrivacy).not.toContain('Apple Maps finds')
   })
 })
 

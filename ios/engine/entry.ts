@@ -4198,6 +4198,7 @@ export type StoreNudges = {
     lead: string
     quiet: string
     privacy: string
+    pickedPrivacy: string // …when the saved choice is Only stores I pick
     always: string
     on: string
     later: string
@@ -4302,6 +4303,8 @@ function storeNudges(): StoreNudges {
       quiet: `It speaks up only where another card earns at least ${String(NUDGE_GAIN)}% more than your usual one, says the same thing at a store only twice, and nudges at most ${String(NUDGES_A_DAY)} times a day.`,
       privacy:
         "When you've moved or stopped somewhere, Apple Maps finds the stores around you. earnrate never gets your location.",
+      pickedPrivacy:
+        'You pick the stores, and there are no searches in the background. earnrate never gets your location.',
       always:
         'iOS will ask to let earnrate use your location Always. Nudges need that, and notifications.',
       on: 'Turn on nudges',

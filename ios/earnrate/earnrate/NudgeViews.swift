@@ -14,6 +14,7 @@ struct NudgeExplainer: View {
 
     var body: some View {
         let explainer = text.explainer
+        let picked = (mode ?? StoreNudges.shared.mode) == .picked
         VStack(spacing: 0) {
             ScrollView {
                 VStack(spacing: 22) {
@@ -32,7 +33,7 @@ struct NudgeExplainer: View {
                         .multilineTextAlignment(.center)
                     VStack(alignment: .leading, spacing: 18) {
                         Point(symbol: "creditcard", text: explainer.quiet)
-                        Point(symbol: "lock.iphone", text: explainer.privacy)
+                        Point(symbol: "lock.iphone", text: picked ? explainer.pickedPrivacy : explainer.privacy)
                         Point(symbol: "location.fill", text: explainer.always)
                     }
                     .plate(cornerRadius: 22)

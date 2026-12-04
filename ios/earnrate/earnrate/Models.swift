@@ -123,6 +123,7 @@ struct NudgeText: Decodable {
         let lead: String
         let quiet: String
         let privacy: String
+        let pickedPrivacy: String
         let always: String
         let on: String
         let later: String
