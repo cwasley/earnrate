@@ -3179,3 +3179,48 @@ main:not([data-saved]) .app-frame .result.hero .result-top {
 .app-frame .held-name > span:last-child {
   flex: 1;
 }
+
+/* Cell phone protection or rental car coverage under an answer: one line,
+   its terms and conditions a tap away. */
+details.protection {
+  margin: 10px 0 0;
+  font-size: 15px;
+}
+
+details.protection > summary {
+  cursor: pointer;
+  list-style: none;
+}
+
+details.protection > summary::-webkit-details-marker {
+  display: none;
+}
+
+details.protection > summary::after {
+  content: ' +';
+  color: var(--accent);
+  font-weight: 600;
+}
+
+details.protection[open] > summary::after {
+  content: ' \2212';
+}
+
+.protection-kind {
+  font-weight: 600;
+}
+
+.protection-cards {
+  color: var(--muted);
+}
+
+details.protection p,
+details.protection ul {
+  margin: 6px 0 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+details.protection ul {
+  padding-left: 18px;
+}

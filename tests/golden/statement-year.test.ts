@@ -4,6 +4,7 @@ import { analyzeStatement, type CardLine } from '../../src/import/analyze.ts'
 import { parseStatement } from '../../src/import/statement.ts'
 import {
   fileJoins,
+  lastTwelveMonthsFrom,
   YEAR_MAX_DAYS,
   YEAR_MIN_MONTHS,
   yearRecap,
@@ -161,6 +162,31 @@ describe('when the recap shows', () => {
       TODAY,
     )
     expect(yearRecap(short)).toBeNull()
+  })
+
+  test('files longer than a year: the recap is of their last 12 months', () => {
+    expect(lastTwelveMonthsFrom('2026-11-15')).toBe('2025-12-01')
+    expect(lastTwelveMonthsFrom('2026-12-31')).toBe('2026-01-01')
+    expect(lastTwelveMonthsFrom('2027-01-02')).toBe('2026-02-01')
+    const longer: Row[] = [
+      ['2025-06-05', 'WHOLEFDS MKT 10234', 600, GROCERY],
+      ...YEAR,
+    ]
+    const all = entries(BCP, longer)
+    const to =
+      all
+        .map((e) => e.line.date)
+        .sort()
+        .at(-1) ?? ''
+    expect(yearSpan('2025-06-05', to)).toBe('long')
+    const from = lastTwelveMonthsFrom(to)
+    const recent = analyzeStatement(
+      catalog,
+      wallet([BCP]),
+      all.filter((e) => e.line.date >= from),
+      TODAY,
+    )
+    expect(yearRecap(recent)?.months).toHaveLength(12)
   })
 })
 

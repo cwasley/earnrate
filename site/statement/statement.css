@@ -672,3 +672,54 @@ svg.month-bar {
     display: inline;
   }
 }
+
+/* Rewards, fees and what's left, for the cards used and the best single
+   card: three short columns that stay a table on a phone. */
+table.fees {
+  width: 100%;
+  margin: 4px 0 6px;
+  border-collapse: collapse;
+  font-size: 15px;
+}
+
+table.fees :is(th, td) {
+  padding: 6px 0 6px 10px;
+  text-align: left;
+  vertical-align: bottom;
+  border-bottom: 1px solid var(--line);
+}
+
+table.fees :is(th, td):first-child {
+  padding-left: 0;
+}
+
+table.fees thead th {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+table.fees tbody th {
+  font-weight: 400;
+}
+
+table.fees tbody tr:last-child :is(th, td) {
+  font-weight: 700;
+  border-bottom: 0;
+}
+
+table.fees .num {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+table.fees thead .num {
+  white-space: normal;
+}
+
+.fee-gap {
+  font-weight: 600;
+  color: var(--accent-strong);
+}

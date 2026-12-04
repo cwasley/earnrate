@@ -154,7 +154,6 @@ describe('the year picture', () => {
   const text = yearPictureText(
     recap,
     ['Amex Gold', 'Freedom Unlimited'],
-    { name: 'Citi Double Cash', earned: 512.34, annualFee: 0 },
     'Point values: Membership Rewards at 1¢.',
   )
   const words = [
@@ -207,24 +206,16 @@ describe('the year picture', () => {
     expect(text.rows.map((r) => [r.label, r.amount])).toEqual([
       ['What I earned', dollarsAndCents(recap.earned)],
       ['With the best of my cards', dollarsAndCents(recap.best)],
-      ['Best single card: Citi Double Cash', '$512.34'],
     ])
     expect(text.months.map((m) => m.label).join('')).toBe('JFMAMJJASOND')
     expect(text.link).toBe('earnrate.dev/statement')
   })
 
-  test('before every card is worked out, and with a fee card', () => {
-    const early = yearPictureText(recap, ['Amex Gold'], null, null)
-    expect(early.rows).toHaveLength(2)
-    expect(early.notes).toEqual([
+  test('with no point values, only the fee note', () => {
+    const plain = yearPictureText(recap, ['Amex Gold'], null)
+    expect(plain.rows).toHaveLength(2)
+    expect(plain.notes).toEqual([
       "Before annual fees. Credits and bonuses aren't counted.",
     ])
-    const fee = yearPictureText(
-      recap,
-      ['Amex Gold'],
-      { name: 'Amex Gold', earned: 900, annualFee: 325 },
-      null,
-    )
-    expect(fee.rows[2]?.label).toBe('Best single card: Amex Gold ($325 fee)')
   })
 })

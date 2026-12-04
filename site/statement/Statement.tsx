@@ -12,6 +12,7 @@ import {
 import type { Issuer } from '../../src/import/statement.ts'
 import {
   fileJoins,
+  lastTwelveMonthsFrom,
   yearRecap,
   yearSpan,
   type Joins,
@@ -89,6 +90,18 @@ export function StatementCheck() {
       entries.length > 0 ? runCheck(catalog, wallet, entries, today) : null,
     [files, picked, saved, today],
   )
+  // Files longer than a year get a recap of their last 12 months.
+  const long =
+    check !== null &&
+    yearSpan(check.analysis.from, check.analysis.to) === 'long'
+  const recentFrom = long ? lastTwelveMonthsFrom(check.analysis.to) : null
+  const recent = recentFrom
+    ? entries.filter((e) => e.line.date >= recentFrom)
+    : []
+  const recentCheck = useMemo(
+    () => (recent.length > 0 ? runCheck(catalog, wallet, recent, today) : null),
+    [files, picked, saved, today, recentFrom],
+  )
   // Cards tapped in change the answer only through a membership they imply.
   const implied = effectiveMemberships(
     catalog,
@@ -99,18 +112,32 @@ export function StatementCheck() {
   // shows, so a slow phone keeps responding. A worker would need the page's
   // policy to allow one.
   const [best, setBest] = useState<BestCardsResult | null>(null)
+  const [recentBest, setRecentBest] = useState<BestCardsResult | null>(null)
   useEffect(() => {
     setBest(null)
+    setRecentBest(null)
     if (entries.length === 0) return
-    const work = bestCardsWork(catalog, wallet, entries)
+    const jobs = [
+      { work: bestCardsWork(catalog, wallet, entries), done: setBest },
+      ...(recent.length > 0
+        ? [
+            {
+              work: bestCardsWork(catalog, wallet, recent),
+              done: setRecentBest,
+            },
+          ]
+        : []),
+    ]
     let timer: ReturnType<typeof setTimeout> | undefined
     const run = () => {
       const until = performance.now() + SLICE_MS
       while (performance.now() < until) {
-        const step = work.next()
+        const job = jobs[0]
+        if (!job) return
+        const step = job.work.next()
         if (step.done) {
-          setBest(step.value)
-          return
+          job.done(step.value)
+          jobs.shift()
         }
       }
       timer = setTimeout(run, 0)
@@ -119,10 +146,8 @@ export function StatementCheck() {
     return () => clearTimeout(timer)
   }, [files, saved, implied])
 
-  const recap = check ? yearRecap(check.analysis) : null
-  const long =
-    check !== null &&
-    yearSpan(check.analysis.from, check.analysis.to) === 'long'
+  const recapCheck = recentCheck ?? check
+  const recap = recapCheck ? yearRecap(recapCheck.analysis) : null
   const joins = fileJoins(
     files.flatMap((f) =>
       f.cardId ? [{ cardId: f.cardId, lines: f.lines }] : [],
@@ -284,21 +309,28 @@ export function StatementCheck() {
       {check ? (
         <FileNotes
           joins={joins}
-          long={long ? check.analysis : null}
+          long={long && !recap ? check.analysis : null}
           nameOf={nameOf}
         />
       ) : null}
-      {check && recap ? (
+      {recapCheck && recap ? (
         <YearRecap
           recap={recap}
-          analysis={check.analysis}
-          best={best}
+          analysis={recapCheck.analysis}
+          best={recentCheck ? recentBest : best}
+          lastTwelve={recentCheck !== null}
           wallet={wallet}
           nameOf={nameOf}
         />
       ) : null}
       {check ? (
-        <Result check={check} wallet={wallet} saved={saved} nameOf={nameOf} />
+        <Result
+          check={check}
+          wallet={wallet}
+          saved={saved}
+          nameOf={nameOf}
+          recapShown={recap !== null}
+        />
       ) : null}
       {otherCards}
       {check && best ? (

@@ -50,18 +50,20 @@ export function Result({
   wallet,
   saved,
   nameOf,
+  recapShown = false,
 }: {
   check: Check
   wallet: Wallet
   saved: Wallet | null
   nameOf: (id: string) => string
+  recapShown?: boolean
 }) {
   const a = check.analysis
   if (a.purchases === 0) return null
   const one = a.byCard.length === 1 ? a.byCard[0] : undefined
   const gain = roundCents(a.best - a.earned)
   const differs = gain > HALF_CENT
-  const pace = yearlyPace(a)
+  const pace = recapShown ? null : yearlyPace(a)
   const scale = Math.max(a.best, a.earned)
   const values = valuesFor(wallet, [
     ...a.byCard.map((t) => t.cardId),

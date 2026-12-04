@@ -356,6 +356,62 @@ describe('bills from every card', () => {
     const card = catalog.cards.find((c) => c.id === bill?.cardId)
     expect(card?.requires_membership).toBeUndefined()
   })
+
+  test('one card for all the bills leads, after its annual fee', () => {
+    const bills = [
+      store('verizon', 115),
+      store('netflix', 20),
+      kind('insurance', 150),
+    ]
+    const audit = billsAudit(catalog, null, bills, { date: TODAY })
+    const one = audit.single
+    expect(one).not.toBeNull()
+    expect(one?.net).toBeCloseTo((one?.yearly ?? 0) - (one?.annualFee ?? 0), 2)
+    const everyday = catalog.cards.find((c) => c.id === audit.everyday?.cardId)
+    expect(one?.net ?? 0).toBeGreaterThanOrEqual(
+      audit.total.everyday - (everyday?.annual_fee ?? 0) - 0.01,
+    )
+    expect(one?.yearly ?? 0).toBeLessThanOrEqual(audit.total.yearly + 0.01)
+  })
+
+  test('the one card holds the picks each bill wants, joined', () => {
+    const audit = billsAudit(
+      catalog,
+      null,
+      [store('verizon', 115), store('netflix', 40), store('pge')],
+      { date: TODAY },
+    )
+    // Cash+ picks cell phone and streaming: 5% on both, $1,860 a year.
+    expect(audit.single?.cardId).toBe('usbank-cash-plus')
+    expect(audit.single?.yearly).toBe(93)
+  })
+
+  test('your own cards get no single-card lead', () => {
+    const audit = billsAudit(catalog, baseWallet(), [store('netflix', 20)], {
+      date: TODAY,
+    })
+    expect(audit.single).toBeNull()
+  })
+
+  test('a phone bill names the cards with cell phone protection, never ranked by it', () => {
+    const every = billsAudit(catalog, null, [store('verizon', 115)], {
+      date: TODAY,
+    })
+    const covered = new Set(catalog.protections?.cell_phone.map((e) => e.card))
+    const [note] = every.bills[0]?.protections ?? []
+    expect(note?.kind).toBe('cell_phone')
+    expect(note?.cards.every((c) => covered.has(c.cardId))).toBe(true)
+    const own = billsAudit(
+      catalog,
+      wallet([{ id: 'wells-fargo-active-cash' }, { id: 'chase-freedom-flex' }]),
+      [store('verizon', 115), store('netflix', 20)],
+      { date: TODAY },
+    )
+    expect(own.bills[0]?.protections[0]?.cards[0]?.cardId).toBe(
+      'wells-fargo-active-cash',
+    )
+    expect(own.bills[1]?.protections).toEqual([])
+  })
 })
 
 describe('every answer', () => {

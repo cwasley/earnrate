@@ -2,16 +2,12 @@ import { HALF_CENT } from '../../src/engine/compare.ts'
 import {
   dollarsAndCents,
   listed,
-  money,
   roundCents,
   shortMonth,
 } from '../../src/engine/text.ts'
 import type { YearRecap } from '../../src/import/year.ts'
 import { monthSpan } from './check.ts'
 import type { PictureText } from './picture-text.ts'
-
-// The best single card from every card earnrate knows, once worked out.
-export type EveryCard = { name: string; earned: number; annualFee: number }
 
 export type YearPictureText = {
   title: string
@@ -40,7 +36,6 @@ export const recapYear = (recap: YearRecap) =>
 export function yearPictureText(
   recap: YearRecap,
   usedCards: string[],
-  every: EveryCard | null,
   values: string | null,
 ): YearPictureText {
   const gain = roundCents(recap.best - recap.earned)
@@ -70,19 +65,6 @@ export function yearPictureText(
         value: recap.best,
         quiet: false,
       },
-      ...(every
-        ? [
-            {
-              label:
-                every.annualFee > 0
-                  ? `Best single card: ${every.name} (${money(every.annualFee)} fee)`
-                  : `Best single card: ${every.name}`,
-              amount: dollarsAndCents(every.earned),
-              value: every.earned,
-              quiet: false,
-            },
-          ]
-        : []),
     ],
     months: recap.months.map((m) => ({
       label: shortMonth(m.month).charAt(0),

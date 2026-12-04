@@ -1519,3 +1519,13 @@ details.more-offers > ol.cards {
 ol.cards > li[hidden] {
   display: none;
 }
+
+/* /abroad: a kind of purchase and its top three, a row each. */
+.abroad-kinds dd {
+  font-weight: 400;
+}
+ol.cards .rate-chips {
+  margin: 6px 0 0;
+  padding: 0;
+  font-size: 14px;
+}

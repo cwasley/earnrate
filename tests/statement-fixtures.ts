@@ -172,6 +172,17 @@ export const YEAR_AMEX_CSV = amexYear(ALL_MONTHS)
 // The same card's year as two files that leave out May and June.
 export const YEAR_AMEX_EARLY_CSV = amexYear([1, 2, 3, 4])
 export const YEAR_AMEX_LATE_CSV = amexYear([7, 8, 9, 10, 11, 12])
+// One purchase from June 2025, so with the year's file the purchases run
+// longer than a year.
+export const OLDER_AMEX_CSV = [
+  AMEX_HEADER,
+  amexRow(
+    '06/03/2025',
+    'WHOLEFDS MKT 10234',
+    '88.20',
+    'Merchandise & Supplies-Groceries',
+  ),
+].join('\r\n')
 
 export const YEAR_CHASE_CSV = [
   'Transaction Date,Post Date,Description,Category,Type,Amount,Memo',

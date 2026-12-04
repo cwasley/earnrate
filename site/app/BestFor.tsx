@@ -60,6 +60,7 @@ import {
   EVERYDAY_PURCHASES,
   quickPickText,
 } from '../../src/engine/cheat-sheet.ts'
+import { Protections } from './Protections.tsx'
 
 const QUICK = EVERYDAY_PURCHASES.map(quickPickText)
 
@@ -710,11 +711,7 @@ export function BestFor({
                     {p.text}
                   </p>
                 ))}
-                {result.protections.map((p) => (
-                  <p class="muted small" key={p.text}>
-                    {p.text}
-                  </p>
-                ))}
+                <Protections notes={result.protections} />
                 <Assumes
                   lines={result.assumptions.filter(
                     (a) => noteOnly(result) || a !== ranks,

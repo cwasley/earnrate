@@ -26,6 +26,7 @@ const FOOTER_GROUPS: [string, [string, string][]][] = [
       ['/statement', 'Check a statement'],
       ['/rate', 'Rate my wallet'],
       ['/bills', 'Which card for each bill'],
+      ['/abroad', 'Cards for spending abroad'],
     ],
   ],
   [

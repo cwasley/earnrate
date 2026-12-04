@@ -36,6 +36,16 @@ export function yearSpan(from: string, to: string): 'short' | 'year' | 'long' {
   return monthsBetween(from, to).length >= YEAR_MIN_MONTHS ? 'year' : 'short'
 }
 
+// The first day of the 12 calendar months that end with `to`'s month: the
+// part of files longer than a year that gets the recap.
+export function lastTwelveMonthsFrom(to: string): string {
+  const year = Number(to.slice(0, 4))
+  const m = Number(to.slice(5, 7))
+  return m === 12
+    ? `${String(year)}-01-01`
+    : `${String(year - 1)}-${String(m + 1).padStart(2, '0')}-01`
+}
+
 export type YearRecap = {
   from: string
   to: string

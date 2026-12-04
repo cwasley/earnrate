@@ -74,6 +74,7 @@ import {
   withArticle,
 } from '../src/engine/text.ts'
 import { cardProtections } from '../src/engine/protections.ts'
+import { protectionLabel, protectionTerms } from '../site/protection-text.ts'
 import { allCreditsYear, nightValue } from '../src/engine/credits.ts'
 import {
   cardPerks,
@@ -1241,11 +1242,34 @@ function protectionsSection(card: Card): string {
     card.short_name ?? shortCardName(card.name),
   )
   if (lines.length === 0) return ''
-  const items = lines.map(
-    (l) =>
-      `<li><strong>${esc(l.text)}</strong>${finePrint(l.evidence.map((q) => `<p class="muted">${quoteHtml({ ...q, rule: l.kind })}</p>`))}</li>`,
-  )
-  return `<h2>Protections</h2><p>Answers for a phone bill or a car rental name these, without changing which card earns the most.</p><ul>${items.join('')}</ul>`
+  const rows = lines.map((l) => {
+    const e =
+      l.kind === 'cell_phone'
+        ? catalog.protections?.cell_phone.find((x) => x.card === card.id)
+        : catalog.protections?.car_rental.find((x) => x.card === card.id)
+    const coverage =
+      l.kind === 'car_rental'
+        ? (catalog.protections?.car_rental.find((x) => x.card === card.id)
+            ?.coverage ?? null)
+        : null
+    const terms = protectionTerms(l.kind, {
+      max: e?.max ?? null,
+      deductible: e?.deductible ?? null,
+      claims: e?.claims ?? null,
+    })
+    const value = [
+      ...(coverage === null ? [] : [capitalize(coverage)]),
+      ...(terms === '' ? [] : [coverage === null ? capitalize(terms) : terms]),
+    ].join(' · ')
+    return `<div><dt>${esc(protectionLabel(l.kind, null))}</dt><dd>${esc(value === '' ? 'Included' : value)}</dd></div>`
+  })
+  const fine = lines.flatMap((l) => [
+    `<p>${esc(l.text)}</p>`,
+    ...l.evidence.map(
+      (q) => `<p class="muted">${quoteHtml({ ...q, rule: l.kind })}</p>`,
+    ),
+  ])
+  return `<h2>Protections</h2><dl class="facts">${rows.join('')}</dl>${finePrint(fine)}`
 }
 
 // Valued like points: the night's cap at earnrate's default point value.
@@ -1308,7 +1332,14 @@ function foreignFeeSection(card: Card): string {
       : fee === 0
         ? rates
         : `Abroad, earnrate subtracts the ${pct(fee)} from what each purchase earns before ranking it.`
-  return `<h2>Paying abroad</h2><p>${esc(foreignFeeText(fee))}. ${esc(using)}</p>${finePrint([evidenceFor(card, 'foreign_transaction_fee')])}<p><a href="${ABROAD_PATH}">${esc(ABROAD_NAME)}, ranked</a></p>`
+  const feeValue = fee === null ? 'Not stated' : fee === 0 ? 'None' : pct(fee)
+  const homeOnly =
+    usOnly.length === 0
+      ? []
+      : [
+          `<div><dt>Bonus only in the U.S.</dt><dd>${esc(capitalize(listed(usOnly)))}</dd></div>`,
+        ]
+  return `<h2>Paying abroad</h2><dl class="facts"><div><dt>Foreign transaction fee</dt><dd>${esc(feeValue)}</dd></div>${homeOnly.join('')}</dl>${finePrint([`<p>${esc(foreignFeeText(fee))}. ${esc(using)}</p>`, evidenceFor(card, 'foreign_transaction_fee')])}<p><a href="${ABROAD_PATH}">${esc(ABROAD_NAME)}, ranked</a></p>`
 }
 
 function offerText(card: Card): string {

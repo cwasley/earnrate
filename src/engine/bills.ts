@@ -18,6 +18,11 @@ import {
   type Exploration,
   type Picks,
 } from './explore.ts'
+import {
+  catalogProtections,
+  heldProtections,
+  type ProtectionNote,
+} from './protections.ts'
 import { capBooking, applyBooking } from './record.ts'
 import { recommend } from './recommend.ts'
 import { typicalSpendLines, withCurrentPicks } from './simulate.ts'
@@ -139,10 +144,21 @@ export type BillAssignment = {
   assumptions: string[]
   warnings: string[]
   notes: string[]
+  // Cell phone protection on a phone bill: named, never ranked.
+  protections: ProtectionNote[]
 }
 
 export type BillsAudit = {
   scope: 'wallet' | 'all cards'
+  // Every-card answers: the one card that earns the most on all the bills
+  // with an amount, after its annual fee.
+  single: {
+    cardId: string
+    cardName: string
+    yearly: number // dollars a year on those bills, before the fee
+    annualFee: number
+    net: number // yearly less the annual fee
+  } | null
   everyday: {
     cardId: string
     cardName: string
@@ -363,6 +379,78 @@ function joinedPicks(card: Card, a: Picks, b: Picks): Picks | null {
 
 const sum = (xs: number[]) => xs.reduce((s, x) => s + x, 0)
 
+// The one card that earns the most on every planned bill, after its annual
+// fee: each bill's top candidates, held with the picks each bill would
+// want on it (from the bill's every-card ranking), one bill's picks, or as
+// many of them joined as the card allows.
+function singleCard(
+  catalog: Catalog,
+  plan: Planned[],
+  order: Resolved[],
+  candidatesFor: (r: Resolved) => Candidate[],
+  picksAt: (r: Resolved, cardId: string) => Picks | null,
+  o: {
+    everyday: string | null
+    start: string
+    valuations: Wallet['valuations']
+    memberships: string[]
+  },
+): BillsAudit['single'] {
+  if (plan.length === 0) return null
+  const ids = new Set(o.everyday === null ? [] : [o.everyday])
+  for (const r of order) for (const c of candidatesFor(r)) ids.add(c.cardId)
+  const picksBy = new Map(
+    [...ids].map((id) => [
+      id,
+      plan.flatMap(({ bill }) => {
+        const p = picksAt(bill, id)
+        return p === null || Object.keys(p).length === 0 ? [] : [p]
+      }),
+    ]),
+  )
+  let best: NonNullable<BillsAudit['single']> | null = null
+  for (const [cardId, picks] of picksBy) {
+    const card = catalog.cards.find((c) => c.id === cardId)
+    if (!card || !plan.every((p) => usableAt(card, p.bill.merchant))) continue
+    // Biggest bill first: a pick that no longer fits is left out.
+    const joined = picks.reduce<Picks>(
+      (all, p) => joinedPicks(card, all, p) ?? all,
+      {},
+    )
+    const tries = [{}, ...picks, joined]
+    for (const tried of tries) {
+      const holding = idealHolding(card, o.start, tried)
+      const wallet: Wallet = {
+        valuations: o.valuations,
+        memberships: o.memberships,
+        cards: [holding],
+      }
+      const cents = cardValuation(catalog, wallet, card).centsPerUnit
+      const yearly = roundCents(
+        sum(
+          replay(
+            catalog,
+            { wallet, cents: () => cents, credits: false },
+            plan.map((p) => ({ ...p, cardId })),
+            o.start,
+          ).earned,
+        ),
+      )
+      const annualFee = card.annual_fee ?? 0
+      const net = roundCents(yearly - annualFee)
+      if (!best || net > best.net + EPSILON)
+        best = {
+          cardId,
+          cardName: shortCardName(card.name),
+          yearly,
+          annualFee,
+          net,
+        }
+    }
+  }
+  return best
+}
+
 export function billsAudit(
   catalog: Catalog,
   wallet: Wallet | null,
@@ -580,6 +668,23 @@ export function billsAudit(
     }
   }
 
+  const single = own
+    ? null
+    : singleCard(
+        catalog,
+        plan,
+        order,
+        candidatesFor,
+        (r, id) =>
+          explore(r).ranked.find((e) => e.cardId === id)?.picks ?? null,
+        {
+          everyday: everyday?.cardId ?? null,
+          start,
+          valuations,
+          memberships,
+        },
+      )
+
   const labels = (is: number[]) => is.map((i) => plan[i]?.bill.label ?? '')
 
   const assignments = resolved.map((r): BillAssignment => {
@@ -601,6 +706,7 @@ export function billsAudit(
       assumptions: [],
       warnings: [],
       notes: [],
+      protections: [],
     }
     if (categoryUnranked(catalog, r.merchant.category)) {
       const note = categoryNote(catalog, r.merchant.category)
@@ -772,6 +878,28 @@ export function billsAudit(
       assumptions: rec.assumptions,
       warnings: [...rec.warnings, ...(ranked?.warnings ?? [])],
       notes,
+      protections: own
+        ? heldProtections(catalog, r.merchant.category, [
+            { cardId: card.id, name: held?.checkout_label ?? name },
+            ...baseWallet.cards
+              .filter((h) => h.id !== card.id)
+              .map((h) => ({
+                cardId: h.id,
+                name:
+                  h.checkout_label ??
+                  shortCardName(
+                    catalog.cards.find((c) => c.id === h.id)?.name ?? h.id,
+                  ),
+              })),
+          ])
+        : catalogProtections(
+            catalog,
+            r.merchant.category,
+            explore(r).ranked.map((e) => ({
+              cardId: e.cardId,
+              name: shortCardName(e.cardName),
+            })),
+          ),
     }
   })
 
@@ -796,6 +924,7 @@ export function billsAudit(
   ]
   return {
     scope: own ? 'wallet' : 'all cards',
+    single,
     everyday,
     bills: assignments,
     total: {

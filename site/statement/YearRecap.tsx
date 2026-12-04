@@ -11,7 +11,10 @@ import {
   wholeDollars,
 } from '../../src/engine/text.ts'
 import type { StatementAnalysis } from '../../src/import/analyze.ts'
-import { usedNet, type BestCards as Best } from '../../src/import/best-cards.ts'
+import {
+  feeShare,
+  type BestCards as Best,
+} from '../../src/import/best-cards.ts'
 import type { YearRecap as Recap } from '../../src/import/year.ts'
 import type { Wallet } from '../../src/schema/wallet.ts'
 import { cards } from '../app/format.ts'
@@ -36,12 +39,14 @@ export function YearRecap({
   best,
   wallet,
   nameOf,
+  lastTwelve = false,
 }: {
   recap: Recap
   analysis: StatementAnalysis
   best: Best | null
   wallet: Wallet
   nameOf: (id: string) => string
+  lastTwelve?: boolean
 }) {
   const year = recapYear(recap)
   const used = analysis.byCard.map((t) => t.cardId)
@@ -50,24 +55,22 @@ export function YearRecap({
   const top = best?.singles[0] ?? null
   const topId = top?.cardIds[0] ?? null
   const topFee = topId ? (cards.get(topId)?.annual_fee ?? 0) : 0
-  const ahead =
-    top && best
-      ? roundCents(top.net - usedNet(catalog, analysis.earned, used, best.days))
-      : null
+  const usedFees = best
+    ? roundCents(
+        used.reduce(
+          (sum, id) =>
+            sum + feeShare(cards.get(id)?.annual_fee ?? 0, best.days),
+          0,
+        ),
+      )
+    : 0
   const scale = Math.max(recap.earned, recap.best, top?.earned ?? 0)
   const values = valuesFor(wallet, [
     ...used,
     ...analysis.missed.map((m) => m.bestCardId),
     ...(topId ? [topId] : []),
   ])
-  const picture = yearPictureText(
-    recap,
-    used.map(nameOf),
-    top && topId
-      ? { name: nameOf(topId), earned: top.earned, annualFee: topFee }
-      : null,
-    values,
-  )
+  const picture = yearPictureText(recap, used.map(nameOf), values)
   const monthName = (month: string) =>
     year ? monthYear(`${month}-01`).replace(/ \d{4}$/, '') : shortMonth(month)
   const purchase = recap.topPurchase
@@ -77,6 +80,7 @@ export function YearRecap({
         {year ? `Your ${year} in rewards` : 'Your year in rewards'}
       </h2>
       <p class="muted small">
+        {lastTwelve ? 'Your last 12 months, ' : ''}
         {monthSpan(recap.from, recap.to)} ·{' '}
         {plural(recap.purchases, 'purchase')} · {wholeDollars(recap.spend)}{' '}
         spent
@@ -89,7 +93,7 @@ export function YearRecap({
         </p>
         <p class="hero-pace">
           {differs
-            ? `${dollarsAndCents(gain)} more with the best of your cards for each purchase.`
+            ? `+${dollarsAndCents(gain)} with the best of your cards`
             : 'You used the best of your cards all year.'}
         </p>
       </div>
@@ -109,7 +113,7 @@ export function YearRecap({
             <span class="compare-label">
               {nameOf(topId)}
               <span class="sub">
-                Best single card earnrate knows ·{' '}
+                Best single card ·{' '}
                 {feeText({ annualFee: topFee, firstYearFee: null })}
               </span>
             </span>
@@ -120,12 +124,13 @@ export function YearRecap({
           <p class="muted small">Checking every card earnrate knows…</p>
         )}
       </div>
-      {top && topId && ahead !== null ? (
-        <p>
-          {ahead > HALF_CENT
-            ? `On its own, ${nameOf(topId)} would have come out ${dollarsAndCents(ahead)} ahead of your cards, after annual fees.`
-            : 'No single card earnrate knows would have come out ahead of your cards, after annual fees.'}
-        </p>
+      {top && topId && best ? (
+        <FeeCompare
+          mine={{ earned: analysis.earned, fees: usedFees }}
+          theirs={{ earned: top.earned, fees: top.feeShare }}
+          name={nameOf(topId)}
+          days={best.days}
+        />
       ) : null}
       <SaveYearImage text={picture} />
 
@@ -137,8 +142,7 @@ export function YearRecap({
               <dd>
                 <strong>{categoryName(recap.category.category)}</strong>
                 <span class="sub">
-                  {wholeDollars(recap.category.spend)} over{' '}
-                  {plural(recap.category.purchases, 'purchase')}, earning{' '}
+                  {wholeDollars(recap.category.spend)} · earned{' '}
                   {dollarsAndCents(recap.category.earned)}
                 </span>
               </dd>
@@ -157,7 +161,7 @@ export function YearRecap({
           ) : null}
           {purchase ? (
             <div>
-              <dt>Purchase that earned the most</dt>
+              <dt>Top purchase</dt>
               <dd>
                 <strong>{dollarsAndCents(purchase.earned)}</strong> at{' '}
                 {purchase.merchant}
@@ -196,11 +200,69 @@ export function YearRecap({
           ]}
         />
       </details>
-      <p class="muted small">
-        Before annual fees, unless it says otherwise. Credits, welcome bonuses
-        and spend bonuses aren't counted.
-      </p>
+      <p class="muted small">Credits and bonuses aren't counted.</p>
     </section>
+  )
+}
+
+// Rewards less the annual fees for the days the files cover, for the
+// cards used and the best single card, so the gap after fees can be checked.
+function FeeCompare({
+  mine,
+  theirs,
+  name,
+  days,
+}: {
+  mine: { earned: number; fees: number }
+  theirs: { earned: number; fees: number }
+  name: string
+  days: number
+}) {
+  const net = (side: { earned: number; fees: number }) =>
+    roundCents(side.earned - side.fees)
+  const gap = roundCents(net(theirs) - net(mine))
+  const fee = (n: number) => (n > HALF_CENT ? dollarsAndCents(-n) : '$0')
+  const rows = [
+    ['Rewards', dollarsAndCents(mine.earned), dollarsAndCents(theirs.earned)],
+    [
+      days < 365 ? `Fees, ${String(days)} days` : 'Annual fees',
+      fee(mine.fees),
+      fee(theirs.fees),
+    ],
+    ['After fees', dollarsAndCents(net(mine)), dollarsAndCents(net(theirs))],
+  ]
+  return (
+    <>
+      <table class="fees" aria-label="After annual fees">
+        <thead>
+          <tr>
+            <td />
+            <th scope="col" class="num">
+              Your cards
+            </th>
+            <th scope="col" class="num">
+              {name}
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(([label, a, b]) => (
+            <tr key={label}>
+              <th scope="row">{label}</th>
+              <td class="num">{a}</td>
+              <td class="num">{b}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p class="fee-gap">
+        {gap > HALF_CENT
+          ? `${name} alone: ${dollarsAndCents(gap)} more after fees.`
+          : gap < -HALF_CENT
+            ? `Your cards: ${dollarsAndCents(-gap)} more after fees.`
+            : 'Even after fees.'}
+      </p>
+    </>
   )
 }
 

@@ -249,3 +249,17 @@
     text-align: right;
   }
 }
+
+.bills-single {
+  margin: 0 0 18px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.bills-single h2 {
+  margin-bottom: 0;
+}
+
+.bills-protection {
+  margin: 8px 0 0;
+}

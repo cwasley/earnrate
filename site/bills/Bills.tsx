@@ -9,6 +9,8 @@ import {
 import { localToday } from '../../src/engine/periods.ts'
 import { searchCards } from '../../src/engine/setup.ts'
 import {
+  categoryCards,
+  feeText,
   money,
   pct,
   SOMETHING_ELSE,
@@ -17,6 +19,7 @@ import {
 import { WalletSchema, type Wallet } from '../../src/schema/wallet.ts'
 import { CardArt } from '../app/CardArt.tsx'
 import { shortName } from '../app/format.ts'
+import { Protections } from '../app/Protections.tsx'
 import { QuickCards } from '../app/QuickCards.tsx'
 import { SearchInput } from '../app/SearchInput.tsx'
 import { loadList, loadWallet, save } from '../app/settings.ts'
@@ -127,15 +130,10 @@ export function Bills() {
   return (
     <>
       <h1>Which card for each bill</h1>
-      <p class="lede">
-        Bills come every month, so the right card on each one pays all year. Tap
-        the ones you pay.
-      </p>
+      <p class="lede">Tap the bills you pay.</p>
       <section class="panel bills-pick" aria-labelledby="bills-pick-title">
         <h2 id="bills-pick-title">Your bills</h2>
-        <p class="muted small">
-          Nothing you pick leaves this browser. Amounts are optional.
-        </p>
+        <p class="muted small">Nothing you pick leaves this browser.</p>
         <BillPicker picked={picked} onToggle={toggle} />
       </section>
       {picked.length === 0 ? null : (
@@ -243,10 +241,10 @@ function ScopePicker({
       </div>
       <p class="muted small bills-scope-note">
         {scope === 'own'
-          ? 'The cards saved in My wallet, with their picks.'
+          ? 'Saved in My wallet, with their picks.'
           : scope === 'every'
-            ? 'Every personal card earnrate knows. Save yours in My wallet, or pick some here, to use only those.'
-            : "Only for this answer: these aren't saved."}
+            ? 'Every personal card earnrate knows.'
+            : 'For this answer only; not saved.'}
       </p>
     </div>
   )
@@ -354,14 +352,15 @@ function Answer({
       aria-busy={busy}
       aria-labelledby="bills-answer-title"
     >
-      <h2 id="bills-answer-title">Where each bill goes</h2>
-      <p class="muted small bills-from">
-        {scope === 'own'
-          ? 'From your cards.'
-          : scope === 'pick'
-            ? 'From the cards you picked below.'
-            : 'From every card earnrate knows. Change it below.'}
-      </p>
+      {audit.single ? <OneCard single={audit.single} /> : null}
+      <h2 id="bills-answer-title">
+        {audit.single ? 'Or a card for each bill' : 'Where each bill goes'}
+      </h2>
+      {scope === 'every' ? null : (
+        <p class="muted small bills-from">
+          {scope === 'own' ? 'From your cards.' : 'From the cards you picked.'}
+        </p>
+      )}
       {counted === 0 ? null : (
         <div class="bills-total">
           <p class="bills-figure">
@@ -371,8 +370,8 @@ function Answer({
           {everyday === null ? null : (
             <p class="muted">
               {total.gain >= 0.5
-                ? `${wholeDollars(total.gain)} more than all of ${counted === 1 ? 'it' : 'them'} on ${everyday.cardName} (${pct(everyday.effectiveReturnPct)} on everything${audit.scope === 'wallet' ? ', your everyday card' : ''}).`
-                : `About the same as ${everyday.cardName}, ${audit.scope === 'wallet' ? 'your everyday card' : `${pct(everyday.effectiveReturnPct)} on everything`}.`}
+                ? `+${wholeDollars(total.gain)} vs. all on ${everyday.cardName} (${pct(everyday.effectiveReturnPct)})`
+                : `About the same as all on ${everyday.cardName}`}
             </p>
           )}
         </div>
@@ -396,16 +395,44 @@ function Answer({
       {total.uncounted === 0 ? null : (
         <p class="muted small">
           {total.uncounted === 1
-            ? "One bill has no amount, so it isn't in the yearly figure."
-            : `${String(total.uncounted)} bills have no amount, so they aren't in the yearly figure.`}
+            ? 'One bill has no amount, so it isn’t counted.'
+            : `${String(total.uncounted)} bills have no amount, so they aren’t counted.`}
         </p>
       )}
-      <ul class="assumptions">
-        {audit.assumptions.map((a) => (
-          <li key={a}>{a}</li>
-        ))}
-      </ul>
+      <details class="bills-why">
+        <summary>What this assumes</summary>
+        <ul>
+          {audit.assumptions.map((a) => (
+            <li key={a}>{a}</li>
+          ))}
+        </ul>
+      </details>
     </section>
+  )
+}
+
+// Every-card answers lead with the one card that earns the most on all the
+// bills, after its annual fee.
+function OneCard({ single }: { single: NonNullable<BillsAudit['single']> }) {
+  return (
+    <div class="bills-single">
+      <h2>One card for all of them</h2>
+      <div class="bills-card">
+        <CardArt id={single.cardId} width={44} />
+        <div class="bills-card-text">
+          <a href={`/cards/${single.cardId}`}>{single.cardName}</a>
+          <span class="muted small">
+            {feeText({ annualFee: single.annualFee, firstYearFee: null })}
+          </span>
+        </div>
+        <div class="bills-earn">
+          <span>{wholeDollars(single.net)} a year</span>
+          <span class="muted small">
+            {single.annualFee > 0 ? 'after the fee' : ''}
+          </span>
+        </div>
+      </div>
+    </div>
   )
 }
 
@@ -430,17 +457,30 @@ function BillRow({
       : bill.cardId === everyday.cardId
         ? own
           ? 'Your everyday card'
-          : `${pct(everyday.effectiveReturnPct)} on everything`
+          : ''
         : bill.gain !== null && bill.gain >= 0.5
-          ? `${wholeDollars(bill.gain)} more than ${everyday.cardName}`
-          : `About the same as ${everyday.cardName}`
+          ? `+${wholeDollars(bill.gain)}`
+          : ''
+  const against =
+    everyday === null || bill.cardId === everyday.cardId || bill.yearly === null
+      ? []
+      : [
+          bill.gain !== null && bill.gain >= 0.5
+            ? `${wholeDollars(bill.gain)} a year more than ${everyday.cardName}.`
+            : `About the same as ${everyday.cardName}.`,
+        ]
   const typicalLabel =
     bill.typical && bill.monthly !== null
       ? `Typical, ${money(bill.monthly)}`
       : 'Amount?'
+  // A bill no card is ranked for (rent) names the cards its note names, in
+  // one line, with the note behind Why.
+  const payers =
+    bill.cardId === null ? categoryCards(catalog, bill.merchant.category) : []
   const why = [
+    ...against,
     ...bill.reasoning,
-    ...bill.notes.slice(bill.cardId === null ? 1 : 0),
+    ...bill.notes.slice(bill.cardId === null && payers.length === 0 ? 1 : 0),
     ...bill.warnings,
     ...bill.assumptions,
   ]
@@ -472,7 +512,19 @@ function BillRow({
         )}
       </div>
       {bill.cardId === null ? (
-        <p class="small bills-none">{bill.notes[0]}</p>
+        payers.length > 0 ? (
+          <p class="small bills-none">
+            Cards that pay it:{' '}
+            {payers.map((id, i) => (
+              <span key={id}>
+                {i === 0 ? '' : i === payers.length - 1 ? ' and ' : ', '}
+                <a href={`/cards/${id}`}>{shortName(id)}</a>
+              </span>
+            ))}
+          </p>
+        ) : (
+          <p class="small bills-none">{bill.notes[0]}</p>
+        )
       ) : (
         <div class="bills-card">
           <CardArt id={bill.cardId} width={44} />
@@ -487,9 +539,7 @@ function BillRow({
           </div>
           <div class="bills-earn">
             {bill.yearly === null ? (
-              <span class="muted small">
-                Pick an amount for a yearly figure
-              </span>
+              <span class="muted small">Pick an amount</span>
             ) : (
               <>
                 <span>{wholeDollars(bill.yearly)} a year</span>
@@ -499,17 +549,20 @@ function BillRow({
           </div>
         </div>
       )}
+      <Protections notes={bill.protections} />
       <div class="bills-row-foot">
         {why.length === 0 ? (
           <span />
         ) : (
           <details class="bills-why">
-            <summary>Why this card</summary>
+            <summary>{bill.cardId === null ? 'Why' : 'Why this card'}</summary>
             <ul>
               {why.map((w) => (
                 <li key={w}>{w}</li>
               ))}
-              <li>Confidence: {bill.confidence}.</li>
+              {bill.cardId === null ? null : (
+                <li>Confidence: {bill.confidence}.</li>
+              )}
             </ul>
           </details>
         )}

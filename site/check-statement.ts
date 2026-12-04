@@ -18,6 +18,7 @@ import type { Browser, Page } from 'playwright'
 import {
   AMEX_CSV,
   CHASE_CSV,
+  OLDER_AMEX_CSV,
   OTHER_CSV,
   YEAR_AMEX_CSV,
   YEAR_AMEX_EARLY_CSV,
@@ -589,6 +590,32 @@ async function yearChecks(browser: Browser, label: string, origin: string) {
     `${label}: a card's files that skip months say so`,
     notes.includes('Your Amex Gold files skip May – Jun 2026.'),
     notes,
+  )
+  check(
+    `${label}: with a year's recap, the answer has no yearly pace`,
+    !(await page.locator('.check-result').innerText()).includes('At this pace'),
+  )
+  for (let i = 0; i < 3; i++)
+    await page.getByRole('button', { name: 'Forget this file' }).first().click()
+
+  await fileInput(page).setInputFiles([
+    csv('activity.csv', YEAR_AMEX_CSV),
+    csv('activity (2).csv', OLDER_AMEX_CSV),
+  ])
+  await pickFileCard(page, 'Amex Gold')
+  await pickFileCard(page, 'Amex Gold')
+  await page.locator('#year-title').waitFor({ timeout: 10_000 })
+  const longer = await page.locator('.year-recap').innerText()
+  check(
+    `${label}: files longer than a year get a recap of their last 12 months`,
+    longer.includes('Your last 12 months, Jan – Dec 2026') &&
+      (await page.locator('ol.months li').count()) === 12,
+    longer.slice(0, 200),
+  )
+  await page.locator('.year-recap .fee-gap').waitFor({ timeout: 30_000 })
+  check(
+    `${label}: the recap sets the cards used against the best single card after fees`,
+    (await page.locator('.year-recap table.fees tbody tr').count()) === 3,
   )
   check(
     `${label}: the year made no request and left storage alone`,

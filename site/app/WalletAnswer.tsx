@@ -29,6 +29,7 @@ import { CardArt } from './CardArt.tsx'
 import { pct, shortName } from './format.ts'
 import { PayingHints } from './PayingWith.tsx'
 import { kindCategory } from './place-kinds.ts'
+import { Protections } from './Protections.tsx'
 
 // A lower-ranked card still shows when it has a credit to use here.
 const creditHere = (c: RankedCard['credit']) =>
@@ -177,11 +178,7 @@ export function WalletAnswer({
           {e.text}
         </p>
       ))}
-      {rec.protections.map((p) => (
-        <p class="muted" key={p.text}>
-          {p.text}
-        </p>
-      ))}
+      <Protections notes={rec.protections} />
       {cantUseLines(rec.excluded, shortName).map((line) => (
         <p class="callout" key={line}>
           {line}
