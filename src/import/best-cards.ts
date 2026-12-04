@@ -1,4 +1,4 @@
-import { EPSILON } from '../engine/compare.ts'
+import { EPSILON, takenFewerPlaces } from '../engine/compare.ts'
 import {
   evaluateCard,
   purchaseContext,
@@ -206,10 +206,19 @@ function replayed(
   }
 }
 
-const byNet = (a: Replayed, b: Replayed) =>
-  b.net - a.net ||
-  a.annualFees - b.annualFees ||
-  a.cardIds.join().localeCompare(b.cardIds.join())
+// Among equal nets, fewer cards on a network fewer businesses take, then a
+// fixed order.
+const byNetIn = (catalog: Catalog) => {
+  const narrow = (r: Replayed) =>
+    r.cardIds.filter((id) =>
+      takenFewerPlaces(catalog.cards.find((c) => c.id === id)?.network ?? ''),
+    ).length
+  return (a: Replayed, b: Replayed) =>
+    b.net - a.net ||
+    a.annualFees - b.annualFees ||
+    narrow(a) - narrow(b) ||
+    a.cardIds.join().localeCompare(b.cardIds.join())
+}
 
 // What every card earnrate knows would have earned on the file's purchases,
 // each card on its own with the picks that earn the most on them, net of its
@@ -293,6 +302,7 @@ export function* bestCardsWork(
       })
     yield
   }
+  const byNet = byNetIn(catalog)
   singles.sort(byNet)
   membersOnly.sort(byNet)
 

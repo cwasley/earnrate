@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { loadCatalog } from '../../src/data/load.ts'
 import { walletProblems } from '../../src/data/integrity.ts'
-import { recommend } from '../../src/engine/recommend.ts'
+import { ABROAD, recommend } from '../../src/engine/recommend.ts'
 import { cardInfo } from '../../src/engine/setup.ts'
 import type { Spending } from '../../src/engine/renewal.ts'
 import { resolveMerchant, resolvePlace } from '../../src/merchants/resolve.ts'
@@ -4679,7 +4679,7 @@ describe('#46 cell phone and rental car protections', () => {
           cards: [
             { cardId: 'amex-platinum', max: 800, deductible: 50, claims: 2 },
           ],
-          text: 'Pay the monthly phone bill with Amex Platinum to get its cell phone protection: up to $800 a claim, $50 deductible, up to 2 claims in 12 months.',
+          text: 'For cell phone protection, pay the bill with Amex Platinum instead (it also earns 1% here): up to $800 a claim, $50 deductible, up to 2 claims in 12 months.',
         },
       ])
       expect(plain.protections).toEqual([])
@@ -4823,7 +4823,7 @@ describe('#46 cell phone and rental car protections', () => {
         at('T-Mobile', { amount: 90 }),
       )
       expect(phone.protections.map((p) => p.text)).toEqual([
-        'Pay the monthly phone bill with Amex Platinum to get its cell phone protection: up to $800 a claim, $50 deductible, up to 2 claims in 12 months.',
+        'For cell phone protection, pay the bill with Amex Platinum instead (it also earns 1% here): up to $800 a claim, $50 deductible, up to 2 claims in 12 months.',
       ])
       const sapphire = catalog.cards.find(
         (c) => c.id === 'chase-sapphire-preferred',
@@ -4834,6 +4834,102 @@ describe('#46 cell phone and rental car protections', () => {
           (p) => p.kind,
         ),
       ).toEqual(['car_rental'])
+    },
+  )
+
+  goldenTest(
+    "#46i a phone line under a pick offers the coverage as a trade for the pick's rate, or says the pick has it",
+    () => {
+      const line = (cards: string[]) =>
+        recommend(catalog, wallet(cards), at('Verizon', { amount: 90 }))
+          .protections[0]?.text
+      expect(line(['citi-double-cash', 'amex-platinum'])).toBe(
+        'For cell phone protection, pay the bill with Amex Platinum instead (it earns 1% here): up to $800 a claim, $50 deductible, up to 2 claims in 12 months.',
+      )
+      expect(line(['amex-platinum'])).toBe(
+        'Amex Platinum also covers your phone when you pay the monthly bill with it: up to $800 a claim, $50 deductible, up to 2 claims in 12 months.',
+      )
+      const own = recommend(
+        catalog,
+        wallet(['wells-fargo-active-cash', 'amex-platinum']),
+        at('Verizon', { amount: 90 }),
+      )
+      expect(own.decision?.cardId).toBe('wells-fargo-active-cash')
+      expect(own.protections[0]?.text).toBe(
+        'Wells Fargo Active Cash also covers your phone when you pay the monthly bill with it: up to $600 a claim, $25 deductible, up to 2 claims in 12 months.',
+      )
+      expect(own.protections[0]?.cards.map((c) => c.cardId)).toEqual([
+        'wells-fargo-active-cash',
+        'amex-platinum',
+      ])
+    },
+  )
+
+  goldenTest(
+    '#46j protection lines name the United Club Card so it never reads as the lounge',
+    () => {
+      const rental = every(catalog, 'Hertz')
+      const primary = rental.protections.find((p) => p.coverage === 'primary')
+      expect(primary?.text).toContain('United Club Card')
+      expect(primary?.text).not.toMatch(/United Club(?! Card)/)
+      const held = recommend(
+        catalog,
+        wallet(['chase-united-club', 'citi-double-cash']),
+        at('Hertz'),
+      )
+      expect(held.protections[0]?.text).toMatch(/^United Club Card's rental/)
+    },
+  )
+
+  goldenTest(
+    '#46h a rental abroad names only coverage that holds there: never Amex in Italy, nor U.S.-only terms outside the U.S.',
+    () => {
+      const named = (cards: string[], country: string) =>
+        recommend(catalog, wallet(cards), at('Hertz', { country })).protections
+      expect(named(['amex-gold', 'capital-one-quicksilverone'], 'IT')).toEqual(
+        [],
+      )
+      expect(
+        named(['chase-freedom-flex', 'capital-one-quicksilverone'], 'IT'),
+      ).toEqual([])
+      expect(
+        named(
+          ['amex-gold', 'chase-freedom-flex', 'chase-sapphire-preferred'],
+          'IT',
+        ).map((p) => p.cards.map((c) => c.cardId)),
+      ).toEqual([['chase-sapphire-preferred']])
+      const france = named(['chase-freedom-flex', 'amex-gold'], 'FR')
+      expect(france.map((p) => p.cards.map((c) => c.cardId))).toEqual([
+        ['amex-gold'],
+      ])
+      expect(france[0]?.text).toContain(
+        'Not for rentals in Australia, Italy or New Zealand.',
+      )
+      expect(named(['chase-freedom-flex'], ABROAD)).toEqual([])
+      expect(named(['chase-freedom-flex'], 'US')).toHaveLength(1)
+
+      const italy = exploreCards(
+        catalog,
+        {
+          merchant: 'Hertz',
+          category: null,
+          amount: null,
+          channel: null,
+          date: DECEMBER,
+          country: 'IT',
+        },
+        { filters: ALL_PERSONAL_CARDS, memberships: [], valuations: {} },
+      )
+      const listedIds = italy.protections.flatMap((p) =>
+        p.cards.map((c) => c.cardId),
+      )
+      expect(listedIds).toContain('chase-sapphire-preferred')
+      expect(listedIds.filter((id) => id.startsWith('amex-'))).toEqual([])
+      expect(listedIds).not.toContain('chase-freedom-flex')
+      expect(listedIds).not.toContain('chase-aeroplan')
+      expect(italy.protections.map((p) => p.text).join(' ')).not.toMatch(
+        /Amex|American Express/,
+      )
     },
   )
 })

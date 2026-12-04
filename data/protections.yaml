@@ -151,6 +151,7 @@ cell_phone:
 car_rental:
   - card: amex-blue-business-cash
     coverage: secondary
+    not_in: [AU, IT, NZ]
     note: 'Not for rentals in Australia, Italy or New Zealand.'
     evidence:
       - url: https://www.americanexpress.com/en-us/business/credit-cards/blue-business-cash/
@@ -161,6 +162,7 @@ car_rental:
         quote: 'Coverage is not available for vehicles rented in Australia, Italy, and New Zealand.'
   - card: amex-blue-business-plus
     coverage: secondary
+    not_in: [AU, IT, NZ]
     note: 'Not for rentals in Australia, Italy or New Zealand.'
     evidence:
       - url: https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/american-express-blue-business-plus-credit-card-amex/
@@ -171,6 +173,7 @@ car_rental:
         quote: 'Coverage is not available for vehicles rented in Australia, Italy, and New Zealand.'
   - card: amex-blue-cash-everyday
     coverage: secondary
+    not_in: [AU, IT, NZ]
     note: 'Not for rentals in Australia, Italy or New Zealand.'
     evidence:
       - url: https://www.americanexpress.com/us/credit-cards/card/blue-cash-everyday/
@@ -181,6 +184,7 @@ car_rental:
         quote: 'Coverage is not available for vehicles rented in Australia, Italy, and New Zealand.'
   - card: amex-blue-cash-preferred
     coverage: secondary
+    not_in: [AU, IT, NZ]
     note: 'Not for rentals in Australia, Italy or New Zealand.'
     evidence:
       - url: https://www.americanexpress.com/us/credit-cards/card/blue-cash-preferred/
@@ -191,6 +195,7 @@ car_rental:
         quote: 'Coverage is not available for vehicles rented in Australia, Italy, and New Zealand.'
   - card: amex-business-gold
     coverage: secondary
+    not_in: [AU, IT, NZ]
     note: 'Not for rentals in Australia, Italy or New Zealand.'
     evidence:
       - url: https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/american-express-business-gold-card-amex/
@@ -201,6 +206,7 @@ car_rental:
         quote: 'Coverage is not available for vehicles rented in Australia, Italy, and New Zealand.'
   - card: amex-business-platinum
     coverage: secondary
+    not_in: [AU, IT, NZ]
     note: 'Not for rentals in Australia, Italy or New Zealand.'
     evidence:
       - url: https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/american-express-business-platinum-credit-card-amex/
@@ -211,6 +217,7 @@ car_rental:
         quote: 'Coverage is not available for vehicles rented in Australia, Italy, and New Zealand.'
   - card: amex-delta-skymiles-blue
     coverage: secondary
+    not_in: [AU, IT, NZ]
     note: 'Not for rentals in Australia, Italy or New Zealand.'
     evidence:
       - url: https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-blue-american-express-card/
@@ -221,6 +228,7 @@ car_rental:
         quote: 'Coverage is not available for vehicles rented in Australia, Italy, and New Zealand.'
   - card: amex-delta-skymiles-gold
     coverage: secondary
+    not_in: [AU, IT, NZ]
     note: 'Not for rentals in Australia, Italy or New Zealand.'
     evidence:
       - url: https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-gold-american-express-card/
@@ -231,6 +239,7 @@ car_rental:
         quote: 'Coverage is not available for vehicles rented in Australia, Italy, and New Zealand.'
   - card: amex-delta-skymiles-platinum
     coverage: secondary
+    not_in: [AU, IT, NZ]
     note: 'Not for rentals in Australia, Italy or New Zealand.'
     evidence:
       - url: https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-platinum-american-express-card/
@@ -241,6 +250,7 @@ car_rental:
         quote: 'Coverage is not available for vehicles rented in Australia, Italy, and New Zealand.'
   - card: amex-delta-skymiles-reserve
     coverage: secondary
+    not_in: [AU, IT, NZ]
     note: 'Not for rentals in Australia, Italy or New Zealand.'
     evidence:
       - url: https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-reserve-american-express-card/
@@ -251,6 +261,7 @@ car_rental:
         quote: 'Coverage is not available for vehicles rented in Australia, Italy, and New Zealand.'
   - card: amex-gold
     coverage: secondary
+    not_in: [AU, IT, NZ]
     note: 'Not for rentals in Australia, Italy or New Zealand.'
     evidence:
       - url: https://www.americanexpress.com/us/credit-cards/card/gold-card/
@@ -261,6 +272,7 @@ car_rental:
         quote: 'Coverage is not available for vehicles rented in Australia, Italy, and New Zealand.'
   - card: amex-hilton-honors
     coverage: secondary
+    not_in: [AU, IT, NZ]
     note: 'Not for rentals in Australia, Italy or New Zealand.'
     evidence:
       - url: https://www.americanexpress.com/us/credit-cards/card/hilton-honors/
@@ -271,6 +283,7 @@ car_rental:
         quote: 'Coverage is not available for vehicles rented in Australia, Italy, and New Zealand.'
   - card: amex-hilton-honors-aspire
     coverage: secondary
+    not_in: [AU, IT, NZ]
     note: 'Not for rentals in Australia, Italy or New Zealand.'
     evidence:
       - url: https://www.americanexpress.com/us/credit-cards/card/hilton-honors-aspire/
@@ -281,6 +294,7 @@ car_rental:
         quote: 'Coverage is not available for vehicles rented in Australia, Italy, and New Zealand.'
   - card: amex-hilton-honors-business
     coverage: secondary
+    not_in: [AU, IT, NZ]
     note: 'Not for rentals in Australia, Italy or New Zealand.'
     evidence:
       - url: https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/hilton-honors/
@@ -291,6 +305,7 @@ car_rental:
         quote: 'Coverage is not available for vehicles rented in Australia, Italy, and New Zealand.'
   - card: amex-hilton-honors-surpass
     coverage: secondary
+    not_in: [AU, IT, NZ]
     note: 'Not for rentals in Australia, Italy or New Zealand.'
     evidence:
       - url: https://www.americanexpress.com/us/credit-cards/card/hilton-honors-surpass/
@@ -301,6 +316,7 @@ car_rental:
         quote: 'Coverage is not available for vehicles rented in Australia, Italy, and New Zealand.'
   - card: amex-marriott-bonvoy-bevy
     coverage: secondary
+    not_in: [AU, IT, NZ]
     note: 'Not for rentals in Australia, Italy or New Zealand.'
     evidence:
       - url: https://www.americanexpress.com/us/credit-cards/card/marriott-bonvoy-bevy/
@@ -311,6 +327,7 @@ car_rental:
         quote: 'Coverage is not available for vehicles rented in Australia, Italy, and New Zealand.'
   - card: amex-marriott-bonvoy-brilliant
     coverage: secondary
+    not_in: [AU, IT, NZ]
     note: 'Not for rentals in Australia, Italy or New Zealand.'
     evidence:
       - url: https://www.americanexpress.com/us/credit-cards/card/marriott-bonvoy-brilliant/
@@ -321,6 +338,7 @@ car_rental:
         quote: 'Coverage is not available for vehicles rented in Australia, Italy, and New Zealand.'
   - card: amex-marriott-bonvoy-business
     coverage: secondary
+    not_in: [AU, IT, NZ]
     note: 'Not for rentals in Australia, Italy or New Zealand.'
     evidence:
       - url: https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/amex-marriott-bonvoy-business-credit-card/
@@ -331,6 +349,7 @@ car_rental:
         quote: 'Coverage is not available for vehicles rented in Australia, Italy, and New Zealand.'
   - card: amex-platinum
     coverage: secondary
+    not_in: [AU, IT, NZ]
     note: 'Not for rentals in Australia, Italy or New Zealand.'
     evidence:
       - url: https://www.americanexpress.com/us/credit-cards/card/platinum/
@@ -341,6 +360,7 @@ car_rental:
         quote: 'Coverage is not available for vehicles rented in Australia, Italy, and New Zealand.'
   - card: chase-aeroplan
     coverage: secondary
+    geography: us_only
     note: "That's for rentals in the U.S."
     evidence:
       - url: https://creditcards.chase.com/travel-credit-cards/aircanada/aeroplan
@@ -351,6 +371,7 @@ car_rental:
         in_popup: true
   - card: chase-freedom-flex
     coverage: secondary
+    geography: us_only
     note: "That's for rentals in the U.S."
     evidence:
       - url: https://creditcards.chase.com/cash-back-credit-cards/freedom/flex
@@ -394,6 +415,7 @@ car_rental:
         in_popup: true
   - card: chase-prime-visa
     coverage: secondary
+    geography: us_only
     note: "That's for rentals in the U.S."
     evidence:
       - url: https://creditcards.chase.com/cash-back-credit-cards/amazon-prime-rewards

@@ -66,7 +66,7 @@ import type {
   RankedCard,
 } from './types.ts'
 import { cardValuation, pooledNotes, unpooledNotes } from './valuation.ts'
-import { EPSILON } from './compare.ts'
+import { byAcceptance, EPSILON } from './compare.ts'
 import { namedBy } from './named.ts'
 import { supportingQuote } from './quotes.ts'
 
@@ -399,7 +399,7 @@ function compareExplored(a: ExploreEntry, b: ExploreEntry): number {
   if (byFee !== 0) return byFee
   const byConditions = a.conditions.length - b.conditions.length
   if (byConditions !== 0) return byConditions
-  return a.cardId.localeCompare(b.cardId)
+  return byAcceptance(a.network, b.network) || a.cardId.localeCompare(b.cardId)
 }
 
 // Ranks every card in the catalog that passes the filters for one purchase,
@@ -551,6 +551,7 @@ export function exploreCards(
       catalog,
       merchant.category,
       open.map((e) => ({ cardId: e.cardId, name: shortCardName(e.cardName) })),
+      purchase.country,
     ),
     ranked: open,
     membersOnly,

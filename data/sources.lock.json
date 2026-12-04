@@ -909,7 +909,7 @@
       ]
     },
     "https://www.chase.com/personal/credit-cards/rewards-category-faq": {
-      "checked": "2026-12-02",
+      "checked": "2026-12-04",
       "lines": []
     },
     "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65070.html": {
@@ -923,9 +923,8 @@
       ]
     },
     "https://creditcards.chase.com/cash-back-credit-cards/freedom/flex": {
-      "checked": "2026-12-02",
+      "checked": "2026-12-04",
       "lines": [
-        "0be1973dd1080ca4",
         "8d5b43ecfae20c4f",
         "c4aa062a6cebb860",
         "c8d1771b5db67c2a",
@@ -934,14 +933,14 @@
       ]
     },
     "https://www.chase.com/personal/credit-cards/education/rewards-benefits/how-to-combine-chase-credit-card-points-in-household": {
-      "checked": "2026-12-02",
+      "checked": "2026-12-04",
       "lines": [
         "143c532e0f7f1e5a",
         "4d1bf77c451033bf"
       ]
     },
     "https://www.chase.com/personal/credit-cards/freedom/flex-learnmore": {
-      "checked": "2026-12-02",
+      "checked": "2026-12-04",
       "lines": [
         "171083c20b5bc170",
         "2c28b6aed108a5f2",
@@ -952,18 +951,6 @@
         "a9c9c9f77cda9467",
         "c668c7d3e7d35c27",
         "f1c0403efae37393"
-      ]
-    },
-    "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65280.html": {
-      "checked": "2026-12-02",
-      "lines": [
-        "33839a64c41979a9",
-        "38f76b2bdb0cb431",
-        "444f2a7b16b80787",
-        "502280aa5eceac64",
-        "b6dd52af6d6cced6",
-        "e1dd23c3e5f832c9",
-        "ee006cd120f5fd51"
       ]
     },
     "https://creditcards.chase.com/cash-back-credit-cards/freedom/rise": {
@@ -2351,6 +2338,18 @@
         "bdc2f6993900453a",
         "e8c3dc35c67222d9",
         "f84a4f0dffadfcae"
+      ]
+    },
+    "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC60938.html": {
+      "checked": "2026-12-04",
+      "lines": [
+        "33839a64c41979a9",
+        "339bc9d21b3bd0a8",
+        "38f76b2bdb0cb431",
+        "502280aa5eceac64",
+        "b6dd52af6d6cced6",
+        "e1dd23c3e5f832c9",
+        "ee006cd120f5fd51"
       ]
     }
   }

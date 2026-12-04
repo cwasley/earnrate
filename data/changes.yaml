@@ -3,7 +3,7 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
-- version: '2026.12.04'
+- version: '2026.12.04.1'
   date: 2026-12-04
   changes:
     - cause: issuer
@@ -32,6 +32,18 @@
       cards: [td-bank-nordstrom-credit-card, td-bank-nordstrom-visa]
       field: offer_checked
       summary: The welcome offer was re-read on Nordstrom's card page on 2026-12-04.
+
+- version: '2026.12.04'
+  date: 2026-12-04
+  changes:
+    - cause: addition
+      categories: [travel.car_rental]
+      summary: Rental car coverage records where it holds, from the quotes already on file. The 19 American Express cards leave out rentals in Australia, Italy and New Zealand (`not_in`), and Freedom Flex, Aeroplan and Prime Visa state their terms only for rentals in the U.S. (`geography` us_only). Answers for a rental elsewhere no longer name that coverage.
+    - cause: quote
+      card: chase-freedom-flex
+      field: evidence
+      summary: The foreign transaction fee and annual fee are quoted from Chase's current Freedom Flex pricing and terms page (LGC60938), which the card page links from all its terms links, in place of LGC65280. Both still read none ("Foreign Transactions None").
+      source: https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC60938.html
 
 - version: '2026.12.03.6'
   date: 2026-12-03

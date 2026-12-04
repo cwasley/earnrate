@@ -640,7 +640,7 @@ describe('paying abroad', () => {
     const abroad = await cli(['etsy', '100', '--online', '--country', 'gb'])
     expect(abroad.code).toBe(0)
     expect(abroad.stdout).toMatch(
-      /Double Cash \(3%\), Blue Cash Preferred \(2\.7%\) and Cash\+ \(3%\) charge foreign transaction fees here/,
+      /Double Cash and Cash\+ charge a 3% foreign transaction fee and Blue Cash Preferred charges 2\.7% here, already subtracted/,
     )
     expect(abroad.stdout).toMatch(/purchase outside the U\.S\./)
     expect(home.stdout).not.toMatch(/foreign transaction fee/)
