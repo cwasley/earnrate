@@ -165,7 +165,7 @@
 }
 
 /* One Clear button stands in for the browser's clear and suggestion
-   controls; suggestions still appear as you type. */
+   controls. */
 input::-webkit-search-cancel-button {
   display: none;
 }

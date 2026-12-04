@@ -50,6 +50,9 @@ import type { Purchase } from './ThisPurchase.tsx'
 import { CardArt } from './CardArt.tsx'
 import { track } from './track.ts'
 import { SearchInput } from './SearchInput.tsx'
+import { Suggestions } from './Suggestions.tsx'
+import { searchNames, suggestionsFor } from './suggest.ts'
+import { debouncer } from './debounce.ts'
 import { PlaceKinds } from './PlaceKinds.tsx'
 import { kindCategory } from './place-kinds.ts'
 import { engineOptions, type Saved, type Settings } from './settings.ts'
@@ -68,13 +71,10 @@ const SMALL = '(max-width: 639px)'
 const EXAMPLE = QUICK[0] ?? 'Groceries'
 const EXAMPLE_ROWS = 3
 
-export const SUGGESTIONS = [
-  ...new Set([
-    ...catalog.categories.flatMap((c) => [c.name, ...c.aliases]),
-    ...catalog.merchants.seed.map((m) => m.name),
-    ...catalog.merchants.overrides.map((m) => m.name),
-  ]),
-].sort((a, b) => a.localeCompare(b))
+export const SUGGESTIONS = searchNames(catalog)
+const NAMES = new Set(SUGGESTIONS.map((s) => s.toLowerCase()))
+// A name typed out in full is answered once typing pauses this long.
+const TYPED_PAUSE = 400
 
 function explore(
   merchant: string,
@@ -468,8 +468,16 @@ export function BestFor({
   useEffect(() => {
     if (focus) track('page-check')
   }, [])
-  // Back, Forward or a link can change the search without the box.
-  useEffect(() => setText(query), [query])
+  // Back, Forward or a link can change the search without the box. A search
+  // this box ran leaves it alone: letters typed since then stay.
+  const ran = useRef(query)
+  useEffect(() => {
+    if (query === ran.current) return
+    ran.current = query
+    setText(query)
+  }, [query])
+  const [typed] = useState(() => debouncer(TYPED_PAUSE))
+  useEffect(() => () => typed.cancel(), [])
 
   // Counts the searches the visitor runs (not Back, Forward, a link or the
   // tab opening), so each one can bring its answer into view.
@@ -485,11 +493,17 @@ export function BestFor({
   }, [shownCount])
 
   const ask = (q: string, show = true) => {
+    typed.cancel()
+    ran.current = q
     setText(q)
     setAll(false)
     onQuery(q)
     if (show) setShownCount((n) => n + 1)
   }
+  const suggested = useMemo(
+    () => (text === query ? [] : suggestionsFor(text, SUGGESTIONS)),
+    [text, query],
+  )
 
   const answer = result ?? rec
   const shown = result
@@ -532,7 +546,6 @@ export function BestFor({
               <SearchInput
                 id="best-for"
                 type="search"
-                list="suggestions"
                 placeholder="Store or category"
                 autocomplete="off"
                 enterkeyhint="search"
@@ -540,42 +553,43 @@ export function BestFor({
                 onInput={(e) => {
                   const value = e.currentTarget.value
                   setText(value)
-                  if (
-                    SUGGESTIONS.some(
-                      (s) => s.toLowerCase() === value.toLowerCase(),
-                    )
-                  )
-                    // A suggestion picked from the list moves to the
-                    // answer; one typed out in full doesn't, while the
-                    // keyboard is in use.
-                    ask(
-                      value,
-                      (e as unknown as InputEvent).inputType ===
-                        'insertReplacementText',
-                    )
+                  // A name typed out in full is answered in place, without
+                  // closing the keyboard; a tapped suggestion moves to it.
+                  typed.run(() => {
+                    if (NAMES.has(value.toLowerCase())) ask(value, false)
+                  })
                 }}
-                onClear={() => setText('')}
+                onClear={() => {
+                  typed.cancel()
+                  setText('')
+                }}
               />
               <button type="submit">Go</button>
             </form>
-            <div class="chips" role="list">
-              {QUICK.map((q) => (
-                <button
-                  type="button"
-                  role="listitem"
-                  class={
-                    q.toLowerCase() === query.toLowerCase() ? 'chip on' : 'chip'
-                  }
-                  key={q}
-                  onClick={() => ask(q)}
-                >
-                  {q}
-                </button>
-              ))}
-              <a class="chip" role="listitem" href="/best/">
-                Every store and category
-              </a>
-            </div>
+            {suggested.length > 0 ? (
+              <Suggestions names={suggested} onPick={(name) => ask(name)} />
+            ) : (
+              <div class="chips" role="list">
+                {QUICK.map((q) => (
+                  <button
+                    type="button"
+                    role="listitem"
+                    class={
+                      q.toLowerCase() === query.toLowerCase()
+                        ? 'chip on'
+                        : 'chip'
+                    }
+                    key={q}
+                    onClick={() => ask(q)}
+                  >
+                    {q}
+                  </button>
+                ))}
+                <a class="chip" role="listitem" href="/best/">
+                  Every store and category
+                </a>
+              </div>
+            )}
             {filters}
           </>
         )}

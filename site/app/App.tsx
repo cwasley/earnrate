@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { catalog } from 'virtual:catalog'
-import { BestFor, SUGGESTIONS, type Scope } from './BestFor.tsx'
+import { BestFor, type Scope } from './BestFor.tsx'
 import { MyWallet } from './MyWallet.tsx'
 import { answerFor, jobFor } from './find/run.ts'
 import { Spending, type FindMode } from './Spending.tsx'
@@ -887,11 +887,6 @@ export function App() {
           />
         )}
       </div>
-      <datalist id="suggestions">
-        {SUGGESTIONS.map((s) => (
-          <option key={s} value={s} />
-        ))}
-      </datalist>
     </div>
   )
 }
