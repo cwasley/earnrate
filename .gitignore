@@ -17,6 +17,9 @@ dist
 # Pages last sent to IndexNow from this machine
 .indexnow-sent.json
 
+# Chatbot benchmark answers (paid for once) and reports
+.benchmark/
+
 # Debug logs
 yarn-debug.log*
 yarn-error.log*
