@@ -132,6 +132,9 @@ nonisolated struct NudgeWatchRows: Decodable {
     private(set) var targets: NudgeTargets?
     private(set) var mutedNearby: [WatchedPlace]
     private(set) var looked: Date?
+    // The state file isn't observed: bumped when its nudges change, so the
+    // setting's rows show a store's nudge once it's worked out.
+    private var nudgesWorkedOut = 0
 
     var picked: [WatchedPlace] { places.filter(\.picked) }
     var nearby: [WatchedPlace] { places.filter { !$0.picked } }
@@ -322,6 +325,7 @@ nonisolated struct NudgeWatchRows: Decodable {
     func useNudges(_ periods: [ArrivalPeriod]) {
         state.periods = periods
         save()
+        nudgesWorkedOut += 1
     }
 
     // What automatic nudges look for, from the engine (AppModel). When it
@@ -640,7 +644,8 @@ nonisolated struct NudgeWatchRows: Decodable {
 
     // What a watched place's nudge says today, for the setting's list.
     func today(_ id: String) -> Arrival? {
-        nudge(for: id, on: Day.text(.now))
+        _ = nudgesWorkedOut
+        return nudge(for: id, on: Day.text(.now))
     }
 
     // The nudge worked out for this place for the period today is in, if
