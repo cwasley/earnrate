@@ -209,8 +209,6 @@ struct StoreNudgesSection: View {
             }
         } header: {
             Text(text.title)
-        } footer: {
-            if !nudges.on { Text(text.footer) }
         }
         if nudges.on {
             if auto, let targets = nudges.targets, !targets.empty {

@@ -2038,6 +2038,11 @@ describe('store nudges', () => {
       visit: 150,
     })
     expect(nudges.autoFooter).toContain('stopped somewhere')
+    expect(nudges.footer).toContain('no searches in the background')
+    for (const words of [nudges.footer, nudges.autoFooter]) {
+      expect(words).toContain('Apple Maps')
+      expect(words).toMatch(/never (to earnrate|gets it)/)
+    }
     expect(nudges.explainer.quiet).toContain('3 times a day')
   })
 })

@@ -4158,7 +4158,7 @@ export function nearby(request: {
 export type StoreNudges = {
   title: string
   toggle: string
-  footer: string // the one-line privacy note under the setting
+  footer: string // under the stores picked, with Only stores I pick
   autoFooter: string // …in automatic mode
   modes: { title: string; auto: string; picked: string }
   picked: string // the stores picked, as a heading
@@ -4249,9 +4249,9 @@ function storeNudges(): StoreNudges {
     title: 'Store nudges',
     toggle: "Nudge me when my usual card isn't the best",
     footer:
-      'Your iPhone watches these stores. Your location stays on your phone.',
+      'Your iPhone watches the stores you pick, with no searches in the background. Your location goes to Apple Maps only when you look up stores near you, never to earnrate.',
     autoFooter:
-      "When you've moved or stopped somewhere, Apple Maps finds the stores within about a kilometer. earnrate never gets your location.",
+      "When you've moved or stopped somewhere, your location goes to Apple Maps to find the stores within about a kilometer. earnrate never gets it.",
     modes: {
       title: 'Stores',
       auto: 'Automatic',
