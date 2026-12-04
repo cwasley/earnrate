@@ -158,6 +158,7 @@ struct HereScreen: View {
         .onChange(of: PlaceKinds.shared.revision) {
             Task { await relist() }
         }
+        .onChange(of: model.hereRequests) { attempt += 1 }
         .onChange(of: scenePhase) {
             // Back from Settings with location turned on.
             if scenePhase == .active, state == .denied, !HereFinder.denied { attempt += 1 }

@@ -159,6 +159,13 @@ struct OpenCardIntent: OpenIntent {
     }
 }
 
+// Card for here, for CardForHereIntent (Shared/), however it was run.
+enum HereOpener {
+    static func open() {
+        AppModel.shared.go(.here)
+    }
+}
+
 struct EarnrateShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(
@@ -173,6 +180,15 @@ struct EarnrateShortcuts: AppShortcutsProvider {
             ],
             shortTitle: "Which Card",
             systemImageName: "creditcard"
+        )
+        AppShortcut(
+            intent: CardForHereIntent(),
+            phrases: [
+                "Which card here in \(.applicationName)",
+                "Card for here in \(.applicationName)",
+            ],
+            shortTitle: "Card for Here",
+            systemImageName: "location.fill"
         )
     }
 

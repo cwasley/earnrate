@@ -31,6 +31,7 @@ enum AppTab: Hashable {
         case link(AppLink)
         case card(String)
         case keep(String) // a fee reminder: the saved card's Keep or replace
+        case here // Card for here, from Siri, the Action button or the control
         case settings(String, SettingsFocus?)
         case web(URL) // an earnrate.dev link (Universal Links)
         case watched(String) // a store nudge, by its place's id
@@ -47,6 +48,9 @@ enum AppTab: Hashable {
     private(set) var walletHome = WalletHome.empty
     // Goes up with every saved change, so open screens reload.
     private(set) var revision = 0
+    // Goes up each time Card for here is asked for from outside the app,
+    // so a Card for here already open looks again.
+    private(set) var hereRequests = 0
     private(set) var recents: [String] = []
     // The card data the engine runs on, and whether it was downloaded.
     private(set) var dataVersion = ""
@@ -870,6 +874,10 @@ enum AppTab: Hashable {
                 tab = .cards
                 cardsPath = [.card(id)]
             }
+        case .here:
+            tab = .store
+            storePath = [.here]
+            hereRequests += 1
         case .keep(let id):
             tab = .wallet
             walletPath = walletCards.contains { $0.id == id } ? [.keep(id)] : []
