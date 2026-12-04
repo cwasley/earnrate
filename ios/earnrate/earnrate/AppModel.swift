@@ -514,8 +514,9 @@ enum AppTab: Hashable {
     }
 
     // An Apple Pay purchase, through the same rules as "I used it". The
-    // wallet is saved only when the engine recorded something. `picked` is
-    // the kind the person said a place by this name is.
+    // wallet is saved only when the engine recorded something: all of it,
+    // or, for a store whose kind it asks, what counts whatever the store.
+    // `picked` is the kind the person said a place by this name is.
     func logPurchase(_ cardId: String, merchant: String, amount: Double, kind: String?, picked: String? = nil) async throws -> LoggedPurchase {
         var fields: [String: Any] = ["cardId": cardId, "merchant": merchant, "amount": amount]
         if let kind { fields["kind"] = kind }
@@ -524,7 +525,7 @@ enum AppTab: Hashable {
         guard let result = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             throw Engine.Failure.script("The engine's answer didn't make sense.")
         }
-        if result["status"] as? String == "recorded", let next = result["wallet"], !(next is NSNull) {
+        if ["recorded", "store"].contains(result["status"] as? String), let next = result["wallet"], !(next is NSNull) {
             try wallet.save(JSONSerialization.data(withJSONObject: next, options: [.sortedKeys]))
             try await refreshWallet()
         }

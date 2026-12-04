@@ -1577,8 +1577,9 @@ export function matchCard(request: {
 
 export type LoggedPurchase = {
   // recorded: saved in the wallet; nothing: nothing to track on this card
-  // here; store: earnrate doesn't know the store and asks its kind;
-  // failed: not counted, with why.
+  // here; store: earnrate doesn't know the store and asks its kind, having
+  // counted what any purchase counts toward (`counted`); failed: not
+  // counted, with why.
   status: 'recorded' | 'nothing' | 'store' | 'failed'
   message: string
   store: string
@@ -1595,6 +1596,11 @@ export type LoggedPurchase = {
   // name, or a guess from the name, as Card for here makes them.
   kind: string | null
   kindFrom: KindFrom | null
+  // While the kind is asked: what the purchase already counted toward
+  // whatever the store (a welcome bonus, a spend bonus, a cap on every
+  // purchase), with `wallet` and `undo` for it. Picking the kind takes this
+  // back out and counts the whole purchase.
+  counted: string | null
 }
 
 type LoggedKinds = {
@@ -1661,6 +1667,7 @@ export function logPurchase(request: {
     kinds: null,
     kind: null,
     kindFrom: null,
+    counted: null,
   }
   if (store === '')
     return {
@@ -1683,11 +1690,29 @@ export function logPurchase(request: {
   if (!done.ok) {
     if (done.unknownStore !== true)
       return { ...quiet, status: 'failed', message: done.error }
-    return {
+    const asking = {
       ...quiet,
-      status: 'store',
+      status: 'store' as const,
       message: done.error,
       kinds: loggedKinds(c),
+    }
+    // Counted as none of the kinds, it reaches only what any purchase
+    // reaches; the store's own rules wait for its kind.
+    const now = recordInto({
+      wallet: request.wallet,
+      cardId: request.cardId,
+      query: store,
+      kind: EVERYTHING_ELSE,
+      amount: request.amount,
+      today: request.today ?? localToday(),
+      whole: true,
+    })
+    if (!now.ok || !now.recorded || now.wallet === null) return asking
+    return {
+      ...asking,
+      wallet: now.wallet,
+      undo: purchaseUndo(request.cardId, now.booked, now.marked),
+      counted: now.message,
     }
   }
   // Said first, as Card for here's answer says it.

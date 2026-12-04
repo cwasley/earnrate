@@ -16,11 +16,14 @@ struct LoggedPurchase: Decodable {
     // whether that was the person's pick or a guess from the name.
     let kind: String?
     let kindFrom: String?
+    // While the kind is asked: what the purchase already counted toward,
+    // whatever the store (a welcome bonus).
+    let counted: String?
     // The engine's record of what the purchase added, kept as it came for Undo.
     let undo: String?
 
     enum CodingKeys: String, CodingKey {
-        case status, message, store, storeKey, better, kinds, kind, kindFrom, undo
+        case status, message, store, storeKey, better, kinds, kind, kindFrom, counted, undo
     }
 
     init(from decoder: Decoder) throws {
@@ -33,6 +36,7 @@ struct LoggedPurchase: Decodable {
         kinds = try c.decodeIfPresent(PurchaseKinds.self, forKey: .kinds)
         kind = try c.decodeIfPresent(String.self, forKey: .kind)
         kindFrom = try c.decodeIfPresent(String.self, forKey: .kindFrom)
+        counted = try c.decodeIfPresent(String.self, forKey: .counted)
         undo = try c.decodeIfPresent(JSONText.self, forKey: .undo)?.text
     }
 }
@@ -124,6 +128,7 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
     var kinds: PurchaseKinds?
     var better: String?
     var kindFrom: String? // "guess" or "picked", for a store earnrate doesn't know
+    var counted: String? // counted already while the kind waits (needsKind)
 
     var guessed: Bool { kindFrom == "guess" }
     var needsTap: Bool { state == .needsCard || state == .needsKind }
@@ -288,6 +293,7 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
             entry.better = result.better
             entry.kind = result.kind ?? kind
             entry.kindFrom = result.kindFrom
+            entry.counted = result.counted
             switch result.status {
             case "recorded": entry.state = .recorded
             case "nothing": entry.state = .nothing
@@ -328,12 +334,13 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
         save()
     }
 
-    // A guessed purchase already counted: it's taken back out first, then
-    // counted again as the kind picked.
+    // A guessed purchase, or the part of one that counted while its kind
+    // was asked: it's taken back out first, then counted whole as the kind
+    // picked.
     func pickKind(_ entry: PurchaseEntry, _ key: String) async {
         guard let cardId = entry.cardId else { return }
         load()
-        if entry.state == .recorded, let undo = entry.undo {
+        if entry.state == .recorded || entry.state == .needsKind, let undo = entry.undo {
             do {
                 try await AppModel.shared.undoLogged(undo)
             } catch {

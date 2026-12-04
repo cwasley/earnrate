@@ -359,6 +359,57 @@ describe('the iPhone app logs an Apple Pay purchase', () => {
     expect(listed.message).toMatch(/^Recorded /)
   })
 
+  test('a store with no kind yet counts toward the welcome bonus right away', () => {
+    const wallet = walletOf([
+      { id: 'amex-gold' },
+      {
+        id: 'chase-sapphire-preferred',
+        bonus: { opened: '2026-11-01', spent: 200 },
+      },
+    ])
+    const asked = {
+      wallet,
+      cardId: 'chase-sapphire-preferred',
+      merchant: 'Zyxwv Qrst',
+      amount: 20,
+      today,
+    }
+    const waiting = logPurchase(asked)
+    expect(waiting).toMatchObject({
+      status: 'store',
+      message: 'What kind of place is “Zyxwv Qrst”?',
+      better: null,
+    })
+    expect(waiting.kinds?.quick.length).toBeGreaterThan(0)
+    expect(waiting.counted).toMatch(
+      /^Welcome bonus on Chase Sapphire Preferred: \$220 of \$[\d,]+ spent/,
+    )
+    const held = (w: Wallet | null) =>
+      w?.cards.find((h) => h.id === 'chase-sapphire-preferred')
+    expect(held(waiting.wallet)?.bonus?.spent).toBe(220)
+    expect(waiting.undo?.cap).toBeNull()
+
+    // Picking the kind takes the early count back out and counts it whole.
+    if (waiting.undo === null) throw new Error('no undo')
+    const back = undoLogged({ wallet: waiting.wallet, undo: waiting.undo })
+    expect(held(back.wallet)?.bonus?.spent).toBe(200)
+    const whole = logPurchase({
+      ...asked,
+      wallet: back.wallet,
+      kind: 'dining',
+    })
+    expect(whole.status).toBe('recorded')
+    expect(held(whole.wallet)?.bonus?.spent).toBe(220)
+
+    const nothing = logPurchase({ ...asked, cardId: 'amex-gold' })
+    expect(nothing).toMatchObject({
+      status: 'store',
+      wallet: null,
+      undo: null,
+      counted: null,
+    })
+  })
+
   test('a card no longer saved is not counted', () => {
     const logged = logPurchase({
       wallet: ids(['amex-gold']),

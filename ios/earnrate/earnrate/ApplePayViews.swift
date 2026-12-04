@@ -307,7 +307,8 @@ private struct PurchaseRow<Actions: View>: View {
         case .undone: text.undone
         case .notMine: text.notCounted
         case .failed: entry.message.isEmpty ? text.notCounted : "\(text.notCounted). \(entry.message)"
-        case .needsCard, .needsKind: nil
+        case .needsKind: entry.counted
+        case .needsCard: nil
         }
     }
 }
