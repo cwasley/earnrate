@@ -44,6 +44,7 @@ enum Route: Hashable {
     case bonusRules
     case bigPurchase
     case purchases
+    case changes
 }
 
 struct RootView: View {
@@ -140,6 +141,7 @@ extension View {
             case .bonusRules: BonusRulesView()
             case .bigPurchase: BigPurchaseView()
             case .purchases: PurchaseLogView()
+            case .changes: WhatChangedView()
             }
         }
     }

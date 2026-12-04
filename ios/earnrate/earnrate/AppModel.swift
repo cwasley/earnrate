@@ -34,6 +34,7 @@ enum AppTab: Hashable {
         case web(URL) // an earnrate.dev link (Universal Links)
         case watched(String) // a store nudge, by its place's id
         case purchases // the Apple Pay purchases logged
+        case changes // What changed on the saved cards
     }
 
     private(set) var phase: Phase = .loading
@@ -74,6 +75,9 @@ enum AppTab: Hashable {
     private(set) var reminderOfferAnswered: Bool
     // The phone has notifications off for earnrate, so reminders can't be.
     private(set) var notificationsDenied = false
+    // The phone lets earnrate notify, so card changes can be told.
+    private(set) var notificationsAllowed = false
+    private(set) var cardChangesOn = CardChanges.on
     // Goes up each time RootView may ask iOS for its rating prompt.
     private(set) var ratingRequests = 0
 
@@ -260,6 +264,7 @@ enum AppTab: Hashable {
         guard case .ready(let engine) = phase, !checkingData else { return }
         checkingData = true
         defer { checkingData = false }
+        let before = dataVersion
         guard let (fresh, stored, version) = await Self.downloadNewer(engine) else { return }
         guard case .ready = phase else { return }
         source = CardData.Source(catalog: stored, downloaded: true)
@@ -270,6 +275,7 @@ enum AppTab: Hashable {
         home = try? await request("home", [:])
         try? await refreshWallet()
         await OfferWatch.check(fresh)
+        await CardChanges.check(fresh, after: before, version: version.version)
     }
 
     // The background refresh. In a process iOS launched just for it, the
@@ -282,10 +288,12 @@ enum AppTab: Hashable {
             return
         }
         guard let engine = try? await EngineLoader.open().0,
-              let (fresh, _, _) = await Self.downloadNewer(engine)
+              let before = try? await engine.info().version,
+              let (fresh, _, version) = await Self.downloadNewer(engine)
         else { return }
         if !isReady { EngineLoader.reset() }
         await OfferWatch.check(fresh)
+        await CardChanges.check(fresh, after: before, version: version.version)
     }
 
     // A newer release from earnrate.dev, checked and stored, with an engine
@@ -761,6 +769,7 @@ enum AppTab: Hashable {
         walletCards = listed.cards
         walletProblems = listed.problems
         walletHome = try await request("walletHome", [:], wallet: true)
+        CardChanges.remember(wallet: wallet.load())
         revision += 1
         done = [:]
         working = [:]
@@ -857,6 +866,9 @@ enum AppTab: Hashable {
         case .purchases:
             tab = .wallet
             walletPath = [.purchases]
+        case .changes:
+            tab = .wallet
+            walletPath = [.changes]
         case .watched(let id):
             guard let place = StoreNudges.shared.places.first(where: { $0.id == id }) else { return }
             let picked = place.kind != nil && PlaceKinds.shared.kind(name: place.name, mapID: nil, at: place.location) == place.kind
@@ -960,6 +972,7 @@ enum AppTab: Hashable {
         }
         let allowed = await ReminderSchedule.allow()
         notificationsDenied = !allowed
+        notificationsAllowed = allowed
         remindersOn = allowed
         UserDefaults.standard.set(allowed, forKey: Self.remindersKey)
         if allowed { await scheduleReminders() }
@@ -976,6 +989,7 @@ enum AppTab: Hashable {
             return false
         }
         notificationsDenied = false
+        notificationsAllowed = true
         guard let offer: WatchedOffer = try? await request("watchOffer", ["id": id]) else { return false }
         OfferWatch.add(offer)
         return true
@@ -1019,6 +1033,22 @@ enum AppTab: Hashable {
     // Whether notifications were turned off in the Settings app since.
     func checkNotifications() async {
         notificationsDenied = await ReminderSchedule.denied()
+        notificationsAllowed = await CardChanges.allowed()
+    }
+
+    // Card change notifications on or off. On, the phone asks to allow
+    // notifications if it never has, as turning on reminders does.
+    func setCardChanges(_ on: Bool) async {
+        cardChangesOn = on
+        CardChanges.setOn(on)
+        guard on else { return }
+        let allowed = await ReminderSchedule.allow()
+        notificationsDenied = !allowed
+        notificationsAllowed = allowed
+    }
+
+    func whatChanged() async throws -> WhatChanged {
+        try await request("whatChanged", [:], wallet: true)
     }
 
     // Once a day, the widgets' sheet and the reminders move forward even

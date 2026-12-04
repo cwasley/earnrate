@@ -240,6 +240,11 @@ private struct WalletList: View {
                 if let text = model.home?.applePay, !ApplePayLog.shared.entries.isEmpty {
                     NavigationLink(text.list.title, value: Route.purchases)
                 }
+                if let changes = home.changes {
+                    NavigationLink(value: Route.changes) {
+                        LabeledContent(changes.title, value: changes.count)
+                    }
+                }
                 if home.past.shown {
                     NavigationLink(value: Route.pastCards) {
                         LabeledContent(home.past.title, value: home.past.count)

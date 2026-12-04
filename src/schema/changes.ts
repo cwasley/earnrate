@@ -26,6 +26,17 @@ export type ChangeSubject = (typeof CHANGE_SUBJECTS)[number]
 
 export const DATA_VERSION = /^(\d{4})\.(\d{2})\.(\d{2})(\.\d+)?$/
 
+// Newer data versions sort later: "2026.11.17.2" after "2026.11.17".
+export function compareDataVersions(a: string, b: string): number {
+  const parts = (v: string) => v.split('.').map(Number)
+  const [x, y] = [parts(a), parts(b)]
+  for (let i = 0; i < Math.max(x.length, y.length); i++) {
+    const d = (x[i] ?? 0) - (y[i] ?? 0)
+    if (d !== 0) return d
+  }
+  return 0
+}
+
 const ids = z.array(KebabId).min(1)
 
 export const ChangeSchema = z

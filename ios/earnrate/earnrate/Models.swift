@@ -51,6 +51,7 @@ struct Home: Decodable {
         let compare: String
         let settings: String
         let about: String
+        let changes: String
     }
 
     let quick: [String]
@@ -702,6 +703,12 @@ struct WalletHome: Decodable {
     let settings: String
     let problems: [String]
     let reminderOffer: ReminderOffer?
+    let changes: ChangesRow?
+
+    struct ChangesRow: Decodable {
+        let title: String
+        let count: String
+    }
 
     struct ReminderOffer: Decodable, Hashable {
         let text: String
@@ -711,7 +718,7 @@ struct WalletHome: Decodable {
 
     static let empty = WalletHome(
         searchPrompt: "", todoTitle: "", todoShown: 3, todoMore: nil, todoFewer: "", todo: [], notes: [], sheet: nil, cardsTitle: "",
-        cards: [], cardPage: "", addCards: "", past: Past(title: "", count: "", shown: false), settings: "", problems: [], reminderOffer: nil
+        cards: [], cardPage: "", addCards: "", past: Past(title: "", count: "", shown: false), settings: "", problems: [], reminderOffer: nil, changes: nil
     )
 }
 
@@ -828,7 +835,14 @@ struct WalletSettings: Decodable {
     let otherToggles: [OnOff]
     let otherMenus: [TierMenu]
     let reminders: ReminderSetting
+    let cardChanges: CardChangesSetting
     let points: Points?
+
+    struct CardChangesSetting: Decodable {
+        let title: String
+        let label: String
+        let footer: String
+    }
 
     struct ReminderSetting: Decodable {
         let title: String
@@ -1427,4 +1441,39 @@ struct OfferNews: Decodable {
 
     let news: [News]
     let watched: [WatchedOffer]
+}
+
+// What issuers changed on the saved cards lately (`whatChanged` in
+// ios/engine/entry.ts).
+struct WhatChanged: Decodable {
+    struct Change: Decodable, Identifiable {
+        struct Source: Decodable {
+            let url: String
+            let label: String
+        }
+
+        let id: String
+        let cardId: String
+        let card: String
+        let what: String
+        let date: String
+        let source: Source?
+        let art: CardArt
+    }
+
+    let title: String
+    let lead: String
+    let empty: String
+    let changes: [Change]
+}
+
+// The one notification after new card data, if any (`cardNews`).
+nonisolated struct CardNewsResult: Decodable {
+    struct News: Decodable {
+        let title: String
+        let body: String
+        let cardIds: [String]
+    }
+
+    let news: News?
 }
