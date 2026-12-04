@@ -56,7 +56,12 @@ jobs:
       matrix:
         os: [macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    # The check itself takes about a minute. GitHub's Mac runners are often
+    # short ("Due to capacity constraints, jobs targeting macOS arm64 runners
+    # may experience longer queue times"), and a Mac job that waited 15
+    # minutes for one was cancelled without running (Dec 1, 2 and 3, 2026).
+    # Give the Mac job longer so a busy queue doesn't fail main.
+    timeout-minutes: ${{ matrix.os == 'macos-latest' && 45 || 15 }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
