@@ -2295,6 +2295,7 @@ describe('automatic store nudges', () => {
     expect(targetsFor(['wells-fargo-active-cash'])).toEqual({
       kinds: [],
       search: null,
+      credits: [],
       watching: null,
       periods: [],
       picks: [],
@@ -3147,6 +3148,200 @@ function ok(change: Change): unknown {
   if (!change.ok) throw new Error(change.error)
   return change.wallet
 }
+
+describe('a credit to use', () => {
+  const day = '2026-12-04'
+  const gold = (extra: object = {}) => ({
+    version: 1,
+    cards: [
+      { id: 'amex-gold', enrolled: ['dunkin', 'dining'], ...extra },
+      { id: 'citi-double-cash' },
+    ],
+  })
+  const dunkin =
+    "Use Amex Gold: its Dunkin' credit is worth up to $7 this month."
+
+  test('a nudge leads with a credit that pays there, in the answer’s words', () => {
+    expect(arrival({ query: "Dunkin'", wallet: gold(), today: day })).toEqual({
+      title: "Dunkin'",
+      body: dunkin,
+      card: 'Amex Gold',
+      credit: {
+        key: 'amex-gold|dunkin|2026-12',
+        until: '2026-12-31',
+        also: "Dunkin', where Amex Gold's Dunkin' credit has $7 left this month",
+        without: {
+          body: 'Use Amex Gold: 4% back, 4x at restaurants.',
+          card: 'Amex Gold',
+        },
+      },
+    })
+    const plain = arrival({
+      query: "Dunkin'",
+      wallet: gold({ enrolled: [] }),
+      today: day,
+    })
+    expect(plain?.credit).toBeUndefined()
+    for (const extra of [
+      { credit_usage: { dunkin: { period: '2026-12', used: 7 } } },
+      { skipped_credits: ['dunkin'] },
+    ])
+      expect(
+        arrival({ query: "Dunkin'", wallet: gold(extra), today: day }),
+      ).toEqual(plain)
+    expect(
+      arrival({
+        query: "Dunkin'",
+        wallet: gold({
+          credit_usage: { dunkin: { period: '2026-12', used: 4 } },
+        }),
+        today: day,
+      })?.body,
+    ).toBe("Use Amex Gold: its Dunkin' credit is worth up to $3 this month.")
+  })
+
+  test('a credit speaks up even where the usual card earns the most', () => {
+    const wallet = {
+      version: 1,
+      cards: [{ id: 'amex-gold', enrolled: ['dunkin'] }],
+    }
+    expect(
+      arrival({ query: "Dunkin'", wallet, today: day })?.credit?.without,
+    ).toBeNull()
+    expect(arrival({ query: "Dunkin'", wallet, today: day })?.body).toBe(dunkin)
+  })
+
+  test('a credit on one card and a better rate on another: both, in one line', () => {
+    const wallet = {
+      version: 1,
+      cards: [
+        { id: 'amex-marriott-bonvoy-brilliant' },
+        { id: 'amex-gold' },
+        { id: 'citi-double-cash' },
+      ],
+    }
+    const n = arrival({ query: "Dunkin'", wallet, today: day })
+    expect(n?.body).toBe(
+      "Use Bonvoy Brilliant: its restaurants credit is worth up to $25 this month. Once it's used up, Amex Gold earns 4%.",
+    )
+    expect(n?.credit?.without).toEqual({
+      body: 'Use Amex Gold: 4% back, 4x at restaurants.',
+      card: 'Amex Gold',
+    })
+    expect(
+      nudgeTargets({ wallet, today: day }).credits,
+      'a credit for a kind of place takes no place to watch',
+    ).toEqual([])
+  })
+
+  test('a credit store takes a place to watch only in the month the credit runs out', () => {
+    const platinum = {
+      version: 1,
+      cards: [
+        { id: 'amex-platinum', enrolled: ['lululemon'] },
+        { id: 'citi-double-cash' },
+      ],
+    }
+    expect(
+      nudgeTargets({ wallet: platinum, today: '2026-11-19' }).credits,
+    ).toEqual([])
+    const december = nudgeTargets({ wallet: platinum, today: day })
+    expect(december.credits).toEqual(['Lululemon'])
+    expect(december.watching).toContain('Lululemon')
+    expect(december.periods[0]?.stores.lululemon?.credit?.until).toBe(
+      '2026-12-31',
+    )
+
+    expect(nudgeTargets({ wallet: gold(), today: day }).credits).toEqual([
+      'Buffalo Wild Wings',
+      "Dunkin'",
+      'Five Guys',
+      'Grubhub',
+    ])
+    expect(
+      nudgeTargets({ wallet: gold({ enrolled: [] }), today: day }).credits,
+    ).toEqual([])
+  })
+
+  test('a credit store is watched though its kind isn’t, and only with the credit', () => {
+    const places = [
+      { name: "Dunkin'", category: 'MKPOICategoryCafe', meters: 120 },
+    ]
+    const targets = nudgeTargets({ wallet: gold(), today: day })
+    const { rows } = nudgeWatch({ places, targets })
+    expect(rows.map((r) => r.title)).toEqual(["Dunkin'"])
+    expect(rows[0]?.nudges[0]?.body).toBe(dunkin)
+    const without = nudgeTargets({
+      wallet: gold({ enrolled: [] }),
+      today: day,
+    })
+    expect(nudgeWatch({ places, targets: without }).rows).toEqual([])
+  })
+
+  test('a credit at the same stop folds into the main store’s nudge, once a period', () => {
+    const now = Date.UTC(2026, 11, 4, 17)
+    const spot = { latitude: 37.7907, longitude: -122.4241 }
+    const at = (id: string, query: string, meters: number, today = day) => ({
+      id,
+      query,
+      kind: null,
+      meters,
+      at: spot,
+      nudge: arrival({ query, wallet: gold(), today }),
+    })
+    const first = nudgeStop({
+      places: [at('dunkin', "Dunkin'", 10), at('wf', 'Whole Foods', 60)],
+      now,
+      day,
+    })
+    expect(first).toMatchObject({ show: true, id: 'wf' })
+    expect(first.nudge).toEqual({
+      title: 'Whole Foods Market',
+      body: "Use Amex Gold: 4% back, 4x at supermarkets.\nAlso here: Dunkin', where Amex Gold's Dunkin' credit has $7 left this month.",
+    })
+    expect(first.log.credits).toEqual({
+      'amex-gold|dunkin|2026-12': '2026-12-31',
+    })
+
+    const later = nudgeStop({
+      places: [at('dunkin2', "Dunkin'", 10)],
+      log: first.log,
+      now: now + 5 * 60 * 60 * 1000,
+      day,
+    })
+    expect(later.nudge).toEqual({
+      title: "Dunkin'",
+      body: 'Use Amex Gold: 4% back, 4x at restaurants.',
+    })
+
+    const january = nudgeStop({
+      places: [at('dunkin3', "Dunkin'", 10)],
+      log: first.log,
+      now: Date.UTC(2027, 0, 5, 17),
+      day: '2027-01-05',
+    })
+    expect(january.nudge?.body).toBe(
+      'Use Amex Gold: 4% back, 4x at restaurants.',
+    )
+    expect(january.log.credits).toBeUndefined()
+  })
+
+  test('a credit alone at a stop leads it', () => {
+    const stop = nudgeStop({
+      places: [
+        {
+          id: 'd',
+          query: "Dunkin'",
+          kind: null,
+          nudge: arrival({ query: "Dunkin'", wallet: gold(), today: day }),
+        },
+      ],
+      now: Date.UTC(2026, 11, 4, 17),
+      day,
+    })
+    expect(stop.nudge).toEqual({ title: "Dunkin'", body: dunkin })
+  })
+})
 
 describe('card vs card', () => {
   const pair = { a: 'amex-gold', b: 'chase-sapphire-preferred', today }

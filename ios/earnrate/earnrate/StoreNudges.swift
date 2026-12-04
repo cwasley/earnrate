@@ -81,11 +81,12 @@ nonisolated struct NudgeTargets: Decodable, Equatable {
 
     let kinds: [String]
     let search: String?
+    let credits: [String]? // stores with a credit running out, searched by name
     let watching: String?
     let periods: [Period]
     let picks: [String]? // kinds the person picked for places, that nudge
 
-    var empty: Bool { kinds.isEmpty && search == nil && (picks ?? []).isEmpty }
+    var empty: Bool { kinds.isEmpty && search == nil && (credits ?? []).isEmpty && (picks ?? []).isEmpty }
 
     static func read(_ json: String?) -> NudgeTargets? {
         json.flatMap { try? JSONDecoder().decode(NudgeTargets.self, from: Data($0.utf8)) }
@@ -349,7 +350,7 @@ nonisolated struct NudgeWatchRows: Decodable {
     func useTargets(_ json: String) {
         let next = NudgeTargets.read(json)
         state.targets = json
-        if next?.kinds != targets?.kinds || next?.search != targets?.search || next?.picks != targets?.picks {
+        if next?.kinds != targets?.kinds || next?.search != targets?.search || next?.credits != targets?.credits || next?.picks != targets?.picks {
             state.looked = nil
             state.lookedAt = nil
             looked = nil
@@ -429,8 +430,9 @@ nonisolated struct NudgeWatchRows: Decodable {
     }
 
     // The stores near the phone to watch: one Apple Maps search for the
-    // kinds of place the wallet needs, and one by name for a store that
-    // turns a saved card away, if any; then the engine picks the nearest
+    // kinds of place the wallet needs, one by name for a store that turns a
+    // saved card away, if any, and one by name for each of a few stores
+    // where a credit runs out this month; then the engine picks the nearest
     // that would nudge, and as many as fit beside the picked stores replace
     // the last look's.
     func look(near location: CLLocation, now: Bool = false, stop: Bool = false) async {
@@ -455,7 +457,8 @@ nonisolated struct NudgeWatchRows: Decodable {
         save()
         let radius = text.map { CLLocationDistance($0.auto.radius) } ?? Self.lookRadius
         // Offline, the last look's places stay.
-        guard let searched = await Self.find(near: location, radius: radius, kinds: targets.kinds, search: targets.search) else { return }
+        let names = ([targets.search].compactMap { $0 } + (targets.credits ?? []))
+        guard let searched = await Self.find(near: location, radius: radius, kinds: targets.kinds, names: names) else { return }
         let found = searched + Self.picked(near: location, radius: radius, kinds: targets.picks ?? [], besides: searched)
         guard let parsed = try? JSONSerialization.jsonObject(with: Data(json.utf8)),
               let data = try? await AppModel.shared.raw("nudgeWatch", ["places": found.map(\.engine), "targets": parsed], wallet: false),
@@ -483,14 +486,14 @@ nonisolated struct NudgeWatchRows: Decodable {
     }
 
     // Nil when every search failed (offline); none found is an empty list.
-    private static func find(near location: CLLocation, radius: CLLocationDistance, kinds: [String], search: String?) async -> [FoundPlace]? {
+    private static func find(near location: CLLocation, radius: CLLocationDistance, kinds: [String], names: [String]) async -> [FoundPlace]? {
         var requests: [MKLocalSearch] = []
         if !kinds.isEmpty {
             let request = MKLocalPointsOfInterestRequest(center: location.coordinate, radius: radius)
             request.pointOfInterestFilter = MKPointOfInterestFilter(including: kinds.map { MKPointOfInterestCategory(rawValue: $0) })
             requests.append(MKLocalSearch(request: request))
         }
-        if let search {
+        for search in names {
             let request = MKLocalSearch.Request()
             request.naturalLanguageQuery = search
             request.resultTypes = .pointOfInterest
@@ -743,7 +746,8 @@ nonisolated struct NudgeWatchRows: Decodable {
     // What a watched place's nudge says today, for the setting's list.
     func today(_ id: String) -> Arrival? {
         _ = nudgesWorkedOut
-        return nudge(for: id, on: Day.text(.now))
+        let day = Day.text(.now)
+        return nudge(for: id, on: day)?.on(day)
     }
 
     // Why a watched place has no nudge today, when the engine says why.

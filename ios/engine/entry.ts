@@ -114,6 +114,7 @@ import {
   creditStates,
   nightStates,
   unsaidCreditsYear,
+  walletCreditsAt,
 } from '../../src/engine/credits.ts'
 import { bonusStatus } from '../../src/engine/bonus.ts'
 import { activationGroup, usableAt } from '../../src/engine/evaluate.ts'
@@ -341,8 +342,12 @@ import {
   CREDIT_PERIODS,
   CREDIT_THIS_PERIOD,
   creditGroupTitle,
+  creditAlsoHereText,
+  creditLeadDetail,
   creditLeadLine,
+  creditLeadText,
   creditLeftFigure,
+  creditThenText,
   creditPlus,
   creditShort,
   currencyLabel,
@@ -430,6 +435,7 @@ import {
 } from '../../src/format/wallet.ts'
 import {
   categoryResolution,
+  merchantFamily,
   resolveMerchantById,
   resolvePlace,
   splitPurchaseText,
@@ -5892,8 +5898,8 @@ function storeNudges(): StoreNudges {
     },
     explainer: {
       title: 'Store nudges',
-      lead: "Walk into a store where your usual card isn't the best, and earnrate tells you which card to use.",
-      quiet: `It speaks up only where another card earns at least ${String(NUDGE_GAIN)}% more than your usual one, says the same thing at a store only twice, and nudges at most ${String(NUDGES_A_DAY)} times a day.`,
+      lead: "Walk into a store where your usual card isn't the best, or where one of your cards has a credit left to use, and earnrate tells you which card to use.",
+      quiet: `It speaks up only where another card earns at least ${String(NUDGE_GAIN)}% more than your usual one or a credit pays, says the same thing at a store only twice, and nudges at most ${String(NUDGES_A_DAY)} times a day. Each credit comes up once until it renews.`,
       privacy:
         "When you've moved or stopped somewhere, Apple Maps finds the stores around you. earnrate never gets your location.",
       pickedPrivacy:
@@ -5985,8 +5991,23 @@ export function nudgeStores(request: { places: NearbyPlace[] }): {
 }
 
 // `card` is the card it says to use, by its short name; none when none of
-// the cards work there.
-export type Arrival = { title: string; body: string; card?: string }
+// the cards work there. `credit`: it leads with a saved card's credit that
+// pays there.
+export type Arrival = {
+  title: string
+  body: string
+  card?: string
+  credit?: ArrivalCredit
+}
+
+export type ArrivalCredit = {
+  key: string // the card, the credit and its period: said once a period
+  until: string // YYYY-MM-DD: the period's last day
+  also: string // named after another store's nudge at the same stop
+  // What the place says once the credit's been said this period or its
+  // period is over; null: nothing.
+  without: { body: string; card?: string } | null
+}
 
 // The wallet's everyday card: its best for everything else.
 function everydayCard(c: Catalog, wallet: Wallet, today: string) {
@@ -6045,7 +6066,9 @@ const USUAL_IS_CLOSE = 'Your usual card is close to the best here.'
 
 // The nudge for a place earnrate has resolved, whether a saved card is
 // turned away there (a store that takes only some networks), and when
-// there's no nudge, why, if it's because of the usual card.
+// there's no nudge, why, if it's because of the usual card. A saved card's
+// credit that pays there leads it, whatever the usual card, in the
+// answer's own words; the rest of the nudge is by rates alone.
 function arrivalAt(
   c: Catalog,
   wallet: Wallet,
@@ -6072,12 +6095,82 @@ function arrivalAt(
       payment: null,
     },
     resolved,
-    { today },
+    { today, credits: false },
   )
   const title = titleOf(c, rec.merchant)
+  const rates = ratesArrival(c, rec, everyday, title, today)
+  const held = walletCreditsAt(c, wallet, resolved, today)[0]
+  const { left, until, key } = held?.state ?? {}
+  if (
+    held === undefined ||
+    left === undefined ||
+    left === null ||
+    until === undefined ||
+    until === null ||
+    key === undefined ||
+    key === null
+  )
+    return rates
+  const name = narrowName(c, held.cardId)
+  const other = rates.arrival
+  const otherCard = other?.card
+  const after = rates.refused
+    ? reasonsOf(rec.excluded).join(' ')
+    : other !== null && otherCard !== undefined && otherCard !== name
+      ? creditThenText(otherCard, rates.pct ?? 0)
+      : null
+  return {
+    arrival: {
+      title,
+      body: creditLeadText(
+        name,
+        creditLeadDetail(held.state, left, false),
+        after === '' ? null : after,
+      ),
+      card: name,
+      credit: {
+        key: `${held.cardId}|${held.state.credit.id}|${key}`,
+        until,
+        also: creditAlsoHereText(title, name, held.state, left),
+        without:
+          other === null
+            ? null
+            : {
+                body: other.body,
+                ...(other.card === undefined ? {} : { card: other.card }),
+              },
+      },
+    },
+    refused: rates.refused,
+    quiet: null,
+  }
+}
+
+// The nudge by rates alone: the best card when it beats the usual one by
+// NUDGE_GAIN points, or a card the store turns away. `pct` is what the
+// card it names earns there.
+function ratesArrival(
+  c: Catalog,
+  rec: ReturnType<typeof recommend>,
+  everyday: string | null,
+  title: string,
+  today: string,
+): {
+  arrival: Arrival | null
+  refused: boolean
+  quiet: string | null
+  pct?: number
+} {
+  const quiet = (why: string | null = null) => ({
+    arrival: null,
+    refused: false,
+    quiet: why,
+  })
   const pick = rec.decision
   const why = reasonsOf(rec.excluded).join(' ')
   const everydayRefused = rec.excluded.some((e) => e.cardId === everyday)
+  const top =
+    pick === null ? undefined : rec.ranked.find((r) => r.cardId === pick.cardId)
   if (why !== '' && (pick === null || everydayRefused))
     return {
       arrival: {
@@ -6090,10 +6183,10 @@ function arrivalAt(
       },
       refused: true,
       quiet: null,
+      ...(top === undefined ? {} : { pct: top.effectiveReturnPct }),
     }
   if (pick === null) return quiet()
   if (pick.cardId === everyday) return quiet(USUAL_IS_BEST)
-  const top = rec.ranked.find((r) => r.cardId === pick.cardId)
   if (top === undefined) return quiet()
   const base = rec.ranked.find((r) => r.cardId === everyday)
   if (
@@ -6115,6 +6208,7 @@ function arrivalAt(
     },
     refused: false,
     quiet: null,
+    pct: top.effectiveReturnPct,
   }
 }
 
@@ -6218,11 +6312,30 @@ export type NudgeTargetPeriod = {
 export type NudgeTargets = {
   kinds: string[] // Apple Maps' kinds of place to look up
   search: string | null // the one store to search for by name
+  // Stores where a saved card's credit runs out this month, to search for
+  // by name too, most left first. Missing in targets saved before 1.4.
+  credits?: string[]
   watching: string | null // what the setting says is watched; null: nothing
   periods: NudgeTargetPeriod[]
   // Of the kinds the person said places are, those that would nudge: the
   // app watches its places of these kinds near the phone too.
   picks: string[]
+}
+
+// Stores searched for by name for a credit, at most: each is its own
+// search to Apple Maps on every look.
+const NUDGE_CREDIT_SEARCHES = 4
+
+// The merchants the saved cards' credits name, and their brands.
+function creditMerchants(c: Catalog, wallet: Wallet, date: string) {
+  const named = new Set<string>()
+  for (const held of wallet.cards) {
+    const card = c.cards.find((k) => k.id === held.id)
+    for (const credit of card?.credits ?? [])
+      if (inEffect(credit, date))
+        for (const id of credit.match?.merchants ?? []) named.add(id)
+  }
+  return named
 }
 
 // The dining group is left out: restaurants line every street, and the
@@ -6248,8 +6361,16 @@ const wordsOf = (text: string) =>
 // a kind it watches, as when Apple Maps files a charger with gas stations,
 // which a card paying on gas and EV charging watches. Apple's kind or the
 // category's words in its name keep it out.
-function autoPlace(c: Catalog, place: MatchedPlace): boolean {
-  if (!autoCategory(place.resolved.category)) return false
+// A store with a credit to use is watched whatever its kind, but never a
+// charger.
+function autoPlace(
+  c: Catalog,
+  place: MatchedPlace,
+  credit: boolean = false,
+): boolean {
+  const { category } = place.resolved
+  if (!autoCategory(category) && !(credit && !within(category, EV_CHARGING)))
+    return false
   if (place.apple !== null && within(place.apple, EV_CHARGING)) return false
   const ev = c.categories.find((cat) => cat.id === EV_CHARGING)
   if (ev === undefined) return true
@@ -6279,6 +6400,7 @@ export function nudgeTargets(request: {
   const none: NudgeTargets = {
     kinds: [],
     search: null,
+    credits: [],
     watching: null,
     periods: [],
     picks: [],
@@ -6348,6 +6470,9 @@ export function nudgeTargets(request: {
   const periods = [now, periodFrom(addDays(now.until, 1))]
   const everydays = periods.map((p) => everydayCard(c, wallet, p.from))
   const refusing = new Set<string>()
+  const credited: { name: string; credit: string; left: number }[] = []
+  const creditsEnd = currentPeriodEnd('month', today, null) ?? today
+  const creditNamed = creditMerchants(c, wallet, today)
   const merchants = [...c.merchants.overrides, ...c.merchants.seed]
   const seen = new Set<string>()
   for (const m of merchants) {
@@ -6355,21 +6480,36 @@ export function nudgeTargets(request: {
     seen.add(m.id)
     const limited = (m.in_store?.accepts ?? m.accepts) !== undefined
     const resolved = resolvePlace(c, m.name, null)
-    if (
-      resolved.merchantId !== m.id ||
-      !walkIn(c, resolved) ||
-      !autoCategory(resolved.category)
-    )
-      continue
-    const ofKind = [...watched].some((id) => within(resolved.category, id))
-    if (!ofKind && !limited) continue
+    if (resolved.merchantId !== m.id || !walkIn(c, resolved)) continue
+    // A credit takes a place to watch only in the month it runs out.
+    const ending = merchantFamily(c, m.id).some((id) => creditNamed.has(id))
+      ? walletCreditsAt(c, wallet, resolved, today).filter(
+          (h) =>
+            h.state.credit.match?.merchants !== undefined &&
+            h.state.until !== null &&
+            h.state.until <= creditsEnd,
+        )[0]
+      : undefined
+    const credit =
+      ending !== undefined && !within(resolved.category, EV_CHARGING)
+    if (!autoCategory(resolved.category) && !credit) continue
+    const ofKind =
+      autoCategory(resolved.category) &&
+      [...watched].some((id) => within(resolved.category, id))
+    if (!ofKind && !limited && !credit) continue
     const found = periods.map((p, i) =>
       arrivalAt(c, wallet, everydays[i] ?? null, m.name, resolved, p.from),
     )
     const refused = found.some((f) => f.refused)
-    if (!ofKind && !refused) continue
+    if (!ofKind && !refused && !credit) continue
     if (found.every((f) => f.arrival === null)) continue
     if (refused) refusing.add(m.name)
+    if (credit && !ofKind && !refused)
+      credited.push({
+        name: m.name,
+        credit: `${ending.cardId}|${ending.state.credit.id}`,
+        left: ending.state.left ?? 0,
+      })
     periods.forEach((p, i) => {
       p.stores[m.id] = found[i]?.arrival ?? null
     })
@@ -6379,11 +6519,24 @@ export function nudgeTargets(request: {
     [...refusing].sort(
       (a, b) => a.length - b.length || a.localeCompare(b),
     )[0] ?? null
+  // Each credit's first store before any credit's second, most left first.
+  const turn = new Map<string, number>()
+  const credits = credited
+    .sort((a, b) => b.left - a.left || a.name.localeCompare(b.name))
+    .map((s) => {
+      const n = turn.get(s.credit) ?? 0
+      turn.set(s.credit, n + 1)
+      return { ...s, turn: n }
+    })
+    .sort((a, b) => a.turn - b.turn)
+    .slice(0, NUDGE_CREDIT_SEARCHES)
+    .map((s) => s.name)
   const names = [
     ...categories
       .filter((id) => watched.has(id))
       .map((id) => categoryPhrase(c, id)),
     ...(search === null ? [] : [search]),
+    ...credits,
   ]
   const picks = picked.filter((key) => {
     const id = kindCategoryOf(key)
@@ -6400,6 +6553,7 @@ export function nudgeTargets(request: {
       .filter(([, id]) => watched.has(id))
       .map(([kind]) => kind),
     search,
+    credits,
     watching:
       names.length === 0
         ? places === null
@@ -6440,13 +6594,19 @@ export function nudgeWatch(request: {
 }): { rows: NudgeWatchRow[] } {
   const c = loaded()
   const { periods } = request.targets
+  const credited = new Set(
+    (request.targets.credits ?? []).map(
+      (n) => resolvePlace(c, n, null).merchantId,
+    ),
+  )
   const rows: NudgeWatchRow[] = []
   const byKind: NudgeWatchRow[] = []
   const perStore = new Map<string, number>()
   for (const place of matchedPlaces(c, request.places)) {
     const { name, query, kind, from, resolved, store } = place
-    if (resolved.source === 'none' || !autoPlace(c, place)) continue
     const id = resolved.merchantId
+    const credit = store && kind === null && id !== null && credited.has(id)
+    if (resolved.source === 'none' || !autoPlace(c, place, credit)) continue
     const nudges: (Arrival | null)[] =
       kind !== null
         ? periods.map((p) => {
@@ -6489,6 +6649,8 @@ export type NudgeLog = {
   shown: number
   // The last nudge shown, and where its place is.
   last?: { at: number; latitude: number; longitude: number }
+  // Credits said, by ArrivalCredit's key, until their period's last day.
+  credits?: Record<string, string>
 }
 
 type Spot = { latitude: number; longitude: number }
@@ -6571,16 +6733,33 @@ function byRank(a: number[], b: number[]): number {
   return 0
 }
 
-// "Cocina, use Sapphire Preferred", or where none of the cards work.
+// "Cocina, use Sapphire Preferred", or where none of the cards work, or
+// a credit there.
 const alsoHere = (n: Arrival) =>
-  n.card === undefined
-    ? `${n.title}, where none of your cards work`
-    : `${n.title}, ${USE_CARD.toLowerCase()} ${n.card}`
+  n.credit !== undefined
+    ? n.credit.also
+    : n.card === undefined
+      ? `${n.title}, where none of your cards work`
+      : `${n.title}, ${USE_CARD.toLowerCase()} ${n.card}`
+
+// A place's nudge without its credit once that's been said this period or
+// the period is over.
+function creditStill(
+  n: Arrival | null,
+  said: Record<string, string>,
+  day: string,
+): Arrival | null {
+  const credit = n?.credit
+  if (n === null || credit === undefined) return n
+  if (day <= credit.until && said[credit.key] === undefined) return n
+  return credit.without === null ? null : { title: n.title, ...credit.without }
+}
 
 // What to show on arriving at a stop: the places arrived at together (the
 // circles of one building or lot, or the watched places a stop is at) make
 // one notification, titled with the main store and saying its nudge, then
-// "Also here:" and up to two others that take a different card. Quiet
+// "Also here:" and up to two others that take a different card or have a
+// credit to use. A credit is said once a period, wherever it pays. Quiet
 // unless the engine's log says to show it: each place counts only if it
 // isn't muted, has something to say, hasn't nudged in four hours and hasn't
 // said the same thing twice; then the main store's spot mustn't be within
@@ -6611,11 +6790,15 @@ export function nudgeStop(request: {
       ([, p]) => now - p.at < NUDGE_LOG_KEPT_MS,
     ),
   )
+  const said = Object.fromEntries(
+    Object.entries(old.credits ?? {}).filter(([, until]) => until >= day),
+  )
   const log: NudgeLog = {
     places,
     day,
     shown: old.day === day ? old.shown : 0,
     ...(old.last === undefined ? {} : { last: old.last }),
+    ...(Object.keys(said).length === 0 ? {} : { credits: said }),
   }
   const textOf = (n: Arrival) => `${n.title}\n${n.body}`
   const quietWhy = (p: NudgeStopPlace): NudgeQuiet | null => {
@@ -6630,7 +6813,10 @@ export function nudgeStop(request: {
   }
   const search = request.search ?? null
   const ranked = request.places
-    .map((place) => ({ place, rank: stopRank(c, place, search) }))
+    .map((place) => ({
+      place: { ...place, nudge: creditStill(place.nudge, said, day) },
+      rank: stopRank(c, place, search),
+    }))
     .sort((a, b) => byRank(a.rank, b.rank))
     .map(({ place }) => place)
   const quiet = (why: NudgeQuiet) => ({
@@ -6660,9 +6846,14 @@ export function nudgeStop(request: {
     return quiet('stop')
   if (log.shown >= NUDGES_A_DAY) return quiet('daily')
   const others: Arrival[] = []
+  const credits = new Set(main.credit ? [main.credit.key] : [])
   for (const p of ready.slice(1)) {
     const n = p.nudge
-    if (n === null || n.card === main.card || n.title === main.title) continue
+    if (n === null || n.title === main.title) continue
+    if (n.credit !== undefined) {
+      if (credits.has(n.credit.key)) continue
+      credits.add(n.credit.key)
+    } else if (n.card === main.card) continue
     if (others.some((o) => o.title === n.title && o.card === n.card)) continue
     others.push(n)
   }
@@ -6683,6 +6874,9 @@ export function nudgeStop(request: {
       at: now,
     }
   }
+  const told = { ...said }
+  for (const n of [main, ...others.slice(0, NUDGE_ALSO_HERE)])
+    if (n.credit !== undefined) told[n.credit.key] = n.credit.until
   return {
     show: true,
     quiet: null,
@@ -6692,6 +6886,7 @@ export function nudgeStop(request: {
       places: covered,
       day,
       shown: log.shown + 1,
+      ...(Object.keys(told).length === 0 ? {} : { credits: told }),
       ...(at === null
         ? log.last === undefined
           ? {}

@@ -259,15 +259,46 @@ struct NudgeStores: Decodable {
 
 // What a watched place's arrival says, worked out ahead for a quarter.
 nonisolated struct Arrival: Codable, Hashable {
+    // A saved card's credit it leads with: said once a period (the engine's
+    // log keeps which), and what's said once it has been.
+    struct Credit: Codable, Hashable {
+        struct Without: Codable, Hashable {
+            let body: String
+            let card: String?
+        }
+
+        let key: String
+        let until: String
+        let also: String
+        let without: Without?
+    }
+
     let title: String
     let body: String
     // The card it says to use; missing before build 41.
     let card: String?
+    // Missing before 1.4.
+    var credit: Credit? = nil
 
     var engine: [String: Any] {
         var fields: [String: Any] = ["title": title, "body": body]
         if let card { fields["card"] = card }
+        if let credit {
+            var c: [String: Any] = ["key": credit.key, "until": credit.until, "also": credit.also, "without": NSNull()]
+            if let without = credit.without {
+                var w: [String: Any] = ["body": without.body]
+                if let card = without.card { w["card"] = card }
+                c["without"] = w
+            }
+            fields["credit"] = c
+        }
         return fields
+    }
+
+    // What it says on `day`: past its credit's period, what it says without.
+    func on(_ day: String) -> Arrival? {
+        guard let credit, day > credit.until else { return self }
+        return credit.without.map { Arrival(title: title, body: $0.body, card: $0.card) }
     }
 }
 

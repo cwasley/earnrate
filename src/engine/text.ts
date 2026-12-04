@@ -1311,6 +1311,16 @@ export const ifEnrolledText = (
     : `Or ${card}, if you've ${DONE[s.verb]} ${s.with} with it: its ${creditCalled(c)} has ${creditLeft(left, c.period)}.`
 }
 
+// A credit named after another store's nudge at the same stop: "Dunkin',
+// where Amex Gold's Dunkin' credit has $7 left this month".
+export const creditAlsoHereText = (
+  store: string,
+  card: string,
+  c: Pick<CreditWords, 'name' | 'period' | 'called'>,
+  left: number,
+) =>
+  `${store}, where ${possessive(card)} ${creditCalled(c)} has ${creditLeft(left, c.period)}`
+
 // The welcome bonus a credit's pick passes over can catch up elsewhere.
 export const welcomeCatchUpText = (
   card: string,

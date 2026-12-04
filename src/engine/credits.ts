@@ -3,7 +3,7 @@ import type { Card, Credit, FreeNight } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
 import { creditKind, type CreditKind } from './checkout.ts'
-import { categoryMatches } from './evaluate.ts'
+import { categoryMatches, usableAt } from './evaluate.ts'
 import { inEffect, periodEnd, periodKey } from './periods.ts'
 import { creditLabel, creditName } from './rule-text.ts'
 import {
@@ -157,6 +157,43 @@ export function creditAt(
         Number(counts(b)) - Number(counts(a)) || (b.left ?? 0) - (a.left ?? 0),
     )
   return here[0] ?? null
+}
+
+export type HeldCreditAt = { cardId: string; state: CreditState }
+
+// Across the saved cards, each one's credit at this merchant that pays on
+// a purchase here now, most left first: ready (enrolled where it must be,
+// not skipped), money left this period, and a card the store takes. Not
+// one with a minimum purchase, which can't be counted on without the
+// amount, a subscription's, which pays a bill rather than a purchase, or a
+// balance every card on a network spends, which isn't one card's.
+export function walletCreditsAt(
+  catalog: Catalog,
+  wallet: Wallet,
+  merchant: MerchantResolution,
+  date: string,
+): HeldCreditAt[] {
+  const found: HeldCreditAt[] = []
+  for (const held of wallet.cards) {
+    const card = catalog.cards.find((c) => c.id === held.id)
+    if (!card || !usableAt(card, merchant)) continue
+    const state = creditAt(catalog, card, held, merchant, date)
+    if (
+      state === null ||
+      !counts(state) ||
+      state.until === null ||
+      state.credit.min_amount !== undefined ||
+      !tracksUse(state.credit) ||
+      state.anyCard !== null
+    )
+      continue
+    found.push({ cardId: card.id, state })
+  }
+  return found.sort(
+    (a, b) =>
+      (b.state.left ?? 0) - (a.state.left ?? 0) ||
+      a.cardId.localeCompare(b.cardId),
+  )
 }
 
 // Dollars back on a purchase: null without an amount, 0 when the credit
