@@ -832,8 +832,8 @@ enum AppTab: Hashable {
 
     // A store's or card's page opens its screen; a sent sheet or moved
     // cards open a sheet that adds nothing until it's tapped. Any other
-    // page opens in an in-app Safari view, never UIApplication.open: that
-    // would hand a universal link straight back to this app.
+    // page opens in the app's web view, never UIApplication.open: iOS
+    // sends an app's own universal links to Safari.
     private func openWeb(_ url: URL) async {
         guard let route: WebRoute = try? await request("openLink", ["url": url.absoluteString]) else {
             showWeb(url)

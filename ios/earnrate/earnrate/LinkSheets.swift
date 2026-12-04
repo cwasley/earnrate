@@ -1,4 +1,3 @@
-import SafariServices
 import SwiftUI
 
 // What an earnrate.dev link opened: cards moved from the site, or a cheat
@@ -67,6 +66,7 @@ private struct MoveSheet: View {
                         self.failure = nil
                         attempt += 1
                     }
+                    .background(Color.canvas)
                 } else {
                     ProgressView()
                 }
@@ -203,6 +203,7 @@ private struct SentSheetView: View {
                         self.failure = nil
                         attempt += 1
                     }
+                    .background(Color.canvas)
                 } else {
                     ProgressView()
                 }
@@ -261,30 +262,5 @@ private struct Refused: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.canvas)
-    }
-}
-
-// An earnrate.dev page the app has no screen for (AppModel.openWeb).
-struct SafariView: UIViewControllerRepresentable {
-    let url: URL
-    let finish: () -> Void
-
-    func makeCoordinator() -> Coordinator { Coordinator(finish: finish) }
-
-    func makeUIViewController(context: Context) -> SFSafariViewController {
-        let controller = SFSafariViewController(url: url)
-        controller.delegate = context.coordinator
-        return controller
-    }
-
-    func updateUIViewController(_ controller: SFSafariViewController, context: Context) {}
-
-    final class Coordinator: NSObject, SFSafariViewControllerDelegate {
-        let finish: () -> Void
-        init(finish: @escaping () -> Void) { self.finish = finish }
-
-        func safariViewControllerDidFinish(_ controller: SFSafariViewController) {
-            finish()
-        }
     }
 }

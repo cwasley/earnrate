@@ -135,6 +135,9 @@ nonisolated struct NudgeWatchRows: Decodable {
     private(set) var targets: NudgeTargets?
     private(set) var mutedNearby: [WatchedPlace]
     private(set) var looked: Date?
+    // The state file isn't observed: bumped when its nudges change, so the
+    // setting's rows show a store's nudge once it's worked out.
+    private var nudgesWorkedOut = 0
 
     var picked: [WatchedPlace] { places.filter(\.picked) }
     var nearby: [WatchedPlace] { places.filter { !$0.picked } }
@@ -147,6 +150,7 @@ nonisolated struct NudgeWatchRows: Decodable {
     @ObservationIgnored private var monitor: CLMonitor?
     @ObservationIgnored private var watching: Task<Void, Never>?
     @ObservationIgnored private var moves: MoveWatcher?
+    @ObservationIgnored private var accessWatcher: AccessWatcher?
     @ObservationIgnored private var looking = false
     // Arrivals being decided: a circle and a stop at the same store can
     // come together, and the log only knows of the first once it's done.
@@ -198,6 +202,9 @@ nonisolated struct NudgeWatchRows: Decodable {
     // significant-change service, so a move that launched it is too.
     func launch() {
         registerCategory()
+        accessWatcher = AccessWatcher { [weak self] in
+            Task { await self?.refreshAccess() }
+        }
         if on { start() }
     }
 
@@ -207,7 +214,8 @@ nonisolated struct NudgeWatchRows: Decodable {
     // are on either way, automatic unless the person chose only their own
     // stores; the setting says what's missing until it's given.
     func turnOn(mode: Mode? = nil) async {
-        access = await LocationAsk().always()
+        _ = await LocationAsk().always()
+        access = Self.access(CLLocationManager().authorizationStatus)
         notificationsDenied = !(await ReminderSchedule.allow())
         if let mode {
             self.mode = mode
@@ -320,6 +328,7 @@ nonisolated struct NudgeWatchRows: Decodable {
     func useNudges(_ periods: [ArrivalPeriod]) {
         state.periods = periods
         save()
+        nudgesWorkedOut += 1
     }
 
     // What automatic nudges look for, from the engine (AppModel). When it
@@ -657,7 +666,8 @@ nonisolated struct NudgeWatchRows: Decodable {
 
     // What a watched place's nudge says today, for the setting's list.
     func today(_ id: String) -> Arrival? {
-        nudge(for: id, on: Day.text(.now))
+        _ = nudgesWorkedOut
+        return nudge(for: id, on: Day.text(.now))
     }
 
     // The nudge worked out for this place for the period today is in, if
@@ -799,6 +809,24 @@ private final class MoveWatcher: NSObject, CLLocationManagerDelegate {
     }
 }
 
+// Location permission whenever it changes. iOS reports Always a moment
+// after its prompt has gone, and a change in the Settings app on return;
+// until then automatic nudges wouldn't start.
+private final class AccessWatcher: NSObject, CLLocationManagerDelegate {
+    private let manager = CLLocationManager()
+    private let changed: () -> Void
+
+    init(changed: @escaping () -> Void) {
+        self.changed = changed
+        super.init()
+        manager.delegate = self
+    }
+
+    nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        Task { @MainActor in self.changed() }
+    }
+}
+
 // Asks for Always the way iOS allows: While Using first if location was
 // never asked, then the one-time upgrade to Always.
 private final class LocationAsk {
@@ -807,6 +835,11 @@ private final class LocationAsk {
     func always() async -> StoreNudges.Access {
         if manager.authorizationStatus == .notDetermined {
             await ask { manager.requestWhenInUseAuthorization() }
+            // The prompt doesn't always make the app inactive, and any answer
+            // changes this, so wait for it (up to two minutes) before Always.
+            for _ in 0..<1200 where manager.authorizationStatus == .notDetermined {
+                try? await Task.sleep(for: .milliseconds(100))
+            }
         }
         if manager.authorizationStatus == .authorizedWhenInUse {
             await ask { manager.requestAlwaysAuthorization() }
