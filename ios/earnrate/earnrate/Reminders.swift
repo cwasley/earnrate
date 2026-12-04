@@ -79,27 +79,30 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         return true
     }
 
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
-        [.banner, .list, .sound]
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification, withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        completionHandler([.banner, .list, .sound])
     }
 
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+    // Not the async form: its completion handler runs on a background
+    // thread when the method returns, and UIKit's handler for a tap that
+    // opens the app must be called on the main thread, or the app crashes.
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler completionHandler: @escaping () -> Void) {
         let info = response.notification.request.content.userInfo
-        if let place = info["nudge"] as? String {
-            let mute = response.actionIdentifier == StoreNudges.muteAction
-            await MainActor.run {
+        let place = info["nudge"] as? String
+        let mute = response.actionIdentifier == StoreNudges.muteAction
+        let cardId = info["cardId"] as? String
+        let focus = info["focus"] as? String
+        DispatchQueue.main.async {
+            if let place {
                 if mute {
                     StoreNudges.shared.setMuted(place, true)
                 } else {
                     AppModel.shared.go(.watched(place))
                 }
+            } else if let cardId {
+                AppModel.shared.go(.settings(cardId, focus.flatMap(SettingsFocus.init(rawValue:))))
             }
-            return
-        }
-        guard let cardId = info["cardId"] as? String else { return }
-        let focus = (info["focus"] as? String).flatMap(SettingsFocus.init(rawValue:))
-        await MainActor.run {
-            AppModel.shared.go(.settings(cardId, focus))
+            completionHandler()
         }
     }
 }
