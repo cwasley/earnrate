@@ -10,6 +10,12 @@ import {
   type BestCards as BestCardsResult,
 } from '../../src/import/best-cards.ts'
 import type { Issuer } from '../../src/import/statement.ts'
+import {
+  fileJoins,
+  yearRecap,
+  yearSpan,
+  type Joins,
+} from '../../src/import/year.ts'
 import type { Wallet } from '../../src/schema/wallet.ts'
 import { CardArt } from '../app/CardArt.tsx'
 import { cards, issuerName, shortName } from '../app/format.ts'
@@ -21,6 +27,7 @@ import {
   checkWallet,
   dateRange,
   LEFT_OUT,
+  monthSpan,
   readStatement,
   refusal,
   runCheck,
@@ -29,6 +36,7 @@ import {
 } from './check.ts'
 import { BestCards } from './BestCards.tsx'
 import { Result } from './Result.tsx'
+import { YearRecap } from './YearRecap.tsx'
 
 type LoadedFile = ReadFile & {
   key: number
@@ -110,6 +118,16 @@ export function StatementCheck() {
     timer = setTimeout(run, 0)
     return () => clearTimeout(timer)
   }, [files, saved, implied])
+
+  const recap = check ? yearRecap(check.analysis) : null
+  const long =
+    check !== null &&
+    yearSpan(check.analysis.from, check.analysis.to) === 'long'
+  const joins = fileJoins(
+    files.flatMap((f) =>
+      f.cardId ? [{ cardId: f.cardId, lines: f.lines }] : [],
+    ),
+  )
 
   const choose = async (list: FileList | null) => {
     const found: string[] = []
@@ -264,6 +282,22 @@ export function StatementCheck() {
     <div class={settled ? 'check settled' : 'check'} ref={top}>
       {waiting ? filesPart : null}
       {check ? (
+        <FileNotes
+          joins={joins}
+          long={long ? check.analysis : null}
+          nameOf={nameOf}
+        />
+      ) : null}
+      {check && recap ? (
+        <YearRecap
+          recap={recap}
+          analysis={check.analysis}
+          best={best}
+          wallet={wallet}
+          nameOf={nameOf}
+        />
+      ) : null}
+      {check ? (
         <Result check={check} wallet={wallet} saved={saved} nameOf={nameOf} />
       ) : null}
       {otherCards}
@@ -272,6 +306,48 @@ export function StatementCheck() {
       ) : null}
       {waiting ? null : filesPart}
     </div>
+  )
+}
+
+const months = (from: string, to: string) => monthSpan(`${from}-01`, `${to}-01`)
+
+// How the files fit together, said rather than guessed at: purchases two
+// files both hold are counted twice, and months no file covers aren't.
+function FileNotes({
+  joins,
+  long,
+  nameOf,
+}: {
+  joins: Joins
+  long: { from: string; to: string } | null
+  nameOf: (id: string) => string
+}) {
+  const notes = [
+    ...joins.repeats.map((r) =>
+      r.count === 1
+        ? `Two of your ${nameOf(r.cardId)} files have the same purchase from ${shortDate(r.from)}, so it's counted twice.`
+        : `Two of your ${nameOf(r.cardId)} files have the same ${plural(r.count, 'purchase')}, ${dateRange(r.from, r.to)}, so they're counted twice.`,
+    ),
+    ...joins.gaps.map((g) =>
+      g.cardId === null
+        ? `None of your files cover ${months(g.from, g.to)}, so ${g.from === g.to ? "that month isn't" : "those months aren't"} counted.`
+        : `Your ${nameOf(g.cardId)} files skip ${months(g.from, g.to)}. If you used the card then, add that activity too.`,
+    ),
+    ...(long
+      ? [
+          `These purchases run longer than a year, ${dateRange(long.from, long.to)}, so there's no year recap. Files covering a year or less get one.`,
+        ]
+      : []),
+  ]
+  if (notes.length === 0) return null
+  return (
+    <section class="panel arrive file-notes" aria-label="About your files">
+      {notes.map((n) => (
+        <p class="callout" key={n}>
+          {n}
+        </p>
+      ))}
+    </section>
   )
 }
 

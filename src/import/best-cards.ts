@@ -73,6 +73,21 @@ export const feeShare = (annualFee: number, days: number) =>
 
 const annualFee = (card: Card) => card.annual_fee ?? 0
 
+// What the cards used earned, less their annual fees for the days the
+// files cover: what a replayed card's net is held against.
+export function usedNet(
+  catalog: Catalog,
+  earned: number,
+  cardIds: string[],
+  days: number,
+): number {
+  const fees = cardIds.reduce((sum, id) => {
+    const card = catalog.cards.find((c) => c.id === id)
+    return sum + feeShare(card ? annualFee(card) : 0, days)
+  }, 0)
+  return roundCents(earned - fees)
+}
+
 // The purchases in date order, as the statement replay counts them: refunds
 // and unranked categories (rent) earn nothing on any card.
 function prepare(catalog: Catalog, entries: CardLine[]): Prepared[] {

@@ -35,6 +35,16 @@ const plus = (n: number) => `+${dollarsAndCents(n)}`
 const asWhat = (category: string) =>
   categoryAs(catalog, category).replace(/^as /, '')
 
+// The point values behind these cards' figures, or null when all are cash.
+export const valuesFor = (wallet: Wallet, cardIds: string[]) =>
+  pointValuesText(
+    catalog,
+    cardIds.flatMap((id) => {
+      const card = cards.get(id)
+      return card ? [cardValuation(catalog, wallet, card)] : []
+    }),
+  )
+
 export function Result({
   check,
   wallet,
@@ -53,16 +63,10 @@ export function Result({
   const differs = gain > HALF_CENT
   const pace = yearlyPace(a)
   const scale = Math.max(a.best, a.earned)
-  const values = pointValuesText(
-    catalog,
-    [
-      ...a.byCard.map((t) => t.cardId),
-      ...a.missed.map((m) => m.bestCardId),
-    ].flatMap((id) => {
-      const card = cards.get(id)
-      return card ? [cardValuation(catalog, wallet, card)] : []
-    }),
-  )
+  const values = valuesFor(wallet, [
+    ...a.byCard.map((t) => t.cardId),
+    ...a.missed.map((m) => m.bestCardId),
+  ])
   const byCard = gainByCard(a)
   const picture = pictureText(a, shortName, values)
   return (

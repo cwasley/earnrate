@@ -15,7 +15,15 @@ import type { AddressInfo } from 'node:net'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
 import type { Browser, Page } from 'playwright'
-import { AMEX_CSV, CHASE_CSV, OTHER_CSV } from '../tests/statement-fixtures.ts'
+import {
+  AMEX_CSV,
+  CHASE_CSV,
+  OTHER_CSV,
+  YEAR_AMEX_CSV,
+  YEAR_AMEX_EARLY_CSV,
+  YEAR_AMEX_LATE_CSV,
+  YEAR_CHASE_CSV,
+} from '../tests/statement-fixtures.ts'
 import { headerPolicy } from './statement-policy.ts'
 
 const DIST = path.join(import.meta.dirname, '..', 'site-dist')
@@ -219,8 +227,11 @@ const pngSize = (bytes: Buffer) =>
     ? { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) }
     : null
 
+const SAVE = 'Save as image'
+const SAVE_YEAR = 'Save my year as an image'
+
 // Save as image where the browser can't share a file: a download.
-async function saveByDownload(page: Page) {
+async function saveByDownload(page: Page, button = SAVE) {
   await page.evaluate(() => {
     Object.defineProperty(navigator, 'canShare', {
       value: undefined,
@@ -229,7 +240,7 @@ async function saveByDownload(page: Page) {
   })
   const [saved] = await Promise.all([
     page.waitForEvent('download'),
-    page.getByRole('button', { name: 'Save as image' }).click(),
+    page.getByRole('button', { name: button, exact: true }).click(),
   ])
   const file = await saved.path()
   return {
@@ -245,7 +256,7 @@ type Shared = {
 
 // Save as image where it can: what reaches the share sheet, which is
 // stubbed so no real one opens.
-async function saveByShare(page: Page): Promise<Shared | null> {
+async function saveByShare(page: Page, button = SAVE): Promise<Shared | null> {
   await page.evaluate(() => {
     const record = window as unknown as { __shared?: Shared }
     Object.defineProperty(navigator, 'canShare', {
@@ -267,7 +278,7 @@ async function saveByShare(page: Page): Promise<Shared | null> {
       configurable: true,
     })
   })
-  await page.getByRole('button', { name: 'Save as image' }).click()
+  await page.getByRole('button', { name: button, exact: true }).click()
   await page.waitForTimeout(300)
   return page.evaluate(
     () => (window as unknown as { __shared?: Shared }).__shared ?? null,
@@ -368,6 +379,10 @@ async function privacyChecks(
     `${label}: with a saved wallet, the best cards follow the best of yours`,
     (await bestRows(page)) === 3 &&
       (await page.locator('#result-title').count()) === 1,
+  )
+  check(
+    `${label}: files covering a month get no year recap`,
+    (await page.locator('#year-title').count()) === 0,
   )
   const canShare = await page.evaluate(
     () =>
@@ -505,6 +520,95 @@ async function privacyChecks(
   await leaving.context.close()
 }
 
+// A year's files: the recap leads, with a column a month, and saves a
+// 1080 × 1350 picture; files that skip months say so.
+async function yearChecks(browser: Browser, label: string, origin: string) {
+  const { context, page, errors, requests, violations } = await open(
+    browser,
+    origin,
+    { width: 390, wallet: true },
+  )
+  const before = await storage(page)
+  await fileInput(page).setInputFiles([
+    csv('activity.csv', YEAR_AMEX_CSV),
+    csv('Chase_Activity.CSV', YEAR_CHASE_CSV),
+  ])
+  await pickFileCard(page, 'Amex Gold')
+  await pickFileCard(page, 'Chase Freedom Unlimited')
+  await page.locator('#year-title').waitFor({ timeout: 10_000 })
+  check(
+    `${label}: a year's files get the recap, a column a month`,
+    (await page.locator('#year-title').innerText()) ===
+      'Your 2026 in rewards' &&
+      (await page.locator('ol.months li').count()) === 12,
+  )
+  await page
+    .locator('.year-recap .compare-row')
+    .nth(2)
+    .waitFor({ timeout: 30_000 })
+  check(
+    `${label}: the recap names the best single card once every card is checked`,
+    (await page.locator('.year-recap .compare-row').count()) === 3,
+  )
+  const saved = await saveByDownload(page, SAVE_YEAR)
+  const size = pngSize(saved.bytes)
+  check(
+    `${label}: Save my year as an image downloads a 1080 × 1350 PNG`,
+    saved.name === 'earnrate-year-in-rewards.png' &&
+      size?.width === 1080 &&
+      size.height === 1350,
+    `${saved.name} ${JSON.stringify(size)}`,
+  )
+  if (shots)
+    await writeFile(
+      path.join(shots, `${prefix}year-picture-${label.toLowerCase()}.png`),
+      saved.bytes,
+    )
+  const shared = await saveByShare(page, SAVE_YEAR)
+  check(
+    `${label}: the year picture reaches the share sheet alone`,
+    shared?.keys.join() === 'files' &&
+      shared.files.length === 1 &&
+      shared.files[0]?.name === 'earnrate-year-in-rewards.png',
+    JSON.stringify(shared),
+  )
+  for (let i = 0; i < 2; i++)
+    await page.getByRole('button', { name: 'Forget this file' }).first().click()
+
+  await fileInput(page).setInputFiles([
+    csv('activity.csv', YEAR_AMEX_EARLY_CSV),
+    csv('activity (1).csv', YEAR_AMEX_LATE_CSV),
+    csv('Chase_Activity.CSV', YEAR_CHASE_CSV),
+  ])
+  await pickFileCard(page, 'Amex Gold')
+  await pickFileCard(page, 'Amex Gold')
+  await pickFileCard(page, 'Chase Freedom Unlimited')
+  await page.locator('#year-title').waitFor({ timeout: 10_000 })
+  const notes = await page.locator('.file-notes').innerText()
+  check(
+    `${label}: a card's files that skip months say so`,
+    notes.includes('Your Amex Gold files skip May – Jun 2026.'),
+    notes,
+  )
+  check(
+    `${label}: the year made no request and left storage alone`,
+    requests.length === 0 &&
+      JSON.stringify(before) === JSON.stringify(await storage(page)),
+    requests.join(', '),
+  )
+  check(
+    `${label}: the year broke nothing in the page's policy`,
+    (await violations()).length === 0,
+    (await violations()).join(', '),
+  )
+  check(
+    `${label}: the year, no page errors`,
+    errors.length === 0,
+    errors.join(' | '),
+  )
+  await context.close()
+}
+
 const bestRows = (page: Page) =>
   page.locator('.best-cards ol.best-list').first().locator('li').count()
 
@@ -561,6 +665,34 @@ const STATES: State[] = [
       await pickFileCard(page, 'Amex Gold')
       await pickFileCard(page, 'Chase Sapphire Preferred')
       await page.locator('#best-title').waitFor()
+    },
+  },
+  {
+    name: '4a-year-two-cards',
+    wallet: true,
+    run: async (page) => {
+      await fileInput(page).setInputFiles([
+        csv('activity.csv', YEAR_AMEX_CSV),
+        csv('Chase_Activity.CSV', YEAR_CHASE_CSV),
+      ])
+      await pickFileCard(page, 'Amex Gold')
+      await pickFileCard(page, 'Chase Freedom Unlimited')
+      await page.locator('#best-title').waitFor({ timeout: 30_000 })
+    },
+  },
+  {
+    name: '4b-year-files-skip-months',
+    wallet: true,
+    run: async (page) => {
+      await fileInput(page).setInputFiles([
+        csv('activity.csv', YEAR_AMEX_EARLY_CSV),
+        csv('activity (1).csv', YEAR_AMEX_LATE_CSV),
+        csv('Chase_Activity.CSV', YEAR_CHASE_CSV),
+      ])
+      await pickFileCard(page, 'Amex Gold')
+      await pickFileCard(page, 'Amex Gold')
+      await pickFileCard(page, 'Chase Freedom Unlimited')
+      await page.locator('#best-title').waitFor({ timeout: 30_000 })
     },
   },
   {
@@ -629,6 +761,14 @@ async function screenshots(browser: Browser, origin: string, dir: string) {
             ),
             (await saveByDownload(page)).bytes,
           )
+        if (width === 390 && state.name.startsWith('4a'))
+          await writeFile(
+            path.join(
+              dir,
+              `${prefix}${state.name}-year-picture-${dark ? 'dark' : 'light'}.png`,
+            ),
+            (await saveByDownload(page, SAVE_YEAR)).bytes,
+          )
         const wide = await page.evaluate(
           () => document.documentElement.scrollWidth > window.innerWidth,
         )
@@ -688,6 +828,7 @@ try {
     const browser = await type.launch()
     try {
       await privacyChecks(browser, label, origin, log)
+      await yearChecks(browser, label, origin)
       if (shots && label.toLowerCase() === shotsIn)
         await screenshots(browser, origin, shots)
     } finally {
