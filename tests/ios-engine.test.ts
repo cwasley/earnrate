@@ -1061,6 +1061,23 @@ describe('phase 2: widgets, Siri, Spotlight and reminders', () => {
     expect(unknown.note).toMatch(/Tap the kind of place/)
   })
 
+  test('Siri says the Uber Cash rule, card and rate, without its fine print', () => {
+    const wallet = walletWith(['amex-platinum', 'amex-gold'])
+    const said = (query: string) =>
+      brief({ query, wallet, today: '2026-12-05' }).spoken
+    expect(said('Uber')).toBe(
+      'Your Uber Cash covers up to $45 this month. Pay with Amex Gold for 1% on anything over.',
+    )
+    expect(said('Uber Eats')).toBe(
+      'Your Uber Cash covers up to $45 this month. Pay with Amex Gold for 4% on anything over.',
+    )
+    expect(said('Uber Eats $60')).toBe(
+      'Use Amex Gold. $45 of your Uber Cash pays first, so Amex Gold is charged the other $15 and earns 4% on it.',
+    )
+    const shown = answer({ query: 'Uber', wallet, scope: 'yours', today })
+    expect(shown.lead).toMatch(/not for a card added through Apple Pay/)
+  })
+
   test('with no amount a held credit leads: the pick shows what is left, and Siri says why', () => {
     const wallet = walletWith([
       'amex-platinum',
@@ -1079,7 +1096,9 @@ describe('phase 2: widgets, Siri, Spotlight and reminders', () => {
     })
     expect(a.rows[0]).toMatchObject({ rank: 2, rate: '1%' })
     expect(a.rows[1]).toMatchObject({ rank: 3, rate: '1%' })
-    expect(brief({ query: 'Uber', wallet, today }).spoken).toBe(a.lead)
+    expect(brief({ query: 'Uber', wallet, today }).spoken).toBe(
+      'Your Uber Cash covers up to $25 this month. Pay with Amex Blue Cash Preferred, also an Amex, for 3% on anything over.',
+    )
     const december = answer({
       query: 'Uber',
       wallet,
@@ -1103,7 +1122,7 @@ describe('phase 2: widgets, Siri, Spotlight and reminders', () => {
     expect(
       brief({ query: 'Uber $60', wallet, today: '2026-12-05' }).spoken,
     ).toBe(
-      'Use Amex Blue Cash Preferred. $45 of your Uber Cash pays first ($35 from Amex Platinum and $10 from Amex Gold this month), so Amex Blue Cash Preferred is charged the other $15 and earns 3% on it. Only on U.S. rides and orders paid with an Amex card; not for a card added through Apple Pay or PayPal.',
+      'Use Amex Blue Cash Preferred. $45 of your Uber Cash pays first, so Amex Blue Cash Preferred is charged the other $15 and earns 3% on it.',
     )
     const covered = answer({
       query: 'Uber $25',

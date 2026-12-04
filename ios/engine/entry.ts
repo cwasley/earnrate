@@ -5084,6 +5084,26 @@ export type Brief = {
   spoken: string // the answer in a sentence or two, for Siri to say
 }
 
+// A credit's lead as Siri says it: the rule, the card and the rate, without
+// each card's share of a pooled balance or the credit's fine print (Uber
+// Cash's terms), which the snippet and the answer still show.
+function toSay(c: Catalog, lead: string): string {
+  const fine = new Set(
+    (c.perks?.checkout ?? []).flatMap(
+      (e) =>
+        c.cards
+          .find((x) => x.id === e.card)
+          ?.credits.find((x) => x.id === e.credit)
+          ?.note?.split(/(?<=[.!?])\s+/) ?? [],
+    ),
+  )
+  return lead
+    .replace(/ \([^()]* from [^()]*\)/g, '')
+    .split(/(?<=[.!?])\s+/)
+    .filter((sentence) => !fine.has(sentence))
+    .join(' ')
+}
+
 // One store's answer, short enough for Siri to say and a snippet to show:
 // the pick, its rate and the rule behind it.
 export function brief(request: {
@@ -5104,7 +5124,7 @@ export function brief(request: {
       return [a.verdict ?? NONE_OF_YOURS, ...a.callouts.slice(0, 1)].join(' ')
     if (m.source === 'none')
       return `earnrate doesn't know “${m.input}” yet, so only base rates apply. ${pick.name} earns the most on those, ${pick.detail}.`
-    if (a.lead !== null) return [a.lead, ...a.accepts].join(' ')
+    if (a.lead !== null) return [toSay(c, a.lead), ...a.accepts].join(' ')
     const earns = [
       `It earns ${pick.detail}, ${pick.reason}.`,
       ...(pick.ends === null ? [] : [`${pick.ends}.`]),
