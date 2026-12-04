@@ -4027,6 +4027,7 @@ type MatchedPlace = {
   kind: string | null
   resolved: MerchantResolution
   store: boolean // one of earnrate's stores, known by its name
+  apple: string | null // the category Apple's kind of place is
   index: number // among the places the app passed
   meters: number
 }
@@ -4059,6 +4060,7 @@ function matchedPlaces(c: Catalog, places: NearbyPlace[]): MatchedPlace[] {
       kind,
       resolved: known ? byName : withCallerCategory(byName, mapped),
       store: byName.source === 'seed' || byName.source === 'override',
+      apple: mapped,
       index,
       meters: place.meters,
     })
@@ -4638,8 +4640,34 @@ export type NudgeTargets = {
 // The dining group is left out: restaurants line every street, and the
 // nudges would never stop. EV charging too: most people don't drive one,
 // and chargers would take watch slots from stores they do visit.
+const EV_CHARGING = 'ev_charging'
 const autoCategory = (id: string) =>
-  !within(id, DINING) && !within(id, 'ev_charging')
+  !within(id, DINING) && !within(id, EV_CHARGING)
+
+// The category's own words, cut to a stem, so "Charger" and "Chargers" read
+// as its "charging".
+const stem = (word: string) =>
+  word.length > 3 ? word.replace(/(?:ing|ers|er|s)$/, '') : word
+const wordsOf = (text: string) =>
+  text
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((w) => w !== '')
+    .map(stem)
+
+// A charger can reach automatic nudges as something else: a store's name
+// ("Whole Foods Market EV Charging"), or a name earnrate doesn't know under
+// a kind it watches, as when Apple Maps files a charger with gas stations,
+// which a card paying on gas and EV charging watches. Apple's kind or the
+// category's words in its name keep it out.
+function autoPlace(c: Catalog, place: MatchedPlace): boolean {
+  if (!autoCategory(place.resolved.category)) return false
+  if (place.apple !== null && within(place.apple, EV_CHARGING)) return false
+  const ev = c.categories.find((cat) => cat.id === EV_CHARGING)
+  if (ev === undefined) return true
+  const charging = new Set(wordsOf([ev.name, ...ev.aliases].join(' ')))
+  return !wordsOf(place.name).some((w) => charging.has(w))
+}
 
 const categoryOf = (c: Catalog, id: string) => {
   const found = c.categories.find((cat) => cat.id === id)
@@ -4779,7 +4807,7 @@ export function nudgeWatch(request: {
   const perStore = new Map<string, number>()
   for (const place of matchedPlaces(c, request.places)) {
     const { name, query, kind, resolved, store } = place
-    if (resolved.source === 'none' || !autoCategory(resolved.category)) continue
+    if (resolved.source === 'none' || !autoPlace(c, place)) continue
     const id = resolved.merchantId
     const nudges: (Arrival | null)[] =
       kind !== null

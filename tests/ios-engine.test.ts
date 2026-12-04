@@ -2132,6 +2132,61 @@ describe('automatic store nudges', () => {
     expect(t.watching).not.toMatch(/EV/)
   })
 
+  test('a charger is never watched, whatever Apple files it under or names it', () => {
+    const targets = targetsFor([
+      'amex-gold',
+      'chase-sapphire-preferred',
+      'citi-double-cash',
+    ])
+    expect(targets.kinds).toContain('MKPOICategoryGasStation')
+    const { rows } = nudgeWatch({
+      targets,
+      places: [
+        { name: 'EVgo', category: 'MKPOICategoryEVCharger', meters: 15 },
+        {
+          name: 'EV Charging Station',
+          category: 'MKPOICategoryGasStation',
+          meters: 20,
+        },
+        {
+          name: 'Tesla Destination Charger',
+          category: 'MKPOICategoryGasStation',
+          meters: 25,
+        },
+        {
+          name: 'Whole Foods Market EV Charging',
+          category: 'MKPOICategoryEVCharger',
+          meters: 30,
+        },
+        {
+          name: 'Whole Foods Market',
+          category: 'MKPOICategoryFoodMarket',
+          meters: 40,
+        },
+        { name: 'Shell', category: 'MKPOICategoryGasStation', meters: 300 },
+        {
+          name: "Eve's Fuel Stop",
+          category: 'MKPOICategoryGasStation',
+          meters: 350,
+        },
+      ],
+    })
+    expect(rows.map((r) => [r.title, r.place])).toEqual([
+      ['Whole Foods Market', 4],
+      ['Shell', 5],
+      ["Eve's Fuel Stop", 6],
+    ])
+  })
+
+  test('a charger picked in Add stores near me is still offered', () => {
+    const { other } = nudgeStores({
+      places: [
+        { name: 'EVgo', category: 'MKPOICategoryEVCharger', meters: 15 },
+      ],
+    })
+    expect(other.map((r) => r.title)).toEqual(['EVgo'])
+  })
+
   test('nothing to watch when the usual card is the best at every kind', () => {
     expect(targetsFor(['wells-fargo-active-cash'])).toEqual({
       kinds: [],
