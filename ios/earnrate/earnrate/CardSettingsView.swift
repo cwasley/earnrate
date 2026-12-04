@@ -38,7 +38,7 @@ struct CardSettingsView: View {
                         }
                 }
             } else if let failure {
-                ContentUnavailableView("Not in My wallet", systemImage: "wallet.pass", description: Text(failure))
+                ContentUnavailableView(model.home?.failed.notHeld ?? "", systemImage: "wallet.pass", description: Text(failure))
             } else {
                 ProgressView()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -167,7 +167,13 @@ struct CardSettingsView: View {
 
             Section {
                 Button(s.remove, role: .destructive) {
-                    Task { removal = try? await model.removal(id) }
+                    Task {
+                        do {
+                            removal = try await model.removal(id)
+                        } catch {
+                            refusal = error.localizedDescription
+                        }
+                    }
                 }
                 // On the button, so the question points at it.
                 .confirmationDialog(removal?.title ?? "", isPresented: Binding(get: { removal != nil }, set: { if !$0 { removal = nil } }), titleVisibility: .visible) {

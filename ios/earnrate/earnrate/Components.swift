@@ -289,11 +289,41 @@ struct DollarField: View {
 // The alert for a change the engine refused, with its reason.
 extension View {
     func refusalAlert(_ refusal: Binding<String?>) -> some View {
-        alert("Couldn't change My wallet", isPresented: Binding(get: { refusal.wrappedValue != nil }, set: { if !$0 { refusal.wrappedValue = nil } })) {
+        modifier(RefusalAlert(refusal: refusal))
+    }
+}
+
+private struct RefusalAlert: ViewModifier {
+    @Environment(AppModel.self) private var model
+    @Binding var refusal: String?
+
+    func body(content: Content) -> some View {
+        content.alert(model.home?.failed.change ?? "", isPresented: Binding(get: { refusal != nil }, set: { if !$0 { refusal = nil } })) {
             Button("OK", role: .cancel) {}
         } message: {
-            Text(refusal.wrappedValue ?? "")
+            Text(refusal ?? "")
         }
+    }
+}
+
+// In place of a screen or section the engine couldn't answer: what failed,
+// the engine's reason, and a button that asks again.
+struct LoadFailed: View {
+    @Environment(AppModel.self) private var model
+    let title: String
+    let message: String
+    let retry: () -> Void
+
+    var body: some View {
+        ContentUnavailableView {
+            Label(title, systemImage: "exclamationmark.triangle")
+        } description: {
+            Text(message)
+        } actions: {
+            Button(model.home?.failed.retry ?? "", action: retry)
+                .buttonStyle(AccentButtonStyle())
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 

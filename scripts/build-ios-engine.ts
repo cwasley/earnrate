@@ -1,5 +1,7 @@
 // Writes the iPhone app's engine (one script for JavaScriptCore) and its
-// card data into ios/earnrate/earnrate/Engine/. All three are build output:
+// card data into ios/earnrate/earnrate/Engine/. The engine carries
+// data/apple-poi.yaml (Card for here's Apple Maps kinds), which stays out of
+// the catalog so downloaded card data never has it. All three are build output:
 // catalog.json is the parsed catalog with its data version (the form the
 // app also stores a downloaded update in), and catalog-version.json the
 // version alone, which the app compares before loading either.
@@ -8,11 +10,13 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { build } from 'esbuild'
 import { CATALOG_FILE_FORMAT } from '../src/data/catalog-file.ts'
-import { DATA_DIR, loadCatalog } from '../src/data/load.ts'
+import { DATA_DIR, loadApplePoi, loadCatalog } from '../src/data/load.ts'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const OUT = path.join(ROOT, 'ios', 'earnrate', 'earnrate', 'Engine')
 await mkdir(OUT, { recursive: true })
+const catalog = await loadCatalog()
+const applePoi = await loadApplePoi(DATA_DIR, catalog)
 await build({
   entryPoints: [path.join(ROOT, 'ios', 'engine', 'entry.ts')],
   bundle: true,
@@ -22,11 +26,12 @@ await build({
   minify: true,
   outfile: path.join(OUT, 'engine.js'),
   logLevel: 'warning',
+  banner: { js: `var EARNRATE_APPLE_POI = ${JSON.stringify(applePoi)};` },
 })
 const version = (await readFile(path.join(DATA_DIR, 'VERSION'), 'utf8')).trim()
 await writeFile(
   path.join(OUT, 'catalog.json'),
-  JSON.stringify({ version, catalog: await loadCatalog() }),
+  JSON.stringify({ version, catalog }),
 )
 await writeFile(
   path.join(OUT, 'catalog-version.json'),

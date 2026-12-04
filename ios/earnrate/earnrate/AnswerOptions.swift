@@ -67,6 +67,7 @@ struct RecordSheet: View {
     let store: String
     let query: String
     let kind: String?
+    var whole = false
     // Whether a purchase stays recorded (Undo takes it back out).
     var kept: (Bool) -> Void = { _ in }
 
@@ -175,7 +176,7 @@ struct RecordSheet: View {
         working = true
         defer { working = false }
         do {
-            let result = try await model.record(target.cardId, query: query, kind: kind, amount: amount)
+            let result = try await model.record(target.cardId, query: query, kind: kind, amount: amount, whole: whole)
             recorded = result
             failure = nil
             kept(result.changed)

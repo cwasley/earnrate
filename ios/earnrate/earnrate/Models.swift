@@ -37,6 +37,21 @@ struct Home: Decodable {
         let setups: String
     }
 
+    // A screen's title when the engine couldn't answer it, and the retry.
+    struct Failed: Decodable {
+        let retry: String
+        let answer: String
+        let change: String
+        let notHeld: String
+        let link: String
+        let pastCards: String
+        let cards: String
+        let bonusRules: String
+        let keep: String
+        let settings: String
+        let about: String
+    }
+
     let quick: [String]
     let months: [String]
     let welcome: Welcome
@@ -44,6 +59,179 @@ struct Home: Decodable {
     let startNote: StartNote
     let working: Working
     let held: String
+    let noCards: String
+    let searchPrompt: String
+    let failed: Failed
+    let here: Here
+    let nudges: NudgeText
+}
+
+// Card for here's wording, and the Apple Maps searches to run (kinds of place each).
+struct Here: Decodable {
+    struct Notice: Decodable {
+        let title: String
+        let text: String
+        let button: String?
+    }
+
+    let button: String
+    let title: String
+    let finding: String
+    let empty: Notice
+    let denied: Notice
+    let failed: Notice
+    let footer: String
+    let searches: [[String]]
+}
+
+// A place near the phone, as the engine matched it.
+struct NearbyRow: Decodable, Identifiable, Hashable {
+    struct Pick: Decodable, Hashable {
+        let name: String
+        let rate: String
+        let art: CardArt
+    }
+
+    let id: String
+    let title: String
+    let subtitle: String? // only for a place known by its kind, or not at all
+    let distance: String
+    let query: String
+    let kind: String?
+    let place: Int // which of the places found it came from
+    let card: Pick?
+    let note: String? // why there's no card, when none of the saved cards work here
+}
+
+struct NearbyRows: Decodable {
+    let rows: [NearbyRow]
+}
+
+// Store nudges' wording, the most stores, and the Apple Maps searches for
+// adding stores near you.
+struct NudgeText: Decodable {
+    struct Denied: Decodable {
+        let location: String
+        let whileUsing: String
+        let unasked: String
+        let ask: String
+        let notifications: String
+        let open: String
+    }
+
+    struct Explainer: Decodable {
+        let title: String
+        let lead: String
+        let quiet: String
+        let privacy: String
+        let pickedPrivacy: String
+        let always: String
+        let on: String
+        let later: String
+    }
+
+    struct Near: Decodable {
+        let title: String
+        let finding: String
+        let everyday: String
+        let other: String
+        let empty: Here.Notice
+        let denied: Here.Notice
+        let failed: Here.Notice
+        let footer: String
+        let added: String
+    }
+
+    struct Modes: Decodable {
+        let title: String
+        let auto: String
+        let picked: String
+    }
+
+    struct Auto: Decodable {
+        let radius: Double
+        let every: Double
+        let moved: Double
+        let visit: Double
+    }
+
+    struct Offer: Decodable {
+        let title: String
+        let text: String
+        let button: String
+        let close: String
+    }
+
+    let title: String
+    let toggle: String
+    let footer: String
+    let autoFooter: String
+    let modes: Modes
+    let picked: String
+    let nearNow: String
+    let notYet: String
+    let nothing: String
+    let auto: Auto
+    let offer: Offer
+    let needsCards: String
+    let none: String
+    let add: String
+    let watch: String
+    let watching: String
+    let stop: String
+    let remove: String
+    let muted: String
+    let unmute: String
+    let mute: String
+    let full: String
+    let max: Int
+    let denied: Denied
+    let explainer: Explainer
+    let near: Near
+    let searches: [[String]]
+    let radius: Double
+}
+
+// A store to offer when adding stores near you.
+struct NudgeStoreRow: Decodable, Identifiable, Hashable {
+    let id: String
+    let title: String
+    let subtitle: String?
+    let distance: String
+    let query: String
+    let kind: String?
+    let place: Int
+}
+
+struct NudgeStores: Decodable {
+    let everyday: [NudgeStoreRow]
+    let other: [NudgeStoreRow]
+}
+
+// What a watched place's arrival says, worked out ahead for a quarter.
+nonisolated struct Arrival: Codable, Hashable {
+    let title: String
+    let body: String
+    // The card it says to use; missing before build 41.
+    let card: String?
+
+    var engine: [String: Any] {
+        var fields: [String: Any] = ["title": title, "body": body]
+        if let card { fields["card"] = card }
+        return fields
+    }
+}
+
+nonisolated struct ArrivalPeriod: Codable {
+    let from: String
+    let until: String
+    let nudges: [String: Arrival?]
+    // Why a place with no nudge stays quiet; missing in files from before build 40.
+    let quiet: [String: String]?
+}
+
+nonisolated struct ArrivalPeriods: Decodable {
+    let periods: [ArrivalPeriod]
 }
 
 nonisolated struct Suggestion: Decodable, Hashable {
@@ -422,6 +610,7 @@ struct WalletHome: Decodable {
         struct Pass: Decodable {
             let label: String
             let note: String
+            let failed: String
         }
 
         let title: String
@@ -456,6 +645,7 @@ struct WalletHome: Decodable {
     let sheet: Sheet?
     let cardsTitle: String
     let cards: [Held]
+    let cardPage: String
     let addCards: String
     let past: Past
     let settings: String
@@ -470,7 +660,7 @@ struct WalletHome: Decodable {
 
     static let empty = WalletHome(
         searchPrompt: "", todoTitle: "", todoShown: 3, todoMore: nil, todoFewer: "", todo: [], notes: [], sheet: nil, cardsTitle: "",
-        cards: [], addCards: "", past: Past(title: "", count: "", shown: false), settings: "", problems: [], reminderOffer: nil
+        cards: [], cardPage: "", addCards: "", past: Past(title: "", count: "", shown: false), settings: "", problems: [], reminderOffer: nil
     )
 }
 
@@ -755,7 +945,14 @@ struct FilterMenu: Decodable {
     let kind: String
     let noFee: OnOff
     let business: OnOff
+    let issuers: Issuers?
     let active: Int
+
+    // Saved with the wallet (Next card only), not in NextFilters.
+    struct Issuers: Decodable {
+        let title: String
+        let rows: [OnOff]
+    }
 }
 
 // The month a repeat-bonus note asks for, beside the note.
@@ -806,8 +1003,14 @@ struct NextCard: Decodable {
     let how: [String]
     let mayDiffer: String
     let filters: FilterMenu
+    let noMatch: NoMatch?
     let best: Link
     let rules: Link
+
+    struct NoMatch: Decodable {
+        let title: String
+        let clear: String
+    }
 }
 
 struct BestSetups: Decodable {

@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { parse } from 'yaml'
 import { z } from 'zod'
 import { CONFIG_DIR, WALLET_ENV_VAR } from '../brand.ts'
+import { ApplePoiSchema, type ApplePoi } from '../schema/apple-poi.ts'
 import { CardSchema, type Card } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import { CategoriesFileSchema } from '../schema/category.ts'
@@ -125,6 +126,27 @@ export async function loadTaxPayments(dir = DATA_DIR): Promise<TaxPayments> {
   const problems = taxPaymentProblems(tax)
   if (problems.length > 0) throw new Error(problems.join('\n'))
   return tax
+}
+
+// Apple Maps' kinds of place for the iPhone app's Card for here; not part of
+// the catalog, so only the app's engine build reads it. Every category it
+// names must be one the catalog has.
+export async function loadApplePoi(
+  dir = DATA_DIR,
+  catalog?: Catalog,
+): Promise<ApplePoi> {
+  const map = await readYaml(path.join(dir, 'apple-poi.yaml'), ApplePoiSchema)
+  const ids = new Set(
+    (catalog ?? (await loadCatalog(dir))).categories.map((c) => c.id),
+  )
+  const unknown = Object.entries(map).filter(([, id]) => !ids.has(id))
+  if (unknown.length > 0)
+    throw new Error(
+      unknown
+        .map(([kind, id]) => `apple-poi.yaml: ${kind} names no category ${id}`)
+        .join('\n'),
+    )
+  return map
 }
 
 // The structured change record, newest release first.

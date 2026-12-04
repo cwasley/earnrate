@@ -4,12 +4,25 @@ import SwiftUI
 struct AnswerScreen: View {
     @Environment(AppModel.self) private var model
     let query: String
+    // A place found nearby: its name as Apple Maps gives it, and the kind
+    // of place it is when earnrate knows it only by that.
+    private let whole: Bool
+    // Where that place is, so it can be watched for store nudges.
+    private let at: Spot?
 
     @State private var answer: Answer?
     @State private var failure: String?
+    @State private var attempt = 0
     @State private var scope: Scope?
     @State private var kind: String?
     @State private var all = false
+
+    init(query: String, kind: String? = nil, whole: Bool = false, at: Spot? = nil) {
+        self.query = query
+        self.whole = whole
+        self.at = at
+        _kind = State(initialValue: kind)
+    }
     // How this purchase is paid, for this answer only: never saved.
     @State private var payment: String?
     @State private var abroad = false
@@ -24,6 +37,7 @@ struct AnswerScreen: View {
         let payment: String?
         let abroad: Bool
         let revision: Int
+        let attempt: Int
     }
 
     var body: some View {
@@ -36,10 +50,14 @@ struct AnswerScreen: View {
                     all: $all,
                     payment: $payment,
                     abroad: $abroad,
-                    used: { recording = $0 }
+                    used: { recording = $0 },
+                    watch: at.flatMap { spot in model.hasCards ? (spot, query) : nil }
                 )
             } else if let failure {
-                ContentUnavailableView("No answer", systemImage: "exclamationmark.triangle", description: Text(failure))
+                LoadFailed(title: model.home?.failed.answer ?? "", message: failure) {
+                    self.failure = nil
+                    attempt += 1
+                }
             } else {
                 ProgressView()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -49,9 +67,9 @@ struct AnswerScreen: View {
         // "groceries") isn't always the title, and a title that changes flashes.
         .navigationTitle(answer?.title ?? (failure == nil ? "" : query))
         .navigationBarTitleDisplayMode(.large)
-        .task(id: Key(scope: scope, kind: kind, all: all, payment: payment, abroad: abroad, revision: model.revision)) {
+        .task(id: Key(scope: scope, kind: kind, all: all, payment: payment, abroad: abroad, revision: model.revision, attempt: attempt)) {
             do {
-                answer = try await model.answer(query, scope: scope, kind: kind, all: all, payment: payment, abroad: abroad)
+                answer = try await model.answer(query, scope: scope, kind: kind, all: all, payment: payment, abroad: abroad, whole: whole)
                 failure = nil
             } catch {
                 failure = error.localizedDescription
@@ -67,7 +85,7 @@ struct AnswerScreen: View {
             Task { await model.answerPaidOff() }
         }) { target in
             if let ask = answer?.record {
-                RecordSheet(target: target, ask: ask, store: answer?.title ?? query, query: query, kind: kind) { kept in
+                RecordSheet(target: target, ask: ask, store: answer?.title ?? query, query: query, kind: kind, whole: whole) { kept in
                     recordedOverEveryday = kept && target.beatsEveryday
                 }
             }
@@ -92,6 +110,8 @@ private struct AnswerList: View {
     @Binding var payment: String?
     @Binding var abroad: Bool
     let used: (RecordTarget) -> Void
+    // A place from Card for here, and its query: offers store nudges.
+    let watch: (Spot, String)?
     @State private var open: Set<String> = []
 
     private var arts: [CardArt] {
@@ -144,6 +164,9 @@ private struct AnswerList: View {
                         }
                     } else if let verdict = answer.verdict {
                         VerdictText(verdict: verdict)
+                    }
+                    if let (spot, query) = watch {
+                        NudgeButton(spot: spot, query: query, kind: kind)
                     }
                 }
                 .textCase(nil)

@@ -1,4 +1,5 @@
 import AppIntents
+import CoreLocation
 import Foundation
 import Observation
 import WidgetKit
@@ -31,6 +32,7 @@ enum AppTab: Hashable {
         case card(String)
         case settings(String, SettingsFocus?)
         case web(URL) // an earnrate.dev link (Universal Links)
+        case watched(String) // a store nudge, by its place's id
     }
 
     private(set) var phase: Phase = .loading
@@ -88,6 +90,7 @@ enum AppTab: Hashable {
     @ObservationIgnored private var pending: Destination?
     @ObservationIgnored private var elsewhere: Task<Void, Never>?
     @ObservationIgnored private var elsewhereDay = ""
+    @ObservationIgnored private var nudging: Task<Void, Never>?
     private static let recentsKey = "recentSearches"
     private static let welcomedKey = "welcomed"
     private static let nudgeKey = "addCardsNudgeDismissed"
@@ -149,6 +152,7 @@ enum AppTab: Hashable {
             dataDownloaded = source.downloaded
             phase = .ready(engine)
             home = try await request("home", [:])
+            if let home { StoreNudges.shared.useText(home.nudges) }
             try await refreshWallet()
             walletLoaded = true
             // Someone who opened the app from a link sees what it opened,
@@ -175,7 +179,7 @@ enum AppTab: Hashable {
     }
 
     #if DEBUG
-    // `-EarnrateOpen next`, `answer:Whole Foods`, `card:amex-gold`,
+    // `-EarnrateOpen next`, `store`, `here` (Card for here), `answer:Whole Foods`, `card:amex-gold`,
     // `wallet:sheet` (scrolled to the cheat sheet) or `wallet:deck` (each
     // card brought forward in turn), `settings` (the wallet's settings) or
     // `brief:Whole Foods` (Siri's snippet for it), for screenshots and
@@ -189,6 +193,10 @@ enum AppTab: Hashable {
         switch parts.first {
         case "next": tab = .next
         case "cards": tab = .cards
+        case "store": tab = .store
+        case "here":
+            tab = .store
+            storePath = [.here]
         case "settings":
             tab = .wallet
             showingSettings = true
@@ -398,10 +406,23 @@ enum AppTab: Hashable {
         return found?.suggestions ?? []
     }
 
+    // The places Apple Maps found near the phone, matched to stores and
+    // kinds of place, with the saved cards' pick for each.
+    func nearby(_ places: [[String: Any]]) async throws -> [NearbyRow] {
+        let found: NearbyRows = try await request("nearby", ["places": places], wallet: true)
+        return found.rows
+    }
+
+    // The stores near the phone to offer for store nudges.
+    func nudgeStores(_ places: [[String: Any]]) async throws -> NudgeStores {
+        try await request("nudgeStores", ["places": places])
+    }
+
     // `payment` and `abroad` are how this one purchase is paid, as the
-    // site's This purchase asks; neither is saved.
-    func answer(_ query: String, scope: Scope?, kind: String?, all: Bool, payment: String? = nil, abroad: Bool = false) async throws -> Answer {
-        var fields: [String: Any] = ["query": query, "all": all, "abroad": abroad]
+    // site's This purchase asks; neither is saved. `whole` reads the query
+    // as a place's name, never for an amount.
+    func answer(_ query: String, scope: Scope?, kind: String?, all: Bool, payment: String? = nil, abroad: Bool = false, whole: Bool = false) async throws -> Answer {
+        var fields: [String: Any] = ["query": query, "all": all, "abroad": abroad, "whole": whole]
         if let scope { fields["scope"] = scope.rawValue }
         if let kind { fields["kind"] = kind }
         if let payment { fields["payment"] = payment }
@@ -410,8 +431,8 @@ enum AppTab: Hashable {
 
     // "I used it": the purchase goes through the engine's record rules into
     // the saved wallet. The wallet as it was comes back for Undo.
-    func record(_ cardId: String, query: String, kind: String?, amount: Double) async throws -> Recorded {
-        var fields: [String: Any] = ["cardId": cardId, "query": query, "amount": amount]
+    func record(_ cardId: String, query: String, kind: String?, amount: Double, whole: Bool = false) async throws -> Recorded {
+        var fields: [String: Any] = ["cardId": cardId, "query": query, "amount": amount, "whole": whole]
         if let kind { fields["kind"] = kind }
         let before = wallet.load()
         let data = try await raw("recordPurchase", fields, wallet: true)
@@ -505,6 +526,14 @@ enum AppTab: Hashable {
 
     func bestSetups() async throws -> BestSetups {
         try JSONDecoder().decode(BestSetups.self, from: try await slow(setupsKey, "bestSetups", ["filters": filters.json]))
+    }
+
+    // Next card's empty state: the filters back to none, and any issuers
+    // left out (saved with the wallet) back in.
+    func clearFilters(_ menu: FilterMenu) async -> String? {
+        filters = NextFilters()
+        guard menu.issuers?.rows.contains(where: \.on) == true else { return nil }
+        return await editSettings(["skippedIssuers": [String]()])
     }
 
     private var filtersKey: String {
@@ -655,7 +684,7 @@ enum AppTab: Hashable {
 
     // Siri and Shortcuts can ask before the screens have loaded the engine,
     // or with no screen at all; they wait for the same one.
-    private func raw(_ name: String, _ fields: [String: Any], wallet withWallet: Bool, worker onWorker: Bool = false) async throws -> Data {
+    func raw(_ name: String, _ fields: [String: Any], wallet withWallet: Bool, worker onWorker: Bool = false) async throws -> Data {
         let main: Engine
         if case .ready(let ready) = phase {
             main = ready
@@ -711,6 +740,16 @@ enum AppTab: Hashable {
             walletPath = walletCards.contains { $0.id == id } ? [.settings(id, focus)] : []
         case .web(let url):
             Task { await openWeb(url) }
+        case .watched(let id):
+            guard let place = StoreNudges.shared.places.first(where: { $0.id == id }) else { return }
+            let route = Route.place(place.query, kind: place.kind, at: Spot(place))
+            if hasCards {
+                tab = .wallet
+                walletPath = [route]
+            } else {
+                tab = .store
+                storePath = [route]
+            }
         }
     }
 
@@ -718,8 +757,8 @@ enum AppTab: Hashable {
 
     // A store's or card's page opens its screen; a sent sheet or moved
     // cards open a sheet that adds nothing until it's tapped. Any other
-    // page opens in an in-app Safari view, never UIApplication.open: that
-    // would hand a universal link straight back to this app.
+    // page opens in the app's web view, never UIApplication.open: iOS
+    // sends an app's own universal links to Safari.
     private func openWeb(_ url: URL) async {
         guard let route: WebRoute = try? await request("openLink", ["url": url.absoluteString]) else {
             showWeb(url)
@@ -827,9 +866,78 @@ enum AppTab: Hashable {
             guard !Task.isCancelled else { return }
             await self.scheduleReminders()
             guard !Task.isCancelled else { return }
+            await self.workOutNudges()
+            guard !Task.isCancelled else { return }
             await self.indexSpotlight()
         }
     }
+
+    // Each watched store's nudge, worked out again when the places change.
+    func updateNudges() {
+        nudging?.cancel()
+        nudging = Task { [weak self] in await self?.workOutNudges() }
+    }
+
+    // What each watched store's arrival says this quarter and the next, kept
+    // with the places so an arrival needs neither the wallet nor the engine,
+    // and what automatic nudges look for, kept so a look near the phone
+    // needs no wallet either.
+    private func workOutNudges() async {
+        let nudges = StoreNudges.shared
+        guard nudges.on else { return }
+        if let data = try? await raw("nudgeTargets", [:], wallet: true, worker: true), !Task.isCancelled {
+            nudges.useTargets(String(decoding: data, as: UTF8.self))
+        }
+        let places: [[String: Any]] = nudges.places.map { ["id": $0.id, "query": $0.query, "kind": orNull($0.kind)] }
+        guard let data = try? await raw("arrivals", ["places": places], wallet: true, worker: true),
+              let found = try? JSONDecoder().decode(ArrivalPeriods.self, from: data),
+              !Task.isCancelled
+        else { return }
+        nudges.useNudges(found.periods)
+        #if DEBUG
+        await debugNudges(nudges)
+        #endif
+    }
+
+    #if DEBUG
+    @ObservationIgnored private var debugLooked = false
+    @ObservationIgnored private var debugNudged = false
+
+    // `-EarnrateNudgeRefresh 37.7749,-122.4194`: automatic nudges' look as
+    // if the phone had just moved there, once a launch, since the Simulator
+    // keeps no CLMonitor conditions to show them by. `-EarnrateNudgeNow
+    // Costco` then shows that place's arrival (StoreNudges.nudgeNow).
+    // `-EarnrateNudgeVisit 37.7749,-122.4194`: a stop there, as iOS's
+    // visits report one: a look, then the nearest store's arrival.
+    private func debugNudges(_ nudges: StoreNudges) async {
+        if !debugLooked, let at = UserDefaults.standard.string(forKey: "EarnrateNudgeRefresh") {
+            let parts = at.split(separator: ",").compactMap { Double($0.trimmingCharacters(in: .whitespaces)) }
+            if parts.count == 2 {
+                debugLooked = true
+                await nudges.look(near: CLLocation(latitude: parts[0], longitude: parts[1]), now: true)
+                return
+            }
+        }
+        if !debugLooked, let at = UserDefaults.standard.string(forKey: "EarnrateNudgeVisit") {
+            let parts = at.split(separator: ",").compactMap { Double($0.trimmingCharacters(in: .whitespaces)) }
+            if parts.count == 2 {
+                debugLooked = true
+                await nudges.stopped(at: CLLocation(latitude: parts[0], longitude: parts[1]), arrived: .now)
+                return
+            }
+        }
+        if !debugNudged, let names = UserDefaults.standard.string(forKey: "EarnrateNudgeEnter") {
+            debugNudged = true
+            await nudges.enterNow(names.split(separator: "|").map(String.init))
+            return
+        }
+        if !debugNudged, let name = UserDefaults.standard.string(forKey: "EarnrateNudgeNow"),
+           nudges.places.contains(where: { $0.name == name }) {
+            debugNudged = true
+            await nudges.nudgeNow(name)
+        }
+    }
+    #endif
 
     private func writeWidgets() async {
         guard let data = try? await raw("widgets", [:], wallet: true, worker: true) else { return }

@@ -5,6 +5,8 @@ import SwiftUI
 struct PastCardsView: View {
     @Environment(AppModel.self) private var model
     @State private var past: PastCards?
+    @State private var failure: String?
+    @State private var attempt = 0
     @State private var refusal: String?
     @State private var adding = false
 
@@ -12,6 +14,11 @@ struct PastCardsView: View {
         Group {
             if let past {
                 list(past)
+            } else if let failure {
+                LoadFailed(title: model.home?.failed.pastCards ?? "", message: failure) {
+                    self.failure = nil
+                    attempt += 1
+                }
             } else {
                 ProgressView()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -26,8 +33,14 @@ struct PastCardsView: View {
                 }
             }
         }
-        .task(id: model.revision) {
-            past = try? await model.pastCards()
+        .task(id: "\(model.revision)|\(attempt)") {
+            do {
+                past = try await model.pastCards()
+                failure = nil
+            } catch {
+                past = nil
+                failure = error.localizedDescription
+            }
         }
         .sheet(isPresented: $adding) {
             if let past {

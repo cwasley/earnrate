@@ -68,24 +68,41 @@ enum ReminderSchedule {
     }
 }
 
-// Shows a reminder that arrives with the app open, and opens the card's
-// settings when one is tapped.
+// Shows a reminder or store nudge that arrives with the app open; a tapped
+// reminder opens the card's settings, a tapped nudge the store's answer.
+// Store nudges start watching here, at every launch, so an arrival that
+// launched the app in the background reaches them.
 final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         UNUserNotificationCenter.current().delegate = self
+        StoreNudges.shared.launch()
         return true
     }
 
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
-        [.banner, .list, .sound]
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification, withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        completionHandler([.banner, .list, .sound])
     }
 
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+    // Not the async form: its completion handler runs on a background
+    // thread when the method returns, and UIKit's handler for a tap that
+    // opens the app must be called on the main thread, or the app crashes.
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler completionHandler: @escaping () -> Void) {
         let info = response.notification.request.content.userInfo
-        guard let cardId = info["cardId"] as? String else { return }
-        let focus = (info["focus"] as? String).flatMap(SettingsFocus.init(rawValue:))
-        await MainActor.run {
-            AppModel.shared.go(.settings(cardId, focus))
+        let place = info["nudge"] as? String
+        let mute = response.actionIdentifier == StoreNudges.muteAction
+        let cardId = info["cardId"] as? String
+        let focus = info["focus"] as? String
+        DispatchQueue.main.async {
+            if let place {
+                if mute {
+                    StoreNudges.shared.setMuted(place, true)
+                } else {
+                    AppModel.shared.go(.watched(place))
+                }
+            } else if let cardId {
+                AppModel.shared.go(.settings(cardId, focus.flatMap(SettingsFocus.init(rawValue:))))
+            }
+            completionHandler()
         }
     }
 }

@@ -13,6 +13,8 @@ struct KeepOrReplaceSection: View {
     @State private var asked = false
     @State private var answer: KeepAnswer?
     @State private var done = false
+    @State private var failure: String?
+    @State private var attempt = 0
     @State private var open: String?
 
     var body: some View {
@@ -32,6 +34,22 @@ struct KeepOrReplaceSection: View {
                 .padding(.vertical, 4)
             } else if let answer {
                 content(answer)
+            } else if let failure {
+                VStack(alignment: .leading, spacing: 10) {
+                    Label(model.home?.failed.keep ?? "", systemImage: "exclamationmark.triangle")
+                        .font(.subheadline.weight(.semibold))
+                    Text(failure)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    Button(model.home?.failed.retry ?? "") {
+                        self.failure = nil
+                        attempt += 1
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .buttonStyle(.bordered)
+                    .buttonBorderShape(.capsule)
+                }
+                .padding(.vertical, 4)
             } else if !done {
                 ProgressView()
                     .frame(maxWidth: .infinity)
@@ -39,9 +57,15 @@ struct KeepOrReplaceSection: View {
         } header: {
             SectionTitle(keep.title)
         }
-        .task(id: asked ? model.revision : -1) {
+        .task(id: asked ? "\(model.revision)|\(attempt)" : "") {
             guard asked else { return }
-            answer = try? await model.keepOrReplace(id)
+            do {
+                answer = try await model.keepOrReplace(id)
+                failure = nil
+            } catch {
+                answer = nil
+                failure = error.localizedDescription
+            }
             done = true
         }
         .sensoryFeedback(.selection, trigger: open)

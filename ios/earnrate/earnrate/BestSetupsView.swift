@@ -8,6 +8,7 @@ struct BestSetupsView: View {
     @Environment(AppModel.self) private var model
     @State private var setups: BestSetups?
     @State private var failure: String?
+    @State private var attempt = 0
     @State private var working = false
     @State private var open: Set<String> = []
     @State private var refusal: String?
@@ -15,6 +16,7 @@ struct BestSetupsView: View {
     private struct Key: Equatable {
         let filters: NextFilters
         let revision: Int
+        let attempt: Int
     }
 
     var body: some View {
@@ -22,7 +24,10 @@ struct BestSetupsView: View {
             if let setups {
                 list(setups)
             } else if let failure {
-                ContentUnavailableView("No answer", systemImage: "exclamationmark.triangle", description: Text(failure))
+                LoadFailed(title: model.home?.failed.answer ?? "", message: failure) {
+                    self.failure = nil
+                    attempt += 1
+                }
             } else {
                 progress
             }
@@ -32,11 +37,11 @@ struct BestSetupsView: View {
         .toolbar {
             if let menu = setups?.filters {
                 ToolbarItem(placement: .primaryAction) {
-                    FiltersMenu(menu: menu)
+                    FiltersMenu(menu: menu, refusal: $refusal)
                 }
             }
         }
-        .task(id: Key(filters: model.filters, revision: model.revision)) {
+        .task(id: Key(filters: model.filters, revision: model.revision, attempt: attempt)) {
             if let ready = model.cachedSetups() {
                 setups = ready
                 return

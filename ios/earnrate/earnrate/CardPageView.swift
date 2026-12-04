@@ -8,6 +8,9 @@ struct CardPageView: View {
 
     @State private var page: CardPage?
     @State private var worth: FeeWorth?
+    // Whether the fee is worth it is extra: when it can't be worked out,
+    // the section is left out rather than shown loading.
+    @State private var worthFailed = false
     @State private var failure: String?
     @State private var refusal: String?
     @State private var removal: Removal?
@@ -37,13 +40,16 @@ struct CardPageView: View {
             }
             guard page?.feeWorthLater == true else { return }
             worth = model.cachedFeeWorth(id)
-            if worth == nil { worth = try? await model.feeWorth(id) }
+            if worth == nil {
+                do {
+                    worth = try await model.feeWorth(id)
+                    worthFailed = false
+                } catch {
+                    worthFailed = true
+                }
+            }
         }
-        .alert("Couldn't change My wallet", isPresented: Binding(get: { refusal != nil }, set: { if !$0 { refusal = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(refusal ?? "")
-        }
+        .refusalAlert($refusal)
     }
 
     private func content(_ page: CardPage) -> some View {
@@ -150,7 +156,13 @@ struct CardPageView: View {
                 if held {
                     Section {
                         Button("Remove from My wallet", systemImage: "minus.circle", role: .destructive) {
-                            Task { removal = try? await model.removal(id) }
+                            Task {
+                                do {
+                                    removal = try await model.removal(id)
+                                } catch {
+                                    refusal = error.localizedDescription
+                                }
+                            }
                         }
                         .tint(.red)
                         // On the button, so the question points at it.
@@ -241,7 +253,7 @@ struct CardPageView: View {
         }
 
         // Worked out after the page shows; gone if the card has none.
-        if page.feeWorthLater && (worth == nil || worth?.text != nil) {
+        if page.feeWorthLater && !worthFailed && (worth == nil || worth?.text != nil) {
             Section {
                 if let worth, let lead = worth.lead {
                     FeeWorthRows(worth: worth, lead: lead)

@@ -1,14 +1,17 @@
 import SwiftUI
 import UIKit
 
-// Reminders, memberships and point values: most people never change them,
-// so they live behind the gear.
+// Reminders, store nudges, memberships and point values: most people never
+// change them, so they live behind the gear.
 struct WalletSettingsSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @State private var settings: WalletSettings?
+    @State private var failure: String?
+    @State private var attempt = 0
     @State private var refusal: String?
+    @State private var explainingNudges = false
 
     var body: some View {
         NavigationStack {
@@ -29,6 +32,9 @@ struct WalletSettingsSheet: View {
                         Text(settings.reminders.title)
                     } footer: {
                         Text(settings.reminders.footer)
+                    }
+                    if let nudges = model.home?.nudges {
+                        StoreNudgesSection(text: nudges, explaining: $explainingNudges)
                     }
                     Section {
                         MembershipControls(toggles: settings.toggles, menus: settings.menus, refusal: $refusal)
@@ -60,6 +66,17 @@ struct WalletSettingsSheet: View {
                             Text(points.range)
                         }
                     }
+                } else if let failure {
+                    Section {
+                        Button(model.home?.failed.retry ?? "") {
+                            self.failure = nil
+                            attempt += 1
+                        }
+                    } header: {
+                        Label(model.home?.failed.settings ?? "", systemImage: "exclamationmark.triangle")
+                    } footer: {
+                        Text(failure)
+                    }
                 }
                 Section {
                     NavigationLink("About earnrate") { AboutView() }
@@ -72,11 +89,23 @@ struct WalletSettingsSheet: View {
                     Button("Done") { dismiss() }
                 }
             }
-            .task(id: model.revision) {
-                settings = try? await model.walletSettings()
+            .task(id: "\(model.revision)|\(attempt)") {
+                do {
+                    settings = try await model.walletSettings()
+                    failure = nil
+                } catch {
+                    settings = nil
+                    failure = error.localizedDescription
+                }
                 await model.checkNotifications()
+                await StoreNudges.shared.refreshAccess()
             }
             .refusalAlert($refusal)
+            .sheet(isPresented: $explainingNudges) {
+                if let nudges = model.home?.nudges {
+                    NudgeExplainer(text: nudges) {}
+                }
+            }
         }
         .presentationDetents([.medium, .large])
     }

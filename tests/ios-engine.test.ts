@@ -1,5 +1,6 @@
+import { readFile } from 'node:fs/promises'
 import { beforeAll, describe, expect, test } from 'vitest'
-import { loadCatalog } from '../src/data/load.ts'
+import { loadApplePoi, loadCatalog } from '../src/data/load.ts'
 import { recommend } from '../src/engine/recommend.ts'
 import type { Catalog } from '../src/schema/catalog.ts'
 import { WalletSchema } from '../src/schema/wallet.ts'
@@ -13,6 +14,8 @@ import {
   about,
   addCard,
   answer,
+  arrival,
+  arrivals,
   bestSetups,
   bonusRulesScreen,
   brief,
@@ -28,7 +31,13 @@ import {
   editSettings,
   home,
   keepOrReplace,
+  moveOffer,
+  nearby,
   nextCard,
+  nudgeStop,
+  nudgeStores,
+  nudgeTargets,
+  nudgeWatch,
   pastCards,
   places,
   ratingMoment,
@@ -38,13 +47,16 @@ import {
   removeCard,
   setup,
   suggest,
+  useApplePoi,
   useCatalog,
   walletCards,
   walletHome,
   walletPass,
   walletSettings,
   widgets,
+  type Arrival,
   type Change,
+  type NudgeLog,
 } from '../ios/engine/entry.ts'
 import { ratingDue } from '../ios/engine/rating.ts'
 import { passForm } from '../site/app/pass-request.ts'
@@ -65,12 +77,28 @@ let catalog: Catalog
 beforeAll(async () => {
   catalog = await loadCatalog()
   useCatalog(catalog)
+  useApplePoi(await loadApplePoi(undefined, catalog))
 })
 
 describe('the iPhone app bridge', () => {
   test('the store tab starts with the everyday purchases', () => {
     expect(home().quick).toContain('Groceries')
     expect(home().quick).toContain('Costco')
+    expect(home().searchPrompt).toBe('Store or category')
+    expect(home().noCards).toBe('No cards yet')
+  })
+
+  test('a screen the engine could not answer says what failed and offers a retry', () => {
+    const { failed } = home()
+    expect(failed.retry).toBe('Try again')
+    expect(failed.pastCards).toBe("Couldn't load your past cards")
+    expect(failed.change).toBe("Couldn't change My wallet")
+    expect(failed.link).toBe(moveOffer({ fragment: 'nonsense' }).title)
+    for (const text of Object.values(failed)) expect(text).not.toBe('')
+    const wallet = walletWith(['amex-gold'])
+    const mine = walletHome({ wallet, today })
+    expect(mine.cardPage).toBe('Card page')
+    expect(mine.sheet?.pass.failed).toBe(walletPass({ wallet, today })?.failed)
   })
 
   test('suggestions name stores and kinds of places, names first', () => {
@@ -682,6 +710,57 @@ describe('Next card and Cards in the app', () => {
       all.rows.find((r) => r.card.id === 'chase-sapphire-preferred')
         ?.ineligible,
     ).toMatch(/you've had this card before/)
+  })
+
+  test('issuers left out of next cards save with the wallet, as on the site', () => {
+    const wallet = ok(
+      editSettings({
+        wallet: walletWith(['amex-gold']),
+        edit: { skippedIssuers: ['chase', 'citi'] },
+      }),
+    )
+    expect((wallet as { skipped_issuers?: string[] }).skipped_issuers).toEqual([
+      'chase',
+      'citi',
+    ])
+    const next = nextCard({ wallet, today, all: true })
+    const issuers = next.rows.map(
+      (r) => catalog.cards.find((c) => c.id === r.card.id)?.issuer,
+    )
+    expect(issuers).not.toContain('chase')
+    expect(issuers).not.toContain('citi')
+    expect(next.how.join(' ')).toMatch(/Leaves out cards from .*Chase/)
+    const rows = next.filters.issuers?.rows ?? []
+    expect(rows.filter((r) => r.on).map((r) => r.id)).toEqual(['chase', 'citi'])
+    expect(rows.find((r) => r.id === 'chase')?.label).toBe('Chase')
+    expect(next.filters.issuers?.title).toBe('Issuers to leave out')
+    expect(next.filters.active).toBe(2)
+    expect(bestSetups({ wallet, today }).filters.issuers).toBeNull()
+    const cleared = ok(editSettings({ wallet, edit: { skippedIssuers: [] } }))
+    expect(cleared).not.toHaveProperty('skipped_issuers')
+    expect(
+      editSettings({ wallet, edit: { skippedIssuers: ['nobody'] } }).ok,
+    ).toBe(false)
+  })
+
+  test('filters that leave no card say so, with a way to clear them', () => {
+    const everyIssuer = nextCard({ today }).filters.issuers?.rows ?? []
+    const wallet = ok(
+      editSettings({
+        wallet: null,
+        edit: { skippedIssuers: everyIssuer.map((r) => r.id) },
+      }),
+    )
+    const none = nextCard({ wallet, today })
+    expect(none.rows).toEqual([])
+    expect(none.noMatch).toEqual({
+      title: 'No cards match these filters',
+      clear: 'Clear filters',
+    })
+    expect(none.empty).toBeNull()
+    const unfiltered = nextCard({ today })
+    expect(unfiltered.noMatch).toBeNull()
+    expect(unfiltered.filters.active).toBe(0)
   })
 
   test("best setups are the site's single cards and pairs on typical spending", () => {
@@ -1564,6 +1643,1104 @@ describe('answers say why where the pick is', () => {
     })
     const none = walletHome({ wallet: walletWith(['citi-double-cash']), today })
     expect(none.cards[0]).toMatchObject({ note: null, quiet: false })
+  })
+})
+
+describe('Card for here', () => {
+  const places = [
+    {
+      name: 'Whole Foods Market',
+      category: 'MKPOICategoryFoodMarket',
+      meters: 120,
+    },
+    {
+      name: "Rosa's Corner Market",
+      category: 'MKPOICategoryFoodMarket',
+      meters: 60,
+    },
+    { name: 'Central Park', category: 'MKPOICategoryPark', meters: 10 },
+    { name: 'Little Shop', category: 'MKPOICategoryStore', meters: 30 },
+  ]
+
+  test('places come nearest first: by name, by Apple kind, or asking', () => {
+    const rows = nearby({ places, today }).rows
+    expect(rows.map((r) => r.title)).toEqual([
+      'Little Shop',
+      "Rosa's Corner Market",
+      'Whole Foods Market',
+    ])
+    expect(rows[0]).toMatchObject({
+      subtitle: 'Pick what kind of place',
+      distance: '100 ft',
+      query: 'Little Shop',
+      kind: null,
+      card: null,
+    })
+    expect(rows[1]).toMatchObject({
+      subtitle: 'Supermarket',
+      query: "Rosa's Corner Market",
+      kind: 'grocery.supermarket',
+    })
+    expect(rows[2]).toMatchObject({
+      subtitle: null,
+      distance: '390 ft',
+      query: 'Whole Foods Market',
+      kind: null,
+    })
+  })
+
+  test('a place Apple puts under another kind is that part of the store', () => {
+    const [gas] = nearby({
+      places: [
+        {
+          name: 'Costco Gasoline',
+          category: 'MKPOICategoryGasStation',
+          meters: 900,
+        },
+      ],
+      today,
+    }).rows
+    expect(gas?.distance).toBe('0.6 mi')
+    expect(gas?.subtitle).toBeNull()
+    expect(
+      answer({ query: gas?.query ?? '', today }).footer.join(' '),
+    ).toContain('gas')
+  })
+
+  test("a store's other places are that store, with no part of it guessed", () => {
+    const rows = nearby({
+      places: [
+        {
+          name: 'Whole Foods Market Parking',
+          category: 'MKPOICategoryParking',
+          meters: 40,
+        },
+        {
+          name: 'Whole Foods Market',
+          category: 'MKPOICategoryFoodMarket',
+          meters: 90,
+        },
+        {
+          name: 'Costco Pharmacy',
+          category: 'MKPOICategoryPharmacy',
+          meters: 100,
+        },
+        {
+          name: 'Costco Wholesale',
+          category: 'MKPOICategoryStore',
+          meters: 120,
+        },
+      ],
+      today,
+    }).rows
+    expect(rows.map((r) => [r.title, r.subtitle, r.distance])).toEqual([
+      ['Whole Foods Market', null, '130 ft'],
+      ['Costco', null, '330 ft'],
+    ])
+    expect(rows.every((r) => r.kind === null)).toBe(true)
+  })
+
+  test('with cards saved, each place shows the pick its answer opens with', () => {
+    const wallet = walletWith(['amex-gold', 'citi-double-cash'])
+    const rows = nearby({ places, wallet, today }).rows
+    for (const row of rows.filter((r) => r.card !== null)) {
+      const opened = answer({
+        query: row.query,
+        kind: row.kind,
+        whole: true,
+        wallet,
+        today,
+      })
+      expect(row.card?.name).toBe(opened.pick?.name)
+      expect(opened.title).toBe(row.title)
+    }
+    expect(rows[1]?.card).toMatchObject({ name: 'Amex Gold', rate: '4%' })
+    expect(rows[0]?.card).toBeNull()
+  })
+
+  test('a store none of the saved cards work at says why in place of a card', () => {
+    const near = (ids: string[]) =>
+      nearby({
+        places: [
+          {
+            name: 'Costco Wholesale',
+            category: 'MKPOICategoryStore',
+            meters: 40,
+          },
+        ],
+        wallet: walletWith(ids),
+        today,
+      }).rows[0]
+    const none = near(['amex-gold', 'citi-double-cash'])
+    expect(none?.card).toBeNull()
+    expect(none?.note).toBe(
+      'None of your cards work here. Costco takes only Visa in-store.',
+    )
+    const visa = near(['chase-sapphire-preferred'])
+    expect(visa?.card?.name).toBe('Chase Sapphire Preferred')
+    expect(visa?.note).toBeNull()
+  })
+
+  test("a place's name is never read for an amount", () => {
+    const opened = answer({ query: 'Pier 39', whole: true, today })
+    expect(opened.title).toBe('“Pier 39”')
+    expect(opened.subtitle).toBeNull()
+  })
+
+  test('Apple Maps is asked for dining kinds apart from the rest, and stores', () => {
+    const [rest = [], dining = []] = home().here.searches
+    expect(rest).toContain('MKPOICategoryFoodMarket')
+    expect(rest).toContain('MKPOICategoryGasStation')
+    expect(rest).toContain('MKPOICategoryStore')
+    expect(rest).not.toContain('MKPOICategoryRestaurant')
+    expect(dining).toEqual(
+      expect.arrayContaining(['MKPOICategoryRestaurant', 'MKPOICategoryCafe']),
+    )
+    expect([...rest, ...dining]).not.toContain('MKPOICategoryPark')
+  })
+
+  test("a store's places make one row, at the nearest, by the store's name", () => {
+    const rows = nearby({
+      places: [
+        {
+          name: 'Costco Wholesale',
+          category: 'MKPOICategoryStore',
+          meters: 45,
+        },
+        {
+          name: 'Costco Food Court',
+          category: 'MKPOICategoryRestaurant',
+          meters: 40,
+        },
+        { name: 'Costco Garage', category: 'MKPOICategoryParking', meters: 60 },
+        {
+          name: 'Costco Gasoline',
+          category: 'MKPOICategoryGasStation',
+          meters: 200,
+        },
+      ],
+      today,
+    }).rows
+    expect(rows.map((r) => [r.title, r.distance])).toEqual([
+      ['Costco', '130 ft'],
+      ['Costco Gas', '0.1 mi'],
+    ])
+    expect(
+      answer({ query: rows[1]?.query ?? '', today }).footer.join(' '),
+    ).toContain('gas')
+  })
+
+  test('a few places of each kind at most, so the list stays varied', () => {
+    const many = (label: string, kind: string, from: number) =>
+      Array.from({ length: 12 }, (_, i) => ({
+        name: `${label} ${String.fromCharCode(65 + i)}q`,
+        category: kind,
+        meters: from + i,
+      }))
+    const rows = nearby({
+      places: [
+        ...many('Trainer', 'MKPOICategoryFitnessCenter', 10),
+        ...many('Diner', 'MKPOICategoryRestaurant', 30),
+        ...many('Cafe', 'MKPOICategoryCafe', 50),
+        ...many('Lounge', 'MKPOICategoryNightlife', 70),
+        { name: 'Starbucks', category: 'MKPOICategoryCafe', meters: 100 },
+        { name: 'Shell', category: 'MKPOICategoryGasStation', meters: 250 },
+        { name: 'Walgreens', category: 'MKPOICategoryPharmacy', meters: 260 },
+      ],
+      today,
+    }).rows
+    const count = (kind: string) => rows.filter((r) => r.kind === kind).length
+    expect(count('fitness')).toBe(3)
+    expect(count('dining')).toBe(3)
+    expect(count('dining.fast_food')).toBe(3)
+    expect(rows.find((r) => r.kind === 'fitness')?.subtitle).toBe('Gym')
+    expect(rows.filter((r) => r.kind?.startsWith('dining'))).toHaveLength(6)
+    expect(rows.map((r) => r.title).slice(-3)).toEqual([
+      'Starbucks',
+      'Shell',
+      'Walgreens',
+    ])
+  })
+
+  test('a row names the place it came from, the nearest of a store’s', () => {
+    const rows = nearby({
+      places: [
+        { name: 'Costco', category: 'MKPOICategoryStore', meters: 300 },
+        { name: 'Costco', category: 'MKPOICategoryStore', meters: 40 },
+        { name: 'Shell', category: 'MKPOICategoryGasStation', meters: 90 },
+      ],
+      today,
+    }).rows
+    expect(rows.map((r) => [r.title, r.place])).toEqual([
+      ['Costco', 1],
+      ['Shell', 2],
+    ])
+  })
+})
+
+describe('store nudges', () => {
+  const gold = () => walletWith(['amex-gold', 'citi-double-cash'])
+
+  test('a store where a card beats the everyday card by a point nudges', () => {
+    expect(arrival({ query: 'Whole Foods', wallet: gold(), today })).toEqual({
+      title: 'Whole Foods Market',
+      body: 'Use Amex Gold: 4% back, 4x at supermarkets.',
+      card: 'Amex Gold',
+    })
+    expect(
+      arrival({
+        query: 'Shell',
+        wallet: walletWith(['amex-blue-cash-preferred', 'citi-double-cash']),
+        today,
+      })?.body,
+    ).toBe('Use Blue Cash Preferred: 3% back at gas stations.')
+    expect(
+      arrival({
+        query: "Rosa's Corner Market",
+        kind: 'grocery.supermarket',
+        wallet: gold(),
+        today,
+      }),
+    ).toEqual({
+      title: "Rosa's Corner Market",
+      body: 'Use Amex Gold: 4% back, 4x at supermarkets.',
+      card: 'Amex Gold',
+    })
+  })
+
+  test('Costco stays quiet when the everyday card works there and is best', () => {
+    const visa = walletWith(['wells-fargo-active-cash', 'amex-gold'])
+    expect(arrival({ query: 'Costco', wallet: visa, today })).toBeNull()
+    expect(
+      arrival({
+        query: 'Costco',
+        wallet: walletWith(['citi-double-cash', 'chase-sapphire-preferred']),
+        today,
+      })?.body,
+    ).toBe('Use Sapphire Preferred. Costco takes only Visa in-store.')
+  })
+
+  test('a store where the everyday card is already best stays quiet', () => {
+    expect(arrival({ query: 'Target', wallet: gold(), today })).toBeNull()
+    expect(
+      arrival({
+        query: 'Whole Foods',
+        wallet: walletWith(['citi-double-cash']),
+        today,
+      }),
+    ).toBeNull()
+    expect(
+      arrival({ query: 'Joes Bait Shop', wallet: gold(), today }),
+    ).toBeNull()
+  })
+
+  test('a store that turns a saved card away nudges with why', () => {
+    expect(
+      arrival({
+        query: 'Costco',
+        wallet: walletWith([
+          'chase-sapphire-preferred',
+          'citi-double-cash',
+          'amex-gold',
+        ]),
+        today,
+      }),
+    ).toEqual({
+      title: 'Costco',
+      body: 'Use Sapphire Preferred. Costco takes only Visa in-store.',
+      card: 'Sapphire Preferred',
+    })
+    expect(arrival({ query: 'Costco', wallet: gold(), today })?.body).toBe(
+      'None of your cards work here. Costco takes only Visa in-store.',
+    )
+  })
+
+  test('a welcome bonus card being worked toward nudges', () => {
+    const id = 'chase-sapphire-preferred'
+    const wallet = ok(
+      editCard({
+        wallet: walletWith([id, 'citi-double-cash']),
+        id,
+        edit: { opened: { date: '2026-11-01', tracking: true } },
+        today,
+      }),
+    )
+    expect(arrival({ query: 'Walgreens', wallet, today })?.body).toMatch(
+      /^Use Sapphire Preferred for its welcome bonus: /,
+    )
+  })
+
+  test('no saved cards, no nudges', () => {
+    expect(arrival({ query: 'Whole Foods', today })).toBeNull()
+    expect(
+      arrival({ query: 'Costco', wallet: walletWith([]), today }),
+    ).toBeNull()
+    expect(
+      arrivals({ places: [{ id: 'a', query: 'Costco' }], today }).periods,
+    ).toEqual([])
+  })
+
+  test('nudges are worked out ahead for this quarter and the next', () => {
+    const { periods } = arrivals({
+      places: [
+        { id: 'a', query: 'Whole Foods' },
+        { id: 'b', query: 'Target' },
+      ],
+      wallet: gold(),
+      today,
+    })
+    expect(periods.map((p) => [p.from, p.until])).toEqual([
+      ['2026-11-19', '2026-12-31'],
+      ['2027-01-01', '2027-03-31'],
+    ])
+    expect(periods[0]?.nudges).toEqual({
+      a: arrival({ query: 'Whole Foods', wallet: gold(), today }),
+      b: null,
+    })
+    expect(periods[0]?.quiet).toEqual({
+      b: 'Your usual card is the best here.',
+    })
+  })
+
+  test('adding stores near you offers everyday kinds first, then stores by name', () => {
+    const found = nudgeStores({
+      places: [
+        { name: 'Costco', category: 'MKPOICategoryStore', meters: 900 },
+        { name: 'Shell', category: 'MKPOICategoryGasStation', meters: 300 },
+        {
+          name: "Rosa's Corner Market",
+          category: 'MKPOICategoryFoodMarket',
+          meters: 200,
+        },
+        { name: 'Target', category: 'MKPOICategoryStore', meters: 500 },
+        { name: 'Little Shop', category: 'MKPOICategoryStore', meters: 30 },
+        {
+          name: 'Chez Panisse',
+          category: 'MKPOICategoryRestaurant',
+          meters: 20,
+        },
+        { name: 'Shell', category: 'MKPOICategoryGasStation', meters: 1300 },
+        { name: 'United Airlines', category: null, meters: 400 },
+      ],
+    })
+    expect(found.everyday.map((r) => [r.title, r.subtitle, r.place])).toEqual([
+      ['Shell', 'Gas station', 1],
+      ['Costco', 'Warehouse club', 0],
+      ['Shell', 'Gas station', 6],
+      ["Rosa's Corner Market", 'Supermarket', 2],
+    ])
+    expect(found.other.map((r) => r.title)).toEqual(['Target'])
+  })
+
+  test('places known only by their kind can’t crowd out the stores', () => {
+    const markets = Array.from({ length: 12 }, (_, i) => ({
+      name: `Corner Market ${String.fromCharCode(65 + i)}q`,
+      category: 'MKPOICategoryFoodMarket',
+      meters: 10 + i,
+    }))
+    const { everyday } = nudgeStores({
+      places: [
+        ...markets,
+        { name: 'Safeway', category: 'MKPOICategoryFoodMarket', meters: 900 },
+      ],
+    })
+    expect(everyday[0]?.title).toBe('Safeway')
+    expect(everyday).toHaveLength(9)
+  })
+
+  test('the setting’s words, the most stores and the searches', () => {
+    const { nudges } = home()
+    expect(nudges.max).toBe(19)
+    expect(nudges.full).toContain('19')
+    expect(nudges.searches.at(-1)).toEqual(['MKPOICategoryStore'])
+    expect(nudges.searches[0]).toEqual(
+      expect.arrayContaining([
+        'MKPOICategoryFoodMarket',
+        'MKPOICategoryGasStation',
+        'MKPOICategoryPharmacy',
+      ]),
+    )
+    expect(nudges.searches[0]).not.toContain('MKPOICategoryRestaurant')
+    expect(nudges.toggle).toBe("Nudge me when my usual card isn't the best")
+    expect(nudges.auto).toEqual({
+      radius: 1000,
+      every: 120,
+      moved: 500,
+      visit: 150,
+    })
+    expect(nudges.autoFooter).toContain('stopped somewhere')
+    expect(nudges.footer).toContain('no searches in the background')
+    for (const words of [nudges.footer, nudges.autoFooter]) {
+      expect(words).toContain('Apple Maps')
+      expect(words).toMatch(/never (to earnrate|gets it)/)
+    }
+    expect(nudges.explainer.quiet).toContain('3 times a day')
+    expect(nudges.explainer.pickedPrivacy).toContain('no searches')
+    expect(nudges.explainer.pickedPrivacy).not.toContain('Apple Maps finds')
+  })
+})
+
+describe('automatic store nudges', () => {
+  const gold = () => walletWith(['amex-gold', 'citi-double-cash'])
+  const targetsFor = (ids: string[]) =>
+    nudgeTargets({ wallet: walletWith(ids), today })
+  const dining = [
+    'MKPOICategoryRestaurant',
+    'MKPOICategoryCafe',
+    'MKPOICategoryNightlife',
+  ]
+
+  test('a card that pays more at supermarkets watches supermarkets, not dining', () => {
+    const t = targetsFor(['amex-gold', 'citi-double-cash'])
+    expect(t.kinds).toEqual(['MKPOICategoryFoodMarket'])
+    for (const kind of dining) expect(t.kinds).not.toContain(kind)
+    expect(t.periods[0]?.kinds).toEqual({
+      'grocery.supermarket': 'Use Amex Gold: 4% back, 4x at supermarkets.',
+    })
+    expect(t.watching).toBe('Watching supermarkets and Costco near you.')
+  })
+
+  test('a kind of place says what a picked place of that kind says', () => {
+    const t = targetsFor(['amex-gold', 'citi-double-cash'])
+    expect(t.periods[0]?.kinds['grocery.supermarket']).toBe(
+      arrival({
+        query: "Rosa's Corner Market",
+        kind: 'grocery.supermarket',
+        wallet: gold(),
+        today,
+      })?.body,
+    )
+  })
+
+  test('Costco is searched for by name only when a saved card is turned away there', () => {
+    const visaless = targetsFor(['amex-gold', 'citi-double-cash'])
+    expect(visaless.search).toBe('Costco')
+    expect(visaless.periods[0]?.stores.costco).toEqual({
+      title: 'Costco',
+      body: 'None of your cards work here. Costco takes only Visa in-store.',
+    })
+    const doubleCash = targetsFor(['citi-double-cash'])
+    expect(doubleCash.kinds).toEqual([])
+    expect(doubleCash.search).toBe('Costco')
+    expect(doubleCash.watching).toBe('Watching Costco near you.')
+    const visa = targetsFor([
+      'chase-sapphire-preferred',
+      'chase-freedom-unlimited',
+    ])
+    expect(visa.search).toBeNull()
+    expect(visa.periods[0]?.stores.costco).toBeUndefined()
+  })
+
+  test('EV chargers stay out, like restaurants', () => {
+    const t = targetsFor(['chase-sapphire-preferred', 'citi-double-cash'])
+    expect(t.kinds).not.toContain('MKPOICategoryEVCharger')
+    expect(t.watching).not.toMatch(/EV/)
+  })
+
+  test('a charger is never watched, whatever Apple files it under or names it', () => {
+    const targets = targetsFor([
+      'amex-gold',
+      'chase-sapphire-preferred',
+      'citi-double-cash',
+    ])
+    expect(targets.kinds).toContain('MKPOICategoryGasStation')
+    const { rows } = nudgeWatch({
+      targets,
+      places: [
+        { name: 'EVgo', category: 'MKPOICategoryEVCharger', meters: 15 },
+        {
+          name: 'EV Charging Station',
+          category: 'MKPOICategoryGasStation',
+          meters: 20,
+        },
+        {
+          name: 'Tesla Destination Charger',
+          category: 'MKPOICategoryGasStation',
+          meters: 25,
+        },
+        {
+          name: 'Whole Foods Market EV Charging',
+          category: 'MKPOICategoryEVCharger',
+          meters: 30,
+        },
+        {
+          name: 'Whole Foods Market',
+          category: 'MKPOICategoryFoodMarket',
+          meters: 40,
+        },
+        { name: 'Shell', category: 'MKPOICategoryGasStation', meters: 300 },
+        {
+          name: "Eve's Fuel Stop",
+          category: 'MKPOICategoryGasStation',
+          meters: 350,
+        },
+      ],
+    })
+    expect(rows.map((r) => [r.title, r.place])).toEqual([
+      ['Whole Foods Market', 4],
+      ['Shell', 5],
+      ["Eve's Fuel Stop", 6],
+    ])
+  })
+
+  test('a charger picked in Add stores near me is still offered', () => {
+    const { other } = nudgeStores({
+      places: [
+        { name: 'EVgo', category: 'MKPOICategoryEVCharger', meters: 15 },
+      ],
+    })
+    expect(other.map((r) => r.title)).toEqual(['EVgo'])
+  })
+
+  test('nothing to watch when the usual card is the best at every kind', () => {
+    expect(targetsFor(['wells-fargo-active-cash'])).toEqual({
+      kinds: [],
+      search: null,
+      watching: null,
+      periods: [],
+    })
+    expect(nudgeTargets({ today }).watching).toBeNull()
+  })
+
+  test('a supermarket the card doesn’t pay as one stays out', () => {
+    const t = targetsFor(['amex-gold', 'citi-double-cash'])
+    expect(t.periods[0]?.stores['whole-foods']).toEqual({
+      title: 'Whole Foods Market',
+      body: 'Use Amex Gold: 4% back, 4x at supermarkets.',
+      card: 'Amex Gold',
+    })
+    expect(t.periods[0]?.stores.walmart).toBeUndefined()
+  })
+
+  test('the places to watch are those that would nudge, stores by name first', () => {
+    const targets = targetsFor([
+      'amex-gold',
+      'chase-sapphire-preferred',
+      'citi-double-cash',
+    ])
+    const { rows } = nudgeWatch({
+      targets,
+      places: [
+        {
+          name: 'Whole Foods Market',
+          category: 'MKPOICategoryFoodMarket',
+          meters: 200,
+        },
+        {
+          name: 'Costco Wholesale',
+          category: 'MKPOICategoryStore',
+          meters: 600,
+        },
+        {
+          name: "Rosa's Corner Market",
+          category: 'MKPOICategoryFoodMarket',
+          meters: 100,
+        },
+        {
+          name: 'Walmart Supercenter',
+          category: 'MKPOICategoryFoodMarket',
+          meters: 300,
+        },
+        {
+          name: 'Chez Panisse',
+          category: 'MKPOICategoryRestaurant',
+          meters: 20,
+        },
+        { name: 'Shell', category: 'MKPOICategoryGasStation', meters: 50 },
+        {
+          name: 'Whole Foods Market',
+          category: 'MKPOICategoryFoodMarket',
+          meters: 700,
+        },
+        {
+          name: 'Whole Foods Market',
+          category: 'MKPOICategoryFoodMarket',
+          meters: 900,
+        },
+        {
+          name: 'Zzyx Fresh Market',
+          category: 'MKPOICategoryFoodMarket',
+          meters: 150,
+        },
+        {
+          name: 'Qorvo Corner Market',
+          category: 'MKPOICategoryFoodMarket',
+          meters: 160,
+        },
+      ],
+    })
+    expect(rows.map((r) => [r.title, r.place, r.kind])).toEqual([
+      ['Shell', 5, null],
+      ['Whole Foods Market', 0, null],
+      ['Costco', 1, null],
+      ['Whole Foods Market', 6, null],
+      ["Rosa's Corner Market", 2, 'grocery.supermarket'],
+      ['Zzyx Fresh Market', 8, 'grocery.supermarket'],
+    ])
+    expect(rows[4]?.nudges).toEqual([
+      {
+        title: "Rosa's Corner Market",
+        body: 'Use Amex Gold: 4% back, 4x at supermarkets.',
+        card: 'Amex Gold',
+      },
+      {
+        title: "Rosa's Corner Market",
+        body: 'Use Amex Gold: 4% back, 4x at supermarkets.',
+        card: 'Amex Gold',
+      },
+    ])
+    expect(rows[2]?.nudges[0]?.body).toBe(
+      'Use Sapphire Preferred. Costco takes only Visa in-store.',
+    )
+  })
+
+  test('the privacy page states automatic nudges’ limits', async () => {
+    const { nudges } = home()
+    const page = (await readFile('site/privacy.html', 'utf8')).replace(
+      /\s+/g,
+      ' ',
+    )
+    expect(page).toContain(
+      `at most every ${String(nudges.auto.every / 60)} minutes`,
+    )
+    expect(page).toContain(
+      `about ${String(nudges.auto.moved)} meters from where it last looked`,
+    )
+    expect(page).toContain(`within ${String(nudges.auto.visit)} meters`)
+    expect(nudges.auto.radius).toBe(1000)
+    expect(page).toContain('within about a kilometer')
+    expect(page).toContain('at most 3 nudges a day')
+    expect(page).toContain('makes no searches in the background')
+  })
+
+  test('nothing is watched with nothing to watch for', () => {
+    const { rows } = nudgeWatch({
+      targets: targetsFor(['wells-fargo-active-cash']),
+      places: [
+        {
+          name: 'Whole Foods Market',
+          category: 'MKPOICategoryFoodMarket',
+          meters: 200,
+        },
+      ],
+    })
+    expect(rows).toEqual([])
+  })
+})
+
+describe('when a nudge shows', () => {
+  const hour = 60 * 60 * 1000
+  const start = Date.UTC(2026, 10, 19, 17)
+  const day = '2026-11-19'
+  const nudge = {
+    title: 'Whole Foods Market',
+    body: 'Use Amex Gold: 4% back, 4x at supermarkets.',
+    card: 'Amex Gold',
+  }
+  const gate = (r: {
+    id: string
+    nudge: Arrival | null
+    muted?: boolean
+    at?: { latitude: number; longitude: number }
+    log?: NudgeLog | null
+    now: number
+    day: string
+    again?: boolean
+  }) =>
+    nudgeStop({
+      places: [
+        {
+          id: r.id,
+          nudge: r.nudge,
+          muted: r.muted ?? false,
+          at: r.at ?? null,
+        },
+      ],
+      log: r.log ?? null,
+      now: r.now,
+      day: r.day,
+      again: r.again ?? false,
+    })
+
+  test('the same nudge twice at a store, then quiet there until it changes', () => {
+    let log = gate({ id: 'a', nudge, now: start, day }).log
+    const second = gate({
+      id: 'a',
+      nudge,
+      now: start + 5 * hour,
+      day,
+      log,
+    })
+    expect(second.show).toBe(true)
+    log = second.log
+    const third = gate({
+      id: 'a',
+      nudge,
+      now: start + 30 * hour,
+      day: '2026-11-20',
+      log,
+    })
+    expect(third).toMatchObject({ show: false, quiet: 'known' })
+    const changed = gate({
+      id: 'a',
+      nudge: {
+        ...nudge,
+        body: 'Use Blue Cash Preferred: 6% back at supermarkets.',
+      },
+      now: start + 30 * hour,
+      day: '2026-11-20',
+      log: third.log,
+    })
+    expect(changed.show).toBe(true)
+    expect(changed.log.places.a?.times).toBe(1)
+  })
+
+  test('once a store every four hours', () => {
+    const { log } = gate({ id: 'a', nudge, now: start, day })
+    expect(
+      gate({ id: 'a', nudge, now: start + 3 * hour, day, log }),
+    ).toMatchObject({ show: false, quiet: 'recent' })
+    expect(
+      gate({
+        id: 'a',
+        nudge,
+        now: start + 3 * hour,
+        day,
+        log,
+        again: true,
+      }).show,
+    ).toBe(true)
+  })
+
+  test('one nudge a stop: a place next door stays quiet for an hour', () => {
+    const wholeFoods = { latitude: 37.7907, longitude: -122.4241 }
+    const nextDoor = { latitude: 37.7915, longitude: -122.4244 }
+    const acrossTown = { latitude: 37.7599, longitude: -122.4148 }
+    const { log } = gate({
+      id: 'a',
+      nudge,
+      now: start,
+      day,
+      at: wholeFoods,
+    })
+    expect(
+      gate({
+        id: 'b',
+        nudge,
+        now: start + 5 * 60 * 1000,
+        day,
+        log,
+        at: nextDoor,
+      }),
+    ).toMatchObject({ show: false, quiet: 'stop' })
+    expect(
+      gate({
+        id: 'c',
+        nudge,
+        now: start + 5 * 60 * 1000,
+        day,
+        log,
+        at: acrossTown,
+      }).show,
+    ).toBe(true)
+    expect(
+      gate({
+        id: 'b',
+        nudge,
+        now: start + 61 * 60 * 1000,
+        day,
+        log,
+        at: nextDoor,
+      }).show,
+    ).toBe(true)
+  })
+
+  test('a quiet place at the stop leaves the day’s count alone', () => {
+    const at = { latitude: 37.7907, longitude: -122.4241 }
+    let log = gate({ id: 'a', nudge, now: start, day, at }).log
+    for (const id of ['b', 'c', 'd']) {
+      log = gate({ id, nudge, now: start + 60 * 1000, day, log, at }).log
+    }
+    expect(log.shown).toBe(1)
+  })
+
+  test('at most three a day, counted afresh the next day', () => {
+    let log: NudgeLog | null = null
+    for (const id of ['a', 'b', 'c']) {
+      const shown = gate({ id, nudge, now: start, day, log })
+      expect(shown.show).toBe(true)
+      log = shown.log
+    }
+    expect(gate({ id: 'd', nudge, now: start, day, log })).toMatchObject({
+      show: false,
+      quiet: 'daily',
+    })
+    expect(
+      gate({
+        id: 'd',
+        nudge,
+        now: start + 24 * hour,
+        day: '2026-11-20',
+        log,
+      }).show,
+    ).toBe(true)
+  })
+
+  test('a muted store or one with nothing to say stays quiet', () => {
+    expect(gate({ id: 'a', nudge, muted: true, now: start, day }).quiet).toBe(
+      'muted',
+    )
+    expect(gate({ id: 'a', nudge: null, now: start, day }).quiet).toBe(
+      'nothing',
+    )
+  })
+
+  test('the log forgets stores not nudged in half a year', () => {
+    const { log } = gate({ id: 'a', nudge, now: start, day })
+    const later = gate({
+      id: 'b',
+      nudge,
+      now: start + 200 * 24 * hour,
+      day: '2027-06-07',
+      log,
+    })
+    expect(Object.keys(later.log.places)).toEqual(['b'])
+  })
+})
+
+describe('one notification a stop', () => {
+  const now = Date.UTC(2026, 10, 19, 17)
+  const day = '2026-11-19'
+  const wallet = () =>
+    walletWith(['amex-gold', 'chase-sapphire-preferred', 'citi-double-cash'])
+  const spot = { latitude: 37.7907, longitude: -122.4241 }
+  const place = (
+    id: string,
+    query: string,
+    meters: number,
+    extra: { kind?: string; picked?: boolean; muted?: boolean } = {},
+  ) => ({
+    id,
+    query,
+    kind: extra.kind ?? null,
+    meters,
+    picked: extra.picked ?? false,
+    muted: extra.muted ?? false,
+    at: spot,
+    nudge: arrival({
+      query,
+      kind: extra.kind ?? null,
+      wallet: wallet(),
+      today,
+    }),
+  })
+  const gold = 'Use Amex Gold: 4% back, 4x at supermarkets.'
+
+  test('the store leads, though a counter inside and a gas station are closer', () => {
+    const stop = nudgeStop({
+      places: [
+        place('cocina', 'Cocina', 8, { kind: 'grocery.supermarket' }),
+        place('coffee', 'Allegro Coffee', 5, { kind: 'dining.fast_food' }),
+        place('costco', 'Costco', 90),
+        place('shell', 'Shell', 120),
+        place('wf', 'Whole Foods Market', 60),
+      ],
+      now,
+      day,
+    })
+    expect(stop).toMatchObject({ show: true, quiet: null, id: 'wf' })
+    expect(stop.nudge).toEqual({
+      title: 'Whole Foods Market',
+      body: `${gold}\nAlso here: Costco, use Sapphire Preferred; Shell, use Sapphire Preferred.`,
+    })
+    expect(stop.log.shown).toBe(1)
+    expect(Object.keys(stop.log.places).sort()).toEqual([
+      'cocina',
+      'coffee',
+      'costco',
+      'shell',
+      'wf',
+    ])
+  })
+
+  test('a lone store, or every place with the same card, says only its nudge', () => {
+    const lone = nudgeStop({
+      places: [place('wf', 'Whole Foods Market', 60)],
+      now,
+      day,
+    })
+    expect(lone.nudge).toEqual({ title: 'Whole Foods Market', body: gold })
+    const same = nudgeStop({
+      places: [
+        place('cocina', 'Cocina', 5, { kind: 'grocery.supermarket' }),
+        place('wf', 'Whole Foods Market', 80),
+      ],
+      now,
+      day,
+    })
+    expect(same).toMatchObject({
+      id: 'wf',
+      nudge: { title: 'Whole Foods Market', body: gold },
+    })
+  })
+
+  test('a place the person picked leads, then a known store, then a whole store', () => {
+    const lead = (places: ReturnType<typeof place>[]) =>
+      nudgeStop({ places, now, day }).id
+    expect(
+      lead([
+        place('wf', 'Whole Foods Market', 10),
+        place('rosa', "Rosa's Corner Market", 90, {
+          kind: 'grocery.supermarket',
+          picked: true,
+        }),
+      ]),
+    ).toBe('rosa')
+    expect(
+      lead([
+        place('coffee', 'Allegro Coffee', 5, { kind: 'dining.fast_food' }),
+        place('rosa', "Rosa's Corner Market", 40, {
+          kind: 'grocery.supermarket',
+        }),
+      ]),
+    ).toBe('rosa')
+    expect(
+      lead([
+        place('shell', 'Shell', 120),
+        place('wf', 'Whole Foods Market', 60),
+      ]),
+    ).toBe('wf')
+  })
+
+  test('the store searched for by name counts as known', () => {
+    expect(
+      nudgeStop({
+        places: [
+          {
+            id: 'rosa',
+            query: "Rosa's Corner Market",
+            meters: 5,
+            nudge: {
+              title: "Rosa's Corner Market",
+              body: gold,
+              card: 'Amex Gold',
+            },
+          },
+          {
+            id: 'c',
+            query: 'Costco',
+            meters: 90,
+            nudge: { title: 'Costco', body: 'Use Sapphire Preferred.' },
+          },
+        ],
+        search: 'Costco',
+        now,
+        day,
+      }).id,
+    ).toBe('c')
+  })
+
+  test('at most two others, then how many more', () => {
+    const other = (id: string, card: string) => ({
+      id,
+      query: `${id} Market`,
+      kind: 'grocery.supermarket',
+      meters: 50,
+      nudge: { title: `${id} Market`, body: `Use ${card}.`, card },
+    })
+    const stop = nudgeStop({
+      places: [
+        place('wf', 'Whole Foods Market', 60),
+        other('Ana', 'Freedom Flex'),
+        other('Bo', 'Blue Cash Preferred'),
+        other('Cy', 'Custom Cash'),
+        other('Di', 'Savor'),
+      ],
+      now,
+      day,
+    })
+    expect(stop.nudge?.body).toBe(
+      `${gold}\nAlso here: Ana Market, use Freedom Flex; Bo Market, use Blue Cash Preferred; and 2 more.`,
+    )
+  })
+
+  test('a place where none of the cards work says so', () => {
+    const stop = nudgeStop({
+      places: [
+        place('wf', 'Whole Foods Market', 60),
+        {
+          id: 'c',
+          query: 'Costco',
+          meters: 90,
+          nudge: {
+            title: 'Costco',
+            body: 'None of your cards work here. Costco takes only Visa in-store.',
+          },
+        },
+      ],
+      now,
+      day,
+    })
+    expect(stop.nudge?.body).toBe(
+      `${gold}\nAlso here: Costco, where none of your cards work.`,
+    )
+  })
+
+  test('a muted store or one nudged in the last four hours gives way', () => {
+    const muted = nudgeStop({
+      places: [
+        place('wf', 'Whole Foods Market', 60, { muted: true }),
+        place('shell', 'Shell', 120),
+      ],
+      now,
+      day,
+    })
+    expect(muted.id).toBe('shell')
+    const first = nudgeStop({
+      places: [place('wf', 'Whole Foods Market', 60)],
+      now,
+      day,
+    })
+    const across = { latitude: 37.7599, longitude: -122.4148 }
+    const later = nudgeStop({
+      places: [
+        { ...place('wf', 'Whole Foods Market', 60), at: across },
+        { ...place('shell', 'Shell', 120), at: across },
+      ],
+      log: first.log,
+      now: now + 2 * 60 * 60 * 1000,
+      day,
+    })
+    expect(later).toMatchObject({ id: 'shell' })
+    expect(later.nudge?.body).not.toMatch(/Also here/)
+    expect(later.log.shown).toBe(2)
+  })
+
+  test('a second arrival at the same stop stays quiet, and the day counts it once', () => {
+    const first = nudgeStop({
+      places: [
+        place('cocina', 'Cocina', 8, { kind: 'grocery.supermarket' }),
+        place('wf', 'Whole Foods Market', 60),
+      ],
+      now,
+      day,
+    })
+    expect(
+      nudgeStop({
+        places: [place('shell', 'Shell', 120)],
+        log: first.log,
+        now: now + 5 * 60 * 1000,
+        day,
+      }),
+    ).toMatchObject({ show: false, quiet: 'stop', id: null, nudge: null })
+    expect(
+      nudgeStop({
+        places: [place('wf', 'Whole Foods Market', 60)],
+        log: first.log,
+        now: now + 5 * 60 * 1000,
+        day,
+      }).quiet,
+    ).toBe('recent')
   })
 })
 
