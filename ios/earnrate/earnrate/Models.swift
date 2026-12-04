@@ -67,6 +67,14 @@ struct Home: Decodable {
     let here: Here
     let nudges: NudgeText
     let applePay: ApplePayText
+    let abroad: AbroadText
+}
+
+// The banner while answers rank for paying abroad (AbroadBanner).
+struct AbroadText: Decodable {
+    let named: String // {country} is the country's name
+    let plain: String
+    let back: String
 }
 
 struct ApplePayText: Decodable {

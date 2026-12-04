@@ -437,8 +437,10 @@ nonisolated struct NudgeWatchRows: Decodable {
     // the last look's.
     func look(near location: CLLocation, now: Bool = false, stop: Bool = false) async {
         guard lookingAllowed || now, on, mode == .auto, stateRead, !looking,
-              let targets, !targets.empty, let json = state.targets
+              let first = targets, !first.empty, let firstJSON = state.targets
         else { return }
+        var targets = first
+        var json = firstJSON
         let text = AppModel.shared.home?.nudges
         if !now, let last = state.looked {
             let every = text.map { TimeInterval($0.auto.every) } ?? Self.lookEvery
@@ -458,7 +460,19 @@ nonisolated struct NudgeWatchRows: Decodable {
         let radius = text.map { CLLocationDistance($0.auto.radius) } ?? Self.lookRadius
         // Offline, the last look's places stay.
         let names = ([targets.search].compactMap { $0 } + (targets.credits ?? []))
-        guard let searched = await Self.find(near: location, radius: radius, kinds: targets.kinds, names: names) else { return }
+        guard var searched = await Self.find(near: location, radius: radius, kinds: targets.kinds, names: names) else { return }
+        // In or back from another country: what to look for changes (cards
+        // compare after foreign fees), so it's worked out again and looked
+        // for once more here before choosing.
+        if AbroadMode.shared.saw(searched) {
+            await AppModel.shared.workOutNudgesNow()
+            guard let next = self.targets, let nextJSON = state.targets, !next.empty else { return }
+            targets = next
+            json = nextJSON
+            let names = ([targets.search].compactMap { $0 } + (targets.credits ?? []))
+            guard let again = await Self.find(near: location, radius: radius, kinds: targets.kinds, names: names) else { return }
+            searched = again
+        }
         let found = searched + Self.picked(near: location, radius: radius, kinds: targets.picks ?? [], besides: searched)
         guard let parsed = try? JSONSerialization.jsonObject(with: Data(json.utf8)),
               let data = try? await AppModel.shared.raw("nudgeWatch", ["places": found.map(\.engine), "targets": parsed], wallet: false),
@@ -519,7 +533,7 @@ nonisolated struct NudgeWatchRows: Decodable {
             guard let name = item.name else { return nil }
             let meters = item.location.distance(from: location)
             guard meters <= radius else { return nil }
-            return FoundPlace(name: name, category: item.pointOfInterestCategory?.rawValue, meters: meters, coordinate: item.location.coordinate, mapID: item.identifier?.rawValue)
+            return FoundPlace(name: name, category: item.pointOfInterestCategory?.rawValue, meters: meters, coordinate: item.location.coordinate, mapID: item.identifier?.rawValue, region: item.addressRepresentations?.region?.identifier)
         }
     }
 

@@ -12,6 +12,9 @@ struct FoundPlace {
     let meters: Double
     let coordinate: CLLocationCoordinate2D
     var mapID: String? = nil // Apple Maps' identifier for the place
+    // The place's country, as Apple Maps gives it (ISO code), for abroad
+    // mode; never sent to the engine.
+    var region: String? = nil
 
     var location: CLLocation { CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude) }
 
@@ -116,7 +119,8 @@ enum HereFinder {
                 category: item.pointOfInterestCategory?.rawValue,
                 meters: item.location.distance(from: location),
                 coordinate: item.location.coordinate,
-                mapID: item.identifier?.rawValue
+                mapID: item.identifier?.rawValue,
+                region: item.addressRepresentations?.region?.identifier
             )
         }
     }
@@ -159,6 +163,9 @@ struct HereScreen: View {
             Task { await relist() }
         }
         .onChange(of: model.hereRequests) { attempt += 1 }
+        .onChange(of: AbroadMode.shared.on) {
+            Task { await relist() }
+        }
         .onChange(of: scenePhase) {
             // Back from Settings with location turned on.
             if scenePhase == .active, state == .denied, !HereFinder.denied { attempt += 1 }
@@ -181,6 +188,13 @@ struct HereScreen: View {
             Notice(notice: here.empty, symbol: "mappin.slash", action: nil)
         case .rows(let rows, let found):
             List {
+                if AbroadMode.shared.on {
+                    Section {
+                        AbroadBanner()
+                    }
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
+                }
                 Section {
                     ForEach(rows) { row in
                         NavigationLink(value: Route.place(row.query, kind: row.kind, from: row.kindFrom, at: Spot(row.title, place: row.place, in: found))) {
@@ -213,6 +227,7 @@ struct HereScreen: View {
         case .denied: state = .denied
         case .failed: state = .failed
         case .places(let places):
+            AbroadMode.shared.saw(places)
             if let rows = try? await model.nearby(places.map(\.engine)) {
                 state = .rows(rows, places)
             } else {

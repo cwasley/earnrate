@@ -3343,6 +3343,89 @@ describe('a credit to use', () => {
   })
 })
 
+describe('abroad', () => {
+  const day = '2026-12-04'
+  const wallet = {
+    version: 1,
+    cards: [
+      { id: 'amex-gold', enrolled: ['dunkin'] },
+      { id: 'citi-double-cash' },
+      { id: 'chase-freedom-flex' },
+    ],
+  }
+
+  test('a nudge abroad compares cards after their foreign fees, against the best card abroad', () => {
+    expect(
+      arrival({
+        query: 'Tesco',
+        kind: 'grocery.supermarket',
+        wallet,
+        today: day,
+      })?.body,
+    ).toBe('Use Amex Gold: 4% back, 4x at supermarkets.')
+    expect(
+      arrival({
+        query: 'Tesco',
+        kind: 'grocery.supermarket',
+        wallet,
+        today: day,
+        abroad: true,
+      }),
+      "Amex Gold's 4x is for U.S. supermarkets, and it's the best card abroad",
+    ).toBeNull()
+    expect(
+      arrival({
+        query: 'Boots',
+        kind: 'drugstore',
+        wallet,
+        today: day,
+        abroad: true,
+      })?.body,
+    ).toBe(
+      'Use Freedom Flex: 3% back at drugstores and pharmacies. No foreign transaction fee.',
+    )
+  })
+
+  test('a U.S. credit never leads a nudge abroad', () => {
+    expect(
+      arrival({ query: "Dunkin'", wallet, today: day, abroad: true })?.credit,
+    ).toBeUndefined()
+  })
+
+  test('automatic nudges abroad watch by foreign-fee math, with no U.S. stores or credits', () => {
+    const home = nudgeTargets({ wallet, today: day })
+    const away = nudgeTargets({ wallet, today: day, abroad: true })
+    expect(home.kinds).toContain('MKPOICategoryFoodMarket')
+    expect(away.kinds).not.toContain('MKPOICategoryFoodMarket')
+    expect(home.search).toBe('Costco')
+    expect(away.search).toBeNull()
+    expect(away.credits).toEqual([])
+    expect(away.periods[0]?.kinds.drugstore).toContain(
+      'No foreign transaction fee.',
+    )
+  })
+
+  test('Card for here abroad ranks after foreign fees', () => {
+    const places = [
+      {
+        name: 'Tesco Express',
+        category: 'MKPOICategoryFoodMarket',
+        meters: 90,
+      },
+    ]
+    const rate = (abroad: boolean) =>
+      nearby({ wallet, today: day, abroad, places }).rows[0]?.card?.rate
+    expect(rate(false)).toBe('4%')
+    expect(rate(true)).toBe('1%')
+  })
+
+  test('the app says it assumes abroad, with a way back', () => {
+    expect(home().abroad.named).toContain('{country}')
+    expect(home().abroad.named).toContain('foreign transaction fees')
+    expect(home().abroad.back).toBe("I'm in the U.S.")
+  })
+})
+
 describe('card vs card', () => {
   const pair = { a: 'amex-gold', b: 'chase-sapphire-preferred', today }
 

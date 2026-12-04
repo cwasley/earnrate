@@ -474,7 +474,7 @@ enum AppTab: Hashable {
     // The places Apple Maps found near the phone, matched to stores and
     // kinds of place, with the saved cards' pick for each.
     func nearby(_ places: [[String: Any]]) async throws -> [NearbyRow] {
-        let found: NearbyRows = try await request("nearby", ["places": places], wallet: true)
+        let found: NearbyRows = try await request("nearby", ["places": places, "abroad": AbroadMode.shared.on], wallet: true)
         return found.rows
     }
 
@@ -1111,14 +1111,24 @@ enum AppTab: Hashable {
     // with the places so an arrival needs neither the wallet nor the engine,
     // and what automatic nudges look for, kept so a look near the phone
     // needs no wallet either.
+    // Right away, for a look that just found the phone in or back from
+    // another country.
+    func workOutNudgesNow() async {
+        nudging?.cancel()
+        let task = Task<Void, Never> { [weak self] in await self?.workOutNudges() }
+        nudging = task
+        await task.value
+    }
+
     private func workOutNudges() async {
         let nudges = StoreNudges.shared
         guard nudges.on else { return }
-        if let data = try? await raw("nudgeTargets", ["picked": PlaceKinds.shared.kinds], wallet: true, worker: true), !Task.isCancelled {
+        let abroad = AbroadMode.shared.on
+        if let data = try? await raw("nudgeTargets", ["picked": PlaceKinds.shared.kinds, "abroad": abroad], wallet: true, worker: true), !Task.isCancelled {
             nudges.useTargets(String(decoding: data, as: UTF8.self))
         }
         let places: [[String: Any]] = nudges.places.map { ["id": $0.id, "query": $0.query, "kind": orNull($0.kind)] }
-        guard let data = try? await raw("arrivals", ["places": places], wallet: true, worker: true),
+        guard let data = try? await raw("arrivals", ["places": places, "abroad": abroad], wallet: true, worker: true),
               let found = try? JSONDecoder().decode(ArrivalPeriods.self, from: data),
               !Task.isCancelled
         else { return }

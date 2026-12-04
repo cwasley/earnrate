@@ -29,7 +29,12 @@ struct AnswerScreen: View {
     }
     // How this purchase is paid, for this answer only: never saved.
     @State private var payment: String?
-    @State private var abroad = false
+    // Paying abroad is remembered, and follows the phone's country
+    // (AbroadMode).
+    private var abroad: Bool { AbroadMode.shared.on }
+    private var abroadBinding: Binding<Bool> {
+        Binding(get: { AbroadMode.shared.on }, set: { AbroadMode.shared.set($0) })
+    }
     @State private var recording: RecordTarget?
     // "I used it" on a pick that beats the everyday card, still recorded.
     @State private var recordedOverEveryday = false
@@ -54,7 +59,7 @@ struct AnswerScreen: View {
                     kind: kindBinding,
                     all: $all,
                     payment: $payment,
-                    abroad: $abroad,
+                    abroad: abroadBinding,
                     used: { recording = $0 },
                     confirm: { pick(kind) },
                     // A guess from the name never makes a nudge.
@@ -157,6 +162,9 @@ private struct AnswerList: View {
                 }
             } header: {
                 VStack(alignment: .center, spacing: 16) {
+                    if abroad {
+                        AbroadBanner()
+                    }
                     FlowLayout(spacing: 8) {
                         if let subtitle = answer.subtitle {
                             // Sized like ChipLabel so it lines up with the menu beside it.

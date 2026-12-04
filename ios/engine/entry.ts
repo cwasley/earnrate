@@ -563,6 +563,21 @@ export type Home = {
   here: Here
   nudges: StoreNudges
   applePay: ApplePayText
+  abroad: AbroadText
+}
+
+// Said above answers and Card for here while they rank for paying outside
+// the U.S.: `named` once the phone has been found in another country (the
+// app puts its name for {country}), `plain` when the person turned it on;
+// `back` turns it off.
+export type AbroadText = { named: string; plain: string; back: string }
+
+const ABROAD_TEXT: AbroadText = {
+  named:
+    "You're in {country}, so cards are ranked after their foreign transaction fees.",
+  plain:
+    'Paying outside the U.S.: cards are ranked after their foreign transaction fees.',
+  back: "I'm in the U.S.",
 }
 
 // What a screen says when the engine couldn't answer it, with a button to
@@ -633,6 +648,7 @@ export function home(): Home {
     here: here(),
     nudges: storeNudges(),
     applePay: applePayText(),
+    abroad: ABROAD_TEXT,
   }
 }
 
@@ -5657,6 +5673,7 @@ export function nearby(request: {
   places: NearbyPlace[]
   wallet?: unknown
   today?: string
+  abroad?: boolean // the phone is outside the U.S.
 }): { rows: NearbyRow[] } {
   const c = loaded()
   const today = request.today ?? localToday()
@@ -5700,11 +5717,12 @@ export function nearby(request: {
           amount: null,
           channel: null,
           date: today,
-          country: 'US',
+          country: countryOf(request.abroad),
           payment: null,
         },
         resolved,
-        { today },
+        // A credit pays only on U.S. purchases.
+        { today, credits: request.abroad !== true },
       )
       const pick = rec.decision
       const why = reasonsOf(rec.excluded).join(' ')
@@ -6009,13 +6027,26 @@ export type ArrivalCredit = {
   without: { body: string; card?: string } | null
 }
 
-// The wallet's everyday card: its best for everything else.
-function everydayCard(c: Catalog, wallet: Wallet, today: string) {
-  const at = EVERYDAY_PURCHASES.findIndex(
-    (item) => 'category' in item && item.category === 'other',
-  )
+// The wallet's everyday card: its best for everything else, or abroad its
+// best for paying outside the U.S. (the cheat sheet's last row).
+function everydayCard(
+  c: Catalog,
+  wallet: Wallet,
+  today: string,
+  country = 'US',
+) {
+  const at =
+    country === 'US'
+      ? EVERYDAY_PURCHASES.findIndex(
+          (item) => 'category' in item && item.category === 'other',
+        )
+      : EVERYDAY_PURCHASES.length
   return cheatSheet(c, wallet, today).rows[at]?.cardId ?? null
 }
+
+// Where nudges are worked out for: the U.S., or anywhere else.
+const countryOf = (abroad: boolean | undefined) =>
+  abroad === true ? ABROAD : 'US'
 
 // "4% back, 4x at supermarkets", or "3% back at gas stations" for cash.
 function arrivalRate(c: Catalog, r: RankedCard, today: string): string {
@@ -6040,6 +6071,7 @@ function arrivalFor(
   query: string,
   kind: string | null,
   today: string,
+  country = 'US',
 ): { arrival: Arrival | null; quiet: string | null } {
   const kinds = placeKinds(c)
   const kindCategory =
@@ -6052,7 +6084,7 @@ function arrivalFor(
     resolvePlace(c, merchant, null),
     kindCategory,
   )
-  return arrivalAt(c, wallet, everyday, merchant, resolved, today)
+  return arrivalAt(c, wallet, everyday, merchant, resolved, today, country)
 }
 
 // Percentage points a card must beat the everyday card by to be worth a
@@ -6068,7 +6100,10 @@ const USUAL_IS_CLOSE = 'Your usual card is close to the best here.'
 // turned away there (a store that takes only some networks), and when
 // there's no nudge, why, if it's because of the usual card. A saved card's
 // credit that pays there leads it, whatever the usual card, in the
-// answer's own words; the rest of the nudge is by rates alone.
+// answer's own words; the rest of the nudge is by rates alone. Abroad
+// (`country` other than US), cards rank after their foreign transaction
+// fees, against the wallet's best card abroad, and credits stay out:
+// they're for U.S. purchases.
 function arrivalAt(
   c: Catalog,
   wallet: Wallet,
@@ -6076,6 +6111,7 @@ function arrivalAt(
   merchant: string,
   resolved: MerchantResolution,
   today: string,
+  country = 'US',
 ): { arrival: Arrival | null; refused: boolean; quiet: string | null } {
   const quiet = (why: string | null = null) => ({
     arrival: null,
@@ -6091,15 +6127,18 @@ function arrivalAt(
       amount: null,
       channel: null,
       date: today,
-      country: 'US',
+      country,
       payment: null,
     },
     resolved,
     { today, credits: false },
   )
   const title = titleOf(c, rec.merchant)
-  const rates = ratesArrival(c, rec, everyday, title, today)
-  const held = walletCreditsAt(c, wallet, resolved, today)[0]
+  const rates = ratesArrival(c, rec, everyday, title, today, country !== 'US')
+  const held =
+    country === 'US'
+      ? walletCreditsAt(c, wallet, resolved, today)[0]
+      : undefined
   const { left, until, key } = held?.state ?? {}
   if (
     held === undefined ||
@@ -6155,6 +6194,7 @@ function ratesArrival(
   everyday: string | null,
   title: string,
   today: string,
+  abroad: boolean,
 ): {
   arrival: Arrival | null
   refused: boolean
@@ -6197,13 +6237,16 @@ function ratesArrival(
     return quiet(USUAL_IS_CLOSE)
   const name = narrowName(c, pick.cardId)
   const rate = arrivalRate(c, top, today)
+  const fee = abroad
+    ? ` ${foreignFeeText(cardOf(pick.cardId).foreign_transaction_fee ?? null)}.`
+    : ''
   return {
     arrival: {
       title,
       body:
         rec.bonus === null
-          ? `${USE_CARD} ${name}: ${rate}.`
-          : `${USE_CARD} ${name} ${FOR_WELCOME_BONUS}: ${rate}.`,
+          ? `${USE_CARD} ${name}: ${rate}.${fee}`
+          : `${USE_CARD} ${name} ${FOR_WELCOME_BONUS}: ${rate}.${fee}`,
       card: name,
     },
     refused: false,
@@ -6221,6 +6264,7 @@ export function arrival(request: {
   kind?: string | null
   wallet?: unknown
   today?: string
+  abroad?: boolean // the phone is outside the U.S.
 }): Arrival | null {
   const c = loaded()
   const today = request.today ?? localToday()
@@ -6231,13 +6275,15 @@ export function arrival(request: {
     walletProblems(wallet, c).length > 0
   )
     return null
+  const country = countryOf(request.abroad)
   return arrivalFor(
     c,
     wallet,
-    everydayCard(c, wallet, today),
+    everydayCard(c, wallet, today, country),
     request.query,
     request.kind ?? null,
     today,
+    country,
   ).arrival
 }
 
@@ -6257,6 +6303,7 @@ export function arrivals(request: {
   places: { id: string; query: string; kind?: string | null }[]
   wallet?: unknown
   today?: string
+  abroad?: boolean // the phone is outside the U.S.
 }): { periods: ArrivalPeriod[] } {
   const c = loaded()
   const today = request.today ?? localToday()
@@ -6267,13 +6314,22 @@ export function arrivals(request: {
     walletProblems(wallet, c).length > 0
   )
     return { periods: [] }
+  const country = countryOf(request.abroad)
   const periodFrom = (from: string): ArrivalPeriod => {
-    const everyday = everydayCard(c, wallet, from)
+    const everyday = everydayCard(c, wallet, from, country)
     const found = request.places.map(
       (p) =>
         [
           p.id,
-          arrivalFor(c, wallet, everyday, p.query, p.kind ?? null, from),
+          arrivalFor(
+            c,
+            wallet,
+            everyday,
+            p.query,
+            p.kind ?? null,
+            from,
+            country,
+          ),
         ] as const,
     )
     return {
@@ -6393,10 +6449,16 @@ export function nudgeTargets(request: {
   wallet?: unknown
   today?: string
   picked?: string[]
+  // The phone is outside the U.S.: cards compare after their foreign
+  // transaction fees, and no store is watched for a U.S. credit or for
+  // the networks it takes here.
+  abroad?: boolean
 }): NudgeTargets {
   const c = loaded()
   const today = request.today ?? localToday()
   const wallet = usableWallet(request.wallet)
+  const country = countryOf(request.abroad)
+  const home = country === 'US'
   const none: NudgeTargets = {
     kinds: [],
     search: null,
@@ -6427,7 +6489,7 @@ export function nudgeTargets(request: {
   const watched = new Set<string>()
   const said = new Set<string>()
   const periodFrom = (from: string): NudgeTargetPeriod => {
-    const everyday = everydayCard(c, wallet, from)
+    const everyday = everydayCard(c, wallet, from, country)
     const kinds: Record<string, string> = {}
     const cards: Record<string, string> = {}
     for (const id of pickedCategories) {
@@ -6438,6 +6500,7 @@ export function nudgeTargets(request: {
         categoryOf(c, id).name,
         categoryResolution(c, id, null),
         from,
+        country,
       )
       if (arrival === null) continue
       kinds[id] = arrival.body
@@ -6452,6 +6515,7 @@ export function nudgeTargets(request: {
         categoryOf(c, id).name,
         categoryResolution(c, id, null),
         from,
+        country,
       )
       if (arrival === null) continue
       kinds[id] = arrival.body
@@ -6468,7 +6532,7 @@ export function nudgeTargets(request: {
   }
   const now = periodFrom(today)
   const periods = [now, periodFrom(addDays(now.until, 1))]
-  const everydays = periods.map((p) => everydayCard(c, wallet, p.from))
+  const everydays = periods.map((p) => everydayCard(c, wallet, p.from, country))
   const refusing = new Set<string>()
   const credited: { name: string; credit: string; left: number }[] = []
   const creditsEnd = currentPeriodEnd('month', today, null) ?? today
@@ -6478,18 +6542,19 @@ export function nudgeTargets(request: {
   for (const m of merchants) {
     if (seen.has(m.id)) continue
     seen.add(m.id)
-    const limited = (m.in_store?.accepts ?? m.accepts) !== undefined
+    const limited = home && (m.in_store?.accepts ?? m.accepts) !== undefined
     const resolved = resolvePlace(c, m.name, null)
     if (resolved.merchantId !== m.id || !walkIn(c, resolved)) continue
     // A credit takes a place to watch only in the month it runs out.
-    const ending = merchantFamily(c, m.id).some((id) => creditNamed.has(id))
-      ? walletCreditsAt(c, wallet, resolved, today).filter(
-          (h) =>
-            h.state.credit.match?.merchants !== undefined &&
-            h.state.until !== null &&
-            h.state.until <= creditsEnd,
-        )[0]
-      : undefined
+    const ending =
+      home && merchantFamily(c, m.id).some((id) => creditNamed.has(id))
+        ? walletCreditsAt(c, wallet, resolved, today).filter(
+            (h) =>
+              h.state.credit.match?.merchants !== undefined &&
+              h.state.until !== null &&
+              h.state.until <= creditsEnd,
+          )[0]
+        : undefined
     const credit =
       ending !== undefined && !within(resolved.category, EV_CHARGING)
     if (!autoCategory(resolved.category) && !credit) continue
@@ -6498,7 +6563,15 @@ export function nudgeTargets(request: {
       [...watched].some((id) => within(resolved.category, id))
     if (!ofKind && !limited && !credit) continue
     const found = periods.map((p, i) =>
-      arrivalAt(c, wallet, everydays[i] ?? null, m.name, resolved, p.from),
+      arrivalAt(
+        c,
+        wallet,
+        everydays[i] ?? null,
+        m.name,
+        resolved,
+        p.from,
+        country,
+      ),
     )
     const refused = found.some((f) => f.refused)
     if (!ofKind && !refused && !credit) continue
