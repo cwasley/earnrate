@@ -551,6 +551,7 @@ export function exploreCards(
       catalog,
       merchant.category,
       open.map((e) => ({ cardId: e.cardId, name: shortCardName(e.cardName) })),
+      purchase.country,
     ),
     ranked: open,
     membersOnly,

@@ -563,10 +563,11 @@ function quoteProblems(
 // from its own pages, and every term it records stated in one of them: the
 // dollar amounts, the claim count, primary or secondary, and what the
 // benefit needs (the phone bill paid with the card; the rental company's
-// waiver declined).
+// waiver declined), and where it holds (the U.S. only, or a country left out).
 function protectionsProblems(catalog: Catalog): string[] {
   const protections = catalog.protections
   if (!protections) return []
+  const countryNames = new Intl.DisplayNames(['en'], { type: 'region' })
   const problems: string[] = []
   const dollars = (n: number) =>
     new RegExp(`\\$${n.toLocaleString('en-US')}(?!,?\\d)`)
@@ -578,6 +579,8 @@ function protectionsProblems(catalog: Catalog): string[] {
       deductible?: number | undefined
       claims?: number | undefined
       coverage?: string | undefined
+      geography?: string | undefined
+      not_in?: string[] | undefined
       evidence: { url: string; quote: string }[]
     }[],
     needs: [RegExp, string][],
@@ -608,6 +611,13 @@ function protectionsProblems(catalog: Catalog): string[] {
         problems.push(`${where}: no quote states ${String(count)} claims`)
       if (p.coverage !== undefined && !said(new RegExp(p.coverage, 'i')))
         problems.push(`${where}: no quote says it's ${p.coverage}`)
+      if (p.geography === 'us_only' && !said(/\b(U\.S\.|United States)/))
+        problems.push(`${where}: no quote says it's for the U.S.`)
+      for (const code of p.not_in ?? []) {
+        const name = countryNames.of(code) ?? code
+        if (!said(new RegExp(`\\b${name}\\b`)))
+          problems.push(`${where}: no quote names ${name}`)
+      }
       for (const [re, what] of needs)
         if (!said(re)) problems.push(`${where}: no quote says ${what}`)
     }

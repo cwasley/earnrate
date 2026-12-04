@@ -1654,6 +1654,7 @@ export function recommend(
     [...(chosen ? [chosen] : []), ...order.filter((e) => e !== chosen)].map(
       (e) => ({ cardId: e.card.id, name: displayName(e) }),
     ),
+    purchase.country,
   )
 
   return {

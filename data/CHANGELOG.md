@@ -2,6 +2,10 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.04
+
+`data/protections.yaml` now records where each rental car coverage holds, from the quotes already on file; no rates or terms changed. The 19 cards issued by American Express leave out rentals in Australia, Italy and New Zealand ("Coverage is not available for vehicles rented in Australia, Italy, and New Zealand."), and Chase Freedom Flex, Aeroplan and Prime Visa state their terms only for rentals in the U.S. ("In the U.S., coverage is secondary to your personal insurance."). Answers for a rental in another country no longer name coverage that doesn't hold there.
+
 ## 2026.12.03.6
 
 A new file, `data/protections.yaml`, records two card protections from each issuer's own card page, with quotes the source check reads: cell phone protection (the phones on a monthly bill paid with the card) and rental car coverage (damage to a rental paid for with the card, with the rental company's collision waiver declined). Each entry says what the page says: primary or secondary, and the maximum, deductible and claims a year where the page gives them. No rates changed, and answers never rank on these: for a phone bill or a car rental they add a line naming the cards that carry one.

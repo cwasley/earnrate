@@ -3,6 +3,13 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.04'
+  date: 2026-12-04
+  changes:
+    - cause: addition
+      categories: [travel.car_rental]
+      summary: Rental car coverage records where it holds, from the quotes already on file. The 19 American Express cards leave out rentals in Australia, Italy and New Zealand (`not_in`), and Freedom Flex, Aeroplan and Prime Visa state their terms only for rentals in the U.S. (`geography` us_only). Answers for a rental elsewhere no longer name that coverage.
+
 - version: '2026.12.03.6'
   date: 2026-12-03
   changes:

@@ -44,6 +44,23 @@ function entriesFor(catalog: Catalog, kind: ProtectionKind): Entry[] {
   return kind === 'cell_phone' ? p.cell_phone : p.car_rental
 }
 
+// Whether the coverage as recorded holds for a purchase in `country`: not
+// in a country the issuer leaves out, and only in the U.S. when its terms
+// are stated only there. A purchase abroad with no country named (ZZ) is
+// outside the U.S. but in no country left out, so its note says which.
+export const coversIn = (e: Entry, country: string): boolean =>
+  !(e.not_in ?? []).includes(country.toUpperCase()) &&
+  (e.geography !== 'us_only' || country.toUpperCase() === 'US')
+
+// The entries for a purchase in this category and country.
+function entriesAt(
+  catalog: Catalog,
+  kind: ProtectionKind,
+  country: string,
+): Entry[] {
+  return entriesFor(catalog, kind).filter((e) => coversIn(e, country))
+}
+
 const cardTerms = (e: Entry): ProtectionNote['cards'][number] => ({
   cardId: e.card,
   max: e.max ?? null,
@@ -102,17 +119,18 @@ const strength = (kind: ProtectionKind, e: Entry) =>
       : COVERAGE_ORDER[e.coverage]
     : -(e.max ?? 0)
 
-// The person's cards that carry the protection this purchase can use, in
-// one line naming the strongest (the pick when it's as strong as any);
-// `cards` lists every one, that card first.
+// The person's cards that carry the protection this purchase can use where
+// it's made, in one line naming the strongest (the pick when it's as strong
+// as any); `cards` lists every one, that card first.
 export function heldProtections(
   catalog: Catalog,
   category: string,
   cards: Named[],
+  country = 'US',
 ): ProtectionNote[] {
   const kind = protectionFor(category)
   if (kind === null) return []
-  const entries = entriesFor(catalog, kind)
+  const entries = entriesAt(catalog, kind, country)
   const held = cards
     .flatMap((c) => {
       const e = entries.find((x) => x.card === c.cardId)
@@ -157,16 +175,18 @@ function namedCards(names: string[]): string {
     : `${names.slice(0, 4).join(', ')} and ${String(names.length - 4)} more cards`
 }
 
-// Every card that carries it, in the order given (the ranking), one line
-// per kind of coverage: primary rental coverage apart from secondary.
+// Every card that carries it where the purchase is made, in the order given
+// (the ranking), one line per kind of coverage: primary rental coverage
+// apart from secondary.
 export function catalogProtections(
   catalog: Catalog,
   category: string,
   cards: Named[],
+  country = 'US',
 ): ProtectionNote[] {
   const kind = protectionFor(category)
   if (kind === null) return []
-  const entries = entriesFor(catalog, kind)
+  const entries = entriesAt(catalog, kind, country)
   const found = cards.flatMap((c) => {
     const e = entries.find((x) => x.card === c.cardId)
     return e ? [{ ...c, e }] : []
