@@ -8,7 +8,7 @@ import { inEffect } from '../../src/engine/periods.ts'
 import { capitalize, dateRange } from '../../src/engine/text.ts'
 import type { Card } from '../../src/schema/card.ts'
 import type { PageContext } from './context.ts'
-import { esc } from './site.ts'
+import { esc, finePrint } from './site.ts'
 
 export function offerHistorySection(ctx: PageContext, card: Card): string {
   const history = offerHistoryText(ctx.catalog, card, ctx.today)
@@ -28,5 +28,5 @@ export function offerHistorySection(ctx: PageContext, card: Card): string {
     offer !== undefined && inEffect(offer, ctx.today)
       ? '<h3>Offer history</h3>'
       : '<h2>Welcome offer history</h2>'
-  return `${heading}<p>${esc(history.lead)}</p>${earlier}<p class="muted">${esc(OFFER_HISTORY_CAVEAT)}</p>`
+  return `${heading}<p>${esc(history.lead)}</p>${earlier}<p class="muted">Checked twice a week. Offers vary by person.</p>${finePrint(`<p class="muted">${esc(OFFER_HISTORY_CAVEAT)}</p>`, 'How offers are tracked')}`
 }

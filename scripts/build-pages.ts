@@ -1210,15 +1210,16 @@ function creditsText(card: Card): string {
   const yearEndLine = yearEnd.get(card.id)
   const unmatched = card.credits.filter((c) => c.listed)
   const names = listed(unmatched.map((c) => creditName(catalog, c)))
-  const intro =
+  // The year's total up front; how earnrate counts them one tap away.
+  const counting =
     unmatched.length === card.credits.length
-      ? `Dollars back on these purchases: ${wholeDollars(year)} a year if you'd use them all. earnrate can't tell which purchases they pay on, so it never counts them toward one. With your cards saved, it counts the ones you use against the annual fee; say in your wallet which you use and which you don't.`
-      : `Dollars back for spending at these stores or on these purchases, on top of what the purchase earns: ${wholeDollars(year)} a year if you'd use them all. With your cards saved, earnrate counts one toward a purchase until it's used up for the period, once you mark it enrolled where the issuer asks for that, and counts the ones you use against the annual fee. You can mark any you don't use.${
+      ? "Dollars back on these purchases. earnrate can't tell which purchases they pay on, so it never counts them toward one. With your cards saved, it counts the ones you use against the annual fee; say in your wallet which you use and which you don't."
+      : `Dollars back for spending at these stores or on these purchases, on top of what the purchase earns. With your cards saved, earnrate counts one toward a purchase until it's used up for the period, once you mark it enrolled where the issuer asks for that, and counts the ones you use against the annual fee. You can mark any you don't use.${
           unmatched.length === 0
             ? ''
             : ` earnrate can't tell which purchases the ${names} ${unmatched.length === 1 ? 'credit pays on, so it never counts it toward one; say in your wallet whether you use it.' : 'credits pay on, so it never counts them toward one; say in your wallet which you use.'}`
         }`
-  return `<h2>${checkout ? 'Credits' : 'Statement credits'}</h2><p>${esc(intro)}</p><ul>${items.join('')}</ul>${yearEndLine?.credits ? yearEndLine.html : ''}`
+  return `<h2>${checkout ? 'Credits' : 'Statement credits'}</h2><p>${esc(wholeDollars(year))} a year in credits, if you use them all.</p><ul>${items.join('')}</ul>${finePrint([`<p>${esc(counting)}</p>`], 'How earnrate counts them')}${yearEndLine?.credits ? yearEndLine.html : ''}`
 }
 
 // Memberships the card includes at a store (DashPass): no dollar value, so
@@ -1230,7 +1231,7 @@ function perksSection(card: Card): string {
     const [quote] = part.evidence
     return `<li><strong>${esc(perkSummary(catalog, perk, part))}</strong>${quote ? finePrint([`<p class="muted">${quoteHtml({ ...quote, rule: perk.id })}</p>`]) : ''}</li>`
   })
-  return `<h2>Perks</h2><p>Memberships the card includes at a store. The store publishes no dollar value for them, so earnrate never counts them in the card's figures; answers at the store say when paying with another card gives one up.</p><ul>${items.join('')}</ul>`
+  return `<h2>Perks</h2><p class="muted">Not counted in the card's figures: the store gives them no dollar value.</p><ul>${items.join('')}</ul>${finePrint(["<p>Memberships the card includes at a store. The store publishes no dollar value for them, so earnrate never counts them in the card's figures; answers at the store say when paying with another card gives one up.</p>"], 'How earnrate counts them')}`
 }
 
 // Cell phone protection and rental car coverage: named in answers for a
@@ -1865,7 +1866,7 @@ function renderCard(
       ${comparedWith(card, comparisons)}
       <h2>Sources</h2>
       <ul>${card.source_urls.map((u) => `<li><a href="${esc(u)}" rel="nofollow noopener">${esc(hostname(u) + new URL(u).pathname)}</a></li>`).join('')}</ul>
-      <p class="muted">Rankings compare ${card.business ? 'business' : 'personal'} cards, each set up at its best for the purchase, with points at earnrate's default value. Rates change; check ${esc(possessive(issuer))} terms before you apply.</p>`
+      <p class="muted">Rankings compare ${card.business ? 'business' : 'personal'} cards, each set up at its best for the purchase, with points at earnrate's default value.</p>`
   const jsonLd = {
     '@context': 'https://schema.org',
     '@type': 'CreditCard',
@@ -2030,7 +2031,116 @@ function transferText(c: Comparison): string {
   return ` ${counting}, the <strong>${n(winId)}</strong> ${flips ? 'comes out ahead instead' : 'still earns more'}: about ${wholeDollars(win.net)} a year against ${wholeDollars(lose.net)} for the ${n(loseId)}.`
 }
 
+// The verdict in one sentence, then each card's year as a tile; for Amex
+// and Chase points, a switch (radio buttons and CSS, as on card pages) to
+// the tiles at transfer value when that changes the winner or moves the gap
+// a lot.
+const MOVES_A_LOT = 50 // dollars a year
 function compareAnswer(c: Comparison): string {
+  const [x, y] = (['a', 'b'] as const).map((s) => sideOf(c, s)) as [
+    ReturnType<typeof sideOf>,
+    ReturnType<typeof sideOf>,
+  ]
+  const gap = Math.round(x.sim.net) - Math.round(y.sim.net)
+  const n = (s: typeof x) => esc(shortName(s.card.id))
+  // The verdict from the same figures as the tiles under it.
+  const sentence = (nets: [number, number], at: string) => {
+    const g = Math.round(nets[0]) - Math.round(nets[1])
+    const win = g >= 0 ? x : y
+    return g === 0
+      ? `At typical U.S. spending${at}, the ${n(x)} and the ${n(y)} come out even.`
+      : `At typical U.S. spending${at}, the <strong>${n(win)}</strong> nets ${wholeDollars(Math.abs(g))} a year more.`
+  }
+  const lead = sentence([x.sim.net, y.sim.net], '')
+  const tiles = (nets: [number, number]) => {
+    const g = Math.round(nets[0]) - Math.round(nets[1])
+    return `<div class="vs-tiles">${[x, y]
+      .map((s, i) => {
+        const ahead = g !== 0 && (i === 0 ? g > 0 : g < 0)
+        return `<div${ahead ? ' class="ahead"' : ''}><span class="tile-name">${n(s)}</span><span class="tile-num">${esc(wholeDollars(nets[i] ?? 0))}<small> a year</small></span><span class="muted">${esc(capitalize(costText(s.sim)))}</span></div>`
+      })
+      .join('')}</div>`
+  }
+  const atDefault = tiles([x.sim.net, y.sim.net])
+  const t = c.transfer
+  const points = pointsWords(c)
+  const moved =
+    t === null ? 0 : Math.abs(Math.round(t.a.net) - Math.round(t.b.net) - gap)
+  const flips =
+    t !== null &&
+    Math.sign(Math.round(t.a.net) - Math.round(t.b.net)) !== Math.sign(gap)
+  if (t === null || (!flips && moved < MOVES_A_LOT))
+    return `<p class="answer">${lead}</p>${atDefault}${points === '' ? '' : `<p class="muted">${esc(points)}</p>`}`
+  const option = (value: string, label: string, checked: boolean) =>
+    `<label><input type="radio" name="rank-value" value="${value}"${checked ? ' checked' : ''} />${esc(label)}</label>`
+  const defaults = [
+    ...new Set(
+      (['a', 'b'] as const)
+        .map((s) => c.value[s])
+        .filter((v) => v.currency !== 'cash')
+        .map((v) => v.centsPerUnit),
+    ),
+  ]
+  const defaultLabel =
+    defaults.length === 1
+      ? `Points at ${num(defaults[0] ?? 1)}¢`
+      : "Points at earnrate's defaults"
+  // Both sentences are in the page; the switch shows the one for its view.
+  const transferLead = sentence(
+    [t.a.net, t.b.net],
+    `, with points at ${num(t.cents)}¢`,
+  )
+  return `<div class="ranks"><div class="rank-view" data-view="default"><p class="answer">${lead}</p></div><div class="rank-view" data-view="transfer"><p class="answer">${transferLead}</p></div><div class="seg" role="radiogroup" aria-label="Count points at">${option('default', defaultLabel, true)}${option('transfer', `If you transfer (${num(t.cents)}¢)`, false)}</div><div class="rank-view" data-view="default">${atDefault}</div><div class="rank-view" data-view="transfer">${tiles([t.a.net, t.b.net])}<p class="muted">${esc(transferWords(c))}</p></div></div>`
+}
+
+// "Points at 1¢ each, earnrate's default." Empty when both earn cash back.
+function pointsWords(c: Comparison): string {
+  const programs = [
+    ...new Map(
+      (['a', 'b'] as const)
+        .map((s) => c.value[s])
+        .filter((v) => v.currency !== 'cash')
+        .map((v) => [v.currency, v]),
+    ).values(),
+  ]
+  if (programs.length === 0) return ''
+  const cents = [...new Set(programs.map((v) => v.centsPerUnit))]
+  return cents.length === 1
+    ? `Points at ${num(cents[0] ?? 1)}¢ each, earnrate's default.`
+    : `Points at earnrate's defaults: ${listed(programs.map((v) => `${currencyName(catalog, v.currency)} ${num(v.centsPerUnit)}¢`))}.`
+}
+
+// "Amex Membership Rewards and Chase Ultimate Rewards at 1.7¢ each, what
+// transferring them to airlines and hotels can be worth."
+function transferWords(c: Comparison): string {
+  const t = c.transfer
+  if (!t) return ''
+  const programs = [
+    ...new Set(
+      [c.a, c.b]
+        .filter((k) => TRANSFER_VALUES[k.currency] !== undefined)
+        .map((k) => currencyName(catalog, k.currency)),
+    ),
+  ]
+  const others = [
+    ...new Set(
+      (['a', 'b'] as const)
+        .map((s) => c.value[s])
+        .filter(
+          (v) =>
+            v.currency !== 'cash' && TRANSFER_VALUES[v.currency] === undefined,
+        )
+        .map(
+          (v) =>
+            `${currencyName(catalog, v.currency)} stay at ${num(v.centsPerUnit)}¢`,
+        ),
+    ),
+  ]
+  return `${listed(programs)} at ${num(t.cents)}¢ each, what transferring them to airlines and hotels can be worth${others.length > 0 ? ` (${listed(others)})` : ''}.`
+}
+
+// The verdict with both figures and fees, for the fine print.
+function compareVerdict(c: Comparison): string {
   const [x, y] = (['a', 'b'] as const).map((s) => sideOf(c, s)) as [
     ReturnType<typeof sideOf>,
     ReturnType<typeof sideOf>,
@@ -2038,11 +2148,9 @@ function compareAnswer(c: Comparison): string {
   const gap = Math.round(x.sim.net) - Math.round(y.sim.net)
   const [win, lose] = gap >= 0 ? [x, y] : [y, x]
   const n = (s: typeof x) => esc(shortName(s.card.id))
-  const lead =
-    gap === 0
-      ? `At typical U.S. spending, the ${n(x)} and the ${n(y)} come out even: about ${wholeDollars(x.sim.net)} a year each after fees.`
-      : `At typical U.S. spending, the <strong>${n(win)}</strong> earns more: about ${wholeDollars(win.sim.net)} a year ${esc(costText(win.sim))}, against ${wholeDollars(lose.sim.net)} for the ${n(lose)} ${esc(costText(lose.sim))}. That's ${wholeDollars(Math.abs(gap))} a year more.`
-  return `<p class="answer">${lead}${transferText(c)}</p>`
+  return gap === 0
+    ? `At typical U.S. spending, the ${n(x)} and the ${n(y)} come out even: about ${wholeDollars(x.sim.net)} a year each after fees.`
+    : `At typical U.S. spending, the ${n(win)} earns more: about ${wholeDollars(win.sim.net)} a year ${esc(costText(win.sim))}, against ${wholeDollars(lose.sim.net)} for the ${n(lose)} ${esc(costText(lose.sim))}. That's ${wholeDollars(Math.abs(gap))} a year more.`
 }
 
 // "groceries", "streaming (Netflix)", "Amazon": a typical line mid-sentence,
@@ -2090,7 +2198,7 @@ function compareBasis(c: Comparison): string {
       ? []
       : [` The ${possessive(shortName(s.card.id))} figure counts ${counted}.`]
   })
-  return `<details class="fine section-fine"><summary>How this is calculated</summary><p>Typical spending here is ${wholeDollars(c.typical.spend)} a year (a month: ${esc(spend)}), each card used on its own for everything, with its best bonus picks.${esc(yearly.join(''))} ${esc(valueText(c))}${creditsText}</p></details>`
+  return `<details class="fine section-fine"><summary>How this is calculated</summary><p>${compareVerdict(c)}${transferText(c)}</p><p>Typical spending here is ${wholeDollars(c.typical.spend)} a year (a month: ${esc(spend)}), each card used on its own for everything, with its best bonus picks.${esc(yearly.join(''))} ${esc(valueText(c))}${creditsText}</p></details>`
 }
 
 const unverifiedEntry = (e: ExploreEntry | null) =>
@@ -2159,22 +2267,15 @@ function compareTable(c: Comparison): string {
       <p class="muted">What each purchase earns back, with each card set up at its best for it (the right bonus pick, any activation done, no cap used up yet). The higher rate is highlighted.${[...reasons, ...members].map((t) => ` ${esc(t)}`).join('')}</p>`
 }
 
+// What each card does better, as chips under its name: its leading bonus
+// rates, a flat rate that beats the other's, no annual fee, no foreign
+// transaction fee. The table below has the other card's rates.
 function suits(c: Comparison): string {
-  const items: string[] = []
-  // A flat rate that beats the other card's everyday rate suits someone who
-  // doesn't want to track categories, though it's no bonus.
-  const rest = c.rows.at(-1)
-  for (const side of ['a', 'b'] as const) {
-    const mine = rest?.[side].entry
-    const theirs = rest?.[side === 'a' ? 'b' : 'a'].entry
-    if (rest?.winner === side && mine && theirs)
-      items.push(
-        `<li>If you'd rather not track categories: the <strong>${esc(shortName(c[side].id))}</strong> earns ${pct(mine.effectiveReturnPct)} ${esc(rest.where)}, against ${pct(theirs.effectiveReturnPct)} on the ${esc(shortName(c[side === 'a' ? 'b' : 'a'].id))}.</li>`,
-      )
-  }
+  const chips: Record<'a' | 'b', string[]> = { a: [], b: [] }
+  const rate = (r: number, where: string) =>
+    `<b>${esc(pct(r))}</b> ${esc(where)}`
   for (const side of ['a', 'b'] as const) {
     const me = c[side]
-    const them = c[side === 'a' ? 'b' : 'a']
     // Only where its rate is a bonus: winning at 1% because the other card
     // isn't taken suits no one.
     const bonus = (r: CompareRow) => {
@@ -2189,54 +2290,44 @@ function suits(c: Comparison): string {
       .map((r) => {
         const mine = r[side].entry?.effectiveReturnPct ?? 0
         const theirs = (side === 'a' ? r.b : r.a).entry?.effectiveReturnPct
-        return { r, mine, theirs, margin: mine - (theirs ?? 0) }
+        return { r, mine, margin: mine - (theirs ?? 0) }
       })
       .sort((x, y) => y.r.weight - x.r.weight || y.margin - x.margin)
       .slice(0, 3)
-    if (wins.length === 0) continue
-    const where = listed(
-      wins.map((w) => w.r.where),
-      'or',
-    )
-    const mine = listed(wins.map((w) => `${pct(w.mine)} ${w.r.where}`))
-    const theirs = wins.flatMap((w) =>
-      w.theirs === undefined ? [] : [pct(w.theirs)],
-    )
-    const refused = wins.filter((w) => w.theirs === undefined)
-    const other = shortName(them.id)
-    const tail = [
-      ...(theirs.length > 0
-        ? [`against ${listed(theirs)} on the ${other}`]
-        : []),
-      ...(refused.length > 0
-        ? [
-            theirs.length > 0
-              ? `and the ${other} isn't accepted ${listed(refused.map((w) => w.r.where))}`
-              : `where the ${other} isn't accepted`,
-          ]
-        : []),
-    ].join(', ')
-    items.push(
-      `<li>If you spend most ${esc(where)}: the <strong>${esc(shortName(me.id))}</strong> earns ${esc(mine)}, ${esc(tail)}.</li>`,
-    )
+    chips[side].push(...wins.map((w) => rate(w.mine, w.r.where)))
+  }
+  // A flat rate that beats the other card's everyday rate suits someone who
+  // doesn't want to track categories, though it's no bonus.
+  const rest = c.rows.at(-1)
+  for (const side of ['a', 'b'] as const) {
+    const mine = rest?.[side].entry
+    const theirs = rest?.[side === 'a' ? 'b' : 'a'].entry
+    if (rest?.winner === side && mine && theirs)
+      chips[side].push(rate(mine.effectiveReturnPct, rest.where))
   }
   const [a, b] = [c.a, c.b]
   const free = [a, b].find((k) => k.annual_fee === 0)
   const paid = free === a ? b : a
   if (free && paid.annual_fee !== undefined && paid.annual_fee > 0)
-    items.push(
-      `<li>If you'd rather not pay an annual fee: the <strong>${esc(shortName(free.id))}</strong> has none; the ${esc(shortName(paid.id))} costs ${wholeDollars(paid.annual_fee)} a year.</li>`,
-    )
+    chips[free === a ? 'a' : 'b'].push('No annual fee')
   const fx = (k: Card) => k.foreign_transaction_fee
   if (fx(a) !== null && fx(b) !== null && fx(a) !== fx(b)) {
-    const [low, high] = (fx(a) ?? 0) < (fx(b) ?? 0) ? [a, b] : [b, a]
-    items.push(
-      `<li>If you buy abroad: the <strong>${esc(shortName(low.id))}</strong> has ${esc(foreignFeeText(fx(low)).replace(/^No/, 'no').replace(/^(\d)/, 'a $1'))}; the ${esc(shortName(high.id))} charges ${esc(pct(fx(high) ?? 0))}.</li>`,
+    const low = (fx(a) ?? 0) < (fx(b) ?? 0) ? 'a' : 'b'
+    chips[low].push(
+      fx(c[low]) === 0
+        ? 'No foreign transaction fee'
+        : `${esc(pct(fx(c[low]) ?? 0))} foreign transaction fee`,
     )
   }
-  return items.length === 0
+  const rows = (['a', 'b'] as const)
+    .filter((side) => chips[side].length > 0)
+    .map(
+      (side) =>
+        `<div class="definition"><p><strong>${esc(shortName(c[side].id))}</strong></p><ul class="rate-chips">${chips[side].map((h) => `<li>${h}</li>`).join('')}</ul></div>`,
+    )
+  return rows.length === 0
     ? ''
-    : `<h2>Who each card suits</h2><ul>${items.join('')}</ul>`
+    : `<h2>Who each card suits</h2><div class="issuer-lists suits">${rows.join('')}</div>`
 }
 
 function feesTable(c: Comparison): string {
@@ -2368,7 +2459,7 @@ function renderCompare(c: Comparison): string {
       ${compareQuotes(c)}
       <h2>Each card in full</h2>
       ${chipLinks([`<a href="/cards/${c.a.id}">${esc(c.a.name)}</a>`, `<a href="/cards/${c.b.id}">${esc(c.b.name)}</a>`, '<a href="/compare/">Every comparison</a>'])}
-      <p class="muted">Typical spending, point values and fees come from earnrate's data, and every rate from the issuers' terms. Rates change; check each issuer's terms before you apply.</p>`
+      <p class="muted">Typical spending, point values and fees come from earnrate's data.</p>`
   const cardLd = (k: Card) => ({
     '@type': 'CreditCard',
     name: k.name,

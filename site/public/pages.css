@@ -1529,3 +1529,77 @@ ol.cards .rate-chips {
   padding: 0;
   font-size: 14px;
 }
+
+/* A store's How it codes: one row per issuer, what its list says and the
+   cards as chips, the issuer's words behind a tap. */
+.issuer-lists {
+  margin: 12px 0 16px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.issuer-lists .definition {
+  padding: 10px 0;
+}
+.issuer-lists .definition > p {
+  margin: 0;
+}
+.issuer-lists .definition > p.muted {
+  margin-top: 6px;
+}
+.issuer-lists .rate-chips {
+  margin: 6px 0 0;
+}
+
+/* A comparison's two cards, a year each, side by side. */
+.vs-tiles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 12px 0 8px;
+}
+.vs-tiles > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.vs-tiles > div.ahead {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.tile-name {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.tile-num {
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+.tile-num small {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--muted);
+  letter-spacing: 0;
+}
+.vs-tiles .muted {
+  font-size: 13.5px;
+  line-height: 1.35;
+}
+.ranks > .seg {
+  margin-top: 4px;
+}
+
+/* A pick-your-own card: the rate and how many to pick, then the choices. */
+.pick-chips li:not(:first-child) {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--line);
+}

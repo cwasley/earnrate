@@ -51,6 +51,7 @@ import { offerHistorySection } from '../scripts/pages/offer-history.ts'
 import {
   cheaperCards,
   cheaperCardsTable,
+  cheaperCardsText,
 } from '../scripts/pages/cheaper-cards.ts'
 import { CardSchema, type Card } from '../src/schema/card.ts'
 import type { Catalog } from '../src/schema/catalog.ts'
@@ -618,6 +619,7 @@ describe('the built static pages', () => {
   })
 
   test("a card page's offer history is the engine's, with its caveat, and never calls an offer a deal", () => {
+    expect(OFFER_HISTORY_CAVEAT).toContain('twice a week')
     for (const card of catalog.cards) {
       const html = unescape(
         readFileSync(path.join(out, 'cards', `${card.id}.html`), 'utf8'),
@@ -630,6 +632,9 @@ describe('the built static pages', () => {
       }
       expect(html, card.id).toContain(history.lead)
       expect(html, card.id).toContain(OFFER_HISTORY_CAVEAT)
+      expect(html, card.id).toContain(
+        '<p class="muted">Checked twice a week. Offers vary by person.</p>',
+      )
       for (const e of history.earlier)
         expect(html, card.id).toContain(`${dateRange(e.from, e.to)}</time>: `)
     }
@@ -773,6 +778,23 @@ describe('the built static pages', () => {
     const meijer = page('meijer')
     expect(meijer).toContain('American Express names Meijer among its examples')
     expect(meijer).not.toMatch(/amex-gold">[^<]+<\/a>: its [^<]* leaves it out/)
+  })
+
+  test("a store page's issuer lists are rows, cards sharing the same words in one, the quotes kept", () => {
+    const html = readFileSync(path.join(out, 'best', 'target.html'), 'utf8')
+    const start = html.indexOf('<h2 id="how-it-codes">')
+    const section = html.slice(start, html.indexOf('<h3', start))
+    expect(section).toContain('<div class="issuer-lists">')
+    const quote =
+      'grocery store and supermarket (wholesale clubs and discount stores/supercenters such as Target and Walmart will earn only 1 Point)'
+    expect(section.split(quote).length - 1).toBe(1)
+    expect(section).toMatch(
+      /<li><a href="\/cards\/usbank-altitude-connect">[^<]+<\/a><\/li><li><a href="\/cards\/usbank-altitude-go">/,
+    )
+    expect(section).toContain(
+      'href="https://www.usbank.com/credit-cards/altitude-go-visa-signature-credit-card.html"',
+    )
+    expect(section).not.toMatch(/<\/details>\s*<p>[^<]*names Target among/)
   })
 
   test('a store named in a long list quotes only its own piece, and a pick says which one covers it', () => {
@@ -936,6 +958,98 @@ describe('the built static pages', () => {
     expect(missing).toEqual([])
   })
 
+  test('a comparison answers in one sentence and two tiles, the transfer switch only where it changes the picture', () => {
+    let switched = 0
+    for (const file of htmlFiles(path.join(out, 'compare'))) {
+      if (file.endsWith('index.html')) continue
+      const html = readFileSync(file, 'utf8')
+      const answer = /<p class="answer">([\s\S]*?)<\/p>/.exec(html)?.[1] ?? ''
+      expect(answer, file).toMatch(/^At typical U\.S\. spending, /)
+      expect(answer, file).not.toMatch(/That's|Counting|against/)
+      const tiles = html.match(/<div class="vs-tiles">/g) ?? []
+      const toggle = html.includes('name="rank-value"')
+      expect(tiles.length, file).toBe(toggle ? 2 : 1)
+      if (toggle) switched++
+      expect(html, file).toContain(
+        'How this is calculated</summary><p>At typical U.S. spending, ',
+      )
+    }
+    expect(switched).toBeGreaterThan(0)
+    const gold = readFileSync(
+      path.join(out, 'compare', 'amex-gold-vs-chase-sapphire-preferred.html'),
+      'utf8',
+    )
+    expect(gold).toContain('name="rank-value" value="transfer"')
+    expect(gold).toMatch(
+      /<h2>Who each card suits<\/h2><div class="issuer-lists suits">/,
+    )
+  })
+
+  test("a comparison's answer follows the points switch: each sentence agrees with its tiles", () => {
+    const dollars = (s: string) =>
+      Number(s.replace(/[$,]/g, '').replace('−', '-'))
+    let checked = 0
+    for (const file of htmlFiles(path.join(out, 'compare'))) {
+      if (file.endsWith('index.html')) continue
+      const html = unescape(readFileSync(file, 'utf8'))
+      const answers = [
+        ...html.matchAll(/<p class="answer">([\s\S]*?)<\/p>/g),
+      ].map((m) => m[1] ?? '')
+      const tiles = [
+        ...html.matchAll(
+          /<div( class="ahead")?><span class="tile-name">([^<]+)<\/span><span class="tile-num">([^<]+)<small>/g,
+        ),
+      ].map((m) => ({
+        ahead: m[1] !== undefined,
+        name: m[2] ?? '',
+        net: dollars(m[3] ?? ''),
+      }))
+      const toggle = html.includes('name="rank-value"')
+      expect(answers.length, file).toBe(toggle ? 2 : 1)
+      expect(tiles.length, file).toBe(answers.length * 2)
+      answers.forEach((answer, i) => {
+        const [x, y] = tiles.slice(i * 2, i * 2 + 2)
+        if (!x || !y) throw new Error(file)
+        const gap = x.net - y.net
+        if (gap === 0) {
+          expect(answer, file).toMatch(
+            new RegExp(
+              `, the ${x.name.replace(/[.+()]/g, '\\$&')} and the ${y.name.replace(/[.+()]/g, '\\$&')} come out even\\.$`,
+            ),
+          )
+          expect(x.ahead || y.ahead, file).toBe(false)
+          return
+        }
+        const win = gap > 0 ? x : y
+        expect(win.ahead, file).toBe(true)
+        expect(answer, file).toContain(
+          `<strong>${win.name}</strong> nets ${wholeDollars(Math.abs(gap))} a year more.`,
+        )
+        if (i === 1) expect(answer, file).toMatch(/, with points at [\d.]+¢, /)
+      })
+      if (toggle) {
+        checked++
+        expect(html, file).toMatch(
+          /<div class="rank-view" data-view="default"><p class="answer">[\s\S]*?<\/p><\/div><div class="rank-view" data-view="transfer"><p class="answer">/,
+        )
+      }
+    }
+    expect(checked).toBeGreaterThan(0)
+    const even = unescape(
+      readFileSync(
+        path.join(
+          out,
+          'compare',
+          'citi-double-cash-vs-wells-fargo-active-cash.html',
+        ),
+        'utf8',
+      ),
+    )
+    expect(even).toContain(
+      '<p class="answer">At typical U.S. spending, the Citi Double Cash and the Wells Fargo Active Cash come out even.</p>',
+    )
+  })
+
   test("a card page's rate rows say when activation opens and closes", () => {
     const flex = catalog.cards.find((c) => c.id === 'chase-freedom-flex')
     const html = readFileSync(
@@ -970,7 +1084,7 @@ describe('the built static pages', () => {
     const section = (id: string) => {
       const html = readFileSync(path.join(out, 'cards', `${id}.html`), 'utf8')
       const start = html.search(/<h2>(Statement credits|Credits)<\/h2>/)
-      return unescape(html.slice(start, html.indexOf('</ul>', start)))
+      return unescape(html.slice(start, html.indexOf('<h2', start + 4)))
     }
     const platinum = section('amex-platinum')
     expect(platinum).toContain(
@@ -984,12 +1098,17 @@ describe('the built static pages', () => {
     )
     const card = catalog.cards.find((c) => c.id === 'amex-platinum')
     const year = card ? allCreditsYear(catalog, card, today, {}).yearly : 0
-    expect(platinum).toContain(
-      `${wholeDollars(year)} a year if you'd use them all`,
+    expect(platinum).toMatch(
+      new RegExp(
+        `^<h2>Credits</h2><p>\\${wholeDollars(year)} a year in credits, if you use them all\\.</p>`,
+      ),
     )
     const globe = section('citi-aadvantage-globe')
     expect(globe).toMatch(
-      /^<h2>Statement credits<\/h2><p>Dollars back on these purchases: \$200 a year if you'd use them all\. earnrate can't tell which purchases they pay on, so it never counts them toward one\./,
+      /^<h2>Statement credits<\/h2><p>\$200 a year in credits, if you use them all\.<\/p>/,
+    )
+    expect(globe).toContain(
+      "<summary>How earnrate counts them</summary><p>Dollars back on these purchases. earnrate can't tell which purchases they pay on, so it never counts them toward one.",
     )
     expect(globe).not.toContain('counts one toward a purchase')
   })
@@ -1073,6 +1192,12 @@ describe('the built static pages', () => {
     expect(hub).toContain(
       `Next quarter: Q${nextKey?.slice(-1) ?? ''} ${nextKey?.slice(0, 4) ?? ''}`,
     )
+    if (hub.includes('<h2>Categories you pick each quarter</h2>')) {
+      expect(hub).toMatch(
+        /<ul class="rate-chips pick-chips"><li><b>[^<]+<\/b> · pick \d<\/li>/,
+      )
+      expect(hub).not.toMatch(/Pick \d for [^<]*;/)
+    }
     expect(tip(hub)).toBe(
       waiting
         ? "On a Mac or iPhone, Safari's Notify Me (in the page menu) can tell you when next quarter's categories are posted."
@@ -1671,7 +1796,7 @@ describe('cheaper cards in the annual-fee section', () => {
     expect(c.rows.length).toBeLessThanOrEqual(3)
     expect(c.cents).not.toBeNull()
     expect(c.own.transferNet).not.toBeNull()
-    const html = unescape(cheaperCardsTable(ctx, c))
+    const html = unescape(cheaperCardsTable(ctx, c) + cheaperCardsText(ctx, c))
     expect(html).toContain(
       `<tr><td><strong>${ctx.shortName('amex-gold')}</strong></td><td>${wholeDollars(gold.annual_fee ?? 0)}</td><td>${wholeDollars(c.own.net)}, or ${wholeDollars(c.own.transferNet ?? 0)} at ${String(c.cents)}¢</td></tr>`,
     )
@@ -1694,7 +1819,7 @@ describe('cheaper cards in the annual-fee section', () => {
   test('a premium card that nets below zero still gets the table, with its credits', () => {
     const c = answer('amex-platinum')
     expect(c.own.net).toBeLessThan(0)
-    const html = unescape(cheaperCardsTable(ctx, c))
+    const html = unescape(cheaperCardsTable(ctx, c) + cheaperCardsText(ctx, c))
     expect(html).toContain(
       `<td>${wholeDollars(c.own.net).replace('−', '−⁠')}, or `,
     )

@@ -156,12 +156,17 @@ export function cheaperCardsTable(ctx: PageContext, c: CheaperCards): string {
   const fee = (r: CheaperRow) => (r.fee === 0 ? 'None' : wholeDollars(r.fee))
   const row = (r: CheaperRow, own: boolean) =>
     `<tr><td>${own ? `<strong>${esc(ctx.shortName(r.cardId))}</strong>` : `<a href="/cards/${r.cardId}">${esc(ctx.shortName(r.cardId))}</a>`}</td><td>${esc(fee(r))}</td><td>${esc(cell(r))}</td></tr>`
+  return `<table class="numbers"><thead><tr><th>Card</th><th>Annual fee</th><th>Nets a year</th></tr></thead><tbody>${row(c.own, true)}${c.rows.map((r) => row(r, false)).join('')}</tbody></table>`
+}
+
+// The table's verdict and what its figures assume, for the section's
+// collapsed fine print.
+export function cheaperCardsText(ctx: PageContext, c: CheaperCards): string {
   const amounts = c.everywhere
     ? `earnrate's typical household spending, ${money(c.lines.reduce((sum, l) => sum + l.monthly, 0))}`
     : c.lines.map((l) => `${money(l.monthly)} ${lineWords(l)}`).join(', ')
   const credits = creditsText(c)
   return `<p>${esc(leadText(ctx, c))}</p>
-      <table class="numbers"><thead><tr><th>Card</th><th>Annual fee</th><th>Nets a year</th></tr></thead><tbody>${row(c.own, true)}${c.rows.map((r) => row(r, false)).join('')}</tbody></table>
       <p class="muted">What each card earns on ${esc(amounts)} a month, less its fee${c.cents === null ? '' : `, with points at earnrate's default and at ${esc(num(c.cents))}¢ transferred`}.${credits === '' ? '' : ` ${esc(credits)}`}</p>`
 }
 
