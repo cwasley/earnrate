@@ -556,10 +556,10 @@
         <p>
           To keep its card data current between app updates, the app checks
           earnrate.dev when you open it, at most once a day. While you watch an
-          offer, iOS may also let it make the same check in the background,
-          still at most once a day. It downloads a small file with the card
-          data's version, and, when there's a newer release, the card data
-          itself (under
+          offer, or have saved cards and card change notices on, iOS may also
+          let it make the same check in the background, still at most once a
+          day. It downloads a small file with the card data's version, and, when
+          there's a newer release, the card data itself (under
           <code>earnrate.dev/app/</code>), once per release, which it checks
           before using. Those requests carry nothing about you, your cards or
           your searches, and no cookies. Cloudflare handles your IP address to
@@ -606,7 +606,29 @@
           phone, and nothing about them is sent anywhere. The same goes for
           offers you watch with Tell me when this offer goes up: which cards you
           watch is kept only on the phone, and when new card data arrives the
-          app compares their offers on the phone and notifies you there.
+          app compares their offers on the phone and notifies you there. When
+          new card data says an issuer changed one of your saved cards, the app
+          tells you in a notification, worked out on the phone. For that it
+          keeps which cards you've saved and the day each was saved in its own
+          storage, readable after the phone's first unlock so the check can run
+          while it's locked. You can turn these off in the app's settings.
+        </p>
+        <p id="apple-pay">
+          Logging Apple Pay purchases is off until you set it up yourself, as an
+          automation in Apple's Shortcuts app. Then, each time you pay with
+          Apple Pay on a card you picked there, Shortcuts hands the app the
+          store's name, the amount and the card's name as Apple Wallet shows it
+          (the app drops any run of four or more digits from that name, so a
+          card number or last four is never kept). The app counts the purchase
+          toward that card in your wallet on the phone. It keeps the purchases
+          it logged (store, amount, date, the Wallet card name and which of your
+          cards it was) for up to six months, which Wallet card name is which of
+          your cards, and when it last said another card would have earned more
+          at a store. A purchase made while the phone is locked waits in a small
+          file, readable after the phone's first unlock, until you unlock it.
+          All of this stays in the app's own storage and is never sent anywhere;
+          its notifications are made on the phone. Deleting the automation in
+          Shortcuts stops it, and deleting the app deletes the log.
         </p>
         <p id="card-for-here">
           Card for here, on the At a store tab, lists the stores near you. Only
@@ -785,10 +807,12 @@
           Maps when you've moved or stopped somewhere, to find the stores near
           you where another of your cards earns more; never to earnrate. Also
           December 4: the iPhone app's watched offers, kept on the phone, and
-          its card data check in the background while you watch one, the same
-          request as when you open it; and the kinds of place you pick in Card
-          for here, kept on the phone with the place's name and where it is, and
-          sent nowhere.
+          its card data check in the background while you watch one or have
+          saved cards, the same request as when you open it; the kinds of place
+          you pick in Card for here, kept on the phone with the place's name and
+          where it is; notices when an issuer changes one of your saved cards,
+          worked out on the phone; and logging Apple Pay purchases from a
+          Shortcuts automation you set up, kept on the phone and sent nowhere.
         </p>
       </section>
 
