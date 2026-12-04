@@ -4866,6 +4866,22 @@ describe('#46 cell phone and rental car protections', () => {
   )
 
   goldenTest(
+    '#46j protection lines name the United Club Card so it never reads as the lounge',
+    () => {
+      const rental = every(catalog, 'Hertz')
+      const primary = rental.protections.find((p) => p.coverage === 'primary')
+      expect(primary?.text).toContain('United Club Card')
+      expect(primary?.text).not.toMatch(/United Club(?! Card)/)
+      const held = recommend(
+        catalog,
+        wallet(['chase-united-club', 'citi-double-cash']),
+        at('Hertz'),
+      )
+      expect(held.protections[0]?.text).toMatch(/^United Club Card's rental/)
+    },
+  )
+
+  goldenTest(
     '#46h a rental abroad names only coverage that holds there: never Amex in Italy, nor U.S.-only terms outside the U.S.',
     () => {
       const named = (cards: string[], country: string) =>
