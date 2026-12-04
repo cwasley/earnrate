@@ -538,15 +538,27 @@ export function transferText(
         `${currencyName(catalog, v.currency)} stay at ${num(v.centsPerUnit)}¢`,
     )
   const counting = `Counting ${marks.esc(listed(programs))} at ${String(t.cents)}¢ a point${others.length > 0 ? ` (${marks.esc(listed([...new Set(others)]))})` : ''}, what transferring to airlines and hotels can be worth`
+  const [w, l] = [Math.round(win.net), Math.round(lose.net)]
   if (gap === 0)
-    return ` ${counting}, they come out even: about ${wholeDollars(t.a.net)} a year each.`
+    return w < 0
+      ? ` ${counting}, they cost the same: about ${wholeDollars(-w)} a year each.`
+      : ` ${counting}, they come out even: about ${wholeDollars(w)} a year each.`
   const flips = Math.sign(gap) !== Math.sign(before)
-  return ` ${counting}, the ${marks.strong(n(winId))} ${flips ? 'comes out ahead instead' : 'still earns more'}: about ${wholeDollars(win.net)} a year against ${wholeDollars(lose.net)} for the ${n(loseId)}.`
+  const winner = marks.strong(n(winId))
+  // A year that costs more than it earns is said as a cost, never as a
+  // minus amount.
+  if (w < 0)
+    return ` ${counting}, the ${winner} ${flips ? 'costs less instead' : 'still costs less'}: about ${wholeDollars(-w)} a year against ${wholeDollars(-l)} for the ${n(loseId)}.`
+  const ahead = flips ? 'comes out ahead instead' : 'still earns more'
+  if (l < 0)
+    return ` ${counting}, the ${winner} ${ahead}: about ${wholeDollars(w)} a year, while the ${n(loseId)} costs about ${wholeDollars(-l)} a year.`
+  return ` ${counting}, the ${winner} ${ahead}: about ${wholeDollars(w)} a year against ${wholeDollars(l)} for the ${n(loseId)}.`
 }
 
-// The app's one line: which card nets more a year, by how much, and when
-// the two are close by earnrate's "close to the best card" rule, on what
-// each returns of the spending.
+// The app's one line: which card nets more a year (or, when both cost more
+// than they earn, costs less), by how much, and when the two are close by
+// earnrate's "close to the best card" rule, on what each returns of the
+// spending.
 export function verdictText(
   c: CardComparison,
   name: (id: string) => string,
@@ -555,9 +567,13 @@ export function verdictText(
   const lead = yours ? 'For you' : 'At typical U.S. spending'
   const [na, nb] = [Math.round(c.year.a.net), Math.round(c.year.b.net)]
   if (na === nb)
-    return `${lead}, the ${name(c.a.id)} and the ${name(c.b.id)} come out even: about ${wholeDollars(na)} a year each after fees.`
+    return na < 0
+      ? `${lead}, the ${name(c.a.id)} and the ${name(c.b.id)} cost the same: about ${wholeDollars(-na)} a year each after fees.`
+      : `${lead}, the ${name(c.a.id)} and the ${name(c.b.id)} come out even: about ${wholeDollars(na)} a year each after fees.`
   const [win, lose, high, low] =
     na > nb ? [c.a, c.b, na, nb] : [c.b, c.a, nb, na]
+  if (high < 0)
+    return `${lead}, the ${name(win.id)} costs about ${wholeDollars(high - low)} less a year than the ${name(lose.id)} after fees.`
   const spend = c.year.spend
   const close =
     spend > 0 && low > 0 && isClose((low / spend) * 100, (high / spend) * 100)

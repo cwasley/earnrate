@@ -6,6 +6,7 @@ import {
   closestSibling,
   comparePartners,
   comparisonKit,
+  transferText,
   typicalInput,
   verdictText,
   walletInput,
@@ -120,6 +121,54 @@ test('the verdict names the card that nets more, for you or at typical spending'
     year: { a: year(100), b: year(480), spend: 24_000 },
   }
   expect(verdictText(far, name, true)).not.toContain('close')
+})
+
+test('when both cards cost more than they earn, it says which costs less, with no minus sign', () => {
+  const c = comparisonKit(catalog, TODAY)(
+    card('chase-sapphire-reserve'),
+    card('amex-platinum'),
+  )
+  const name = (id: string) => card(id).name
+  const year = (net: number) => ({ ...c.year.a, net })
+  const at = (
+    a: number,
+    b: number,
+    ta: number,
+    tb: number,
+  ): CardComparison => ({
+    ...c,
+    year: { a: year(a), b: year(b), spend: 24_000 },
+    transfer: c.transfer && {
+      ...c.transfer,
+      a: { ...c.transfer.a, net: ta },
+      b: { ...c.transfer.b, net: tb },
+    },
+  })
+  const costs = at(-453, -627, -214, -440)
+  expect(verdictText(costs, name, false)).toBe(
+    `At typical U.S. spending, the ${name('chase-sapphire-reserve')} costs about $174 less a year than the ${name('amex-platinum')} after fees.`,
+  )
+  expect(transferText(catalog, costs)).toMatch(
+    /, the chase-sapphire-reserve still costs less: about \$214 a year against \$440 for the amex-platinum\.$/,
+  )
+  expect(transferText(catalog, at(-627, -453, -214, -440))).toMatch(
+    /, the chase-sapphire-reserve costs less instead: about \$214 a year against \$440 for the amex-platinum\.$/,
+  )
+  expect(transferText(catalog, at(-453, -627, 120, -60))).toMatch(
+    /, the chase-sapphire-reserve still earns more: about \$120 a year, while the amex-platinum costs about \$60 a year\.$/,
+  )
+  expect(verdictText(at(-300.2, -299.8, 0, 0), name, true)).toBe(
+    `For you, the ${name('chase-sapphire-reserve')} and the ${name('amex-platinum')} cost the same: about $300 a year each after fees.`,
+  )
+  expect(transferText(catalog, at(0, 0, -80, -80))).toMatch(
+    /, they cost the same: about \$80 a year each\.$/,
+  )
+  for (const text of [
+    verdictText(costs, name, false),
+    transferText(catalog, costs),
+    transferText(catalog, at(-453, -627, 120, -60)),
+  ])
+    expect(text).not.toMatch(/[-–−]\$/)
 })
 
 test("what a card adds beside the wallet is Next card's math", () => {
