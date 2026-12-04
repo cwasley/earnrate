@@ -566,6 +566,14 @@ export const NETWORK_NAMES: Record<string, string> = {
   store: 'store card',
 }
 
+// Why a card wins a tie with cards that earn the same: "because more
+// businesses take Mastercard than American Express".
+export const widerTakenText = (network: string, others: readonly string[]) =>
+  `because more businesses take ${NETWORK_NAMES[network] ?? network} than ${listed(
+    [...new Set(others)].map((n) => NETWORK_NAMES[n] ?? n),
+    'or',
+  )}`
+
 // "Takes only Visa." for a store that leaves a major network out ("Takes
 // only Visa in-store." when that's only how it's bought there), and
 // "Takes Visa, Mastercard, American Express and Discover." for one that

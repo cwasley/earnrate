@@ -588,3 +588,51 @@ describe('what someone types in one box', () => {
     ).not.toBe('none')
   })
 })
+
+describe('ties between cards that earn the same', () => {
+  const network = (id: string | undefined) =>
+    catalog.cards.find((c) => c.id === id)?.network
+  const narrow = (id: string | undefined) =>
+    network(id) === 'amex' || network(id) === 'discover'
+
+  test('every-card rankings put the cards more businesses take first among equal earners', () => {
+    const ranked = top(
+      { category: 'other' },
+      {
+        ...casual,
+        filters: { ...ALL_PERSONAL_CARDS, noAnnualFee: true },
+      },
+    )
+    const best = ranked[0]?.effectiveReturnPct ?? 0
+    const tied = ranked.filter(
+      (e) =>
+        Math.abs(e.effectiveReturnPct - best) < 1e-9 &&
+        e.conditions.length === ranked[0]?.conditions.length,
+    )
+    expect(tied.map((e) => e.cardId)).toContain('bread-cashback-amex')
+    const firstNarrow = tied.findIndex((e) => narrow(e.cardId))
+    expect(tied.slice(firstNarrow).every((e) => narrow(e.cardId))).toBe(true)
+    expect(narrow(tied[0]?.cardId)).toBe(false)
+  })
+
+  test("simulate_spending's flat 2% ties lead with a card more businesses take", () => {
+    const { singles, pairs } = simulateCatalog(
+      catalog,
+      typicalSpendLines(catalog),
+      options,
+    )
+    const bread = singles.find(
+      (s) => s.cards[0]?.cardId === 'bread-cashback-amex',
+    )
+    const tied = singles.filter(
+      (s) => Math.abs(s.net - (bread?.net ?? 0)) < 0.005,
+    )
+    expect(tied.length).toBeGreaterThan(1)
+    expect(narrow(tied[0]?.cards[0]?.cardId)).toBe(false)
+    for (const pair of pairs)
+      expect(
+        pair.cards.map((c) => c.cardId),
+        'a pair names Bread only when no card more places take does as well',
+      ).not.toContain('bread-cashback-amex')
+  })
+})

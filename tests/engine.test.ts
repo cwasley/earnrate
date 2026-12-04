@@ -527,6 +527,34 @@ describe('tie-breaks', () => {
     expect(rec.decision?.cardId).toBe('test-a')
     expect(rec.notes.join(' ')).toMatch(/by a fixed order; either works/)
   })
+
+  test('before the fixed order, the card more businesses take wins: Visa or Mastercard over Amex or Discover', () => {
+    const { catalog: c, wallet: w } = only(
+      syntheticCard('test-a', dining(), { network: 'amex' }),
+      syntheticCard('test-b', dining(), { network: 'mastercard' }),
+      syntheticCard('test-c', dining(), { network: 'discover' }),
+    )
+    const rec = recommend(c, w, purchase('Chipotle'))
+    expect(rec.ranked.map((r) => r.cardId)).toEqual([
+      'test-b',
+      'test-a',
+      'test-c',
+    ])
+    expect(rec.notes).toContain(
+      'Test test-a and Test test-c also earn 3% here. Test test-b wins the tie because more businesses take Mastercard than American Express or Discover.',
+    )
+  })
+
+  test('Citi Double Cash wins the flat 2% tie with Bread Cashback American Express', () => {
+    const w = WalletSchema.parse({
+      cards: [{ id: 'bread-cashback-amex' }, { id: 'citi-double-cash' }],
+    })
+    const rec = recommend(realCatalog, w, purchase('Target'))
+    expect(rec.decision?.cardId).toBe('citi-double-cash')
+    expect(rec.notes.join(' ')).toMatch(
+      /Citi Double Cash wins the tie because more businesses take Mastercard than American Express\./,
+    )
+  })
 })
 
 describe('MCC and merchant conditions', () => {
