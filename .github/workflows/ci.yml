@@ -56,7 +56,9 @@ jobs:
       matrix:
         os: [macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    # The check takes about a minute, but this timeout also counts the wait for
+    # a Mac runner, which can be long.
+    timeout-minutes: ${{ matrix.os == 'macos-latest' && 45 || 15 }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
