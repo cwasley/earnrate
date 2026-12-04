@@ -57,6 +57,7 @@ import {
   currencyLabel,
   currencyName,
   earnText,
+  foreignFeesText,
   ENROLLED,
   ifEnrolledText,
   introRateText,
@@ -1248,7 +1249,7 @@ export function recommend(
   )
   if (charging.length > 0 && entries.length > 1)
     notes.push(
-      `${listed(charging.map((e) => `${displayName(e)} (${pct(e.fee)})`))} ${charging.length === 1 ? 'charges a foreign transaction fee' : 'charge foreign transaction fees'} here, already subtracted in the ranking.`,
+      `${foreignFeesText(charging.map((e) => ({ name: displayName(e), fee: e.fee })))}, already subtracted in the ranking.`,
     )
   if (assumed.length > 0 && entries.length > 1)
     notes.push(

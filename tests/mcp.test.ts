@@ -617,7 +617,7 @@ describe('tools', () => {
     })
     expect(abroad.isError, text(abroad)).toBeFalsy()
     expect(text(abroad)).toMatch(
-      /charge foreign transaction fees here, already subtracted/,
+      /charges? a 3% foreign transaction fee.* here, already subtracted/,
     )
     const bad = await client.callTool({
       name: 'best_card_for_purchase',
