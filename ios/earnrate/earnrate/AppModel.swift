@@ -93,6 +93,12 @@ enum AppTab: Hashable {
     @ObservationIgnored private var warming: Task<Void, Never>?
     @ObservationIgnored private var checkingData = false
     @ObservationIgnored private var pending: Destination?
+    // Taps wait in `pending` until the wallet is read and the first screen
+    // picked; routed sooner, start() would overwrite them.
+    @ObservationIgnored private var routable = false
+    // Counts taps from outside the app, so a link still being looked up
+    // never lands after a newer tap.
+    @ObservationIgnored private var routes = 0
     @ObservationIgnored private var elsewhere: Task<Void, Never>?
     @ObservationIgnored private var elsewhereDay = ""
     @ObservationIgnored private var nudging: Task<Void, Never>?
@@ -160,6 +166,7 @@ enum AppTab: Hashable {
             if let home { StoreNudges.shared.useText(home.nudges) }
             try await refreshWallet()
             walletLoaded = true
+            routable = true
             // Someone who opened the app from a link sees what it opened,
             // not the welcome.
             let arriving = pending != nil
@@ -826,10 +833,11 @@ enum AppTab: Hashable {
     // MARK: Outside the app
 
     // A tap on a widget, a Spotlight result, Siri's answer or a reminder. One
-    // that comes while the engine is still loading waits for it, and then
-    // takes the place of the usual first tab.
+    // that comes while the app is still starting waits for it, and then
+    // takes the place of the usual first tab; the latest tap wins.
     func go(_ destination: Destination) {
-        guard isReady else {
+        routes += 1
+        guard routable else {
             pending = destination
             return
         }
@@ -862,7 +870,8 @@ enum AppTab: Hashable {
             tab = .wallet
             walletPath = walletCards.contains { $0.id == id } ? [.settings(id, focus)] : []
         case .web(let url):
-            Task { await openWeb(url) }
+            let route = routes
+            Task { await openWeb(url, route: route) }
         case .purchases:
             tab = .wallet
             walletPath = [.purchases]
@@ -889,8 +898,10 @@ enum AppTab: Hashable {
     // cards open a sheet that adds nothing until it's tapped. Any other
     // page opens in the app's web view, never UIApplication.open: iOS
     // sends an app's own universal links to Safari.
-    private func openWeb(_ url: URL) async {
-        guard let route: WebRoute = try? await request("openLink", ["url": url.absoluteString]) else {
+    private func openWeb(_ url: URL, route tap: Int) async {
+        let found: WebRoute? = try? await request("openLink", ["url": url.absoluteString])
+        guard routes == tap else { return }
+        guard let route = found else {
             showWeb(url)
             return
         }
