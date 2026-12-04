@@ -206,6 +206,30 @@ describe('the iPhone app logs an Apple Pay purchase', () => {
     expect(logged.storeKey).toBe('whole-foods')
   })
 
+  test('no note when the purchase counted toward the welcome bonus on the card used', () => {
+    const asked = {
+      cardId: 'citi-double-cash',
+      merchant: 'Whole Foods Market',
+      amount: 60,
+      today,
+    }
+    const plain = logPurchase({
+      ...asked,
+      wallet: ids(['amex-gold', 'citi-double-cash']),
+    })
+    expect(plain.better).not.toBeNull()
+    const logged = logPurchase({
+      ...asked,
+      wallet: walletOf([
+        { id: 'amex-gold' },
+        { id: 'citi-double-cash', bonus: { opened: '2026-11-01', spent: 200 } },
+      ]),
+    })
+    expect(logged.status).toBe('recorded')
+    expect(logged.undo?.bonus).not.toBeNull()
+    expect(logged.better).toBeNull()
+  })
+
   test('no note when the gap is under a point', () => {
     const wallet = ids(['citi-double-cash', 'chase-freedom-unlimited'])
     const logged = logPurchase({

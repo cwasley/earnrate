@@ -1595,7 +1595,8 @@ export type LoggedPurchase = {
 
 // One Apple Pay purchase on a saved card, recorded as "I used it" records
 // it, with what it added (for Undo later) and, when another saved card
-// would have earned at least NUDGE_GAIN points more, a note saying so.
+// would have earned at least NUDGE_GAIN points more and the purchase didn't
+// count toward a welcome bonus on this one, a note saying so.
 export function logPurchase(request: {
   wallet?: unknown
   cardId: string
@@ -1655,9 +1656,10 @@ export function logPurchase(request: {
     store:
       done.merchant.source === 'caller' ? store : titleOf(c, done.merchant),
     storeKey: done.merchant.merchantId ?? fold(store),
-    // A credit paid some of it back, which the rates alone don't show.
+    // A credit paid some of it back, which the rates alone don't show, or
+    // it counted toward the card's welcome bonus, worth more than a rate.
     better:
-      done.booked.credits.length > 0
+      done.booked.credits.length > 0 || done.booked.bonus !== null
         ? null
         : betterCard(
             c,
