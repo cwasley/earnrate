@@ -86,8 +86,8 @@ struct RootView: View {
                 .tint(Color("AccentColor"))
         }
         .sheet(item: $model.webPage) { page in
-            SafariView(url: page.url) { model.webPage = nil }
-                .ignoresSafeArea()
+            WebPageView(url: page.url)
+                .tint(Color("AccentColor"))
         }
         #if DEBUG
         .overlay {
