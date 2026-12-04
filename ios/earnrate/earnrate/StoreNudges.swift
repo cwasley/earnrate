@@ -153,7 +153,7 @@ nonisolated struct NudgeWatchRows: Decodable {
     // building or lot can come together, and the log only knows of the
     // first once it's done.
     @ObservationIgnored private var deciding: Task<Void, Never>?
-    // Circles entered together, decided closest first after a moment.
+    // Circles entered together, decided as one stop after a moment.
     @ObservationIgnored private var entered: [WatchedPlace] = []
     // A place added while the phone is at it starts as arrived, so adding
     // it doesn't nudge then and there.
@@ -408,8 +408,8 @@ nonisolated struct NudgeWatchRows: Decodable {
 
     // A stop (iOS's visits): the phone has stayed somewhere a few minutes.
     // Moves come on the way, so the last look may not have reached this
-    // store: a look here now, then the arrival at the nearest watched store
-    // within reach of the stop, through the same quiet rules as a circle's.
+    // store: a look here now, then one arrival at the watched places within
+    // reach of the stop, through the same quiet rules as a circle's.
     func stopped(at location: CLLocation, arrived: Date) async {
         #if DEBUG
         print("store nudges: stopped at \(location.coordinate.latitude),\(location.coordinate.longitude) ±\(Int(location.horizontalAccuracy)) m since \(arrived)")
@@ -420,13 +420,9 @@ nonisolated struct NudgeWatchRows: Decodable {
         }
         await look(near: location, now: true, stop: true)
         let reach = (AppModel.shared.home?.nudges.auto.visit).map { CLLocationDistance($0) } ?? Self.visitNear
-        let near = places
-            .filter { !$0.muted }
-            .map { (place: $0, meters: $0.location.distance(from: location)) }
-            .filter { $0.meters <= reach }
-            .min { $0.meters < $1.meters }
-        guard let near else { return }
-        await self.arrived(at: near.place)
+        let near = places.filter { $0.location.distance(from: location) <= reach }
+        guard !near.isEmpty else { return }
+        await self.arrived(at: near, near: location)
     }
 
     // The stores near the phone to watch: one Apple Maps search for the
@@ -505,7 +501,7 @@ nonisolated struct NudgeWatchRows: Decodable {
     // Keeps a place's id (and so its circle and what the log remembers of
     // it) when the same store turns up again. A new place found by a stop's
     // look starts as arrived when the stop is inside its circle: the stop
-    // nudges for the nearest one itself, and a circle added around the
+    // nudges for the places there itself, and a circle added around the
     // phone would otherwise report an arrival at once, one for each.
     private func replaceNearby(_ rows: [NudgeWatchRow], found: [FoundPlace], max: Int, stoppedAt stop: CLLocation? = nil) {
         let before = nearby
@@ -626,8 +622,8 @@ nonisolated struct NudgeWatchRows: Decodable {
     }
 
     // Places in one building or lot have circles that overlap, so one
-    // arrival can satisfy several: they're gathered for a moment and decided
-    // closest first, and the log's one-nudge-a-stop rule keeps the rest quiet.
+    // arrival can satisfy several: they're gathered for a moment and make one
+    // notification, and the log's stop rule keeps a later one there quiet.
     private func arrived(_ event: CLMonitor.Event) async {
         #if DEBUG
         print("store nudges: \(event.identifier) \(event.state.rawValue) at \(event.date)")
@@ -646,14 +642,9 @@ nonisolated struct NudgeWatchRows: Decodable {
             let task = UIApplication.shared.beginBackgroundTask(withName: "store nudges entered")
             defer { UIApplication.shared.endBackgroundTask(task) }
             try? await Task.sleep(for: .seconds(Self.gather))
-            var batch = entered
+            let batch = entered
             entered = []
-            if let here = Self.lastKnown() {
-                batch.sort { $0.location.distance(from: here) < $1.location.distance(from: here) }
-            }
-            for place in batch {
-                await arrived(at: place)
-            }
+            await arrived(at: batch, near: Self.lastKnown())
         }
     }
 
@@ -667,51 +658,64 @@ nonisolated struct NudgeWatchRows: Decodable {
         return location
     }
 
-    // Quiet unless nudges are on and the engine's log says to show it: the
-    // place isn't muted, it hasn't nudged in four hours, no other place at
-    // this stop has just nudged, there haven't been three today, the same
-    // nudge hasn't shown there twice already, and its nudge for today says
-    // something.
-    private func arrived(at place: WatchedPlace, after delay: TimeInterval? = nil, again: Bool = false) async {
+    // Quiet unless nudges are on and the engine's log says to show it. The
+    // engine picks the main store among the places (`nudgeStop`), and the
+    // notification names the others with a different card; a tap opens the
+    // main store's answer, and Mute here mutes it.
+    private func arrived(at batch: [WatchedPlace], near here: CLLocation?, after delay: TimeInterval? = nil, again: Bool = false) async {
         let before = deciding
         let decision = Task {
             await before?.value
-            await decide(place, after: delay, again: again)
+            await decide(batch, near: here, after: delay, again: again)
         }
         deciding = decision
         await decision.value
     }
 
-    private func decide(_ place: WatchedPlace, after delay: TimeInterval?, again: Bool) async {
-        guard on, stateRead else { return }
+    private func decide(_ batch: [WatchedPlace], near here: CLLocation?, after delay: TimeInterval?, again: Bool) async {
+        guard on, stateRead, !batch.isEmpty else { return }
         let task = UIApplication.shared.beginBackgroundTask(withName: "store nudge")
         defer { UIApplication.shared.endBackgroundTask(task) }
-        let nudge = nudge(for: place.id, on: Day.text(.now))
+        let day = Day.text(.now)
+        let rows: [[String: Any]] = batch.map { place in
+            var row: [String: Any] = [
+                "id": place.id,
+                "nudge": nudge(for: place.id, on: day)?.engine ?? NSNull(),
+                "muted": place.muted,
+                "picked": place.picked,
+                "query": place.query,
+                "kind": place.kind ?? NSNull(),
+                "at": ["latitude": place.latitude, "longitude": place.longitude],
+            ]
+            if let here { row["meters"] = place.location.distance(from: here) }
+            return row
+        }
         var fields: [String: Any] = [
-            "id": place.id,
-            "nudge": nudge.map { ["title": $0.title, "body": $0.body] as [String: Any] } ?? NSNull(),
-            "muted": place.muted,
+            "places": rows,
+            "search": targets?.search ?? NSNull(),
             "now": Date.now.timeIntervalSince1970 * 1000,
-            "day": Day.text(.now),
+            "day": day,
             "again": again,
-            "at": ["latitude": place.latitude, "longitude": place.longitude],
         ]
         if let log = state.log, let parsed = try? JSONSerialization.jsonObject(with: Data(log.utf8)) {
             fields["log"] = parsed
         }
-        guard let data = try? await AppModel.shared.raw("nudgeGate", fields, wallet: false),
-              let gate = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let show = gate["show"] as? Bool
+        guard let data = try? await AppModel.shared.raw("nudgeStop", fields, wallet: false),
+              let stop = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let show = stop["show"] as? Bool
         else { return }
         #if DEBUG
-        print("store nudges: \(place.name) \(show ? "shown" : "quiet: \(gate["quiet"] ?? "")")")
+        print("store nudges: \(batch.map(\.name)) \(show ? "shown for \(stop["id"] ?? "")" : "quiet: \(stop["quiet"] ?? "")")")
         #endif
-        if let log = gate["log"], let logData = try? JSONSerialization.data(withJSONObject: log) {
+        if let log = stop["log"], let logData = try? JSONSerialization.data(withJSONObject: log) {
             state.log = String(decoding: logData, as: UTF8.self)
             save()
         }
-        guard show, let nudge else { return }
-        await post(nudge, for: place, after: delay)
+        guard show, let id = stop["id"] as? String,
+              let nudge = stop["nudge"] as? [String: Any],
+              let title = nudge["title"] as? String, let body = nudge["body"] as? String
+        else { return }
+        await post(title: title, body: body, for: id, after: delay)
     }
 
     // What a watched place's nudge says today, for the setting's list.
@@ -746,17 +750,17 @@ nonisolated struct NudgeWatchRows: Decodable {
     }
 
     // A plain banner: no sound, not Time Sensitive.
-    private func post(_ nudge: Arrival, for place: WatchedPlace, after delay: TimeInterval?) async {
+    private func post(title: String, body: String, for place: String, after delay: TimeInterval?) async {
         let content = UNMutableNotificationContent()
-        content.title = nudge.title
-        content.body = nudge.body
+        content.title = title
+        content.body = body
         content.sound = nil
         content.interruptionLevel = .active
         content.categoryIdentifier = Self.category
         content.threadIdentifier = Self.category
-        content.userInfo = ["nudge": place.id]
+        content.userInfo = ["nudge": place]
         let trigger = delay.map { UNTimeIntervalNotificationTrigger(timeInterval: $0, repeats: false) }
-        let request = UNNotificationRequest(identifier: "nudge.\(place.id)", content: content, trigger: trigger)
+        let request = UNNotificationRequest(identifier: "nudge.\(place)", content: content, trigger: trigger)
         try? await UNUserNotificationCenter.current().add(request)
     }
 
@@ -774,15 +778,15 @@ nonisolated struct NudgeWatchRows: Decodable {
     // nudge (or the quiet) without walking in.
     func nudgeNow(_ name: String) async {
         guard let place = places.first(where: { $0.name == name }) else { return }
-        await arrived(at: place, after: 10, again: true)
+        await arrived(at: [place], near: nil, after: 10, again: true)
     }
 
-    // `-EarnrateNudgeEnter "Whole Foods Market|Starbucks"`: those watched
-    // places' circles entered together, as at one building or lot.
-    func enterNow(_ names: [String]) {
-        for name in names {
-            if let place = places.first(where: { $0.name == name }) { enter(place) }
-        }
+    // `-EarnrateNudgeEnter "Steep Brew|Whole Foods Market"`: those watched
+    // places' circles entered together, as at one building or lot, shown ten
+    // seconds later so the phone can be locked first.
+    func enterNow(_ names: [String]) async {
+        let batch = names.compactMap { name in places.first { $0.name == name } }
+        await arrived(at: batch, near: Self.lastKnown(), after: 10)
     }
     #endif
 

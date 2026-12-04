@@ -212,6 +212,14 @@ struct NudgeStores: Decodable {
 nonisolated struct Arrival: Codable, Hashable {
     let title: String
     let body: String
+    // The card it says to use; missing before build 41.
+    let card: String?
+
+    var engine: [String: Any] {
+        var fields: [String: Any] = ["title": title, "body": body]
+        if let card { fields["card"] = card }
+        return fields
+    }
 }
 
 nonisolated struct ArrivalPeriod: Codable {

@@ -928,7 +928,7 @@ enum AppTab: Hashable {
         }
         if !debugNudged, let names = UserDefaults.standard.string(forKey: "EarnrateNudgeEnter") {
             debugNudged = true
-            nudges.enterNow(names.split(separator: "|").map(String.init))
+            await nudges.enterNow(names.split(separator: "|").map(String.init))
             return
         }
         if !debugNudged, let name = UserDefaults.standard.string(forKey: "EarnrateNudgeNow"),

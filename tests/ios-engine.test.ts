@@ -34,7 +34,7 @@ import {
   moveOffer,
   nearby,
   nextCard,
-  nudgeGate,
+  nudgeStop,
   nudgeStores,
   nudgeTargets,
   nudgeWatch,
@@ -54,7 +54,9 @@ import {
   walletPass,
   walletSettings,
   widgets,
+  type Arrival,
   type Change,
+  type NudgeLog,
 } from '../ios/engine/entry.ts'
 import { ratingDue } from '../ios/engine/rating.ts'
 import { passForm } from '../site/app/pass-request.ts'
@@ -1883,6 +1885,7 @@ describe('store nudges', () => {
     expect(arrival({ query: 'Whole Foods', wallet: gold(), today })).toEqual({
       title: 'Whole Foods Market',
       body: 'Use Amex Gold: 4% back, 4x at supermarkets.',
+      card: 'Amex Gold',
     })
     expect(
       arrival({
@@ -1901,6 +1904,7 @@ describe('store nudges', () => {
     ).toEqual({
       title: "Rosa's Corner Market",
       body: 'Use Amex Gold: 4% back, 4x at supermarkets.',
+      card: 'Amex Gold',
     })
   })
 
@@ -1944,6 +1948,7 @@ describe('store nudges', () => {
     ).toEqual({
       title: 'Costco',
       body: 'Use Sapphire Preferred. Costco takes only Visa in-store.',
+      card: 'Sapphire Preferred',
     })
     expect(arrival({ query: 'Costco', wallet: gold(), today })?.body).toBe(
       'None of your cards work here. Costco takes only Visa in-store.',
@@ -2202,6 +2207,7 @@ describe('automatic store nudges', () => {
     expect(t.periods[0]?.stores['whole-foods']).toEqual({
       title: 'Whole Foods Market',
       body: 'Use Amex Gold: 4% back, 4x at supermarkets.',
+      card: 'Amex Gold',
     })
     expect(t.periods[0]?.stores.walmart).toBeUndefined()
   })
@@ -2275,10 +2281,12 @@ describe('automatic store nudges', () => {
       {
         title: "Rosa's Corner Market",
         body: 'Use Amex Gold: 4% back, 4x at supermarkets.',
+        card: 'Amex Gold',
       },
       {
         title: "Rosa's Corner Market",
         body: 'Use Amex Gold: 4% back, 4x at supermarkets.',
+        card: 'Amex Gold',
       },
     ])
     expect(rows[2]?.nudges[0]?.body).toBe(
@@ -2327,11 +2335,36 @@ describe('when a nudge shows', () => {
   const nudge = {
     title: 'Whole Foods Market',
     body: 'Use Amex Gold: 4% back, 4x at supermarkets.',
+    card: 'Amex Gold',
   }
+  const gate = (r: {
+    id: string
+    nudge: Arrival | null
+    muted?: boolean
+    at?: { latitude: number; longitude: number }
+    log?: NudgeLog | null
+    now: number
+    day: string
+    again?: boolean
+  }) =>
+    nudgeStop({
+      places: [
+        {
+          id: r.id,
+          nudge: r.nudge,
+          muted: r.muted ?? false,
+          at: r.at ?? null,
+        },
+      ],
+      log: r.log ?? null,
+      now: r.now,
+      day: r.day,
+      again: r.again ?? false,
+    })
 
   test('the same nudge twice at a store, then quiet there until it changes', () => {
-    let log = nudgeGate({ id: 'a', nudge, now: start, day }).log
-    const second = nudgeGate({
+    let log = gate({ id: 'a', nudge, now: start, day }).log
+    const second = gate({
       id: 'a',
       nudge,
       now: start + 5 * hour,
@@ -2340,7 +2373,7 @@ describe('when a nudge shows', () => {
     })
     expect(second.show).toBe(true)
     log = second.log
-    const third = nudgeGate({
+    const third = gate({
       id: 'a',
       nudge,
       now: start + 30 * hour,
@@ -2348,7 +2381,7 @@ describe('when a nudge shows', () => {
       log,
     })
     expect(third).toMatchObject({ show: false, quiet: 'known' })
-    const changed = nudgeGate({
+    const changed = gate({
       id: 'a',
       nudge: {
         ...nudge,
@@ -2363,12 +2396,12 @@ describe('when a nudge shows', () => {
   })
 
   test('once a store every four hours', () => {
-    const { log } = nudgeGate({ id: 'a', nudge, now: start, day })
+    const { log } = gate({ id: 'a', nudge, now: start, day })
     expect(
-      nudgeGate({ id: 'a', nudge, now: start + 3 * hour, day, log }),
+      gate({ id: 'a', nudge, now: start + 3 * hour, day, log }),
     ).toMatchObject({ show: false, quiet: 'recent' })
     expect(
-      nudgeGate({
+      gate({
         id: 'a',
         nudge,
         now: start + 3 * hour,
@@ -2383,7 +2416,7 @@ describe('when a nudge shows', () => {
     const wholeFoods = { latitude: 37.7907, longitude: -122.4241 }
     const nextDoor = { latitude: 37.7915, longitude: -122.4244 }
     const acrossTown = { latitude: 37.7599, longitude: -122.4148 }
-    const { log } = nudgeGate({
+    const { log } = gate({
       id: 'a',
       nudge,
       now: start,
@@ -2391,7 +2424,7 @@ describe('when a nudge shows', () => {
       at: wholeFoods,
     })
     expect(
-      nudgeGate({
+      gate({
         id: 'b',
         nudge,
         now: start + 5 * 60 * 1000,
@@ -2401,7 +2434,7 @@ describe('when a nudge shows', () => {
       }),
     ).toMatchObject({ show: false, quiet: 'stop' })
     expect(
-      nudgeGate({
+      gate({
         id: 'c',
         nudge,
         now: start + 5 * 60 * 1000,
@@ -2411,7 +2444,7 @@ describe('when a nudge shows', () => {
       }).show,
     ).toBe(true)
     expect(
-      nudgeGate({
+      gate({
         id: 'b',
         nudge,
         now: start + 61 * 60 * 1000,
@@ -2424,26 +2457,26 @@ describe('when a nudge shows', () => {
 
   test('a quiet place at the stop leaves the day’s count alone', () => {
     const at = { latitude: 37.7907, longitude: -122.4241 }
-    let log = nudgeGate({ id: 'a', nudge, now: start, day, at }).log
+    let log = gate({ id: 'a', nudge, now: start, day, at }).log
     for (const id of ['b', 'c', 'd']) {
-      log = nudgeGate({ id, nudge, now: start + 60 * 1000, day, log, at }).log
+      log = gate({ id, nudge, now: start + 60 * 1000, day, log, at }).log
     }
     expect(log.shown).toBe(1)
   })
 
   test('at most three a day, counted afresh the next day', () => {
-    let log = null
+    let log: NudgeLog | null = null
     for (const id of ['a', 'b', 'c']) {
-      const gate = nudgeGate({ id, nudge, now: start, day, log })
-      expect(gate.show).toBe(true)
-      log = gate.log
+      const shown = gate({ id, nudge, now: start, day, log })
+      expect(shown.show).toBe(true)
+      log = shown.log
     }
-    expect(nudgeGate({ id: 'd', nudge, now: start, day, log })).toMatchObject({
+    expect(gate({ id: 'd', nudge, now: start, day, log })).toMatchObject({
       show: false,
       quiet: 'daily',
     })
     expect(
-      nudgeGate({
+      gate({
         id: 'd',
         nudge,
         now: start + 24 * hour,
@@ -2454,17 +2487,17 @@ describe('when a nudge shows', () => {
   })
 
   test('a muted store or one with nothing to say stays quiet', () => {
-    expect(
-      nudgeGate({ id: 'a', nudge, muted: true, now: start, day }).quiet,
-    ).toBe('muted')
-    expect(nudgeGate({ id: 'a', nudge: null, now: start, day }).quiet).toBe(
+    expect(gate({ id: 'a', nudge, muted: true, now: start, day }).quiet).toBe(
+      'muted',
+    )
+    expect(gate({ id: 'a', nudge: null, now: start, day }).quiet).toBe(
       'nothing',
     )
   })
 
   test('the log forgets stores not nudged in half a year', () => {
-    const { log } = nudgeGate({ id: 'a', nudge, now: start, day })
-    const later = nudgeGate({
+    const { log } = gate({ id: 'a', nudge, now: start, day })
+    const later = gate({
       id: 'b',
       nudge,
       now: start + 200 * 24 * hour,
@@ -2472,6 +2505,242 @@ describe('when a nudge shows', () => {
       log,
     })
     expect(Object.keys(later.log.places)).toEqual(['b'])
+  })
+})
+
+describe('one notification a stop', () => {
+  const now = Date.UTC(2026, 10, 19, 17)
+  const day = '2026-11-19'
+  const wallet = () =>
+    walletWith(['amex-gold', 'chase-sapphire-preferred', 'citi-double-cash'])
+  const spot = { latitude: 37.7907, longitude: -122.4241 }
+  const place = (
+    id: string,
+    query: string,
+    meters: number,
+    extra: { kind?: string; picked?: boolean; muted?: boolean } = {},
+  ) => ({
+    id,
+    query,
+    kind: extra.kind ?? null,
+    meters,
+    picked: extra.picked ?? false,
+    muted: extra.muted ?? false,
+    at: spot,
+    nudge: arrival({
+      query,
+      kind: extra.kind ?? null,
+      wallet: wallet(),
+      today,
+    }),
+  })
+  const gold = 'Use Amex Gold: 4% back, 4x at supermarkets.'
+
+  test('the store leads, though a counter inside and a gas station are closer', () => {
+    const stop = nudgeStop({
+      places: [
+        place('cocina', 'Cocina', 8, { kind: 'grocery.supermarket' }),
+        place('coffee', 'Allegro Coffee', 5, { kind: 'dining.fast_food' }),
+        place('costco', 'Costco', 90),
+        place('shell', 'Shell', 120),
+        place('wf', 'Whole Foods Market', 60),
+      ],
+      now,
+      day,
+    })
+    expect(stop).toMatchObject({ show: true, quiet: null, id: 'wf' })
+    expect(stop.nudge).toEqual({
+      title: 'Whole Foods Market',
+      body: `${gold}\nAlso here: Costco, use Sapphire Preferred; Shell, use Sapphire Preferred.`,
+    })
+    expect(stop.log.shown).toBe(1)
+    expect(Object.keys(stop.log.places).sort()).toEqual([
+      'cocina',
+      'coffee',
+      'costco',
+      'shell',
+      'wf',
+    ])
+  })
+
+  test('a lone store, or every place with the same card, says only its nudge', () => {
+    const lone = nudgeStop({
+      places: [place('wf', 'Whole Foods Market', 60)],
+      now,
+      day,
+    })
+    expect(lone.nudge).toEqual({ title: 'Whole Foods Market', body: gold })
+    const same = nudgeStop({
+      places: [
+        place('cocina', 'Cocina', 5, { kind: 'grocery.supermarket' }),
+        place('wf', 'Whole Foods Market', 80),
+      ],
+      now,
+      day,
+    })
+    expect(same).toMatchObject({
+      id: 'wf',
+      nudge: { title: 'Whole Foods Market', body: gold },
+    })
+  })
+
+  test('a place the person picked leads, then a known store, then a whole store', () => {
+    const lead = (places: ReturnType<typeof place>[]) =>
+      nudgeStop({ places, now, day }).id
+    expect(
+      lead([
+        place('wf', 'Whole Foods Market', 10),
+        place('rosa', "Rosa's Corner Market", 90, {
+          kind: 'grocery.supermarket',
+          picked: true,
+        }),
+      ]),
+    ).toBe('rosa')
+    expect(
+      lead([
+        place('coffee', 'Allegro Coffee', 5, { kind: 'dining.fast_food' }),
+        place('rosa', "Rosa's Corner Market", 40, {
+          kind: 'grocery.supermarket',
+        }),
+      ]),
+    ).toBe('rosa')
+    expect(
+      lead([
+        place('shell', 'Shell', 120),
+        place('wf', 'Whole Foods Market', 60),
+      ]),
+    ).toBe('wf')
+  })
+
+  test('the store searched for by name counts as known', () => {
+    expect(
+      nudgeStop({
+        places: [
+          {
+            id: 'rosa',
+            query: "Rosa's Corner Market",
+            meters: 5,
+            nudge: {
+              title: "Rosa's Corner Market",
+              body: gold,
+              card: 'Amex Gold',
+            },
+          },
+          {
+            id: 'c',
+            query: 'Costco',
+            meters: 90,
+            nudge: { title: 'Costco', body: 'Use Sapphire Preferred.' },
+          },
+        ],
+        search: 'Costco',
+        now,
+        day,
+      }).id,
+    ).toBe('c')
+  })
+
+  test('at most two others, then how many more', () => {
+    const other = (id: string, card: string) => ({
+      id,
+      query: `${id} Market`,
+      kind: 'grocery.supermarket',
+      meters: 50,
+      nudge: { title: `${id} Market`, body: `Use ${card}.`, card },
+    })
+    const stop = nudgeStop({
+      places: [
+        place('wf', 'Whole Foods Market', 60),
+        other('Ana', 'Freedom Flex'),
+        other('Bo', 'Blue Cash Preferred'),
+        other('Cy', 'Custom Cash'),
+        other('Di', 'Savor'),
+      ],
+      now,
+      day,
+    })
+    expect(stop.nudge?.body).toBe(
+      `${gold}\nAlso here: Ana Market, use Freedom Flex; Bo Market, use Blue Cash Preferred; and 2 more.`,
+    )
+  })
+
+  test('a place where none of the cards work says so', () => {
+    const stop = nudgeStop({
+      places: [
+        place('wf', 'Whole Foods Market', 60),
+        {
+          id: 'c',
+          query: 'Costco',
+          meters: 90,
+          nudge: {
+            title: 'Costco',
+            body: 'None of your cards work here. Costco takes only Visa in-store.',
+          },
+        },
+      ],
+      now,
+      day,
+    })
+    expect(stop.nudge?.body).toBe(
+      `${gold}\nAlso here: Costco, where none of your cards work.`,
+    )
+  })
+
+  test('a muted store or one nudged in the last four hours gives way', () => {
+    const muted = nudgeStop({
+      places: [
+        place('wf', 'Whole Foods Market', 60, { muted: true }),
+        place('shell', 'Shell', 120),
+      ],
+      now,
+      day,
+    })
+    expect(muted.id).toBe('shell')
+    const first = nudgeStop({
+      places: [place('wf', 'Whole Foods Market', 60)],
+      now,
+      day,
+    })
+    const across = { latitude: 37.7599, longitude: -122.4148 }
+    const later = nudgeStop({
+      places: [
+        { ...place('wf', 'Whole Foods Market', 60), at: across },
+        { ...place('shell', 'Shell', 120), at: across },
+      ],
+      log: first.log,
+      now: now + 2 * 60 * 60 * 1000,
+      day,
+    })
+    expect(later).toMatchObject({ id: 'shell' })
+    expect(later.nudge?.body).not.toMatch(/Also here/)
+    expect(later.log.shown).toBe(2)
+  })
+
+  test('a second arrival at the same stop stays quiet, and the day counts it once', () => {
+    const first = nudgeStop({
+      places: [
+        place('cocina', 'Cocina', 8, { kind: 'grocery.supermarket' }),
+        place('wf', 'Whole Foods Market', 60),
+      ],
+      now,
+      day,
+    })
+    expect(
+      nudgeStop({
+        places: [place('shell', 'Shell', 120)],
+        log: first.log,
+        now: now + 5 * 60 * 1000,
+        day,
+      }),
+    ).toMatchObject({ show: false, quiet: 'stop', id: null, nudge: null })
+    expect(
+      nudgeStop({
+        places: [place('wf', 'Whole Foods Market', 60)],
+        log: first.log,
+        now: now + 5 * 60 * 1000,
+        day,
+      }).quiet,
+    ).toBe('recent')
   })
 })
 
