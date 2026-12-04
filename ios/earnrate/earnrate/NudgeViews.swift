@@ -192,7 +192,11 @@ struct StoreNudgesSection: View {
                         .font(.subheadline)
                         .foregroundStyle(Color.inkSecondary)
                 }
-                if nudges.access != .always {
+                if nudges.access == .unasked {
+                    Problem(text: text.denied.unasked, button: text.denied.ask) {
+                        Task { await nudges.askLocation() }
+                    }
+                } else if nudges.access != .always {
                     Problem(text: nudges.access == .whileUsing ? text.denied.whileUsing : text.denied.location, button: text.denied.open) {
                         if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                     }

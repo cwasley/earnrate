@@ -112,6 +112,8 @@ struct NudgeText: Decodable {
     struct Denied: Decodable {
         let location: String
         let whileUsing: String
+        let unasked: String
+        let ask: String
         let notifications: String
         let open: String
     }

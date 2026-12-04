@@ -4187,6 +4187,9 @@ export type StoreNudges = {
   denied: {
     location: string
     whileUsing: string
+    // Location not asked yet, or reset in the Settings app: asked only on a tap.
+    unasked: string
+    ask: string
     notifications: string
     open: string
   }
@@ -4288,6 +4291,8 @@ function storeNudges(): StoreNudges {
         'Location for earnrate is off. Nudges need it set to Always in the Settings app.',
       whileUsing:
         'Location for earnrate is set to While Using. Nudges need Always in the Settings app.',
+      unasked: 'Nudges need location set to Always.',
+      ask: 'Turn on location',
       notifications: 'Notifications for earnrate are off in the Settings app.',
       open: 'Open Settings',
     },
