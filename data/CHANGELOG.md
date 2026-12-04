@@ -2,6 +2,15 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.03.5
+
+Two cards with no foreign transaction fee and a flat rate on everything, each from the issuer's own pages, read 2026-12-03:
+
+- **Capital One QuicksilverOne** (`capital-one-quicksilverone`): 1.5% cash back on everything, 5% on hotels, vacation rentals, rental cars and activities booked through Capital One Travel and on Capital One Entertainment, a $39 annual fee and no foreign transaction fee ([card page](https://www.capitalone.com/credit-cards/quicksilverone/), [disclosures](https://disclosures.capitalone.com/disclosure.42136.en-US.html)).
+- **Bread Cashback American Express** (`bread-cashback-amex`): 2% cash back on all purchases, no annual or foreign transaction fee ([card page](https://www.breadfinancial.com/en/bread-financial-cashback-card.html), [rewards terms](https://d.comenity.net/breadcashback/common/Legal/RewardsTermsAndConditionsDisclosure.xhtml), [rates and fees](https://d.comenity.net/legaldocs/breadcashback/legal-documents/cca)). The card page refuses the source check, so its quotes were confirmed in a browser; the terms and the rates and fees are checked.
+
+A new issuer, Comenity Capital Bank (`comenity-capital-bank`), shown as Bread Financial.
+
 ## 2026.12.03.3
 
 Wording only; no rates or credits changed. The rideshare credit's note on the **United Explorer** (`chase-united-explorer`), **United Quest** (`chase-united-quest`), **United Club** (`chase-united-club`), **United Business** (`chase-united-business`) and **United Club Business** (`chase-united-club-business`) cards reads "Chase pays it on rideshare purchases.", as Chase's pages word it ("each month on rideshare purchases"), in place of the fragment "Rideshare rides."

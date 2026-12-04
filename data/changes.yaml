@@ -3,6 +3,16 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.03.5'
+  date: 2026-12-03
+  changes:
+    - cause: addition
+      cards: [bread-cashback-amex, capital-one-quicksilverone]
+      summary: Two cards with no foreign transaction fee and a flat rate on everything, each from the issuer's own pages. The Bread Financial card page refuses the source check, so its quotes were confirmed in a browser.
+    - cause: addition
+      issuers: [comenity-capital-bank]
+      summary: Comenity Capital Bank, a new issuer, shown as Bread Financial.
+
 - version: '2026.12.03.3'
   date: 2026-12-03
   changes:

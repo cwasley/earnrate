@@ -376,6 +376,30 @@ table.compare tbody tr:not([hidden]):not(:has(~ tr:not([hidden]))) > * {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
+.filter .filter-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  margin: 8px 0 0;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 15px;
+  cursor: pointer;
+}
+.filter .filter-toggle:has(input:checked) {
+  border-color: var(--accent);
+}
+.filter .filter-toggle input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--accent);
+}
 
 /* The store index's everyday purchases, as big chips. */
 .everyday .chip-links {

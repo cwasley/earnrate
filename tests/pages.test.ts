@@ -397,6 +397,23 @@ describe('the built static pages', () => {
     )
   })
 
+  test('the card index marks exactly the cards with no foreign transaction fee for its tap filter', () => {
+    const html = readFileSync(path.join(out, 'cards/index.html'), 'utf8')
+    expect(html).toContain('<input id="filter-no-fx" type="checkbox" />')
+    const marked = [
+      ...html.matchAll(
+        /<li data-q="[^"]*" data-no-fx><a href="\/cards\/([^"]+)"/g,
+      ),
+    ].map((m) => m[1])
+    expect(marked.sort()).toEqual(
+      catalog.cards
+        .filter((c) => c.foreign_transaction_fee === 0)
+        .map((c) => c.id)
+        .sort(),
+    )
+    expect(html).toContain('href="/abroad"')
+  })
+
   test('the card index and bonus rules find cards by name, short name and issuer', () => {
     const rows = (file: string, tag: string) =>
       new Map(

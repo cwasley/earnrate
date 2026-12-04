@@ -111,6 +111,7 @@ import {
 import { changeDates, entryDates, latest } from './lastmod.ts'
 import { pageContext, type GeneratedPage } from './pages/context.ts'
 import { bonusRulesPage } from './pages/bonus-rules.ts'
+import { ABROAD_NAME, ABROAD_PATH, abroadPage } from './pages/abroad.ts'
 import {
   HUB_PATH as WELCOME_OFFERS,
   offerCardIds,
@@ -124,6 +125,7 @@ import {
   cardSearchText,
   filterBox,
   filterScript,
+  NO_FOREIGN_FEE,
   searchText,
 } from './pages/filter.ts'
 import {
@@ -1287,7 +1289,7 @@ function foreignFeeSection(card: Card): string {
       : fee === 0
         ? rates
         : `Abroad, earnrate subtracts the ${pct(fee)} from what each purchase earns before ranking it.`
-  return `<h2>Paying abroad</h2><p>${esc(foreignFeeText(fee))}. ${esc(using)}</p>${finePrint([evidenceFor(card, 'foreign_transaction_fee')])}`
+  return `<h2>Paying abroad</h2><p>${esc(foreignFeeText(fee))}. ${esc(using)}</p>${finePrint([evidenceFor(card, 'foreign_transaction_fee')])}<p><a href="${ABROAD_PATH}">${esc(ABROAD_NAME)}, ranked</a></p>`
 }
 
 function offerText(card: Card): string {
@@ -1855,7 +1857,7 @@ function renderCardIndex(): string {
         `<section data-section><h2>${esc(issuerName(issuer))}</h2><ul class="card-grid">${list
           .map(
             (c) =>
-              `<li data-q="${cardSearchText(catalog, c, shortName)}"><a href="/cards/${c.id}">${art(c.id, 44)}<span>${esc(cardIndexName(c, shortName))}</span></a></li>`,
+              `<li data-q="${cardSearchText(catalog, c, shortName)}"${c.foreign_transaction_fee === 0 ? ' data-no-fx' : ''}><a href="/cards/${c.id}">${art(c.id, 44)}<span>${esc(cardIndexName(c, shortName))}</span></a></li>`,
           )
           .join('')}</ul></section>`,
     )
@@ -1869,7 +1871,8 @@ function renderCardIndex(): string {
       <h1>${esc(CARDS_INDEX.title)}</h1>
       <p class="updated">Updated ${esc(dayWords(dataDate))}</p>
       <p>${esc(cardsIndexLead(catalog.cards.length))}, and where each card beats the others.</p>
-      ${filterBox(CARDS_INDEX.filterLabel, CARDS_INDEX.placeholder)}
+      <p><a href="${ABROAD_PATH}">${esc(ABROAD_NAME)}</a>, ranked by what they earn outside the U.S.</p>
+      ${filterBox(CARDS_INDEX.filterLabel, CARDS_INDEX.placeholder, NO_FOREIGN_FEE)}
       <p id="no-match" hidden>${esc(CARDS_INDEX.none)}</p>
       <div data-filtered>${sections}</div>
       <p class="muted">${esc(CARDS_INDEX.art)}</p>
@@ -2776,6 +2779,10 @@ const generated: GeneratedPage[] = [
   ),
   changesPage(ctx, releases),
   ...yearEndPages(ctx, filesDate),
+  abroadPage(
+    ctx,
+    filesDate(catalog.cards.map((c) => `data/cards/${c.id}.yaml`)),
+  ),
 ]
 for (const page of generated) {
   if (page.image) images.push(page.image)

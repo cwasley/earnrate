@@ -1,0 +1,69 @@
+id: capital-one-quicksilverone
+name: Capital One QuicksilverOne Cash Rewards Credit Card
+short_name: QuicksilverOne
+color: '#9aa0a8'
+issuer: capital-one
+# The card page never names the network in visible text; its embedded
+# product data says MasterCard.
+network: mastercard
+currency: cash
+last_verified: 2026-12-03
+verified_by: claude
+source_urls:
+  - https://www.capitalone.com/credit-cards/quicksilverone/
+  # The card page's "View important rates and disclosures" (pricing and
+  # rewards FAQ); the number is the page's offer id and changes when Capital
+  # One changes it.
+  - https://disclosures.capitalone.com/disclosure.42136.en-US.html
+base_rate: 1.5
+annual_fee: 39
+foreign_transaction_fee: 0
+rules:
+  - id: capital-one-travel-hotels-vacation-rentals-car-rentals-activities
+    match:
+      {
+        merchants:
+          [
+            capital-one-travel-hotels,
+            capital-one-travel-vacation-rentals,
+            capital-one-travel-car-rentals,
+            capital-one-travel-activities,
+          ],
+      }
+    rate: 5
+    note: Only when booked through Capital One Travel. Flights booked there, and hotel incidentals or upgrades paid outside Capital One Travel, earn the base 1.5%.
+  - id: capital-one-entertainment
+    match: { merchants: [capital-one-entertainment] }
+    rate: 5
+    note: Tickets bought on the Capital One Entertainment ticketing platform only. Cardholder-exclusive pre-sales and tickets bought directly from Capital One Hall or Capital One Arena are excluded.
+todo:
+  - Network isn't shown in the card page's visible text. Set to mastercard from the page's embedded product data (cardNetwork MasterCard); confirm against a current card.
+# Issuer text backing each rule; `yarn check-sources` checks it weekly.
+evidence:
+  - rule: base_rate
+    url: https://www.capitalone.com/credit-cards/quicksilverone/
+    quote: 'Earn unlimited 1.5% cash back on every purchase, every day'
+  - rule: base_rate
+    url: https://disclosures.capitalone.com/disclosure.42136.en-US.html
+    quote: 'and 1.5% cash back on all other purchases'
+  - rule: capital-one-travel-hotels-vacation-rentals-car-rentals-activities
+    url: https://disclosures.capitalone.com/disclosure.42136.en-US.html
+    quote: 'You will earn 5% cash back on hotels, vacation rentals, rental cars, and activities booked through Capital One Travel'
+  - rule: capital-one-travel-hotels-vacation-rentals-car-rentals-activities
+    url: https://disclosures.capitalone.com/disclosure.42136.en-US.html
+    quote: 'will not earn the enhanced earn rate, but will receive the standard 1.5% cash back earn rate'
+  - rule: capital-one-entertainment
+    url: https://disclosures.capitalone.com/disclosure.42136.en-US.html
+    quote: 'You will earn 5% cash back on Capital One Entertainment purchases.'
+  - rule: capital-one-entertainment
+    url: https://disclosures.capitalone.com/disclosure.42136.en-US.html
+    quote: 'Tickets purchased through the Capital One cardholder exclusive pre-sales'
+  - rule: annual_fee
+    url: https://www.capitalone.com/credit-cards/quicksilverone/
+    quote: 'Annual Fee $39'
+  - rule: annual_fee
+    url: https://disclosures.capitalone.com/disclosure.42136.en-US.html
+    quote: 'Annual Fee $39.'
+  - rule: foreign_transaction_fee
+    url: https://www.capitalone.com/credit-cards/quicksilverone/
+    quote: 'You won’t pay a transaction fee when making a purchase outside of the United States.'

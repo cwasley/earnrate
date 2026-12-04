@@ -141,6 +141,20 @@ describe('best cards for a purchase', () => {
       ),
     ).toContain('citi-custom-cash')
 
+    const noForeignFee = ids(
+      { category: 'dining' },
+      { ...casual, filters: { ...ALL_PERSONAL_CARDS, noForeignFee: true } },
+    )
+    expect(noForeignFee.length).toBeGreaterThan(0)
+    expect(noForeignFee).toContain('amex-gold')
+    expect(noForeignFee).not.toContain('chase-freedom-unlimited')
+    expect(
+      noForeignFee.every(
+        (id) =>
+          catalog.cards.find((c) => c.id === id)?.foreign_transaction_fee === 0,
+      ),
+    ).toBe(true)
+
     const business = ids(
       { category: 'dining' },
       { ...casual, filters: { ...ALL_PERSONAL_CARDS, business: true } },

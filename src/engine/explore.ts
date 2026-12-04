@@ -73,6 +73,8 @@ export type CardFilters = {
   kind: 'any' | 'cash' | 'points'
   business: boolean // business cards instead of personal ones
   noAnnualFee: boolean
+  // Only cards whose foreign transaction fee is on file as none.
+  noForeignFee?: boolean
   issuer: string | null
   includeClosed: boolean // cards the issuer no longer takes applications for
 }
@@ -90,6 +92,8 @@ export function matchesFilters(card: Card, filters: CardFilters): boolean {
   if (!filters.includeClosed && card.applications_closed !== undefined)
     return false
   if (filters.noAnnualFee && card.annual_fee !== 0) return false
+  if (filters.noForeignFee === true && card.foreign_transaction_fee !== 0)
+    return false
   if (filters.issuer !== null && card.issuer !== filters.issuer) return false
   const isCash = card.currency === 'cash'
   if (filters.kind === 'cash' && !isCash) return false

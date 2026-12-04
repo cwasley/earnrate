@@ -177,6 +177,7 @@ function Filters({
   const active =
     (allCards
       ? (settings.noFee ? 1 : 0) +
+        (settings.noForeignFee ? 1 : 0) +
         (settings.kind !== 'any' ? 1 : 0) +
         (settings.issuer !== null ? 1 : 0) +
         (settings.business ? 1 : 0) +
@@ -241,6 +242,16 @@ function Filters({
                   onChange={(e) => set({ noFee: e.currentTarget.checked })}
                 />
                 No annual fee
+              </label>
+              <label class="check">
+                <input
+                  type="checkbox"
+                  checked={settings.noForeignFee}
+                  onChange={(e) =>
+                    set({ noForeignFee: e.currentTarget.checked })
+                  }
+                />
+                No foreign transaction fee
               </label>
               <label class="check">
                 <input

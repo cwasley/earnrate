@@ -44,6 +44,12 @@
   name: Bilt
   color: '#1a1a1a'
   search: [bilt]
+- id: comenity-capital-bank
+  # Comenity Capital Bank issues the Bread Cashback card; people know it as
+  # Bread Financial.
+  name: Bread Financial
+  color: '#2b2f6b'
+  search: [bread, comenity]
 - id: discover
   name: Discover
   color: '#e8751a'
