@@ -412,6 +412,19 @@ describe('bills from every card', () => {
     )
     expect(own.bills[1]?.protections).toEqual([])
   })
+
+  test("a phone bill on a card without protection offers another card's as a trade for the rate", () => {
+    const own = billsAudit(
+      catalog,
+      wallet([{ id: 'citi-double-cash' }, { id: 'amex-platinum' }]),
+      [store('verizon', 115)],
+      { date: TODAY },
+    )
+    expect(own.bills[0]?.cardId).toBe('citi-double-cash')
+    expect(own.bills[0]?.protections[0]?.text).toBe(
+      'For cell phone protection, pay the bill with Amex Platinum instead (it earns 1% here): up to $800 a claim, $50 deductible, up to 2 claims in 12 months.',
+    )
+  })
 })
 
 describe('every answer', () => {

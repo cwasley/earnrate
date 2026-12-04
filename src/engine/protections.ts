@@ -2,7 +2,8 @@
 // said with an answer for a phone bill or a car rental, never ranked.
 import type { Catalog } from '../schema/catalog.ts'
 import type { CarRentalCoverage } from '../schema/protections.ts'
-import { listed, money, possessive } from './text.ts'
+import { EPSILON } from './compare.ts'
+import { listed, money, pct, possessive } from './text.ts'
 
 export type ProtectionKind = 'cell_phone' | 'car_rental'
 export type Coverage = 'primary' | 'secondary'
@@ -24,7 +25,8 @@ export type ProtectionNote = {
   text: string
 }
 
-type Named = { cardId: string; name: string }
+// `pct`: what the card earns on this purchase, when the answer ranked it.
+type Named = { cardId: string; name: string; pct?: number }
 // A phone's entry has no coverage or note.
 type Entry = CarRentalCoverage
 
@@ -119,14 +121,38 @@ const strength = (kind: ProtectionKind, e: Entry) =>
       : COVERAGE_ORDER[e.coverage]
     : -(e.max ?? 0)
 
+// The phone line under an answer that picked a card: the pick's own
+// coverage, or another card's as a trade for the pick's rate ("For cell
+// phone protection, pay the bill with Amex Platinum instead (it earns 1%
+// here): …").
+function heldPhoneLine(
+  best: Named & { e: Entry },
+  pick: Named | undefined,
+): string {
+  const terms = termsText('cell_phone', best.e)
+  if (pick?.cardId === best.cardId)
+    return `${best.name} also covers your phone when you pay the monthly bill with it${terms}.`
+  if (pick === undefined) return cardLine('cell_phone', best.name, best.e)
+  const earns =
+    best.pct === undefined
+      ? ''
+      : ` (it ${pick.pct !== undefined && Math.abs(pick.pct - best.pct) <= EPSILON ? 'also earns' : 'earns'} ${pct(best.pct)} here)`
+  return `For cell phone protection, pay the bill with ${best.name} instead${earns}${terms}.`
+}
+
 // The person's cards that carry the protection this purchase can use where
 // it's made, in one line naming the strongest (the pick when it's as strong
-// as any); `cards` lists every one, that card first.
+// as any, and for a phone whenever it has one); `cards` lists every one,
+// that card first. With `pick`, the answer's pick, a phone line says what
+// using another card trades.
 export function heldProtections(
   catalog: Catalog,
   category: string,
   cards: Named[],
-  country = 'US',
+  {
+    country = 'US',
+    pick = null,
+  }: { country?: string; pick?: string | null } = {},
 ): ProtectionNote[] {
   const kind = protectionFor(category)
   if (kind === null) return []
@@ -136,7 +162,13 @@ export function heldProtections(
       const e = entries.find((x) => x.card === c.cardId)
       return e ? [{ ...c, e }] : []
     })
-    .sort((a, b) => strength(kind, a.e) - strength(kind, b.e))
+    .sort(
+      (a, b) =>
+        // The pick's own phone protection is the one to name: no trade.
+        (kind === 'cell_phone'
+          ? Number(b.cardId === pick) - Number(a.cardId === pick)
+          : 0) || strength(kind, a.e) - strength(kind, b.e),
+    )
   const [best] = held
   if (!best) return []
   return [
@@ -144,7 +176,13 @@ export function heldProtections(
       kind,
       coverage: best.e.coverage ?? null,
       cards: held.map((h) => cardTerms(h.e)),
-      text: cardLine(kind, best.name, best.e),
+      text:
+        kind === 'cell_phone' && pick !== null
+          ? heldPhoneLine(
+              best,
+              cards.find((c) => c.cardId === pick),
+            )
+          : cardLine(kind, best.name, best.e),
     },
   ]
 }

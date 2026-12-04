@@ -1662,9 +1662,13 @@ export function recommend(
     catalog,
     merchant.category,
     [...(chosen ? [chosen] : []), ...order.filter((e) => e !== chosen)].map(
-      (e) => ({ cardId: e.card.id, name: displayName(e) }),
+      (e) => ({
+        cardId: e.card.id,
+        name: displayName(e),
+        pct: e.effectiveReturnPct,
+      }),
     ),
-    purchase.country,
+    { country: purchase.country, pick: chosen?.card.id ?? null },
   )
 
   return {

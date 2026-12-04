@@ -4679,7 +4679,7 @@ describe('#46 cell phone and rental car protections', () => {
           cards: [
             { cardId: 'amex-platinum', max: 800, deductible: 50, claims: 2 },
           ],
-          text: 'Pay the monthly phone bill with Amex Platinum to get its cell phone protection: up to $800 a claim, $50 deductible, up to 2 claims in 12 months.',
+          text: 'For cell phone protection, pay the bill with Amex Platinum instead (it also earns 1% here): up to $800 a claim, $50 deductible, up to 2 claims in 12 months.',
         },
       ])
       expect(plain.protections).toEqual([])
@@ -4823,7 +4823,7 @@ describe('#46 cell phone and rental car protections', () => {
         at('T-Mobile', { amount: 90 }),
       )
       expect(phone.protections.map((p) => p.text)).toEqual([
-        'Pay the monthly phone bill with Amex Platinum to get its cell phone protection: up to $800 a claim, $50 deductible, up to 2 claims in 12 months.',
+        'For cell phone protection, pay the bill with Amex Platinum instead (it also earns 1% here): up to $800 a claim, $50 deductible, up to 2 claims in 12 months.',
       ])
       const sapphire = catalog.cards.find(
         (c) => c.id === 'chase-sapphire-preferred',
@@ -4834,6 +4834,34 @@ describe('#46 cell phone and rental car protections', () => {
           (p) => p.kind,
         ),
       ).toEqual(['car_rental'])
+    },
+  )
+
+  goldenTest(
+    "#46i a phone line under a pick offers the coverage as a trade for the pick's rate, or says the pick has it",
+    () => {
+      const line = (cards: string[]) =>
+        recommend(catalog, wallet(cards), at('Verizon', { amount: 90 }))
+          .protections[0]?.text
+      expect(line(['citi-double-cash', 'amex-platinum'])).toBe(
+        'For cell phone protection, pay the bill with Amex Platinum instead (it earns 1% here): up to $800 a claim, $50 deductible, up to 2 claims in 12 months.',
+      )
+      expect(line(['amex-platinum'])).toBe(
+        'Amex Platinum also covers your phone when you pay the monthly bill with it: up to $800 a claim, $50 deductible, up to 2 claims in 12 months.',
+      )
+      const own = recommend(
+        catalog,
+        wallet(['wells-fargo-active-cash', 'amex-platinum']),
+        at('Verizon', { amount: 90 }),
+      )
+      expect(own.decision?.cardId).toBe('wells-fargo-active-cash')
+      expect(own.protections[0]?.text).toBe(
+        'Wells Fargo Active Cash also covers your phone when you pay the monthly bill with it: up to $600 a claim, $25 deductible, up to 2 claims in 12 months.',
+      )
+      expect(own.protections[0]?.cards.map((c) => c.cardId)).toEqual([
+        'wells-fargo-active-cash',
+        'amex-platinum',
+      ])
     },
   )
 

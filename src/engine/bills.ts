@@ -40,7 +40,12 @@ import {
   roundCents,
   shortCardName,
 } from './text.ts'
-import type { Confidence, MerchantResolution, RankedCard } from './types.ts'
+import type {
+  Confidence,
+  MerchantResolution,
+  RankedCard,
+  Recommendation,
+} from './types.ts'
 import { cardValuation } from './valuation.ts'
 
 // Kinds of purchase people pay as a monthly bill, by category id. Which
@@ -521,6 +526,20 @@ export function billsAudit(
   })
 
   const explored = new Map<number, Exploration>()
+  // The person's own cards ranked for one bill, as a purchase answer would.
+  const walletRecs = new Map<number, Recommendation>()
+  const walletRec = (r: Resolved): Recommendation => {
+    const known = walletRecs.get(r.index)
+    if (known) return known
+    const rec = recommend(
+      catalog,
+      baseWallet,
+      purchaseOf(r.merchant, null),
+      r.merchant,
+    )
+    walletRecs.set(r.index, rec)
+    return rec
+  }
   const explore = (r: Resolved): Exploration => {
     const known = explored.get(r.index)
     if (known) return known
@@ -845,12 +864,7 @@ export function billsAudit(
         notes.push(
           `${possessive(name)} ${creditCalled(waiting)} pays up to ${money(waiting.periodAmount)} ${CREDIT_PERIODS[waiting.period]} of this once you ${setUpFirst(waiting.setup).replace(/ first$/, '')}. It isn't counted until it's marked in My wallet.`,
         )
-      for (const line of recommend(
-        catalog,
-        baseWallet,
-        purchaseOf(r.merchant, null),
-        r.merchant,
-      ).ifEnrolled)
+      for (const line of walletRec(r).ifEnrolled)
         if (line.cardId !== card.id) notes.push(line.text)
     } else {
       const found = explore(r)
@@ -879,19 +893,34 @@ export function billsAudit(
       warnings: [...rec.warnings, ...(ranked?.warnings ?? [])],
       notes,
       protections: own
-        ? heldProtections(catalog, r.merchant.category, [
-            { cardId: card.id, name: held?.checkout_label ?? name },
-            ...baseWallet.cards
-              .filter((h) => h.id !== card.id)
-              .map((h) => ({
-                cardId: h.id,
-                name:
-                  h.checkout_label ??
-                  shortCardName(
-                    catalog.cards.find((c) => c.id === h.id)?.name ?? h.id,
-                  ),
-              })),
-          ])
+        ? heldProtections(
+            catalog,
+            r.merchant.category,
+            [
+              {
+                cardId: card.id,
+                name: held?.checkout_label ?? name,
+                ...(returnPct === null ? {} : { pct: returnPct }),
+              },
+              ...baseWallet.cards
+                .filter((h) => h.id !== card.id)
+                .map((h) => {
+                  const rate = walletRec(r).ranked.find(
+                    (x) => x.cardId === h.id,
+                  )?.effectiveReturnPct
+                  return {
+                    cardId: h.id,
+                    name:
+                      h.checkout_label ??
+                      shortCardName(
+                        catalog.cards.find((c) => c.id === h.id)?.name ?? h.id,
+                      ),
+                    ...(rate === undefined ? {} : { pct: rate }),
+                  }
+                }),
+            ],
+            { pick: card.id },
+          )
         : catalogProtections(
             catalog,
             r.merchant.category,
