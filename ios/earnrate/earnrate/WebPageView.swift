@@ -24,7 +24,7 @@ struct WebPageView: View {
                             self.failure = nil
                             attempt += 1
                         }
-                        .buttonStyle(.glass)
+                        .buttonStyle(AccentButtonStyle())
                     }
                 } else if let page {
                     WebView(page)
