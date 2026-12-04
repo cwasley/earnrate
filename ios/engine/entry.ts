@@ -1488,6 +1488,7 @@ export type ApplePayText = {
     undone: string
     notCounted: string
     other: string // a store that's none of the kinds offered
+    otherKind: string // the menu on a purchase whose kind was guessed
     names: string // the Apple Wallet names remembered
     namesFooter: string
     forget: string
@@ -1540,6 +1541,7 @@ function applePayText(): ApplePayText {
       undone: 'Taken back out of My wallet.',
       notCounted: 'Not counted',
       other: 'None of these',
+      otherKind: 'Pick another kind',
       names: 'Card names in Apple Wallet',
       namesFooter:
         'earnrate remembers which card each name is. Forget one to be asked again.',
@@ -1585,12 +1587,52 @@ export type LoggedPurchase = {
   wallet: Wallet | null
   undo: PurchaseUndo | null
   better: string | null
-  kinds: {
-    quick: { key: string; label: string }[]
-    moreLabel: string
-    more: { key: string; label: string }[]
-    other: { key: string; label: string }
-  } | null
+  // The kinds of place to pick from: for a store earnrate doesn't know, and
+  // for one whose kind was guessed, to set it right.
+  kinds: LoggedKinds | null
+  // For a store earnrate doesn't know by name, the kind it was counted as
+  // and where that came from: the person's own pick for a place by this
+  // name, or a guess from the name, as Card for here makes them.
+  kind: string | null
+  kindFrom: KindFrom | null
+}
+
+type LoggedKinds = {
+  quick: { key: string; label: string }[]
+  moreLabel: string
+  more: { key: string; label: string }[]
+  other: { key: string; label: string }
+}
+
+function loggedKinds(c: Catalog): LoggedKinds {
+  const kinds = placeKinds(c)
+  const row = (k: { key: string; label: string }) => ({
+    key: k.key,
+    label: k.label,
+  })
+  return {
+    quick: kinds.quick.map(row),
+    moreLabel: SOMETHING_ELSE,
+    more: kinds.more.map(row),
+    other: { key: EVERYTHING_ELSE, label: applePayText().list.other },
+  }
+}
+
+// The kind an Apple Pay purchase at a store earnrate doesn't know counts
+// as when the list hasn't said: the person's pick for a place by that name,
+// else a guess from the name (data/place-words.yaml).
+function loggedKind(
+  c: Catalog,
+  store: string,
+  picked: string | null,
+): { kind: string; from: KindFrom } | null {
+  if (resolvePlace(c, store, null).source !== 'none') return null
+  const kinds = placeKinds(c)
+  const keys = new Set([...kinds.quick, ...kinds.more].map((k) => k.key))
+  if (picked !== null && (keys.has(picked) || picked === EVERYTHING_ELSE))
+    return { kind: picked, from: 'picked' }
+  const guessed = guessedKind(c, store, keys)
+  return guessed === null ? null : { kind: guessed, from: 'guess' }
 }
 
 // One Apple Pay purchase on a saved card, recorded as "I used it" records
@@ -1602,7 +1644,10 @@ export function logPurchase(request: {
   cardId: string
   merchant: string
   amount: number
-  kind?: string | null
+  kind?: string | null // picked in the list
+  // The kind of place the person said a place by this name is, from Card
+  // for here's picks or the list's; the engine checks it's still a kind.
+  picked?: string | null
   today?: string
 }): LoggedPurchase {
   const c = loaded()
@@ -1614,6 +1659,8 @@ export function logPurchase(request: {
     undo: null,
     better: null,
     kinds: null,
+    kind: null,
+    kindFrom: null,
   }
   if (store === '')
     return {
@@ -1621,11 +1668,14 @@ export function logPurchase(request: {
       status: 'failed',
       message: "Wallet didn't say the store.",
     }
+  const given = request.kind ?? null
+  const found =
+    given === null ? loggedKind(c, store, request.picked ?? null) : null
   const done = recordInto({
     wallet: request.wallet,
     cardId: request.cardId,
     query: store,
-    kind: request.kind ?? null,
+    kind: given ?? found?.kind ?? null,
     amount: request.amount,
     today: request.today ?? localToday(),
     whole: true,
@@ -1633,33 +1683,35 @@ export function logPurchase(request: {
   if (!done.ok) {
     if (done.unknownStore !== true)
       return { ...quiet, status: 'failed', message: done.error }
-    const kinds = placeKinds(c)
-    const row = (k: { key: string; label: string }) => ({
-      key: k.key,
-      label: k.label,
-    })
     return {
       ...quiet,
       status: 'store',
       message: done.error,
-      kinds: {
-        quick: kinds.quick.map(row),
-        moreLabel: SOMETHING_ELSE,
-        more: kinds.more.map(row),
-        other: { key: EVERYTHING_ELSE, label: applePayText().list.other },
-      },
+      kinds: loggedKinds(c),
     }
   }
+  // Said first, as Card for here's answer says it.
+  const from =
+    found === null || found.kind === EVERYTHING_ELSE
+      ? null
+      : found.from === 'guess'
+        ? `${guessText(c, found.kind)}.`
+        : `${pickedText(c, found.kind)}.`
+  const guess = found?.from === 'guess'
   const base = {
     ...quiet,
-    message: done.message,
+    message: from === null ? done.message : `${from} ${done.message}`,
     store:
       done.merchant.source === 'caller' ? store : titleOf(c, done.merchant),
     storeKey: done.merchant.merchantId ?? fold(store),
+    kinds: guess ? loggedKinds(c) : null,
+    kind: given ?? found?.kind ?? null,
+    kindFrom: found?.from ?? null,
     // A credit paid some of it back, which the rates alone don't show, or
     // it counted toward the card's welcome bonus, worth more than a rate.
+    // A guessed kind is too unsure to say another card was better.
     better:
-      done.booked.credits.length > 0 || done.booked.bonus !== null
+      done.booked.credits.length > 0 || done.booked.bonus !== null || guess
         ? null
         : betterCard(
             c,

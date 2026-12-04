@@ -93,6 +93,7 @@ struct ApplePayText: Decodable {
         let undone: String
         let notCounted: String
         let other: String
+        let otherKind: String
         let names: String
         let namesFooter: String
         let forget: String

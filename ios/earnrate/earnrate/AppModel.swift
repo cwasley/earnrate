@@ -514,10 +514,12 @@ enum AppTab: Hashable {
     }
 
     // An Apple Pay purchase, through the same rules as "I used it". The
-    // wallet is saved only when the engine recorded something.
-    func logPurchase(_ cardId: String, merchant: String, amount: Double, kind: String?) async throws -> LoggedPurchase {
+    // wallet is saved only when the engine recorded something. `picked` is
+    // the kind the person said a place by this name is.
+    func logPurchase(_ cardId: String, merchant: String, amount: Double, kind: String?, picked: String? = nil) async throws -> LoggedPurchase {
         var fields: [String: Any] = ["cardId": cardId, "merchant": merchant, "amount": amount]
         if let kind { fields["kind"] = kind }
+        if let picked { fields["picked"] = picked }
         let data = try await raw("logPurchase", fields, wallet: true)
         guard let result = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             throw Engine.Failure.script("The engine's answer didn't make sense.")

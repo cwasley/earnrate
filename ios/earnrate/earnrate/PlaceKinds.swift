@@ -51,6 +51,19 @@ nonisolated struct PickedKind: Codable, Hashable {
         return picks.last { Self.same($0, name: name, mapID: mapID, at: location) }?.kind
     }
 
+    // The latest pick for a place by this name, wherever it is: an Apple
+    // Pay purchase comes with the store's name and no location.
+    func kind(named name: String) -> String? {
+        load()
+        let wanted = Self.folded(name)
+        guard !wanted.isEmpty else { return nil }
+        return picks.last { Self.folded($0.name) == wanted }?.kind
+    }
+
+    private static func folded(_ name: String) -> String {
+        name.lowercased().split(whereSeparator: \.isWhitespace).joined(separator: " ")
+    }
+
     func kind(for place: FoundPlace) -> String? {
         kind(name: place.name, mapID: place.mapID, at: place.location)
     }

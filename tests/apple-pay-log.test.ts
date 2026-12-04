@@ -12,6 +12,7 @@ import {
   home,
   logPurchase,
   matchCard,
+  nearby,
   recordPurchase,
   undoLogged,
   useApplePoi,
@@ -292,6 +293,70 @@ describe('the iPhone app logs an Apple Pay purchase', () => {
     expect(grocery.store).toBe('Zyxwv Qrst')
     const other = logPurchase({ ...asked, kind: 'other' })
     expect(other.status).toBe('nothing')
+  })
+
+  test('a store guessed from its name counts as Card for here would take it, and says so', () => {
+    const wallet = ids(['amex-gold', 'citi-double-cash'])
+    const asked = { wallet, cardId: 'amex-gold', amount: 12, today }
+    const logged = logPurchase({ ...asked, merchant: 'Joe’s Bar & Grill' })
+    const here = nearby({
+      places: [{ name: 'Joe’s Bar & Grill', category: null, meters: 10 }],
+      wallet,
+      today,
+    }).rows[0]
+    expect(here?.kindFrom).toBe('guess')
+    expect(logged).toMatchObject({
+      status: 'recorded',
+      store: 'Joe’s Bar & Grill',
+      kind: here?.kind,
+      kindFrom: 'guess',
+      better: null,
+    })
+    expect(logged.message).toMatch(
+      /^Guessed from the name: a restaurant\. Recorded \$12 on Amex Gold toward its restaurants cap/,
+    )
+    expect(logged.kinds?.quick.length).toBeGreaterThan(0)
+    expect(logged.undo).not.toBeNull()
+  })
+
+  test("the person's own pick for a place by that name wins over a guess", () => {
+    const wallet = ids(['amex-gold'])
+    const asked = { wallet, cardId: 'amex-gold', amount: 12, today }
+    const picked = logPurchase({
+      ...asked,
+      merchant: 'Zyxwv Qrst',
+      picked: 'grocery.supermarket',
+    })
+    expect(picked).toMatchObject({
+      status: 'recorded',
+      kind: 'grocery.supermarket',
+      kindFrom: 'picked',
+      kinds: null,
+    })
+    expect(picked.message).toMatch(/^You said this is a supermarket\. /)
+    const over = logPurchase({
+      ...asked,
+      merchant: 'Joe’s Bar & Grill',
+      picked: 'grocery.supermarket',
+    })
+    expect(over.kindFrom).toBe('picked')
+    expect(
+      logPurchase({ ...asked, merchant: 'Zyxwv Qrst', picked: 'nope' }),
+    ).toMatchObject({ status: 'store', kindFrom: null })
+    const known = logPurchase({
+      ...asked,
+      merchant: 'Whole Foods Market',
+      picked: 'dining',
+    })
+    expect(known).toMatchObject({ kind: null, kindFrom: null })
+    expect(known.undo?.cap?.key).toBe('us-supermarkets')
+    const listed = logPurchase({
+      ...asked,
+      merchant: 'Joe’s Bar & Grill',
+      kind: 'grocery.supermarket',
+    })
+    expect(listed).toMatchObject({ kindFrom: null, kinds: null })
+    expect(listed.message).toMatch(/^Recorded /)
   })
 
   test('a card no longer saved is not counted', () => {

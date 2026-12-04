@@ -12,11 +12,15 @@ struct LoggedPurchase: Decodable {
     let storeKey: String?
     let better: String?
     let kinds: PurchaseKinds?
+    // For a store earnrate doesn't know: the kind it counted as, and
+    // whether that was the person's pick or a guess from the name.
+    let kind: String?
+    let kindFrom: String?
     // The engine's record of what the purchase added, kept as it came for Undo.
     let undo: String?
 
     enum CodingKeys: String, CodingKey {
-        case status, message, store, storeKey, better, kinds, undo
+        case status, message, store, storeKey, better, kinds, kind, kindFrom, undo
     }
 
     init(from decoder: Decoder) throws {
@@ -27,6 +31,8 @@ struct LoggedPurchase: Decodable {
         storeKey = try c.decodeIfPresent(String.self, forKey: .storeKey)
         better = try c.decodeIfPresent(String.self, forKey: .better)
         kinds = try c.decodeIfPresent(PurchaseKinds.self, forKey: .kinds)
+        kind = try c.decodeIfPresent(String.self, forKey: .kind)
+        kindFrom = try c.decodeIfPresent(String.self, forKey: .kindFrom)
         undo = try c.decodeIfPresent(JSONText.self, forKey: .undo)?.text
     }
 }
@@ -117,7 +123,9 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
     var candidates: [String] = []
     var kinds: PurchaseKinds?
     var better: String?
+    var kindFrom: String? // "guess" or "picked", for a store earnrate doesn't know
 
+    var guessed: Bool { kindFrom == "guess" }
     var needsTap: Bool { state == .needsCard || state == .needsKind }
 }
 
@@ -264,17 +272,22 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
     // `note`: the better-card note may go out as a notification, for a
     // purchase that just came from the automation. On the list it shows
     // under the purchase either way.
+    // With no kind picked in the list, a place by this name the person
+    // picked a kind for in Card for here counts as that kind.
     private func record(_ entry: PurchaseEntry, on cardId: String, kind: String? = nil, note: Bool = false) async -> PurchaseEntry {
         var entry = entry
         entry.cardId = cardId
         entry.kind = kind
+        let picked = kind == nil ? PlaceKinds.shared.kind(named: entry.merchant) : nil
         do {
-            let result = try await AppModel.shared.logPurchase(cardId, merchant: entry.merchant, amount: entry.amount, kind: kind)
+            let result = try await AppModel.shared.logPurchase(cardId, merchant: entry.merchant, amount: entry.amount, kind: kind, picked: picked)
             entry.message = result.message
             entry.store = result.store
             entry.undo = result.undo
             entry.kinds = result.kinds
             entry.better = result.better
+            entry.kind = result.kind ?? kind
+            entry.kindFrom = result.kindFrom
             switch result.status {
             case "recorded": entry.state = .recorded
             case "nothing": entry.state = .nothing
@@ -315,9 +328,18 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
         save()
     }
 
+    // A guessed purchase already counted: it's taken back out first, then
+    // counted again as the kind picked.
     func pickKind(_ entry: PurchaseEntry, _ key: String) async {
         guard let cardId = entry.cardId else { return }
         load()
+        if entry.state == .recorded, let undo = entry.undo {
+            do {
+                try await AppModel.shared.undoLogged(undo)
+            } catch {
+                return
+            }
+        }
         replace(await record(entry, on: cardId, kind: key))
         save()
     }
@@ -326,7 +348,7 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
     // marked as not one of the saved cards.
     func count(_ entry: PurchaseEntry, on cardId: String) async {
         load()
-        replace(await record(entry, on: cardId, kind: entry.kind))
+        replace(await record(entry, on: cardId, kind: entry.kindFrom == nil ? entry.kind : nil))
         save()
     }
 

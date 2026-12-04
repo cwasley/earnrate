@@ -141,20 +141,7 @@ struct PurchaseLogView: View {
                 Section(text.needsKind) {
                     ForEach(kinds) { entry in
                         PurchaseRow(entry: entry, text: text, cardName: cardName) {
-                            if let choices = entry.kinds {
-                                Menu(entry.message) {
-                                    ForEach(choices.quick, id: \.key) { kind in
-                                        Button(kind.label) { Task { await run { await log.pickKind(entry, kind.key) } } }
-                                    }
-                                    Menu(choices.moreLabel) {
-                                        ForEach(choices.more, id: \.key) { kind in
-                                            Button(kind.label) { Task { await run { await log.pickKind(entry, kind.key) } } }
-                                        }
-                                    }
-                                    Divider()
-                                    Button(choices.other.label) { Task { await run { await log.pickKind(entry, choices.other.key) } } }
-                                }
-                            }
+                            kindMenu(entry, label: entry.message)
                         }
                     }
                 }
@@ -164,6 +151,20 @@ struct PurchaseLogView: View {
                     ForEach(rest) { entry in
                         PurchaseRow(entry: entry, text: text, cardName: cardName) {
                             switch entry.state {
+                            case .recorded where entry.guessed:
+                                HStack(spacing: 16) {
+                                    kindMenu(entry, label: text.otherKind)
+                                    Button(text.undo) {
+                                        Task { await run { refusal = await log.undo(entry) } }
+                                    }
+                                }
+                            case .nothing where entry.guessed:
+                                HStack(spacing: 16) {
+                                    kindMenu(entry, label: text.otherKind)
+                                    cardMenu(entry, text: text, label: text.countOn, first: [], notMine: nil) { id in
+                                        await run { await log.count(entry, on: id) }
+                                    }
+                                }
                             case .recorded:
                                 Button(text.undo) {
                                     Task { await run { refusal = await log.undo(entry) } }
@@ -213,6 +214,25 @@ struct PurchaseLogView: View {
             }
         }
         .disabled(busy)
+    }
+
+    // The kinds of place, for a store earnrate doesn't know or one whose
+    // kind it guessed.
+    @ViewBuilder private func kindMenu(_ entry: PurchaseEntry, label: String) -> some View {
+        if let choices = entry.kinds {
+            Menu(label) {
+                ForEach(choices.quick, id: \.key) { kind in
+                    Button(kind.label) { Task { await run { await ApplePayLog.shared.pickKind(entry, kind.key) } } }
+                }
+                Menu(choices.moreLabel) {
+                    ForEach(choices.more, id: \.key) { kind in
+                        Button(kind.label) { Task { await run { await ApplePayLog.shared.pickKind(entry, kind.key) } } }
+                    }
+                }
+                Divider()
+                Button(choices.other.label) { Task { await run { await ApplePayLog.shared.pickKind(entry, choices.other.key) } } }
+            }
+        }
     }
 
     // The saved cards to pick from, those that fit the Wallet name first.
