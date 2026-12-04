@@ -3,6 +3,36 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.04'
+  date: 2026-12-04
+  changes:
+    - cause: issuer
+      card: td-bank-nordstrom-credit-card
+      field: welcome_offer.valid_to
+      was: 2026-12-01
+      now: 2026-12-13
+      source: https://www.nordstrom.com/becomecardmember
+      detected: 2026-12-04
+    - cause: issuer
+      card: td-bank-nordstrom-visa
+      field: welcome_offer.valid_to
+      was: 2026-12-01
+      now: 2026-12-13
+      source: https://www.nordstrom.com/becomecardmember
+      detected: 2026-12-04
+    - cause: wording
+      cards: [td-bank-nordstrom-credit-card, td-bank-nordstrom-visa]
+      field: welcome_offer.note
+      summary: The offer notes give the new end date, December 13, and say Nordstrom extended it from December 1.
+    - cause: quote
+      cards: [td-bank-nordstrom-credit-card, td-bank-nordstrom-visa]
+      field: evidence
+      summary: The offer-window quote reads "October 12 - December 13", as the card page now says.
+    - cause: review
+      cards: [td-bank-nordstrom-credit-card, td-bank-nordstrom-visa]
+      field: offer_checked
+      summary: The welcome offer was re-read on Nordstrom's card page on 2026-12-04.
+
 - version: '2026.12.03.6'
   date: 2026-12-03
   changes:

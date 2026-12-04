@@ -2,6 +2,10 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.04
+
+Nordstrom extended its card offer. The **Nordstrom Credit Card** (`td-bank-nordstrom-credit-card`) and **Nordstrom Visa** (`td-bank-nordstrom-visa`) offer, a $60 Nordstrom Note for getting approved with no purchase required, now runs through December 13, 2026, in place of December 1: "Apply and get approved for a new Nordstrom credit card October 12 - December 13!" ([card page](https://www.nordstrom.com/becomecardmember), read in a browser 2026-12-04). earnrate had treated the offer as ended since December 2. The amount and eligibility are unchanged; the offer terms, which open only on click, weren't re-read, so the cutoff time on December 13 isn't recorded. Answers and the cards' Recent changes show the new end date, and a held card's to-do list doesn't mention it.
+
 ## 2026.12.03.6
 
 A new file, `data/protections.yaml`, records two card protections from each issuer's own card page, with quotes the source check reads: cell phone protection (the phones on a monthly bill paid with the card) and rental car coverage (damage to a rental paid for with the card, with the rental company's collision waiver declined). Each entry says what the page says: primary or secondary, and the maximum, deductible and claims a year where the page gives them. No rates changed, and answers never rank on these: for a phone bill or a car rental they add a line naming the cards that carry one.

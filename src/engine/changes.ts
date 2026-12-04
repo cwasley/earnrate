@@ -222,6 +222,12 @@ export function changeWhat(
   const { was, now } = change
   switch (kind) {
     case 'welcome_offer':
+      // The issuer moved the offer's end date (an extension): same terms.
+      if (item === 'valid_to') {
+        const day = (v: unknown) =>
+          typeof v === 'string' ? shortDate(v) : 'none'
+        return `welcome offer end date: ${day(was)} → ${day(now)}`
+      }
       if (was === null) return `new welcome offer: ${terms(now)}`
       if (now === null) return `welcome offer ended: ${terms(was)}`
       return `welcome offer: ${offerChange(catalog, card, was as Offer, now as Offer)}`
