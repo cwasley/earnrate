@@ -808,6 +808,11 @@ private final class LocationAsk {
     func always() async -> StoreNudges.Access {
         if manager.authorizationStatus == .notDetermined {
             await ask { manager.requestWhenInUseAuthorization() }
+            // The prompt doesn't always make the app inactive, and any answer
+            // changes this, so wait for it (up to two minutes) before Always.
+            for _ in 0..<1200 where manager.authorizationStatus == .notDetermined {
+                try? await Task.sleep(for: .milliseconds(100))
+            }
         }
         if manager.authorizationStatus == .authorizedWhenInUse {
             await ask { manager.requestAlwaysAuthorization() }
