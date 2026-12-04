@@ -1,0 +1,295 @@
+import { beforeAll, describe, expect, test } from 'vitest'
+import { loadApplePoi, loadCatalog, loadPlaceWords } from '../src/data/load.ts'
+import { bookPurchase } from '../src/engine/record.ts'
+import { purchaseUndo, undoPurchase } from '../src/engine/purchase-undo.ts'
+import {
+  matchWalletCard,
+  walletCardName,
+} from '../src/engine/wallet-card-name.ts'
+import type { Catalog } from '../src/schema/catalog.ts'
+import { WalletSchema, type Wallet } from '../src/schema/wallet.ts'
+import {
+  home,
+  logPurchase,
+  matchCard,
+  recordPurchase,
+  undoLogged,
+  useApplePoi,
+  useCatalog,
+  usePlaceWords,
+} from '../ios/engine/entry.ts'
+
+const today = '2026-11-19'
+
+let catalog: Catalog
+
+beforeAll(async () => {
+  catalog = await loadCatalog()
+  useCatalog(catalog)
+  useApplePoi(await loadApplePoi(undefined, catalog))
+  usePlaceWords(await loadPlaceWords(undefined, catalog))
+})
+
+const walletOf = (cards: unknown[]): Wallet =>
+  WalletSchema.parse({ version: 1, valuations: {}, memberships: [], cards })
+
+const ids = (list: string[]) => walletOf(list.map((id) => ({ id })))
+
+describe('Apple Wallet card names', () => {
+  const match = (held: string[], name: string) =>
+    matchWalletCard(catalog, ids(held), name).cardId
+
+  test('a name that fits exactly one saved card is that card', () => {
+    const held = [
+      'amex-gold',
+      'amex-delta-skymiles-gold',
+      'chase-sapphire-preferred',
+    ]
+    expect(match(held, 'Gold Card')).toBe('amex-gold')
+    expect(match(held, 'American Express® Gold Card')).toBe('amex-gold')
+    expect(match(held, 'Amex Gold')).toBe('amex-gold')
+    expect(match(held, 'Delta SkyMiles® Gold')).toBe('amex-delta-skymiles-gold')
+    expect(match(held, 'Sapphire Preferred')).toBe('chase-sapphire-preferred')
+    expect(match(held, 'CHASE SAPPHIRE PREFERRED VISA')).toBe(
+      'chase-sapphire-preferred',
+    )
+    expect(match(['apple-card'], 'Apple Card')).toBe('apple-card')
+  })
+
+  test('an issuer alone, or two saved cards that fit, is never a guess', () => {
+    const amex = ['amex-gold', 'amex-platinum']
+    expect(matchWalletCard(catalog, ids(amex), 'American Express')).toEqual({
+      cardId: null,
+      candidates: amex,
+    })
+    expect(match(['amex-gold'], 'American Express')).toBeNull()
+    expect(match(['amex-gold'], 'Chase')).toBeNull()
+  })
+
+  test("a card that isn't saved doesn't match a saved card it sounds like", () => {
+    expect(match(['amex-business-gold'], 'Gold Card')).toBeNull()
+    expect(match(['chase-sapphire-preferred'], 'Sapphire Reserve')).toBeNull()
+    expect(
+      match(['chase-sapphire-preferred'], 'Chase Total Checking'),
+    ).toBeNull()
+    expect(match(['chase-sapphire-preferred'], 'Debit Card')).toBeNull()
+    expect(match([], 'Gold Card')).toBeNull()
+    expect(match(['amex-gold'], '')).toBeNull()
+  })
+
+  test('a last four is dropped and a card number never kept', () => {
+    expect(walletCardName('Gold Card •••• 1005')).toBe('Gold Card')
+    expect(walletCardName(['4111', '1111', '1111', '1111'].join(' '))).toBe('')
+    expect(match(['amex-gold'], 'Gold Card ••1005')).toBe('amex-gold')
+    expect(
+      matchCard({ wallet: ids(['amex-gold']), name: 'Gold Card 1005' }),
+    ).toEqual({
+      name: 'Gold Card',
+      cardId: 'amex-gold',
+      candidates: ['amex-gold'],
+      ask: 'Which card is “Gold Card”?',
+    })
+  })
+})
+
+describe('taking a recorded purchase back out', () => {
+  test('undo after later purchases takes out only this one', () => {
+    const wallet = walletOf([{ id: 'amex-gold' }])
+    const first = {
+      cardId: 'amex-gold',
+      merchant: 'Whole Foods',
+      amount: 80,
+      channel: null,
+      date: today,
+    }
+    const booked = bookPurchase(catalog, wallet, first)
+    const undo = purchaseUndo('amex-gold', booked, null)
+    const later = bookPurchase(catalog, booked.wallet, { ...first, amount: 20 })
+    const back = undoPurchase(later.wallet, undo)
+    expect(back.cards[0]?.cap_usage).toEqual({
+      'us-supermarkets': { period: '2026', spent: 20 },
+    })
+  })
+
+  test('a period that has rolled over is left alone', () => {
+    const wallet = walletOf([{ id: 'amex-gold' }])
+    const booked = bookPurchase(catalog, wallet, {
+      cardId: 'amex-gold',
+      merchant: 'Whole Foods',
+      amount: 80,
+      channel: null,
+      date: '2026-12-30',
+    })
+    const undo = purchaseUndo('amex-gold', booked, null)
+    const next = walletOf([
+      {
+        id: 'amex-gold',
+        cap_usage: { 'us-supermarkets': { period: '2027', spent: 50 } },
+      },
+    ])
+    expect(undoPurchase(next, undo)).toEqual(next)
+  })
+
+  test('a welcome bonus the purchase reached is open again', () => {
+    const wallet = walletOf([
+      {
+        id: 'chase-sapphire-preferred',
+        bonus: { opened: '2026-11-01', spent: 4900 },
+      },
+    ])
+    const booked = bookPurchase(catalog, wallet, {
+      cardId: 'chase-sapphire-preferred',
+      merchant: 'Dining',
+      amount: 200,
+      channel: null,
+      date: today,
+    })
+    expect(booked.wallet.cards[0]?.bonus).toMatchObject({
+      spent: 5100,
+      met: '2026-11',
+    })
+    const back = undoPurchase(
+      booked.wallet,
+      purchaseUndo('chase-sapphire-preferred', booked, null),
+    )
+    expect(back.cards[0]?.bonus).toEqual({ opened: '2026-11-01', spent: 4900 })
+  })
+})
+
+describe('the iPhone app logs an Apple Pay purchase', () => {
+  test('it records as "I used it" does, with the same sentence', () => {
+    const wallet = ids(['amex-gold', 'citi-double-cash'])
+    const asked = { wallet, cardId: 'amex-gold', amount: 80, today }
+    const logged = logPurchase({ ...asked, merchant: 'Whole Foods Market' })
+    const used = recordPurchase({
+      ...asked,
+      query: 'Whole Foods Market',
+      whole: true,
+    })
+    if (!used.ok) throw new Error(used.error)
+    expect(logged).toMatchObject({
+      status: 'recorded',
+      store: 'Whole Foods Market',
+      message: used.message,
+      wallet: used.wallet,
+      better: null,
+    })
+    expect(logged.undo).toEqual({
+      cardId: 'amex-gold',
+      cap: { key: 'us-supermarkets', period: '2026', amount: 80 },
+      bonus: null,
+      milestones: [],
+      credits: [],
+      enrolled: null,
+    })
+    if (logged.undo === null) throw new Error('no undo')
+    const back = undoLogged({ wallet: logged.wallet, undo: logged.undo })
+    expect(back.wallet?.cards[0]?.cap_usage).toEqual({
+      'us-supermarkets': { period: '2026', spent: 0 },
+    })
+  })
+
+  test('a card that earned 1 point less than another saved card gets a note', () => {
+    const wallet = ids(['amex-gold', 'citi-double-cash'])
+    const logged = logPurchase({
+      wallet,
+      cardId: 'citi-double-cash',
+      merchant: 'Whole Foods Market',
+      amount: 60,
+      today,
+    })
+    expect(logged.status).toBe('nothing')
+    expect(logged.message).toMatch(/^Nothing to track: Citi Double Cash/)
+    expect(logged.better).toMatch(
+      /^Amex Gold would have earned 4x here: about \$[\d.]+ more\.$/,
+    )
+    expect(logged.storeKey).toBe('whole-foods')
+  })
+
+  test('no note when the gap is under a point', () => {
+    const wallet = ids(['citi-double-cash', 'chase-freedom-unlimited'])
+    const logged = logPurchase({
+      wallet,
+      cardId: 'citi-double-cash',
+      merchant: 'Home Depot',
+      amount: 100,
+      today,
+    })
+    expect(logged.better).toBeNull()
+  })
+
+  test('a credit and a spend bonus are both taken back out by Undo', () => {
+    const wallet = walletOf([{ id: 'amex-platinum', enrolled: ['lululemon'] }])
+    const logged = logPurchase({
+      wallet,
+      cardId: 'amex-platinum',
+      merchant: 'lululemon',
+      amount: 50,
+      today,
+    })
+    expect(logged.status).toBe('recorded')
+    expect(logged.better).toBeNull()
+    expect(logged.undo?.credits).toEqual([
+      {
+        cardId: 'amex-platinum',
+        id: 'lululemon',
+        period: '2026-Q4',
+        amount: 50,
+      },
+    ])
+    expect(logged.undo?.milestones.length).toBeGreaterThan(0)
+    if (logged.undo === null) throw new Error('no undo')
+    const back = undoLogged({ wallet: logged.wallet, undo: logged.undo })
+    const card = back.wallet?.cards[0]
+    expect(card?.credit_usage?.lululemon?.used).toBe(0)
+    for (const usage of Object.values(card?.milestone_usage ?? {}))
+      expect(usage.spent).toBe(0)
+  })
+
+  test('a store earnrate does not know asks what kind of place it is', () => {
+    const wallet = ids(['amex-gold'])
+    const asked = {
+      wallet,
+      cardId: 'amex-gold',
+      merchant: 'Zyxwv Qrst',
+      amount: 12,
+      today,
+    }
+    const logged = logPurchase(asked)
+    expect(logged.status).toBe('store')
+    expect(logged.message).toBe('What kind of place is “Zyxwv Qrst”?')
+    expect(logged.kinds?.quick.length).toBeGreaterThan(0)
+    expect(logged.kinds?.other).toEqual({
+      key: 'other',
+      label: 'None of these',
+    })
+    const grocery = logPurchase({ ...asked, kind: 'grocery.supermarket' })
+    expect(grocery.status).toBe('recorded')
+    expect(grocery.store).toBe('Zyxwv Qrst')
+    const other = logPurchase({ ...asked, kind: 'other' })
+    expect(other.status).toBe('nothing')
+  })
+
+  test('a card no longer saved is not counted', () => {
+    const logged = logPurchase({
+      wallet: ids(['amex-gold']),
+      cardId: 'citi-double-cash',
+      merchant: 'Whole Foods',
+      amount: 10,
+      today,
+    })
+    expect(logged).toMatchObject({
+      status: 'failed',
+      message: 'That card is no longer in My wallet.',
+      wallet: null,
+    })
+  })
+
+  test('the setup guide and list say it in plain words', () => {
+    const text = home().applePay
+    expect(text.title).toBe('Log Apple Pay purchases')
+    expect(text.steps.length).toBeLessThanOrEqual(6)
+    for (const line of [...text.steps, ...text.limits, text.lead, text.privacy])
+      expect(line).toMatch(/[.!?]$/)
+  })
+})

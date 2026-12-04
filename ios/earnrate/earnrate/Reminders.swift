@@ -90,6 +90,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         let info = response.notification.request.content.userInfo
         let place = info["nudge"] as? String
         let mute = response.actionIdentifier == StoreNudges.muteAction
+        let applePay = info["applePay"] != nil
         let offer = info["offer"] as? String
         let cardId = info["cardId"] as? String
         let focus = info["focus"] as? String
@@ -100,6 +101,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
                 } else {
                     AppModel.shared.go(.watched(place))
                 }
+            } else if applePay {
+                AppModel.shared.go(.purchases)
             } else if let offer {
                 AppModel.shared.go(.card(offer))
             } else if let cardId {

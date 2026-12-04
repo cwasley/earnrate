@@ -65,6 +65,51 @@ struct Home: Decodable {
     let failed: Failed
     let here: Here
     let nudges: NudgeText
+    let applePay: ApplePayText
+}
+
+struct ApplePayText: Decodable {
+    struct Status: Decodable {
+        let waiting: String
+        let working: String
+    }
+
+    struct Better: Decodable {
+        let toggle: String
+        let footer: String
+    }
+
+    struct List: Decodable {
+        let title: String
+        let empty: String
+        let needsCard: String
+        let needsKind: String
+        let logged: String
+        let pick: String
+        let notMine: String
+        let countOn: String
+        let undo: String
+        let undone: String
+        let notCounted: String
+        let other: String
+        let names: String
+        let namesFooter: String
+        let forget: String
+        let attention: String
+        let attentionOne: String
+    }
+
+    let title: String
+    let lead: String
+    let privacy: String
+    let stepsTitle: String
+    let steps: [String]
+    let open: String
+    let limitsTitle: String
+    let limits: [String]
+    let status: Status
+    let better: Better
+    let list: List
 }
 
 // Card for here's wording, and the Apple Maps searches to run (kinds of place each).

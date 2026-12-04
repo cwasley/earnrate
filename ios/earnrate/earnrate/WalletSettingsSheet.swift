@@ -36,6 +36,11 @@ struct WalletSettingsSheet: View {
                     if let nudges = model.home?.nudges {
                         StoreNudgesSection(text: nudges, explaining: $explainingNudges)
                     }
+                    if let applePay = model.home?.applePay {
+                        Section {
+                            NavigationLink(applePay.title) { ApplePaySetupView(text: applePay) }
+                        }
+                    }
                     Section {
                         MembershipControls(toggles: settings.toggles, menus: settings.menus, refusal: $refusal)
                         if !settings.otherToggles.isEmpty || !settings.otherMenus.isEmpty {
