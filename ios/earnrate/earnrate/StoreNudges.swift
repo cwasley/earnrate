@@ -149,9 +149,12 @@ nonisolated struct NudgeWatchRows: Decodable {
     @ObservationIgnored private var moves: MoveWatcher?
     @ObservationIgnored private var accessWatcher: AccessWatcher?
     @ObservationIgnored private var looking = false
-    // Arrivals being decided: a circle and a stop at the same store can
-    // come together, and the log only knows of the first once it's done.
-    @ObservationIgnored private var gating: Set<String> = []
+    // Arrivals are decided one at a time: circles and a stop at one
+    // building or lot can come together, and the log only knows of the
+    // first once it's done.
+    @ObservationIgnored private var deciding: Task<Void, Never>?
+    // Circles entered together, decided closest first after a moment.
+    @ObservationIgnored private var entered: [WatchedPlace] = []
     // A place added while the phone is at it starts as arrived, so adding
     // it doesn't nudge then and there.
     @ObservationIgnored private var assumed: [String: CLMonitor.Event.State] = [:]
@@ -162,6 +165,8 @@ nonisolated struct NudgeWatchRows: Decodable {
     // An arrival delivered this late (the phone was off, or locked before
     // its first unlock) is let go.
     static let late: TimeInterval = 30 * 60
+    // How long circles entered together are gathered before deciding.
+    private static let gather: TimeInterval = 2
     static let category = "storeNudge"
     nonisolated static let muteAction = "mute"
     private static let onKey = "storeNudgesOn"
@@ -413,7 +418,7 @@ nonisolated struct NudgeWatchRows: Decodable {
         for _ in 0..<50 where looking {
             try? await Task.sleep(for: .milliseconds(200))
         }
-        await look(near: location, now: true)
+        await look(near: location, now: true, stop: true)
         let reach = (AppModel.shared.home?.nudges.auto.visit).map { CLLocationDistance($0) } ?? Self.visitNear
         let near = places
             .filter { !$0.muted }
@@ -429,7 +434,7 @@ nonisolated struct NudgeWatchRows: Decodable {
     // turns a saved card away, if any; then the engine picks the nearest
     // that would nudge, and as many as fit beside the picked stores replace
     // the last look's.
-    func look(near location: CLLocation, now: Bool = false) async {
+    func look(near location: CLLocation, now: Bool = false, stop: Bool = false) async {
         guard lookingAllowed || now, on, mode == .auto, stateRead, !looking,
               let targets, !targets.empty, let json = state.targets
         else { return }
@@ -456,7 +461,7 @@ nonisolated struct NudgeWatchRows: Decodable {
               let data = try? await AppModel.shared.raw("nudgeWatch", ["places": found.map(\.engine), "targets": parsed], wallet: false),
               let rows = try? JSONDecoder().decode(NudgeWatchRows.self, from: data).rows
         else { return }
-        replaceNearby(rows, found: found, max: text?.max ?? 19)
+        replaceNearby(rows, found: found, max: text?.max ?? 19, stoppedAt: stop ? location : nil)
     }
 
     // Nil when every search failed (offline); none found is an empty list.
@@ -498,8 +503,11 @@ nonisolated struct NudgeWatchRows: Decodable {
     }
 
     // Keeps a place's id (and so its circle and what the log remembers of
-    // it) when the same store turns up again.
-    private func replaceNearby(_ rows: [NudgeWatchRow], found: [FoundPlace], max: Int) {
+    // it) when the same store turns up again. A new place found by a stop's
+    // look starts as arrived when the stop is inside its circle: the stop
+    // nudges for the nearest one itself, and a circle added around the
+    // phone would otherwise report an arrival at once, one for each.
+    private func replaceNearby(_ rows: [NudgeWatchRow], found: [FoundPlace], max: Int, stoppedAt stop: CLLocation? = nil) {
         let before = nearby
         var kept: [WatchedPlace] = []
         var quiet: [WatchedPlace] = [] // muted ones found again: listed, not watched
@@ -516,6 +524,9 @@ nonisolated struct NudgeWatchRows: Decodable {
                 continue
             }
             let id = before.first(where: same)?.id ?? UUID().uuidString
+            if let stop, !before.contains(where: same), spot.location.distance(from: stop) <= Self.radius {
+                assumed[id] = .satisfied
+            }
             kept.append(WatchedPlace(
                 id: id, name: spot.name, query: row.query, kind: row.kind,
                 latitude: spot.latitude, longitude: spot.longitude, muted: false, auto: true
@@ -614,6 +625,9 @@ nonisolated struct NudgeWatchRows: Decodable {
         }
     }
 
+    // Places in one building or lot have circles that overlap, so one
+    // arrival can satisfy several: they're gathered for a moment and decided
+    // closest first, and the log's one-nudge-a-stop rule keeps the rest quiet.
     private func arrived(_ event: CLMonitor.Event) async {
         #if DEBUG
         print("store nudges: \(event.identifier) \(event.state.rawValue) at \(event.date)")
@@ -621,17 +635,55 @@ nonisolated struct NudgeWatchRows: Decodable {
         guard event.state == .satisfied, Date.now.timeIntervalSince(event.date) < Self.late,
               let place = places.first(where: { $0.id == event.identifier })
         else { return }
-        await arrived(at: place)
+        enter(place)
+    }
+
+    private func enter(_ place: WatchedPlace) {
+        let first = entered.isEmpty
+        if !entered.contains(where: { $0.id == place.id }) { entered.append(place) }
+        guard first else { return }
+        Task {
+            let task = UIApplication.shared.beginBackgroundTask(withName: "store nudges entered")
+            defer { UIApplication.shared.endBackgroundTask(task) }
+            try? await Task.sleep(for: .seconds(Self.gather))
+            var batch = entered
+            entered = []
+            if let here = Self.lastKnown() {
+                batch.sort { $0.location.distance(from: here) < $1.location.distance(from: here) }
+            }
+            for place in batch {
+                await arrived(at: place)
+            }
+        }
+    }
+
+    // Where the phone last was, if iOS has a recent enough fix: it has one
+    // when it reports a circle entered.
+    private static func lastKnown() -> CLLocation? {
+        guard let location = CLLocationManager().location,
+              Date.now.timeIntervalSince(location.timestamp) < 5 * 60,
+              location.horizontalAccuracy >= 0, location.horizontalAccuracy <= 2 * radius
+        else { return nil }
+        return location
     }
 
     // Quiet unless nudges are on and the engine's log says to show it: the
-    // place isn't muted, it hasn't nudged in four hours, there haven't been
-    // three today, the same nudge hasn't shown there twice already, and its
-    // nudge for today says something.
+    // place isn't muted, it hasn't nudged in four hours, no other place at
+    // this stop has just nudged, there haven't been three today, the same
+    // nudge hasn't shown there twice already, and its nudge for today says
+    // something.
     private func arrived(at place: WatchedPlace, after delay: TimeInterval? = nil, again: Bool = false) async {
-        guard on, stateRead, !gating.contains(place.id) else { return }
-        gating.insert(place.id)
-        defer { gating.remove(place.id) }
+        let before = deciding
+        let decision = Task {
+            await before?.value
+            await decide(place, after: delay, again: again)
+        }
+        deciding = decision
+        await decision.value
+    }
+
+    private func decide(_ place: WatchedPlace, after delay: TimeInterval?, again: Bool) async {
+        guard on, stateRead else { return }
         let task = UIApplication.shared.beginBackgroundTask(withName: "store nudge")
         defer { UIApplication.shared.endBackgroundTask(task) }
         let nudge = nudge(for: place.id, on: Day.text(.now))
@@ -642,6 +694,7 @@ nonisolated struct NudgeWatchRows: Decodable {
             "now": Date.now.timeIntervalSince1970 * 1000,
             "day": Day.text(.now),
             "again": again,
+            "at": ["latitude": place.latitude, "longitude": place.longitude],
         ]
         if let log = state.log, let parsed = try? JSONSerialization.jsonObject(with: Data(log.utf8)) {
             fields["log"] = parsed
@@ -722,6 +775,14 @@ nonisolated struct NudgeWatchRows: Decodable {
     func nudgeNow(_ name: String) async {
         guard let place = places.first(where: { $0.name == name }) else { return }
         await arrived(at: place, after: 10, again: true)
+    }
+
+    // `-EarnrateNudgeEnter "Whole Foods Market|Starbucks"`: those watched
+    // places' circles entered together, as at one building or lot.
+    func enterNow(_ names: [String]) {
+        for name in names {
+            if let place = places.first(where: { $0.name == name }) { enter(place) }
+        }
     }
     #endif
 

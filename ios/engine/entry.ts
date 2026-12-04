@@ -4238,6 +4238,12 @@ const NUDGE_VISIT_NEAR = 150
 // At most one nudge a place every four hours, so a flicker at the door or
 // a walk to the car and back doesn't nudge twice.
 const NUDGE_AGAIN_MS = 4 * 60 * 60 * 1000
+// One nudge a stop: places this close share a building or a lot (two
+// circles that can hold the phone at once are at most 200 m apart, and a
+// visit nudges up to 150 m from its spot), so after one nudges, the others
+// stay quiet for an hour, whatever they'd say.
+const NUDGE_STOP_METERS = 250
+const NUDGE_STOP_MS = 60 * 60 * 1000
 const NUDGES_A_DAY = 3
 // After the same nudge twice at a place, it's taken as known there until
 // the nudge changes (a new quarter, a new card, a cap used up).
@@ -4810,6 +4816,22 @@ export type NudgeLog = {
   places: Record<string, { text: string; times: number; at: number }>
   day: string
   shown: number
+  // The last nudge shown, and where its place is.
+  last?: { at: number; latitude: number; longitude: number }
+}
+
+type Spot = { latitude: number; longitude: number }
+
+function metersBetween(a: Spot, b: Spot): number {
+  const rad = Math.PI / 180
+  const dLat = (b.latitude - a.latitude) * rad
+  const dLon = (b.longitude - a.longitude) * rad
+  const h =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(a.latitude * rad) *
+      Math.cos(b.latitude * rad) *
+      Math.sin(dLon / 2) ** 2
+  return 2 * 6_371_000 * Math.asin(Math.sqrt(h))
 }
 
 export type NudgeQuiet =
@@ -4818,14 +4840,17 @@ export type NudgeQuiet =
   | 'recent' // nudged there in the last few hours
   | 'daily' // enough nudges today
   | 'known' // the same nudge shown there twice already
+  | 'stop' // another place at the same stop nudged just now
 
 // Whether to show a place's nudge on arriving there, and the log to keep
 // after. `again` is for the app's debug hook: it skips the four hours.
+// `at` is where the place is, for the one-nudge-a-stop rule.
 export function nudgeGate(request: {
   id: string
   nudge: Arrival | null
   muted?: boolean
   log?: NudgeLog | null
+  at?: Spot | null
   now: number // milliseconds since 1970
   day: string // YYYY-MM-DD, on the phone's clock
   again?: boolean
@@ -4841,6 +4866,7 @@ export function nudgeGate(request: {
     places,
     day,
     shown: old.day === day ? old.shown : 0,
+    ...(old.last === undefined ? {} : { last: old.last }),
   }
   const quiet = (why: NudgeQuiet) => ({ show: false, quiet: why, log })
   if (request.muted === true) return quiet('muted')
@@ -4852,6 +4878,15 @@ export function nudgeGate(request: {
     now - last.at < NUDGE_AGAIN_MS
   )
     return quiet('recent')
+  const at = request.at ?? null
+  if (
+    at !== null &&
+    log.last !== undefined &&
+    request.again !== true &&
+    now - log.last.at < NUDGE_STOP_MS &&
+    metersBetween(at, log.last) <= NUDGE_STOP_METERS
+  )
+    return quiet('stop')
   if (log.shown >= NUDGES_A_DAY) return quiet('daily')
   const text = `${nudge.title}\n${nudge.body}`
   if (last?.text === text && last.times >= NUDGE_REPEATS) return quiet('known')
@@ -4869,6 +4904,13 @@ export function nudgeGate(request: {
       },
       day,
       shown: log.shown + 1,
+      ...(at === null
+        ? log.last === undefined
+          ? {}
+          : { last: log.last }
+        : {
+            last: { at: now, latitude: at.latitude, longitude: at.longitude },
+          }),
     },
   }
 }

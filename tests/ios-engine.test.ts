@@ -2324,6 +2324,58 @@ describe('when a nudge shows', () => {
     ).toBe(true)
   })
 
+  test('one nudge a stop: a place next door stays quiet for an hour', () => {
+    const wholeFoods = { latitude: 37.7907, longitude: -122.4241 }
+    const nextDoor = { latitude: 37.7915, longitude: -122.4244 }
+    const acrossTown = { latitude: 37.7599, longitude: -122.4148 }
+    const { log } = nudgeGate({
+      id: 'a',
+      nudge,
+      now: start,
+      day,
+      at: wholeFoods,
+    })
+    expect(
+      nudgeGate({
+        id: 'b',
+        nudge,
+        now: start + 5 * 60 * 1000,
+        day,
+        log,
+        at: nextDoor,
+      }),
+    ).toMatchObject({ show: false, quiet: 'stop' })
+    expect(
+      nudgeGate({
+        id: 'c',
+        nudge,
+        now: start + 5 * 60 * 1000,
+        day,
+        log,
+        at: acrossTown,
+      }).show,
+    ).toBe(true)
+    expect(
+      nudgeGate({
+        id: 'b',
+        nudge,
+        now: start + 61 * 60 * 1000,
+        day,
+        log,
+        at: nextDoor,
+      }).show,
+    ).toBe(true)
+  })
+
+  test('a quiet place at the stop leaves the day’s count alone', () => {
+    const at = { latitude: 37.7907, longitude: -122.4241 }
+    let log = nudgeGate({ id: 'a', nudge, now: start, day, at }).log
+    for (const id of ['b', 'c', 'd']) {
+      log = nudgeGate({ id, nudge, now: start + 60 * 1000, day, log, at }).log
+    }
+    expect(log.shown).toBe(1)
+  })
+
   test('at most three a day, counted afresh the next day', () => {
     let log = null
     for (const id of ['a', 'b', 'c']) {

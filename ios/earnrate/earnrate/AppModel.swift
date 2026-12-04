@@ -926,6 +926,11 @@ enum AppTab: Hashable {
                 return
             }
         }
+        if !debugNudged, let names = UserDefaults.standard.string(forKey: "EarnrateNudgeEnter") {
+            debugNudged = true
+            nudges.enterNow(names.split(separator: "|").map(String.init))
+            return
+        }
         if !debugNudged, let name = UserDefaults.standard.string(forKey: "EarnrateNudgeNow"),
            nudges.places.contains(where: { $0.name == name }) {
             debugNudged = true
