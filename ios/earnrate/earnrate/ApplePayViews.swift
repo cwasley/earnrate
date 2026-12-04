@@ -151,14 +151,14 @@ struct PurchaseLogView: View {
                     ForEach(rest) { entry in
                         PurchaseRow(entry: entry, text: text, cardName: cardName) {
                             switch entry.state {
-                            case .recorded where entry.guessed:
+                            case .recorded where entry.kindSaid:
                                 HStack(spacing: 16) {
                                     kindMenu(entry, label: text.otherKind)
                                     Button(text.undo) {
                                         Task { await run { refusal = await log.undo(entry) } }
                                     }
                                 }
-                            case .nothing where entry.guessed:
+                            case .nothing where entry.kindSaid:
                                 HStack(spacing: 16) {
                                     kindMenu(entry, label: text.otherKind)
                                     cardMenu(entry, text: text, label: text.countOn, first: [], notMine: nil) { id in

@@ -1589,7 +1589,7 @@ export type LoggedPurchase = {
   undo: PurchaseUndo | null
   better: string | null
   // The kinds of place to pick from: for a store earnrate doesn't know, and
-  // for one whose kind was guessed, to set it right.
+  // for one whose kind was guessed or picked before, to set it right.
   kinds: LoggedKinds | null
   // For a store earnrate doesn't know by name, the kind it was counted as
   // and where that came from: the person's own pick for a place by this
@@ -1729,7 +1729,7 @@ export function logPurchase(request: {
     store:
       done.merchant.source === 'caller' ? store : titleOf(c, done.merchant),
     storeKey: done.merchant.merchantId ?? fold(store),
-    kinds: guess ? loggedKinds(c) : null,
+    kinds: found === null ? null : loggedKinds(c),
     kind: given ?? found?.kind ?? null,
     kindFrom: found?.from ?? null,
     // A credit paid some of it back, which the rates alone don't show, or

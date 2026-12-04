@@ -130,7 +130,8 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
     var kindFrom: String? // "guess" or "picked", for a store earnrate doesn't know
     var counted: String? // counted already while the kind waits (needsKind)
 
-    var guessed: Bool { kindFrom == "guess" }
+    // Counted as a kind the app guessed or remembered, which a tap can change.
+    var kindSaid: Bool { kindFrom != nil }
     var needsTap: Bool { state == .needsCard || state == .needsKind }
 }
 
@@ -157,6 +158,9 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
         var names: [String: String] = [:]
         var asked: [String] = [] // names already asked about by notification
         var noted: [String: Date] = [:] // store → its last better-card note
+        // Optional, so a log saved without them still reads.
+        var askedStores: [String]? // stores already asked about by notification
+        var storeKinds: [String: String]? // store → the kind picked in the list
     }
 
     private(set) var entries: [PurchaseEntry] = []
@@ -283,7 +287,9 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
         var entry = entry
         entry.cardId = cardId
         entry.kind = kind
-        let picked = kind == nil ? PlaceKinds.shared.kind(named: entry.merchant) : nil
+        let picked = kind == nil
+            ? saved.storeKinds?[Self.storeKey(entry.merchant)] ?? PlaceKinds.shared.kind(named: entry.merchant)
+            : nil
         do {
             let result = try await AppModel.shared.logPurchase(cardId, merchant: entry.merchant, amount: entry.amount, kind: kind, picked: picked)
             entry.message = result.message
@@ -348,6 +354,15 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
             }
         }
         replace(await record(entry, on: cardId, kind: key))
+        // Remembered for the store, and every other purchase there still
+        // waiting counts as it too.
+        let store = Self.storeKey(entry.merchant)
+        saved.storeKinds = (saved.storeKinds ?? [:]).merging([store: key]) { $1 }
+        for waiting in saved.entries where waiting.id != entry.id && waiting.state == .needsKind && Self.storeKey(waiting.merchant) == store {
+            guard let card = waiting.cardId else { continue }
+            if let undo = waiting.undo { try? await AppModel.shared.undoLogged(undo) }
+            replace(await record(waiting, on: card))
+        }
         save()
     }
 
@@ -397,6 +412,11 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
             saved.asked.append(entry.walletCard)
             await post(title: ask, body: "\(Self.money(entry.amount)) at \(entry.store). Tap to pick it once and earnrate remembers.", id: entry.id, quiet: false)
         case .needsKind:
+            // Only a store that can't be guessed waits here, and it's asked
+            // about once; later purchases there wait in the list quietly.
+            let store = Self.storeKey(entry.merchant)
+            guard !(saved.askedStores ?? []).contains(store) else { return }
+            saved.askedStores = (saved.askedStores ?? []) + [store]
             await post(title: entry.message, body: "\(Self.money(entry.amount)) at \(entry.store). Tap to pick, so it counts toward the right limits.", id: entry.id, quiet: false)
         default:
             break
@@ -434,6 +454,11 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
             .replacing(/\d[\d\s.-]{2,}\d/, with: " ")
             .replacing(/\s+/, with: " ")
             .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    // One store however Wallet spaces or capitalizes its name.
+    nonisolated static func storeKey(_ merchant: String) -> String {
+        merchant.lowercased().split(whereSeparator: \.isWhitespace).joined(separator: " ")
     }
 
     static func money(_ amount: Double) -> String {

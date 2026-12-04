@@ -331,8 +331,8 @@ describe('the iPhone app logs an Apple Pay purchase', () => {
       status: 'recorded',
       kind: 'grocery.supermarket',
       kindFrom: 'picked',
-      kinds: null,
     })
+    expect(picked.kinds?.quick.length).toBeGreaterThan(0)
     expect(picked.message).toMatch(/^You said this is a supermarket\. /)
     const over = logPurchase({
       ...asked,
