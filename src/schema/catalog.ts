@@ -6,6 +6,7 @@ import type { Issuer } from './issuer.ts'
 import type { Membership } from './membership.ts'
 import type { Merchant } from './merchant.ts'
 import type { Perks } from './perks.ts'
+import type { Protections } from './protections.ts'
 
 export type Catalog = {
   categories: Category[]
@@ -22,4 +23,7 @@ export type Catalog = {
   // Checkout credits and store perks from data/perks.yaml: built into the
   // engine, never in the catalog file the iPhone app downloads.
   perks?: Perks
+  // Cell phone and rental car protections from data/protections.yaml, kept
+  // out of the app's catalog file the same way.
+  protections?: Protections
 }

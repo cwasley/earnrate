@@ -28,6 +28,7 @@ import {
 import { daysBetween } from './periods.ts'
 import { counts, creditAt, creditDollars, type CreditState } from './credits.ts'
 import { perkOpen, perksAt } from './checkout.ts'
+import { heldProtections } from './protections.ts'
 import { pickName, rulePreposition, ruleWhat } from './rule-text.ts'
 import { heldRotationGap } from './rotation.ts'
 import { leftOutBy, namedBy, namesAsItsCategory } from './named.ts'
@@ -1190,6 +1191,7 @@ export function recommend(
       balance: null,
       ifEnrolled: [],
       perks: [],
+      protections: [],
       ifPaying: [],
     }
   const { entries, excluded } = rankEntries(
@@ -1646,6 +1648,13 @@ export function recommend(
   )
 
   const perks = perkLines(catalog, entries, chosen, merchant, purchase)
+  const protections = heldProtections(
+    catalog,
+    merchant.category,
+    [...(chosen ? [chosen] : []), ...order.filter((e) => e !== chosen)].map(
+      (e) => ({ cardId: e.card.id, name: displayName(e) }),
+    ),
+  )
 
   return {
     decision:
@@ -1683,6 +1692,7 @@ export function recommend(
     balance,
     ifEnrolled,
     perks,
+    protections,
     ifPaying: ifPaying(catalog, entries).map((p) => ({
       cardId: p.cardId,
       cardName: p.cardName,

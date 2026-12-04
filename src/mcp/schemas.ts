@@ -112,6 +112,24 @@ const IfPayingSchema = z.array(
   }),
 )
 
+// Cell phone protection or rental car coverage, for a phone bill or a car
+// rental: shown, never ranked. Say each line after the pick.
+const ProtectionsSchema = z.array(
+  z.object({
+    kind: z.enum(['cell_phone', 'car_rental']),
+    coverage: z.enum(['primary', 'secondary']).nullable(),
+    cards: z.array(
+      z.object({
+        cardId: z.string(),
+        max: z.number().nullable(), // dollars per claim
+        deductible: z.number().nullable(),
+        claims: z.number().nullable(), // per 12 months
+      }),
+    ),
+    text: z.string(),
+  }),
+)
+
 const RecommendationSchema = z.object({
   decision: z
     .object({
@@ -186,6 +204,7 @@ const RecommendationSchema = z.object({
       text: z.string(),
     }),
   ),
+  protections: ProtectionsSchema,
   // Cards whose credit here pays once enrolled, ranked right after the pick.
   ifEnrolled: z.array(
     z.object({
@@ -767,6 +786,7 @@ export const ExplorationSchema = z.object({
       text: z.string(),
     }),
   ),
+  protections: ProtectionsSchema,
   ranked: z.array(ExploreEntrySchema),
   // Cards that need a membership the user hasn't given, for a member, that
   // would have placed in the ranking shown: name them after it, one line per

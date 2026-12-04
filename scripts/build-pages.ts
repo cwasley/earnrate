@@ -70,8 +70,10 @@ import {
   onlineAssumption,
   possessive,
   sellsOnline,
+  shortCardName,
   withArticle,
 } from '../src/engine/text.ts'
+import { cardProtections } from '../src/engine/protections.ts'
 import { allCreditsYear, nightValue } from '../src/engine/credits.ts'
 import {
   cardPerks,
@@ -929,6 +931,7 @@ function renderPage(page: Page, all: Page[], r: Exploration): string {
       ${table(shown)}
       ${membersOnly(r)}
       ${r.perks.map((p) => `<p>${esc(p.text)}</p>`).join('')}
+      ${r.protections.map((p) => `<p>${esc(p.text)}</p>`).join('')}
       ${businessLine(lead)}
       ${brandsLine(page)}
       ${hidden.length > 0 ? `<p class="muted">Not ranked: ${hidden.map((e) => esc(shortName(e.cardId))).join(', ')}, whose rate here isn't confirmed against the issuer's terms yet.</p>` : ''}
@@ -1227,6 +1230,22 @@ function perksSection(card: Card): string {
     return `<li><strong>${esc(perkSummary(catalog, perk, part))}</strong>${quote ? finePrint([`<p class="muted">${quoteHtml({ ...quote, rule: perk.id })}</p>`]) : ''}</li>`
   })
   return `<h2>Perks</h2><p>Memberships the card includes at a store. The store publishes no dollar value for them, so earnrate never counts them in the card's figures; answers at the store say when paying with another card gives one up.</p><ul>${items.join('')}</ul>`
+}
+
+// Cell phone protection and rental car coverage: named in answers for a
+// phone bill or a car rental, never counted in the card's figures.
+function protectionsSection(card: Card): string {
+  const lines = cardProtections(
+    catalog,
+    card.id,
+    card.short_name ?? shortCardName(card.name),
+  )
+  if (lines.length === 0) return ''
+  const items = lines.map(
+    (l) =>
+      `<li><strong>${esc(l.text)}</strong>${finePrint(l.evidence.map((q) => `<p class="muted">${quoteHtml({ ...q, rule: l.kind })}</p>`))}</li>`,
+  )
+  return `<h2>Protections</h2><p>Answers for a phone bill or a car rental name these, without changing which card earns the most.</p><ul>${items.join('')}</ul>`
 }
 
 // Valued like points: the night's cap at earnrate's default point value.
@@ -1806,6 +1825,7 @@ function renderCard(
       ${introRatesText(card)}
       ${creditsText(card)}
       ${perksSection(card)}
+      ${protectionsSection(card)}
       ${freeNightsText(card)}
       ${yearlyPointsSection(card)}
       ${foreignFeeSection(card)}

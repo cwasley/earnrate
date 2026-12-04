@@ -55,6 +55,7 @@ describe('output', () => {
     ['comcast, chosen category', ['comcast', '--online']],
     ['unknown merchant', ["Joe's Hardware Santa Monica", '25']],
     ['shell, tie with every card listed', ['shell', '--all']],
+    ['hertz, rental car coverage', ['hertz', '300']],
   ])('%s', async (_name, argv) => {
     const { code, stdout, stderr } = await cli(argv)
     expect(stderr).toBe('')

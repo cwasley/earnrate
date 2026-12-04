@@ -15,6 +15,7 @@ import { IssuersFileSchema } from '../schema/issuer.ts'
 import { MembershipsFileSchema } from '../schema/membership.ts'
 import { MerchantsFileSchema } from '../schema/merchant.ts'
 import { PerksFileSchema } from '../schema/perks.ts'
+import { ProtectionsFileSchema } from '../schema/protections.ts'
 import { TaxPaymentsSchema, type TaxPayments } from '../schema/tax-payments.ts'
 import { taxPaymentProblems } from '../engine/tax-payments.ts'
 import { WalletSchema, type Wallet } from '../schema/wallet.ts'
@@ -65,6 +66,7 @@ export async function loadCatalog(dir = DATA_DIR): Promise<Catalog> {
     overrides,
     releases,
     perks,
+    protections,
   ] = await Promise.all([
     readYaml(path.join(dir, 'categories.yaml'), CategoriesFileSchema),
     readYaml(path.join(dir, 'currencies.yaml'), CurrenciesFileSchema),
@@ -78,6 +80,7 @@ export async function loadCatalog(dir = DATA_DIR): Promise<Catalog> {
     ),
     loadChanges(dir),
     readYaml(path.join(dir, 'perks.yaml'), PerksFileSchema),
+    readYaml(path.join(dir, 'protections.yaml'), ProtectionsFileSchema),
   ])
   return {
     ...catalogOf({
@@ -90,6 +93,7 @@ export async function loadCatalog(dir = DATA_DIR): Promise<Catalog> {
       releases,
     }),
     perks,
+    protections,
   }
 }
 

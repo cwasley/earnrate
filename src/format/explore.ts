@@ -115,6 +115,8 @@ export function formatExploration(
   )
   if (members.length > 0) lines.push('', ...members)
   if (perks.length > 0) lines.push('', ...perks)
+  const protections = r.protections.map((p) => p.text)
+  if (protections.length > 0) lines.push('', ...protections)
   for (const w of r.warnings) lines.push('', `! ${w}`)
   lines.push('', ...r.assumptions.filter((a) => a !== scope))
   return `${lines.join('\n')}\n`

@@ -4,6 +4,7 @@ import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
 import { creditCovers, creditPerYear, liveCredits } from './credits.ts'
 import { creditKind, perkOpen, perksAt } from './checkout.ts'
+import { catalogProtections, type ProtectionNote } from './protections.ts'
 import {
   amountUpgrade,
   evaluateCard,
@@ -195,6 +196,10 @@ export type Exploration = {
   // Perks at this store some cards include, worth no set dollars (DashPass):
   // never ranked, one line each naming the cards.
   perks: { perkId: string; name: string; cardIds: string[]; text: string }[]
+  // For a phone bill or a car rental: the ranked cards with cell phone
+  // protection or rental car coverage, in ranking order, one line per kind
+  // of coverage. Never ranked.
+  protections: ProtectionNote[]
   ranked: ExploreEntry[]
   // Cards that need a membership the person hasn't given (Verizon Visa),
   // ranked as for a member: out of `ranked`, and named after it.
@@ -424,6 +429,7 @@ export function exploreCards(
       categoryNote: categoryNote(catalog, merchant.category),
       credits: [],
       perks: [],
+      protections: [],
       ranked: [],
       membersOnly: [],
       excluded: [],
@@ -541,6 +547,11 @@ export function exploreCards(
     categoryNote: categoryNote(catalog, merchant.category),
     credits: creditPicks(catalog, merchant, open, query.date),
     perks: storePerks(catalog, merchant, open, query.date),
+    protections: catalogProtections(
+      catalog,
+      merchant.category,
+      open.map((e) => ({ cardId: e.cardId, name: shortCardName(e.cardName) })),
+    ),
     ranked: open,
     membersOnly,
     excluded,

@@ -177,6 +177,11 @@ export function WalletAnswer({
           {e.text}
         </p>
       ))}
+      {rec.protections.map((p) => (
+        <p class="muted" key={p.text}>
+          {p.text}
+        </p>
+      ))}
       {cantUseLines(rec.excluded, shortName).map((line) => (
         <p class="callout" key={line}>
           {line}

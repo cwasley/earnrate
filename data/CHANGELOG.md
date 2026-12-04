@@ -2,6 +2,13 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.03.6
+
+A new file, `data/protections.yaml`, records two card protections from each issuer's own card page, with quotes the source check reads: cell phone protection (the phones on a monthly bill paid with the card) and rental car coverage (damage to a rental paid for with the card, with the rental company's collision waiver declined). Each entry says what the page says: primary or secondary, and the maximum, deductible and claims a year where the page gives them. No rates changed, and answers never rank on these: for a phone bill or a car rental they add a line naming the cards that carry one.
+
+- **Cell phone protection** (12): Amex Platinum, Business Platinum, Business Gold, Delta SkyMiles Platinum and Reserve, Hilton Honors Aspire and Marriott Bonvoy Brilliant ($800 a claim, $50 deductible, 2 claims in 12 months: "the prior month's wireless bill was paid by an Eligible Card Account"); Wells Fargo Active Cash and Autograph ($600) and Autograph Journey ($1,000), each with a $25 deductible and 2 claims; Capital One Venture X (up to $800); and Chase Ink Business Preferred ($1,000 a claim, $100 deductible, 3 claims).
+- **Rental car coverage** (36): all 19 Amex cards, secondary ("This product provides secondary coverage and does not include liability coverage"), not in Australia, Italy or New Zealand; Chase Sapphire Preferred, United Club and United Explorer (primary, up to $60,000) and Sapphire Reserve (primary, up to $75,000), secondary inside the U.S. for New York residents; Ink Business Cash, Preferred and Unlimited and United Business and Club Business (primary when renting for business, up to $60,000); Freedom Flex, Aeroplan and Prime Visa (secondary in the U.S.); Wells Fargo Active Cash, Autograph and Autograph Journey (secondary); and both Costco Anywhere Visa cards by Citi (the page doesn't say primary or secondary).
+
 ## 2026.12.03.5
 
 Two cards with no foreign transaction fee and a flat rate on everything, each from the issuer's own pages, read 2026-12-03:

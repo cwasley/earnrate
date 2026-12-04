@@ -15,6 +15,8 @@ import {
 } from '../../src/engine/explore.ts'
 import { formatExploration } from '../../src/format/explore.ts'
 import { formatCatalogSimulation } from '../../src/format/explore.ts'
+import { formatRecommendation } from '../../src/format/recommendation.ts'
+import { cardProtections } from '../../src/engine/protections.ts'
 import { compareOffers } from '../../src/engine/offers.ts'
 import { minimumSpendText, wholeDollars } from '../../src/engine/text.ts'
 import {
@@ -4607,4 +4609,231 @@ describe('#45 Uber Cash, DashPass and DoorDash promos', () => {
       text: '$10 of Uber Cash each month at Uber, Uber Eats and Postmates, spent with any Amex card',
     })
   })
+})
+
+describe('#46 cell phone and rental car protections', () => {
+  const wallet = (cards: string[]) =>
+    withProfile(
+      WalletSchema.parse({ cards: cards.map((id) => ({ id })) }),
+      'flat',
+    )
+  const DECEMBER = '2026-12-02'
+  const at = (
+    merchant: string,
+    overrides: Partial<Omit<Purchase, 'merchant'>> = {},
+  ) => purchase(merchant, { date: DECEMBER, ...overrides })
+  const evidence = [{ url: 'https://example.com/', quote: 'a fixture quote' }]
+  const fixture: Catalog = {
+    ...catalog,
+    protections: {
+      cell_phone: [
+        {
+          card: 'amex-platinum',
+          max: 800,
+          deductible: 50,
+          claims: 2,
+          evidence,
+        },
+        { card: 'wells-fargo-active-cash', max: 600, evidence },
+      ],
+      car_rental: [
+        { card: 'chase-sapphire-preferred', coverage: 'primary', evidence },
+        { card: 'amex-gold', coverage: 'secondary', max: 50000, evidence },
+        { card: 'citi-double-cash', evidence },
+      ],
+    },
+  }
+  const without: Catalog = {
+    ...catalog,
+    protections: { cell_phone: [], car_rental: [] },
+  }
+  const every = (c: Catalog, merchant: string) =>
+    exploreCards(
+      c,
+      { merchant, category: null, amount: null, channel: null, date: DECEMBER },
+      {
+        filters: ALL_PERSONAL_CARDS,
+        memberships: [],
+        valuations: {},
+      },
+    )
+
+  goldenTest(
+    "#46a phone bill: the held card with cell phone protection is named with what it needs, and the pick doesn't move",
+    () => {
+      const cards = wallet([
+        'amex-gold',
+        'amex-platinum',
+        'chase-sapphire-preferred',
+      ])
+      const rec = recommend(fixture, cards, at('Verizon', { amount: 90 }))
+      const plain = recommend(without, cards, at('Verizon', { amount: 90 }))
+      expect(rec.decision).toEqual(plain.decision)
+      expect(rec.ranked.map((r) => r.cardId)).toEqual(
+        plain.ranked.map((r) => r.cardId),
+      )
+      expect(rec.protections).toEqual([
+        {
+          kind: 'cell_phone',
+          coverage: null,
+          cards: [
+            { cardId: 'amex-platinum', max: 800, deductible: 50, claims: 2 },
+          ],
+          text: 'Pay the monthly phone bill with Amex Platinum to get its cell phone protection: up to $800 a claim, $50 deductible, up to 2 claims in 12 months.',
+        },
+      ])
+      expect(plain.protections).toEqual([])
+      expect(formatRecommendation(rec, at('Verizon'), fixture)).toContain(
+        rec.protections[0]?.text,
+      )
+    },
+  )
+
+  goldenTest(
+    '#46b car rental: one line for the strongest coverage, primary before secondary, with every holder in cards',
+    () => {
+      const cards = wallet([
+        'citi-double-cash',
+        'amex-gold',
+        'chase-sapphire-preferred',
+      ])
+      const rec = recommend(fixture, cards, at('Hertz'))
+      const plain = recommend(without, cards, at('Hertz'))
+      expect(rec.decision).toEqual(plain.decision)
+      expect(rec.protections).toHaveLength(1)
+      expect(rec.protections[0]?.cards.map((c) => c.cardId)).toEqual([
+        'chase-sapphire-preferred',
+        'amex-gold',
+        'citi-double-cash',
+      ])
+      expect(rec.protections[0]?.text).toBe(
+        "Chase Sapphire Preferred's rental car coverage is primary (it pays before your own car insurance) when you pay for the whole rental with it and decline the rental company's collision waiver.",
+      )
+      const secondary = recommend(
+        fixture,
+        wallet(['citi-double-cash', 'amex-gold']),
+        at('Hertz'),
+      )
+      expect(secondary.protections.map((p) => p.text)).toEqual([
+        "Amex Gold's rental car coverage is secondary (it pays after your own car insurance) when you pay for the whole rental with it and decline the rental company's collision waiver: up to $50,000.",
+      ])
+    },
+  )
+
+  goldenTest(
+    "#46c coverage the issuer doesn't call primary or secondary says neither",
+    () => {
+      const rec = recommend(fixture, wallet(['citi-double-cash']), at('Avis'))
+      expect(rec.protections.map((p) => p.text)).toEqual([
+        "Citi Double Cash has rental car coverage when you pay for the whole rental with it and decline the rental company's collision waiver.",
+      ])
+    },
+  )
+
+  goldenTest(
+    '#46d other purchases, and wallets without one, say nothing',
+    () => {
+      expect(
+        recommend(fixture, wallet(['amex-platinum']), at('Kroger')).protections,
+      ).toEqual([])
+      expect(
+        recommend(fixture, wallet(['amex-gold']), at('Verizon')).protections,
+      ).toEqual([])
+      expect(every(fixture, 'Kroger').protections).toEqual([])
+    },
+  )
+
+  goldenTest(
+    '#46e "phone bill" as a kind of purchase counts, not only a carrier',
+    () => {
+      const rec = recommend(
+        fixture,
+        wallet(['amex-platinum']),
+        at('phone bill'),
+        resolvePlace(fixture, 'phone bill', null),
+      )
+      expect(rec.merchant.source).toBe('category')
+      expect(rec.protections.map((p) => p.cards[0]?.cardId)).toEqual([
+        'amex-platinum',
+      ])
+    },
+  )
+
+  goldenTest(
+    '#46f every card: one line per kind of coverage naming the cards in ranking order',
+    () => {
+      const phone = every(fixture, 'Verizon')
+      expect(phone.protections).toHaveLength(1)
+      const [line] = phone.protections
+      const order = phone.ranked.map((e) => e.cardId)
+      expect(line?.cards.map((c) => c.cardId)).toEqual(
+        ['amex-platinum', 'wells-fargo-active-cash'].sort(
+          (a, b) => order.indexOf(a) - order.indexOf(b),
+        ),
+      )
+      expect(line?.text).toMatch(
+        /^Cell phone protection comes with (Amex Platinum and Wells Fargo Active Cash|Wells Fargo Active Cash and Amex Platinum) when you pay the monthly phone bill with the card\.$/,
+      )
+      expect(formatExploration(phone, fixture, true)).toContain(line?.text)
+
+      const rental = every(fixture, 'Hertz')
+      expect(rental.protections.map((p) => [p.coverage, p.text])).toEqual([
+        [
+          'primary',
+          "Primary rental car coverage (it pays before your own car insurance) comes with Chase Sapphire Preferred when you pay for the whole rental with the card and decline the rental company's collision waiver.",
+        ],
+        [
+          'secondary',
+          "Secondary rental car coverage (it pays after your own car insurance) comes with Amex Gold when you pay for the whole rental with the card and decline the rental company's collision waiver.",
+        ],
+        [
+          null,
+          "Rental car coverage comes with Citi Double Cash when you pay for the whole rental with the card and decline the rental company's collision waiver.",
+        ],
+      ])
+      const plain = every(without, 'Hertz')
+      expect(rental.ranked.map((e) => e.cardId)).toEqual(
+        plain.ranked.map((e) => e.cardId),
+      )
+    },
+  )
+
+  goldenTest(
+    "#46g the data: Sapphire Preferred's primary rental coverage and Amex Platinum's phone protection, in the issuers' terms",
+    () => {
+      const rental = recommend(
+        catalog,
+        wallet(['amex-gold', 'chase-sapphire-preferred']),
+        at('Hertz', { amount: 300 }),
+      )
+      expect(rental.protections.map((p) => p.text)).toEqual([
+        "Chase Sapphire Preferred's rental car coverage is primary (it pays before your own car insurance) when you pay for the whole rental with it and decline the rental company's collision waiver: up to $60,000. For New York residents it's secondary inside the U.S.",
+      ])
+      const amex = recommend(
+        catalog,
+        wallet(['amex-gold']),
+        at('Hertz', { amount: 300 }),
+      )
+      expect(amex.protections.map((p) => p.text)).toEqual([
+        "Amex Gold's rental car coverage is secondary (it pays after your own car insurance) when you pay for the whole rental with it and decline the rental company's collision waiver. Not for rentals in Australia, Italy or New Zealand.",
+      ])
+      const phone = recommend(
+        catalog,
+        wallet(['amex-gold', 'amex-platinum']),
+        at('T-Mobile', { amount: 90 }),
+      )
+      expect(phone.protections.map((p) => p.text)).toEqual([
+        'Pay the monthly phone bill with Amex Platinum to get its cell phone protection: up to $800 a claim, $50 deductible, up to 2 claims in 12 months.',
+      ])
+      const sapphire = catalog.cards.find(
+        (c) => c.id === 'chase-sapphire-preferred',
+      )
+      if (!sapphire) throw new Error('missing card')
+      expect(
+        cardProtections(catalog, sapphire.id, 'Sapphire Preferred').map(
+          (p) => p.kind,
+        ),
+      ).toEqual(['car_rental'])
+    },
+  )
 })

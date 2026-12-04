@@ -1,0 +1,52 @@
+import { z } from 'zod'
+import { KebabId } from './common.ts'
+
+// Purchase protections from each issuer's own pages: kept out of the card
+// files and the catalog file the iPhone app downloads, as data/perks.yaml
+// is (src/schema/CLAUDE.md). Each quote comes from one of its card's
+// `source_urls`, and the weekly source check reads it with that card's.
+const Evidence = z.strictObject({
+  url: z.url(),
+  quote: z.string().min(1),
+  // As on a card's evidence: set only after seeing the quote in a popup or
+  // drawer the page builds on click from its embedded data.
+  in_popup: z.literal(true).optional(),
+})
+
+// Dollar terms the issuer states. Each one is in a quote, so a number
+// can't drift from the page (integrity check).
+const Terms = {
+  max: z.number().positive().optional(), // per claim
+  deductible: z.number().nonnegative().optional(), // per claim
+  claims: z.number().int().positive().optional(), // per 12 months
+}
+
+// Covers the phones on a monthly cell phone bill paid with the card.
+export const CellPhoneProtectionSchema = z.strictObject({
+  card: KebabId,
+  ...Terms,
+  evidence: z.array(Evidence).min(1),
+})
+
+// Collision damage coverage on a rental paid for with the card, once the
+// rental company's own collision waiver is declined. `primary` pays before
+// the renter's own car insurance, `secondary` after it; left out when the
+// issuer's readable pages don't say which.
+export const CarRentalCoverageSchema = z.strictObject({
+  card: KebabId,
+  coverage: z.enum(['primary', 'secondary']).optional(),
+  ...Terms,
+  // A condition the issuer adds in its own words ("Primary when renting for
+  // business purposes"), said after the coverage.
+  note: z.string().min(1).optional(),
+  evidence: z.array(Evidence).min(1),
+})
+
+export const ProtectionsFileSchema = z.strictObject({
+  cell_phone: z.array(CellPhoneProtectionSchema).default([]),
+  car_rental: z.array(CarRentalCoverageSchema).default([]),
+})
+
+export type CellPhoneProtection = z.output<typeof CellPhoneProtectionSchema>
+export type CarRentalCoverage = z.output<typeof CarRentalCoverageSchema>
+export type Protections = z.output<typeof ProtectionsFileSchema>

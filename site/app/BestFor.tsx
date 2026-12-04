@@ -710,6 +710,11 @@ export function BestFor({
                     {p.text}
                   </p>
                 ))}
+                {result.protections.map((p) => (
+                  <p class="muted small" key={p.text}>
+                    {p.text}
+                  </p>
+                ))}
                 <Assumes
                   lines={result.assumptions.filter(
                     (a) => noteOnly(result) || a !== ranks,

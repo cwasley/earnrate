@@ -535,6 +535,92 @@ function cardProblems(
   return problems
 }
 
+// A quote outside a card file: its card exists, and it's 3-20 words from
+// one of that card's source_urls, so the source check reads it.
+function quoteProblems(
+  catalog: Catalog,
+  where: string,
+  cardId: string,
+  quotes: { url: string; quote: string }[],
+): string[] {
+  const card = catalog.cards.find((c) => c.id === cardId)
+  if (!card) return [`${where}: card '${cardId}' is not in the catalog`]
+  const problems: string[] = []
+  const pages = new Set(card.source_urls.map((u) => u.split('#')[0]))
+  for (const e of quotes) {
+    if (!pages.has(e.url.split('#')[0]))
+      problems.push(`${where}: ${e.url} isn't in ${cardId}'s source_urls`)
+    const words = e.quote.trim().split(/\s+/).length
+    if (words < 3 || words > 20)
+      problems.push(
+        `${where}: quote should be 3-20 words, not ${String(words)}`,
+      )
+  }
+  return problems
+}
+
+// data/protections.yaml: each card listed once per protection, its quotes
+// from its own pages, and every term it records stated in one of them: the
+// dollar amounts, the claim count, primary or secondary, and what the
+// benefit needs (the phone bill paid with the card; the rental company's
+// waiver declined).
+function protectionsProblems(catalog: Catalog): string[] {
+  const protections = catalog.protections
+  if (!protections) return []
+  const problems: string[] = []
+  const dollars = (n: number) =>
+    new RegExp(`\\$${n.toLocaleString('en-US')}(?!,?\\d)`)
+  const check = (
+    kind: string,
+    entries: {
+      card: string
+      max?: number | undefined
+      deductible?: number | undefined
+      claims?: number | undefined
+      coverage?: string | undefined
+      evidence: { url: string; quote: string }[]
+    }[],
+    needs: [RegExp, string][],
+  ) => {
+    const seen = new Set<string>()
+    for (const p of entries) {
+      const where = `protections ${kind} ${p.card}`
+      if (seen.has(p.card)) problems.push(`${where}: listed twice`)
+      seen.add(p.card)
+      problems.push(...quoteProblems(catalog, where, p.card, p.evidence))
+      const said = (re: RegExp) => p.evidence.some((e) => re.test(e.quote))
+      if (p.max !== undefined && !said(dollars(p.max)))
+        problems.push(`${where}: no quote states the $${String(p.max)} maximum`)
+      if (p.deductible !== undefined && !said(dollars(p.deductible)))
+        problems.push(
+          `${where}: no quote states the $${String(p.deductible)} deductible`,
+        )
+      const count = p.claims
+      if (
+        count !== undefined &&
+        !said(
+          new RegExp(
+            `\\b(${String(count)}|${NUMBER_WORDS[count] ?? String(count)})\\b[^.]*claims`,
+            'i',
+          ),
+        )
+      )
+        problems.push(`${where}: no quote states ${String(count)} claims`)
+      if (p.coverage !== undefined && !said(new RegExp(p.coverage, 'i')))
+        problems.push(`${where}: no quote says it's ${p.coverage}`)
+      for (const [re, what] of needs)
+        if (!said(re)) problems.push(`${where}: no quote says ${what}`)
+    }
+  }
+  check('cell_phone', protections.cell_phone, [
+    [/\bbill/i, 'to pay the phone bill with the card'],
+  ])
+  check('car_rental', protections.car_rental, [
+    [/\bdeclin/i, "to decline the rental company's waiver"],
+  ])
+  return problems
+}
+
 // data/perks.yaml: every card, credit and store it names exists, a
 // checkout credit is matched (never listed), and each quote is 3-20 words
 // from one of its card's source_urls, so the source check reads it.
@@ -549,23 +635,7 @@ function perksProblems(
     where: string,
     cardId: string,
     quotes: { url: string; quote: string }[],
-  ) => {
-    const card = catalog.cards.find((c) => c.id === cardId)
-    if (!card) {
-      problems.push(`${where}: card '${cardId}' is not in the catalog`)
-      return
-    }
-    const pages = new Set(card.source_urls.map((u) => u.split('#')[0]))
-    for (const e of quotes) {
-      if (!pages.has(e.url.split('#')[0]))
-        problems.push(`${where}: ${e.url} isn't in ${cardId}'s source_urls`)
-      const words = e.quote.trim().split(/\s+/).length
-      if (words < 3 || words > 20)
-        problems.push(
-          `${where}: quote should be 3-20 words, not ${String(words)}`,
-        )
-    }
-  }
+  ) => problems.push(...quoteProblems(catalog, where, cardId, quotes))
   const seen = new Set<string>()
   for (const c of perks.checkout) {
     const where = `perks checkout ${c.card} ${c.credit}`
@@ -704,6 +774,7 @@ export function catalogProblems(catalog: Catalog): string[] {
           `membership ${m.id}: members_shop_at '${id}' is not a merchant`,
         )
   problems.push(...perksProblems(catalog, merchantIds))
+  problems.push(...protectionsProblems(catalog))
   const issuers = new Set(catalog.issuers.map((i) => i.id))
   for (const card of catalog.cards) {
     problems.push(...cardProblems(card, catalog, merchantIds))
