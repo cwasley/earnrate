@@ -228,6 +228,16 @@
           purchases or the result. It doesn't open PDFs, since a PDF statement
           can carry the full card number.
         </p>
+        <h3 id="bills">Bills</h3>
+        <p>
+          <a href="/bills">Which card for each bill</a> works out in your
+          browser which card to put each bill on. It reads your saved wallet, if
+          there is one (with sync on, it fetches it as the home page does), and
+          changes nothing in it. The bills you tap and any amounts you pick are
+          saved in your browser's storage so they're there next time, and are
+          never sent anywhere. Cards you pick there for one answer aren't saved
+          at all.
+        </p>
         <h3 id="rate">Rating your wallet</h3>
         <p>
           <a href="/rate">Rate my wallet</a> works out in your browser what a
@@ -394,6 +404,12 @@
             (<code>report-made</code>), opening a page with one
             (<code>report-opened</code>), never what the link holds, and saving
             a report as an image (<code>rate-image</code>), never what it shows
+          </li>
+          <li>
+            Following a link to Which card for each bill from My wallet
+            (<code>wallet-bills</code>) or the home page
+            (<code>decide-bills</code>). The page itself counts nothing, and the
+            bills you pick there stay in your browser.
           </li>
           <li>
             Opening a page with a cheat sheet someone sent:

@@ -1,4 +1,4 @@
-import { EPSILON } from '../engine/compare.ts'
+import { EPSILON, takenFewerPlaces } from '../engine/compare.ts'
 import {
   evaluateCard,
   purchaseContext,
@@ -72,6 +72,21 @@ export const feeShare = (annualFee: number, days: number) =>
   days < FEE_MIN_DAYS ? 0 : roundCents((annualFee * days) / 365)
 
 const annualFee = (card: Card) => card.annual_fee ?? 0
+
+// What the cards used earned, less their annual fees for the days the
+// files cover: what a replayed card's net is held against.
+export function usedNet(
+  catalog: Catalog,
+  earned: number,
+  cardIds: string[],
+  days: number,
+): number {
+  const fees = cardIds.reduce((sum, id) => {
+    const card = catalog.cards.find((c) => c.id === id)
+    return sum + feeShare(card ? annualFee(card) : 0, days)
+  }, 0)
+  return roundCents(earned - fees)
+}
 
 // The purchases in date order, as the statement replay counts them: refunds
 // and unranked categories (rent) earn nothing on any card.
@@ -191,10 +206,19 @@ function replayed(
   }
 }
 
-const byNet = (a: Replayed, b: Replayed) =>
-  b.net - a.net ||
-  a.annualFees - b.annualFees ||
-  a.cardIds.join().localeCompare(b.cardIds.join())
+// Among equal nets, fewer cards on a network fewer businesses take, then a
+// fixed order.
+const byNetIn = (catalog: Catalog) => {
+  const narrow = (r: Replayed) =>
+    r.cardIds.filter((id) =>
+      takenFewerPlaces(catalog.cards.find((c) => c.id === id)?.network ?? ''),
+    ).length
+  return (a: Replayed, b: Replayed) =>
+    b.net - a.net ||
+    a.annualFees - b.annualFees ||
+    narrow(a) - narrow(b) ||
+    a.cardIds.join().localeCompare(b.cardIds.join())
+}
 
 // What every card earnrate knows would have earned on the file's purchases,
 // each card on its own with the picks that earn the most on them, net of its
@@ -278,6 +302,7 @@ export function* bestCardsWork(
       })
     yield
   }
+  const byNet = byNetIn(catalog)
   singles.sort(byNet)
   membersOnly.sort(byNet)
 

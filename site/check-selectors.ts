@@ -233,6 +233,18 @@ const STEPS: Step[] = [
       )
     },
   },
+  {
+    name: 'Which card for each bill after tapping bills, on your cards',
+    url: '/bills',
+    ready: '.bills-groups',
+    act: async (page) => {
+      await page.locator('.bills-group > summary').first().click()
+      await page.getByRole('button', { name: 'Verizon', exact: true }).click()
+      await page.locator('.bills-group > summary').nth(2).click()
+      await page.getByRole('button', { name: 'Netflix', exact: true }).click()
+      await page.waitForSelector('.bills-list .bills-card')
+    },
+  },
   // Last: tapping saves the answers, which Rate my wallet would then fold.
   {
     name: "a held card's Settings after tapping credits, All and None",

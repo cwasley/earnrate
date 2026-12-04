@@ -1566,6 +1566,9 @@ export function MyWallet({
             <a href="/rate" data-count="wallet-rate">
               Rate my wallet
             </a>
+            <a href="/bills" data-count="wallet-bills">
+              Which card for each bill
+            </a>
             <a href="#spending">Would another card help?</a>
             <a href="/statement" data-count="statement-check">
               Check a statement

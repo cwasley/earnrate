@@ -71,6 +71,9 @@ import {
 import type { Saved, Settings } from './settings.ts'
 import { MonthAskField } from './MonthAsk.tsx'
 import { NewCard } from './NewCard.tsx'
+import { SUGGESTIONS } from './BestFor.tsx'
+import { Suggestions } from './Suggestions.tsx'
+import { suggestionsFor } from './suggest.ts'
 import type { Outcome, WalletOp } from './sync.ts'
 import type { Wallet } from '../../src/schema/wallet.ts'
 
@@ -648,6 +651,9 @@ export function Spending({
     )
   }
 
+  const suggested = suggestionsFor(newRow, SUGGESTIONS).filter(
+    (name) => !rows.some((r) => r.what === name),
+  )
   const add = (text: string) => {
     const what = text.trim()
     if (what === '' || rows.some((r) => r.what === what)) return
@@ -745,20 +751,16 @@ export function Spending({
           <input
             id="spend-add"
             type="text"
-            list="suggestions"
             placeholder="Add a store or category"
             autocomplete="off"
             value={newRow}
             onInput={(e) => setNewRow(e.currentTarget.value)}
-            // WebKit keeps Enter for the suggestion list and doesn't submit.
-            onKeyDown={(e) => {
-              if (e.key !== 'Enter' || e.isComposing) return
-              e.preventDefault()
-              add(e.currentTarget.value)
-            }}
           />
           <button type="submit">Add</button>
         </form>
+        {suggested.length > 0 ? (
+          <Suggestions names={suggested} onPick={add} />
+        ) : null}
         <p class="total">
           {wholeDollars(total)} a month · {wholeDollars(total * 12)} a year
         </p>

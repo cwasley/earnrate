@@ -88,6 +88,32 @@ export type MilestoneImport = {
 
 export type RecordKind = 'cap' | 'bonus' | 'milestone' | 'credit'
 
+export type MonthTotals = {
+  month: string // YYYY-MM
+  purchases: number
+  spend: number
+  earned: number
+  best: number // with the best of the cards for each purchase
+}
+
+// By top-level category: "grocery" holds supermarkets and online grocery.
+export type CategoryTotals = {
+  category: string
+  purchases: number
+  spend: number
+  earned: number
+}
+
+// The purchase that earned the most on the card used; the earliest of a tie.
+export type TopPurchase = {
+  cardId: string
+  merchant: string
+  date: string
+  amount: number
+  earned: number
+  category: string
+}
+
 export type StatementAnalysis = {
   from: string
   to: string
@@ -107,6 +133,14 @@ export type StatementAnalysis = {
   alreadyImported: number // capped purchases an earlier import recorded
   bonuses: BonusProgress[]
   milestones: MilestoneImport[]
+  months: MonthTotals[] // months with a purchase, in order
+  categories: CategoryTotals[] // most spent first
+  topPurchase: TopPurchase | null
+}
+
+const topCategory = (catalog: Catalog, id: string) => {
+  const top = id.split('.')[0] ?? id
+  return catalog.categories.some((c) => c.id === top) ? top : id
 }
 
 export function resolveLine(
@@ -202,6 +236,9 @@ export function analyzeStatement(
   let refunds = 0
   let earned = 0
   let best = 0
+  const months = new Map<string, MonthTotals>()
+  const categories = new Map<string, CategoryTotals>()
+  let topPurchase: TopPurchase | null = null
 
   const bonuses = new Map<string, BonusProgress>()
   for (const held of wallet.cards) {
@@ -321,6 +358,17 @@ export function analyzeStatement(
     totals.purchases++
     totals.spend += line.amount
     byCard.set(cardId, totals)
+    const monthKey = periodKey('month', line.date, null) ?? ''
+    const month = months.get(monthKey) ?? {
+      month: monthKey,
+      purchases: 0,
+      spend: 0,
+      earned: 0,
+      best: 0,
+    }
+    month.purchases++
+    month.spend += line.amount
+    months.set(monthKey, month)
 
     const issuer = line.category
     if (
@@ -375,6 +423,28 @@ export function analyzeStatement(
     earned += used.earned ?? 0
     best += top.earned ?? 0
     totals.earned += used.earned ?? 0
+    month.earned += used.earned ?? 0
+    month.best += top.earned ?? 0
+    const group = topCategory(catalog, took.category)
+    const category = categories.get(group) ?? {
+      category: group,
+      purchases: 0,
+      spend: 0,
+      earned: 0,
+    }
+    category.purchases++
+    category.spend += line.amount
+    category.earned += used.earned ?? 0
+    categories.set(group, category)
+    if ((used.earned ?? 0) > (topPurchase?.earned ?? 0) + HALF_CENT)
+      topPurchase = {
+        cardId,
+        merchant: name,
+        date: line.date,
+        amount: line.amount,
+        earned: roundCents(used.earned ?? 0),
+        category: took.category,
+      }
 
     const usedBooking = capBooking(catalog, actual, recorded, merchant)
     if (usedBooking) actual = applyBooking(actual, usedBooking)
@@ -440,5 +510,23 @@ export function analyzeStatement(
     alreadyImported,
     bonuses: [...bonuses.values()].filter((b) => b.entries.length > 0),
     milestones: milestones.filter((m) => m.entries.length > 0),
+    months: [...months.values()]
+      .sort((a, b) => a.month.localeCompare(b.month))
+      .map((m) => ({
+        ...m,
+        spend: roundCents(m.spend),
+        earned: roundCents(m.earned),
+        best: roundCents(m.best),
+      })),
+    categories: [...categories.values()]
+      .map((c) => ({
+        ...c,
+        spend: roundCents(c.spend),
+        earned: roundCents(c.earned),
+      }))
+      .sort(
+        (a, b) => b.spend - a.spend || a.category.localeCompare(b.category),
+      ),
+    topPurchase,
   }
 }

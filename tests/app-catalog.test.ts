@@ -35,14 +35,20 @@ describe("the iPhone app's card data download", () => {
     expect(file.format).toBe(CATALOG_FILE_FORMAT)
     const parsed = parseCatalogFile(JSON.parse(JSON.stringify(file)))
     expect(parsed.version).toBe(version)
-    const { perks, ...rest } = await loadCatalog()
+    const { perks, protections, ...rest } = await loadCatalog()
     expect(parsed.catalog).toEqual(rest)
     expect(perks?.perks.length).toBeGreaterThan(0)
+    expect(protections?.car_rental.length).toBeGreaterThan(0)
   })
 
   test("leaves out data/perks.yaml, whose fields an installed app's schemas don't know", () => {
     expect(Object.keys(file.data)).not.toContain('perks')
     expect(JSON.stringify(file.data)).not.toMatch(/"any_card"|"pay_with_card"/)
+  })
+
+  test('leaves out data/protections.yaml the same way', () => {
+    expect(Object.keys(file.data)).not.toContain('protections')
+    expect(JSON.stringify(file.data)).not.toMatch(/"cell_phone"|"car_rental"/)
   })
 
   test('refuses a file this engine reads differently', () => {

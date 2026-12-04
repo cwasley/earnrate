@@ -194,3 +194,17 @@ describe("the annual-fee section's numbers", () => {
     )
   })
 })
+
+test('the best no-fee card a fee is weighed against is one more businesses take, not Bread Cashback American Express', () => {
+  const { feeWorth } = feeWorthKit(catalog, TODAY)
+  for (const id of [
+    'capital-one-venture',
+    'capital-one-venture-x',
+    'capital-one-quicksilverone',
+  ]) {
+    const leader = feeWorth(cardOf(id))?.leader
+    expect(leader, id).not.toBeNull()
+    expect(leader?.id, id).not.toBe('bread-cashback-amex')
+    expect(['visa', 'mastercard'], id).toContain(leader?.network)
+  }
+})

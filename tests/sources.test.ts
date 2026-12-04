@@ -10,6 +10,7 @@ import {
   sourceUrls,
   takingTurns,
   withLoads,
+  withPerkEvidence,
   type PageSnapshot,
   type SourcesLock,
 } from '../src/sources/check.ts'
@@ -660,4 +661,38 @@ describe('offers-only check', () => {
       'https://a.com/3',
     ])
   })
+})
+
+test("data/protections.yaml's quotes are checked with their card's, popups marked", () => {
+  const url =
+    'https://creditcards.chase.com/rewards-credit-cards/sapphire/preferred'
+  const checked = withPerkEvidence({
+    ...realCatalog,
+    perks: { checkout: [], perks: [], activate: [] },
+    protections: {
+      cell_phone: [],
+      car_rental: [
+        {
+          card: 'chase-sapphire-preferred',
+          coverage: 'primary',
+          evidence: [
+            { url, quote: 'a quote in a drawer', in_popup: true },
+            { url, quote: 'a quote in its text' },
+          ],
+        },
+      ],
+    },
+  })
+  const csp = checked.cards.find((c) => c.id === 'chase-sapphire-preferred')
+  expect(csp?.evidence.filter((e) => e.rule === 'car-rental-coverage')).toEqual(
+    [
+      {
+        rule: 'car-rental-coverage',
+        url,
+        quote: 'a quote in a drawer',
+        in_popup: true,
+      },
+      { rule: 'car-rental-coverage', url, quote: 'a quote in its text' },
+    ],
+  )
 })

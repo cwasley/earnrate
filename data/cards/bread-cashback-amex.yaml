@@ -1,0 +1,39 @@
+id: bread-cashback-amex
+name: Bread Cashback American Express Credit Card
+short_name: Bread Cashback
+color: '#2b2f6b'
+issuer: comenity-capital-bank
+network: amex
+currency: cash
+last_verified: 2026-12-03
+verified_by: claude
+source_urls:
+  - https://www.breadfinancial.com/en/bread-financial-cashback-card.html
+  # The rewards program terms, linked from the card page.
+  - https://d.comenity.net/breadcashback/common/Legal/RewardsTermsAndConditionsDisclosure.xhtml
+  # The Rate and Fee Summary and credit card agreement ("Rates and Fees").
+  - https://d.comenity.net/legaldocs/breadcashback/legal-documents/cca
+base_rate: 2
+annual_fee: 0
+foreign_transaction_fee: 0
+rules: []
+# Issuer text backing each rule; `yarn check-sources` checks it weekly.
+evidence:
+  - rule: base_rate
+    url: https://www.breadfinancial.com/en/bread-financial-cashback-card.html
+    quote: 'Unlimited 2% cash back on purchases when you use your Bread Cashback'
+  - rule: base_rate
+    url: https://d.comenity.net/breadcashback/common/Legal/RewardsTermsAndConditionsDisclosure.xhtml
+    quote: '2% Cash Back for every $1.00 spent on all purchases'
+  - rule: annual_fee
+    url: https://d.comenity.net/legaldocs/breadcashback/legal-documents/cca
+    quote: 'Annual Fee None'
+  - rule: annual_fee
+    url: https://www.breadfinancial.com/en/bread-financial-cashback-card.html
+    quote: 'No annual fee or foreign transaction fees'
+  - rule: foreign_transaction_fee
+    url: https://www.breadfinancial.com/en/bread-financial-cashback-card.html
+    quote: 'No annual fee or foreign transaction fees'
+  - rule: foreign_transaction_fee
+    url: https://www.breadfinancial.com/en/bread-financial-cashback-card.html
+    quote: 'without fees for foreign currency transactions'

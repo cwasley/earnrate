@@ -10,3 +10,15 @@ export const HALF_CENT = 0.005
 export function isClose(own: number, best: number): boolean {
   return best - own <= 1 && own >= best * 0.75
 }
+
+// Fewer businesses take American Express and Discover than Visa and
+// Mastercard. Among cards that earn the same, the one more places take
+// comes first, before any fixed order.
+const NARROW_NETWORKS: readonly string[] = ['amex', 'discover']
+
+export const takenFewerPlaces = (network: string): boolean =>
+  NARROW_NETWORKS.includes(network)
+
+// Negative when `a` is taken at more places than `b`.
+export const byAcceptance = (a: string, b: string): number =>
+  Number(takenFewerPlaces(a)) - Number(takenFewerPlaces(b))

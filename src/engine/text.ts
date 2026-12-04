@@ -570,6 +570,38 @@ export const NETWORK_NAMES: Record<string, string> = {
   store: 'store card',
 }
 
+// The fee as a fee, never beside a card's name where it reads as a rate:
+// "Citi Double Cash charges a 3% foreign transaction fee here"; with
+// different fees, "Double Cash and Amex Gold charge a 3% foreign
+// transaction fee and Blue Cash Preferred charges 2.7% here".
+export function foreignFeesText(
+  cards: readonly { name: string; fee: number }[],
+): string {
+  const groups: { fee: number; names: string[] }[] = []
+  for (const c of cards) {
+    const group = groups.find((g) => g.fee === c.fee)
+    if (group) group.names.push(c.name)
+    else groups.push({ fee: c.fee, names: [c.name] })
+  }
+  const parts = groups.map((g, i) => {
+    const verb = g.names.length === 1 ? 'charges' : 'charge'
+    return i === 0
+      ? `${listed(g.names)} ${verb} a ${pct(g.fee)} foreign transaction fee`
+      : `${listed(g.names)} ${verb} ${pct(g.fee)}`
+  })
+  // Not `listed`: it moves a part with "and" in it to the end.
+  const last = parts.pop() ?? ''
+  return `${parts.length === 0 ? last : `${parts.join(', ')} and ${last}`} here`
+}
+
+// Why a card wins a tie with cards that earn the same: "because more
+// businesses take Mastercard than American Express".
+export const widerTakenText = (network: string, others: readonly string[]) =>
+  `because more businesses take ${NETWORK_NAMES[network] ?? network} than ${listed(
+    [...new Set(others)].map((n) => NETWORK_NAMES[n] ?? n),
+    'or',
+  )}`
+
 // "Takes only Visa." for a store that leaves a major network out ("Takes
 // only Visa in-store." when that's only how it's bought there), and
 // "Takes Visa, Mastercard, American Express and Discover." for one that
@@ -669,9 +701,10 @@ export const shortCardName = (name: string) =>
   name
     .replace(/^American Express /, 'Amex ')
     .replace(/^The (.+) Card from American Express$/, 'Amex $1')
-    // "Card" is part of Apple Card's name, not a suffix.
+    // "Card" is part of Apple Card's name, not a suffix, and without it
+    // "United Club" reads as the airline's lounge.
     .replace(
-      / (Visa Signature |Visa Infinite )?(Credit )?(?<!^Apple )Card$/,
+      / (Visa Signature |Visa Infinite )?(Credit )?(?<!^Apple |^United Club )Card$/,
       '',
     )
     .replace(/ Card by /, ' by ')

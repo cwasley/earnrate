@@ -3,6 +3,35 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.04'
+  date: 2026-12-04
+  changes:
+    - cause: addition
+      categories: [travel.car_rental]
+      summary: Rental car coverage records where it holds, from the quotes already on file. The 19 American Express cards leave out rentals in Australia, Italy and New Zealand (`not_in`), and Freedom Flex, Aeroplan and Prime Visa state their terms only for rentals in the U.S. (`geography` us_only). Answers for a rental elsewhere no longer name that coverage.
+    - cause: quote
+      card: chase-freedom-flex
+      field: evidence
+      summary: The foreign transaction fee and annual fee are quoted from Chase's current Freedom Flex pricing and terms page (LGC60938), which the card page links from all its terms links, in place of LGC65280. Both still read none ("Foreign Transactions None").
+      source: https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC60938.html
+
+- version: '2026.12.03.6'
+  date: 2026-12-03
+  changes:
+    - cause: addition
+      categories: [phone, travel.car_rental]
+      summary: Which cards cover a phone when the monthly bill is paid with them, and which cover a rental car's damage when the rental is paid with them and the rental company's waiver is declined (primary or secondary, with any stated maximum and deductible), are recorded from each card's page in data/protections.yaml, for 12 cards' cell phone protection and 36 cards' rental car coverage. Answers for a phone bill or a car rental name them; they never change the ranking.
+
+- version: '2026.12.03.5'
+  date: 2026-12-03
+  changes:
+    - cause: addition
+      cards: [bread-cashback-amex, capital-one-quicksilverone]
+      summary: Two cards with no foreign transaction fee and a flat rate on everything, each from the issuer's own pages. The Bread Financial card page refuses the source check, so its quotes were confirmed in a browser.
+    - cause: addition
+      issuers: [comenity-capital-bank]
+      summary: Comenity Capital Bank, a new issuer, shown as Bread Financial.
+
 - version: '2026.12.03.4'
   date: 2026-12-03
   changes:

@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest'
 import { loadCatalog } from '../src/data/load.ts'
 import { periodEnd, periodKey } from '../src/engine/periods.ts'
 import { recommend } from '../src/engine/recommend.ts'
+import { foreignFeesText } from '../src/engine/text.ts'
 import type { RankedCard, Recommendation } from '../src/engine/types.ts'
 import {
   normalizeMerchantName,
@@ -527,6 +528,34 @@ describe('tie-breaks', () => {
     expect(rec.decision?.cardId).toBe('test-a')
     expect(rec.notes.join(' ')).toMatch(/by a fixed order; either works/)
   })
+
+  test('before the fixed order, the card more businesses take wins: Visa or Mastercard over Amex or Discover', () => {
+    const { catalog: c, wallet: w } = only(
+      syntheticCard('test-a', dining(), { network: 'amex' }),
+      syntheticCard('test-b', dining(), { network: 'mastercard' }),
+      syntheticCard('test-c', dining(), { network: 'discover' }),
+    )
+    const rec = recommend(c, w, purchase('Chipotle'))
+    expect(rec.ranked.map((r) => r.cardId)).toEqual([
+      'test-b',
+      'test-a',
+      'test-c',
+    ])
+    expect(rec.notes).toContain(
+      'Test test-a and Test test-c also earn 3% here. Test test-b wins the tie because more businesses take Mastercard than American Express or Discover.',
+    )
+  })
+
+  test('Citi Double Cash wins the flat 2% tie with Bread Cashback American Express', () => {
+    const w = WalletSchema.parse({
+      cards: [{ id: 'bread-cashback-amex' }, { id: 'citi-double-cash' }],
+    })
+    const rec = recommend(realCatalog, w, purchase('Target'))
+    expect(rec.decision?.cardId).toBe('citi-double-cash')
+    expect(rec.notes.join(' ')).toMatch(
+      /Citi Double Cash wins the tie because more businesses take Mastercard than American Express\./,
+    )
+  })
 })
 
 describe('MCC and merchant conditions', () => {
@@ -804,5 +833,30 @@ describe('stores an issuer names', () => {
       purchase('meijer'),
     )
     expect(unnamed.decision?.confidence).toBe('medium')
+  })
+})
+
+describe('foreign transaction fees abroad', () => {
+  test('the note says the fee as a fee, not beside the name where it reads as a rate', () => {
+    const w = WalletSchema.parse({
+      cards: [{ id: 'citi-double-cash' }, { id: 'chase-sapphire-preferred' }],
+    })
+    const rec = recommend(realCatalog, w, purchase('Etsy', { country: 'GB' }))
+    expect(rec.notes).toContain(
+      'Citi Double Cash charges a 3% foreign transaction fee here, already subtracted in the ranking.',
+    )
+    expect(rec.notes.join(' ')).not.toMatch(/\(3%\)/)
+  })
+
+  test('cards with the same fee share it, and a different fee is said apart', () => {
+    expect(
+      foreignFeesText([
+        { name: 'Double Cash', fee: 3 },
+        { name: 'Blue Cash Preferred', fee: 2.7 },
+        { name: 'Freedom Flex', fee: 3 },
+      ]),
+    ).toBe(
+      'Double Cash and Freedom Flex charge a 3% foreign transaction fee and Blue Cash Preferred charges 2.7% here',
+    )
   })
 })

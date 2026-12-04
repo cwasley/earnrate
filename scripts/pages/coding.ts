@@ -474,15 +474,15 @@ function piecesOf(ctx: PageContext, n: Naming, merchant: Merchant): Piece[] {
     })
 }
 
-// What issuers' own lists of stores say about this one: a sentence for each
-// issuer, list and quote, naming every card that shares it, then the quotes.
+// What issuers' own lists of stores say about this one: a row for each
+// issuer and what its list says, the cards as chips, and the sentence and
+// quotes behind a tap. Cards whose terms say the same thing share a row.
 // A list of examples says nothing about the stores it leaves out.
 function issuerListsHtml(ctx: PageContext, merchant: Merchant): string {
-  const link = (url: string) =>
-    `<a href="${esc(url)}" rel="nofollow noopener">${esc(hostname(url))}</a>`
+  type Line = { html: string; urls: { url: string; card: Card }[] }
   const groups = new Map<
     string,
-    { namings: Naming[]; who: string; examples: boolean; lines: string[] }
+    { namings: Naming[]; who: string; examples: boolean; lines: Line[] }
   >()
   for (const n of namings(openCards(ctx), merchant.id, ctx.today)) {
     const all = piecesOf(ctx, n, merchant)
@@ -506,7 +506,7 @@ function issuerListsHtml(ctx: PageContext, merchant: Merchant): string {
     const byUrl = new Map<string, Piece[]>()
     for (const p of pieces)
       byUrl.set(p.quote.url, [...(byUrl.get(p.quote.url) ?? []), p])
-    const lines = [...byUrl].flatMap(([url, ps]) => {
+    const lines = [...byUrl].flatMap(([url, ps]): Line[] => {
       const prose = ps.filter((p) => !p.list)
       const names = [
         ...new Set(ps.filter((p) => p.list).flatMap((p) => p.names)),
@@ -514,16 +514,24 @@ function issuerListsHtml(ctx: PageContext, merchant: Merchant): string {
       return [
         ...(prose.length > 0
           ? [
-              `“${esc(quoteText(prose.map((p) => p.quote.quote).join(' … ')))}” ${link(url)}`,
+              {
+                html: `“${esc(quoteText(prose.map((p) => p.quote.quote).join(' … ')))}”`,
+                urls: [{ url, card: n.card }],
+              },
             ]
           : []),
         ...(names.length > 0
           ? [
-              `${esc(whose(who))} ${examples ? 'examples include' : 'list includes'} ${esc(inOrder(names))}. ${link(url)}`,
+              {
+                html: `${esc(whose(who))} ${examples ? 'examples include' : 'list includes'} ${esc(inOrder(names))}.`,
+                urls: [{ url, card: n.card }],
+              },
             ]
           : []),
       ]
     })
+    // The same words on another page of the issuer's (one per card) are
+    // still the same words: those cards share the row.
     const key = JSON.stringify([
       who,
       n.list,
@@ -532,26 +540,158 @@ function issuerListsHtml(ctx: PageContext, merchant: Merchant): string {
         n.rule.match.choice ??
         ctx.ruleWhatRaw(n.card, n.rule),
       pickOf(n, merchant),
-      lines,
+      lines.map((l) => l.html),
     ])
     const g = groups.get(key)
-    if (g) g.namings.push(n)
-    else groups.set(key, { namings: [n], who, examples, lines })
+    if (g) {
+      g.namings.push(n)
+      g.lines.forEach((l, i) => {
+        for (const u of lines[i]?.urls ?? [])
+          if (!l.urls.some((x) => x.url === u.url)) l.urls.push(u)
+      })
+    } else groups.set(key, { namings: [n], who, examples, lines })
   }
-  return [...groups.values()]
-    .sort(
-      (a, b) =>
-        a.who.localeCompare(b.who) ||
-        Number(a.namings[0]?.list !== 'earning') -
-          Number(b.namings[0]?.list !== 'earning'),
-    )
-    .map(({ namings: list, who, examples, lines }) => {
-      const [first] = list
-      if (!first) return ''
-      const sentence = namingSentence(ctx, merchant, list, who, examples)
-      return `<p>${sentence}</p><ul class="quotes">${lines.map((l) => `<li>${l}</li>`).join('')}</ul>`
+  const rows = [...groups.values()].sort(
+    (a, b) =>
+      a.who.localeCompare(b.who) ||
+      Number(a.namings[0]?.list !== 'earning') -
+        Number(b.namings[0]?.list !== 'earning'),
+  )
+  if (rows.length === 0) return ''
+  // Two pages on one site are told apart by the card each is for.
+  const links = (urls: Line['urls']) => {
+    const hosts = urls.map((u) => hostname(u.url))
+    const shared = new Set(hosts).size < hosts.length
+    return urls
+      .map(
+        (u) =>
+          `<a href="${esc(u.url)}" rel="nofollow noopener">${esc(hostname(u.url))}${shared ? `, ${esc(ctx.shortName(u.card.id))}` : ''}</a>`,
+      )
+      .join(' · ')
+  }
+  const cardsIn = (list: 'earning' | 'not') =>
+    new Set(
+      rows.flatMap((r) =>
+        r.namings
+          .filter((n) => (n.list === 'earning') === (list === 'earning'))
+          .map((n) => n.card.id),
+      ),
+    ).size
+  const earn = cardsIn('earning')
+  const not = cardsIn('not')
+  const store = esc(merchant.name)
+  const count = (n: number) => `${String(n)} ${n === 1 ? 'card' : 'cards'}`
+  const whoseCards = (n: number) =>
+    `${String(n)} ${n === 1 ? "card's" : "cards'"}`
+  const lead =
+    earn > 0 && not > 0
+      ? `Issuers' terms name ${store} for ${count(earn + not)}: ${String(earn)} ${earn === 1 ? 'earns its' : 'earn their'} bonus there, ${String(not)} ${not === 1 ? "doesn't" : "don't"}.`
+      : earn > 0
+        ? `${whoseCards(earn)} terms say ${store} earns ${earn === 1 ? 'its' : 'their'} bonus.`
+        : `${whoseCards(not)} terms say ${store} doesn't earn ${not === 1 ? 'its' : 'their'} bonus.`
+  // One issuer's rows that read the same share one label and set of chips.
+  const byWho = new Map<string, Map<string, typeof rows>>()
+  for (const r of rows) {
+    const label = namingLabel(ctx, merchant, r.namings)
+    const mine = byWho.get(r.who) ?? new Map<string, typeof rows>()
+    mine.set(label, [...(mine.get(label) ?? []), r])
+    byWho.set(r.who, mine)
+  }
+  const blocks = [...byWho].map(([who, labels]) => {
+    const parts = [...labels].map(([label, same]) => {
+      const list = same.flatMap((r) => r.namings)
+      const sorted = [...list].sort(
+        (a, b) =>
+          valueOf(ctx, b.card, b.rule.rate) -
+            valueOf(ctx, a.card, a.rule.rate) ||
+          a.card.name.localeCompare(b.card.name),
+      )
+      const earning = sorted[0]?.list === 'earning'
+      const chips = `<ul class="rate-chips">${sorted
+        .map(
+          (n) =>
+            `<li>${cardLink(ctx, n.card)}${earning ? ` <b>${esc(bareRate(n.rule.rate, n.card.currency))}</b>` : ''}</li>`,
+        )
+        .join('')}</ul>`
+      const fine = same.map(
+        ({ namings: own, examples, lines }) =>
+          `<p>${namingSentence(ctx, merchant, own, who, examples)}</p><ul class="quotes">${lines.map((l) => `<li>${l.html} ${links(l.urls)}</li>`).join('')}</ul>`,
+      )
+      return `<p class="muted">${esc(label)}</p>${chips}${finePrint(fine.join(''), `${whose(who)} words`)}`
     })
-    .join('')
+    return `<div class="definition"><p><strong>${esc(who)}</strong></p>${parts.join('')}</div>`
+  })
+  return `<p>${lead}</p><div class="issuer-lists">${blocks.join('')}</div>`
+}
+
+// What an issuer's list says for a group of namings, as a short label:
+// "Doesn't count as a supermarket", "No 5% on department stores".
+function namingLabel(
+  ctx: PageContext,
+  merchant: Merchant,
+  list: Naming[],
+): string {
+  const [first] = list
+  if (!first) return ''
+  const { card, rule } = first
+  const earning = first.list === 'earning'
+  if (countsAs(ctx, rule) !== null) {
+    const what = categoryPhrase(ctx.catalog, rule.match.categories?.[0] ?? '')
+    return earning ? `Bonus on ${what}` : `No bonus on ${what}`
+  }
+  const { what, when } = namingWhat(ctx, merchant, first)
+  const same = list.every(
+    (n) => n.rule.rate === rule.rate && n.card.currency === card.currency,
+  )
+  const rate = same ? bareRate(rule.rate, card.currency) : null
+  if (earning) return `Bonus on ${what}${when}`
+  const instead =
+    list.length === 1 && namingWhat(ctx, merchant, first).merchantsOnly
+      ? rateAt(ctx, card, merchant.id)
+      : null
+  if (instead !== null && rate !== null)
+    return `Earns ${bareRate(instead, card.currency)} here, not ${rate}`
+  return `No ${rate ?? 'bonus'} on ${what}`
+}
+
+// The purchase a naming is about, and when a pick decides it.
+function namingWhat(
+  ctx: PageContext,
+  merchant: Merchant,
+  first: Naming,
+): { what: string; when: string; merchantsOnly: boolean } {
+  const { card, rule } = first
+  const earning = first.list === 'earning'
+  const choice = card.choices.find((c) => c.id === rule.match.choice)
+  const picks = pickOf(first, merchant).map((o) =>
+    pickName(ctx.catalog, card, choice?.id ?? '', o),
+  )
+  const merchantsOnly =
+    rule.match.merchants !== undefined &&
+    rule.match.categories === undefined &&
+    rule.match.choice === undefined
+  // Of a rule over several categories, the ones the store counts as.
+  const ways = [
+    merchant.category,
+    merchant.in_store?.category,
+    merchant.online?.category,
+  ].filter((w) => w !== undefined)
+  const covering = earning
+    ? (rule.match.categories ?? []).filter((c) =>
+        ways.some((w) => categoryMatches(c, w)),
+      )
+    : []
+  const what =
+    choice && picks.length > 0
+      ? inOrder(picks, 'or')
+      : covering.length > 0 && choice === undefined
+        ? inOrder(covering.map((c) => categoryPhrase(ctx.catalog, c)))
+        : `${ctx.ruleWhatRaw(card, rule)}${merchantsOnly ? ' purchases' : ''}`
+  const when =
+    earning && choice && picks.length > 0
+      ? `, when that's ${choice.pick > 1 ? 'one of your picks' : 'your pick'}`
+      : ''
+  return { what, when, merchantsOnly }
 }
 
 // The sentence for a group of namings that share an issuer, list and quotes:
@@ -602,36 +742,9 @@ function namingSentence(
       ? `${subject} leaves ${store} out of ${esc(categoryPhrase(ctx.catalog, category))} for ${bonusOn}.`
       : `${subject} leaves ${store} out of ${esc(categoryPhrase(ctx.catalog, category))} for the bonus on ${cardsWord}.`
   }
-  const choice = card.choices.find((c) => c.id === rule.match.choice)
-  const picks = pickOf(first, merchant).map((o) =>
-    pickName(ctx.catalog, card, choice?.id ?? '', o),
-  )
-  const merchantsOnly =
-    rule.match.merchants !== undefined &&
-    rule.match.categories === undefined &&
-    rule.match.choice === undefined
-  // Of a rule over several categories, the ones the store counts as.
-  const ways = [
-    merchant.category,
-    merchant.in_store?.category,
-    merchant.online?.category,
-  ].filter((w) => w !== undefined)
-  const covering = earning
-    ? (rule.match.categories ?? []).filter((c) =>
-        ways.some((w) => categoryMatches(c, w)),
-      )
-    : []
-  const what = esc(
-    choice && picks.length > 0
-      ? inOrder(picks, 'or')
-      : covering.length > 0 && choice === undefined
-        ? inOrder(covering.map((c) => categoryPhrase(ctx.catalog, c)))
-        : `${ctx.ruleWhatRaw(card, rule)}${merchantsOnly ? ' purchases' : ''}`,
-  )
-  const when =
-    earning && choice && picks.length > 0
-      ? `, when that's ${choice.pick > 1 ? 'one of your picks' : 'your pick'}`
-      : ''
+  const about = namingWhat(ctx, merchant, first)
+  const what = esc(about.what)
+  const { when, merchantsOnly } = about
   if (earning)
     return examples
       ? `${subject} names ${store} among its examples of stores where ${one ? `${named} pays its` : 'these cards pay their'} bonus on ${what}${when}${one ? '' : `: ${named}`}.`

@@ -14,7 +14,10 @@ import {
   type FeeWorth,
   type Markup,
 } from '../../src/engine/fee-worth.ts'
-import { TYPICAL_MONTHLY_SPEND } from '../../src/engine/simulate.ts'
+import {
+  TYPICAL_MONTHLY_SPEND,
+  typicalSpendLines,
+} from '../../src/engine/simulate.ts'
 import { yearlyPointsCounted } from '../../src/engine/yearly-points.ts'
 import {
   inOrder,
@@ -27,6 +30,7 @@ import {
 import {
   cheaperCardsNote,
   cheaperCardsTable,
+  cheaperCardsText,
   type CheaperCards,
 } from './cheaper-cards.ts'
 import type { PageContext } from './context.ts'
@@ -79,6 +83,13 @@ export function feeWorthSection(
           ] as [string, string],
         ]),
   ]
+  const typical = typicalSpendLines(ctx.catalog)
+    .filter((l) => w.lines.some((x) => x.label === l.label))
+    .reduce((sum, l) => sum + l.monthly, 0)
+  answers.push([
+    w.everywhere ? 'Typical spending' : 'Typical spending on these',
+    `About ${wholeDollars(typical)} a month`,
+  ])
   const mix = feeWorthMix(w)
   const why = highText(w)
   const rows = SHOWN_AMOUNTS.map((m) => {
@@ -96,15 +107,16 @@ export function feeWorthSection(
   ].filter((x) => x !== null)
   return `<h2 id="annual-fee">Is the annual fee worth it?</h2>
       <p>It earns more than the best no-fee card, after its ${esc(fee)} fee, at this much a month of ${esc(where)}:</p>
-      <dl class="facts worth">${answers.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>${
-        why === ''
+      <dl class="facts worth">${answers.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
+      <p class="muted">${esc(EARNING_ONLY)}</p>${
+        cheaper === null
           ? ''
           : `
-      <p>${esc(why)}</p>`
+      <p>Against cheaper cards, on typical spending:</p>
+      ${cheaperCardsTable(ctx, cheaper)}`
       }
-      <p class="muted">${esc(EARNING_ONLY)}</p>
-      ${cheaper === null ? '' : cheaperCardsTable(ctx, cheaper)}
-      <details class="fine"><summary>How this is calculated</summary>
+      <details class="fine"><summary>How this is calculated</summary>${why === '' ? '' : `<p>${esc(why)}</p>`}
+      ${cheaper === null ? '' : cheaperCardsText(ctx, cheaper)}
       <p>${feeWorthVerdict(w, name, HTML, false)}${transferLine}${creditsLine}</p>
       <table class="numbers"><thead><tr><th>A month</th><th>${esc(name)}, a year after fees</th><th>Best no-fee card</th></tr></thead><tbody>${rows}</tbody></table>
       <p class="muted">Assumes ${esc(value)}; ${esc(w.everywhere ? `no typical category earns it a bonus, so the whole typical mix: ${mix}` : `the typical mix of its bonus categories: ${mix}`)} (from earnrate's typical household: ${esc(TYPICAL_MONTHLY_SPEND.map((t) => `${t.what} ${money(t.monthly)}`).join(', '))}); the same spending every month for a year; the regular annual fee${extras.length > 0 ? `, ${esc(listed(extras))}` : ''}${yearly === null ? '' : `; ${esc(yearly)}`}; no welcome bonus, first-year rate or credits. The no-fee side is the best of ${String(w.rivals)} no-fee ${card.business ? 'business' : 'personal'} cards that need no membership, on the same spending, each with its best picks. Other spending, earned at each card's other rates, isn't included.</p>
