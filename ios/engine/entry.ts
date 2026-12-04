@@ -2217,6 +2217,8 @@ export type TodoRow = {
   focus: 'picks' | 'activations' | 'credits' | 'bonus' | 'anniversary' | null
   // A welcome bonus's spending to finish it, and whether it's on pace.
   pace: { text: string; behind: boolean } | null
+  // What a tap opens when there's no `url`, as for a reminder.
+  opens: 'settings' | 'keep'
 }
 
 // The pace of a saved card's open welcome bonus, if it has one.
@@ -2290,6 +2292,14 @@ export type WalletHome = {
   // The What changed list's row, while there are saved cards.
   changes: { title: string; count: string } | null
 }
+
+// A fee coming up opens Keep or replace once its date is known; without
+// one, the card's settings, where the date is set.
+const opensOf = (item: {
+  kind: string
+  due: string | null
+}): TodoRow['opens'] =>
+  item.kind === 'renewal' && item.due !== null ? 'keep' : 'settings'
 
 const focusOf = (kind: string): TodoRow['focus'] => {
   switch (kind) {
@@ -2438,6 +2448,7 @@ export function walletHome(request: {
           i.kind === 'bonus' ? paceOf(c, wallet, i.cardId, today) : null
         return pace ? { text: pace.short, behind: pace.behind } : null
       })(),
+      opens: opensOf(i),
     }))
   const notes = items
     .filter((i) => i.row.note === true)
@@ -6703,7 +6714,7 @@ export type Reminder = {
   remindOn: string // YYYY-MM-DD: the morning to remind
   // What a tap opens: the card's settings at `focus`, or for a fee coming
   // up, the card's Keep or replace.
-  opens: 'settings' | 'keep'
+  opens: TodoRow['opens']
 }
 
 const REMINDER_SETTING = {
@@ -6815,7 +6826,7 @@ export function reminders(request: { wallet?: unknown; today?: string }): {
         body,
         due: item.due,
         remindOn: on < today ? today : on,
-        opens: item.kind === 'renewal' ? 'keep' : 'settings',
+        opens: opensOf(item),
       })
     }
   return {

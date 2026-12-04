@@ -1297,6 +1297,27 @@ describe('phase 2: widgets, Siri, Spotlight and reminders', () => {
     )
   })
 
+  test("the to-do's renewal row opens Keep or replace", () => {
+    const wallet = {
+      version: 1,
+      cards: [
+        { id: 'amex-gold', anniversary: '01-14', opened: '2024-01-14' },
+        { id: 'chase-freedom-flex' },
+      ],
+    }
+    const todo = walletHome({ wallet, today: '2026-12-20' }).todo
+    const renewal = todo.find((r) => r.id.startsWith('renewal-'))
+    expect(renewal).toMatchObject({
+      cardId: 'amex-gold',
+      button: 'Review',
+      url: null,
+      opens: 'keep',
+    })
+    expect(
+      todo.filter((r) => r !== renewal).every((r) => r.opens === 'settings'),
+    ).toBe(true)
+  })
+
   test('an activation not open yet joins the to-do the day it opens', () => {
     const wallet = walletWith(['chase-freedom-flex'])
     const rows = (day: string) =>

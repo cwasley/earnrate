@@ -306,6 +306,8 @@ private struct WalletList: View {
     private func open(_ item: WalletHome.Todo) {
         if let url = item.url.flatMap(URL.init(string:)) {
             openURL(url)
+        } else if item.opens == .keep {
+            model.walletPath.append(.keep(item.cardId))
         } else {
             model.walletPath.append(.settings(item.cardId, item.focus))
         }

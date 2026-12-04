@@ -628,6 +628,7 @@ struct WalletHome: Decodable {
         let url: String?
         let focus: SettingsFocus?
         let pace: Pace?
+        let opens: Reminders.Opens
     }
 
     struct Note: Decodable, Hashable {
