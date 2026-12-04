@@ -1242,6 +1242,61 @@ describe('phase 2: widgets, Siri, Spotlight and reminders', () => {
     expect(reminders({ wallet: null, today: day }).reminders).toEqual([])
   })
 
+  test('a fee card is reminded a month before it renews, fee and date only', () => {
+    const wallet = {
+      version: 1,
+      cards: [
+        { id: 'amex-gold', anniversary: '01-14', opened: '2024-01-14' },
+        { id: 'amex-blue-cash-preferred', opened: '2026-02-20' },
+        { id: 'chase-sapphire-reserve' },
+        { id: 'citi-double-cash', opened: '2024-01-10' },
+      ],
+    }
+    const list = reminders({ wallet, today: '2026-12-04' }).reminders
+    const renewals = list.filter((r) => r.id.startsWith('renewal-'))
+    expect(renewals.map((r) => [r.cardId, r.remindOn])).toEqual([
+      ['amex-gold', '2026-12-15'],
+      ['amex-blue-cash-preferred', '2027-01-21'],
+    ])
+    expect(renewals.slice(0, 1)).toEqual([
+      {
+        id: 'renewal-amex-gold-Renews with a $325 fee-2027-01-14',
+        cardId: 'amex-gold',
+        focus: 'anniversary',
+        title: 'Renews with a $325 fee',
+        card: 'Amex Gold',
+        body: 'Amex Gold renews around Jan 14 with a $325 fee.',
+        due: '2027-01-14',
+        remindOn: '2026-12-15',
+        opens: 'keep',
+      },
+    ])
+    expect(
+      list.filter((r) => r.id.startsWith('renewal-')).map((r) => r.cardId),
+    ).not.toContain('chase-sapphire-reserve')
+    expect(list.filter((r) => r.opens === 'keep')).toEqual(renewals)
+
+    const later = reminders({ wallet, today: '2027-01-25' }).reminders.find(
+      (r) => r.cardId === 'amex-blue-cash-preferred',
+    )
+    expect(later).toMatchObject({
+      body: 'Amex Blue Cash Preferred renews around Feb 20 with a $95 fee, up from $0 the first year.',
+      remindOn: '2027-01-25',
+      opens: 'keep',
+    })
+    expect(
+      reminders({ wallet, today: '2027-01-15' }).reminders.some(
+        (r) => r.cardId === 'amex-gold',
+      ),
+    ).toBe(false)
+    expect(
+      walletHome({ wallet: walletWith(['amex-gold']), today }).reminderOffer,
+    ).toBeNull()
+    expect(walletHome({ wallet, today: '2026-12-20' }).reminderOffer).not.toBe(
+      null,
+    )
+  })
+
   test('an activation not open yet joins the to-do the day it opens', () => {
     const wallet = walletWith(['chase-freedom-flex'])
     const rows = (day: string) =>

@@ -30,6 +30,7 @@ enum AppTab: Hashable {
     enum Destination: Equatable {
         case link(AppLink)
         case card(String)
+        case keep(String) // a fee reminder: the saved card's Keep or replace
         case settings(String, SettingsFocus?)
         case web(URL) // an earnrate.dev link (Universal Links)
         case watched(String) // a store nudge, by its place's id
@@ -869,6 +870,9 @@ enum AppTab: Hashable {
                 tab = .cards
                 cardsPath = [.card(id)]
             }
+        case .keep(let id):
+            tab = .wallet
+            walletPath = walletCards.contains { $0.id == id } ? [.keep(id)] : []
         case .settings(let id, let focus):
             tab = .wallet
             walletPath = walletCards.contains { $0.id == id } ? [.settings(id, focus)] : []

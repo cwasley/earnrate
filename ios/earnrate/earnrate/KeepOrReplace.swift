@@ -10,12 +10,18 @@ struct KeepOrReplaceSection: View {
     let id: String
     let keep: CardPage.Keep
 
-    @State private var asked = false
+    @State private var asked: Bool
     @State private var answer: KeepAnswer?
     @State private var done = false
     @State private var failure: String?
     @State private var attempt = 0
     @State private var open: String?
+
+    init(id: String, keep: CardPage.Keep, asked: Bool = false) {
+        self.id = id
+        self.keep = keep
+        _asked = State(initialValue: asked)
+    }
 
     var body: some View {
         Section {

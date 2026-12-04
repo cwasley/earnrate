@@ -1349,6 +1349,13 @@ nonisolated struct Reminders: Decodable {
         let body: String
         let due: String
         let remindOn: String
+        let opens: Opens
+    }
+
+    // What a tapped reminder opens: the card's settings, or Keep or replace.
+    nonisolated enum Opens: String, Decodable {
+        case settings
+        case keep
     }
 
     let reminders: [Item]

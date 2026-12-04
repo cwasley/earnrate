@@ -5,6 +5,8 @@ import SwiftUI
 struct CardPageView: View {
     @Environment(AppModel.self) private var model
     let id: String
+    // Opened from a fee reminder: scrolled to Keep or replace, already asked.
+    var keepFirst = false
 
     @State private var page: CardPage?
     @State private var worth: FeeWorth?
@@ -18,6 +20,8 @@ struct CardPageView: View {
     @State private var width: CGFloat = 400
     @State private var watching = false
     @State private var watchRefused = false
+    @State private var scrolled = false
+    private static let keepAnchor = "keep"
     @Environment(\.openURL) private var openURL
 
     private var held: Bool { model.walletCards.contains { $0.id == id } }
@@ -25,7 +29,17 @@ struct CardPageView: View {
     var body: some View {
         Group {
             if let page {
-                content(page)
+                ScrollViewReader { proxy in
+                    content(page)
+                        .onAppear {
+                            guard keepFirst, page.keep != nil, !scrolled else { return }
+                            scrolled = true
+                            Task {
+                                try? await Task.sleep(for: .milliseconds(350))
+                                withAnimation { proxy.scrollTo(Self.keepAnchor, anchor: .top) }
+                            }
+                        }
+                }
             } else if let failure {
                 ContentUnavailableView("Couldn't open this card", systemImage: "exclamationmark.triangle", description: Text(failure))
             } else {
@@ -315,7 +329,8 @@ struct CardPageView: View {
         }
 
         if let keep = page.keep {
-            KeepOrReplaceSection(id: id, keep: keep)
+            KeepOrReplaceSection(id: id, keep: keep, asked: keepFirst)
+                .id(Self.keepAnchor)
         }
     }
 

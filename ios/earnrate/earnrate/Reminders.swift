@@ -8,6 +8,12 @@ import UserNotifications
 enum ReminderSchedule {
     private static let prefix = "reminder."
     private static let hour = 9
+    // Each reminder's id and when it was set to arrive, and the ids already
+    // past that time. The engine sets a reminder whose morning has passed
+    // for today, so without these one opened before 9 each morning arrived
+    // again every day until its deadline.
+    private static let scheduledKey = "reminderTimes"
+    private static let sentKey = "remindersSent"
 
     private static var center: UNUserNotificationCenter { .current() }
 
@@ -29,48 +35,65 @@ enum ReminderSchedule {
     // In place of every reminder scheduled before: an item that's done or
     // gone from the to-do loses its reminder.
     static func replace(with items: [Reminders.Item], now: Date = .now) async {
-        await clear()
+        await clear(now: now)
+        let defaults = UserDefaults.standard
+        let current = Set(items.map(\.id))
+        let sent = Set(defaults.stringArray(forKey: sentKey) ?? []).intersection(current)
+        defaults.set(Array(sent), forKey: sentKey)
         let calendar = Calendar.current
-        for item in items {
+        var scheduled: [String: Double] = [:]
+        for item in items where !sent.contains(item.id) {
             guard let day = Day.date(item.remindOn) else { continue }
             var when = calendar.dateComponents([.year, .month, .day], from: day)
             when.hour = hour
             guard let fires = calendar.date(from: when), fires > now else { continue }
-            let content = UNMutableNotificationContent()
-            content.title = item.title
-            content.subtitle = item.card
-            content.body = item.body
-            content.sound = .default
+            let content = content(item)
             content.threadIdentifier = item.cardId
-            content.userInfo = ["cardId": item.cardId, "focus": item.focus?.rawValue ?? ""]
             let trigger = UNCalendarNotificationTrigger(dateMatching: when, repeats: false)
             try? await center.add(UNNotificationRequest(identifier: prefix + item.id, content: content, trigger: trigger))
+            scheduled[item.id] = fires.timeIntervalSince1970
         }
+        defaults.set(scheduled, forKey: scheduledKey)
         #if DEBUG
         // `-EarnrateRemindSoon YES`: the first reminder again, ten seconds
-        // out, to see one arrive.
-        if UserDefaults.standard.bool(forKey: "EarnrateRemindSoon"), let item = items.first {
-            let content = UNMutableNotificationContent()
-            content.title = item.title
-            content.subtitle = item.card
-            content.body = item.body
-            content.sound = .default
-            content.userInfo = ["cardId": item.cardId, "focus": item.focus?.rawValue ?? ""]
+        // out, to see one arrive; `-EarnrateRemindSoon renewal` the first
+        // annual-fee one.
+        let soon = defaults.string(forKey: "EarnrateRemindSoon")
+        let pick = soon == "renewal" ? items.first { $0.opens == .keep } : soon == "YES" ? items.first : nil
+        if let item = pick {
             let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 10, repeats: false)
-            try? await center.add(UNNotificationRequest(identifier: prefix + "soon", content: content, trigger: trigger))
+            try? await center.add(UNNotificationRequest(identifier: prefix + "soon", content: content(item), trigger: trigger))
         }
         #endif
     }
 
-    static func clear() async {
+    private static func content(_ item: Reminders.Item) -> UNMutableNotificationContent {
+        let content = UNMutableNotificationContent()
+        content.title = item.title
+        content.subtitle = item.card
+        content.body = item.body
+        content.sound = .default
+        content.userInfo = ["cardId": item.cardId, "focus": item.focus?.rawValue ?? "", "opens": item.opens.rawValue]
+        return content
+    }
+
+    static func clear(now: Date = .now) async {
+        let defaults = UserDefaults.standard
+        let times = defaults.dictionary(forKey: scheduledKey) as? [String: Double] ?? [:]
+        let arrived = times.filter { $0.value <= now.timeIntervalSince1970 }.keys
+        if !arrived.isEmpty {
+            defaults.set(Array(Set(defaults.stringArray(forKey: sentKey) ?? []).union(arrived)), forKey: sentKey)
+        }
+        defaults.removeObject(forKey: scheduledKey)
         let ids = await center.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix(prefix) }
         center.removePendingNotificationRequests(withIdentifiers: ids)
     }
 }
 
 // Shows a reminder or store nudge that arrives with the app open; a tapped
-// reminder opens the card's settings, a tapped nudge the store's answer,
-// and a tapped card change What changed.
+// reminder opens the card's settings (an annual fee's, its Keep or
+// replace), a tapped nudge the store's answer, and a tapped card change
+// What changed.
 // Store nudges start watching here, at every launch, so an arrival that
 // launched the app in the background reaches them.
 final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
@@ -96,6 +119,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         let offer = info["offer"] as? String
         let cardId = info["cardId"] as? String
         let focus = info["focus"] as? String
+        let keep = info["opens"] as? String == Reminders.Opens.keep.rawValue
         DispatchQueue.main.async {
             if let place {
                 if mute {
@@ -109,6 +133,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
                 AppModel.shared.go(.purchases)
             } else if let offer {
                 AppModel.shared.go(.card(offer))
+            } else if let cardId, keep {
+                AppModel.shared.go(.keep(cardId))
             } else if let cardId {
                 AppModel.shared.go(.settings(cardId, focus.flatMap(SettingsFocus.init(rawValue:))))
             }

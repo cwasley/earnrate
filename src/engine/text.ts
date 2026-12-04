@@ -1719,6 +1719,24 @@ export function feeCardExtrasText(
   return extras.length > 0 ? `, plus ${listed(extras)}` : ''
 }
 
+// "$325 fee", "$795 fee, up from $0 the first year".
+function renewalFeeWords(r: { fee: number; firstYearFee: number | null }) {
+  return r.firstYearFee === null
+    ? `${money(r.fee)} fee`
+    : `${money(r.fee)} fee, up from ${money(r.firstYearFee)} the first year`
+}
+
+// The fee coming and when, without whether it's worth paying: the iPhone
+// app's reminder, whose tap opens Keep or replace for that. It's read
+// within a month of the date, so the date has no year.
+export function renewalNoticeText(
+  name: string,
+  r: { due: string; fee: number; firstYearFee: number | null },
+): string {
+  const day = dateWords(r.due, { month: 'short', day: 'numeric' })
+  return `${name} renews around ${day} with a ${renewalFeeWords(r)}.`
+}
+
 // The renewal check on the to-do list. A card well ahead gets one short
 // line; one that's close or behind gets the parts of the math.
 export function renewalText(
@@ -1740,11 +1758,7 @@ export function renewalText(
     typical: boolean
   },
 ): string {
-  const fee =
-    r.firstYearFee === null
-      ? `${money(r.fee)} fee`
-      : `${money(r.fee)} fee, up from ${money(r.firstYearFee)} the first year`
-  const when = `${name} renews around ${shortDate(r.due)} (${fee})`
+  const when = `${name} renews around ${shortDate(r.due)} (${renewalFeeWords(r)})`
   // The free night is what puts it ahead: give the math and name it.
   const tipped = r.freeNights > 0 && r.net >= 0 && r.net < r.freeNights
   if (r.net >= r.fee && !tipped)

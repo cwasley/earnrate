@@ -295,7 +295,11 @@ import {
   type PurchaseUndo,
 } from '../../src/engine/purchase-undo.ts'
 import { bookPurchase, type BookedPurchase } from '../../src/engine/record.ts'
-import { anniversaryOf } from '../../src/engine/renewal.ts'
+import {
+  anniversaryOf,
+  RENEWAL_BEFORE,
+  renewalFee,
+} from '../../src/engine/renewal.ts'
 import {
   bonusEligibility,
   countsForRepeat,
@@ -371,6 +375,7 @@ import {
   placeKindAsk,
   possessive,
   creditsYearText,
+  renewalNoticeText,
   withArticle,
   shopperAssumptions,
   shortCardName,
@@ -6696,19 +6701,22 @@ export type Reminder = {
   body: string // the to-do's own sentence
   due: string // YYYY-MM-DD
   remindOn: string // YYYY-MM-DD: the morning to remind
+  // What a tap opens: the card's settings at `focus`, or for a fee coming
+  // up, the card's Keep or replace.
+  opens: 'settings' | 'keep'
 }
 
 const REMINDER_SETTING = {
   title: 'Reminders',
   label: 'Remind me before deadlines',
   footer:
-    "earnrate reminds you a few days before an activation deadline or a credit you use runs out, and two weeks before a welcome bonus's spending deadline. Reminders are set on this phone, and nothing is sent anywhere.",
+    "earnrate reminds you a few days before an activation deadline or a credit you use runs out, two weeks before a welcome bonus's spending deadline, and a month before a card's annual fee. Reminders are set on this phone, and nothing is sent anywhere.",
   denied: 'Notifications for earnrate are off in the Settings app.',
   openSettings: 'Open Settings',
 }
 
 const REMINDER_OFFER = {
-  text: 'Get a reminder a few days before deadlines like these.',
+  text: 'Get a reminder before deadlines like these.',
   yes: 'Remind me',
   no: 'No thanks',
 }
@@ -6725,9 +6733,28 @@ function reminderLead(item: ChecklistRowItem): number | null {
       return 3
     case 'bonus':
       return 14
+    // The day it joins the to-do: time to call the issuer or switch
+    // cards before the fee posts.
+    case 'renewal':
+      return RENEWAL_BEFORE
     default:
       return null
   }
+}
+
+function renewalNotice(
+  c: Catalog,
+  wallet: Wallet,
+  cardId: string,
+  name: string,
+  due: string,
+): string {
+  const card = c.cards.find((k) => k.id === cardId)
+  const held = wallet.cards.find((k) => k.id === cardId) ?? null
+  const fee = card
+    ? renewalFee(card, held, due)
+    : { fee: 0, firstYearFee: null }
+  return renewalNoticeText(name, { due, ...fee })
 }
 
 // How many months ahead reminders are worked out, and the most kept: iOS
@@ -6769,12 +6796,16 @@ export function reminders(request: { wallet?: unknown; today?: string }): {
       const on = addDays(item.due, -lead)
       // A bonus's pace is said as it will stand that morning, if nothing
       // more is recorded; recording more works the reminders out again.
+      // A fee coming says only the fee and the day: whether to keep the
+      // card is worked out on Keep or replace, with what it assumes.
       const body =
-        item.kind === 'bonus' && on > today
-          ? (checklistRows(c, wallet, on, undefined, shortName).find(
-              (i) => i.kind === 'bonus' && i.cardId === item.cardId,
-            )?.text ?? item.text)
-          : item.text
+        item.kind === 'renewal'
+          ? renewalNotice(c, wallet, item.cardId, item.row.card, item.due)
+          : item.kind === 'bonus' && on > today
+            ? (checklistRows(c, wallet, on, undefined, shortName).find(
+                (i) => i.kind === 'bonus' && i.cardId === item.cardId,
+              )?.text ?? item.text)
+            : item.text
       found.set(id, {
         id,
         cardId: item.cardId,
@@ -6784,6 +6815,7 @@ export function reminders(request: { wallet?: unknown; today?: string }): {
         body,
         due: item.due,
         remindOn: on < today ? today : on,
+        opens: item.kind === 'renewal' ? 'keep' : 'settings',
       })
     }
   return {
