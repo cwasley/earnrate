@@ -6,6 +6,8 @@ Every change to card rules, merchants, categories or currencies under `data/`. B
 
 `data/protections.yaml` now records where each rental car coverage holds, from the quotes already on file; no rates or terms changed. The 19 cards issued by American Express leave out rentals in Australia, Italy and New Zealand ("Coverage is not available for vehicles rented in Australia, Italy, and New Zealand."), and Chase Freedom Flex, Aeroplan and Prime Visa state their terms only for rentals in the U.S. ("In the U.S., coverage is secondary to your personal insurance."). Answers for a rental in another country no longer name coverage that doesn't hold there.
 
+**Chase Freedom Flex** (`chase-freedom-flex`): its pricing and terms source is now [LGC60938](https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC60938.html), the page Chase's Freedom Flex card page links from every terms link, in place of LGC65280. The foreign transaction fee (none: "Foreign Transactions None Penalty Fees") and the annual fee (none) are quoted from it; neither value changed.
+
 ## 2026.12.03.6
 
 A new file, `data/protections.yaml`, records two card protections from each issuer's own card page, with quotes the source check reads: cell phone protection (the phones on a monthly bill paid with the card) and rental car coverage (damage to a rental paid for with the card, with the rental company's collision waiver declined). Each entry says what the page says: primary or secondary, and the maximum, deductible and claims a year where the page gives them. No rates changed, and answers never rank on these: for a phone bill or a car rental they add a line naming the cards that carry one.
