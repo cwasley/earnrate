@@ -67,6 +67,7 @@ private struct MoveSheet: View {
                         self.failure = nil
                         attempt += 1
                     }
+                    .background(Color.canvas)
                 } else {
                     ProgressView()
                 }
@@ -203,6 +204,7 @@ private struct SentSheetView: View {
                         self.failure = nil
                         attempt += 1
                     }
+                    .background(Color.canvas)
                 } else {
                     ProgressView()
                 }
