@@ -25,6 +25,7 @@ const FOOTER_GROUPS: [string, [string, string][]][] = [
       ['/year-end/', 'Credits that end Dec 31'],
       ['/statement', 'Check a statement'],
       ['/rate', 'Rate my wallet'],
+      ['/bills', 'Which card for each bill'],
     ],
   ],
   [

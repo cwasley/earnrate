@@ -88,6 +88,7 @@ export default defineConfig({
       input: {
         index: `${import.meta.dirname}/index.html`,
         rate: `${import.meta.dirname}/rate.html`,
+        bills: `${import.meta.dirname}/bills.html`,
         sheet: `${import.meta.dirname}/sheet.html`,
         move: `${import.meta.dirname}/move.html`,
         privacy: `${import.meta.dirname}/privacy.html`,

@@ -45,6 +45,9 @@ export const EVENTS = [
   'report-made',
   'report-opened',
   'rate-image',
+  // Following a link to Which card for each bill, which itself counts nothing
+  'wallet-bills',
+  'decide-bills',
   // A cheat sheet sent to someone: opening a page with its link (never what
   // the link holds)
   'cheat-sheet-opened',

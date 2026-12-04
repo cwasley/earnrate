@@ -1,0 +1,251 @@
+/* The tokens app.css uses beyond pages.css's, as the home page sets them. */
+:root {
+  --accent-strong: #7f4119;
+  --accent-faint: #fbf3ed;
+  --tab-track: #efe3d8;
+  --placeholder: #9c958f;
+  --bar-quiet: #a1978e;
+  --warn-bg: #fbe9e5;
+  --warn-text: #8c2a17;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --accent-strong: #f1bd94;
+    --accent-faint: #201a16;
+    --tab-track: #31251c;
+    --placeholder: #77716b;
+    --bar-quiet: #6d655e;
+    --warn-bg: #3a1f19;
+    --warn-text: #f3b4a6;
+  }
+}
+
+#bills h1 {
+  margin-bottom: 10px;
+}
+
+#bills .lede {
+  color: var(--muted);
+  margin: 0 0 18px;
+}
+
+#bills h2 {
+  font-size: 19px;
+  letter-spacing: -0.01em;
+  margin: 0 0 6px;
+}
+
+#bills .panel + .panel {
+  margin-top: 16px;
+}
+
+.bills-groups {
+  margin-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.bills-group {
+  border-bottom: 1px solid var(--line);
+}
+
+.bills-group > summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 2px;
+  cursor: pointer;
+  font-weight: 600;
+  list-style: none;
+}
+
+.bills-group > summary::-webkit-details-marker {
+  display: none;
+}
+
+.bills-group > summary::after {
+  content: '+';
+  color: var(--muted);
+  font-weight: 400;
+  font-size: 20px;
+  line-height: 1;
+}
+
+.bills-group[open] > summary::after {
+  content: '−';
+}
+
+.bills-count {
+  margin-left: auto;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.bills-group .chips {
+  padding: 0 0 14px;
+}
+
+.bills-cards .chips {
+  margin-top: 8px;
+}
+
+.bills-scope-note {
+  margin: 10px 0 0;
+}
+
+.bills-card-picker {
+  margin-top: 14px;
+}
+
+.bills-from {
+  margin: 0 0 6px;
+}
+
+.bills-total {
+  margin: 6px 0 14px;
+}
+
+.bills-figure {
+  font-size: 34px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  margin: 0 0 4px;
+}
+
+.bills-per {
+  font-size: 17px;
+  font-weight: 500;
+  color: var(--muted);
+  letter-spacing: 0;
+}
+
+.bills-total .muted {
+  margin: 0;
+}
+
+.bills-list {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 12px;
+  border-top: 1px solid var(--line);
+}
+
+.bills-row {
+  padding: 12px 0 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.bills-row-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.bills-name {
+  font-weight: 600;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.bills-amount-pick select {
+  font: inherit;
+  font-size: 14px;
+  color: inherit;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 5px 10px;
+  max-width: 11em;
+}
+
+.bills-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas:
+    'art text'
+    'art earn';
+  align-items: center;
+  gap: 2px 12px;
+  margin-top: 8px;
+}
+
+.bills-card > .card-art {
+  grid-area: art;
+}
+
+.bills-card-text {
+  grid-area: text;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.bills-earn {
+  grid-area: earn;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  align-items: baseline;
+}
+
+.bills-earn > span:first-child:not(.muted) {
+  font-weight: 600;
+}
+
+.bills-none {
+  margin: 8px 0 0;
+}
+
+.bills-row-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 6px;
+}
+
+.bills-why > summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-size: 14px;
+}
+
+.bills-why ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.bills-why li + li {
+  margin-top: 4px;
+}
+
+.bills-row-foot .link {
+  flex: none;
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  font-size: 14px;
+  color: var(--muted);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+@media (min-width: 640px) {
+  .bills-card {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: 'art text earn';
+  }
+
+  .bills-earn {
+    flex-direction: column;
+    align-items: flex-end;
+    text-align: right;
+  }
+}

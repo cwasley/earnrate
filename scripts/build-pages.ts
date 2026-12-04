@@ -2833,7 +2833,7 @@ const urls: [string, string][] = [
     `${SITE}/compare/${p.slug}`,
     compareDate(p),
   ]),
-  ...['privacy', 'terms', 'support', 'statement', 'rate'].map(
+  ...['privacy', 'terms', 'support', 'statement', 'rate', 'bills'].map(
     (page): [string, string] => [
       `${SITE}/${page}`,
       changed(`site/${page}.html`),
