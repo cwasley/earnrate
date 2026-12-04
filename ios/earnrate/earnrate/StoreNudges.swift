@@ -265,7 +265,14 @@ nonisolated struct NudgeWatchRows: Decodable {
     func refreshAccess() async {
         access = Self.access(CLLocationManager().authorizationStatus)
         notificationsDenied = await ReminderSchedule.denied()
-        if on { startMoves() }
+        if on { start() }
+    }
+
+    // The setting's button when nudges are on but location was never asked
+    // (or was reset in the Settings app): the same questions as turning on.
+    func askLocation() async {
+        _ = await LocationAsk().always()
+        await refreshAccess()
     }
 
     // MARK: The places
@@ -550,14 +557,26 @@ nonisolated struct NudgeWatchRows: Decodable {
 
     // MARK: Watching
 
+    // Nothing that uses location starts before location has been asked:
+    // the monitor, like the session, would make iOS ask at launch, before
+    // the person has seen why.
     private func start() {
-        if session == nil { session = CLServiceSession(authorization: .always) }
+        holdSession()
         if watching == nil {
-            watching = Task { [weak self] in await self?.watch() }
+            if access != .unasked {
+                watching = Task { [weak self] in await self?.watch() }
+            }
         } else {
             Task { await sync() }
         }
         startMoves()
+    }
+
+    // Only once Always is given: a session that asks for more than the app
+    // has makes iOS ask.
+    private func holdSession() {
+        guard session == nil, access == .always else { return }
+        session = CLServiceSession(authorization: .always)
     }
 
     // One monitor for the process's life: only one of a name can be open,
@@ -668,6 +687,16 @@ nonisolated struct NudgeWatchRows: Decodable {
     func today(_ id: String) -> Arrival? {
         _ = nudgesWorkedOut
         return nudge(for: id, on: Day.text(.now))
+    }
+
+    // Why a watched place has no nudge today, when the engine says why.
+    func quiet(_ id: String) -> String? {
+        _ = nudgesWorkedOut
+        let day = Day.text(.now)
+        guard let period = state.periods.first(where: { $0.from <= day && day <= $0.until }),
+              let found = period.nudges[id], found == nil
+        else { return nil }
+        return period.quiet?[id]
     }
 
     // The nudge worked out for this place for the period today is in, if

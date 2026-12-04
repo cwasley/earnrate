@@ -1760,6 +1760,29 @@ describe('Card for here', () => {
     expect(rows[0]?.card).toBeNull()
   })
 
+  test('a store none of the saved cards work at says why in place of a card', () => {
+    const near = (ids: string[]) =>
+      nearby({
+        places: [
+          {
+            name: 'Costco Wholesale',
+            category: 'MKPOICategoryStore',
+            meters: 40,
+          },
+        ],
+        wallet: walletWith(ids),
+        today,
+      }).rows[0]
+    const none = near(['amex-gold', 'citi-double-cash'])
+    expect(none?.card).toBeNull()
+    expect(none?.note).toBe(
+      'None of your cards work here. Costco takes only Visa in-store.',
+    )
+    const visa = near(['chase-sapphire-preferred'])
+    expect(visa?.card?.name).toBe('Chase Sapphire Preferred')
+    expect(visa?.note).toBeNull()
+  })
+
   test("a place's name is never read for an amount", () => {
     const opened = answer({ query: 'Pier 39', whole: true, today })
     expect(opened.title).toBe('“Pier 39”')
@@ -1973,6 +1996,9 @@ describe('store nudges', () => {
       a: arrival({ query: 'Whole Foods', wallet: gold(), today }),
       b: null,
     })
+    expect(periods[0]?.quiet).toEqual({
+      b: 'Your usual card is the best here.',
+    })
   })
 
   test('adding stores near you offers everyday kinds first, then stores by name', () => {
@@ -2042,7 +2068,14 @@ describe('store nudges', () => {
       visit: 150,
     })
     expect(nudges.autoFooter).toContain('stopped somewhere')
+    expect(nudges.footer).toContain('no searches in the background')
+    for (const words of [nudges.footer, nudges.autoFooter]) {
+      expect(words).toContain('Apple Maps')
+      expect(words).toMatch(/never (to earnrate|gets it)/)
+    }
     expect(nudges.explainer.quiet).toContain('3 times a day')
+    expect(nudges.explainer.pickedPrivacy).toContain('no searches')
+    expect(nudges.explainer.pickedPrivacy).not.toContain('Apple Maps finds')
   })
 })
 

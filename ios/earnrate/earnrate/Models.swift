@@ -102,6 +102,7 @@ struct NearbyRow: Decodable, Identifiable, Hashable {
     let kindFrom: String? // "apple", "picked" or "guess", with the kind
     let place: Int // which of the places found it came from
     let card: Pick?
+    let note: String? // why there's no card, when none of the saved cards work here
 }
 
 struct NearbyRows: Decodable {
@@ -114,6 +115,8 @@ struct NudgeText: Decodable {
     struct Denied: Decodable {
         let location: String
         let whileUsing: String
+        let unasked: String
+        let ask: String
         let notifications: String
         let open: String
     }
@@ -123,6 +126,7 @@ struct NudgeText: Decodable {
         let lead: String
         let quiet: String
         let privacy: String
+        let pickedPrivacy: String
         let always: String
         let on: String
         let later: String
@@ -216,6 +220,8 @@ nonisolated struct ArrivalPeriod: Codable {
     let from: String
     let until: String
     let nudges: [String: Arrival?]
+    // Why a place with no nudge stays quiet; missing in files from before build 40.
+    let quiet: [String: String]?
 }
 
 nonisolated struct ArrivalPeriods: Decodable {

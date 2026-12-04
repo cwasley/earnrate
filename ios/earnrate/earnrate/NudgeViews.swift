@@ -14,6 +14,7 @@ struct NudgeExplainer: View {
 
     var body: some View {
         let explainer = text.explainer
+        let picked = (mode ?? StoreNudges.shared.mode) == .picked
         VStack(spacing: 0) {
             ScrollView {
                 VStack(spacing: 22) {
@@ -32,7 +33,7 @@ struct NudgeExplainer: View {
                         .multilineTextAlignment(.center)
                     VStack(alignment: .leading, spacing: 18) {
                         Point(symbol: "creditcard", text: explainer.quiet)
-                        Point(symbol: "lock.iphone", text: explainer.privacy)
+                        Point(symbol: "lock.iphone", text: picked ? explainer.pickedPrivacy : explainer.privacy)
                         Point(symbol: "location.fill", text: explainer.always)
                     }
                     .plate(cornerRadius: 22)
@@ -192,7 +193,11 @@ struct StoreNudgesSection: View {
                         .font(.subheadline)
                         .foregroundStyle(Color.inkSecondary)
                 }
-                if nudges.access != .always {
+                if nudges.access == .unasked {
+                    Problem(text: text.denied.unasked, button: text.denied.ask) {
+                        Task { await nudges.askLocation() }
+                    }
+                } else if nudges.access != .always {
                     Problem(text: nudges.access == .whileUsing ? text.denied.whileUsing : text.denied.location, button: text.denied.open) {
                         if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                     }
@@ -205,8 +210,6 @@ struct StoreNudgesSection: View {
             }
         } header: {
             Text(text.title)
-        } footer: {
-            if !nudges.on { Text(text.footer) }
         }
         if nudges.on {
             if auto, let targets = nudges.targets, !targets.empty {
@@ -261,8 +264,8 @@ struct StoreNudgesSection: View {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(place.name)
-                    if !place.muted, let nudge = nudges.today(place.id) {
-                        Text(nudge.body)
+                    if !place.muted, let line = nudges.today(place.id)?.body ?? nudges.quiet(place.id) {
+                        Text(line)
                             .font(.footnote)
                             .foregroundStyle(Color.inkSecondary)
                     }
