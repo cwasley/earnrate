@@ -1204,7 +1204,7 @@ describe('phase 2: widgets, Siri, Spotlight and reminders', () => {
     })
     expect(lulu.pick?.cardId).toBe('citi-double-cash')
     expect(lulu.lead).toBeNull()
-    expect(lulu.callouts[0]).toBe(
+    expect(lulu.enroll[0]?.text).toBe(
       "Or Amex Platinum, if you've enrolled its Lululemon credit: $75 left this quarter.",
     )
     expect(lulu.rows[0]?.card.id).toBe('amex-platinum')
@@ -3764,4 +3764,69 @@ describe('Best setups with a card already held', () => {
     expect(held?.eligibility).toBeNull()
     expect(held?.lines.join(' ')).not.toMatch(/Welcome offer/)
   })
+})
+
+describe('a credit that pays once enrolled', () => {
+  test('its line taps to mark it enrolled, and its row says why it ranks high', () => {
+    const wallet = walletWith(['amex-platinum', 'citi-double-cash'])
+    const before = answer({ query: 'Lululemon', wallet, today })
+    expect(before.pick?.cardId).toBe('citi-double-cash')
+    expect(before.enroll).toEqual([
+      {
+        cardId: 'amex-platinum',
+        credit: 'lululemon',
+        text: "Or Amex Platinum, if you've enrolled its Lululemon credit: $75 left this quarter.",
+        button: "I've enrolled",
+      },
+    ])
+    expect(before.callouts.join(' ')).not.toMatch(/if you've enrolled/)
+    expect(before.rows.map((r) => [r.card.id, r.tag])).toEqual([
+      ['amex-platinum', '$75 credit left'],
+    ])
+    const [line] = before.enroll
+    const marked = ok(
+      editCard({
+        wallet,
+        id: line?.cardId ?? '',
+        edit: { credit: { tap: line?.credit ?? '', before: null } },
+        today,
+      }),
+    )
+    const after = answer({ query: 'Lululemon', wallet: marked, today })
+    expect(after.pick?.cardId).toBe('amex-platinum')
+    expect(after.enroll).toEqual([])
+  })
+
+  test('every card marks a held card whose credit is not set up', () => {
+    const wallet = walletWith(['amex-platinum', 'citi-double-cash'])
+    const every = answer({ query: 'Lululemon', wallet, scope: 'every', today })
+    const platinum = every.credits.find((x) => x.card.id === 'amex-platinum')
+    expect(platinum?.card.held).toBe(true)
+    expect(platinum?.credit).toBe('lululemon')
+    expect(platinum?.enroll).toBe("I've enrolled")
+    expect(
+      answer({ query: 'Lululemon', scope: 'every', today }).credits.every(
+        (x) => x.enroll === null,
+      ),
+    ).toBe(true)
+  })
+})
+
+test('every card stops saying enroll first once a held credit is marked', () => {
+  const wallet = ok(
+    editCard({
+      wallet: walletWith(['amex-platinum']),
+      id: 'amex-platinum',
+      edit: { credit: { tap: 'lululemon', before: null } },
+      today,
+    }),
+  )
+  const platinum = answer({
+    query: 'Lululemon',
+    wallet,
+    scope: 'every',
+    today,
+  }).credits.find((x) => x.card.id === 'amex-platinum')
+  expect(platinum?.enroll).toBeNull()
+  expect(platinum?.text).not.toMatch(/Enroll first/)
 })

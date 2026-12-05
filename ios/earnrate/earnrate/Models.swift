@@ -388,6 +388,7 @@ struct Answer: Decodable {
         let card: CardRow
         let rate: String
         let earned: String? // "$8.00", with an amount
+        let tag: String? // "$75 credit left": why it ranks above a higher rate
         let reason: String
         let lines: [String]
         let warnings: [String]
@@ -397,9 +398,21 @@ struct Answer: Decodable {
 
     struct Credit: Decodable, Identifiable {
         let card: CardRow
+        let credit: String
         let amount: String
         let text: String
+        let enroll: String? // "I've enrolled", on a held card not set up
         var id: String { card.id + text }
+    }
+
+    // "Or Amex Platinum, if you've enrolled its Lululemon credit", and the
+    // tap that marks it enrolled.
+    struct Enroll: Decodable, Identifiable {
+        let cardId: String
+        let credit: String
+        let text: String
+        let button: String
+        var id: String { cardId + credit }
     }
 
     struct Kinds: Decodable {
@@ -428,6 +441,7 @@ struct Answer: Decodable {
     let pick: Pick?
     let verdict: String?
     let protections: [ProtectionRow]
+    let enroll: [Enroll]
     let callouts: [String]
     let creditsTitle: String
     let credits: [Credit]

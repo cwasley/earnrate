@@ -114,8 +114,10 @@ import {
   tapChange,
   type MarksChange,
 } from '../../src/engine/credit-marks.ts'
+import { creditSetup } from '../../src/engine/checkout.ts'
 import {
   creditChoices,
+  creditConfirmed,
   creditStates,
   nightStates,
   unsaidCreditsYear,
@@ -809,6 +811,9 @@ export type AnswerRow = {
   card: CardRow
   rate: string
   earned: string | null // "$8.00", with an amount
+  // Why a card with a lower rate sits above a higher one: "$75 credit
+  // left", for a credit that pays here once enrolled.
+  tag: string | null
   reason: string // the matched rule, short: "4x Amex Membership Rewards at supermarkets"
   lines: string[] // what earning it takes, a credit to use, the fee
   warnings: string[]
@@ -817,8 +822,36 @@ export type AnswerRow = {
 
 export type CreditRow = {
   card: CardRow
+  credit: string // its id, for marking it enrolled
   amount: string // "$75 back"
   text: string
+  // "I've enrolled", on a held card whose credit isn't marked set up.
+  enroll: string | null
+}
+
+// "Or Amex Platinum, if you've enrolled its Lululemon credit", with a tap
+// that marks it enrolled the way its card settings' tile does.
+export type EnrollRow = {
+  cardId: string
+  credit: string
+  text: string
+  button: string // "I've enrolled"
+}
+
+// The tap under an "if you've enrolled" line, in the issuer's word.
+const DONE_WORD = {
+  enroll: 'enrolled',
+  activate: 'activated',
+  'opt in': 'opted in',
+} as const
+
+function enrolledButton(c: Catalog, cardId: string, creditId: string): string {
+  const s = creditSetup(c, cardId, creditId)
+  if (s.with !== null)
+    return `I've ${s.verb === 'opt in' ? 'opted in to' : DONE_WORD[s.verb]} ${s.with}`
+  return s.verb === 'activate'
+    ? "I've activated it"
+    : `I've ${DONE_WORD[s.verb]}`
 }
 
 // Cell phone protection or rental car coverage under an answer, as the
@@ -905,6 +938,7 @@ export type Answer = {
   // the callouts have them too.
   perks: string[]
   protections: ProtectionRow[]
+  enroll: EnrollRow[]
   callouts: string[]
   // The callouts on cards a store doesn't take ("Costco takes only Visa
   // in-store. Can't use: Amex Gold."), for Siri's shorter answer, and
@@ -943,6 +977,22 @@ export type Answer = {
     cardPage: string
     held: string
   }
+}
+
+// A held card's credit that needs setting up and isn't marked done.
+function unenrolled(
+  wallet: Wallet | null,
+  cardId: string,
+  creditId: string,
+): boolean {
+  const h = wallet?.cards.find((x) => x.id === cardId)
+  const credit = cardOf(cardId).credits.find((x) => x.id === creditId)
+  return (
+    h !== undefined &&
+    credit !== undefined &&
+    credit.enroll === true &&
+    !creditConfirmed(credit, h)
+  )
 }
 
 const reasonsOf = (excluded: { reason: string }[]) => [
@@ -1092,6 +1142,7 @@ function everyRow(
     card: cardRow(e.cardId, held),
     rate: pct(e.effectiveReturnPct),
     earned: e.earned === null ? null : dollarsAndCents(e.earned),
+    tag: null,
     reason: shortReason(e, today),
     lines: [
       ...requirementLines(
@@ -1111,6 +1162,7 @@ function yourRow(
   rank: number,
   held: Set<string>,
   today: string,
+  enrollable: Set<string>,
 ): AnswerRow {
   const ends = endsLine(r.cardId, r.matchedRule)
   const leads = r.leadsOnCredit && r.credit?.left != null
@@ -1122,6 +1174,10 @@ function yourRow(
         ? creditLeftFigure(r.credit.left, r.credit.called)
         : pct(r.effectiveReturnPct),
     earned: leads || r.earned === null ? null : dollarsAndCents(r.earned),
+    tag:
+      enrollable.has(r.cardId) && r.credit?.left != null
+        ? creditLeftFigure(r.credit.left, r.credit.called)
+        : null,
     reason: shortReason(r, today),
     lines: [
       ...(r.credit
@@ -1305,7 +1361,10 @@ export function answer(request: {
     const decided = rec.decision
     const top = rec.ranked.find((r) => r.cardId === decided?.cardId)
     const only = noteOnly(rec)
-    const rows = rec.ranked.map((r, i) => yourRow(r, i + 1, held, today))
+    const enrollable = new Set(rec.ifEnrolled.map((e) => e.cardId))
+    const rows = rec.ranked.map((r, i) =>
+      yourRow(r, i + 1, held, today, enrollable),
+    )
     const lead = rec.creditLead
     // With an amount, what Uber Cash pays and what the card is charged.
     const balance = rec.balance && !lead ? rec.balance.text : null
@@ -1360,11 +1419,16 @@ export function answer(request: {
           : null),
       perks: rec.perks.map((p) => p.text),
       protections: protectionRows(rec.protections),
+      enroll: rec.ifEnrolled.map((e) => ({
+        cardId: e.cardId,
+        credit: e.creditId,
+        text: e.text,
+        button: enrolledButton(c, e.cardId, e.creditId),
+      })),
       // The engine's own "None of your cards work at…" says the verdict
       // again, so it goes.
       callouts: [
         ...rec.perks.map((p) => p.text),
-        ...rec.ifEnrolled.map((e) => e.text),
         ...(rec.categoryNote ? [rec.categoryNote] : []),
         ...cantUse,
         ...tapInstead(rec.merchant, rec.warnings).filter(
@@ -1436,6 +1500,7 @@ export function answer(request: {
     lead: null,
     perks: [],
     protections: protectionRows(r.protections),
+    enroll: [],
     callouts: [
       ...problems.map(
         (p) => `The wallet saved on this phone has a problem: ${p}`,
@@ -1447,11 +1512,19 @@ export function answer(request: {
     accepts: leftOut,
     acceptsWhy: reasonsOf(r.excluded),
     creditsTitle: creditGroupTitle(r.credits),
-    credits: r.credits.map((p) => ({
-      card: cardRow(p.cardId, held),
-      amount: `${money(p.amount)} ${p.called ?? (p.checkout ? 'off' : 'back')}`,
-      text: `${capitalize(CREDIT_PERIODS[p.period])}${p.terms}${p.anyCard ? `, spent with any ${p.anyCard} card` : `, then ${p.earn}`}.${p.enroll ? ` ${capitalize(ENROLL_FIRST)}.` : ''}`,
-    })),
+    credits: r.credits.map((p) => {
+      const setUp =
+        held.has(p.cardId) && !unenrolled(wallet, p.cardId, p.creditId)
+      return {
+        card: cardRow(p.cardId, held),
+        credit: p.creditId,
+        enroll: unenrolled(wallet, p.cardId, p.creditId)
+          ? enrolledButton(c, p.cardId, p.creditId)
+          : null,
+        amount: `${money(p.amount)} ${p.called ?? (p.checkout ? 'off' : 'back')}`,
+        text: `${capitalize(CREDIT_PERIODS[p.period])}${p.terms}${p.anyCard ? `, spent with any ${p.anyCard} card` : `, then ${p.earn}`}.${p.enroll && !setUp ? ` ${capitalize(ENROLL_FIRST)}.` : ''}`,
+      }
+    }),
     rankingTitle:
       shown.ranked.length > 1
         ? r.credits.length > 0

@@ -138,7 +138,9 @@ private struct AnswerList: View {
     let confirm: () -> Void
     // A place from Card for here, and its query: offers store nudges.
     let watch: (Spot, String)?
+    @Environment(AppModel.self) private var model
     @State private var open: Set<String> = []
+    @State private var refusal: String?
 
     private var arts: [CardArt] {
         [answer.pick?.art, answer.rows.first?.card.art].compactMap { $0 }
@@ -213,6 +215,17 @@ private struct AnswerList: View {
                 .surfaceRows()
             }
 
+            if !answer.enroll.isEmpty {
+                Section {
+                    ForEach(answer.enroll) { line in
+                        EnrollLine(text: line.text, button: line.button) {
+                            markEnrolled(line.cardId, line.credit)
+                        }
+                    }
+                }
+                .surfaceRows()
+            }
+
             if !answer.purchase.hints.isEmpty {
                 Section {
                     ForEach(answer.purchase.hints) { hint in
@@ -245,7 +258,16 @@ private struct AnswerList: View {
                 Section {
                     ForEach(answer.credits) { credit in
                         NavigationLink(value: Route.card(credit.card.id)) {
-                            CreditRowView(credit: credit)
+                            CreditRowView(credit: credit, held: answer.labels.held)
+                        }
+                        if let enroll = credit.enroll {
+                            Button {
+                                markEnrolled(credit.card.id, credit.credit)
+                            } label: {
+                                Label(enroll, systemImage: "checkmark.circle")
+                                    .font(.subheadline.weight(.semibold))
+                            }
+                            .accessibilityLabel("\(enroll): \(credit.card.shortName)")
                         }
                     }
                 } header: {
@@ -287,6 +309,13 @@ private struct AnswerList: View {
         .cardBackdrop(arts)
         .washedBar(arts)
         .sensoryFeedback(.selection, trigger: open)
+        .refusalAlert($refusal)
+    }
+
+    private func markEnrolled(_ cardId: String, _ credit: String) {
+        Task {
+            refusal = await model.edit(cardId, ["credit": ["tap": credit, "before": NSNull()]])
+        }
     }
 
     private func toggle(_ id: String) {
@@ -535,6 +564,7 @@ private struct RankRow: View {
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(.tint)
                         }
+
                     }
                 } figure: {
                     HStack(alignment: .lastTextBaseline, spacing: 5) {
@@ -552,6 +582,11 @@ private struct RankRow: View {
                                 .foregroundStyle(Color.inkSecondary)
                         }
                     }
+                }
+                if let tag = row.tag {
+                    Label(tag, systemImage: "gift")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.tint)
                 }
                 Text(row.reason)
                     .font(.subheadline)
@@ -603,8 +638,36 @@ private struct RankRow: View {
     }
 }
 
+// "Or Amex Platinum, if you've enrolled its Lululemon credit: $75 left
+// this quarter." and one tap to say so.
+private struct EnrollLine: View {
+    let text: String
+    let button: String
+    let mark: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label {
+                Text(text)
+            } icon: {
+                Image(systemName: "gift").foregroundStyle(.tint)
+            }
+            .font(.subheadline)
+            Button(action: mark) {
+                Label(button, systemImage: "checkmark.circle")
+                    .font(.subheadline.weight(.semibold))
+            }
+            .buttonStyle(.bordered)
+            .buttonBorderShape(.capsule)
+            .padding(.leading, 32)
+        }
+        .padding(.vertical, 2)
+    }
+}
+
 private struct CreditRowView: View {
     let credit: Answer.Credit
+    let held: String
     @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
@@ -617,6 +680,11 @@ private struct CreditRowView: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(credit.card.shortName)
                     .font(.body.weight(.semibold))
+                if credit.card.held {
+                    Text(held)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.tint)
+                }
                 Text(credit.text)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)

@@ -374,14 +374,14 @@ struct AnswerHero: View {
                     ForEach(Array(behind.enumerated()), id: \.element.id) { index, row in
                         let depth = index + 1
                         NavigationLink(value: Route.card(row.card.id)) {
-                            CardFace(art: row.card.art, name: row.card.shortName, trailing: row.rate, width: cardWidth)
+                            CardFace(art: row.card.art, name: row.card.shortName, trailing: row.tag ?? row.rate, width: cardWidth)
                         }
                         .buttonStyle(.plain)
                         .scaleEffect(1 - CGFloat(depth) * 0.05, anchor: .top)
                         .offset(y: CGFloat(count - depth) * band)
                         .zIndex(Double(-depth))
                         .accessibilityLabel(row.card.shortName)
-                        .accessibilityValue(row.rate)
+                        .accessibilityValue(row.tag ?? row.rate)
                         .accessibilitySortPriority(Double(-depth))
                     }
                     NavigationLink(value: Route.card(pick.cardId)) {
