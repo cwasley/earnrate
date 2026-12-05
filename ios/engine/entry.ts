@@ -2580,6 +2580,9 @@ export type SetupCard = {
   activations: ActivationRow[]
   activationsTitle: string
   notes: string[] // a quarter the issuer hasn't posted
+  // A card with an annual fee and no date for it yet: when the fee posts,
+  // for the heads-up a month before. Optional, like the rest.
+  renewal: { label: string; why: string; month: number; day: number } | null
 }
 
 export type Setup = {
@@ -2600,6 +2603,7 @@ export type SetupAsked = {
   picks: string[] // card ids
   activations: string[]
   memberships: string[] // membership ids
+  renewals?: string[] // card ids asked for their fee date
 }
 
 export function setup(request: {
@@ -2620,6 +2624,13 @@ export function setup(request: {
       .map((h) => h.id),
     activations: added
       .filter((h) => notesOf(h).some((n) => n.kind === 'activation'))
+      .map((h) => h.id),
+    renewals: added
+      .filter(
+        (h) =>
+          (names().cards.get(h.id)?.annual_fee ?? 0) > 0 &&
+          anniversaryOf(h) === null,
+      )
       .map((h) => h.id),
     memberships: (() => {
       const used = new Set(
@@ -2644,7 +2655,21 @@ export function setup(request: {
       ? activationRows(c, card, h, today)
       : []
     const rotation = notesOf(h).filter((n) => n.kind === 'rotation')
-    if (picks.length === 0 && activations.length === 0 && rotation.length === 0)
+    const date = anniversaryOf(h)
+    const renewal = (asked.renewals ?? []).includes(h.id)
+      ? {
+          label: 'Fee date',
+          why: `${anniversaryLabel(false, true)}.`,
+          month: Number(date?.slice(0, 2) ?? 0),
+          day: Number(date?.slice(3, 5) ?? 0),
+        }
+      : null
+    if (
+      picks.length === 0 &&
+      activations.length === 0 &&
+      rotation.length === 0 &&
+      renewal === null
+    )
       return []
     return [
       {
@@ -2653,6 +2678,7 @@ export function setup(request: {
         activations,
         activationsTitle: `Bonuses you've activated with ${names().issuerName(card.issuer)}`,
         notes: rotation.map((n) => n.text),
+        renewal,
       },
     ]
   })

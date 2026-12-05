@@ -246,6 +246,29 @@ struct SetupView: View {
                                 Task { refusal = await model.edit(card.card.id, ["activate": ["rule": rule, "on": on]]) }
                             }
                         }
+                        if let renewal = card.renewal {
+                            let label = HStack(spacing: 6) {
+                                Text(renewal.label)
+                                    .font(.subheadline.weight(.semibold))
+                                InfoButton(lines: [renewal.why], label: renewal.label)
+                            }
+                            .fixedSize()
+                            let picker = AnniversaryPicker(anniversary: renewal, months: model.home?.months ?? []) { month, day in
+                                Task { refusal = await model.edit(card.card.id, ["anniversary": ["month": month, "day": day]]) }
+                            }
+                            .fixedSize()
+                            ViewThatFits(in: .horizontal) {
+                                HStack(spacing: 6) {
+                                    label
+                                    Spacer(minLength: 4)
+                                    picker
+                                }
+                                VStack(alignment: .leading, spacing: 4) {
+                                    label
+                                    picker
+                                }
+                            }
+                        }
                     } header: {
                         HStack(spacing: 10) {
                             CardArtView(art: card.card.art, width: 36)

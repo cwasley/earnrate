@@ -380,7 +380,7 @@ private extension View {
 }
 
 // The account anniversary as a month and a day; saved once both are set.
-private struct AnniversaryPicker: View {
+struct AnniversaryPicker: View {
     let anniversary: CardSettings.Anniversary
     let months: [String]
     let save: (Int, Int) -> Void

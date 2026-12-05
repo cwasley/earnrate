@@ -477,6 +477,34 @@ describe('the iPhone app bridge', () => {
     })
   })
 
+  test('a card added with an annual fee is asked its fee date, and it can be skipped', () => {
+    const ids = ['amex-gold', 'citi-double-cash']
+    const wallet = walletWith(ids)
+    const s = setup({ wallet, ids, today })
+    const gold = s.cards.find((c) => c.card.id === 'amex-gold')
+    expect(gold?.renewal).toMatchObject({ label: 'Fee date', month: 0, day: 0 })
+    expect(gold?.renewal?.why).toMatch(/^When its annual fee posts/)
+    expect(s.cards.some((c) => c.card.id === 'citi-double-cash')).toBe(false)
+    expect(s.skip).toBe('Skip')
+    const dated = ok(
+      editCard({
+        wallet,
+        id: 'amex-gold',
+        edit: { anniversary: { month: 3, day: 14 } },
+        today,
+      }),
+    )
+    const again = setup({ wallet: dated, ids, asked: s.asked, today })
+    expect(
+      again.cards.find((c) => c.card.id === 'amex-gold')?.renewal,
+    ).toMatchObject({ month: 3, day: 14 })
+    expect(
+      setup({ wallet: dated, ids, today }).cards.find(
+        (c) => c.card.id === 'amex-gold',
+      )?.renewal ?? null,
+    ).toBeNull()
+  })
+
   test('My wallet has the to-do, the cheat sheet and each card', () => {
     const wallet = walletWith([
       'amex-gold',

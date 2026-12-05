@@ -713,6 +713,7 @@ struct Setup: Decodable {
         let activations: [ActivationRow]
         let activationsTitle: String
         let notes: [String]
+        let renewal: CardSettings.Anniversary?
         var id: String { card.id }
     }
 
@@ -730,9 +731,10 @@ struct Setup: Decodable {
         let picks: [String]
         let activations: [String]
         let memberships: [String]
+        let renewals: [String]?
 
         var json: [String: Any] {
-            ["picks": picks, "activations": activations, "memberships": memberships]
+            ["picks": picks, "activations": activations, "memberships": memberships, "renewals": renewals ?? []]
         }
     }
 
