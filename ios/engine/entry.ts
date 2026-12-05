@@ -334,6 +334,7 @@ import {
   BEST_CARD,
   cantUseLines,
   capitalize,
+  categoryCards,
   askedScope,
   bareRate,
   dollarsAndCents,
@@ -460,6 +461,14 @@ import {
   cardProtections,
   type ProtectionNote,
 } from '../../src/engine/protections.ts'
+import {
+  billChoices,
+  billsAudit,
+  type BillAssignment,
+  type BillGroup,
+  type BillsAudit,
+} from '../../src/engine/bills.ts'
+import { savedBills, type SavedBill } from '../../site/bills/saved.ts'
 import { ratingDue } from './rating.ts'
 import { installURL } from './url.ts'
 
@@ -946,6 +955,8 @@ export type Answer = {
   // the callouts have them too.
   perks: string[]
   protections: ProtectionRow[]
+  // "Pay this every month?" on a bill, opening Bills with it picked.
+  bill: { key: string; label: string } | null
   enroll: EnrollRow[]
   callouts: string[]
   // The callouts on cards a store doesn't take ("Costco takes only Visa
@@ -1427,6 +1438,7 @@ export function answer(request: {
           : null),
       perks: rec.perks.map((p) => p.text),
       protections: protectionRows(rec.protections),
+      bill: billFor(c, rec.merchant),
       enroll: rec.ifEnrolled.map((e) => ({
         cardId: e.cardId,
         credit: e.creditId,
@@ -1508,6 +1520,7 @@ export function answer(request: {
     lead: null,
     perks: [],
     protections: protectionRows(r.protections),
+    bill: billFor(c, r.merchant),
     enroll: [],
     callouts: [
       ...problems.map(
@@ -2529,6 +2542,7 @@ export type WalletHome = {
   }[]
   cardPage: string // the front card's page
   addCards: string
+  bills: string // the Bills screen's row, as /bills from the site's My wallet
   // Hidden while there are no cards and no past cards: Bonus rules links
   // to the list for someone who wants to add those first.
   past: { title: string; count: string; shown: boolean }
@@ -2646,6 +2660,7 @@ export function walletHome(request: {
     cardsTitle: 'Your cards',
     cardPage: ANSWER_LABELS.cardPage,
     addCards: 'Add cards',
+    bills: BILLS.link,
     past: {
       title: "Cards you've had",
       count: past.length === 0 ? 'None' : cardCount(past.length),
@@ -4777,8 +4792,8 @@ const SITUATIONS = {
   cards: (n: number) => `${String(n)} cards`,
 } as const
 
-// Step D adds 'bills' here and a screen for it.
-export type SituationId = 'bigPurchase' | 'abroad' | 'phone' | 'rental'
+export type SituationId =
+  'bigPurchase' | 'abroad' | 'bills' | 'phone' | 'rental'
 
 export type SituationRow = {
   id: SituationId
@@ -4834,6 +4849,7 @@ function situationRows(
         : null,
       art: abroad ? artOf(abroad.cardId) : null,
     },
+    { id: 'bills', title: BILLS.title, value: null, art: null },
     protection('phone'),
     protection('rental'),
   ]
@@ -5225,6 +5241,382 @@ export function protection(request: {
     answer: text.answer,
     rateLabel: text.rate,
     businessLabel: PROTECTION_TEXT.business,
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Bills: the site's /bills on the phone. The bills tapped and any amounts
+// stay in the app's own storage and come here with each call; billsAudit()
+// puts each on a card, from the saved cards or from every card. From the
+// saved cards, a bill also names the card to get where every card's pick
+// earns more than any of theirs.
+
+const BILLS = {
+  title: 'Bills',
+  link: 'Which card for each bill',
+  lead: 'Tap the bills you pay.',
+  privacy: 'Nothing you pick leaves this phone.',
+  pickTitle: 'Your bills',
+  picked: (n: number) => `${String(n)} picked`,
+  single: 'One card for all of them',
+  each: 'Or a card for each bill',
+  where: 'Where each bill goes',
+  perYear: 'a year',
+  back: 'a year back',
+  afterFee: 'after the fee',
+  everyday: 'Your everyday card',
+  ask: 'Amount?',
+  typical: (monthly: number) => `Typical, ${money(monthly)}`,
+  month: (monthly: number) => `${money(monthly)} a month`,
+  pickAmount: 'Pick an amount',
+  payers: 'Cards that pay it',
+  why: 'Why this card',
+  whyNone: 'Why',
+  toGet: 'Card to get',
+  remove: 'Remove',
+  assumes: 'What this assumes',
+  answer: 'Pay this every month?',
+} as const
+
+// Tapped, not typed: what most monthly bills come to, as /bills offers.
+const BILL_AMOUNTS = [
+  5, 10, 15, 20, 25, 30, 40, 50, 60, 75, 100, 125, 150, 200, 250, 300, 400, 500,
+  750, 1000, 1500, 2000, 2500, 3000,
+]
+
+// The gain /bills shows as "+$N" rather than "about the same".
+const BILL_GAIN = 0.5
+
+let billChoicesCache: { catalog: Catalog; groups: BillGroup[] } | null = null
+
+function billGroups(c: Catalog): BillGroup[] {
+  if (billChoicesCache?.catalog !== c)
+    billChoicesCache = { catalog: c, groups: billChoices(c) }
+  return billChoicesCache.groups
+}
+
+const billItems = (c: Catalog) =>
+  new Map(billGroups(c).flatMap((g) => g.items.map((i) => [i.key, i])))
+
+// The bill an answer is about, for its "Pay this every month?" row: a
+// biller the picker lists, or a bill category asked about as a kind.
+function billFor(
+  c: Catalog,
+  m: MerchantResolution,
+): { key: string; label: string } | null {
+  const items = billItems(c)
+  const key =
+    m.merchantId !== null
+      ? items.has(m.merchantId)
+        ? m.merchantId
+        : null
+      : m.source === 'category' && items.has(`category:${m.category}`)
+        ? `category:${m.category}`
+        : null
+  return key === null ? null : { key, label: BILLS.answer }
+}
+
+export type BillChip = { key: string; label: string; on: boolean }
+
+export type BillsScreen = {
+  title: string
+  lead: string
+  privacy: string
+  pickTitle: string
+  groups: { name: string; count: string | null; items: BillChip[] }[]
+  // The picks as kept: only bills the picker still offers, once each.
+  picked: SavedBill[]
+  scope: 'yours' | 'every'
+  canChooseScope: boolean
+  labels: {
+    yours: string
+    every: string
+    perYear: string
+    toGet: string
+    remove: string
+    payers: string
+    pickAmount: string
+  }
+  single: {
+    title: string
+    card: CardRow
+    yearly: string // "$137", after the fee
+    afterFee: string | null
+  } | null
+  listTitle: string | null
+  total: { yearly: string; per: string; versus: string | null } | null
+  rows: BillRowScreen[]
+  uncounted: string | null
+  assumesTitle: string
+  assumes: string[]
+  amounts: { value: number; label: string }[]
+}
+
+export type BillRowScreen = {
+  key: string
+  name: string
+  // The amount menu's label: the one given, the typical one, or "Amount?"
+  // where the bill needs one (a streaming service); null with no card.
+  amount: {
+    label: string
+    given: number | null
+    ask: boolean
+    reset: string // the menu's first choice: no amount given
+  } | null
+  card: CardRow | null
+  rate: string | null // "5%"
+  credit: string | null // "plus $120 a year in credits"
+  yearly: string | null // "$69", null without an amount
+  versus: string | null // "+$41", or "Your everyday card"
+  none: string | null // no card earns on it, or none of the person's
+  payers: CardRow[] // a bill no card is ranked for (rent): the cards its note names
+  protections: ProtectionRow[]
+  whyTitle: string
+  why: string[]
+  toGet: {
+    card: CardRow
+    rate: string
+    gain: string | null // "+$41 a year"
+    fee: string | null // "$95 fee"; the yearly figures are before it
+  } | null
+}
+
+// A bill's card by the name that fits a row ("Venture X").
+const billCard = (c: Catalog, id: string, held: Set<string>): CardRow => ({
+  ...cardRow(id, held),
+  shortName: narrowName(c, id),
+})
+
+const billLine = (n: number | null) => (n === null ? null : wholeDollars(n))
+
+function billRow(
+  c: Catalog,
+  key: string,
+  bill: BillAssignment,
+  given: number | null,
+  everyday: BillsAudit['everyday'],
+  own: boolean,
+  held: Set<string>,
+  toGet: BillRowScreen['toGet'],
+): BillRowScreen {
+  const gained = bill.gain !== null && bill.gain >= BILL_GAIN
+  const versus =
+    everyday === null
+      ? null
+      : bill.cardId === everyday.cardId
+        ? own
+          ? BILLS.everyday
+          : null
+        : gained
+          ? `+${wholeDollars(bill.gain ?? 0)}`
+          : null
+  const against =
+    everyday === null || bill.cardId === everyday.cardId || bill.yearly === null
+      ? []
+      : [
+          gained
+            ? `${wholeDollars(bill.gain ?? 0)} a year more than ${everyday.cardName}.`
+            : `About the same as ${everyday.cardName}.`,
+        ]
+  const payers =
+    bill.cardId === null ? categoryCards(c, bill.merchant.category) : []
+  const why = [
+    ...against,
+    ...bill.reasoning,
+    ...bill.notes.slice(bill.cardId === null && payers.length === 0 ? 1 : 0),
+    ...bill.warnings,
+    ...bill.assumptions,
+    ...(bill.cardId === null ? [] : [`Confidence: ${bill.confidence}.`]),
+  ]
+  return {
+    key,
+    name: bill.label,
+    amount:
+      bill.cardId === null
+        ? null
+        : {
+            label:
+              given !== null
+                ? BILLS.month(given)
+                : bill.typical && bill.monthly !== null
+                  ? BILLS.typical(bill.monthly)
+                  : BILLS.ask,
+            given,
+            ask: given === null && !bill.typical,
+            reset:
+              given === null && bill.typical && bill.monthly !== null
+                ? BILLS.typical(bill.monthly)
+                : BILLS.ask,
+          },
+    card: bill.cardId === null ? null : billCard(c, bill.cardId, held),
+    rate: bill.returnPct === null ? null : pct(bill.returnPct),
+    credit:
+      bill.credit !== null && bill.credit > 0
+        ? `plus ${wholeDollars(bill.credit)} a year in credits`
+        : null,
+    yearly: billLine(bill.yearly),
+    versus,
+    none:
+      bill.cardId === null && payers.length === 0
+        ? (bill.notes[0] ?? null)
+        : null,
+    payers: payers.map((id) => billCard(c, id, held)),
+    protections: protectionRows(bill.protections),
+    whyTitle: bill.cardId === null ? BILLS.whyNone : BILLS.why,
+    why,
+    toGet,
+  }
+}
+
+// Every card's pick for a bill, where it earns more than the person's own
+// pick and isn't one of their cards: by the year with an amount, by the
+// rate without one.
+function cardToGet(
+  mine: BillAssignment,
+  every: BillAssignment | undefined,
+  held: Set<string>,
+): BillRowScreen['toGet'] {
+  if (every?.cardId == null || held.has(every.cardId)) return null
+  if (every.returnPct === null) return null
+  const gain =
+    mine.cardId === null
+      ? every.yearly
+      : mine.yearly !== null && every.yearly !== null
+        ? roundCents(every.yearly - mine.yearly)
+        : null
+  const more =
+    mine.cardId === null ||
+    (gain !== null
+      ? gain >= BILL_GAIN
+      : every.returnPct - (mine.returnPct ?? 0) > EPSILON)
+  if (!more) return null
+  const fee = cardOf(every.cardId).annual_fee ?? 0
+  return {
+    card: billCard(loaded(), every.cardId, held),
+    fee: fee > 0 ? `${wholeDollars(fee)} fee` : null,
+    rate: pct(every.returnPct),
+    gain:
+      gain === null || gain < BILL_GAIN
+        ? null
+        : `+${wholeDollars(gain)} ${BILLS.perYear}`,
+  }
+}
+
+export function bills(request: {
+  wallet?: unknown
+  picked?: unknown[]
+  scope?: 'yours' | 'every'
+  today?: string
+}): BillsScreen {
+  const c = loaded()
+  const today = request.today ?? localToday()
+  const wallet = usableWallet(request.wallet)
+  const held = heldIds(wallet)
+  const hasCards = wallet !== null && held.size > 0
+  const scope = hasCards && request.scope !== 'every' ? 'yours' : 'every'
+  const items = billItems(c)
+  const picked = savedBills(request.picked ?? [], items)
+  const given = picked.flatMap((p) => {
+    const item = items.get(p.key)
+    return item ? [{ ...item.bill, monthly: p.monthly }] : []
+  })
+  const options = {
+    date: today,
+    memberships: wallet?.memberships ?? [],
+    valuations: wallet?.valuations ?? {},
+  }
+  const audit =
+    given.length === 0
+      ? null
+      : billsAudit(c, scope === 'yours' ? wallet : null, given, options)
+  const every =
+    audit !== null && scope === 'yours'
+      ? billsAudit(c, null, given, options)
+      : null
+  const own = audit?.scope === 'wallet'
+  const counted = audit?.bills.filter((b) => b.yearly !== null).length ?? 0
+  const uncounted = audit?.total.uncounted ?? 0
+  const everyday = audit?.everyday ?? null
+  return {
+    title: BILLS.title,
+    lead: BILLS.lead,
+    privacy: BILLS.privacy,
+    pickTitle: BILLS.pickTitle,
+    groups: billGroups(c).map((g) => {
+      const on = g.items.filter((i) => picked.some((p) => p.key === i.key))
+      return {
+        name: g.name,
+        count: on.length === 0 ? null : BILLS.picked(on.length),
+        items: g.items.map((i) => ({
+          key: i.key,
+          label:
+            i.bill.merchant === null && g.items.length > 1
+              ? SOMETHING_ELSE
+              : i.label,
+          on: on.includes(i),
+        })),
+      }
+    }),
+    picked,
+    scope,
+    canChooseScope: hasCards,
+    labels: {
+      yours: ANSWER_LABELS.yours,
+      every: ANSWER_LABELS.every,
+      perYear: BILLS.perYear,
+      toGet: BILLS.toGet,
+      remove: BILLS.remove,
+      payers: BILLS.payers,
+      pickAmount: BILLS.pickAmount,
+    },
+    single:
+      audit?.single == null
+        ? null
+        : {
+            title: BILLS.single,
+            card: billCard(c, audit.single.cardId, held),
+            yearly: wholeDollars(audit.single.net),
+            afterFee: audit.single.annualFee > 0 ? BILLS.afterFee : null,
+          },
+    listTitle: audit === null ? null : audit.single ? BILLS.each : BILLS.where,
+    total:
+      audit === null || counted === 0
+        ? null
+        : {
+            yearly: wholeDollars(audit.total.yearly),
+            per: BILLS.back,
+            versus:
+              everyday === null
+                ? null
+                : audit.total.gain >= BILL_GAIN
+                  ? `+${wholeDollars(audit.total.gain)} vs. all on ${everyday.cardName} (${pct(everyday.effectiveReturnPct)})`
+                  : `About the same as all on ${everyday.cardName}`,
+          },
+    rows:
+      audit?.bills.map((b, i) =>
+        billRow(
+          c,
+          picked[i]?.key ?? '',
+          b,
+          picked[i]?.monthly ?? null,
+          everyday,
+          own,
+          held,
+          every === null ? null : cardToGet(b, every.bills[i], held),
+        ),
+      ) ?? [],
+    uncounted:
+      uncounted === 0
+        ? null
+        : uncounted === 1
+          ? 'One bill has no amount, so it isn’t counted.'
+          : `${String(uncounted)} bills have no amount, so they aren’t counted.`,
+    assumesTitle: BILLS.assumes,
+    assumes: audit?.assumptions ?? [],
+    amounts: BILL_AMOUNTS.map((value) => ({
+      value,
+      label: BILLS.month(value),
+    })),
   }
 }
 
@@ -8176,6 +8568,7 @@ const engine = {
   bigPurchase: call(bigPurchase),
   travel: call(travel),
   protection: call(protection),
+  bills: call(bills),
   bestSetups: call(bestSetups),
   cardIndex: call(cardIndex),
   bonusRules: call(bonusRulesScreen),

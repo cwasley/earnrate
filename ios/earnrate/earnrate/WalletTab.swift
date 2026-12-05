@@ -237,6 +237,9 @@ private struct WalletList: View {
 
             Section {
                 Button(home.addCards, systemImage: "plus.circle") { model.addingCards = true }
+                NavigationLink(value: Route.bills(nil)) {
+                    Label(home.bills, systemImage: "calendar")
+                }
                 if let text = model.home?.applePay, !ApplePayLog.shared.entries.isEmpty {
                     NavigationLink(text.list.title, value: Route.purchases)
                 }

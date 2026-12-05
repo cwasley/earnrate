@@ -18,6 +18,7 @@ import {
   arrival,
   arrivals,
   bestSetups,
+  bills,
   bonusRulesScreen,
   brief,
   cardFeeWorth,
@@ -69,6 +70,7 @@ import { ratingDue } from '../ios/engine/rating.ts'
 import { passForm } from '../site/app/pass-request.ts'
 import { keepOrReplace as weigh } from '../src/engine/keep-or-replace.ts'
 import { ABROAD } from '../src/engine/recommend.ts'
+import { billsAudit } from '../src/engine/bills.ts'
 
 const today = '2026-11-19'
 const held = {
@@ -3859,6 +3861,7 @@ describe('Next card situations', () => {
     expect(rows.map((r) => r.id)).toEqual([
       'bigPurchase',
       'abroad',
+      'bills',
       'phone',
       'rental',
     ])
@@ -3934,5 +3937,122 @@ describe('Next card situations', () => {
     expect(abroad?.fee).toBe('3% fee')
     expect(abroad?.note).toBeNull()
     expect(home.sheet?.rows.slice(0, -1).every((r) => !r.travel)).toBe(true)
+  })
+})
+
+describe('bills', () => {
+  const casual = () =>
+    walletWith([
+      'chase-freedom-unlimited',
+      'amex-blue-cash-everyday',
+      'citi-double-cash',
+    ])
+  const picked = [
+    { key: 'verizon', monthly: null },
+    { key: 'comcast', monthly: null },
+    { key: 'netflix', monthly: null },
+  ]
+
+  test('the picker is the site’s groups, as taps', () => {
+    const s = bills({ picked: [{ key: 'verizon', monthly: null }], today })
+    const phone = s.groups.find((g) => g.items.some((i) => i.key === 'verizon'))
+    expect(phone?.count).toBe('1 picked')
+    expect(phone?.items.find((i) => i.key === 'verizon')?.on).toBe(true)
+    expect(phone?.items.at(-1)?.label).toBe('Something else')
+    expect(s.rows).toHaveLength(1)
+    expect(bills({ today }).rows).toEqual([])
+  })
+
+  test('picks the picker no longer offers drop out, once each', () => {
+    const s = bills({
+      picked: [
+        { key: 'verizon', monthly: 80 },
+        { key: 'verizon', monthly: null },
+        { key: 'no-such-bill', monthly: null },
+        'junk',
+      ],
+      today,
+    })
+    expect(s.picked).toEqual([{ key: 'verizon', monthly: 80 }])
+  })
+
+  test('each bill on a saved card, as billsAudit puts it, with the card to get', () => {
+    const wallet = casual()
+    const s = bills({ wallet, picked, today })
+    expect(s.scope).toBe('yours')
+    expect(s.canChooseScope).toBe(true)
+    expect(s.single).toBeNull()
+    const audit = billsAudit(
+      catalog,
+      WalletSchema.parse(wallet),
+      picked.map((p) => ({ merchant: p.key, category: null, monthly: null })),
+      { date: today },
+    )
+    expect(s.rows.map((r) => r.card?.id)).toEqual(
+      audit.bills.map((b) => b.cardId),
+    )
+    const verizon = s.rows[0]
+    expect(verizon?.amount?.label).toMatch(/^Typical, \$/)
+    expect(verizon?.yearly).toMatch(/^\$\d+$/)
+    expect(verizon?.toGet?.card.held).toBe(false)
+    expect(verizon?.toGet?.gain).toMatch(/^\+\$\d+ a year$/)
+    const netflix = s.rows[2]
+    expect(netflix?.amount).toMatchObject({ label: 'Amount?', ask: true })
+    expect(netflix?.yearly).toBeNull()
+    expect(s.uncounted).toBe('One bill has no amount, so it isn’t counted.')
+    expect(s.assumes.join(' ')).toMatch(/need an amount each/)
+  })
+
+  test('an amount given counts, and the menu can take it back', () => {
+    const s = bills({
+      wallet: casual(),
+      picked: [{ key: 'netflix', monthly: 18 }],
+      today,
+    })
+    expect(s.rows[0]?.amount).toMatchObject({
+      label: '$18 a month',
+      given: 18,
+      ask: false,
+      reset: 'Amount?',
+    })
+    expect(s.rows[0]?.yearly).not.toBeNull()
+    expect(s.uncounted).toBeNull()
+  })
+
+  test('every card: one card for all of them, and no card to get', () => {
+    const s = bills({ wallet: casual(), picked, scope: 'every', today })
+    expect(s.scope).toBe('every')
+    expect(s.single?.title).toBe('One card for all of them')
+    expect(s.listTitle).toBe('Or a card for each bill')
+    expect(s.rows.every((r) => r.toGet === null)).toBe(true)
+    expect(bills({ picked, today }).canChooseScope).toBe(false)
+  })
+
+  test('a phone bill shows phone protection', () => {
+    const s = bills({
+      wallet: walletWith(['capital-one-venture-x', 'citi-double-cash']),
+      picked: [{ key: 'verizon', monthly: 100 }],
+      today,
+    })
+    expect(s.rows[0]?.protections[0]?.kind).toBe('cell_phone')
+  })
+
+  test('rent names the cards that pay it, behind no ranking', () => {
+    const s = bills({
+      picked: [{ key: 'category:housing', monthly: null }],
+      today,
+    })
+    expect(s.rows[0]?.card).toBeNull()
+    expect(s.rows[0]?.amount).toBeNull()
+    expect(s.rows[0]?.payers.length).toBeGreaterThan(0)
+  })
+
+  test('a bill’s answer opens Bills; a store that isn’t a bill doesn’t', () => {
+    expect(answer({ query: 'Verizon', today }).bill?.key).toBe('verizon')
+    expect(
+      answer({ query: 'Verizon', wallet: casual(), today }).bill?.key,
+    ).toBe('verizon')
+    expect(answer({ query: 'Costco', today }).bill).toBeNull()
+    expect(walletHome({ today }).bills).toBe('Which card for each bill')
   })
 })

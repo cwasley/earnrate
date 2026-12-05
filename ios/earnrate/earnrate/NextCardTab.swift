@@ -4,7 +4,7 @@ import SwiftUI
 // its welcome offer (to the saved cards, or on its own with none), as the
 // site's "A new card" and compare_welcome_offers rank them, with the reward
 // kinds as chips over them. Then Best setups and Compare, and Situations: a
-// big purchase, travel abroad, phone protection, rental car coverage.
+// big purchase, travel abroad, bills, phone protection, rental car coverage.
 struct NextCardTab: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var size
@@ -199,6 +199,7 @@ private struct NextCardList: View {
         switch id {
         case "bigPurchase": .bigPurchase
         case "abroad": .travel
+        case "bills": .bills(nil)
         case "phone", "rental": .protection(id)
         default: nil
         }
@@ -575,6 +576,7 @@ private struct SituationRow: View {
         switch row.id {
         case "bigPurchase": "cart.badge.plus"
         case "abroad": "globe"
+        case "bills": "calendar"
         case "phone": "iphone"
         case "rental": "car"
         default: "circle"

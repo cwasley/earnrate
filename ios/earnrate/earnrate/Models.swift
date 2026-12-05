@@ -443,6 +443,8 @@ struct Answer: Decodable {
     let pick: Pick?
     let verdict: String?
     let protections: [ProtectionRow]
+    // "Pay this every month?" on a bill, opening Bills with it picked.
+    let bill: BillLink?
     let enroll: [Enroll]
     let callouts: [String]
     let creditsTitle: String
@@ -778,6 +780,7 @@ struct WalletHome: Decodable {
     let cards: [Held]
     let cardPage: String
     let addCards: String
+    let bills: String
     let past: Past
     let settings: String
     let problems: [String]
@@ -797,7 +800,7 @@ struct WalletHome: Decodable {
 
     static let empty = WalletHome(
         searchPrompt: "", todoTitle: "", todoShown: 3, todoMore: nil, todoFewer: "", todo: [], notes: [], sheet: nil, cardsTitle: "",
-        cards: [], cardPage: "", addCards: "", past: Past(title: "", count: "", shown: false), settings: "", problems: [], reminderOffer: nil, changes: nil
+        cards: [], cardPage: "", addCards: "", bills: "", past: Past(title: "", count: "", shown: false), settings: "", problems: [], reminderOffer: nil, changes: nil
     )
 }
 
@@ -1321,6 +1324,113 @@ struct Travel: Decodable {
     let moreLabel: String?
     let howTitle: String
     let how: [String]
+}
+
+struct BillLink: Decodable, Hashable {
+    let key: String
+    let label: String
+}
+
+// The Bills screen: the bills to tap, in groups, and the card for each.
+struct BillsScreen: Decodable {
+    struct Group: Decodable, Identifiable {
+        let name: String
+        let count: String?
+        let items: [Chip]
+        var id: String { name }
+    }
+
+    struct Chip: Decodable, Identifiable {
+        let key: String
+        let label: String
+        let on: Bool
+        var id: String { key }
+    }
+
+    struct Labels: Decodable {
+        let yours: String
+        let every: String
+        let perYear: String
+        let toGet: String
+        let remove: String
+        let payers: String
+        let pickAmount: String
+    }
+
+    struct Single: Decodable {
+        let title: String
+        let card: CardRow
+        let yearly: String
+        let afterFee: String?
+    }
+
+    struct Total: Decodable {
+        let yearly: String
+        let per: String
+        let versus: String?
+    }
+
+    struct Amount: Decodable {
+        let label: String
+        let given: Double?
+        let ask: Bool
+        let reset: String
+    }
+
+    struct ToGet: Decodable {
+        let card: CardRow
+        let rate: String
+        let gain: String?
+        let fee: String?
+    }
+
+    struct Row: Decodable, Identifiable {
+        let key: String
+        let name: String
+        let amount: Amount?
+        let card: CardRow?
+        let rate: String?
+        let credit: String?
+        let yearly: String?
+        let versus: String?
+        let none: String?
+        let payers: [CardRow]
+        let protections: [ProtectionRow]
+        let whyTitle: String
+        let why: [String]
+        let toGet: ToGet?
+        var id: String { key }
+    }
+
+    struct Choice: Decodable, Identifiable {
+        let value: Double
+        let label: String
+        var id: Double { value }
+    }
+
+    let title: String
+    let lead: String
+    let privacy: String
+    let pickTitle: String
+    let groups: [Group]
+    let picked: [BillPick]
+    let scope: Scope
+    let canChooseScope: Bool
+    let labels: Labels
+    let single: Single?
+    let listTitle: String?
+    let total: Total?
+    let rows: [Row]
+    let uncounted: String?
+    let assumesTitle: String
+    let assumes: [String]
+    let amounts: [Choice]
+}
+
+// A bill tapped on Bills and its amount, kept on this phone only.
+struct BillPick: Codable, Hashable {
+    let key: String
+    var monthly: Double?
 }
 
 struct ProtectionScreen: Decodable {

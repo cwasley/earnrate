@@ -111,6 +111,7 @@ enum AppTab: Hashable {
     private static let welcomedKey = "welcomed"
     private static let nudgeKey = "addCardsNudgeDismissed"
     private static let filtersKey = "nextCardFilters"
+    private static let billPicksKey = "bills"
     nonisolated private static let dataCheckedKey = "cardDataChecked"
     private static let remindersKey = "remindersOn"
     private static let reminderOfferKey = "reminderOfferAnswered"
@@ -226,6 +227,9 @@ enum AppTab: Hashable {
         case "protection" where parts.count == 2:
             tab = .next
             nextPath = [.protection(parts[1])]
+        case "bills":
+            tab = .next
+            nextPath = [.bills(parts.count == 2 ? parts[1] : nil)]
         case "cards": tab = .cards
         case "store": tab = .store
         case "here":
@@ -683,6 +687,38 @@ enum AppTab: Hashable {
 
     func protection(_ id: String) async throws -> ProtectionScreen {
         try JSONDecoder().decode(ProtectionScreen.self, from: try await slow("protection|\(id)", "protection", ["id": id]))
+    }
+
+    // Bills: the bills tapped and their amounts are kept in this app's own
+    // storage and only ever go to the engine on this phone. Every card is
+    // ranked for each bill, so it's worked out on the second engine.
+    private(set) var billPicks: [BillPick] = AppModel.loadBillPicks()
+
+    func setBillPicks(_ picks: [BillPick]) {
+        guard picks != billPicks else { return }
+        billPicks = picks
+        Self.save(picks, Self.billPicksKey)
+    }
+
+    func cachedBills(_ scope: Scope?) -> BillsScreen? {
+        done[billsKey(scope)].flatMap { try? JSONDecoder().decode(BillsScreen.self, from: $0) }
+    }
+
+    func bills(_ scope: Scope?) async throws -> BillsScreen {
+        var fields: [String: Any] = [
+            "picked": billPicks.map { ["key": $0.key, "monthly": $0.monthly.map { $0 as Any } ?? NSNull()] },
+        ]
+        if let scope { fields["scope"] = scope.rawValue }
+        return try JSONDecoder().decode(BillsScreen.self, from: try await slow(billsKey(scope), "bills", fields))
+    }
+
+    private func billsKey(_ scope: Scope?) -> String {
+        "bills|\(scope?.rawValue ?? "")|" + billPicks.map { "\($0.key)=\($0.monthly.map { String($0) } ?? "")" }.joined(separator: ",")
+    }
+
+    private static func loadBillPicks() -> [BillPick] {
+        UserDefaults.standard.data(forKey: billPicksKey)
+            .flatMap { try? JSONDecoder().decode([BillPick].self, from: $0) } ?? []
     }
 
     // Next card's empty state: the filters back to none, and any issuers

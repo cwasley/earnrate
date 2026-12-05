@@ -46,6 +46,7 @@ enum Route: Hashable {
     case bigPurchase
     case travel
     case protection(String) // "phone" or "rental"
+    case bills(String?) // a bill to add, from an answer's "Pay this every month?"
     case purchases
     case changes
 }
@@ -147,6 +148,7 @@ extension View {
             case .bigPurchase: BigPurchaseView()
             case .travel: TravelView()
             case .protection(let id): ProtectionView(id: id).id(id)
+            case .bills(let add): BillsView(add: add)
             case .purchases: PurchaseLogView()
             case .changes: WhatChangedView()
             }

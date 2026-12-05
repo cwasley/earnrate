@@ -215,6 +215,15 @@ private struct AnswerList: View {
                 .surfaceRows()
             }
 
+            if let bill = answer.bill {
+                Section {
+                    NavigationLink(value: Route.bills(bill.key)) {
+                        Label(bill.label, systemImage: "calendar")
+                    }
+                }
+                .surfaceRows()
+            }
+
             if !answer.enroll.isEmpty {
                 Section {
                     ForEach(answer.enroll) { line in
