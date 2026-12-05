@@ -18,7 +18,8 @@ import {
 import { askAddText } from '../../site/app/add-from-link.ts'
 import {
   kindCategory as kindCategoryOf,
-  placeKinds,
+  placeKinds as sitePlaceKinds,
+  type PlaceKind,
 } from '../../site/app/place-kinds.ts'
 import { decodeSheet, RAN_OUT, ranOut } from '../../site/sheet/link.ts'
 import {
@@ -7047,6 +7048,30 @@ export type Here = {
   searches: string[][]
 }
 
+// Apple Maps files convenience stores as food markets, which earnrate reads
+// as supermarkets, so on the phone a Convenience store chip sits beside
+// Supermarket to put it right.
+const QUICK_AFTER: [string, string] = [
+  'grocery.supermarket',
+  'convenience_store',
+]
+
+function placeKinds(c: Catalog): { quick: PlaceKind[]; more: PlaceKind[] } {
+  const kinds = sitePlaceKinds(c)
+  const [after, key] = QUICK_AFTER
+  const moved = kinds.more.find((k) => k.key === key)
+  const at = kinds.quick.findIndex((k) => k.key === after)
+  if (moved === undefined || at === -1) return kinds
+  return {
+    quick: [
+      ...kinds.quick.slice(0, at + 1),
+      { ...moved, label: categorySingular(c, key) ?? moved.label },
+      ...kinds.quick.slice(at + 1),
+    ],
+    more: kinds.more.filter((k) => k !== moved),
+  }
+}
+
 const APPLE_STORE = 'MKPOICategoryStore'
 const APPLE_FOOD_MARKET = 'MKPOICategoryFoodMarket'
 const DINING = 'dining'
@@ -7198,6 +7223,8 @@ type MatchedPlace = {
   resolved: MerchantResolution
   store: boolean // one of earnrate's stores, known by its name
   apple: string | null // the category Apple's kind of place is
+  // Its kind is Apple's food market, which is often a convenience store.
+  market: boolean
   index: number // among the places the app passed
   meters: number
 }
@@ -7272,6 +7299,7 @@ function matchedPlaces(
           : asKind,
       store: byName.source === 'seed' || byName.source === 'override',
       apple: mapped,
+      market: foodMarket && from === 'apple',
       index,
       meters: place.meters,
     })
@@ -7361,7 +7389,9 @@ export function nearby(request: {
               ? pickedText(c, kind)
               : from === 'guess'
                 ? guessText(c, kind)
-                : (categorySingular(c, kind) ?? kindLabels.get(kind) ?? null),
+                : place.market
+                  ? `Probably ${kindNoun(c, kind)}`
+                  : (categorySingular(c, kind) ?? kindLabels.get(kind) ?? null),
       distance: distanceText(place.meters),
       query,
       kind,

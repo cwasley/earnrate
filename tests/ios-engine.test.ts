@@ -1900,7 +1900,7 @@ describe('Card for here', () => {
       card: null,
     })
     expect(rows[1]).toMatchObject({
-      subtitle: 'Supermarket',
+      subtitle: 'Probably a supermarket',
       query: "Rosa's Corner Market",
       kind: 'grocery.supermarket',
     })
@@ -1910,6 +1910,39 @@ describe('Card for here', () => {
       query: 'Whole Foods Market',
       kind: null,
     })
+  })
+
+  test("Apple's food markets are probably supermarkets, and a chip says convenience store", () => {
+    const rows = nearby({
+      places: [
+        { name: 'ExtraMile', category: 'MKPOICategoryFoodMarket', meters: 40 },
+        {
+          name: 'ExtraMile',
+          category: 'MKPOICategoryFoodMarket',
+          meters: 40,
+          picked: 'convenience_store',
+        },
+      ],
+      today,
+    }).rows
+    expect(rows.map((r) => [r.subtitle, r.kind, r.kindFrom])).toEqual([
+      ['Probably a supermarket', 'grocery.supermarket', 'apple'],
+      ['You said this is a convenience store', 'convenience_store', 'picked'],
+    ])
+    const kinds = answer({
+      query: 'ExtraMile',
+      kind: 'grocery.supermarket',
+    }).kinds
+    const quick = kinds?.quick.map((k) => k.label) ?? []
+    expect(quick.slice(0, 2)).toEqual(['Supermarket', 'Convenience store'])
+    expect(kinds?.more.map((k) => k.key)).not.toContain('convenience_store')
+    expect(
+      answer({
+        query: 'ExtraMile',
+        kind: 'convenience_store',
+        kindFrom: 'picked',
+      }).kinds?.lead,
+    ).toBe('You said this is a convenience store.')
   })
 
   test('a place Apple puts under another kind is that part of the store', () => {
