@@ -510,11 +510,11 @@ extension TodoRow {
         if item.cards.count > 1 {
             ZStack(alignment: .topLeading) {
                 ForEach(Array(item.cards.prefix(3).enumerated().reversed()), id: \.offset) { i, card in
-                    CardArtView(art: card.art, width: 32)
-                        .offset(x: CGFloat(i) * 4, y: CGFloat(i) * 3)
+                    CardArtView(art: card.art, width: 28)
+                        .offset(x: CGFloat(i) * 2, y: CGFloat(i) * 2)
                 }
             }
-            .frame(width: 40, alignment: .leading)
+            .frame(width: 32, alignment: .leading)
         } else {
             CardArtView(art: item.art, width: 32)
         }
