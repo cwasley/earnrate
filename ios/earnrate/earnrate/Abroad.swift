@@ -6,26 +6,38 @@ import SwiftUI
 // the U.S., remembered on this phone. With location allowed it follows the
 // country Apple Maps gives for the places Card for here or store nudges
 // find: on in another country, off back in the U.S. "I'm in the U.S."
-// turns it off for the rest of that country's trip. Without location the
-// toggle is the only way, and it stays as set. The country never leaves
-// the phone: the engine gets only abroad or not.
+// turns it off for the rest of that country's trip. Turned on by hand with
+// no country found, it lasts until the next day, so a forgotten switch
+// never keeps ranking for abroad at home. The country never leaves the
+// phone: the engine gets only abroad or not.
 @Observable final class AbroadMode {
     static let shared = AbroadMode()
 
-    private(set) var on: Bool
+    private var stored: Bool
     // The country last found, as its ISO code, while it isn't the U.S.
     private(set) var country: String?
+    // A hand-set "on" with no country found ends at this midnight.
+    private(set) var until: Date?
     @ObservationIgnored private var declined: String?
 
     private static let onKey = "abroadOn"
     private static let countryKey = "abroadCountry"
     private static let declinedKey = "abroadDeclined"
+    private static let untilKey = "abroadUntil"
+
+    var on: Bool { stored && (until.map { Date.now < $0 } ?? true) }
 
     private init() {
         let defaults = UserDefaults.standard
-        on = defaults.bool(forKey: Self.onKey)
+        stored = defaults.bool(forKey: Self.onKey)
         country = defaults.string(forKey: Self.countryKey)
         declined = defaults.string(forKey: Self.declinedKey)
+        until = defaults.object(forKey: Self.untilKey) as? Date
+        if stored && !on {
+            stored = false
+            until = nil
+            save()
+        }
     }
 
     // "the United Kingdom": English names some countries with "the".
@@ -34,6 +46,13 @@ import SwiftUI
     var countryName: String? {
         guard let country, let name = Locale(identifier: "en_US").localizedString(forRegionCode: country) else { return nil }
         return Self.withThe.contains(country) ? "the \(name)" : name
+    }
+
+    // The country's flag, from its two letters.
+    var flag: String? {
+        guard let country, country.count == 2 else { return nil }
+        let scalars = country.uppercased().unicodeScalars.compactMap { UnicodeScalar(127397 + $0.value) }
+        return scalars.count == 2 ? String(String.UnicodeScalarView(scalars)) : nil
     }
 
     // The country most of these places are in, from the Apple Maps results
@@ -51,60 +70,105 @@ import SwiftUI
     func saw(region code: String) -> Bool {
         let was = on
         if code == "US" {
-            on = false
+            stored = false
             country = nil
             declined = nil
         } else {
             if code != country { declined = nil }
             country = code
-            if declined != code { on = true }
+            if declined != code { stored = true }
         }
+        until = nil
         save()
         if on != was { AppModel.shared.updateNudges() }
         return on != was
     }
 
-    // The toggle on an answer, or "I'm in the U.S.".
+    // The toggle on an answer, International travel's switch, or "I'm in
+    // the U.S.".
     func set(_ next: Bool) {
         guard next != on else { return }
-        on = next
+        stored = next
         declined = next ? nil : country
+        until = next && country == nil ? Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: .now)) : nil
+        save()
+        AppModel.shared.updateNudges()
+    }
+
+    // Back in the foreground: a hand-set "on" from an earlier day is over.
+    func expire() {
+        guard stored, !on else { return }
+        stored = false
+        until = nil
         save()
         AppModel.shared.updateNudges()
     }
 
     private func save() {
         let defaults = UserDefaults.standard
-        defaults.set(on, forKey: Self.onKey)
+        defaults.set(stored, forKey: Self.onKey)
         defaults.set(country, forKey: Self.countryKey)
         defaults.set(declined, forKey: Self.declinedKey)
+        defaults.set(until, forKey: Self.untilKey)
     }
 }
 
-// Above an answer or Card for here while it ranks for paying abroad: what
-// it's assuming, and one tap back.
+// Above an answer or Card for here while it ranks for paying abroad: the
+// flag and what it's assuming, a tap to International travel, and one tap
+// back.
 struct AbroadBanner: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var size
     private var mode: AbroadMode { .shared }
 
     var body: some View {
         if mode.on, let text = model.home?.abroad {
             let line = mode.countryName.map { text.named.replacingOccurrences(of: "{country}", with: $0) } ?? text.plain
-            VStack(alignment: .leading, spacing: 10) {
-                Label {
-                    Text(line)
-                } icon: {
-                    Image(systemName: "globe")
+            let layout = size.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                : AnyLayout(HStackLayout(spacing: 10))
+            layout {
+                NavigationLink(value: Route.travel) {
+                    HStack(spacing: 8) {
+                        Group {
+                            if let flag = mode.flag {
+                                Text(flag)
+                            } else {
+                                Image(systemName: "globe")
+                                    .foregroundStyle(.tint)
+                            }
+                        }
+                        .font(.title3)
+                        .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(line)
+                                .font(.subheadline.weight(.medium))
+                                .foregroundStyle(Color.primary)
+                            if mode.countryName == nil, mode.until != nil {
+                                Text(text.until)
+                                    .font(.caption)
+                                    .foregroundStyle(Color.inkSecondary)
+                            }
+                        }
+                        .multilineTextAlignment(.leading)
+                        Spacer(minLength: 4)
+                        Image(systemName: "chevron.forward")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.tertiary)
+                    }
+                    .contentShape(Rectangle())
                 }
-                .font(.subheadline)
-                .foregroundStyle(Color.primary)
+                .buttonStyle(.plain)
+                .accessibilityHint(text.open)
                 Button(text.back) { mode.set(false) }
-                    .font(.subheadline.weight(.semibold))
+                    .font(.footnote.weight(.semibold))
                     .buttonStyle(.bordered)
                     .buttonBorderShape(.capsule)
+                    .fixedSize()
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(14)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
             .background(Color.surface.opacity(0.9), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         }
     }

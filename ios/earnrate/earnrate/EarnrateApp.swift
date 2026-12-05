@@ -44,6 +44,8 @@ enum Route: Hashable {
     case bestSetups
     case bonusRules
     case bigPurchase
+    case travel
+    case protection(String) // "phone" or "rental"
     case purchases
     case changes
 }
@@ -73,6 +75,7 @@ struct RootView: View {
         .onChange(of: scenePhase) {
             CardLight.shared.setActive(scenePhase == .active)
             if scenePhase == .active {
+                AbroadMode.shared.expire()
                 model.noteOpened()
                 model.refreshElsewhereIfNewDay()
                 Task {
@@ -142,6 +145,8 @@ extension View {
             case .bestSetups: BestSetupsView()
             case .bonusRules: BonusRulesView()
             case .bigPurchase: BigPurchaseView()
+            case .travel: TravelView()
+            case .protection(let id): ProtectionView(id: id).id(id)
             case .purchases: PurchaseLogView()
             case .changes: WhatChangedView()
             }

@@ -7,6 +7,7 @@ struct PocketCard: View {
     let subtitle: String
     let rows: [WalletHome.Sheet.Row]
     let open: (String) -> Void
+    var travel: (() -> Void)? = nil
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
@@ -29,10 +30,8 @@ struct PocketCard: View {
                 .padding(.top, 12)
                 .padding(.bottom, 4)
             ForEach(rows) { row in
-                if let query = row.query {
-                    Button {
-                        open(query)
-                    } label: {
+                if let action = action(row) {
+                    Button(action: action) {
                         PocketRow(row: row, opens: true)
                     }
                     .buttonStyle(.plain)
@@ -51,8 +50,15 @@ struct PocketCard: View {
 }
 
 extension PocketCard {
-    init(sheet: WalletHome.Sheet, open: @escaping (String) -> Void) {
-        self.init(title: sheet.title, subtitle: sheet.subtitle, rows: sheet.rows, open: open)
+    init(sheet: WalletHome.Sheet, open: @escaping (String) -> Void, travel: @escaping () -> Void) {
+        self.init(title: sheet.title, subtitle: sheet.subtitle, rows: sheet.rows, open: open, travel: travel)
+    }
+
+    // A purchase opens its answer; Abroad opens International travel.
+    fileprivate func action(_ row: WalletHome.Sheet.Row) -> (() -> Void)? {
+        if row.travel { return travel }
+        guard let query = row.query else { return nil }
+        return { open(query) }
     }
 }
 
@@ -98,9 +104,14 @@ private struct PocketRow: View {
                         .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 2 }
                 }
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(row.name)
-                        .font(.footnote)
-                        .foregroundStyle(Color.inkSecondary)
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text(row.name)
+                            .font(.footnote)
+                            .foregroundStyle(Color.inkSecondary)
+                        if let fee = row.fee {
+                            FeeBadge(text: fee)
+                        }
+                    }
                     if let accepts = row.accepts {
                         Text(accepts)
                             .font(.caption)
@@ -120,5 +131,20 @@ private struct PocketRow: View {
     private var label: some View {
         Text(row.label)
             .font(.body.weight(.medium))
+    }
+}
+
+// "3% fee": a foreign transaction fee, small and in amber.
+struct FeeBadge: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(.caption2.weight(.semibold))
+            .foregroundStyle(Color.caution)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(Color.caution.opacity(0.14), in: Capsule())
+            .fixedSize()
     }
 }

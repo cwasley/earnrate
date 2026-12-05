@@ -81,7 +81,9 @@ struct Home: Decodable {
 struct AbroadText: Decodable {
     let named: String // {country} is the country's name
     let plain: String
+    let until: String // under `plain`, while it was turned on by hand
     let back: String
+    let open: String
 }
 
 struct ApplePayText: Decodable {
@@ -720,6 +722,8 @@ struct WalletHome: Decodable {
             let note: String?
             let accepts: String?
             let art: CardArt?
+            let fee: String?
+            let travel: Bool
             var id: String { label }
         }
 
@@ -1268,11 +1272,85 @@ struct NextCard: Decodable {
     let rules: Link
     let compare: Link
     let bigPurchase: Link
+    let chips: Chips
+    let about: String
+    let situationsTitle: String
+    let situations: [Situation]
+    let moreTitle: String
 
     struct NoMatch: Decodable {
         let title: String
         let clear: String
     }
+
+    struct Chips: Decodable {
+        let kinds: [FilterMenu.Kind]
+        let noFee: String
+    }
+
+    struct Situation: Decodable, Identifiable {
+        let id: String // "bigPurchase", "abroad", "phone", "rental"
+        let title: String
+        let value: String?
+        let art: CardArt?
+    }
+}
+
+struct Travel: Decodable {
+    struct Row: Decodable, Identifiable {
+        let card: CardRow
+        let rate: String
+        let fee: String
+        let charges: Bool
+        let kinds: [String]
+        let why: String
+        let conditions: [String]
+        var id: String { card.id }
+    }
+
+    let title: String
+    let modeLabel: String
+    let bestTitle: String
+    let best: Row?
+    let allCharge: String?
+    let yoursTitle: String
+    let yours: [Row]
+    let picksTitle: String
+    let picks: [Row]
+    let more: [Row]
+    let moreLabel: String?
+    let howTitle: String
+    let how: [String]
+}
+
+struct ProtectionScreen: Decodable {
+    struct Card: Decodable, Identifiable {
+        let card: CardRow
+        let coverage: String?
+        let terms: String
+        let rate: String?
+        let business: Bool
+        let note: String?
+        var id: String { card.id }
+    }
+
+    struct Answer: Decodable {
+        let title: String
+        let query: String
+    }
+
+    let title: String
+    let yoursTitle: String
+    let yours: [Card]
+    let none: String?
+    let everyTitle: String
+    let every: [Card]
+    let everyOpen: Bool
+    let conditionsTitle: String
+    let conditions: [String]
+    let answer: Answer
+    let rateLabel: String
+    let businessLabel: String
 }
 
 struct BestSetups: Decodable {

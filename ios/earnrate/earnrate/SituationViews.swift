@@ -1,0 +1,516 @@
+import SwiftUI
+
+// Next card's Situations, each its own screen: International travel (also
+// where the abroad banner and the cheat sheet's Abroad row go) and the two
+// protections. Rows and figures; the rule, assumptions and conditions are
+// a tap away.
+
+// International travel: the switch that ranks answers for paying abroad,
+// the person's best card abroad after foreign fees, which of theirs charge
+// one, and every card that doesn't.
+struct TravelView: View {
+    @Environment(AppModel.self) private var model
+    @State private var screen: Travel?
+    @State private var failure: String?
+    @State private var attempt = 0
+    @State private var open: Set<String> = []
+    @State private var all = false
+
+    private struct Key: Equatable {
+        let revision: Int
+        let attempt: Int
+    }
+
+    var body: some View {
+        Group {
+            if let screen {
+                list(screen)
+            } else if let failure {
+                LoadFailed(title: model.home?.failed.answer ?? "", message: failure) {
+                    self.failure = nil
+                    attempt += 1
+                }
+            } else {
+                ProgressView()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .navigationTitle(screen?.title ?? "")
+        .navigationBarTitleDisplayMode(.inline)
+        .task(id: Key(revision: model.revision, attempt: attempt)) {
+            if let ready = model.cachedTravel() {
+                screen = ready
+                return
+            }
+            do {
+                screen = try await model.travel()
+                failure = nil
+            } catch {
+                failure = error.localizedDescription
+            }
+        }
+        .sensoryFeedback(.selection, trigger: open)
+        .sensoryFeedback(.selection, trigger: AbroadMode.shared.on)
+    }
+
+    private var abroad: Binding<Bool> {
+        Binding(get: { AbroadMode.shared.on }, set: { AbroadMode.shared.set($0) })
+    }
+
+    private func list(_ t: Travel) -> some View {
+        List {
+            Section {
+                Toggle(isOn: abroad) {
+                    Label {
+                        Text(t.modeLabel)
+                    } icon: {
+                        if let flag = AbroadMode.shared.on ? AbroadMode.shared.flag : nil {
+                            Text(flag)
+                        } else {
+                            Image(systemName: "globe")
+                                .foregroundStyle(.tint)
+                        }
+                    }
+                }
+            } footer: {
+                if AbroadMode.shared.on, AbroadMode.shared.until != nil, let until = model.home?.abroad.until {
+                    Text(until)
+                }
+            }
+            .surfaceRows()
+
+            if let best = t.best {
+                Section {
+                    BestAbroad(row: best, expanded: open.contains(best.id)) { toggle(best.id) }
+                    if let allCharge = t.allCharge {
+                        Warning(text: allCharge)
+                    }
+                } header: {
+                    SectionTitle(t.bestTitle)
+                }
+                .surfaceRows()
+
+                if !t.yours.isEmpty {
+                    Section {
+                        ForEach(t.yours) { row in
+                            TravelRowView(row: row, expanded: open.contains(row.id)) { toggle(row.id) }
+                        }
+                    } header: {
+                        SectionTitle(t.yoursTitle)
+                    }
+                    .surfaceRows()
+                }
+            }
+
+            Section {
+                ForEach(all ? t.picks + t.more : t.picks) { row in
+                    TravelRowView(row: row, marksHeld: true, expanded: open.contains("every|\(row.id)")) { toggle("every|\(row.id)") }
+                }
+                if let more = t.moreLabel, !all {
+                    Button(more) { withAnimation { all = true } }
+                        .font(.subheadline)
+                }
+            } header: {
+                SectionTitle(t.picksTitle)
+            }
+            .surfaceRows()
+
+            Section {
+                DisclosureGroup(t.howTitle) {
+                    ForEach(t.how, id: \.self) {
+                        Text($0)
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+            .surfaceRows()
+            .endsList()
+        }
+        .listSectionSpacing(.compact)
+        .cardBackdrop((t.best ?? t.picks.first).map { [$0.card.art] } ?? [])
+    }
+
+    private func toggle(_ id: String) {
+        withAnimation(.snappy) {
+            if open.contains(id) { open.remove(id) } else { open.insert(id) }
+        }
+    }
+}
+
+// The person's best card abroad, big: the card, what it nets, its fee and
+// the kinds of purchase it earns more on.
+private struct BestAbroad: View {
+    let row: Travel.Row
+    let expanded: Bool
+    let toggle: () -> Void
+    @Environment(\.dynamicTypeSize) private var size
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Button(action: toggle) {
+                let layout = size.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                    : AnyLayout(HStackLayout(alignment: .center, spacing: 14))
+                layout {
+                    CardArtView(art: row.card.art, width: 76)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(row.card.shortName)
+                            .font(.body.weight(.semibold))
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Text(row.rate)
+                                .font(.figure(.title))
+                                .foregroundStyle(row.charges ? AnyShapeStyle(Color.caution) : AnyShapeStyle(.tint))
+                            TravelFee(row: row)
+                        }
+                    }
+                    if !size.isAccessibilitySize { Spacer(minLength: 0) }
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .combine)
+            .accessibilityHint(expanded ? "Hides the details" : "Shows the details")
+            TripKindChips(kinds: row.kinds)
+            if expanded { TravelDetails(row: row) }
+        }
+        .padding(.vertical, 4)
+    }
+}
+
+// One card abroad: what it nets, its fee, and where it earns more.
+private struct TravelRowView: View {
+    let row: Travel.Row
+    var marksHeld = false
+    let expanded: Bool
+    let toggle: () -> Void
+    @Environment(\.dynamicTypeSize) private var size
+
+    private var head: AnyLayout {
+        size.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Button(action: toggle) {
+                let layout = size.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+                    : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+                layout {
+                    CardArtView(art: row.card.art, width: 44)
+                        .padding(.top, 2)
+                    VStack(alignment: .leading, spacing: 4) {
+                        head {
+                            Text(row.card.shortName)
+                                .font(.body.weight(.semibold))
+                                .fixedSize(horizontal: false, vertical: true)
+                            if !size.isAccessibilitySize { Spacer(minLength: 4) }
+                            Text(row.rate)
+                                .font(.body.weight(.semibold).monospacedDigit())
+                                .foregroundStyle(row.charges ? AnyShapeStyle(Color.caution) : AnyShapeStyle(.tint))
+                                .fixedSize()
+                        }
+                        HStack(spacing: 6) {
+                            TravelFee(row: row)
+                            if marksHeld && row.card.held {
+                                HeldTag()
+                            }
+                        }
+                        TripKindChips(kinds: row.kinds)
+                    }
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .combine)
+            .accessibilityHint(expanded ? "Hides the details" : "Shows the details")
+            if expanded {
+                TravelDetails(row: row)
+                    .padding(.leading, size.isAccessibilitySize ? 0 : 56)
+            }
+        }
+        .padding(.vertical, 2)
+    }
+}
+
+private struct TravelFee: View {
+    let row: Travel.Row
+
+    var body: some View {
+        if row.charges {
+            FeeBadge(text: row.fee)
+        } else {
+            Text(row.fee)
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(.tint)
+                .padding(.horizontal, 6)
+                .padding(.vertical, 2)
+                .background(Color("AccentColor").opacity(0.14), in: Capsule())
+                .fixedSize()
+        }
+    }
+}
+
+// "Dining 4%", "Hotels 2%": small, in a wrapping row.
+private struct TripKindChips: View {
+    let kinds: [String]
+
+    var body: some View {
+        if !kinds.isEmpty {
+            FlowLayout(spacing: 6) {
+                ForEach(kinds, id: \.self) { kind in
+                    Text(kind)
+                        .font(.caption.weight(.medium))
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(.fill.tertiary, in: Capsule())
+                }
+            }
+        }
+    }
+}
+
+private struct TravelDetails: View {
+    let row: Travel.Row
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(row.why)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            ForEach(row.conditions, id: \.self) {
+                Text($0)
+                    .font(.footnote)
+                    .foregroundStyle(Color.caution)
+            }
+            NavigationLink(value: Route.card(row.card.id)) {
+                Label(row.card.shortName, systemImage: "creditcard")
+                    .font(.footnote.weight(.semibold))
+            }
+            .buttonStyle(.borderless)
+        }
+        .transition(.opacity)
+    }
+}
+
+struct HeldTag: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        if let held = model.home?.held {
+            Text(held)
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 6)
+                .padding(.vertical, 2)
+                .background(.fill.tertiary, in: Capsule())
+                .fixedSize()
+        }
+    }
+}
+
+// Phone protection or rental car coverage: which of the person's cards
+// carry it and how, a tap to the answer for the bill or the rental, and
+// every card that has it, open when none of theirs does.
+struct ProtectionView: View {
+    @Environment(AppModel.self) private var model
+    let id: String
+    @State private var screen: ProtectionScreen?
+    @State private var failure: String?
+    @State private var attempt = 0
+    @State private var open: Set<String> = []
+    @State private var everyOpen: Bool?
+
+    private struct Key: Equatable {
+        let revision: Int
+        let attempt: Int
+    }
+
+    var body: some View {
+        Group {
+            if let screen {
+                list(screen)
+            } else if let failure {
+                LoadFailed(title: model.home?.failed.answer ?? "", message: failure) {
+                    self.failure = nil
+                    attempt += 1
+                }
+            } else {
+                ProgressView()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .navigationTitle(screen?.title ?? "")
+        .navigationBarTitleDisplayMode(.inline)
+        .task(id: Key(revision: model.revision, attempt: attempt)) {
+            do {
+                screen = try await model.protection(id)
+                failure = nil
+            } catch {
+                failure = error.localizedDescription
+            }
+        }
+        .sensoryFeedback(.selection, trigger: open)
+    }
+
+    private func list(_ p: ProtectionScreen) -> some View {
+        List {
+            if !p.yours.isEmpty {
+                Section {
+                    ForEach(p.yours) { row in
+                        ProtectionRowView(row: row, rateLabel: p.rateLabel, businessLabel: p.businessLabel, expanded: open.contains(row.id)) { toggle(row.id) }
+                    }
+                } header: {
+                    SectionTitle(p.yoursTitle)
+                }
+                .surfaceRows()
+            } else if let none = p.none {
+                Section {
+                    Label(none, systemImage: "shield.slash")
+                        .foregroundStyle(.secondary)
+                }
+                .surfaceRows()
+            }
+
+            Section {
+                NavigationLink(value: Route.answer(p.answer.query)) {
+                    Label(p.answer.title, systemImage: id == "phone" ? "iphone" : "car")
+                }
+            }
+            .surfaceRows()
+
+            Section {
+                DisclosureGroup(isExpanded: Binding(get: { everyOpen ?? p.everyOpen }, set: { everyOpen = $0 })) {
+                    ForEach(p.every) { row in
+                        ProtectionRowView(row: row, marksHeld: true, rateLabel: p.rateLabel, businessLabel: p.businessLabel, expanded: open.contains("every|\(row.id)")) { toggle("every|\(row.id)") }
+                    }
+                } label: {
+                    LabeledContent(p.everyTitle, value: String(p.every.count))
+                        .font(.body.weight(.semibold))
+                }
+            }
+            .surfaceRows()
+
+            if !p.conditions.isEmpty {
+                Section {
+                    DisclosureGroup(p.conditionsTitle) {
+                        ForEach(p.conditions, id: \.self) {
+                            Text($0)
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                .surfaceRows()
+                .endsList()
+            }
+        }
+        .listSectionSpacing(.compact)
+        .cardBackdrop((p.yours.first ?? p.every.first).map { [$0.card.art] } ?? [])
+    }
+
+    private func toggle(_ id: String) {
+        withAnimation(.snappy) {
+            if open.contains(id) { open.remove(id) } else { open.insert(id) }
+        }
+    }
+}
+
+// One card's coverage: primary or secondary, its limits, and what it earns
+// on the bill or the rental; the issuer's own condition one tap away.
+private struct ProtectionRowView: View {
+    let row: ProtectionScreen.Card
+    var marksHeld = false
+    let rateLabel: String
+    let businessLabel: String
+    let expanded: Bool
+    let toggle: () -> Void
+    @Environment(\.dynamicTypeSize) private var size
+
+    private var head: AnyLayout {
+        size.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Button(action: toggle) {
+                let layout = size.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+                    : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+                layout {
+                    CardArtView(art: row.card.art, width: 44)
+                        .padding(.top, 2)
+                    VStack(alignment: .leading, spacing: 4) {
+                        head {
+                            Text(row.card.shortName)
+                                .font(.body.weight(.semibold))
+                                .fixedSize(horizontal: false, vertical: true)
+                            if !size.isAccessibilitySize { Spacer(minLength: 4) }
+                            if let rate = row.rate {
+                                (Text(rate).font(.body.weight(.semibold).monospacedDigit()).foregroundStyle(.tint)
+                                    + Text(" \(rateLabel)").font(.caption).foregroundStyle(.secondary))
+                                    .fixedSize()
+                            }
+                        }
+                        HStack(spacing: 6) {
+                            if let coverage = row.coverage {
+                                CoverageTag(text: coverage, strong: row.coverage == "Primary")
+                            }
+                            if row.business {
+                                CoverageTag(text: businessLabel, strong: false)
+                            }
+                            if marksHeld && row.card.held {
+                                HeldTag()
+                            }
+                        }
+                        if !row.terms.isEmpty {
+                            Text(row.terms)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .combine)
+            .accessibilityHint(expanded ? "Hides the details" : "Shows the details")
+            if expanded {
+                VStack(alignment: .leading, spacing: 6) {
+                    if let note = row.note {
+                        Text(note)
+                            .font(.footnote)
+                            .foregroundStyle(Color.caution)
+                    }
+                    NavigationLink(value: Route.card(row.card.id)) {
+                        Label(row.card.shortName, systemImage: "creditcard")
+                            .font(.footnote.weight(.semibold))
+                    }
+                    .buttonStyle(.borderless)
+                }
+                .padding(.leading, size.isAccessibilitySize ? 0 : 56)
+                .transition(.opacity)
+            }
+        }
+        .padding(.vertical, 2)
+    }
+}
+
+private struct CoverageTag: View {
+    let text: String
+    let strong: Bool
+
+    var body: some View {
+        Text(text)
+            .font(.caption2.weight(.semibold))
+            .foregroundStyle(strong ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(strong ? AnyShapeStyle(Color("AccentColor").opacity(0.14)) : AnyShapeStyle(.fill.tertiary), in: Capsule())
+            .fixedSize()
+    }
+}

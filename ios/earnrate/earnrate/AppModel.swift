@@ -203,7 +203,7 @@ enum AppTab: Hashable {
     }
 
     #if DEBUG
-    // `-EarnrateOpen next`, `big` (A big purchase coming up), `store`, `here` (Card for here), `purchases` (Apple Pay purchases), `answer:Whole Foods`, `card:amex-gold`,
+    // `-EarnrateOpen next`, `big` (A big purchase coming up), `travel` (International travel), `protection:phone` or `protection:rental`, `store`, `here` (Card for here), `purchases` (Apple Pay purchases), `answer:Whole Foods`, `card:amex-gold`,
     // `compare:amex-gold,chase-sapphire-preferred` (from the first card's page),
     // `wallet:sheet` (scrolled to the cheat sheet) or `wallet:deck` (each
     // card brought forward in turn), `settings` (the wallet's settings) or
@@ -220,6 +220,12 @@ enum AppTab: Hashable {
         case "big":
             tab = .next
             nextPath = [.bigPurchase]
+        case "travel":
+            tab = .next
+            nextPath = [.travel]
+        case "protection" where parts.count == 2:
+            tab = .next
+            nextPath = [.protection(parts[1])]
         case "cards": tab = .cards
         case "store": tab = .store
         case "here":
@@ -663,6 +669,20 @@ enum AppTab: Hashable {
 
     func bigPurchase(_ pick: BigPurchasePick) async throws -> BigPurchase {
         try JSONDecoder().decode(BigPurchase.self, from: try await slow(pick.key, "bigPurchase", pick.fields))
+    }
+
+    // International travel and the protection screens: every card is
+    // ranked, so they're worked out on the second engine.
+    func cachedTravel() -> Travel? {
+        done["travel"].flatMap { try? JSONDecoder().decode(Travel.self, from: $0) }
+    }
+
+    func travel() async throws -> Travel {
+        try JSONDecoder().decode(Travel.self, from: try await slow("travel", "travel", [:]))
+    }
+
+    func protection(_ id: String) async throws -> ProtectionScreen {
+        try JSONDecoder().decode(ProtectionScreen.self, from: try await slow("protection|\(id)", "protection", ["id": id]))
     }
 
     // Next card's empty state: the filters back to none, and any issuers

@@ -195,7 +195,7 @@ private struct WalletList: View {
 
             if let sheet = home.sheet {
                 Section {
-                    PocketCard(sheet: sheet) { model.walletPath.append(.answer($0)) }
+                    PocketCard(sheet: sheet, open: { model.walletPath.append(.answer($0)) }, travel: { model.walletPath.append(.travel) })
                         .listRowBackground(Color.clear)
                         .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
                         .listRowSeparator(.hidden)

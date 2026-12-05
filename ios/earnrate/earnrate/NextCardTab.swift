@@ -2,8 +2,9 @@ import SwiftUI
 
 // Next card: every card ranked by what it adds over its first two years with
 // its welcome offer (to the saved cards, or on its own with none), as the
-// site's "A new card" and compare_welcome_offers rank them. Best setups and
-// the bonus rules are a tap away.
+// site's "A new card" and compare_welcome_offers rank them, with the reward
+// kinds as chips over them. Then Best setups and Compare, and Situations: a
+// big purchase, travel abroad, phone protection, rental car coverage.
 struct NextCardTab: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var size
@@ -33,7 +34,7 @@ private struct NextCardList: View {
     @State private var focused: String?
     @State private var carouselWidth: CGFloat = 400
     @State private var comparing = false
-    @Environment(\.dynamicTypeSize) private var size
+    @State private var explaining = false
 
     private struct Key: Equatable {
         let filters: NextFilters
@@ -68,7 +69,7 @@ private struct NextCardList: View {
         .toolbar {
             if let menu = next?.filters {
                 ToolbarItem(placement: .primaryAction) {
-                    FiltersMenu(menu: menu, refusal: $refusal)
+                    FiltersMenu(menu: menu, refusal: $refusal, chipsShown: true)
                 }
             }
         }
@@ -101,8 +102,8 @@ private struct NextCardList: View {
         let rest = Array(next.rows.dropFirst(Self.carousel))
         let shown = next.rows.first { $0.id == focused } ?? next.rows.first
         return List {
-            if !top.isEmpty {
-                Section {
+            Section {
+                if !top.isEmpty {
                     ScrollView(.horizontal) {
                         HStack(alignment: .top, spacing: 12) {
                             ForEach(top) { row in
@@ -123,35 +124,32 @@ private struct NextCardList: View {
                     .measuredWidth($carouselWidth)
                     .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 12, trailing: 0))
                     .listRowBackground(Color.clear)
-                } header: {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(next.lead)
-                            .font(.headline)
-                            .foregroundStyle(Color.primary)
-                        if !size.isAccessibilitySize {
-                            Text(next.basis)
-                                .font(.subheadline)
-                                .foregroundStyle(Color.inkSecondary)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .plate()
+                }
+            } header: {
+                NextChips(next: next, explaining: $explaining)
                     .textCase(nil)
                     .padding(.horizontal, -16)
                     .padding(.bottom, 4)
-                }
             }
 
-            // At the largest text sizes the basis and Best setups wait at
-            // the bottom, so the first card shows on the first screen.
-            if !size.isAccessibilitySize {
-                Section {
-                    bigPurchaseLink(next)
-                    bestSetupsLink(next)
-                    compareLink(next)
-                }
-                .surfaceRows()
+            Section {
+                bestSetupsLink(next)
+                compareLink(next)
             }
+            .surfaceRows()
+
+            Section {
+                ForEach(next.situations) { row in
+                    if let route = Self.route(row.id) {
+                        NavigationLink(value: route) {
+                            SituationRow(row: row)
+                        }
+                    }
+                }
+            } header: {
+                SectionTitle(next.situationsTitle)
+            }
+            .surfaceRows()
 
             Section {
                 if let empty = next.empty {
@@ -163,6 +161,8 @@ private struct NextCardList: View {
                 if let more = next.moreLabel {
                     Button(more) { all = true }
                 }
+            } header: {
+                if !rest.isEmpty { SectionTitle(next.moreTitle) }
             } footer: {
                 VStack(alignment: .leading, spacing: 6) {
                     ForEach(next.members, id: \.self) { Text($0) }
@@ -178,16 +178,11 @@ private struct NextCardList: View {
 
             Section {
                 DisclosureGroup(next.howTitle) {
-                    ForEach(size.isAccessibilitySize ? [next.basis] + next.how : next.how, id: \.self) {
+                    ForEach([next.lead, next.basis] + next.how, id: \.self) {
                         Text($0)
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                     }
-                }
-                if size.isAccessibilitySize {
-                    bigPurchaseLink(next)
-                    bestSetupsLink(next)
-                    compareLink(next)
                 }
                 NavigationLink(value: Route.bonusRules) {
                     LinkRow(title: next.rules.title, text: next.rules.text, symbol: "arrow.trianglehead.2.clockwise")
@@ -199,15 +194,19 @@ private struct NextCardList: View {
         .cardBackdrop(shown.map { [$0.card.art] } ?? [])
     }
 
+    // Each situation's screen; one this app doesn't have yet shows no row.
+    private static func route(_ id: String) -> Route? {
+        switch id {
+        case "bigPurchase": .bigPurchase
+        case "abroad": .travel
+        case "phone", "rental": .protection(id)
+        default: nil
+        }
+    }
+
     private static let carousel = 5
 
     private var tileWidth: CGFloat { max(240, min(carouselWidth - 40, 360)) }
-
-    private func bigPurchaseLink(_ next: NextCard) -> some View {
-        NavigationLink(value: Route.bigPurchase) {
-            LinkRow(title: next.bigPurchase.title, text: next.bigPurchase.text, symbol: "cart.badge.plus")
-        }
-    }
 
     private func bestSetupsLink(_ next: NextCard) -> some View {
         NavigationLink(value: Route.bestSetups) {
@@ -465,18 +464,24 @@ struct FiltersMenu: View {
     @Environment(AppModel.self) private var model
     let menu: FilterMenu
     @Binding var refusal: String?
+    // Next card shows the reward kinds and No annual fee as chips.
+    var chipsShown = false
 
     var body: some View {
         @Bindable var model = model
         Menu {
-            Picker(menu.kindLabel, selection: $model.filters.kind) {
-                ForEach(menu.kinds) { kind in
-                    Text(kind.label).tag(kind.id)
+            if !chipsShown {
+                Picker(menu.kindLabel, selection: $model.filters.kind) {
+                    ForEach(menu.kinds) { kind in
+                        Text(kind.label).tag(kind.id)
+                    }
                 }
+                .pickerStyle(.inline)
             }
-            .pickerStyle(.inline)
             Section {
-                Toggle(menu.noFee.label, isOn: $model.filters.noAnnualFee)
+                if !chipsShown {
+                    Toggle(menu.noFee.label, isOn: $model.filters.noAnnualFee)
+                }
                 Toggle(menu.business.label, isOn: $model.filters.business)
             }
             if let issuers = menu.issuers {
@@ -490,11 +495,122 @@ struct FiltersMenu: View {
                 }
             }
         } label: {
-            Label(menu.title, systemImage: menu.active > 0
+            Label(menu.title, systemImage: menuActive > 0
                 ? "line.3.horizontal.decrease.circle.fill"
                 : "line.3.horizontal.decrease.circle")
         }
-        .accessibilityValue(menu.active > 0 ? String(menu.active) : "")
+        .accessibilityValue(menuActive > 0 ? String(menuActive) : "")
         .sensoryFeedback(.selection, trigger: model.filters)
+    }
+
+    // What the menu itself has turned on, not counting the chips.
+    private var menuActive: Int {
+        guard chipsShown else { return menu.active }
+        return menu.active - (model.filters.kind == "any" ? 0 : 1) - (model.filters.noAnnualFee ? 1 : 0)
+    }
+}
+
+// Over the offers: the reward kinds and No fee as chips, and one chip for
+// what the figures are, with the rest a tap away.
+private struct NextChips: View {
+    @Environment(AppModel.self) private var model
+    let next: NextCard
+    @Binding var explaining: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ScrollView(.horizontal) {
+                HStack(spacing: 8) {
+                    ForEach(next.chips.kinds) { kind in
+                        Chip(label: kind.label, on: model.filters.kind == kind.id) {
+                            model.filters.kind = kind.id
+                        }
+                    }
+                    Chip(label: next.chips.noFee, on: model.filters.noAnnualFee) {
+                        model.filters.noAnnualFee.toggle()
+                    }
+                }
+                .padding(.horizontal, 16)
+            }
+            .scrollIndicators(.hidden)
+            .scrollClipDisabled()
+            Button {
+                explaining = true
+            } label: {
+                HStack(spacing: 4) {
+                    Text(next.about)
+                    Image(systemName: "info.circle")
+                }
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(Color.inkSecondary)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5)
+                .background(Color.surface.opacity(0.9), in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .padding(.horizontal, 16)
+            .popover(isPresented: $explaining) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(next.lead)
+                        .font(.subheadline.weight(.semibold))
+                    Text(next.basis)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .padding()
+                .frame(idealWidth: 320)
+                .presentationCompactAdaptation(.popover)
+            }
+        }
+    }
+}
+
+// A situation: its icon and name, and the person's own answer at a glance.
+private struct SituationRow: View {
+    let row: NextCard.Situation
+    @Environment(\.dynamicTypeSize) private var size
+
+    private var symbol: String {
+        switch row.id {
+        case "bigPurchase": "cart.badge.plus"
+        case "abroad": "globe"
+        case "phone": "iphone"
+        case "rental": "car"
+        default: "circle"
+        }
+    }
+
+    // At the largest text sizes the icon and card art give their room to
+    // the words.
+    var body: some View {
+        if size.isAccessibilitySize {
+            lines
+        } else {
+            Label {
+                lines
+            } icon: {
+                Image(systemName: symbol)
+                    .foregroundStyle(.tint)
+            }
+        }
+    }
+
+    private var lines: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(row.title)
+                .font(.body.weight(.semibold))
+            if let value = row.value {
+                HStack(spacing: 6) {
+                    if let art = row.art, !size.isAccessibilitySize {
+                        CardArtView(art: art, width: 22)
+                    }
+                    Text(value)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+        .accessibilityElement(children: .combine)
     }
 }
