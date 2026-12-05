@@ -1,0 +1,306 @@
+# What each card issuer's travel site books, and on which bookings its
+# bonuses pay only when prepaid, so an answer about a kind of travel
+# (hotels, flights, car rentals, cruises, travel) can count a card's rate
+# there and say it needs that site. Kept out of the catalog file the iPhone
+# app downloads, like perks.yaml (src/schema/travel-sites.ts). Every
+# `kind: booking` merchant is listed. `books` names only kinds an issuer
+# page says the site sells; `travel` is for a rate on anything it books.
+# Each quote is from one of its card's source_urls.
+
+# Chase Travel: Chase's rates are on the whole site (chase-travel); the
+# bookings are its brands, so a hotel answer can name hotels.
+- merchant: chase-travel
+  site: Chase Travel
+  books: [travel, travel.cruise]
+  prepaid: true
+  evidence:
+    - card: chase-sapphire-reserve
+      url: https://www.chase.com/personal/credit-cards/rewards-category-faq
+      quote: 'Eligible travel purchases include airline tickets, hotels, car rentals, cruises, activities, and tours.'
+    - card: chase-sapphire-reserve
+      url: https://www.chase.com/personal/credit-cards/rewards-category-faq
+      quote: 'This category includes prepaid travel purchases made on chasetravel.com'
+- merchant: chase-travel-hotels
+  site: Chase Travel
+  what: hotels
+  books: [travel.hotels]
+  prepaid: true
+  evidence:
+    - card: chase-sapphire-preferred
+      url: https://www.chase.com/personal/credit-cards/rewards-category-faq
+      quote: 'This category includes prepaid hotel accommodation purchases made on chasetravel.com'
+- merchant: chase-travel-flights
+  site: Chase Travel
+  what: flights
+  books: [travel.flights]
+  prepaid: true
+  evidence:
+    - card: chase-sapphire-preferred
+      url: https://www.chase.com/personal/credit-cards/rewards-category-faq
+      quote: 'This category includes prepaid airline ticket purchases made on chasetravel.com'
+- merchant: chase-travel-car-rentals
+  site: Chase Travel
+  what: car rentals
+  books: [travel.car_rental]
+  prepaid: true
+  evidence:
+    - card: chase-sapphire-preferred
+      url: https://www.chase.com/personal/credit-cards/rewards-category-faq
+      quote: 'This category includes prepaid car rental purchases made on chasetravel.com'
+- merchant: renowned-hotels-chase-travel
+  site: Chase Travel
+  what: Renowned Hotels and Resorts stays
+  books: [travel.hotels]
+  prepaid: true
+  evidence:
+    - card: chase-united-quest
+      url: https://creditcards.chase.com/travel-credit-cards/united/united-quest
+      quote: '5x miles on hotel stays when you prepay directly through Renowned Hotels and Resorts'
+
+- merchant: amex-travel-hotels
+  site: Amex Travel
+  what: hotels
+  books: [travel.hotels]
+  prepaid: true
+  evidence:
+    - card: amex-gold
+      url: https://www.americanexpress.com/us/credit-cards/card/gold-card/
+      quote: '5X Points per dollar spent on Prepaid Hotels booked through AmexTravel.com'
+- merchant: amex-travel-flights
+  site: Amex Travel
+  what: flights
+  books: [travel.flights]
+  evidence:
+    - card: amex-gold
+      url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/gold-card/25330-10-0#offer-terms
+      quote: 'airfare charged directly through American Express Travel'
+- merchant: amex-travel-car-rentals
+  site: Amex Travel
+  what: car rentals
+  books: [travel.car_rental]
+  prepaid: true
+  evidence:
+    - card: amex-gold
+      url: https://www.americanexpress.com/us/credit-cards/card/gold-card/
+      quote: '2X POINTS On Prepaid Car Rentals Booked through AmexTravel.com'
+- merchant: amex-travel-cruises
+  site: Amex Travel
+  what: cruises
+  books: [travel.cruise]
+  prepaid: true
+  evidence:
+    - card: amex-platinum
+      url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/platinum-card/25330-10-0#offer-terms
+      quote: 'prepaid cruise reservations booked through AmexTravel.com or by calling the phone number'
+# A short-term rental, not a hotel: no category of its own yet.
+- merchant: airbnb-amex-travel
+  site: Amex Travel
+  what: Airbnb stays
+  books: []
+  prepaid: true
+  evidence:
+    - card: amex-platinum
+      url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/platinum-card/25330-10-0#offer-terms
+      quote: 'prepaid short-term rental reservations booked with Airbnb through AmexTravel.com'
+
+- merchant: usbank-travel-center
+  site: U.S. Bank Travel Center
+  books: [travel.flights, travel.hotels, travel.car_rental]
+  prepaid: true
+  evidence:
+    - card: usbank-cash-plus
+      url: https://www.usbank.com/credit-cards/cash-plus-visa-signature-credit-card.html
+      quote: 'additional 4% cash back for every $1 in eligible Net Purchases spent on prepaid air, car and hotel reservations'
+- merchant: usbank-travel-center-hotels
+  site: U.S. Bank Travel Center
+  what: hotels
+  books: [travel.hotels]
+  prepaid: true
+  evidence:
+    - card: usbank-altitude-connect
+      url: https://www.usbank.com/credit-cards/altitude-connect-visa-signature-credit-card.html
+      quote: 'on prepaid hotels and car rentals booked directly in the Travel Center when you use this card.'
+- merchant: usbank-travel-center-car-rentals
+  site: U.S. Bank Travel Center
+  what: car rentals
+  books: [travel.car_rental]
+  prepaid: true
+  evidence:
+    - card: usbank-altitude-connect
+      url: https://www.usbank.com/credit-cards/altitude-connect-visa-signature-credit-card.html
+      quote: 'on prepaid hotels and car rentals booked directly in the Travel Center when you use this card.'
+
+- merchant: capital-one-travel-hotels
+  site: Capital One Travel
+  what: hotels
+  books: [travel.hotels]
+  evidence:
+    - card: capital-one-venture-x
+      url: https://www.capitalone.com/credit-cards/venture-x/
+      quote: '10X Miles on hotels & rental cars booked through Capital One Travel'
+- merchant: capital-one-travel-car-rentals
+  site: Capital One Travel
+  what: car rentals
+  books: [travel.car_rental]
+  evidence:
+    - card: capital-one-venture-x
+      url: https://www.capitalone.com/credit-cards/venture-x/
+      quote: '10X Miles on hotels & rental cars booked through Capital One Travel'
+- merchant: capital-one-travel-flights
+  site: Capital One Travel
+  what: flights
+  books: [travel.flights]
+  evidence:
+    - card: capital-one-venture-x
+      url: https://www.capitalone.com/credit-cards/venture-x/
+      quote: '5X Miles on flights and vacation rentals booked through Capital One Travel'
+- merchant: capital-one-travel-vacation-rentals
+  site: Capital One Travel
+  what: vacation rentals
+  books: []
+  evidence:
+    - card: capital-one-venture-x
+      url: https://www.capitalone.com/credit-cards/venture-x/
+      quote: '5X Miles on flights and vacation rentals booked through Capital One Travel'
+- merchant: capital-one-travel-activities
+  site: Capital One Travel
+  what: activities
+  books: []
+  evidence:
+    - card: capital-one-quicksilverone
+      url: https://disclosures.capitalone.com/disclosure.42136.en-US.html
+      quote: 'You will earn 5% cash back on hotels, vacation rentals, rental cars, and activities booked through Capital One Travel'
+
+- merchant: capital-one-business-travel-hotels
+  site: Capital One Business Travel
+  what: hotels
+  books: [travel.hotels]
+  evidence:
+    - card: capital-one-venture-x-business
+      url: https://www.capitalone.com/small-business/credit-cards/venture-x-business/
+      quote: 'Book through Capital One Business Travel to earn 10X miles on hotels and rental cars'
+- merchant: capital-one-business-travel-car-rentals
+  site: Capital One Business Travel
+  what: car rentals
+  books: [travel.car_rental]
+  evidence:
+    - card: capital-one-venture-x-business
+      url: https://www.capitalone.com/small-business/credit-cards/venture-x-business/
+      quote: 'Book through Capital One Business Travel to earn 10X miles on hotels and rental cars'
+- merchant: capital-one-business-travel-flights
+  site: Capital One Business Travel
+  what: flights
+  books: [travel.flights]
+  evidence:
+    - card: capital-one-venture-x-business
+      url: https://disclosures.capitalone.com/disclosure.42243.en-US.html
+      quote: '5 miles per dollar on flights and vacation rentals booked through Capital One Business Travel'
+- merchant: capital-one-business-travel-vacation-rentals
+  site: Capital One Business Travel
+  what: vacation rentals
+  books: []
+  evidence:
+    - card: capital-one-venture-x-business
+      url: https://disclosures.capitalone.com/disclosure.42243.en-US.html
+      quote: '5 miles per dollar on flights and vacation rentals booked through Capital One Business Travel'
+
+- merchant: citi-travel-hotels
+  site: Citi Travel
+  what: hotels
+  books: [travel.hotels]
+  evidence:
+    - card: citi-double-cash
+      url: https://www.thankyou.com/dcterms
+      quote: '3 additional ThankYou Points for each $1 spent on hotels, car rentals and attractions booked with Citi Travel'
+- merchant: citi-travel-car-rentals
+  site: Citi Travel
+  what: car rentals
+  books: [travel.car_rental]
+  evidence:
+    - card: citi-double-cash
+      url: https://www.thankyou.com/dcterms
+      quote: '3 additional ThankYou Points for each $1 spent on hotels, car rentals and attractions booked with Citi Travel'
+- merchant: citi-travel-attractions
+  site: Citi Travel
+  what: attractions
+  books: []
+  evidence:
+    - card: citi-double-cash
+      url: https://www.thankyou.com/dcterms
+      quote: '3 additional ThankYou Points for each $1 spent on hotels, car rentals and attractions booked with Citi Travel'
+- merchant: citi-travel-flights
+  site: Citi Travel
+  what: flights
+  books: [travel.flights]
+  evidence:
+    - card: citi-strata-elite
+      url: https://www.thankyou.com/terms
+      quote: '6 ThankYou Points for each $1 spent on air travel booked through Citi Travel'
+
+- merchant: bilt-travel-hotels
+  site: Bilt Travel
+  what: hotels
+  books: [travel.hotels]
+  evidence:
+    - card: bilt-palladium
+      url: https://www.bilt.com/card/palladium
+      quote: 'That delivers 4X total on hotels and 3X total on flights booked at biltrewards.com/travel.'
+- merchant: bilt-travel-flights
+  site: Bilt Travel
+  what: flights
+  books: [travel.flights]
+  evidence:
+    - card: bilt-palladium
+      url: https://www.bilt.com/card/palladium
+      quote: 'That delivers 4X total on hotels and 3X total on flights booked at biltrewards.com/travel.'
+
+# Airline-run sites a co-brand card pays on, read the same way.
+- merchant: aadvantage-hotels
+  site: AAdvantage Hotels
+  what: hotels
+  books: [travel.hotels]
+  evidence:
+    - card: citi-aadvantage-executive
+      url: https://www.citi.com/credit-cards/citi-aadvantage-executive-world-legend-mastercard
+      quote: 'Earn 12 AAdvantage® miles for every $1 spent on eligible AAdvantage Hotels® bookings and eligible AAdvantage Cars® bookings'
+- merchant: aadvantage-cars
+  site: AAdvantage Cars
+  what: car rentals
+  books: [travel.car_rental]
+  evidence:
+    - card: citi-aadvantage-executive
+      url: https://www.citi.com/credit-cards/citi-aadvantage-executive-world-legend-mastercard
+      quote: 'Earn 12 AAdvantage® miles for every $1 spent on eligible AAdvantage Hotels® bookings and eligible AAdvantage Cars® bookings'
+# TODO: TrueBlue Travel's hotels and car rentals. Barclays' terms name only
+# what doesn't count there ("Hotel Pay Later Transactions, International Car
+# Rentals"), so only its rate on the whole site is counted.
+- merchant: trueblue-travel
+  site: TrueBlue Travel
+  books: [travel]
+  evidence:
+    - card: barclays-jetblue-plus
+      url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc48255
+      quote: 'made with your Card Account on TrueBlue Travel purchases.'
+
+# Sites whose rate is on anything booked there.
+- merchant: bofa-travel-center
+  site: Bank of America Travel Center
+  books: [travel]
+  evidence:
+    - card: bank-of-america-travel-rewards
+      url: https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4079333&productoffercode=75&locale=en_US
+      quote: 'for every $1 in Net Purchases, made through the Travel Center'
+- merchant: sofi-travel
+  site: SoFi Travel
+  books: [travel]
+  evidence:
+    - card: sofi-unlimited-2
+      url: https://www.sofi.com/credit-card/unlimited/
+      quote: 'Earn 3% cash back rewards on trips booked through SoFi Travel.'
+- merchant: costco-travel
+  site: Costco Travel
+  books: [travel]
+  evidence:
+    - card: citi-costco-anywhere-visa
+      url: https://www.citi.com/credit-cards/citi-costco-anywhere-visa-credit-card
+      quote: 'On restaurants and eligible travel, including Costco Travel'

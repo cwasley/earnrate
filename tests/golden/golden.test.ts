@@ -5012,3 +5012,262 @@ describe('#47 a store that may count as another category', () => {
     )
   })
 })
+
+describe('#48 a kind of travel counts each card’s own travel site', () => {
+  const DATE = '2026-12-05'
+  const everyCard = {
+    filters: ALL_PERSONAL_CARDS,
+    memberships: [],
+    valuations: {},
+    travelSites: true,
+  }
+  const explore = (
+    category: string | null,
+    merchant: string | null = null,
+    more: { country?: string; travelSites?: boolean } = {},
+  ) =>
+    exploreCards(
+      catalog,
+      {
+        merchant,
+        category,
+        amount: null,
+        channel: null,
+        date: DATE,
+        ...(more.country ? { country: more.country } : {}),
+      },
+      { ...everyCard, travelSites: more.travelSites ?? true },
+    )
+  const top = (r: ReturnType<typeof explore>) => {
+    const first = r.ranked[0]
+    if (!first) throw new Error('nothing ranked')
+    return first
+  }
+  const wallet = (cards: string[]) =>
+    withProfile(
+      WalletSchema.parse({ cards: cards.map((id) => ({ id })) }),
+      'flat',
+    )
+  const on = (merchant: string, more: Partial<Purchase> = {}) =>
+    purchase(merchant, { date: DATE, ...more })
+
+  goldenTest(
+    '#48a every card, hotels: Citi Strata Elite 12% through Citi Travel, and the best card booked direct',
+    () => {
+      const r = explore('travel.hotels')
+      const t = top(r)
+      expect([t.cardId, t.effectiveReturnPct, t.matchedRule]).toEqual([
+        'citi-strata-elite',
+        12,
+        'citi-travel-hotels-cars-attractions',
+      ])
+      expect(t.through).toEqual({
+        merchantId: 'citi-travel-hotels',
+        site: 'Citi Travel',
+        prepaid: false,
+      })
+      expect(t.reminder).toBe('Only for hotels booked through Citi Travel.')
+      expect(t.conditions[0]).toBe(
+        'Only for hotels booked through Citi Travel.',
+      )
+      expect(r.notes).toContain(
+        'Booked direct or at the hotel: Wells Fargo Autograph Journey, 5%.',
+      )
+      expectSome(r.assumptions, /own travel site/)
+    },
+  )
+
+  goldenTest(
+    '#48b every card, flights: Sapphire Reserve 8% on prepaid flights through Chase Travel',
+    () => {
+      const r = explore('travel.flights')
+      const t = top(r)
+      expect([t.cardId, t.effectiveReturnPct]).toEqual([
+        'chase-sapphire-reserve',
+        8,
+      ])
+      expect(t.reminder).toBe(
+        'Only for prepaid flights booked through Chase Travel.',
+      )
+      expect(r.notes).toContain('Booked direct: Amex Platinum, 5%.')
+    },
+  )
+
+  goldenTest(
+    '#48c every card, car rentals, cruises and travel as a whole',
+    () => {
+      const cars = top(explore('travel.car_rental'))
+      expect([cars.cardId, cars.effectiveReturnPct, cars.reminder]).toEqual([
+        'citi-strata-elite',
+        12,
+        'Only for car rentals booked through Citi Travel.',
+      ])
+      const cruise = top(explore('travel.cruise'))
+      expect([
+        cruise.cardId,
+        cruise.effectiveReturnPct,
+        cruise.reminder,
+      ]).toEqual([
+        'chase-sapphire-reserve',
+        8,
+        'Only for prepaid cruises booked through Chase Travel.',
+      ])
+      const travel = top(explore('travel'))
+      expect([
+        travel.cardId,
+        travel.effectiveReturnPct,
+        travel.reminder,
+      ]).toEqual([
+        'chase-sapphire-reserve',
+        8,
+        'Only when prepaid through Chase Travel.',
+      ])
+    },
+  )
+
+  goldenTest(
+    '#48d a named hotel brand ranks booked direct, with one line for the best travel site',
+    () => {
+      const r = explore(null, 'Marriott')
+      const t = top(r)
+      expect([t.cardId, t.effectiveReturnPct, t.through ?? null]).toEqual([
+        'wells-fargo-autograph-journey',
+        5,
+        null,
+      ])
+      expect(r.ranked.every((e) => e.through === undefined)).toBe(true)
+      expect(r.notes).toEqual([
+        'Booked through Citi Travel instead, Citi Strata Elite earns 12%.',
+      ])
+    },
+  )
+
+  goldenTest(
+    '#48e a hotel abroad and an answer that doesn’t ask for travel sites stay booked direct',
+    () => {
+      for (const r of [
+        explore('travel.hotels', null, { country: ABROAD }),
+        explore('travel.hotels', null, { travelSites: false }),
+      ]) {
+        expect(r.ranked.every((e) => e.through === undefined)).toBe(true)
+        expect(r.notes ?? []).toEqual([])
+        expect(top(r).cardId).toBe('wells-fargo-autograph-journey')
+      }
+    },
+  )
+
+  goldenTest(
+    '#48f your cards, hotels: Venture X through Capital One Travel, Amex Platinum on prepaid hotels, and the card to use at the desk',
+    () => {
+      const rec = recommend(
+        catalog,
+        wallet(['amex-platinum', 'capital-one-venture-x']),
+        on('hotels'),
+        resolvePlace(catalog, 'hotels', null),
+        { travelSites: true },
+      )
+      expect(rec.decision?.cardId).toBe('capital-one-venture-x')
+      const vx = entry(rec, 'capital-one-venture-x')
+      expect([vx.effectiveReturnPct, vx.through?.site, vx.reminder]).toEqual([
+        10,
+        'Capital One Travel',
+        'Only for hotels booked through Capital One Travel.',
+      ])
+      expect(vx.reasoning).toContain(
+        'Only for hotels booked through Capital One Travel.',
+      )
+      const plat = entry(rec, 'amex-platinum')
+      expect([plat.effectiveReturnPct, plat.reminder]).toEqual([
+        5,
+        'Only for prepaid hotels booked through Amex Travel.',
+      ])
+      expect(rec.notes).toContain(
+        'Booked direct or at the hotel: Capital One Venture X Rewards, 2%.',
+      )
+    },
+  )
+
+  goldenTest(
+    '#48g at an equal rate, booking direct wins and needs no reminder',
+    () => {
+      const plat = recommend(
+        catalog,
+        wallet(['amex-platinum']),
+        on('flights'),
+        resolvePlace(catalog, 'flights', null),
+        { travelSites: true },
+      )
+      const flights = entry(plat, 'amex-platinum')
+      expect([
+        flights.effectiveReturnPct,
+        flights.through,
+        flights.reminder,
+      ]).toEqual([5, undefined, undefined])
+      const rec = recommend(
+        catalog,
+        wallet(['chase-freedom-unlimited', 'wells-fargo-autograph-journey']),
+        on('hotels'),
+        resolvePlace(catalog, 'hotels', null),
+        { travelSites: true },
+      )
+      expect(rec.decision?.cardId).toBe('wells-fargo-autograph-journey')
+      expect(entry(rec, 'chase-freedom-unlimited').reminder).toBe(
+        'Only for prepaid hotels booked through Chase Travel.',
+      )
+      expect(rec.notes).toContain(
+        'Chase Freedom Unlimited also earns 5% here. Wells Fargo Autograph Journey wins the tie because it needs no travel site.',
+      )
+    },
+  )
+
+  goldenTest(
+    '#48h Card for here, a recorded purchase and a named brand never earn a travel site’s rate',
+    () => {
+      const w = withProfile(
+        WalletSchema.parse({
+          cards: [
+            { id: 'capital-one-venture-x' },
+            { id: 'chase-sapphire-preferred', anniversary: '03-01' },
+          ],
+        }),
+        'flat',
+      )
+      const here = recommend(
+        catalog,
+        w,
+        on('hotels'),
+        resolvePlace(catalog, 'hotels', null),
+      )
+      expect(here.decision?.effectiveReturnPct).toBe(2)
+      expect(here.ranked.every((r) => r.through === undefined)).toBe(true)
+      expect(entry(here, 'capital-one-venture-x').effectiveReturnPct).toBe(2)
+
+      const marriott = recommend(catalog, w, on('Marriott'), undefined, {
+        travelSites: true,
+      })
+      expect(marriott.ranked.every((r) => r.through === undefined)).toBe(true)
+      expect(marriott.notes).toContain(
+        'Booked through Capital One Travel instead, Capital One Venture X Rewards earns 10%.',
+      )
+
+      const record = (merchant: string) =>
+        bookPurchase(
+          catalog,
+          w,
+          {
+            cardId: 'chase-sapphire-preferred',
+            merchant,
+            amount: 300,
+            date: DATE,
+            channel: null,
+          },
+          resolvePlace(catalog, merchant, null),
+        ).credits.map((c) => c.creditId)
+      expect(record('hotels')).toEqual([])
+      expect(record('Flight through Chase Travel')).toEqual([])
+      expect(record('Hotel through Chase Travel')).toEqual([
+        'chase-travel-hotels',
+      ])
+    },
+  )
+})

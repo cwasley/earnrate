@@ -5425,16 +5425,18 @@ export function checkCatalog(json: string): string {
   if (dataVersion !== '' && compareDataVersions(version, dataVersion) <= 0) {
     throw new Error(`Card data ${version} is not newer than ${dataVersion}.`)
   }
-  // The downloaded file never has data/perks.yaml's or
-  // data/protections.yaml's facts (an app that didn't know them would
-  // refuse it): they stay those of the data the app already runs on, from
-  // its bundle or an earlier update.
+  // The downloaded file never has data/perks.yaml's,
+  // data/protections.yaml's or data/travel-sites.yaml's facts (an app that
+  // didn't know them would refuse it): they stay those of the data the app
+  // already runs on, from its bundle or an earlier update.
   const perks = next.perks ?? catalog?.perks
   const protections = next.protections ?? catalog?.protections
+  const travelSites = next.travelSites ?? catalog?.travelSites
   const kept = {
     ...next,
     ...(perks === undefined ? {} : { perks }),
     ...(protections === undefined ? {} : { protections }),
+    ...(travelSites === undefined ? {} : { travelSites }),
   }
   useCatalog(kept, version)
   return JSON.stringify({ version, catalog: kept } satisfies StoredCatalog)

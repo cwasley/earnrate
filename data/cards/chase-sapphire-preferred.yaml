@@ -90,7 +90,7 @@ rules:
 # Merchant statement credits, on top of what the purchase earns.
 credits:
   - id: chase-travel-hotels
-    match: { merchants: [chase-travel] }
+    match: { merchants: [chase-travel-hotels] }
     amount: 100
     period: cardmember_year
     note: 'Hotel stays bought through Chase Travel only, applied automatically.'

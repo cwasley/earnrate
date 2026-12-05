@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { loadCatalog, loadWallet } from '../src/data/load.ts'
-import { cheatSheet, SITE_BOOKINGS } from '../src/engine/cheat-sheet.ts'
+import { cheatSheet } from '../src/engine/cheat-sheet.ts'
+import { findMerchant } from '../src/merchants/resolve.ts'
 import { WalletSchema } from '../src/schema/wallet.ts'
 import { TODAY } from './golden/fixtures.ts'
 import { EXAMPLE_WALLET } from './helpers.ts'
@@ -90,7 +91,7 @@ describe('cheat sheet', () => {
     expect(rows(['chase-sapphire-preferred'])['Flights & travel']).toEqual([
       'chase-sapphire-preferred',
       5,
-      'Only when booked through Chase Travel.',
+      'Only when prepaid through Chase Travel.',
       'Chase Travel',
     ])
     expect(rows(['chase-united-explorer'])['Hotels']).toEqual([
@@ -125,15 +126,8 @@ describe('cheat sheet', () => {
     expect(flights?.note).toBe('Only for flights booked through Citi Travel.')
   })
 
-  test('every travel-site booking says what it books and on which site', () => {
-    const bookings = [
-      ...catalog.merchants.overrides,
-      ...catalog.merchants.seed,
-    ].filter((m) => m.kind === 'booking')
-    expect(Object.keys(SITE_BOOKINGS).sort()).toEqual(
-      [...new Set(bookings.map((m) => m.id))].sort(),
-    )
-    for (const m of bookings)
-      expect(m.name).toContain(SITE_BOOKINGS[m.id]?.site)
+  test('every travel site booking is named for its site', () => {
+    for (const t of catalog.travelSites ?? [])
+      expect(findMerchant(catalog, t.merchant)?.name).toContain(t.site)
   })
 })

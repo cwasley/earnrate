@@ -30,15 +30,19 @@ export type Earning = {
   rateReturnPct: number // the card's own rate, without a credit
   capped: boolean
   network: string
+  // Earned only through the card's own travel site.
+  site?: boolean
 }
 
-// Negative when `a` ranks first: the higher return, then points that can
-// be worth more, then the better own rate (a checkout credit can cover the
-// whole purchase), an uncapped rate, and the card more businesses take.
-// Zero when only a fixed order is left, which the caller supplies.
+// Negative when `a` ranks first: the higher return, then a rate booked
+// direct over one that needs a travel site, points that can be worth more,
+// the better own rate (a checkout credit can cover the whole purchase), an
+// uncapped rate, and the card more businesses take. Zero when only a fixed
+// order is left, which the caller supplies.
 export function byEarning(a: Earning, b: Earning): number {
   const byReturn = b.returnPct - a.returnPct
   if (Math.abs(byReturn) > EPSILON) return byReturn
+  if (Boolean(a.site) !== Boolean(b.site)) return a.site ? 1 : -1
   const byUpside = b.upside - a.upside
   if (Math.abs(byUpside) > EPSILON) return byUpside
   const byRate = b.rateReturnPct - a.rateReturnPct

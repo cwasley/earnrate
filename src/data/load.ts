@@ -16,6 +16,7 @@ import { MembershipsFileSchema } from '../schema/membership.ts'
 import { MerchantsFileSchema } from '../schema/merchant.ts'
 import { PerksFileSchema } from '../schema/perks.ts'
 import { ProtectionsFileSchema } from '../schema/protections.ts'
+import { TravelSitesFileSchema } from '../schema/travel-sites.ts'
 import { TaxPaymentsSchema, type TaxPayments } from '../schema/tax-payments.ts'
 import { taxPaymentProblems } from '../engine/tax-payments.ts'
 import { WalletSchema, type Wallet } from '../schema/wallet.ts'
@@ -68,6 +69,7 @@ export async function loadCatalog(dir = DATA_DIR): Promise<Catalog> {
     releases,
     perks,
     protections,
+    travelSites,
   ] = await Promise.all([
     readYaml(path.join(dir, 'categories.yaml'), CategoriesFileSchema),
     readYaml(path.join(dir, 'currencies.yaml'), CurrenciesFileSchema),
@@ -82,6 +84,7 @@ export async function loadCatalog(dir = DATA_DIR): Promise<Catalog> {
     loadChanges(dir),
     readYaml(path.join(dir, 'perks.yaml'), PerksFileSchema),
     readYaml(path.join(dir, 'protections.yaml'), ProtectionsFileSchema),
+    readYaml(path.join(dir, 'travel-sites.yaml'), TravelSitesFileSchema),
   ])
   return {
     ...catalogOf({
@@ -95,6 +98,7 @@ export async function loadCatalog(dir = DATA_DIR): Promise<Catalog> {
     }),
     perks,
     protections,
+    travelSites,
   }
 }
 

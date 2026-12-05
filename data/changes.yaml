@@ -3,6 +3,40 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.05.2'
+  date: 2026-12-05
+  changes:
+    - cause: correction
+      card: chase-sapphire-preferred
+      field: credits.chase-travel-hotels.match
+      was: { merchants: [chase-travel] }
+      now: { merchants: [chase-travel-hotels] }
+      summary: The $100 Chase Travel hotel credit pays only on hotel stays booked through Chase Travel ("hotel stays purchased through Chase Travel"), not on flights or car rentals booked there.
+    - cause: addition
+      merchants:
+        [chase-travel-hotels, chase-travel-flights, chase-travel-car-rentals]
+      summary: Hotels, flights and car rentals booked through Chase Travel, each its own booking, so the Sapphire Preferred's hotel credit can pay on hotels alone. Every Chase rate on Chase Travel still pays on all three.
+    - cause: addition
+      merchants:
+        [
+          chase-travel,
+          capital-one-travel,
+          capital-one-business-travel,
+          citi-travel,
+          bilt-travel,
+        ]
+      field: booked_via
+      summary: Each site lists its own bookings, so an answer about the site names the bookings that earn more there ("If you book it as Hotel through Capital One Travel, Venture X earns 10%").
+    - cause: addition
+      categories:
+        [
+          travel,
+          travel.hotels,
+          travel.flights,
+          travel.car_rental,
+          travel.cruise,
+        ]
+      summary: data/travel-sites.yaml records what each card's travel site books (hotels, flights, car rentals, cruises, or travel as a whole) and which bookings its issuer pays on only when prepaid, from the issuers' own pages, for Chase Travel, Amex Travel, Capital One Travel and Capital One Business Travel, Citi Travel, Bilt Travel, the U.S. Bank Travel Center, AAdvantage Hotels and Cars, TrueBlue Travel, the Bank of America Travel Center, SoFi Travel and Costco Travel. Chase Travel's bonuses, the U.S. Bank Travel Center's and Amex Travel's on hotels, car rentals, cruises and Airbnb stays count only prepaid bookings.
 - version: '2026.12.05.1'
   date: 2026-12-05
   changes:

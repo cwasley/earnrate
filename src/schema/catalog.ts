@@ -7,6 +7,7 @@ import type { Membership } from './membership.ts'
 import type { Merchant } from './merchant.ts'
 import type { Perks } from './perks.ts'
 import type { Protections } from './protections.ts'
+import type { TravelSite } from './travel-sites.ts'
 
 export type Catalog = {
   categories: Category[]
@@ -26,4 +27,7 @@ export type Catalog = {
   // Cell phone and rental car protections from data/protections.yaml, kept
   // out of the app's catalog file the same way.
   protections?: Protections
+  // What each card's travel site books, from data/travel-sites.yaml, kept
+  // out of the app's catalog file the same way.
+  travelSites?: TravelSite[]
 }

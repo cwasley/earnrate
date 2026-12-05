@@ -93,6 +93,22 @@ export type RankedCard = {
   capped: boolean // the winning rule has a cap
   reasoning: string[]
   warnings: string[]
+  // Only in answers that count travel sites (`travelSites`), for a kind of
+  // travel: the card's own travel site booking its rate needs, and the
+  // reminder said with it ("Only for hotels booked through Citi Travel.").
+  through?: TravelSiteBooking
+  reminder?: string
+  // With `through`: what the card earns booked direct.
+  direct?: { effectiveReturnPct: number }
+  // For a named hotel, airline or rental company: what booking it through
+  // the card's own travel site earns instead, when that's more.
+  siteOption?: TravelSiteBooking & { effectiveReturnPct: number }
+}
+
+export type TravelSiteBooking = {
+  merchantId: string // the site booking's merchant
+  site: string // the site's name: "Capital One Travel"
+  prepaid: boolean
 }
 
 export type ExcludedCard = {
@@ -188,6 +204,14 @@ export type Recommendation = {
     cardName: string // its checkout label when it has one
     payment: PaymentMethod
     earn: string
+  }[]
+  // With `travelSites`, for a travel site: its bookings that earn more than
+  // the site does, the best card for each, as the notes say them.
+  bookedAs?: {
+    merchantId: string
+    name: string
+    cardId: string
+    effectiveReturnPct: number
   }[]
 }
 
