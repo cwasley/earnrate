@@ -200,6 +200,7 @@ struct NudgeText: Decodable {
         let title: String
         let lead: String
         let quiet: String
+        let quietMore: String
         let privacy: String
         let pickedPrivacy: String
         let always: String
@@ -243,6 +244,7 @@ struct NudgeText: Decodable {
     let toggle: String
     let footer: String
     let autoFooter: String
+    let privacy: String
     let modes: Modes
     let picked: String
     let nearNow: String
@@ -460,8 +462,23 @@ struct Answer: Decodable {
         let held: String
     }
 
+    struct ScopeChip: Decodable {
+        let category: String
+        let label: String
+        let info: String?
+    }
+
+    struct MemberRow: Decodable, Identifiable {
+        let membership: String
+        let card: CardRow
+        let rate: String
+        var id: String { card.id }
+    }
+
     let title: String
     let subtitle: String?
+    let amount: String?
+    let scopeChip: ScopeChip?
     let scope: Scope
     let canChooseScope: Bool
     let scopeNote: String?
@@ -479,6 +496,10 @@ struct Answer: Decodable {
     let more: Int
     let moreLabel: String?
     let footer: [String]
+    let memberRows: [MemberRow]
+    let perkLines: [String]
+    let assumes: [String]
+    let assumesTitle: String
     let kinds: Kinds?
     let kind: String?
     let purchase: PurchaseOptions
@@ -870,6 +891,7 @@ struct CardSettings: Decodable {
 
     struct Anniversary: Decodable {
         let label: String
+        let why: String
         let month: Int
         let day: Int
     }
@@ -948,12 +970,16 @@ struct WalletSettings: Decodable {
     struct CardChangesSetting: Decodable {
         let title: String
         let label: String
+        let short: String
+        let privacy: String
         let footer: String
     }
 
     struct ReminderSetting: Decodable {
         let title: String
         let label: String
+        let short: String
+        let privacy: String
         let footer: String
         let denied: String
         let openSettings: String
@@ -1073,6 +1099,16 @@ struct KeepAnswer: Decodable {
         var id: String { card.id }
     }
 
+    struct Bar: Decodable {
+        let label: String
+        let value: String
+        let amount: Double
+        let kind: String
+    }
+
+    let verdict: String
+    let bars: [Bar]
+    let whyTitle: String
     let lead: String
     let saved: String?
     let unsaid: String?
@@ -1515,6 +1551,15 @@ struct BestSetups: Decodable {
     let pairsNote: String?
     let pairs: [Row]
     let members: [String]
+    struct MemberRow: Decodable, Identifiable {
+        let membership: String
+        let card: CardRow
+        let net: String
+        let per: String
+        var id: String { card.id }
+    }
+    let memberRows: [MemberRow]
+    let about: String
     let howTitle: String
     let how: [String]
     let filters: FilterMenu
@@ -1575,6 +1620,18 @@ struct FeeWorth: Decodable {
     let why: String?
     let more: [String]
     let moreTitle: String
+
+    struct Tile: Decodable, Hashable {
+        let label: String
+        let value: String
+        let per: String?
+        let tone: String
+    }
+
+    let tilesLead: String?
+    let spentOn: String?
+    let tiles: [Tile]
+    let typical: String?
 }
 
 struct About: Decodable {
@@ -1718,6 +1775,7 @@ struct BigPurchase: Decodable {
     let moreLabel: String?
     let leftOut: String?
     let assumes: String
+    let assumesTitle: String
     let mayDiffer: String
 }
 

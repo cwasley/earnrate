@@ -283,6 +283,8 @@ import {
   keepOrReplaceLead,
   keepOrReplaceMath,
   keepOrReplaceUnsaid,
+  type KeepOrReplace,
+  type KeepOrReplaceOutcome,
   PERKS_NOT_COUNTED,
   replacementExtras,
   replacementKept,
@@ -942,9 +944,15 @@ function protectionRows(notes: ProtectionNote[]): ProtectionRow[] {
   })
 }
 
+const ASSUMES_TITLE = 'What this assumes'
+
 export type Answer = {
   title: string // the store or kind of place, once
   subtitle: string | null // "$80 · Ranks purchases at supermarkets."
+  // The same on screen: the amount, and the category it ranks as a chip
+  // with what doesn't count a tap away.
+  amount: string | null
+  scopeChip: { category: string; label: string; info: string | null } | null
   scope: 'yours' | 'every'
   canChooseScope: boolean // only with cards saved
   scopeNote: string | null
@@ -1000,6 +1008,12 @@ export type Answer = {
   more: number // ranked cards not shown until asked
   moreLabel: string | null
   footer: string[]
+  // The footer on screen: cards that need a membership as rows, perks as
+  // short lines, and the rest under `assumesTitle`, a tap away.
+  memberRows: { membership: string; card: CardRow; rate: string }[]
+  perkLines: string[]
+  assumes: string[]
+  assumesTitle: string
   // What kind of place an unknown store is, to answer for that instead.
   kinds: {
     // For a store not known at all, or the kind the person said it is
@@ -1416,6 +1430,17 @@ export function answer(request: {
     ]
     return parts.length === 0 ? null : parts.join(' · ')
   }
+  const amountOf = () => (asked.amount === null ? null : money(asked.amount))
+  const scopeChipOf = (m: MerchantResolution): Answer['scopeChip'] => {
+    const scope = askedScope(c, m)
+    const category = c.categories.find((x) => x.id === m.category)
+    if (scope === null || category === undefined) return null
+    return {
+      category: category.id,
+      label: category.name,
+      info: (category.excludes ?? []).length === 0 ? null : scope,
+    }
+  }
   const footerOf = (m: MerchantResolution, assumptions: string[]) => {
     const scope = askedScope(c, m)
     return shopperAssumptions(assumptions)
@@ -1501,6 +1526,8 @@ export function answer(request: {
     return {
       title: titleOf(c, rec.merchant),
       subtitle: subtitleOf(rec.merchant),
+      amount: amountOf(),
+      scopeChip: scopeChipOf(rec.merchant),
       scope,
       canChooseScope: true,
       scopeNote: null,
@@ -1580,6 +1607,16 @@ export function answer(request: {
           rec.assumptions.filter((a) => !creditSaid.has(a)),
         ),
       ],
+      memberRows: [],
+      perkLines: [],
+      assumes: [
+        ...(rec.sensitivity ? [rec.sensitivity] : []),
+        ...footerOf(
+          rec.merchant,
+          rec.assumptions.filter((a) => !creditSaid.has(a)),
+        ),
+      ],
+      assumesTitle: ASSUMES_TITLE,
       kinds: only ? null : kindsFor(rec.merchant),
       kind: kindKey,
       purchase: purchaseOptions(payment, abroad, payingHints(rec)),
@@ -1613,6 +1650,8 @@ export function answer(request: {
   return {
     title: titleOf(c, r.merchant),
     subtitle: subtitleOf(r.merchant),
+    amount: amountOf(),
+    scopeChip: scopeChipOf(r.merchant),
     scope: 'every',
     canChooseScope: hasCards && problems.length === 0,
     scopeNote: only ? null : hasCards ? EVERY_CARD_TOO : EVERY_CARD_NOTE,
@@ -1684,6 +1723,17 @@ export function answer(request: {
         r.assumptions.filter((a) => !creditSaid.has(a)),
       ),
     ],
+    memberRows: shown.membersOnly.map((e) => ({
+      membership: membershipName(c, e.needsMembership ?? ''),
+      card: cardRow(e.cardId, held),
+      rate: pct(e.effectiveReturnPct),
+    })),
+    perkLines: r.perks.map((p) => p.text),
+    assumes: footerOf(
+      r.merchant,
+      r.assumptions.filter((a) => !creditSaid.has(a)),
+    ),
+    assumesTitle: ASSUMES_TITLE,
     kinds: only ? null : kindsFor(r.merchant),
     kind: kindKey,
     purchase: purchaseOptions(payment, abroad, payingHints(r)),
@@ -1884,9 +1934,8 @@ export type ApplePayText = {
 function applePayText(): ApplePayText {
   return {
     title: 'Log Apple Pay purchases',
-    lead: "Pay with Apple Pay and earnrate counts it toward that card's bonus limits, welcome bonus and credits. No typing, and no bank login.",
-    privacy:
-      "Shortcuts hands earnrate the store, the amount and the card's name. They stay on this phone.",
+    lead: "Each Apple Pay purchase counts toward that card's limits, welcome bonus and credits. No typing.",
+    privacy: 'Store, amount and card name only. They stay on this phone.',
     stepsTitle: 'Set it up in Shortcuts',
     steps: [
       'Open Shortcuts and tap Automation.',
@@ -1910,7 +1959,7 @@ function applePayText(): ApplePayText {
     },
     better: {
       toggle: 'Tell me when another card earns more',
-      footer: `A quiet notification after a purchase where another of your cards would have earned at least ${String(NUDGE_GAIN)}% more. At most once a week for each store.`,
+      footer: `When another of your cards would have earned ${String(NUDGE_GAIN)}% more. At most once a week a store.`,
     },
     list: {
       title: 'Apple Pay purchases',
@@ -2928,7 +2977,14 @@ export type CardSettings = {
       night: { label: string; value: number | null; placeholder: string } | null
     }[]
   } | null
-  anniversary: { label: string; month: number; day: number } | null
+  // "Fee date" or "Anniversary" by the month and day, and why earnrate
+  // asks, a tap away.
+  anniversary: {
+    label: string
+    why: string
+    month: number
+    day: number
+  } | null
   intro: {
     title: string
     lines: string[]
@@ -3032,7 +3088,8 @@ export function cardSettings(request: {
     anniversary:
       info.needsAnniversary || fee
         ? {
-            label: anniversaryLabel(info.needsAnniversary, fee),
+            label: info.needsAnniversary ? 'Anniversary' : 'Fee date',
+            why: `${anniversaryLabel(info.needsAnniversary, fee)}.`,
             month: Number(anniversary?.slice(0, 2) ?? 0),
             day: Number(anniversary?.slice(3, 5) ?? 0),
           }
@@ -3221,14 +3278,24 @@ export type WalletSettings = {
   othersTitle: string
   otherToggles: Toggle[]
   otherMenus: Menu[]
+  // Each setting's footer is one short line and a lock line; `footer` is
+  // the whole of it, a tap away.
   reminders: {
     title: string
     label: string
+    short: string
+    privacy: string
     footer: string
     denied: string // when the phone has notifications off for earnrate
     openSettings: string
   }
-  cardChanges: { title: string; label: string; footer: string }
+  cardChanges: {
+    title: string
+    label: string
+    short: string
+    privacy: string
+    footer: string
+  }
   points: {
     title: string
     transfer: Toggle | null
@@ -3777,6 +3844,8 @@ const WHAT_CHANGED = {
 const CARD_CHANGES_SETTING = {
   title: 'Card changes',
   label: 'Tell me when my cards change',
+  short: 'When an issuer changes a rate, fee or credit.',
+  privacy: 'Worked out on this phone',
   footer:
     'When new card data shows an issuer changed a rate, fee or credit on one of your cards. Worked out on this phone, and nothing is sent anywhere.',
 }
@@ -3823,6 +3892,11 @@ export function cardNews(request: { cards: WatchedCard[]; after: string }): {
 }
 
 export type KeepAnswer = {
+  // The verdict in a line, over bars of what the card adds against its fee;
+  // the engine's sentences are under `whyTitle`, a tap away.
+  verdict: string
+  bars: KeepBar[]
+  whyTitle: string
   lead: string // "The Sapphire Reserve adds about $120 a year after its fee"
   saved: string | null // what the best cheaper card keeps, after the lead
   unsaid: string | null // credits the person hasn't said they use
@@ -3845,6 +3919,59 @@ export type KeepAnswer = {
   cardPage: string
 }
 
+export type KeepBar = {
+  label: string
+  value: string // "$14/yr"
+  amount: number // dollars a year, for the bar's length
+  kind: 'gain' | 'cost' | 'maybe'
+}
+
+const KEEP_VERDICT: Record<KeepOrReplaceOutcome, string> = {
+  'not-needed': 'Your other cards already cover it',
+  ahead: 'A card with a lower fee does as well or better',
+  keeps: 'A card with a lower fee keeps part of it',
+  'none-close': 'No card with a lower fee comes close',
+}
+
+// What the card adds a year before its fee (its rewards beyond the other
+// cards' plus the credits used), the fee, and the same with every credit
+// it has that the person hasn't marked, or with points transferred.
+function keepBars(k: KeepOrReplace): KeepBar[] {
+  const gross = (added: number) => Math.max(added + k.fee, 0)
+  const bar = (
+    label: string,
+    amount: number,
+    kind: KeepBar['kind'],
+  ): KeepBar => ({
+    label,
+    value: `${wholeDollars(amount)}/yr`,
+    amount: Math.round(amount),
+    kind,
+  })
+  return [
+    bar(k.alone ? 'What it earns' : 'What it adds', gross(k.added), 'gain'),
+    bar('Its fee', k.fee, 'cost'),
+    ...(k.unsaid.yearly > 0
+      ? [
+          bar(
+            'With every credit used',
+            gross(k.added + k.unsaid.yearly),
+            'maybe',
+          ),
+        ]
+      : []),
+    ...(k.transfer === null
+      ? []
+      : [
+          bar(
+            `Transferring points at ${num(k.transfer.cents)}¢`,
+            gross(k.transfer.result.added),
+            'maybe',
+          ),
+        ]),
+  ]
+}
+
 // Keep or replace a saved fee card, on the typical month (the app has no
 // spending of its own to give) and saying so. A read of the wallet: nothing
 // changes. Slow, like whether a fee is worth it.
@@ -3865,6 +3992,9 @@ export function keepOrReplace(request: {
   const unsaid = keepOrReplaceUnsaid(k)
   return {
     answer: {
+      verdict: KEEP_VERDICT[k.outcome],
+      bars: keepBars(k),
+      whyTitle: 'Why',
       lead: keepOrReplaceLead(c, k),
       saved: best ? feeSavedText(k, best) : null,
       unsaid: unsaid === '' ? null : unsaid,
@@ -4416,6 +4546,70 @@ export type FeeWorthParts = {
   why: string | null
   more: string[]
   moreTitle: string
+  // The amounts as tiles: the monthly spending it comes out ahead from on
+  // earning alone, with transfers and with its credits, under a short lead
+  // and the kinds of spending; `typical` when that's far below them.
+  tilesLead: string | null
+  spentOn: string | null
+  tiles: FeeTile[]
+  typical: string | null
+}
+
+export type FeeTile = {
+  label: string
+  value: string // "$2,710+", "Any", "None"
+  per: string | null // "/mo"
+  tone: 'good' | 'weak' | 'plain'
+}
+
+// "$2,710+ /mo", "$1,000–$3,000 /mo", or "None" up to the most tried.
+function feeTileAmount(
+  breakEven: number | null,
+  stopsAt: number | null,
+): { value: string; per: string | null } {
+  if (breakEven === null) return { value: 'None', per: null }
+  return stopsAt === null
+    ? { value: `${wholeDollars(breakEven)}+`, per: '/mo' }
+    : {
+        value: `${wholeDollars(breakEven)}–${wholeDollars(stopsAt)}`,
+        per: '/mo',
+      }
+}
+
+function feeTileCredits(
+  creditsBreakEven: number | null,
+  creditsStopAt: number | null,
+): { value: string; per: string | null } {
+  if (creditsBreakEven !== 0)
+    return feeTileAmount(creditsBreakEven, creditsStopAt)
+  if (creditsStopAt === null) return { value: 'Any', per: null }
+  return { value: `Up to ${wholeDollars(creditsStopAt)}`, per: '/mo' }
+}
+
+// Good where the amount is within typical spending on these lines: a
+// break-even past it comes with `high`, and none at all is weak.
+function feeTileTone(
+  breakEven: number | null,
+  high: { typical: number } | null,
+  typical: number | null,
+): FeeTile['tone'] {
+  if (breakEven === null) return 'weak'
+  if (typical !== null) return breakEven <= typical ? 'good' : 'weak'
+  return high === null ? 'good' : 'weak'
+}
+
+// With its credits: good at no spending at all, else against typical
+// spending where that's known, or the break-even on earning alone.
+function creditsTone(w: {
+  creditsBreakEven: number | null
+  breakEven: number | null
+  high: { typical: number } | null
+}): FeeTile['tone'] {
+  if (w.creditsBreakEven === 0) return 'good'
+  const against = w.high?.typical ?? w.breakEven
+  return against === null
+    ? 'plain'
+    : feeTileTone(w.creditsBreakEven, null, against)
 }
 
 // Whether a card's annual fee is worth it, the slow part of its page. The
@@ -4441,6 +4635,10 @@ export function cardFeeWorth(request: {
       why: null,
       more: [],
       moreTitle: HOW_WORKED_OUT,
+      tilesLead: null,
+      spentOn: null,
+      tiles: [],
+      typical: null,
     }
   const cents = TRANSFER_VALUES[card.currency]
   const transfer =
@@ -4497,6 +4695,46 @@ export function cardFeeWorth(request: {
       text.slice(text.indexOf(ASSUMES)),
     ].filter((t) => t !== ''),
     moreTitle: HOW_WORKED_OUT,
+    tilesLead: `Ahead of a no-fee card, after its ${wholeDollars(card.annual_fee ?? 0)} fee, from`,
+    spentOn: w.everywhere
+      ? 'All spending'
+      : capitalize(inOrder(w.lines.map(lineWords))),
+    tiles: [
+      {
+        label: 'Earning alone',
+        ...feeTileAmount(w.breakEven, w.stopsAt),
+        tone: feeTileTone(w.breakEven, w.high, w.high?.typical ?? null),
+      },
+      ...(transfer === null
+        ? []
+        : [
+            {
+              label: `Transferring at ${num(transfer.cents)}¢`,
+              ...feeTileAmount(
+                transfer.worth?.breakEven ?? null,
+                transfer.worth?.stopsAt ?? null,
+              ),
+              tone: feeTileTone(
+                transfer.worth?.breakEven ?? null,
+                transfer.worth?.high ?? null,
+                w.high?.typical ?? null,
+              ),
+            },
+          ]),
+      ...(w.credits === null
+        ? []
+        : [
+            {
+              label: `With ${wholeDollars(w.credits.yearly)}/yr of credits`,
+              ...feeTileCredits(w.creditsBreakEven, w.creditsStopAt),
+              tone: creditsTone(w),
+            },
+          ]),
+    ],
+    typical:
+      w.high === null
+        ? null
+        : `Typical spending on these: about ${wholeDollars(w.high.typical)}/mo`,
   }
 }
 
@@ -5787,6 +6025,7 @@ export type BigPurchase = {
   rows: BigPurchaseRow[]
   moreLabel: string | null
   leftOut: string | null
+  assumesTitle: string
   assumes: string
   mayDiffer: string
 }
@@ -5941,6 +6180,7 @@ export function bigPurchase(request: {
         ? showMoreText(offers.length - shown.length)
         : null,
     leftOut: unlocked === null ? null : leftOutText(c, unlocked),
+    assumesTitle: ASSUMES_TITLE,
     assumes: `${EVEN_SPENDING} ${FROM_OPENING}`,
     mayDiffer: OFFERS_MAY_DIFFER,
   }
@@ -5975,6 +6215,10 @@ export type BestSetups = {
   pairsNote: string | null
   pairs: SetupRow[]
   members: string[]
+  // The same as rows: the card, what it nets a year, and the membership
+  // it needs as a tag.
+  memberRows: { membership: string; card: CardRow; net: string; per: string }[]
+  about: string // the basis as a chip, with `basis` a tap away
   howTitle: string
   how: string[]
   filters: FilterMenu
@@ -6030,6 +6274,7 @@ export function bestSetups(request: {
   const base = {
     title: BEST_SETUPS,
     basis: spendingBasisText(true, monthlyOf(c, lines)),
+    about: `A year · about ${wholeDollars(monthlyOf(c, lines))}/mo typical`,
     singlesTitle: SINGLE_CARD,
     pairsTitle: TWO_CARDS,
     howTitle: HOW_CALCULATED,
@@ -6044,6 +6289,7 @@ export function bestSetups(request: {
       pairs: [],
       pairsNote: null,
       members: [],
+      memberRows: [],
       how: HOW_SETUPS,
       callout: nothing,
     }
@@ -6184,6 +6430,12 @@ export function bestSetups(request: {
       ...result.pairs.slice(0, 3).flatMap((s) => s.notes),
     ]),
   ]
+  const placedMembers = placedAmong(
+    result.membersOnly,
+    result.singles,
+    singles.length,
+    byNet,
+  )
   return {
     ...base,
     singles,
@@ -6196,16 +6448,17 @@ export function bestSetups(request: {
       : [],
     members: ifMemberLines(
       c,
-      placedAmong(
-        result.membersOnly,
-        result.singles,
-        singles.length,
-        byNet,
-      ).map((s) => ({
+      placedMembers.map((s) => ({
         membership: s.membership,
         text: `${shortName(s.cards[0]?.cardId ?? '')}, ${wholeDollars(s.net)} a year`,
       })),
     ),
+    memberRows: placedMembers.map((s) => ({
+      membership: membershipName(c, s.membership),
+      card: cardRow(s.cards[0]?.cardId ?? '', held),
+      net: wholeDollars(s.net),
+      per: PER_YEAR,
+    })),
     how: [...HOW_SETUPS, ...notes],
     callout: null,
   }
@@ -7088,6 +7341,7 @@ export type StoreNudges = {
   toggle: string
   footer: string // under the stores picked, with Only stores I pick
   autoFooter: string // …in automatic mode
+  privacy: string // the footers in a line, with them a tap away
   modes: { title: string; auto: string; picked: string }
   picked: string // the stores picked, as a heading
   nearNow: string // the stores watched automatically, as a heading
@@ -7125,6 +7379,7 @@ export type StoreNudges = {
     title: string
     lead: string
     quiet: string
+    quietMore: string
     privacy: string
     pickedPrivacy: string // …when the saved choice is Only stores I pick
     always: string
@@ -7187,6 +7442,7 @@ function storeNudges(): StoreNudges {
       'Your iPhone watches the stores you pick, with no searches in the background. Your location goes to Apple Maps only when you look up stores near you, never to earnrate.',
     autoFooter:
       "When you've moved or stopped somewhere, your location goes to Apple Maps to find the stores within about a kilometer. earnrate never gets it.",
+    privacy: 'earnrate never gets your location',
     modes: {
       title: 'Stores',
       auto: 'Automatic',
@@ -7233,14 +7489,14 @@ function storeNudges(): StoreNudges {
     },
     explainer: {
       title: 'Store nudges',
-      lead: "Walk into a store where your usual card isn't the best, or where one of your cards has a credit left to use, and earnrate tells you which card to use.",
-      quiet: `It speaks up only where another card earns at least ${String(NUDGE_GAIN)}% more than your usual one, a credit pays or a card has primary rental car coverage, says the same thing at a store only twice, and nudges at most ${String(NUDGES_A_DAY)} times a day. Each credit comes up once until it renews.`,
+      lead: 'Which card to use, as you walk into a store where another card earns more.',
+      quiet: `Only for ${String(NUDGE_GAIN)}% more, a credit to use or primary rental car coverage. At most ${String(NUDGES_A_DAY)} times a day.`,
+      quietMore: `The same nudge comes at most twice at a store, and each credit once until it renews.`,
       privacy:
-        "When you've moved or stopped somewhere, Apple Maps finds the stores around you. earnrate never gets your location.",
+        'Apple Maps finds the stores near you. earnrate never gets your location.',
       pickedPrivacy:
-        'You pick the stores, and there are no searches in the background. earnrate never gets your location.',
-      always:
-        'iOS will ask to let earnrate use your location Always. Nudges need that, and notifications.',
+        'You pick the stores, with no searches in the background. earnrate never gets your location.',
+      always: 'Needs location set to Always, and notifications.',
       on: 'Turn on nudges',
       later: 'Not now',
     },
@@ -8388,6 +8644,8 @@ export type Reminder = {
 const REMINDER_SETTING = {
   title: 'Reminders',
   label: 'Remind me before deadlines',
+  short: 'Activations, credits, bonus deadlines and fees.',
+  privacy: 'Set on this phone, nothing sent',
   footer:
     "earnrate reminds you a few days before an activation deadline or a credit you use runs out, two weeks before a welcome bonus's spending deadline, and a month before a card's annual fee. Reminders are set on this phone, and nothing is sent anywhere.",
   denied: 'Notifications for earnrate are off in the Settings app.',

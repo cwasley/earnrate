@@ -4305,3 +4305,91 @@ describe('travel answers count each card’s travel site', () => {
     expect(home().quick).toContain('Travel')
   })
 })
+
+describe('the app says it in figures, with the sentences a tap away', () => {
+  test('Keep or replace leads with a verdict and bars of what the card adds against its fee', () => {
+    const wallet = walletWith([
+      'amex-platinum',
+      'chase-sapphire-preferred',
+      'citi-double-cash',
+    ])
+    const k = keepOrReplace({ id: 'amex-platinum', wallet, today }).answer
+    expect(k?.verdict).not.toMatch(/[.:]$/)
+    expect(k?.bars.map((b) => b.label).slice(0, 2)).toEqual([
+      'What it adds',
+      'Its fee',
+    ])
+    expect(k?.bars[1]).toMatchObject({
+      value: '$895/yr',
+      amount: 895,
+      kind: 'cost',
+    })
+    expect(k?.whyTitle).toBe('Why')
+    expect(k?.lead).toMatch(/\.$/)
+  })
+
+  test('whether the fee is worth it comes as tiles, toned against typical spending', () => {
+    const worth = cardFeeWorth({ id: 'amex-gold', today })
+    expect(worth.tiles.map((t) => t.label)).toEqual([
+      'Earning alone',
+      'Transferring at 1.7¢',
+      expect.stringMatching(/^With \$[\d,]+\/yr of credits$/),
+    ])
+    for (const t of worth.tiles)
+      expect(t.value).toMatch(
+        /^(\$[\d,]+(\+|–\$[\d,]+)|Any|None|Up to \$[\d,]+)$/,
+      )
+    expect(worth.tiles[2]).toMatchObject({ value: 'Any', tone: 'good' })
+    expect(worth.typical === null || worth.tiles[0]?.tone === 'weak').toBe(true)
+    expect(worth.spentOn).toMatch(/^[A-Z]/)
+  })
+
+  test("a kind of purchase shows its category as a chip, with what doesn't count a tap away", () => {
+    const a = answer({ query: 'Groceries $80', today })
+    expect(a.amount).toBe('$80')
+    expect(a.scopeChip).toEqual({
+      category: 'grocery.supermarket',
+      label: 'Supermarkets',
+      info: "Ranks purchases at supermarkets; superstores and warehouse clubs don't count.",
+    })
+    expect(answer({ query: 'Whole Foods', today }).scopeChip).toBeNull()
+  })
+
+  test('cards that need a membership are rows, and the rest of the footer folds away', () => {
+    const a = answer({ query: 'Groceries', scope: 'every', today })
+    expect(a.memberRows.length).toBeGreaterThan(0)
+    for (const m of a.memberRows) {
+      expect(m.membership).not.toMatch(/^If you have/)
+      expect(m.rate).toMatch(/%$/)
+    }
+    expect(a.assumesTitle).toBe('What this assumes')
+    expect(a.footer).toEqual(expect.arrayContaining(a.assumes))
+    expect(a.assumes.some((x) => x.startsWith('If you have'))).toBe(false)
+  })
+
+  test('Best setups says its basis in a chip and lists membership cards as rows', () => {
+    const s = bestSetups({ today })
+    expect(s.about).toMatch(/^A year · about \$[\d,]+\/mo typical$/)
+    expect(s.memberRows.length).toBeGreaterThanOrEqual(s.members.length)
+    for (const m of s.memberRows) expect(m.net).toMatch(/^\$/)
+  })
+
+  test('settings footers are one line and a lock, with the whole of it a tap away', () => {
+    const s = walletSettings({})
+    for (const x of [s.reminders, s.cardChanges]) {
+      expect(x.short.split(' ').length).toBeLessThanOrEqual(10)
+      expect(x.footer.length).toBeGreaterThan(x.short.length)
+    }
+    expect(home().nudges.privacy).toBe('earnrate never gets your location')
+  })
+
+  test('a fee card asks for its fee date by name, with why a tap away', () => {
+    const a = cardSettings({
+      wallet: walletWith(['amex-gold']),
+      id: 'amex-gold',
+      today,
+    }).anniversary
+    expect(a?.label).toBe('Fee date')
+    expect(a?.why).toMatch(/^When its annual fee posts/)
+  })
+})
