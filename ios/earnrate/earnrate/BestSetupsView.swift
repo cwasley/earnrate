@@ -80,25 +80,24 @@ struct BestSetupsView: View {
                 }
             } header: {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text(s.basis)
-                        .font(.subheadline)
-                        .foregroundStyle(Color.inkSecondary)
+                    InfoChip(label: s.about, lines: [s.basis])
                         .textCase(nil)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .plate()
-                        .padding(.horizontal, -14)
+                        .padding(.horizontal, -6)
                     SectionTitle(s.singlesTitle)
-                }
-            } footer: {
-                if !s.members.isEmpty {
-                    VStack(alignment: .leading, spacing: 6) {
-                        ForEach(s.members, id: \.self) { Text($0) }
-                    }
-                    .font(.caption)
-                    .foregroundStyle(Color.inkSecondary)
                 }
             }
             .surfaceRows()
+
+            if !s.memberRows.isEmpty {
+                Section {
+                    ForEach(s.memberRows) { row in
+                        NavigationLink(value: Route.card(row.card.id)) {
+                            MemberSetupRow(row: row)
+                        }
+                    }
+                }
+                .surfaceRows()
+            }
 
             if s.pairsNote != nil || !s.pairs.isEmpty {
                 Section {
@@ -252,5 +251,35 @@ private struct SetupRowView: View {
             }
         }
         .transition(.opacity)
+    }
+}
+
+// A card that needs a membership, where it would place: its art and name,
+// the membership as a tag, and what it nets a year.
+private struct MemberSetupRow: View {
+    let row: BestSetups.MemberRow
+    @Environment(\.dynamicTypeSize) private var size
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 12) {
+            if !size.isAccessibilitySize {
+                CardArtView(art: row.card.art, width: 44)
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                Text(row.card.shortName)
+                    .font(.body.weight(.semibold))
+                MembershipTag(text: row.membership)
+            }
+            Spacer(minLength: 6)
+            HStack(alignment: .lastTextBaseline, spacing: 1) {
+                Text(row.net)
+                    .font(.figure(.title3))
+                Text(row.per)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            .fixedSize()
+        }
+        .accessibilityElement(children: .combine)
     }
 }

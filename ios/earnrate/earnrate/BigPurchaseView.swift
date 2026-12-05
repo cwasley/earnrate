@@ -114,20 +114,23 @@ struct BigPurchaseView: View {
                     Button(more) { pick.all = true }
                 }
             } footer: {
-                VStack(alignment: .leading, spacing: 6) {
-                    if let leftOut = s.leftOut { Text(leftOut) }
-                    if s.prompt == nil {
-                        Text(s.assumes)
-                        Text(s.mayDiffer)
-                    }
+                if let leftOut = s.leftOut {
+                    Text(leftOut)
+                        .font(.caption)
+                        .foregroundStyle(Color.inkSecondary)
+                        .padding(.top, 4)
                 }
-                .font(.caption)
-                .foregroundStyle(Color.inkSecondary)
-                .padding(.top, 4)
             }
             .surfaceRows()
             .opacity(working ? 0.5 : 1)
             .animation(.default, value: working)
+
+            if s.prompt == nil {
+                Section {
+                    AssumesDisclosure(title: s.assumesTitle, lines: [s.assumes, s.mayDiffer])
+                }
+                .surfaceRows()
+            }
 
             if let event = s.event {
                 Section {
