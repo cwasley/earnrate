@@ -460,6 +460,7 @@ import { APP_STORE_URL } from '../../site/app-store.ts'
 import {
   cardProtections,
   counterCoverage,
+  coversIn,
   protectionFor,
   type ProtectionNote,
 } from '../../src/engine/protections.ts'
@@ -7078,7 +7079,7 @@ function storeNudges(): StoreNudges {
     explainer: {
       title: 'Store nudges',
       lead: "Walk into a store where your usual card isn't the best, or where one of your cards has a credit left to use, and earnrate tells you which card to use.",
-      quiet: `It speaks up only where another card earns at least ${String(NUDGE_GAIN)}% more than your usual one, a credit pays or a card covers your rental car, says the same thing at a store only twice, and nudges at most ${String(NUDGES_A_DAY)} times a day. Each credit comes up once until it renews.`,
+      quiet: `It speaks up only where another card earns at least ${String(NUDGE_GAIN)}% more than your usual one, a credit pays or a card has primary rental car coverage, says the same thing at a store only twice, and nudges at most ${String(NUDGES_A_DAY)} times a day. Each credit comes up once until it renews.`,
       privacy:
         "When you've moved or stopped somewhere, Apple Maps finds the stores around you. earnrate never gets your location.",
       pickedPrivacy:
@@ -7379,8 +7380,10 @@ function arrivalAt(
   }
 }
 
-// At a rental counter, the card whose rental car coverage holds in
-// `cover`, with what it needs and what it trades against the pick.
+// At a rental counter, the card whose primary rental car coverage holds in
+// `cover`, with what it needs and what it trades against the pick. Only
+// primary coverage nudges or puts rental counters on the watch list:
+// secondary or unsaid coverage stays on the answer's protection row.
 function counterArrival(
   c: Catalog,
   rec: ReturnType<typeof recommend>,
@@ -7395,8 +7398,14 @@ function counterArrival(
     name: narrowName(c, r.cardId),
     pct: r.effectiveReturnPct,
   }))
+  const primary = named.filter((r) =>
+    (c.protections?.car_rental ?? []).some(
+      (e) =>
+        e.card === r.cardId && e.coverage === 'primary' && coversIn(e, cover),
+    ),
+  )
   const pick = named.find((r) => r.cardId === rec.decision?.cardId) ?? null
-  const found = counterCoverage(c, named, cover, pick)
+  const found = counterCoverage(c, primary, cover, pick)
   const card = named.find((r) => r.cardId === found?.cardId)
   if (found === null || card === undefined) return null
   const fee = abroad

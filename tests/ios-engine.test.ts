@@ -2233,19 +2233,12 @@ describe('automatic store nudges', () => {
 
   test('a card that pays more at supermarkets watches supermarkets, not dining', () => {
     const t = targetsFor(['amex-gold', 'citi-double-cash'])
-    expect(t.kinds).toEqual([
-      'MKPOICategoryFoodMarket',
-      'MKPOICategoryCarRental',
-    ])
+    expect(t.kinds).toEqual(['MKPOICategoryFoodMarket'])
     for (const kind of dining) expect(t.kinds).not.toContain(kind)
     expect(t.periods[0]?.kinds).toEqual({
       'grocery.supermarket': 'Use Amex Gold: 4% back, 4x at supermarkets.',
-      'travel.car_rental':
-        "Use Amex Gold for its secondary rental car coverage: pay for the whole rental with it and decline the rental company's collision waiver. It earns 1% here, Double Cash 2%.",
     })
-    expect(t.watching).toBe(
-      'Watching supermarkets, car rentals and Costco near you.',
-    )
+    expect(t.watching).toBe('Watching supermarkets and Costco near you.')
   })
 
   test('a kind of place says what a picked place of that kind says', () => {
@@ -2341,7 +2334,7 @@ describe('automatic store nudges', () => {
   })
 
   test('nothing to watch when the usual card is the best at every kind', () => {
-    expect(targetsFor(['fidelity-rewards-visa-signature'])).toEqual({
+    expect(targetsFor(['wells-fargo-active-cash'])).toEqual({
       kinds: [],
       search: null,
       credits: [],
@@ -2762,7 +2755,7 @@ describe('places earnrate doesn’t know by name', () => {
 
   test('with only picked places to watch, the setting says so', () => {
     const targets = nudgeTargets({
-      wallet: walletWith(['fidelity-rewards-visa-signature']),
+      wallet: walletWith(['wells-fargo-active-cash']),
       today,
       picked: ['toy_store'],
     })
@@ -3503,17 +3496,21 @@ describe('rental counters', () => {
     ).toBe(
       `Use Sapphire Preferred for its primary rental car coverage: ${needs} For New York residents it's secondary inside the U.S. It earns 2% here, Wells Fargo Autograph 3%.`,
     )
-    expect(at(['amex-gold', 'citi-double-cash'])?.body).toBe(
-      `Use Amex Gold for its secondary rental car coverage: ${needs} It earns 1% here, Double Cash 2%.`,
-    )
+  })
+
+  test('secondary coverage alone, no nudge and no rental counters watched', () => {
+    const secondary = ['amex-gold', 'citi-double-cash']
+    expect(at(secondary)).toBeNull()
+    expect(
+      nudgeTargets({ wallet: walletWith(secondary), today }).kinds,
+    ).not.toContain('MKPOICategoryCarRental')
   })
 
   test("keeps the issuer's condition, but not where it covers", () => {
     expect(at(['chase-ink-business-cash', 'citi-double-cash'])?.body).toContain(
       "That's when you rent for business.",
     )
-    expect(at(['amex-gold'])?.body).not.toContain('Australia')
-    expect(at(['chase-freedom-flex'])?.body).not.toContain('in the U.S.')
+    expect(at(['chase-sapphire-preferred'])?.body).not.toContain('Australia')
   })
 
   test('no card with rental car coverage, no nudge and no rental counters watched', () => {
@@ -3541,13 +3538,12 @@ describe('rental counters', () => {
   })
 
   test('abroad, coverage only for the country found, and none without one', () => {
-    const gold = ['amex-gold', 'citi-double-cash']
-    expect(at(gold, 'Hertz', { abroad: true })?.body ?? '').not.toContain(
+    const csp = ['chase-sapphire-preferred', 'citi-double-cash']
+    expect(at(csp, 'Hertz', { abroad: true })?.body ?? '').not.toContain(
       'coverage',
     )
-    expect(at(gold, 'Hertz', { abroad: true, country: 'IT' })).toBeNull()
-    expect(at(gold, 'Hertz', { abroad: true, country: 'FR' })?.body).toBe(
-      `Use Amex Gold for its secondary rental car coverage: ${needs} No foreign transaction fee.`,
+    expect(at(csp, 'Hertz', { abroad: true, country: 'FR' })?.body).toBe(
+      `Use Sapphire Preferred for its primary rental car coverage: ${needs} No foreign transaction fee.`,
     )
     expect(
       at(['chase-sapphire-preferred'], 'Hertz', { abroad: true, country: 'IT' })
@@ -3559,7 +3555,7 @@ describe('rental counters', () => {
     ).toBeNull()
     expect(
       nudgeTargets({
-        wallet: walletWith(gold),
+        wallet: walletWith(['amex-gold', 'citi-double-cash']),
         today,
         abroad: true,
         country: 'IT',
