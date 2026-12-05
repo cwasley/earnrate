@@ -12,6 +12,9 @@ nonisolated struct WidgetSnapshot: Codable {
         // Optional so a file written by an earlier build still reads.
         let short: String?
         let shortLine: String?
+        // The travel site the rate needs ("Chase Travel"). Optional so a
+        // file written by an earlier build still reads.
+        let via: String?
         let art: CardArt?
         var id: String { label }
     }
