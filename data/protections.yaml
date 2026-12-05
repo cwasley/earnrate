@@ -1,0 +1,541 @@
+# Purchase protections from each issuer's own pages, kept out of the card
+# files and the catalog file the iPhone app downloads, as data/perks.yaml
+# is (an installed app refuses a release with a field its schema doesn't
+# know). Every quote is from one of its card's `source_urls`; `yarn
+# check-sources` reads them with the card's. Each recorded term (maximum,
+# deductible, claims, primary or secondary) is in a quote, and so is what
+# the benefit needs. Schema: src/schema/protections.ts.
+#
+# Answers name these for a phone bill or a car rental. They never change
+# the ranking.
+
+# Phones on a monthly cell phone bill paid with the card. `max` and
+# `deductible` are dollars per claim, `claims` per 12 months.
+cell_phone:
+  - card: amex-business-gold
+    max: 800
+    deductible: 50
+    claims: 2
+    evidence:
+      - url: https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/american-express-business-gold-card-amex/
+        quote: 'up to $800 per claim with a limit of two (2) approved claims per 12-month period'
+      - url: https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/american-express-business-gold-card-amex/
+        quote: 'subject to a $50 deductible per claim'
+      - url: https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/american-express-business-gold-card-amex/
+        quote: "your prior month's wireless bill was paid utilizing an Eligible Card Account"
+  - card: amex-business-platinum
+    max: 800
+    deductible: 50
+    claims: 2
+    evidence:
+      - url: https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/american-express-business-platinum-credit-card-amex/
+        quote: 'for a maximum of up to $800 per claim with a limit of 2 approved claims per 12-month period'
+      - url: https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/american-express-business-platinum-credit-card-amex/
+        quote: "the prior month's wireless bill was paid by an Eligible Card Account"
+      - url: https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/american-express-business-platinum-credit-card-amex/
+        quote: 'A $50 deductible will apply to each approved claim.'
+  - card: amex-delta-skymiles-platinum
+    max: 800
+    deductible: 50
+    claims: 2
+    evidence:
+      - url: https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-platinum-american-express-card/
+        quote: 'for a maximum of up to $800 per claim with a limit of 2 approved claims per 12-month period'
+      - url: https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-platinum-american-express-card/
+        quote: "the prior month's wireless bill was paid by an Eligible Card Account"
+      - url: https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-platinum-american-express-card/
+        quote: 'A $50 deductible will apply to each approved claim.'
+  - card: amex-delta-skymiles-reserve
+    max: 800
+    deductible: 50
+    claims: 2
+    evidence:
+      - url: https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-reserve-american-express-card/
+        quote: 'for a maximum of up to $800 per claim with a limit of 2 approved claims per 12-month period'
+      - url: https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-reserve-american-express-card/
+        quote: "the prior month's wireless bill was paid by an Eligible Card Account"
+      - url: https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-reserve-american-express-card/
+        quote: 'A $50 deductible will apply to each approved claim.'
+  - card: amex-hilton-honors-aspire
+    max: 800
+    deductible: 50
+    claims: 2
+    evidence:
+      - url: https://www.americanexpress.com/us/credit-cards/card/hilton-honors-aspire/
+        quote: 'for a maximum of $800 per claim with a limit of 2 approved claims per 12-month period'
+      - url: https://www.americanexpress.com/us/credit-cards/card/hilton-honors-aspire/
+        quote: "the prior month's wireless bill was paid by an Eligible Card Account"
+      - url: https://www.americanexpress.com/us/credit-cards/card/hilton-honors-aspire/
+        quote: 'A $50 deductible will apply to each approved claim.'
+  - card: amex-marriott-bonvoy-brilliant
+    max: 800
+    deductible: 50
+    claims: 2
+    evidence:
+      - url: https://www.americanexpress.com/us/credit-cards/card/marriott-bonvoy-brilliant/
+        quote: 'up to $800 per claim with a limit of 2 approved claims per 12-month period'
+      - url: https://www.americanexpress.com/us/credit-cards/card/marriott-bonvoy-brilliant/
+        quote: "the prior month's wireless bill was paid by an Eligible Card Account"
+      - url: https://www.americanexpress.com/us/credit-cards/card/marriott-bonvoy-brilliant/
+        quote: 'A $50 deductible will apply to each approved claim.'
+  - card: amex-platinum
+    max: 800
+    deductible: 50
+    claims: 2
+    evidence:
+      - url: https://www.americanexpress.com/us/credit-cards/card/platinum/
+        quote: 'for a maximum of up to $800 per claim with a limit of 2 approved claims per 12-month period'
+      - url: https://www.americanexpress.com/us/credit-cards/card/platinum/
+        quote: "the prior month's wireless bill was paid by an Eligible Card Account"
+      - url: https://www.americanexpress.com/us/credit-cards/card/platinum/
+        quote: 'A $50 deductible will apply to each approved claim.'
+  - card: capital-one-venture-x
+    max: 800
+    evidence:
+      - url: https://www.capitalone.com/credit-cards/venture-x/
+        quote: 'Protect your cell phone every time you pay your bill with your Venture X card.'
+      - url: https://www.capitalone.com/credit-cards/venture-x/
+        quote: 'If it’s stolen or damaged, you’ll get reimbursed up to $800.'
+  - card: chase-ink-business-preferred
+    max: 1000
+    deductible: 100
+    claims: 3
+    evidence:
+      - url: https://creditcards.chase.com/business-credit-cards/ink/business-preferred
+        quote: 'Get up to $1,000 per claim in cell phone protection against covered theft or damage'
+        in_popup: true
+      - url: https://creditcards.chase.com/business-credit-cards/ink/business-preferred
+        quote: 'cell phones listed on your monthly cell phone bill when you pay it with your eligible credit card'
+        in_popup: true
+      - url: https://creditcards.chase.com/business-credit-cards/ink/business-preferred
+        quote: 'Maximum of 3 claims in a 12-month period with a $100 deductible per claim.'
+        in_popup: true
+  - card: wells-fargo-active-cash
+    max: 600
+    deductible: 25
+    claims: 2
+    evidence:
+      - url: https://creditcards.wellsfargo.com/active-cash-credit-card/
+        quote: 'less a $25 deductible with an allowable maximum of two paid claims per 12-month period'
+      - url: https://creditcards.wellsfargo.com/active-cash-credit-card/
+        quote: 'Each approved claim has a benefit limit of $600.'
+      - url: https://creditcards.wellsfargo.com/active-cash-credit-card/
+        quote: 'only available when cell phone bills are paid with an eligible Wells Fargo Consumer Credit Card'
+  - card: wells-fargo-autograph
+    max: 600
+    deductible: 25
+    claims: 2
+    evidence:
+      - url: https://creditcards.wellsfargo.com/autograph-visa-credit-card/
+        quote: 'less a $25 deductible with an allowable maximum of two paid claims per 12-month period'
+      - url: https://creditcards.wellsfargo.com/autograph-visa-credit-card/
+        quote: 'Each approved claim has a benefit limit of $600.'
+      - url: https://creditcards.wellsfargo.com/autograph-visa-credit-card/
+        quote: 'only available when cell phone bills are paid with an eligible Wells Fargo Consumer Credit Card'
+  - card: wells-fargo-autograph-journey
+    max: 1000
+    deductible: 25
+    claims: 2
+    evidence:
+      - url: https://creditcards.wellsfargo.com/autograph-journey-visa-credit-card/
+        quote: 'less a $25 deductible with an allowable maximum of two paid claims per 12-month period'
+      - url: https://creditcards.wellsfargo.com/autograph-journey-visa-credit-card/
+        quote: 'Each approved claim has a benefit limit of $1,000.'
+      - url: https://creditcards.wellsfargo.com/autograph-journey-visa-credit-card/
+        quote: 'only available when cell phone bills are paid with an eligible Wells Fargo Consumer Credit Card'
+
+# Collision damage coverage on a rental paid for with the card, with the
+# rental company's own collision waiver declined. `coverage` is primary
+# (pays before the renter's own car insurance) or secondary (after it), and
+# left out when no readable issuer page says which.
+car_rental:
+  - card: amex-blue-business-cash
+    coverage: secondary
+    not_in: [AU, IT, NZ]
+    note: 'Not for rentals in Australia, Italy or New Zealand.'
+    evidence:
+      - url: https://www.americanexpress.com/en-us/business/credit-cards/blue-business-cash/
+        quote: 'pay for the Entire Rental and decline the collision damage waiver (CDW) at the Rental Company counter'
+      - url: https://www.americanexpress.com/en-us/business/credit-cards/blue-business-cash/
+        quote: 'This product provides secondary coverage and does not include liability coverage.'
+      - url: https://www.americanexpress.com/en-us/business/credit-cards/blue-business-cash/
+        quote: 'Coverage is not available for vehicles rented in Australia, Italy, and New Zealand.'
+  - card: amex-blue-business-plus
+    coverage: secondary
+    not_in: [AU, IT, NZ]
+    note: 'Not for rentals in Australia, Italy or New Zealand.'
+    evidence:
+      - url: https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/american-express-blue-business-plus-credit-card-amex/
+        quote: 'pay for the Entire Rental and decline the collision damage waiver (CDW) at the Rental Company counter'
+      - url: https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/american-express-blue-business-plus-credit-card-amex/
+        quote: 'This product provides secondary coverage and does not include liability coverage.'
+      - url: https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/american-express-blue-business-plus-credit-card-amex/
+        quote: 'Coverage is not available for vehicles rented in Australia, Italy, and New Zealand.'
+  - card: amex-blue-cash-everyday
+    coverage: secondary
+    not_in: [AU, IT, NZ]
+    note: 'Not for rentals in Australia, Italy or New Zealand.'
+    evidence:
+      - url: https://www.americanexpress.com/us/credit-cards/card/blue-cash-everyday/
+        quote: 'pay for the Entire Rental and decline the collision damage waiver (CDW) at the Rental Company counter'
+      - url: https://www.americanexpress.com/us/credit-cards/card/blue-cash-everyday/
+        quote: 'This product provides secondary coverage and does not include liability coverage.'
+      - url: https://www.americanexpress.com/us/credit-cards/card/blue-cash-everyday/
+        quote: 'Coverage is not available for vehicles rented in Australia, Italy, and New Zealand.'
+  - card: amex-blue-cash-preferred
+    coverage: secondary
+    not_in: [AU, IT, NZ]
+    note: 'Not for rentals in Australia, Italy or New Zealand.'
+    evidence:
+      - url: https://www.americanexpress.com/us/credit-cards/card/blue-cash-preferred/
+        quote: 'pay for the Entire Rental and decline the collision damage waiver (CDW) at the Rental Company counter'
+      - url: https://www.americanexpress.com/us/credit-cards/card/blue-cash-preferred/
+        quote: 'This product provides secondary coverage and does not include liability coverage.'
+      - url: https://www.americanexpress.com/us/credit-cards/card/blue-cash-preferred/
+        quote: 'Coverage is not available for vehicles rented in Australia, Italy, and New Zealand.'
+  - card: amex-business-gold
+    coverage: secondary
+    not_in: [AU, IT, NZ]
+    note: 'Not for rentals in Australia, Italy or New Zealand.'
+    evidence:
+      - url: https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/american-express-business-gold-card-amex/
+        quote: 'pay for the Entire Rental and decline the collision damage waiver (CDW) at the Rental Company counter'
+      - url: https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/american-express-business-gold-card-amex/
+        quote: 'This product provides secondary coverage and does not include liability coverage.'
+      - url: https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/american-express-business-gold-card-amex/
+        quote: 'Coverage is not available for vehicles rented in Australia, Italy, and New Zealand.'
+  - card: amex-business-platinum
+    coverage: secondary
+    not_in: [AU, IT, NZ]
+    note: 'Not for rentals in Australia, Italy or New Zealand.'
+    evidence:
+      - url: https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/american-express-business-platinum-credit-card-amex/
+        quote: 'pay for the Entire Rental and decline the collision damage waiver (CDW) at the Rental Company counter'
+      - url: https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/american-express-business-platinum-credit-card-amex/
+        quote: 'This product provides secondary coverage and does not include liability coverage.'
+      - url: https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/american-express-business-platinum-credit-card-amex/
+        quote: 'Coverage is not available for vehicles rented in Australia, Italy, and New Zealand.'
+  - card: amex-delta-skymiles-blue
+    coverage: secondary
+    not_in: [AU, IT, NZ]
+    note: 'Not for rentals in Australia, Italy or New Zealand.'
+    evidence:
+      - url: https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-blue-american-express-card/
+        quote: 'pay for the Entire Rental and decline the collision damage waiver (CDW) at the Rental Company counter'
+      - url: https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-blue-american-express-card/
+        quote: 'This product provides secondary coverage and does not include liability coverage.'
+      - url: https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-blue-american-express-card/
+        quote: 'Coverage is not available for vehicles rented in Australia, Italy, and New Zealand.'
+  - card: amex-delta-skymiles-gold
+    coverage: secondary
+    not_in: [AU, IT, NZ]
+    note: 'Not for rentals in Australia, Italy or New Zealand.'
+    evidence:
+      - url: https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-gold-american-express-card/
+        quote: 'pay for the Entire Rental and decline the collision damage waiver (CDW) at the Rental Company counter'
+      - url: https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-gold-american-express-card/
+        quote: 'This product provides secondary coverage and does not include liability coverage.'
+      - url: https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-gold-american-express-card/
+        quote: 'Coverage is not available for vehicles rented in Australia, Italy, and New Zealand.'
+  - card: amex-delta-skymiles-platinum
+    coverage: secondary
+    not_in: [AU, IT, NZ]
+    note: 'Not for rentals in Australia, Italy or New Zealand.'
+    evidence:
+      - url: https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-platinum-american-express-card/
+        quote: 'pay for the Entire Rental and decline the collision damage waiver (CDW) at the Rental Company counter'
+      - url: https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-platinum-american-express-card/
+        quote: 'This product provides secondary coverage and does not include liability coverage.'
+      - url: https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-platinum-american-express-card/
+        quote: 'Coverage is not available for vehicles rented in Australia, Italy, and New Zealand.'
+  - card: amex-delta-skymiles-reserve
+    coverage: secondary
+    not_in: [AU, IT, NZ]
+    note: 'Not for rentals in Australia, Italy or New Zealand.'
+    evidence:
+      - url: https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-reserve-american-express-card/
+        quote: 'pay for the Entire Rental and decline the collision damage waiver (CDW) at the Rental Company counter'
+      - url: https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-reserve-american-express-card/
+        quote: 'This product provides secondary coverage and does not include liability coverage.'
+      - url: https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-reserve-american-express-card/
+        quote: 'Coverage is not available for vehicles rented in Australia, Italy, and New Zealand.'
+  - card: amex-gold
+    coverage: secondary
+    not_in: [AU, IT, NZ]
+    note: 'Not for rentals in Australia, Italy or New Zealand.'
+    evidence:
+      - url: https://www.americanexpress.com/us/credit-cards/card/gold-card/
+        quote: 'pay for the Entire Rental and decline the collision damage waiver (CDW) at the Rental Company counter'
+      - url: https://www.americanexpress.com/us/credit-cards/card/gold-card/
+        quote: 'This product provides secondary coverage and does not include liability coverage.'
+      - url: https://www.americanexpress.com/us/credit-cards/card/gold-card/
+        quote: 'Coverage is not available for vehicles rented in Australia, Italy, and New Zealand.'
+  - card: amex-hilton-honors
+    coverage: secondary
+    not_in: [AU, IT, NZ]
+    note: 'Not for rentals in Australia, Italy or New Zealand.'
+    evidence:
+      - url: https://www.americanexpress.com/us/credit-cards/card/hilton-honors/
+        quote: 'pay for the Entire Rental and decline the collision damage waiver (CDW) at the Rental Company counter'
+      - url: https://www.americanexpress.com/us/credit-cards/card/hilton-honors/
+        quote: 'This product provides secondary coverage and does not include liability coverage.'
+      - url: https://www.americanexpress.com/us/credit-cards/card/hilton-honors/
+        quote: 'Coverage is not available for vehicles rented in Australia, Italy, and New Zealand.'
+  - card: amex-hilton-honors-aspire
+    coverage: secondary
+    not_in: [AU, IT, NZ]
+    note: 'Not for rentals in Australia, Italy or New Zealand.'
+    evidence:
+      - url: https://www.americanexpress.com/us/credit-cards/card/hilton-honors-aspire/
+        quote: 'pay for the Entire Rental and decline the collision damage waiver (CDW) at the Rental Company counter'
+      - url: https://www.americanexpress.com/us/credit-cards/card/hilton-honors-aspire/
+        quote: 'This product provides secondary coverage and does not include liability coverage.'
+      - url: https://www.americanexpress.com/us/credit-cards/card/hilton-honors-aspire/
+        quote: 'Coverage is not available for vehicles rented in Australia, Italy, and New Zealand.'
+  - card: amex-hilton-honors-business
+    coverage: secondary
+    not_in: [AU, IT, NZ]
+    note: 'Not for rentals in Australia, Italy or New Zealand.'
+    evidence:
+      - url: https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/hilton-honors/
+        quote: 'pay for the Entire Rental and decline the collision damage waiver (CDW) at the Rental Company counter'
+      - url: https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/hilton-honors/
+        quote: 'This product provides secondary coverage and does not include liability coverage.'
+      - url: https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/hilton-honors/
+        quote: 'Coverage is not available for vehicles rented in Australia, Italy, and New Zealand.'
+  - card: amex-hilton-honors-surpass
+    coverage: secondary
+    not_in: [AU, IT, NZ]
+    note: 'Not for rentals in Australia, Italy or New Zealand.'
+    evidence:
+      - url: https://www.americanexpress.com/us/credit-cards/card/hilton-honors-surpass/
+        quote: 'pay for the Entire Rental and decline the collision damage waiver (CDW) at the Rental Company counter'
+      - url: https://www.americanexpress.com/us/credit-cards/card/hilton-honors-surpass/
+        quote: 'This product provides secondary coverage and does not include liability coverage.'
+      - url: https://www.americanexpress.com/us/credit-cards/card/hilton-honors-surpass/
+        quote: 'Coverage is not available for vehicles rented in Australia, Italy, and New Zealand.'
+  - card: amex-marriott-bonvoy-bevy
+    coverage: secondary
+    not_in: [AU, IT, NZ]
+    note: 'Not for rentals in Australia, Italy or New Zealand.'
+    evidence:
+      - url: https://www.americanexpress.com/us/credit-cards/card/marriott-bonvoy-bevy/
+        quote: 'pay for the Entire Rental and decline the collision damage waiver (CDW) at the Rental Company counter'
+      - url: https://www.americanexpress.com/us/credit-cards/card/marriott-bonvoy-bevy/
+        quote: 'This product provides secondary coverage and does not include liability coverage.'
+      - url: https://www.americanexpress.com/us/credit-cards/card/marriott-bonvoy-bevy/
+        quote: 'Coverage is not available for vehicles rented in Australia, Italy, and New Zealand.'
+  - card: amex-marriott-bonvoy-brilliant
+    coverage: secondary
+    not_in: [AU, IT, NZ]
+    note: 'Not for rentals in Australia, Italy or New Zealand.'
+    evidence:
+      - url: https://www.americanexpress.com/us/credit-cards/card/marriott-bonvoy-brilliant/
+        quote: 'pay for the Entire Rental and decline the collision damage waiver (CDW) at the Rental Company counter'
+      - url: https://www.americanexpress.com/us/credit-cards/card/marriott-bonvoy-brilliant/
+        quote: 'This product provides secondary coverage and does not include liability coverage.'
+      - url: https://www.americanexpress.com/us/credit-cards/card/marriott-bonvoy-brilliant/
+        quote: 'Coverage is not available for vehicles rented in Australia, Italy, and New Zealand.'
+  - card: amex-marriott-bonvoy-business
+    coverage: secondary
+    not_in: [AU, IT, NZ]
+    note: 'Not for rentals in Australia, Italy or New Zealand.'
+    evidence:
+      - url: https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/amex-marriott-bonvoy-business-credit-card/
+        quote: 'pay for the Entire Rental and decline the collision damage waiver (CDW) at the Rental Company counter'
+      - url: https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/amex-marriott-bonvoy-business-credit-card/
+        quote: 'This product provides secondary coverage and does not include liability coverage.'
+      - url: https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/amex-marriott-bonvoy-business-credit-card/
+        quote: 'Coverage is not available for vehicles rented in Australia, Italy, and New Zealand.'
+  - card: amex-platinum
+    coverage: secondary
+    not_in: [AU, IT, NZ]
+    note: 'Not for rentals in Australia, Italy or New Zealand.'
+    evidence:
+      - url: https://www.americanexpress.com/us/credit-cards/card/platinum/
+        quote: 'pay for the Entire Rental and decline the collision damage waiver (CDW) at the Rental Company counter'
+      - url: https://www.americanexpress.com/us/credit-cards/card/platinum/
+        quote: 'This product provides secondary coverage and does not include liability coverage.'
+      - url: https://www.americanexpress.com/us/credit-cards/card/platinum/
+        quote: 'Coverage is not available for vehicles rented in Australia, Italy, and New Zealand.'
+  - card: chase-aeroplan
+    coverage: secondary
+    geography: us_only
+    note: "That's for rentals in the U.S."
+    evidence:
+      - url: https://creditcards.chase.com/travel-credit-cards/aircanada/aeroplan
+        quote: "Decline the rental company's collision insurance and charge the entire rental cost to your card."
+        in_popup: true
+      - url: https://creditcards.chase.com/travel-credit-cards/aircanada/aeroplan
+        quote: 'In the U.S., coverage is secondary to your personal insurance.'
+        in_popup: true
+  - card: chase-freedom-flex
+    coverage: secondary
+    geography: us_only
+    note: "That's for rentals in the U.S."
+    evidence:
+      - url: https://creditcards.chase.com/cash-back-credit-cards/freedom/flex
+        quote: "Decline the rental company's collision insurance and charge the entire rental cost to your card."
+        in_popup: true
+      - url: https://creditcards.chase.com/cash-back-credit-cards/freedom/flex
+        quote: 'In the U.S., coverage is secondary to your personal insurance.'
+        in_popup: true
+  - card: chase-ink-business-cash
+    coverage: primary
+    max: 60000
+    note: "That's when you rent for business."
+    evidence:
+      - url: https://creditcards.chase.com/business-credit-cards/ink/cash
+        quote: "Decline the rental company's collision insurance and charge the entire rental cost to your card."
+        in_popup: true
+      - url: https://creditcards.chase.com/business-credit-cards/ink/cash
+        quote: 'Coverage is primary when renting for business purposes and provides reimbursement up to $60,000'
+        in_popup: true
+  - card: chase-ink-business-preferred
+    coverage: primary
+    max: 60000
+    note: "That's when you rent for business."
+    evidence:
+      - url: https://creditcards.chase.com/business-credit-cards/ink/business-preferred
+        quote: "Decline the rental company's collision insurance and charge the entire rental cost to your card."
+        in_popup: true
+      - url: https://creditcards.chase.com/business-credit-cards/ink/business-preferred
+        quote: 'Coverage is primary when renting for business purposes and provides reimbursement up to $60,000'
+        in_popup: true
+  - card: chase-ink-business-unlimited
+    coverage: primary
+    max: 60000
+    note: "That's when you rent for business."
+    evidence:
+      - url: https://creditcards.chase.com/business-credit-cards/ink/unlimited
+        quote: "Decline the rental company's collision insurance and charge the entire rental cost to your card."
+        in_popup: true
+      - url: https://creditcards.chase.com/business-credit-cards/ink/unlimited
+        quote: 'Coverage is primary when renting for business purposes and provides reimbursement up to $60,000'
+        in_popup: true
+  - card: chase-prime-visa
+    coverage: secondary
+    geography: us_only
+    note: "That's for rentals in the U.S."
+    evidence:
+      - url: https://creditcards.chase.com/cash-back-credit-cards/amazon-prime-rewards
+        quote: "Decline the rental company's collision insurance and charge the entire rental cost to your card."
+        in_popup: true
+      - url: https://creditcards.chase.com/cash-back-credit-cards/amazon-prime-rewards
+        quote: 'In the U.S., coverage is secondary to your personal insurance.'
+        in_popup: true
+  - card: chase-sapphire-preferred
+    coverage: primary
+    max: 60000
+    note: "For New York residents it's secondary inside the U.S."
+    note_geography: us_only
+    evidence:
+      - url: https://creditcards.chase.com/rewards-credit-cards/sapphire/preferred
+        quote: "Decline the rental company's collision insurance and charge the entire rental cost to your card."
+        in_popup: true
+      - url: https://creditcards.chase.com/rewards-credit-cards/sapphire/preferred
+        quote: 'Coverage is primary and provides reimbursement up to $60,000 for theft and collision damage'
+        in_popup: true
+      - url: https://creditcards.chase.com/rewards-credit-cards/sapphire/preferred
+        quote: 'inside the United States coverage is secondary to your personal automobile insurance'
+        in_popup: true
+  - card: chase-sapphire-reserve
+    coverage: primary
+    max: 75000
+    note: "For New York residents it's secondary inside the U.S."
+    note_geography: us_only
+    evidence:
+      - url: https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve
+        quote: "Decline the rental company's collision insurance and charge the entire rental cost to your card."
+        in_popup: true
+      - url: https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve
+        quote: 'Coverage is primary and provides reimbursement up to $75,000 for theft and collision damage'
+        in_popup: true
+      - url: https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve
+        quote: 'inside the United States coverage is secondary to your personal automobile insurance'
+        in_popup: true
+  - card: chase-united-business
+    coverage: primary
+    max: 60000
+    note: "That's when you rent for business."
+    evidence:
+      - url: https://creditcards.chase.com/business-credit-cards/united/united-business-card
+        quote: "Decline the rental company's collision insurance and charge the entire rental cost to your card."
+        in_popup: true
+      - url: https://creditcards.chase.com/business-credit-cards/united/united-business-card
+        quote: 'Coverage is primary when renting for business purposes and provides reimbursement up to $60,000'
+        in_popup: true
+  - card: chase-united-club
+    coverage: primary
+    max: 60000
+    note: "For New York residents it's secondary inside the U.S."
+    note_geography: us_only
+    evidence:
+      - url: https://creditcards.chase.com/travel-credit-cards/united/united-club
+        quote: "Decline the rental company's collision insurance and charge the entire rental cost to your card."
+        in_popup: true
+      - url: https://creditcards.chase.com/travel-credit-cards/united/united-club
+        quote: 'Coverage is primary and provides reimbursement up to $60,000 for theft and collision damage'
+        in_popup: true
+      - url: https://creditcards.chase.com/travel-credit-cards/united/united-club
+        quote: 'inside the United States coverage is secondary to your personal automobile insurance'
+        in_popup: true
+  - card: chase-united-club-business
+    coverage: primary
+    max: 60000
+    note: "That's when you rent for business."
+    evidence:
+      - url: https://creditcards.chase.com/business-credit-cards/united/united-club-business
+        quote: "Decline the rental company's collision insurance and charge the entire rental cost to your card."
+        in_popup: true
+      - url: https://creditcards.chase.com/business-credit-cards/united/united-club-business
+        quote: 'Coverage is primary when renting for business purposes and provides reimbursement up to $60,000'
+        in_popup: true
+  - card: chase-united-explorer
+    coverage: primary
+    max: 60000
+    note: "For New York residents it's secondary inside the U.S."
+    note_geography: us_only
+    evidence:
+      - url: https://creditcards.chase.com/travel-credit-cards/united/united-explorer
+        quote: "Decline the rental company's collision insurance and charge the entire rental cost to your card."
+        in_popup: true
+      - url: https://creditcards.chase.com/travel-credit-cards/united/united-explorer
+        quote: 'Coverage is primary and provides reimbursement up to $60,000 for theft and collision damage'
+        in_popup: true
+      - url: https://creditcards.chase.com/travel-credit-cards/united/united-explorer
+        quote: 'inside the United States coverage is secondary to your personal automobile insurance'
+        in_popup: true
+  - card: citi-costco-anywhere-visa
+    evidence:
+      - url: https://www.citi.com/credit-cards/citi-costco-anywhere-visa-credit-card
+        quote: 'covered against theft or damage to a rental car when you pay for your rental with your Citi card'
+      - url: https://www.citi.com/credit-cards/citi-costco-anywhere-visa-credit-card
+        quote: 'and decline the rental company’s collision loss/damage insurance.'
+  - card: citi-costco-anywhere-visa-business
+    evidence:
+      - url: https://www.citi.com/credit-cards/costco-anywhere-visa-business-card
+        quote: 'covered against theft or damage to a rental car when you pay for your rental with your Citi card'
+      - url: https://www.citi.com/credit-cards/costco-anywhere-visa-business-card
+        quote: 'and decline the rental company’s collision loss/damage insurance.'
+  - card: wells-fargo-active-cash
+    coverage: secondary
+    evidence:
+      - url: https://creditcards.wellsfargo.com/active-cash-credit-card/
+        quote: 'is secondary. In order for coverage to apply, you must pay for all of the cost to rent the car'
+      - url: https://creditcards.wellsfargo.com/active-cash-credit-card/
+        quote: 'Cardholder must decline coverage from the rental company to be eligible for this benefit.'
+  - card: wells-fargo-autograph
+    coverage: secondary
+    evidence:
+      - url: https://creditcards.wellsfargo.com/autograph-visa-credit-card/
+        quote: 'is secondary. In order for coverage to apply, you must pay for all of the cost to rent the car'
+      - url: https://creditcards.wellsfargo.com/autograph-visa-credit-card/
+        quote: 'Cardholder must decline coverage from the rental company to be eligible for this benefit.'
+  - card: wells-fargo-autograph-journey
+    coverage: secondary
+    evidence:
+      - url: https://creditcards.wellsfargo.com/autograph-journey-visa-credit-card/
+        quote: 'is secondary. In order for coverage to apply, you must pay for all of the cost to rent the car'
+      - url: https://creditcards.wellsfargo.com/autograph-journey-visa-credit-card/
+        quote: 'Cardholder must decline coverage from the rental company to be eligible for this benefit.'

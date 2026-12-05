@@ -4,6 +4,7 @@ import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
 import { creditCovers, creditPerYear, liveCredits } from './credits.ts'
 import { creditKind, perkOpen, perksAt } from './checkout.ts'
+import { catalogProtections, type ProtectionNote } from './protections.ts'
 import {
   amountUpgrade,
   evaluateCard,
@@ -65,7 +66,7 @@ import type {
   RankedCard,
 } from './types.ts'
 import { cardValuation, pooledNotes, unpooledNotes } from './valuation.ts'
-import { EPSILON } from './compare.ts'
+import { byAcceptance, EPSILON } from './compare.ts'
 import { namedBy } from './named.ts'
 import { supportingQuote } from './quotes.ts'
 
@@ -73,6 +74,8 @@ export type CardFilters = {
   kind: 'any' | 'cash' | 'points'
   business: boolean // business cards instead of personal ones
   noAnnualFee: boolean
+  // Only cards whose foreign transaction fee is on file as none.
+  noForeignFee?: boolean
   issuer: string | null
   includeClosed: boolean // cards the issuer no longer takes applications for
 }
@@ -90,6 +93,8 @@ export function matchesFilters(card: Card, filters: CardFilters): boolean {
   if (!filters.includeClosed && card.applications_closed !== undefined)
     return false
   if (filters.noAnnualFee && card.annual_fee !== 0) return false
+  if (filters.noForeignFee === true && card.foreign_transaction_fee !== 0)
+    return false
   if (filters.issuer !== null && card.issuer !== filters.issuer) return false
   const isCash = card.currency === 'cash'
   if (filters.kind === 'cash' && !isCash) return false
@@ -191,6 +196,10 @@ export type Exploration = {
   // Perks at this store some cards include, worth no set dollars (DashPass):
   // never ranked, one line each naming the cards.
   perks: { perkId: string; name: string; cardIds: string[]; text: string }[]
+  // For a phone bill or a car rental: the ranked cards with cell phone
+  // protection or rental car coverage, in ranking order, one line per kind
+  // of coverage. Never ranked.
+  protections: ProtectionNote[]
   ranked: ExploreEntry[]
   // Cards that need a membership the person hasn't given (Verizon Visa),
   // ranked as for a member: out of `ranked`, and named after it.
@@ -390,7 +399,7 @@ function compareExplored(a: ExploreEntry, b: ExploreEntry): number {
   if (byFee !== 0) return byFee
   const byConditions = a.conditions.length - b.conditions.length
   if (byConditions !== 0) return byConditions
-  return a.cardId.localeCompare(b.cardId)
+  return byAcceptance(a.network, b.network) || a.cardId.localeCompare(b.cardId)
 }
 
 // Ranks every card in the catalog that passes the filters for one purchase,
@@ -420,6 +429,7 @@ export function exploreCards(
       categoryNote: categoryNote(catalog, merchant.category),
       credits: [],
       perks: [],
+      protections: [],
       ranked: [],
       membersOnly: [],
       excluded: [],
@@ -537,6 +547,12 @@ export function exploreCards(
     categoryNote: categoryNote(catalog, merchant.category),
     credits: creditPicks(catalog, merchant, open, query.date),
     perks: storePerks(catalog, merchant, open, query.date),
+    protections: catalogProtections(
+      catalog,
+      merchant.category,
+      open.map((e) => ({ cardId: e.cardId, name: shortCardName(e.cardName) })),
+      purchase.country,
+    ),
     ranked: open,
     membersOnly,
     excluded,

@@ -10,6 +10,7 @@
   },
   "include": [
     "app",
+    "bills",
     "check-selectors.ts",
     "check-statement.ts",
     "rate",

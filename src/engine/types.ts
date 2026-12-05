@@ -1,6 +1,7 @@
 import type { z } from 'zod'
 import type { Credit, PaymentMethod } from '../schema/card.ts'
 import type { Network } from '../schema/common.ts'
+import type { ProtectionNote } from './protections.ts'
 import type { CreditSetup } from './text.ts'
 
 export type Channel = 'online' | 'in_store'
@@ -167,6 +168,11 @@ export type Recommendation = {
     more: number | null
     text: string
   }[]
+  // For a phone bill or a car rental: one line naming the held card with the
+  // strongest cell phone protection or rental car coverage (the pick when
+  // it's as strong) and what the benefit needs; `cards` lists every held
+  // card that has one. Shown, never ranked.
+  protections: ProtectionNote[]
   // Other cards whose credit here pays only once enrolled, which the wallet
   // doesn't mark: ranked right after the pick, each with a line for under it.
   ifEnrolled: {

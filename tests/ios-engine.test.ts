@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises'
+import { EVERYDAY_PURCHASES } from '../src/engine/cheat-sheet.ts'
 import { beforeAll, describe, expect, test } from 'vitest'
 import { loadApplePoi, loadCatalog, loadPlaceWords } from '../src/data/load.ts'
 import { recommend } from '../src/engine/recommend.ts'
@@ -48,6 +49,7 @@ import {
   removal,
   removeCard,
   setup,
+  SIRI_STORE_IDS,
   suggest,
   useApplePoi,
   useCatalog,
@@ -90,6 +92,37 @@ describe('the iPhone app bridge', () => {
     expect(home().quick).toContain('Costco')
     expect(home().searchPrompt).toBe('Store or category')
     expect(home().noCards).toBe('No cards yet')
+  })
+
+  test('Siri learns about 40 known stores by name, with the short names people say', () => {
+    const stores = home().siriStores
+    expect(stores).toHaveLength(SIRI_STORE_IDS.length)
+    expect(stores.length).toBeLessThanOrEqual(45)
+    expect(stores).toContainEqual({ name: 'Target', also: [] })
+    expect(stores).toContainEqual({
+      name: 'The Home Depot',
+      also: ['Home Depot'],
+    })
+    expect(stores).toContainEqual({ name: 'CVS Pharmacy', also: ['CVS'] })
+    const said = stores.flatMap((s) => [s.name, ...s.also])
+    expect(said.filter((s) => /apple/i.test(s))).toEqual([])
+  })
+
+  test("a widget set to a renamed cheat sheet row finds the row's new label", async () => {
+    const swift = await readFile(
+      'ios/earnrate/Shared/SharedSheet.swift',
+      'utf8',
+    )
+    const table = /renamedRows: \[String: String\] = \[([^\]]*)\]/.exec(swift)
+    const renames = [
+      ...(table?.[1] ?? '').matchAll(/"([^"]+)":\s*"([^"]+)"/g),
+    ].map(([, from, to]) => ({ from, to }))
+    const labels = EVERYDAY_PURCHASES.map((p) => p.label)
+    expect(renames).toContainEqual({ from: 'Travel', to: 'Flights & travel' })
+    for (const { from, to } of renames) {
+      expect(labels).toContain(to)
+      expect(labels).not.toContain(from)
+    }
   })
 
   test('a screen the engine could not answer says what failed and offers a retry', () => {
@@ -266,6 +299,7 @@ describe('the iPhone app bridge', () => {
       ['Amazon', null],
       ['Costco', null],
       ['Travel', null],
+      ['Hotels', null],
       ['Netflix', null],
       ['Drugstores', 'Ranks purchases at drugstores and pharmacies.'],
       ['Everything else', null],

@@ -12,7 +12,7 @@ source_urls:
   - https://www.chase.com/personal/credit-cards/education/rewards-benefits/how-to-combine-chase-credit-card-points-in-household
   - https://www.chase.com/personal/credit-cards/rewards-category-faq
   - https://www.chase.com/personal/credit-cards/freedom/flex-learnmore
-  - https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65280.html
+  - https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC60938.html
 base_rate: 1
 annual_fee: 0
 foreign_transaction_fee: 0
@@ -218,7 +218,7 @@ evidence:
     url: https://creditcards.chase.com/cash-back-credit-cards/freedom/flex
     quote: 'ANNUAL FEE $0'
   - rule: annual_fee
-    url: https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65280.html
+    url: https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC60938.html
     quote: 'Annual Membership Fee None'
   - rule: welcome_offer
     url: https://creditcards.chase.com/cash-back-credit-cards/freedom/flex
@@ -227,7 +227,7 @@ evidence:
     url: https://creditcards.chase.com/cash-back-credit-cards/freedom/flex
     quote: 'have not received a new cardmember bonus for this card in the past 24 months'
   - rule: foreign_transaction_fee
-    url: https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65280.html
+    url: https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC60938.html
     quote: 'Foreign Transactions None Penalty Fees'
   - rule: dining
     url: https://www.chase.com/personal/credit-cards/rewards-category-faq

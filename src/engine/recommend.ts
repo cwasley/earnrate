@@ -28,10 +28,17 @@ import {
 import { daysBetween } from './periods.ts'
 import { counts, creditAt, creditDollars, type CreditState } from './credits.ts'
 import { perkOpen, perksAt } from './checkout.ts'
+import { heldProtections } from './protections.ts'
 import { pickName, rulePreposition, ruleWhat } from './rule-text.ts'
 import { heldRotationGap } from './rotation.ts'
 import { leftOutBy, namedBy, namesAsItsCategory } from './named.ts'
-import { EPSILON, isClose } from './compare.ts'
+import {
+  byEarning,
+  EPSILON,
+  isClose,
+  takenFewerPlaces,
+  type Earning,
+} from './compare.ts'
 import {
   amountUnknownText,
   balanceAmountText,
@@ -56,6 +63,7 @@ import {
   currencyLabel,
   currencyName,
   earnText,
+  foreignFeesText,
   ENROLLED,
   ifEnrolledText,
   introRateText,
@@ -82,6 +90,7 @@ import {
   unknownStoreWarning,
   callerCategoryWarning,
   welcomeCatchUpText,
+  widerTakenText,
 } from './text.ts'
 import type {
   Confidence,
@@ -177,19 +186,16 @@ const worthAbove = (n: number) =>
     : `${roundUp(n)}¢ or more`
 const roundDown = (n: number) => String(Math.floor(n * 100 + EPSILON) / 100)
 
+const earning = (e: Entry): Earning => ({
+  returnPct: e.effectiveReturnPct,
+  upside: e.upside,
+  rateReturnPct: e.rateReturnPct,
+  capped: e.evaluation.best.cap !== null,
+  network: e.card.network,
+})
+
 function compareEntries(a: Entry, b: Entry): number {
-  const byReturn = b.effectiveReturnPct - a.effectiveReturnPct
-  if (Math.abs(byReturn) > EPSILON) return byReturn
-  const byUpside = b.upside - a.upside
-  if (Math.abs(byUpside) > EPSILON) return byUpside
-  // A credit at checkout that covers the whole purchase ties every card
-  // that spends it: the best rate takes whatever's over.
-  const byRate = b.rateReturnPct - a.rateReturnPct
-  if (Math.abs(byRate) > EPSILON) return byRate
-  const aCapped = a.evaluation.best.cap !== null
-  const bCapped = b.evaluation.best.cap !== null
-  if (aCapped !== bCapped) return aCapped ? 1 : -1
-  return a.card.id.localeCompare(b.card.id)
+  return byEarning(earning(a), earning(b)) || a.card.id.localeCompare(b.card.id)
 }
 
 export type RecommendOptions = {
@@ -888,8 +894,19 @@ function tieNote(entries: Entry[]): string | null {
       : winner.evaluation.best.cap === null &&
           tied.some((e) => e.evaluation.best.cap !== null)
         ? 'because its rate has no cap'
-        : 'by a fixed order; either works'
-  return `${names} also ${verb} ${pct(winner.rateReturnPct)} here. ${displayName(winner)} wins the tie ${why}.`
+        : !takenFewerPlaces(winner.card.network) &&
+            tied.every((e) => takenFewerPlaces(e.card.network))
+          ? widerTakenText(
+              winner.card.network,
+              tied.map((e) => e.card.network),
+            )
+          : null
+  const same = `${names} also ${verb} ${pct(winner.rateReturnPct)} here.`
+  // A tie settled only by the fixed order has no reason worth saying
+  // (Collin's call, 2026-12-04).
+  return why === null
+    ? same
+    : `${same} ${displayName(winner)} wins the tie ${why}.`
 }
 
 // "Chase Ultimate Rewards points", but not "IHG One Rewards points points".
@@ -1191,6 +1208,7 @@ export function recommend(
       balance: null,
       ifEnrolled: [],
       perks: [],
+      protections: [],
       ifPaying: [],
     }
   const { entries, excluded } = rankEntries(
@@ -1237,7 +1255,7 @@ export function recommend(
   )
   if (charging.length > 0 && entries.length > 1)
     notes.push(
-      `${listed(charging.map((e) => `${displayName(e)} (${pct(e.fee)})`))} ${charging.length === 1 ? 'charges a foreign transaction fee' : 'charge foreign transaction fees'} here, already subtracted in the ranking.`,
+      `${foreignFeesText(charging.map((e) => ({ name: displayName(e), fee: e.fee })))}, already subtracted in the ranking.`,
     )
   if (assumed.length > 0 && entries.length > 1)
     notes.push(
@@ -1331,7 +1349,7 @@ export function recommend(
   } else if (
     first &&
     merchant.accepts === null &&
-    (first.card.network === 'amex' || first.card.network === 'discover')
+    takenFewerPlaces(first.card.network)
   ) {
     const backup = entries.find((e) => e.card.network !== first.card.network)
     const fallback = backup
@@ -1650,6 +1668,18 @@ export function recommend(
   )
 
   const perks = perkLines(catalog, entries, chosen, merchant, purchase)
+  const protections = heldProtections(
+    catalog,
+    merchant.category,
+    [...(chosen ? [chosen] : []), ...order.filter((e) => e !== chosen)].map(
+      (e) => ({
+        cardId: e.card.id,
+        name: displayName(e),
+        pct: e.effectiveReturnPct,
+      }),
+    ),
+    { country: purchase.country, pick: chosen?.card.id ?? null },
+  )
 
   return {
     decision:
@@ -1687,6 +1717,7 @@ export function recommend(
     balance,
     ifEnrolled,
     perks,
+    protections,
     ifPaying: ifPaying(catalog, entries).map((p) => ({
       cardId: p.cardId,
       cardName: p.cardName,

@@ -14,7 +14,7 @@ import {
 import type { StatementAnalysis } from '../../src/import/analyze.ts'
 import {
   FEE_MIN_DAYS,
-  feeShare,
+  usedNet as netOfFees,
   type BestCards as Best,
   type Replayed,
 } from '../../src/import/best-cards.ts'
@@ -42,13 +42,7 @@ export function BestCards({
   const top = best.singles.slice(0, SHOWN)
   if (top.length === 0 || analysis.purchases === 0) return null
   const used = analysis.byCard.map((t) => t.cardId)
-  const usedNet = roundCents(
-    analysis.earned -
-      used.reduce(
-        (sum, id) => sum + feeShare(cards.get(id)?.annual_fee ?? 0, best.days),
-        0,
-      ),
-  )
+  const usedNet = netOfFees(catalog, analysis.earned, used, best.days)
   const members = ifMemberLines(
     catalog,
     placedAmong(best.membersOnly, best.singles, SHOWN, (a, b) =>

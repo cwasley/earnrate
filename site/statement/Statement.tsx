@@ -10,6 +10,13 @@ import {
   type BestCards as BestCardsResult,
 } from '../../src/import/best-cards.ts'
 import type { Issuer } from '../../src/import/statement.ts'
+import {
+  fileJoins,
+  lastTwelveMonthsFrom,
+  yearRecap,
+  yearSpan,
+  type Joins,
+} from '../../src/import/year.ts'
 import type { Wallet } from '../../src/schema/wallet.ts'
 import { CardArt } from '../app/CardArt.tsx'
 import { cards, issuerName, shortName } from '../app/format.ts'
@@ -21,6 +28,7 @@ import {
   checkWallet,
   dateRange,
   LEFT_OUT,
+  monthSpan,
   readStatement,
   refusal,
   runCheck,
@@ -29,6 +37,7 @@ import {
 } from './check.ts'
 import { BestCards } from './BestCards.tsx'
 import { Result } from './Result.tsx'
+import { YearRecap } from './YearRecap.tsx'
 
 type LoadedFile = ReadFile & {
   key: number
@@ -81,6 +90,18 @@ export function StatementCheck() {
       entries.length > 0 ? runCheck(catalog, wallet, entries, today) : null,
     [files, picked, saved, today],
   )
+  // Files longer than a year get a recap of their last 12 months.
+  const long =
+    check !== null &&
+    yearSpan(check.analysis.from, check.analysis.to) === 'long'
+  const recentFrom = long ? lastTwelveMonthsFrom(check.analysis.to) : null
+  const recent = recentFrom
+    ? entries.filter((e) => e.line.date >= recentFrom)
+    : []
+  const recentCheck = useMemo(
+    () => (recent.length > 0 ? runCheck(catalog, wallet, recent, today) : null),
+    [files, picked, saved, today, recentFrom],
+  )
   // Cards tapped in change the answer only through a membership they imply.
   const implied = effectiveMemberships(
     catalog,
@@ -91,18 +112,32 @@ export function StatementCheck() {
   // shows, so a slow phone keeps responding. A worker would need the page's
   // policy to allow one.
   const [best, setBest] = useState<BestCardsResult | null>(null)
+  const [recentBest, setRecentBest] = useState<BestCardsResult | null>(null)
   useEffect(() => {
     setBest(null)
+    setRecentBest(null)
     if (entries.length === 0) return
-    const work = bestCardsWork(catalog, wallet, entries)
+    const jobs = [
+      { work: bestCardsWork(catalog, wallet, entries), done: setBest },
+      ...(recent.length > 0
+        ? [
+            {
+              work: bestCardsWork(catalog, wallet, recent),
+              done: setRecentBest,
+            },
+          ]
+        : []),
+    ]
     let timer: ReturnType<typeof setTimeout> | undefined
     const run = () => {
       const until = performance.now() + SLICE_MS
       while (performance.now() < until) {
-        const step = work.next()
+        const job = jobs[0]
+        if (!job) return
+        const step = job.work.next()
         if (step.done) {
-          setBest(step.value)
-          return
+          job.done(step.value)
+          jobs.shift()
         }
       }
       timer = setTimeout(run, 0)
@@ -110,6 +145,14 @@ export function StatementCheck() {
     timer = setTimeout(run, 0)
     return () => clearTimeout(timer)
   }, [files, saved, implied])
+
+  const recapCheck = recentCheck ?? check
+  const recap = recapCheck ? yearRecap(recapCheck.analysis) : null
+  const joins = fileJoins(
+    files.flatMap((f) =>
+      f.cardId ? [{ cardId: f.cardId, lines: f.lines }] : [],
+    ),
+  )
 
   const choose = async (list: FileList | null) => {
     const found: string[] = []
@@ -264,7 +307,30 @@ export function StatementCheck() {
     <div class={settled ? 'check settled' : 'check'} ref={top}>
       {waiting ? filesPart : null}
       {check ? (
-        <Result check={check} wallet={wallet} saved={saved} nameOf={nameOf} />
+        <FileNotes
+          joins={joins}
+          long={long && !recap ? check.analysis : null}
+          nameOf={nameOf}
+        />
+      ) : null}
+      {recapCheck && recap ? (
+        <YearRecap
+          recap={recap}
+          analysis={recapCheck.analysis}
+          best={recentCheck ? recentBest : best}
+          lastTwelve={recentCheck !== null}
+          wallet={wallet}
+          nameOf={nameOf}
+        />
+      ) : null}
+      {check ? (
+        <Result
+          check={check}
+          wallet={wallet}
+          saved={saved}
+          nameOf={nameOf}
+          recapShown={recap !== null}
+        />
       ) : null}
       {otherCards}
       {check && best ? (
@@ -272,6 +338,48 @@ export function StatementCheck() {
       ) : null}
       {waiting ? null : filesPart}
     </div>
+  )
+}
+
+const months = (from: string, to: string) => monthSpan(`${from}-01`, `${to}-01`)
+
+// How the files fit together, said rather than guessed at: purchases two
+// files both hold are counted twice, and months no file covers aren't.
+function FileNotes({
+  joins,
+  long,
+  nameOf,
+}: {
+  joins: Joins
+  long: { from: string; to: string } | null
+  nameOf: (id: string) => string
+}) {
+  const notes = [
+    ...joins.repeats.map((r) =>
+      r.count === 1
+        ? `Two of your ${nameOf(r.cardId)} files have the same purchase from ${shortDate(r.from)}, so it's counted twice.`
+        : `Two of your ${nameOf(r.cardId)} files have the same ${plural(r.count, 'purchase')}, ${dateRange(r.from, r.to)}, so they're counted twice.`,
+    ),
+    ...joins.gaps.map((g) =>
+      g.cardId === null
+        ? `None of your files cover ${months(g.from, g.to)}, so ${g.from === g.to ? "that month isn't" : "those months aren't"} counted.`
+        : `Your ${nameOf(g.cardId)} files skip ${months(g.from, g.to)}. If you used the card then, add that activity too.`,
+    ),
+    ...(long
+      ? [
+          `These purchases run longer than a year, ${dateRange(long.from, long.to)}, so there's no year recap. Files covering a year or less get one.`,
+        ]
+      : []),
+  ]
+  if (notes.length === 0) return null
+  return (
+    <section class="panel arrive file-notes" aria-label="About your files">
+      {notes.map((n) => (
+        <p class="callout" key={n}>
+          {n}
+        </p>
+      ))}
+    </section>
   )
 }
 

@@ -40,7 +40,7 @@ rules:
     match: { categories: [tv_internet, phone] }
     rate: 3
     cap: three-x-combined
-    note: Internet, cable, satellite TV and radio, cellular, wireless data and landline service. Not equipment.
+    note: Counts internet, cable, satellite TV and radio, cellular, wireless data and landline service, but not equipment.
   - id: travel
     match: { categories: [travel] }
     rate: 3

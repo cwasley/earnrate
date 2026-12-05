@@ -909,7 +909,7 @@
       ]
     },
     "https://www.chase.com/personal/credit-cards/rewards-category-faq": {
-      "checked": "2026-12-02",
+      "checked": "2026-12-04",
       "lines": []
     },
     "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65070.html": {
@@ -923,9 +923,8 @@
       ]
     },
     "https://creditcards.chase.com/cash-back-credit-cards/freedom/flex": {
-      "checked": "2026-12-02",
+      "checked": "2026-12-04",
       "lines": [
-        "0be1973dd1080ca4",
         "8d5b43ecfae20c4f",
         "c4aa062a6cebb860",
         "c8d1771b5db67c2a",
@@ -934,14 +933,14 @@
       ]
     },
     "https://www.chase.com/personal/credit-cards/education/rewards-benefits/how-to-combine-chase-credit-card-points-in-household": {
-      "checked": "2026-12-02",
+      "checked": "2026-12-04",
       "lines": [
         "143c532e0f7f1e5a",
         "4d1bf77c451033bf"
       ]
     },
     "https://www.chase.com/personal/credit-cards/freedom/flex-learnmore": {
-      "checked": "2026-12-02",
+      "checked": "2026-12-04",
       "lines": [
         "171083c20b5bc170",
         "2c28b6aed108a5f2",
@@ -952,18 +951,6 @@
         "a9c9c9f77cda9467",
         "c668c7d3e7d35c27",
         "f1c0403efae37393"
-      ]
-    },
-    "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65280.html": {
-      "checked": "2026-12-02",
-      "lines": [
-        "33839a64c41979a9",
-        "38f76b2bdb0cb431",
-        "444f2a7b16b80787",
-        "502280aa5eceac64",
-        "b6dd52af6d6cced6",
-        "e1dd23c3e5f832c9",
-        "ee006cd120f5fd51"
       ]
     },
     "https://creditcards.chase.com/cash-back-credit-cards/freedom/rise": {
@@ -1793,34 +1780,33 @@
       ]
     },
     "https://www.nordstrom.com/browse/nordy-club": {
-      "checked": "2026-11-28",
+      "checked": "2026-12-04",
       "lines": [
         "17b073a6a0208338",
-        "28364b8d9a8bc550",
         "55c4bd448c2303dd",
         "5d62514e8e7b87fa",
-        "cdbc8fe65042cb5e",
-        "df47cac8366464ec"
+        "60ccf104a9a65ac3",
+        "cdbc8fe65042cb5e"
       ]
     },
     "https://www.nordstrom.com/browse/nordy-club/faq": {
-      "checked": "2026-11-28",
+      "checked": "2026-12-04",
       "lines": [
-        "28364b8d9a8bc550",
+        "60ccf104a9a65ac3",
         "a1ff4527e1b2d393"
       ]
     },
     "https://www.nordstrom.com/browse/nordy-club/terms-conditions": {
-      "checked": "2026-11-28",
+      "checked": "2026-12-04",
       "lines": [
         "217e58b59e4c6717",
-        "28364b8d9a8bc550",
+        "60ccf104a9a65ac3",
         "6ca0c491bfc1a753",
         "ee44b052dacfebb3"
       ]
     },
     "https://www.nordstrom.com/becomecardmember": {
-      "checked": "2026-11-28",
+      "checked": "2026-12-04",
       "lines": [
         "03a23796e6824ffd",
         "c1ce20057db5e752",
@@ -2317,6 +2303,52 @@
         "dab78e88dd55d6b8",
         "f87344f56fb7ded7",
         "f9c93a94e651df97"
+      ]
+    },
+    "https://d.comenity.net/breadcashback/common/Legal/RewardsTermsAndConditionsDisclosure.xhtml": {
+      "checked": "2026-12-03",
+      "lines": [
+        "574828bfb4ee6635",
+        "ee0cf42d3fe931d1"
+      ]
+    },
+    "https://d.comenity.net/legaldocs/breadcashback/legal-documents/cca": {
+      "checked": "2026-12-03",
+      "lines": [
+        "2945a41e23d1fe6d",
+        "7d62f6c713c651a5",
+        "92cb3da10f86f877",
+        "b446fe22c9c8001b",
+        "f8a7ff25dc1eab6a"
+      ]
+    },
+    "https://www.capitalone.com/credit-cards/quicksilverone/": {
+      "checked": "2026-12-03",
+      "lines": [
+        "8ad45b99c238d5d8",
+        "ff6a6770944552db"
+      ]
+    },
+    "https://disclosures.capitalone.com/disclosure.42136.en-US.html": {
+      "checked": "2026-12-03",
+      "lines": [
+        "0b52ec90430e79fd",
+        "7e1d3afd16ff405b",
+        "bdc2f6993900453a",
+        "e8c3dc35c67222d9",
+        "f84a4f0dffadfcae"
+      ]
+    },
+    "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC60938.html": {
+      "checked": "2026-12-04",
+      "lines": [
+        "33839a64c41979a9",
+        "339bc9d21b3bd0a8",
+        "38f76b2bdb0cb431",
+        "502280aa5eceac64",
+        "b6dd52af6d6cced6",
+        "e1dd23c3e5f832c9",
+        "ee006cd120f5fd51"
       ]
     }
   }

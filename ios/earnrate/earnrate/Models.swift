@@ -54,7 +54,14 @@ struct Home: Decodable {
         let changes: String
     }
 
+    // A store Siri learns by name, with the shorter names people say for it.
+    struct SiriStore: Decodable {
+        let name: String
+        let also: [String]
+    }
+
     let quick: [String]
+    let siriStores: [SiriStore]
     let months: [String]
     let welcome: Welcome
     let nudge: Nudge

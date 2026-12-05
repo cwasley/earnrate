@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'vitest'
 import { loadCatalog } from '../src/data/load.ts'
-import { dollarsAndCents } from '../src/engine/text.ts'
+import { dollarsAndCents, wholeDollars } from '../src/engine/text.ts'
 import { resolveLine } from '../src/import/analyze.ts'
+import { yearRecap } from '../src/import/year.ts'
 import {
   checkWallet,
   monthSpan,
@@ -12,7 +13,13 @@ import {
   pictureText,
   type PictureText,
 } from '../site/statement/picture-text.ts'
-import { AMEX_CSV, CHASE_CSV } from './statement-fixtures.ts'
+import { yearPictureText } from '../site/statement/year-picture-text.ts'
+import {
+  AMEX_CSV,
+  CHASE_CSV,
+  YEAR_AMEX_CSV,
+  YEAR_CHASE_CSV,
+} from './statement-fixtures.ts'
 
 const catalog = await loadCatalog()
 const amex = readStatement(AMEX_CSV)
@@ -113,9 +120,102 @@ describe('the statement picture', () => {
     expect(pictureText(none, cardName, null)).toBeNull()
   })
 
+  test('a file shorter than a year has no year picture', () => {
+    expect(yearRecap(a)).toBeNull()
+  })
+
   test('the period is named by its months', () => {
     expect(monthSpan('2026-10-02', '2026-10-26')).toBe('October 2026')
     expect(monthSpan('2026-10-02', '2026-11-01')).toBe('Oct – Nov 2026')
     expect(monthSpan('2025-12-20', '2026-01-05')).toBe('Dec 2025 – Jan 2026')
+  })
+})
+
+describe('the year picture', () => {
+  const yearAmex = readStatement(YEAR_AMEX_CSV)
+  const yearChase = readStatement(YEAR_CHASE_CSV)
+  if (typeof yearAmex === 'string' || typeof yearChase === 'string')
+    throw new Error('fixtures')
+  const year = [
+    ...yearAmex.lines.map((line) => ({ cardId: 'amex-gold', line })),
+    ...yearChase.lines.map((line) => ({
+      cardId: 'chase-freedom-unlimited',
+      line,
+    })),
+  ]
+  const wallet = checkWallet(
+    null,
+    ['amex-blue-cash-preferred'],
+    ['amex-gold', 'chase-freedom-unlimited'],
+  )
+  const check = runCheck(catalog, wallet, year, '2027-01-10')
+  const recap = yearRecap(check.analysis)
+  if (!recap) throw new Error('no recap')
+  const text = yearPictureText(
+    recap,
+    ['Amex Gold', 'Freedom Unlimited'],
+    'Point values: Membership Rewards at 1¢.',
+  )
+  const words = [
+    text.title,
+    text.subtitle,
+    text.figure,
+    text.caption,
+    text.gap,
+    ...text.rows.flatMap((r) => [r.label, r.amount]),
+    ...text.months.map((m) => m.label),
+    ...text.notes,
+    text.link,
+  ].join('\n')
+
+  test('holds totals and card names only', () => {
+    const stores = new Set<string>()
+    for (const { line } of year) {
+      stores.add(line.description)
+      stores.add(resolveLine(catalog, line).name)
+    }
+    for (const store of stores)
+      expect(words.toLowerCase()).not.toContain(store.toLowerCase())
+    for (const { line } of year)
+      expect(words).not.toContain(dollarsAndCents(Math.abs(line.amount)))
+    for (const m of recap.months) {
+      expect(words).not.toContain(dollarsAndCents(m.earned))
+      expect(words).not.toContain(wholeDollars(m.spend))
+    }
+    for (const c of check.analysis.categories) {
+      const name = catalog.categories.find((x) => x.id === c.category)?.name
+      expect(words.toLowerCase()).not.toContain(name?.toLowerCase())
+    }
+    const top = recap.topPurchase
+    expect(top).not.toBeNull()
+    expect(words).not.toContain(dollarsAndCents(top?.earned ?? 0))
+    expect(words).not.toMatch(
+      /\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]* \d{1,2}\b/,
+    )
+    expect(words).not.toMatch(/\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}/)
+    expect(words.toLowerCase()).not.toMatch(/\.csv|activity/)
+  })
+
+  test("says what the recap's headline says", () => {
+    expect(text.title).toBe('My 2026 in rewards')
+    expect(text.subtitle).toBe(
+      `Jan – Dec 2026 · ${String(recap.purchases)} purchases`,
+    )
+    expect(text.figure).toBe(dollarsAndCents(recap.earned))
+    expect(text.caption).toBe('earned on Amex Gold and Freedom Unlimited')
+    expect(text.rows.map((r) => [r.label, r.amount])).toEqual([
+      ['What I earned', dollarsAndCents(recap.earned)],
+      ['With the best of my cards', dollarsAndCents(recap.best)],
+    ])
+    expect(text.months.map((m) => m.label).join('')).toBe('JFMAMJJASOND')
+    expect(text.link).toBe('earnrate.dev/statement')
+  })
+
+  test('with no point values, only the fee note', () => {
+    const plain = yearPictureText(recap, ['Amex Gold'], null)
+    expect(plain.rows).toHaveLength(2)
+    expect(plain.notes).toEqual([
+      "Before annual fees. Credits and bonuses aren't counted.",
+    ])
   })
 })

@@ -65,6 +65,32 @@ Point values: SoFi Member Rewards at 1¢ (your saved value); Chase Ultimate Rewa
 "
 `;
 
+exports[`output > hertz, rental car coverage 1`] = `
+"Hertz · $300
+
+Use Sapphire Preferred: 2% back, about $6.00. High confidence.
+Sapphire Preferred's rental car coverage is primary (it pays before your own car insurance) when you pay for the whole rental with it and decline the rental company's collision waiver: up to $60,000. For New York residents it's secondary inside the U.S.
+
+  1. Sapphire Preferred  2%  $6.00
+     2x Chase Ultimate Rewards on travel.
+     Valued at 1¢ per point: 2% back.
+  2. Double Cash         2%  $6.00
+     2% cash back, its base rate (no bonus here).
+  3. SoFi                2%  $6.00
+     2x SoFi Member Rewards, its base rate (no bonus here).
+     Valued at 1¢ per point: 2% back.
+  + 6 more cards (--all lists them)
+
+Double Cash and SoFi also earn 2% here. Sapphire Preferred wins the tie because its points can be worth more.
+
+Amex Gold beats Sapphire Preferred here if Amex Membership Rewards (MR) points are worth more than 2¢ (valued here at 1¢).
+
+Assumes Hertz counts as a car rental agency.
+Point values: SoFi Member Rewards at 1¢ (your saved value); Chase Ultimate Rewards (UR) at 1¢ and Amex Membership Rewards (MR) at 1¢.
+Usually codes as MCC 7512.
+"
+`;
+
 exports[`output > shell, tie with every card listed 1`] = `
 "Shell
 
@@ -117,7 +143,7 @@ Use Double Cash: 2% back, about $0.50. Low confidence.
      Valued at 1¢ per point: 1% back.
   + 6 more cards (--all lists them)
 
-SoFi also earns 2% here. Double Cash wins the tie by a fixed order; either works.
+SoFi also earns 2% here.
 
 ! Couldn't identify "Joe's Hardware Santa Monica", so only base rates apply. If you know what kind of business it is, give its category (like dining or grocery) to find bonus rates.
 

@@ -87,3 +87,110 @@ export const CHASE_CSV = [
 ].join('\n')
 
 export const OTHER_CSV = 'Posted,Payee,Debit,Credit\n10/02/2026,SAMPLE,10.00,\n'
+
+const pad = (n: number) => String(n).padStart(2, '0')
+const usDate = (month: number, day: number) => `${pad(month)}/${pad(day)}/2026`
+const cents = (n: number) => n.toFixed(2)
+
+// A made-up year of 2026 on one Amex card, month by month: groceries,
+// dining, gas, streaming, a warehouse club, a superstore, two flights, a
+// monthly payment and one refund.
+function amexYear(months: number[]): string {
+  return [
+    AMEX_HEADER,
+    ...months.flatMap((m) => [
+      amexRow(
+        usDate(m, 3),
+        'WHOLEFDS MKT 10234',
+        cents(92.4 + m * 3.15),
+        'Merchandise & Supplies-Groceries',
+      ),
+      amexRow(
+        usDate(m, 9),
+        'TST* HARBOR NOODLE BAR',
+        cents(46.85 + m * 1.1),
+        'Restaurant-Restaurant',
+      ),
+      amexRow(
+        usDate(m, 12),
+        'SHELL OIL 57444',
+        cents(39.7 + m * 0.35),
+        'Transportation-Fuel',
+      ),
+      amexRow(
+        usDate(m, 16),
+        'NETFLIX.COM',
+        '15.49',
+        'Merchandise & Supplies-Internet Purchase',
+      ),
+      amexRow(usDate(m, 18), 'ONLINE PAYMENT - THANK YOU', '-650.00', ''),
+      amexRow(
+        usDate(m, 19),
+        'WHOLEFDS MKT 10234',
+        cents(71.35 + m * 2.4),
+        'Merchandise & Supplies-Groceries',
+      ),
+      amexRow(
+        usDate(m, 22),
+        'COSTCO WHSE #0123',
+        cents(133.6 + m * 4.05),
+        'Merchandise & Supplies-Wholesale Stores',
+      ),
+      amexRow(
+        usDate(m, 25),
+        'TARGET 00012345',
+        cents(58.3 + m * 1.7),
+        'Merchandise & Supplies-Groceries',
+      ),
+      ...(m === 3 || m === 8
+        ? [
+            amexRow(
+              usDate(m, 27),
+              'DELTA AIR LINES',
+              cents(m === 3 ? 418.6 : 386.9),
+              'Travel-Airline',
+            ),
+          ]
+        : []),
+      ...(m === 5
+        ? [
+            amexRow(
+              usDate(m, 28),
+              'TARGET 00012345',
+              '-21.15',
+              'Merchandise & Supplies-Groceries',
+            ),
+          ]
+        : []),
+    ]),
+  ].join('\r\n')
+}
+
+const ALL_MONTHS = Array.from({ length: 12 }, (_, i) => i + 1)
+
+export const YEAR_AMEX_CSV = amexYear(ALL_MONTHS)
+// The same card's year as two files that leave out May and June.
+export const YEAR_AMEX_EARLY_CSV = amexYear([1, 2, 3, 4])
+export const YEAR_AMEX_LATE_CSV = amexYear([7, 8, 9, 10, 11, 12])
+// One purchase from June 2025, so with the year's file the purchases run
+// longer than a year.
+export const OLDER_AMEX_CSV = [
+  AMEX_HEADER,
+  amexRow(
+    '06/03/2025',
+    'WHOLEFDS MKT 10234',
+    '88.20',
+    'Merchandise & Supplies-Groceries',
+  ),
+].join('\r\n')
+
+export const YEAR_CHASE_CSV = [
+  'Transaction Date,Post Date,Description,Category,Type,Amount,Memo',
+  ...ALL_MONTHS.flatMap((m) => [
+    `${usDate(m, 6)},${usDate(m, 7)},STARBUCKS STORE 01234,Food & Drink,Sale,-${cents(6.35 + m * 0.1)},`,
+    `${usDate(m, 14)},${usDate(m, 15)},TRADER JOE S #552,Groceries,Sale,-${cents(64.15 + m * 2.2)},`,
+    `${usDate(m, 20)},${usDate(m, 21)},AMAZON.COM*AB12CD34,Shopping,Sale,-${cents(38.45 + m * 3.3)},`,
+    `${usDate(m, 24)},${usDate(m, 24)},AUTOMATIC PAYMENT - THANK YOU,,Payment,300.00,`,
+    `${usDate(m, 27)},${usDate(m, 28)},CVS/PHARMACY #01234,Health & Wellness,Sale,-${cents(17.85 + m * 0.6)},`,
+  ]),
+].join('\n')

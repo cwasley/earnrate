@@ -44,7 +44,12 @@ import {
 import type { MerchantResolution } from './types.ts'
 import { cardValuation } from './valuation.ts'
 import { yearlyPointsAmount } from './yearly-points.ts'
-import { EPSILON, HALF_CENT } from './compare.ts'
+import {
+  byAcceptance,
+  EPSILON,
+  HALF_CENT,
+  takenFewerPlaces,
+} from './compare.ts'
 
 const MONTHS = 12
 const SHORTLIST = 8 // best single cards considered for pairs
@@ -593,6 +598,22 @@ const costs = (s: Simulation) => s.annualFees + s.membershipFees
 export const byNet = (a: Simulation, b: Simulation) =>
   b.net - a.net || costs(a) - costs(b)
 
+const networkOf = (catalog: Catalog, cardId: string | undefined) =>
+  catalog.cards.find((c) => c.id === cardId)?.network ?? ''
+
+// Like `byNet`, and among setups that net the same, the one with fewer cards
+// on a network fewer businesses take first (src/engine/compare.ts).
+export const byNetIn =
+  (catalog: Catalog) =>
+  (a: Simulation, b: Simulation): number => {
+    const byAmount = b.net - a.net
+    if (Math.abs(byAmount) > EPSILON) return byAmount
+    const narrow = (s: Simulation) =>
+      s.cards.filter((c) => takenFewerPlaces(networkOf(catalog, c.cardId)))
+        .length
+    return costs(a) - costs(b) || narrow(a) - narrow(b)
+  }
+
 // Each card on its own with its best picks, best net first.
 export function simulateSingles(
   catalog: Catalog,
@@ -602,7 +623,7 @@ export function simulateSingles(
 ): Simulation[] {
   return cards
     .map((card) => bestSimulation(catalog, [], card, lines, options))
-    .sort(byNet)
+    .sort(byNetIn(catalog))
 }
 
 export type PairSimulation = Simulation & {
@@ -679,10 +700,10 @@ export function simulateCatalog(
       })
       return [{ ...sim, membership }]
     })
-    .sort(byNet)
+    .sort(byNetIn(catalog))
   const singles = eligible
     .map((card) => bestSimulation(catalog, [], card, lines, options))
-    .sort(byNet)
+    .sort(byNetIn(catalog))
 
   const shortlist = new Set(
     singles.slice(0, SHORTLIST).map((s) => s.cards[0]?.cardId),
@@ -711,7 +732,7 @@ export function simulateCatalog(
       pairs.push(bestSimulation(catalog, base, second, lines, options))
     }
   })
-  pairs.sort(byNet)
+  pairs.sort(byNetIn(catalog))
   return { singles, pairs: foldTies(pairs).slice(0, 10), membersOnly }
 }
 
@@ -836,8 +857,11 @@ export function simulateAdditions(
     if (membership === null) additions.push(addition)
     else membersOnly.push({ ...addition, membership })
   }
-  additions.sort(gainOrder)
-  membersOnly.sort(gainOrder)
+  const byGain = (a: Addition, b: Addition) =>
+    gainOrder(a, b) ||
+    byAcceptance(networkOf(catalog, a.cardId), networkOf(catalog, b.cardId))
+  additions.sort(byGain)
+  membersOnly.sort(byGain)
   return { current, additions, membersOnly }
 }
 

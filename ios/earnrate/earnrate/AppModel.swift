@@ -797,20 +797,33 @@ enum AppTab: Hashable {
     func remember(_ query: String) {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
+        let before = recents
         recents.removeAll { $0.caseInsensitiveCompare(trimmed) == .orderedSame }
         recents.insert(trimmed, at: 0)
         recents = Array(recents.prefix(Self.recentsKept))
         UserDefaults.standard.set(recents, forKey: Self.recentsKey)
+        recentsChanged(from: before)
     }
 
     func forget(_ query: String) {
+        let before = recents
         recents.removeAll { $0 == query }
         UserDefaults.standard.set(recents, forKey: Self.recentsKey)
+        recentsChanged(from: before)
     }
 
     func forgetRecents() {
+        let before = recents
         recents = []
         UserDefaults.standard.removeObject(forKey: Self.recentsKey)
+        recentsChanged(from: before)
+    }
+
+    // Siri learns store names only when told the list changed; a search
+    // already in the list just moves up, which changes nothing for it.
+    private func recentsChanged(from before: [String]) {
+        guard Set(before.map { $0.lowercased() }) != Set(recents.map { $0.lowercased() }) else { return }
+        EarnrateShortcuts.updateAppShortcutParameters()
     }
 
     // MARK: Plumbing
@@ -973,17 +986,16 @@ enum AppTab: Hashable {
         try await request("brief", ["query": query], wallet: true)
     }
 
-    // The everyday purchases and recent searches, for Siri to offer.
-    func suggestedStores() async -> [String] {
-        let everyday: [String]
-        if let home {
-            everyday = home.quick
-        } else {
-            let fetched: Home? = try? await request("home", [:])
-            everyday = fetched?.quick ?? []
-        }
+    // The everyday purchases, recent searches and well-known stores, for
+    // Siri to offer and to match by name.
+    func suggestedStores() async -> [StoreEntity] {
+        var loaded = home
+        if loaded == nil { loaded = try? await request("home", [:]) }
+        let named = (loaded?.quick ?? []) + recents
+        let stores = named.map { StoreEntity(id: $0) }
+            + (loaded?.siriStores ?? []).map { StoreEntity(id: $0.name, synonyms: $0.also) }
         var seen = Set<String>()
-        return (everyday + recents).filter { seen.insert($0.lowercased()).inserted }
+        return stores.filter { seen.insert($0.id.lowercased()).inserted }
     }
 
     // Reminders on or off. Turning them on is when the phone asks to allow

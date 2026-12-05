@@ -39,7 +39,7 @@ rules:
   - id: telecom-cable-satellite
     match: { categories: [phone, tv_internet] }
     rate: 2
-    note: Telecom merchants (phone service and equipment such as cell phones) and cable and satellite TV, internet, phone and radio providers.
+    note: Counts telecom merchants (phone service and equipment such as cell phones) and cable and satellite TV, internet, phone and radio providers.
 milestones:
   - id: spend-30k
     spend: 30000

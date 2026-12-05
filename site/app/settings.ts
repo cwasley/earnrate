@@ -10,6 +10,7 @@ import { walletSaved } from './wallet-events.ts'
 export type Settings = {
   kind: CardFilters['kind']
   noFee: boolean
+  noForeignFee: boolean
   business: boolean
   issuer: string | null
   pointsHeavy: boolean
@@ -18,6 +19,7 @@ export type Settings = {
 export const DEFAULT_SETTINGS: Settings = {
   kind: 'any',
   noFee: false,
+  noForeignFee: false,
   business: false,
   issuer: null,
   pointsHeavy: false,
@@ -43,6 +45,7 @@ export function engineOptions(
       ...ALL_PERSONAL_CARDS,
       kind: s.kind,
       noAnnualFee: s.noFee,
+      noForeignFee: s.noForeignFee,
       business: s.business,
       issuer: s.issuer,
     },

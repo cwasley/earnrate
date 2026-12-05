@@ -11,6 +11,7 @@ import { addDays, periodEnd, periodKey } from '../../src/engine/periods.ts'
 import { rotationGap, rotationGapText } from '../../src/engine/rotation.ts'
 import {
   activationText,
+  capitalize,
   categoryPhrase,
   bareRate,
   earnText,
@@ -21,11 +22,7 @@ import {
   capSentence,
 } from '../../src/engine/text.ts'
 import { findMerchant } from '../../src/merchants/resolve.ts'
-import {
-  pickName,
-  rulePreposition,
-  ruleWhat,
-} from '../../src/engine/rule-text.ts'
+import { pickName, ruleWhat } from '../../src/engine/rule-text.ts'
 import type { Cap, Card, Choice, Rule } from '../../src/schema/card.ts'
 import type { Catalog } from '../../src/schema/catalog.ts'
 import type { GeneratedPage, PageContext } from './context.ts'
@@ -311,19 +308,23 @@ function cardSection(ctx: PageContext, q: Quarter, qc: QuarterCard): string {
   if (qc.kind === 'pick') {
     const option = (choice: Choice, id: string) =>
       pickName(ctx.catalog, card, choice.id, id)
+    // "5% · pick 2", then one chip per category, as the rotating cards'.
     const picks = qc.choices.map((choice) => {
       const rates = qc.rules
         .filter((r) => r.match.choice === choice.id)
-        .map((r) => earnText(ctx.catalog, r.rate, card.currency))
+        .map((r) => bareRate(r.rate, card.currency))
       const options = Object.keys(choice.options).map((id) =>
         option(choice, id),
       )
-      return `<li>Pick ${String(choice.pick)} for ${esc(listed(rates))}: ${esc(options.join('; '))}.${choice.default ? ` If you don't pick, it's ${esc(listed(choice.default.map((id) => option(choice, id))))}.` : ''}</li>`
+      const fallback = choice.default
+        ? `<p class="muted">If you don't pick, it's ${esc(listed(choice.default.map((id) => option(choice, id))))}.</p>`
+        : ''
+      return `<ul class="rate-chips pick-chips"><li><b>${esc(listed(rates))}</b> · pick ${String(choice.pick)}</li>${options.map((o) => `<li>${esc(capitalize(o))}</li>`).join('')}</ul>${fallback}`
     })
     const unpicked = qc.choices.some((c) => !c.default)
-      ? ` Until you pick, they earn its base rate of ${esc(earnText(ctx.catalog, card.base_rate, card.currency))}.`
+      ? `; until you do, they earn ${esc(earnText(ctx.catalog, card.base_rate, card.currency))}`
       : ''
-    return `<section class="quarter-card">${head}<p>Its picks apply from ${esc(shortDate(q.start))} to ${esc(shortDate(q.end))}, and you choose again each quarter.${unpicked}</p><ul>${picks.join('')}</ul>${finePrint(ruleItems(ctx, card, qc.rules))}</section>`
+    return `<section class="quarter-card">${head}${picks.join('')}<p class="muted">Pick again each quarter${unpicked}.</p>${finePrint(ruleItems(ctx, card, qc.rules))}</section>`
   }
   if (qc.rules.length === 0)
     return `<section class="quarter-card">${head}<p class="answer">${esc(rotationGapText(ctx.shortName(card.id), qc.gap ?? q.key, issuer))}</p></section>`
@@ -396,18 +397,14 @@ function nextSection(ctx: PageContext, q: Quarter, all: Quarter[]): string {
     const name = `<a href="/cards/${qc.card.id}">${esc(ctx.shortName(qc.card.id))}</a>`
     const rules = posted(qc)
     if (rules.length === 0)
-      return `<li>${name}: not posted yet. earnrate adds them when ${esc(ctx.issuerName(qc.card.issuer))} posts them.</li>`
-    const byRate = new Map<number, Rule[]>()
-    for (const r of rules)
-      byRate.set(r.rate, [...(byRate.get(r.rate) ?? []), r])
-    const what = [...byRate]
-      .sort((a, b) => b[0] - a[0])
+      return `<div class="definition"><p>${name}: not posted yet. earnrate adds them when ${esc(ctx.issuerName(qc.card.issuer))} posts them.</p></div>`
+    const chips = [...rules]
+      .sort((a, b) => b.rate - a.rate)
       .map(
-        ([rate, rs]) =>
-          `${pct(rate)} ${rulePreposition(ctx.catalog, rs)} ${listed(rs.map((r) => ruleWhat(ctx.catalog, r, qc.card)))}`,
+        (r) =>
+          `<li><b>${esc(bareRate(r.rate, qc.card.currency))}</b> ${esc(capitalize(ruleWhat(ctx.catalog, r, qc.card)))}</li>`,
       )
-      .join('; ')
-    return `<li>${name}: ${esc(what)}.</li>`
+    return `<div class="definition"><p><strong>${name}</strong></p><ul class="rate-chips">${chips.join('')}</ul></div>`
   })
   const more = next
     ? `<p><a href="/quarterly/${next.slug}">${esc(label)} in full</a></p>`
@@ -417,7 +414,7 @@ function nextSection(ctx: PageContext, q: Quarter, all: Quarter[]): string {
         "On a Mac or iPhone, Safari's Notify Me (in the page menu) can tell you when next quarter's categories are posted.",
       )
     : ''
-  return `<h2>Next quarter: ${esc(label)}</h2><ul>${items.join('')}</ul>${more}${tip}`
+  return `<h2>Next quarter: ${esc(label)}</h2><div class="issuer-lists">${items.join('')}</div>${more}${tip}`
 }
 
 const namesFor = (ctx: PageContext, ids: string[], style: number) =>
@@ -502,7 +499,7 @@ function renderQuarter(
       ${topSection(ctx, q, links)}
       ${hub ? nextSection(ctx, q, all) : ''}
       ${nav}
-      <p class="muted">Every rate, cap, date and quote here is from the card's file in earnrate, checked against the issuer's pages on the date each card page shows. Check the issuer's terms before you rely on them.${hub ? ` This page always shows the current quarter. For a link that stays on ${esc(q.label)}, use <a href="/quarterly/${q.slug}">/quarterly/${q.slug}</a>.` : ''}</p>`
+      <p class="muted">Rates from each card's file, checked against the issuer.${hub ? ` A link that stays on ${esc(q.label)}: <a href="/quarterly/${q.slug}">/quarterly/${q.slug}</a>.` : ''}</p>`
   return { title, description, body }
 }
 

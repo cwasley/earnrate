@@ -3,6 +3,86 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.04.2'
+  date: 2026-12-04
+  changes:
+    - cause: wording
+      cards: [chase-ink-business-preferred, chase-ink-business-cash]
+      field: rules.internet-cable-phone.note
+      summary: The phone, TV and internet rule's note reads as a sentence ("Counts internet, cable, satellite TV and radio, cellular, wireless data and landline service, but not equipment"), not a bare list after the rule line.
+    - cause: wording
+      card: citi-aadvantage-business
+      field: rules.telecom-cable-satellite.note
+      summary: The telecom rule's note reads as a sentence ("Counts telecom merchants …").
+    - cause: correction
+      cards:
+        [
+          chase-sapphire-preferred,
+          chase-sapphire-reserve,
+          chase-united-club,
+          chase-united-explorer,
+        ]
+      summary: The rental car coverage note that New York residents get secondary coverage inside the U.S. is marked as holding only in the U.S. (`note_geography` in data/protections.yaml), so answers for a rental abroad no longer say it. Card pages still show it.
+
+- version: '2026.12.04.1'
+  date: 2026-12-04
+  changes:
+    - cause: issuer
+      card: td-bank-nordstrom-credit-card
+      field: welcome_offer.valid_to
+      was: 2026-12-01
+      now: 2026-12-13
+      source: https://www.nordstrom.com/becomecardmember
+      detected: 2026-12-04
+    - cause: issuer
+      card: td-bank-nordstrom-visa
+      field: welcome_offer.valid_to
+      was: 2026-12-01
+      now: 2026-12-13
+      source: https://www.nordstrom.com/becomecardmember
+      detected: 2026-12-04
+    - cause: wording
+      cards: [td-bank-nordstrom-credit-card, td-bank-nordstrom-visa]
+      field: welcome_offer.note
+      summary: The offer notes give the new end date, December 13 (9pm PT in the offer terms), and say Nordstrom extended it from December 1.
+    - cause: quote
+      cards: [td-bank-nordstrom-credit-card, td-bank-nordstrom-visa]
+      field: evidence
+      summary: The offer-window quote reads "October 12 - December 13", as the card page now says.
+    - cause: review
+      cards: [td-bank-nordstrom-credit-card, td-bank-nordstrom-visa]
+      field: offer_checked
+      summary: The welcome offer was re-read on Nordstrom's card page on 2026-12-04.
+
+- version: '2026.12.04'
+  date: 2026-12-04
+  changes:
+    - cause: addition
+      categories: [travel.car_rental]
+      summary: Rental car coverage records where it holds, from the quotes already on file. The 19 American Express cards leave out rentals in Australia, Italy and New Zealand (`not_in`), and Freedom Flex, Aeroplan and Prime Visa state their terms only for rentals in the U.S. (`geography` us_only). Answers for a rental elsewhere no longer name that coverage.
+    - cause: quote
+      card: chase-freedom-flex
+      field: evidence
+      summary: The foreign transaction fee and annual fee are quoted from Chase's current Freedom Flex pricing and terms page (LGC60938), which the card page links from all its terms links, in place of LGC65280. Both still read none ("Foreign Transactions None").
+      source: https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC60938.html
+
+- version: '2026.12.03.6'
+  date: 2026-12-03
+  changes:
+    - cause: addition
+      categories: [phone, travel.car_rental]
+      summary: Which cards cover a phone when the monthly bill is paid with them, and which cover a rental car's damage when the rental is paid with them and the rental company's waiver is declined (primary or secondary, with any stated maximum and deductible), are recorded from each card's page in data/protections.yaml, for 12 cards' cell phone protection and 36 cards' rental car coverage. Answers for a phone bill or a car rental name them; they never change the ranking.
+
+- version: '2026.12.03.5'
+  date: 2026-12-03
+  changes:
+    - cause: addition
+      cards: [bread-cashback-amex, capital-one-quicksilverone]
+      summary: Two cards with no foreign transaction fee and a flat rate on everything, each from the issuer's own pages. The Bread Financial card page refuses the source check, so its quotes were confirmed in a browser.
+    - cause: addition
+      issuers: [comenity-capital-bank]
+      summary: Comenity Capital Bank, a new issuer, shown as Bread Financial.
+
 - version: '2026.12.03.4'
   date: 2026-12-03
   changes:

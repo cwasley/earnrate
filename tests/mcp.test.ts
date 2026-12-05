@@ -215,6 +215,21 @@ describe('tools', () => {
       ['chase-sapphire-preferred', 'dashpass'],
     ])
     expect(text(priced)).toContain(dash.perks[0]?.text ?? '-')
+    const rental = await client.callTool({
+      name: 'best_card_for_purchase',
+      arguments: {
+        merchant: 'Hertz',
+        cards: [
+          { cardId: 'amex-gold' },
+          { cardId: 'chase-sapphire-preferred' },
+        ],
+      },
+    })
+    const covered = rental.structuredContent as Recommendation
+    expect(covered.protections.map((p) => [p.kind, p.coverage])).toEqual([
+      ['car_rental', 'primary'],
+    ])
+    expect(text(rental)).toContain(covered.protections[0]?.text ?? '-')
   })
 
   test('an everyday word titles the answer text, with the category it ranks under it', async () => {
@@ -602,7 +617,7 @@ describe('tools', () => {
     })
     expect(abroad.isError, text(abroad)).toBeFalsy()
     expect(text(abroad)).toMatch(
-      /charge foreign transaction fees here, already subtracted/,
+      /charges? a 3% foreign transaction fee.* here, already subtracted/,
     )
     const bad = await client.callTool({
       name: 'best_card_for_purchase',

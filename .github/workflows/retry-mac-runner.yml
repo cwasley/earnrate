@@ -1,0 +1,43 @@
+name: Retry Mac runner
+
+# GitHub cancels a job it can't find a hosted runner for after about 15
+# minutes ("The job was not acquired by Runner of type hosted even after
+# multiple attempts"), and its timeout-minutes doesn't change that. macOS
+# runners are often short, so CI's Mac bundle job can fail on main without
+# ever starting. When that is the only thing that failed, run it again, up to
+# three attempts in all. A job that ran and failed is never retried.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  retry:
+    if: >-
+      github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.run_attempt < 3
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN: repos/${{ github.repository }}/actions/runs/${{ github.event.workflow_run.id }}
+      ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+    steps:
+      - run: |
+          jobs=$(gh api "$RUN/attempts/$ATTEMPT/jobs?per_page=100" --jq '.jobs')
+          # Jobs that didn't pass, and of those, Mac jobs that never got a runner.
+          failed=$(jq '[.[] | select(.conclusion != "success" and .conclusion != "skipped")] | length' <<<"$jobs")
+          stuck=$(jq '[.[] | select(.conclusion == "cancelled" and (.runner_name // "") == "" and any(.labels[]; startswith("macos")))] | length' <<<"$jobs")
+          echo "Attempt $ATTEMPT: $failed job(s) didn't pass, $stuck of them Mac jobs that never got a runner."
+          if [ "$failed" -gt 0 ] && [ "$failed" -eq "$stuck" ]; then
+            gh api -X POST "$RUN/rerun-failed-jobs"
+            echo "Started attempt $((ATTEMPT + 1))."
+          else
+            echo "Something else failed, so not retrying."
+          fi

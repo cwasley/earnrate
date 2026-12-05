@@ -5,6 +5,7 @@ import path from 'node:path'
 import { promisify } from 'node:util'
 import { beforeAll, describe, expect, test } from 'vitest'
 import {
+  appChanges,
   CATALOG_FILE_FORMAT,
   CATALOG_VERSION_FILE,
   catalogFilePath,
@@ -35,14 +36,55 @@ describe("the iPhone app's card data download", () => {
     expect(file.format).toBe(CATALOG_FILE_FORMAT)
     const parsed = parseCatalogFile(JSON.parse(JSON.stringify(file)))
     expect(parsed.version).toBe(version)
-    const { perks, ...rest } = await loadCatalog()
+    const { perks, protections, ...rest } = await loadCatalog()
     expect(parsed.catalog).toEqual(rest)
     expect(perks?.perks.length).toBeGreaterThan(0)
+    expect(protections?.car_rental.length).toBeGreaterThan(0)
   })
 
   test("leaves out data/perks.yaml, whose fields an installed app's schemas don't know", () => {
     expect(Object.keys(file.data)).not.toContain('perks')
     expect(JSON.stringify(file.data)).not.toMatch(/"any_card"|"pay_with_card"/)
+  })
+
+  test('leaves out data/protections.yaml the same way', () => {
+    expect(Object.keys(file.data)).not.toContain('protections')
+    expect(JSON.stringify(file.data)).not.toMatch(/"cell_phone"|"car_rental"/)
+  })
+
+  test("leaves out welcome offer end-date changes, which installed apps' engines word as an offer change", async () => {
+    const changes = JSON.stringify(file.data.changes)
+    expect(changes).not.toMatch(/"welcome_offer\.valid_to"/)
+    expect(changes).toMatch(/"td-bank-nordstrom-visa"/)
+    const written = JSON.stringify(
+      (await loadCatalog()).cards.find(
+        (c) => c.id === 'td-bank-nordstrom-visa',
+      ),
+    )
+    expect(written).toMatch(/"valid_to":"2026-12-13"/)
+    expect(
+      appChanges([
+        {
+          version: '2026.12.04.1',
+          date: '2026-12-04',
+          changes: [{ cause: 'issuer', field: 'welcome_offer.valid_to' }],
+        },
+        {
+          version: '2026.12.04',
+          date: '2026-12-04',
+          changes: [
+            { cause: 'issuer', field: 'welcome_offer.valid_to' },
+            { cause: 'issuer', field: 'annual_fee' },
+          ],
+        },
+      ]),
+    ).toEqual([
+      {
+        version: '2026.12.04',
+        date: '2026-12-04',
+        changes: [{ cause: 'issuer', field: 'annual_fee' }],
+      },
+    ])
   })
 
   test('refuses a file this engine reads differently', () => {

@@ -13,9 +13,10 @@ struct StoreEntity: AppEntity {
     static let defaultQuery = StoreQuery()
 
     let id: String
+    var synonyms: [String] = []
 
     var displayRepresentation: DisplayRepresentation {
-        DisplayRepresentation(title: "\(id)")
+        DisplayRepresentation(title: "\(id)", synonyms: synonyms.map { "\($0)" })
     }
 }
 
@@ -35,7 +36,7 @@ struct StoreQuery: EntityStringQuery {
     }
 
     func suggestedEntities() async throws -> [StoreEntity] {
-        await AppModel.shared.suggestedStores().map { StoreEntity(id: $0) }
+        await AppModel.shared.suggestedStores()
     }
 }
 
@@ -174,6 +175,13 @@ struct EarnrateShortcuts: AppShortcutsProvider {
                 "Which card at \(\.$store) in \(.applicationName)",
                 "Which card for \(\.$store) in \(.applicationName)",
                 "Best card at \(\.$store) in \(.applicationName)",
+                "Best credit card at \(\.$store) in \(.applicationName)",
+                "Which credit card at \(\.$store) in \(.applicationName)",
+                "What's the best card at \(\.$store) in \(.applicationName)",
+                "What's the best credit card at \(\.$store) in \(.applicationName)",
+                "What card should I use at \(\.$store) in \(.applicationName)",
+                "What's the best credit card at \(\.$store) using \(.applicationName)",
+                "Which card at \(\.$store) using \(.applicationName)",
                 "Ask \(.applicationName) which card to use at \(\.$store)",
                 "Which card should I use in \(.applicationName)",
                 "Ask \(.applicationName) which card to use",

@@ -168,6 +168,7 @@ export function formatRecommendation(
   if (balanceLine) lines.push(balanceLine)
   for (const p of rec.perks) lines.push(p.text)
   for (const e of rec.ifEnrolled) lines.push(e.text)
+  for (const p of rec.protections) lines.push(p.text)
 
   const bonusPick = rec.bonus?.cardId ?? null
   const ranked = rec.ranked.map((c, i) => ({ ...c, rank: i + 1 }))

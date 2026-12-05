@@ -2,6 +2,39 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.04.2
+
+Wording only; no rates or terms changed.
+
+- **Chase Ink Business Preferred** (`chase-ink-business-preferred`) and **Ink Business Cash** (`chase-ink-business-cash`): the phone, TV and internet rule's note now reads as a sentence: "Counts internet, cable, satellite TV and radio, cellular, wireless data and landline service, but not equipment" (Ink Business Cash adds "or bills paid in a store that codes as an equipment store"). In an answer it had followed the rule line as a bare list. **Citi AAdvantage Business** (`citi-aadvantage-business`): its telecom note starts "Counts telecom merchants" for the same reason.
+- `data/protections.yaml`: the note that New York residents get secondary rental car coverage inside the U.S. (Sapphire Preferred, Sapphire Reserve, United Club, United Explorer; Chase's quote: "inside the United States coverage is secondary to your personal automobile insurance") is marked `note_geography: us_only`. Answers for a rental in another country leave it out; answers for a U.S. rental and the card pages keep it.
+
+## 2026.12.04.1
+
+Nordstrom extended its card offer. The **Nordstrom Credit Card** (`td-bank-nordstrom-credit-card`) and **Nordstrom Visa** (`td-bank-nordstrom-visa`) offer, a $60 Nordstrom Note for getting approved with no purchase required, now runs through December 13, 2026, in place of December 1: "Apply and get approved for a new Nordstrom credit card October 12 - December 13!" ([card page](https://www.nordstrom.com/becomecardmember), read in a browser 2026-12-04). earnrate had treated the offer as ended since December 2. The amount and eligibility are unchanged; the offer terms, which open on click, run from 9pm PT October 11 to 9pm PT December 13, 2026. Answers show the new end date, and `/changes` and the cards' earnrate.dev pages list the extension; it changes nothing for someone who has the card, so a held card's to-do list and the iPhone app's Recent changes leave it out.
+
+## 2026.12.04
+
+`data/protections.yaml` now records where each rental car coverage holds, from the quotes already on file; no rates or terms changed. The 19 cards issued by American Express leave out rentals in Australia, Italy and New Zealand ("Coverage is not available for vehicles rented in Australia, Italy, and New Zealand."), and Chase Freedom Flex, Aeroplan and Prime Visa state their terms only for rentals in the U.S. ("In the U.S., coverage is secondary to your personal insurance."). Answers for a rental in another country no longer name coverage that doesn't hold there.
+
+**Chase Freedom Flex** (`chase-freedom-flex`): its pricing and terms source is now [LGC60938](https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC60938.html), the page Chase's Freedom Flex card page links from every terms link, in place of LGC65280. The foreign transaction fee (none: "Foreign Transactions None Penalty Fees") and the annual fee (none) are quoted from it; neither value changed.
+
+## 2026.12.03.6
+
+A new file, `data/protections.yaml`, records two card protections from each issuer's own card page, with quotes the source check reads: cell phone protection (the phones on a monthly bill paid with the card) and rental car coverage (damage to a rental paid for with the card, with the rental company's collision waiver declined). Each entry says what the page says: primary or secondary, and the maximum, deductible and claims a year where the page gives them. No rates changed, and answers never rank on these: for a phone bill or a car rental they add a line naming the cards that carry one.
+
+- **Cell phone protection** (12): Amex Platinum, Business Platinum, Business Gold, Delta SkyMiles Platinum and Reserve, Hilton Honors Aspire and Marriott Bonvoy Brilliant ($800 a claim, $50 deductible, 2 claims in 12 months: "the prior month's wireless bill was paid by an Eligible Card Account"); Wells Fargo Active Cash and Autograph ($600) and Autograph Journey ($1,000), each with a $25 deductible and 2 claims; Capital One Venture X (up to $800); and Chase Ink Business Preferred ($1,000 a claim, $100 deductible, 3 claims).
+- **Rental car coverage** (36): all 19 cards issued by American Express (not Bread Cashback American Express, which Comenity issues and has none recorded), secondary ("This product provides secondary coverage and does not include liability coverage"), not in Australia, Italy or New Zealand; Chase Sapphire Preferred, United Club and United Explorer (primary, up to $60,000) and Sapphire Reserve (primary, up to $75,000), secondary inside the U.S. for New York residents; Ink Business Cash, Preferred and Unlimited and United Business and Club Business (primary when renting for business, up to $60,000); Freedom Flex, Aeroplan and Prime Visa (secondary in the U.S.); Wells Fargo Active Cash, Autograph and Autograph Journey (secondary); and both Costco Anywhere Visa cards by Citi (the page doesn't say primary or secondary).
+
+## 2026.12.03.5
+
+Two cards with no foreign transaction fee and a flat rate on everything, each from the issuer's own pages, read 2026-12-03:
+
+- **Capital One QuicksilverOne** (`capital-one-quicksilverone`): 1.5% cash back on everything, 5% on hotels, vacation rentals, rental cars and activities booked through Capital One Travel and on Capital One Entertainment, a $39 annual fee and no foreign transaction fee ([card page](https://www.capitalone.com/credit-cards/quicksilverone/), [disclosures](https://disclosures.capitalone.com/disclosure.42136.en-US.html)).
+- **Bread Cashback American Express** (`bread-cashback-amex`): 2% cash back on all purchases, no annual or foreign transaction fee ([card page](https://www.breadfinancial.com/en/bread-financial-cashback-card.html), [rewards terms](https://d.comenity.net/breadcashback/common/Legal/RewardsTermsAndConditionsDisclosure.xhtml), [rates and fees](https://d.comenity.net/legaldocs/breadcashback/legal-documents/cca)). The card page refuses the source check, so its quotes were confirmed in a browser; the terms and the rates and fees are checked.
+
+A new issuer, Comenity Capital Bank (`comenity-capital-bank`), shown as Bread Financial.
+
 ## 2026.12.03.4
 
 No rates changed. A new file, `data/place-words.yaml`, lists words in a store's name and the category each suggests, for the iPhone app's Card for here: a nearby store whose name earnrate doesn't know, and that Apple Maps files under no kind (its generic "store"), is guessed from its name. "Hardware" suggests a home improvement store, "pharmacy" or "drug" a drugstore, "liquor" or "wine & spirits" a liquor store, "pet supplies" a pet store, "comics" or "cards and games" a toy and hobby store, "grill", "pizza", "taqueria" or "sushi" a restaurant, "cafe" or "coffee" fast food (where coffee shops are), "gas" or "fuel" a gas station and "supermarket" or "grocery" a supermarket, among others. Generic words ("market", "shop", "store") suggest nothing, since a market can be a supermarket, a fish market or a flea market, and neither does a name whose words point at different kinds. Florists and bookstores have no earnrate category, so they aren't guessed. The app says the kind is a guess from the name, with low confidence, and asks what kind of place it is; a guess never makes a store nudge. The app's engine bundles the file when the app is built; it stays out of the card data the app downloads, the site and the hosted server, and a change to it reaches people with the next app update.
