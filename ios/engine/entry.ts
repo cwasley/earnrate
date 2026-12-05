@@ -124,7 +124,7 @@ import {
   walletCreditsAt,
 } from '../../src/engine/credits.ts'
 import { bonusStatus } from '../../src/engine/bonus.ts'
-import { activationGroup, usableAt } from '../../src/engine/evaluate.ts'
+import { activationGroup } from '../../src/engine/evaluate.ts'
 import {
   ALL_PERSONAL_CARDS,
   exploreCards,
@@ -315,6 +315,11 @@ import {
   type MonthAsk,
 } from '../../src/engine/repeat-bonus.ts'
 import { optionName, pickName } from '../../src/engine/rule-text.ts'
+import {
+  siteCreditLines,
+  siteCredits,
+  travelSiteOf,
+} from '../../src/engine/travel-sites.ts'
 import {
   byNet,
   countedLines,
@@ -565,7 +570,10 @@ const PASS_FAILED = "Couldn't make the pass"
 
 // The words the app's own screens need around the engine's answers.
 export type Home = {
-  quick: string[]
+  quick: string[] // what each everyday pick searches, for Siri too
+  // The Store tab's everyday picks: the cheat sheet row's label ("Flights
+  // & travel") and what it searches ("Travel").
+  everyday: { label: string; query: string }[]
   siriStores: SiriStore[]
   months: string[]
   welcome: {
@@ -723,6 +731,10 @@ function siriStores(): SiriStore[] {
 export function home(): Home {
   return {
     quick: EVERYDAY_PURCHASES.map(quickPickText),
+    everyday: EVERYDAY_PURCHASES.map((item) => ({
+      label: item.label,
+      query: quickPickText(item),
+    })),
     siriStores: siriStores(),
     months: MONTH_NAMES,
     welcome: {
@@ -836,6 +848,9 @@ export type AnswerRow = {
   // left", for a credit that pays here once enrolled.
   tag: string | null
   reason: string // the matched rule, short: "4x Amex Membership Rewards at supermarkets"
+  // "Only for hotels booked through Capital One Travel.": the rate holds
+  // only there, so it stays in sight.
+  site: string | null
   lines: string[] // what earning it takes, a credit to use, the fee
   warnings: string[]
   why: string[] // the engine's full reasoning
@@ -939,6 +954,15 @@ export type Answer = {
     detail: string
     reason: string
     ends: string | null // "This rate runs through Dec 31", for a rotating or promotional rate
+    // The pick's travel site, as `AnswerRow.site`.
+    site: string | null
+    // "Booked direct or at the hotel: Chase Sapphire Preferred, 2%.", or
+    // for a named hotel or airline, "Booked through Chase Travel instead,
+    // …": what to use the other way of booking.
+    siteLines: string[]
+    // A credit at the pick's travel site, named on a tap that says what
+    // it pays and that the rate is counted on the whole booking.
+    siteCredit: { label: string; lines: string[] } | null
     // Why a welcome bonus puts this card over a better earner, shown with
     // the rate it explains rather than among the notes.
     because: string | null
@@ -1134,6 +1158,12 @@ function shortReason(r: RankedCard, today: string): string {
   const c = loaded()
   const card = cardOf(r.cardId)
   const rule = card.rules.find((x) => x.id === r.matchedRule)
+  // Through a travel site the rule names every booking the site pays on;
+  // the one asked about is enough, and the reminder under it names the site.
+  if (rule !== undefined && r.through) {
+    const what = travelSiteOf(c, r.through.merchantId)?.what
+    return `${earnText(c, rule.rate, r.currency)} ${what ? `on ${what}` : `at ${r.through.site}`}`
+  }
   if (rule !== undefined)
     return `${earnText(c, rule.rate, r.currency)} ${wherePhrase(c, card, [rule])}`
   const base = earnText(c, card.base_rate, r.currency)
@@ -1153,6 +1183,58 @@ function endsLine(cardId: string, ruleId: string | null): string | null {
   return ends === null ? null : `This rate runs through ${ends}`
 }
 
+// The engine's travel-site notes that go with the pick: the card booked
+// direct under a pick that needs its site, and for a named hotel, airline
+// or rental company the site booking that earns more.
+const isSiteLine = (note: string) =>
+  note.startsWith('Booked direct') || / through .+ instead, /.test(note)
+
+// A credit at the card's travel site (Venture X's $300 at Capital One
+// Travel): what it pays and that the rate counts on the whole booking, as
+// the engine says them, under its name and amount.
+function siteCreditOf(
+  c: Catalog,
+  r: Pick<RankedCard, 'cardId' | 'cardName' | 'through'>,
+  today: string,
+): { label: string; lines: string[] } | null {
+  if (!r.through) return null
+  const card = cardOf(r.cardId)
+  const [credit] = siteCredits(c, card, r.through.merchantId, today)
+  const said = siteCreditLines(
+    c,
+    card,
+    names().shortName(r.cardId),
+    r.through.merchantId,
+    today,
+  )
+  if (!credit || !said) return null
+  return {
+    label: `${money(credit.amount)} ${r.through.site} credit`,
+    lines: [said.note, said.assumption],
+  }
+}
+
+// Every way the engine may have said a card's site credit (its checkout
+// label or its short name), to keep them out of the answer's notes.
+function siteCreditSaid(
+  c: Catalog,
+  r: Pick<RankedCard, 'cardId' | 'cardName' | 'through'> | undefined,
+  today: string,
+): Set<string> {
+  if (!r?.through) return new Set()
+  const card = cardOf(r.cardId)
+  return new Set(
+    [r.cardName, shortCardName(card.name), names().shortName(r.cardId)].flatMap(
+      (name) => {
+        const said = r.through
+          ? siteCreditLines(c, card, name, r.through.merchantId, today)
+          : null
+        return said ? [said.note, said.assumption] : []
+      },
+    ),
+  )
+}
+
 function everyRow(
   e: ExploreEntry,
   rank: number,
@@ -1167,16 +1249,18 @@ function everyRow(
     earned: e.earned === null ? null : dollarsAndCents(e.earned),
     tag: null,
     reason: shortReason(e, today),
+    site: e.reminder ?? null,
     lines: [
       ...requirementLines(
         e.cardId,
         e.requirements,
         rateEnds(e.cardId, e.matchedRule),
       ),
+      ...(siteCreditOf(loaded(), e, today)?.lines.slice(0, 1) ?? []),
       `${issuerName(e.issuer)} · ${feeLabel(e.cardId, { membership: e.needsMembership !== null })}`,
     ],
     warnings: e.warnings,
-    why: e.reasoning,
+    why: e.reasoning.filter((line) => line !== e.reminder),
   }
 }
 
@@ -1202,6 +1286,7 @@ function yourRow(
         ? creditLeftFigure(r.credit.left, r.credit.called)
         : null,
     reason: shortReason(r, today),
+    site: r.reminder ?? null,
     lines: [
       ...(r.credit
         ? [
@@ -1211,9 +1296,10 @@ function yourRow(
           ]
         : []),
       ...(ends === null ? [] : [ends]),
+      ...(siteCreditOf(loaded(), r, today)?.lines.slice(0, 1) ?? []),
     ],
     warnings: r.warnings,
-    why: r.reasoning,
+    why: r.reasoning.filter((line) => line !== r.reminder),
   }
 }
 
@@ -1306,6 +1392,11 @@ export function answer(request: {
     : asKind
   const payment = request.payment ?? null
   const abroad = request.abroad === true
+  // A kind of travel counts each card's own travel site, and a named hotel
+  // or airline says what its site would earn. Card for here (a place from
+  // Maps) and a kind tapped for a store earnrate doesn't know are paid at
+  // the desk, so they stay booked direct; the engine keeps abroad direct.
+  const travelSites = request.whole !== true && kindKey === null
   const purchase = {
     merchant: asked.merchant,
     amount: asked.amount,
@@ -1380,9 +1471,14 @@ export function answer(request: {
   const { shortName } = names()
 
   if (scope === 'yours' && wallet) {
-    const rec = recommend(c, wallet, purchase, resolved, { today })
+    const rec = recommend(c, wallet, purchase, resolved, {
+      today,
+      travelSites,
+    })
     const decided = rec.decision
     const top = rec.ranked.find((r) => r.cardId === decided?.cardId)
+    const creditSaid = siteCreditSaid(c, top, today)
+    const siteLines = rec.notes.filter(isSiteLine)
     const only = noteOnly(rec)
     const enrollable = new Set(rec.ifEnrolled.map((e) => e.cardId))
     const rows = rec.ranked.map((r, i) =>
@@ -1428,6 +1524,9 @@ export function answer(request: {
                   ? creditLeadLine(top.credit)
                   : shortReason(top, today),
               ends: endsLine(top.cardId, top.matchedRule),
+              site: top.reminder ?? null,
+              siteLines,
+              siteCredit: siteCreditOf(c, top, today),
               because,
               warnings: top.warnings,
               art: artOf(decided.cardId),
@@ -1458,7 +1557,12 @@ export function answer(request: {
         ...tapInstead(rec.merchant, rec.warnings).filter(
           (w) => !none || w !== noCardText(rec.merchant.resolvedName),
         ),
-        ...rec.notes.filter((n) => n !== because),
+        ...rec.notes.filter(
+          (n) =>
+            n !== because &&
+            (decided === null || !isSiteLine(n)) &&
+            !creditSaid.has(n),
+        ),
       ],
       accepts: cantUse,
       acceptsWhy: reasonsOf(rec.excluded),
@@ -1470,7 +1574,10 @@ export function answer(request: {
       moreLabel: null,
       footer: [
         ...(rec.sensitivity ? [rec.sensitivity] : []),
-        ...footerOf(rec.merchant, rec.assumptions),
+        ...footerOf(
+          rec.merchant,
+          rec.assumptions.filter((a) => !creditSaid.has(a)),
+        ),
       ],
       kinds: only ? null : kindsFor(rec.merchant),
       kind: kindKey,
@@ -1491,6 +1598,7 @@ export function answer(request: {
         ...held,
       ]),
       valuations: wallet?.valuations ?? {},
+      travelSites,
     },
     resolved,
   )
@@ -1498,6 +1606,8 @@ export function answer(request: {
   const leftOut = leftOutLines(r.excluded)
   const shown = request.all === true ? r : topOf(r, TOP)
   const first = r.ranked[0]
+  const creditSaid = siteCreditSaid(c, first, today)
+  const notes = r.notes ?? []
   const more = r.ranked.length - shown.ranked.length
   return {
     title: titleOf(c, r.merchant),
@@ -1515,6 +1625,9 @@ export function answer(request: {
             detail: verdictDetail(first.effectiveReturnPct, first.earned, null),
             reason: shortReason(first, today),
             ends: endsLine(first.cardId, first.matchedRule),
+            site: first.reminder ?? null,
+            siteLines: notes.filter(isSiteLine),
+            siteCredit: siteCreditOf(c, first, today),
             because: null,
             warnings: first.warnings,
             art: artOf(first.cardId),
@@ -1533,6 +1646,9 @@ export function answer(request: {
       ...leftOut,
       ...(r.categoryNote ? [r.categoryNote] : []),
       ...tapInstead(r.merchant, r.warnings),
+      ...notes.filter(
+        (n) => (first === undefined || !isSiteLine(n)) && !creditSaid.has(n),
+      ),
     ],
     accepts: leftOut,
     acceptsWhy: reasonsOf(r.excluded),
@@ -1562,7 +1678,10 @@ export function answer(request: {
     footer: [
       ...membersOnlyLines(c, shown.membersOnly, (e) => shortName(e.cardId)),
       ...r.perks.map((p) => p.text),
-      ...footerOf(r.merchant, r.assumptions),
+      ...footerOf(
+        r.merchant,
+        r.assumptions.filter((a) => !creditSaid.has(a)),
+      ),
     ],
     kinds: only ? null : kindsFor(r.merchant),
     kind: kindKey,
@@ -2515,9 +2634,9 @@ export type WalletHome = {
       cardId: string | null
       name: string
       rate: string
+      // The shared cheat sheet's note: "Visa only in-store." at a store
+      // that turns a saved card away, a travel site's reminder, or a cap.
       note: string | null
-      // "Visa only in-store", when the store turns away a saved card.
-      accepts: string | null
       // The travel site the rate needs ("Chase Travel"); the note says so in full.
       via: string | null
       art: CardArt | null
@@ -2607,27 +2726,9 @@ const cardCount = (n: number) => `${String(n)} card${n === 1 ? '' : 's'}`
 // The cheat sheet's rows, as My wallet and a sent sheet show them.
 function sheetRows(
   c: Catalog,
-  wallet: Wallet,
   sheet: ReturnType<typeof cheatSheet>,
 ): NonNullable<WalletHome['sheet']>['rows'] {
   const { shortName } = names()
-  const onlyTakes = (merchantId: string): string | null => {
-    const m = resolveMerchantById(c, merchantId, null)
-    const takes = m?.accepts
-    if (!m || !takes) return null
-    const turnedAway = wallet.cards.some((h) => {
-      const card = c.cards.find((k) => k.id === h.id)
-      return card !== undefined && !card.only_at && !usableAt(card, m)
-    })
-    if (!turnedAway) return null
-    const where =
-      m.channel === 'in_store'
-        ? ' in-store'
-        : m.channel === 'online'
-          ? ' online'
-          : ''
-    return `${takes.map((n) => NETWORK_NAMES[n] ?? n).join(' or ')} only${where}`
-  }
   return sheet.rows.map((row, i) => {
     const item = EVERYDAY_PURCHASES[i]
     const fee =
@@ -2643,7 +2744,6 @@ function sheetRows(
       note: item ? row.note : null,
       fee: fee === null || fee === 0 ? null : travelFee(fee).fee,
       travel: item === undefined,
-      accepts: item && 'merchant' in item ? onlyTakes(item.merchant) : null,
       via: row.via ?? null,
       art: row.cardId === null ? null : artOf(row.cardId),
     }
@@ -2767,7 +2867,7 @@ export function walletHome(request: {
         note: PASS_NOTE_IN_APP,
         failed: PASS_FAILED,
       },
-      rows: sheetRows(c, wallet, sheet),
+      rows: sheetRows(c, sheet),
     },
     cards: wallet.cards
       .filter((h) => names().cards.has(h.id))
@@ -5847,6 +5947,10 @@ export type SetupRow = {
   per: string
   first: string | null // "$1,200 first year", or why the bonus isn't in it
   split: string | null // the best pair: which card takes what
+  // The lines a card counts through its own travel site, short: "Flights
+  // and hotels → Capital One Travel"; the How it's calculated notes say
+  // the rest.
+  sites: string | null
   lines: string[]
   warnings: string[]
   eligibility: string | null
@@ -5874,6 +5978,30 @@ const SETUPS_SHOWN = 5
 // Every card alone and in pairs on typical spending, as the site's Best
 // setups works it out from scratch: the slowest answer the app asks for, so
 // the app calls it off the main thread and shows progress.
+// As earnrate.dev's Best setups: each card and site once, with the lines it
+// takes there; a pair names the card ("Hotels → Venture X · Capital One
+// Travel").
+function setupSites(sim: Simulation, named: boolean): string | null {
+  const { shortName } = names()
+  const groups: { key: string; labels: string[]; text: string }[] = []
+  for (const line of sim.lines)
+    for (const t of line.through ?? []) {
+      const key = `${t.cardId} ${t.site} ${String(t.prepaid)}`
+      const text = `${named ? `${shortName(t.cardId)} · ` : ''}${t.site}${t.prepaid ? ', prepaid' : ''}`
+      const group = groups.find((g) => g.key === key)
+      if (group) group.labels.push(line.label)
+      else groups.push({ key, labels: [line.label], text })
+    }
+  return groups.length === 0
+    ? null
+    : groups
+        .map(
+          (g) =>
+            `${listed(g.labels.map((l, j) => (j === 0 ? l : midSentence(l))))} → ${g.text}`,
+        )
+        .join('; ')
+}
+
 export function bestSetups(request: {
   wallet?: unknown
   filters?: NextFilters
@@ -5970,6 +6098,7 @@ export function bestSetups(request: {
       per: PER_YEAR,
       first,
       split: null,
+      sites: setupSites(s, false),
       lines: [
         backBeforeFeeText(s.rewards),
         ...(offer
@@ -6011,6 +6140,7 @@ export function bestSetups(request: {
         rank === 1 && parts.length === 2
           ? pairSplitText(parts, shortName)
           : null,
+      sites: setupSites(p, true),
       lines: [
         backBeforeFeesText(p.rewards),
         ...(rank === 1 ? [] : [pairSplitText(splitParts(c, p), shortName)]),
@@ -6356,6 +6486,7 @@ export type Brief = {
   name: string | null
   detail: string | null // "4% back"
   reason: string | null
+  site: string | null // the travel site the rate needs
   art: CardArt | null
   // Why a better card isn't the pick: a store that takes only some networks.
   accepts: string | null
@@ -6404,8 +6535,22 @@ export function brief(request: {
     if (m.source === 'none')
       return `earnrate doesn't know “${m.input}” yet, so only base rates apply. ${pick.name} earns the most on those, ${pick.detail}.`
     if (a.lead !== null) return [toSay(c, a.lead), ...a.accepts].join(' ')
+    // A rate through a travel site is said with the site, then the card
+    // for booking direct: "At the hotel, Chase Sapphire Preferred, 2%."
+    const direct = pick.site
+      ? pick.siteLines
+          .filter((l) => l.startsWith('Booked direct'))
+          .map((l) =>
+            l
+              .replace(/^Booked direct or at the hotel: /, 'At the hotel, ')
+              .replace(/^Booked direct: /, 'Booked direct, '),
+          )
+      : []
     const earns = [
-      `It earns ${pick.detail}, ${pick.reason}.`,
+      pick.site
+        ? `It earns ${pick.detail}, ${pick.site.charAt(0).toLowerCase()}${pick.site.slice(1)}`
+        : `It earns ${pick.detail}, ${pick.reason}.`,
+      ...direct,
       ...(pick.ends === null ? [] : [`${pick.ends}.`]),
       ...a.perks,
       ...a.accepts,
@@ -6424,6 +6569,7 @@ export function brief(request: {
     name: pick?.name ?? null,
     detail: pick?.detail ?? null,
     reason: pick?.reason ?? null,
+    site: pick?.site ?? null,
     art: pick?.art ?? null,
     accepts:
       pick === null || a.acceptsWhy.length === 0
@@ -8541,7 +8687,7 @@ export function sentSheet(request: {
     subtitle: sheetPictureSubtitle(sheet.quarter),
     old: ranOut(c, link, today) ? RAN_OUT : null,
     // The sender's sheet: its rows don't open answers from this wallet.
-    rows: sheetRows(c, link.wallet, sheet).map((r) => ({
+    rows: sheetRows(c, sheet).map((r) => ({
       ...r,
       query: null,
       travel: false,

@@ -1736,17 +1736,17 @@ describe('answers say why where the pick is', () => {
     )
     expect(brief({ query: 'Whole Foods', wallet, today }).accepts).toBeNull()
     const rows = walletHome({ wallet, today }).sheet?.rows ?? []
-    expect(rows.find((r) => r.label === 'Costco')?.accepts).toBe(
-      'Visa only in-store',
+    const costco = rows.find((r) => r.label === 'Costco')
+    expect(costco?.note).toBe('Visa only in-store.')
+    expect(costco).not.toHaveProperty('accepts')
+    expect(rows.find((r) => r.label === 'Groceries')?.note ?? '').not.toMatch(
+      /only in-store/,
     )
-    expect(rows.find((r) => r.label === 'Groceries')?.accepts).toBeNull()
     const visa = walletHome({
       wallet: walletWith(['chase-sapphire-preferred']),
       today,
     })
-    expect(
-      visa.sheet?.rows.find((r) => r.label === 'Costco')?.accepts,
-    ).toBeNull()
+    expect(visa.sheet?.rows.find((r) => r.label === 'Costco')?.note).toBeNull()
   })
 
   test('widget names drop the issuer unless one word would be left', () => {
@@ -3994,7 +3994,7 @@ describe('Next card situations', () => {
       'phone',
       'rental',
     ])
-    expect(rows.find((r) => r.id === 'abroad')?.value).toBe('Double Cash · -1%')
+    expect(rows.find((r) => r.id === 'abroad')?.value).toBe('Double Cash · −1%')
     expect(rows.find((r) => r.id === 'phone')?.value).toBe('None of yours')
     const every = nextCard({ today }).situations
     expect(every.find((r) => r.id === 'phone')?.value).toMatch(/^\d+ cards$/)
@@ -4183,5 +4183,109 @@ describe('bills', () => {
     ).toBe('verizon')
     expect(answer({ query: 'Costco', today }).bill).toBeNull()
     expect(walletHome({ today }).bills).toBe('Which card for each bill')
+  })
+})
+
+describe('travel answers count each card’s travel site', () => {
+  const trip = () =>
+    walletWith([
+      'capital-one-venture-x',
+      'amex-platinum',
+      'chase-sapphire-preferred',
+    ])
+
+  test('hotels: the pick says its site, the card booked direct, and its credit behind a tap', () => {
+    const a = answer({ query: 'hotels', wallet: trip(), today })
+    expect(a.pick?.cardId).toBe('capital-one-venture-x')
+    expect(a.pick?.detail).toBe('10% back')
+    expect(a.pick?.reason).toBe('10x Capital One miles on hotels')
+    expect(a.pick?.site).toBe(
+      'Only for hotels booked through Capital One Travel.',
+    )
+    expect(a.pick?.siteLines).toEqual([
+      'Booked direct or at the hotel: Chase Sapphire Preferred, 2%.',
+    ])
+    expect(a.pick?.siteCredit?.label).toBe('$300 Capital One Travel credit')
+    expect(a.pick?.siteCredit?.lines).toHaveLength(2)
+    expect(a.callouts.join(' ')).not.toMatch(/also gives|Booked direct/)
+    expect(a.footer.join(' ')).not.toMatch(/on the whole booking/)
+    expect(a.rows.map((r) => r.site)).toEqual([
+      'Only for prepaid hotels booked through Chase Travel.',
+      'Only for prepaid hotels booked through Amex Travel.',
+    ])
+    for (const r of a.rows) expect(r.why).not.toContain(r.site)
+  })
+
+  test('flights: booking direct wins a tie, and the site cards keep their reminders', () => {
+    const a = answer({ query: 'flights', wallet: trip(), today })
+    expect(a.pick?.cardId).toBe('amex-platinum')
+    expect(a.pick?.site).toBeNull()
+    expect(a.pick?.siteLines).toEqual([])
+    expect(a.rows.every((r) => r.site?.startsWith('Only for'))).toBe(true)
+  })
+
+  test('every card: hotels go to the best site rate', () => {
+    const a = answer({ query: 'hotels', today })
+    expect(a.pick?.cardId).toBe('citi-strata-elite')
+    expect(a.pick?.site).toBe('Only for hotels booked through Citi Travel.')
+    expect(a.pick?.siteLines[0]).toMatch(/^Booked direct or at the hotel: /)
+  })
+
+  test('a named hotel stays booked direct, with the site that would earn more', () => {
+    const a = answer({ query: 'Marriott', wallet: trip(), today })
+    expect(a.pick?.cardId).toBe('chase-sapphire-preferred')
+    expect(a.pick?.site).toBeNull()
+    expect(a.pick?.siteLines).toEqual([
+      'Booked through Capital One Travel instead, Capital One Venture X Rewards earns 10%.',
+    ])
+  })
+
+  test('Card for here, a tapped kind and abroad stay booked direct', () => {
+    const wallet = trip()
+    const here = answer({ query: 'Hilton', wallet, today, whole: true })
+    const kind = answer({
+      query: 'Sunny Inn',
+      wallet,
+      today,
+      kind: 'travel.hotels',
+      kindFrom: 'picked',
+    })
+    const abroad = answer({ query: 'hotels', wallet, today, abroad: true })
+    for (const a of [here, kind, abroad]) {
+      expect(a.pick?.site).toBeNull()
+      expect(a.pick?.siteLines).toEqual([])
+      expect(a.rows.every((r) => r.site === null)).toBe(true)
+    }
+  })
+
+  test('Siri says the site and the card for the desk', () => {
+    expect(brief({ query: 'hotels', wallet: trip(), today }).spoken).toBe(
+      'Use Capital One Venture X Rewards for hotels. It earns 10% back, only for hotels booked through Capital One Travel. At the hotel, Chase Sapphire Preferred, 2%.',
+    )
+    expect(
+      brief({ query: 'car rental', wallet: trip(), today }).spoken,
+    ).toMatch(
+      /only for car rentals booked through Capital One Travel\. Booked direct, Chase Sapphire Preferred, 2%\.$/,
+    )
+    expect(brief({ query: 'hotels', wallet: trip(), today }).site).toBe(
+      'Only for hotels booked through Capital One Travel.',
+    )
+  })
+
+  test('Best setups name the lines a card counts through its site', () => {
+    const s = bestSetups({ today })
+    const sites = [...s.singles, ...s.pairs].flatMap((r) =>
+      r.sites ? [r.sites] : [],
+    )
+    expect(sites.length).toBeGreaterThan(0)
+    for (const line of sites) expect(line).toMatch(/^[A-Z][^→]* → \S/)
+  })
+
+  test('the Store tab shows the row’s label and searches what the site does', () => {
+    expect(home().everyday).toContainEqual({
+      label: 'Flights & travel',
+      query: 'Travel',
+    })
+    expect(home().quick).toContain('Travel')
   })
 })

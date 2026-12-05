@@ -243,6 +243,10 @@ struct BriefSnippet: View {
                         .font(.subheadline)
                         .foregroundStyle(Color.inkSecondary)
                 }
+                if let site = brief.site {
+                    Text(site)
+                        .font(.subheadline.weight(.semibold))
+                }
             }
             if let accepts = brief.accepts {
                 Text(accepts)
@@ -325,6 +329,7 @@ enum Spotlight {
         name: "Amex Gold",
         detail: "4% back",
         reason: "4x Amex Membership Rewards at supermarkets",
+        site: nil,
         art: CardArt(color: "#d4af6a", chip: "#d9c08a", light: true),
         accepts: nil,
         note: nil,

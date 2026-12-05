@@ -60,7 +60,13 @@ struct Home: Decodable {
         let also: [String]
     }
 
+    struct Everyday: Decodable, Hashable {
+        let label: String // "Flights & travel"
+        let query: String // "Travel"
+    }
+
     let quick: [String]
+    let everyday: [Everyday]
     let siriStores: [SiriStore]
     let months: [String]
     let welcome: Welcome
@@ -384,10 +390,23 @@ struct Answer: Decodable {
         let detail: String
         let reason: String
         let ends: String?
+        // "Only for hotels booked through Capital One Travel.": the rate
+        // holds only there.
+        let site: String?
+        // The card booked direct, or a named hotel's travel-site option.
+        let siteLines: [String]
+        let siteCredit: SiteCredit?
         let because: String?
         let warnings: [String]
         let art: CardArt
         let beatsEveryday: Bool
+    }
+
+    // "$300 Capital One Travel credit": a tap says what it pays and how
+    // the rate counts it.
+    struct SiteCredit: Decodable {
+        let label: String
+        let lines: [String]
     }
 
     struct Row: Decodable, Identifiable {
@@ -397,6 +416,7 @@ struct Answer: Decodable {
         let earned: String? // "$8.00", with an amount
         let tag: String? // "$75 credit left": why it ranks above a higher rate
         let reason: String
+        let site: String? // the travel site its rate needs
         let lines: [String]
         let warnings: [String]
         let why: [String]
@@ -728,7 +748,6 @@ struct WalletHome: Decodable {
             let name: String
             let rate: String
             let note: String?
-            let accepts: String?
             let art: CardArt?
             let fee: String?
             let travel: Bool
@@ -1480,6 +1499,7 @@ struct BestSetups: Decodable {
         let per: String
         let first: String?
         let split: String?
+        let sites: String? // "Flights and hotels → Capital One Travel"
         let lines: [String]
         let warnings: [String]
         let eligibility: String?
@@ -1591,6 +1611,7 @@ nonisolated struct Brief: Decodable {
     let name: String?
     let detail: String?
     let reason: String?
+    let site: String? // "Only for hotels booked through Capital One Travel."
     let art: CardArt?
     let accepts: String?
     let note: String?

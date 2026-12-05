@@ -169,6 +169,11 @@ private struct SetupRowView: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
+            if let sites = row.sites {
+                Label(sites, systemImage: "airplane")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
             if expanded { details }
         }
         .contextMenu {

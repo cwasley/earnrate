@@ -208,6 +208,13 @@ private struct AnswerList: View {
                 }
             }
 
+            if let credit = answer.pick?.siteCredit {
+                Section {
+                    SiteCreditDisclosure(credit: credit)
+                }
+                .surfaceRows()
+            }
+
             if !answer.protections.isEmpty {
                 Section {
                     ForEach(answer.protections) { ProtectionDisclosure(row: $0) }
@@ -433,6 +440,29 @@ struct ProtectionDisclosure: View {
     }
 }
 
+// "$300 Capital One Travel credit": a tap says what the credit pays and
+// that the rate is counted on the whole booking.
+private struct SiteCreditDisclosure: View {
+    let credit: Answer.SiteCredit
+    @State private var open = false
+
+    var body: some View {
+        DisclosureGroup(isExpanded: $open) {
+            VStack(alignment: .leading, spacing: 6) {
+                ForEach(credit.lines, id: \.self) { Text($0) }
+            }
+            .font(.footnote)
+            .foregroundStyle(Color.inkSecondary)
+            .padding(.top, 2)
+        } label: {
+            Label(credit.label, systemImage: "gift")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Color.primary)
+        }
+        .sensoryFeedback(.selection, trigger: open)
+    }
+}
+
 private struct Footer: View {
     let lines: [String]
 
@@ -467,6 +497,16 @@ private struct PickText: View {
             Text(pick.reason)
                 .font(.subheadline)
                 .foregroundStyle(Color.inkSecondary)
+            if let site = pick.site {
+                Text(site)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Color.primary)
+            }
+            ForEach(pick.siteLines, id: \.self) { line in
+                Text(line)
+                    .font(.footnote)
+                    .foregroundStyle(Color.inkSecondary)
+            }
             if let ends = pick.ends {
                 Text(ends)
                     .font(.footnote)
@@ -600,6 +640,10 @@ private struct RankRow: View {
                 Text(row.reason)
                     .font(.subheadline)
                     .foregroundStyle(Color.inkSecondary)
+                if let site = row.site {
+                    Text(site)
+                        .font(.footnote.weight(.semibold))
+                }
             }
         }
         .padding(.vertical, 2)

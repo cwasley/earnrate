@@ -112,11 +112,6 @@ private struct PocketRow: View {
                             FeeBadge(text: fee)
                         }
                     }
-                    if let accepts = row.accepts {
-                        Text(accepts)
-                            .font(.caption)
-                            .foregroundStyle(Color.inkSecondary)
-                    }
                     if let note = row.note {
                         Text(note)
                             .font(.caption)

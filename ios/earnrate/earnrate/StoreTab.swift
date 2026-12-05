@@ -141,11 +141,11 @@ private struct StartList: View {
                 .surfaceRows()
             }
             Section {
-                ForEach(model.home?.quick ?? [], id: \.self) { item in
+                ForEach(model.home?.everyday ?? [], id: \.self) { item in
                     Button {
-                        open(item)
+                        open(item.query)
                     } label: {
-                        SearchRow(text: item, symbol: "magnifyingglass")
+                        SearchRow(text: item.label, symbol: "magnifyingglass")
                     }
                     .foregroundStyle(.primary)
                 }
