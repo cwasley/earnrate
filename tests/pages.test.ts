@@ -989,6 +989,7 @@ describe('the built static pages', () => {
     const dollars = (s: string) =>
       Number(s.replace(/[$,]/g, '').replace('−', '-'))
     let checked = 0
+    let flipped = 0
     for (const file of htmlFiles(path.join(out, 'compare'))) {
       if (file.endsWith('index.html')) continue
       const html = unescape(readFileSync(file, 'utf8'))
@@ -1007,6 +1008,7 @@ describe('the built static pages', () => {
       const toggle = html.includes('name="rank-value"')
       expect(answers.length, file).toBe(toggle ? 2 : 1)
       expect(tiles.length, file).toBe(answers.length * 2)
+      const winners: string[] = []
       answers.forEach((answer, i) => {
         const [x, y] = tiles.slice(i * 2, i * 2 + 2)
         if (!x || !y) throw new Error(file)
@@ -1021,6 +1023,7 @@ describe('the built static pages', () => {
           return
         }
         const win = gap > 0 ? x : y
+        winners.push(win.name)
         expect(win.ahead, file).toBe(true)
         expect(answer, file).toContain(
           `<strong>${win.name}</strong> nets ${wholeDollars(Math.abs(gap))} a year more.`,
@@ -1029,25 +1032,14 @@ describe('the built static pages', () => {
       })
       if (toggle) {
         checked++
+        if (winners.length === 2 && winners[0] !== winners[1]) flipped++
         expect(html, file).toMatch(
           /<div class="rank-view" data-view="default"><p class="answer">[\s\S]*?<\/p><\/div><div class="rank-view" data-view="transfer"><p class="answer">/,
         )
       }
     }
     expect(checked).toBeGreaterThan(0)
-    const even = unescape(
-      readFileSync(
-        path.join(
-          out,
-          'compare',
-          'citi-double-cash-vs-wells-fargo-active-cash.html',
-        ),
-        'utf8',
-      ),
-    )
-    expect(even).toContain(
-      '<p class="answer">At typical U.S. spending, the Citi Double Cash and the Wells Fargo Active Cash come out even.</p>',
-    )
+    expect(flipped).toBeGreaterThan(0)
   })
 
   test("a card page's rate rows say when activation opens and closes", () => {

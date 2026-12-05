@@ -77,6 +77,7 @@ import type {
 import { cardValuation, pooledNotes, unpooledNotes } from './valuation.ts'
 import { byAcceptance, EPSILON } from './compare.ts'
 import { namedBy } from './named.ts'
+import { siteCreditLines } from './travel-sites.ts'
 import { supportingQuote } from './quotes.ts'
 
 export type CardFilters = {
@@ -533,6 +534,16 @@ export function exploreCards(
       })
     const payment = card.rules.find((r) => r.id === top.matchedRule)?.requires
       ?.payment
+    // A credit at its travel site is said on its line, never ranked on.
+    const siteCredit = top.through
+      ? siteCreditLines(
+          catalog,
+          card,
+          shortCardName(card.name),
+          top.through.merchantId,
+          query.date,
+        )
+      : null
     const evidenceRule = top.matchedRule ?? 'base_rate'
     const evidence = supportingQuote(catalog, card, evidenceRule, {
       merchantId: at.merchantId,
@@ -548,6 +559,7 @@ export function exploreCards(
       requirements,
       conditions: [
         ...(top.reminder === undefined ? [] : [top.reminder]),
+        ...(siteCredit ? [siteCredit.note] : []),
         ...conditionsText(catalog, card, requirements),
         ...(payment === undefined ? [] : [`Paid ${PAYMENT_PHRASES[payment]}.`]),
         ...membershipNeeded(catalog, card, members),
@@ -586,15 +598,18 @@ export function exploreCards(
     ranked: open,
     membersOnly,
     excluded,
-    assumptions: exploreAssumptions(
-      catalog,
-      merchant,
-      open,
-      options,
-      purchase,
-      ifPaid,
-      ifLarger,
-    ),
+    assumptions: [
+      ...exploreAssumptions(
+        catalog,
+        merchant,
+        open,
+        options,
+        purchase,
+        ifPaid,
+        ifLarger,
+      ),
+      ...siteCreditAssumptions(catalog, open, query.date),
+    ],
     warnings: exploreWarnings(catalog, merchant),
     ifPaying: paidAtTop(open, ifPaid).map(({ entry, paid }) => ({
       cardId: entry.cardId,
@@ -606,6 +621,26 @@ export function exploreCards(
       ? { notes: travelSiteNotes(merchant, open, bookedAs) }
       : {}),
   }
+}
+
+// The top pick's rate needs its travel site and a credit there pays part of
+// a booking: its rate is counted on the whole of it.
+function siteCreditAssumptions(
+  catalog: Catalog,
+  open: ExploreEntry[],
+  date: string,
+): string[] {
+  const top = open[0]
+  const card = catalog.cards.find((c) => c.id === top?.cardId)
+  if (!top?.through || !card) return []
+  const lines = siteCreditLines(
+    catalog,
+    card,
+    shortCardName(card.name),
+    top.through.merchantId,
+    date,
+  )
+  return lines ? [lines.assumption] : []
 }
 
 // The lines `Exploration.notes` holds, from the ranking as it stands.

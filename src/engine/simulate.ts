@@ -25,7 +25,15 @@ import { applyBooking, capBooking } from './record.ts'
 import { liveMilestones, milestoneStarts, milestoneWhat } from './milestones.ts'
 import { heldRotationGap } from './rotation.ts'
 import {
+  bestThrough,
+  linesCountSites,
+  siteContexts,
+  siteReminder,
+  type SiteContext,
+} from './travel-sites.ts'
+import {
   categoryNote,
+  categoryPhrase,
   categoryUnranked,
   creditsCountedText,
   currencyName,
@@ -39,9 +47,10 @@ import {
   shortCardName,
   wholeDollars,
   possessive,
+  siteLineText,
   type Voice,
 } from './text.ts'
-import type { MerchantResolution } from './types.ts'
+import type { MerchantResolution, TravelSiteBooking } from './types.ts'
 import { cardValuation } from './valuation.ts'
 import { yearlyPointsAmount } from './yearly-points.ts'
 import {
@@ -68,12 +77,33 @@ export type ResolvedLine = {
   merchant: MerchantResolution
 }
 
+// A line for a kind of travel a card's own travel site books (flights,
+// hotels): each card earns the better of booking direct and its site there.
+// Travel as a whole ("Other travel") and a named hotel or airline stay
+// booked direct.
+export const countsTravelSites = (
+  catalog: Catalog,
+  line: Pick<ResolvedLine, 'merchant'>,
+): boolean =>
+  line.merchant.source === 'category' &&
+  linesCountSites(catalog, line.merchant.category)
+
 export type LineResult = {
   label: string
   spend: number // dollars a year
   earned: number // dollars a year
   returnPct: number
   cards: string[] // card ids that took this spend, most first
+  // Cards that took some of it through their own travel site, with the
+  // reminder their rate needs ("Only for hotels booked through Citi
+  // Travel."). Only on lines that count travel sites, and only when one did.
+  through?: LineSite[]
+}
+
+export type LineSite = TravelSiteBooking & {
+  cardId: string
+  what: string // what's booked there, mid-sentence: "hotels"
+  reminder: string
 }
 
 export type Simulation = {
@@ -236,6 +266,7 @@ export function simulateWallet(
     spend: 0,
     earned: 0,
     byCard: new Map<string, number>(),
+    sites: new Map<string, SiteContext>(),
   }))
 
   // Each line's purchase, apart from its date. Bookings change only cap
@@ -247,10 +278,21 @@ export function simulateWallet(
       country: 'US',
     }),
   )
+  const sites = lines.map((line) =>
+    countsTravelSites(catalog, line)
+      ? siteContexts(catalog, wallet, line.merchant.category, {
+          amount: null,
+          date: start,
+          country: 'US',
+          channel: line.merchant.channel,
+        })
+      : [],
+  )
   for (const date of monthDates(start)) {
     lines.forEach((line, i) => {
       const result = results[i]
       const base = contexts[i]
+      const lineSites = sites[i] ?? []
       if (!result || !base) return
       let left = line.monthly
       result.spend += left
@@ -261,18 +303,26 @@ export function simulateWallet(
           rate: number
           perDollar: number
           room: number
+          site: SiteContext | null
         } | null = null
         for (const { card, cents } of cards) {
           if (!usableAt(card, line.merchant)) continue
           const raw = state.cards.find((h) => h.id === card.id)
           if (!raw) continue
           const held = withCurrentPicks(card, raw, date)
-          const { best } = evaluateCard(card, held, ctx)
+          const { evaluation, site } = bestThrough(
+            card,
+            held,
+            evaluateCard(card, held, ctx),
+            lineSites,
+            date,
+          )
+          const { best } = evaluation
           const perDollar = (best.rate * cents) / 100
           const room =
             best.cap && best.cap.remaining > 0 ? best.cap.remaining : Infinity
           if (!pick || perDollar > pick.perDollar + EPSILON)
-            pick = { card, rate: best.rate, perDollar, room }
+            pick = { card, rate: best.rate, perDollar, room, site }
         }
         if (!pick) break
         const chosen = pick
@@ -290,6 +340,10 @@ export function simulateWallet(
           chosen.card.id,
           (result.byCard.get(chosen.card.id) ?? 0) + amount,
         )
+        if (chosen.site && !result.sites.has(chosen.card.id))
+          result.sites.set(chosen.card.id, chosen.site)
+        // A booking through the site is booked against the site's cap.
+        const at = chosen.site ?? { merchant: line.merchant, ctx }
         const booking = capBooking(
           catalog,
           {
@@ -307,8 +361,8 @@ export function simulateWallet(
             date,
             channel: line.merchant.channel,
           },
-          line.merchant,
-          { ...ctx, amount },
+          at.merchant,
+          { ...at.ctx, date, amount },
         )
         if (booking) state = applyBooking(state, booking)
         left -= amount
@@ -321,13 +375,36 @@ export function simulateWallet(
       spend: 0,
       earned: 0,
       byCard: new Map<string, number>(),
+      sites: new Map<string, SiteContext>(),
     }
+    const cardIds = [...r.byCard].sort((a, b) => b[1] - a[1]).map(([id]) => id)
+    const through = cardIds.flatMap((cardId): LineSite[] => {
+      const site = r.sites.get(cardId)
+      if (!site) return []
+      const { booking } = site
+      return [
+        {
+          cardId,
+          merchantId: booking.merchant.id,
+          site: booking.site.site,
+          prepaid: booking.site.prepaid === true,
+          what:
+            booking.site.what ??
+            categoryPhrase(catalog, line.merchant.category),
+          reminder: siteReminder(
+            booking.site,
+            categoryPhrase(catalog, line.merchant.category),
+          ),
+        },
+      ]
+    })
     return {
       label: line.label,
       spend: roundCents(r.spend),
       earned: roundCents(r.earned),
       returnPct: r.spend > 0 ? (r.earned / r.spend) * 100 : 0,
-      cards: [...r.byCard].sort((a, b) => b[1] - a[1]).map(([id]) => id),
+      cards: cardIds,
+      ...(through.length > 0 ? { through } : {}),
     }
   })
   // A year of these amounts is taken as every year's: a calendar-year or
@@ -426,6 +503,16 @@ export function simulateWallet(
       }),
     ),
     ...milestoneNotes,
+    ...lineResults.flatMap((l) =>
+      (l.through ?? []).map((t) => {
+        const card = cards.find((c) => c.card.id === t.cardId)?.card
+        return siteLineText(
+          l.label,
+          shortCardName(card?.name ?? t.cardId),
+          t.reminder,
+        )
+      }),
+    ),
   ]
   for (const c of credits.filter((c) => c.held)) {
     const card = cards.find((x) => x.card.id === c.cardId)?.card

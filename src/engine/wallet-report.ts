@@ -67,6 +67,7 @@ import {
   wholeDollars,
   type Voice,
 } from './text.ts'
+import { countedForKinds } from './travel-sites.ts'
 
 export type ReportInput = {
   // `used` and `skipped`: the card's credit and free night ids the wallet
@@ -123,6 +124,9 @@ export type Gap = {
   bestPct: number
   fee: number // its annual fee
   dollars: number // a year more with the best card on this line
+  // When the best card earns that only through its own travel site: the
+  // reminder ("Only for hotels booked through Capital One Travel.").
+  bestReminder?: string
 }
 
 // The fast part, for the page's first paint.
@@ -268,7 +272,8 @@ export function flatRateCard(
 }
 
 // One rate on everything, fee or not: any higher rate is for a membership
-// tier, a way of paying, or a booking site.
+// tier, a way of paying, or a booking on a travel site that answers about a
+// kind of travel (hotels, flights) don't count.
 export function oneRate(catalog: Catalog, card: Card, today: string): boolean {
   if (card.choices.length > 0) return false
   return card.rules.every((rule) => {
@@ -285,7 +290,10 @@ export function oneRate(catalog: Catalog, card: Card, today: string): boolean {
       choice === undefined &&
       (merchants ?? []).every((m) => {
         const kind = findMerchant(catalog, m)?.kind
-        return kind === 'portal' || kind === 'booking'
+        return (
+          (kind === 'portal' || kind === 'booking') &&
+          !countedForKinds(catalog, m)
+        )
       })
     )
   })
@@ -605,6 +613,7 @@ export function reportGaps(
         const fee = catalog.cards.find((c) => c.id === cardId)?.annual_fee ?? 0
         if (fee > 0 && whole(dollars - fee) <= 0 && cardId !== nextCardId)
           return []
+        const site = s.lines[0]?.through?.find((t) => t.cardId === cardId)
         return [
           {
             label: line.label,
@@ -615,6 +624,7 @@ export function reportGaps(
             bestPct: pctOf(s),
             fee,
             dollars,
+            ...(site ? { bestReminder: site.reminder } : {}),
           },
         ]
       })
@@ -1067,7 +1077,7 @@ export function gapText(
   voice: Voice = 'you',
 ): string {
   const fee = g.fee > 0 ? ` (its annual fee is ${money(g.fee)})` : ''
-  return `On ${lineName(catalog, g.label)}, ${voice === 'you' ? 'your' : 'these'} cards earn ${pctText(g.heldPct)}; the ${nameOf(catalog, g.bestCardId)} earns ${pctText(g.bestPct)}${fee}, about ${wholeDollars(g.dollars)} a year more on ${wholeDollars(g.spend)}.`
+  return `On ${lineName(catalog, g.label)}, ${voice === 'you' ? 'your' : 'these'} cards earn ${pctText(g.heldPct)}; the ${nameOf(catalog, g.bestCardId)} earns ${pctText(g.bestPct)}${fee}, about ${wholeDollars(g.dollars)} a year more on ${wholeDollars(g.spend)}.${g.bestReminder === undefined ? '' : ` ${g.bestReminder}`}`
 }
 
 // "Assumes the best picks for this spending: Citi Custom Cash, restaurants."

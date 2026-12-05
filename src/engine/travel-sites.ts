@@ -1,11 +1,34 @@
 // Card travel sites (data/travel-sites.yaml): which site bookings an answer
 // about a kind of travel can count, and the reminder a pick that earns its
 // rate only there carries.
-import { findMerchant, merchantFamily } from '../merchants/resolve.ts'
+import {
+  findMerchant,
+  merchantFamily,
+  resolveMerchantById,
+} from '../merchants/resolve.ts'
+import type { Card, Credit } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Merchant } from '../schema/merchant.ts'
 import type { TravelSite } from '../schema/travel-sites.ts'
-import { travelSiteOnly } from './text.ts'
+import type { Wallet, WalletCard } from '../schema/wallet.ts'
+import { EPSILON } from './compare.ts'
+import { creditCovers, liveCredits } from './credits.ts'
+import {
+  evaluateCard,
+  purchaseContext,
+  type CardEvaluation,
+  type PurchaseContext,
+} from './evaluate.ts'
+import { creditWhere } from './rule-text.ts'
+import {
+  creditBack,
+  creditTermsAfter,
+  money,
+  siteCreditAssumption,
+  siteCreditText,
+  travelSiteOnly,
+} from './text.ts'
+import type { Channel, MerchantResolution, Purchase } from './types.ts'
 
 export type SiteBooking = { site: TravelSite; merchant: Merchant }
 
@@ -43,4 +66,132 @@ export const isTravelSite = (catalog: Catalog, merchantId: string | null) =>
 // whole).
 export function siteReminder(site: TravelSite, kind: string | null): string {
   return travelSiteOnly(site.what ?? kind, site.site, site.prepaid === true)
+}
+
+// A spending line counts travel sites when it's a kind of travel a site
+// books (flights, hotels), not travel as a whole: "Other travel" is trains,
+// tours and agencies too.
+export const linesCountSites = (catalog: Catalog, category: string): boolean =>
+  category !== 'travel' && siteBookings(catalog, category).length > 0
+
+// Whether a booking at this merchant (a site or one of its bookings) is
+// counted in answers about a kind of travel: some site booking for a kind
+// other than travel as a whole is it or one of its brands.
+export const countedForKinds = (catalog: Catalog, merchantId: string) =>
+  (catalog.travelSites ?? []).some(
+    (s) =>
+      s.books.some((k) => k !== 'travel') &&
+      merchantFamily(catalog, s.merchant).includes(merchantId),
+  )
+
+// A site booking ready to evaluate a card's rules on: its merchant as a
+// purchase resolves, its family and the purchase there.
+export type SiteContext = {
+  booking: SiteBooking
+  family: string[]
+  merchant: MerchantResolution
+  ctx: PurchaseContext
+}
+
+export function siteContexts(
+  catalog: Catalog,
+  wallet: Wallet,
+  category: string,
+  purchase: Pick<Purchase, 'amount' | 'date' | 'country' | 'payment'> & {
+    channel?: Channel | null
+  },
+): SiteContext[] {
+  return siteBookings(catalog, category).flatMap((booking) => {
+    const merchant = resolveMerchantById(
+      catalog,
+      booking.merchant.id,
+      purchase.channel ?? null,
+    )
+    if (!merchant) return []
+    return [
+      {
+        booking,
+        family: merchantFamily(catalog, booking.merchant.id),
+        merchant,
+        ctx: purchaseContext(
+          catalog,
+          wallet,
+          merchant,
+          merchant.category,
+          purchase,
+        ),
+      },
+    ]
+  })
+}
+
+// The card at the better of booking direct and its own site bookings: a
+// booking counts only where a rule of the card names it and that rule is
+// what pays there. Booking direct wins a tie.
+export function bestThrough(
+  card: Card,
+  held: WalletCard,
+  direct: CardEvaluation,
+  sites: readonly SiteContext[],
+  date?: string,
+): { evaluation: CardEvaluation; site: SiteContext | null } {
+  let evaluation = direct
+  let site: SiteContext | null = null
+  if (sites.length === 0) return { evaluation, site }
+  const named = card.rules.flatMap((r) => r.match.merchants ?? [])
+  for (const s of sites) {
+    if (!named.some((id) => s.family.includes(id))) continue
+    const there = evaluateCard(
+      card,
+      held,
+      date === undefined ? s.ctx : { ...s.ctx, date },
+    )
+    const rule = there.best.rule
+    if (
+      !rule ||
+      !(rule.match.merchants ?? []).some((id) => s.family.includes(id))
+    )
+      continue
+    if (there.best.rate > evaluation.best.rate + EPSILON) {
+      evaluation = there
+      site = s
+    }
+  }
+  return { evaluation, site }
+}
+
+// A card's statement credits that pay on a booking at this site booking,
+// for the line under a pick that needs its site. Never ranked on: they
+// don't lead an answer about a kind of travel.
+export function siteCredits(
+  catalog: Catalog,
+  card: Card,
+  merchantId: string,
+  date: string,
+): Credit[] {
+  const at = resolveMerchantById(catalog, merchantId, null)
+  if (!at) return []
+  return liveCredits(card, date).filter((c) => creditCovers(catalog, c, at))
+}
+
+// "Capital One Venture X also gives $300 back each cardmember year at
+// Capital One Travel.", and the assumption its rate is counted on the whole
+// booking: one of each for the first such credit.
+export function siteCreditLines(
+  catalog: Catalog,
+  card: Card,
+  name: string,
+  merchantId: string,
+  date: string,
+): { note: string; assumption: string } | null {
+  const [credit] = siteCredits(catalog, card, merchantId, date)
+  if (!credit) return null
+  const where = creditWhere(catalog, credit)
+  return {
+    note: siteCreditText(
+      name,
+      `${creditBack(credit)} ${where}${creditTermsAfter(where, credit)}`,
+    ),
+    assumption: siteCreditAssumption(name, money(credit.amount)),
+  }
 }

@@ -967,6 +967,72 @@ describe('wallet setup', () => {
     for (const note of notes) expect(text(sheet)).toContain(note)
   })
 
+  test("answers about a kind of travel count each card's travel site, with its reminder and the booked-direct card", async () => {
+    type Entry = {
+      cardId: string
+      through?: { site: string }
+      reminder?: string
+      conditions: string[]
+    }
+    type Explored = { ranked: Entry[]; notes?: string[] }
+    const client = await connect(await missingWallet())
+    const hotels = await client.callTool({
+      name: 'best_card_for_purchase',
+      arguments: { merchant: 'hotels' },
+    })
+    const all = (hotels.structuredContent as { allCards: Explored }).allCards
+    const top = all.ranked[0]
+    expect(top?.through?.site).toBeTruthy()
+    expect(top?.reminder).toMatch(/^Only for .+ booked through /)
+    expect(top?.conditions).toContain(top?.reminder)
+    expect(text(hotels)).toContain(top?.reminder)
+    const direct = all.notes?.find((n) => n.startsWith('Booked direct'))
+    expect(direct).toBeTruthy()
+    expect(text(hotels)).toContain(direct)
+
+    const flights = await client.callTool({
+      name: 'best_cards_for',
+      arguments: { category: 'travel.flights' },
+    })
+    const explored = flights.structuredContent as Explored
+    expect(explored.ranked[0]?.reminder).toBeTruthy()
+    for (const note of explored.notes ?? [])
+      expect(text(flights)).toContain(note)
+
+    const marriott = await client.callTool({
+      name: 'best_cards_for',
+      arguments: { merchant: 'Marriott' },
+    })
+    const brand = marriott.structuredContent as Explored
+    expect(brand.ranked.every((e) => e.through === undefined)).toBe(true)
+    const instead = brand.notes?.find((n) => / instead, /.test(n))
+    expect(instead).toMatch(/^(Booked|Prepaid) through .+ instead, /)
+    expect(text(marriott)).toContain(instead)
+
+    const sim = await client.callTool({
+      name: 'simulate_spending',
+      arguments: {},
+    })
+    type Line = {
+      label: string
+      cards: string[]
+      through?: { cardId: string; site: string }[]
+    }
+    const { pairs } = sim.structuredContent as { pairs: { lines: Line[] }[] }
+    const sited = pairs
+      .flatMap((p) => p.lines)
+      .flatMap((l) =>
+        (l.through ?? [])
+          .filter((t) => t.cardId === l.cards[0])
+          .map((t) => ({ ...l, site: t.site })),
+      )
+    expect(sited.length).toBeGreaterThan(0)
+    for (const l of sited) {
+      expect(['Flights', 'Hotels']).toContain(l.label)
+      expect(text(sim)).toContain(`${l.label} (through ${l.site})`)
+    }
+  })
+
   test('a card that needs a membership is named after the ranking, unless the user has it or holds the card', async () => {
     type Ranked = { cardId: string }[]
     const ids = (r: Awaited<ReturnType<Client['callTool']>>) =>
@@ -2636,7 +2702,10 @@ describe('search_cards: is the annual fee worth it', () => {
     })
     expect(answer).toContain('    earns: ')
     expect(answer).toContain(
-      `is the fee worth it? On earning alone, the Amex Gold earns more than the best no-fee card, after its $325 fee, from about ${wholeDollars(breakEven ?? 0)} a month of spending on supermarkets, restaurants and flights.`,
+      `is the fee worth it? On earning alone, the Amex Gold earns more than the best no-fee card, after its $325 fee, from about ${wholeDollars(breakEven ?? 0)} a month of spending on supermarkets, restaurants, flights and hotels.`,
+    )
+    expect(answer).toContain(
+      'Counts prepaid hotels booked through Amex Travel, where its rate is higher.',
     )
     const transferred = feeWorthKit(catalog, TODAY, TRANSFER_VALUES).feeWorth(
       card('amex-gold'),

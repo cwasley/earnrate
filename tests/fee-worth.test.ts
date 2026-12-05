@@ -153,7 +153,7 @@ describe("the annual-fee section's numbers", () => {
     for (const monthly of [500, 1000, 2000, 4000]) {
       const [sim] = simulateSingles(
         catalog,
-        [cardOf('citi-double-cash')],
+        [cardOf('wells-fargo-active-cash')],
         lines.map((l) => ({ ...l, monthly: (l.monthly / total) * monthly })),
         {
           filters: ALL_PERSONAL_CARDS,
@@ -202,7 +202,14 @@ test('the best no-fee card a fee is weighed against is one more businesses take,
     'capital-one-venture-x',
     'capital-one-quicksilverone',
   ]) {
-    const leader = feeWorth(cardOf(id))?.leader
+    const w = feeWorth(cardOf(id))
+    const leader =
+      w?.breakEven === null
+        ? w.leader
+        : catalog.cards.find(
+            (c) => c.id === w?.at(w.breakEven ?? 0).best.cards[0]?.cardId,
+          )
+    expect(leader, id).toBeDefined()
     expect(leader, id).not.toBeNull()
     expect(leader?.id, id).not.toBe('bread-cashback-amex')
     expect(['visa', 'mastercard'], id).toContain(leader?.network)

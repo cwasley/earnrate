@@ -55,6 +55,14 @@ const CreditBookingSchema = z.object({
   after: z.number(),
 })
 
+// A card's own travel site booking ("Capital One Travel"), and whether the
+// issuer pays its rate only on bookings prepaid when made.
+const TravelSiteBookingSchema = z.object({
+  merchantId: z.string(),
+  site: z.string(),
+  prepaid: z.boolean(),
+})
+
 const RankedCardSchema = z.object({
   cardId: z.string(),
   cardName: z.string(),
@@ -101,6 +109,17 @@ const RankedCardSchema = z.object({
   capped: z.boolean(),
   reasoning: z.array(z.string()),
   warnings: z.array(z.string()),
+  // For a kind of travel: the card's rate needs its own travel site. Always
+  // say the reminder ("Only for hotels booked through Citi Travel.") with
+  // the card, and `direct` is what it earns booked direct.
+  through: TravelSiteBookingSchema.optional(),
+  reminder: z.string().optional(),
+  direct: z.object({ effectiveReturnPct: z.number() }).optional(),
+  // For a named hotel, airline or rental company: what booking it through
+  // the card's own travel site earns instead, when that's more.
+  siteOption: TravelSiteBookingSchema.extend({
+    effectiveReturnPct: z.number(),
+  }).optional(),
 })
 
 const IfPayingSchema = z.array(
@@ -217,6 +236,18 @@ const RecommendationSchema = z.object({
   ),
   // Ways of paying that would put a card at the top, when payment is unknown.
   ifPaying: IfPayingSchema,
+  // For a travel site: its bookings that earn more than the site does, the
+  // best card for each, as the notes say them.
+  bookedAs: z
+    .array(
+      z.object({
+        merchantId: z.string(),
+        name: z.string(),
+        cardId: z.string(),
+        effectiveReturnPct: z.number(),
+      }),
+    )
+    .optional(),
 })
 
 // The month that would settle a repeat-bonus note: a held card's
@@ -799,6 +830,11 @@ export const ExplorationSchema = z.object({
   warnings: z.array(z.string()),
   // Ways of paying that would put a card at the top, when payment is unknown.
   ifPaying: IfPayingSchema,
+  // About booking travel: the best card booked direct under a pick that
+  // needs its travel site, a named brand booked through a card's site
+  // instead, and a site's bookings that earn more. Say them after the
+  // ranking.
+  notes: z.array(z.string()).optional(),
 })
 
 const SimulationSchema = z.object({
@@ -843,6 +879,20 @@ const SimulationSchema = z.object({
       earned: z.number(),
       returnPct: z.number(),
       cards: z.array(z.string()),
+      // Cards that took some of this line through their own travel site:
+      // say the reminder with the card.
+      through: z
+        .array(
+          z.object({
+            cardId: z.string(),
+            merchantId: z.string(),
+            site: z.string(),
+            prepaid: z.boolean(),
+            what: z.string(),
+            reminder: z.string(),
+          }),
+        )
+        .optional(),
     }),
   ),
   milestones: z.array(

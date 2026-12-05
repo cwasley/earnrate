@@ -9,8 +9,13 @@ import {
 } from '../src/engine/evaluate.ts'
 import { idealHolding, type Picks } from '../src/engine/explore.ts'
 import { inEffect } from '../src/engine/periods.ts'
-import type { ResolvedLine } from '../src/engine/simulate.ts'
-import { findMerchant, merchantFamily } from '../src/merchants/resolve.ts'
+import { countsTravelSites, type ResolvedLine } from '../src/engine/simulate.ts'
+import { namedByRule, siteBookings } from '../src/engine/travel-sites.ts'
+import {
+  findMerchant,
+  merchantFamily,
+  resolveMerchantById,
+} from '../src/merchants/resolve.ts'
 import type { Card, Choice, Rule } from '../src/schema/card.ts'
 import type { Catalog } from '../src/schema/catalog.ts'
 
@@ -155,6 +160,19 @@ export function whyNot(
   memberships: string[] = [],
 ): Miss | null {
   const { card, rule } = v
+  // A line that counts travel sites reaches a rule on a card's own site
+  // booking for its kind through that booking, as the simulation does.
+  const named = rule.match.merchants ?? []
+  if (named.length > 0 && countsTravelSites(catalog, line)) {
+    const booking = siteBookings(catalog, line.merchant.category).find((b) =>
+      namedByRule(catalog, named, b),
+    )
+    const at =
+      booking &&
+      resolveMerchantById(catalog, booking.merchant.id, line.merchant.channel)
+    if (at)
+      return whyNot(catalog, v, { ...line, merchant: at }, date, memberships)
+  }
   const merchant = line.merchant
   if (!usableAt(card, merchant)) return 'store-card'
   const holding = idealHolding(card, date, v.picks)
