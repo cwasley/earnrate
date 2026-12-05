@@ -2,6 +2,7 @@ import type { Card } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { OfferRecord, Release } from '../schema/changes.ts'
 import { bonusDollars } from './bonus.ts'
+import { offerEndDateChange } from './changes.ts'
 import { offerCheckedOn, offerTerms } from './offers.ts'
 import { addDays, inEffect } from './periods.ts'
 import { currencyName, dateRange, roundCents, shortDate } from './text.ts'
@@ -34,7 +35,13 @@ export function offerRecords(releases: Release[]): OfferRecord[] {
           cardStart.set(card, cardStart.get(card) ?? date)
         if (c.cause === 'addition' && c.field === 'welcome_offer')
           offerStart.set(card, offerStart.get(card) ?? date)
-        if (c.cause === 'issuer' && isOfferField(c.field)) {
+        // An end date alone never changes the terms a period shows, and
+        // the app's download leaves it out, so its offer history matches.
+        if (
+          c.cause === 'issuer' &&
+          isOfferField(c.field) &&
+          !offerEndDateChange(c)
+        ) {
           // An old offer the issuer dated ran through its last day.
           const ran =
             isRecord(c.was) && typeof c.was.valid_to === 'string'

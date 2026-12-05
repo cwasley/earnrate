@@ -3,6 +3,57 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.04.2'
+  date: 2026-12-04
+  changes:
+    - cause: wording
+      cards: [chase-ink-business-preferred, chase-ink-business-cash]
+      field: rules.internet-cable-phone.note
+      summary: The phone, TV and internet rule's note reads as a sentence ("Counts internet, cable, satellite TV and radio, cellular, wireless data and landline service, but not equipment"), not a bare list after the rule line.
+    - cause: wording
+      card: citi-aadvantage-business
+      field: rules.telecom-cable-satellite.note
+      summary: The telecom rule's note reads as a sentence ("Counts telecom merchants …").
+    - cause: correction
+      cards:
+        [
+          chase-sapphire-preferred,
+          chase-sapphire-reserve,
+          chase-united-club,
+          chase-united-explorer,
+        ]
+      summary: The rental car coverage note that New York residents get secondary coverage inside the U.S. is marked as holding only in the U.S. (`note_geography` in data/protections.yaml), so answers for a rental abroad no longer say it. Card pages still show it.
+
+- version: '2026.12.04.1'
+  date: 2026-12-04
+  changes:
+    - cause: issuer
+      card: td-bank-nordstrom-credit-card
+      field: welcome_offer.valid_to
+      was: 2026-12-01
+      now: 2026-12-13
+      source: https://www.nordstrom.com/becomecardmember
+      detected: 2026-12-04
+    - cause: issuer
+      card: td-bank-nordstrom-visa
+      field: welcome_offer.valid_to
+      was: 2026-12-01
+      now: 2026-12-13
+      source: https://www.nordstrom.com/becomecardmember
+      detected: 2026-12-04
+    - cause: wording
+      cards: [td-bank-nordstrom-credit-card, td-bank-nordstrom-visa]
+      field: welcome_offer.note
+      summary: The offer notes give the new end date, December 13 (9pm PT in the offer terms), and say Nordstrom extended it from December 1.
+    - cause: quote
+      cards: [td-bank-nordstrom-credit-card, td-bank-nordstrom-visa]
+      field: evidence
+      summary: The offer-window quote reads "October 12 - December 13", as the card page now says.
+    - cause: review
+      cards: [td-bank-nordstrom-credit-card, td-bank-nordstrom-visa]
+      field: offer_checked
+      summary: The welcome offer was re-read on Nordstrom's card page on 2026-12-04.
+
 - version: '2026.12.04'
   date: 2026-12-04
   changes:

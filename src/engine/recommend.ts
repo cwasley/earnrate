@@ -32,7 +32,13 @@ import { heldProtections } from './protections.ts'
 import { pickName, rulePreposition, ruleWhat } from './rule-text.ts'
 import { heldRotationGap } from './rotation.ts'
 import { leftOutBy, namedBy, namesAsItsCategory } from './named.ts'
-import { byAcceptance, EPSILON, isClose, takenFewerPlaces } from './compare.ts'
+import {
+  byEarning,
+  EPSILON,
+  isClose,
+  takenFewerPlaces,
+  type Earning,
+} from './compare.ts'
 import {
   amountUnknownText,
   balanceAmountText,
@@ -180,22 +186,16 @@ const worthAbove = (n: number) =>
     : `${roundUp(n)}¢ or more`
 const roundDown = (n: number) => String(Math.floor(n * 100 + EPSILON) / 100)
 
+const earning = (e: Entry): Earning => ({
+  returnPct: e.effectiveReturnPct,
+  upside: e.upside,
+  rateReturnPct: e.rateReturnPct,
+  capped: e.evaluation.best.cap !== null,
+  network: e.card.network,
+})
+
 function compareEntries(a: Entry, b: Entry): number {
-  const byReturn = b.effectiveReturnPct - a.effectiveReturnPct
-  if (Math.abs(byReturn) > EPSILON) return byReturn
-  const byUpside = b.upside - a.upside
-  if (Math.abs(byUpside) > EPSILON) return byUpside
-  // A credit at checkout that covers the whole purchase ties every card
-  // that spends it: the best rate takes whatever's over.
-  const byRate = b.rateReturnPct - a.rateReturnPct
-  if (Math.abs(byRate) > EPSILON) return byRate
-  const aCapped = a.evaluation.best.cap !== null
-  const bCapped = b.evaluation.best.cap !== null
-  if (aCapped !== bCapped) return aCapped ? 1 : -1
-  return (
-    byAcceptance(a.card.network, b.card.network) ||
-    a.card.id.localeCompare(b.card.id)
-  )
+  return byEarning(earning(a), earning(b)) || a.card.id.localeCompare(b.card.id)
 }
 
 export type RecommendOptions = {
@@ -900,8 +900,13 @@ function tieNote(entries: Entry[]): string | null {
               winner.card.network,
               tied.map((e) => e.card.network),
             )
-          : 'by a fixed order; either works'
-  return `${names} also ${verb} ${pct(winner.rateReturnPct)} here. ${displayName(winner)} wins the tie ${why}.`
+          : null
+  const same = `${names} also ${verb} ${pct(winner.rateReturnPct)} here.`
+  // A tie settled only by the fixed order has no reason worth saying
+  // (Collin's call, 2026-12-04).
+  return why === null
+    ? same
+    : `${same} ${displayName(winner)} wins the tie ${why}.`
 }
 
 // "Chase Ultimate Rewards points", but not "IHG One Rewards points points".

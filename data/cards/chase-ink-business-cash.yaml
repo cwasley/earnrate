@@ -50,7 +50,7 @@ rules:
     match: { categories: [tv_internet, phone] }
     rate: 5
     cap: five-percent-combined
-    note: Internet, cable, satellite TV and radio, cellular, wireless data and landline service. Not equipment, or bills paid in a store that codes as an equipment store.
+    note: Counts internet, cable, satellite TV and radio, cellular, wireless data and landline service, but not equipment or bills paid in a store that codes as an equipment store.
   - id: gas-stations
     match: { categories: [gas] }
     rate: 2

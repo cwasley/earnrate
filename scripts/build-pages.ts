@@ -256,7 +256,9 @@ const skipMerchant = (m: Merchant) => m.kind === 'booking'
 // keep the category's own name ("at supermarkets").
 const EVERYDAY_LABELS = new Map(
   EVERYDAY_PURCHASES.flatMap((i) =>
-    'category' in i ? [[i.category, i.label.toLowerCase()] as const] : [],
+    'category' in i
+      ? [[i.category, (i.search ?? i.label).toLowerCase()] as const]
+      : [],
   ),
 )
 const categoryLabel = (id: string) =>
@@ -1000,7 +1002,9 @@ function everydayChips(): string {
   const links = EVERYDAY_PURCHASES.flatMap((item) => {
     const href =
       'category' in item ? categoryHref(item.category) : bestHref(item.merchant)
-    return href === null ? [] : [`<a href="${href}">${esc(item.label)}</a>`]
+    return href === null
+      ? []
+      : [`<a href="${href}">${esc(item.search ?? item.label)}</a>`]
   })
   return `<div class="everyday">${chipLinks(links)}</div>`
 }

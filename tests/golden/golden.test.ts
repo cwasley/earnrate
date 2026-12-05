@@ -4932,4 +4932,30 @@ describe('#46 cell phone and rental car protections', () => {
       )
     },
   )
+
+  goldenTest(
+    "#46k a note that holds only in the U.S. (Sapphire Preferred's New York line) is left out of a rental abroad",
+    () => {
+      const line = (country: string) =>
+        recommend(
+          catalog,
+          wallet(['chase-sapphire-preferred']),
+          at('Hertz', { country }),
+        ).protections[0]?.text
+      expect(line('IT')).toBe(
+        "Chase Sapphire Preferred's rental car coverage is primary (it pays before your own car insurance) when you pay for the whole rental with it and decline the rental company's collision waiver: up to $60,000.",
+      )
+      expect(line('US')).toContain(
+        "For New York residents it's secondary inside the U.S.",
+      )
+      expect(line(ABROAD)).not.toContain('New York')
+      expect(
+        cardProtections(
+          catalog,
+          'chase-sapphire-preferred',
+          'Sapphire Preferred',
+        )[0]?.text,
+      ).toContain('New York residents')
+    },
+  )
 })

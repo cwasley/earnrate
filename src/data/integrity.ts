@@ -581,6 +581,8 @@ function protectionsProblems(catalog: Catalog): string[] {
       coverage?: string | undefined
       geography?: string | undefined
       not_in?: string[] | undefined
+      note?: string | undefined
+      note_geography?: string | undefined
       evidence: { url: string; quote: string }[]
     }[],
     needs: [RegExp, string][],
@@ -613,6 +615,12 @@ function protectionsProblems(catalog: Catalog): string[] {
         problems.push(`${where}: no quote says it's ${p.coverage}`)
       if (p.geography === 'us_only' && !said(/\b(U\.S\.|United States)/))
         problems.push(`${where}: no quote says it's for the U.S.`)
+      if (p.note_geography === 'us_only') {
+        if (p.note === undefined)
+          problems.push(`${where}: note_geography without a note`)
+        if (!said(/\b(U\.S\.|United States)/))
+          problems.push(`${where}: no quote says the note is for the U.S.`)
+      }
       for (const code of p.not_in ?? []) {
         const name = countryNames.of(code) ?? code
         if (!said(new RegExp(`\\b${name}\\b`)))

@@ -22,3 +22,27 @@ export const takenFewerPlaces = (network: string): boolean =>
 // Negative when `a` is taken at more places than `b`.
 export const byAcceptance = (a: string, b: string): number =>
   Number(takenFewerPlaces(a)) - Number(takenFewerPlaces(b))
+
+// What ranking two cards for one purchase needs to know of each.
+export type Earning = {
+  returnPct: number
+  upside: number // the return at the top of its points' value range
+  rateReturnPct: number // the card's own rate, without a credit
+  capped: boolean
+  network: string
+}
+
+// Negative when `a` ranks first: the higher return, then points that can
+// be worth more, then the better own rate (a checkout credit can cover the
+// whole purchase), an uncapped rate, and the card more businesses take.
+// Zero when only a fixed order is left, which the caller supplies.
+export function byEarning(a: Earning, b: Earning): number {
+  const byReturn = b.returnPct - a.returnPct
+  if (Math.abs(byReturn) > EPSILON) return byReturn
+  const byUpside = b.upside - a.upside
+  if (Math.abs(byUpside) > EPSILON) return byUpside
+  const byRate = b.rateReturnPct - a.rateReturnPct
+  if (Math.abs(byRate) > EPSILON) return byRate
+  if (a.capped !== b.capped) return a.capped ? 1 : -1
+  return byAcceptance(a.network, b.network)
+}

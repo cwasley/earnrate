@@ -21,6 +21,7 @@ import { TaxPaymentsSchema, type TaxPayments } from '../schema/tax-payments.ts'
 import { taxPaymentProblems } from '../engine/tax-payments.ts'
 import { WalletSchema, type Wallet } from '../schema/wallet.ts'
 import {
+  appChanges,
   CATALOG_FILE_FORMAT,
   catalogOf,
   parsePart,
@@ -115,7 +116,7 @@ export async function catalogFile(dir = DATA_DIR): Promise<CatalogFile> {
       seed: await raw('merchants/seed.yaml'),
       overrides: await raw('merchants/overrides.yaml'),
     },
-    changes: await raw('changes.yaml'),
+    changes: appChanges(await raw('changes.yaml')),
   }
   const version = (await readFile(path.join(dir, 'VERSION'), 'utf8')).trim()
   return { format: CATALOG_FILE_FORMAT, version, data }

@@ -100,8 +100,23 @@ const PAYS: Record<Coverage, string> = {
 const RENTAL_NEEDS =
   "pay for the whole rental with the card and decline the rental company's collision waiver"
 
-function cardLine(kind: ProtectionKind, name: string, e: Entry): string {
-  const note = e.note === undefined ? '' : ` ${e.note}`
+// The issuer's own note, unless it holds only in the U.S. and the rental
+// is elsewhere. With no country (a card page), every note.
+const noteFor = (e: Entry, country: string | undefined): string =>
+  e.note === undefined ||
+  (e.note_geography === 'us_only' &&
+    country !== undefined &&
+    country.toUpperCase() !== 'US')
+    ? ''
+    : ` ${e.note}`
+
+function cardLine(
+  kind: ProtectionKind,
+  name: string,
+  e: Entry,
+  country?: string,
+): string {
+  const note = noteFor(e, country)
   if (kind === 'cell_phone')
     return `Pay the monthly phone bill with ${name} to get its cell phone protection${termsText(kind, e)}.${note}`
   const what =
@@ -182,7 +197,7 @@ export function heldProtections(
               best,
               cards.find((c) => c.cardId === pick),
             )
-          : cardLine(kind, best.name, best.e),
+          : cardLine(kind, best.name, best.e, country),
     },
   ]
 }

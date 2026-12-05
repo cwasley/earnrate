@@ -519,14 +519,16 @@ describe('tie-breaks', () => {
     )
   })
 
-  test('otherwise the order is fixed and says either works', () => {
+  test('otherwise the order is fixed and the note only names who else earns the same', () => {
     const { catalog: c, wallet: w } = only(
       syntheticCard('test-b', dining()),
       syntheticCard('test-a', dining()),
     )
     const rec = recommend(c, w, purchase('Chipotle'))
     expect(rec.decision?.cardId).toBe('test-a')
-    expect(rec.notes.join(' ')).toMatch(/by a fixed order; either works/)
+    const notes = rec.notes.join(' ')
+    expect(notes).toMatch(/also earns \S+ here\./)
+    expect(notes).not.toMatch(/wins the tie|fixed order|either works/)
   })
 
   test('before the fixed order, the card more businesses take wins: Visa or Mastercard over Amex or Discover', () => {

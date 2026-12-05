@@ -3,6 +3,7 @@ import {
   resolveMerchantById,
 } from '../merchants/resolve.ts'
 import type { Catalog } from '../schema/catalog.ts'
+import type { Merchant } from '../schema/merchant.ts'
 import type { Wallet } from '../schema/wallet.ts'
 import {
   exploreCards,
@@ -18,11 +19,12 @@ import {
   membershipsThatCount,
   rowMembership,
 } from './memberships.ts'
-import { namedStore } from './text.ts'
+import { namedStore, travelSiteOnly } from './text.ts'
 import { bonusStatus } from './bonus.ts'
-import { EPSILON, isClose } from './compare.ts'
+import { byEarning, EPSILON, isClose, type Earning } from './compare.ts'
 import { periodKey } from './periods.ts'
 import { ABROAD, recommend } from './recommend.ts'
+import { currencyValuation } from './valuation.ts'
 import { checklist } from './checklist.ts'
 import { setupNotes } from './setup.ts'
 import {
@@ -38,13 +40,19 @@ import {
   shortDate,
   possessive,
 } from './text.ts'
-import type { RankedCard } from './types.ts'
+import type { MerchantResolution, RankedCard } from './types.ts'
 
 // `merchant` is a merchant id.
 // `phrase` is the label mid-sentence, when lowercasing a category's label or
-// keeping a store's name isn't it.
-export type CheatSheetItem = { phrase?: string } & (
-  { label: string; category: string } | { label: string; merchant: string }
+// keeping a store's name isn't it; `search` is what its quick pick searches
+// for, when the label isn't it.
+// `travel` makes a category row rank booking with each card's own travel
+// site too (`travelSources`): `lodging` for hotels and stays, `other` for
+// every other kind of travel. `category` is the direct booking it's named
+// for, which its quick pick and pages use.
+export type CheatSheetItem = { phrase?: string; search?: string } & (
+  | { label: string; category: string; travel?: 'lodging' | 'other' }
+  | { label: string; merchant: string }
 )
 
 const midSentence = (item: CheatSheetItem) =>
@@ -58,7 +66,14 @@ export const EVERYDAY_PURCHASES: CheatSheetItem[] = [
   { label: 'Gas', category: 'gas' },
   { label: 'Amazon', merchant: 'amazon' },
   { label: 'Costco', merchant: 'costco' },
-  { label: 'Travel', category: 'travel' },
+  {
+    label: 'Flights & travel',
+    category: 'travel',
+    travel: 'other',
+    phrase: 'flights and travel',
+    search: 'Travel',
+  },
+  { label: 'Hotels', category: 'travel.hotels', travel: 'lodging' },
   {
     label: 'Streaming (Netflix)',
     merchant: 'netflix',
@@ -71,7 +86,202 @@ export const EVERYDAY_PURCHASES: CheatSheetItem[] = [
 // What a quick pick searches for: "Streaming (Netflix)" searches "Netflix",
 // since streaming bonuses follow each issuer's list of services.
 export const quickPickText = (item: CheatSheetItem) =>
-  namedStore(item.label) ?? item.label
+  item.search ?? namedStore(item.label) ?? item.label
+
+// What each booking through a card's travel site (`kind: booking`) is for,
+// in the words a cheat sheet row's reminder uses, and the site's name as the
+// booking's own name gives it; data says what's booked only in that name.
+// Stays go on the Hotels row, flights on Flights & travel, and the rest on
+// neither: a car-rental-only rate shouldn't head a row read as flights. A
+// whole site (`kind: portal`) goes on both. tests/cheat-sheet.test.ts fails
+// when a booking merchant is missing here.
+type Books = { what: string; site: string; row: 'lodging' | 'other' | null }
+const stay = (what: string, site: string): Books => ({
+  what,
+  site,
+  row: 'lodging',
+})
+const flights = (site: string): Books => ({
+  what: 'flights',
+  site,
+  row: 'other',
+})
+const neither = (what: string, site: string): Books => ({
+  what,
+  site,
+  row: null,
+})
+export const SITE_BOOKINGS: Readonly<Record<string, Books>> = {
+  'amex-travel-hotels': stay('hotels', 'Amex Travel'),
+  'airbnb-amex-travel': stay('Airbnb stays', 'Amex Travel'),
+  'amex-travel-flights': flights('Amex Travel'),
+  'amex-travel-car-rentals': neither('car rentals', 'Amex Travel'),
+  'amex-travel-cruises': neither('cruises', 'Amex Travel'),
+  'renowned-hotels-chase-travel': stay(
+    'Renowned Hotels and Resorts stays',
+    'Chase Travel',
+  ),
+  'usbank-travel-center-hotels': stay('hotels', 'U.S. Bank Travel Center'),
+  'usbank-travel-center-car-rentals': neither(
+    'car rentals',
+    'U.S. Bank Travel Center',
+  ),
+  'capital-one-travel-hotels': stay('hotels', 'Capital One Travel'),
+  'capital-one-travel-vacation-rentals': stay(
+    'vacation rentals',
+    'Capital One Travel',
+  ),
+  'capital-one-travel-flights': flights('Capital One Travel'),
+  'capital-one-travel-car-rentals': neither(
+    'car rentals',
+    'Capital One Travel',
+  ),
+  'capital-one-travel-activities': neither('activities', 'Capital One Travel'),
+  'capital-one-business-travel-hotels': stay(
+    'hotels',
+    'Capital One Business Travel',
+  ),
+  'capital-one-business-travel-vacation-rentals': stay(
+    'vacation rentals',
+    'Capital One Business Travel',
+  ),
+  'capital-one-business-travel-flights': flights('Capital One Business Travel'),
+  'capital-one-business-travel-car-rentals': neither(
+    'car rentals',
+    'Capital One Business Travel',
+  ),
+  'citi-travel-hotels': stay('hotels', 'Citi Travel'),
+  'citi-travel-flights': flights('Citi Travel'),
+  'citi-travel-car-rentals': neither('car rentals', 'Citi Travel'),
+  'citi-travel-attractions': neither('attractions', 'Citi Travel'),
+  'bilt-travel-hotels': stay('hotels', 'Bilt Travel'),
+  'bilt-travel-flights': flights('Bilt Travel'),
+}
+
+// What a travel row ranks: the direct bookings (the row's categories) and,
+// after them, the travel-site bookings for the row that some card's rule
+// names (`cardIds`' rules; every card's with null). A site no rule names
+// earns what plain travel does, so it adds nothing.
+export type TravelSource =
+  { kind: 'category'; id: string } | { kind: 'site'; merchant: Merchant }
+
+export function travelSources(
+  catalog: Catalog,
+  travel: 'lodging' | 'other',
+  cardIds: readonly string[] | null,
+): TravelSource[] {
+  const lodging = (id: string) =>
+    id === 'travel.hotels' || id.startsWith('travel.hotels.')
+  const categories = catalog.categories
+    .map((c) => c.id)
+    .filter(
+      (id) =>
+        (id === 'travel' || id.startsWith('travel.')) &&
+        (travel === 'lodging' ? lodging(id) : !lodging(id)),
+    )
+  const named = new Set(
+    catalog.cards
+      .filter((c) => cardIds === null || cardIds.includes(c.id))
+      .flatMap((c) => c.rules.flatMap((r) => r.match.merchants ?? [])),
+  )
+  const seen = new Set<string>()
+  const sites = [
+    ...catalog.merchants.overrides,
+    ...catalog.merchants.seed,
+  ].filter((m) => {
+    if (seen.has(m.id)) return false
+    seen.add(m.id)
+    return (
+      m.kind !== undefined &&
+      (m.category === 'travel' || m.category.startsWith('travel.')) &&
+      named.has(m.id) &&
+      (m.kind === 'portal' || SITE_BOOKINGS[m.id]?.row === travel)
+    )
+  })
+  return [
+    ...categories.map((id) => ({ kind: 'category' as const, id })),
+    ...sites.map((merchant) => ({ kind: 'site' as const, merchant })),
+  ]
+}
+
+// Where a row's purchase is made: a store, a kind of purchase, or a travel
+// site's booking.
+type RowSource = TravelSource | { kind: 'store'; id: string }
+
+const itemSource = (item: CheatSheetItem): RowSource =>
+  'merchant' in item
+    ? { kind: 'store', id: item.merchant }
+    : { kind: 'category', id: item.category }
+
+function sourceResolution(
+  catalog: Catalog,
+  source: RowSource,
+  label: string,
+): MerchantResolution {
+  const id = source.kind === 'site' ? source.merchant.id : source.id
+  const found =
+    source.kind === 'category'
+      ? categoryResolution(catalog, id, null)
+      : resolveMerchantById(catalog, id, null)
+  if (!found) throw new Error(`unknown merchant '${id}' for ${label}`)
+  return found
+}
+
+type Ranked = RankedCard & { network?: string }
+
+// The source a travel row names, in the ranking's own tie order
+// (`byEarning`), then direct booking before a travel site, then the order
+// given.
+function bestSource<F extends { source: RowSource; top: Ranked | undefined }>(
+  catalog: Catalog,
+  valuations: Wallet['valuations'],
+  found: F[],
+): F | undefined {
+  const facts = (t: Ranked): Earning => {
+    const range = currencyValuation(catalog, { valuations }, t.currency).range
+    return {
+      returnPct: t.effectiveReturnPct,
+      upside: t.rate * (range?.[1] ?? t.centsPerUnit),
+      rateReturnPct: t.rate * t.centsPerUnit,
+      capped: t.capped,
+      network:
+        t.network ??
+        catalog.cards.find((c) => c.id === t.cardId)?.network ??
+        '',
+    }
+  }
+  const order = (f: F) => (f.source.kind === 'site' ? 1 : 0)
+  let best: F | undefined
+  for (const f of found) {
+    if (f.top === undefined) {
+      best ??= f
+      continue
+    }
+    if (best?.top === undefined) {
+      best = f
+      continue
+    }
+    const cmp =
+      byEarning(facts(f.top), facts(best.top)) || order(f) - order(best)
+    if (cmp < 0) best = f
+  }
+  return best
+}
+
+// The reminder under a row whose pick earns its rate only through a travel
+// site, and the site's short name for small surfaces.
+function siteOnly(
+  source: RowSource | undefined,
+): { reminder: string; via: string } | null {
+  if (source?.kind !== 'site') return null
+  const books = SITE_BOOKINGS[source.merchant.id]
+  return books
+    ? { reminder: travelSiteOnly(books.what, books.site), via: books.site }
+    : {
+        reminder: travelSiteOnly(null, source.merchant.name),
+        via: source.merchant.name,
+      }
+}
 
 export type CheatSheetRow = {
   label: string
@@ -81,6 +291,9 @@ export type CheatSheetRow = {
   matchedRule: string | null
   membership: string | null // the membership its rate needs
   note: string | null // the top card's first warning, e.g. a cap nearly used
+  // The travel site its card's rate needs, by its short name ("Chase
+  // Travel"), for surfaces with no room for the note's reminder.
+  via?: string
 }
 
 export type CheatSheet = {
@@ -113,15 +326,7 @@ export function cheatSheet(
     wallet.cards.map((c) => c.id),
   )
   const ranked: { phrase: string; cards: RankedCard[] }[] = []
-  const rows = items.map((item): CheatSheetRow => {
-    const merchant =
-      'merchant' in item
-        ? resolveMerchantById(catalog, item.merchant, null)
-        : categoryResolution(catalog, item.category, null)
-    if (!merchant)
-      throw new Error(
-        `unknown merchant '${'merchant' in item ? item.merchant : item.category}' for ${item.label}`,
-      )
+  const rank = (merchant: MerchantResolution) => {
     const rec = recommend(
       catalog,
       wallet,
@@ -137,8 +342,25 @@ export function cheatSheet(
     )
     // The card that earns the most, even when a welcome bonus would take the
     // pick for one purchase: the sheet is for the whole quarter.
-    const top = rec.decision ? rec.ranked[0] : undefined
-    ranked.push({ phrase: midSentence(item), cards: rec.ranked })
+    return { cards: rec.ranked, top: rec.decision ? rec.ranked[0] : undefined }
+  }
+  const rows = items.map((item): CheatSheetRow => {
+    const sources: RowSource[] =
+      'category' in item && item.travel !== undefined
+        ? travelSources(
+            catalog,
+            item.travel,
+            wallet.cards.map((c) => c.id),
+          )
+        : [itemSource(item)]
+    const found = sources.map((source) => ({
+      source,
+      ...rank(sourceResolution(catalog, source, item.label)),
+    }))
+    const best = bestSource(catalog, wallet.valuations, found) ?? found[0]
+    const top = best?.top
+    const site = top ? siteOnly(best.source) : null
+    ranked.push({ phrase: midSentence(item), cards: best?.cards ?? [] })
     return {
       label: item.label,
       cardId: top?.cardId ?? null,
@@ -150,7 +372,11 @@ export function cheatSheet(
         top?.cardId ?? null,
         top?.matchedRule ?? null,
       ),
-      note: top?.warnings[0] ?? null,
+      note:
+        [site?.reminder, top?.warnings[0]]
+          .filter((t) => t !== undefined)
+          .join(' ') || null,
+      ...(site ? { via: site.via } : {}),
     }
   })
   const abroad = abroadRow(catalog, wallet, date)
@@ -312,30 +538,44 @@ export function catalogCheatSheet(
   items: CheatSheetItem[] = EVERYDAY_PURCHASES,
 ): CheatSheet {
   const beaten: { phrase: string; r: Exploration }[] = []
-  const rows = items.map((item): CheatSheetRow => {
-    const explored = exploreCards(
+  const explore = (source: RowSource, label: string) =>
+    exploreCards(
       catalog,
-      'merchant' in item
+      source.kind === 'category'
         ? {
-            merchant:
-              resolveMerchantById(catalog, item.merchant, null)?.resolvedName ??
-              item.label,
-            category: null,
+            merchant: null,
+            category: source.id,
             amount: null,
             channel: null,
             date,
           }
         : {
-            merchant: null,
-            category: item.category,
+            merchant:
+              resolveMerchantById(
+                catalog,
+                source.kind === 'site' ? source.merchant.id : source.id,
+                null,
+              )?.resolvedName ?? label,
+            category: null,
             amount: null,
             channel: null,
             date,
           },
       options,
     )
-    beaten.push({ phrase: midSentence(item), r: explored })
-    const top = explored.ranked[0]
+  const rows = items.map((item): CheatSheetRow => {
+    const sources: RowSource[] =
+      'category' in item && item.travel !== undefined
+        ? travelSources(catalog, item.travel, null)
+        : [itemSource(item)]
+    const found = sources.map((source) => {
+      const r = explore(source, item.label)
+      return { source, r, top: r.ranked[0] }
+    })
+    const best = bestSource(catalog, options.valuations, found) ?? found[0]
+    const site = siteOnly(best?.source)
+    if (best) beaten.push({ phrase: midSentence(item), r: best.r })
+    const top = best?.top
     const fee = top ? `${capitalize(feeText(top))}.` : null
     return {
       label: item.label,
@@ -345,8 +585,11 @@ export function catalogCheatSheet(
       matchedRule: top?.matchedRule ?? null,
       membership: top?.requirements.membership ?? null,
       note: top
-        ? [fee, ...top.conditions].filter((n) => n !== null).join(' ')
+        ? [site?.reminder ?? null, fee, ...top.conditions]
+            .filter((n) => n !== null)
+            .join(' ')
         : null,
+      ...(top && site ? { via: site.via } : {}),
     }
   })
   const abroadExplored = exploreCards(

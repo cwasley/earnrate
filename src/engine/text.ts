@@ -182,6 +182,15 @@ export function categoryPhrase(catalog: Catalog, id: string): string {
 export const namedStore = (label: string) =>
   /\((.+)\)$/.exec(label.trim())?.[1] ?? null
 
+// Under a cheat sheet row whose card earns its rate only through a travel
+// site: "Only for hotels booked through Capital One Travel.", or for a rate
+// on the whole site, "Only when booked through Chase Travel." Not the
+// merchant's note: it can be one card's fine print.
+export const travelSiteOnly = (what: string | null, site: string): string =>
+  what === null
+    ? `Only when booked through ${site}.`
+    : `Only for ${what} booked through ${site}.`
+
 // One of a category, from its name: "Gas station" for "Gas stations", "Gym"
 // for "Gyms and fitness", "Bakery" for "Bakeries", "Tax" for "Taxes", but
 // only when the engine reads that word back as the same category. Null for
