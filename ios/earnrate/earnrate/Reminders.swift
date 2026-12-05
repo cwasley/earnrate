@@ -8,8 +8,8 @@ import UserNotifications
 enum ReminderSchedule {
     private static let prefix = "reminder."
     private static let hour = 9
-    // Each reminder's id and when it was set to arrive, and the ids already
-    // past that time. The engine sets a reminder whose morning has passed
+    // Each reminder's id and when its morning was set to arrive, and the
+    // ids already past that time. The engine sets a reminder whose morning has passed
     // for today, so without these one opened before 9 each morning arrived
     // again every day until its deadline.
     private static let scheduledKey = "reminderTimes"
@@ -32,48 +32,63 @@ enum ReminderSchedule {
         await center.notificationSettings().authorizationStatus == .denied
     }
 
-    // In place of every reminder scheduled before: an item that's done or
-    // gone from the to-do loses its reminder.
-    static func replace(with items: [Reminders.Item], now: Date = .now) async {
+    // The reminders already arrived, by id, for the engine to leave out;
+    // every one scheduled before is taken down, to be set again.
+    static func arrived(now: Date = .now) async -> [String] {
         await clear(now: now)
-        let defaults = UserDefaults.standard
-        let current = Set(items.map(\.id))
-        let sent = Set(defaults.stringArray(forKey: sentKey) ?? []).intersection(current)
-        defaults.set(Array(sent), forKey: sentKey)
+        let today = Day.text(now)
+        // An item's id ends with its deadline; past ones are forgotten.
+        let sent = (UserDefaults.standard.stringArray(forKey: sentKey) ?? []).filter { String($0.suffix(10)) >= today }
+        UserDefaults.standard.set(sent, forKey: sentKey)
+        return sent
+    }
+
+    // One notification each morning, in place of every one scheduled
+    // before: several reminders due that morning arrive as one.
+    static func replace(with mornings: [Reminders.Morning], now: Date = .now) async {
+        await clear(now: now)
         let calendar = Calendar.current
         var scheduled: [String: Double] = [:]
-        for item in items where !sent.contains(item.id) {
-            guard let day = Day.date(item.remindOn) else { continue }
+        for morning in mornings {
+            guard let day = Day.date(morning.on) else { continue }
             var when = calendar.dateComponents([.year, .month, .day], from: day)
             when.hour = hour
             guard let fires = calendar.date(from: when), fires > now else { continue }
-            let content = content(item)
-            content.threadIdentifier = item.cardId
             let trigger = UNCalendarNotificationTrigger(dateMatching: when, repeats: false)
-            try? await center.add(UNNotificationRequest(identifier: prefix + item.id, content: content, trigger: trigger))
-            scheduled[item.id] = fires.timeIntervalSince1970
+            try? await center.add(UNNotificationRequest(identifier: prefix + morning.id, content: content(morning), trigger: trigger))
+            for item in morning.items { scheduled[item] = fires.timeIntervalSince1970 }
         }
-        defaults.set(scheduled, forKey: scheduledKey)
+        UserDefaults.standard.set(scheduled, forKey: scheduledKey)
         #if DEBUG
-        // `-EarnrateRemindSoon YES`: the first reminder again, ten seconds
-        // out, to see one arrive; `-EarnrateRemindSoon renewal` the first
-        // annual-fee one.
-        let soon = defaults.string(forKey: "EarnrateRemindSoon")
-        let pick = soon == "renewal" ? items.first { $0.opens == .keep } : soon == "YES" ? items.first : nil
-        if let item = pick {
+        // `-EarnrateRemindSoon YES`: the first morning again, ten seconds
+        // out, to see one arrive; `digest` the first with several
+        // reminders; `renewal` the first annual-fee one.
+        let soon = UserDefaults.standard.string(forKey: "EarnrateRemindSoon")
+        let pick = switch soon {
+        case "renewal": mornings.first { $0.opens == .keep }
+        case "digest": mornings.first { $0.items.count > 1 }
+        case "YES": mornings.first
+        default: Reminders.Morning?.none
+        }
+        if let pick {
             let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 10, repeats: false)
-            try? await center.add(UNNotificationRequest(identifier: prefix + "soon", content: content(item), trigger: trigger))
+            try? await center.add(UNNotificationRequest(identifier: prefix + "soon", content: content(pick), trigger: trigger))
         }
         #endif
     }
 
-    private static func content(_ item: Reminders.Item) -> UNMutableNotificationContent {
+    private static func content(_ morning: Reminders.Morning) -> UNMutableNotificationContent {
         let content = UNMutableNotificationContent()
-        content.title = item.title
-        content.subtitle = item.card
-        content.body = item.body
+        content.title = morning.title
+        if let card = morning.card { content.subtitle = card }
+        content.body = morning.body
         content.sound = .default
-        content.userInfo = ["cardId": item.cardId, "focus": item.focus?.rawValue ?? "", "opens": item.opens.rawValue]
+        content.threadIdentifier = morning.cardId ?? "reminders"
+        content.userInfo = [
+            "cardId": morning.cardId ?? "",
+            "focus": morning.focus?.rawValue ?? "",
+            "opens": morning.opens.rawValue,
+        ]
         return content
     }
 
@@ -120,6 +135,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         let cardId = info["cardId"] as? String
         let focus = info["focus"] as? String
         let keep = info["opens"] as? String == Reminders.Opens.keep.rawValue
+        let todo = info["opens"] as? String == Reminders.Opens.todo.rawValue
         DispatchQueue.main.async {
             if let place {
                 if mute {
@@ -133,6 +149,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
                 AppModel.shared.go(.purchases)
             } else if let offer {
                 AppModel.shared.go(.card(offer))
+            } else if todo {
+                AppModel.shared.go(.todo)
             } else if let cardId, keep {
                 AppModel.shared.go(.keep(cardId))
             } else if let cardId {

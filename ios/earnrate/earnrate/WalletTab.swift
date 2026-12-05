@@ -102,6 +102,12 @@ private struct WalletList: View {
             #if DEBUG
                 .task { await screenshotDemo(proxy) }
             #endif
+                .task(id: model.todoRequests) {
+                    guard model.todoRequests > 0, !home.todo.isEmpty else { return }
+                    try? await Task.sleep(for: .milliseconds(400))
+                    allTodo = true
+                    withAnimation { proxy.scrollTo(Self.todoId, anchor: .top) }
+                }
         }
         .searchable(text: $query, isPresented: $searching, placement: .navigationBarDrawer(displayMode: .always), prompt: home.searchPrompt)
         .searchSuggestions {
@@ -211,6 +217,7 @@ private struct WalletList: View {
                 Section {
                     ForEach(allTodo ? home.todo : Array(home.todo.prefix(home.todoShown))) { item in
                         TodoRow(item: item, open: open)
+                            .id(item.id == home.todo.first?.id ? Self.todoId : item.id)
                     }
                     if let more = home.todoMore {
                         Button(allTodo ? home.todoFewer : more) {
@@ -261,6 +268,7 @@ private struct WalletList: View {
     }
 
     private static let sheetId = "sheet"
+    private static let todoId = "todo"
 
     #if DEBUG
     private func screenshotDemo(_ proxy: ScrollViewProxy) async {

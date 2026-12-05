@@ -1701,13 +1701,29 @@ nonisolated struct Reminders: Decodable {
         let opens: Opens
     }
 
-    // What a tapped reminder opens: the card's settings, or Keep or replace.
+    // One morning's notification: a lone reminder, or several as one.
+    struct Morning: Decodable {
+        let id: String
+        let on: String
+        let items: [String]
+        let title: String
+        let card: String?
+        let body: String
+        let cardId: String?
+        let focus: SettingsFocus?
+        let opens: Opens
+    }
+
+    // What a tapped reminder opens: the card's settings, Keep or replace,
+    // or for several at once the to-do.
     nonisolated enum Opens: String, Decodable {
         case settings
         case keep
+        case todo
     }
 
     let reminders: [Item]
+    let mornings: [Morning]
 }
 
 // A welcome bonus's spending still to do, and whether it's on pace.

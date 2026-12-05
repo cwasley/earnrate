@@ -1284,6 +1284,60 @@ describe('phase 2: widgets, Siri, Spotlight and reminders', () => {
     expect(reminders({ wallet: null, today: day }).reminders).toEqual([])
   })
 
+  test('reminders due the same morning arrive as one, opening the to-do', () => {
+    const wallet = {
+      version: 1,
+      cards: [
+        { id: 'amex-gold', enrolled: ['dunkin', 'dining', 'uber-cash'] },
+        { id: 'amex-platinum', enrolled: ['uber-cash', 'resy'] },
+        { id: 'chase-freedom-flex' },
+      ],
+    }
+    const { reminders: list, mornings } = reminders({
+      wallet,
+      today: '2026-11-20',
+    })
+    expect(new Set(mornings.map((m) => m.on)).size).toBe(mornings.length)
+    expect(mornings.flatMap((m) => m.items).sort()).toEqual(
+      list.map((r) => r.id).sort(),
+    )
+    expect(mornings[0]).toMatchObject({
+      id: 'day-2026-11-27',
+      title: '3 credits run out Monday',
+      body: "Dining, Dunkin' and Uber Cash",
+      card: null,
+      opens: 'todo',
+    })
+    expect(mornings[0]?.items).toHaveLength(4)
+    const mixed = mornings.find((m) => m.on === '2027-03-28')
+    expect(mixed).toMatchObject({
+      title: '2 things due Wednesday',
+      body: 'Chase Freedom Flex activation and Resy credit',
+    })
+    const lone = mornings.find((m) => m.items.length === 1)
+    const item = list.find((r) => r.id === lone?.items[0])
+    expect(lone).toMatchObject({
+      title: item?.title,
+      card: item?.card,
+      body: item?.body,
+      cardId: item?.cardId,
+      opens: item?.opens,
+    })
+  })
+
+  test('a reminder that already arrived is left out of later mornings', () => {
+    const wallet = {
+      version: 1,
+      cards: [{ id: 'amex-gold', enrolled: ['dunkin', 'uber-cash'] }],
+    }
+    const first = reminders({ wallet, today: '2026-11-28' })
+    const sent = first.mornings[0]?.items ?? []
+    expect(first.mornings[0]?.on).toBe('2026-11-28')
+    const again = reminders({ wallet, today: '2026-11-29', sent })
+    expect(again.reminders.some((r) => sent.includes(r.id))).toBe(false)
+    expect(again.mornings[0]?.on).not.toBe('2026-11-29')
+  })
+
   test('a fee card is reminded a month before it renews, fee and date only', () => {
     const wallet = {
       version: 1,
@@ -4393,3 +4447,4 @@ describe('the app says it in figures, with the sentences a tap away', () => {
     expect(a?.why).toMatch(/^When its annual fee posts/)
   })
 })
+

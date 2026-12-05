@@ -267,6 +267,7 @@ import {
 import {
   addDays,
   currentPeriodEnd,
+  daysBetween,
   inEffect,
   localToday,
 } from '../../src/engine/periods.ts'
@@ -383,6 +384,7 @@ import {
   midSentence,
   money,
   MONTH_NAMES,
+  nearDate,
   NETWORK_NAMES,
   NEWER_DATA_NEEDS_APP,
   NONE_OF_YOURS,
@@ -8709,8 +8711,13 @@ const REMINDERS_KEPT = 24
 // The dated to-do items worth a reminder: this month's, and those the next
 // months bring (next month's credits, next quarter's activation), soonest
 // reminder first.
-export function reminders(request: { wallet?: unknown; today?: string }): {
+export function reminders(request: {
+  wallet?: unknown
+  today?: string
+  sent?: unknown // ids of reminders that already arrived
+}): {
   reminders: Reminder[]
+  mornings: ReminderMorning[]
 } {
   const c = loaded()
   const today = request.today ?? localToday()
@@ -8720,8 +8727,14 @@ export function reminders(request: { wallet?: unknown; today?: string }): {
     wallet.cards.length === 0 ||
     walletProblems(wallet, c).length > 0
   )
-    return { reminders: [] }
+    return { reminders: [], mornings: [] }
+  const sent = new Set(
+    Array.isArray(request.sent)
+      ? request.sent.filter((x): x is string => typeof x === 'string')
+      : [],
+  )
   const { shortName } = names()
+  const labels = new Map<string, string>()
   const [year = 0, month = 1] = today.split('-').map(Number)
   const days = [
     today,
@@ -8735,7 +8748,8 @@ export function reminders(request: { wallet?: unknown; today?: string }): {
       const lead = reminderLead(item)
       if (lead === null || item.due === null || item.due < today) continue
       const id = `${item.kind}-${item.cardId}-${item.ref ?? item.row.title}-${item.due}`
-      if (found.has(id)) continue
+      if (found.has(id) || sent.has(id)) continue
+      labels.set(id, reminderLabel(item))
       const on = addDays(item.due, -lead)
       // A bonus's pace is said as it will stand that morning, if nothing
       // more is recorded; recording more works the reminders out again.
@@ -8761,14 +8775,118 @@ export function reminders(request: { wallet?: unknown; today?: string }): {
         opens: opensOf(item),
       })
     }
-  return {
-    reminders: [...found.values()]
-      .sort(
-        (a, b) =>
-          a.remindOn.localeCompare(b.remindOn) || a.id.localeCompare(b.id),
-      )
-      .slice(0, REMINDERS_KEPT),
+  const list = [...found.values()]
+    .sort(
+      (a, b) => a.remindOn.localeCompare(b.remindOn) || a.id.localeCompare(b.id),
+    )
+    .slice(0, REMINDERS_KEPT)
+  return { reminders: list, mornings: reminderMornings(list, labels) }
+}
+
+// One notification a morning: a lone reminder as it is, several as a
+// digest that opens the to-do.
+export type ReminderMorning = {
+  id: string // "day-2026-11-27": a reschedule replaces that morning's
+  on: string // YYYY-MM-DD
+  items: string[] // the reminders it tells of
+  title: string
+  card: string | null
+  body: string
+  cardId: string | null
+  focus: TodoRow['focus']
+  opens: TodoRow['opens'] | 'todo'
+}
+
+// What a digest calls each item: "Uber Cash", "Freedom Flex activation".
+function reminderLabel(item: ChecklistRowItem): string {
+  switch (item.kind) {
+    case 'credit': {
+      // A credit named for a list of stores goes by its id: "dining".
+      const name = item.row.title.replace(/^Use /, '').replace(/ credit$/, '')
+      return /,| and /.test(name) && item.ref !== undefined
+        ? item.ref.replace(/-/g, ' ')
+        : name
+    }
+    case 'activate':
+      return `${item.row.card} activation`
+    case 'bonus':
+      return `${item.row.card} welcome bonus`
+    case 'renewal':
+      return `${item.row.card} fee`
+    default:
+      return item.row.title
   }
+}
+
+// "today", "tomorrow", "Monday" within the week, else "Jan 14".
+function dueWord(due: string, on: string): string {
+  const days = daysBetween(on, due)
+  if (days <= 0) return 'today'
+  if (days === 1) return 'tomorrow'
+  if (days < 7)
+    return new Date(`${due}T12:00:00Z`).toLocaleDateString('en-US', {
+      weekday: 'long',
+      timeZone: 'UTC',
+    })
+  return nearDate(due, on)
+}
+
+function reminderMornings(
+  list: Reminder[],
+  labels: Map<string, string>,
+): ReminderMorning[] {
+  const days = [...new Set(list.map((r) => r.remindOn))]
+  return days.flatMap((on): ReminderMorning[] => {
+    const due = list.filter((r) => r.remindOn === on)
+    const [only] = due
+    if (only === undefined) return []
+    if (due.length === 1)
+      return [
+        {
+          id: `day-${on}`,
+          on,
+          items: [only.id],
+          title: only.title,
+          card: only.card,
+          body: only.body,
+          cardId: only.cardId,
+          focus: only.focus,
+          opens: only.opens,
+        },
+      ]
+    const dates = [...new Set(due.map((r) => r.due))].sort()
+    const last = dates.at(-1) ?? on
+    const when =
+      dates.length === 1 ? dueWord(last, on) : `by ${dueWord(last, on)}`
+    const credits = due.every((r) => r.id.startsWith('credit-'))
+    // Uber Cash on two Amex cards is one balance: named and counted once.
+    const named = [
+      ...new Set(
+        due.map((r) => {
+          const label = labels.get(r.id) ?? r.title
+          return credits || !r.id.startsWith('credit-')
+            ? label
+            : `${label} credit`
+        }),
+      ),
+    ]
+    const count = String(named.length)
+    return [
+      {
+        id: `day-${on}`,
+        on,
+        items: due.map((r) => r.id),
+        title: credits
+          ? `${count} credits run out ${when}`
+          : `${count} things due ${when}`,
+        card: null,
+        body: capitalize(listed(named)),
+        cardId: null,
+        focus: null,
+        opens: 'todo',
+      },
+    ]
+  })
 }
 
 // ---------------------------------------------------------------------------

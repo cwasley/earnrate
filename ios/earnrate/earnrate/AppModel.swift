@@ -37,6 +37,7 @@ enum AppTab: Hashable {
         case watched(String) // a store nudge, by its place's id
         case purchases // the Apple Pay purchases logged
         case changes // What changed on the saved cards
+        case todo // several reminders at once: My wallet's to-do
     }
 
     private(set) var phase: Phase = .loading
@@ -51,6 +52,8 @@ enum AppTab: Hashable {
     // Goes up each time Card for here is asked for from outside the app,
     // so a Card for here already open looks again.
     private(set) var hereRequests = 0
+    // Goes up each time a reminder asks for the to-do, so My wallet shows it.
+    private(set) var todoRequests = 0
     private(set) var recents: [String] = []
     // The card data the engine runs on, and whether it was downloaded.
     private(set) var dataVersion = ""
@@ -975,6 +978,10 @@ enum AppTab: Hashable {
         case .changes:
             tab = .wallet
             walletPath = [.changes]
+        case .todo:
+            tab = .wallet
+            walletPath = []
+            todoRequests += 1
         case .watched(let id):
             guard let place = StoreNudges.shared.places.first(where: { $0.id == id }) else { return }
             let picked = place.kind != nil && PlaceKinds.shared.kind(name: place.name, mapID: nil, at: place.location) == place.kind
@@ -1269,12 +1276,13 @@ enum AppTab: Hashable {
     }
 
     private func scheduleReminders() async {
-        guard remindersOn,
-              let data = try? await raw("reminders", [:], wallet: true, worker: true),
+        guard remindersOn else { return }
+        let sent = await ReminderSchedule.arrived()
+        guard let data = try? await raw("reminders", ["sent": sent], wallet: true, worker: true),
               let list = try? JSONDecoder().decode(Reminders.self, from: data),
               !Task.isCancelled
         else { return }
-        await ReminderSchedule.replace(with: list.reminders)
+        await ReminderSchedule.replace(with: list.mornings)
     }
 
     // Every store once per card data release; the saved cards each time,
