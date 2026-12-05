@@ -9,6 +9,7 @@ network: visa
 currency: bofa-premium-rewards
 last_verified: 2026-11-04
 verified_by: claude
+offer_checked: 2026-12-05
 source_urls:
   - https://www.bankofamerica.com/credit-cards/products/premium-rewards-credit-card/
   - https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4079485&productoffercode=UN&locale=en_US

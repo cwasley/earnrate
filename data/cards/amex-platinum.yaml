@@ -6,6 +6,7 @@ network: amex
 currency: MR
 last_verified: 2026-11-01
 verified_by: claude
+offer_checked: 2026-12-05
 source_urls:
   - https://www.americanexpress.com/us/credit-cards/card/platinum/
   - https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/platinum-card/25330-10-0#offer-terms

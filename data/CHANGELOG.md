@@ -2,6 +2,12 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.05.1
+
+Citi raised the **Citi / AAdvantage Platinum Select** (`citi-aadvantage-platinum-select`) welcome offer to 80,000 AAdvantage miles after $3,500 in purchases in the first 4 months, in place of 50,000 miles after $2,500 in 3 months: "Earn 80,000 AAdvantage® bonus miles after $3,500 in purchases in the first 4 months." ([card page](https://www.citi.com/credit-cards/citi-aadvantage-platinum-elite-credit-card), which now redirects to Citi's `citi-aadvantage-platinum-select-world-elite-mastercard` address; a clean fetch and a browser showed the same offer on 2026-12-05). Citi calls it a limited time offer and gives no end date. The 48-month repeat rule is unchanged.
+
+The welcome offers the 2026-12-04 offer check flagged or couldn't load were re-read and are unchanged: Citi Double Cash ($200 after $1,500 in 6 months, from a clean fetch; a browser was again shown $200 after $500 in 3 months, which the card's note already names), Hilton Honors, Marriott Bonvoy Bevy and Brilliant, Amex Platinum, the Bank of America Atmos Rewards Ascent, Summit and Business, Customized Cash, Premium Rewards, Travel Rewards and Unlimited Cash Rewards cards, PenFed Power Cash Rewards and PNC Cash Rewards.
+
 ## 2026.12.04.3
 
 Wording only; no rates or terms changed. Notes that answers and card pages show no longer say "merchant"; evidence quotes keep the issuers' own words.

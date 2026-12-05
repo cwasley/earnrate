@@ -6,6 +6,7 @@ network: visa
 currency: cash
 last_verified: 2026-11-22
 verified_by: claude
+offer_checked: 2026-12-05
 source_urls:
   - https://www.pnc.com/en/personal-banking/banking/credit-cards/pnc-cash-rewards-visa-credit-card.html
   # The rates and fees table, a PDF: the only PNC page that states the foreign

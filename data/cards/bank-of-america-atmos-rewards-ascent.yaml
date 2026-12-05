@@ -6,6 +6,7 @@ network: visa
 currency: atmos-points
 last_verified: 2026-11-01
 verified_by: claude
+offer_checked: 2026-12-05
 source_urls:
   - https://www.bankofamerica.com/credit-cards/products/alaska-airlines-credit-card/
   - https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4081060&productoffercode=RS&locale=en_US
