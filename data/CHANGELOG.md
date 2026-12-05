@@ -2,6 +2,10 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.05.5
+
+The **Citi Custom Cash** (`citi-custom-cash`) annual fee is on file: none. The Custom Cash pricing section of Citi's featured cards page states it: "Annual fee - None" ([featured cards page](https://www.citi.com/usc/Multi/Featured/default.htm), read 2026-12-05). Card search now says "no annual fee" instead of "annual fee not on file".
+
 ## 2026.12.05.4
 
 Wording only; no rates or terms changed. The **American Express Gold Card** (`amex-gold`) restaurant note says "theater clubs", in American English; the issuer quote keeps Amex's own "theatre clubs".

@@ -198,6 +198,11 @@ export const travelSiteOnly = (
     ? `Only when ${prepaid ? 'prepaid' : 'booked'} through ${site}.`
     : `Only for ${prepaid ? 'prepaid ' : ''}${what} booked through ${site}.`
 
+// Under a pick on a network fewer businesses take, with the best card on
+// another one. Without such a card there's nothing to say.
+export const notEverywhereText = (network: string, backup: string): string =>
+  `Not every business takes ${network}. If it's declined, ${backup} is your best card on another network.`
+
 // Under a pick that earns its rate only through a travel site: the best card
 // without one, for booking with the hotel or airline itself or paying at the
 // desk.

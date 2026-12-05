@@ -3,6 +3,17 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.05.5'
+  date: 2026-12-05
+  changes:
+    - cause: addition
+      card: citi-custom-cash
+      field: annual_fee
+      was: null
+      now: 0
+      summary: No annual fee, from the Custom Cash pricing section of Citi's featured cards page ("Annual fee - None").
+      source: https://www.citi.com/usc/Multi/Featured/default.htm
+
 - version: '2026.12.05.4'
   date: 2026-12-05
   changes:

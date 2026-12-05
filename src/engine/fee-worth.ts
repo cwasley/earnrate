@@ -24,6 +24,7 @@ import {
   currencyName,
   FREE_NIGHT_NAME,
   inOrder,
+  listed,
   midSentence,
   num,
   perksNoun,
@@ -34,7 +35,7 @@ import {
   wholeDollars,
 } from './text.ts'
 import { currencyValuation } from './valuation.ts'
-import { yearlyPointsCounted } from './yearly-points.ts'
+import { yearlyPointsCounted, yearlyPointsText } from './yearly-points.ts'
 
 export const STEP = 50 // dollars a month between the amounts tried
 export const MAX_MONTHLY = 5000
@@ -79,6 +80,10 @@ export type HighBreakEven = {
   rivalAhead: ResolvedLine[]
   rivalCapped: boolean
   edgeCents: number // cents a dollar more the card earns on the whole mix
+  // Points the card gives every year whatever is spent ("10,000 Capital One
+  // miles every year") and their dollars: the break-even takes them off its
+  // fee, and `edgeCents` leaves them out.
+  yearly: { text: string; value: number } | null
 }
 
 // The best no-fee card for a mix and an amount doesn't depend on the fee
@@ -208,7 +213,7 @@ export function feeWorthKit(
     const high =
       breakEven === null || breakEven <= HIGH_TIMES_TYPICAL * total
         ? null
-        : highBreakEven(lines, breakEven, total, at)
+        : highBreakEven(card, lines, breakEven, total, at)
     const leaderId =
       breakEven === null
         ? at(Math.max(STEP, Math.round(total / STEP) * STEP)).best.cards[0]
@@ -249,8 +254,14 @@ export function feeWorthKit(
     }
   }
 
+  const fixedYearlyPoints = (cardId: string, id: string) =>
+    catalog.cards
+      .find((c) => c.id === cardId)
+      ?.yearly_points.find((y) => y.id === id)?.points !== undefined
+
   // Read halfway to the break-even, where the no-fee card still leads.
   function highBreakEven(
+    feeCard: Card,
     lines: ResolvedLine[],
     breakEven: number,
     typical: number,
@@ -266,6 +277,12 @@ export function feeWorthKit(
       (l) => rate(best, l.label) > rate(card, l.label) + EPSILON,
     )
     const later = at(breakEven).best
+    // Only the per-dollar part: a fixed yearly amount would make the edge
+    // depend on where it's read and no longer reconcile with the break-even.
+    const fixed = (sim: Simulation) =>
+      sim.yearlyPoints
+        .filter((y) => fixedYearlyPoints(y.cardId, y.yearlyPointsId))
+        .reduce((s, y) => s + y.value, 0)
     return {
       typical,
       rival: shortCardName(rival.name),
@@ -273,7 +290,26 @@ export function feeWorthKit(
       rivalCapped: rivalAhead.some(
         (l) => rate(later, l.label) < rate(best, l.label) - EPSILON,
       ),
-      edgeCents: ((card.rewards - best.rewards) / card.spend) * 100,
+      edgeCents:
+        ((card.rewards - fixed(card) - (best.rewards - fixed(best))) /
+          card.spend) *
+        100,
+      yearly:
+        fixed(card) > 0
+          ? {
+              text: listed(
+                feeCard.yearly_points
+                  .filter((y) => y.points !== undefined)
+                  .map((y) =>
+                    yearlyPointsText(
+                      y,
+                      currencyName(catalog, feeCard.currency),
+                    ),
+                  ),
+              ),
+              value: fixed(card),
+            }
+          : null,
     }
   }
 
@@ -419,9 +455,14 @@ export function highText(w: FeeWorth): string {
       : `${typical}, because ${ahead}, so this card's lead on the rest has to make up its fee.`
   }
   const edge = Math.round(h.edgeCents * 10) / 10
+  const fee = w.card.annual_fee ?? 0
+  const toFee =
+    h.yearly !== null && h.yearly.value < fee
+      ? `about ${wholeDollars(fee - h.yearly.value)} a year, its ${wholeDollars(fee)} fee less its ${h.yearly.text}`
+      : `its ${wholeDollars(fee)} fee`
   return edge <= 0
     ? ''
-    : `${typical}. It earns only about ${num(edge)}¢ more per dollar than the ${h.rival}, a no-fee card, and that extra has to add up to its ${wholeDollars(w.card.annual_fee ?? 0)} fee.`
+    : `${typical}. It earns only about ${num(edge)}¢ more per dollar than the ${h.rival}, a no-fee card, and that extra has to add up to ${toFee}.`
 }
 
 // "If you transfer Chase Ultimate Rewards to airlines and hotels and count

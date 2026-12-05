@@ -91,6 +91,39 @@ describe('is the annual fee worth it', () => {
     )
   }, 30_000)
 
+  test('the cents more per dollar reconcile with the break-even', () => {
+    const kits = [
+      feeWorthKit(catalog, TODAY),
+      feeWorthKit(catalog, TODAY, TRANSFER_VALUES),
+    ]
+    const cards = [
+      'capital-one-venture-x',
+      'capital-one-venture-x-business',
+      'citi-aadvantage-executive',
+      'amex-gold',
+    ]
+    let checked = 0
+    for (const { feeWorth } of kits)
+      for (const id of cards) {
+        const worth = feeWorth(cardOf(id))
+        const high = worth?.high
+        if (!worth || worth.breakEven === null || !high) continue
+        const toMakeUp =
+          (worth.card.annual_fee ?? 0) - (high.yearly?.value ?? 0)
+        const implied = (toMakeUp / (worth.breakEven * 12)) * 100
+        expect(Math.abs(high.edgeCents - implied), id).toBeLessThan(0.1)
+        checked += 1
+      }
+    expect(checked).toBeGreaterThanOrEqual(cards.length)
+    const vx = feeWorthKit(catalog, TODAY).feeWorth(
+      cardOf('capital-one-venture-x'),
+    )
+    if (!vx) throw new Error('no fee math')
+    expect(highText(vx)).toMatch(
+      /It earns only about 2\.5¢ more per dollar than the .+, a no-fee card, and that extra has to add up to about \$295 a year, its \$395 fee less its 10,000 Capital One miles every year\.$/,
+    )
+  }, 60_000)
+
   test('point values change the amounts, not which categories are its bonus', () => {
     const gold = cardOf('amex-gold')
     const usual = feeWorthKit(catalog, TODAY).feeWorth(gold)

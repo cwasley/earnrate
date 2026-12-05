@@ -275,6 +275,7 @@ export function offerHigh(
   const isCurrent = now !== null && sameTerms(now, top)
   const terms = periodTerms(catalog, card, top)
   const seen = seenText(history.highest)
+  const before = history.highest.filter((p) => !p.current)
   const lead = 'Highest public offer earnrate has recorded'
   const text =
     only && now !== null
@@ -282,7 +283,7 @@ export function offerHigh(
       : only
         ? `The only public offer earnrate has recorded: ${terms} (${seen}); there's no public offer now.`
         : isCurrent
-          ? `${lead}: this one, since ${shortDate(now.from)}.`
+          ? `${lead}: this one, since ${shortDate(now.from)}${before.length === 0 ? '' : ` (also ${seenText(before)})`}.`
           : now === null
             ? `${lead}: ${terms} (${seen}); there's no public offer now.`
             : `${lead}: ${terms} (${seen}); the current one ${CURRENT_IS[shortOf(now, top)]}.`

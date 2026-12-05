@@ -77,6 +77,7 @@ import {
   onlineAssumption,
   NETWORK_NAMES,
   NETWORK_SHORT,
+  notEverywhereText,
   num,
   perkTradeText,
   paidText,
@@ -109,6 +110,7 @@ import { cardValuation, unpooledNotes, type Valuation } from './valuation.ts'
 import {
   isTravelSite,
   namedByRule,
+  noteAtBooking,
   siteBookings,
   siteCreditLines,
   siteReminder,
@@ -698,6 +700,18 @@ function reasoningFor(
         : `, with ${membershipName(catalog, rule.requires.membership)}`
     const choice = card.choices.find((c) => c.id === rule.match.choice)
     const picks = choice === undefined ? [] : (best.picks ?? [])
+    const ruleNote =
+      rule.note === undefined
+        ? ''
+        : noteAtBooking(
+            catalog,
+            rule.note,
+            entry.through?.site ??
+              (merchant.merchantId === null
+                ? null
+                : travelSiteOf(catalog, merchant.merchantId)),
+            entry.reminder !== null,
+          )
     if (choice && picks.length > 0) {
       // The pick that pays here, with only its own fine print when the
       // choice has it, since the rule's note covers every option.
@@ -710,8 +724,8 @@ function reasoningFor(
                 ]
               : []),
           ]
-        : rule.note
-          ? [rule.note]
+        : ruleNote
+          ? [ruleNote]
           : []
       lines.push(
         [
@@ -720,7 +734,7 @@ function reasoningFor(
         ].join(' '),
       )
     } else {
-      const note = rule.note ? ` ${rule.note}` : ''
+      const note = ruleNote ? ` ${ruleNote}` : ''
       lines.push(
         `${standard} on ${ruleWhat(catalog, rule, card)}${membership}.${note}`,
       )
@@ -1492,15 +1506,18 @@ export function recommend(
   } else if (
     first &&
     merchant.accepts === null &&
+    // A card's own travel site takes it.
+    first.through === null &&
     takenFewerPlaces(first.card.network)
   ) {
     const backup = entries.find((e) => e.card.network !== first.card.network)
-    const fallback = backup
-      ? ` If it's declined, ${displayName(backup)} is your best card on another network.`
-      : ''
-    warnings.push(
-      `Not every business takes ${NETWORK_NAMES[first.card.network] ?? first.card.network}.${fallback}`,
-    )
+    if (backup)
+      warnings.push(
+        notEverywhereText(
+          NETWORK_NAMES[first.card.network] ?? first.card.network,
+          displayName(backup),
+        ),
+      )
   }
 
   const heldIds = wallet.cards.map((c) => c.id)

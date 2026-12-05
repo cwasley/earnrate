@@ -11,15 +11,24 @@ import { WalletSchema } from '../src/schema/wallet.ts'
 const catalog = await loadCatalog()
 const TODAY = '2026-11-09'
 
-const search = (id: string) => {
-  const card = catalog.cards.find((c) => c.id === id)
+const search = (id: string, from = catalog) => {
+  const card = from.cards.find((c) => c.id === id)
   if (!card) throw new Error(id)
-  const [details] = cardDetails(catalog, [id], null, TODAY) ?? []
-  return formatCardInfo(catalog, cardInfo(catalog, card, null, TODAY), details)
+  const [details] = cardDetails(from, [id], null, TODAY) ?? []
+  return formatCardInfo(from, cardInfo(from, card, null, TODAY), details)
 }
 
 test('a card with no annual fee on file says so', () => {
   expect(search('citi-custom-cash')).toMatch(
+    /^Citi Custom Cash Card \(citi-custom-cash\): Mastercard, no annual fee\n/,
+  )
+  const unknown = {
+    ...catalog,
+    cards: catalog.cards.map((c) =>
+      c.id === 'citi-custom-cash' ? { ...c, annual_fee: undefined } : c,
+    ),
+  }
+  expect(search('citi-custom-cash', unknown)).toMatch(
     /^Citi Custom Cash Card \(citi-custom-cash\): Mastercard, annual fee not on file\n/,
   )
 })
