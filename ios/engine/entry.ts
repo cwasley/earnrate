@@ -533,6 +533,7 @@ const PASS_FAILED = "Couldn't make the pass"
 // The words the app's own screens need around the engine's answers.
 export type Home = {
   quick: string[]
+  siriStores: SiriStore[]
   months: string[]
   welcome: {
     title: string
@@ -588,11 +589,83 @@ const FAILED: Failed = {
   changes: "Couldn't load what changed",
 }
 
+// Stores Siri learns by name for "Which card at <store> in earnrate": it
+// matches only names the app hands it, never what was said. Each name is
+// learned once per App Shortcut phrase and Apple caps an app near 1,000, so
+// keep this near 40. Merchant ids only; none may say "apple" (ITMS-90626).
+export const SIRI_STORE_IDS = [
+  'target',
+  'walmart',
+  'costco',
+  'amazon',
+  'whole-foods',
+  'trader-joes',
+  'kroger',
+  'safeway',
+  'publix',
+  'aldi',
+  'sams-club',
+  'starbucks',
+  'mcdonalds',
+  'chipotle',
+  'chick-fil-a',
+  'dunkin',
+  'cvs',
+  'walgreens',
+  'home-depot',
+  'lowes',
+  'best-buy',
+  'ikea',
+  'tj-maxx',
+  'macys',
+  'sephora',
+  'uber',
+  'uber-eats',
+  'lyft',
+  'doordash',
+  'instacart',
+  'delta',
+  'united',
+  'american-airlines',
+  'southwest',
+  'marriott',
+  'hilton',
+  'hyatt',
+  'airbnb',
+  'shell',
+  'chevron',
+] as const
+
+// A store's name as searched, and the shorter names people say for it
+// ("Home Depot" for The Home Depot): an alias made of words from the name.
+export type SiriStore = { name: string; also: string[] }
+
+const spokenWord = (w: string) => w.toLowerCase().replace(/[^a-z0-9+&-]/g, '')
+
+function siriStores(): SiriStore[] {
+  const { seed, overrides } = loaded().merchants
+  const byId = new Map([...seed, ...overrides].map((m) => [m.id, m]))
+  return SIRI_STORE_IDS.flatMap((id) => {
+    const m = byId.get(id)
+    if (!m) return []
+    const words = m.name.split(/\s+/)
+    const also = m.aliases.flatMap((alias) => {
+      const said = alias.split(/\s+/).map(spokenWord)
+      const kept = words.filter((w) => said.includes(spokenWord(w)))
+      return kept.length === said.length && kept.length < words.length
+        ? [kept.join(' ')]
+        : []
+    })
+    return [{ name: m.name, also: [...new Set(also)] }]
+  })
+}
+
 // What the store tab shows before anything is typed: the everyday purchases
 // as quick picks; and the first-launch welcome.
 export function home(): Home {
   return {
     quick: EVERYDAY_PURCHASES.map(quickPickText),
+    siriStores: siriStores(),
     months: MONTH_NAMES,
     welcome: {
       title: 'earnrate',

@@ -13,9 +13,10 @@ struct StoreEntity: AppEntity {
     static let defaultQuery = StoreQuery()
 
     let id: String
+    var synonyms: [String] = []
 
     var displayRepresentation: DisplayRepresentation {
-        DisplayRepresentation(title: "\(id)")
+        DisplayRepresentation(title: "\(id)", synonyms: synonyms.map { "\($0)" })
     }
 }
 
@@ -35,7 +36,7 @@ struct StoreQuery: EntityStringQuery {
     }
 
     func suggestedEntities() async throws -> [StoreEntity] {
-        await AppModel.shared.suggestedStores().map { StoreEntity(id: $0) }
+        await AppModel.shared.suggestedStores()
     }
 }
 

@@ -48,6 +48,7 @@ import {
   removal,
   removeCard,
   setup,
+  SIRI_STORE_IDS,
   suggest,
   useApplePoi,
   useCatalog,
@@ -90,6 +91,20 @@ describe('the iPhone app bridge', () => {
     expect(home().quick).toContain('Costco')
     expect(home().searchPrompt).toBe('Store or category')
     expect(home().noCards).toBe('No cards yet')
+  })
+
+  test('Siri learns about 40 known stores by name, with the short names people say', () => {
+    const stores = home().siriStores
+    expect(stores).toHaveLength(SIRI_STORE_IDS.length)
+    expect(stores.length).toBeLessThanOrEqual(45)
+    expect(stores).toContainEqual({ name: 'Target', also: [] })
+    expect(stores).toContainEqual({
+      name: 'The Home Depot',
+      also: ['Home Depot'],
+    })
+    expect(stores).toContainEqual({ name: 'CVS Pharmacy', also: ['CVS'] })
+    const said = stores.flatMap((s) => [s.name, ...s.also])
+    expect(said.filter((s) => /apple/i.test(s))).toEqual([])
   })
 
   test('a screen the engine could not answer says what failed and offers a retry', () => {
