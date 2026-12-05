@@ -34,7 +34,6 @@ private struct NextCardList: View {
     @State private var focused: String?
     @State private var carouselWidth: CGFloat = 400
     @State private var comparing = false
-    @State private var explaining = false
 
     private struct Key: Equatable {
         let filters: NextFilters
@@ -126,7 +125,7 @@ private struct NextCardList: View {
                     .listRowBackground(Color.clear)
                 }
             } header: {
-                NextChips(next: next, explaining: $explaining)
+                NextChips(next: next)
                     .textCase(nil)
                     .padding(.horizontal, -16)
                     .padding(.bottom, 4)
@@ -516,7 +515,6 @@ struct FiltersMenu: View {
 private struct NextChips: View {
     @Environment(AppModel.self) private var model
     let next: NextCard
-    @Binding var explaining: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -535,34 +533,8 @@ private struct NextChips: View {
             }
             .scrollIndicators(.hidden)
             .scrollClipDisabled()
-            Button {
-                explaining = true
-            } label: {
-                HStack(spacing: 4) {
-                    Text(next.about)
-                    Image(systemName: "info.circle")
-                }
-                .font(.footnote.weight(.medium))
-                .foregroundStyle(Color.inkSecondary)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 5)
-                .background(Color.surface.opacity(0.9), in: Capsule())
-            }
-            .buttonStyle(.plain)
-            .padding(.horizontal, 16)
-            .popover(isPresented: $explaining) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(next.lead)
-                        .font(.subheadline.weight(.semibold))
-                    Text(next.basis)
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
-                .fixedSize(horizontal: false, vertical: true)
-                .padding()
-                .frame(idealWidth: 320)
-                .presentationCompactAdaptation(.popover)
-            }
+            InfoChip(label: next.about, title: next.lead, lines: [next.basis])
+                .padding(.horizontal, 16)
         }
     }
 }

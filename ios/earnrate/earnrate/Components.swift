@@ -329,3 +329,285 @@ struct LoadFailed: View {
 
 // An optional value as JSON wants it: null when it's missing.
 func orNull(_ value: Any?) -> Any { value ?? NSNull() }
+
+// A short label in a capsule with an (i); a tap shows the rest in a
+// popover. The app's one way to keep a sentence a tap away.
+struct InfoChip: View {
+    let label: String
+    var symbol: String? = nil
+    var title: String? = nil
+    let lines: [String]
+    // Sized like ChipLabel, to sit in a row of chips.
+    var large = false
+    @State private var open = false
+
+    var body: some View {
+        Button {
+            open = true
+        } label: {
+            HStack(spacing: 5) {
+                if let symbol {
+                    Image(systemName: symbol)
+                        .foregroundStyle(.tint)
+                }
+                Text(label)
+                    .multilineTextAlignment(.leading)
+                if !lines.isEmpty {
+                    Image(systemName: "info.circle")
+                        .accessibilityHidden(true)
+                }
+            }
+            .font(large ? .subheadline.weight(.medium) : .footnote.weight(.medium))
+            .foregroundStyle(Color.inkSecondary)
+            .padding(.horizontal, large ? 12 : 10)
+            .padding(.vertical, large ? 7 : 5)
+            .pill(Color.surface.opacity(0.9), padding: large ? 7 : 5)
+        }
+        .buttonStyle(.plain)
+        .allowsHitTesting(!lines.isEmpty)
+        .accessibilityHint(lines.isEmpty ? "" : "Shows more")
+        .infoPopover(isPresented: $open, title: title, lines: lines)
+        .sensoryFeedback(.selection, trigger: open)
+    }
+}
+
+// An (i) alone, beside a row's label or a footer line.
+struct InfoButton: View {
+    var title: String? = nil
+    let lines: [String]
+    var label = "More"
+    @State private var open = false
+
+    var body: some View {
+        Button {
+            open = true
+        } label: {
+            Image(systemName: "info.circle")
+                .foregroundStyle(.tint)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+        .accessibilityLabel(label)
+        .infoPopover(isPresented: $open, title: title, lines: lines)
+    }
+}
+
+extension View {
+    func infoPopover(isPresented: Binding<Bool>, title: String?, lines: [String]) -> some View {
+        popover(isPresented: isPresented) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 6) {
+                    if let title {
+                        Text(title)
+                            .font(.subheadline.weight(.semibold))
+                    }
+                    ForEach(lines, id: \.self) {
+                        Text($0)
+                            .font(.footnote)
+                            .foregroundStyle(title == nil ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
+                    }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding()
+            }
+            .frame(idealWidth: 320, maxHeight: 420)
+            .presentationCompactAdaptation(.popover)
+        }
+    }
+}
+
+// Figures side by side, each over a two- or three-word label: what a
+// sentence of amounts says, at a glance. Stacked at the largest text sizes.
+struct NumberTile: Identifiable {
+    enum Tone { case good, weak, plain }
+    let label: String
+    let value: String
+    var per: String? = nil
+    var tone: Tone = .plain
+    var id: String { label }
+}
+
+struct NumberTiles: View {
+    let tiles: [NumberTile]
+    @Environment(\.dynamicTypeSize) private var size
+
+    var body: some View {
+        let layout = size.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 8))
+        layout {
+            ForEach(tiles) { tile in
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(alignment: .lastTextBaseline, spacing: 1) {
+                        Text(tile.value)
+                            .font(.figure(.title3))
+                            .foregroundStyle(color(tile.tone))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                        if let per = tile.per {
+                            Text(per)
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        }
+                    }
+                    Text(tile.label)
+                        .font(.caption)
+                        .foregroundStyle(Color.inkSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(.fill.quaternary, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .padding(.vertical, 2)
+    }
+
+    private func color(_ tone: NumberTile.Tone) -> AnyShapeStyle {
+        switch tone {
+        case .good: AnyShapeStyle(Color.accentColor)
+        case .weak: AnyShapeStyle(Color.inkSecondary)
+        case .plain: AnyShapeStyle(.primary)
+        }
+    }
+}
+
+// Amounts as bars on one scale: what a card adds against its fee.
+struct ValueBar: Identifiable {
+    enum Kind { case gain, cost, maybe }
+    let label: String
+    let value: String
+    let amount: Double // dollars, for the bar's length
+    let kind: Kind
+    var id: String { label }
+}
+
+struct ValueBars: View {
+    let bars: [ValueBar]
+    @Environment(\.dynamicTypeSize) private var size
+
+    var body: some View {
+        let top = max(bars.map(\.amount).max() ?? 1, 1)
+        VStack(alignment: .leading, spacing: 10) {
+            ForEach(bars) { bar in
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(bar.label)
+                            .font(.footnote)
+                            .foregroundStyle(Color.inkSecondary)
+                        Spacer(minLength: 8)
+                        Text(bar.value)
+                            .font(.figure(.subheadline, weight: .semibold))
+                            .foregroundStyle(.primary)
+                    }
+                    GeometryReader { g in
+                        let fraction = max(min(bar.amount / top, 1), 0)
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(.fill.tertiary)
+                            Capsule()
+                                .fill(fill(bar.kind))
+                                .frame(width: max(g.size.width * fraction, bar.amount > 0 ? 6 : 0))
+                        }
+                    }
+                    .frame(height: 8)
+                    .accessibilityHidden(true)
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .padding(.vertical, 4)
+    }
+
+    private func fill(_ kind: ValueBar.Kind) -> AnyShapeStyle {
+        switch kind {
+        case .gain: AnyShapeStyle(Color.accentColor)
+        case .cost: AnyShapeStyle(Color.primary.opacity(0.45))
+        case .maybe: AnyShapeStyle(Color.accentColor.opacity(0.4))
+        }
+    }
+}
+
+// A kind of purchase's icon, by its category id or the nearest parent's.
+enum CategorySymbol {
+    private static let symbols: [String: String] = [
+        "dining": "fork.knife", "dining.bars": "wineglass", "caterers": "fork.knife",
+        "grocery": "cart", "superstore": "cart", "warehouse_club": "shippingbox",
+        "convenience_store": "basket", "meal_kit": "takeoutbag.and.cup.and.straw",
+        "bakery": "birthday.cake", "liquor_store": "wineglass",
+        "gas": "fuelpump", "ev_charging": "bolt.car",
+        "transit": "tram", "transit.rideshare": "car", "transit.parking": "parkingsign",
+        "transit.tolls": "road.lanes",
+        "travel": "airplane", "travel.hotels": "bed.double", "travel.car_rental": "car.side",
+        "travel.cruise": "ferry", "travel.campgrounds": "tent",
+        "streaming": "play.tv", "tv_internet": "wifi", "phone": "iphone",
+        "utilities": "lightbulb", "housing": "house", "insurance": "shield",
+        "education": "graduationcap", "government": "building.columns", "medical": "cross.case",
+        "membership_orgs": "person.2", "drugstore": "pills", "movie_theaters": "film",
+        "entertainment": "ticket", "fitness": "figure.run", "golf": "figure.golf",
+        "salons": "scissors", "department_store": "bag", "clothing": "tshirt",
+        "electronics": "desktopcomputer", "software": "app.badge", "sporting_goods": "sportscourt",
+        "toy_store": "teddybear", "pet_store": "pawprint", "cosmetics": "sparkles",
+        "home_improvement": "hammer", "furniture": "sofa", "online_retail": "shippingbox",
+        "office_supply": "paperclip", "shipping": "shippingbox", "online_advertising": "megaphone",
+    ]
+
+    static func of(_ id: String) -> String {
+        var key = id
+        while true {
+            if let symbol = symbols[key] { return symbol }
+            guard let dot = key.lastIndex(of: ".") else { return "tag" }
+            key = String(key[..<dot])
+        }
+    }
+}
+
+// "Costco membership": who a card is for, small, with a person icon.
+struct MembershipTag: View {
+    let text: String
+
+    var body: some View {
+        Label(text, systemImage: "person.crop.circle.badge.checkmark")
+            .font(.caption.weight(.medium))
+            .foregroundStyle(Color.inkSecondary)
+            .labelStyle(TagLabelStyle())
+            .padding(.horizontal, 7)
+            .padding(.vertical, 2)
+            .background(.fill.tertiary, in: Capsule())
+    }
+}
+
+struct TagLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 4) {
+            configuration.icon
+            configuration.title
+        }
+    }
+}
+
+// What an answer assumes, folded: the matched rule and rate stay on each
+// row, and these are a tap away.
+struct AssumesDisclosure: View {
+    let title: String
+    let lines: [String]
+    @State private var open = false
+
+    var body: some View {
+        DisclosureGroup(isExpanded: $open) {
+            VStack(alignment: .leading, spacing: 6) {
+                ForEach(lines, id: \.self) { Text($0) }
+            }
+            .font(.footnote)
+            .foregroundStyle(Color.inkSecondary)
+            .padding(.top, 2)
+        } label: {
+            Label(title, systemImage: "list.bullet.clipboard")
+                .font(.subheadline)
+                .foregroundStyle(Color.primary)
+        }
+        .sensoryFeedback(.selection, trigger: open)
+    }
+}
