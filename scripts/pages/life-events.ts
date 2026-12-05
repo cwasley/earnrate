@@ -42,10 +42,10 @@ import {
   pct,
 } from '../../src/engine/text.ts'
 import { FROM_OPENING, openFirst } from '../../src/engine/welcome-offers.ts'
-import { merchantFamily } from '../../src/merchants/resolve.ts'
 import type { TaxPayments } from '../../src/schema/tax-payments.ts'
 import type { GeneratedPage, PageContext } from './context.ts'
 import { quoteText } from './rules.ts'
+import { viaSite } from './travel-sites.ts'
 import { esc, finePrint, fitDescription, fitTitle, SITE } from './site.ts'
 import {
   taxAnswer,
@@ -135,11 +135,10 @@ function rankRows(ctx: PageContext, entries: ExploreEntry[]): string {
     .map((e, i) => {
       const card = ctx.cards.get(e.cardId)
       const rule = card?.rules.find((r) => r.id === e.matchedRule)
-      const lines = ctx.requirementLines(
-        e.cardId,
-        e.requirements,
-        rateEnds(ctx, e),
-      )
+      const lines = [
+        ...(e.reminder ? [e.reminder.replace(/\.$/, '')] : []),
+        ...ctx.requirementLines(e.cardId, e.requirements, rateEnds(ctx, e)),
+      ]
       const fine = [
         rule?.note ? `<p>${esc(rule.note)}</p>` : '',
         e.evidence
@@ -154,68 +153,49 @@ function rankRows(ctx: PageContext, entries: ExploreEntry[]): string {
 const rateEnds = (ctx: PageContext, e: ExploreEntry) =>
   engineRateEnds(ctx.catalog, e)
 
-// Card travel sites (Chase Travel, Hotel through Amex Travel) where a
-// card's rule names the site: the best card there, from the engine.
-function travelSites(ctx: PageContext): string {
-  const options: ExploreOptions = {
+// The rankings above count each card's own travel site; booking with the
+// airline, hotel or rental company itself (or paying at the desk), the card
+// that earns the most on each line, from the engine booked direct.
+function bookedDirect(ctx: PageContext, resolved: ResolvedLine[]): string {
+  const direct: ExploreOptions = {
     filters: ALL_PERSONAL_CARDS,
     memberships: [],
     valuations: {},
+    travelSites: false,
   }
-  const sites = [
-    ...ctx.catalog.merchants.overrides,
-    ...ctx.catalog.merchants.seed,
-  ]
-    .filter((m) => m.kind !== undefined && m.category.startsWith('travel'))
-    .flatMap((m) => {
-      const date = ctx.today
-      const q = {
-        merchant: m.name,
-        category: null,
-        amount: null,
-        channel: null,
-        date,
-      }
-      const at = exploreCards(ctx.catalog, q, options)
-      const family = merchantFamily(ctx.catalog, m.id)
-      const naming = at.ranked.find((e) => {
-        const rule = ctx.cards
-          .get(e.cardId)
-          ?.rules.find((r) => r.id === e.matchedRule)
-        return (
-          rule?.unverified === undefined &&
-          (rule?.match.merchants ?? []).some((id) => family.includes(id))
-        )
-      })
-      if (!naming || at.ranked[0]?.cardId !== naming.cardId) return []
-      const transfer = exploreCards(ctx.catalog, q, {
-        ...options,
-        valuations: TRANSFER_VALUES,
-      }).ranked.find((e) => e.cardId === naming.cardId)
-      return [{ m, e: naming, transfer }]
-    })
-    .sort(
-      (a, b) =>
-        b.e.effectiveReturnPct - a.e.effectiveReturnPct ||
-        a.m.name.localeCompare(b.m.name),
-    )
-  if (sites.length === 0) return ''
-  const rows = sites
+  const rows = resolved.flatMap((r) => {
+    const q = {
+      merchant: r.merchants[0]?.name ?? null,
+      category: r.merchants.length > 0 ? null : r.category,
+      amount: null,
+      channel: null,
+      date: ctx.today,
+    }
+    const [e] = shown(ctx, exploreCards(ctx.catalog, q, direct))
+    if (!e) return []
+    const transfer = exploreCards(ctx.catalog, q, {
+      ...direct,
+      valuations: TRANSFER_VALUES,
+    }).ranked.find((x) => x.cardId === e.cardId)
+    return [{ r, e, transfer }]
+  })
+  if (rows.length === 0) return ''
+  const table = rows
     .map(
-      ({ m, e, transfer }) =>
-        `<tr><th scope="row">${esc(m.name)}</th><td><a href="/cards/${esc(e.cardId)}">${esc(ctx.shortName(e.cardId))}</a></td><td>${esc(pct(e.effectiveReturnPct))}${transfer && Math.abs(transfer.effectiveReturnPct - e.effectiveReturnPct) > EPSILON ? ` <span class="muted">(${esc(pct(transfer.effectiveReturnPct))} transferred)</span>` : ''}</td></tr>`,
+      ({ r, e, transfer }) =>
+        `<tr><th scope="row">${esc(r.line.label)}</th><td><a href="/cards/${esc(e.cardId)}">${esc(ctx.shortName(e.cardId))}</a></td><td>${esc(pct(e.effectiveReturnPct))}${transfer && Math.abs(transfer.effectiveReturnPct - e.effectiveReturnPct) > EPSILON ? ` <span class="muted">(${esc(pct(transfer.effectiveReturnPct))} transferred)</span>` : ''}</td></tr>`,
     )
     .join('')
-  const quotes = sites
+  const quotes = rows
     .filter(({ e }) => e.evidence !== null)
     .map(
-      ({ m, e }) =>
-        `<p>${esc(m.name)}, ${esc(ctx.shortName(e.cardId))}: "${esc(quoteText(e.evidence?.quote ?? ''))}"</p>`,
+      ({ r, e }) =>
+        `<p>${esc(r.line.label)}, ${esc(ctx.shortName(e.cardId))}: "${esc(quoteText(e.evidence?.quote ?? ''))}"</p>`,
     )
     .join('')
-  return `<h2 id="travel-sites">Booked through a card's travel site</h2>
-      <p>Some cards pay their top travel rates only on trips booked through the issuer's own travel site. Where a card's rule names the site, the card that earns the most there:</p>
-      <div class="table-box"><table class="compare"><thead><tr><th scope="col">Booked through</th><th scope="col">Best card</th><th scope="col">Earns</th></tr></thead><tbody>${rows}</tbody></table></div>
+  return `<h2 id="booked-direct">Booked direct</h2>
+      <p>With the airline, hotel or rental company itself, or paid at the desk:</p>
+      <div class="table-box"><table class="compare"><thead><tr><th scope="col">Purchase</th><th scope="col">Best card</th><th scope="col">Earns</th></tr></thead><tbody>${table}</tbody></table></div>
       ${finePrint(quotes, "The issuers' words")}`
 }
 
@@ -234,7 +214,7 @@ function codingTable(
       const best =
         top === null
           ? '—'
-          : `<a href="/cards/${esc(top.cardId)}">${esc(ctx.shortName(top.cardId))}</a> <span class="muted">${esc(pct(top.effectiveReturnPct))}${ends === null ? '' : ` through ${esc(ends)}`}</span>`
+          : `<a href="/cards/${esc(top.cardId)}">${esc(ctx.shortName(top.cardId))}</a> <span class="muted">${esc(pct(top.effectiveReturnPct))}${esc(viaSite(top))}${ends === null ? '' : ` through ${esc(ends)}`}</span>`
       return `<tr><th scope="row">${esc(r.line.label)}</th><td>${codes}</td><td>${best}</td></tr>`
     })
     .join('')
@@ -311,7 +291,7 @@ export function lifeEventPage(
   const title = fitTitle(event.titles)
   const description = fitDescription(event.descriptions)
   const travelLink = event.related?.includes('travel')
-    ? `<p>For the honeymoon, <a href="${HUB_PATH}/travel">the cards for a big trip</a> also rank car rentals, cruises and cards' travel sites, with points at transfer value.</p>`
+    ? `<p>For the honeymoon, <a href="${HUB_PATH}/travel">the cards for a big trip</a> also rank car rentals and cruises, with the best cards booked direct and points at transfer value.</p>`
     : ''
   const businessLink = event.business
     ? `<p>A bill a business pays, like a practice's malpractice premium, can go on a business card: <a href="${HUB_PATH}#business">business cards' welcome offers</a>.</p>`
@@ -334,7 +314,7 @@ export function lifeEventPage(
       ${event.taxes ? taxFeeSection(ctx, tax) : ''}
       ${rankings(ctx, event, groups)}
       ${event.taxes && everyday?.[0] !== undefined ? taxEverydayNote(tax, everyday[0].effectiveReturnPct) : ''}
-      ${event.travel ? travelSites(ctx) : ''}
+      ${event.travel ? bookedDirect(ctx, resolved) : ''}
       ${travelLink}
       ${event.taxes ? taxWorthSection(ctx, tax, offers) : ''}
       ${offerPicker(

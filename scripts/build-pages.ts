@@ -48,6 +48,7 @@ import {
   setUpFirst,
   hostname,
   ifCreditsUsedText,
+  linesCountSitesText,
   listed,
   longDate,
   money,
@@ -167,6 +168,13 @@ import {
 } from './pages/site.ts'
 import { categoryAddress } from '../src/engine/site-paths.ts'
 import { ownCards } from './pages/store-cards.ts'
+import {
+  bookedDirectHeading,
+  tiedReminder,
+  viaSite,
+  viaSites,
+} from './pages/travel-sites.ts'
+import { countedForKinds, siteCreditLines } from '../src/engine/travel-sites.ts'
 import { EVERYDAY_PURCHASES } from '../src/engine/cheat-sheet.ts'
 import {
   comparePairs,
@@ -179,9 +187,11 @@ import {
 } from './compare.ts'
 import { transferText } from '../src/engine/card-vs-card.ts'
 import {
+  countsTravelSites,
   type Simulation,
   spendLineFor,
   TYPICAL_MONTHLY_SPEND,
+  typicalSpendLines,
 } from '../src/engine/simulate.ts'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
@@ -311,10 +321,12 @@ function pages(c: Catalog): Page[] {
   return list
 }
 
+// A kind of travel counts each card's own travel site, as the app does.
 const options = {
   filters: ALL_PERSONAL_CARDS,
   memberships: [],
   valuations: {},
+  travelSites: true,
 }
 
 // The cards that earn as much as the first, in ranking order.
@@ -501,7 +513,7 @@ function answer(page: Page, r: Exploration, shown: ExploreEntry[]): string {
   )
   if (noFee && noFee !== top && !tied.includes(noFee))
     parts.push(
-      `With no annual fee, <strong>${esc(shortName(noFee.cardId))}</strong> earns ${pct(noFee.effectiveReturnPct)}.`,
+      `With no annual fee, <strong>${esc(shortName(noFee.cardId))}</strong> earns ${pct(noFee.effectiveReturnPct)}${esc(viaSite(noFee))}.`,
     )
   const membership = shown
     .flatMap((e) => e.withMembership.map((m) => ({ entry: e, ...m })))
@@ -542,10 +554,29 @@ function gotchas(r: Exploration, merchant: Merchant | null): string {
     : `<h2>Good to know</h2><ul>${items.map((i) => `<li>${i}</li>`).join('')}</ul>`
 }
 
+// A statement credit at the travel site a card's rate needs, which a kind
+// of travel's answer never ranks on: its line, and what it means for the
+// rate counted on the whole booking.
+function siteCredit(e: ExploreEntry) {
+  const card = cards.get(e.cardId)
+  return e.through && card
+    ? siteCreditLines(
+        catalog,
+        card,
+        shortName(e.cardId),
+        e.through.merchantId,
+        today,
+      )
+    : null
+}
+
 function table(shown: ExploreEntry[]): string {
   const rows = shown
     .map((e, i) => {
-      const lines = requirementLines(e.cardId, e.requirements, untilShort(e))
+      const lines = [
+        ...(e.reminder === undefined ? [] : [e.reminder]),
+        ...requirementLines(e.cardId, e.requirements, untilShort(e)),
+      ]
       const upgrade = membershipUpgradeText(catalog, e.withMembership)
       if (upgrade) lines.push(upgrade)
       return `<li><span class="rank">${String(i + 1)}</span>${art(e.cardId)}<div><span class="row-head"><a class="row-link" href="/cards/${e.cardId}">${esc(shortName(e.cardId))}</a> <span class="rate">${pct(e.effectiveReturnPct)}</span></span><span class="muted row-note">${esc(issuerName(e.issuer))} · ${esc(feeLabel(e.cardId))}</span>${lines.length > 0 ? `<ul>${lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}</div></li>`
@@ -633,13 +664,18 @@ function categoryStores(page: Page): string {
     rows === 0
       ? ''
       : `<p class="muted">${rows === main.length ? `At ${main.length === 1 ? 'this store' : 'each of these'}, the top cards are the ones above.` : 'At stores without a link, the top cards are the ones above. A linked store has its own answer.'}</p>`
+  // A named hotel or airline ranks booked direct where its kind of travel
+  // counts travel sites.
+  const kind = results.get(page.slug)
+  const sites = kind !== undefined && ranked(kind)[0]?.through !== undefined
   const groups = [...apart.values()].map((list) => {
     const [first] = list
     const r = first && results.get(first.slug)
     const tied = r ? tiedAtTop(r) : []
     const [top] = tied
+    const booked = sites && !top?.through ? ' booked direct' : ''
     const lead = top
-      ? `At ${list.length === 1 ? 'this store' : `these ${String(list.length)}`}, ${esc(listed(tied.map((e) => shortName(e.cardId))))} ${tied.length > 1 ? 'tie for the most' : 'earns the most'}: ${pct(top.effectiveReturnPct)}.`
+      ? `At ${list.length === 1 ? 'this store' : `these ${String(list.length)}`}, ${esc(listed(tied.map((e) => shortName(e.cardId))))} ${tied.length > 1 ? 'tie for the most' : 'earns the most'}${booked}: ${pct(top.effectiveReturnPct)}.`
       : ''
     return `<p class="muted">${lead}</p>${chipLinks(list.map(chip))}`
   })
@@ -755,6 +791,35 @@ function membersOnly(r: Exploration): string {
   return lines.map((l) => `<p class="small">${esc(l)}</p>`).join('')
 }
 
+// Under a ranking that counts travel sites, the cards that earn the most
+// booked direct; for a hotel, airline or rental company, the site booking
+// that would earn more; for a travel site, its bookings that do. From the
+// engine's lines, except the booked-direct one, which the list replaces.
+function travelSiteLines(page: Page, r: Exploration): string {
+  const [top] = ranked(r)
+  const direct = directResults.get(page.slug)
+  const notes = (r.notes ?? []).slice(top?.through && direct ? 1 : 0)
+  const list = direct
+    ? `<p class="small"><strong>${esc(bookedDirectHeading(r.merchant.category))}:</strong></p><ul class="rate-chips">${ranked(
+        direct,
+      )
+        .slice(0, 3)
+        .map(
+          (e) =>
+            `<li><a href="/cards/${e.cardId}">${esc(shortName(e.cardId))}</a> <b>${esc(pct(e.effectiveReturnPct))}</b></li>`,
+        )
+        .join('')}</ul>`
+    : ''
+  const line = (n: string) => `<p class="small">${esc(n)}</p>`
+  // A travel site's own page can list a line per kind of booking.
+  const [first, ...rest] = notes
+  const credits = ranked(r).flatMap((e, i) => {
+    const c = siteCredit(e)
+    return c ? [c.note, ...(i === 0 ? [c.assumption] : [])] : []
+  })
+  return `${list}${first ? line(first) : ''}${rest.length > 1 ? finePrint(rest.map(line), `${String(rest.length)} more kinds of booking`) : rest.map(line).join('')}${credits.length > 0 ? finePrint([`<ul>${credits.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>`], 'Travel-site credits') : ''}`
+}
+
 function renderPage(page: Page, all: Page[], r: Exploration): string {
   const hidden = r.ranked.filter(isUnverified)
   const shown = ranked(r)
@@ -793,7 +858,9 @@ function renderPage(page: Page, all: Page[], r: Exploration): string {
         : ''
       : null
   const rate = top ? pct(top.effectiveReturnPct) : ''
-  const titleRate = `${rate}${rateTitles ?? ''}`
+  // A rate that needs a travel site says which, and the rows say only what.
+  const via = viaSites(tied.length > 1 ? tied : top ? [top] : [])
+  const titleRate = `${rate}${via}${rateTitles ?? ''}`
   const shortest = (id: string) => cards.get(id)?.short_name ?? shortName(id)
   const answerTitles =
     top === undefined || only || rateTitles === null
@@ -817,11 +884,19 @@ function renderPage(page: Page, all: Page[], r: Exploration): string {
                   ]),
             `${best} for ${subject}: ${String(tied.length)} cards tie at ${titleRate}`,
             `Best card for ${subject}: ${String(tied.length)} cards tie at ${titleRate}`,
+            ...(via === ''
+              ? []
+              : [
+                  `Best for ${subject}: ${String(tied.length)} cards tie at ${titleRate}`,
+                ]),
           ]
         : [
             `${best} for ${subject}: ${shortName(top.cardId)}, ${titleRate}`,
             `Best card for ${subject}: ${shortName(top.cardId)}, ${titleRate}`,
             `Best card for ${subject}: ${shortest(top.cardId)}, ${titleRate}`,
+            ...(via === ''
+              ? []
+              : [`${shortest(top.cardId)} for ${subject}: ${titleRate}`]),
             `The best credit card for ${subject} earns ${titleRate}`,
             `The best card for ${subject} earns ${titleRate}`,
           ]
@@ -845,6 +920,10 @@ function renderPage(page: Page, all: Page[], r: Exploration): string {
   const conditions = top
     ? requirementLines(top.cardId, top.requirements, null)
     : []
+  // Said with the lead, so a description never names a site's rate alone.
+  const reminder = tiedReminder(tied.length > 1 ? tied : top ? [top] : [])
+  const withReminder = (lead: string) =>
+    reminder === null ? lead : `${lead} ${reminder}`
   // "This rate runs through December 31, 2026", right after the answer.
   const until =
     top && limited
@@ -866,7 +945,7 @@ function renderPage(page: Page, all: Page[], r: Exploration): string {
         `Which credit card earns the most ${where}.`,
       ])
     : fitSentences(
-        tied.length > 1
+        (tied.length > 1
           ? [
               `${String(tied.length)} of ${count} credit cards tie for the most ${where}: ${rate}${tied.every((e) => e.currency === 'cash') ? ' cash back' : ' back'}, including ${ownTied && owned ? `${owned.cards.length > 1 ? 'one of ' : ''}${possessive(owned.owner)} own ${owned.cards.length > 1 ? 'cards' : 'card'}, ` : ''}${shortName(named?.cardId ?? top.cardId)}.`,
               `${String(tied.length)} credit cards tie for the most ${where}: ${rate}.`,
@@ -874,7 +953,8 @@ function renderPage(page: Page, all: Page[], r: Exploration): string {
           : [
               `${shortName(top.cardId)} earns the most of ${count} credit cards ${where}: ${rate}${back(top)}.`,
               `${shortName(top.cardId)} earns the most ${where}: ${rate}${back(top)}.`,
-            ],
+            ]
+        ).map(withReminder),
         [
           until.map((l) => `${l}.`),
           lead
@@ -896,9 +976,10 @@ function renderPage(page: Page, all: Page[], r: Exploration): string {
                 `${conditions.join('. ')}.`,
                 ...(conditions.length > 1 ? [`${conditions[0] ?? ''}.`] : []),
               ].filter((c) => c !== '.'),
+          top.through && r.notes?.[0] ? [r.notes[0]] : [],
           noFee && noFee !== top && !tied.includes(noFee)
             ? [
-                `With no annual fee, ${shortName(noFee.cardId)} earns ${pct(noFee.effectiveReturnPct)}.`,
+                `With no annual fee, ${shortName(noFee.cardId)} earns ${pct(noFee.effectiveReturnPct)}${viaSite(noFee)}.`,
               ]
             : [],
           ["Each rate is quoted from the issuer's terms."],
@@ -942,6 +1023,7 @@ function renderPage(page: Page, all: Page[], r: Exploration): string {
       ${creditGroup(r)}
       <h2>Top ${String(shown.length)} cards${r.credits.length > 0 ? ' by rate' : ''} ${page.merchant === null ? 'for' : 'at'} ${esc(subject)}</h2>
       ${table(shown)}
+      ${travelSiteLines(page, r)}
       ${membersOnly(r)}
       ${r.perks.map((p) => `<p>${esc(p.text)}</p>`).join('')}
       ${r.protections.map((p) => `<p>${esc(p.text)}</p>`).join('')}
@@ -971,7 +1053,7 @@ function renderPage(page: Page, all: Page[], r: Exploration): string {
               '@type': 'ListItem',
               position: i + 1,
               name: cards.get(e.cardId)?.name ?? e.cardId,
-              description: `${pct(e.effectiveReturnPct)} back; ${feeLabel(e.cardId)}`,
+              description: `${pct(e.effectiveReturnPct)} back${viaSite(e)}; ${feeLabel(e.cardId)}`,
             })),
           },
         }),
@@ -984,7 +1066,7 @@ function renderPage(page: Page, all: Page[], r: Exploration): string {
       color: cardColor(catalog, top.cardId),
       kicker: `Best card ${page.merchant === null ? 'for' : 'at'}`,
       name: page.merchant?.name ?? capitalize(subject),
-      line: `${shortName(top.cardId)}: ${pct(top.effectiveReturnPct)}${top.currency === 'cash' ? ' cash back' : ' in points'}`,
+      line: `${shortName(top.cardId)}: ${pct(top.effectiveReturnPct)}${top.through ? viaSite(top) : top.currency === 'cash' ? ' cash back' : ' in points'}`,
     })
   return layout({
     title,
@@ -1065,8 +1147,8 @@ function renderIndex(all: Page[]): string {
         .join('')}</div></details>
       ${filterScript()}
       <h2 id="how-ranked">How these are ranked</h2>
-      <p>Every open personal card, each set up at its best. Annual fees aren't subtracted.</p>
-      <details class="fine"><summary>Fine print</summary><p>Each page ranks every personal card earnrate tracks that's open to new applicants, each set up at its best for that purchase: the right bonus-category pick, any activation done, and no spending cap used up yet. Where a business card earns more than all of them, the page names it on a line of its own. Points are counted at what each program's points are worth as cash or travel credit (1¢ for most); transferring them to airlines or hotels can be worth more. Annual fees aren't subtracted; to weigh them against your own spending, see <a href="/#spending">Best setups</a>.</p></details>`
+      <p>Every open personal card, each set up at its best, with travel booked through its own travel site where that earns more. Annual fees aren't subtracted.</p>
+      <details class="fine"><summary>Fine print</summary><p>Each page ranks every personal card earnrate tracks that's open to new applicants, each set up at its best for that purchase: the right bonus-category pick, any activation done, and no spending cap used up yet. For a kind of travel (flights, hotels, car rentals, cruises), each card's rate through its own travel site counts where it earns more than booking direct, and the card's line says which site; a named airline, hotel or rental company is ranked booked direct. Where a business card earns more than all of them, the page names it on a line of its own. Points are counted at what each program's points are worth as cash or travel credit (1¢ for most); transferring them to airlines or hotels can be worth more. Annual fees aren't subtracted; to weigh them against your own spending, see <a href="/#spending">Best setups</a>.</p></details>`
   return layout({
     title: fitTitle(['Best credit card for every store and category']),
     description: `Which credit card earns the most at ${String(all.filter((p) => p.merchant).length)} stores and ${String(all.filter((p) => !p.merchant).length)} spending categories, from issuer terms. No affiliate links.`,
@@ -1388,8 +1470,8 @@ function placements(
   card: Card,
   all: Page[],
   byPage: Map<string, Exploration>,
-): { page: Page; rank: number; pct: number }[] {
-  const found: { page: Page; rank: number; pct: number }[] = []
+): Placement[] {
+  const found: Placement[] = []
   for (const page of all) {
     const r = byPage.get(page.slug)
     if (!r || r.categoryNote !== null) continue
@@ -1401,12 +1483,18 @@ function placements(
       i < 3 &&
       entry.effectiveReturnPct > card.base_rate * entry.centsPerUnit + EPSILON
     )
-      found.push({ page, rank: i + 1, pct: entry.effectiveReturnPct })
+      found.push({
+        page,
+        rank: i + 1,
+        pct: entry.effectiveReturnPct,
+        via: viaSite(entry),
+      })
   }
   return found.sort((a, b) => a.rank - b.rank || b.pct - a.pct)
 }
 
-type Placement = { page: Page; rank: number; pct: number }
+// `via` names the travel site a placement's rate needs (" via Citi Travel").
+type Placement = { page: Page; rank: number; pct: number; via: string }
 
 // A card's placements grouped by kind of purchase and by whether it's the
 // best there or in the top 3, each a collapsible row ("Groceries · Best ·
@@ -1442,7 +1530,7 @@ function placementGroups(list: Placement[], all: Page[]): string {
       const rate = low === high ? pct(low) : `${pct(low)}–${pct(high)}`
       const [only] = ws
       if (ws.length === 1 && only?.page.merchant)
-        return `<a class="group group-link" href="${pageHref(only.page)}">${pill}<span>${esc(only.page.label)}</span><span class="group-meta">${rate}</span></a>`
+        return `<a class="group group-link" href="${pageHref(only.page)}">${pill}<span>${esc(only.page.label)}</span><span class="group-meta">${rate}${esc(only.via)}</span></a>`
       const stores = ws.filter((w) => w.page.merchant !== null).length
       const meta = `${rate}${stores > 0 ? ` · ${String(stores)} ${stores === 1 ? 'store' : 'stores'}` : ''}`
       // The kind of purchase's own page first, then its stores.
@@ -1452,7 +1540,7 @@ function placementGroups(list: Placement[], all: Page[]): string {
       ]
       const chips = ordered.map(
         (w) =>
-          `<a href="${pageHref(w.page)}">${esc(w.page.merchant === null ? `All ${categoryPhrase(catalog, w.page.categoryId)}` : w.page.label)}${low === high ? '' : ` <span class="muted">${pct(w.pct)}</span>`}</a>`,
+          `<a href="${pageHref(w.page)}">${esc(w.page.merchant === null ? `All ${categoryPhrase(catalog, w.page.categoryId)}` : w.page.label)}${low === high && w.via === '' ? '' : ` <span class="muted">${esc([low === high ? '' : pct(w.pct), w.via.trim()].filter((t) => t !== '').join(' '))}</span>`}</a>`,
       )
       const categoryPage = all.find(
         (p) => p.merchant === null && nameOf(p.categoryId) === name,
@@ -1479,11 +1567,68 @@ function placementGroups(list: Placement[], all: Page[]): string {
 
 const isPortal = (id: string) => findMerchant(catalog, id)?.kind !== undefined
 
-// The card's best everyday categories, then its best single-store bonus
-// (Prime Visa at Amazon) unless it's an issuer's travel site, which stay in
-// the full list below. The first clause names the currency; the rest give
-// the rate alone.
-function headlineFor(card: Card): { rate: number; text: string }[] {
+// "on hotels and car rentals booked through Capital One Travel" for a rule
+// at one site's bookings (fewer of them for a short description), else the
+// rule as the rates list says it.
+function siteRuleWhat(
+  card: Card,
+  rule: Card['rules'][number],
+): { parts: string[]; say: (parts: string[]) => string } {
+  const sites = (rule.match.merchants ?? []).map((id) =>
+    (catalog.travelSites ?? []).find((s) => s.merchant === id),
+  )
+  const whats = sites.flatMap((s) => (s?.what ? [s.what] : []))
+  const names = new Set(sites.map((s) => s?.site))
+  const [name] = names
+  if (whats.length !== sites.length || names.size !== 1 || !name) {
+    const what = `${rulePreposition(catalog, [rule])} ${ruleWhatRaw(card, rule)}`
+    return { parts: [what], say: () => what }
+  }
+  const all = sites.every((s) => s?.prepaid === true)
+  const each = whats.map((w, i) =>
+    !all && sites[i]?.prepaid === true ? `prepaid ${w}` : w,
+  )
+  return {
+    parts: each,
+    say: (parts) =>
+      `on ${all ? 'prepaid ' : ''}${inOrder(parts)} booked through ${name}`,
+  }
+}
+
+// Whether a travel site is the card's own (Chase Travel for a Chase card,
+// Bilt Travel for a Bilt card) rather than a partner's (Capital One Travel
+// for a Discover card): its first word names the card or its issuer.
+function ownSite(card: Card, site: string): boolean {
+  const word = site.split(' ')[0]?.toLowerCase() ?? ''
+  const issuer = catalog.issuers.find((i) => i.id === card.issuer)
+  return [card.name, issuer?.name ?? '', ...(issuer?.search ?? [])].some((n) =>
+    n
+      .toLowerCase()
+      .split(/[\s/]+/)
+      .includes(word),
+  )
+}
+
+type Clause = {
+  rate: number
+  text: string
+  // What it's for, in parts, to name fewer of them: "at restaurants", "on
+  // hotels booked through …".
+  parts: string[]
+  say: (parts: string[]) => string
+  // A travel site's rate; the card's rate on everything (else); a partner
+  // travel site's rate after it.
+  kind: 'bonus' | 'site' | 'base' | 'partner'
+}
+
+// The card's best everyday categories, its best single-store bonus (Prime
+// Visa at Amazon) and its best rate through its own travel site, which
+// answers about a kind of travel count; the rest stay in the full list
+// below. A travel site's rate follows the card's other bonuses, never ahead
+// of a brand's own or the everyday ones; a partner's site comes after the
+// card's flat rate, or not at all beside other bonuses. The first clause
+// names the currency; the rest give the rate alone.
+function headlineFor(card: Card): Clause[] {
   const current = card.rules.filter((r) => r.valid_to === undefined)
   const everyday = current
     .filter(
@@ -1500,9 +1645,18 @@ function headlineFor(card: Card): { rate: number; text: string }[] {
     const phrases = byRate.get(r.rate) ?? []
     if (!phrases.includes(phrase)) byRate.set(r.rate, [...phrases, phrase])
   }
-  const clauses = [...byRate].map(([rate, whats]) => ({
+  type Raw = {
+    rate: number
+    what: string
+    parts?: string[]
+    say?: (parts: string[]) => string
+    kind?: Clause['kind']
+  }
+  const clauses: Raw[] = [...byRate].map(([rate, whats]) => ({
     rate,
     what: listed(whats),
+    parts: whats,
+    say: listed,
   }))
 
   const stores = current
@@ -1537,6 +1691,37 @@ function headlineFor(card: Card): { rate: number; text: string }[] {
       what: `at ${listed(names)}${membership ? ` with ${membershipName(membership)}` : ''}${payment ? ` ${PAYMENT_PHRASES[payment]}` : ''}`,
     })
   }
+  const sites = current
+    .filter(
+      (r) =>
+        r.match.merchants?.length &&
+        !r.match.categories?.length &&
+        r.match.merchants.every(isPortal) &&
+        r.match.merchants.some((id) => countedForKinds(catalog, id)) &&
+        r.unverified === undefined &&
+        r.requires?.payment === undefined &&
+        r.rate > card.base_rate &&
+        r.rate > (everyday[0]?.rate ?? 0) &&
+        current.every((x) => !x.match.any || r.rate > x.rate),
+    )
+    .sort((a, b) => b.rate - a.rate)
+  const site = sites[0]
+  const siteClause: Raw | null = (() => {
+    if (!site) return null
+    const { parts, say } = siteRuleWhat(card, site)
+    const membership = site.requires?.membership
+    const said = (p: string[]) =>
+      `${say(p)}${membership ? ` with ${membershipName(membership)}` : ''}`
+    return { rate: site.rate, what: said(parts), parts, say: said }
+  })()
+  const own =
+    site !== undefined &&
+    (site.match.merchants ?? []).every((id) => {
+      const name = (catalog.travelSites ?? []).find(
+        (t) => t.merchant === id,
+      )?.site
+      return name === undefined || ownSite(card, name)
+    })
   for (const r of current)
     if (
       r.match.any &&
@@ -1562,15 +1747,66 @@ function headlineFor(card: Card): { rate: number; text: string }[] {
       what: 'on categories that rotate each quarter',
     })
 
+  // A partner's site beside the card's flat rate alone: "1.5x on
+  // everything and 5x on hotels … booked through Capital One Travel".
+  const after = siteClause !== null && !own && clauses.length === 0
+  if (siteClause && own) clauses.push({ ...siteClause, kind: 'site' })
   if (!card.only_at || clauses.length === 0)
     clauses.push({
       rate: card.base_rate,
       what: `on everything${clauses.length > 0 ? ' else' : ''}`,
+      kind: 'base',
     })
+  if (siteClause && after) clauses.push({ ...siteClause, kind: 'partner' })
   return clauses.map((c, i) => ({
     rate: c.rate,
     text: `${i === 0 ? earnText(catalog, c.rate, card.currency) : bareRate(c.rate, card.currency)} ${c.what}`,
+    parts: c.parts ?? [c.what],
+    say: c.say ?? (() => c.what),
+    kind: c.kind ?? 'bonus',
   }))
+}
+
+// A card's headline, shorter each time, for a description that must also
+// say its travel-site rate: without "everything else" when it has bonuses
+// of its own, then naming fewer bookings, then fewer kinds of purchase in
+// each bonus (the last first), never dropping one. Last, the headline
+// without the site, since its everyday bonuses come first.
+function shorterHeadlines(card: Card, clauses: Clause[]): string[] {
+  const at = clauses.findIndex((c) => c.kind === 'site' || c.kind === 'partner')
+  if (at === -1) return []
+  const say = (list: { c: Clause; n: number }[]) =>
+    inOrder(
+      list.map(
+        ({ c, n }, i) =>
+          `${i === 0 ? earnText(catalog, c.rate, card.currency) : bareRate(c.rate, card.currency)} ${c.say(c.parts.slice(0, n))}`,
+      ),
+    )
+  let list = clauses.map((c) => ({ c, n: c.parts.length }))
+  const out: string[] = []
+  if (list.some((x) => x.c.kind === 'bonus')) {
+    list = list.filter((x) => x.c.kind !== 'base')
+    out.push(say(list))
+  }
+  const shorten = (x: { c: Clause; n: number }) => {
+    while (x.n > 1) {
+      x.n--
+      out.push(say(list))
+    }
+  }
+  for (const x of list) if (x.c.kind !== 'bonus') shorten(x)
+  for (const x of [...list].reverse()) if (x.c.kind === 'bonus') shorten(x)
+  const rest = clauses.filter((_, i) => i !== at)
+  if (at > 0)
+    out.push(
+      inOrder(
+        rest.map(
+          (c, i) =>
+            `${i === 0 ? earnText(catalog, c.rate, card.currency) : bareRate(c.rate, card.currency)} ${c.say(c.parts)}`,
+        ),
+      ),
+    )
+  return out
 }
 
 // Where its everyday rate is the most any card earns: a flat 2% card at
@@ -1727,10 +1963,11 @@ function renderCard(
         ? 'It has no annual fee'
         : `It has ${withArticle(feeText({ annualFee, firstYearFee: card.first_year_fee ?? null }))}`
   }${needs}.`
-  // The headline's rates, highest first.
-  const rateList = [...new Set(clauses.map((c) => c.rate))].sort(
-    (a, b) => b - a,
-  )
+  // The headline's rates, highest first; a partner travel site's rate
+  // isn't the card's pitch.
+  const rateList = [
+    ...new Set(clauses.filter((c) => c.kind !== 'partner').map((c) => c.rate)),
+  ].sort((a, b) => b - a)
   const ratesWords =
     rateList.length > 4
       ? `up to ${bareRate(rateList[0] ?? 0, card.currency)}`
@@ -1796,6 +2033,7 @@ function renderCard(
   const [top, ...lower] = rateList
   const sayings = [
     headline,
+    ...shorterHeadlines(card, clauses),
     firstClause,
     ...(top !== undefined && lower.length > 0 && !card.only_at
       ? [
@@ -2187,6 +2425,11 @@ function compareBasis(c: Comparison): string {
       ? []
       : [` The ${possessive(shortName(s.card.id))} figure counts ${counted}.`]
   })
+  const sites = linesCountSitesText(
+    typicalSpendLines(catalog)
+      .filter((l) => countsTravelSites(catalog, l))
+      .map((l) => l.label),
+  )
   return `<details class="fine section-fine"><summary>How this is calculated</summary><p>${compareVerdict(c)}${transferText(
     catalog,
     c,
@@ -2195,7 +2438,7 @@ function compareBasis(c: Comparison): string {
       name: (id) => esc(shortName(id)),
       strong: (t) => `<strong>${t}</strong>`,
     },
-  )}</p><p>Typical spending here is ${wholeDollars(c.year.spend)} a year (a month: ${esc(spend)}), each card used on its own for everything, with its best bonus picks.${esc(yearly.join(''))} ${esc(valueText(c))}${creditsText}</p></details>`
+  )}</p><p>Typical spending here is ${wholeDollars(c.year.spend)} a year (a month: ${esc(spend)}), each card used on its own for everything, with its best bonus picks.${esc(yearly.join(''))}${sites.map((t) => ` ${esc(t)}`).join('')} ${esc(valueText(c))}${creditsText}</p></details>`
 }
 
 const unverifiedEntry = (e: ExploreEntry | null) =>
@@ -2206,11 +2449,19 @@ function rateCell(cell: CompareCell, win: boolean): string {
   const e = cell.entry
   if (!e)
     return `<td class="muted">${cell.excluded ? 'Not accepted' : 'Not usable'}</td>`
-  const lines = requirementLines(
-    e.cardId,
-    { ...e.requirements, cap: null },
-    untilShort(e),
-  )
+  const lines = [
+    // A reminder already says what the rate is for.
+    ...(e.reminder
+      ? [e.reminder.replace(/\.$/, '')]
+      : cell.where
+        ? [capitalize(cell.where)]
+        : []),
+    ...requirementLines(
+      e.cardId,
+      { ...e.requirements, cap: null },
+      untilShort(e),
+    ),
+  ]
   const cap = e.requirements.cap
     ? requirementLines(
         e.cardId,
@@ -2291,7 +2542,14 @@ function suits(c: Comparison): string {
       })
       .sort((x, y) => y.r.weight - x.r.weight || y.margin - x.margin)
       .slice(0, 3)
-    chips[side].push(...wins.map((w) => rate(w.mine, w.r.where)))
+    chips[side].push(
+      ...wins.map((w) =>
+        rate(
+          w.mine,
+          `${w.r[side].where ?? w.r.where}${viaSite(w.r[side].entry ?? undefined)}`,
+        ),
+      ),
+    )
   }
   // A flat rate that beats the other card's everyday rate suits someone who
   // doesn't want to track categories, though it's no bonus.
@@ -2574,10 +2832,15 @@ const merchantsDate = filesDate(
 const noFeeFiles = catalog.cards
   .filter((c) => c.annual_fee === 0)
   .map((c) => `data/cards/${c.id}.yaml`)
+// What a travel site books decides where a card's rule there counts.
+const sitesDate = changed('data/travel-sites.yaml')
+const namesSite = (c: Card) =>
+  c.rules.some((r) => r.match.merchants?.some(isPortal))
 const cardDate = (c: Card) =>
   latest([
     changedOn(`data/cards/${c.id}.yaml`),
     changed('data/currencies.yaml'),
+    ...(namesSite(c) ? [sitesDate] : []),
     // Its annual-fee section compares it with every no-fee card.
     ...(c.annual_fee ? noFeeFiles.map(changedOn) : []),
   ])
@@ -2586,6 +2849,12 @@ const compareDate = (p: ComparePair) =>
     changedOn(`data/cards/${p.a}.yaml`),
     changedOn(`data/cards/${p.b}.yaml`),
     changed('data/currencies.yaml'),
+    ...([p.a, p.b].some((id) => {
+      const c = cards.get(id)
+      return c !== undefined && namesSite(c)
+    })
+      ? [sitesDate]
+      : []),
   ])
 
 const comparisons = comparePairs(catalog)
@@ -2615,6 +2884,21 @@ const businessResults = new Map(
       filters: { ...ALL_PERSONAL_CARDS, business: true },
     }),
   ]),
+)
+// A kind of travel whose top card needs its travel site, ranked booked
+// direct too.
+const directResults = new Map(
+  all.flatMap((p) => {
+    const r = results.get(p.slug)
+    return r && ranked(r)[0]?.through
+      ? [
+          [
+            p.slug,
+            exploreCards(catalog, p.query, { ...options, travelSites: false }),
+          ] as const,
+        ]
+      : []
+  }),
 )
 const categoryPageOf = (p: Page) => {
   const slug = categorySlug(p.categoryId)
@@ -2748,6 +3032,9 @@ function pageDate(p: Page): string {
   return latest([
     ...[...cardIds].map((c) => changedOn(`data/cards/${c}.yaml`)),
     ...ids.map(entryDate),
+    ...(entries.some((e) => e.through) || (r.notes ?? []).length > 0
+      ? [sitesDate]
+      : []),
   ])
 }
 const pageDates = new Map(all.map((p) => [p.slug, pageDate(p)]))

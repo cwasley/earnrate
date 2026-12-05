@@ -3637,6 +3637,22 @@ describe('card vs card', () => {
     )
   })
 
+  test("travel rows split flights from hotels and a site's rate carries its reminder", () => {
+    const c = compareCards({
+      a: 'capital-one-venture-x',
+      b: 'chase-sapphire-reserve',
+      today,
+    })
+    const labels = c.wins.rows.map((r) => r.label)
+    expect(labels).toContain('Flights & travel')
+    expect(labels).toContain('Hotels')
+    expect(labels).not.toContain('Travel')
+    const hotels = c.wins.rows.find((r) => r.label === 'Hotels')
+    expect(hotels?.a.note).toMatch(
+      /^Only for hotels booked through Capital One Travel\./,
+    )
+  })
+
   test('Together shows only when one of the two cards is held', () => {
     expect(compareCards(pair).together).toBeNull()
     expect(

@@ -244,10 +244,12 @@ export type EventGroup = {
   business: Exploration | null
 }
 
+// A kind of travel counts each card's own travel site, as /best/ does.
 const OPTIONS: ExploreOptions = {
   filters: ALL_PERSONAL_CARDS,
   memberships: [],
   valuations: {},
+  travelSites: true,
 }
 
 // The top cards, leaving out any whose rule here isn't confirmed yet.
@@ -266,7 +268,10 @@ const rankingKey = (catalog: Catalog, r: Exploration | null) =>
   r === null
     ? ''
     : shownEntries(catalog, r)
-        .map((e) => `${e.cardId}:${num(e.effectiveReturnPct)}`)
+        .map(
+          (e) =>
+            `${e.cardId}:${num(e.effectiveReturnPct)}:${e.through?.merchantId ?? ''}`,
+        )
         .join(',')
 
 export const categoryName = (catalog: Catalog, id: string) =>
@@ -352,6 +357,18 @@ export function rateEnds(catalog: Catalog, e: ExploreEntry): string | null {
   return end === undefined ? null : shortDate(end)
 }
 
+// " via Citi Travel" after a rate that needs the site, else nothing.
+export const viaSite = (e: Pick<ExploreEntry, 'through'> | null | undefined) =>
+  e?.through ? ` via ${e.through.site}` : ''
+
+// For a sentence naming cards that tie: their one site, "travel sites" for
+// several, nothing when any of them earns it booked direct.
+export function viaSites(tied: Pick<ExploreEntry, 'through'>[]): string {
+  if (tied.length === 0 || tied.some((e) => !e.through)) return ''
+  const sites = new Set(tied.map((e) => e.through?.site))
+  return sites.size === 1 ? viaSite(tied[0]) : ' via travel sites'
+}
+
 // What a sentence wraps around the words it's built from: escaped HTML and
 // a bold card name on the pages, the plain words in the app.
 export type Marks = {
@@ -377,7 +394,7 @@ export function bestText(
   )
   const name = marks.strong(marks.text(shortOf(catalog, top.cardId)))
   const ends = rateEnds(catalog, top)
-  const rate = `${pct(top.effectiveReturnPct)}${ends === null ? '' : ` through ${ends}`}`
+  const rate = `${pct(top.effectiveReturnPct)}${marks.text(viaSites(tied))}${ends === null ? '' : ` through ${ends}`}`
   return tied.length === 1
     ? `the ${name} earns ${rate}`
     : tied.length === 2

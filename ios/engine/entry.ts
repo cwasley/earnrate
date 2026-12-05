@@ -174,6 +174,7 @@ import {
   noCategoryNote,
   PLAIN_MARKS,
   storeCodingNotes,
+  viaSite,
 } from '../../src/engine/life-events.ts'
 import { milestoneSummaries } from '../../src/engine/milestones.ts'
 import {
@@ -4082,11 +4083,19 @@ export function compareCards(request: {
         note: null,
         usable: false,
       }
-    const lines = requirementLines(
-      e.cardId,
-      e.requirements,
-      rateEnds(e.cardId, e.matchedRule),
-    )
+    const lines = [
+      // A reminder already says what the rate is for.
+      ...(e.reminder
+        ? [e.reminder.replace(/\.$/, '')]
+        : cell.where
+          ? [capitalize(cell.where)]
+          : []),
+      ...requirementLines(
+        e.cardId,
+        e.requirements,
+        rateEnds(e.cardId, e.matchedRule),
+      ),
+    ]
     if (cardOf(e.cardId).rules.find((x) => x.id === e.matchedRule)?.unverified)
       lines.push('Not yet confirmed')
     return {
@@ -5853,7 +5862,7 @@ export function bigPurchase(request: {
         rate:
           r.top === null
             ? null
-            : `${pct(r.top.effectiveReturnPct)}${r.ends === null ? '' : ` through ${r.ends}`}`,
+            : `${pct(r.top.effectiveReturnPct)}${viaSite(r.top)}${r.ends === null ? '' : ` through ${r.ends}`}`,
       })),
       notes: [
         ...storeCodingNotes(c, resolved, {

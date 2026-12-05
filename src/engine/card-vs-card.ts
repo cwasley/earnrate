@@ -40,6 +40,7 @@ import type { MerchantResolution } from './types.ts'
 import {
   categoryResolution,
   findMerchant,
+  merchantFamily,
   resolvePlace,
 } from '../merchants/resolve.ts'
 
@@ -159,6 +160,9 @@ export function comparePartners(catalog: Catalog, card: Card): Card[] {
 export type CompareCell = {
   entry: ExploreEntry | null
   excluded: string | null // why the card can't be used there
+  // For a row that stands for two kinds of purchase, the one this card's
+  // rate is for ("on flights"), when it isn't the row's own.
+  where?: string
 }
 
 export type CompareRow = {
@@ -222,14 +226,24 @@ type RowQuery = {
   label: string
   where: string
   q: { merchant?: string; category?: string }
+  // A second kind of purchase the row stands for: each card's cell is the
+  // better of the two ("Flights & travel").
+  also?: string
 }
 
 const MAX_EXTRA_ROWS = 8
 
-const categoryRow = (catalog: Catalog, id: string, label: string) => ({
+const categoryWhere = (catalog: Catalog, id: string) =>
+  `${categoryReadsOn(catalog, id) ? 'on' : 'at'} ${categoryPhrase(catalog, id)}`
+
+const categoryRow = (
+  catalog: Catalog,
+  id: string,
+  label: string,
+): RowQuery => ({
   key: `c:${id}`,
   label,
-  where: `${categoryReadsOn(catalog, id) ? 'on' : 'at'} ${categoryPhrase(catalog, id)}`,
+  where: categoryWhere(catalog, id),
   q: { category: id },
 })
 
@@ -249,7 +263,14 @@ function fixedRows(catalog: Catalog): RowQuery[] {
     categoryRow(catalog, 'grocery.supermarket', 'Groceries'),
     categoryRow(catalog, 'dining', 'Dining'),
     categoryRow(catalog, 'gas', 'Gas'),
-    categoryRow(catalog, 'travel', 'Travel'),
+    // As the cheat sheet's rows: flights with the rest of travel, hotels
+    // on their own.
+    {
+      ...categoryRow(catalog, 'travel', 'Flights & travel'),
+      where: 'on flights and travel',
+      also: 'travel.flights',
+    },
+    categoryRow(catalog, 'travel.hotels', 'Hotels'),
     store('amazon'),
     store('costco'),
   ].filter((r): r is RowQuery => r !== null)
@@ -287,6 +308,14 @@ function bonusRows(
         const name = catalog.categories.find((c) => c.id === id)?.name
         if (name) rows.push(categoryRow(catalog, id, name))
       }
+      // A rule at a card's own travel site is a rate on the kinds of travel
+      // the site books, which answers about those kinds count.
+      for (const id of rule.match.categories?.length
+        ? []
+        : siteKinds(catalog, rule.match.merchants ?? [])) {
+        const name = catalog.categories.find((c) => c.id === id)?.name
+        if (name) rows.push(categoryRow(catalog, id, name))
+      }
       const first = (
         rule.match.categories?.length ? [] : (rule.match.merchants ?? [])
       )
@@ -310,6 +339,22 @@ function bonusRows(
     )
     .slice(0, MAX_EXTRA_ROWS)
     .map((f) => f.row)
+}
+
+// The kinds of travel, other than travel as a whole, that a booking at
+// these merchants counts for (data/travel-sites.yaml).
+function siteKinds(catalog: Catalog, merchants: string[]): string[] {
+  return [
+    ...new Set(
+      (catalog.travelSites ?? [])
+        .filter((s) =>
+          merchantFamily(catalog, s.merchant).some((id) =>
+            merchants.includes(id),
+          ),
+        )
+        .flatMap((s) => s.books.filter((k) => k !== 'travel')),
+    ),
+  ]
 }
 
 // Every card is compared with every card of its kind open or closed, so a
@@ -355,6 +400,7 @@ export function comparisonKit(
           filters: filtersFor(card),
           memberships: input.memberships,
           valuations: input.valuations,
+          travelSites: true,
         },
         merchant,
       )
@@ -372,6 +418,26 @@ export function comparisonKit(
         null,
       excluded: r.excluded.find((e) => e.cardId === card.id)?.reason ?? null,
     }
+  }
+  // A row's cell for a card: the better of its kinds, booking direct
+  // winning a tie, as in a ranking.
+  const rowCell = (row: RowQuery, card: Card): CompareCell => {
+    const also = row.also
+    if (also === undefined) return cell(row, card)
+    return [
+      cell(row, card),
+      {
+        ...cell({ ...row, key: `c:${also}`, q: { category: also } }, card),
+        where: categoryWhere(catalog, also),
+      },
+    ].reduce((x, y) => {
+      const rx = x.entry?.effectiveReturnPct ?? -1
+      const ry = y.entry?.effectiveReturnPct ?? -1
+      return ry > rx + EPSILON ||
+        (Math.abs(ry - rx) <= EPSILON && x.entry?.through && !y.entry?.through)
+        ? y
+        : x
+    })
   }
 
   const spend = input.lines.reduce((sum, l) => sum + l.monthly * 12, 0)
@@ -395,15 +461,20 @@ export function comparisonKit(
 
   return function compare(a: Card, b: Card): CardComparison {
     const fixed = fixedRows(catalog)
-    const taken = new Set([...fixed, OTHER_ROW].map((r) => r.key))
+    const taken = new Set(
+      [...fixed, OTHER_ROW].flatMap((r) => [
+        r.key,
+        ...(r.also ? [`c:${r.also}`] : []),
+      ]),
+    )
     const queries = [
       ...fixed,
       ...bonusRows(catalog, [a, b], today, taken),
       OTHER_ROW,
     ]
     const rows = queries.map((row): CompareRow => {
-      const ca = cell(row, a)
-      const cb = cell(row, b)
+      const ca = rowCell(row, a)
+      const cb = rowCell(row, b)
       const ra = ca.entry?.effectiveReturnPct ?? -1
       const rb = cb.entry?.effectiveReturnPct ?? -1
       return {
