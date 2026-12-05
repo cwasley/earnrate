@@ -201,7 +201,10 @@ describe('the built statement check', () => {
       else if (line.startsWith('  ')) current.push(line.trim())
     }
     for (const p of STATEMENT_PATHS)
-      expect(blocks.get(p), p).toEqual([`Content-Security-Policy: ${policy}`])
+      expect(blocks.get(p), p).toEqual([
+        `Content-Security-Policy: ${policy}`,
+        'Cache-Control: no-transform',
+      ])
     expect(blocks.get('/*')?.[0]).toMatch(/^Content-Security-Policy: /)
     expect(text.match(/statement-check: end/g)).toHaveLength(1)
     // Served from the static files, where _headers applies, not the Worker.

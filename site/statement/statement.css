@@ -317,7 +317,7 @@ svg.bar {
   color: var(--muted);
 }
 
-.mark {
+.store > .mark {
   margin-left: 2px;
   color: var(--muted);
 }

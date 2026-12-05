@@ -107,10 +107,14 @@ export function steps(catalog: Catalog, job: Job): (() => Part)[] {
         { lines: known, typical },
         history ?? null,
       )
+      // A card the person holds shows only what it earns: no welcome offer.
+      const held = new Set(history?.cards.map((c) => c.id) ?? [])
       return {
         part: 'answer',
         result,
-        offers: [...comparison.offers, ...comparison.membersOnly],
+        offers: [...comparison.offers, ...comparison.membersOnly].filter(
+          (o) => !held.has(o.cardId),
+        ),
         additions: null,
       }
     },

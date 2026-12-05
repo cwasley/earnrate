@@ -28,25 +28,25 @@
         },
         {
           "name": "EARNRATE_LLM",
-          "description": "Set to on to let Claude classify merchants earnrate doesn't know. Off by default.",
+          "description": "Set to on to let Claude classify stores earnrate doesn't know. Off by default.",
           "isRequired": false,
           "isSecret": false
         },
         {
           "name": "EARNRATE_LLM_MODEL",
-          "description": "The Claude model for merchant lookups, when EARNRATE_LLM is on.",
+          "description": "The Claude model for store lookups, when EARNRATE_LLM is on.",
           "isRequired": false,
           "isSecret": false
         },
         {
           "name": "EARNRATE_LLM_MAX_CALLS",
-          "description": "Most Claude merchant lookups per session, when EARNRATE_LLM is on.",
+          "description": "Most Claude store lookups per session, when EARNRATE_LLM is on.",
           "isRequired": false,
           "isSecret": false
         },
         {
           "name": "EARNRATE_MERCHANT_CACHE",
-          "description": "Where Claude's merchant answers are saved. Default: ~/.earnrate/merchant-cache.json",
+          "description": "Where Claude's store answers are saved. Default: ~/.earnrate/merchant-cache.json",
           "isRequired": false,
           "isSecret": false
         },

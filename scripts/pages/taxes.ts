@@ -93,8 +93,35 @@ export function taxAnswer(
     top === undefined
       ? ''
       : ` On a welcome offer's minimum spend that's small next to most bonuses: the <strong>${esc(ctx.shortName(top.o.cardId))}</strong> leads once the fee is paid, ${wholeDollars(top.net)} after ${money(top.fee)} on its ${wholeDollars(top.o.spend)} minimum.`
-  return `<p class="answer">Paying federal taxes by credit card costs ${fees}${minimum}, the processors the IRS approves.${offer} Past the minimum, ${best.html} on taxes, ${pastMinimum(tax, best.pct)}.</p>`
+  const gap = best.pct - lowestPercent(tax, 'credit_card')
+  const tile = (name: string, num: string, note: string, ahead = false) =>
+    `<div${ahead ? ' class="ahead"' : ''}><span class="tile-name">${esc(name)}</span><span class="tile-num">${num}</span><span class="muted">${note}</span></div>`
+  const tiles = `<div class="vs-tiles">${tile(
+    'IRS card fee',
+    esc(pct(lowestPercent(tax, 'credit_card'))),
+    `${esc(cheapestProcessor(tax).name)}${minimum === '' ? '' : `, ${esc(minimum.slice(2, -1))}`}`,
+  )}${
+    top === undefined
+      ? ''
+      : tile(
+          'Best offer after the fee',
+          esc(wholeDollars(top.net)),
+          `<a href="/cards/${esc(top.o.cardId)}">${esc(ctx.shortName(top.o.cardId))}</a>`,
+          true,
+        )
+  }${tile(
+    'Past the minimum',
+    `${gap >= 0 ? '+' : '−'}${esc(pct(Math.abs(gap)))}`,
+    `${esc(wholeDollars(Math.abs((gap / 100) * EXAMPLE_PAYMENT)))} ${gap >= 0 ? 'more' : 'less'} than the fee on ${esc(wholeDollars(EXAMPLE_PAYMENT))}, earning ${esc(pct(best.pct))}`,
+  )}</div>`
+  return `${tiles}${finePrint(`<p class="answer">Paying federal taxes by credit card costs ${fees}${minimum}, the processors the IRS approves.${offer} Past the minimum, ${best.html} on taxes, ${pastMinimum(tax, best.pct)}.</p>`, 'How it adds up')}`
 }
+
+// The processor with the lowest credit card fee.
+const cheapestProcessor = (tax: TaxPayments) =>
+  [...tax.processors].sort(
+    (a, b) => a.credit_card.percent - b.credit_card.percent,
+  )[0] ?? { name: '' }
 
 // "0.25% more than the fee: $25 on a $10,000 payment"
 function pastMinimum(tax: TaxPayments, rate: number): string {
@@ -175,7 +202,8 @@ export function taxWorthSection(
         ? ` At the commercial rate, the fee outweighs ${inOrder(business)}.`
         : ''
   return `<h2 id="worth">When the bonus beats the fee</h2>
-      <p>Paying a welcome offer's whole minimum as tax costs ${esc(pct(lowestPercent(tax, 'credit_card')))} of it on a personal card. For ${esc(count('personal'))} and ${esc(count('business'))}, the bonus is still worth more after that and the card's first-year fee.${not}</p>`
+      <p>The bonus still wins for ${esc(count('personal'))} and ${esc(count('business'))}.</p>
+      ${finePrint(`<p>Paying a welcome offer's whole minimum as tax costs ${esc(pct(lowestPercent(tax, 'credit_card')))} of it on a personal card. For ${esc(count('personal'))} and ${esc(count('business'))}, the bonus is still worth more after that and the card's first-year fee.${not}</p>`, 'How it adds up')}`
 }
 
 export const taxEverydayNote = (tax: TaxPayments, rate: number) =>

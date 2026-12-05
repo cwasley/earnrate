@@ -255,25 +255,38 @@ describe('amounts', () => {
   })
 
   test("one kind's typical amount is split across its bills", () => {
-    const audit = billsAudit(catalog, null, [store('netflix'), store('hulu')], {
-      date: TODAY,
-    })
-    const streaming = typical('Streaming (Netflix)') ?? 0
-    expect(audit.bills.map((b) => b.monthly)).toEqual([
-      streaming / 2,
-      streaming / 2,
-    ])
+    const audit = billsAudit(
+      catalog,
+      null,
+      [store('verizon'), store('t-mobile')],
+      { date: TODAY },
+    )
+    const phone = typical('Cell phone') ?? 0
+    expect(audit.bills.map((b) => b.monthly)).toEqual([phone / 2, phone / 2])
   })
 
   test("a bill's share of its kind's typical amount doesn't grow when another has its own", () => {
     const audit = billsAudit(
       catalog,
       null,
-      [store('netflix', 15), store('hulu')],
+      [store('verizon', 60), store('t-mobile')],
       { date: TODAY },
     )
-    expect(audit.bills[1]?.monthly).toBe(
-      (typical('Streaming (Netflix)') ?? 0) / 2,
+    expect(audit.bills[1]?.monthly).toBe((typical('Cell phone') ?? 0) / 2)
+  })
+
+  test("one streaming service gets no share of all streaming's typical amount", () => {
+    const audit = billsAudit(catalog, null, [store('netflix')], {
+      date: TODAY,
+    })
+    expect(audit.bills[0]).toMatchObject({
+      monthly: null,
+      typical: false,
+      yearly: null,
+    })
+    expect(audit.bills[0]?.cardId).not.toBeNull()
+    expect(audit.assumptions.join(' ')).toContain(
+      `typical $${String(typical('Streaming (Netflix)'))} a month is for all of them together`,
     )
   })
 

@@ -193,7 +193,14 @@ function BillPicker({
                   class="chip"
                   key={i.key}
                   aria-pressed={picked.some((p) => p.key === i.key)}
-                  onClick={() => onToggle(i.key)}
+                  onClick={(e) => {
+                    const adding = !picked.some((p) => p.key === i.key)
+                    onToggle(i.key)
+                    if (adding)
+                      e.currentTarget
+                        .closest('details')
+                        ?.removeAttribute('open')
+                  }}
                 >
                   {i.bill.merchant === null && g.items.length > 1
                     ? SOMETHING_ELSE

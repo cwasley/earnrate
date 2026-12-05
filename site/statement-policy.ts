@@ -45,6 +45,10 @@ export function headerPolicy(html: string): string {
   return `${meta}; frame-ancestors 'none'`
 }
 
+// Keeps Cloudflare from adding its Web Analytics script to the page, which
+// the policy would block (and log as an error) anyway.
+export const STATEMENT_CACHE = 'no-transform'
+
 const BEGIN = '# statement-check: written by site/statement.config.ts'
 const END = '# statement-check: end'
 
@@ -58,7 +62,8 @@ export function withStatementHeaders(headers: string, policy: string): string {
       ? headers
       : headers.slice(0, start) + headers.slice(end + END.length + 1)
   const block = STATEMENT_PATHS.map(
-    (p) => `${p}\n  Content-Security-Policy: ${policy}\n`,
+    (p) =>
+      `${p}\n  Content-Security-Policy: ${policy}\n  Cache-Control: ${STATEMENT_CACHE}\n`,
   ).join('')
   return `${rest.trimEnd()}\n\n${BEGIN}\n${block}${END}\n`.trimStart()
 }

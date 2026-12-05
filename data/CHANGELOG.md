@@ -2,6 +2,10 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.05.3
+
+The **Citi Custom Cash** (`citi-custom-cash`) foreign transaction fee is on file: 3%. Its card page has been a "Not Available" stub since applications closed, but the Custom Cash pricing section of Citi's featured cards page still states it: "Fee for foreign purchases — 3% of each purchase transaction in US dollars." ([featured cards page](https://www.citi.com/usc/Multi/Featured/default.htm), read 2026-12-05). Answers abroad for someone who has the card now take the fee off what it earns.
+
 ## 2026.12.05.2
 
 What each card's travel site books, so answers about a kind of travel can count a card's rate there. No rates changed.
