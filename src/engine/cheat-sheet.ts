@@ -261,8 +261,13 @@ function bestSource<F extends { source: RowSource; top: Ranked | undefined }>(
       best = f
       continue
     }
+    // At an equal return, booking direct beats a travel site (no
+    // site-only fine print), before the usual tie order.
+    const [a, b] = [facts(f.top), facts(best.top)]
     const cmp =
-      byEarning(facts(f.top), facts(best.top)) || order(f) - order(best)
+      Math.abs(b.returnPct - a.returnPct) > EPSILON
+        ? b.returnPct - a.returnPct
+        : order(f) - order(best) || byEarning(a, b)
     if (cmp < 0) best = f
   }
   return best

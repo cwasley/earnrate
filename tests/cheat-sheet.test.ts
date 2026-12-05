@@ -101,6 +101,21 @@ describe('cheat sheet', () => {
     ])
   })
 
+  test('at an equal return, booking direct heads a travel row over a travel site', () => {
+    const [flights] = cheatSheet(
+      catalog,
+      WalletSchema.parse({
+        cards: [{ id: 'amex-platinum' }, { id: 'chase-sapphire-preferred' }],
+      }),
+      TODAY,
+    ).rows.filter((r) => r.label === 'Flights & travel')
+    expect([
+      flights?.cardId,
+      flights?.effectiveReturnPct,
+      flights?.via,
+    ]).toEqual(['amex-platinum', 5, undefined])
+  })
+
   test('a car-rental-only travel-site rate never heads Flights & travel', () => {
     const [flights] = cheatSheet(
       catalog,
