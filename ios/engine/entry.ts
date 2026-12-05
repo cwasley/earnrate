@@ -580,16 +580,23 @@ export type Home = {
 
 // Said above answers and Card for here while they rank for paying outside
 // the U.S.: `named` once the phone has been found in another country (the
-// app puts its name for {country}), `plain` when the person turned it on;
-// `back` turns it off.
-export type AbroadText = { named: string; plain: string; back: string }
+// app puts its name for {country}), `plain` when the person turned it on,
+// which lasts until the next day; `back` turns it off. A tap on the rest
+// opens International travel.
+export type AbroadText = {
+  named: string
+  plain: string
+  back: string
+  open: string
+}
+
+const TRAVEL_TITLE = 'International travel'
 
 const ABROAD_TEXT: AbroadText = {
-  named:
-    "You're in {country}, so cards are ranked after their foreign transaction fees.",
-  plain:
-    'Paying outside the U.S.: cards are ranked after their foreign transaction fees.',
+  named: '{country} · ranked after foreign fees',
+  plain: 'Ranked after foreign fees until tomorrow',
   back: "I'm in the U.S.",
+  open: TRAVEL_TITLE,
 }
 
 // What a screen says when the engine couldn't answer it, with a button to
@@ -2490,6 +2497,10 @@ export type WalletHome = {
       // The travel site the rate needs ("Chase Travel"); the note says so in full.
       via: string | null
       art: CardArt | null
+      // Abroad: the card's foreign fee as a badge ("3% fee"), and a tap
+      // opens International travel, which says the rest.
+      fee: string | null
+      travel: boolean
     }[]
     // The sheet as a picture to share: what the site's image says, and
     // nothing else about the person (no notes, amounts or stores asked).
@@ -2594,13 +2605,19 @@ function sheetRows(
   }
   return sheet.rows.map((row, i) => {
     const item = EVERYDAY_PURCHASES[i]
+    const fee =
+      item || row.cardId === null
+        ? null
+        : (cardOf(row.cardId).foreign_transaction_fee ?? null)
     return {
       label: row.label,
       query: item ? quickPickText(item) : null,
       cardId: row.cardId,
       name: row.cardId === null ? NO_CARD_OF_YOURS : shortName(row.cardId),
       rate: row.effectiveReturnPct === null ? '' : pct(row.effectiveReturnPct),
-      note: row.note,
+      note: item ? row.note : null,
+      fee: fee === null || fee === 0 ? null : travelFee(fee).fee,
+      travel: item === undefined,
       accepts: item && 'merchant' in item ? onlyTakes(item.merchant) : null,
       via: row.via ?? null,
       art: row.cardId === null ? null : artOf(row.cardId),
@@ -4554,6 +4571,14 @@ export type NextCard = {
   rules: { title: string; text: string }
   compare: { title: string; text: string }
   bigPurchase: { title: string; text: string }
+  // The reward kinds and No annual fee as chips over the offers; the menu
+  // keeps business cards and issuers.
+  chips: { kinds: { id: CardFilters['kind']; label: string }[]; noFee: string }
+  // One chip for what the figures are; a tap shows `lead`, `basis`, `how`.
+  about: string
+  situationsTitle: string
+  situations: SituationRow[]
+  moreTitle: string
 }
 
 const OFFERS_SHOWN = 10
@@ -4717,6 +4742,488 @@ export function nextCard(request: {
     rules: { title: BONUS_RULES_SHORT, text: BONUS_RULES_TITLE },
     compare: { title: COMPARE.title, text: COMPARE.text },
     bigPurchase: { title: BIG_PURCHASE.title, text: BIG_PURCHASE.text },
+    chips: {
+      kinds: REWARD_KINDS.map((k) => ({ id: k.id, label: KIND_CHIPS[k.id] })),
+      noFee: NO_FEE_CHIP,
+    },
+    about: TWO_YEAR_CHIP,
+    situationsTitle: SITUATIONS.title,
+    situations: situationRows(c, saved, today),
+    moreTitle: MORE_OFFERS,
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Next card's quick filters and its Situations: purchases where the card to
+// use isn't the everyday one, each opening its own screen. International
+// travel is also where the abroad banner and the cheat sheet's Abroad row go.
+
+const KIND_CHIPS: Record<CardFilters['kind'], string> = {
+  any: 'All',
+  cash: 'Cash back',
+  points: 'Points',
+}
+const NO_FEE_CHIP = 'No fee'
+const TWO_YEAR_CHIP = '2-year value · typical spending'
+const MORE_OFFERS = 'More offers'
+
+const SITUATIONS = {
+  title: 'Situations',
+  abroad: TRAVEL_TITLE,
+  phone: 'Phone protection',
+  rental: 'Rental car coverage',
+  noneYours: 'None of yours',
+  cards: (n: number) => `${String(n)} cards`,
+} as const
+
+// Step D adds 'bills' here and a screen for it.
+export type SituationId = 'bigPurchase' | 'abroad' | 'phone' | 'rental'
+
+export type SituationRow = {
+  id: SituationId
+  title: string
+  // The person's own answer at a glance ("Venture X · 2%"), or how many
+  // cards have it with none saved.
+  value: string | null
+  art: CardArt | null
+}
+
+type ProtectionSituation = 'phone' | 'rental'
+
+const PROTECTION_CATEGORY: Record<ProtectionSituation, string> = {
+  phone: 'phone',
+  rental: 'travel.car_rental',
+}
+
+function situationRows(
+  c: Catalog,
+  wallet: Wallet | null,
+  today: string,
+): SituationRow[] {
+  const hasCards = (wallet?.cards.length ?? 0) > 0
+  const abroad =
+    hasCards && wallet
+      ? heldAbroad(c, wallet, today)[0]
+      : noFeeAbroad(c, today)[0]
+  const protection = (id: ProtectionSituation): SituationRow => {
+    const title = SITUATIONS[id]
+    if (!hasCards || !wallet) {
+      const every = everyProtection(c, id, today).covered
+      return { id, title, value: SITUATIONS.cards(every.length), art: null }
+    }
+    const [best] = heldProtection(c, wallet, id, today).covered
+    return {
+      id,
+      title,
+      value: best
+        ? [narrowName(c, best.cardId), best.coverage]
+            .filter((x) => x !== null)
+            .join(' · ')
+        : SITUATIONS.noneYours,
+      art: best ? artOf(best.cardId) : null,
+    }
+  }
+  return [
+    { id: 'bigPurchase', title: BIG_PURCHASE.title, value: null, art: null },
+    {
+      id: 'abroad',
+      title: SITUATIONS.abroad,
+      value: abroad
+        ? `${narrowName(c, abroad.cardId)} · ${pct(abroad.effectiveReturnPct)}`
+        : null,
+      art: abroad ? artOf(abroad.cardId) : null,
+    },
+    protection('phone'),
+    protection('rental'),
+  ]
+}
+
+// Everything else outside the U.S., after each card's foreign transaction
+// fee: the cheat sheet's Abroad row, for the saved cards.
+function abroadAt(
+  c: Catalog,
+  wallet: Wallet,
+  today: string,
+  category = 'other',
+) {
+  const merchant = categoryResolution(c, category, null)
+  return recommend(
+    c,
+    wallet,
+    {
+      merchant: merchant.input,
+      amount: null,
+      channel: null,
+      date: today,
+      country: ABROAD,
+    },
+    merchant,
+    { credits: false },
+  )
+}
+
+const heldAbroad = (c: Catalog, wallet: Wallet, today: string) =>
+  abroadAt(c, wallet, today).ranked
+
+// Every personal card with no foreign transaction fee, as the site's
+// /abroad ranks them.
+function exploreAbroad(c: Catalog, today: string, category = 'other') {
+  return exploreCards(
+    c,
+    {
+      merchant: null,
+      category,
+      amount: null,
+      channel: null,
+      date: today,
+      country: ABROAD,
+    },
+    {
+      filters: { ...ALL_PERSONAL_CARDS, noForeignFee: true },
+      memberships: [],
+      valuations: {},
+    },
+  )
+}
+
+const noFeeAbroad = (c: Catalog, today: string) =>
+  exploreAbroad(c, today).ranked
+
+// The kinds of purchase a trip is made of, from the cheat sheet's.
+const TRIP_KINDS = EVERYDAY_PURCHASES.flatMap((item) =>
+  'category' in item &&
+  item.category !== 'other' &&
+  item.category !== 'drugstore'
+    ? [{ category: item.category, label: item.label }]
+    : [],
+)
+
+export type TravelRow = {
+  card: CardRow
+  rate: string // what it nets abroad: "2%", "-1%"
+  fee: string // "No fee", "3% fee"
+  charges: boolean
+  kinds: string[] // "Dining 4%": where it earns more than on everything else abroad
+  why: string // the rule it earns by and its fee, one tap away
+  conditions: string[]
+}
+
+export type Travel = {
+  title: string
+  modeLabel: string // the switch that ranks answers for paying abroad
+  bestTitle: string
+  best: TravelRow | null // the person's best card abroad
+  allCharge: string | null // every saved card charges a fee
+  yoursTitle: string
+  yours: TravelRow[] // the rest of the saved cards, best first
+  picksTitle: string
+  picks: TravelRow[]
+  more: TravelRow[] // behind moreLabel
+  moreLabel: string | null
+  howTitle: string
+  how: string[]
+}
+
+const TRAVEL = {
+  title: TRAVEL_TITLE,
+  modeLabel: 'Rank answers for paying abroad',
+  bestTitle: 'Your best card abroad',
+  allCharge: 'All of your cards charge a foreign fee',
+  yoursTitle: 'Your other cards abroad',
+  picksTitle: 'No foreign fee · every card',
+  noFee: 'No fee',
+  unknownFee: 'Fee not on file',
+  howTitle: 'How this is ranked',
+  how: [
+    "On a purchase outside the U.S. that isn't in a bonus category, after each card's foreign transaction fee.",
+    'Each card shows its network; earnrate has no data on where each network is taken abroad.',
+  ],
+  values:
+    "Points count at earnrate's default values in the every-card list, and at yours for your cards.",
+} as const
+
+const TRAVEL_PICKS = 5
+const TRAVEL_MORE = 10
+
+// "… outside the U.S." already ends its sentence.
+const closed = (s: string) => (s.endsWith('.') ? s : `${s}.`)
+
+function travelFee(fee: number | undefined | null): {
+  fee: string
+  charges: boolean
+} {
+  if (fee === undefined || fee === null)
+    return { fee: TRAVEL.unknownFee, charges: true }
+  return fee === 0
+    ? { fee: TRAVEL.noFee, charges: false }
+    : { fee: `${pct(fee)} fee`, charges: true }
+}
+
+function travelRow(
+  r: RankedCard & { conditions?: string[] },
+  held: Set<string>,
+  kinds: { label: string; ranked: RankedCard[] }[],
+  today: string,
+): TravelRow {
+  const card = cardOf(r.cardId)
+  const fee = travelFee(card.foreign_transaction_fee)
+  return {
+    card: cardRow(r.cardId, held),
+    rate: pct(r.effectiveReturnPct),
+    ...fee,
+    kinds: kinds.flatMap(({ label, ranked }) => {
+      const k = ranked.find((x) => x.cardId === r.cardId)
+      return k &&
+        k.effectiveReturnPct > EPSILON &&
+        k.effectiveReturnPct > r.effectiveReturnPct + EPSILON
+        ? [`${label} ${pct(k.effectiveReturnPct)}`]
+        : []
+    }),
+    why: `${closed(capitalize(shortReason(r, today)))} ${foreignFeeText(card.foreign_transaction_fee ?? null)}.`,
+    conditions: [
+      ...(r.conditions ?? []),
+      ...r.warnings.filter(
+        (w) => !fee.charges || !/foreign transaction fee/.test(w),
+      ),
+    ],
+  }
+}
+
+// International travel: the person's best card abroad, which of theirs
+// charge a foreign fee, and every card with none.
+export function travel(request: { wallet?: unknown; today?: string }): Travel {
+  const c = loaded()
+  const today = request.today ?? localToday()
+  const wallet = usableWallet(request.wallet)
+  const held = heldIds(wallet)
+  const mine = wallet && held.size > 0 ? abroadAt(c, wallet, today) : null
+  const myKinds =
+    mine && wallet
+      ? TRIP_KINDS.map((k) => ({
+          label: k.label,
+          ranked: abroadAt(c, wallet, today, k.category).ranked,
+        }))
+      : []
+  const everyKinds = TRIP_KINDS.map((k) => ({
+    label: k.label,
+    ranked: exploreAbroad(c, today, k.category).ranked,
+  }))
+  const ranked = mine?.ranked ?? []
+  const rows = ranked.map((r) => travelRow(r, held, myKinds, today))
+  const [best, ...yours] = rows
+  const picks = noFeeAbroad(c, today).map((r) =>
+    travelRow(r, held, everyKinds, today),
+  )
+  const more = picks.slice(TRAVEL_PICKS, TRAVEL_MORE)
+  return {
+    title: TRAVEL.title,
+    modeLabel: TRAVEL.modeLabel,
+    bestTitle: TRAVEL.bestTitle,
+    best: best ?? null,
+    allCharge:
+      rows.length > 0 && rows.every((r) => r.charges) ? TRAVEL.allCharge : null,
+    yoursTitle: TRAVEL.yoursTitle,
+    yours,
+    picksTitle: TRAVEL.picksTitle,
+    picks: picks.slice(0, TRAVEL_PICKS),
+    more,
+    moreLabel: more.length > 0 ? showMoreText(more.length) : null,
+    howTitle: TRAVEL.howTitle,
+    how: [...TRAVEL.how, TRAVEL.values, ...(mine?.assumptions ?? [])],
+  }
+}
+
+export type ProtectionCard = {
+  card: CardRow
+  coverage: string | null // "Primary", "Secondary"; rental cars only
+  terms: string // "Up to $800 a claim · $50 deductible · 2 claims in 12 months"
+  rate: string | null // what it earns on the bill or the rental
+  business: boolean
+  note: string | null // the issuer's own condition
+}
+
+export type ProtectionScreen = {
+  title: string
+  yoursTitle: string
+  yours: ProtectionCard[]
+  none: string | null // with cards saved and none of them covering it
+  everyTitle: string
+  every: ProtectionCard[]
+  // Every card's list starts open when none of the person's has it.
+  everyOpen: boolean
+  conditionsTitle: string
+  conditions: string[]
+  answer: { title: string; query: string }
+  rateLabel: string
+  businessLabel: string
+}
+
+const PROTECTION_TEXT = {
+  phone: {
+    every: 'Cards with phone protection',
+    answer: { title: 'Card for the phone bill', query: 'Phone bill' },
+    rate: 'on the bill',
+  },
+  rental: {
+    every: 'Cards with rental coverage',
+    answer: { title: 'Card for a car rental', query: 'Car rental' },
+    rate: 'on the rental',
+  },
+  yours: 'Yours',
+  none: 'None of your cards has it',
+  conditions: 'What it needs',
+  business: 'Business',
+} as const
+
+type Covered = {
+  cardId: string
+  coverage: string | null
+  max: number | null
+  deductible: number | null
+  claims: number | null
+  pct: number | null
+}
+
+const protectionKind = (id: ProtectionSituation) =>
+  id === 'phone' ? 'cell_phone' : 'car_rental'
+
+function coveredCards(
+  notes: ProtectionNote[],
+  ranked: RankedCard[],
+): Covered[] {
+  return notes.flatMap((n) =>
+    n.cards.map((x) => ({
+      cardId: x.cardId,
+      coverage: x.coverage === null ? null : capitalize(x.coverage),
+      max: x.max,
+      deductible: x.deductible,
+      claims: x.claims,
+      pct:
+        ranked.find((r) => r.cardId === x.cardId)?.effectiveReturnPct ?? null,
+    })),
+  )
+}
+
+type Protected = { covered: Covered[]; notes: ProtectionNote[] }
+
+function protectionAt(c: Catalog, id: ProtectionSituation, today: string) {
+  const merchant = categoryResolution(c, PROTECTION_CATEGORY[id], null)
+  return {
+    merchant,
+    purchase: {
+      merchant: merchant.input,
+      amount: null,
+      channel: null,
+      date: today,
+      country: 'US',
+    },
+  }
+}
+
+// The saved cards that carry it, strongest first.
+function heldProtection(
+  c: Catalog,
+  wallet: Wallet,
+  id: ProtectionSituation,
+  today: string,
+): Protected {
+  const { merchant, purchase } = protectionAt(c, id, today)
+  const rec = recommend(c, wallet, purchase, merchant, { credits: false })
+  return {
+    covered: coveredCards(rec.protections, rec.ranked),
+    notes: rec.protections,
+  }
+}
+
+// Every card that carries it, personal cards before business ones, and
+// rental cars' primary coverage before secondary.
+function everyProtection(
+  c: Catalog,
+  id: ProtectionSituation,
+  today: string,
+): Protected {
+  const { merchant, purchase } = protectionAt(c, id, today)
+  const explored = [false, true].map((business) =>
+    exploreCards(
+      c,
+      { ...purchase, category: null },
+      {
+        filters: { ...ALL_PERSONAL_CARDS, business },
+        memberships: [],
+        valuations: {},
+      },
+      merchant,
+    ),
+  )
+  const covered = explored.flatMap((r) => coveredCards(r.protections, r.ranked))
+  const rank = (x: Covered) =>
+    x.coverage === 'Primary' ? 0 : x.coverage === 'Secondary' ? 1 : 2
+  return {
+    covered:
+      id === 'rental'
+        ? covered
+            .map((x, i) => ({ x, i }))
+            .sort((a, b) => rank(a.x) - rank(b.x) || a.i - b.i)
+            .map(({ x }) => x)
+        : covered,
+    notes: explored.flatMap((r) => r.protections),
+  }
+}
+
+function protectionCard(
+  c: Catalog,
+  id: ProtectionSituation,
+  x: Covered,
+  held: Set<string>,
+): ProtectionCard {
+  const kind = protectionKind(id)
+  const terms = protectionTerms(kind, x)
+  return {
+    card: cardRow(x.cardId, held),
+    coverage: x.coverage,
+    terms: terms === '' ? '' : capitalize(terms),
+    rate: x.pct === null ? null : pct(x.pct),
+    business: cardOf(x.cardId).business,
+    note: protectionNote(c, kind, x.cardId),
+  }
+}
+
+// Phone protection or rental car coverage: which saved cards carry it and
+// how, and every card that does.
+export function protection(request: {
+  id: ProtectionSituation
+  wallet?: unknown
+  today?: string
+}): ProtectionScreen {
+  const c = loaded()
+  const today = request.today ?? localToday()
+  const id = request.id
+  const wallet = usableWallet(request.wallet)
+  const held = heldIds(wallet)
+  const mine =
+    wallet && held.size > 0 ? heldProtection(c, wallet, id, today) : null
+  const every = everyProtection(c, id, today)
+  const text = PROTECTION_TEXT[id]
+  const yours = (mine?.covered ?? []).map((x) => protectionCard(c, id, x, held))
+  return {
+    title: SITUATIONS[id],
+    yoursTitle: PROTECTION_TEXT.yours,
+    yours,
+    none: mine !== null && yours.length === 0 ? PROTECTION_TEXT.none : null,
+    everyTitle: text.every,
+    every: every.covered.map((x) => protectionCard(c, id, x, held)),
+    everyOpen: yours.length === 0,
+    conditionsTitle: PROTECTION_TEXT.conditions,
+    conditions: [
+      ...new Set(
+        (yours.length > 0 && mine ? mine.notes : every.notes).map(
+          (n) => n.text,
+        ),
+      ),
+    ],
+    answer: text.answer,
+    rateLabel: text.rate,
+    businessLabel: PROTECTION_TEXT.business,
   }
 }
 
@@ -7551,6 +8058,7 @@ export function sentSheet(request: {
     rows: sheetRows(c, link.wallet, sheet).map((r) => ({
       ...r,
       query: null,
+      travel: false,
       name: r.cardId === null ? 'None of these cards' : r.name,
     })),
     cards: link.wallet.cards.map((h) => cardRow(h.id, held)),
@@ -7665,6 +8173,8 @@ const engine = {
   compareCards: call(compareCards),
   nextCard: call(nextCard),
   bigPurchase: call(bigPurchase),
+  travel: call(travel),
+  protection: call(protection),
   bestSetups: call(bestSetups),
   cardIndex: call(cardIndex),
   bonusRules: call(bonusRulesScreen),

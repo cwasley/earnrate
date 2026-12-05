@@ -38,6 +38,7 @@ import {
   nearby,
   nextCard,
   nudgeStop,
+  protection,
   nudgeStores,
   nudgeTargets,
   nudgeWatch,
@@ -51,6 +52,7 @@ import {
   setup,
   SIRI_STORE_IDS,
   suggest,
+  travel,
   useApplePoi,
   useCatalog,
   usePlaceWords,
@@ -3455,8 +3457,10 @@ describe('abroad', () => {
 
   test('the app says it assumes abroad, with a way back', () => {
     expect(home().abroad.named).toContain('{country}')
-    expect(home().abroad.named).toContain('foreign transaction fees')
+    expect(home().abroad.named).toContain('foreign fees')
+    expect(home().abroad.plain).toContain('until tomorrow')
     expect(home().abroad.back).toBe("I'm in the U.S.")
+    expect(home().abroad.open).toBe('International travel')
   })
 })
 
@@ -3829,4 +3833,106 @@ test('every card stops saying enroll first once a held credit is marked', () => 
   }).credits.find((x) => x.card.id === 'amex-platinum')
   expect(platinum?.enroll).toBeNull()
   expect(platinum?.text).not.toMatch(/Enroll first/)
+})
+
+describe('Next card situations', () => {
+  const casual = () =>
+    walletWith([
+      'chase-freedom-unlimited',
+      'amex-blue-cash-everyday',
+      'citi-double-cash',
+    ])
+
+  test('reward kinds are chips, and the figures are one chip', () => {
+    const n = nextCard({ today })
+    expect(n.chips.kinds.map((k) => k.label)).toEqual([
+      'All',
+      'Cash back',
+      'Points',
+    ])
+    expect(n.chips.noFee).toBe('No fee')
+    expect(n.about).toMatch(/2-year value/)
+  })
+
+  test('situations open big purchases, travel abroad and protections', () => {
+    const rows = nextCard({ wallet: casual(), today }).situations
+    expect(rows.map((r) => r.id)).toEqual([
+      'bigPurchase',
+      'abroad',
+      'phone',
+      'rental',
+    ])
+    expect(rows.find((r) => r.id === 'abroad')?.value).toBe('Double Cash · -1%')
+    expect(rows.find((r) => r.id === 'phone')?.value).toBe('None of yours')
+    const every = nextCard({ today }).situations
+    expect(every.find((r) => r.id === 'phone')?.value).toMatch(/^\d+ cards$/)
+  })
+
+  test('international travel: the best card abroad, the fees, every no-fee card', () => {
+    const t = travel({ wallet: casual(), today })
+    expect(t.best?.card.id).toBe('citi-double-cash')
+    expect(t.best?.fee).toBe('3% fee')
+    expect(t.allCharge).not.toBeNull()
+    expect(t.yours.every((r) => r.charges)).toBe(true)
+    expect(t.picks.length).toBe(5)
+    expect(t.picks.every((r) => r.fee === 'No fee' && !r.charges)).toBe(true)
+    expect(t.picks.every((r) => !r.why.includes('..'))).toBe(true)
+    expect(t.how.join(' ')).toMatch(/foreign transaction fee/)
+
+    const power = travel({
+      wallet: walletWith(['chase-sapphire-preferred', 'citi-double-cash']),
+      today,
+    })
+    expect(power.best?.card.id).toBe('chase-sapphire-preferred')
+    expect(power.allCharge).toBeNull()
+    expect(power.best?.kinds.some((k) => k.startsWith('Dining'))).toBe(true)
+    expect(travel({ today }).best).toBeNull()
+  })
+
+  test('a kind of purchase that nets nothing abroad is no chip', () => {
+    const t = travel({ wallet: casual(), today })
+    expect([t.best, ...t.yours].flatMap((r) => r?.kinds ?? [])).not.toContain(
+      'Dining 0%',
+    )
+  })
+
+  test('rental coverage: which saved card and how, conditions apart', () => {
+    const p = protection({
+      id: 'rental',
+      wallet: walletWith(['amex-gold', 'chase-sapphire-preferred']),
+      today,
+    })
+    expect(p.yours[0]?.card.id).toBe('chase-sapphire-preferred')
+    expect(p.yours[0]?.coverage).toBe('Primary')
+    expect(p.yours[0]?.terms).toMatch(/\$60,000/)
+    expect(p.everyOpen).toBe(false)
+    expect(p.conditions.join(' ')).toMatch(/collision waiver/)
+    expect(p.answer.query).toBe('Car rental')
+    expect(
+      answer({ query: p.answer.query, today }).protections.length,
+    ).toBeGreaterThan(0)
+  })
+
+  test('phone protection: every card when none of theirs has it', () => {
+    const p = protection({ id: 'phone', wallet: casual(), today })
+    expect(p.yours).toEqual([])
+    expect(p.none).not.toBeNull()
+    expect(p.everyOpen).toBe(true)
+    expect(p.every.length).toBeGreaterThan(0)
+    expect(p.every.every((x) => x.terms !== '' || x.coverage !== null)).toBe(
+      true,
+    )
+    expect(p.every.some((x) => x.business)).toBe(true)
+    expect(answer({ query: p.answer.query, today }).title).toMatch(/phone/i)
+    expect(protection({ id: 'phone', today }).none).toBeNull()
+  })
+
+  test('the cheat sheet abroad row opens travel with a fee badge, not a paragraph', () => {
+    const home = walletHome({ wallet: casual(), today })
+    const abroad = home.sheet?.rows.at(-1)
+    expect(abroad?.travel).toBe(true)
+    expect(abroad?.fee).toBe('3% fee')
+    expect(abroad?.note).toBeNull()
+    expect(home.sheet?.rows.slice(0, -1).every((r) => !r.travel)).toBe(true)
+  })
 })
