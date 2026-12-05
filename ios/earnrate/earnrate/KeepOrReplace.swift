@@ -26,16 +26,14 @@ struct KeepOrReplaceSection: View {
     var body: some View {
         Section {
             if !asked {
-                VStack(alignment: .leading, spacing: 10) {
-                    Text(keep.lead)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                HStack(spacing: 10) {
                     Button(keep.button) {
                         asked = true
                     }
                     .font(.subheadline.weight(.semibold))
                     .buttonStyle(.bordered)
                     .buttonBorderShape(.capsule)
+                    InfoButton(lines: [keep.lead], label: keep.title)
                 }
                 .padding(.vertical, 4)
             } else if let answer {
@@ -79,43 +77,38 @@ struct KeepOrReplaceSection: View {
 
     @ViewBuilder
     private func content(_ k: KeepAnswer) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(k.lead)
-                .font(.subheadline.weight(.semibold))
-            if let saved = k.saved {
-                Text(saved)
-                    .font(.subheadline)
-            }
-        }
-        .padding(.vertical, 2)
-        if let unsaid = k.unsaid {
-            VStack(alignment: .leading, spacing: 6) {
-                Text(unsaid)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 10) {
+            Text(k.verdict)
+                .font(.headline)
+            ValueBars(bars: k.bars.map { bar in
+                ValueBar(label: bar.label, value: bar.value, amount: bar.amount, kind: Self.kind(bar.kind))
+            })
+            if k.unsaid != nil {
                 NavigationLink(value: Route.settings(id, .credits)) {
-                    Text(k.unsaidButton)
-                        .font(.footnote.weight(.semibold))
+                    Label(k.unsaidButton, systemImage: "checklist")
+                        .font(.subheadline.weight(.semibold))
                 }
                 .buttonStyle(.borderless)
             }
         }
+        .padding(.vertical, 4)
         ForEach(k.replacements) { r in
             ReplacementRow(row: r, cardPage: k.cardPage, expanded: open == r.id) {
                 withAnimation(.snappy) { open = open == r.id ? nil : r.id }
             }
         }
-        ForEach(k.notes, id: \.self) { note in
-            Text(note)
-                .font(.footnote)
+        DisclosureGroup(k.whyTitle) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(k.lead)
+                    .foregroundStyle(.primary)
+                ForEach([k.saved, k.unsaid].compactMap { $0 } + k.notes + k.members + [k.math, k.perks], id: \.self) {
+                    Text($0)
+                }
+            }
+            .font(.footnote)
+            .foregroundStyle(.secondary)
         }
-        VStack(alignment: .leading, spacing: 6) {
-            ForEach(k.members, id: \.self) { Text($0) }
-            Text(k.math)
-            Text(k.perks)
-        }
-        .font(.footnote)
-        .foregroundStyle(.secondary)
+        .font(.subheadline)
         DisclosureGroup(k.assumesTitle) {
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(k.assumes, id: \.self) { Text($0) }
@@ -124,6 +117,14 @@ struct KeepOrReplaceSection: View {
             .foregroundStyle(.secondary)
         }
         .font(.subheadline)
+    }
+
+    private static func kind(_ kind: String) -> ValueBar.Kind {
+        switch kind {
+        case "cost": .cost
+        case "maybe": .maybe
+        default: .gain
+        }
     }
 }
 

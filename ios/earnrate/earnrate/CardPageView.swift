@@ -344,44 +344,53 @@ struct CardPageView: View {
 
 }
 
-// Whether the fee is worth it, as the site's card page lays it out: the
-// verdict, the monthly spending it comes out ahead from, and the rest of the
-// engine's sentences one tap away.
+// Whether the fee is worth it: the monthly spending it comes out ahead
+// from as tiles, toned against typical spending, and the engine's sentences
+// one tap away.
 private struct FeeWorthRows: View {
     let worth: FeeWorth
     let lead: String
     @State private var more = false
 
     var body: some View {
-        Text(lead)
-            .font(.subheadline)
-        ForEach(worth.facts, id: \.self) { fact in
-            LabeledContent {
-                EmptyView()
-            } label: {
-                Text(fact.label)
+        VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(worth.tilesLead ?? lead)
+                    .font(.subheadline.weight(.semibold))
+                if let place = worth.spentOn {
+                    Text(place)
+                        .font(.footnote)
+                        .foregroundStyle(Color.inkSecondary)
+                }
+            }
+            NumberTiles(tiles: worth.tiles.map { tile in
+                NumberTile(label: tile.label, value: tile.value, per: tile.per, tone: Self.tone(tile.tone))
+            })
+            if let typical = worth.typical {
+                Label(typical, systemImage: "person.fill")
                     .font(.footnote)
                     .foregroundStyle(Color.inkSecondary)
-                Text(fact.value)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Color.primary)
             }
-            .accessibilityElement(children: .combine)
         }
-        if let why = worth.why {
-            Text(why)
-                .font(.footnote)
-                .foregroundStyle(Color.inkSecondary)
-        }
-        if !worth.more.isEmpty {
+        .padding(.vertical, 4)
+        let lines = [worth.why].compactMap { $0 } + worth.more
+        if !lines.isEmpty {
             DisclosureGroup(worth.moreTitle, isExpanded: $more) {
-                ForEach(worth.more, id: \.self) {
+                ForEach(lines, id: \.self) {
                     Text($0)
                         .font(.footnote)
                         .foregroundStyle(Color.inkSecondary)
                 }
             }
             .font(.subheadline)
+        }
+    }
+
+    private static func tone(_ tone: String) -> NumberTile.Tone {
+        switch tone {
+        case "good": .good
+        case "weak": .weak
+        default: .plain
         }
     }
 }
