@@ -20,7 +20,7 @@ import {
 } from '../src/engine/simulate.ts'
 import { categoryPhrase, categoryReadsOn } from '../src/engine/text.ts'
 import { cardValuation, type Valuation } from '../src/engine/valuation.ts'
-import { findMerchant } from '../src/merchants/resolve.ts'
+import { findMerchant, merchantFamily } from '../src/merchants/resolve.ts'
 import type { Card } from '../src/schema/card.ts'
 import type { Catalog } from '../src/schema/catalog.ts'
 import { RETIRED_COMPARISONS } from './compare-retired.ts'
@@ -190,6 +190,9 @@ export function comparisonRedirects(
 export type CompareCell = {
   entry: ExploreEntry | null
   excluded: string | null // why the card can't be used there
+  // For a row that stands for two kinds of purchase, the one this card's
+  // rate is for ("on flights"), when it isn't the row's own.
+  where?: string
 }
 
 export type CompareRow = {
@@ -222,6 +225,9 @@ type RowQuery = {
   label: string
   where: string
   q: { merchant?: string; category?: string }
+  // A second kind of purchase the row stands for: each card's cell is the
+  // better of the two ("Flights & travel").
+  also?: string
 }
 
 const MAX_EXTRA_ROWS = 8
@@ -248,7 +254,14 @@ function fixedRows(catalog: Catalog): RowQuery[] {
     cat('grocery.supermarket', 'Groceries'),
     cat('dining', 'Dining'),
     cat('gas', 'Gas'),
-    cat('travel', 'Travel'),
+    // As the cheat sheet's rows: flights with the rest of travel, hotels
+    // on their own.
+    {
+      ...cat('travel', 'Flights & travel'),
+      where: 'on flights and travel',
+      also: 'travel.flights',
+    },
+    cat('travel.hotels', 'Hotels'),
     store('amazon'),
     store('costco'),
   ].filter((r): r is RowQuery => r !== null)
@@ -268,6 +281,20 @@ function bonusRows(
       if (rule.rate <= card.base_rate || !inEffect(rule, today)) continue
       const rows: RowQuery[] = []
       for (const id of rule.match.categories ?? []) {
+        const name = catalog.categories.find((c) => c.id === id)?.name
+        if (name)
+          rows.push({
+            key: `c:${id}`,
+            label: name,
+            where: `${categoryReadsOn(catalog, id) ? 'on' : 'at'} ${categoryPhrase(catalog, id)}`,
+            q: { category: id },
+          })
+      }
+      // A rule at a card's own travel site is a rate on the kinds of travel
+      // the site books, which answers about those kinds count.
+      for (const id of rule.match.categories?.length
+        ? []
+        : siteKinds(catalog, rule.match.merchants ?? [])) {
         const name = catalog.categories.find((c) => c.id === id)?.name
         if (name)
           rows.push({
@@ -308,6 +335,22 @@ function bonusRows(
     .map((f) => f.row)
 }
 
+// The kinds of travel, other than travel as a whole, that a booking at
+// these merchants counts for (data/travel-sites.yaml).
+function siteKinds(catalog: Catalog, merchants: string[]): string[] {
+  return [
+    ...new Set(
+      (catalog.travelSites ?? [])
+        .filter((s) =>
+          merchantFamily(catalog, s.merchant).some((id) =>
+            merchants.includes(id),
+          ),
+        )
+        .flatMap((s) => s.books.filter((k) => k !== 'travel')),
+    ),
+  ]
+}
+
 // Explorations are shared across pages: the same rows recur on most of them.
 export function comparer(catalog: Catalog, today: string) {
   const explored = new Map<string, Exploration>()
@@ -319,6 +362,7 @@ export function comparer(catalog: Catalog, today: string) {
         filters: filtersFor(business),
         memberships: [],
         valuations: {},
+        travelSites: true,
       })
       explored.set(key, r)
     }
@@ -353,6 +397,18 @@ export function comparer(catalog: Catalog, today: string) {
     excluded: r.excluded.find((e) => e.cardId === id)?.reason ?? null,
   })
 
+  // The better of a row's cells: booking direct wins a tie, as in a
+  // ranking.
+  const bestCell = (cells: CompareCell[]): CompareCell =>
+    cells.reduce((x, y) => {
+      const rx = x.entry?.effectiveReturnPct ?? -1
+      const ry = y.entry?.effectiveReturnPct ?? -1
+      return ry > rx + EPSILON ||
+        (Math.abs(ry - rx) <= EPSILON && x.entry?.through && !y.entry?.through)
+        ? y
+        : x
+    })
+
   return function compare(pair: ComparePair): Comparison {
     const a = catalog.cards.find((c) => c.id === pair.a)
     const b = catalog.cards.find((c) => c.id === pair.b)
@@ -364,16 +420,42 @@ export function comparer(catalog: Catalog, today: string) {
       where: 'on everything else',
       q: { category: 'other' },
     }
-    const taken = new Set([...fixed, other].map((r) => r.key))
+    const taken = new Set(
+      [...fixed, other].flatMap((r) => [
+        r.key,
+        ...(r.also ? [`c:${r.also}`] : []),
+      ]),
+    )
     const queries = [
       ...fixed,
       ...bonusRows(catalog, [a, b], today, taken),
       other,
     ]
     const rows = queries.map((row): CompareRow => {
-      const r = explore(row, a.business)
-      const ca = cell(r, a.id)
-      const cb = cell(r, b.id)
+      const also = row.also
+      const rs = [
+        { r: explore(row, a.business) },
+        ...(also
+          ? [
+              {
+                r: explore(
+                  { ...row, key: `c:${also}`, q: { category: also } },
+                  a.business,
+                ),
+                where: `${categoryReadsOn(catalog, also) ? 'on' : 'at'} ${categoryPhrase(catalog, also)}`,
+              },
+            ]
+          : []),
+      ]
+      const at = (id: string) =>
+        bestCell(
+          rs.map(({ r, where }) => ({
+            ...cell(r, id),
+            ...(where === undefined ? {} : { where }),
+          })),
+        )
+      const ca = at(a.id)
+      const cb = at(b.id)
       const ra = ca.entry?.effectiveReturnPct ?? -1
       const rb = cb.entry?.effectiveReturnPct ?? -1
       return {

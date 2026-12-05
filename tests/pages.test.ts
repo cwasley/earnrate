@@ -658,6 +658,82 @@ describe('the built static pages', () => {
     expect(page('groceries')).toContain('id="aldi"')
   })
 
+  test("a kind of travel ranks each card's own travel site with its reminder and the cards booked direct; a named hotel stays booked direct", () => {
+    const page = (dir: string, slug: string) =>
+      unescape(readFileSync(path.join(out, dir, `${slug}.html`), 'utf8'))
+    const query = (q: { merchant?: string; category?: string }) => ({
+      merchant: q.merchant ?? null,
+      category: q.category ?? null,
+      amount: null,
+      channel: null,
+      date: today,
+    })
+    const options = {
+      filters: ALL_PERSONAL_CARDS,
+      memberships: [],
+      valuations: {},
+    }
+    const sites = { ...options, travelSites: true }
+
+    const flights = page('best', 'flights')
+    const [top] = exploreCards(
+      catalog,
+      query({ category: 'travel.flights' }),
+      sites,
+    ).ranked
+    if (!top?.through || top.reminder === undefined)
+      throw new Error('no flights pick through a travel site')
+    expect(/<title>(.*?)<\/title>/.exec(flights)?.[1]).toContain(
+      `via ${top.through.site}`,
+    )
+    expect(/name="description" content="([^"]*)"/.exec(flights)?.[1]).toContain(
+      top.reminder,
+    )
+    expect(flights).toContain(`<li>${top.reminder}</li>`)
+    const direct = exploreCards(
+      catalog,
+      query({ category: 'travel.flights' }),
+      options,
+    ).ranked.slice(0, 3)
+    const chips =
+      /<strong>Booked direct:<\/strong><\/p><ul class="rate-chips">(.*?)<\/ul>/.exec(
+        flights,
+      )?.[1] ?? ''
+    expect(
+      [...chips.matchAll(/href="\/cards\/([^"]+)"/g)].map((m) => m[1]),
+    ).toEqual(direct.map((e) => e.cardId))
+
+    const marriott = page('best', 'marriott')
+    const at = exploreCards(catalog, query({ merchant: 'Marriott' }), sites)
+    expect(at.ranked.some((e) => e.through !== undefined)).toBe(false)
+    expect(at.notes?.length).toBeGreaterThan(0)
+    for (const note of at.notes ?? [])
+      expect(marriott).toContain(`<p class="small">${note}</p>`)
+    expect(marriott).not.toContain('Only for hotels booked through')
+
+    const vs = page(
+      'compare',
+      'capital-one-venture-x-vs-chase-sapphire-reserve',
+    )
+    expect(vs).toMatch(
+      /<th scope="row">Hotels<\/th><td[^>]*><span class="rate">[^<]+<\/span>[^]*?Only for hotels booked through Capital One Travel/,
+    )
+    expect(page('cards', 'capital-one-venture-x')).toMatch(
+      /<p class="answer">[^]*?booked through Capital One Travel[^]*?<\/p>/,
+    )
+    // A card's travel-site rate joins its own bonuses, after them.
+    const description = (html: string) =>
+      /name="description" content="([^"]*)"/.exec(html)?.[1] ?? ''
+    expect(description(page('cards', 'chase-sapphire-preferred'))).toMatch(
+      /at restaurants.*Chase Travel/,
+    )
+    expect(page('cards', 'chase-united-quest')).toMatch(
+      /<p class="answer">[^<]*<strong>[^<]*at United Airlines[^<]*Renowned Hotels/,
+    )
+    const trip = page('welcome-offers', 'travel')
+    expect(trip).toContain('<h2 id="booked-direct">Booked direct</h2>')
+  })
+
   test('a category page names a business card that earns more than every personal card, once, and is indexed for it', () => {
     const page = (slug: string) =>
       readFileSync(path.join(out, 'best', `${slug}.html`), 'utf8')

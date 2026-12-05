@@ -14,6 +14,7 @@ import {
 import { findMerchant } from '../../src/merchants/resolve.ts'
 import type { Card, Rule } from '../../src/schema/card.ts'
 import type { GeneratedPage, PageContext } from './context.ts'
+import { siteNames } from './travel-sites.ts'
 import {
   chipLinks,
   esc,
@@ -294,11 +295,17 @@ export function categoryPages(
     const cardFiles = [
       ...new Set(defs.map((d) => `data/cards/${d.card.id}.yaml`)),
     ]
-    const date = lastmod([...cardFiles, 'data/categories.yaml'])
+    // Travel rankings count the cards' own travel sites, named once here.
+    const sites = p.category === 'travel' ? siteNames(ctx.catalog) : []
+    const date = lastmod([
+      ...cardFiles,
+      'data/categories.yaml',
+      ...(sites.length > 0 ? ['data/travel-sites.yaml'] : []),
+    ])
     const body = `
       <h1>What counts as ${esc(label)}</h1>
       <p class="updated">${String(issuers.length)} issuers · Updated ${esc(ctx.dayWords(date))}</p>
-      <p>Each issuer decides what its ${esc(label)} bonus covers, mostly by how the store's charge is coded.${ranking ? ` For which card earns the most, see the <a href="/best/${ranking}">${esc(label)} ranking</a>.` : ''}</p>
+      <p>Each issuer decides what its ${esc(label)} bonus covers, mostly by how the store's charge is coded.${ranking ? ` For which card earns the most, see the <a href="/best/${ranking}">${esc(label)} ranking</a>.` : ''}</p>${sites.length > 0 ? `<p class="muted">Rankings for flights, hotels, car rentals and cruises also count each card's own travel site where it earns more than booking direct: ${esc(listed(sites))}.</p>` : ''}
       <div class="issuers">${issuers
         .map(
           ([id, blocks]) =>
