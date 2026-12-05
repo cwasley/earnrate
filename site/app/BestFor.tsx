@@ -10,10 +10,11 @@ import {
   type ExploreEntry,
 } from '../../src/engine/explore.ts'
 import { localToday } from '../../src/engine/periods.ts'
+import { siteCreditLines } from '../../src/engine/travel-sites.ts'
 import { walletProblems } from '../../src/data/integrity.ts'
 import type { MerchantResolution } from '../../src/engine/types.ts'
 import type { Wallet } from '../../src/schema/wallet.ts'
-import { askWallet, Assumes, WalletAnswer } from './WalletAnswer.tsx'
+import { askWallet, Assumes, SiteOnly, WalletAnswer } from './WalletAnswer.tsx'
 import {
   resolvePlace,
   splitPurchaseText,
@@ -30,6 +31,7 @@ import {
   CREDIT_PERIODS,
   dollarsAndCents,
   setUpFirst,
+  shortCardName,
   hostname,
   leftOutLines,
   money,
@@ -103,7 +105,9 @@ function explore(
       country: abroad ? ABROAD : 'US',
       payment,
     },
-    engineOptions(settings, saved),
+    // A kind of travel counts each card's own travel site; the engine
+    // leaves purchases abroad and named brands booked direct.
+    { ...engineOptions(settings, saved), travelSites: true },
     kind === null
       ? undefined
       : withCallerCategory(
@@ -124,13 +128,27 @@ function CardRow({
   entry,
   rank,
   held,
+  notes = [],
 }: {
   entry: ExploreEntry
   rank: number
   held: boolean
+  // The travel-site lines that go with the top card: booked direct, or
+  // through a site instead.
+  notes?: string[]
 }) {
   const card = cards.get(entry.cardId)
   const upgrade = membershipUpgrade(entry.withMembership)
+  const siteCredit =
+    card && entry.through
+      ? siteCreditLines(
+          catalog,
+          card,
+          shortCardName(card.name),
+          entry.through.merchantId,
+          localToday(),
+        )
+      : null
   return (
     <li class="result" data-held={held ? '' : undefined}>
       <div class="result-top">
@@ -174,6 +192,12 @@ function CardRow({
           </ul>
         ) : null
       })()}
+      {entry.reminder ? <SiteOnly text={entry.reminder} /> : null}
+      {notes.map((n) => (
+        <p class="muted small" key={n}>
+          {n}
+        </p>
+      ))}
       {upgrade ? <p class="muted small">{upgrade}</p> : null}
       {entry.warnings.map((w) => (
         <p class="warn" key={w}>
@@ -182,9 +206,12 @@ function CardRow({
       ))}
       <details>
         <summary>Why</summary>
-        {entry.reasoning.map((r) => (
-          <p key={r}>{r}</p>
-        ))}
+        {entry.reasoning
+          .filter((r) => r !== entry.reminder)
+          .map((r) => (
+            <p key={r}>{r}</p>
+          ))}
+        {siteCredit ? <p>{siteCredit.note}</p> : null}
         {entry.evidence ? (
           <blockquote>
             “{entry.evidence.quote}”{' '}
@@ -695,6 +722,7 @@ export function BestFor({
                       entry={e}
                       rank={i + 1}
                       held={heldIds.has(e.cardId)}
+                      notes={i === 0 ? (result.notes ?? []) : []}
                       key={e.cardId}
                     />
                   ))}

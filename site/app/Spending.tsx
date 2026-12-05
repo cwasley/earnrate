@@ -35,6 +35,7 @@ import {
   currencyName,
   ifCreditsUsedText,
   listed,
+  midSentence,
   minimumSpendText,
   pairCreditsUsedText,
   withArticle,
@@ -107,6 +108,35 @@ function Split({ sim }: { sim: Simulation }) {
   )
 }
 
+// The lines a card's rate counts only through its own travel site, short:
+// "Flights and hotels → Capital One Travel", or with the pair's card named,
+// "Hotels → Venture X · Capital One Travel". The full reminder is in the
+// notes.
+function SiteLines({ sim, named }: { sim: Simulation; named: boolean }) {
+  const groups: { key: string; labels: string[]; text: string }[] = []
+  for (const line of sim.lines)
+    for (const t of line.through ?? []) {
+      const key = `${t.cardId} ${t.site} ${String(t.prepaid)}`
+      const text = `${named ? `${shortName(t.cardId)} · ` : ''}${t.site}${t.prepaid ? ', prepaid' : ''}`
+      const group = groups.find((g) => g.key === key)
+      if (group) group.labels.push(line.label)
+      else groups.push({ key, labels: [line.label], text })
+    }
+  if (groups.length === 0) return null
+  return (
+    <p class="muted small">
+      {groups.map((g, i) => (
+        <Fragment key={g.key}>
+          {i > 0 ? '; ' : ''}
+          {listed(
+            g.labels.map((l, j) => (j === 0 ? l : midSentence(l))),
+          )} → {g.text}
+        </Fragment>
+      ))}
+    </p>
+  )
+}
+
 // The first year with the card's welcome offer, when it differs from the
 // yearly figure shown beside it.
 function firstYear(offer: OfferSummary | undefined, net: number) {
@@ -153,20 +183,21 @@ function Lines({
 }
 
 // The top rows' shapes in typical spending's answer at phone width: lines
-// of name and fee, and whether a first-year figure sits under the amount.
-const SKEL_SINGLES = [
+// of name and fee, whether a first-year figure sits under the amount, and
+// the lines a travel site takes under the row.
+const SKEL_SINGLES: (SkelShape & { site?: Shape })[] = [
   {
     name: { n: 2, mid: 2, wide: 1 },
     fee: { n: 2, mid: 2, wide: 1 },
     first: true,
   },
-  { name: 1, fee: 1, first: true },
-  { name: 1, fee: 1 },
+  { name: 1, fee: 1, site: 1 },
+  { name: 1, fee: 1, first: true, site: 1 },
 ]
-const SKEL_PAIRS = [
-  { name: { n: 3, mid: 3, wide: 1 } },
-  { name: { n: 3, mid: 3, wide: 1 } },
-  { name: { n: 3, mid: 3, wide: 1 } },
+const SKEL_PAIRS: (SkelShape & { site?: Shape })[] = [
+  { name: { n: 3, mid: 3, wide: 1 }, site: { n: 2, mid: 1 } },
+  { name: { n: 3, mid: 3, wide: 1 }, site: { n: 2, mid: 1 } },
+  { name: { n: 3, mid: 3, wide: 1 }, site: { n: 2, mid: 1 } },
 ]
 // The best pair's split under it.
 const SKEL_SPLIT = { n: 4, mid: 3, wide: 2 }
@@ -183,19 +214,15 @@ type Shape = number | { n: number; mid?: number; wide?: number }
 const lines = (shape: Shape) =>
   typeof shape === 'number' ? { n: shape } : shape
 
+type SkelShape = { name: Shape; fee?: Shape; first?: boolean }
+
 function SkelRow({
   rank,
   name,
   fee = 1,
   first = false,
   pair = false,
-}: {
-  rank: number
-  name: Shape
-  fee?: Shape
-  first?: boolean
-  pair?: boolean
-}) {
+}: SkelShape & { rank: number; pair?: boolean }) {
   return (
     <div class="result-top" aria-hidden="true">
       <span class="rank">{rank}</span>
@@ -508,6 +535,7 @@ export function Spending({
             ) : null}
           </span>
         </button>
+        <SiteLines sim={s} named={false} />
         {isOpen ? <p class="muted">{backBeforeFeeText(s.rewards)}</p> : null}
         {isOpen && offer ? (
           <p class="muted">
@@ -623,6 +651,7 @@ export function Spending({
             ))}
           </p>
         ) : null}
+        <SiteLines sim={p} named />
         {isOpen ? <p class="muted">{backBeforeFeesText(p.rewards)}</p> : null}
         {isOpen && rank !== 1 ? <Split sim={p} /> : null}
         {isOpen && p.otherCredits > 0 ? (
@@ -673,7 +702,7 @@ export function Spending({
     : 0
 
   const skelRows = (pairs: boolean) =>
-    (pairs ? SKEL_PAIRS : SKEL_SINGLES).map((shape, i) => (
+    (pairs ? SKEL_PAIRS : SKEL_SINGLES).map(({ site, ...shape }, i) => (
       <li class={i === 0 ? 'result hero' : 'result'} key={i + 1}>
         <SkelRow rank={i + 1} pair={pairs} {...shape} />
         {pairs && i === 0 ? (
@@ -681,6 +710,11 @@ export function Spending({
             <Lines {...SKEL_SPLIT} />
           </p>
         ) : null}
+        {site === undefined ? null : (
+          <p class="muted small">
+            <Lines {...(typeof site === 'number' ? { n: site } : site)} />
+          </p>
+        )}
       </li>
     ))
   const skelMore = (

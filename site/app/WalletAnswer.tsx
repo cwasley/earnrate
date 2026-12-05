@@ -62,7 +62,9 @@ function rankedItems(rec: Recommendation, all: boolean): Item[] {
 
 // Which of the wallet's cards to use for one purchase: the engine's
 // recommend() with the saved wallet as it is, so memberships, picks,
-// activations, caps used and how you pay all count.
+// activations, caps used and how you pay all count. A question about booking
+// travel counts each card's own travel site; recording a purchase never
+// comes through here.
 export function askWallet(
   wallet: Wallet,
   merchant: string,
@@ -86,7 +88,7 @@ export function askWallet(
       resolvePlace(catalog, merchant, null),
       kind === null ? null : kindCategory(kind),
     ),
-    { savedValues: Object.keys(wallet.valuations) },
+    { savedValues: Object.keys(wallet.valuations), travelSites: true },
   )
 }
 
@@ -105,6 +107,12 @@ export function Assumes({ lines: all }: { lines: string[] }) {
       </ul>
     </details>
   )
+}
+
+// The travel site a rate needs, kept in sight wherever that rate is shown.
+// data-tone, not a class: what it says depends on the search.
+export function SiteOnly({ text }: { text: string }) {
+  return <p data-tone="site">{text}</p>
 }
 
 export function WalletAnswer({
@@ -167,6 +175,7 @@ export function WalletAnswer({
       ) : (
         <p class="verdict">{NONE_OF_YOURS}</p>
       )}
+      {decided && top?.reminder ? <SiteOnly text={top.reminder} /> : null}
       {balanceLine ? <p class="muted">{balanceLine}</p> : null}
       {rec.perks.map((p) => (
         <p class="muted" key={p.perkId}>
@@ -240,6 +249,7 @@ export function WalletAnswer({
                   <span class="rate">{pct(r.effectiveReturnPct)}</span>
                 )}
               </div>
+              {r.reminder ? <SiteOnly text={r.reminder} /> : null}
               {r.credit ? (
                 <p class="upgrade">
                   {r.leadsOnCredit
@@ -263,9 +273,11 @@ export function WalletAnswer({
               ))}
               <details>
                 <summary>Why</summary>
-                {r.reasoning.map((line) => (
-                  <p key={line}>{line}</p>
-                ))}
+                {r.reasoning
+                  .filter((line) => line !== r.reminder)
+                  .map((line) => (
+                    <p key={line}>{line}</p>
+                  ))}
                 <p class="muted">
                   Wrong rate? <a href="/support">Tell us</a>.
                 </p>
