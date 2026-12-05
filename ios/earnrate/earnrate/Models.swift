@@ -524,6 +524,7 @@ struct CardGroups: Decodable {
 struct WalletCards: Decodable {
     let cards: [CardRow]
     let problems: [String]
+    let kind: String // Next card's reward chip until one is tapped
 }
 
 struct Removal: Decodable {

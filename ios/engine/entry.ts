@@ -2160,16 +2160,22 @@ export function cards(request: {
 export function walletCards(request: { wallet?: unknown }): {
   cards: CardRow[]
   problems: string[]
+  // Next card's reward chip until the person taps one: Cash back when every
+  // saved card earns cash back, otherwise All.
+  kind: CardFilters['kind']
 } {
   const c = loaded()
   const wallet = walletOf(request.wallet)
-  if (!wallet) return { cards: [], problems: [] }
+  if (!wallet) return { cards: [], problems: [], kind: 'any' }
   const held = heldIds(wallet)
+  const known = wallet.cards.filter((k) => names().cards.has(k.id))
   return {
-    cards: wallet.cards
-      .filter((k) => names().cards.has(k.id))
-      .map((k) => cardRow(k.id, held)),
+    cards: known.map((k) => cardRow(k.id, held)),
     problems: walletProblems(wallet, c),
+    kind:
+      known.length > 0 && known.every((k) => cardOf(k.id).currency === 'cash')
+        ? 'cash'
+        : 'any',
   }
 }
 

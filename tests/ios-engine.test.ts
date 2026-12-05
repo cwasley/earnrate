@@ -370,7 +370,11 @@ describe('the iPhone app bridge', () => {
     expect(addCard({ wallet: null, id: 'no-such-card', today }).ok).toBe(false)
     const removed = removeCard({ wallet: added.wallet, id: 'amex-gold' })
     expect(removed).toEqual({ ok: true, wallet: null, notes: [] })
-    expect(walletCards({ wallet: null })).toEqual({ cards: [], problems: [] })
+    expect(walletCards({ wallet: null })).toEqual({
+      cards: [],
+      problems: [],
+      kind: 'any',
+    })
   })
 
   test("a card's page has its rates, offer, credits and fees", () => {
@@ -3844,6 +3848,15 @@ describe('Next card situations', () => {
       'amex-blue-cash-everyday',
       'citi-double-cash',
     ])
+
+  test('the reward chip starts on cash back when every saved card earns cash back', () => {
+    expect(walletCards({ wallet: casual() }).kind).toBe('cash')
+    expect(
+      walletCards({ wallet: walletWith(['citi-double-cash', 'amex-gold']) })
+        .kind,
+    ).toBe('any')
+    expect(walletCards({}).kind).toBe('any')
+  })
 
   test('reward kinds are chips, and the figures are one chip', () => {
     const n = nextCard({ today })

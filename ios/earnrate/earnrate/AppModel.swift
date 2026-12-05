@@ -61,13 +61,20 @@ enum AppTab: Hashable {
     var walletPath: [Route] = []
     var nextPath: [Route] = []
     var cardsPath: [Route] = []
-    // Next card's and Best setups' filters, kept on this phone.
+    // Next card's and Best setups' filters, kept on this phone. Until the
+    // reward kind is tapped, it follows the saved cards (WalletCards.kind).
     var filters: NextFilters {
         didSet {
+            if filters.kind != oldValue.kind && !defaultingKind && !kindChosen {
+                kindChosen = true
+                UserDefaults.standard.set(true, forKey: Self.kindChosenKey)
+            }
             Self.save(filters, Self.filtersKey)
             warmUp()
         }
     }
+    @ObservationIgnored private var kindChosen = UserDefaults.standard.bool(forKey: AppModel.kindChosenKey)
+    @ObservationIgnored private var defaultingKind = false
     var showingWelcome = false
     var addingCards = false
     var showingSettings = false
@@ -111,6 +118,7 @@ enum AppTab: Hashable {
     private static let welcomedKey = "welcomed"
     private static let nudgeKey = "addCardsNudgeDismissed"
     private static let filtersKey = "nextCardFilters"
+    private static let kindChosenKey = "nextCardKindChosen"
     private static let billPicksKey = "bills"
     nonisolated private static let dataCheckedKey = "cardDataChecked"
     private static let remindersKey = "remindersOn"
@@ -837,6 +845,11 @@ enum AppTab: Hashable {
 
     private func refreshWallet() async throws {
         let listed: WalletCards = try await request("walletCards", [:], wallet: true)
+        if !kindChosen && filters.kind != listed.kind {
+            defaultingKind = true
+            filters.kind = listed.kind
+            defaultingKind = false
+        }
         walletCards = listed.cards
         walletProblems = listed.problems
         walletHome = try await request("walletHome", [:], wallet: true)
