@@ -115,6 +115,9 @@ struct RootView: View {
             if model.screenshotDetail == "lock" || model.screenshotDetail == "home", let snapshot = SharedSheet.read() {
                 WidgetsMock(snapshot: snapshot, lock: model.screenshotDetail == "lock")
             }
+            if model.screenshotDetail == "bonus", let bonuses = SharedBonuses.read() {
+                BonusLockMock(snapshot: bonuses)
+            }
         }
         .overlay(alignment: .top) {
             if let brief = model.screenshotBrief {
@@ -289,6 +292,39 @@ private struct WidgetsMock: View {
                 }
                 .padding(.top, 90)
             }
+        }
+    }
+}
+
+// `-EarnrateOpen widgets:bonus`: the welcome-bonus widget's Lock Screen
+// sizes the same way, with today's bonuses over the no-bonus state.
+private struct BonusLockMock: View {
+    let snapshot: BonusSnapshot
+
+    var body: some View {
+        let bonuses = snapshot.bonuses(on: Day.text(.now))
+        ZStack {
+            LinearGradient(colors: [Color(hex: "#1c1a33"), Color(hex: "#3a3f6b")], startPoint: .top, endPoint: .bottom)
+                .ignoresSafeArea()
+            VStack(spacing: 10) {
+                BonusWidgetView(title: snapshot.title, bonuses: bonuses, empty: snapshot.empty, family: .accessoryInline)
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(1)
+                Text(Date.now, format: .dateTime.hour().minute())
+                    .font(.system(size: 92, weight: .semibold, design: .rounded))
+                HStack(spacing: 12) {
+                    BonusWidgetView(title: snapshot.title, bonuses: bonuses, empty: snapshot.empty, family: .accessoryRectangular)
+                        .frame(width: 160, height: 72)
+                    BonusWidgetView(title: snapshot.title, bonuses: [], empty: snapshot.empty, family: .accessoryRectangular)
+                        .frame(width: 160, height: 72)
+                }
+                BonusWidgetView(title: snapshot.title, bonuses: [], empty: snapshot.empty, family: .accessoryInline)
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(1)
+                Spacer()
+            }
+            .foregroundStyle(.white.opacity(0.92))
+            .padding(.top, 70)
         }
     }
 }
