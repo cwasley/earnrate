@@ -73,7 +73,7 @@ struct TravelView: View {
                     }
                 }
             } footer: {
-                if AbroadMode.shared.on, AbroadMode.shared.until != nil, let until = model.home?.abroad.until {
+                if AbroadMode.shared.on, let text = model.home?.abroad.until, let until = AbroadMode.shared.untilLine(text) {
                     Text(until)
                 }
             }

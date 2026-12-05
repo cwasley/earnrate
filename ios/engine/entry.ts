@@ -589,12 +589,13 @@ export type Home = {
 // Said above answers and Card for here while they rank for paying outside
 // the U.S.: `named` once the phone has been found in another country (the
 // app puts its name for {country}), `plain` when the person turned it on,
-// which lasts until the next day; `back` turns it off. A tap on the rest
-// opens International travel.
+// which lasts 24 hours; `back` turns it off. A tap on the rest opens
+// International travel.
 export type AbroadText = {
   named: string
   plain: string
-  until: string // under `plain`
+  // Under `plain`: when it turns itself off, the app's time for {time}.
+  until: { today: string; tomorrow: string }
   back: string
   open: string
 }
@@ -604,7 +605,7 @@ const TRAVEL_TITLE = 'International travel'
 const ABROAD_TEXT: AbroadText = {
   named: '{country} · ranked after foreign fees',
   plain: 'Ranked after foreign fees',
-  until: 'Until tomorrow',
+  until: { today: 'Until {time}', tomorrow: 'Until {time} tomorrow' },
   back: "I'm in the U.S.",
   open: TRAVEL_TITLE,
 }

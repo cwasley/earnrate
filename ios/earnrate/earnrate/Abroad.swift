@@ -7,8 +7,8 @@ import SwiftUI
 // country Apple Maps gives for the places Card for here or store nudges
 // find: on in another country, off back in the U.S. "I'm in the U.S."
 // turns it off for the rest of that country's trip. Turned on by hand with
-// no country found, it lasts until the next day, so a forgotten switch
-// never keeps ranking for abroad at home. The country never leaves the
+// no country found, it lasts 24 hours, so a forgotten switch never keeps
+// ranking for abroad at home. The country never leaves the
 // phone: the engine gets only abroad or not.
 @Observable final class AbroadMode {
     static let shared = AbroadMode()
@@ -16,7 +16,7 @@ import SwiftUI
     private var stored: Bool
     // The country last found, as its ISO code, while it isn't the U.S.
     private(set) var country: String?
-    // A hand-set "on" with no country found ends at this midnight.
+    // A hand-set "on" with no country found ends 24 hours after it was set.
     private(set) var until: Date?
     @ObservationIgnored private var declined: String?
 
@@ -90,18 +90,35 @@ import SwiftUI
         guard next != on else { return }
         stored = next
         declined = next ? nil : country
-        until = next && country == nil ? Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: .now)) : nil
+        until = next && country == nil ? Date.now.addingTimeInterval(Self.handSet) : nil
         save()
         AppModel.shared.updateNudges()
     }
 
-    // Back in the foreground: a hand-set "on" from an earlier day is over.
+    // Back in the foreground: a hand-set "on" past its 24 hours is over.
     func expire() {
         guard stored, !on else { return }
         stored = false
         until = nil
         save()
         AppModel.shared.updateNudges()
+    }
+
+    private static let handSet: TimeInterval = 24 * 60 * 60
+
+    // "Until 3:40 pm", or "Until 3:40 pm tomorrow": when a hand-set "on"
+    // turns itself off. Nil once a country is found.
+    func untilLine(_ text: AbroadText.Until) -> String? {
+        guard let until, country == nil else { return nil }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = Calendar.current.component(.minute, from: until) == 0 ? "h a" : "h:mm a"
+        formatter.amSymbol = "am"
+        formatter.pmSymbol = "pm"
+        let template = Calendar.current.isDateInToday(until) ? text.today : text.tomorrow
+        // A no-break space keeps "2:59 am" on one line.
+        let time = formatter.string(from: until).replacingOccurrences(of: " ", with: "\u{00A0}")
+        return template.replacingOccurrences(of: "{time}", with: time)
     }
 
     private func save() {
@@ -144,8 +161,8 @@ struct AbroadBanner: View {
                             Text(line)
                                 .font(.subheadline.weight(.medium))
                                 .foregroundStyle(Color.primary)
-                            if mode.countryName == nil, mode.until != nil {
-                                Text(text.until)
+                            if let until = mode.untilLine(text.until) {
+                                Text(until)
                                     .font(.caption)
                                     .foregroundStyle(Color.inkSecondary)
                             }

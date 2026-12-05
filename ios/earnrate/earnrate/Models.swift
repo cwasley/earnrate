@@ -81,7 +81,12 @@ struct Home: Decodable {
 struct AbroadText: Decodable {
     let named: String // {country} is the country's name
     let plain: String
-    let until: String // under `plain`, while it was turned on by hand
+    struct Until: Decodable {
+        let today: String // "Until {time}"
+        let tomorrow: String // "Until {time} tomorrow"
+    }
+
+    let until: Until // under `plain`, while it was turned on by hand
     let back: String
     let open: String
 }
