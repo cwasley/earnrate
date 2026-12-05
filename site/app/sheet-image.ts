@@ -14,6 +14,7 @@ import {
   SHEET_PICTURE_TITLE,
   sheetPictureFooter,
   sheetPictureSubtitle,
+  sheetPictureVia,
 } from './sheet-picture-text.ts'
 
 const W = 1080
@@ -47,7 +48,14 @@ export function cheatSheetImage(
     ctx.fillStyle = ink
     ctx.font = `650 34px ${FONT}`
     const name = row.cardId === null ? NO_CARD_OF_YOURS : cardName(row.cardId)
-    ctx.fillText(fit(ctx, name, 470), PAD + 300, mid)
+    // A rate that needs its travel site says which, under the card.
+    const via = row.via === undefined ? null : sheetPictureVia(row.via)
+    ctx.fillText(fit(ctx, name, 470), PAD + 300, via ? mid - 16 : mid)
+    if (via) {
+      ctx.fillStyle = muted
+      ctx.font = `500 24px ${FONT}`
+      ctx.fillText(fit(ctx, via, 470), PAD + 300, mid + 22)
+    }
     if (row.effectiveReturnPct !== null) {
       ctx.fillStyle = accent
       ctx.font = `700 40px ${FONT}`

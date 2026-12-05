@@ -399,6 +399,12 @@ svg.rate-bar {
   margin-top: 3px;
 }
 
+.rate-gaps [data-tone='site'] {
+  display: block;
+  margin-top: 2px;
+  font-weight: 600;
+}
+
 .rate-picks .field {
   display: grid;
   gap: 4px;

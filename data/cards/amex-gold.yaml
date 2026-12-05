@@ -27,7 +27,7 @@ rules:
     rate: 4
     cap: { amount: 50000, period: calendar_year, then_rate: 1 }
     exclude: { merchants: [dodger-stadium, bellagio], mccs: [5813] }
-    note: Worldwide, fast food included. Not at restaurants inside hotels, casinos or event venues, at events or for event tickets, or at bars, nightclubs, breweries, bakeries, cafeterias, caterers, theatre clubs or meeting venues. Third-party delivery counts only in the U.S.
+    note: Worldwide, fast food included. Not at restaurants inside hotels, casinos or event venues, at events or for event tickets, or at bars, nightclubs, breweries, bakeries, cafeterias, caterers, theater clubs or meeting venues. Third-party delivery counts only in the U.S.
   - id: us-supermarkets
     match: { categories: [grocery.supermarket] }
     exclude: { categories: [superstore, warehouse_club, convenience_store] }

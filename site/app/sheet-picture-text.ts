@@ -12,6 +12,9 @@ export const sheetPictureSubtitle = (quarter: string) =>
 // A purchase none of the cards earn on, such as Costco without a Visa.
 export const NO_CARD_OF_YOURS = 'None of your cards'
 
+// Under a card whose rate needs its travel site: "via Capital One Travel".
+export const sheetPictureVia = (site: string) => `via ${site}`
+
 export const sheetPictureFooter = (date: string) => [
   `Rates from each issuer's own terms, as of ${longDate(date)}.`,
   'No affiliate links.',

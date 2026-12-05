@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest'
 import { loadCatalog } from '../src/data/load.ts'
 import { periodEnd, periodKey } from '../src/engine/periods.ts'
 import { recommend } from '../src/engine/recommend.ts'
-import { foreignFeesText } from '../src/engine/text.ts'
+import { foreignFeesText, money, pct } from '../src/engine/text.ts'
 import type { RankedCard, Recommendation } from '../src/engine/types.ts'
 import {
   normalizeMerchantName,
@@ -444,6 +444,12 @@ describe('wallet valuations', () => {
 })
 
 describe('more warnings', () => {
+  test('a negative rate and a loss take the same minus sign', () => {
+    expect(pct(-1)).toBe('−1%')
+    expect(pct(-0.001)).toBe('0%')
+    expect(money(-0.12)).toBe('−$0.12')
+  })
+
   test('warns when a cap is nearly used up', () => {
     const wallet = WalletSchema.parse({
       cards: [
@@ -457,6 +463,28 @@ describe('more warnings', () => {
     expect(rec.ranked[0]?.warnings.join(' ')).toMatch(
       /Only \$1,000 left of the \$6,000 calendar-year cap/,
     )
+  })
+
+  test('a purchase that crosses a quarterly cap names the quarter in words', () => {
+    const wallet = WalletSchema.parse({
+      cards: [
+        {
+          id: 'chase-freedom-flex',
+          activated: ['q4-2026-grocery'],
+          cap_usage: {
+            'five-percent-quarterly': { period: '2026-Q4', spent: 1000 },
+          },
+        },
+      ],
+    })
+    const rec = recommend(
+      realCatalog,
+      wallet,
+      purchase('Kroger', { amount: 800 }),
+    )
+    const warnings = rec.ranked[0]?.warnings.join(' ')
+    expect(warnings).toMatch(/only \$500 is left for Q4 2026\./)
+    expect(warnings).not.toMatch(/2026-Q4/)
   })
 
   test('an unverified rule is flagged and lowers confidence when it wins', () => {
@@ -734,14 +762,19 @@ describe('Amex Travel and Airbnb', () => {
     const rec = recommend(realCatalog, amex, purchase('Airbnb'))
     expect(rec.decision?.cardId).toBe('chase-sapphire-preferred')
     expect(rec.notes.join(' ')).toMatch(
-      /If you book it as Airbnb through Amex Travel, .*Platinum.* earns 5%/,
+      /If you book prepaid Airbnb stays through Amex Travel, .*Platinum.* earns 5%\./,
     )
   })
 
   test('plain "Amex Travel" lists the booking types that would earn more', () => {
     const notes = recommend(realCatalog, amex, purchase('amex travel')).notes
-    expect(notes.join(' ')).toMatch(/Hotel through Amex Travel/)
-    expect(notes.join(' ')).toMatch(/Airbnb through Amex Travel/)
+    expect(notes.join(' ')).toMatch(
+      /If you book prepaid hotels through Amex Travel/,
+    )
+    expect(notes.join(' ')).toMatch(
+      /If you book prepaid Airbnb stays through Amex Travel/,
+    )
+    expect(notes.join(' ')).not.toMatch(/book it as/)
   })
 
   test('Gold earns nothing extra at restaurants inside venues', () => {

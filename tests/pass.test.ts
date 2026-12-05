@@ -388,6 +388,62 @@ describe('the cheat-sheet pass', () => {
     expect(app('refresh')).not.toContain('earnrate.dev')
   })
 
+  test('a row whose pick needs its travel site says so on a line of its own', () => {
+    const wallet: PassWallet = {
+      memberships: [],
+      cards: [{ id: 'capital-one-venture-x' }, { id: 'citi-double-cash' }],
+    }
+    const { pass } = passContents(
+      catalog,
+      wallet,
+      '2026-11-03',
+      IDENTITY,
+      'serial-5',
+    )
+    const sheet = cheatSheet(
+      catalog,
+      WalletSchema.parse({ cards: wallet.cards }),
+      '2026-11-03',
+    )
+    const hotels = sheet.rows.find((r) => r.label === 'Hotels')
+    expect(hotels?.via).toBe('Capital One Travel')
+    const card = pass.storeCard as {
+      backFields: { key: string; value: string }[]
+    }
+    const lines = card.backFields
+      .find((f) => f.key === 'all-hotels')
+      ?.value.split('\n')
+    expect(lines?.[1]).toBe(
+      'Only for hotels booked through Capital One Travel.',
+    )
+    const groceries = card.backFields.find((f) => f.key === 'all-groceries')
+    expect(groceries?.value).not.toContain('through')
+  })
+
+  test('the pass says what it was made from', () => {
+    const { pass } = passContents(
+      catalog,
+      WALLET,
+      '2026-11-03',
+      IDENTITY,
+      'serial-6',
+    )
+    const card = pass.storeCard as {
+      backFields: { key: string; value: string }[]
+    }
+    const privacy = card.backFields.find((f) => f.key === 'privacy')?.value
+    for (const sent of [
+      'cards',
+      'picks',
+      'activations',
+      'checkout names',
+      'memberships',
+      "today's date",
+      'no amounts',
+    ])
+      expect(privacy).toContain(sent)
+  })
+
   test('a checkout label shows only when it reads as a card name', () => {
     for (const label of ['Amex Gold', 'BCP 1007', 'Costco card'])
       expect(plainLabel(label), label).toBe(true)

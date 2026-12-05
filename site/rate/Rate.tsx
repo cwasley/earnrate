@@ -580,6 +580,13 @@ function Next({
   )
 }
 
+// The gap's sentence without the travel site its best card needs, which
+// goes on a line of its own.
+function withoutReminder(g: Gap): Gap {
+  const { bestReminder: _, ...rest } = g
+  return rest
+}
+
 function Gaps({
   gaps,
   busy,
@@ -617,7 +624,10 @@ function Gaps({
               <li key={g.label}>
                 <CardArt id={g.bestCardId} width={32} />
                 <span>
-                  <Words text={gapText(catalog, g, voice)} />
+                  <Words text={gapText(catalog, withoutReminder(g), voice)} />
+                  {g.bestReminder === undefined ? null : (
+                    <span data-tone="site">{g.bestReminder}</span>
+                  )}
                 </span>
               </li>
             ))}

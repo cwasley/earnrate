@@ -29,7 +29,7 @@ export const spendingBasisText = (typical: boolean, monthly: number) =>
     ? `On typical U.S. spending, about ${wholeDollars(monthly)} a month.`
     : `On your spending, ${wholeDollars(monthly)} a month.`
 
-// A dollar figure that adds to something: "+$1,050", or "-$40".
+// A dollar figure that adds to something: "+$1,050", or "−$40".
 export const signedDollars = (n: number) =>
   `${n > 0 ? '+' : ''}${wholeDollars(n)}`
 

@@ -77,7 +77,7 @@ import type {
 import { cardValuation, pooledNotes, unpooledNotes } from './valuation.ts'
 import { byAcceptance, EPSILON } from './compare.ts'
 import { namedBy } from './named.ts'
-import { siteCreditLines } from './travel-sites.ts'
+import { siteCreditLines, travelSiteOf } from './travel-sites.ts'
 import { supportingQuote } from './quotes.ts'
 
 export type CardFilters = {
@@ -618,7 +618,7 @@ export function exploreCards(
       earn: paid.earn,
     })),
     ...(options.travelSites
-      ? { notes: travelSiteNotes(merchant, open, bookedAs) }
+      ? { notes: travelSiteNotes(catalog, merchant, open, bookedAs) }
       : {}),
   }
 }
@@ -645,6 +645,7 @@ function siteCreditAssumptions(
 
 // The lines `Exploration.notes` holds, from the ranking as it stands.
 function travelSiteNotes(
+  catalog: Catalog,
   merchant: MerchantResolution,
   open: ExploreEntry[],
   bookedAs: (NonNullable<Recommendation['bookedAs']>[number] & {
@@ -710,7 +711,12 @@ function travelSiteNotes(
   for (const b of best.values())
     if (b.effectiveReturnPct > top.effectiveReturnPct + EPSILON)
       notes.push(
-        bookedAsText(b.name, shortCardName(b.cardName), b.effectiveReturnPct),
+        bookedAsText(
+          travelSiteOf(catalog, b.merchantId),
+          b.name,
+          shortCardName(b.cardName),
+          b.effectiveReturnPct,
+        ),
       )
   return notes
 }

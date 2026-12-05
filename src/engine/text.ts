@@ -8,6 +8,7 @@ import type {
   Rule,
 } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
+import type { TravelSite } from '../schema/travel-sites.ts'
 import { Network } from '../schema/common.ts'
 import type { WalletCard } from '../schema/wallet.ts'
 import { findCategory, onlineCategory } from '../merchants/resolve.ts'
@@ -16,7 +17,7 @@ import { currentPeriodEnd, periodKey } from './periods.ts'
 import type { Channel, MerchantResolution } from './types.ts'
 
 export const num = (n: number) => String(Number(n.toFixed(2)))
-export const pct = (n: number) => `${num(n)}%`
+export const pct = (n: number) => `${num(n).replace(/^-/, '−')}%`
 // The gap between two percent rates. Never bare "points": earnrate's points
 // are rewards.
 export const percentagePoints = (n: number) =>
@@ -217,12 +218,21 @@ export const siteInsteadText = (
 ): string =>
   `${prepaid ? 'Prepaid' : 'Booked'} through ${site} instead, ${card} earns ${pct(returnPct)}.`
 
-// For a travel site: one of its bookings that earns more than the site does.
+// For a travel site: one of its bookings that earns more than the site
+// does. "If you book hotels through Capital One Travel, Venture X earns
+// 10%." `name` is for a booking data/travel-sites.yaml doesn't describe.
 export const bookedAsText = (
-  booking: string,
+  booking: Pick<TravelSite, 'site' | 'what' | 'prepaid'> | null,
+  name: string,
   card: string,
   returnPct: number,
-): string => `If you book it as ${booking}, ${card} earns ${pct(returnPct)}.`
+): string => {
+  const what =
+    booking === null
+      ? `it as ${name}`
+      : `${booking.prepaid === true ? 'prepaid ' : ''}${booking.what ?? 'it'} through ${booking.site}`
+  return `If you book ${what}, ${card} earns ${pct(returnPct)}.`
+}
 
 // A simulated spending line where a card took some of it through its own
 // travel site: "Hotels: counts Capital One Venture X's rate only for hotels
@@ -706,12 +716,22 @@ export function takesNetworks(
   channel: Channel | null = null,
 ): string {
   const names = listed(accepts.map((n) => NETWORK_NAMES[n] ?? n))
-  const where =
-    channel === 'in_store' ? ' in-store' : channel === 'online' ? ' online' : ''
   return Network.options.every((n) => accepts.includes(n))
     ? `Takes ${names}.`
-    : `Takes only ${names}${where}.`
+    : `Takes only ${names}${channelWhere(channel)}.`
 }
+
+// " in-store" or " online" when that's the only way a store is bought.
+export const channelWhere = (channel: Channel | null) =>
+  channel === 'in_store' ? ' in-store' : channel === 'online' ? ' online' : ''
+
+// A store that leaves networks out, for a short line: "Visa only in-store",
+// "Visa or Mastercard only".
+export const onlyNetworksText = (
+  accepts: readonly string[],
+  channel: Channel | null,
+) =>
+  `${accepts.map((n) => NETWORK_NAMES[n] ?? n).join(' or ')} only${channelWhere(channel)}`
 
 // A network as people say it at checkout: "an Amex", "a non-Amex card".
 export const NETWORK_SHORT: Record<string, string> = {

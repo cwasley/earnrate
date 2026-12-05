@@ -639,6 +639,11 @@ p[data-tone='warn']::before {
   font-weight: 700;
 }
 
+/* The travel site a rate needs: in sight wherever that rate is shown. */
+p[data-tone='site'] {
+  font-weight: 600;
+}
+
 .result details summary {
   cursor: pointer;
   color: var(--accent);
