@@ -3748,3 +3748,20 @@ describe('every-card answers give dollars when an amount is given', () => {
     expect(none.rows[0]?.earned).toBeNull()
   })
 })
+
+describe('Best setups with a card already held', () => {
+  test('a held card shows what it earns, never a first-year bonus', () => {
+    const fresh = bestSetups({ today }).singles.find(
+      (s) => s.key === 'citi-double-cash',
+    )
+    expect(fresh?.first).toMatch(/first year$/)
+    const held = bestSetups({
+      wallet: walletWith(['citi-double-cash']),
+      today,
+    }).singles.find((s) => s.key === 'citi-double-cash')
+    expect(held?.cards[0]?.held).toBe(true)
+    expect(held?.first).toBeNull()
+    expect(held?.eligibility).toBeNull()
+    expect(held?.lines.join(' ')).not.toMatch(/Welcome offer/)
+  })
+})

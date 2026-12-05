@@ -4958,7 +4958,9 @@ export function bestSetups(request: {
     const card = s.cards[0]
     if (!card) return null
     const id = card.cardId
-    const offer = offers.get(id)
+    // A card already held gets no welcome bonus here: its row is what the
+    // card earns, never an offer for opening it.
+    const offer = held.has(id) ? undefined : offers.get(id)
     const minimum = offer?.plan?.minimumSpend
     const yearOne = offer?.plan?.yearOne
     const first =
