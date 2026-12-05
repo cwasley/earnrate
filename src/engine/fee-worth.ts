@@ -88,8 +88,10 @@ export type HighBreakEven = {
 
 // The best no-fee card for a mix and an amount doesn't depend on the fee
 // card asking, and finding it is the slow part, so it's kept per catalog
-// across calls. Cleared when it grows, to stay small on the hosted server.
-const BEST_NO_FEE_LIMIT = 1500
+// across calls. Every fee card at default and transfer values is about 7,300
+// of these (about 3 KB each); past the limit the least recently used goes,
+// to stay bounded on the hosted server.
+const BEST_NO_FEE_LIMIT = 8000
 const bestNoFeeRuns = new WeakMap<Catalog, Map<string, Simulation>>()
 
 const scaled = (lines: ResolvedLine[], monthly: number) =>
@@ -128,18 +130,30 @@ export function feeWorthKit(
 
   // Only cards anyone can get: one that needs a membership (a Verizon
   // account, a credit union, Costco) isn't the no-fee alternative for most.
-  const noFee = (card: Card) =>
-    catalog.cards.filter(
-      (c) =>
-        c.annual_fee === 0 &&
-        c.requires_membership === undefined &&
-        matchesFilters(c, { ...options(card).filters, noAnnualFee: true }),
-    )
+  const noFeeFor = new Map<boolean, Card[]>()
+  const noFee = (card: Card) => {
+    const business = card.business
+    let found = noFeeFor.get(business)
+    if (!found) {
+      found = catalog.cards.filter(
+        (c) =>
+          c.annual_fee === 0 &&
+          c.requires_membership === undefined &&
+          matchesFilters(c, { ...options(card).filters, noAnnualFee: true }),
+      )
+      noFeeFor.set(business, found)
+    }
+    return found
+  }
 
   function bestNoFee(card: Card, lines: ResolvedLine[], monthly: number) {
     const key = `${run}|${String(card.business)}|${lines.map((l) => `${l.label}:${String(l.monthly)}`).join(',')}|${String(monthly)}`
     const hit = shared.get(key)
-    if (hit) return hit
+    if (hit) {
+      shared.delete(key)
+      shared.set(key, hit)
+      return hit
+    }
     const [best] = simulateSingles(
       catalog,
       noFee(card),
@@ -147,7 +161,10 @@ export function feeWorthKit(
       options(card),
     )
     if (!best) throw new Error('no no-fee card to compare with')
-    if (shared.size >= BEST_NO_FEE_LIMIT) shared.clear()
+    if (shared.size >= BEST_NO_FEE_LIMIT) {
+      const oldest = shared.keys().next()
+      if (!oldest.done) shared.delete(oldest.value)
+    }
     shared.set(key, best)
     return best
   }
