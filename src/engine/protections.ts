@@ -3,7 +3,7 @@
 import type { Catalog } from '../schema/catalog.ts'
 import type { CarRentalCoverage } from '../schema/protections.ts'
 import { EPSILON } from './compare.ts'
-import { listed, money, pct, possessive } from './text.ts'
+import { listed, money, pct, possessive, USE_CARD } from './text.ts'
 
 export type ProtectionKind = 'cell_phone' | 'car_rental'
 export type Coverage = 'primary' | 'secondary'
@@ -222,6 +222,48 @@ export function cardProtections(
       ? [{ kind, text: cardLine(kind, name, e), evidence: e.evidence }]
       : []
   })
+}
+
+// A store nudge at a rental counter: the card to pay with for its rental
+// car coverage in `country` (primary before secondary before unsaid, the
+// best earner among equals, so `cards` come ranked), what the coverage
+// needs, the issuer's own condition, and, when `pick` earns more there,
+// what paying with it trades. A note on where it covers is left out: the
+// nudge comes only where it does. Null when none of the cards covers a
+// rental there.
+export function counterCoverage(
+  catalog: Catalog,
+  cards: (Named & { pct: number })[],
+  country: string,
+  pick: (Named & { pct: number }) | null,
+): { cardId: string; text: string } | null {
+  const entries = entriesAt(catalog, 'car_rental', country)
+  const [best] = cards
+    .flatMap((c) => {
+      const e = entries.find((x) => x.card === c.cardId)
+      return e ? [{ ...c, e }] : []
+    })
+    .sort((a, b) => strength('car_rental', a.e) - strength('car_rental', b.e))
+  if (!best) return null
+  const { e } = best
+  const what =
+    e.coverage === undefined
+      ? 'rental car coverage'
+      : `${e.coverage} rental car coverage`
+  const note =
+    e.not_in === undefined && e.geography === undefined
+      ? noteFor(e, country)
+      : ''
+  const trade =
+    pick !== null &&
+    pick.cardId !== best.cardId &&
+    pick.pct > best.pct + EPSILON
+      ? ` It earns ${pct(best.pct)} here, ${pick.name} ${pct(pick.pct)}.`
+      : ''
+  return {
+    cardId: best.cardId,
+    text: `${USE_CARD} ${best.name} for its ${what}: ${RENTAL_NEEDS.replace('the card', 'it')}.${note}${trade}`,
+  }
 }
 
 // "Amex Platinum, Ink Business Preferred and 3 more cards"

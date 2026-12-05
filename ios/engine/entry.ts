@@ -459,6 +459,8 @@ import {
 import { APP_STORE_URL } from '../../site/app-store.ts'
 import {
   cardProtections,
+  counterCoverage,
+  protectionFor,
   type ProtectionNote,
 } from '../../src/engine/protections.ts'
 import {
@@ -7076,7 +7078,7 @@ function storeNudges(): StoreNudges {
     explainer: {
       title: 'Store nudges',
       lead: "Walk into a store where your usual card isn't the best, or where one of your cards has a credit left to use, and earnrate tells you which card to use.",
-      quiet: `It speaks up only where another card earns at least ${String(NUDGE_GAIN)}% more than your usual one or a credit pays, says the same thing at a store only twice, and nudges at most ${String(NUDGES_A_DAY)} times a day. Each credit comes up once until it renews.`,
+      quiet: `It speaks up only where another card earns at least ${String(NUDGE_GAIN)}% more than your usual one, a credit pays or a card covers your rental car, says the same thing at a store only twice, and nudges at most ${String(NUDGES_A_DAY)} times a day. Each credit comes up once until it renews.`,
       privacy:
         "When you've moved or stopped somewhere, Apple Maps finds the stores around you. earnrate never gets your location.",
       pickedPrivacy:
@@ -7207,6 +7209,21 @@ function everydayCard(
 const countryOf = (abroad: boolean | undefined) =>
   abroad === true ? ABROAD : 'US'
 
+// Where a rental counter's coverage is worked out for: the U.S., or abroad
+// the country abroad mode found (its ISO code). Abroad with no country,
+// null: coverage differs by country, so the nudge doesn't name any.
+const coverageIn = (
+  abroad: boolean | undefined,
+  country: string | null | undefined,
+): string | null =>
+  abroad !== true
+    ? 'US'
+    : typeof country === 'string' &&
+        /^[A-Z]{2}$/.test(country) &&
+        country !== 'US'
+      ? country
+      : null
+
 // "4% back, 4x at supermarkets", or "3% back at gas stations" for cash.
 function arrivalRate(c: Catalog, r: RankedCard, today: string): string {
   const back = `${pct(r.effectiveReturnPct)} back`
@@ -7231,6 +7248,7 @@ function arrivalFor(
   kind: string | null,
   today: string,
   country = 'US',
+  cover: string | null = country === 'US' ? 'US' : null,
 ): { arrival: Arrival | null; quiet: string | null } {
   const kinds = placeKinds(c)
   const kindCategory =
@@ -7243,7 +7261,16 @@ function arrivalFor(
     resolvePlace(c, merchant, null),
     kindCategory,
   )
-  return arrivalAt(c, wallet, everyday, merchant, resolved, today, country)
+  return arrivalAt(
+    c,
+    wallet,
+    everyday,
+    merchant,
+    resolved,
+    today,
+    country,
+    cover,
+  )
 }
 
 // Percentage points a card must beat the everyday card by to be worth a
@@ -7262,7 +7289,9 @@ const USUAL_IS_CLOSE = 'Your usual card is close to the best here.'
 // answer's own words; the rest of the nudge is by rates alone. Abroad
 // (`country` other than US), cards rank after their foreign transaction
 // fees, against the wallet's best card abroad, and credits stay out:
-// they're for U.S. purchases.
+// they're for U.S. purchases. At a rental counter where a saved card's
+// rental car coverage holds in `cover` (the country, or null when unsure),
+// the nudge names that card instead, whatever the usual card.
 function arrivalAt(
   c: Catalog,
   wallet: Wallet,
@@ -7271,6 +7300,7 @@ function arrivalAt(
   resolved: MerchantResolution,
   today: string,
   country = 'US',
+  cover: string | null = country === 'US' ? 'US' : null,
 ): { arrival: Arrival | null; refused: boolean; quiet: string | null } {
   const quiet = (why: string | null = null) => ({
     arrival: null,
@@ -7293,7 +7323,12 @@ function arrivalAt(
     { today, credits: false },
   )
   const title = titleOf(c, rec.merchant)
-  const rates = ratesArrival(c, rec, everyday, title, today, country !== 'US')
+  const byRates = ratesArrival(c, rec, everyday, title, today, country !== 'US')
+  const rental =
+    byRates.refused || cover === null
+      ? null
+      : counterArrival(c, rec, resolved, title, cover, country !== 'US')
+  const rates = rental ?? byRates
   const held =
     country === 'US'
       ? walletCreditsAt(c, wallet, resolved, today)[0]
@@ -7341,6 +7376,37 @@ function arrivalAt(
     },
     refused: rates.refused,
     quiet: null,
+  }
+}
+
+// At a rental counter, the card whose rental car coverage holds in
+// `cover`, with what it needs and what it trades against the pick.
+function counterArrival(
+  c: Catalog,
+  rec: ReturnType<typeof recommend>,
+  resolved: MerchantResolution,
+  title: string,
+  cover: string,
+  abroad: boolean,
+): { arrival: Arrival; refused: false; quiet: null; pct: number } | null {
+  if (protectionFor(resolved.category) !== 'car_rental') return null
+  const named = rec.ranked.map((r) => ({
+    cardId: r.cardId,
+    name: narrowName(c, r.cardId),
+    pct: r.effectiveReturnPct,
+  }))
+  const pick = named.find((r) => r.cardId === rec.decision?.cardId) ?? null
+  const found = counterCoverage(c, named, cover, pick)
+  const card = named.find((r) => r.cardId === found?.cardId)
+  if (found === null || card === undefined) return null
+  const fee = abroad
+    ? ` ${foreignFeeText(cardOf(card.cardId).foreign_transaction_fee ?? null)}.`
+    : ''
+  return {
+    arrival: { title, body: `${found.text}${fee}`, card: card.name },
+    refused: false,
+    quiet: null,
+    pct: card.pct,
   }
 }
 
@@ -7424,6 +7490,7 @@ export function arrival(request: {
   wallet?: unknown
   today?: string
   abroad?: boolean // the phone is outside the U.S.
+  country?: string | null // …and in this country, when abroad mode knows
 }): Arrival | null {
   const c = loaded()
   const today = request.today ?? localToday()
@@ -7443,6 +7510,7 @@ export function arrival(request: {
     request.kind ?? null,
     today,
     country,
+    coverageIn(request.abroad, request.country),
   ).arrival
 }
 
@@ -7463,6 +7531,7 @@ export function arrivals(request: {
   wallet?: unknown
   today?: string
   abroad?: boolean // the phone is outside the U.S.
+  country?: string | null // …and in this country, when abroad mode knows
 }): { periods: ArrivalPeriod[] } {
   const c = loaded()
   const today = request.today ?? localToday()
@@ -7474,6 +7543,7 @@ export function arrivals(request: {
   )
     return { periods: [] }
   const country = countryOf(request.abroad)
+  const cover = coverageIn(request.abroad, request.country)
   const periodFrom = (from: string): ArrivalPeriod => {
     const everyday = everydayCard(c, wallet, from, country)
     const found = request.places.map(
@@ -7488,6 +7558,7 @@ export function arrivals(request: {
             p.kind ?? null,
             from,
             country,
+            cover,
           ),
         ] as const,
     )
@@ -7612,11 +7683,14 @@ export function nudgeTargets(request: {
   // transaction fees, and no store is watched for a U.S. credit or for
   // the networks it takes here.
   abroad?: boolean
+  // …and the country abroad mode found, for rental counters' coverage.
+  country?: string | null
 }): NudgeTargets {
   const c = loaded()
   const today = request.today ?? localToday()
   const wallet = usableWallet(request.wallet)
   const country = countryOf(request.abroad)
+  const cover = coverageIn(request.abroad, request.country)
   const home = country === 'US'
   const none: NudgeTargets = {
     kinds: [],
@@ -7660,6 +7734,7 @@ export function nudgeTargets(request: {
         categoryResolution(c, id, null),
         from,
         country,
+        cover,
       )
       if (arrival === null) continue
       kinds[id] = arrival.body
@@ -7675,6 +7750,7 @@ export function nudgeTargets(request: {
         categoryResolution(c, id, null),
         from,
         country,
+        cover,
       )
       if (arrival === null) continue
       kinds[id] = arrival.body
@@ -7730,6 +7806,7 @@ export function nudgeTargets(request: {
         resolved,
         p.from,
         country,
+        cover,
       ),
     )
     const refused = found.some((f) => f.refused)

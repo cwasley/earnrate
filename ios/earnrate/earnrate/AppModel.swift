@@ -1205,11 +1205,14 @@ enum AppTab: Hashable {
         let nudges = StoreNudges.shared
         guard nudges.on else { return }
         let abroad = AbroadMode.shared.on
-        if let data = try? await raw("nudgeTargets", ["picked": PlaceKinds.shared.kinds, "abroad": abroad], wallet: true, worker: true), !Task.isCancelled {
+        // Rental counters' coverage differs by country: abroad, the engine
+        // names a card's only for the country found.
+        let country: Any = abroad ? (AbroadMode.shared.country ?? NSNull()) : NSNull()
+        if let data = try? await raw("nudgeTargets", ["picked": PlaceKinds.shared.kinds, "abroad": abroad, "country": country], wallet: true, worker: true), !Task.isCancelled {
             nudges.useTargets(String(decoding: data, as: UTF8.self))
         }
         let places: [[String: Any]] = nudges.places.map { ["id": $0.id, "query": $0.query, "kind": orNull($0.kind)] }
-        guard let data = try? await raw("arrivals", ["places": places, "abroad": abroad], wallet: true, worker: true),
+        guard let data = try? await raw("arrivals", ["places": places, "abroad": abroad, "country": country], wallet: true, worker: true),
               let found = try? JSONDecoder().decode(ArrivalPeriods.self, from: data),
               !Task.isCancelled
         else { return }

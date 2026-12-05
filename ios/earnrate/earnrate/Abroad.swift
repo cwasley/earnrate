@@ -8,8 +8,9 @@ import SwiftUI
 // find: on in another country, off back in the U.S. "I'm in the U.S."
 // turns it off for the rest of that country's trip. Turned on by hand with
 // no country found, it lasts 24 hours, so a forgotten switch never keeps
-// ranking for abroad at home. The country never leaves the
-// phone: the engine gets only abroad or not.
+// ranking for abroad at home. The country never leaves the phone:
+// answers get only abroad or not, and store nudges the country too, for
+// rental counters' coverage.
 @Observable final class AbroadMode {
     static let shared = AbroadMode()
 
@@ -56,7 +57,8 @@ import SwiftUI
     }
 
     // The country most of these places are in, from the Apple Maps results
-    // already in hand. True when that changed whether it's on.
+    // already in hand. True when that changed whether it's on, or the
+    // country while on.
     @discardableResult
     func saw(_ places: [FoundPlace]) -> Bool {
         let counts = Dictionary(places.compactMap(\.region).map { ($0, 1) }, uniquingKeysWith: +)
@@ -69,6 +71,7 @@ import SwiftUI
     @discardableResult
     func saw(region code: String) -> Bool {
         let was = on
+        let wasIn = country
         if code == "US" {
             stored = false
             country = nil
@@ -80,8 +83,10 @@ import SwiftUI
         }
         until = nil
         save()
-        if on != was { AppModel.shared.updateNudges() }
-        return on != was
+        // Another country abroad: rental coverage there can differ.
+        let changed = on != was || (on && country != wasIn)
+        if changed { AppModel.shared.updateNudges() }
+        return changed
     }
 
     // The toggle on an answer, International travel's switch, or "I'm in
