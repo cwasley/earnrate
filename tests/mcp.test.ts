@@ -948,6 +948,25 @@ describe('wallet setup', () => {
     }
   })
 
+  test('every-card answers keep the lines the command line prints', async () => {
+    const client = await connect(await missingWallet())
+    const costco = await client.callTool({
+      name: 'best_cards_for',
+      arguments: { merchant: 'Costco' },
+    })
+    expect(text(costco)).toMatch(
+      /^Costco takes only Visa in-store\. \d+ cards left out\.$/m,
+    )
+    const sheet = await client.callTool({ name: 'cheat_sheet', arguments: {} })
+    const { notes } = sheet.structuredContent as CheatSheet
+    expect(notes).toHaveLength(2)
+    expect(notes[0]).toMatch(
+      /aren't counted: this ranks each card by what it earns however you pay\.$/,
+    )
+    expect(notes[1]).toMatch(/covers every card earnrate knows/)
+    for (const note of notes) expect(text(sheet)).toContain(note)
+  })
+
   test('a card that needs a membership is named after the ranking, unless the user has it or holds the card', async () => {
     type Ranked = { cardId: string }[]
     const ids = (r: Awaited<ReturnType<Client['callTool']>>) =>

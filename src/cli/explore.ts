@@ -27,6 +27,12 @@ import {
   formatCatalogSimulation,
   formatExploration,
 } from '../format/explore.ts'
+import {
+  findMerchant,
+  normalizeMerchantName,
+  resolveMerchant,
+  resolvePlace,
+} from '../merchants/resolve.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
 import {
@@ -35,6 +41,7 @@ import {
   channelOf,
   dateProblem,
   membershipProblem,
+  parseCliArgs,
   paymentOf,
   splitAmount,
   valuationProblem,
@@ -44,6 +51,7 @@ import {
   cardsToUse,
   type Io,
   RUNTIME_ERROR,
+  runStore,
   savedSettings,
   USAGE_ERROR,
 } from './run.ts'
@@ -165,6 +173,27 @@ function settingsFrom(
   }
 }
 
+// Whether the words after a command, which name nothing on their own, finish
+// a store name that starts with the command word: "best buy" is Best Buy.
+export function storeNamedLikeCommand(
+  catalog: Catalog,
+  command: string,
+  rest: string,
+): boolean {
+  if (resolvePlace(catalog, rest, null).source !== 'none') return false
+  const full = normalizeMerchantName(`${command} ${rest}`)
+  const found = resolveMerchant(catalog, full, null).merchantId
+  const merchant = found === null ? undefined : findMerchant(catalog, found)
+  if (merchant === undefined) return false
+  return [merchant.name, ...merchant.aliases]
+    .map(normalizeMerchantName)
+    .some(
+      (name) =>
+        name.startsWith(`${command} `) &&
+        (full === name || full.startsWith(`${name} `)),
+    )
+}
+
 export async function runBest(argv: string[], io: Io): Promise<number> {
   let parsed
   try {
@@ -181,6 +210,16 @@ export async function runBest(argv: string[], io: Io): Promise<number> {
       },
     })
   } catch (e) {
+    const asStore = parseCliArgs(['best', ...argv])
+    if (
+      asStore.kind === 'run' &&
+      storeNamedLikeCommand(
+        await loadCatalog(),
+        'best',
+        asStore.options.merchant.replace(/^best\s+/, ''),
+      )
+    )
+      return runStore(['best', ...argv], io)
     io.stderr(`${e instanceof Error ? e.message : String(e)}\n${BEST_HELP}`)
     return USAGE_ERROR
   }
@@ -194,7 +233,8 @@ export async function runBest(argv: string[], io: Io): Promise<number> {
     io.stderr(`${split}\n`)
     return USAGE_ERROR
   }
-  const { text, amount } = split
+  const { amount } = split
+  let { text } = split
   if (text === '') {
     io.stderr(`Say what you're buying, e.g. ${CLI_NAME} best groceries.\n`)
     return USAGE_ERROR
@@ -219,6 +259,11 @@ export async function runBest(argv: string[], io: Io): Promise<number> {
     return USAGE_ERROR
   }
   const catalog = await loadCatalog()
+  if (storeNamedLikeCommand(catalog, 'best', text)) {
+    const asStore = ['best', ...argv]
+    if (parseCliArgs(asStore).kind === 'run') return runStore(asStore, io)
+    text = `best ${text}`
+  }
   const settings = settingsFrom(
     values,
     catalog,

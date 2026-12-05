@@ -522,6 +522,7 @@ function capSummaries(
   catalog: Catalog,
   card: Card,
   held: WalletCard,
+  currency: string,
   today: string,
 ): CapSummary[] {
   const caps = new Map<string, { cap: Cap; rules: string[] }>()
@@ -551,7 +552,7 @@ function capSummaries(
       spent,
       remaining:
         currentPeriod === null ? null : Math.max(0, cap.amount - spent),
-      afterCap: earnText(catalog, cap.then_rate, card.currency),
+      afterCap: earnText(catalog, cap.then_rate, currency),
     }
   })
 }
@@ -598,7 +599,7 @@ export function walletSummary(
       verifiedBy: card.verified_by,
       dataIsStale: daysBetween(card.last_verified, today) > STALE_AFTER_DAYS,
       rotationGap: rotationGap(card, today),
-      caps: capSummaries(catalog, card, held, today),
+      caps: capSummaries(catalog, card, held, valuation.currency, today),
       milestones: milestoneSummaries(card, held, today),
       credits: creditSummaries(catalog, card, held, today),
       freeNights: nightSummaries(catalog, wallet, card, held),

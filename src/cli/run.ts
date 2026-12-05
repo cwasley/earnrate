@@ -279,6 +279,11 @@ export async function run(argv: string[], io: Io): Promise<number> {
     io.stdout(`${CLI_NAME} ${await packageVersion()}\n`)
     return 0
   }
+  return runStore(argv, io)
+}
+
+// The answer for a store, with no command word first.
+export async function runStore(argv: string[], io: Io): Promise<number> {
   const args = parseCliArgs(argv)
   if (args.kind === 'help') {
     io.stdout(HELP)
