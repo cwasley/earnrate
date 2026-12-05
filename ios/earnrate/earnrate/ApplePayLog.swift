@@ -441,6 +441,9 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
         content.interruptionLevel = quiet ? .passive : .active
         content.threadIdentifier = "applePay"
         content.userInfo = ["applePay": id.uuidString]
+        // A question about the purchase just made always goes; a note
+        // only within the day's limit.
+        guard await Notices.ask(quiet ? .note : .question) == .now else { return }
         let request = UNNotificationRequest(identifier: "applePay.\(id.uuidString)", content: content, trigger: nil)
         try? await UNUserNotificationCenter.current().add(request)
     }

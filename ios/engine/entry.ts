@@ -8777,7 +8777,8 @@ export function reminders(request: {
     }
   const list = [...found.values()]
     .sort(
-      (a, b) => a.remindOn.localeCompare(b.remindOn) || a.id.localeCompare(b.id),
+      (a, b) =>
+        a.remindOn.localeCompare(b.remindOn) || a.id.localeCompare(b.id),
     )
     .slice(0, REMINDERS_KEPT)
   return { reminders: list, mornings: reminderMornings(list, labels) }
@@ -8887,6 +8888,111 @@ function reminderMornings(
       },
     ]
   })
+}
+
+// ---------------------------------------------------------------------------
+// Notification limits: at most NOTICES_A_DAY from earnrate a day, kept in a
+// log the app stores on the phone. Reminders are booked ahead, one morning
+// at a time; a card change or offer watch past the limit waits for a later
+// day; a store nudge or a better-card note past it is dropped (it's about
+// where the person is now); an Apple Pay question about their own purchase
+// always goes, and counts.
+
+export const NOTICES_A_DAY = 4
+// A waiting notice leaves a day room for that morning's reminders.
+const WAITING_A_DAY = NOTICES_A_DAY - 1
+const WAIT_DAYS = 30
+
+export type NoticeLog = {
+  day: string | null // the day `sent` counts
+  sent: number // posted at once that day
+  // Set ahead to arrive on `day`: reminder mornings and waiting notices,
+  // by their notification ids.
+  booked: { id: string; day: string; reminder?: true }[]
+}
+
+export type NoticeKind = 'nudge' | 'change' | 'offer' | 'question' | 'note'
+
+function noticeLogOf(raw: unknown, today: string): NoticeLog {
+  const log = (raw ?? {}) as Partial<NoticeLog>
+  const day = typeof log.day === 'string' ? log.day : null
+  const booked = Array.isArray(log.booked)
+    ? log.booked.filter(
+        (b): b is NoticeLog['booked'][number] =>
+          typeof b === 'object' &&
+          typeof b.id === 'string' &&
+          typeof b.day === 'string' &&
+          b.day >= today,
+      )
+    : []
+  return {
+    day: today,
+    sent: day === today && typeof log.sent === 'number' ? log.sent : 0,
+    booked,
+  }
+}
+
+const noticesOn = (log: NoticeLog, day: string) =>
+  log.booked.filter((b) => b.day === day).length +
+  (log.day === day ? log.sent : 0)
+
+// Whether a notification goes now, waits for `on` (booked under `id`), or
+// is dropped, and the log after it.
+export function notice(request: {
+  log?: unknown
+  today: string
+  kind: NoticeKind
+  id?: string
+}): { send: 'now' | 'wait' | 'drop'; on: string | null; log: NoticeLog } {
+  const { today, kind } = request
+  const id = request.id ?? null
+  const before = noticeLogOf(request.log, today)
+  const log = {
+    ...before,
+    booked: before.booked.filter((b) => b.id !== id || b.reminder === true),
+  }
+  const now = {
+    send: 'now' as const,
+    on: null,
+    log: { ...log, sent: log.sent + 1 },
+  }
+  if (kind === 'question' || noticesOn(log, today) < NOTICES_A_DAY) return now
+  if (kind === 'nudge' || kind === 'note' || id === null)
+    return { send: 'drop', on: null, log: before }
+  for (let i = 1; i <= WAIT_DAYS; i++) {
+    const day = addDays(today, i)
+    if (log.booked.filter((b) => b.day === day).length < WAITING_A_DAY)
+      return {
+        send: 'wait',
+        on: day,
+        log: { ...log, booked: [...log.booked, { id, day }] },
+      }
+  }
+  return { send: 'drop', on: null, log: before }
+}
+
+// The reminder mornings now set on the phone, in place of those booked
+// before. Today's stays booked once set, since it may have arrived already.
+export function noticeMornings(request: {
+  log?: unknown
+  today: string
+  mornings: { id: string; day: string }[]
+}): { log: NoticeLog } {
+  const { today } = request
+  const log = noticeLogOf(request.log, today)
+  const kept = log.booked.filter((b) => b.reminder !== true || b.day === today)
+  const ids = new Set(kept.map((b) => b.id))
+  return {
+    log: {
+      ...log,
+      booked: [
+        ...kept,
+        ...request.mornings
+          .filter((m) => m.day >= today && !ids.has(m.id))
+          .map((m) => ({ id: m.id, day: m.day, reminder: true as const })),
+      ],
+    },
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -9213,6 +9319,8 @@ const engine = {
   nudgeWatch: call(nudgeWatch),
   nudgeStop: call(nudgeStop),
   reminders: call(reminders),
+  notice: call(notice),
+  noticeMornings: call(noticeMornings),
   watchOffer: call(watchOffer),
   offerNews: call(offerNews),
   cardNews: call(cardNews),

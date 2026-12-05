@@ -38,6 +38,9 @@ import {
   moveOffer,
   nearby,
   nextCard,
+  notice,
+  noticeMornings,
+  NOTICES_A_DAY,
   nudgeStop,
   protection,
   nudgeStores,
@@ -65,6 +68,7 @@ import {
   type Arrival,
   type Change,
   type NudgeLog,
+  type NoticeLog,
 } from '../ios/engine/entry.ts'
 import { ratingDue } from '../ios/engine/rating.ts'
 import { passForm } from '../site/app/pass-request.ts'
@@ -4448,3 +4452,133 @@ describe('the app says it in figures, with the sentences a tap away', () => {
   })
 })
 
+describe('at most four notifications a day', () => {
+  const day = '2026-12-07'
+  const send = (
+    log: NoticeLog | undefined,
+    kind: Parameters<typeof notice>[0]['kind'],
+    id?: string,
+    today = day,
+  ) => notice({ log, today, kind, id })
+  const fill = (n: number, kind: 'nudge' | 'change' = 'nudge') => {
+    let log: NoticeLog | undefined
+    for (let i = 0; i < n; i++) {
+      const sent = send(log, kind, `changes.${String(i)}`)
+      expect(sent.send).toBe('now')
+      log = sent.log
+    }
+    return log
+  }
+
+  test('four go at once, and a fifth nudge or better-card note is dropped', () => {
+    expect(NOTICES_A_DAY).toBe(4)
+    const full = fill(4)
+    expect(send(full, 'nudge')).toMatchObject({ send: 'drop', log: full })
+    expect(send(full, 'note').send).toBe('drop')
+  })
+
+  test('a card change or offer past the limit waits for the next day', () => {
+    const full = fill(4)
+    const waits = send(full, 'change', 'changes.2026.12.07.1')
+    expect(waits).toMatchObject({ send: 'wait', on: '2026-12-08' })
+    const offer = send(waits.log, 'offer', 'offer.amex-gold')
+    expect(offer).toMatchObject({ send: 'wait', on: '2026-12-08' })
+    // The waiting ones count on their day.
+    const next = send(offer.log, 'nudge', undefined, '2026-12-08')
+    expect(next.send).toBe('now')
+    expect(send(next.log, 'nudge', undefined, '2026-12-08').send).toBe('now')
+    const fourth = send(next.log, 'nudge', undefined, '2026-12-08')
+    expect(send(fourth.log, 'nudge', undefined, '2026-12-08').send).toBe('drop')
+  })
+
+  test('a waiting day keeps room for its reminders; the next waits a day more', () => {
+    let log = fill(4)
+    const days: (string | null)[] = []
+    for (const id of ['a', 'b', 'c', 'd']) {
+      const r = send(log, 'offer', `offer.${id}`)
+      days.push(r.on)
+      log = r.log
+    }
+    expect(days).toEqual([
+      '2026-12-08',
+      '2026-12-08',
+      '2026-12-08',
+      '2026-12-09',
+    ])
+    const booked = noticeMornings({
+      log,
+      today: day,
+      mornings: [{ id: 'reminder.day-2026-12-08', day: '2026-12-08' }],
+    }).log
+    expect(booked.booked.filter((b) => b.day === '2026-12-08')).toHaveLength(4)
+  })
+
+  test('the same offer told again replaces its wait', () => {
+    const full = fill(4)
+    const once = send(full, 'offer', 'offer.amex-gold').log
+    const twice = send(once, 'offer', 'offer.amex-gold').log
+    expect(twice.booked.filter((b) => b.id === 'offer.amex-gold')).toHaveLength(
+      1,
+    )
+    const nextDay = send(twice, 'offer', 'offer.amex-gold', '2026-12-08')
+    expect(nextDay.send).toBe('now')
+    expect(nextDay.log.booked).toEqual([])
+  })
+
+  test('an Apple Pay question about a purchase always goes, and counts', () => {
+    const full = fill(4)
+    const asked = send(full, 'question')
+    expect(asked.send).toBe('now')
+    expect(asked.log.sent).toBe(5)
+    const early = send(fill(3), 'question').log
+    expect(send(early, 'change', 'changes.x')).toMatchObject({
+      send: 'wait',
+      on: '2026-12-08',
+    })
+  })
+
+  test('the count starts over each day, and past days are forgotten', () => {
+    const full = fill(4)
+    const waited = send(full, 'change', 'changes.y').log
+    const tomorrow = send(waited, 'nudge', undefined, '2026-12-08')
+    expect(tomorrow.send).toBe('now')
+    expect(tomorrow.log).toMatchObject({ day: '2026-12-08', sent: 1 })
+    const later = send(tomorrow.log, 'nudge', undefined, '2026-12-09')
+    expect(later.log).toEqual({ day: '2026-12-09', sent: 1, booked: [] })
+    expect(send(undefined, 'nudge').log).toEqual({
+      day,
+      sent: 1,
+      booked: [],
+    })
+    expect(send({ junk: true } as never, 'nudge').send).toBe('now')
+  })
+
+  test("a morning's reminders hold a place, and today's stays once set", () => {
+    const set = noticeMornings({
+      log: undefined,
+      today: day,
+      mornings: [
+        { id: 'reminder.day-2026-12-07', day },
+        { id: 'reminder.day-2026-12-10', day: '2026-12-10' },
+      ],
+    }).log
+    let log = set
+    for (let i = 0; i < 3; i++) log = send(log, 'nudge').log
+    expect(send(log, 'nudge').send).toBe('drop')
+    // Worked out again later today, after this morning's arrived: today's
+    // stays, Dec 10's moves to Dec 11.
+    const again = noticeMornings({
+      log,
+      today: day,
+      mornings: [{ id: 'reminder.day-2026-12-11', day: '2026-12-11' }],
+    }).log
+    expect(again.booked.map((b) => b.day)).toEqual(['2026-12-07', '2026-12-11'])
+    expect(send(again, 'nudge').send).toBe('drop')
+    const twice = noticeMornings({
+      log: again,
+      today: day,
+      mornings: [{ id: 'reminder.day-2026-12-07', day }],
+    }).log
+    expect(twice.booked.filter((b) => b.day === day)).toHaveLength(1)
+  })
+})

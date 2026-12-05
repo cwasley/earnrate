@@ -50,11 +50,10 @@ enum OfferWatch {
         // A watch removed while this ran stays removed.
         let still = Set(watched.map(\.id))
         save(result.watched.filter { still.contains($0.id) })
-        await post(result.news)
+        await post(result.news, engine: engine)
     }
 
-    static func post(_ news: [OfferNews.News]) async {
-        let center = UNUserNotificationCenter.current()
+    static func post(_ news: [OfferNews.News], engine: Engine? = nil) async {
         for item in news {
             let content = UNMutableNotificationContent()
             content.title = item.title
@@ -62,7 +61,7 @@ enum OfferWatch {
             content.sound = .default
             content.threadIdentifier = item.cardId
             content.userInfo = ["offer": item.cardId]
-            try? await center.add(UNNotificationRequest(identifier: prefix + item.cardId, content: content, trigger: nil))
+            await Notices.post(.offer, id: prefix + item.cardId, content: content, engine: engine)
         }
     }
 

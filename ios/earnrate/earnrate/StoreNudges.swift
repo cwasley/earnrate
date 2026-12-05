@@ -789,7 +789,8 @@ nonisolated struct NudgeWatchRows: Decodable {
         return nudges[i]
     }
 
-    // A plain banner: no sound, not Time Sensitive.
+    // A plain banner: no sound, not Time Sensitive. Past the day's limit on
+    // notifications it's dropped: it's about where the phone is now.
     private func post(title: String, body: String, for place: String, after delay: TimeInterval?) async {
         let content = UNMutableNotificationContent()
         content.title = title
@@ -799,6 +800,7 @@ nonisolated struct NudgeWatchRows: Decodable {
         content.categoryIdentifier = Self.category
         content.threadIdentifier = Self.category
         content.userInfo = ["nudge": place]
+        guard await Notices.ask(.nudge) == .now else { return }
         let trigger = delay.map { UNTimeIntervalNotificationTrigger(timeInterval: $0, repeats: false) }
         let request = UNNotificationRequest(identifier: "nudge.\(place)", content: content, trigger: trigger)
         try? await UNUserNotificationCenter.current().add(request)

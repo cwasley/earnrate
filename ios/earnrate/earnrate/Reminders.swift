@@ -49,6 +49,7 @@ enum ReminderSchedule {
         await clear(now: now)
         let calendar = Calendar.current
         var scheduled: [String: Double] = [:]
+        var booked: [(id: String, day: String)] = []
         for morning in mornings {
             guard let day = Day.date(morning.on) else { continue }
             var when = calendar.dateComponents([.year, .month, .day], from: day)
@@ -57,8 +58,10 @@ enum ReminderSchedule {
             let trigger = UNCalendarNotificationTrigger(dateMatching: when, repeats: false)
             try? await center.add(UNNotificationRequest(identifier: prefix + morning.id, content: content(morning), trigger: trigger))
             for item in morning.items { scheduled[item] = fires.timeIntervalSince1970 }
+            booked.append((prefix + morning.id, morning.on))
         }
         UserDefaults.standard.set(scheduled, forKey: scheduledKey)
+        await Notices.book(mornings: booked)
         #if DEBUG
         // `-EarnrateRemindSoon YES`: the first morning again, ten seconds
         // out, to see one arrive; `digest` the first with several
