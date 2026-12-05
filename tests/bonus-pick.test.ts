@@ -127,7 +127,7 @@ test("a cheat sheet keeps each row's best card and names where the bonus card fi
     '2026-11-01',
   )
   expect(one.notes.find((n) => /Savor/.test(n))).toMatch(
-    /on dining, so that's the place to use it\./,
+    /on dining and hotels, so those are the places to use it\./,
   )
 })
 

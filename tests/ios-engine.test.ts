@@ -262,6 +262,7 @@ describe('the iPhone app bridge', () => {
       ['Amazon', null],
       ['Costco', null],
       ['Travel', null],
+      ['Hotels', null],
       ['Netflix', null],
       ['Drugstores', 'Ranks purchases at drugstores and pharmacies.'],
       ['Everything else', null],

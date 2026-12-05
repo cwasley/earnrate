@@ -580,3 +580,25 @@ test("a rental coverage's U.S.-only terms and the countries it leaves out are ba
     'protections car_rental amex-gold: no quote names France',
   ])
 })
+
+test("a rental coverage's U.S.-only note needs a note and a quote naming the U.S.", async () => {
+  const real = await loadCatalog()
+  const protections = real.protections ?? { cell_phone: [], car_rental: [] }
+  const broken: Catalog = {
+    ...real,
+    protections: {
+      ...protections,
+      car_rental: protections.car_rental.map((e) => {
+        if (e.card !== 'amex-gold') return e
+        const { note: _note, ...rest } = e
+        return { ...rest, note_geography: 'us_only' as const }
+      }),
+    },
+  }
+  expect(
+    catalogProblems(broken).filter((p) => p.includes('amex-gold')),
+  ).toEqual([
+    'protections car_rental amex-gold: note_geography without a note',
+    'protections car_rental amex-gold: no quote says the note is for the U.S.',
+  ])
+})

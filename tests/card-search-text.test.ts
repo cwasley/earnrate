@@ -208,13 +208,24 @@ test('"cash+" finds only the card with a + in its name', async () => {
 })
 
 test("a members-only card's rates share one line on the cheat sheet", async () => {
-  const { catalogCheatSheet } = await import('../src/engine/cheat-sheet.ts')
+  const { catalogCheatSheet, EVERYDAY_PURCHASES } =
+    await import('../src/engine/cheat-sheet.ts')
   const { ALL_PERSONAL_CARDS } = await import('../src/engine/explore.ts')
-  const sheet = catalogCheatSheet(catalog, TODAY, {
-    filters: { ...ALL_PERSONAL_CARDS, kind: 'cash' },
-    memberships: [],
-    valuations: {},
-  })
+  const sheet = catalogCheatSheet(
+    catalog,
+    TODAY,
+    {
+      filters: { ...ALL_PERSONAL_CARDS, kind: 'cash' },
+      memberships: [],
+      valuations: {},
+    },
+    [
+      ...EVERYDAY_PURCHASES.filter(
+        (i) => !('category' in i && i.travel !== undefined),
+      ),
+      { label: 'Travel', category: 'travel' },
+    ],
+  )
   const costco = sheet.membersOnly.filter((l) => l.includes('Costco Anywhere'))
   expect(costco).toHaveLength(1)
   expect(costco[0]).toMatch(

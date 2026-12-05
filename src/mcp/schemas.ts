@@ -911,6 +911,8 @@ export const CheatSheetSchema = z.object({
       matchedRule: z.string().nullable(),
       membership: z.string().nullable(),
       note: z.string().nullable(),
+      // The travel site the rate needs ("Chase Travel"), when it's site-only.
+      via: z.string().optional(),
     }),
   ),
   notes: z.array(z.string()),

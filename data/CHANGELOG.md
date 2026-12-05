@@ -2,6 +2,13 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.04.2
+
+Wording only; no rates or terms changed.
+
+- **Chase Ink Business Preferred** (`chase-ink-business-preferred`) and **Ink Business Cash** (`chase-ink-business-cash`): the phone, TV and internet rule's note now reads as a sentence: "Counts internet, cable, satellite TV and radio, cellular, wireless data and landline service, but not equipment" (Ink Business Cash adds "or bills paid in a store that codes as an equipment store"). In an answer it had followed the rule line as a bare list. **Citi AAdvantage Business** (`citi-aadvantage-business`): its telecom note starts "Counts telecom merchants" for the same reason.
+- `data/protections.yaml`: the note that New York residents get secondary rental car coverage inside the U.S. (Sapphire Preferred, Sapphire Reserve, United Club, United Explorer; Chase's quote: "inside the United States coverage is secondary to your personal automobile insurance") is marked `note_geography: us_only`. Answers for a rental in another country leave it out; answers for a U.S. rental and the card pages keep it.
+
 ## 2026.12.04.1
 
 Nordstrom extended its card offer. The **Nordstrom Credit Card** (`td-bank-nordstrom-credit-card`) and **Nordstrom Visa** (`td-bank-nordstrom-visa`) offer, a $60 Nordstrom Note for getting approved with no purchase required, now runs through December 13, 2026, in place of December 1: "Apply and get approved for a new Nordstrom credit card October 12 - December 13!" ([card page](https://www.nordstrom.com/becomecardmember), read in a browser 2026-12-04). earnrate had treated the offer as ended since December 2. The amount and eligibility are unchanged; the offer terms, which open on click, run from 9pm PT October 11 to 9pm PT December 13, 2026. Answers show the new end date, and `/changes` and the cards' earnrate.dev pages list the extension; it changes nothing for someone who has the card, so a held card's to-do list and the iPhone app's Recent changes leave it out.

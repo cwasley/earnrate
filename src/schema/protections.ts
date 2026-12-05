@@ -45,6 +45,10 @@ export const CarRentalCoverageSchema = z.strictObject({
   // A condition the issuer adds in its own words ("Primary when renting for
   // business purposes"), said after the coverage.
   note: z.string().min(1).optional(),
+  // `us_only` when the note holds only for rentals in the U.S. ("For New
+  // York residents it's secondary inside the U.S."): answers for a rental
+  // abroad leave it out. Needs a note and a quote naming the U.S.
+  note_geography: z.enum(['us_only']).optional(),
   evidence: z.array(Evidence).min(1),
 })
 

@@ -428,6 +428,7 @@ car_rental:
     coverage: primary
     max: 60000
     note: "For New York residents it's secondary inside the U.S."
+    note_geography: us_only
     evidence:
       - url: https://creditcards.chase.com/rewards-credit-cards/sapphire/preferred
         quote: "Decline the rental company's collision insurance and charge the entire rental cost to your card."
@@ -442,6 +443,7 @@ car_rental:
     coverage: primary
     max: 75000
     note: "For New York residents it's secondary inside the U.S."
+    note_geography: us_only
     evidence:
       - url: https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve
         quote: "Decline the rental company's collision insurance and charge the entire rental cost to your card."
@@ -467,6 +469,7 @@ car_rental:
     coverage: primary
     max: 60000
     note: "For New York residents it's secondary inside the U.S."
+    note_geography: us_only
     evidence:
       - url: https://creditcards.chase.com/travel-credit-cards/united/united-club
         quote: "Decline the rental company's collision insurance and charge the entire rental cost to your card."
@@ -492,6 +495,7 @@ car_rental:
     coverage: primary
     max: 60000
     note: "For New York residents it's secondary inside the U.S."
+    note_geography: us_only
     evidence:
       - url: https://creditcards.chase.com/travel-credit-cards/united/united-explorer
         quote: "Decline the rental company's collision insurance and charge the entire rental cost to your card."

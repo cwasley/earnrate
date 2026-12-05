@@ -1697,6 +1697,8 @@ export type WalletHome = {
       note: string | null
       // "Visa only in-store", when the store turns away a saved card.
       accepts: string | null
+      // The travel site the rate needs ("Chase Travel"); the note says so in full.
+      via: string | null
       art: CardArt | null
     }[]
     // The sheet as a picture to share: what the site's image says, and
@@ -1800,6 +1802,7 @@ function sheetRows(
       rate: row.effectiveReturnPct === null ? '' : pct(row.effectiveReturnPct),
       note: row.note,
       accepts: item && 'merchant' in item ? onlyTakes(item.merchant) : null,
+      via: row.via ?? null,
       art: row.cardId === null ? null : artOf(row.cardId),
     }
   })
@@ -3655,6 +3658,8 @@ export type WidgetRow = {
   // "Sapphire Preferred" for Chase Sapphire Preferred.
   short: string
   shortLine: string
+  // The travel site the rate needs, for "5% · Chase Travel"; null when none.
+  via: string | null
   art: CardArt | null
 }
 
@@ -3745,6 +3750,7 @@ export function widgets(request: { wallet?: unknown; today?: string }): {
           line: `${row.label} · ${rate === '' ? name : `${name} ${rate}`}`,
           short,
           shortLine: `${row.label} · ${rate === '' ? short : `${short} ${rate}`}`,
+          via: row.via ?? null,
           art: row.cardId === null ? null : artOf(row.cardId),
         }
       }),
