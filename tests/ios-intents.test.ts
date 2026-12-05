@@ -63,6 +63,8 @@ test('the scan reaches every kind of intent metadata', async () => {
   expect(texts.some((t) => t.startsWith('Logs a purchase toward'))).toBe(true)
   expect(texts).toContain('The card to use for one kind of purchase.')
   expect(texts).toContain('Cheat sheet')
+  expect(texts).toContain('Welcome bonus')
+  expect(texts).toContain('Spending toward each welcome bonus you track.')
 })
 
 test('the scan reaches Card for here: its intent, shortcut and control', async () => {

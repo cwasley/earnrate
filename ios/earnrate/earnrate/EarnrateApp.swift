@@ -15,6 +15,8 @@ import WidgetKit
                 .onOpenURL { url in
                     if let link = AppLink(url) {
                         model.go(.link(link))
+                    } else if let id = BonusLink.card(url) {
+                        model.go(.settings(id, .bonus))
                     } else if url.scheme == "https" {
                         model.go(.web(url))
                     }
