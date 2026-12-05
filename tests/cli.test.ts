@@ -7,6 +7,9 @@ import { describe, expect, test } from 'vitest'
 import { WALLET_ENV_VAR } from '../src/brand.ts'
 import { parseCliArgs, type CliOptions } from '../src/cli/args.ts'
 import { run } from '../src/cli/run.ts'
+import { WALLET_HELP } from '../src/cli/wallet.ts'
+import { loadCatalog } from '../src/data/load.ts'
+import { normalizeMerchantName } from '../src/merchants/resolve.ts'
 import type { Recommendation } from '../src/engine/types.ts'
 import { TODAY } from './golden/fixtures.ts'
 import { EXAMPLE_WALLET, ROOT } from './helpers.ts'
@@ -174,6 +177,9 @@ describe('wallet errors', () => {
     const { code, stdout } = await cli(['costco'], '/nonexistent/wallet.yaml')
     expect(code).toBe(0)
     expect(stdout).toMatch(/^Best cards for Costco/)
+    expect(stdout).toMatch(
+      /^Costco takes only Visa in-store\. \d+ cards left out\.$/m,
+    )
   })
 
   test('a card id not in the catalog is reported', async () => {
@@ -471,6 +477,53 @@ describe('comparing every card', () => {
     expect((await cli(['best', 'expedia'], noWallet)).stdout).toMatch(
       /Assumes Expedia counts as travel; for [^]*Bank of America names it as one\.\n[^]*Usually codes as MCC 4722\./,
     )
+  })
+
+  test('a store named after a command answers for the store', async () => {
+    expect((await cli(['best', 'buy', '4000'])).stdout).toMatch(
+      /^Best Buy · \$4,000\n/,
+    )
+    expect((await cli(['best', 'buy', '4000'], noWallet)).stdout).toMatch(
+      /^Best cards for Best Buy\n[^]*\$\d+\.\d{2}/,
+    )
+    expect(
+      (await cli(['best', 'western', 'plus', '200'], noWallet)).stdout,
+    ).toMatch(/^Best cards for Best Western\n/)
+    expect(
+      (
+        await cli(
+          ['best', 'buy', '--cards', 'citi-double-cash', '4000'],
+          noWallet,
+        )
+      ).stdout,
+    ).toMatch(/^Best Buy · \$4,000\n\nUse Citi Double Cash Card/)
+  })
+
+  test('best still ranks every card for a store named after it', async () => {
+    expect((await cli(['best', 'best', 'buy'])).stdout).toMatch(
+      /^Best cards for Best Buy\n/,
+    )
+    expect((await cli(['best', 'buy', '--no-fee'])).stdout).toMatch(
+      /^Best cards for Best Buy\n/,
+    )
+    expect((await cli(['best', 'zzzshop'], noWallet)).stdout).toMatch(
+      /^Best cards for "zzzshop" \(not recognized\)/,
+    )
+  })
+
+  test('only best starts a known store name', async () => {
+    const catalog = await loadCatalog()
+    const commands = [
+      ...Object.keys(WALLET_HELP),
+      ...['import', 'offers', 'cheatsheet', 'todo', 'missed', 'simulate'],
+      'mcp',
+    ]
+    const names = [...catalog.merchants.seed, ...catalog.merchants.overrides]
+      .flatMap((m) => [m.name, ...m.aliases])
+      .map(normalizeMerchantName)
+    expect(
+      names.filter((n) => commands.includes(n.split(' ')[0] ?? '')),
+    ).toEqual([])
   })
 
   test('flags are checked the same way in every subcommand', async () => {

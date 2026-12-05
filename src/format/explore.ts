@@ -36,6 +36,7 @@ import {
   wholeDollars,
   words,
   listed,
+  leftOutLines,
 } from '../engine/text.ts'
 import { pickName } from '../engine/rule-text.ts'
 import type { Catalog } from '../schema/catalog.ts'
@@ -67,7 +68,11 @@ export function formatExploration(
     m.source === 'category' && !noteOnly(r)
       ? categoryScope(catalog, m.category)
       : null
-  const lead = r.categoryNote === null ? [] : [r.categoryNote, '']
+  const leftOut = leftOutLines(r.excluded)
+  const lead = [
+    ...(r.categoryNote === null ? [] : [r.categoryNote, '']),
+    ...(leftOut.length === 0 ? [] : [...leftOut, '']),
+  ]
   if (noteOnly(r) && r.membersOnly.length === 0)
     return `${[...lead, ...r.assumptions].join('\n').trimEnd()}\n`
   if (r.ranked.length === 0)

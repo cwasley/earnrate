@@ -181,3 +181,14 @@ test('rates a membership unlocks are named, with only the top tier of a group', 
     '1.75% cash back on everything else with BofA Rewards Premier',
   ])
 })
+
+test('past a cap, a pooled card earns the pooled currency', () => {
+  const wallet = WalletSchema.parse({
+    cards: [{ id: 'chase-freedom-flex' }, { id: 'chase-sapphire-preferred' }],
+  })
+  const [flex] = walletSummary(catalog, wallet, '2026-11-01').cards
+  expect(flex?.rates).toContain('1x Chase Ultimate Rewards on everything else')
+  expect(flex?.caps.length).toBeGreaterThan(0)
+  for (const cap of flex?.caps ?? [])
+    expect(cap.afterCap).toBe('1x Chase Ultimate Rewards')
+})

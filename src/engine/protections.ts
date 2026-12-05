@@ -18,6 +18,7 @@ export type ProtectionNote = {
   coverage: Coverage | null // rental cars only, when the issuer says
   cards: {
     cardId: string
+    coverage: Coverage | null // this card's own; rental cars only
     max: number | null // dollars per claim
     deductible: number | null
     claims: number | null // per 12 months
@@ -65,6 +66,7 @@ function entriesAt(
 
 const cardTerms = (e: Entry): ProtectionNote['cards'][number] => ({
   cardId: e.card,
+  coverage: e.coverage ?? null,
   max: e.max ?? null,
   deductible: e.deductible ?? null,
   claims: e.claims ?? null,
@@ -158,8 +160,9 @@ function heldPhoneLine(
 // The person's cards that carry the protection this purchase can use where
 // it's made, in one line naming the strongest (the pick when it's as strong
 // as any, and for a phone whenever it has one); `cards` lists every one,
-// that card first. With `pick`, the answer's pick, a phone line says what
-// using another card trades.
+// that card first, each with its own coverage (the note's is the strongest).
+// With `pick`, the answer's pick, a phone line says what using another card
+// trades.
 export function heldProtections(
   catalog: Catalog,
   category: string,

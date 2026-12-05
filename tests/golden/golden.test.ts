@@ -4677,7 +4677,13 @@ describe('#46 cell phone and rental car protections', () => {
           kind: 'cell_phone',
           coverage: null,
           cards: [
-            { cardId: 'amex-platinum', max: 800, deductible: 50, claims: 2 },
+            {
+              cardId: 'amex-platinum',
+              coverage: null,
+              max: 800,
+              deductible: 50,
+              claims: 2,
+            },
           ],
           text: 'For cell phone protection, pay the bill with Amex Platinum instead (it also earns 1% here): up to $800 a claim, $50 deductible, up to 2 claims in 12 months.',
         },
@@ -4690,7 +4696,7 @@ describe('#46 cell phone and rental car protections', () => {
   )
 
   goldenTest(
-    '#46b car rental: one line for the strongest coverage, primary before secondary, with every holder in cards',
+    '#46b car rental: one line for the strongest coverage, primary before secondary, with every holder and its own coverage in cards',
     () => {
       const cards = wallet([
         'citi-double-cash',
@@ -4701,10 +4707,13 @@ describe('#46 cell phone and rental car protections', () => {
       const plain = recommend(without, cards, at('Hertz'))
       expect(rec.decision).toEqual(plain.decision)
       expect(rec.protections).toHaveLength(1)
-      expect(rec.protections[0]?.cards.map((c) => c.cardId)).toEqual([
-        'chase-sapphire-preferred',
-        'amex-gold',
-        'citi-double-cash',
+      expect(rec.protections[0]).toMatchObject({ coverage: 'primary' })
+      expect(
+        rec.protections[0]?.cards.map((c) => [c.cardId, c.coverage]),
+      ).toEqual([
+        ['chase-sapphire-preferred', 'primary'],
+        ['amex-gold', 'secondary'],
+        ['citi-double-cash', null],
       ])
       expect(rec.protections[0]?.text).toBe(
         "Chase Sapphire Preferred's rental car coverage is primary (it pays before your own car insurance) when you pay for the whole rental with it and decline the rental company's collision waiver.",
@@ -4714,6 +4723,20 @@ describe('#46 cell phone and rental car protections', () => {
         wallet(['citi-double-cash', 'amex-gold']),
         at('Hertz'),
       )
+      expect(
+        secondary.protections.map((p) => [
+          p.coverage,
+          p.cards.map((c) => [c.cardId, c.coverage]),
+        ]),
+      ).toEqual([
+        [
+          'secondary',
+          [
+            ['amex-gold', 'secondary'],
+            ['citi-double-cash', null],
+          ],
+        ],
+      ])
       expect(secondary.protections.map((p) => p.text)).toEqual([
         "Amex Gold's rental car coverage is secondary (it pays after your own car insurance) when you pay for the whole rental with it and decline the rental company's collision waiver: up to $50,000.",
       ])

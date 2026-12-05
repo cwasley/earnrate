@@ -117,10 +117,11 @@ const IfPayingSchema = z.array(
 const ProtectionsSchema = z.array(
   z.object({
     kind: z.enum(['cell_phone', 'car_rental']),
-    coverage: z.enum(['primary', 'secondary']).nullable(),
+    coverage: z.enum(['primary', 'secondary']).nullable(), // the strongest
     cards: z.array(
       z.object({
         cardId: z.string(),
+        coverage: z.enum(['primary', 'secondary']).nullable(), // this card's
         max: z.number().nullable(), // dollars per claim
         deductible: z.number().nullable(),
         claims: z.number().nullable(), // per 12 months

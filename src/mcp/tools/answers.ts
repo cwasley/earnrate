@@ -112,6 +112,14 @@ const everyCardNote = (
   ].join(' ')
 }
 
+const withNote = <T extends { notes: string[] }>(
+  sheet: T,
+  note: string,
+): T => ({
+  ...sheet,
+  notes: [...sheet.notes, note],
+})
+
 const TOP = 10
 
 // The point value is said in the text; the output keeps its own shape.
@@ -706,16 +714,14 @@ export function registerAnswerTools(
           ? withValuationProfile(wallet, args.valuation)
           : wallet
       const saved = await ctx.saved()
+      const scopeNote =
+        args.everyCard === true ? everyCardNote(args, saved) : ALL_CARDS_NOTE
       const sheet =
         valued === null
-          ? {
-              ...catalogCheatSheet(catalog, date, settings(args, saved)),
-              notes: [
-                args.everyCard === true
-                  ? everyCardNote(args, saved)
-                  : ALL_CARDS_NOTE,
-              ],
-            }
+          ? withNote(
+              catalogCheatSheet(catalog, date, settings(args, saved)),
+              scopeNote,
+            )
           : cheatSheet(
               catalog,
               valued,
