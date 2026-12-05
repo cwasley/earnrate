@@ -1,7 +1,7 @@
 import SwiftUI
 
-// My wallet, the home for someone with cards: a store search, the cheat
-// sheet, the to-do, the cards, and the cards they've had.
+// My wallet, the home for someone with cards: the cards, the cheat sheet,
+// the to-do, and the cards they've had. Looking up a store is At a store's.
 struct WalletTab: View {
     @Environment(AppModel.self) private var model
 
@@ -78,10 +78,6 @@ private struct EmptyWallet: View {
 private struct WalletList: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openURL) private var openURL
-    @State private var query = ""
-    @State private var searching = false
-    @State private var pending: String?
-    @State private var suggestions: [Suggestion] = []
     @State private var removing: CardRow?
     @State private var removal: Removal?
     @State private var refusal: String?
@@ -109,24 +105,6 @@ private struct WalletList: View {
                     allTodo = true
                     withAnimation { proxy.scrollTo(Self.todoId, anchor: .top) }
                 }
-        }
-        .searchable(text: $query, isPresented: $searching, placement: .navigationBarDrawer(displayMode: .always), prompt: home.searchPrompt)
-        .searchSuggestions {
-            SuggestionRows(suggestions: suggestions, open: openAnswer)
-        }
-        .autocorrectionDisabled()
-        .onSubmit(of: .search) { submit() }
-        .task(id: query) {
-            suggestions = await model.suggest(query)
-        }
-        .onChange(of: searching) {
-            guard !searching, let asked = pending else { return }
-            pending = nil
-            query = ""
-            Task {
-                try? await Task.sleep(for: .milliseconds(600))
-                model.walletPath.append(.answer(asked))
-            }
         }
         .confirmationDialog(removal?.title ?? "", isPresented: Binding(get: { removal != nil }, set: { if !$0 { removal = nil } }), titleVisibility: .visible) {
             if let removal, let card = removing {
@@ -301,28 +279,6 @@ private struct WalletList: View {
         }
     }
     #endif
-
-    // Closing the search after a suggestion's tap also submits the typed
-    // text, so a submit counts only while the search is still open.
-    private func submit() {
-        guard searching, pending == nil else { return }
-        openAnswer(query)
-    }
-
-    // The answer opens here, in My wallet; the search closes first, since an
-    // answer pushed from an open search kept a blank title.
-    private func openAnswer(_ asked: String) {
-        let trimmed = asked.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
-        model.remember(trimmed)
-        if searching {
-            pending = trimmed
-            searching = false
-        } else {
-            query = ""
-            model.walletPath.append(.answer(trimmed))
-        }
-    }
 
     private func open(_ item: WalletHome.Todo) {
         if item.cards.count > 1 {

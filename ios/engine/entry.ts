@@ -2741,7 +2741,6 @@ function paceOf(
 }
 
 export type WalletHome = {
-  searchPrompt: string
   todoTitle: string
   todoShown: number // rows shown before "N more"
   todoMore: string | null
@@ -2887,7 +2886,6 @@ export function walletHome(request: {
   const problems = wallet ? walletProblems(wallet, c) : []
   const past = wallet?.past_cards ?? []
   const base = {
-    searchPrompt: 'Which card at…',
     todoTitle: 'To do',
     todoFewer: 'Show fewer',
     cardsTitle: 'Your cards',
