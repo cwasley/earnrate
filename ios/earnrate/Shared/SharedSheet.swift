@@ -23,7 +23,26 @@ nonisolated struct WidgetSnapshot: Codable {
         let quarter: String
         let scope: String
         let rows: [Row]
+
+        // A Lock Screen widget keeps the label it was set to, so a renamed
+        // row is found by its new label; when even that is gone (or nothing
+        // was picked), the first row, which says its own label.
+        func row(for label: String?) -> Row? {
+            var asked = label
+            for _ in 0...WidgetSnapshot.renamedRows.count {
+                guard let current = asked else { break }
+                if let row = rows.first(where: { $0.label == current }) { return row }
+                asked = WidgetSnapshot.renamedRows[current]
+            }
+            return rows.first
+        }
     }
+
+    // Cheat sheet rows renamed since a widget could be set to them, old
+    // label to new. Add a line for each rename; never remove one.
+    static let renamedRows: [String: String] = [
+        "Travel": "Flights & travel",
+    ]
 
     // What to say instead of a sheet when no cards are saved.
     struct Empty: Codable, Hashable {
