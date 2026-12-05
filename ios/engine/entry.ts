@@ -9450,6 +9450,7 @@ const engine = {
   cardIndex: call(cardIndex),
   bonusRules: call(bonusRulesScreen),
   widgets: call(widgets),
+  bonusWidget: call(bonusWidget),
   brief: call(brief),
   places: () => JSON.stringify(places()),
   nearby: call(nearby),
@@ -9474,3 +9475,46 @@ const engine = {
 }
 
 ;(globalThis as { earnrate?: typeof engine }).earnrate = engine
+
+// ---------------------------------------------------------------------------
+// Welcome-bonus widget
+
+import {
+  bonusWidgetDays,
+  type BonusWidgetDay,
+  type BonusWidgetRow,
+} from './bonus-widget.ts'
+
+export type BonusWidgetEntry = BonusWidgetRow<CardArt>
+export type BonusWidget = {
+  title: string
+  // Each morning's bonuses, today first; none when nothing is tracked.
+  days: BonusWidgetDay<CardArt>[]
+  empty: WidgetEmpty
+}
+
+// Progress toward each tracked welcome bonus, for the Home Screen and Lock
+// Screen: the soonest deadline first, then a met one until it posts.
+export function bonusWidget(request: {
+  wallet?: unknown
+  today?: string
+}): BonusWidget {
+  const c = loaded()
+  return {
+    title: 'Welcome bonus',
+    days: bonusWidgetDays(
+      c,
+      walletOf(request.wallet),
+      request.today ?? localToday(),
+      (id) => ({
+        name: narrowName(c, id),
+        fullName: names().shortName(id),
+        art: artOf(id),
+      }),
+    ),
+    empty: {
+      text: 'Track a welcome bonus in earnrate',
+      short: 'No bonus tracked',
+    },
+  }
+}
