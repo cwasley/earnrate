@@ -288,6 +288,23 @@ function namedList(items: string[]): string {
   return `${items.slice(0, SHOWN).join(', ')} and ${String(items.length - SHOWN)} more`
 }
 
+// The first few cards named, the rest one tap away.
+const NAMED_FIRST = 3
+function shortListParts(items: string[]): { text: string; more: string } {
+  if (items.length <= NAMED_FIRST + 1)
+    return { text: `${listed(items)}.`, more: '' }
+  const rest = items.slice(NAMED_FIRST)
+  return {
+    text: `${items.slice(0, NAMED_FIRST).join(', ')}.`,
+    more: `<details class="fine"><summary>${String(rest.length)} more</summary><p>${listed(rest)}.</p></details>`,
+  }
+}
+
+function shortList(items: string[]): string {
+  const { text, more } = shortListParts(items)
+  return text + more
+}
+
 // The cards that pay and the ones that don't, as list items: the ones whose
 // terms leave the store out one line per issuer, and what those terms say,
 // each wording once with the cards that share it, as the fine print.
@@ -307,12 +324,12 @@ function treatmentItems(
   const items: string[] = []
   if (paying.length > 0)
     items.push(
-      `<strong>Counts</strong> for ${namedList(
+      `<strong>Counts</strong> for ${paying.length === 1 ? '' : `${String(paying.length)} cards: `}${shortList(
         paying.map(
           (t) =>
             `${cardLink(ctx, t.card)} (${t.pays ? rateWithMember(ctx, t.card, t.pays, t.member) : ''})`,
         ),
-      )}.`,
+      )}`,
     )
   const byIssuer = new Map<string, Treatment[]>()
   for (const t of withReason)
@@ -321,7 +338,7 @@ function treatmentItems(
     ctx.issuerName(a[0]).localeCompare(ctx.issuerName(b[0])),
   ))
     items.push(
-      `<strong>Doesn't count</strong> for ${ts.length === 1 ? listed(ts.map((t) => cardLink(ctx, t.card))) : `${String(ts.length)} ${esc(ctx.issuerName(issuer))} cards: ${listed(ts.map((t) => cardLink(ctx, t.card)))}`}.`,
+      `<strong>Doesn't count</strong> for ${ts.length === 1 ? '' : `${String(ts.length)} ${esc(ctx.issuerName(issuer))} cards: `}${shortList(ts.map((t) => cardLink(ctx, t.card)))}`,
     )
   const why = new Map<string, Treatment[]>()
   for (const t of withReason) {
@@ -341,9 +358,9 @@ function treatmentItems(
     )
   else if (silent.length > 0)
     items.push(
-      `<strong>Doesn't count</strong> for ${namedList(
+      `<strong>Doesn't count</strong> for ${silent.length === 1 ? 'the card whose' : `${String(silent.length)} cards whose`} bonus on ${esc(familyWords)} doesn't pay when it counts ${esc(codesAs)}: ${shortList(
         silent.map((t) => cardLink(ctx, t.card)),
-      )}: ${silent.length === 1 ? 'its' : 'their'} bonus on ${esc(familyWords)} doesn't pay when it counts ${esc(codesAs)}.`,
+      )}`,
     )
   return { items, fine }
 }
@@ -965,13 +982,14 @@ export function howItCodes(
           valueOf(ctx, b.card, b.rule.rate) - valueOf(ctx, a.card, a.rule.rate),
       )
     if (paying.length === 0) continue
+    const { text, more } = shortListParts(
+      paying.map(
+        (p) =>
+          `${cardLink(ctx, p.card)} (${rateWithMember(ctx, p.card, p.rule, p.member)})`,
+      ),
+    )
     parts.push(
-      `<p>${way === merchant.category ? 'Counted' : 'If it counts'} ${esc(codesText(ctx, way))}, ${String(paying.length)} ${paying.length === 1 ? 'card pays' : 'cards pay'} a category bonus here: ${namedList(
-        paying.map(
-          (p) =>
-            `${cardLink(ctx, p.card)} (${rateWithMember(ctx, p.card, p.rule, p.member)})`,
-        ),
-      )}.</p>`,
+      `<p>${way === merchant.category ? 'Counted' : 'If it counts'} ${esc(codesText(ctx, way))}, ${String(paying.length)} ${paying.length === 1 ? 'card pays' : 'cards pay'} a category bonus here: ${text}</p>${more}`,
     )
   }
   return `<h2 id="how-it-codes">How it codes</h2>${parts.join('')}`

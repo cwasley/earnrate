@@ -509,14 +509,39 @@ past_cards:
     expect(
       named.offers.find((o) => o.cardId === 'citi-double-cash')?.ineligible,
     ).toBe(after.of('citi-double-cash')?.ineligible)
-    // A held card counts as had: its bonus isn't offered again.
-    expect(after.of('amex-gold')?.ineligible).not.toBeNull()
+    expect(after.of('amex-gold')).toBeUndefined()
     // Earnings still start from no cards.
     expect(after.result).toEqual(before.result)
     expect(after.of('citi-double-cash')?.plan).toEqual(
       before.of('citi-double-cash')?.plan,
     )
     expect(historyOf(WalletSchema.parse({}))).toBeNull()
+  })
+
+  test('best setups from scratch give a held card no welcome offer, first-year figure or month to ask', () => {
+    const saved = WalletSchema.parse({ cards: [{ id: 'citi-double-cash' }] })
+    const job: Job = {
+      rows: [{ what: 'Everything else', monthly: 2000 }],
+      typical: false,
+      options: { filters: ALL_PERSONAL_CARDS, memberships: [], valuations: {} },
+      offerFilters: {
+        kind: 'any',
+        business: false,
+        noAnnualFee: false,
+        includeHeld: true,
+      },
+      today: TODAY,
+      history: saved,
+    }
+    const part = steps(catalog, job)[0]?.()
+    if (part?.part !== 'answer') throw new Error('no answer')
+    expect(part.result?.singles.map((s) => s.cards[0]?.cardId)).toContain(
+      'citi-double-cash',
+    )
+    expect(part.offers.find((o) => o.cardId === 'citi-double-cash')).toBe(
+      undefined,
+    )
+    expect(part.offers.length).toBeGreaterThan(0)
   })
 
   test('a month is picked as a month and a year, never in the future', () => {

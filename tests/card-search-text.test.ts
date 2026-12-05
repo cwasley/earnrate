@@ -118,8 +118,8 @@ test('rules matched only by store codes are named, not read out as codes', () =>
 })
 
 test("the credits verdict names the no-fee card that overtakes and says why a fee card's lead ends", () => {
-  expect(search('chase-sapphire-preferred')).toMatch(
-    /past that, the Wells Fargo Autograph earns more, since each extra dollar earns less on this card than on that one\./,
+  expect(search('bilt-obsidian')).toMatch(
+    /past that, the Capital One Savor Rewards earns more, since each extra dollar earns less on this card than on that one\./,
   )
   expect(search('amex-blue-cash-preferred')).toMatch(
     /past that, the [A-Z][^,.]+ earns more, since a spending cap ends this card's lead\./,
@@ -127,10 +127,8 @@ test("the credits verdict names the no-fee card that overtakes and says why a fe
 }, 20_000)
 
 test("the no-fee card that overtakes is named, and the person's own value for its points is in the assumptions", () => {
-  const card = catalog.cards.find(
-    (c) => c.id === 'capital-one-venture-x-business',
-  )
-  if (!card) throw new Error('no Venture X Business')
+  const card = catalog.cards.find((c) => c.id === 'chase-united-business')
+  if (!card) throw new Error('no United Business')
   const wallet = WalletSchema.parse({
     valuations: { UR: 1.7, MR: 1.7 },
     cards: [],
@@ -142,10 +140,10 @@ test("the no-fee card that overtakes is named, and the person's own value for it
     details,
   )
   expect(text).toMatch(
-    /from about \$50 a month of spending the Amex Blue Business Plus earns more, since each extra dollar earns less on this card than on that one\./,
+    /past that, the Amex Blue Business Plus earns more, since each extra dollar earns less on this card than on that one\./,
   )
   expect(text).toMatch(
-    /Capital One miles at 1¢ each \(earnrate's default\); Amex Membership Rewards at your 1\.7¢ each;/,
+    /United MileagePlus miles at 1¢ each \(earnrate's default\); Amex Membership Rewards at your 1\.7¢ each;/,
   )
   expect(search(card.id)).not.toMatch(/at your/)
 }, 20_000)

@@ -1518,11 +1518,11 @@
       ]
     },
     "https://www.citi.com/credit-cards/citi-custom-cash-credit-card": {
-      "checked": "2026-11-28",
+      "checked": "2026-12-05",
       "lines": []
     },
     "https://www.thankyou.com/ccterms": {
-      "checked": "2026-11-28",
+      "checked": "2026-12-05",
       "lines": []
     },
     "https://www.citi.com/credit-cards/citi-double-cash-credit-card": {
@@ -2349,6 +2349,20 @@
         "b6dd52af6d6cced6",
         "e1dd23c3e5f832c9",
         "ee006cd120f5fd51"
+      ]
+    },
+    "https://www.citi.com/usc/Multi/Featured/default.htm": {
+      "checked": "2026-12-05",
+      "lines": [
+        "0cb064dd1d7bc536",
+        "624b3dbba08954b4",
+        "a18e5f53ccc036f2",
+        "af4ffa4b47135449",
+        "afd237f1bc4ce1e9",
+        "cfca2ed45ba935fc",
+        "ef7cd2917ebb6263",
+        "f2afa98153de8339",
+        "f69d719988eae40e"
       ]
     }
   }

@@ -19,7 +19,6 @@ import {
 import {
   amountWords,
   EVEN_SPENDING,
-  firstYearFeeWords,
   FROM_OPENING,
   monthsWords,
   openFirst,
@@ -29,6 +28,7 @@ import {
   rankedOffers,
   unlockedAt,
   usualMonths,
+  worthAfterFee,
   worthText,
   type OpenFirst,
   type RankedOffer,
@@ -114,10 +114,9 @@ function pickRow(
   kind: OfferKind,
   cost?: OfferCost,
 ): string {
-  const fee = firstYearFeeWords(o)
   const after = cost?.(o, kind)
   const value = after?.net ?? o.firstYearValue
-  return `<li data-kind="${kind}" data-unlocks="${unlockedAt(o).join(' ')}" hidden><div><span class="row-head"><a class="row-link" href="/cards/${esc(o.cardId)}">${esc(ctx.shortName(o.cardId))}</a> <span class="rate">${esc(wholeDollars(value))}</span></span><span class="muted row-note">${esc(termsOf(ctx, o))}. ${esc(worthText(o))}, ${esc(fee)}.${after ? ` ${esc(after.text)}` : ''}</span></div></li>`
+  return `<li data-kind="${kind}" data-unlocks="${unlockedAt(o).join(' ')}" hidden><div><span class="row-head"><a class="row-link" href="/cards/${esc(o.cardId)}">${esc(ctx.shortName(o.cardId))}</a> <span class="rate">${esc(wholeDollars(value))}</span></span><span class="muted row-note">${esc(termsOf(ctx, o))}. ${esc(worthAfterFee(o))}.${after ? ` ${esc(after.text)}` : ''}</span></div></li>`
 }
 
 const byValue = (kind: OfferKind, offers: RankedOffer[], cost?: OfferCost) =>
@@ -260,6 +259,18 @@ export function welcomeOffersHub(
             ? ` With no fee the first year, the <strong>${esc(name(noFee))}</strong> leads at ${esc(wholeDollars(noFee.firstYearValue))}.`
             : ''
         }</p>`
+  // The two leaders as tiles: the most in the first year, and the most with
+  // no fee the first year.
+  const leaderTile = (o: RankedOffer, name: string, ahead: boolean) =>
+    `<div${ahead ? ' class="ahead"' : ''}><span class="tile-name">${esc(name)}</span><span class="tile-num">${esc(wholeDollars(o.firstYearValue))}</span><a href="/cards/${esc(o.cardId)}">${esc(ctx.shortName(o.cardId))}</a><span class="muted">${esc(termsOf(ctx, o))}</span></div>`
+  const tiles =
+    top === undefined
+      ? ''
+      : `<div class="vs-tiles">${leaderTile(top, 'Worth the most', true)}${
+          noFee !== undefined && noFee !== top
+            ? leaderTile(noFee, 'No fee the first year', false)
+            : ''
+        }</div>`
   const title = fitTitle([
     'Best credit card welcome offers, ranked',
     'Best credit card welcome offers',
@@ -271,8 +282,9 @@ export function welcomeOffersHub(
   const body = `
       <h1>Best credit card welcome offers</h1>
       <p class="updated">Updated ${esc(ctx.dayWords(lastmod))}</p>
-      ${answer}
-      <p>Each offer is ranked on what its bonus is worth at earnrate's default point values, less the first year's annual fee. ${esc(OFFERS_MAY_DIFFER)}</p>
+      ${tiles}
+      <p>Ranked on what each bonus is worth, less the first year's fee.</p>
+      <details class="fine"><summary>How it's ranked</summary>${answer}<p>Each offer is ranked on what its bonus is worth at earnrate's default point values, less the first year's annual fee. ${esc(OFFERS_MAY_DIFFER)}</p><p>${esc(FROM_OPENING)} Statement credits and what a card earns after the bonus aren't counted here; each card's page has them. Each row gives the point value it uses, and Amex and Chase points also at what transferring them to airlines and hotels can be worth.</p></details>
       ${offerPicker(ctx, offers, {
         heading: 'What a big purchase unlocks',
         lead: 'Tap about how much you plan to put on a new card, and over how many months.',
@@ -283,12 +295,11 @@ export function welcomeOffersHub(
       <p>These need a business to apply for. Ranked the same way.</p>
       ${offerList(ctx, business)}
       <h2 id="open-first">Which card to open first</h2>
-      <p>${esc(OPEN_FIRST_LEAD)}</p>
-      ${finePrint(openFirstList(ctx, pairs), `The ${String(pairs.length)} cards to open first`)}
+      <p>Opening one card before another can keep both bonuses possible under the issuers' published rules.</p>
+      ${finePrint(`<p>${esc(OPEN_FIRST_LEAD)}</p>${openFirstList(ctx, pairs)}`, `The ${String(pairs.length)} cards to open first`)}
       <p>Every card's rule for earning its bonus again: <a href="/bonus-rules">bonus rules</a>.</p>
       <h2>Cards for a big expense</h2>
-      <ul class="chip-links">${events.map((e) => `<li><a href="${e.path}">${esc(e.name)}</a></li>`).join('')}</ul>
-      <p class="muted">${esc(FROM_OPENING)} Statement credits and what a card earns after the bonus aren't counted here; each card's page has them. Each row gives the point value it uses, and Amex and Chase points also at what transferring them to airlines and hotels can be worth.</p>`
+      <ul class="chip-links">${events.map((e) => `<li><a href="${e.path}">${esc(e.name)}</a></li>`).join('')}</ul>`
   return {
     file: 'welcome-offers.html',
     path: HUB_PATH,

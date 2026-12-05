@@ -10,9 +10,9 @@ Standing at a register, I never knew which card to use. I wanted a ghost card: o
 Give earnrate a store, and it tells you which credit card earns the most there, from your own cards or from every card it knows, and why. Save your cards and it tracks your caps and the categories you picked. It values points at earnrate's defaults or at yours, and says what it assumed. People ask it directly, and AI agents can ask it before they pay. It never sees a card number.
 
 - Runs on your machine, in your browser at [earnrate.dev](https://earnrate.dev) (which you can add to your phone's Home Screen and use offline), in the [iPhone app](https://apps.apple.com/app/id6837844691), or in Claude and ChatGPT through the hosted server at `https://mcp.earnrate.dev`, with nothing to install. earnrate.dev, Claude and ChatGPT can share one wallet. No account and no affiliate links; the hosted server counts requests by tool name, nothing about what you ask. See the [privacy page](https://earnrate.dev/privacy).
-- U.S. cards and U.S. merchants, for now.
+- U.S. cards and U.S. stores, for now.
 
-> **Status:** early, and it works: the engine, CLI, optional Claude merchant lookup, MCP server, the hosted server for Claude and ChatGPT, and the iPhone app. See [the benchmark](docs/benchmark.md) (run 2026-11-03) for how it compares to an existing card-picking MCP server.
+> **Status:** early, and it works: the engine, CLI, optional Claude store lookup, MCP server, the hosted server for Claude and ChatGPT, and the iPhone app. See [the benchmark](docs/benchmark.md) (run 2026-11-03) for how it compares to an existing card-picking MCP server.
 
 ## Try it
 
@@ -56,7 +56,7 @@ Amex Gold beats Blue Cash Preferred here if Amex Membership Rewards (MR) points 
 
 Assumes Whole Foods Market counts as a supermarket; for Blue Cash Preferred and Amex Gold, American Express names it as one.
 Point values: Amex Membership Rewards (MR) at 1¢, SoFi Member Rewards at 1¢ and Chase Ultimate Rewards (UR) at 1¢.
-Usual merchant code: MCC 5411.
+Usually codes as MCC 5411.
 ```
 
 Options: `--online` or `--in-store`, `--paying card|apple-pay|google-pay|paypal`, `--valuation flat|points-heavy`, `--cards`, `--member`, `--category`, `--all`, `--json`, `--date`, `--country`. Run `earnrate --help` for details. To keep the wallet somewhere else, set `EARNRATE_WALLET` to its path.
@@ -93,14 +93,14 @@ cards:
 
 Rule IDs for `activated` and the choice slots for `chosen` are in each card's file; membership IDs (such as `bofa-rewards-premier` for a BofA Rewards tier) are in [`data/memberships.yaml`](data/memberships.yaml), and `earnrate memberships` lists them. `earnrate values UR=1.5` saves what a program's points are worth to you; every answer uses it. Add `costco` if you have a Costco membership: Costco Anywhere needs one, and spending answers count its $65 a year unless you have it, hold the card or spend at Costco. Currencies and their default values are in [`data/currencies.yaml`](data/currencies.yaml). Spending caps fill up as you record purchases from an AI assistant or import a statement with `--apply`, and reset with each period.
 
-### Merchants earnrate doesn't know
+### Stores earnrate doesn't know
 
-earnrate ships with a curated list of merchants. For anything else it falls back to each card's base rate and says so. Pass `--llm` (or set `EARNRATE_LLM=on`) to have Claude guess the category instead:
+earnrate ships with a curated list of stores. For anything else it falls back to each card's base rate and says so. Pass `--llm` (or set `EARNRATE_LLM=on`) to have Claude guess the category instead:
 
-- It uses your own `ANTHROPIC_API_KEY` and sends only the merchant text you typed. Amounts, cards and wallet contents never leave your machine.
-- Each answer is saved in `~/.earnrate/merchant-cache.json`, so a merchant is only looked up once.
+- It uses your own `ANTHROPIC_API_KEY` and sends only the store name you typed. Amounts, cards and wallet contents never leave your machine.
+- Each answer is saved in `~/.earnrate/merchant-cache.json`, so a store is only looked up once.
 - The answer is labeled as Claude's guess, shows its reasoning, and is never higher than medium confidence.
-- Curated merchants never reach Claude.
+- Stores on the curated list never reach Claude.
 
 ### Welcome bonuses
 
@@ -198,7 +198,7 @@ earnrate simulate groceries=600 dining=300 other=1000 # best cards and pairs for
 earnrate simulate groceries=600 other=1000 --wallet   # what a new card would add to yours
 ```
 
-`best` ranks every card earnrate knows for a merchant or a category, each set up at its best (the right category pick, activated, cap unused), with its annual fee and what earning the rate takes. Rates that need a membership like Amazon Prime are listed separately unless you've saved it (`earnrate memberships amazon-prime`) or pass `--member amazon-prime`, and a card you can only get with a membership (Verizon Visa, Costco Anywhere) is named after the ranking, not in it, unless you've given that membership, hold the card, or are buying at the store that implies it (Costco, for Costco's). `simulate` spends your monthly amounts for a year, applying caps as they fill and reset, and ranks single cards and two-card pairs by rewards minus annual fees, naming cards that need a membership apart the same way (spending at Costco counts as Costco's). Both take `--no-fee`, `--cash` or `--points`, `--issuer`, `--business` and `--valuation`. Welcome bonuses are left out of both; for those:
+`best` ranks every card earnrate knows for a store or a category, each set up at its best (the right category pick, activated, cap unused), with its annual fee and what earning the rate takes. Rates that need a membership like Amazon Prime are listed separately unless you've saved it (`earnrate memberships amazon-prime`) or pass `--member amazon-prime`, and a card you can only get with a membership (Verizon Visa, Costco Anywhere) is named after the ranking, not in it, unless you've given that membership, hold the card, or are buying at the store that implies it (Costco, for Costco's). `simulate` spends your monthly amounts for a year, applying caps as they fill and reset, and ranks single cards and two-card pairs by rewards minus annual fees, naming cards that need a membership apart the same way (spending at Costco counts as Costco's). Both take `--no-fee`, `--cash` or `--points`, `--issuer`, `--business` and `--valuation`. Welcome bonuses are left out of both; for those:
 
 ```sh
 earnrate offers --cash
@@ -219,11 +219,11 @@ earnrate import activity.csv --card amex-gold
 earnrate import gold.csv:amex-gold sapphire.csv:chase-sapphire-preferred
 ```
 
-It totals what each card earned against the best card in your wallet for each purchase, lists the merchants where another card would have earned the most, and flags merchants your issuer codes differently than earnrate assumes. Name several statements, each with its card, to get one report across them. It reads Amex and Chase activity CSVs. Download the CSV rather than a PDF statement: Chase's PDFs print the full card number in the payment coupon, and earnrate never handles card numbers.
+It totals what each card earned against the best card in your wallet for each purchase, lists the stores where another card would have earned the most, and flags stores your issuer codes differently than earnrate assumes. Name several statements, each with its card, to get one report across them. It reads Amex and Chase activity CSVs. Download the CSV rather than a PDF statement: Chase's PDFs print the full card number in the payment coupon, and earnrate never handles card numbers.
 
 - It's a dry run unless you pass `--apply`, which records cap usage for the current period and spending toward an open welcome bonus in your wallet. Refunds lower both.
 - Only the date, description, amount, category and (for Chase) transaction type columns are read. The statements themselves are never stored: `--apply` writes cap, welcome-bonus and spend-bonus totals to your wallet, and a hash of each recorded purchase to `imported.json` beside it, so importing the same file twice never counts twice.
-- For a merchant earnrate doesn't know, it uses the statement's category and marks the row, since another issuer may code it differently.
+- For a store earnrate doesn't know, it uses the statement's category and marks the row, since another issuer may code it differently.
 - `--valuation points-heavy` values Amex and Chase points at transfer rates instead of your wallet's values, which can change which card wins.
 
 On earnrate.dev, the [statement check](https://earnrate.dev/statement) runs the same comparison in your browser, against the wallet saved there or cards you tap for that check. The page is a single file whose security policy forbids every request once it has loaded, so the file never leaves your device, and it saves nothing. Recording totals from a statement (`--apply`) stays on the command line.
@@ -271,7 +271,7 @@ Use the connector (or plugin) or the local extension, not both: each keeps its o
 
 - `best_card_for_purchase`: which card to use, with reasons
 - `best_cards_for` and `simulate_spending`: compare every card earnrate knows, for one purchase or a year of spending, with no wallet needed
-- `resolve_merchant`: how a merchant was identified
+- `resolve_merchant`: how a store was identified
 - `list_wallet`: a to-do list for your cards right now, then your cards, caps left this period, chosen categories, statement credits left, welcome-bonus and spend-bonus progress and the point values you've set
 - `cheat_sheet`: the card to use for each everyday kind of purchase this quarter
 - `compare_welcome_offers`: the best public sign-up offers on cards you don't have
@@ -288,7 +288,7 @@ Both servers also offer four prompts, ready-made questions you can pick in Claud
 
 Saving cards is optional: name them in the conversation for one answer, or ask the assistant to save them, and it finds them, adds them, and asks about anything a card needs, like this quarter's Cash+ picks.
 
-For a merchant earnrate doesn't know, the calling model can pass a `category` (e.g. `grocery.supermarket`). It's used only for unknown merchants and is labeled in the answer. The command line takes the same thing as `--category`.
+For a store earnrate doesn't know, the calling model can pass a `category` (e.g. `grocery.supermarket`). It's used only for unknown stores and is labeled in the answer. The command line takes the same thing as `--category`.
 
 **Claude Desktop, running locally:** download [earnrate.mcpb](https://github.com/cwasley/earnrate/releases/latest/download/earnrate.mcpb) and open it; Claude Desktop installs it (Settings → Extensions). No terminal or Node install needed. Its one setting is where your wallet file lives, by default `~/.earnrate/wallet.yaml`, the same file the command line uses.
 
@@ -313,7 +313,7 @@ It reads the same wallet as the command line (`~/.earnrate/wallet.yaml`, or `EAR
 ## How it works
 
 ```
-merchant text
+store name
   → resolve    category, channel, and the assumption behind them
   → evaluate   every rule on every card: network, dates, caps, picks, activations
   → value      your cents per point, with pooling
@@ -321,13 +321,13 @@ merchant text
 ```
 
 - **Card terms are data, not code.** Each card is a YAML file of rules (category, rate, cap, channel, dates, activation, required membership), validated with Zod. Every rule carries a short quote from the issuer's own page, and a test fails if one is missing. The engine has no card-specific branches.
-- **Merchants resolve to a category plus the assumption behind it.** "Whole Foods counts as a supermarket (MCC 5411)" is stated in the answer, and venues that can code more than one way (a restaurant inside a stadium or hotel) come back at medium confidence with the alternative spelled out. Unknown merchants fall back to base rates, or to an opt-in, cached and labeled Claude guess.
+- **Stores resolve to a category plus the assumption behind it.** "Whole Foods counts as a supermarket (MCC 5411)" is stated in the answer, and venues that can code more than one way (a restaurant inside a stadium or hotel) come back at medium confidence with the alternative spelled out. Unknown stores fall back to base rates, or to an opt-in, cached and labeled Claude guess.
 - **The engine is pure and deterministic.** Given a purchase, a date and a set of cards (yours, or every card), it checks every rule against network acceptance, the date window, caps already used (split when a purchase straddles one), quarterly picks and activations, then values points at your cents-per-point, including pooling (Freedom Unlimited points are worth Sapphire points when you hold both). Ties, the valuation at which the runner-up would win, stale data, and a rotating card whose new quarter isn't in the data yet all show up in the answer.
 - **Wallet edits keep your file intact.** Adding or changing a card, or recording a purchase, splices in only the lines that changed and checks the result before saving, so comments and formatting in your YAML survive.
 - **Issuer pages are watched.** A weekly GitHub Action opens each issuer page in a headless browser, checks every quote is still there, and opens an issue when terms move. It stores only hashes of issuer text. An hourly check confirms earnrate.dev and the hosted server are up, and a daily one checks them end to end (a browser load of the site, sign in, ask, save a card, delete the wallet, and the server's error counts), opening an issue if anything fails.
 - **It's tested end to end.** Golden cases written from issuer terms, CLI snapshot tests, an MCP round trip over real stdio, an install test that packs and installs the npm package, and a check that no committed file contains a card number. CI runs all of it on every push.
 
-The code is TypeScript run directly by Node 24 (`src/`), with the engine in `src/engine/`, merchant resolution in `src/merchants/`, and the CLI and MCP server as thin layers over them. `site/` is earnrate.dev, which runs the same engine in the browser, and `remote/` is the hosted server at mcp.earnrate.dev.
+The code is TypeScript run directly by Node 24 (`src/`), with the engine in `src/engine/`, store matching in `src/merchants/`, and the CLI and MCP server as thin layers over them. `site/` is earnrate.dev, which runs the same engine in the browser, and `remote/` is the hosted server at mcp.earnrate.dev.
 
 ## Keeping card data current
 
@@ -346,7 +346,7 @@ earnrate needs no account. The local version has no telemetry; the hosted server
 
 - **Claude and ChatGPT:** earnrate's server at mcp.earnrate.dev receives each question the app asks it (a store or kind of purchase, and any amount, country, spending or cards you gave) and answers without keeping it; request logging is off. It counts requests and errors by tool or page, with the kind of app they came from, and how many wallets are started and used each day and each week. Connecting it starts an anonymous wallet (a recovery code, no email). It holds only what you save: card IDs and the details you gave, memberships and point values, never card numbers, and is encrypted with its own key that only your recovery code or your connected apps can unlock. Delete it any time; it's deleted automatically after 13 months unused, or a week if it's never used.
 - **What it stores locally:** your wallet, a YAML file on your computer (`~/.earnrate/wallet.yaml` unless you set `EARNRATE_WALLET`). It lists cards by product ID, like `amex-gold`, plus your category picks, activations and how much you've spent toward caps. earnrate never asks for or stores card numbers, expiry dates, security codes or bank logins. When you ask about a store earnrate doesn't recognize, its name goes in `~/.earnrate/missed-merchants.json` (`earnrate missed` lists them; `EARNRATE_MISSED_MERCHANTS=off` keeps no list).
-- **What the local version sends:** nothing, by default. The optional merchant lookup (off unless you turn it on with your own Anthropic API key) sends only the name of a store earnrate doesn't recognize to Anthropic's API, and saves the answer in `~/.earnrate/merchant-cache.json`.
+- **What the local version sends:** nothing, by default. The optional store lookup (off unless you turn it on with your own Anthropic API key) sends only the name of a store earnrate doesn't recognize to Anthropic's API, and saves the answer in `~/.earnrate/merchant-cache.json`.
 - **AI assistants:** when you use earnrate through Claude, ChatGPT or another assistant, that assistant's provider sees the conversation, including earnrate's answers, under its own privacy policy.
 - **earnrate.dev:** everything you enter on the site stays in your browser, except when you add the cheat sheet to Apple Wallet: then pass.earnrate.dev receives what the pass needs (card IDs, picks, activations, checkout names, memberships and the date) and keeps none of it. If you turn on syncing with Claude or ChatGPT, the wallet (cards and any checkout names, picks, activations, anniversary and opening dates, welcome bonus progress and terms, cap and spending totals, credits and free nights used and not used, how much of each credit you've used, what a free night is worth to you if you've said, memberships, point values, issuers left out of next-card answers) goes to mcp.earnrate.dev and is stored encrypted, like the connector's. Searches, stores and amounts you ask about still never leave the browser. The sign-in stays in a cookie the page's scripts can't read. The site counts which of its parts get used, by name only, and counts visits with Cloudflare Web Analytics, without cookies.
 - **iPhone app:** every answer is worked out on the phone, and your wallet, searches and settings stay there, with no account and no analytics. It downloads card data from earnrate.dev in requests that carry nothing about you, and sends pass.earnrate.dev what the Apple Wallet pass needs only when you tap Add to Apple Wallet.
@@ -370,7 +370,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
 ## Licensing
 
 - **Code** (everything outside `data/`) is [MIT](LICENSE).
-- **Data** (card rules, merchants, categories and currencies under `data/`) is [CC BY-NC 4.0](data/LICENSE). It's free for personal and non-commercial use, with attribution.
+- **Data** (card rules, stores, categories and currencies under `data/`) is [CC BY-NC 4.0](data/LICENSE). It's free for personal and non-commercial use, with attribution.
 - **The earnrate name and icon** aren't covered by the MIT license: forks are welcome under their own name.
 - **Commercial use of the data needs a license.** That includes serving it through your own API or MCP server, or using it in a paid product. Contact licensing@earnrate.dev.
 

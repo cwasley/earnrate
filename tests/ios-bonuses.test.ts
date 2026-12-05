@@ -64,7 +64,7 @@ describe('a big purchase coming up', () => {
       `${String(site.length)} of ${String(rankedOffers(catalog, today).personal.length)} ${PICKER_TEXT.reach}`,
     )
     expect(s.rows[0]?.worth).toMatch(
-      /^Worth \$[\d,]+.*, (less the \$[\d,]+ first-year fee|no fee the first year)\.$/,
+      /^Worth \$[\d,]+.*(, \$[\d,]+ after the \$[\d,]+ first-year fee|, no fee the first year).*\.$/,
     )
     expect(s.leftOut).toBeNull()
     const small = bigPurchase({ today, amount: 1000, months: 1 })

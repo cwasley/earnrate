@@ -1220,7 +1220,6 @@ p[data-tone='warn']::before {
   line-height: 1.25;
   text-align: center;
   overflow-wrap: break-word;
-  hyphens: auto;
   cursor: pointer;
 }
 

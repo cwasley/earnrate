@@ -685,6 +685,23 @@ const firstQuote = (
 const noteHtml = (note: string | undefined) =>
   note ? `<span class="muted row-note">${esc(note)}</span>` : ''
 
+// A row whose note and issuer quote open from its "+", as credits' do.
+const tapRow = (line: string, more: string) =>
+  more === ''
+    ? `<li><p>${line}</p></li>`
+    : `<li><details class="ye-row"><summary>${line}</summary>${more}</details></li>`
+
+// One card's quotes, each shown once: two rules quoting the same sentence
+// (IHG's utilities and streaming) show it under the first.
+function quoteOnce() {
+  const seen = new Set<string>()
+  return (html: string) => {
+    if (html === '' || seen.has(html)) return ''
+    seen.add(html)
+    return html
+  }
+}
+
 // One row per credit: its amount, period and whether to enroll; the note,
 // the enrollment sentence and the issuer's quote open from it.
 function creditItem(ctx: PageContext, card: Card, item: CreditItem): string {
@@ -728,7 +745,8 @@ function creditsSection(v: View): string {
       ? "; December's monthly credits are further down."
       : '.'
   return `<h2 id="credits">Yearly, half-year and quarterly credits that end ${esc(shortDate(y.end))}</h2>
-      <p class="muted">${esc(`Each of these is for the calendar year, July through December or the fourth quarter, all ending ${longDate(y.end)}. What's left of each then ends, and the next period's starts ${shortDate(y.next)}. Credits that run by cardmember year, from the account anniversary, aren't listed${monthly}`)}</p>
+      <p class="muted">${esc(`What's left of each ends ${longDate(y.end)}; the next period's starts ${shortDate(y.next)}.`)}</p>
+      ${finePrint(`<p>${esc(`Each of these is for the calendar year, July through December or the fourth quarter. Credits that run by cardmember year, from the account anniversary, aren't listed${monthly}`)}</p>`, 'What counts')}
       ${creditBlocks(v, 'credits', y.credits)}`
 }
 
@@ -754,26 +772,42 @@ function endingSection(v: View): string {
   if (y.ending.length === 0) return ''
   const blocks = y.ending.map(({ card, items }) => {
     const lines: string[] = []
+    const once = quoteOnce()
     const o = card.welcome_offer
     if (items.offer && o?.valid_to)
       lines.push(
-        `<li><p><strong>Public welcome offer:</strong> ${esc(offerTerms(o, currencyName(ctx.catalog, card.currency)))}, through ${esc(shortDate(o.valid_to))}. ${esc(OFFERS_MAY_DIFFER)}</p>${noteHtml(o.note)}${firstQuote(ctx, card, 'welcome_offer')}</li>`,
+        tapRow(
+          `<strong>Public welcome offer:</strong> ${esc(offerTerms(o, currencyName(ctx.catalog, card.currency)))}, through ${esc(shortDate(o.valid_to))}.`,
+          `<p class="muted">${esc(OFFERS_MAY_DIFFER)}</p>${noteHtml(o.note)}${once(firstQuote(ctx, card, 'welcome_offer'))}`,
+        ),
       )
     for (const c of items.credits)
       lines.push(
-        `<li><p><strong>${esc(`${creditBack(c)} ${creditWhere(ctx.catalog, c)}`)}</strong>${esc(creditTermsAfter(creditWhere(ctx.catalog, c), c))}.</p>${noteHtml(c.note)}${firstQuote(ctx, card, c.id)}</li>`,
+        tapRow(
+          `<strong>${esc(`${creditBack(c)} ${creditWhere(ctx.catalog, c)}`)}</strong>${esc(creditTermsAfter(creditWhere(ctx.catalog, c), c))}.`,
+          `${noteHtml(c.note)}${once(firstQuote(ctx, card, c.id))}`,
+        ),
       )
     for (const r of items.rules)
       lines.push(
-        `<li><p>${ruleLine(ctx, card, r)}, through ${esc(shortDate(r.valid_to ?? ''))}.</p>${noteHtml(r.note)}${firstQuote(ctx, card, r.id)}</li>`,
+        tapRow(
+          `${ruleLine(ctx, card, r)}, through ${esc(shortDate(r.valid_to ?? ''))}.`,
+          `${noteHtml(r.note)}${once(firstQuote(ctx, card, r.id))}`,
+        ),
       )
     for (const r of items.starting)
       lines.push(
-        `<li><p>From ${esc(shortDate(r.valid_from ?? ''))}: ${ruleLine(ctx, card, r)}.</p>${noteHtml(r.note)}</li>`,
+        tapRow(
+          `From ${esc(shortDate(r.valid_from ?? ''))}: ${ruleLine(ctx, card, r)}.`,
+          noteHtml(r.note),
+        ),
       )
     for (const m of items.milestones)
       lines.push(
-        `<li><p>From ${esc(shortDate(m.valid_from ?? ''))}: ${esc(milestoneWhat(m))}.</p>${noteHtml(m.note)}${firstQuote(ctx, card, m.id)}</li>`,
+        tapRow(
+          `From ${esc(shortDate(m.valid_from ?? ''))}: ${esc(milestoneWhat(m))}.`,
+          `${noteHtml(m.note)}${once(firstQuote(ctx, card, m.id))}`,
+        ),
       )
     return cardBlock(
       v,
@@ -783,7 +817,7 @@ function endingSection(v: View): string {
     )
   })
   return `<h2 id="ending">Rates and offers that end by ${esc(shortDate(y.end))}</h2>
-      <p class="muted">${esc(`Each has an end date of its own in the issuer's terms. Where a card's terms say what takes over on ${shortDate(y.next)}, that's listed with it.`)}</p>
+      <p class="muted">${esc(`Each has its own end date in the issuer's terms, and what takes over on ${shortDate(y.next)} where the terms say.`)}</p>
       <div class="ye-cards" data-ye-list>${blocks.join('')}</div>`
 }
 
@@ -791,8 +825,9 @@ function milestonesSection(v: View): string {
   const { y } = v
   if (y.milestones.length === 0) return ''
   const yearText = String(y.year)
-  const blocks = y.milestones.map(({ card, items }) =>
-    cardBlock(
+  const blocks = y.milestones.map(({ card, items }) => {
+    const once = quoteOnce()
+    return cardBlock(
       v,
       'spend',
       card,
@@ -802,13 +837,16 @@ function milestonesSection(v: View): string {
             m.valid_from !== undefined && m.valid_from > `${yearText}-01-01`
               ? ` Spending from ${shortDate(m.valid_from)} counts.`
               : ''
-          return `<li><p><strong>${esc(`${wholeDollars(m.spend)} on the card in ${yearText}`)}</strong> ${esc(`for ${milestonePays(m)}.${from}`)}</p>${noteHtml(m.note)}${firstQuote(v.ctx, card, m.id)}</li>`
+          return tapRow(
+            `<strong>${esc(`${wholeDollars(m.spend)} on the card in ${yearText}`)}</strong> ${esc(`for ${milestonePays(m)}.${from}`)}`,
+            `${noteHtml(m.note)}${once(firstQuote(v.ctx, card, m.id))}`,
+          )
         })
         .join('')}</ul>`,
-    ),
-  )
+    )
+  })
   return `<h2 id="spend">Spend bonuses counted by calendar year</h2>
-      <p class="muted">${esc(`Each counts purchases on the card from Jan 1 to ${shortDate(y.end)}, so the total has to be reached by then. Spending toward it starts again from zero on ${shortDate(y.next)}.`)}</p>
+      <p class="muted">${esc(`Purchases from Jan 1 to ${shortDate(y.end)} count; the total starts again from zero on ${shortDate(y.next)}.`)}</p>
       <div class="ye-cards" data-ye-list>${blocks.join('')}</div>`
 }
 
@@ -828,9 +866,9 @@ function quarterPart(
     : 'No activation needed.'
   const rules = [...qc.rules]
     .sort((a, b) => b.rate - a.rate)
-    .map((r) => `<li><p>${ruleLine(ctx, card, r)}</p>${noteHtml(r.note)}</li>`)
+    .map((r) => tapRow(ruleLine(ctx, card, r), noteHtml(r.note)))
   const quotes = activationQuotes(card, qc.rules)
-  return `${head}<p>${esc(`${capSentence(qc.cap, earnText(ctx.catalog, qc.cap.then_rate, card.currency), 'combined purchases in these categories')}. ${activation}`)}</p><ul class="ye-items">${rules.join('')}</ul>${quotes.map((e) => `<p class="muted ye-quote">${ctx.quoteHtml(e)}</p>`).join('')}${link}`
+  return `${head}<p>${esc(`${capSentence(qc.cap, earnText(ctx.catalog, qc.cap.then_rate, card.currency), 'combined purchases in these categories')}. ${activation}`)}</p><ul class="ye-items">${rules.join('')}</ul>${finePrint(quotes.map((e) => `<p class="muted ye-quote">${ctx.quoteHtml(e)}</p>`).join(''), `${issuer}'s terms`)}${link}`
 }
 
 // Categories the cardholder picks each quarter (Cash+): the picks run out
@@ -901,7 +939,7 @@ function capsSection(v: View): string {
     ),
   )
   return `<h2 id="caps">Caps that start over on ${esc(shortDate(y.next))}</h2>
-      <p class="muted">${esc(`These bonus rates have a calendar-year spending cap. Spending toward each starts again from zero on ${shortDate(y.next)}, so a cap you've used up this year earns the bonus rate again from then.`)}</p>
+      <p class="muted">${esc(`Calendar-year caps: a cap used up this year earns the bonus rate again from ${shortDate(y.next)}.`)}</p>
       <div class="ye-cards" data-ye-list>${blocks.join('')}</div>`
 }
 

@@ -1384,7 +1384,14 @@ details.ye-row > :not(summary) {
   border-top: 1px solid var(--line);
 }
 .ye-card .card-head.small {
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+}
+.ye-card .card-head.small h3 {
+  flex: 1;
+  min-width: 0;
+}
+.ye-card .card-head.small .card-art {
+  flex: none;
 }
 .ye-mark {
   display: none;
@@ -1474,6 +1481,11 @@ header {
   justify-content: space-between;
   gap: 6px 12px;
 }
+/* The policy pages' title and lede sit under the wordmark, not beside it. */
+header > h1,
+header > .lede {
+  flex-basis: 100%;
+}
 
 .app-nav {
   display: flex;
@@ -1502,11 +1514,21 @@ header {
 }
 .picker .seg {
   display: flex;
+  flex-wrap: nowrap;
   width: fit-content;
   max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.picker .seg label {
+  padding-inline: clamp(7px, 2.4vw, 14px);
+  white-space: nowrap;
 }
 ol.cards.picks > li {
   grid-template-columns: 1fr;
+}
+ol.cards.members > li {
+  grid-template-columns: auto 1fr;
 }
 details.more-offers > ol.cards {
   margin-top: 10px;

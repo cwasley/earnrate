@@ -181,6 +181,17 @@ function definitions(ctx: PageContext, family: string): Definition[] {
   return foldTiers(found)
 }
 
+// A note's first sentence when it's short enough to read at a glance, and
+// the rest.
+const LEAD_WORDS = 16
+function splitNote(note: string | undefined): { lead: string; rest: string } {
+  if (note === undefined) return { lead: '', rest: '' }
+  const end = note.search(/\.\s/)
+  const first = end === -1 ? note : note.slice(0, end + 1)
+  if (first.split(/\s+/).length > LEAD_WORDS) return { lead: '', rest: note }
+  return { lead: first, rest: note.slice(first.length).trim() }
+}
+
 // One definition and the cards that share it: what it covers once, the
 // cards and their rates as chips, the issuer's words behind a tap.
 function definitionBlock(ctx: PageContext, defs: Definition[]): string {
@@ -228,11 +239,14 @@ function definitionBlock(ctx: PageContext, defs: Definition[]): string {
     )
     .join('')}</ul>`
   const words = `${possessive(ctx.issuerName(card.issuer))} words`
-  // Stores a rule leaves out by name are fine print, folded with the quotes.
+  // The note's first sentence shows when it's short; the rest of what the
+  // bonus covers, the stores it leaves out by name and the issuer's quotes
+  // open from "What counts".
   const shown = lines.filter((l) => !/^Not /.test(l))
   const named = lines.filter((l) => /^Not /.test(l))
-  const fine = `${named.map((l) => `<p class="muted">${esc(l)}.</p>`).join('')}${quotes.length > 0 ? `<ul class="quotes">${quotes.map((q) => `<li>${ctx.quoteHtml(q)}</li>`).join('')}</ul>` : ''}`
-  return `<div class="definition"><p><strong>${esc(capitalize(what))}</strong></p>${chips}${rule.note ? `<p class="muted">${esc(rule.note)}</p>` : ''}${shown.length > 0 ? `<ul>${shown.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}${finePrint(fine, words)}</div>`
+  const { lead, rest } = splitNote(rule.note)
+  const counts = `${rest === '' ? '' : `<p class="muted">${esc(rest)}</p>`}${shown.length > 0 ? `<ul>${shown.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}${named.map((l) => `<p class="muted">${esc(l)}.</p>`).join('')}${quotes.length > 0 ? `<p class="muted small">${esc(words)}:</p><ul class="quotes">${quotes.map((q) => `<li>${ctx.quoteHtml(q)}</li>`).join('')}</ul>` : ''}`
+  return `<div class="definition"><p><strong>${esc(capitalize(what))}</strong></p>${chips}${lead === '' ? '' : `<p class="muted">${esc(lead)}</p>`}${finePrint(counts, 'What counts')}</div>`
 }
 
 export function categoryPages(
@@ -284,7 +298,7 @@ export function categoryPages(
     const body = `
       <h1>What counts as ${esc(label)}</h1>
       <p class="updated">${String(issuers.length)} issuers · Updated ${esc(ctx.dayWords(date))}</p>
-      <p>Each issuer decides what its ${esc(label)} bonus covers, mostly by how the store's charge is coded. Here is every bonus on ${esc(label)} in earnrate's data, grouped by issuer, with the issuer's own words.${ranking ? ` For which card earns the most, see the <a href="/best/${ranking}">${esc(label)} ranking</a>.` : ''}</p>
+      <p>Each issuer decides what its ${esc(label)} bonus covers, mostly by how the store's charge is coded.${ranking ? ` For which card earns the most, see the <a href="/best/${ranking}">${esc(label)} ranking</a>.` : ''}</p>
       <div class="issuers">${issuers
         .map(
           ([id, blocks]) =>

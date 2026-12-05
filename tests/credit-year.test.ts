@@ -495,14 +495,25 @@ describe("the annual-fee page's second figure", { timeout: 30_000 }, () => {
   test('points the card gives every year count with its credits', () => {
     const ventureX = feeWorth(cardOf(catalog, 'capital-one-venture-x'))
     expect(ventureX?.credits?.yearly).toBe(300)
-    expect(ventureX?.breakEven).toBeNull()
+    expect(ventureX?.breakEven).toBeGreaterThan(0)
     expect(ventureX?.creditsBreakEven).toBe(0)
   })
 
   test('credits worth less than the fee leave a break-even, or none', () => {
+    const dearer = {
+      ...catalog,
+      cards: catalog.cards.map((c) =>
+        c.id === 'citi-strata-premier' ? { ...c, annual_fee: 150 } : c,
+      ),
+    }
+    const premier = feeWorthKit(dearer, TODAY).feeWorth(
+      cardOf(dearer, 'citi-strata-premier'),
+    )
+    expect(premier?.credits?.yearly).toBe(100)
+    expect(premier?.creditsBreakEven).toBeGreaterThan(0)
     const journey = feeWorth(cardOf(catalog, 'wells-fargo-autograph-journey'))
     expect(journey?.credits?.yearly).toBe(50)
-    expect(journey?.creditsBreakEven).toBeGreaterThan(0)
+    expect(journey?.creditsBreakEven).toBeNull()
     const globe = feeWorth(cardOf(catalog, 'citi-aadvantage-globe'))
     expect(globe?.credits?.yearly).toBe(200)
     expect(globe?.creditsBreakEven).toBeNull()

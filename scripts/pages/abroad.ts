@@ -106,19 +106,24 @@ export function abroadPage(ctx: PageContext, lastmod: string): GeneratedPage {
       : ''
   }`
 
-  const membersOnly = everyday.membersOnly.filter(
+  // Cards that need a membership, as rows with it named: the ones that
+  // would place in the top ten shown, the rest one tap away.
+  const memberRow = (e: ExploreEntry) =>
+    `<li>${art(e.cardId)}<div><span class="row-head"><a class="row-link" href="/cards/${e.cardId}">${esc(shortName(e.cardId))}</a> <span class="rate">${pct(e.effectiveReturnPct)}</span></span><span class="muted row-note">${esc(issuerName(e.issuer))} · ${esc(network(e))} · ${esc(feeLabel(e.cardId))}</span></div></li>`
+  const placing = everyday.membersOnly.filter(
     (e) =>
       e.effectiveReturnPct >= (top.at(-1)?.effectiveReturnPct ?? 0) - EPSILON,
   )
+  const later = everyday.membersOnly.filter((e) => !placing.includes(e))
   const members =
-    membersOnly.length === 0
+    everyday.membersOnly.length === 0
       ? ''
-      : `<p>Left out above because they need a membership: ${membersOnly
-          .map(
-            (e) =>
-              `<a href="/cards/${e.cardId}">${esc(shortName(e.cardId))}</a> (${esc(e.needsMembership === null ? '' : ctx.membershipName(e.needsMembership))}), ${esc(pct(e.effectiveReturnPct))}`,
-          )
-          .join('; ')}.</p>`
+      : `<h2 id="membership">Need a membership</h2>
+      ${placing.length === 0 ? '' : `<ol class="cards members">${placing.map(memberRow).join('')}</ol>`}${
+        later.length === 0
+          ? ''
+          : `<details class="all-cats"><summary>${placing.length === 0 ? `All ${String(later.length)}` : `${String(later.length)} more`}</summary><ol class="cards members">${later.map(memberRow).join('')}</ol></details>`
+      }`
 
   const bestBusiness = business.ranked[0]
   const businessLine =
@@ -194,10 +199,24 @@ export function abroadPage(ctx: PageContext, lastmod: string): GeneratedPage {
     (e) => card(e.cardId)?.foreign_transaction_fee === null,
   )
 
-  const counted = catalog.cards.filter(
-    (c) => !c.business && c.applications_closed === undefined,
+  // Store cards that work only at their store have no answer abroad, so
+  // they're in neither count.
+  const usable = new Set(
+    [...allPersonal.ranked, ...allPersonal.membersOnly].map((e) => e.cardId),
   )
-  const free = counted.filter((c) => c.foreign_transaction_fee === 0).length
+  const storeOnly = catalog.cards.filter(
+    (c) =>
+      !c.business && c.applications_closed === undefined && !usable.has(c.id),
+  )
+  const free = everyday.ranked.length + everyday.membersOnly.length
+  const highestFee = Math.max(
+    0,
+    ...charging.map((e) => card(e.cardId)?.foreign_transaction_fee ?? 0),
+  )
+  const tiles = `<div class="vs-tiles">
+        <div class="ahead"><span class="tile-name">No foreign fee</span><span class="tile-num">${String(free)}<small> cards</small></span><span class="muted">${String(everyday.ranked.length)} for anyone${everyday.membersOnly.length === 0 ? '' : `, ${String(everyday.membersOnly.length)} with a membership`}</span></div>
+        <div><span class="tile-name">Charge a fee</span><span class="tile-num">${String(charging.length)}<small> cards</small></span><span class="muted">${highestFee > 0 ? `Up to ${esc(pct(highestFee))} of each purchase` : ''}</span></div>
+      </div>`
   const title = fitTitle([
     'Best credit cards to use abroad, from issuer terms',
     'Best credit cards to use abroad',
@@ -209,9 +228,10 @@ export function abroadPage(ctx: PageContext, lastmod: string): GeneratedPage {
   const body = `
       <h1>${esc(ABROAD_NAME)}</h1>
       <p class="updated">Updated ${esc(ctx.dayWords(lastmod))}</p>
-      <p>${String(free)} of ${String(counted.length)} personal cards charge no foreign transaction fee, ranked by what each earns abroad outside its bonus categories.</p>
+      <p>Personal cards with no foreign transaction fee, ranked by what each earns abroad outside its bonus categories.</p>
+      ${tiles}
       ${ranking}
-      <details class="fine"><summary>How it's ranked</summary><p>From each issuer's terms, on a purchase outside the U.S. that isn't in a bonus category. Points are counted at earnrate's default values. Each row names the card's network; earnrate has no data on where each network is taken abroad.</p></details>
+      <details class="fine"><summary>How it's ranked</summary><p>From each issuer's terms, on a purchase outside the U.S. that isn't in a bonus category. Points are counted at earnrate's default values. Each row names the card's network; earnrate has no data on where each network is taken abroad.</p>${storeOnly.length === 0 ? '' : `<p>Not counted: ${esc(listed(storeOnly.map((c) => shortName(c.id))))}, which work only at their own store.</p>`}</details>
       ${members}
       ${businessLine}
       <h2>Top three by kind of purchase</h2>

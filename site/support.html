@@ -38,6 +38,13 @@
       li {
         margin-bottom: 8px;
       }
+      ul.faq {
+        list-style: none;
+        padding-left: 0;
+      }
+      details.ye-row > p {
+        margin: 6px 0 0;
+      }
       .lede {
         font-size: 19px;
         color: var(--muted);
@@ -94,89 +101,129 @@
       <section>
         <h2 id="wrong-rate">A rate looks wrong</h2>
         <p>
-          Every answer names the rule it used and quotes the issuer's page
-          behind it. If the issuer's page says something different, or a store
-          is counted in the wrong category, tell us with the card, the store and
-          a link to the issuer's page. Corrections come from the issuer's own
-          terms, so that link is what lets us fix it.
-        </p>
-        <p>
-          Report it as a
+          Send the card, the store and a link to the issuer's page, as a
           <a href="https://github.com/cwasley/earnrate/issues/new"
             >GitHub issue</a
           >
-          or by email at
+          or to
           <a href="mailto:support@earnrate.dev">support@earnrate.dev</a>.
         </p>
+        <details class="ye-row">
+          <summary>Why the issuer's link</summary>
+          <p>
+            Every answer names the rule it used and quotes the issuer's page
+            behind it. If the issuer's page says something different, or a store
+            is counted in the wrong category, that page is what lets us fix it:
+            corrections come from the issuer's own terms.
+          </p>
+        </details>
       </section>
 
       <section>
         <h2>Connecting earnrate to an AI app</h2>
         <p>
-          When you add earnrate to an app like Claude or ChatGPT, it opens
-          earnrate's sign-in page once. Choose <b>Start a wallet</b> for a new,
-          empty wallet, or <b>Already have a wallet?</b> and type your recovery
-          code to connect one you already have. There's no email or password. If
-          the app keeps asking you to sign in, remove earnrate from the app's
-          settings and add it again.
+          Choose <b>Start a wallet</b>, or <b>Already have a wallet?</b> and
+          your recovery code. Never type the code into the chat.
         </p>
-        <p>
-          Never type your recovery code into the chat. earnrate only asks for it
-          on its own page.
-        </p>
+        <details class="ye-row">
+          <summary>It keeps asking me to sign in</summary>
+          <p>
+            When you add earnrate to an app like Claude or ChatGPT, it opens
+            earnrate's sign-in page once. There's no email or password. If the
+            app keeps asking you to sign in, remove earnrate from the app's
+            settings and add it again. earnrate only asks for your recovery code
+            on its own page.
+          </p>
+        </details>
       </section>
 
       <section>
         <h2>Your saved wallet</h2>
-        <ul>
+        <ul class="faq">
           <li>
-            <b>Cards gone on earnrate.dev?</b> They're saved only in that
-            browser, on that device. Clearing the site's data removes them. To
-            keep a copy, use <b>Back up or move your wallet</b> in My wallet to
-            download a backup, or turn on <b>Sync with Claude or ChatGPT</b>.
+            <details class="ye-row">
+              <summary><b>Cards gone on earnrate.dev?</b></summary>
+              <p>
+                They're saved only in that browser, on that device. Clearing the
+                site's data removes them. To keep a copy, use
+                <b>Back up or move your wallet</b> in My wallet to download a
+                backup, or turn on <b>Sync with Claude or ChatGPT</b>.
+              </p>
+            </details>
           </li>
           <li>
-            <b>Lost your recovery code?</b> earnrate can't look it up or reset
-            it, because the wallet isn't tied to an email. Apps that are already
-            connected keep working. To connect a new app, start a new wallet.
+            <details class="ye-row">
+              <summary><b>Lost your recovery code?</b></summary>
+              <p>
+                earnrate can't look it up or reset it, because the wallet isn't
+                tied to an email. Apps that are already connected keep working.
+                To connect a new app, start a new wallet.
+              </p>
+            </details>
           </li>
           <li>
-            <b>Change your recovery code</b> at
-            <a href="https://mcp.earnrate.dev/change-code"
-              >mcp.earnrate.dev/change-code</a
-            >. The old code stops working and connected apps are signed out.
+            <details class="ye-row">
+              <summary><b>Change your recovery code</b></summary>
+              <p>
+                At
+                <a href="https://mcp.earnrate.dev/change-code"
+                  >mcp.earnrate.dev/change-code</a
+                >. The old code stops working and connected apps are signed out.
+              </p>
+            </details>
           </li>
           <li>
-            <b>Use another wallet:</b> ask the app to switch wallets, then
-            connect on earnrate's page with that wallet's recovery code.
+            <details class="ye-row">
+              <summary><b>Use another wallet</b></summary>
+              <p>
+                Ask the app to switch wallets, then connect on earnrate's page
+                with that wallet's recovery code.
+              </p>
+            </details>
           </li>
           <li>
-            <b>Delete your wallet:</b> ask the app to delete your earnrate
-            wallet. It's deleted at once. A wallet unused for 13 months is
-            deleted automatically.
+            <details class="ye-row">
+              <summary><b>Delete your wallet</b></summary>
+              <p>
+                Ask the app to delete your earnrate wallet. It's deleted at
+                once. A wallet unused for 13 months is deleted automatically.
+              </p>
+            </details>
+          </li>
+          <li>
+            <details class="ye-row">
+              <summary><b>Cards missing in another app?</b></summary>
+              <p>
+                earnrate.dev and the command line keep their own wallets,
+                separate from the one your AI app uses. You can move one between
+                them by exporting and importing it. The
+                <a href="https://apps.apple.com/app/id6837844691">iPhone app</a>
+                keeps its wallet on the phone, so cards saved anywhere else need
+                adding again there.
+              </p>
+            </details>
           </li>
         </ul>
-        <p>
-          earnrate.dev and the command line keep their own wallets, separate
-          from the one your AI app uses. You can move one between them by
-          exporting and importing it. The
-          <a href="https://apps.apple.com/app/id6837844691">iPhone app</a>
-          keeps its wallet on the phone, so cards saved anywhere else need
-          adding again there.
-        </p>
       </section>
 
       <section>
         <h2 id="tip">Leave a tip</h2>
         <p>
-          earnrate has no ads, no affiliate links and nothing to buy. If it
-          saved you money, you can
+          No ads, no affiliate links, nothing to buy. If earnrate saved you
+          money, you can
           <a href="https://buy.stripe.com/6oU00d7ND9bcdzHbSddQQ00"
             >leave a tip</a
-          >, any amount, on a payment page run by Stripe. A tip doesn't unlock
-          anything, and nothing about it is tied to your cards or what you asked
-          earnrate.
+          >
+          of any amount.
         </p>
+        <details class="ye-row">
+          <summary>About tips</summary>
+          <p>
+            The payment page is run by Stripe. A tip doesn't unlock anything,
+            and nothing about it is tied to your cards or what you asked
+            earnrate.
+          </p>
+        </details>
       </section>
 
       <section>

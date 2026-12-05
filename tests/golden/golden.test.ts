@@ -34,13 +34,17 @@ import {
 } from '../../src/engine/keep-or-replace.ts'
 import { withSkippedIssuers } from '../../src/engine/wallet-change.ts'
 import {
+  countsTravelSites,
   resolveSpendLines,
   simulateAdditions,
   simulateCatalog,
+  simulateSingles,
   simulateWallet,
   spendLineFor,
   typicalSpendLines,
 } from '../../src/engine/simulate.ts'
+import { feeWorthKit, feeWorthVerdict } from '../../src/engine/fee-worth.ts'
+import { oneRate } from '../../src/engine/wallet-report.ts'
 import type {
   Purchase,
   RankedCard,
@@ -3476,7 +3480,7 @@ describe('#40 keep or replace a fee card', () => {
       )
       const lead = heavy.replacements[0]
       expect(transferText(catalog, k)).toBe(
-        `If you transfer Chase Ultimate Rewards to airlines and hotels and count them at 1.7¢ each, the Chase Sapphire Reserve adds about ${wholeDollars(heavy.added)} a year after its fee, and the Amex Blue Cash Preferred would keep about ${wholeDollars(lead?.net ?? 0)} of it (${String(lead?.share)}%).`,
+        `If you transfer Chase Ultimate Rewards to airlines and hotels and count them at 1.7¢ each, the Chase Sapphire Reserve adds about ${wholeDollars(heavy.added)} a year after its fee, and the Chase Sapphire Preferred would keep about ${wholeDollars(lead?.net ?? 0)} of it (${String(lead?.share)}%).`,
       )
       expect(keepOrReplaceText(catalog, k)).toContain(transferText(catalog, k))
       expect(ask(plain({ valuations: { UR: 1.2 } })).transfer).toBeNull()
@@ -5291,6 +5295,144 @@ describe('#48 a kind of travel counts each card’s own travel site', () => {
       expect(record('Hotel through Chase Travel')).toEqual([
         'chase-travel-hotels',
       ])
+    },
+  )
+
+  const cardOf = (id: string) => {
+    const card = catalog.cards.find((c) => c.id === id)
+    if (!card) throw new Error(id)
+    return card
+  }
+  const alone = (id: string, lines = typicalSpendLines(catalog)) => {
+    const [sim] = simulateSingles(catalog, [cardOf(id)], lines, {
+      filters: ALL_PERSONAL_CARDS,
+      memberships: [],
+      valuations: {},
+      start: DATE,
+    })
+    if (!sim) throw new Error(id)
+    return sim
+  }
+
+  goldenTest(
+    '#48i the typical month counts travel sites on Flights and Hotels, not on Other travel',
+    () => {
+      const lines = typicalSpendLines(catalog)
+      expect(
+        lines.filter((l) => countsTravelSites(catalog, l)).map((l) => l.label),
+      ).toEqual(['Flights', 'Hotels'])
+      const vx = alone('capital-one-venture-x')
+      const line = (label: string) => vx.lines.find((l) => l.label === label)
+      expect([line('Flights')?.earned, line('Hotels')?.earned]).toEqual([
+        36, 72,
+      ])
+      expect(line('Hotels')?.through).toEqual([
+        {
+          cardId: 'capital-one-venture-x',
+          merchantId: 'capital-one-travel-hotels',
+          site: 'Capital One Travel',
+          prepaid: false,
+          what: 'hotels',
+          reminder: 'Only for hotels booked through Capital One Travel.',
+        },
+      ])
+      expect(line('Other travel')?.through).toBeUndefined()
+      expect(line('Other travel')?.returnPct).toBeCloseTo(2)
+      expect(vx.notes).toContain(
+        "Hotels: counts Capital One Venture X Rewards' rate only for hotels booked through Capital One Travel.",
+      )
+      const reserve = alone('chase-sapphire-reserve')
+      expect(
+        reserve.lines.find((l) => l.label === 'Flights')?.through?.[0]
+          ?.reminder,
+      ).toBe('Only for prepaid flights booked through Chase Travel.')
+      const given = resolveSpendLines(catalog, [
+        spendLineFor(catalog, 'Hotels', 100),
+        spendLineFor(catalog, 'Marriott', 100),
+        { merchant: null, category: 'travel', monthly: 100 },
+      ])
+      expect(given.map((l) => countsTravelSites(catalog, l))).toEqual([
+        true,
+        false,
+        false,
+      ])
+    },
+  )
+
+  goldenTest(
+    '#48j a credit at the travel site never leads a kind of travel: the card’s line names it, and its rate counts on the whole booking',
+    () => {
+      const r = explore('travel.hotels')
+      expect(r.credits).toEqual([])
+      const t = top(r)
+      expect(t.conditions.slice(0, 2)).toEqual([
+        'Only for hotels booked through Citi Travel.',
+        'Citi Strata Elite also gives $300 back each calendar year at hotels through Citi Travel.',
+      ])
+      expect(r.assumptions).toContain(
+        "Counts Citi Strata Elite's rate on the whole booking; the part its $300 credit pays may earn nothing.",
+      )
+      const rec = recommend(
+        catalog,
+        wallet(['amex-platinum', 'capital-one-venture-x']),
+        on('hotels'),
+        resolvePlace(catalog, 'hotels', null),
+        { travelSites: true },
+      )
+      expect(rec.creditLead).toBeNull()
+      expect(rec.notes).toContain(
+        'Capital One Venture X Rewards also gives $300 back each cardmember year at Capital One Travel.',
+      )
+      expect(rec.assumptions).toContain(
+        "Counts Capital One Venture X Rewards' rate on the whole booking; the part its $300 credit pays may earn nothing.",
+      )
+    },
+  )
+
+  goldenTest(
+    '#48k a card whose bonuses are travel-site bookings isn’t one rate on everything, and its fee math names the site',
+    () => {
+      expect(oneRate(catalog, cardOf('capital-one-venture-x'), DATE)).toBe(
+        false,
+      )
+      expect(oneRate(catalog, cardOf('citi-double-cash'), DATE)).toBe(false)
+      expect(oneRate(catalog, cardOf('wells-fargo-active-cash'), DATE)).toBe(
+        true,
+      )
+      expect(
+        oneRate(catalog, cardOf('bank-of-america-travel-rewards'), DATE),
+      ).toBe(true)
+      const { feeWorth } = feeWorthKit(catalog, DATE)
+      const w = feeWorth(cardOf('capital-one-venture-x'))
+      if (!w) throw new Error('no fee math')
+      expect(w.lines.map((l) => l.label)).toEqual(['Flights', 'Hotels'])
+      expect(
+        feeWorthVerdict(w, 'Capital One Venture X', undefined, false),
+      ).toContain(
+        'Counts flights and hotels booked through Capital One Travel, where its rate is higher.',
+      )
+    },
+  )
+
+  goldenTest(
+    '#48l keep or replace: a site booking the Flights and Hotels lines count isn’t a rate the Other travel line hides',
+    () => {
+      const ask = (id: string) => {
+        const k = keepOrReplace(
+          catalog,
+          WalletSchema.parse({ cards: [{ id }] }),
+          id,
+          DATE,
+        )
+        if (!k) throw new Error(id)
+        return k
+      }
+      expect(ask('bilt-palladium').hidden.map((h) => h.line)).not.toContain(
+        'Other travel',
+      )
+      expect(hiddenRatesText(ask('capital-one-venture-x'))).toBe(
+        'Bookings through Capital One Travel earn more on the Capital One Venture X Rewards than the Other travel line counts; add them as their own lines for a closer answer.',
+      )
     },
   )
 })

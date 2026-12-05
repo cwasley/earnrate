@@ -14,6 +14,7 @@ import {
   resolveSpendLines,
   simulateSingles,
   typicalSpend,
+  type LineSite,
   type ResolvedLine,
   type Simulation,
 } from './simulate.ts'
@@ -29,6 +30,7 @@ import {
   pct,
   roundCents,
   shortCardName,
+  sitesCountedText,
   wholeDollars,
 } from './text.ts'
 import { currencyValuation } from './valuation.ts'
@@ -49,6 +51,9 @@ export type FeeWorth = {
   card: Card
   lines: ResolvedLine[] // the typical mix, scaled to $1 a month in all
   everywhere: boolean // no typical line is a bonus category: the whole mix
+  // Lines of the mix the card earns its rate on only through its own travel
+  // site, at typical spending, by label.
+  sites: (LineSite & { line: string })[]
   breakEven: number | null // dollars a month in those lines
   stopsAt: number | null // past this a cap ends its lead
   // The same with every statement credit used in full: 0 when the credits
@@ -145,24 +150,33 @@ export function feeWorthKit(
   // The card's bonus lines: those where it earns more than its own base
   // rate on the typical month, all at once with its best picks. A card that
   // picks two categories of six earns a bonus on two of them, not all six.
-  function bonusLines(card: Card): ResolvedLine[] {
+  function bonusLines(card: Card): {
+    lines: ResolvedLine[]
+    sites: FeeWorth['sites']
+  } {
     const cents = currencyValuation(
       catalog,
       { valuations },
       card.currency,
     ).centsPerUnit
     const [sim] = simulateSingles(catalog, [card], typical, options(card))
-    return typical.filter(
+    const lines = typical.filter(
       (line) =>
         (sim?.lines.find((l) => l.label === line.label)?.returnPct ?? 0) >
         card.base_rate * cents + EPSILON,
     )
+    const sites = (sim?.lines ?? []).flatMap((l) =>
+      (l.through ?? [])
+        .filter((t) => t.cardId === card.id)
+        .map((t) => ({ ...t, line: l.label })),
+    )
+    return { lines, sites }
   }
 
   function feeWorth(card: Card): FeeWorth | null {
     if (!card.annual_fee || card.applications_closed !== undefined) return null
     if (noFee(card).length === 0) return null
-    const bonus = bonusLines(card)
+    const { lines: bonus, sites } = bonusLines(card)
     const everywhere = bonus.length === 0
     // Read out in this order, so everything else comes last.
     const chosen = [...(everywhere ? typical : bonus)].sort(
@@ -220,6 +234,7 @@ export function feeWorthKit(
       card,
       lines,
       everywhere,
+      sites: sites.filter((t) => chosen.some((l) => l.label === t.line)),
       breakEven,
       stopsAt,
       credits,
@@ -377,7 +392,16 @@ export function feeWorthVerdict(
       ? `On earning alone, the ${esc(name)} doesn't earn more than the best no-fee card${w.leader === null ? '' : `, the ${esc(shortCardName(w.leader.name))},`} after its ${esc(fee)} fee, at any amount up to ${esc(wholeDollars(MAX_MONTHLY))} a month of ${esc(where)}.`
       : `On earning alone, the ${esc(name)} earns more than the best no-fee card, after its ${esc(fee)} fee, from about ${strong(`${esc(wholeDollars(w.breakEven))} a month`)} of ${esc(where)}${w.stopsAt === null ? '' : `, up to about ${esc(wholeDollars(w.stopsAt))} a month (past that, a spending cap ends its lead)`}.`
   const why = withWhy ? highText(w) : ''
-  return why === '' ? verdict : `${verdict} ${esc(why)}`
+  const sites = feeWorthSites(w)
+  return [verdict, esc(sites), esc(why)].filter((s) => s !== '').join(' ')
+}
+
+// "Counts flights and hotels booked through Capital One Travel, where its
+// rate is higher.": the lines it earns its rate on only through its site.
+export function feeWorthSites(w: FeeWorth): string {
+  return sitesCountedText(
+    w.sites.map((t) => ({ what: t.what, site: t.site, prepaid: t.prepaid })),
+  )
 }
 
 // "That's far more than typical spending on these (about $385 a month),

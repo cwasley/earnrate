@@ -109,6 +109,7 @@ import {
   isTravelSite,
   namedByRule,
   siteBookings,
+  siteCreditLines,
   siteReminder,
   type SiteBooking,
 } from './travel-sites.ts'
@@ -1668,6 +1669,17 @@ export function recommend(
         ),
       )
   }
+  // Its credit at the site is said, never ranked on.
+  const siteCredit = chosen?.through
+    ? siteCreditLines(
+        catalog,
+        chosen.card,
+        displayName(chosen),
+        chosen.through.merchant.id,
+        purchase.date,
+      )
+    : null
+  if (siteCredit) notes.push(siteCredit.note)
   // A balance that covers the whole purchase ties every card that spends
   // it, which says nothing about their rates.
   const covered =
@@ -1902,14 +1914,17 @@ export function recommend(
     categoryNote: note,
     ranked,
     excluded,
-    assumptions: assumptionsFor(
-      catalog,
-      merchant,
-      purchase,
-      entries,
-      wallet.valuations,
-      options.savedValues,
-    ),
+    assumptions: [
+      ...assumptionsFor(
+        catalog,
+        merchant,
+        purchase,
+        entries,
+        wallet.valuations,
+        options.savedValues,
+      ),
+      ...(siteCredit ? [siteCredit.assumption] : []),
+    ],
     warnings,
     notes,
     sensitivity:

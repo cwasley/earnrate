@@ -203,7 +203,7 @@ describe('the iPhone app bridge', () => {
     expect(a.rows.map((r) => r.card.id)).toEqual(
       rec.ranked.slice(1).map((r) => r.cardId),
     )
-    expect(a.rows[0]?.reason).toBe('2% cash back on everything')
+    expect(a.rows[0]?.reason).toBe('2% cash back on everything else')
     const plain = answer({ query: 'Walgreens', wallet: held, today })
     expect(
       plain.rows.find((r) => r.card.id === 'amex-gold')?.reason ??

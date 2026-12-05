@@ -114,6 +114,7 @@ export function formatExploration(
     lines.push(
       `  + ${String(r.ranked.length - shown.length)} more (--all lists them)`,
     )
+  if (r.notes && r.notes.length > 0) lines.push('', ...r.notes)
   const members = membersOnlyLines(
     catalog,
     all ? r.membersOnly : topOf(r, TOP_BEST).membersOnly,
@@ -145,7 +146,10 @@ function splitText(sim: Simulation, name: (id: string) => string): string[] {
   for (const line of sim.lines) {
     const first = line.cards[0]
     if (first === undefined) continue
-    byCard.set(first, [...(byCard.get(first) ?? []), line.label])
+    const site = line.through?.find((t) => t.cardId === first)?.site
+    const label =
+      site === undefined ? line.label : `${line.label} (through ${site})`
+    byCard.set(first, [...(byCard.get(first) ?? []), label])
   }
   return [...byCard].map(([id, labels]) => `${labels.join(', ')} → ${name(id)}`)
 }

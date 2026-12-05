@@ -179,7 +179,6 @@ import { milestoneSummaries } from '../../src/engine/milestones.ts'
 import {
   amountWords,
   EVEN_SPENDING,
-  firstYearFeeWords,
   FROM_OPENING,
   leftOutText,
   monthsWords,
@@ -190,7 +189,7 @@ import {
   reachText,
   unlockedOffers,
   usualMonths,
-  worthText,
+  worthAfterFee,
 } from '../../src/engine/welcome-offers.ts'
 import { offerHistoryText } from '../../src/engine/offer-history.ts'
 import {
@@ -5420,7 +5419,7 @@ export function bigPurchase(request: {
         card: cardRow(o.cardId, held),
         value: wholeDollars(o.firstYearValue),
         terms: offerShortTerms(o, currencyName(c, o.currency)),
-        worth: `${worthText(o)}, ${firstYearFeeWords(o)}.`,
+        worth: `${worthAfterFee(o)}.`,
         membership: membershipNeeded(c, card, paid)[0] ?? null,
         note: o.eligibilityNote,
         ask: askOf(o.monthAsk),

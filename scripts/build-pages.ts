@@ -800,13 +800,21 @@ function renderPage(page: Page, all: Page[], r: Exploration): string {
       ? []
       : tied.length > 1
         ? [
-            ...(ownTied
-              ? [
-                  `${best} for ${subject}: ${shortName(ownTied.cardId)} ties at ${titleRate}`,
-                  `Best card for ${subject}: ${shortName(ownTied.cardId)} ties at ${titleRate}`,
-                  `Best card for ${subject}: ${shortest(ownTied.cardId)} ties at ${titleRate}`,
-                ]
-              : []),
+            // The page's first card leads, so a store card ranked below it
+            // on the tie is named second.
+            ...(ownTied === undefined
+              ? []
+              : ownTied.cardId === top.cardId
+                ? [
+                    `${best} for ${subject}: ${shortName(ownTied.cardId)} ties at ${titleRate}`,
+                    `Best card for ${subject}: ${shortName(ownTied.cardId)} ties at ${titleRate}`,
+                    `Best card for ${subject}: ${shortest(ownTied.cardId)} ties at ${titleRate}`,
+                  ]
+                : [
+                    `${best} for ${subject}: ${shortName(top.cardId)} and ${shortName(ownTied.cardId)} tie at ${titleRate}`,
+                    `Best card for ${subject}: ${shortName(top.cardId)} and ${shortName(ownTied.cardId)} tie at ${titleRate}`,
+                    `Best card for ${subject}: ${shortest(top.cardId)} and ${shortest(ownTied.cardId)} tie at ${titleRate}`,
+                  ]),
             `${best} for ${subject}: ${String(tied.length)} cards tie at ${titleRate}`,
             `Best card for ${subject}: ${String(tied.length)} cards tie at ${titleRate}`,
           ]
@@ -1057,7 +1065,8 @@ function renderIndex(all: Page[]): string {
         .join('')}</div></details>
       ${filterScript()}
       <h2 id="how-ranked">How these are ranked</h2>
-      <p>Each page ranks every personal card earnrate tracks that's open to new applicants, each set up at its best for that purchase: the right bonus-category pick, any activation done, and no spending cap used up yet. Where a business card earns more than all of them, the page names it on a line of its own. Points are counted at what each program's points are worth as cash or travel credit (1¢ for most); transferring them to airlines or hotels can be worth more. Annual fees aren't subtracted; to weigh them against your own spending, see <a href="/#spending">Best setups</a>.</p>`
+      <p>Every open personal card, each set up at its best. Annual fees aren't subtracted.</p>
+      <details class="fine"><summary>Fine print</summary><p>Each page ranks every personal card earnrate tracks that's open to new applicants, each set up at its best for that purchase: the right bonus-category pick, any activation done, and no spending cap used up yet. Where a business card earns more than all of them, the page names it on a line of its own. Points are counted at what each program's points are worth as cash or travel credit (1¢ for most); transferring them to airlines or hotels can be worth more. Annual fees aren't subtracted; to weigh them against your own spending, see <a href="/#spending">Best setups</a>.</p></details>`
   return layout({
     title: fitTitle(['Best credit card for every store and category']),
     description: `Which credit card earns the most at ${String(all.filter((p) => p.merchant).length)} stores and ${String(all.filter((p) => !p.merchant).length)} spending categories, from issuer terms. No affiliate links.`,
@@ -1200,7 +1209,7 @@ function milestonesText(card: Card): string {
     (m) =>
       `<li><strong>${esc(capitalize(`${milestoneWhat(m).replace(/^the /, '')}${milestoneStarts(m, today)}`))}</strong>${noteAndQuote(card, m.id, m.note)}</li>`,
   )
-  return `<h2>Spend bonuses</h2><p>Every purchase on the card counts. earnrate adds the bonus points to the purchase that reaches the total, once you track your spending on earnrate.dev, in Claude or ChatGPT, or with the command line; status, night credits and free nights aren't given a value.</p><ul>${items.join('')}</ul>`
+  return `<h2>Spend bonuses</h2><p>Every purchase on the card counts toward the total.</p><ul>${items.join('')}</ul>${finePrint(["<p>earnrate adds the bonus points to the purchase that reaches the total, once you track your spending on earnrate.dev, in Claude or ChatGPT, or with the command line; status, night credits and free nights aren't given a value.</p>"], 'How earnrate counts them')}`
 }
 
 function creditsText(card: Card): string {
@@ -1233,9 +1242,18 @@ function creditsText(card: Card): string {
 function perksSection(card: Card): string {
   const perks = cardPerks(catalog, card.id)
   if (perks.length === 0) return ''
+  // The perk and where in bold; its terms and the quote one tap away.
   const items = perks.map(({ perk, card: part }) => {
     const [quote] = part.evidence
-    return `<li><strong>${esc(perkSummary(catalog, perk, part))}</strong>${quote ? finePrint([`<p class="muted">${quoteHtml({ ...quote, rule: perk.id })}</p>`]) : ''}</li>`
+    const summary = perkSummary(catalog, perk, part)
+    const cut = summary.indexOf(' (')
+    const head = cut === -1 ? summary : summary.slice(0, cut)
+    return `<li><strong>${esc(head)}</strong>${finePrint([
+      cut === -1 ? '' : `<p>${esc(summary)}</p>`,
+      quote
+        ? `<p class="muted">${quoteHtml({ ...quote, rule: perk.id })}</p>`
+        : '',
+    ])}</li>`
   })
   return `<h2>Perks</h2><p class="muted">Not counted in the card's figures: the store gives them no dollar value.</p><ul>${items.join('')}</ul>${finePrint(["<p>Memberships the card includes at a store. The store publishes no dollar value for them, so earnrate never counts them in the card's figures; answers at the store say when paying with another card gives one up.</p>"], 'How earnrate counts them')}`
 }

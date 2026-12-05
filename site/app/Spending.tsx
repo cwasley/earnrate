@@ -465,11 +465,11 @@ export function Spending({
     const card = s.cards[0]
     if (!card) return null
     const picks = picksText(card.cardId, card.picks)
-    const offer = offers.get(card.cardId)
+    const held = heldIds.has(card.cardId)
+    const offer = held ? undefined : offers.get(card.cardId)
     const first = firstYear(offer, s.net)
     const minimum = offer?.plan?.minimumSpend
     const isOpen = open === card.cardId
-    const held = heldIds.has(card.cardId)
     return (
       // Keyed by rank, so a new answer changes the rows in place.
       <li

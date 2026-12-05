@@ -457,6 +457,24 @@ describe('comparing every card', () => {
     expect(stdout).toMatch(/^Your wallet earns about \$[\d,]+ a year/)
   })
 
+  test("best for a kind of travel names each card's travel site and the best card booked direct", async () => {
+    const { stdout } = await cli(['best', 'hotels'], noWallet)
+    expect(stdout).toMatch(
+      /^ 1\. .+\n {4}Only for (prepaid )?hotels booked through [^\n]+\.$/m,
+    )
+    expect(stdout).toMatch(
+      /\n\nBooked direct or at the hotel: [^\n]+, \d+(\.\d+)?%\.\n/,
+    )
+    expect((await cli(['best', 'marriott'], noWallet)).stdout).toMatch(
+      /^(Booked|Prepaid) through .+ instead, .+ earns \d+(\.\d+)?%\.$/m,
+    )
+  })
+
+  test('simulate names the travel site a card takes flights or hotels through', async () => {
+    const { stdout } = await cli(['simulate'], noWallet)
+    expect(stdout).toMatch(/(Flights|Hotels) \(through [^)]+\)[^\n]* → /)
+  })
+
   test('bad input is a usage error', async () => {
     expect((await cli(['best'], noWallet)).code).toBe(2)
     expect(

@@ -28,6 +28,7 @@ import {
   categoryTitleMid,
   creditGroupTitle,
   CREDIT_PERIODS,
+  dollarsAndCents,
   setUpFirst,
   hostname,
   leftOutLines,
@@ -62,14 +63,19 @@ import {
 } from '../../src/engine/cheat-sheet.ts'
 import { Protections } from './Protections.tsx'
 
-const QUICK = EVERYDAY_PURCHASES.map(quickPickText)
+// A chip reads as the cheat sheet's row, but searches what the resolver
+// knows: "Flights & travel" searches "Travel".
+const QUICK = EVERYDAY_PURCHASES.map((item) => ({
+  search: quickPickText(item),
+  label: item.search === undefined ? quickPickText(item) : item.label,
+}))
 
 const TOP = 8
 // Below this width the search, chips and filters fill the first screen, so
 // a search the visitor runs scrolls its answer up to the top.
 const SMALL = '(max-width: 639px)'
 // The ranking shown before anyone asks, so the first screen has an answer.
-const EXAMPLE = QUICK[0] ?? 'Groceries'
+const EXAMPLE = QUICK[0]?.search ?? 'Groceries'
 const EXAMPLE_ROWS = 3
 
 export const SUGGESTIONS = searchNames(catalog)
@@ -142,7 +148,12 @@ function CardRow({
             })}
           </span>
         </div>
-        <span class="rate">{pct(entry.effectiveReturnPct)}</span>
+        <span class="rate">
+          {pct(entry.effectiveReturnPct)}
+          {entry.earned === null ? null : (
+            <small class="first-year">{dollarsAndCents(entry.earned)}</small>
+          )}
+        </span>
       </div>
       {(() => {
         // A rotating or promotional rate says when it ends, as the static
@@ -576,14 +587,14 @@ export function BestFor({
                     type="button"
                     role="listitem"
                     class={
-                      q.toLowerCase() === query.toLowerCase()
+                      q.search.toLowerCase() === query.toLowerCase()
                         ? 'chip on'
                         : 'chip'
                     }
-                    key={q}
-                    onClick={() => ask(q)}
+                    key={q.search}
+                    onClick={() => ask(q.search)}
                   >
-                    {q}
+                    {q.label}
                   </button>
                 ))}
                 <a class="chip" role="listitem" href="/best/">

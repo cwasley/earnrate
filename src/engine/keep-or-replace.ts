@@ -23,6 +23,7 @@ import {
 } from './renewal.ts'
 import {
   gainOrder,
+  countsTravelSites,
   simulateAdditions,
   typicalSpendLines,
   type Addition,
@@ -50,6 +51,7 @@ import {
   wholeDollars,
   type Voice,
 } from './text.ts'
+import { siteBookings } from './travel-sites.ts'
 import { cardValuation } from './valuation.ts'
 import { yearlyPointsCounted } from './yearly-points.ts'
 
@@ -321,11 +323,17 @@ function hiddenRates(
 ): KeepOrReplace['hidden'] {
   const holding = idealHolding(card, date, held.chosen?.picks ?? {})
   const own: Wallet = { ...wallet, cards: [holding] }
+  // A line that counts travel sites counts its site bookings too.
   const named = (category: string | null, merchant: string | null) =>
     lines.some(
       (l) =>
         (category !== null && l.merchant.category === category) ||
-        (merchant !== null && l.merchant.merchantId === merchant),
+        (merchant !== null &&
+          (l.merchant.merchantId === merchant ||
+            (countsTravelSites(catalog, l) &&
+              siteBookings(catalog, l.merchant.category).some(
+                (b) => b.merchant.id === merchant,
+              )))),
     )
   const under = (parent: string, id: string | undefined) =>
     id !== undefined && id.startsWith(`${parent}.`)

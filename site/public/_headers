@@ -24,7 +24,8 @@
   Cache-Control: public, max-age=31536000, immutable
 
 # The statement check's policy names the hashes of its script and styles, so
-# the build adds its block to site-dist/_headers (site/statement.config.ts).
+# the build adds its block to site-dist/_headers (site/statement.config.ts),
+# with no-transform so Cloudflare doesn't add its analytics script there.
 
 # The iPhone app's Universal Links (which earnrate.dev pages open in the
 # app). Apple's servers fetch it, so no visitor's request is involved.

@@ -3,6 +3,7 @@
 // rules and their words are the engine's (src/engine/bonus-rules.ts), which
 // the iPhone app shows too.
 import {
+  BONUS_RULE_NOT_STATED,
   BONUS_RULES_COLUMN,
   BONUS_RULES_HAD,
   BONUS_RULES_SHORT,
@@ -26,11 +27,46 @@ export function bonusRulesPage(
     ctx.shortName,
   )
 
+  // The rule in a few words; the issuer's sentence and quote open from it.
   const row = ({ card, label, detail, quote }: BonusRule) =>
     `<tr data-anchor="${esc(card.id)}" data-q="${cardSearchText(ctx.catalog, card, ctx.shortName)}">
       <th scope="row"><a href="/cards/${esc(card.id)}">${esc(ctx.shortName(card.id))}</a></th>
-      <td><b>${esc(label)}</b>. ${esc(detail)}${quote === null ? '' : `<br><span class="muted">"${esc(quote)}"</span>`}</td>
+      <td>${
+        detail === '' && quote === null
+          ? `<b>${esc(label)}</b>`
+          : `<details class="ye-row"><summary><b>${esc(label)}</b></summary><p>${esc(detail)}</p>${quote === null ? '' : `<p class="muted">"${esc(quote)}"</p>`}</details>`
+      }</td>
     </tr>`
+
+  // How many cards have each kind of rule, as tiles: once per card, each
+  // wait, and no stated rule.
+  const all = groups.flatMap((g) => g.rules)
+  const waits = [
+    ...new Set(
+      all.flatMap((r) => {
+        const m = r.card.welcome_offer?.repeat?.after_months
+        return m === undefined ? [] : [m]
+      }),
+    ),
+  ].sort((a, b) => a - b)
+  const waitName = (months: number) =>
+    months % 12 === 0 && months > 48
+      ? `${String(months / 12)} years`
+      : `${String(months)} months`
+  const tile = (name: string, n: number, note: string) =>
+    `<div><span class="tile-name">${esc(name)}</span><span class="tile-num">${String(n)}<small> ${n === 1 ? 'card' : 'cards'}</small></span><span class="muted">${esc(note)}</span></div>`
+  const tiles = `<div class="vs-tiles">${[
+    tile('Once per card', once, 'Never again on that card'),
+    ...waits.map((m) =>
+      tile(
+        `Wait ${waitName(m)}`,
+        all.filter((r) => r.card.welcome_offer?.repeat?.after_months === m)
+          .length,
+        'Between bonuses',
+      ),
+    ),
+    tile(BONUS_RULE_NOT_STATED, offered - stated, 'No rule published'),
+  ].join('')}</div>`
   const title = fitTitle([
     "Can you get a credit card's sign-up bonus again?",
     'Can you get a sign-up bonus again?',
@@ -43,8 +79,8 @@ export function bonusRulesPage(
   const body = `
       <h1>${esc(BONUS_RULES_TITLE)}</h1>
       <p class="updated">Updated ${esc(ctx.dayWords(lastmod))}</p>
-      <p>${esc(bonusRulesLead(offered, stated, once))}</p>
-      <p>${esc(BONUS_RULES_UNPUBLISHED)}</p>
+      ${tiles}
+      <details class="fine"><summary>About these rules</summary><p>${esc(bonusRulesLead(offered, stated, once))}</p><p>${esc(BONUS_RULES_UNPUBLISHED)}</p></details>
       <p><a href="/#wallet&amp;had">${esc(BONUS_RULES_HAD.link)}</a>${esc(BONUS_RULES_HAD.rest)}</p>
       <p>The offers themselves, ranked by what each is worth: <a href="/welcome-offers">best welcome offers</a>.</p>
       ${filterBox('Find a card or bank', 'Sapphire, Amex Platinum, Southwest…')}

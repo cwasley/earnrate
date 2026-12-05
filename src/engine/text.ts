@@ -224,8 +224,58 @@ export const bookedAsText = (
   returnPct: number,
 ): string => `If you book it as ${booking}, ${card} earns ${pct(returnPct)}.`
 
+// A simulated spending line where a card took some of it through its own
+// travel site: "Hotels: counts Capital One Venture X's rate only for hotels
+// booked through Capital One Travel."
+export const siteLineText = (line: string, card: string, reminder: string) =>
+  `${line}: counts ${possessive(card)} rate ${reminder.charAt(0).toLowerCase()}${reminder.slice(1)}`
+
+// Spending a yearly figure counts at a card's rate through its own travel
+// site: "Counts flights and hotels booked through Capital One Travel, where
+// its rate is higher." Empty for none.
+export function sitesCountedText(
+  parts: { what: string; site: string; prepaid: boolean }[],
+): string {
+  const groups: { site: string; prepaid: boolean; what: string[] }[] = []
+  for (const p of parts) {
+    const group = groups.find(
+      (g) => g.site === p.site && g.prepaid === p.prepaid,
+    )
+    if (!group)
+      groups.push({ site: p.site, prepaid: p.prepaid, what: [p.what] })
+    else if (!group.what.includes(p.what)) group.what.push(p.what)
+  }
+  if (groups.length === 0) return ''
+  const each = groups.map(
+    (g) =>
+      `${g.prepaid ? 'prepaid ' : ''}${inOrder(g.what)} booked through ${g.site}`,
+  )
+  return `Counts ${inOrder(each)}, where its rate is higher.`
+}
+
 export const TRAVEL_SITES_ASSUMPTION =
   "Counts each card's rate through its own travel site where that earns more than booking direct."
+
+// Yearly figures whose spending lines count travel sites: "Flights and
+// hotels count each card's rate through its own travel site where that earns
+// more than booking direct." None for no such lines.
+export const linesCountSitesText = (labels: string[]): string[] =>
+  labels.length === 0
+    ? []
+    : [
+        `${inOrder(labels.map((l, i) => (i === 0 ? l : midSentence(l))))} count each card's rate through its own travel site where that earns more than booking direct.`,
+      ]
+
+// A pick whose rate needs its travel site, with a statement credit that
+// pays on bookings there: "Capital One Venture X also gives $300 back each
+// cardmember year at Capital One Travel."
+export const siteCreditText = (card: string, credit: string) =>
+  `${card} also gives ${credit}.`
+
+// The same pick's rate is counted on the whole booking, though the part the
+// credit pays may earn nothing (earnrate can't split a purchase).
+export const siteCreditAssumption = (card: string, amount: string) =>
+  `Counts ${possessive(card)} rate on the whole booking; the part its ${amount} credit pays may earn nothing.`
 
 // One of a category, from its name: "Gas station" for "Gas stations", "Gym"
 // for "Gyms and fitness", "Bakery" for "Bakeries", "Tax" for "Taxes", but
