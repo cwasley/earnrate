@@ -4,7 +4,7 @@ Every change to card rules, merchants, categories or currencies under `data/`. B
 
 ## 2026.12.04.1
 
-Nordstrom extended its card offer. The **Nordstrom Credit Card** (`td-bank-nordstrom-credit-card`) and **Nordstrom Visa** (`td-bank-nordstrom-visa`) offer, a $60 Nordstrom Note for getting approved with no purchase required, now runs through December 13, 2026, in place of December 1: "Apply and get approved for a new Nordstrom credit card October 12 - December 13!" ([card page](https://www.nordstrom.com/becomecardmember), read in a browser 2026-12-04). earnrate had treated the offer as ended since December 2. The amount and eligibility are unchanged; the offer terms, which open only on click, weren't re-read, so the cutoff time on December 13 isn't recorded. Answers and the cards' Recent changes show the new end date, and a held card's to-do list doesn't mention it.
+Nordstrom extended its card offer. The **Nordstrom Credit Card** (`td-bank-nordstrom-credit-card`) and **Nordstrom Visa** (`td-bank-nordstrom-visa`) offer, a $60 Nordstrom Note for getting approved with no purchase required, now runs through December 13, 2026, in place of December 1: "Apply and get approved for a new Nordstrom credit card October 12 - December 13!" ([card page](https://www.nordstrom.com/becomecardmember), read in a browser 2026-12-04). earnrate had treated the offer as ended since December 2. The amount and eligibility are unchanged; the offer terms, which open on click, run from 9pm PT October 11 to 9pm PT December 13, 2026. Answers show the new end date, and `/changes` and the cards' earnrate.dev pages list the extension; it changes nothing for someone who has the card, so a held card's to-do list and the iPhone app's Recent changes leave it out.
 
 ## 2026.12.04
 

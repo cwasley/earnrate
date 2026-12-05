@@ -23,7 +23,7 @@
     - cause: wording
       cards: [td-bank-nordstrom-credit-card, td-bank-nordstrom-visa]
       field: welcome_offer.note
-      summary: The offer notes give the new end date, December 13, and say Nordstrom extended it from December 1.
+      summary: The offer notes give the new end date, December 13 (9pm PT in the offer terms), and say Nordstrom extended it from December 1.
     - cause: quote
       cards: [td-bank-nordstrom-credit-card, td-bank-nordstrom-visa]
       field: evidence
