@@ -87,6 +87,7 @@ private struct WalletList: View {
     @State private var explainingNudges = false
     @State private var picking: WalletHome.Todo?
     @State private var allCards = false
+    @State private var worth: WalletWorth?
 
     private var frontCard: WalletHome.Held? {
         home.cards.first { $0.id == front } ?? home.cards.first
@@ -100,6 +101,9 @@ private struct WalletList: View {
             #if DEBUG
                 .task { await screenshotDemo(proxy) }
             #endif
+                .task(id: model.revision) {
+                    worth = try? await model.walletWorth()
+                }
                 .task(id: model.todoRequests) {
                     guard model.todoRequests > 0, !home.todo.isEmpty else { return }
                     try? await Task.sleep(for: .milliseconds(400))
@@ -197,6 +201,19 @@ private struct WalletList: View {
                     NudgeOffer(text: text) { explainingNudges = true }
                 }
                 .surfaceRows()
+            }
+
+            if let worth, !home.cards.isEmpty {
+                Section {
+                    NumberTiles(tiles: [NumberTile(label: worth.label, value: worth.value)])
+                        .overlay(alignment: .topTrailing) {
+                            InfoButton(title: worth.title, lines: worth.assumes, label: worth.title)
+                                .padding(10)
+                        }
+                        .listRowBackground(Color.clear)
+                        .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                        .listRowSeparator(.hidden)
+                }
             }
 
             if let sheet = home.sheet {

@@ -753,6 +753,14 @@ nonisolated enum SettingsFocus: String, Decodable, Hashable {
     case anniversary
 }
 
+// What the cards net a year at typical spending, and what that assumes.
+struct WalletWorth: Decodable, Equatable {
+    let value: String
+    let label: String
+    let title: String
+    let assumes: [String]
+}
+
 struct WalletHome: Decodable {
     struct Todo: Decodable, Identifiable {
         let id: String

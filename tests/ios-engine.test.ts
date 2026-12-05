@@ -11,6 +11,8 @@ import { simulateCatalog, typicalSpendLines } from '../src/engine/simulate.ts'
 import { ALL_PERSONAL_CARDS } from '../src/engine/explore.ts'
 import { cardText } from '../src/format/card-text.ts'
 import { catalogFile } from '../src/data/load.ts'
+import { netFigure, reportStart } from '../src/engine/wallet-report.ts'
+import { walletReportInput } from '../site/rate/own-report.ts'
 import {
   about,
   addCard,
@@ -62,6 +64,7 @@ import {
   usePlaceWords,
   walletCards,
   walletHome,
+  walletWorth,
   walletPass,
   walletSettings,
   widgets,
@@ -533,6 +536,33 @@ describe('the iPhone app bridge', () => {
       sheet: null,
       cards: [],
     })
+  })
+
+  test("My wallet's worth tile is /rate's figure at typical spending", () => {
+    const ids = ['amex-gold', 'chase-sapphire-preferred', 'citi-double-cash']
+    const wallet = walletWith(ids)
+    const worth = walletWorth({ wallet, today })
+    const site = reportStart(
+      catalog,
+      walletReportInput(catalog, WalletSchema.parse(wallet)),
+      today,
+      {
+        lines: typicalSpendLines(catalog).filter(
+          (l) => l.merchant.source !== 'none',
+        ),
+        typical: true,
+      },
+    )
+    expect(worth?.value).toBe(netFigure(site))
+    expect(worth?.assumes[0]).toMatch(/^On typical U\.S\. spending/)
+    expect(worth?.assumes[1]).toMatch(
+      /^\$[\d,]+ in rewards, less \$420 in fees\.$/,
+    )
+    expect(worth?.assumes.some((a) => a.startsWith('Points count at'))).toBe(
+      true,
+    )
+    expect(walletWorth({ wallet: walletWith([]), today })).toBeNull()
+    expect(walletWorth({ wallet: null, today })).toBeNull()
   })
 
   test("a card's settings change through the wallet's update rules", () => {

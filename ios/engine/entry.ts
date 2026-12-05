@@ -418,7 +418,12 @@ import {
   matchWalletCard,
   walletCardName,
 } from '../../src/engine/wallet-card-name.ts'
-import { oneRate } from '../../src/engine/wallet-report.ts'
+import {
+  netFigure,
+  oneRate,
+  reportStart,
+} from '../../src/engine/wallet-report.ts'
+import { walletReportInput } from '../../site/rate/own-report.ts'
 import { wherePhrase } from '../../src/engine/wallet-summary.ts'
 import {
   addMoved,
@@ -3062,6 +3067,71 @@ export function walletHome(request: {
           action: needsPick ? 'Set picks' : 'Settings',
         }
       }),
+  }
+}
+
+// My wallet's number tile: what the cards net in a year at typical
+// spending, as /rate works it out ("$646", or "$304 to $948" while credits
+// are unmarked), with what that assumes a tap away. Null with no cards.
+export type WalletWorth = {
+  value: string
+  label: string
+  title: string
+  assumes: string[]
+} | null
+
+export function walletWorth(request: {
+  wallet?: unknown
+  today?: string
+}): WalletWorth {
+  const c = loaded()
+  const today = request.today ?? localToday()
+  const wallet = usableWallet(request.wallet)
+  if (!wallet) return null
+  const input = walletReportInput(c, wallet)
+  if (input.cards.length === 0) return null
+  const r = reportStart(c, input, today, {
+    lines: typicalLines(c),
+    typical: true,
+  })
+  // In whole dollars that add up to the (low) figure: the credits marked
+  // as used are what's left once rewards and fees are rounded.
+  const earned = Math.round(r.simulation.rewards)
+  const fees = Math.round(r.simulation.annualFees + r.simulation.membershipFees)
+  const credits = Math.round(r.net) - earned + fees
+  const rewards = `${wholeDollars(earned)} in rewards${r.counted.length > 0 && credits > 0 ? ` and ${wholeDollars(credits)} in credits you use` : ''}`
+  const currencies = [
+    ...new Set(
+      input.cards
+        .map((h) => c.cards.find((k) => k.id === h.id)?.currency)
+        .filter((x): x is string => x !== undefined && x !== 'cash'),
+    ),
+  ]
+  return {
+    value: netFigure(r),
+    label: 'Your cards, a year after fees',
+    title: 'What this assumes',
+    assumes: [
+      spendingBasisText(true, r.monthly),
+      fees > 0
+        ? `${rewards}, less ${wholeDollars(fees)} in fees.`
+        : `${rewards}, no annual fees.`,
+      ...(r.range === null
+        ? []
+        : [
+            "The higher figure counts each credit you haven't marked, as if you use it.",
+          ]),
+      ...(currencies.length === 0
+        ? []
+        : [
+            `Points count at ${listed(
+              currencies.map((id) => {
+                const v = currencyValuation(c, wallet, id)
+                return `${num(v.centsPerUnit)}¢ for ${currencyName(c, id)}${wallet.valuations[id] === undefined ? '' : ' (your value)'}`
+              }),
+            )}.`,
+          ]),
+    ],
   }
 }
 
@@ -9432,6 +9502,7 @@ const engine = {
   removal: call(removal),
   setup: call(setup),
   walletHome: call(walletHome),
+  walletWorth: call(walletWorth),
   cardSettings: call(cardSettings),
   editCard: call(editCard),
   walletSettings: call(walletSettings),

@@ -678,6 +678,11 @@ enum AppTab: Hashable {
         try JSONDecoder().decode(BestSetups.self, from: try await slow(setupsKey, "bestSetups", ["filters": filters.json]))
     }
 
+    // My wallet's number tile; nil with no cards.
+    func walletWorth() async throws -> WalletWorth? {
+        try JSONDecoder().decode(WalletWorth?.self, from: try await slow("worth", "walletWorth", [:]))
+    }
+
     // A big purchase's offers: every offer is ranked once, on the second
     // engine, so each tap after the first is quick.
     func cachedBigPurchase(_ pick: BigPurchasePick) -> BigPurchase? {
