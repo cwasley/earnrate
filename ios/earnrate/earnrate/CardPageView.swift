@@ -314,6 +314,14 @@ struct CardPageView: View {
             }
         }
 
+        if !page.protections.isEmpty {
+            Section {
+                ForEach(page.protections) { ProtectionDisclosure(row: $0) }
+            } header: {
+                SectionTitle("Protections")
+            }
+        }
+
         // Worked out after the page shows; gone if the card has none.
         if page.feeWorthLater && !worthFailed && (worth == nil || worth?.text != nil) {
             Section {

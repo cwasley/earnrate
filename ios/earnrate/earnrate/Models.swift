@@ -358,6 +358,17 @@ struct PlaceKind: Decodable, Hashable, Identifiable {
     var id: String { key }
 }
 
+// Cell phone protection or rental car coverage: the kind and its cards in
+// one line, the engine's sentence and each card's terms one tap away.
+struct ProtectionRow: Decodable, Identifiable, Hashable {
+    let kind: String // "cell_phone" or "car_rental"
+    let label: String
+    let line: String
+    let text: String
+    let cards: [String]
+    var id: String { label + line }
+}
+
 struct Answer: Decodable {
     struct Pick: Decodable {
         let cardId: String
@@ -415,6 +426,7 @@ struct Answer: Decodable {
     let scopeNote: String?
     let pick: Pick?
     let verdict: String?
+    let protections: [ProtectionRow]
     let callouts: [String]
     let creditsTitle: String
     let credits: [Credit]
@@ -977,6 +989,7 @@ struct CardPage: Decodable {
     let offerHistory: String?
     let credits: [String]
     let perks: [String]
+    let protections: [ProtectionRow]
     let feeWorth: String?
     let feeWorthLater: Bool
     let changes: [String]

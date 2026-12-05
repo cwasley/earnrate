@@ -3679,3 +3679,54 @@ describe('when the app may ask for a rating', () => {
     expect(table?.ratingMoment).toBeTypeOf('function')
   })
 })
+
+describe('answers say what every other surface says', () => {
+  test('a rental names the strongest coverage in a line, each card a tap away', () => {
+    const yours = answer({
+      query: 'Hertz 200',
+      wallet: walletWith(['chase-sapphire-preferred', 'amex-gold']),
+      today,
+    })
+    const [rental] = yours.protections
+    expect(rental?.kind).toBe('car_rental')
+    expect(rental?.label).toBe('Primary rental car coverage')
+    expect(rental?.line).toBe('Chase Sapphire Preferred, up to $60,000')
+    expect(rental?.text).toMatch(/primary \(it pays before your own car/)
+    expect(rental?.cards).toEqual([
+      expect.stringMatching(/^Chase Sapphire Preferred · primary · /),
+      expect.stringMatching(/^Amex Gold · secondary/),
+    ])
+    const every = answer({ query: 'Hertz 200', scope: 'every', today })
+    expect(every.protections.map((p) => p.label)).toEqual([
+      'Primary rental car coverage',
+      'Secondary rental car coverage',
+    ])
+    expect(every.protections[0]?.line).toMatch(/ \+\d+$/)
+    expect(answer({ query: 'Whole Foods', today }).protections).toEqual([])
+  })
+
+  test('a phone bill names the cell phone protection, and card pages list theirs', () => {
+    const verizon = answer({
+      query: 'Verizon',
+      wallet: walletWith(['amex-platinum']),
+      today,
+    })
+    expect(verizon.protections).toEqual([
+      expect.objectContaining({
+        kind: 'cell_phone',
+        label: 'Cell phone protection',
+        line: 'Amex Platinum, up to $800 a claim · $50 deductible · 2 claims in 12 months',
+        cards: [],
+      }),
+    ])
+    expect(
+      cardPage({ id: 'chase-sapphire-preferred', today }).protections,
+    ).toEqual([
+      expect.objectContaining({
+        label: 'Rental car coverage',
+        line: 'Primary · up to $60,000',
+      }),
+    ])
+    expect(cardPage({ id: 'citi-double-cash', today }).protections).toEqual([])
+  })
+})

@@ -206,6 +206,13 @@ private struct AnswerList: View {
                 }
             }
 
+            if !answer.protections.isEmpty {
+                Section {
+                    ForEach(answer.protections) { ProtectionDisclosure(row: $0) }
+                }
+                .surfaceRows()
+            }
+
             if !answer.purchase.hints.isEmpty {
                 Section {
                     ForEach(answer.purchase.hints) { hint in
@@ -350,6 +357,41 @@ private struct KindChips: View {
             .accessibilityValue(inMore?.label ?? "")
         }
         .padding(.vertical, 4)
+    }
+}
+
+// "Primary rental car coverage · Chase Sapphire Preferred, up to $60,000":
+// a tap opens what the card needs and each card's terms.
+struct ProtectionDisclosure: View {
+    let row: ProtectionRow
+    @State private var open = false
+
+    var body: some View {
+        DisclosureGroup(isExpanded: $open) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(row.text)
+                ForEach(row.cards, id: \.self) { Text($0) }
+            }
+            .font(.footnote)
+            .foregroundStyle(Color.inkSecondary)
+            .padding(.top, 2)
+        } label: {
+            Label {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(row.label)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Color.primary)
+                    Text(row.line)
+                        .font(.footnote)
+                        .foregroundStyle(Color.inkSecondary)
+                }
+            } icon: {
+                Image(systemName: row.kind == "cell_phone" ? "iphone.gen3" : "car.side")
+                    .foregroundStyle(.tint)
+            }
+            .accessibilityElement(children: .combine)
+        }
+        .sensoryFeedback(.selection, trigger: open)
     }
 }
 

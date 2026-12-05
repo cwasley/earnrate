@@ -32,6 +32,11 @@ import {
 } from '../../site/app/purchase-options.ts'
 import { QUICK_CARDS } from '../../site/app/quick-cards.ts'
 import {
+  protectionLabel,
+  protectionNote,
+  protectionTerms,
+} from '../../site/protection-text.ts'
+import {
   NO_CARD_OF_YOURS,
   SHEET_PICTURE_SITE,
   SHEET_PICTURE_TITLE,
@@ -450,6 +455,10 @@ import {
   type WalletCard,
 } from '../../src/schema/wallet.ts'
 import { APP_STORE_URL } from '../../site/app-store.ts'
+import {
+  cardProtections,
+  type ProtectionNote,
+} from '../../src/engine/protections.ts'
 import { ratingDue } from './rating.ts'
 import { installURL } from './url.ts'
 
@@ -811,6 +820,57 @@ export type CreditRow = {
   text: string
 }
 
+// Cell phone protection or rental car coverage under an answer, as the
+// site's Protections shows it: the kind and its cards in one line, the
+// engine's sentence and each card's terms one tap away.
+export type ProtectionRow = {
+  kind: ProtectionNote['kind']
+  label: string // "Primary rental car coverage"
+  line: string // "Chase Sapphire Preferred, up to $60,000", or "Gold, Platinum +3"
+  text: string
+  cards: string[] // "Amex Gold · secondary · up to $50,000", with more than one
+}
+
+const PROTECTIONS_SHOWN = 2
+
+function protectionRows(notes: ProtectionNote[]): ProtectionRow[] {
+  const c = loaded()
+  const { shortName } = names()
+  return notes.map((p) => {
+    const mixed = p.cards.some((x) => x.coverage !== p.coverage)
+    const [first] = p.cards
+    const line =
+      (p.cards.length === 1 || mixed) && first
+        ? [shortName(first.cardId), protectionTerms(p.kind, first)]
+            .filter((x) => x !== '')
+            .join(', ')
+        : `${p.cards
+            .slice(0, PROTECTIONS_SHOWN)
+            .map((x) => shortName(x.cardId))
+            .join(
+              ', ',
+            )}${p.cards.length > PROTECTIONS_SHOWN ? ` +${String(p.cards.length - PROTECTIONS_SHOWN)}` : ''}`
+    return {
+      kind: p.kind,
+      label: protectionLabel(p.kind, p.coverage),
+      line,
+      text: p.text,
+      cards:
+        p.cards.length > 1
+          ? p.cards.map((x) => {
+              const note = protectionNote(c, p.kind, x.cardId)
+              const parts = [
+                shortName(x.cardId),
+                ...(mixed && x.coverage !== null ? [x.coverage] : []),
+                protectionTerms(p.kind, x),
+              ].filter((y) => y !== '')
+              return `${parts.join(' · ')}${note === null ? '' : `. ${note}`}`
+            })
+          : [],
+    }
+  })
+}
+
 export type Answer = {
   title: string // the store or kind of place, once
   subtitle: string | null // "$80 · Ranks purchases at supermarkets."
@@ -843,6 +903,7 @@ export type Answer = {
   // What paying with the pick gives up at this store (DashPass), for Siri;
   // the callouts have them too.
   perks: string[]
+  protections: ProtectionRow[]
   callouts: string[]
   // The callouts on cards a store doesn't take ("Costco takes only Visa
   // in-store. Can't use: Amex Gold."), for Siri's shorter answer, and
@@ -1295,6 +1356,7 @@ export function answer(request: {
           ? `${USE_CARD} ${shortName(decided.cardId)}. ${balance}`
           : null),
       perks: rec.perks.map((p) => p.text),
+      protections: protectionRows(rec.protections),
       // The engine's own "None of your cards work at…" says the verdict
       // again, so it goes.
       callouts: [
@@ -1370,6 +1432,7 @@ export function answer(request: {
     verdict: null,
     lead: null,
     perks: [],
+    protections: protectionRows(r.protections),
     callouts: [
       ...problems.map(
         (p) => `The wallet saved on this phone has a problem: ${p}`,
@@ -3294,6 +3357,9 @@ export type CardPage = {
   offerHistory: string | null
   credits: string[]
   perks: string[] // free nights, yearly points, spend bonuses, intro rates
+  // As the static card pages show them: "Cell phone protection", "Up to
+  // $800 a claim · $50 deductible"; the engine's sentence one tap away.
+  protections: ProtectionRow[]
   feeWorth: string | null
   // Left out with `feeWorth: false` for a card that may have one, which
   // the app then asks cardFeeWorth for.
@@ -3391,6 +3457,35 @@ export function cardPage(request: {
       ...info.milestones.map((m) => capitalize(m.text)),
       ...info.introRates.map((i) => `New accounts: ${i.text}`),
     ],
+    protections: cardProtections(c, card.id, row.shortName).map((p) => {
+      const e =
+        p.kind === 'cell_phone'
+          ? c.protections?.cell_phone.find((x) => x.card === card.id)
+          : c.protections?.car_rental.find((x) => x.card === card.id)
+      const coverage =
+        p.kind === 'car_rental'
+          ? (c.protections?.car_rental.find((x) => x.card === card.id)
+              ?.coverage ?? null)
+          : null
+      const terms = protectionTerms(p.kind, {
+        max: e?.max ?? null,
+        deductible: e?.deductible ?? null,
+        claims: e?.claims ?? null,
+      })
+      const value = [
+        ...(coverage === null ? [] : [capitalize(coverage)]),
+        ...(terms === ''
+          ? []
+          : [coverage === null ? capitalize(terms) : terms]),
+      ].join(' · ')
+      return {
+        kind: p.kind,
+        label: protectionLabel(p.kind, null),
+        line: value === '' ? 'Included' : value,
+        text: p.text,
+        cards: [],
+      }
+    }),
     feeWorth: details?.feeWorth?.text ?? null,
     feeWorthLater:
       later &&
