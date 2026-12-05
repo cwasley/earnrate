@@ -32,7 +32,7 @@ struct NudgeExplainer: View {
                         .font(.title3)
                         .multilineTextAlignment(.center)
                     VStack(alignment: .leading, spacing: 18) {
-                        Point(symbol: "creditcard", text: explainer.quiet)
+                        Point(symbol: "creditcard", text: explainer.quiet, more: explainer.quietMore)
                         Point(symbol: "lock.iphone", text: picked ? explainer.pickedPrivacy : explainer.privacy)
                         Point(symbol: "location.fill", text: explainer.always)
                     }
@@ -82,11 +82,17 @@ struct NudgeExplainer: View {
     private struct Point: View {
         let symbol: String
         let text: String
+        var more: String? = nil
 
         var body: some View {
             Label {
-                Text(text)
-                    .foregroundStyle(Color.primary)
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(text)
+                        .foregroundStyle(Color.primary)
+                    if let more {
+                        InfoButton(lines: [more])
+                    }
+                }
             } icon: {
                 Image(systemName: symbol)
                     .foregroundStyle(.tint)
@@ -247,7 +253,7 @@ struct StoreNudgesSection: View {
             } header: {
                 Text(text.picked)
             } footer: {
-                Text(auto ? text.autoFooter : text.footer)
+                SettingFooter(privacy: text.privacy, more: auto ? text.autoFooter : text.footer)
             }
         }
     }

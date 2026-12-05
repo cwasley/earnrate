@@ -6,6 +6,7 @@ import SwiftUI
 // part it's about.
 struct CardSettingsView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var size
     @Environment(\.dismiss) private var dismiss
     let id: String
     let focus: SettingsFocus?
@@ -55,6 +56,20 @@ struct CardSettingsView: View {
             }
         }
         .refusalAlert($refusal)
+    }
+
+    private func anniversaryLabel(_ anniversary: CardSettings.Anniversary) -> some View {
+        HStack(spacing: 6) {
+            Text(anniversary.label)
+            InfoButton(lines: [anniversary.why], label: anniversary.label)
+        }
+        .fixedSize()
+    }
+
+    private func anniversaryPicker(_ anniversary: CardSettings.Anniversary) -> some View {
+        AnniversaryPicker(anniversary: anniversary, months: model.home?.months ?? []) { month, day in
+            save(["anniversary": ["month": month, "day": day]])
+        }
     }
 
     private func save(_ edit: [String: Any]) {
@@ -119,12 +134,13 @@ struct CardSettingsView: View {
 
             if let anniversary = s.anniversary {
                 Section {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(anniversary.label)
-                            .font(.subheadline)
-                        AnniversaryPicker(anniversary: anniversary, months: model.home?.months ?? []) { month, day in
-                            save(["anniversary": ["month": month, "day": day]])
-                        }
+                    let layout = size.isAccessibilitySize
+                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                        : AnyLayout(HStackLayout(spacing: 6))
+                    layout {
+                        anniversaryLabel(anniversary)
+                        if !size.isAccessibilitySize { Spacer(minLength: 4) }
+                        anniversaryPicker(anniversary)
                     }
                 }
                 .id(SettingsFocus.anniversary)

@@ -82,10 +82,13 @@ struct ApplePaySetupView: View {
             } footer: {
                 Text(text.better.footer)
             }
-            Section(text.limitsTitle) {
-                ForEach(text.limits, id: \.self) { line in
-                    Text(line)
-                        .font(.subheadline)
+            Section {
+                DisclosureGroup(text.limitsTitle) {
+                    ForEach(text.limits, id: \.self) { line in
+                        Text(line)
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
                 }
             }
         }

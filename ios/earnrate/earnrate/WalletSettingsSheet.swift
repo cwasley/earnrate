@@ -31,7 +31,7 @@ struct WalletSettingsSheet: View {
                     } header: {
                         Text(settings.reminders.title)
                     } footer: {
-                        Text(settings.reminders.footer)
+                        SettingFooter(line: settings.reminders.short, privacy: settings.reminders.privacy, more: settings.reminders.footer)
                     }
                     Section {
                         SwiftUI.Toggle(settings.cardChanges.label, isOn: Binding(get: { model.cardChangesOn && model.notificationsAllowed }, set: { on in
@@ -40,7 +40,7 @@ struct WalletSettingsSheet: View {
                     } header: {
                         Text(settings.cardChanges.title)
                     } footer: {
-                        Text(settings.cardChanges.footer)
+                        SettingFooter(line: settings.cardChanges.short, privacy: settings.cardChanges.privacy, more: settings.cardChanges.footer)
                     }
                     if let nudges = model.home?.nudges {
                         StoreNudgesSection(text: nudges, explaining: $explainingNudges)
@@ -146,6 +146,28 @@ private struct PointValueRow: View {
                 Button(value.reset) { save(nil) }
                     .font(.footnote)
                     .buttonStyle(.borderless)
+            }
+        }
+    }
+}
+
+// A setting's footer: what it does in a line with the rest behind an (i),
+// and where it's worked out beside a lock.
+struct SettingFooter: View {
+    var line: String? = nil
+    let privacy: String
+    let more: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if let line {
+                Text(line)
+            }
+            HStack(spacing: 6) {
+                Label(privacy, systemImage: "lock.fill")
+                    .labelStyle(TagLabelStyle())
+                InfoButton(lines: [more])
+                    .font(.footnote)
             }
         }
     }
