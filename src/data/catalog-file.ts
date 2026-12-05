@@ -7,7 +7,7 @@
 // release its engine can't read is refused and the app keeps what it has.
 // Node-free: the app's engine runs this.
 import { z } from 'zod'
-import { holderReleases } from '../engine/changes.ts'
+import { holderReleases, offerEndDateChange } from '../engine/changes.ts'
 import { offerRecords } from '../engine/offer-history.ts'
 import { CardSchema } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
@@ -15,6 +15,7 @@ import { CategoriesFileSchema } from '../schema/category.ts'
 import {
   ChangesFileSchema,
   DATA_VERSION,
+  type Change,
   type Release,
 } from '../schema/changes.ts'
 import { CurrenciesFileSchema } from '../schema/currency.ts'
@@ -41,6 +42,23 @@ export type CatalogSource = {
   cards: unknown[]
   merchants: { seed: unknown; overrides: unknown }
   changes: unknown
+}
+
+const isObject = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null
+
+// changes.yaml as written, less the changes installed apps' engines would
+// word wrongly for cardholders (offerEndDateChange); the current engine
+// leaves them out of everything the app shows anyway.
+export function appChanges(changes: unknown): unknown {
+  if (!Array.isArray(changes)) return changes
+  return changes.flatMap((release: unknown) => {
+    if (!isObject(release) || !Array.isArray(release.changes)) return [release]
+    const kept = release.changes.filter(
+      (c: unknown) => !isObject(c) || !offerEndDateChange(c as Change),
+    )
+    return kept.length === 0 ? [] : [{ ...release, changes: kept }]
+  })
 }
 
 export type CatalogVersion = { format: number; version: string }

@@ -552,9 +552,6 @@ function changeItems(
     }
     const [cardId] = ids
     if (cardId === undefined) continue
-    // A new end date for the offer changes nothing for someone who has the
-    // card already.
-    if (d.change.field === 'welcome_offer.valid_to') continue
     // A new offer matters to a holder only while a bonus is tracked from the
     // published one, opened before the change.
     if (d.change.field === 'welcome_offer') {
