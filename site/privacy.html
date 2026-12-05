@@ -571,17 +571,20 @@
         </p>
         <p>
           To keep its card data current between app updates, the app checks
-          earnrate.dev when you open it, at most once a day. It downloads a
-          small file with the card data's version, and, when there's a newer
-          release, the card data itself (under <code>earnrate.dev/app/</code>),
-          once per release, which it checks before using. Those requests carry
-          nothing about you, your cards or your searches, and no cookies.
-          Cloudflare handles your IP address to serve them, as for any download,
-          and earnrate.dev keeps no log of them. Apart from Add to Apple Wallet
-          and Card for here and store nudges' searches of Apple Maps (below),
-          the app sends nothing else. Its links to issuers' pages open in
-          Safari, and earnrate.dev pages it has no screen for open inside the
-          app, as an ordinary visit to earnrate.dev.
+          earnrate.dev when you open it, at most once a day. While you watch an
+          offer, or have saved cards and card change notices on, iOS may also
+          let it make the same check in the background, still at most once a
+          day. It downloads a small file with the card data's version, and, when
+          there's a newer release, the card data itself (under
+          <code>earnrate.dev/app/</code>), once per release, which it checks
+          before using. Those requests carry nothing about you, your cards or
+          your searches, and no cookies. Cloudflare handles your IP address to
+          serve them, as for any download, and earnrate.dev keeps no log of
+          them. Apart from Add to Apple Wallet and Card for here and store
+          nudges' searches of Apple Maps (below), the app sends nothing else.
+          Its links to issuers' pages open in Safari, and earnrate.dev pages it
+          has no screen for open inside the app, as an ordinary visit to
+          earnrate.dev.
         </p>
         <p>
           With the app installed, earnrate.dev links to a store, a card, a sent
@@ -616,7 +619,32 @@
           the names of your saved cards are added to the phone's own Spotlight
           index, so searching one opens it in the app. Reminders are off until
           you turn them on; they're notifications the app schedules on the
-          phone, and nothing about them is sent anywhere.
+          phone, and nothing about them is sent anywhere. The same goes for
+          offers you watch with Tell me when this offer goes up: which cards you
+          watch is kept only on the phone, and when new card data arrives the
+          app compares their offers on the phone and notifies you there. When
+          new card data says an issuer changed one of your saved cards, the app
+          tells you in a notification, worked out on the phone. For that it
+          keeps which cards you've saved and the day each was saved in its own
+          storage, readable after the phone's first unlock so the check can run
+          while it's locked. You can turn these off in the app's settings.
+        </p>
+        <p id="apple-pay">
+          Logging Apple Pay purchases is off until you set it up yourself, as an
+          automation in Apple's Shortcuts app. Then, each time you pay with
+          Apple Pay on a card you picked there, Shortcuts hands the app the
+          store's name, the amount and the card's name as Apple Wallet shows it
+          (the app drops any run of four or more digits from that name, so a
+          card number or last four is never kept). The app counts the purchase
+          toward that card in your wallet on the phone. It keeps the purchases
+          it logged (store, amount, date, the Wallet card name and which of your
+          cards it was) for up to six months, which Wallet card name is which of
+          your cards, and when it last said another card would have earned more
+          at a store. A purchase made while the phone is locked waits in a small
+          file, readable after the phone's first unlock, until you unlock it.
+          All of this stays in the app's own storage and is never sent anywhere;
+          its notifications are made on the phone. Deleting the automation in
+          Shortcuts stops it, and deleting the app deletes the log.
         </p>
         <p id="card-for-here">
           Card for here, on the At a store tab, lists the stores near you. Only
@@ -624,10 +652,16 @@
           permission, only while you're using the app) and sends that location
           to Apple Maps to find the places around it. Your location is never
           sent to earnrate. The app matches the places Apple Maps returns to
-          stores and kinds of places on the phone, and keeps neither the
-          location nor the list. Apart from store nudges (below), it doesn't
-          check where you are at any other time or in the background. How Apple
-          handles the search is up to Apple and its privacy policy.
+          stores and kinds of places on the phone, guessing from a store's name
+          when it has nothing else to go on, and keeps neither the location nor
+          the list. When you tell it what kind of place a store is, it keeps
+          that on the phone, in the app's own storage: the store's name, Apple
+          Maps' identifier for it and where it is (to about 10 meters), so Card
+          for here and store nudges know it next time. That's never sent
+          anywhere, and choosing Not sure there forgets it. Apart from store
+          nudges (below), it doesn't check where you are at any other time or in
+          the background. How Apple handles the search is up to Apple and its
+          privacy policy.
         </p>
         <p id="store-nudges">
           Store nudges are off until you turn them on in the app's settings.
@@ -642,23 +676,26 @@
           your location to Apple Maps to find the stores within about a
           kilometer of you of the kinds where one of your cards earns more
           (supermarkets, say), and Costco or another store that takes only some
-          cards when one of yours can't be used there. When you've stopped
-          within 150 meters of one of those stores, the app takes it as arriving
-          there. With "Only stores I pick", the app makes no searches in the
-          background: you pick stores yourself (from Card for here, or Add
-          stores near me, which searches Apple Maps the same way). Either way,
-          your iPhone watches the stores (Core Location's monitoring, which runs
-          in iOS) and wakes the app when you arrive. Stores close together give
-          one nudge, which names the others. A store stays quiet once the same
-          nudge has shown there twice, until the answer changes, and there are
-          at most 3 nudges a day. The stores, where they are, what each nudge
-          says and the nudges you were shown are kept only on the phone, in the
-          app's own storage, readable after the phone's first unlock so a nudge
-          can come while it's locked. Your location, the stores and your
-          arrivals are never sent to earnrate; your location goes only to Apple
-          Maps, as above, and how Apple handles those searches is up to Apple.
-          Turning nudges off, or choosing "Only stores I pick", stops the
-          automatic searches; deleting the app deletes the stores.
+          cards when one of yours can't be used there. It also watches stores
+          within that kilometer that you told Card for here the kind of, when
+          one of your cards earns more there; it finds those on the phone,
+          without a search. When you've stopped within 150 meters of one of
+          those stores, the app takes it as arriving there. With "Only stores I
+          pick", the app makes no searches in the background: you pick stores
+          yourself (from Card for here, or Add stores near me, which searches
+          Apple Maps the same way). Either way, your iPhone watches the stores
+          (Core Location's monitoring, which runs in iOS) and wakes the app when
+          you arrive. Stores close together give one nudge, which names the
+          others. A store stays quiet once the same nudge has shown there twice,
+          until the answer changes, and there are at most 3 nudges a day. The
+          stores, where they are, what each nudge says and the nudges you were
+          shown are kept only on the phone, in the app's own storage, readable
+          after the phone's first unlock so a nudge can come while it's locked.
+          Your location, the stores and your arrivals are never sent to
+          earnrate; your location goes only to Apple Maps, as above, and how
+          Apple handles those searches is up to Apple. Turning nudges off, or
+          choosing "Only stores I pick", stops the automatic searches; deleting
+          the app deletes the stores.
         </p>
       </section>
 
@@ -784,7 +821,14 @@
           its optional store nudges, which watch stores on the phone with Always
           location and, in their automatic mode, send your location to Apple
           Maps when you've moved or stopped somewhere, to find the stores near
-          you where another of your cards earns more; never to earnrate.
+          you where another of your cards earns more; never to earnrate. Also
+          December 4: the iPhone app's watched offers, kept on the phone, and
+          its card data check in the background while you watch one or have
+          saved cards, the same request as when you open it; the kinds of place
+          you pick in Card for here, kept on the phone with the place's name and
+          where it is; notices when an issuer changes one of your saved cards,
+          worked out on the phone; and logging Apple Pay purchases from a
+          Shortcuts automation you set up, kept on the phone and sent nowhere.
         </p>
       </section>
 
