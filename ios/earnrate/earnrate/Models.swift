@@ -352,6 +352,8 @@ nonisolated struct Suggestion: Decodable, Hashable {
 
     let text: String
     let kind: Kind
+    let query: String // with a typed amount: "Hertz $200"
+    let label: String // "Hertz · $200"
 }
 
 struct Suggestions: Decodable {
@@ -475,9 +477,17 @@ struct Answer: Decodable {
         var id: String { card.id }
     }
 
+    struct AmountAsk: Decodable {
+        let label: String
+        let title: String
+        let done: String
+        let clear: String
+    }
+
     let title: String
     let subtitle: String?
     let amount: String?
+    let amountAsk: AmountAsk
     let scopeChip: ScopeChip?
     let scope: Scope
     let canChooseScope: Bool

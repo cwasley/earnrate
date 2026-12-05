@@ -508,8 +508,10 @@ enum AppTab: Hashable {
     // site's This purchase asks; neither is saved. `whole` reads the query
     // as a place's name, never for an amount.
     // `kindFrom` says where `kind` came from, for a place Card for here found.
-    func answer(_ query: String, scope: Scope?, kind: String?, kindFrom: String? = nil, all: Bool, payment: String? = nil, abroad: Bool = false, whole: Bool = false) async throws -> Answer {
+    // `amount`: the amount chip's, in place of one typed with the store (0 for none).
+    func answer(_ query: String, scope: Scope?, kind: String?, kindFrom: String? = nil, all: Bool, payment: String? = nil, abroad: Bool = false, whole: Bool = false, amount: Double? = nil) async throws -> Answer {
         var fields: [String: Any] = ["query": query, "all": all, "abroad": abroad, "whole": whole]
+        if let amount { fields["amount"] = amount }
         if let scope { fields["scope"] = scope.rawValue }
         if let kind { fields["kind"] = kind }
         if let kindFrom { fields["kindFrom"] = kindFrom }

@@ -39,6 +39,97 @@ struct PurchaseMenu: View {
     }
 }
 
+// The purchase's amount as a chip ("$200", or "Amount" with none); a tap
+// opens a keypad. What's set stays with this answer only.
+struct AmountChip: View {
+    let shown: String?
+    let ask: Answer.AmountAsk
+    @Binding var amount: Double?
+    @State private var editing = false
+
+    var body: some View {
+        Button {
+            editing = true
+        } label: {
+            HStack(spacing: 4) {
+                if shown == nil {
+                    Image(systemName: "plus")
+                        .font(.caption.weight(.bold))
+                }
+                Text(shown ?? ask.label)
+            }
+            .font(.subheadline.weight(.medium))
+            .padding(.horizontal, 12)
+            .padding(.vertical, 7)
+            .foregroundStyle(Color.primary)
+            .pill(AnyShapeStyle(.fill.tertiary), padding: 7)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(shown.map { "\(ask.label): \($0)" } ?? ask.label)
+        .sheet(isPresented: $editing) {
+            AmountSheet(ask: ask, start: shown) { amount = $0 }
+        }
+    }
+}
+
+private struct AmountSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let ask: Answer.AmountAsk
+    let start: String?
+    let save: (Double) -> Void
+    @State private var text = ""
+    @FocusState private var focused: Bool
+
+    private var value: Double? {
+        let cleaned = text.replacingOccurrences(of: "$", with: "").replacingOccurrences(of: ",", with: "")
+            .trimmingCharacters(in: .whitespaces)
+        guard let value = Double(cleaned), value > 0 else { return nil }
+        return value
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("$0", text: $text)
+                        .keyboardType(.decimalPad)
+                        .font(.title2.weight(.semibold))
+                        .focused($focused)
+                        .accessibilityLabel(ask.label)
+                }
+                if start != nil {
+                    Section {
+                        Button(ask.clear, role: .destructive) {
+                            save(0)
+                            dismiss()
+                        }
+                    }
+                }
+            }
+            .navigationTitle(ask.title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(role: .cancel) { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(ask.done) {
+                        if let value { save(value) }
+                        dismiss()
+                    }
+                    .buttonStyle(.glassProminent)
+                    .disabled(value == nil)
+                }
+            }
+        }
+        .presentationDetents([.medium])
+        .onAppear {
+            text = start.map { $0.replacingOccurrences(of: "$", with: "").replacingOccurrences(of: ",", with: "") } ?? ""
+            focused = true
+        }
+    }
+}
+
 // "I used it" under the pick.
 struct UsedButton: View {
     let label: String

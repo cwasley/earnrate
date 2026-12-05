@@ -35,6 +35,8 @@ struct AnswerScreen: View {
     private var abroadBinding: Binding<Bool> {
         Binding(get: { AbroadMode.shared.on }, set: { AbroadMode.shared.set($0) })
     }
+    // The amount chip's, for this answer only; nil until it's used.
+    @State private var amount: Double?
     @State private var recording: RecordTarget?
     // "I used it" on a pick that beats the everyday card, still recorded.
     @State private var recordedOverEveryday = false
@@ -46,6 +48,7 @@ struct AnswerScreen: View {
         let all: Bool
         let payment: String?
         let abroad: Bool
+        let amount: Double?
         let revision: Int
         let attempt: Int
     }
@@ -60,6 +63,7 @@ struct AnswerScreen: View {
                     all: $all,
                     payment: $payment,
                     abroad: abroadBinding,
+                    amount: $amount,
                     used: { recording = $0 },
                     confirm: { pick(kind) },
                     // A guess from the name never makes a nudge.
@@ -79,9 +83,9 @@ struct AnswerScreen: View {
         // "groceries") isn't always the title, and a title that changes flashes.
         .navigationTitle(answer?.title ?? (failure == nil ? "" : query))
         .navigationBarTitleDisplayMode(.large)
-        .task(id: Key(scope: scope, kind: kind, kindFrom: kindFrom, all: all, payment: payment, abroad: abroad, revision: model.revision, attempt: attempt)) {
+        .task(id: Key(scope: scope, kind: kind, kindFrom: kindFrom, all: all, payment: payment, abroad: abroad, amount: amount, revision: model.revision, attempt: attempt)) {
             do {
-                answer = try await model.answer(query, scope: scope, kind: kind, kindFrom: kindFrom, all: all, payment: payment, abroad: abroad, whole: whole)
+                answer = try await model.answer(query, scope: scope, kind: kind, kindFrom: kindFrom, all: all, payment: payment, abroad: abroad, whole: whole, amount: amount)
                 failure = nil
             } catch {
                 failure = error.localizedDescription
@@ -134,6 +138,7 @@ private struct AnswerList: View {
     @Binding var all: Bool
     @Binding var payment: String?
     @Binding var abroad: Bool
+    @Binding var amount: Double?
     let used: (RecordTarget) -> Void
     let confirm: () -> Void
     // A place from Card for here, and its query: offers store nudges.
@@ -168,15 +173,7 @@ private struct AnswerList: View {
                         AbroadBanner()
                     }
                     FlowLayout(spacing: 8) {
-                        if let amount = answer.amount {
-                            // Sized like ChipLabel so it lines up with the menu beside it.
-                            Text(amount)
-                                .font(.subheadline.weight(.medium))
-                                .foregroundStyle(Color.inkSecondary)
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 7)
-                                .pill(Color.surface.opacity(0.9), padding: 7)
-                        }
+                        AmountChip(shown: answer.amount, ask: answer.amountAsk, amount: $amount)
                         if let chip = answer.scopeChip {
                             InfoChip(label: chip.label, symbol: CategorySymbol.of(chip.category), lines: chip.info.map { [$0] } ?? [], large: true)
                         }

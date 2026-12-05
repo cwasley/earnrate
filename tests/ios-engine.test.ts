@@ -148,13 +148,48 @@ describe('the iPhone app bridge', () => {
 
   test('suggestions name stores and kinds of places, names first', () => {
     const found = suggest({ query: 'whole' }).suggestions
-    expect(found[0]).toEqual({ text: 'Whole Foods Market', kind: 'store' })
-    expect(suggest({ query: 'gas' }).suggestions).toContainEqual({
-      text: 'Gas stations',
-      kind: 'place',
+    expect(found[0]).toEqual({
+      text: 'Whole Foods Market',
+      kind: 'store',
+      query: 'Whole Foods Market',
+      label: 'Whole Foods Market',
     })
+    expect(suggest({ query: 'gas' }).suggestions).toContainEqual(
+      expect.objectContaining({ text: 'Gas stations', kind: 'place' }),
+    )
     expect(suggest({ query: '  ' }).suggestions).toEqual([])
     expect(suggest({ query: 'e', limit: 3 }).suggestions).toHaveLength(3)
+  })
+
+  test('a typed amount keeps the suggestions coming, and rides along on a tap', () => {
+    const [hertz] = suggest({ query: 'Hertz 200' }).suggestions
+    expect(hertz).toEqual({
+      text: 'Hertz',
+      kind: 'store',
+      query: 'Hertz $200',
+      label: 'Hertz\u00a0·\u00a0$200',
+    })
+    expect(suggest({ query: '$45 at whole' }).suggestions[0]?.query).toBe(
+      'Whole Foods Market $45',
+    )
+    const asked = answer({ query: hertz?.query ?? '', today })
+    expect([asked.title, asked.amount]).toEqual(['Hertz', '$200'])
+  })
+
+  test("This purchase's amount takes the place of one typed, and 0 clears it", () => {
+    const chip = (query: string, amount?: number) =>
+      answer({
+        query,
+        today,
+        wallet: held,
+        ...(amount === undefined ? {} : { amount }),
+      })
+    expect(chip('Hertz').amount).toBeNull()
+    expect(chip('Hertz').amountAsk.label).toBe('Amount')
+    expect(chip('Hertz', 80).amount).toBe('$80')
+    expect(chip('Hertz 200', 80.5).amount).toBe('$80.50')
+    expect(chip('Hertz 200', 0).amount).toBeNull()
+    expect(chip('Hertz', 80).record?.amount).toBe(80)
   })
 
   test('with no cards saved, an answer ranks every card and says so', () => {

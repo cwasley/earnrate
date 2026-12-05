@@ -74,9 +74,9 @@ struct SuggestionRows: View {
     var body: some View {
         ForEach(suggestions, id: \.self) { suggestion in
             Button {
-                open(suggestion.text)
+                open(suggestion.query)
             } label: {
-                SearchRow(text: suggestion.text, symbol: suggestion.kind == .store ? "storefront" : "tag")
+                SearchRow(text: suggestion.label, symbol: suggestion.kind == .store ? "storefront" : "tag")
             }
             .foregroundStyle(.primary)
             .accessibilityHint(suggestion.kind == .store ? "Store" : "Kind of place")

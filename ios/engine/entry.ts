@@ -775,7 +775,14 @@ export function home(): Home {
   }
 }
 
-export type Suggestion = { text: string; kind: 'store' | 'place' }
+export type Suggestion = {
+  text: string
+  kind: 'store' | 'place'
+  // With an amount typed ("Hertz 200"): what a tap asks, "Hertz $200",
+  // and the row, "Hertz · $200".
+  query: string
+  label: string
+}
 
 const fold = (s: string) =>
   s
@@ -792,8 +799,10 @@ export function suggest(request: { query: string; limit?: number }): {
   suggestions: Suggestion[]
 } {
   const c = loaded()
-  const asked = fold(request.query)
+  const typed = splitPurchaseText(request.query)
+  const asked = fold(typed.amount === null ? request.query : typed.merchant)
   if (asked === '') return { suggestions: [] }
+  const amount = typed.amount === null ? null : money(typed.amount)
   const candidates: {
     text: string
     kind: Suggestion['kind']
@@ -839,9 +848,12 @@ export function suggest(request: { query: string; limit?: number }): {
       return true
     })
   return {
-    suggestions: scored
-      .slice(0, request.limit ?? 8)
-      .map((s) => ({ text: s.text, kind: s.kind })),
+    suggestions: scored.slice(0, request.limit ?? 8).map((s) => ({
+      text: s.text,
+      kind: s.kind,
+      query: amount === null ? s.text : `${s.text} ${amount}`,
+      label: amount === null ? s.text : `${s.text}\u00a0·\u00a0${amount}`,
+    })),
   }
 }
 
@@ -950,12 +962,21 @@ function protectionRows(notes: ProtectionNote[]): ProtectionRow[] {
 const ASSUMES_TITLE = 'What this assumes'
 const MEMBERS_TITLE = 'With a membership'
 
+const AMOUNT_ASK = {
+  label: 'Amount',
+  title: 'How much?',
+  done: 'Done',
+  clear: 'No amount',
+}
+
 export type Answer = {
   title: string // the store or kind of place, once
   subtitle: string | null // "$80 · Ranks purchases at supermarkets."
   // The same on screen: the amount, and the category it ranks as a chip
   // with what doesn't count a tap away.
   amount: string | null
+  // The amount chip: "Amount" with none, and its keypad sheet.
+  amountAsk: typeof AMOUNT_ASK
   scopeChip: { category: string; label: string; info: string | null } | null
   scope: 'yours' | 'every'
   canChooseScope: boolean // only with cards saved
@@ -1379,6 +1400,8 @@ export function answer(request: {
   whole?: boolean
   // Where `kind` came from, for a place Card for here found.
   kindFrom?: KindFrom | null
+  // The amount chip's: in place of one typed with the store; 0 for none.
+  amount?: number | null
 }): Answer {
   const c = loaded()
   const today = request.today ?? localToday()
@@ -1390,10 +1413,18 @@ export function answer(request: {
     hasCards && problems.length === 0 && request.scope !== 'every'
       ? 'yours'
       : 'every'
-  const asked =
+  const typed =
     request.whole === true
       ? { merchant: request.query.trim(), amount: null }
       : splitPurchaseText(request.query)
+  const chosen = request.amount
+  const asked =
+    typeof chosen === 'number' && Number.isFinite(chosen)
+      ? {
+          ...typed,
+          amount: chosen > 0 ? Math.round(chosen * 100) / 100 : null,
+        }
+      : typed
   const kinds = placeKinds(c)
   const kindKey = request.kind ?? null
   const kindCategory =
@@ -1532,6 +1563,7 @@ export function answer(request: {
       title: titleOf(c, rec.merchant),
       subtitle: subtitleOf(rec.merchant),
       amount: amountOf(),
+      amountAsk: AMOUNT_ASK,
       scopeChip: scopeChipOf(rec.merchant),
       scope,
       canChooseScope: true,
@@ -1657,6 +1689,7 @@ export function answer(request: {
     title: titleOf(c, r.merchant),
     subtitle: subtitleOf(r.merchant),
     amount: amountOf(),
+    amountAsk: AMOUNT_ASK,
     scopeChip: scopeChipOf(r.merchant),
     scope: 'every',
     canChooseScope: hasCards && problems.length === 0,
