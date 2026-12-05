@@ -168,14 +168,17 @@ private struct AnswerList: View {
                         AbroadBanner()
                     }
                     FlowLayout(spacing: 8) {
-                        if let subtitle = answer.subtitle {
+                        if let amount = answer.amount {
                             // Sized like ChipLabel so it lines up with the menu beside it.
-                            Text(subtitle)
+                            Text(amount)
                                 .font(.subheadline.weight(.medium))
                                 .foregroundStyle(Color.inkSecondary)
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 7)
                                 .pill(Color.surface.opacity(0.9), padding: 7)
+                        }
+                        if let chip = answer.scopeChip {
+                            InfoChip(label: chip.label, symbol: CategorySymbol.of(chip.category), lines: chip.info.map { [$0] } ?? [], large: true)
                         }
                         PurchaseMenu(options: answer.purchase, payment: $payment, abroad: $abroad)
                     }
@@ -310,15 +313,27 @@ private struct AnswerList: View {
                     }
                 } header: {
                     if let title = answer.rankingTitle { SectionTitle(title) }
-                } footer: {
-                    Footer(lines: answer.footer)
                 }
                 .surfaceRows()
-            } else if !answer.footer.isEmpty {
+            }
+
+            if !answer.memberRows.isEmpty || !answer.perkLines.isEmpty {
                 Section {
-                } footer: {
-                    Footer(lines: answer.footer)
+                    ForEach(answer.memberRows) { MemberRowView(row: $0, cardPage: answer.labels.cardPage) }
+                    ForEach(answer.perkLines, id: \.self) { line in
+                        Label(line, systemImage: "gift")
+                            .font(.footnote)
+                            .foregroundStyle(Color.inkSecondary)
+                    }
                 }
+                .surfaceRows()
+            }
+
+            if !answer.assumes.isEmpty {
+                Section {
+                    AssumesDisclosure(title: answer.assumesTitle, lines: answer.assumes)
+                }
+                .surfaceRows()
             }
         }
         .listSectionSpacing(.compact)
@@ -463,19 +478,33 @@ private struct SiteCreditDisclosure: View {
     }
 }
 
-private struct Footer: View {
-    let lines: [String]
+// A card that needs a membership: the card and its rate, tagged with the
+// membership, opening its page.
+private struct MemberRowView: View {
+    let row: Answer.MemberRow
+    let cardPage: String
+    @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            ForEach(lines, id: \.self) { Text($0) }
+        NavigationLink(value: Route.card(row.card.id)) {
+            HStack(alignment: .center, spacing: 10) {
+                if !size.isAccessibilitySize {
+                    CardArtView(art: row.card.art, width: 28)
+                }
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(row.card.shortName)
+                        .font(.subheadline.weight(.semibold))
+                    MembershipTag(text: row.membership)
+                }
+                Spacer(minLength: 6)
+                Text(row.rate)
+                    .font(.figure(.body, weight: .semibold))
+            }
+            .accessibilityElement(children: .combine)
         }
-        .font(.caption)
-        .foregroundStyle(Color.inkSecondary)
-        .padding(.top, 6)
-        .endsList()
     }
 }
+
 
 // The words under the pick: what to use, the rate big, and why.
 private struct PickText: View {
