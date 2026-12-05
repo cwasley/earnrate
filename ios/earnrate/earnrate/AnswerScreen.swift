@@ -546,6 +546,11 @@ private struct RankRow: View {
                         }
                         Text(row.rate)
                             .font(.figure(.title3, weight: .semibold))
+                        if let earned = row.earned {
+                            Text("· \(earned)")
+                                .font(.figure(.subheadline, weight: .medium))
+                                .foregroundStyle(Color.inkSecondary)
+                        }
                     }
                 }
                 Text(row.reason)

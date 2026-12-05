@@ -3730,3 +3730,21 @@ describe('answers say what every other surface says', () => {
     expect(cardPage({ id: 'citi-double-cash', today }).protections).toEqual([])
   })
 })
+
+describe('every-card answers give dollars when an amount is given', () => {
+  test('the pick and each row say what the purchase earns', () => {
+    const every = answer({ query: 'Hertz 200', scope: 'every', today })
+    expect(every.pick?.detail).toMatch(/^\d+(\.\d+)?% back, about \$\d+\.\d\d$/)
+    expect(every.rows[0]?.earned).toMatch(/^\$\d+\.\d\d$/)
+    const yours = answer({
+      query: 'Hertz 200',
+      wallet: walletWith(['chase-sapphire-preferred', 'amex-gold']),
+      today,
+    })
+    expect(yours.pick?.detail).toBe('2% back, about $4.00')
+    expect(yours.rows[0]?.earned).toBe('$2.00')
+    const none = answer({ query: 'Hertz', scope: 'every', today })
+    expect(none.pick?.detail).toMatch(/^\d+(\.\d+)?% back$/)
+    expect(none.rows[0]?.earned).toBeNull()
+  })
+})

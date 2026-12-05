@@ -808,6 +808,7 @@ export type AnswerRow = {
   rank: number
   card: CardRow
   rate: string
+  earned: string | null // "$8.00", with an amount
   reason: string // the matched rule, short: "4x Amex Membership Rewards at supermarkets"
   lines: string[] // what earning it takes, a credit to use, the fee
   warnings: string[]
@@ -1090,6 +1091,7 @@ function everyRow(
     rank,
     card: cardRow(e.cardId, held),
     rate: pct(e.effectiveReturnPct),
+    earned: e.earned === null ? null : dollarsAndCents(e.earned),
     reason: shortReason(e, today),
     lines: [
       ...requirementLines(
@@ -1119,6 +1121,7 @@ function yourRow(
       leads && r.credit?.left != null
         ? creditLeftFigure(r.credit.left, r.credit.called)
         : pct(r.effectiveReturnPct),
+    earned: leads || r.earned === null ? null : dollarsAndCents(r.earned),
     reason: shortReason(r, today),
     lines: [
       ...(r.credit
@@ -1421,7 +1424,7 @@ export function answer(request: {
             cardId: first.cardId,
             label: BEST_CARD,
             name: shortName(first.cardId),
-            detail: `${pct(first.effectiveReturnPct)} back`,
+            detail: verdictDetail(first.effectiveReturnPct, first.earned, null),
             reason: shortReason(first, today),
             ends: endsLine(first.cardId, first.matchedRule),
             because: null,

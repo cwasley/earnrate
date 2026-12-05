@@ -387,6 +387,7 @@ struct Answer: Decodable {
         let rank: Int
         let card: CardRow
         let rate: String
+        let earned: String? // "$8.00", with an amount
         let reason: String
         let lines: [String]
         let warnings: [String]
