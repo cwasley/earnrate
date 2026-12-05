@@ -497,6 +497,7 @@ struct Answer: Decodable {
     let moreLabel: String?
     let footer: [String]
     let memberRows: [MemberRow]
+    let membersTitle: String
     let perkLines: [String]
     let assumes: [String]
     let assumesTitle: String
@@ -1559,6 +1560,7 @@ struct BestSetups: Decodable {
         var id: String { card.id }
     }
     let memberRows: [MemberRow]
+    let membersTitle: String
     let about: String
     let howTitle: String
     let how: [String]

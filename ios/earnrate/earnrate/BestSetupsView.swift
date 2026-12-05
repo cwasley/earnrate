@@ -95,6 +95,8 @@ struct BestSetupsView: View {
                             MemberSetupRow(row: row)
                         }
                     }
+                } header: {
+                    SectionTitle(s.membersTitle)
                 }
                 .surfaceRows()
             }

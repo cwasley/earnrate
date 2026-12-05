@@ -340,13 +340,14 @@ struct InfoChip: View {
     // Sized like ChipLabel, to sit in a row of chips.
     var large = false
     @State private var open = false
+    @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
         Button {
             open = true
         } label: {
             HStack(spacing: 5) {
-                if let symbol {
+                if let symbol, !size.isAccessibilitySize {
                     Image(systemName: symbol)
                         .foregroundStyle(.tint)
                 }
@@ -575,7 +576,7 @@ struct MembershipTag: View {
             .labelStyle(TagLabelStyle())
             .padding(.horizontal, 7)
             .padding(.vertical, 2)
-            .background(.fill.tertiary, in: Capsule())
+            .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
     }
 }
 

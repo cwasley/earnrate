@@ -945,6 +945,7 @@ function protectionRows(notes: ProtectionNote[]): ProtectionRow[] {
 }
 
 const ASSUMES_TITLE = 'What this assumes'
+const MEMBERS_TITLE = 'With a membership'
 
 export type Answer = {
   title: string // the store or kind of place, once
@@ -1011,6 +1012,7 @@ export type Answer = {
   // The footer on screen: cards that need a membership as rows, perks as
   // short lines, and the rest under `assumesTitle`, a tap away.
   memberRows: { membership: string; card: CardRow; rate: string }[]
+  membersTitle: string
   perkLines: string[]
   assumes: string[]
   assumesTitle: string
@@ -1608,6 +1610,7 @@ export function answer(request: {
         ),
       ],
       memberRows: [],
+      membersTitle: MEMBERS_TITLE,
       perkLines: [],
       assumes: [
         ...(rec.sensitivity ? [rec.sensitivity] : []),
@@ -1728,6 +1731,7 @@ export function answer(request: {
       card: cardRow(e.cardId, held),
       rate: pct(e.effectiveReturnPct),
     })),
+    membersTitle: MEMBERS_TITLE,
     perkLines: r.perks.map((p) => p.text),
     assumes: footerOf(
       r.merchant,
@@ -6218,6 +6222,7 @@ export type BestSetups = {
   // The same as rows: the card, what it nets a year, and the membership
   // it needs as a tag.
   memberRows: { membership: string; card: CardRow; net: string; per: string }[]
+  membersTitle: string
   about: string // the basis as a chip, with `basis` a tap away
   howTitle: string
   how: string[]
@@ -6275,6 +6280,7 @@ export function bestSetups(request: {
     title: BEST_SETUPS,
     basis: spendingBasisText(true, monthlyOf(c, lines)),
     about: `A year · about ${wholeDollars(monthlyOf(c, lines))}/mo typical`,
+    membersTitle: MEMBERS_TITLE,
     singlesTitle: SINGLE_CARD,
     pairsTitle: TWO_CARDS,
     howTitle: HOW_CALCULATED,
@@ -7490,7 +7496,7 @@ function storeNudges(): StoreNudges {
     explainer: {
       title: 'Store nudges',
       lead: 'Which card to use, as you walk into a store where another card earns more.',
-      quiet: `Only for ${String(NUDGE_GAIN)}% more, a credit to use or primary rental car coverage. At most ${String(NUDGES_A_DAY)} times a day.`,
+      quiet: `Only when another card earns ${String(NUDGE_GAIN)}% more, a credit is left or a card has primary rental car coverage. At most ${String(NUDGES_A_DAY)} times a day.`,
       quietMore: `The same nudge comes at most twice at a store, and each credit once until it renews.`,
       privacy:
         'Apple Maps finds the stores near you. earnrate never gets your location.',

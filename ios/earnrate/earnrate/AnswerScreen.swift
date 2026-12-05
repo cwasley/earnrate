@@ -317,9 +317,17 @@ private struct AnswerList: View {
                 .surfaceRows()
             }
 
-            if !answer.memberRows.isEmpty || !answer.perkLines.isEmpty {
+            if !answer.memberRows.isEmpty {
                 Section {
                     ForEach(answer.memberRows) { MemberRowView(row: $0, cardPage: answer.labels.cardPage) }
+                } header: {
+                    SectionTitle(answer.membersTitle)
+                }
+                .surfaceRows()
+            }
+
+            if !answer.perkLines.isEmpty {
+                Section {
                     ForEach(answer.perkLines, id: \.self) { line in
                         Label(line, systemImage: "gift")
                             .font(.footnote)
