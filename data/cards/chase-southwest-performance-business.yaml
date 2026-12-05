@@ -33,7 +33,7 @@ rules:
   - id: dining
     match: { categories: [dining] }
     rate: 2
-    note: Bakeries, caterers, meal kit delivery and gift card merchants don't count; delivery and takeout count only if they code as a restaurant.
+    note: Bakeries, caterers, meal kit delivery and gift card sellers don't count; delivery and takeout count only if they code as a restaurant.
   - id: hotels-direct
     match: { categories: [travel.hotels] }
     rate: 2

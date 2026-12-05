@@ -4959,3 +4959,56 @@ describe('#46 cell phone and rental car protections', () => {
     },
   )
 })
+
+describe('#47 a store that may count as another category', () => {
+  const wallet = (cards: string[]) =>
+    withProfile(
+      WalletSchema.parse({ cards: cards.map((id) => ({ id })) }),
+      'flat',
+    )
+  const on = (merchant: string) => purchase(merchant, { date: '2026-12-04' })
+
+  goldenTest(
+    '#47a the same pick at the same rate either way: one line, no "if it counts"',
+    () => {
+      const rec = recommend(
+        catalog,
+        wallet(['citi-aadvantage-business', 'citi-double-cash']),
+        on('AT&T'),
+      )
+      expect(rec.decision?.cardId).toBe('citi-aadvantage-business')
+      expect(rec.warnings).toContain(
+        'AT&T may count as TV and internet service instead, and the pick is the same either way.',
+      )
+      expect(rec.warnings.join(' ')).not.toMatch(/If it counts/)
+    },
+  )
+
+  goldenTest('#47b the same pick at another rate: what it earns there', () => {
+    const rec = recommend(
+      catalog,
+      wallet(['chase-freedom-flex']),
+      on('Dodger Stadium'),
+    )
+    expectSome(
+      rec.warnings,
+      /^Dodger Stadium may count as a restaurant instead: /,
+    )
+    expect(rec.warnings).toContain(
+      'If it counts as a restaurant, Chase Freedom Flex earns 3%.',
+    )
+  })
+
+  goldenTest('#47c another card wins there: the note and who wins', () => {
+    const rec = recommend(
+      catalog,
+      wallet(['amex-blue-cash-preferred', 'chase-sapphire-preferred']),
+      on('Kroger gas'),
+    )
+    expectSome(rec.warnings, /^Kroger gas may count as a supermarket instead: /)
+    expectSome(
+      rec.warnings,
+      /^If it counts as a supermarket, Amex Blue Cash Preferred wins \(6%\)\.$/,
+    )
+  })
+})

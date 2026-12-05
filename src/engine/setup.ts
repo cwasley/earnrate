@@ -128,6 +128,7 @@ export type CardInfo = {
 export type CardSearch = {
   cards: CardInfo[]
   exact: boolean // false: nothing matched every word, these are the closest
+  named: boolean // the first card is the one the query names by id or name
 }
 
 export type SetupNote = {
@@ -458,26 +459,29 @@ export function searchCards(
   wallet: Wallet | null,
   today: string,
 ): CardSearch {
-  // An exact id or name is that card alone, even when its words also
-  // match its sibling cards ("IHG One Rewards" is in all four IHG names).
   const named = (text: string) =>
     text
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, ' ')
       .trim()
   const asked = named(query)
-  const one = catalog.cards.filter(
+  // An exact id is that card alone. An exact name leads, and the other
+  // cards with all its words follow ("Nordstrom" is also Nordstrom Visa).
+  const byId = catalog.cards.filter((c) => c.id === query.trim().toLowerCase())
+  if (byId.length === 1)
+    return {
+      cards: byId.map((c) => cardInfo(catalog, c, wallet, today)),
+      exact: true,
+      named: true,
+    }
+  const byName = catalog.cards.filter(
     (c) =>
       named(c.id) === asked ||
       named(c.name) === asked ||
       named(c.name).replace(/ (credit )?card$/, '') === asked ||
       (c.short_name !== undefined && named(c.short_name) === asked),
   )
-  if (one.length === 1)
-    return {
-      cards: one.map((c) => cardInfo(catalog, c, wallet, today)),
-      exact: true,
-    }
+  const lead = byName.length === 1 ? byName[0] : undefined
   // A "+" searching drops ("cash+") narrows to the names that have it.
   const literal = query.trim().toLowerCase()
   if (literal.includes('+') && literal.replace(/[^a-z0-9]/g, '') !== '') {
@@ -490,6 +494,7 @@ export function searchCards(
       return {
         cards: named.map((c) => cardInfo(catalog, c, wallet, today)),
         exact: true,
+        named: false,
       }
   }
   const tokens = searchWords(query)
@@ -502,6 +507,16 @@ export function searchCards(
     a.card.id.localeCompare(b.card.id)
   const full = scored.filter((s) => s.score === tokens.length)
   const best = Math.max(0, ...scored.map((s) => s.score))
+  if (lead !== undefined) {
+    const rest = full.filter((s) => s.card !== lead).sort(byShortestId)
+    return {
+      cards: [lead, ...rest.map((s) => s.card)].map((c) =>
+        cardInfo(catalog, c, wallet, today),
+      ),
+      exact: true,
+      named: true,
+    }
+  }
   const exact = full.length > 0
   const chosen = exact
     ? full.sort(byShortestId)
@@ -514,6 +529,7 @@ export function searchCards(
   return {
     cards: chosen.map((s) => cardInfo(catalog, s.card, wallet, today)),
     exact,
+    named: false,
   }
 }
 

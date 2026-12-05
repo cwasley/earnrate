@@ -557,6 +557,7 @@ export const OfferComparisonSchema = z.object({
 
 export const CardSearchSchema = z.object({
   exact: z.boolean(),
+  named: z.boolean(), // the first card is the one the query names exactly
   cards: z.array(
     z.object({
       id: z.string(),

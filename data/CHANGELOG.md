@@ -2,6 +2,16 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.04.3
+
+Wording only; no rates or terms changed. Notes that answers and card pages show no longer say "merchant"; evidence quotes keep the issuers' own words.
+
+- **Citi AAdvantage Business** (`citi-aadvantage-business`): the telecom note reads "Counts telecom providers (phone service, and equipment such as cell phones) and cable and satellite TV, internet, phone and radio providers." Its car rental note says "rental companies".
+- **Citi AAdvantage** cards (Business, Executive, Globe, MileUp, Platinum Select): "Items billed by American Airlines itself", in place of "as the merchant of record". The **Delta SkyMiles** cards say "Charged directly by Delta" and **JetBlue Plus** "Billed by JetBlue or JetBlue Vacations themselves".
+- The Chase dining notes (20 cards) say "gift card sellers don't count", and Chase's travel notes "shops inside hotels and airports".
+- Notes matched by category code say "by category code" (or "by Visa/Mastercard category code"), and "Businesses coded as" in place of "Merchants coded as", across Barclays, Bilt, Bank of America, Capital One, Citi, Navy Federal, PNC, TD Bank, U.S. Bank, Venmo, Verizon and Wells Fargo cards. Online and grocery notes say "the store" or "sellers", and **Bank of America Customized Cash Rewards**' online shopping note says "as reported by the store".
+- Merchants: the pharmacy-counter notes for Walmart, Kroger, Publix and H-E-B say "its own store code", GetGo's note paraphrases Chase's grocery exclusion as "gas stations run by grocery stores", and Whole Foods' note says Prime Visa pays 5% "because Chase names the store". The My Best Buy points note says gift cards "at other stores".
+
 ## 2026.12.04.2
 
 Wording only; no rates or terms changed.

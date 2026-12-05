@@ -1250,7 +1250,17 @@ describe('wallet setup', () => {
       name: 'cheat_sheet',
       arguments: { everyCard: true },
     })
-    expect(text(sheet)).toMatch(/not just the user's saved cards/)
+    expect(text(sheet)).toContain(
+      'Picked from every card earnrate knows, not just your saved cards. Your saved memberships and point values still apply.',
+    )
+    const flatSheet = await client.callTool({
+      name: 'cheat_sheet',
+      arguments: { everyCard: true, valuation: 'flat' },
+    })
+    expect(text(flatSheet)).toContain(
+      'Picked from every card earnrate knows, not just your saved cards. Your saved memberships still apply.',
+    )
+    expect(text(flatSheet)).not.toMatch(/point values still apply/)
   })
 
   test("every tool's answer matches its declared output schema", async () => {

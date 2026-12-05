@@ -65,7 +65,7 @@ rules:
   - id: restaurants
     match: { categories: [dining] }
     rate: 2
-    note: "Dine in or takeout. Bakeries, caterers, meal kit delivery and gift card merchants don't count as dining."
+    note: "Dine in or takeout. Bakeries, caterers, meal kit delivery and gift card sellers don't count as dining."
   - id: local-transit
     match: { categories: [transit] }
     rate: 2

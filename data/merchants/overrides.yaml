@@ -132,7 +132,7 @@
   domains: [wholefoodsmarket.com]
   category: grocery.supermarket
   likely_mcc: 5411
-  note: Prime Visa pays 5% here as a merchant rate. BCP and Gold pay their supermarket rate only if it codes as a supermarket, which it usually does in-store.
+  note: Prime Visa pays 5% here because Chase names the store. BCP and Gold pay their supermarket rate only if it codes as a supermarket, which it usually does in-store.
 - id: best-buy
   name: Best Buy
   domains: [bestbuy.com]
@@ -479,26 +479,26 @@
   category: superstore
   ambiguity:
     may_code_as: [drugstore]
-    note: Usually rung up as Walmart. A pharmacy counter with its own merchant code may post as a drugstore.
+    note: Usually rung up as Walmart. A pharmacy counter with its own store code may post as a drugstore.
 - id: kroger-pharmacy
   name: Kroger Pharmacy
   category: grocery.supermarket
   ambiguity:
     may_code_as: [drugstore]
-    note: Usually rung up as Kroger. A pharmacy counter with its own merchant code may post as a drugstore.
+    note: Usually rung up as Kroger. A pharmacy counter with its own store code may post as a drugstore.
 - id: publix-pharmacy
   name: Publix Pharmacy
   category: grocery.supermarket
   ambiguity:
     may_code_as: [drugstore]
-    note: Usually rung up as Publix. A pharmacy counter with its own merchant code may post as a drugstore.
+    note: Usually rung up as Publix. A pharmacy counter with its own store code may post as a drugstore.
 - id: h-e-b-pharmacy
   name: H-E-B Pharmacy
   aliases: [heb pharmacy]
   category: grocery.supermarket
   ambiguity:
     may_code_as: [drugstore]
-    note: Usually rung up as H-E-B. A pharmacy counter with its own merchant code may post as a drugstore.
+    note: Usually rung up as H-E-B. A pharmacy counter with its own store code may post as a drugstore.
 # Liquor stores: Amex's supermarket category leaves out "liquor stores", and
 # Chase's online grocery leaves them out by name. The Nordstrom Visa counts
 # them as grocery.
@@ -611,7 +611,7 @@
   category: gas
   ambiguity:
     may_code_as: [convenience_store]
-    note: Giant Eagle's gas stations, which code as gas, not as the grocery store (Chase's grocery category leaves out \"gas stations from merchants who also operate grocery stores\"). A location without fuel pumps may code as a convenience store.
+    note: Giant Eagle's gas stations, which code as gas, not as the grocery store (Chase's grocery category leaves out gas stations run by grocery stores). A location without fuel pumps may code as a convenience store.
 - id: kwik-shop
   name: Kwik Shop
   domains: [kwikshop.com]

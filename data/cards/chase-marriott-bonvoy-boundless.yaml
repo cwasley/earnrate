@@ -23,7 +23,7 @@ rules:
     match: { categories: [dining, grocery.supermarket, gas] }
     rate: 3
     cap: { amount: 6000, period: calendar_year, then_rate: 2 }
-    note: "On the first $6,000 of combined purchases a year. Chase's year runs from account opening (then each later year) through the December statement date, close to a calendar year. Dining includes takeout and eligible delivery services. Chase's grocery stores exclude warehouse clubs, discount stores, drugstores and gas at grocery-store stations; delivery services count only if they code as a grocery store. Bakeries, caterers, meal kit delivery and gift card merchants don't count as dining."
+    note: "On the first $6,000 of combined purchases a year. Chase's year runs from account opening (then each later year) through the December statement date, close to a calendar year. Dining includes takeout and eligible delivery services. Chase's grocery stores exclude warehouse clubs, discount stores, drugstores and gas at grocery-store stations; delivery services count only if they code as a grocery store. Bakeries, caterers, meal kit delivery and gift card sellers don't count as dining."
 milestones:
   - id: spend-35k
     spend: 35000

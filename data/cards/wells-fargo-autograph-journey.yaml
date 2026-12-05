@@ -23,11 +23,11 @@ rules:
   - id: hotels
     match: { categories: [travel.hotels] }
     rate: 5
-    note: Merchants coded as hotels and motels.
+    note: Businesses coded as hotels and motels.
   - id: airlines
     match: { categories: [travel.flights] }
     rate: 4
-    note: Merchants coded as airlines and air carriers.
+    note: Businesses coded as airlines and air carriers.
   - id: restaurants
     match: { categories: [dining, caterers] }
     rate: 3
@@ -43,7 +43,7 @@ credits:
     amount: 50
     period: cardmember_year
     min_amount: 50
-    note: "Applied automatically on the first purchase of $50 or more each year at a merchant coded as an airline (not charter or private jets). The first year runs from account opening; after that each year starts the first of the month after the annual fee is charged, modeled as the card's anniversary."
+    note: "Applied automatically on the first purchase of $50 or more each year at a business coded as an airline (not charter or private jets). The first year runs from account opening; after that each year starts the first of the month after the annual fee is charged, modeled as the card's anniversary."
 # Issuer text backing each rule; `yarn check-sources` checks it weekly.
 evidence:
   - rule: airline-credit

@@ -35,7 +35,7 @@ rules:
   - id: dining-grocery-gas
     match: { categories: [dining, grocery.supermarket, gas] }
     rate: 3
-    note: "Dining includes takeout and eligible delivery services. Chase's grocery stores exclude warehouse clubs, discount stores, drugstores and gas at grocery-store stations; delivery services count only if they code as a grocery store. Bakeries, caterers, meal kit delivery and gift card merchants don't count as dining."
+    note: "Dining includes takeout and eligible delivery services. Chase's grocery stores exclude warehouse clubs, discount stores, drugstores and gas at grocery-store stations; delivery services count only if they code as a grocery store. Bakeries, caterers, meal kit delivery and gift card sellers don't count as dining."
   - id: bills-through-2026
     match: { categories: [utilities, tv_internet, phone] }
     rate: 3

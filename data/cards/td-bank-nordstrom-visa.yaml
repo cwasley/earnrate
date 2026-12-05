@@ -41,11 +41,11 @@ rules:
   - id: gas-ev
     match: { categories: [gas, ev_charging] }
     rate: 2
-    note: Merchants coded as fuel service stations, automated fuel dispensers or EV charging.
+    note: Businesses coded as fuel service stations, automated fuel dispensers or EV charging.
   - id: grocery
     match: { categories: [grocery.supermarket, convenience_store] }
     rate: 2
-    note: Supermarkets, grocers, convenience stores and specialty food markets, by merchant category code.
+    note: Supermarkets, grocers, convenience stores and specialty food markets, by category code.
   - id: specialty-food
     match: { mccs: [5422, 5441, 5451, 5462, 5921] }
     what: meat markets, candy and nut stores, dairy stores, bakeries and liquor stores

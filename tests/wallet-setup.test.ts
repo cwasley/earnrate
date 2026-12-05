@@ -11,6 +11,7 @@ import {
   setMembershipsText,
   updateCardText,
 } from '../src/data/wallet-edit.ts'
+import { searchDetailIds } from '../src/engine/card-details.ts'
 import { searchCards, setupNotes } from '../src/engine/setup.ts'
 import { resolveMerchant } from '../src/merchants/resolve.ts'
 import { WalletSchema } from '../src/schema/wallet.ts'
@@ -169,14 +170,57 @@ describe('searchCards', () => {
   const ids = (query: string) =>
     searchCards(catalog, query, null, TODAY).cards.map((c) => c.id)
 
-  test('an exact id or name is that card alone', () => {
-    for (const q of [
-      'IHG One Rewards',
-      'IHG One Rewards Credit Card',
-      'chase-ihg-one-rewards',
-    ])
-      expect(ids(q)).toEqual(['chase-ihg-one-rewards'])
+  test('an exact id is that card alone', () => {
+    expect(ids('chase-ihg-one-rewards')).toEqual(['chase-ihg-one-rewards'])
     expect(ids('ihg')).toHaveLength(4)
+  })
+
+  test('an exact name leads, then every card with all its words', () => {
+    for (const q of ['IHG One Rewards', 'IHG One Rewards Credit Card']) {
+      const result = searchCards(catalog, q, null, TODAY)
+      expect(result.named).toBe(true)
+      expect(result.cards.map((c) => c.id)).toEqual([
+        'chase-ihg-one-rewards',
+        'chase-ihg-one-rewards-business',
+        'chase-ihg-one-rewards-premier',
+        'chase-ihg-one-rewards-premier-select',
+      ])
+    }
+    expect(ids('Nordstrom')).toEqual([
+      'td-bank-nordstrom-credit-card',
+      'td-bank-nordstrom-visa',
+    ])
+    expect(ids('Nordstrom Visa')).toEqual(['td-bank-nordstrom-visa'])
+    expect(ids('amex gold')).toEqual([
+      'amex-gold',
+      'amex-business-gold',
+      'amex-delta-skymiles-gold',
+    ])
+  })
+
+  test('a brand word finds all its cards, and not too many', () => {
+    const counts = Object.fromEntries(
+      ['Delta', 'United', 'Hilton', 'Marriott', 'Costco', 'Kohls'].map((q) => [
+        q,
+        ids(q).length,
+      ]),
+    )
+    expect(counts).toEqual({
+      Delta: 4,
+      United: 6,
+      Hilton: 4,
+      Marriott: 5,
+      Costco: 2,
+      Kohls: 2,
+    })
+  })
+
+  test('a search for a named card details it even among many', () => {
+    const many = searchCards(catalog, 'IHG One Rewards', null, TODAY)
+    expect(searchDetailIds(many)).toEqual(['chase-ihg-one-rewards'])
+    const brand = searchCards(catalog, 'ihg', null, TODAY)
+    expect(searchDetailIds(brand)).toHaveLength(4)
+    expect(brand.named).toBe(false)
   })
 
   test('matches names, ids and issuer nicknames', () => {
@@ -184,7 +228,6 @@ describe('searchCards', () => {
       'chase-sapphire-preferred',
       'chase-sapphire-reserve',
     ])
-    expect(ids('amex gold')).toEqual(['amex-gold'])
     expect(ids('gold')).toEqual(
       expect.arrayContaining([
         'amex-business-gold',
@@ -194,7 +237,7 @@ describe('searchCards', () => {
     expect(ids('bofa customized')).toEqual([
       'bank-of-america-customized-cash-rewards',
     ])
-    expect(ids('capital one venture')).toEqual(['capital-one-venture'])
+    expect(ids('capital one venture')[0]).toBe('capital-one-venture')
     expect(ids('venture')).toEqual([
       'capital-one-venture',
       'capital-one-ventureone',

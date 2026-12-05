@@ -1282,9 +1282,7 @@ export function recommend(
     const alternatives = merchant.ambiguity.mayCodeAs.map((c) =>
       categoryAs(catalog, c),
     )
-    warnings.push(
-      `${merchant.resolvedName} may count ${alternatives.join(' or ')} instead: ${merchant.ambiguity.note}`,
-    )
+    const ifCounts: string[] = []
     for (const category of merchant.ambiguity.mayCodeAs) {
       const alts = rankEntries(
         catalog,
@@ -1297,21 +1295,33 @@ export function recommend(
       const alt = alts[0]
       if (!alt || !winner) continue
       const as = `If it counts ${categoryAs(catalog, category)}`
+      if (alt.card.id !== winner.card.id) {
+        ifCounts.push(
+          `${as}, ${displayName(alt)} wins (${pct(alt.rateReturnPct)}).`,
+        )
+        continue
+      }
+      // The same pick at the same rate changes nothing, whoever ties it.
+      if (
+        Math.abs(alt.effectiveReturnPct - winner.effectiveReturnPct) <= EPSILON
+      )
+        continue
       // The same pick there may share the top with another card.
       const twin = alts.find(
         (e) =>
           e.card.id !== winner.card.id &&
           alt.effectiveReturnPct - e.effectiveReturnPct <= EPSILON,
       )
-      if (alt.card.id !== winner.card.id)
-        warnings.push(
-          `${as}, ${displayName(alt)} wins (${pct(alt.rateReturnPct)}).`,
-        )
-      else if (twin)
-        warnings.push(
-          `${as}, ${displayName(twin)} earns as much (${pct(twin.rateReturnPct)}).`,
-        )
+      ifCounts.push(
+        `${as}, ${displayName(alt)} earns ${pct(alt.rateReturnPct)}${twin ? `, and so does ${displayName(twin)}` : ''}.`,
+      )
     }
+    warnings.push(
+      winner && ifCounts.length === 0
+        ? `${merchant.resolvedName} may count ${alternatives.join(' or ')} instead, and the pick is the same either way.`
+        : `${merchant.resolvedName} may count ${alternatives.join(' or ')} instead: ${merchant.ambiguity.note}`,
+      ...ifCounts,
+    )
   }
 
   if (!winner) {

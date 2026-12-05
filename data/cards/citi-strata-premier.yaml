@@ -50,12 +50,12 @@ rules:
     exclude:
       { categories: [superstore, warehouse_club, convenience_store, drugstore] }
     rate: 3
-    note: Excludes superstores, warehouse clubs, convenience stores, drugstores, specialty food markets, bakeries and meal kit delivery. Online supermarkets and grocery delivery count only if the merchant uses the supermarket merchant code.
+    note: Excludes superstores, warehouse clubs, convenience stores, drugstores, specialty food markets, bakeries and meal kit delivery. Online supermarkets and grocery delivery count only if the store codes as a supermarket.
   - id: gas-and-ev-charging
     match: { categories: [gas, ev_charging] }
     exclude: { categories: [gas.superstore] }
     rate: 3
-    note: Only merchants coded as gas stations or EV charging. Excludes warehouse clubs, discount stores, department stores and convenience stores.
+    note: Only businesses coded as gas stations or EV charging. Excludes warehouse clubs, discount stores, department stores and convenience stores.
 # Merchant statement credits, on top of what the purchase earns.
 credits:
   - id: annual-hotel-benefit

@@ -59,7 +59,7 @@ rules:
     match: { categories: [dining] }
     rate: 2
     cap: two-percent-combined
-    note: "Bakeries, caterers, meal kit delivery and gift card merchants don't count as dining."
+    note: "Bakeries, caterers, meal kit delivery and gift card sellers don't count as dining."
   - id: lyft
     match: { merchants: [lyft] }
     rate: 5

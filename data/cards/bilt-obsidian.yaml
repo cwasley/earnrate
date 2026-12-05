@@ -37,12 +37,12 @@ rules:
   - id: dining
     match: { choice: three-x-category, categories: [dining] }
     rate: 3
-    note: When dining is the 3X pick (the default). Restaurants, bars, bakeries and fast food by Mastercard merchant code. Uncapped.
+    note: When dining is the 3X pick (the default). Restaurants, bars, bakeries and fast food by Mastercard category code. Uncapped.
   - id: grocery
     match: { choice: three-x-category, categories: [grocery.supermarket] }
     rate: 3
     cap: { amount: 25000, period: calendar_year, then_rate: 1 }
-    note: When grocery is the 3X pick. Grocery stores and supermarkets by Mastercard merchant code; the $25,000 includes authorized users.
+    note: When grocery is the 3X pick. Grocery stores and supermarkets by Mastercard category code; the $25,000 includes authorized users.
   - id: lyft
     match: { merchants: [lyft] }
     rate: 3
@@ -55,7 +55,7 @@ rules:
           [travel.flights, travel.hotels, travel.cruise, travel.car_rental],
       }
     rate: 2
-    note: Booked directly with airlines, hotels, motels, resorts, cruise lines and car rental agencies, by Mastercard merchant code. Travel agencies and transit don't count.
+    note: Booked directly with airlines, hotels, motels, resorts, cruise lines and car rental agencies, by Mastercard category code. Travel agencies and transit don't count.
 # Not modeled on purpose: the $200 Bilt Cash welcome bonus.
 todo:
   - Rent and mortgage paid through Bilt earn 0X-1.25X depending on the cycle's everyday spend as a share of the housing payment (25%/50%/75%/100% tiers give 0.5X/0.75X/1X/1.25X; below 25% a flat 250 points). earnrate has no spend-ratio rule, so answers for rent and mortgage give only the category's note, which states it.

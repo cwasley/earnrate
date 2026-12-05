@@ -27,11 +27,11 @@ rules:
   - id: restaurants-food-delivery
     match: { categories: [dining] }
     rate: 3
-    note: Restaurants and food delivery, by the merchant's code. Restaurants inside another business (a hotel, casino, commissary, grocery store or event venue) may earn 1X.
+    note: Restaurants and food delivery, by category code. Restaurants inside another business (a hotel, casino, commissary, grocery store or event venue) may earn 1X.
   - id: supermarkets
     match: { categories: [grocery.supermarket] }
     rate: 3
-    note: Supermarkets, by the merchant's code; superstores and warehouse clubs aren't supermarkets.
+    note: Supermarkets, by category code; superstores and warehouse clubs aren't supermarkets.
   - id: gas-transit
     match: { categories: [gas, transit] }
     exclude: { categories: [gas.grocery_store, gas.superstore] }

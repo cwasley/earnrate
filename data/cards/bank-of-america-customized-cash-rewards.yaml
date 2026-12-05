@@ -61,13 +61,13 @@ choices:
     notes:
       gas-ev-charging: Gas excludes EV charging billed by parking lots.
       travel: Travel includes parking, transit, rideshare, tolls, campgrounds and tourist attractions.
-      online-shopping: Online shopping is any purchase paid on a website or app, as reported by the merchant; ordered online but paid in store, in-store mobile wallet and phone or mail orders don't count, and doctors, government, insurance, membership organizations, schools, some utilities and other non-retail services are excluded.
+      online-shopping: Online shopping is any purchase paid on a website or app, as reported by the store; ordered online but paid in store, in-store mobile wallet and phone or mail orders don't count, and doctors, government, insurance, membership organizations, schools, some utilities and other non-retail services are excluded.
 rules:
   - id: three-percent
     match: { choice: three-percent }
     rate: 3
     cap: three-and-two-percent-combined
-    note: Gas and EV charging, online shopping, dining, travel, drug stores, or home improvement and furnishings, whichever you picked. Gas excludes EV charging billed by parking lots. Travel includes parking, transit, rideshare, tolls, campgrounds and tourist attractions. Online shopping is any purchase paid on a website or app, as reported by the merchant; ordered online but paid in store, in-store mobile wallet and phone or mail orders don't count, and doctors, government, insurance, membership organizations, schools, some utilities and other non-retail services are excluded. The first $2,500 a calendar quarter across the 3% and 2% categories, then 1%.
+    note: Gas and EV charging, online shopping, dining, travel, drug stores, or home improvement and furnishings, whichever you picked. Gas excludes EV charging billed by parking lots. Travel includes parking, transit, rideshare, tolls, campgrounds and tourist attractions. Online shopping is any purchase paid on a website or app, as reported by the store; ordered online but paid in store, in-store mobile wallet and phone or mail orders don't count, and doctors, government, insurance, membership organizations, schools, some utilities and other non-retail services are excluded. The first $2,500 a calendar quarter across the 3% and 2% categories, then 1%.
     # 7-Eleven (gas to Bank of America) and Wayfair (home furnishings) are left
     # out: earnrate codes them as a convenience store and online retail, so
     # they'd pass the data check only through online shopping, the wrong pick.
