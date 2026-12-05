@@ -2659,6 +2659,39 @@ export type TodoRow = {
   pace: { text: string; behind: boolean } | null
   // What a tap opens when there's no `url`, as for a reminder.
   opens: 'settings' | 'keep'
+  // The same thing to do on several cards, as one row: the cards to pick
+  // from on a tap. Empty for one card.
+  cards: { cardId: string; name: string; art: CardArt }[]
+}
+
+// Rows alike but for the card ("Set up DoorDash non-restaurant credit" on
+// three Chase cards) as one row, where the first of them was.
+function groupTodo(rows: (TodoRow & { name: string })[]): TodoRow[] {
+  const key = (r: TodoRow & { name: string }) =>
+    r.pace === null && r.url === null
+      ? JSON.stringify([
+          r.title,
+          r.when,
+          r.button,
+          r.focus,
+          r.opens,
+          r.detail.slice(r.name.length),
+        ])
+      : r.id
+  const groups = new Map<string, (TodoRow & { name: string })[]>()
+  for (const r of rows) groups.set(key(r), [...(groups.get(key(r)) ?? []), r])
+  return [...groups.values()].map((same) => {
+    const [first, ...rest] = same
+    if (first === undefined) throw new Error('empty to-do group')
+    const { name: _, ...row } = first
+    if (rest.length === 0) return row
+    return {
+      ...row,
+      id: same.map((r) => r.id).join('+'),
+      detail: `${cardCount(same.length)}${first.detail.slice(first.name.length)}`,
+      cards: same.map((r) => ({ cardId: r.cardId, name: r.name, art: r.art })),
+    }
+  })
 }
 
 // The pace of a saved card's open welcome bonus, if it has one.
@@ -2863,29 +2896,33 @@ export function walletHome(request: {
   const items = checklistRows(c, wallet, today, undefined, shortName).filter(
     (i) => !notOpenYet(i, today),
   )
-  const todo = items
-    .filter((i) => i.row.note !== true)
-    .map((i): TodoRow => ({
-      id: `${i.kind}-${i.cardId}-${i.ref ?? i.text}`,
-      cardId: i.cardId,
-      art: artOf(i.cardId),
-      title: i.row.title,
-      // The amount and its words stay on one line with their dot: "$7 left".
-      detail:
-        i.row.amount === null
-          ? i.row.card
-          : `${i.row.card}\u00a0·\u00a0${i.row.amount.replace(/ /g, '\u00a0')}`,
-      when: i.row.when,
-      button: i.row.button,
-      url: i.row.url ?? null,
-      focus: focusOf(i.kind),
-      pace: (() => {
-        const pace =
-          i.kind === 'bonus' ? paceOf(c, wallet, i.cardId, today) : null
-        return pace ? { text: pace.short, behind: pace.behind } : null
-      })(),
-      opens: opensOf(i),
-    }))
+  const todo = groupTodo(
+    items
+      .filter((i) => i.row.note !== true)
+      .map((i): TodoRow & { name: string } => ({
+        id: `${i.kind}-${i.cardId}-${i.ref ?? i.text}`,
+        cardId: i.cardId,
+        art: artOf(i.cardId),
+        title: i.row.title,
+        // The amount and its words stay on one line with their dot: "$7 left".
+        detail:
+          i.row.amount === null
+            ? i.row.card
+            : `${i.row.card}\u00a0·\u00a0${i.row.amount.replace(/ /g, '\u00a0')}`,
+        when: i.row.when,
+        button: i.row.button,
+        url: i.row.url ?? null,
+        focus: focusOf(i.kind),
+        pace: (() => {
+          const pace =
+            i.kind === 'bonus' ? paceOf(c, wallet, i.cardId, today) : null
+          return pace ? { text: pace.short, behind: pace.behind } : null
+        })(),
+        opens: opensOf(i),
+        cards: [],
+        name: i.row.card,
+      })),
+  )
   const notes = items
     .filter((i) => i.row.note === true)
     .map((i) => ({

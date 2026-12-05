@@ -754,6 +754,14 @@ struct WalletHome: Decodable {
         let focus: SettingsFocus?
         let pace: Pace?
         let opens: Reminders.Opens
+        // The same thing on several cards, to pick one on a tap.
+        let cards: [Card]
+
+        struct Card: Decodable, Hashable {
+            let cardId: String
+            let name: String
+            let art: CardArt
+        }
     }
 
     struct Note: Decodable, Hashable {

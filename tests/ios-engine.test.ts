@@ -1397,6 +1397,30 @@ describe('phase 2: widgets, Siri, Spotlight and reminders', () => {
     )
   })
 
+  test('the same thing to do on several cards is one row, with the cards to pick', () => {
+    const wallet = walletWith([
+      'chase-freedom-flex',
+      'chase-freedom-unlimited',
+      'chase-sapphire-preferred',
+    ])
+    const todo = walletHome({ wallet, today: '2026-12-05' }).todo
+    const doordash = todo.filter((r) => r.title.includes('DoorDash'))
+    expect(doordash).toHaveLength(1)
+    expect(doordash[0]).toMatchObject({
+      detail: '3 cards',
+      cardId: 'chase-freedom-flex',
+    })
+    expect(doordash[0]?.cards.map((c) => [c.cardId, c.name])).toEqual([
+      ['chase-freedom-flex', 'Chase Freedom Flex'],
+      ['chase-freedom-unlimited', 'Chase Freedom Unlimited'],
+      ['chase-sapphire-preferred', 'Chase Sapphire Preferred'],
+    ])
+    expect(new Set(todo.map((r) => r.id)).size).toBe(todo.length)
+    expect(
+      todo.filter((r) => r !== doordash[0]).every((r) => r.cards.length === 0),
+    ).toBe(true)
+  })
+
   test("the to-do's renewal row opens Keep or replace", () => {
     const wallet = {
       version: 1,
@@ -4459,7 +4483,7 @@ describe('at most four notifications a day', () => {
     kind: Parameters<typeof notice>[0]['kind'],
     id?: string,
     today = day,
-  ) => notice({ log, today, kind, id })
+  ) => notice({ log, today, kind, ...(id === undefined ? {} : { id }) })
   const fill = (n: number, kind: 'nudge' | 'change' = 'nudge') => {
     let log: NoticeLog | undefined
     for (let i = 0; i < n; i++) {

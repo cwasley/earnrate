@@ -89,6 +89,7 @@ private struct WalletList: View {
     @State private var allTodo = false
     @State private var front: String?
     @State private var explainingNudges = false
+    @State private var picking: WalletHome.Todo?
 
     private var frontCard: WalletHome.Held? {
         home.cards.first { $0.id == front } ?? home.cards.first
@@ -135,6 +136,15 @@ private struct WalletList: View {
                 if let keep = removal.keep {
                     Button(keep) {
                         Task { await remove(card, keep: true) }
+                    }
+                }
+            }
+        }
+        .confirmationDialog(picking?.title ?? "", isPresented: Binding(get: { picking != nil }, set: { if !$0 { picking = nil } }), titleVisibility: .visible) {
+            if let item = picking {
+                ForEach(item.cards, id: \.cardId) { card in
+                    Button(card.name) {
+                        model.walletPath.append(.settings(card.cardId, item.focus))
                     }
                 }
             }
@@ -315,7 +325,9 @@ private struct WalletList: View {
     }
 
     private func open(_ item: WalletHome.Todo) {
-        if let url = item.url.flatMap(URL.init(string:)) {
+        if item.cards.count > 1 {
+            picking = item
+        } else if let url = item.url.flatMap(URL.init(string:)) {
             openURL(url)
         } else if item.opens == .keep {
             model.walletPath.append(.keep(item.cardId))
@@ -387,7 +399,7 @@ private struct TodoRow: View {
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
                 : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
             layout {
-                CardArtView(art: item.art, width: 32)
+                art
                 VStack(alignment: .leading, spacing: 2) {
                     Text(item.title)
                         .font(.subheadline.weight(.semibold))
@@ -493,6 +505,21 @@ private struct ReminderOfferRow: View {
 }
 
 extension TodoRow {
+    // Several cards' row: their art fanned, the first in front.
+    @ViewBuilder fileprivate var art: some View {
+        if item.cards.count > 1 {
+            ZStack(alignment: .topLeading) {
+                ForEach(Array(item.cards.prefix(3).enumerated().reversed()), id: \.offset) { i, card in
+                    CardArtView(art: card.art, width: 32)
+                        .offset(x: CGFloat(i) * 4, y: CGFloat(i) * 3)
+                }
+            }
+            .frame(width: 40, alignment: .leading)
+        } else {
+            CardArtView(art: item.art, width: 32)
+        }
+    }
+
     // "Amex Gold · $10 left · by Nov 30", the date in amber, kept on one
     // line with its dot so a wrap never leaves the dot hanging.
     fileprivate var meta: Text {
