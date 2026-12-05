@@ -55,9 +55,10 @@ export type SourcesReport = {
 
 // A data file other than a card that the check watches the same way, by its
 // pages and quotes (data/tax-payments.yaml). Reports name it by `id`.
-// The catalog with data/perks.yaml's and data/protections.yaml's quotes
-// added to their cards' evidence, under `<credit>.checkout`, the perk's id or
-// the protection's, so `--cards` checks them too.
+// The catalog with data/perks.yaml's, data/protections.yaml's and
+// data/travel-sites.yaml's quotes added to their cards' evidence, under
+// `<credit>.checkout`, the perk's id, the protection's or
+// `travel-site.<merchant>`, so `--cards` checks them too.
 export function withPerkEvidence(catalog: Catalog): Catalog {
   const perks = catalog.perks ?? { checkout: [], perks: [], activate: [] }
   const protections = catalog.protections ?? { cell_phone: [], car_rental: [] }
@@ -84,6 +85,8 @@ export function withPerkEvidence(catalog: Catalog): Catalog {
     add(p.card, 'cell-phone-protection', p.evidence)
   for (const p of protections.car_rental)
     add(p.card, 'car-rental-coverage', p.evidence)
+  for (const t of catalog.travelSites ?? [])
+    for (const e of t.evidence) add(e.card, `travel-site.${t.merchant}`, [e])
   if (extra.size === 0) return catalog
   return {
     ...catalog,

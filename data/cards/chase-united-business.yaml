@@ -32,7 +32,7 @@ rules:
   - id: dining
     match: { categories: [dining] }
     rate: 2
-    note: "Includes eligible delivery services. Bakeries, caterers, meal kit delivery and gift card merchants don't count as dining."
+    note: "Includes eligible delivery services. Bakeries, caterers, meal kit delivery and gift card sellers don't count as dining."
   - id: office-supply
     match: { categories: [office_supply] }
     rate: 2

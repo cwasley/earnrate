@@ -75,7 +75,7 @@
 - id: best-buy-rewards
   name: My Best Buy rewards
   value_cents: 2.0
-  note: 250 points become a $5 My Best Buy reward certificate. Points can also go toward gift cards at other merchants.
+  note: 250 points become a $5 My Best Buy reward certificate. Points can also go toward gift cards at other stores.
   sources:
     - https://www.citi.com/credit-cards/citi-best-buy-credit-cards
     - https://www.bestbuy.com/site/misc/financing-rewards/pcmcat102500050032.c

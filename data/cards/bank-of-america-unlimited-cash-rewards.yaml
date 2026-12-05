@@ -9,6 +9,7 @@ network: visa
 currency: cash
 last_verified: 2026-11-04
 verified_by: claude
+offer_checked: 2026-12-05
 source_urls:
   - https://www.bankofamerica.com/credit-cards/products/unlimited-cash-back-credit-card/
   - https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4082058&productoffercode=6E&locale=en_US

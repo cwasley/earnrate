@@ -21,7 +21,7 @@ rules:
   - id: dining-nightlife
     match: { categories: [dining] }
     rate: 3
-    note: Restaurants and quick-serve restaurants, for dining in, carryout, drive-through or delivery, plus bars. Set by merchant category code, so a cafe inside a gas station may not count. Venmo's pages also name bakeries and liquor stores, which the Synchrony terms don't.
+    note: Restaurants and quick-serve restaurants, for dining in, carryout, drive-through or delivery, plus bars. Set by category code, so a cafe inside a gas station may not count. Venmo's pages also name bakeries and liquor stores, which the Synchrony terms don't.
     named:
       earning: [doordash, taco-bell]
   - id: entertainment
@@ -74,7 +74,7 @@ rules:
           ],
       }
     rate: 3
-    note: Also entertainment to Venmo, by merchant category code. Books, periodicals and newspapers, record stores, caterers, digital goods (books, movies, music, games and apps), hobby, toy and game stores, stamp and coin stores, newsstands, tent and awning shops, camps and campgrounds, video rental, dance halls and studios, bands, billiards, bowling, tourist attractions, public golf courses, arcades, amusement parks, aquariums and recreation services.
+    note: Also entertainment to Venmo, by category code. Books, periodicals and newspapers, record stores, caterers, digital goods (books, movies, music, games and apps), hobby, toy and game stores, stamp and coin stores, newsstands, tent and awning shops, camps and campgrounds, video rental, dance halls and studios, bands, billiards, bowling, tourist attractions, public golf courses, arcades, amusement parks, aquariums and recreation services.
 todo:
   - "3% when the card is the linked payment method in Venmo (Venmo checkout online, paying a business profile, or a goods-and-services payment) isn't modeled: earnrate sees the merchant and channel, not how a purchase is paid, so those purchases get their category rate here. Venmo personal payments funded by the card earn 1%."
   - "An extra 1% on dining and entertainment (4% in all) when the purchase is split with another Venmo user in the app and everyone pays within 30 days isn't modeled."

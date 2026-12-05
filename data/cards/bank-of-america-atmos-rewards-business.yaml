@@ -7,6 +7,7 @@ network: visa
 currency: atmos-points
 last_verified: 2026-11-22
 verified_by: claude
+offer_checked: 2026-12-05
 source_urls:
   - https://business.bankofamerica.com/en/credit-cards/atmos-rewards
   # The card page's "Terms and conditions" link; the campaign id changes with
@@ -25,11 +26,11 @@ rules:
   - id: alaska-and-hawaiian
     match: { merchants: [alaska-airlines, hawaiian-airlines] }
     rate: 3
-    note: Tickets, inflight and lounge purchases, cargo and vacation packages billed by Alaska or Hawaiian and booked directly with them, not through a travel agency or online merchant. Flights booked through Atmos for Business earn 10 points per $1 instead. Card points only; points and status from flying aren't card earnings.
+    note: Tickets, inflight and lounge purchases, cargo and vacation packages billed by Alaska or Hawaiian and booked directly with them, not through a travel agency or online seller. Flights booked through Atmos for Business earn 10 points per $1 instead. Card points only; points and status from flying aren't card earnings.
   - id: dining
     match: { categories: [dining, caterers] }
     rate: 2
-    note: Restaurants, fast food, caterers, and bars or taverns, by merchant category code.
+    note: Restaurants, fast food, caterers, and bars or taverns, by category code.
   - id: alaska-and-hawaiian-with-boa-account
     match: { merchants: [alaska-airlines, hawaiian-airlines] }
     rate: 3.3

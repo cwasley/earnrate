@@ -602,3 +602,59 @@ test("a rental coverage's U.S.-only note needs a note and a quote naming the U.S
     'protections car_rental amex-gold: no quote says the note is for the U.S.',
   ])
 })
+
+describe('data/travel-sites.yaml', () => {
+  const sites = async () => {
+    const real = await loadCatalog()
+    return { real, sites: real.travelSites ?? [] }
+  }
+
+  test('a rule that says prepaid names a travel site booking marked prepaid', async () => {
+    const { real, sites: all } = await sites()
+    const broken: Catalog = {
+      ...real,
+      travelSites: all.map((s) => {
+        if (s.merchant !== 'amex-travel-cruises') return s
+        const { prepaid: _prepaid, ...rest } = s
+        return rest
+      }),
+    }
+    expect(catalogProblems(broken)).toEqual([
+      'card amex-platinum rule cruises-amex-travel: says prepaid, but no travel site it names is marked prepaid',
+    ])
+  })
+
+  test('a booking marked prepaid has a quote saying so', async () => {
+    const { real, sites: all } = await sites()
+    const broken: Catalog = {
+      ...real,
+      travelSites: all.map((s) =>
+        s.merchant === 'capital-one-travel-hotels'
+          ? { ...s, prepaid: true as const }
+          : s,
+      ),
+    }
+    expect(catalogProblems(broken)).toEqual([
+      "travel site capital-one-travel-hotels: no quote says it's prepaid",
+    ])
+  })
+
+  test('every travel site booking is listed, once, booking only kinds of travel', async () => {
+    const { real, sites: all } = await sites()
+    const [first, ...rest] = all
+    if (!first) throw new Error('no travel sites')
+    const broken: Catalog = {
+      ...real,
+      travelSites: [
+        ...rest.filter((s) => s.merchant !== 'citi-travel-flights'),
+        { ...first, books: ['dining'] },
+        first,
+      ],
+    }
+    expect(catalogProblems(broken)).toEqual([
+      "travel site chase-travel: books 'dining', which isn't a kind of travel",
+      'travel site chase-travel: listed twice',
+      'merchant citi-travel-flights: a travel site booking missing from travel-sites.yaml',
+    ])
+  })
+})

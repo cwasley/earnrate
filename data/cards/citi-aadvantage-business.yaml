@@ -26,11 +26,11 @@ rules:
   - id: american-airlines
     match: { merchants: [american-airlines] }
     rate: 2
-    note: Items billed by American Airlines as the merchant of record. Car rentals booked on aadvantagecars.com and hotels booked on aadvantagehotels.com don't count.
+    note: Items billed by American Airlines itself. Car rentals booked on aadvantagecars.com and hotels booked on aadvantagehotels.com don't count.
   - id: car-rentals
     match: { categories: [travel.car_rental] }
     rate: 2
-    note: Car, truck and van rental merchants. Not RV or motor home rentals, nor rentals bought through travel agencies, tour operators or third-party travel sites, nor car rental redemptions through Rocketmiles.
+    note: Car, truck and van rental companies. Not RV or motor home rentals, nor rentals bought through travel agencies, tour operators or third-party travel sites, nor car rental redemptions through Rocketmiles.
   - id: gas-stations
     match: { categories: [gas] }
     exclude: { categories: [gas.superstore] }
@@ -39,7 +39,7 @@ rules:
   - id: telecom-cable-satellite
     match: { categories: [phone, tv_internet] }
     rate: 2
-    note: Counts telecom merchants (phone service and equipment such as cell phones) and cable and satellite TV, internet, phone and radio providers.
+    note: Counts telecom providers (phone service, and equipment such as cell phones) and cable and satellite TV, internet, phone and radio providers.
 milestones:
   - id: spend-30k
     spend: 30000

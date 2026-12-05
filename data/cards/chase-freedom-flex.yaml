@@ -45,7 +45,7 @@ rules:
   - id: dining
     match: { categories: [dining] }
     rate: 3
-    note: "Includes takeout and eligible delivery services. Bakeries, caterers, meal kit delivery and gift card merchants don't count as dining."
+    note: "Includes takeout and eligible delivery services. Bakeries, caterers, meal kit delivery and gift card sellers don't count as dining."
   - id: drugstores
     match: { categories: [drugstore] }
     rate: 3
@@ -76,7 +76,7 @@ rules:
     valid_from: 2026-10-01
     valid_to: 2026-12-31
     activate_by: 2026-12-14
-    note: "The 4% quarterly bonus stacks on the everyday 3% dining rate for 7% total, on the first $1,500 of combined bonus-category spend; then dining is back to 3%. Bakeries, caterers, meal kit delivery and gift card merchants don't count as dining."
+    note: "The 4% quarterly bonus stacks on the everyday 3% dining rate for 7% total, on the first $1,500 of combined bonus-category spend; then dining is back to 3%. Bakeries, caterers, meal kit delivery and gift card sellers don't count as dining."
   - id: q4-2026-american-red-cross
     match: { merchants: [american-red-cross] }
     rate: 5

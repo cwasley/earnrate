@@ -24,7 +24,7 @@ rules:
     match: { categories: [gas] }
     exclude: { categories: [gas.grocery_store, gas.superstore] }
     rate: 3
-    note: Merchants whose main business is selling gasoline. Set by merchant category code.
+    note: Businesses that mainly sell gasoline. Set by category code.
   - id: grocery-stores
     match: { categories: [grocery.supermarket] }
     exclude: { categories: [superstore, warehouse_club, convenience_store] }

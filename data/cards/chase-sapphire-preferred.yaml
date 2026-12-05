@@ -28,7 +28,7 @@ rules:
   - id: dining
     match: { categories: [dining] }
     rate: 3
-    note: "Includes takeout and eligible delivery services. Bakeries, caterers, meal kit delivery and gift card merchants don't count as dining."
+    note: "Includes takeout and eligible delivery services. Bakeries, caterers, meal kit delivery and gift card sellers don't count as dining."
   - id: gas-and-ev-charging
     match: { categories: [gas, ev_charging] }
     rate: 3
@@ -90,7 +90,7 @@ rules:
 # Merchant statement credits, on top of what the purchase earns.
 credits:
   - id: chase-travel-hotels
-    match: { merchants: [chase-travel] }
+    match: { merchants: [chase-travel-hotels] }
     amount: 100
     period: cardmember_year
     note: 'Hotel stays bought through Chase Travel only, applied automatically.'

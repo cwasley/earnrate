@@ -371,6 +371,7 @@ export async function run(argv: string[], io: Io): Promise<number> {
           ? VALUATION_PROFILES[options.valuation]
           : saved.valuations,
         savedValues: options.valuation ? [] : Object.keys(saved.valuations),
+        travelSites: true,
       },
       merchant,
     )
@@ -389,6 +390,7 @@ export async function run(argv: string[], io: Io): Promise<number> {
   const rec = recommend(catalog, wallet, purchase, merchant, {
     today: io.today,
     savedValues: savedValueIds(loaded.valuations, options.valuation),
+    travelSites: true,
   })
 
   if (options.json) {

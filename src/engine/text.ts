@@ -182,14 +182,50 @@ export function categoryPhrase(catalog: Catalog, id: string): string {
 export const namedStore = (label: string) =>
   /\((.+)\)$/.exec(label.trim())?.[1] ?? null
 
-// Under a cheat sheet row whose card earns its rate only through a travel
-// site: "Only for hotels booked through Capital One Travel.", or for a rate
-// on the whole site, "Only when booked through Chase Travel." Not the
-// merchant's note: it can be one card's fine print.
-export const travelSiteOnly = (what: string | null, site: string): string =>
+// Under a pick that earns its rate only through a travel site: "Only for
+// hotels booked through Capital One Travel.", for a rate on the whole site
+// "Only when booked through SoFi Travel.", and where the issuer pays only on
+// bookings paid when made, "Only for prepaid hotels booked through Amex
+// Travel." or "Only when prepaid through Chase Travel." Not the merchant's
+// note: it can be one card's fine print.
+export const travelSiteOnly = (
+  what: string | null,
+  site: string,
+  prepaid = false,
+): string =>
   what === null
-    ? `Only when booked through ${site}.`
-    : `Only for ${what} booked through ${site}.`
+    ? `Only when ${prepaid ? 'prepaid' : 'booked'} through ${site}.`
+    : `Only for ${prepaid ? 'prepaid ' : ''}${what} booked through ${site}.`
+
+// Under a pick that earns its rate only through a travel site: the best card
+// without one, for booking with the hotel or airline itself or paying at the
+// desk.
+export const bookedDirectText = (
+  category: string,
+  card: string,
+  returnPct: number,
+): string =>
+  `Booked direct${category === 'travel.hotels' ? ' or at the hotel' : ''}: ${card}, ${pct(returnPct)}.`
+
+// For a named hotel, airline or rental company: booking it through a card's
+// own travel site instead, where that earns more.
+export const siteInsteadText = (
+  site: string,
+  prepaid: boolean,
+  card: string,
+  returnPct: number,
+): string =>
+  `${prepaid ? 'Prepaid' : 'Booked'} through ${site} instead, ${card} earns ${pct(returnPct)}.`
+
+// For a travel site: one of its bookings that earns more than the site does.
+export const bookedAsText = (
+  booking: string,
+  card: string,
+  returnPct: number,
+): string => `If you book it as ${booking}, ${card} earns ${pct(returnPct)}.`
+
+export const TRAVEL_SITES_ASSUMPTION =
+  "Counts each card's rate through its own travel site where that earns more than booking direct."
 
 // One of a category, from its name: "Gas station" for "Gas stations", "Gym"
 // for "Gyms and fitness", "Bakery" for "Bakeries", "Tax" for "Taxes", but

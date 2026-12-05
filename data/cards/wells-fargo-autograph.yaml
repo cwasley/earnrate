@@ -24,11 +24,11 @@ rules:
     match: { categories: [dining, caterers] }
     exclude: { merchants: [doordash, uber-eats] }
     rate: 3
-    note: Restaurants, bars (drinking places), fast food and caterers, by Visa merchant code. Wells Fargo says bakeries, food at grocery stores and third-party delivery services may not earn 3X.
+    note: Restaurants, bars (drinking places), fast food and caterers, by Visa category code. Wells Fargo says bakeries, food at grocery stores and third-party delivery services may not earn 3X.
   - id: travel
     match: { categories: [travel] }
     rate: 3
-    note: Airlines, hotels, timeshares, car rentals, cruise lines, travel agencies, discount travel sites and campgrounds, by Visa merchant code.
+    note: Airlines, hotels, timeshares, car rentals, cruise lines, travel agencies, discount travel sites and campgrounds, by Visa category code.
   - id: transit
     match: { categories: [transit] }
     exclude: { mccs: [4131] }
@@ -38,7 +38,7 @@ rules:
     match: { categories: [gas, ev_charging] }
     exclude: { categories: [gas.superstore, gas.grocery_store] }
     rate: 3
-    note: Gas stations, automated fuel dispensers and EV charging stations, by Visa merchant code. Fuel or charging at superstores, warehouse clubs, grocery stores, car washes and auto repair shops may not earn 3X.
+    note: Gas stations, automated fuel dispensers and EV charging stations, by Visa category code. Fuel or charging at superstores, warehouse clubs, grocery stores, car washes and auto repair shops may not earn 3X.
   - id: streaming
     match: { categories: [streaming, tv_internet] }
     rate: 3

@@ -1,4 +1,8 @@
-import { categoryResolution, resolvePlace } from '../merchants/resolve.ts'
+import {
+  categoryResolution,
+  resolveMerchantById,
+  resolvePlace,
+} from '../merchants/resolve.ts'
 import type { Cap, Card, Credit, PaymentMethod } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
@@ -33,6 +37,8 @@ import { membershipsUsed } from './setup.ts'
 import { optionName } from './rule-text.ts'
 import {
   amountUnknownText,
+  bookedAsText,
+  bookedDirectText,
   capSentence,
   categoryNote,
   categoryAs,
@@ -56,6 +62,8 @@ import {
   pickCondition,
   pointValuesText,
   type CreditSetup,
+  siteInsteadText,
+  TRAVEL_SITES_ASSUMPTION,
   unknownStoreExploreWarning,
 } from './text.ts'
 import type {
@@ -64,6 +72,7 @@ import type {
   MerchantResolution,
   Purchase,
   RankedCard,
+  Recommendation,
 } from './types.ts'
 import { cardValuation, pooledNotes, unpooledNotes } from './valuation.ts'
 import { byAcceptance, EPSILON } from './compare.ts'
@@ -215,6 +224,11 @@ export type Exploration = {
     payment: PaymentMethod
     earn: string
   }[]
+  // With `travelSites`: under a pick that needs its travel site, the best
+  // card booked direct; for a named hotel, airline or rental company, the
+  // travel site booking that would earn more; for a travel site, its
+  // bookings that earn more than the site.
+  notes?: string[]
 }
 
 export type ExploreQuery = {
@@ -237,6 +251,9 @@ export type ExploreOptions = {
   // The cards the person holds: a card ranked here that combines its points
   // through one of them is valued as it would be in their wallet.
   heldCards?: readonly WalletCard[]
+  // Count each card's own travel site for a kind of travel
+  // (`RecommendOptions.travelSites`).
+  travelSites?: boolean
 }
 
 function walletOf(
@@ -438,6 +455,9 @@ export function exploreCards(
       ifPaying: [],
     }
   const ranked: ExploreEntry[] = []
+  const bookedAs: (NonNullable<Recommendation['bookedAs']>[number] & {
+    cardName: string
+  })[] = []
   const ifPaid = new Map<string, PaidUpgrade>()
   const ifLarger = new Map<string, LargerUpgrade>()
   const excluded: ExcludedCard[] = []
@@ -461,31 +481,40 @@ export function exploreCards(
     const rec = recommend(catalog, wallet, purchase, merchant, {
       credits: false,
       ...(options.heldCards ? { poolWith: options.heldCards } : {}),
+      ...(options.travelSites ? { travelSites: true } : {}),
     })
     const top = rec.ranked[0]
     if (!top) {
       excluded.push(...rec.excluded)
       continue
     }
+    if (options.travelSites)
+      for (const b of rec.bookedAs ?? [])
+        bookedAs.push({ ...b, cardName: top.cardName })
+    // A rate through the card's own travel site is that booking's.
+    const at =
+      (top.through &&
+        resolveMerchantById(catalog, top.through.merchantId, query.channel)) ||
+      merchant
     const requirements = requirementsFor(
       catalog,
       card,
       held,
       wallet,
-      merchant,
+      at,
       purchase,
       options.heldCards,
     )
     const paid = paymentUpgrade(
       card,
       held,
-      purchaseContext(catalog, wallet, merchant, merchant.category, purchase),
+      purchaseContext(catalog, wallet, at, at.category, purchase),
       top.rate,
     )
     const larger = amountUpgrade(
       card,
       held,
-      purchaseContext(catalog, wallet, merchant, merchant.category, purchase),
+      purchaseContext(catalog, wallet, at, at.category, purchase),
       top.rate,
     )
     if (larger)
@@ -506,8 +535,8 @@ export function exploreCards(
       ?.payment
     const evidenceRule = top.matchedRule ?? 'base_rate'
     const evidence = supportingQuote(catalog, card, evidenceRule, {
-      merchantId: merchant.merchantId,
-      category: merchant.category,
+      merchantId: at.merchantId,
+      category: at.category,
     })
     ranked.push({
       ...top,
@@ -518,6 +547,7 @@ export function exploreCards(
       picks,
       requirements,
       conditions: [
+        ...(top.reminder === undefined ? [] : [top.reminder]),
         ...conditionsText(catalog, card, requirements),
         ...(payment === undefined ? [] : [`Paid ${PAYMENT_PHRASES[payment]}.`]),
         ...membershipNeeded(catalog, card, members),
@@ -528,7 +558,7 @@ export function exploreCards(
         catalog,
         card,
         held,
-        merchant,
+        at,
         purchase,
         options,
         top.effectiveReturnPct,
@@ -572,7 +602,82 @@ export function exploreCards(
       payment: paid.payment,
       earn: paid.earn,
     })),
+    ...(options.travelSites
+      ? { notes: travelSiteNotes(merchant, open, bookedAs) }
+      : {}),
   }
+}
+
+// The lines `Exploration.notes` holds, from the ranking as it stands.
+function travelSiteNotes(
+  merchant: MerchantResolution,
+  open: ExploreEntry[],
+  bookedAs: (NonNullable<Recommendation['bookedAs']>[number] & {
+    cardName: string
+  })[],
+): string[] {
+  const top = open[0]
+  if (!top) return []
+  const notes: string[] = []
+  if (top.through) {
+    const direct = (e: ExploreEntry) =>
+      e.direct?.effectiveReturnPct ?? e.effectiveReturnPct
+    const booked = [...open].sort(
+      (a, b) =>
+        direct(b) - direct(a) ||
+        (a.annualFee ?? Infinity) - (b.annualFee ?? Infinity) ||
+        a.cardId.localeCompare(b.cardId),
+    )[0]
+    if (booked)
+      notes.push(
+        bookedDirectText(
+          merchant.category,
+          shortCardName(booked.cardName),
+          direct(booked),
+        ),
+      )
+  }
+  const instead = open
+    .filter((e) => e.siteOption !== undefined)
+    .sort(
+      (a, b) =>
+        (b.siteOption?.effectiveReturnPct ?? 0) -
+          (a.siteOption?.effectiveReturnPct ?? 0) || compareExplored(a, b),
+    )[0]
+  if (
+    instead?.siteOption &&
+    instead.siteOption.effectiveReturnPct > top.effectiveReturnPct + EPSILON
+  )
+    notes.push(
+      siteInsteadText(
+        instead.siteOption.site,
+        instead.siteOption.prepaid,
+        shortCardName(instead.cardName),
+        instead.siteOption.effectiveReturnPct,
+      ),
+    )
+  // Each booking once, its best card in the ranking's own order.
+  const place = (id: string) => {
+    const i = open.findIndex((e) => e.cardId === id)
+    return i === -1 ? Infinity : i
+  }
+  const best = new Map<string, (typeof bookedAs)[number]>()
+  for (const b of bookedAs) {
+    const was = best.get(b.merchantId)
+    if (
+      !was ||
+      b.effectiveReturnPct > was.effectiveReturnPct + EPSILON ||
+      (Math.abs(b.effectiveReturnPct - was.effectiveReturnPct) <= EPSILON &&
+        place(b.cardId) < place(was.cardId))
+    )
+      best.set(b.merchantId, b)
+  }
+  for (const b of best.values())
+    if (b.effectiveReturnPct > top.effectiveReturnPct + EPSILON)
+      notes.push(
+        bookedAsText(b.name, shortCardName(b.cardName), b.effectiveReturnPct),
+      )
+  return notes
 }
 
 // A members-only card is named only when it earns more than the last card
@@ -800,6 +905,8 @@ function exploreAssumptions(
     ...unpooledNotes(catalog, options.valuations, ranked.slice(0, SHOWN)),
   )
   if (isForeign(purchase)) assumptions.push(FOREIGN_ASSUMPTION)
+  if (ranked.slice(0, SHOWN).some((e) => e.through !== undefined))
+    assumptions.push(TRAVEL_SITES_ASSUMPTION)
   if (purchase.payment) assumptions.push(paidText(purchase.payment))
   const top = ranked[0]
   for (const { entry, paid } of paidAtTop(ranked, ifPaid)) {

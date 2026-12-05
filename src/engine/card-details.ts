@@ -33,6 +33,16 @@ import { headlineRates } from './wallet-summary.ts'
 // fewer: the fee math simulates a year of spending at many amounts.
 export const DETAILED_UP_TO = 3
 
+// The cards a search details, in its order: all of them up to
+// DETAILED_UP_TO, or else the card the query names, when there is one.
+export function searchDetailIds(search: {
+  cards: { id: string }[]
+  named: boolean
+}): string[] {
+  const ids = search.cards.map((c) => c.id)
+  return ids.length > DETAILED_UP_TO && search.named ? ids.slice(0, 1) : ids
+}
+
 export const DETAILS_LEFT_OUT = `To see a card's earning rates and whether its annual fee is worth it, search for it by name: those show when a search finds ${String(DETAILED_UP_TO)} cards or fewer.`
 
 // What a detailed search says when there's nothing to show.

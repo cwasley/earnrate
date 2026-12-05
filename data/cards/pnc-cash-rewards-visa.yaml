@@ -6,6 +6,7 @@ network: visa
 currency: cash
 last_verified: 2026-11-22
 verified_by: claude
+offer_checked: 2026-12-05
 source_urls:
   - https://www.pnc.com/en/personal-banking/banking/credit-cards/pnc-cash-rewards-visa-credit-card.html
   # The rates and fees table, a PDF: the only PNC page that states the foreign
@@ -31,18 +32,18 @@ rules:
     exclude: { categories: [gas.superstore, gas.grocery_store] }
     rate: 4
     cap: bonus-combined
-    note: Merchants coded as gas stations, in the store or at the pump. Fuel at superstores, supermarkets, warehouse clubs and truck stops earns 1%. Shares an $8,000 cap a year (from the account's anniversary) with dining and grocery stores.
+    note: Businesses coded as gas stations, in the store or at the pump. Fuel at superstores, supermarkets, warehouse clubs and truck stops earns 1%. Shares an $8,000 cap a year (from the account's anniversary) with dining and grocery stores.
   - id: dining
     match: { categories: [dining] }
     rate: 3
     cap: bonus-combined
-    note: Full-service restaurants, cafes, cafeterias and fast food, by merchant category code. Shares the $8,000 yearly cap with gas and grocery stores.
+    note: Full-service restaurants, cafes, cafeterias and fast food, by category code. Shares the $8,000 yearly cap with gas and grocery stores.
   - id: grocery
     match: { categories: [grocery.supermarket] }
     exclude: { categories: [superstore, warehouse_club] }
     rate: 2
     cap: bonus-combined
-    note: Merchants coded as grocery stores. Groceries at superstores, drugstores, warehouse clubs and convenience stores earn 1%. Shares the $8,000 yearly cap with gas and dining.
+    note: Businesses coded as grocery stores. Groceries at superstores, drugstores, warehouse clubs and convenience stores earn 1%. Shares the $8,000 yearly cap with gas and dining.
 evidence:
   - rule: foreign_transaction_fee
     url: https://www.pnc.com/content/dam/pnc-com/pdf/personal/CreditCards/cash-rewards-rates.pdf

@@ -36,10 +36,11 @@ describe("the iPhone app's card data download", () => {
     expect(file.format).toBe(CATALOG_FILE_FORMAT)
     const parsed = parseCatalogFile(JSON.parse(JSON.stringify(file)))
     expect(parsed.version).toBe(version)
-    const { perks, protections, ...rest } = await loadCatalog()
+    const { perks, protections, travelSites, ...rest } = await loadCatalog()
     expect(parsed.catalog).toEqual(rest)
     expect(perks?.perks.length).toBeGreaterThan(0)
     expect(protections?.car_rental.length).toBeGreaterThan(0)
+    expect(travelSites?.length).toBeGreaterThan(0)
   })
 
   test("leaves out data/perks.yaml, whose fields an installed app's schemas don't know", () => {
@@ -50,6 +51,11 @@ describe("the iPhone app's card data download", () => {
   test('leaves out data/protections.yaml the same way', () => {
     expect(Object.keys(file.data)).not.toContain('protections')
     expect(JSON.stringify(file.data)).not.toMatch(/"cell_phone"|"car_rental"/)
+  })
+
+  test('leaves out data/travel-sites.yaml the same way', () => {
+    expect(Object.keys(file.data)).not.toContain('travelSites')
+    expect(JSON.stringify(file.data)).not.toMatch(/"books"|"prepaid"/)
   })
 
   test("leaves out welcome offer end-date changes, which installed apps' engines word as an offer change", async () => {

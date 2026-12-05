@@ -2,6 +2,30 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.05.2
+
+What each card's travel site books, so answers about a kind of travel can count a card's rate there. No rates changed.
+
+- **Chase Sapphire Preferred** (`chase-sapphire-preferred`): the $100 Chase Travel hotel credit pays only on hotels, as Chase says ("Earn up to $100 in statement credits each account anniversary year for hotel stays purchased through Chase Travel", [card page](https://creditcards.chase.com/rewards-credit-cards/sapphire/preferred)). earnrate had applied it to any Chase Travel booking, flights and car rentals included. Hotels, flights and car rentals booked through Chase Travel are now their own bookings (`chase-travel-hotels`, `chase-travel-flights`, `chase-travel-car-rentals`); every Chase rate on Chase Travel pays on all three.
+- Chase Travel, Capital One Travel, Capital One Business Travel, Citi Travel and Bilt Travel list their bookings (`booked_via`), so an answer about the site names the bookings that earn more there.
+- A new file, `data/travel-sites.yaml`, says what each site books and which bookings its issuer pays on only when prepaid, each from a quote on one of the card's own pages that the source check reads. Chase's rewards category FAQ: "Eligible travel purchases include airline tickets, hotels, car rentals, cruises, activities, and tours.", and each Chase Travel category "includes prepaid … purchases made on chasetravel.com" ([FAQ](https://www.chase.com/personal/credit-cards/rewards-category-faq)). Amex Travel's hotels, car rentals, cruises and Airbnb stays, and the U.S. Bank Travel Center's bookings, are prepaid only, as their cards' terms say. Capital One, Citi, Bilt, AAdvantage Hotels and AAdvantage Cars are mapped from the cards' own rate lines. TrueBlue Travel, the Bank of America Travel Center, SoFi Travel and Costco Travel count only for travel as a whole: their cards' pages don't say which kinds they book. Like `perks.yaml`, the file stays out of the card data the iPhone app downloads.
+
+## 2026.12.05.1
+
+Citi raised the **Citi / AAdvantage Platinum Select** (`citi-aadvantage-platinum-select`) welcome offer to 80,000 AAdvantage miles after $3,500 in purchases in the first 4 months, in place of 50,000 miles after $2,500 in 3 months: "Earn 80,000 AAdvantage® bonus miles after $3,500 in purchases in the first 4 months." ([card page](https://www.citi.com/credit-cards/citi-aadvantage-platinum-elite-credit-card), which now redirects to Citi's `citi-aadvantage-platinum-select-world-elite-mastercard` address; a clean fetch and a browser showed the same offer on 2026-12-05). Citi calls it a limited time offer and gives no end date. The 48-month repeat rule is unchanged.
+
+The welcome offers the 2026-12-04 offer check flagged or couldn't load were re-read and are unchanged: Citi Double Cash ($200 after $1,500 in 6 months, from a clean fetch; a browser was again shown $200 after $500 in 3 months, which the card's note already names), Hilton Honors, Marriott Bonvoy Bevy and Brilliant, Amex Platinum, the Bank of America Atmos Rewards Ascent, Summit and Business, Customized Cash, Premium Rewards, Travel Rewards and Unlimited Cash Rewards cards, PenFed Power Cash Rewards and PNC Cash Rewards.
+
+## 2026.12.04.3
+
+Wording only; no rates or terms changed. Notes that answers and card pages show no longer say "merchant"; evidence quotes keep the issuers' own words.
+
+- **Citi AAdvantage Business** (`citi-aadvantage-business`): the telecom note reads "Counts telecom providers (phone service, and equipment such as cell phones) and cable and satellite TV, internet, phone and radio providers." Its car rental note says "rental companies".
+- **Citi AAdvantage** cards (Business, Executive, Globe, MileUp, Platinum Select): "Items billed by American Airlines itself", in place of "as the merchant of record". The **Delta SkyMiles** cards say "Charged directly by Delta" and **JetBlue Plus** "Billed by JetBlue or JetBlue Vacations themselves".
+- The Chase dining notes (20 cards) say "gift card sellers don't count", and Chase's travel notes "shops inside hotels and airports".
+- Notes matched by category code say "by category code" (or "by Visa/Mastercard category code"), and "Businesses coded as" in place of "Merchants coded as", across Barclays, Bilt, Bank of America, Capital One, Citi, Navy Federal, PNC, TD Bank, U.S. Bank, Venmo, Verizon and Wells Fargo cards. Online and grocery notes say "the store" or "sellers", and **Bank of America Customized Cash Rewards**' online shopping note says "as reported by the store".
+- Merchants: the pharmacy-counter notes for Walmart, Kroger, Publix and H-E-B say "its own store code", GetGo's note paraphrases Chase's grocery exclusion as "gas stations run by grocery stores", and Whole Foods' note says Prime Visa pays 5% "because Chase names the store". The My Best Buy points note says gift cards "at other stores".
+
 ## 2026.12.04.2
 
 Wording only; no rates or terms changed.

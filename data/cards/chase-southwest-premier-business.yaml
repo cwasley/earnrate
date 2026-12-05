@@ -40,7 +40,7 @@ rules:
     match: { categories: [dining] }
     rate: 2
     cap: gas-and-dining
-    note: Shares an $8,000 per account anniversary year cap with gas stations. Bakeries, caterers, meal kit delivery and gift card merchants don't count; delivery and takeout count only if they code as a restaurant.
+    note: Shares an $8,000 per account anniversary year cap with gas stations. Bakeries, caterers, meal kit delivery and gift card sellers don't count; delivery and takeout count only if they code as a restaurant.
   - id: lyft
     match: { merchants: [lyft] }
     rate: 3

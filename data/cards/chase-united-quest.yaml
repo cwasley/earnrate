@@ -31,7 +31,7 @@ rules:
   - id: travel
     match: { categories: [travel] }
     rate: 2
-    note: Includes airfare, trains, cruise lines, hotels, car rentals and resorts. Chase's travel category leaves out in-flight and on-board cruise purchases, sightseeing and attractions, merchants inside hotels and airports, and sellers of gift cards, points or miles.
+    note: Includes airfare, trains, cruise lines, hotels, car rentals and resorts. Chase's travel category leaves out in-flight and on-board cruise purchases, sightseeing and attractions, shops inside hotels and airports, and sellers of gift cards, points or miles.
   - id: transit-as-travel
     match: { categories: [transit] }
     rate: 2
@@ -39,7 +39,7 @@ rules:
   - id: dining
     match: { categories: [dining] }
     rate: 2
-    note: "Includes takeout and eligible delivery services. Bakeries, caterers, meal kit delivery and gift card merchants don't count as dining."
+    note: "Includes takeout and eligible delivery services. Bakeries, caterers, meal kit delivery and gift card sellers don't count as dining."
   - id: streaming
     match:
       {

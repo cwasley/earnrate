@@ -4,6 +4,7 @@ import {
 } from '../merchants/resolve.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Merchant } from '../schema/merchant.ts'
+import type { TravelSite } from '../schema/travel-sites.ts'
 import type { Wallet } from '../schema/wallet.ts'
 import {
   exploreCards,
@@ -19,7 +20,8 @@ import {
   membershipsThatCount,
   rowMembership,
 } from './memberships.ts'
-import { namedStore, travelSiteOnly } from './text.ts'
+import { namedStore } from './text.ts'
+import { namedByRule, siteBookings, siteReminder } from './travel-sites.ts'
 import { bonusStatus } from './bonus.ts'
 import { byEarning, EPSILON, isClose, type Earning } from './compare.ts'
 import { periodKey } from './periods.ts'
@@ -88,82 +90,15 @@ export const EVERYDAY_PURCHASES: CheatSheetItem[] = [
 export const quickPickText = (item: CheatSheetItem) =>
   item.search ?? namedStore(item.label) ?? item.label
 
-// What each booking through a card's travel site (`kind: booking`) is for,
-// in the words a cheat sheet row's reminder uses, and the site's name as the
-// booking's own name gives it; data says what's booked only in that name.
-// Stays go on the Hotels row, flights on Flights & travel, and the rest on
-// neither: a car-rental-only rate shouldn't head a row read as flights. A
-// whole site (`kind: portal`) goes on both. tests/cheat-sheet.test.ts fails
-// when a booking merchant is missing here.
-type Books = { what: string; site: string; row: 'lodging' | 'other' | null }
-const stay = (what: string, site: string): Books => ({
-  what,
-  site,
-  row: 'lodging',
-})
-const flights = (site: string): Books => ({
-  what: 'flights',
-  site,
-  row: 'other',
-})
-const neither = (what: string, site: string): Books => ({
-  what,
-  site,
-  row: null,
-})
-export const SITE_BOOKINGS: Readonly<Record<string, Books>> = {
-  'amex-travel-hotels': stay('hotels', 'Amex Travel'),
-  'airbnb-amex-travel': stay('Airbnb stays', 'Amex Travel'),
-  'amex-travel-flights': flights('Amex Travel'),
-  'amex-travel-car-rentals': neither('car rentals', 'Amex Travel'),
-  'amex-travel-cruises': neither('cruises', 'Amex Travel'),
-  'renowned-hotels-chase-travel': stay(
-    'Renowned Hotels and Resorts stays',
-    'Chase Travel',
-  ),
-  'usbank-travel-center-hotels': stay('hotels', 'U.S. Bank Travel Center'),
-  'usbank-travel-center-car-rentals': neither(
-    'car rentals',
-    'U.S. Bank Travel Center',
-  ),
-  'capital-one-travel-hotels': stay('hotels', 'Capital One Travel'),
-  'capital-one-travel-vacation-rentals': stay(
-    'vacation rentals',
-    'Capital One Travel',
-  ),
-  'capital-one-travel-flights': flights('Capital One Travel'),
-  'capital-one-travel-car-rentals': neither(
-    'car rentals',
-    'Capital One Travel',
-  ),
-  'capital-one-travel-activities': neither('activities', 'Capital One Travel'),
-  'capital-one-business-travel-hotels': stay(
-    'hotels',
-    'Capital One Business Travel',
-  ),
-  'capital-one-business-travel-vacation-rentals': stay(
-    'vacation rentals',
-    'Capital One Business Travel',
-  ),
-  'capital-one-business-travel-flights': flights('Capital One Business Travel'),
-  'capital-one-business-travel-car-rentals': neither(
-    'car rentals',
-    'Capital One Business Travel',
-  ),
-  'citi-travel-hotels': stay('hotels', 'Citi Travel'),
-  'citi-travel-flights': flights('Citi Travel'),
-  'citi-travel-car-rentals': neither('car rentals', 'Citi Travel'),
-  'citi-travel-attractions': neither('attractions', 'Citi Travel'),
-  'bilt-travel-hotels': stay('hotels', 'Bilt Travel'),
-  'bilt-travel-flights': flights('Bilt Travel'),
-}
-
 // What a travel row ranks: the direct bookings (the row's categories) and,
-// after them, the travel-site bookings for the row that some card's rule
-// names (`cardIds`' rules; every card's with null). A site no rule names
-// earns what plain travel does, so it adds nothing.
+// after them, the travel-site bookings for the row (data/travel-sites.yaml:
+// Hotels takes those that book hotels, Flights & travel those that book
+// flights or travel as a whole) that some card's rule pays at (`cardIds`'
+// rules; every card's with null). A site no rule names earns what plain
+// travel does, so it adds nothing.
 export type TravelSource =
-  { kind: 'category'; id: string } | { kind: 'site'; merchant: Merchant }
+  | { kind: 'category'; id: string }
+  | { kind: 'site'; merchant: Merchant; site: TravelSite }
 
 export function travelSources(
   catalog: Catalog,
@@ -179,28 +114,26 @@ export function travelSources(
         (id === 'travel' || id.startsWith('travel.')) &&
         (travel === 'lodging' ? lodging(id) : !lodging(id)),
     )
-  const named = new Set(
-    catalog.cards
-      .filter((c) => cardIds === null || cardIds.includes(c.id))
-      .flatMap((c) => c.rules.flatMap((r) => r.match.merchants ?? [])),
-  )
+  const named = catalog.cards
+    .filter((c) => cardIds === null || cardIds.includes(c.id))
+    .flatMap((c) => c.rules.flatMap((r) => r.match.merchants ?? []))
+  const kinds =
+    travel === 'lodging' ? ['travel.hotels'] : ['travel', 'travel.flights']
   const seen = new Set<string>()
-  const sites = [
-    ...catalog.merchants.overrides,
-    ...catalog.merchants.seed,
-  ].filter((m) => {
-    if (seen.has(m.id)) return false
-    seen.add(m.id)
-    return (
-      m.kind !== undefined &&
-      (m.category === 'travel' || m.category.startsWith('travel.')) &&
-      named.has(m.id) &&
-      (m.kind === 'portal' || SITE_BOOKINGS[m.id]?.row === travel)
-    )
-  })
+  const sites = kinds
+    .flatMap((kind) => siteBookings(catalog, kind))
+    .filter((b) => {
+      if (seen.has(b.site.merchant)) return false
+      seen.add(b.site.merchant)
+      return namedByRule(catalog, named, b)
+    })
   return [
     ...categories.map((id) => ({ kind: 'category' as const, id })),
-    ...sites.map((merchant) => ({ kind: 'site' as const, merchant })),
+    ...sites.map((b) => ({
+      kind: 'site' as const,
+      merchant: b.merchant,
+      site: b.site,
+    })),
   ]
 }
 
@@ -279,13 +212,7 @@ function siteOnly(
   source: RowSource | undefined,
 ): { reminder: string; via: string } | null {
   if (source?.kind !== 'site') return null
-  const books = SITE_BOOKINGS[source.merchant.id]
-  return books
-    ? { reminder: travelSiteOnly(books.what, books.site), via: books.site }
-    : {
-        reminder: travelSiteOnly(null, source.merchant.name),
-        via: source.merchant.name,
-      }
+  return { reminder: siteReminder(source.site, null), via: source.site.site }
 }
 
 export type CheatSheetRow = {

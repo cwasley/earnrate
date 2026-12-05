@@ -3,6 +3,166 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.05.2'
+  date: 2026-12-05
+  changes:
+    - cause: correction
+      card: chase-sapphire-preferred
+      field: credits.chase-travel-hotels.match
+      was: { merchants: [chase-travel] }
+      now: { merchants: [chase-travel-hotels] }
+      summary: The $100 Chase Travel hotel credit pays only on hotel stays booked through Chase Travel ("hotel stays purchased through Chase Travel"), not on flights or car rentals booked there.
+    - cause: addition
+      merchants:
+        [chase-travel-hotels, chase-travel-flights, chase-travel-car-rentals]
+      summary: Hotels, flights and car rentals booked through Chase Travel, each its own booking, so the Sapphire Preferred's hotel credit can pay on hotels alone. Every Chase rate on Chase Travel still pays on all three.
+    - cause: addition
+      merchants:
+        [
+          chase-travel,
+          capital-one-travel,
+          capital-one-business-travel,
+          citi-travel,
+          bilt-travel,
+        ]
+      field: booked_via
+      summary: Each site lists its own bookings, so an answer about the site names the bookings that earn more there ("If you book it as Hotel through Capital One Travel, Venture X earns 10%").
+    - cause: addition
+      categories:
+        [
+          travel,
+          travel.hotels,
+          travel.flights,
+          travel.car_rental,
+          travel.cruise,
+        ]
+      summary: data/travel-sites.yaml records what each card's travel site books (hotels, flights, car rentals, cruises, or travel as a whole) and which bookings its issuer pays on only when prepaid, from the issuers' own pages, for Chase Travel, Amex Travel, Capital One Travel and Capital One Business Travel, Citi Travel, Bilt Travel, the U.S. Bank Travel Center, AAdvantage Hotels and Cars, TrueBlue Travel, the Bank of America Travel Center, SoFi Travel and Costco Travel. Chase Travel's bonuses, the U.S. Bank Travel Center's and Amex Travel's on hotels, car rentals, cruises and Airbnb stays count only prepaid bookings.
+- version: '2026.12.05.1'
+  date: 2026-12-05
+  changes:
+    - cause: issuer
+      card: citi-aadvantage-platinum-select
+      field: welcome_offer
+      was: { points: 50000, spend: 2500, months: 3 }
+      now: { points: 80000, spend: 3500, months: 4 }
+      source: https://www.citi.com/credit-cards/citi-aadvantage-platinum-elite-credit-card
+      detected: 2026-12-04
+    - cause: quote
+      card: citi-aadvantage-platinum-select
+      field: evidence
+      summary: The offer quotes read "Earn 80,000 AAdvantage® bonus miles" and "after $3,500 in purchases in the first 4 months", as Citi's card page now says.
+    - cause: review
+      cards:
+        [
+          citi-aadvantage-platinum-select,
+          citi-double-cash,
+          amex-hilton-honors,
+          amex-marriott-bonvoy-bevy,
+          amex-marriott-bonvoy-brilliant,
+          amex-platinum,
+          bank-of-america-atmos-rewards-ascent,
+          bank-of-america-atmos-rewards-business,
+          bank-of-america-atmos-rewards-summit,
+          bank-of-america-customized-cash-rewards,
+          bank-of-america-premium-rewards,
+          bank-of-america-travel-rewards,
+          bank-of-america-unlimited-cash-rewards,
+          penfed-power-cash-rewards,
+          pnc-cash-rewards-visa,
+        ]
+      field: offer_checked
+      summary: The welcome offers were re-read on the issuers' pages on 2026-12-05, after the weekly offer check flagged them or couldn't load them. Only the AAdvantage Platinum Select's had changed.
+
+- version: '2026.12.04.3'
+  date: 2026-12-04
+  changes:
+    - cause: wording
+      card: citi-aadvantage-business
+      field: rules.telecom-cable-satellite.note
+      summary: The telecom rule's note says "telecom providers (phone service, and equipment such as cell phones)".
+    - cause: wording
+      card: bank-of-america-customized-cash-rewards
+      field: choices.three-percent.notes
+      summary: The online shopping note says purchases are "as reported by the store".
+      was:
+        gas-ev-charging: Gas excludes EV charging billed by parking lots.
+        travel: Travel includes parking, transit, rideshare, tolls, campgrounds and tourist attractions.
+        online-shopping: Online shopping is any purchase paid on a website or app, as reported by the merchant; ordered online but paid in store, in-store mobile wallet and phone or mail orders don't count, and doctors, government, insurance, membership organizations, schools, some utilities and other non-retail services are excluded.
+      now:
+        gas-ev-charging: Gas excludes EV charging billed by parking lots.
+        travel: Travel includes parking, transit, rideshare, tolls, campgrounds and tourist attractions.
+        online-shopping: Online shopping is any purchase paid on a website or app, as reported by the store; ordered online but paid in store, in-store mobile wallet and phone or mail orders don't count, and doctors, government, insurance, membership organizations, schools, some utilities and other non-retail services are excluded.
+    - cause: wording
+      cards:
+        [
+          bank-of-america-customized-cash-rewards,
+          amex-blue-cash-everyday,
+          amex-business-platinum,
+          amex-delta-skymiles-blue,
+          amex-delta-skymiles-gold,
+          amex-delta-skymiles-platinum,
+          amex-delta-skymiles-reserve,
+          amex-hilton-honors-surpass,
+          amex-marriott-bonvoy-business,
+          bank-of-america-atmos-rewards-business,
+          barclays-jetblue-plus,
+          barclays-wyndham-rewards-earner,
+          bilt-obsidian,
+          capital-one-kohls-rewards-visa,
+          chase-aeroplan,
+          chase-freedom-flex,
+          chase-freedom-unlimited,
+          chase-ihg-one-rewards-business,
+          chase-ihg-one-rewards-premier-select,
+          chase-ihg-one-rewards-premier,
+          chase-ihg-one-rewards,
+          chase-ink-business-cash,
+          chase-marriott-bonvoy-boundless,
+          chase-prime-visa,
+          chase-sapphire-preferred,
+          chase-sapphire-reserve,
+          chase-southwest-performance-business,
+          chase-southwest-premier-business,
+          chase-southwest-premier,
+          chase-southwest-priority,
+          chase-united-business,
+          chase-united-club,
+          chase-united-explorer,
+          chase-united-quest,
+          citi-aadvantage-executive,
+          citi-aadvantage-globe,
+          citi-aadvantage-mileup,
+          citi-aadvantage-platinum-select,
+          citi-costco-anywhere-visa-business,
+          citi-costco-anywhere-visa,
+          citi-custom-cash,
+          citi-strata-premier,
+          citi-strata,
+          navy-federal-more-rewards-amex,
+          pnc-cash-rewards-visa,
+          td-bank-nordstrom-visa,
+          usbank-smartly,
+          venmo-credit-card,
+          verizon-visa-card,
+          wells-fargo-autograph-journey,
+          wells-fargo-autograph,
+        ]
+      summary: Rule and credit notes name stores, sellers, businesses or companies in plain words ("gift card sellers", "by category code", "billed by American Airlines itself"). No rates changed.
+    - cause: wording
+      merchants:
+        [
+          whole-foods,
+          getgo,
+          walmart-pharmacy,
+          kroger-pharmacy,
+          publix-pharmacy,
+          h-e-b-pharmacy,
+        ]
+      summary: Store notes say "its own store code" and, for Whole Foods, "because Chase names the store".
+    - cause: wording
+      currencies: [best-buy-rewards]
+      summary: The My Best Buy points note says gift cards "at other stores".
+
 - version: '2026.12.04.2'
   date: 2026-12-04
   changes:

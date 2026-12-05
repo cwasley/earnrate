@@ -6,7 +6,11 @@ import {
   resolveMerchantById,
 } from '../merchants/resolve.ts'
 import type { Merchant } from '../schema/merchant.ts'
-import { evaluateCard, purchaseContext } from '../engine/evaluate.ts'
+import {
+  categoryMatches,
+  evaluateCard,
+  purchaseContext,
+} from '../engine/evaluate.ts'
 import { idealHolding } from '../engine/explore.ts'
 import { NAMED_LISTS, namedKey, quoteNames } from '../engine/named.ts'
 import { isAnniversary } from '../engine/periods.ts'
@@ -639,6 +643,58 @@ function protectionsProblems(catalog: Catalog): string[] {
   return problems
 }
 
+const PREPAID = /\bprepa(id|y)\b/i
+
+// data/travel-sites.yaml: each site booking listed once, every `kind:
+// booking` merchant among them, `books` only kinds of travel, a prepaid one
+// quoted saying so, and a card rule on a listed site whose note or quotes say
+// "prepaid" pays on at least one booking marked prepaid.
+function travelSitesProblems(
+  catalog: Catalog,
+  merchants: ReadonlyMap<string, Merchant>,
+): string[] {
+  const sites = catalog.travelSites
+  if (!sites) return []
+  const problems: string[] = []
+  const categories = new Set(catalog.categories.map((c) => c.id))
+  const listed = new Map<string, (typeof sites)[number]>()
+  for (const s of sites) {
+    const where = `travel site ${s.merchant}`
+    if (listed.has(s.merchant)) problems.push(`${where}: listed twice`)
+    listed.set(s.merchant, s)
+    if (!merchants.has(s.merchant))
+      problems.push(`${where}: '${s.merchant}' is not a merchant`)
+    for (const id of s.books)
+      if (!categories.has(id) || !categoryMatches('travel', id))
+        problems.push(`${where}: books '${id}', which isn't a kind of travel`)
+    for (const e of s.evidence)
+      problems.push(...quoteProblems(catalog, where, e.card, [e]))
+    if (s.prepaid && !s.evidence.some((e) => PREPAID.test(e.quote)))
+      problems.push(`${where}: no quote says it's prepaid`)
+  }
+  for (const m of merchants.values())
+    if (m.kind === 'booking' && !listed.has(m.id))
+      problems.push(
+        `merchant ${m.id}: a travel site booking missing from travel-sites.yaml`,
+      )
+  for (const card of catalog.cards)
+    for (const rule of card.rules) {
+      const named = (rule.match.merchants ?? []).flatMap(
+        (id) => listed.get(id) ?? [],
+      )
+      if (named.length === 0) continue
+      const says = [
+        rule.note ?? '',
+        ...card.evidence.filter((e) => e.rule === rule.id).map((e) => e.quote),
+      ].some((t) => PREPAID.test(t))
+      if (says && !named.some((s) => s.prepaid))
+        problems.push(
+          `card ${card.id} rule ${rule.id}: says prepaid, but no travel site it names is marked prepaid`,
+        )
+    }
+  return problems
+}
+
 // data/perks.yaml: every card, credit and store it names exists, a
 // checkout credit is matched (never listed), and each quote is 3-20 words
 // from one of its card's source_urls, so the source check reads it.
@@ -793,6 +849,7 @@ export function catalogProblems(catalog: Catalog): string[] {
         )
   problems.push(...perksProblems(catalog, merchantIds))
   problems.push(...protectionsProblems(catalog))
+  problems.push(...travelSitesProblems(catalog, all))
   const issuers = new Set(catalog.issuers.map((i) => i.id))
   for (const card of catalog.cards) {
     problems.push(...cardProblems(card, catalog, merchantIds))

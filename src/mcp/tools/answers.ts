@@ -4,6 +4,7 @@ import {
   cardDetails,
   DETAILED_UP_TO,
   DETAILS_LEFT_OUT,
+  searchDetailIds,
   type CardDetails,
 } from '../../engine/card-details.ts'
 import { catalogCheatSheet, cheatSheet } from '../../engine/cheat-sheet.ts'
@@ -89,8 +90,27 @@ const limitedChannel = (catalog: Catalog, m: MerchantResolution) => {
   return view?.accepts === undefined ? null : m.channel
 }
 
-const EVERY_CARD_NOTE =
-  "Picked from every card earnrate knows, as asked, not just the user's saved cards. The user's saved memberships and point values still apply."
+// Says only the saved settings that were used: memberships or a valuation
+// profile asked for replace the saved ones.
+const everyCardNote = (
+  args: { memberships?: string[] | undefined; valuation?: string | undefined },
+  saved: Awaited<ReturnType<Context['saved']>>,
+) => {
+  const applied = [
+    ...(args.memberships === undefined && saved.memberships.length > 0
+      ? ['memberships']
+      : []),
+    ...(args.valuation === undefined && Object.keys(saved.valuations).length > 0
+      ? ['point values']
+      : []),
+  ]
+  return [
+    `Picked from every card earnrate knows${saved.heldCards.length > 0 ? ', not just your saved cards' : ''}.`,
+    ...(applied.length > 0
+      ? [`Your saved ${applied.join(' and ')} still apply.`]
+      : []),
+  ].join(' ')
+}
 
 const TOP = 10
 
@@ -685,16 +705,15 @@ export function registerAnswerTools(
         wallet !== null && args.valuation
           ? withValuationProfile(wallet, args.valuation)
           : wallet
+      const saved = await ctx.saved()
       const sheet =
         valued === null
           ? {
-              ...catalogCheatSheet(
-                catalog,
-                date,
-                settings(args, await ctx.saved()),
-              ),
+              ...catalogCheatSheet(catalog, date, settings(args, saved)),
               notes: [
-                args.everyCard === true ? EVERY_CARD_NOTE : ALL_CARDS_NOTE,
+                args.everyCard === true
+                  ? everyCardNote(args, saved)
+                  : ALL_CARDS_NOTE,
               ],
             }
           : cheatSheet(
@@ -734,7 +753,7 @@ export function registerAnswerTools(
     'search_cards',
     {
       title: 'Search cards',
-      description: `Finds credit cards in earnrate's catalog by name or issuer, e.g. "sapphire", "amex gold" or "bofa". Returns each card's id (for add_card), network, annual fee (and any first-year waiver), foreign transaction fee, whether it's already in the wallet, what it needs set up (category picks and their options, memberships, activations and when they open), its yearly spend bonuses, first-year rates, credits (statement credits, and Uber Cash and other credits taken off at checkout) and yearly free nights (valued at their point cap, "up to"), each with the id update_card takes, perks it includes at a store (DashPass: listed with its activate-by date, never given a dollar value), and the points it gives every year with nothing to enroll in. When it finds ${String(DETAILED_UP_TO)} cards or fewer, also each card's earning rates (with a note on how they're counted where they'd read oddly), its published welcome offer and the highest public offer earnrate has recorded for it (offerHigh), its recent changes and, for a card with an annual fee, whether the fee is worth it: the monthly spending in its bonus categories at which it nets more than the best no-fee card, and the same with all its statement credits and free nights used, on typical U.S. spending at the saved point values (earnrate's defaults without them, and again at transfer value for Amex and Chase points). Call it for "is the <card> worth it?" or "is its annual fee worth it?" and quote that line. Leave the query out to list every card. US cards only.`,
+      description: `Finds credit cards in earnrate's catalog by name or issuer, e.g. "sapphire", "amex gold" or "bofa". Returns each card's id (for add_card), network, annual fee (and any first-year waiver), foreign transaction fee, whether it's already in the wallet, what it needs set up (category picks and their options, memberships, activations and when they open), its yearly spend bonuses, first-year rates, credits (statement credits, and Uber Cash and other credits taken off at checkout) and yearly free nights (valued at their point cap, "up to"), each with the id update_card takes, perks it includes at a store (DashPass: listed with its activate-by date, never given a dollar value), and the points it gives every year with nothing to enroll in. When it finds ${String(DETAILED_UP_TO)} cards or fewer (or more, for the card named exactly, which comes first), also each card's earning rates (with a note on how they're counted where they'd read oddly), its published welcome offer and the highest public offer earnrate has recorded for it (offerHigh), its recent changes and, for a card with an annual fee, whether the fee is worth it: the monthly spending in its bonus categories at which it nets more than the best no-fee card, and the same with all its statement credits and free nights used, on typical U.S. spending at the saved point values (earnrate's defaults without them, and again at transfer value for Amex and Chase points). Call it for "is the <card> worth it?" or "is its annual fee worth it?" and quote that line. Leave the query out to list every card. US cards only.`,
       inputSchema: strictInput(
         'search_cards',
         z.object({
@@ -758,7 +777,7 @@ export function registerAnswerTools(
       const result = searchCards(catalog, query ?? '', held, today)
       const details = cardDetails(
         catalog,
-        result.cards.map((c) => c.id),
+        searchDetailIds(result),
         held,
         today,
         { valued: true },
@@ -787,10 +806,16 @@ export function registerAnswerTools(
               result.cards
                 .map((c, i) => formatCardInfo(catalog, c, details?.[i]))
                 .join('\n') +
-              (details === null ? `\n\n${DETAILS_LEFT_OUT}` : ''),
+              (details === null || details.length < result.cards.length
+                ? `\n\n${DETAILS_LEFT_OUT}`
+                : ''),
           },
         ],
-        structuredContent: { ...result, cards, detailed: details !== null },
+        structuredContent: {
+          ...result,
+          cards,
+          detailed: details?.length === result.cards.length,
+        },
       }
     },
   )

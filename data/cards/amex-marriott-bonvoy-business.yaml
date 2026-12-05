@@ -43,7 +43,7 @@ rules:
     match: { categories: [shipping] }
     rate: 4
     geography: us_only
-    note: Shipping bought from U.S. merchants.
+    note: Shipping bought from U.S. businesses.
 milestones:
   - id: free-night-60k
     spend: 60000

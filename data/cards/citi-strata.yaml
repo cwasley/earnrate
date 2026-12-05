@@ -76,7 +76,7 @@ rules:
     exclude:
       { categories: [superstore, warehouse_club, convenience_store, drugstore] }
     rate: 3
-    note: Excludes superstores, warehouse clubs, convenience stores, drugstores, specialty food stores, bakeries and meal kit delivery. Online supermarkets count only if the merchant uses the supermarket merchant code.
+    note: Excludes superstores, warehouse clubs, convenience stores, drugstores, specialty food stores, bakeries and meal kit delivery. Online supermarkets count only if the store codes as a supermarket.
   - id: gas-ev-charging-select-transit
     match: { categories: [gas, ev_charging, transit, travel.car_rental] }
     exclude: { categories: [gas.superstore] }

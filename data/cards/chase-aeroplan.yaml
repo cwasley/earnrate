@@ -29,7 +29,7 @@ rules:
   - id: travel
     match: { categories: [travel] }
     rate: 3
-    note: In-flight and on-board cruise purchases, sightseeing and attractions, merchants inside hotels and airports, and sellers of gift cards, points or miles are excluded from Chase's travel category.
+    note: In-flight and on-board cruise purchases, sightseeing and attractions, shops inside hotels and airports, and sellers of gift cards, points or miles are excluded from Chase's travel category.
   - id: transit-as-travel
     match: { categories: [transit] }
     rate: 3
@@ -50,12 +50,12 @@ rules:
     match: { categories: [dining] }
     rate: 3
     valid_to: 2026-12-31
-    note: "3X applies to purchases that post by December 31, 2026. Includes takeout and eligible delivery services. Bakeries, caterers, meal kit delivery and gift card merchants don't count as dining."
+    note: "3X applies to purchases that post by December 31, 2026. Includes takeout and eligible delivery services. Bakeries, caterers, meal kit delivery and gift card sellers don't count as dining."
   - id: dining
     match: { categories: [dining] }
     rate: 2
     valid_from: 2027-01-01
-    note: "Includes takeout and eligible delivery services. Bakeries, caterers, meal kit delivery and gift card merchants don't count as dining."
+    note: "Includes takeout and eligible delivery services. Bakeries, caterers, meal kit delivery and gift card sellers don't count as dining."
   - id: gas
     match: { categories: [gas] }
     rate: 2

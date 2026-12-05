@@ -6,6 +6,28 @@
   name: Chase Travel
   domains: [travelsecure.chase.com]
   category: travel
+  booked_via:
+    [chase-travel-hotels, chase-travel-flights, chase-travel-car-rentals]
+# Chase's bonuses pay on all of Chase Travel, so its bookings are brands of
+# it; the Sapphire Preferred's hotel credit pays only on hotels.
+- id: chase-travel-hotels
+  kind: booking
+  name: Hotel through Chase Travel
+  aliases: [chase travel hotel, chase travel hotels]
+  category: travel
+  brand_of: chase-travel
+- id: chase-travel-flights
+  kind: booking
+  name: Flight through Chase Travel
+  aliases: [chase travel flight, chase travel flights]
+  category: travel
+  brand_of: chase-travel
+- id: chase-travel-car-rentals
+  kind: booking
+  name: Car rental through Chase Travel
+  aliases: [chase travel car rental, chase travel car]
+  category: travel
+  brand_of: chase-travel
 - id: renowned-hotels-chase-travel
   kind: booking
   name: Renowned Hotels and Resorts (Chase Travel)
@@ -132,7 +154,7 @@
   domains: [wholefoodsmarket.com]
   category: grocery.supermarket
   likely_mcc: 5411
-  note: Prime Visa pays 5% here as a merchant rate. BCP and Gold pay their supermarket rate only if it codes as a supermarket, which it usually does in-store.
+  note: Prime Visa pays 5% here because Chase names the store. BCP and Gold pay their supermarket rate only if it codes as a supermarket, which it usually does in-store.
 - id: best-buy
   name: Best Buy
   domains: [bestbuy.com]
@@ -286,13 +308,19 @@
   note: "Comcast's cell service, billed apart from Xfinity internet. U.S. Bank lists it as a cell phone provider."
 
 # Card issuers' travel and ticketing sites (see the Amex Travel note above).
-- {
-    id: capital-one-travel,
-    kind: portal,
-    name: Capital One Travel,
-    aliases: [capital one travel],
-    category: travel,
-  }
+- id: capital-one-travel
+  kind: portal
+  name: Capital One Travel
+  aliases: [capital one travel]
+  category: travel
+  booked_via:
+    [
+      capital-one-travel-hotels,
+      capital-one-travel-car-rentals,
+      capital-one-travel-flights,
+      capital-one-travel-vacation-rentals,
+      capital-one-travel-activities,
+    ]
 - {
     id: capital-one-travel-hotels,
     kind: booking,
@@ -330,6 +358,13 @@
   aliases: [capital one business travel]
   domains: [businesstravel.capitalone.com]
   category: travel
+  booked_via:
+    [
+      capital-one-business-travel-hotels,
+      capital-one-business-travel-car-rentals,
+      capital-one-business-travel-flights,
+      capital-one-business-travel-vacation-rentals,
+    ]
 - id: capital-one-business-travel-hotels
   kind: booking
   name: Hotel through Capital One Business Travel
@@ -361,14 +396,19 @@
   name: Capital One Entertainment
   aliases: [capital one entertainment tickets]
   category: entertainment
-- {
-    id: citi-travel,
-    kind: portal,
-    name: Citi Travel,
-    aliases: [citi travel],
-    domains: [cititravel.com],
-    category: travel,
-  }
+- id: citi-travel
+  kind: portal
+  name: Citi Travel
+  aliases: [citi travel]
+  domains: [cititravel.com]
+  category: travel
+  booked_via:
+    [
+      citi-travel-hotels,
+      citi-travel-car-rentals,
+      citi-travel-flights,
+      citi-travel-attractions,
+    ]
 - {
     id: citi-travel-hotels,
     kind: booking,
@@ -397,13 +437,12 @@
     aliases: [citi travel flight],
     category: travel,
   }
-- {
-    id: bilt-travel,
-    kind: portal,
-    name: Bilt Travel,
-    aliases: [bilt travel],
-    category: travel,
-  }
+- id: bilt-travel
+  kind: portal
+  name: Bilt Travel
+  aliases: [bilt travel]
+  category: travel
+  booked_via: [bilt-travel-hotels, bilt-travel-flights]
 - {
     id: bilt-travel-hotels,
     kind: booking,
@@ -479,26 +518,26 @@
   category: superstore
   ambiguity:
     may_code_as: [drugstore]
-    note: Usually rung up as Walmart. A pharmacy counter with its own merchant code may post as a drugstore.
+    note: Usually rung up as Walmart. A pharmacy counter with its own store code may post as a drugstore.
 - id: kroger-pharmacy
   name: Kroger Pharmacy
   category: grocery.supermarket
   ambiguity:
     may_code_as: [drugstore]
-    note: Usually rung up as Kroger. A pharmacy counter with its own merchant code may post as a drugstore.
+    note: Usually rung up as Kroger. A pharmacy counter with its own store code may post as a drugstore.
 - id: publix-pharmacy
   name: Publix Pharmacy
   category: grocery.supermarket
   ambiguity:
     may_code_as: [drugstore]
-    note: Usually rung up as Publix. A pharmacy counter with its own merchant code may post as a drugstore.
+    note: Usually rung up as Publix. A pharmacy counter with its own store code may post as a drugstore.
 - id: h-e-b-pharmacy
   name: H-E-B Pharmacy
   aliases: [heb pharmacy]
   category: grocery.supermarket
   ambiguity:
     may_code_as: [drugstore]
-    note: Usually rung up as H-E-B. A pharmacy counter with its own merchant code may post as a drugstore.
+    note: Usually rung up as H-E-B. A pharmacy counter with its own store code may post as a drugstore.
 # Liquor stores: Amex's supermarket category leaves out "liquor stores", and
 # Chase's online grocery leaves them out by name. The Nordstrom Visa counts
 # them as grocery.
@@ -611,7 +650,7 @@
   category: gas
   ambiguity:
     may_code_as: [convenience_store]
-    note: Giant Eagle's gas stations, which code as gas, not as the grocery store (Chase's grocery category leaves out \"gas stations from merchants who also operate grocery stores\"). A location without fuel pumps may code as a convenience store.
+    note: Giant Eagle's gas stations, which code as gas, not as the grocery store (Chase's grocery category leaves out gas stations run by grocery stores). A location without fuel pumps may code as a convenience store.
 - id: kwik-shop
   name: Kwik Shop
   domains: [kwikshop.com]

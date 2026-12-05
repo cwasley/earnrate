@@ -34,7 +34,7 @@ rules:
     exclude: { categories: [gas.superstore, gas.grocery_store] }
     rate: 4
     cap: gas-and-ev-combined
-    note: Other eligible gas and EV charging worldwide. Gas or EV charging at some superstores, supermarkets and warehouse clubs other than Costco, and fuel for non-automobile use, earn 1%. Citi keeps a list of excluded merchants at citi.com/Costco_Exclusions (a PDF naming Walmart, Sam's Club, BJ's, Target, Meijer, Kroger, Albertsons, Safeway and other grocers).
+    note: Other eligible gas and EV charging worldwide. Gas or EV charging at some superstores, supermarkets and warehouse clubs other than Costco, and fuel for non-automobile use, earn 1%. Citi keeps a list of excluded stores at citi.com/Costco_Exclusions (a PDF naming Walmart, Sam's Club, BJ's, Target, Meijer, Kroger, Albertsons, Safeway and other grocers).
   - id: restaurants
     match: { categories: [dining] }
     rate: 3

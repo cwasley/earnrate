@@ -28,11 +28,11 @@ rules:
   - id: gas-ev-charging
     match: { categories: [gas, ev_charging] }
     rate: 4
-    note: Merchants coded as service stations or automated fuel dispensers, and EV charging stations. Not aviation or other non-automotive fuel. EV charging billed by a parking lot or garage can code as parking and earn 1%.
+    note: Businesses coded as service stations or automated fuel dispensers, and EV charging stations. Not aviation or other non-automotive fuel. EV charging billed by a parking lot or garage can code as parking and earn 1%.
   - id: grocery-stores
     match: { categories: [grocery.supermarket] }
     rate: 4
-    note: Grocery stores and supermarkets, by merchant category code. Groceries at Walmart, Target and other big-box stores may not count.
+    note: Grocery stores and supermarkets, by category code. Groceries at Walmart, Target and other big-box stores may not count.
     named:
       not_earning: [walmart, target]
   - id: restaurants

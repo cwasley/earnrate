@@ -46,6 +46,8 @@ import {
   balancePayText,
   balanceTradeText,
   bareRate,
+  bookedAsText,
+  bookedDirectText,
   CAP_ADJECTIVES,
   capSentence,
   categoryNote,
@@ -86,6 +88,8 @@ import {
   periodKeyWords,
   shortCardName,
   shortDate,
+  siteInsteadText,
+  TRAVEL_SITES_ASSUMPTION,
   wholeDollars,
   unknownStoreWarning,
   callerCategoryWarning,
@@ -101,6 +105,13 @@ import type {
   Recommendation,
 } from './types.ts'
 import { cardValuation, unpooledNotes, type Valuation } from './valuation.ts'
+import {
+  isTravelSite,
+  namedByRule,
+  siteBookings,
+  siteReminder,
+  type SiteBooking,
+} from './travel-sites.ts'
 
 export const STALE_AFTER_DAYS = 180
 
@@ -169,6 +180,15 @@ type Entry = {
   // With no amount: the smallest one a rule on the card asks for, and what
   // the purchase would earn at that size.
   ifLarger: { amount: number; rate: number; returnPct: number } | null
+  // Counted for a kind of travel: the card's own travel site booking that
+  // earns it more than booking direct, the reminder its rate needs, and
+  // what it earns booked direct.
+  through: SiteBooking | null
+  reminder: string | null
+  directPct: number | null
+  // For a named hotel, airline or rental company, ranked booked direct:
+  // the card's own travel site booking that would earn it more.
+  siteOption: { booking: SiteBooking; returnPct: number } | null
 }
 
 // A card in a sentence: its checkout label, or its short name ("Amex
@@ -192,6 +212,7 @@ const earning = (e: Entry): Earning => ({
   rateReturnPct: e.rateReturnPct,
   capped: e.evaluation.best.cap !== null,
   network: e.card.network,
+  site: e.through !== null,
 })
 
 function compareEntries(a: Entry, b: Entry): number {
@@ -210,7 +231,45 @@ export type RecommendOptions = {
   // Cards the person holds outside this wallet (every-card rankings): a
   // card combines its points through them as it would in their wallet.
   poolWith?: readonly WalletCard[]
+  // For a kind of travel (hotels, flights, travel), count each card's rate
+  // through its own travel site where that earns more; for a named hotel,
+  // airline or rental company, say what booking it there would earn. Only
+  // answers to a question about booking travel ask for this: recording,
+  // statements and Card for here never do, so they stay on the rate the
+  // purchase itself earns. Never abroad.
+  travelSites?: boolean
 }
+
+// How an answer counts travel sites: as the ranking (a kind of travel) or
+// as an option beside it (a named hotel, airline or rental company).
+function siteMode(
+  catalog: Catalog,
+  merchant: MerchantResolution,
+  category: string,
+  purchase: Purchase,
+  options: RecommendOptions,
+): { mode: 'count' | 'offer'; sites: SiteBooking[] } | null {
+  if (options.travelSites !== true || isForeign(purchase)) return null
+  const sites = siteBookings(catalog, category)
+  if (sites.length === 0) return null
+  if (merchant.source === 'category') return { mode: 'count', sites }
+  // A travel site or agency itself, or another category than its own, is
+  // answered as it is.
+  if (
+    category !== merchant.category ||
+    category === 'travel' ||
+    merchant.merchantId === null ||
+    isTravelSite(catalog, merchant.merchantId) ||
+    findMerchant(catalog, merchant.merchantId)?.kind !== undefined
+  )
+    return null
+  return { mode: 'offer', sites }
+}
+
+// The kind of travel a reminder names: "hotels", or null for travel as a
+// whole.
+const kindPhrase = (catalog: Catalog, category: string) =>
+  category === 'travel' ? null : categoryPhrase(catalog, category)
 
 // One balance a wallet's credits here go into, which any card on its
 // network spends (Uber Cash): the held cards' credits added up as one.
@@ -294,6 +353,22 @@ function rankEntries(
   const ctx = purchaseContext(catalog, wallet, merchant, category, purchase)
   const entries: Entry[] = []
   const excluded: ExcludedCard[] = []
+  const sites = siteMode(catalog, merchant, category, purchase, options)
+  const siteContexts = (sites?.sites ?? []).flatMap((booking) => {
+    const at = resolveMerchantById(
+      catalog,
+      booking.merchant.id,
+      purchase.channel,
+    )
+    return at
+      ? [
+          {
+            booking,
+            ctx: purchaseContext(catalog, wallet, at, at.category, purchase),
+          },
+        ]
+      : []
+  })
   const balances =
     options.credits === false
       ? []
@@ -326,7 +401,31 @@ function rankEntries(
       continue
     }
     const valuation = cardValuation(catalog, wallet, card, options.poolWith)
-    const evaluation = evaluateCard(card, held, ctx)
+    const direct = evaluateCard(card, held, ctx)
+    // The card's own travel site bookings, where one of its rules pays.
+    const named = card.rules.flatMap((r) => r.match.merchants ?? [])
+    let evaluation = direct
+    let used = ctx
+    let through: SiteBooking | null = null
+    let option: { booking: SiteBooking; rate: number } | null = null
+    for (const site of siteContexts) {
+      if (!namedByRule(catalog, named, site.booking)) continue
+      const there = evaluateCard(card, held, site.ctx)
+      const rule = there.best.rule
+      if (
+        !rule ||
+        !namedByRule(catalog, rule.match.merchants ?? [], site.booking)
+      )
+        continue
+      if (sites?.mode === 'count') {
+        if (there.best.rate > evaluation.best.rate + EPSILON) {
+          evaluation = there
+          used = site.ctx
+          through = site.booking
+        }
+      } else if (there.best.rate > (option?.rate ?? direct.best.rate) + EPSILON)
+        option = { booking: site.booking, rate: there.best.rate }
+    }
     const own =
       options.credits === false
         ? null
@@ -360,7 +459,7 @@ function rankEntries(
     const fee = foreignFeeFor(card, purchase)
     const fresh =
       card.intro_rates.length > 0 && openedOn(held) === null
-        ? evaluateCard(card, { ...held, opened: purchase.date }, ctx).best
+        ? evaluateCard(card, { ...held, opened: purchase.date }, used).best
         : null
     const ifNew =
       fresh && fresh.rate > evaluation.best.rate + EPSILON
@@ -373,8 +472,8 @@ function rankEntries(
             days: (fresh.intro[0]?.intro ?? card.intro_rates[0])?.days ?? 365,
           }
         : null
-    const paid = paymentUpgrade(card, held, ctx, evaluation.best.rate)
-    const larger = amountUpgrade(card, held, ctx, evaluation.best.rate)
+    const paid = paymentUpgrade(card, held, used, evaluation.best.rate)
+    const larger = amountUpgrade(card, held, used, evaluation.best.rate)
     const creditPct =
       back !== null && back > 0 && purchase.amount
         ? (back / purchase.amount) * 100
@@ -432,6 +531,17 @@ function rankEntries(
               fee,
           }
         : null,
+      through,
+      reminder: through
+        ? siteReminder(through.site, kindPhrase(catalog, category))
+        : null,
+      directPct: through
+        ? direct.best.rate * valuation.centsPerUnit - fee
+        : null,
+      siteOption: option && {
+        booking: option.booking,
+        returnPct: option.rate * valuation.centsPerUnit - fee,
+      },
     })
   }
 
@@ -617,6 +727,7 @@ function reasoningFor(
         `${standard} on ${ruleWhat(catalog, rule, card)}${membership}.${note}`,
       )
     }
+    if (entry.reminder !== null) lines.push(entry.reminder)
   } else {
     const out = leftOutBy(
       catalog,
@@ -874,8 +985,31 @@ function toRanked(
       isPick,
     ),
     warnings: warningsFor(catalog, entry, purchase, today),
+    ...(entry.through
+      ? {
+          through: siteBooking(entry.through),
+          ...(entry.reminder === null ? {} : { reminder: entry.reminder }),
+          ...(entry.directPct === null
+            ? {}
+            : { direct: { effectiveReturnPct: entry.directPct } }),
+        }
+      : {}),
+    ...(entry.siteOption
+      ? {
+          siteOption: {
+            ...siteBooking(entry.siteOption.booking),
+            effectiveReturnPct: entry.siteOption.returnPct,
+          },
+        }
+      : {}),
   }
 }
+
+const siteBooking = (b: SiteBooking) => ({
+  merchantId: b.merchant.id,
+  site: b.site.site,
+  prepaid: b.site.prepaid === true,
+})
 
 function tieNote(entries: Entry[]): string | null {
   const [winner, ...rest] = entries
@@ -889,18 +1023,20 @@ function tieNote(entries: Entry[]): string | null {
   const names = listed(tied.map(displayName))
   const verb = tied.length === 1 ? 'earns' : 'earn'
   const why =
-    winner.upside - first.upside > EPSILON
-      ? 'because its points can be worth more'
-      : winner.evaluation.best.cap === null &&
-          tied.some((e) => e.evaluation.best.cap !== null)
-        ? 'because its rate has no cap'
-        : !takenFewerPlaces(winner.card.network) &&
-            tied.every((e) => takenFewerPlaces(e.card.network))
-          ? widerTakenText(
-              winner.card.network,
-              tied.map((e) => e.card.network),
-            )
-          : null
+    winner.through === null && tied.every((e) => e.through !== null)
+      ? 'because it needs no travel site'
+      : winner.upside - first.upside > EPSILON
+        ? 'because its points can be worth more'
+        : winner.evaluation.best.cap === null &&
+            tied.some((e) => e.evaluation.best.cap !== null)
+          ? 'because its rate has no cap'
+          : !takenFewerPlaces(winner.card.network) &&
+              tied.every((e) => takenFewerPlaces(e.card.network))
+            ? widerTakenText(
+                winner.card.network,
+                tied.map((e) => e.card.network),
+              )
+            : null
   const same = `${names} also ${verb} ${pct(winner.rateReturnPct)} here.`
   // A tie settled only by the fixed order has no reason worth saying
   // (Collin's call, 2026-12-04).
@@ -1076,6 +1212,8 @@ function assumptionsFor(
     ),
   )
   if (isForeign(purchase)) assumptions.push(FOREIGN_ASSUMPTION)
+  if (entries.some((e) => e.through !== null))
+    assumptions.push(TRAVEL_SITES_ASSUMPTION)
   if (purchase.payment) assumptions.push(paidText(purchase.payment))
   const winner = entries[0]
   for (const p of ifPaying(catalog, entries))
@@ -1286,9 +1424,7 @@ export function recommend(
     const alternatives = merchant.ambiguity.mayCodeAs.map((c) =>
       categoryAs(catalog, c),
     )
-    warnings.push(
-      `${merchant.resolvedName} may count ${alternatives.join(' or ')} instead: ${merchant.ambiguity.note}`,
-    )
+    const ifCounts: string[] = []
     for (const category of merchant.ambiguity.mayCodeAs) {
       const alts = rankEntries(
         catalog,
@@ -1301,21 +1437,33 @@ export function recommend(
       const alt = alts[0]
       if (!alt || !winner) continue
       const as = `If it counts ${categoryAs(catalog, category)}`
+      if (alt.card.id !== winner.card.id) {
+        ifCounts.push(
+          `${as}, ${displayName(alt)} wins (${pct(alt.rateReturnPct)}).`,
+        )
+        continue
+      }
+      // The same pick at the same rate changes nothing, whoever ties it.
+      if (
+        Math.abs(alt.effectiveReturnPct - winner.effectiveReturnPct) <= EPSILON
+      )
+        continue
       // The same pick there may share the top with another card.
       const twin = alts.find(
         (e) =>
           e.card.id !== winner.card.id &&
           alt.effectiveReturnPct - e.effectiveReturnPct <= EPSILON,
       )
-      if (alt.card.id !== winner.card.id)
-        warnings.push(
-          `${as}, ${displayName(alt)} wins (${pct(alt.rateReturnPct)}).`,
-        )
-      else if (twin)
-        warnings.push(
-          `${as}, ${displayName(twin)} earns as much (${pct(twin.rateReturnPct)}).`,
-        )
+      ifCounts.push(
+        `${as}, ${displayName(alt)} earns ${pct(alt.rateReturnPct)}${twin ? `, and so does ${displayName(twin)}` : ''}.`,
+      )
     }
+    warnings.push(
+      winner && ifCounts.length === 0
+        ? `${merchant.resolvedName} may count ${alternatives.join(' or ')} instead, and the pick is the same either way.`
+        : `${merchant.resolvedName} may count ${alternatives.join(' or ')} instead: ${merchant.ambiguity.note}`,
+      ...ifCounts,
+    )
   }
 
   if (!winner) {
@@ -1372,6 +1520,7 @@ export function recommend(
     }
   }
 
+  const bookedAs: NonNullable<Recommendation['bookedAs']> = []
   for (const id of merchant.bookedVia) {
     const via = resolveMerchantById(catalog, id, purchase.channel)
     if (!via || !winner) continue
@@ -1385,10 +1534,45 @@ export function recommend(
     ).entries[0]
     if (alt && alt.effectiveReturnPct > winner.effectiveReturnPct + EPSILON) {
       notes.push(
-        `If you book it as ${via.resolvedName}, ${displayName(alt)} earns ${pct(alt.rateReturnPct)}.`,
+        bookedAsText(via.resolvedName, displayName(alt), alt.rateReturnPct),
       )
+      bookedAs.push({
+        merchantId: id,
+        name: via.resolvedName,
+        cardId: alt.card.id,
+        effectiveReturnPct: alt.rateReturnPct,
+      })
     }
   }
+  const sites = siteMode(
+    catalog,
+    merchant,
+    merchant.category,
+    purchase,
+    options,
+  )
+  // A brand ranked booked direct: the one site booking that would earn more.
+  const instead = entries
+    .filter((e) => e.siteOption !== null)
+    .sort(
+      (a, b) =>
+        (b.siteOption?.returnPct ?? 0) - (a.siteOption?.returnPct ?? 0) ||
+        compareEntries(a, b),
+    )[0]
+  if (
+    sites?.mode === 'offer' &&
+    winner &&
+    instead?.siteOption &&
+    instead.siteOption.returnPct > winner.effectiveReturnPct + EPSILON
+  )
+    notes.push(
+      siteInsteadText(
+        instead.siteOption.booking.site.site,
+        instead.siteOption.booking.site.prepaid === true,
+        displayName(instead),
+        instead.siteOption.returnPct,
+      ),
+    )
 
   const open = bonusPick(catalog, wallet, entries, purchase.date)
   // Behind pace, the bonus card takes the pick; on pace, only where it earns
@@ -1461,6 +1645,29 @@ export function recommend(
       `${displayName(open.entry)} earns ${pct(open.entry.rateReturnPct)} here, ${percentagePoints(gap)} less than ${pct(best)}, and would help its welcome bonus (${toGo}). You're on pace, so this uses the higher rate.`,
     )
   const chosen = leader ?? bonus?.entry ?? creditEntry ?? winner
+  // A pick that needs its travel site: the best card booked direct, for the
+  // desk or the hotel's own site.
+  if (chosen?.through) {
+    const booked = rankEntries(
+      catalog,
+      wallet,
+      purchase,
+      merchant,
+      merchant.category,
+      {
+        ...options,
+        travelSites: false,
+      },
+    ).entries[0]
+    if (booked)
+      notes.push(
+        bookedDirectText(
+          merchant.category,
+          displayName(booked),
+          booked.rateReturnPct,
+        ),
+      )
+  }
   // A balance that covers the whole purchase ties every card that spends
   // it, which says nothing about their rates.
   const covered =
@@ -1724,6 +1931,7 @@ export function recommend(
       payment: p.payment,
       earn: p.earn,
     })),
+    ...(options.travelSites && bookedAs.length > 0 ? { bookedAs } : {}),
   }
 }
 

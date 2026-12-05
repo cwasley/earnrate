@@ -8,7 +8,11 @@ import {
   profileText,
   VALUATION_PROFILES,
 } from '../engine/profiles.ts'
-import { cardDetails, DETAILS_LEFT_OUT } from '../engine/card-details.ts'
+import {
+  cardDetails,
+  DETAILS_LEFT_OUT,
+  searchDetailIds,
+} from '../engine/card-details.ts'
 import { membershipName } from '../engine/memberships.ts'
 import { issuerName } from '../format/card-text.ts'
 import { knownMemberships, searchCards } from '../engine/setup.ts'
@@ -356,12 +360,15 @@ export async function runWalletCommand(
     const header = result.exact ? '' : 'No card matches every word. Closest:\n'
     const details = cardDetails(
       catalog,
-      result.cards.map((c) => c.id),
+      searchDetailIds(result),
       held,
       io.today,
       { valued: true },
     )
-    const footer = details === null ? `\n${DETAILS_LEFT_OUT}\n` : ''
+    const footer =
+      details === null || details.length < result.cards.length
+        ? `\n${DETAILS_LEFT_OUT}\n`
+        : ''
     io.stdout(
       `${header}${result.cards.map((c, i) => formatCardInfo(catalog, c, details?.[i])).join('\n')}\n${footer}`,
     )

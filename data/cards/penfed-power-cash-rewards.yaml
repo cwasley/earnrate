@@ -9,6 +9,7 @@ network: visa
 currency: cash
 last_verified: 2026-11-04
 verified_by: claude
+offer_checked: 2026-12-05
 source_urls:
   - https://www.penfed.org/credit-cards/power-cash-rewards-visa
 base_rate: 1.5

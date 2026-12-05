@@ -28,7 +28,7 @@ rules:
   - id: dining-gas-advertising
     match: { categories: [dining, gas, online_advertising] }
     rate: 5
-    note: "Dining includes takeout and eligible delivery services. Advertising must be bought directly from a social media site or search engine, not through an ad agency. Bakeries, caterers, meal kit delivery and gift card merchants don't count as dining."
+    note: "Dining includes takeout and eligible delivery services. Advertising must be bought directly from a social media site or search engine, not through an ad agency. Bakeries, caterers, meal kit delivery and gift card sellers don't count as dining."
   - id: flights-direct-and-car-rental
     match: { categories: [travel.flights, travel.car_rental] }
     rate: 5

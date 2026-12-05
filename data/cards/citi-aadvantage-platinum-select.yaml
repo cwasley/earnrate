@@ -7,6 +7,7 @@ network: mastercard
 currency: aadvantage-miles
 last_verified: 2026-11-01
 verified_by: claude
+offer_checked: 2026-12-05
 source_urls:
   - https://www.citi.com/credit-cards/citi-aadvantage-platinum-elite-credit-card
 base_rate: 1
@@ -14,16 +15,16 @@ annual_fee: 99
 first_year_fee: 0
 foreign_transaction_fee: 0
 welcome_offer:
-  points: 50000
-  spend: 2500
-  months: 3
+  points: 80000
+  spend: 3500
+  months: 4
   repeat: { after_months: 48, from: bonus }
   note: 'Not available if you received a new account bonus for a Citi / AAdvantage Platinum Select account in the past 48 months, or converted another Citi card on which you earned a new account bonus in the last 48 months into one.'
 rules:
   - id: american-airlines
     match: { merchants: [american-airlines] }
     rate: 2
-    note: Items billed by American Airlines as the merchant of record, including Admirals Club food and drink. Car rentals booked on aadvantagecars.com and hotels booked on aadvantagehotels.com don't count.
+    note: Items billed by American Airlines itself, including Admirals Club food and drink. Car rentals booked on aadvantagecars.com and hotels booked on aadvantagehotels.com don't count.
   - id: restaurants
     match: { categories: [dining] }
     rate: 2
@@ -77,10 +78,10 @@ evidence:
     quote: 'Annual fee - $99, waived for the first 12 months.'
   - rule: welcome_offer
     url: https://www.citi.com/credit-cards/citi-aadvantage-platinum-elite-credit-card
-    quote: 'Earn 50,000 AAdvantage® bonus miles'
+    quote: 'Earn 80,000 AAdvantage® bonus miles'
   - rule: welcome_offer
     url: https://www.citi.com/credit-cards/citi-aadvantage-platinum-elite-credit-card
-    quote: 'after $2,500 in purchases in the first 3 months'
+    quote: 'after $3,500 in purchases in the first 4 months'
   - rule: welcome_offer
     url: https://www.citi.com/credit-cards/citi-aadvantage-platinum-elite-credit-card
     quote: 'new account bonus for a Citi® / AAdvantage® Platinum Select® account in the past 48 months'
