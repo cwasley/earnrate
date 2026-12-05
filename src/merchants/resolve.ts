@@ -244,6 +244,33 @@ const plainWords = (s: string) =>
     .replace(/[^a-z0-9]+/g, ' ')
     .trim()
 
+type CategoryWords = Record<'aliases' | 'names' | 'ids', Map<string, string>>
+
+// Each category's aliases, name and id in plain words, to its id: the first
+// category in file order wins a word, as a scan of the list would. Built
+// once per categories list, which nothing changes after loading.
+const wordsOf = new WeakMap<Catalog['categories'], CategoryWords>()
+function categoryWords(categories: Catalog['categories']): CategoryWords {
+  const known = wordsOf.get(categories)
+  if (known) return known
+  const words: CategoryWords = {
+    aliases: new Map(),
+    names: new Map(),
+    ids: new Map(),
+  }
+  const add = (map: Map<string, string>, word: string, id: string) => {
+    const plain = plainWords(word)
+    if (!map.has(plain)) map.set(plain, id)
+  }
+  for (const c of categories) {
+    for (const alias of c.aliases) add(words.aliases, alias, c.id)
+    add(words.names, c.name, c.id)
+    add(words.ids, c.id, c.id)
+  }
+  wordsOf.set(categories, words)
+  return words
+}
+
 // A category from everyday words: an alias ("groceries") first, then the
 // name, then the id, so "grocery" means supermarkets rather than the parent.
 export function findCategory(catalog: Catalog, text: string): string | null {
@@ -260,11 +287,9 @@ export function findCategory(catalog: Catalog, text: string): string | null {
         ? [`${wanted.slice(0, -1)}ies`]
         : []),
   ]
+  const { aliases, names, ids } = categoryWords(catalog.categories)
   for (const form of forms) {
-    const by = (key: (c: Catalog['categories'][number]) => string[]) =>
-      catalog.categories.find((c) => key(c).map(plainWords).includes(form))?.id
-    const found =
-      by((c) => c.aliases) ?? by((c) => [c.name]) ?? by((c) => [c.id])
+    const found = aliases.get(form) ?? names.get(form) ?? ids.get(form)
     if (found !== undefined) return found
   }
   return null

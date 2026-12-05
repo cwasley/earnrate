@@ -482,6 +482,7 @@ export const RecordResultSchema = z.object({
       after: z.number(),
       spend: z.number(),
       deadline: z.string().nullable(),
+      met: z.string().nullable().optional(), // YYYY-MM it reaches the spend
     })
     .nullable(),
   milestones: z.array(
