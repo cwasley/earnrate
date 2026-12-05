@@ -3458,7 +3458,7 @@ describe('abroad', () => {
   test('the app says it assumes abroad, with a way back', () => {
     expect(home().abroad.named).toContain('{country}')
     expect(home().abroad.named).toContain('foreign fees')
-    expect(home().abroad.plain).toContain('until tomorrow')
+    expect(home().abroad.until).toBe('Until tomorrow')
     expect(home().abroad.back).toBe("I'm in the U.S.")
     expect(home().abroad.open).toBe('International travel')
   })

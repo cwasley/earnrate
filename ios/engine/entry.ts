@@ -586,6 +586,7 @@ export type Home = {
 export type AbroadText = {
   named: string
   plain: string
+  until: string // under `plain`
   back: string
   open: string
 }
@@ -594,7 +595,8 @@ const TRAVEL_TITLE = 'International travel'
 
 const ABROAD_TEXT: AbroadText = {
   named: '{country} · ranked after foreign fees',
-  plain: 'Ranked after foreign fees until tomorrow',
+  plain: 'Ranked after foreign fees',
+  until: 'Until tomorrow',
   back: "I'm in the U.S.",
   open: TRAVEL_TITLE,
 }
