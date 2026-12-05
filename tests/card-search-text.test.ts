@@ -105,7 +105,7 @@ test('picks the issuer applies itself read as expected, by month name', () => {
 
 test('search shows the published welcome offer with its fine print', () => {
   expect(search('td-bank-nordstrom-visa')).toMatch(
-    /welcome offer \(published\): \$60 with no spending required; the offer ends Dec 1, 2026\. A \$60 Nordstrom Note, not a statement credit/,
+    /welcome offer \(published\): \$60 with no spending required; the offer ends Dec 13, 2026\. A \$60 Nordstrom Note, not a statement credit/,
   )
 })
 

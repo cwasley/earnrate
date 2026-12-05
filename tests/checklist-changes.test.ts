@@ -279,6 +279,40 @@ describe('changes on the to-do list', () => {
   })
 })
 
+test("a new end date for the welcome offer isn't on a holder's to-do, even with a bonus tracked from the offer", () => {
+  const extended = ChangesFileSchema.parse([
+    {
+      version: '2026.12.04.1',
+      date: '2026-12-04',
+      changes: [
+        {
+          cause: 'issuer',
+          card: 'td-bank-nordstrom-visa',
+          field: 'welcome_offer.valid_to',
+          was: '2026-12-01',
+          now: '2026-12-13',
+          source: 'https://www.nordstrom.com/becomecardmember',
+          detected: '2026-12-04',
+        },
+      ],
+    },
+  ])
+  const cards = [
+    { id: 'td-bank-nordstrom-visa', bonus: { opened: '2026-11-01', spent: 0 } },
+  ]
+  for (const changes of [extended, real.changes ?? []]) {
+    const items = checklist(
+      { ...real, changes },
+      WalletSchema.parse({ cards }),
+      '2026-12-04',
+      undefined,
+      shortName,
+    )
+    expect(items.map((i) => i.ref).join(' ')).not.toMatch(/valid_to/)
+    expect(JSON.stringify(items)).not.toMatch(/Dec 13|end date|\$0 → \$0/)
+  }
+})
+
 test('corrections to several held cards share one line', () => {
   const wallet = WalletSchema.parse({
     cards: [{ id: 'chase-prime-visa' }, { id: 'amex-gold' }],

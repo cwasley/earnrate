@@ -2,6 +2,10 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.04.1
+
+Nordstrom extended its card offer. The **Nordstrom Credit Card** (`td-bank-nordstrom-credit-card`) and **Nordstrom Visa** (`td-bank-nordstrom-visa`) offer, a $60 Nordstrom Note for getting approved with no purchase required, now runs through December 13, 2026, in place of December 1: "Apply and get approved for a new Nordstrom credit card October 12 - December 13!" ([card page](https://www.nordstrom.com/becomecardmember), read in a browser 2026-12-04). earnrate had treated the offer as ended since December 2. The amount and eligibility are unchanged; the offer terms, which open on click, run from 9pm PT October 11 to 9pm PT December 13, 2026. Answers show the new end date, and `/changes` and the cards' earnrate.dev pages list the extension; it changes nothing for someone who has the card, so a held card's to-do list and the iPhone app's Recent changes leave it out.
+
 ## 2026.12.04
 
 `data/protections.yaml` now records where each rental car coverage holds, from the quotes already on file; no rates or terms changed. The 19 cards issued by American Express leave out rentals in Australia, Italy and New Zealand ("Coverage is not available for vehicles rented in Australia, Italy, and New Zealand."), and Chase Freedom Flex, Aeroplan and Prime Visa state their terms only for rentals in the U.S. ("In the U.S., coverage is secondary to your personal insurance."). Answers for a rental in another country no longer name coverage that doesn't hold there.

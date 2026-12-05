@@ -105,10 +105,18 @@ function mergeTiers(changes: Change[]): (Change & { tier?: TierChange })[] {
 export const issuerChanges = (releases: Release[]) =>
   datedChanges(releases).filter((d) => d.change.cause === 'issuer')
 
+// A new end date for a welcome offer changes nothing for someone who has
+// the card already. Installed iPhone apps' engines word it as an offer
+// change ("$0 → $0"), so the app's download leaves it out too.
+export const offerEndDateChange = (c: Change) =>
+  c.field === 'welcome_offer.valid_to'
+
 // What a cardholder's to-do list tells them about: an issuer changing a
 // card's terms, or earnrate fixing its own mistake about a card.
 export const holderNews = (c: Change) =>
-  (c.cause === 'issuer' || c.cause === 'correction') && c.cards !== undefined
+  (c.cause === 'issuer' || c.cause === 'correction') &&
+  c.cards !== undefined &&
+  !offerEndDateChange(c)
 
 // The releases cut down to those changes, for the catalog the engine runs on.
 export function holderReleases(releases: Release[]): Release[] {
@@ -222,6 +230,12 @@ export function changeWhat(
   const { was, now } = change
   switch (kind) {
     case 'welcome_offer':
+      // The issuer moved the offer's end date (an extension): same terms.
+      if (item === 'valid_to') {
+        const day = (v: unknown) =>
+          typeof v === 'string' ? shortDate(v) : 'none'
+        return `welcome offer end date: ${day(was)} → ${day(now)}`
+      }
       if (was === null) return `new welcome offer: ${terms(now)}`
       if (now === null) return `welcome offer ended: ${terms(was)}`
       return `welcome offer: ${offerChange(catalog, card, was as Offer, now as Offer)}`

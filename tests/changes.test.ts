@@ -252,6 +252,9 @@ describe('headlines', () => {
     expect(line('foreign_transaction_fee', 2.7, 0)).toBe(
       "Amex Gold's foreign transaction fee: 2.7% → none",
     )
+    expect(line('welcome_offer.valid_to', '2026-12-01', '2026-12-13')).toBe(
+      "Amex Gold's welcome offer end date: Dec 1, 2026 → Dec 13, 2026",
+    )
     expect(() => line('todo', [], [])).toThrow()
   })
 
