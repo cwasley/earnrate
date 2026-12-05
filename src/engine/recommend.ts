@@ -53,6 +53,7 @@ import {
   categoryNote,
   categoryPhrase,
   categoryUnranked,
+  channelWhere,
   codesAs,
   creditAnswerText,
   categoryAs,
@@ -86,6 +87,7 @@ import {
   possessive,
   roundCents,
   periodKeyWords,
+  periodPhrase,
   shortCardName,
   shortDate,
   siteInsteadText,
@@ -110,6 +112,7 @@ import {
   siteBookings,
   siteCreditLines,
   siteReminder,
+  travelSiteOf,
   type SiteBooking,
 } from './travel-sites.ts'
 
@@ -385,12 +388,7 @@ function rankEntries(
       const takes = merchant.accepts
         .map((n) => NETWORK_NAMES[n] ?? n)
         .join(' or ')
-      const where =
-        merchant.channel === 'in_store'
-          ? ' in-store'
-          : merchant.channel === 'online'
-            ? ' online'
-            : ''
+      const where = channelWhere(merchant.channel)
       excluded.push({
         cardId: card.id,
         cardName: card.name,
@@ -862,11 +860,11 @@ function warningsFor(
       )
     } else if (purchase.amount !== null && purchase.amount > remaining) {
       warnings.push(
-        `This purchase crosses the ${capLabel(best)} on ${ruleWhat(catalog, best.rule, card)}: only ${money(remaining)} is left for ${period}.`,
+        `This purchase crosses the ${capLabel(best)} on ${ruleWhat(catalog, best.rule, card)}: only ${money(remaining)} is left ${periodPhrase(cap.period, period)}.`,
       )
     } else if (remaining < cap.amount * NEAR_CAP_SHARE) {
       warnings.push(
-        `Only ${money(remaining)} left of the ${capLabel(best)} on ${ruleWhat(catalog, best.rule, card)} for ${period}.`,
+        `Only ${money(remaining)} left of the ${capLabel(best)} on ${ruleWhat(catalog, best.rule, card)} ${periodPhrase(cap.period, period)}.`,
       )
     }
   }
@@ -1531,7 +1529,12 @@ export function recommend(
     ).entries[0]
     if (alt && alt.effectiveReturnPct > winner.effectiveReturnPct + EPSILON) {
       notes.push(
-        bookedAsText(via.resolvedName, displayName(alt), alt.rateReturnPct),
+        bookedAsText(
+          travelSiteOf(catalog, id),
+          via.resolvedName,
+          displayName(alt),
+          alt.rateReturnPct,
+        ),
       )
       bookedAs.push({
         merchantId: id,

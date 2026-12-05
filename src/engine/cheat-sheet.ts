@@ -20,7 +20,8 @@ import {
   membershipsThatCount,
   rowMembership,
 } from './memberships.ts'
-import { namedStore } from './text.ts'
+import { namedStore, onlyNetworksText } from './text.ts'
+import { usableAt } from './evaluate.ts'
 import { namedByRule, siteBookings, siteReminder } from './travel-sites.ts'
 import { bonusStatus } from './bonus.ts'
 import { byEarning, EPSILON, isClose, type Earning } from './compare.ts'
@@ -215,6 +216,25 @@ function siteOnly(
   return { reminder: siteReminder(source.site, null), via: source.site.site }
 }
 
+// "Visa only in-store." under a store's row when the store turns away a
+// network some card in scope is on (every card's, with `cardIds` null).
+function takesNote(
+  catalog: Catalog,
+  source: RowSource | undefined,
+  cardIds: readonly string[] | null,
+): string | null {
+  if (source?.kind !== 'store') return null
+  const m = resolveMerchantById(catalog, source.id, null)
+  if (!m?.accepts) return null
+  const turnedAway = catalog.cards.some(
+    (card) =>
+      (cardIds === null || cardIds.includes(card.id)) &&
+      !card.only_at &&
+      !usableAt(card, m),
+  )
+  return turnedAway ? `${onlyNetworksText(m.accepts, m.channel)}.` : null
+}
+
 export type CheatSheetRow = {
   label: string
   cardId: string | null // null when none of the cards work there
@@ -292,6 +312,11 @@ export function cheatSheet(
     const best = bestSource(catalog, wallet.valuations, found) ?? found[0]
     const top = best?.top
     const site = top ? siteOnly(best.source) : null
+    const takes = takesNote(
+      catalog,
+      best?.source,
+      wallet.cards.map((c) => c.id),
+    )
     ranked.push({ phrase: midSentence(item), cards: best?.cards ?? [] })
     return {
       label: item.label,
@@ -305,7 +330,7 @@ export function cheatSheet(
         top?.matchedRule ?? null,
       ),
       note:
-        [site?.reminder, top?.warnings[0]]
+        [takes ?? undefined, site?.reminder, top?.warnings[0]]
           .filter((t) => t !== undefined)
           .join(' ') || null,
       ...(site ? { via: site.via } : {}),
@@ -506,6 +531,7 @@ export function catalogCheatSheet(
     })
     const best = bestSource(catalog, options.valuations, found) ?? found[0]
     const site = siteOnly(best?.source)
+    const takes = takesNote(catalog, best?.source, null)
     if (best) beaten.push({ phrase: midSentence(item), r: best.r })
     const top = best?.top
     const fee = top ? `${capitalize(feeText(top))}.` : null
@@ -517,7 +543,7 @@ export function catalogCheatSheet(
       matchedRule: top?.matchedRule ?? null,
       membership: top?.requirements.membership ?? null,
       note: top
-        ? [site?.reminder ?? null, fee, ...top.conditions]
+        ? [takes, site?.reminder ?? null, fee, ...top.conditions]
             .filter((n) => n !== null)
             .join(' ')
         : null,

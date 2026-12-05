@@ -934,10 +934,10 @@ describe('#24 foreign transaction fees', () => {
         etsy('GB'),
       )
       expect(entry(rec, 'chase-freedom-unlimited').warnings).toContain(
-        'Charges a 3% foreign transaction fee here, so it nets -0.45%.',
+        'Charges a 3% foreign transaction fee here, so it nets −0.45%.',
       )
       expect(entry(rec, 'amex-blue-cash-preferred').warnings.join(' ')).toMatch(
-        /Charges a 2\.7% foreign transaction fee here, so it nets -1\.7%\./,
+        /Charges a 2\.7% foreign transaction fee here, so it nets −1\.7%\./,
       )
       expect(entry(rec, 'sofi-unlimited-2').warnings.join(' ')).not.toMatch(
         /foreign transaction/,

@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { loadCatalog, loadWallet } from '../src/data/load.ts'
-import { cheatSheet } from '../src/engine/cheat-sheet.ts'
+import { catalogCheatSheet, cheatSheet } from '../src/engine/cheat-sheet.ts'
+import { ALL_PERSONAL_CARDS } from '../src/engine/explore.ts'
 import { findMerchant } from '../src/merchants/resolve.ts'
 import { WalletSchema } from '../src/schema/wallet.ts'
 import { TODAY } from './golden/fixtures.ts'
@@ -129,5 +130,28 @@ describe('cheat sheet', () => {
   test('every travel site booking is named for its site', () => {
     for (const t of catalog.travelSites ?? [])
       expect(findMerchant(catalog, t.merchant)?.name).toContain(t.site)
+  })
+
+  test("the Costco row says which network Costco's registers take", () => {
+    const costco = (rows: { label: string; note: string | null }[]) =>
+      rows.find((r) => r.label === 'Costco')?.note
+    expect(costco(cheatSheet(catalog, example, TODAY).rows)).toMatch(
+      /^Visa only in-store\./,
+    )
+    const all = catalogCheatSheet(catalog, TODAY, {
+      filters: ALL_PERSONAL_CARDS,
+      memberships: [],
+      valuations: {},
+    })
+    expect(costco(all.rows)).toMatch(/^Visa only in-store\./)
+    const visaOnly = WalletSchema.parse({
+      cards: [{ id: 'chase-sapphire-preferred' }],
+    })
+    expect(costco(cheatSheet(catalog, visaOnly, TODAY).rows) ?? '').not.toMatch(
+      /Visa only/,
+    )
+    expect(all.rows.find((r) => r.label === 'Amazon')?.note).not.toMatch(
+      / only/,
+    )
   })
 })

@@ -57,6 +57,13 @@ export function namedByRule(
   return merchantIds.some((id) => family.includes(id))
 }
 
+// The data's entry for a site or one of its bookings.
+export const travelSiteOf = (
+  catalog: Catalog,
+  merchantId: string,
+): TravelSite | null =>
+  (catalog.travelSites ?? []).find((s) => s.merchant === merchantId) ?? null
+
 export const isTravelSite = (catalog: Catalog, merchantId: string | null) =>
   merchantId !== null &&
   (catalog.travelSites ?? []).some((s) => s.merchant === merchantId)

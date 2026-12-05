@@ -3,6 +3,16 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.05.4'
+  date: 2026-12-05
+  changes:
+    - cause: wording
+      card: amex-gold
+      field: rules.restaurants.note
+      was: Worldwide, fast food included. Not at restaurants inside hotels, casinos or event venues, at events or for event tickets, or at bars, nightclubs, breweries, bakeries, cafeterias, caterers, theatre clubs or meeting venues. Third-party delivery counts only in the U.S.
+      now: Worldwide, fast food included. Not at restaurants inside hotels, casinos or event venues, at events or for event tickets, or at bars, nightclubs, breweries, bakeries, cafeterias, caterers, theater clubs or meeting venues. Third-party delivery counts only in the U.S.
+      summary: The restaurant note says "theater clubs", in American English. The issuer quote keeps Amex's "theatre clubs".
+
 - version: '2026.12.05.3'
   date: 2026-12-05
   changes:

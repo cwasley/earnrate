@@ -179,6 +179,15 @@ export function passContents(
     }
   }
 
+  // A row whose pick needs its travel site starts its note with the site's
+  // reminder, which ends "through <via>.": that gets a line of its own.
+  const noteLines = (row: (typeof sheet.rows)[number]): (string | null)[] => {
+    const tail = row.via === undefined ? '' : `through ${row.via}.`
+    const at = tail === '' ? -1 : (row.note ?? '').indexOf(tail)
+    if (row.note === null || at < 0) return [row.note]
+    const cut = at + tail.length
+    return [row.note.slice(0, cut), row.note.slice(cut).trim()]
+  }
   const end = currentPeriodEnd('quarter', date, null) ?? date
   const back: Field[] = [
     ...sheet.rows.map((row) => ({
@@ -188,7 +197,7 @@ export function passContents(
         row.cardId === null || row.effectiveReturnPct === null
           ? 'None of these cards'
           : `${text.shortName(row.cardId)} ${pct(row.effectiveReturnPct)}`,
-        row.note,
+        ...noteLines(row),
       ]
         .filter((t) => t !== null && t !== '')
         .join('\n'),
@@ -212,7 +221,7 @@ export function passContents(
     {
       key: 'privacy',
       label: 'Privacy',
-      value: `earnrate made this pass from the card names and picks ${maker === 'app' ? 'the app' : 'your browser'} sent, and kept nothing.`,
+      value: `earnrate made this pass from what ${maker === 'app' ? 'the app' : 'your browser'} sent: your cards, their picks, activations and checkout names, your memberships and today's date (no amounts). It kept nothing.`,
     },
   ]
 
