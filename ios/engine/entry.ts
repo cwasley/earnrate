@@ -2793,6 +2793,11 @@ export type WalletHome = {
   }[]
   cardPage: string // the front card's page
   addCards: string
+  // Past `deckShown` cards the deck stacks the front one and the next few,
+  // with "4 more cards" to show the rest.
+  deckShown: number
+  deckMore: string | null
+  deckFewer: string
   bills: string // the Bills screen's row, as /bills from the site's My wallet
   // Hidden while there are no cards and no past cards: Bonus rules links
   // to the list for someone who wants to add those first.
@@ -2843,6 +2848,10 @@ const notOpenYet = activationNotOpen
 // soonest first.
 const TODO_SHOWN = 2
 
+// My wallet's deck stacks this many cards before "N more cards": ten
+// stacked pushed the cheat sheet and the to-do off the screen.
+const DECK_SHOWN = 6
+
 const cardCount = (n: number) => `${String(n)} card${n === 1 ? '' : 's'}`
 
 // The cheat sheet's rows, as My wallet and a sent sheet show them.
@@ -2889,6 +2898,14 @@ export function walletHome(request: {
     todoTitle: 'To do',
     todoFewer: 'Show fewer',
     cardsTitle: 'Your cards',
+    deckShown: DECK_SHOWN,
+    deckMore: (() => {
+      const hidden = (wallet?.cards.length ?? 0) - DECK_SHOWN
+      return hidden > 0
+        ? `${String(hidden)} more card${hidden === 1 ? '' : 's'}`
+        : null
+    })(),
+    deckFewer: 'Fewer cards',
     cardPage: ANSWER_LABELS.cardPage,
     addCards: 'Add cards',
     bills: BILLS.link,

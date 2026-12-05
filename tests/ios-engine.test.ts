@@ -1456,6 +1456,24 @@ describe('phase 2: widgets, Siri, Spotlight and reminders', () => {
     ).toBe(true)
   })
 
+  test('the deck stacks six cards, the rest behind "N more cards"', () => {
+    const ten = walletWith([
+      'chase-freedom-unlimited',
+      'amex-blue-cash-everyday',
+      'citi-double-cash',
+      'chase-sapphire-preferred',
+      'chase-freedom-flex',
+      'chase-prime-visa',
+      'amex-gold',
+      'amex-platinum',
+      'capital-one-venture-x',
+      'citi-costco-anywhere-visa',
+    ])
+    const home = walletHome({ wallet: ten, today })
+    expect([home.deckShown, home.deckMore]).toEqual([6, '4 more cards'])
+    expect(walletHome({ wallet: held, today }).deckMore).toBeNull()
+  })
+
   test("the to-do's renewal row opens Keep or replace", () => {
     const wallet = {
       version: 1,

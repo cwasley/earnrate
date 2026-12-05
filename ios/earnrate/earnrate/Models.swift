@@ -844,6 +844,9 @@ struct WalletHome: Decodable {
     let cards: [Held]
     let cardPage: String
     let addCards: String
+    let deckShown: Int
+    let deckMore: String?
+    let deckFewer: String
     let bills: String
     let past: Past
     let settings: String
@@ -864,7 +867,7 @@ struct WalletHome: Decodable {
 
     static let empty = WalletHome(
         todoTitle: "", todoShown: 3, todoMore: nil, todoFewer: "", todo: [], notes: [], sheet: nil, cardsTitle: "",
-        cards: [], cardPage: "", addCards: "", bills: "", past: Past(title: "", count: "", shown: false), settings: "", problems: [], reminderOffer: nil, changes: nil
+        cards: [], cardPage: "", addCards: "", deckShown: 6, deckMore: nil, deckFewer: "", bills: "", past: Past(title: "", count: "", shown: false), settings: "", problems: [], reminderOffer: nil, changes: nil
     )
 }
 

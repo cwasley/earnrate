@@ -267,6 +267,8 @@ struct CardFan: View {
 // brought forward first.
 struct WalletDeck: View {
     let cards: [WalletHome.Held]
+    // At most this many stacked: the front card and the next ones.
+    var limit: Int?
     let open: (WalletHome.Held) -> Void
     let page: (CardRow) -> Void
     let remove: (CardRow) -> Void
@@ -283,14 +285,16 @@ struct WalletDeck: View {
 
     // Back to front: the others in the wallet's order, then the front card.
     private var order: [WalletHome.Held] {
-        cards.filter { $0.id != frontId } + cards.filter { $0.id == frontId }
+        let others = cards.filter { $0.id != frontId }
+        let shown = limit.map { Array(others.prefix(max($0 - 1, 0))) } ?? others
+        return shown + cards.filter { $0.id == frontId }
     }
 
     var body: some View {
         let cardWidth = min(width - 40, 320)
         let cardHeight = (cardWidth * 54 / 86).rounded()
-        let band = min(scaledBand, cardHeight * 0.22, cards.count > 6 ? 30 : .infinity)
         let stack = order
+        let band = min(scaledBand, cardHeight * 0.22, stack.count > 6 ? 30 : .infinity)
         Color.clear
             .frame(height: band * CGFloat(max(stack.count - 1, 0)) + cardHeight)
             .measuredWidth($width)

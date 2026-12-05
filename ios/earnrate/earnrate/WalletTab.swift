@@ -86,6 +86,7 @@ private struct WalletList: View {
     @State private var front: String?
     @State private var explainingNudges = false
     @State private var picking: WalletHome.Todo?
+    @State private var allCards = false
 
     private var frontCard: WalletHome.Held? {
         home.cards.first { $0.id == front } ?? home.cards.first
@@ -154,11 +155,22 @@ private struct WalletList: View {
                     VStack(spacing: 6) {
                         WalletDeck(
                             cards: home.cards,
+                            limit: allCards ? nil : home.deckShown,
                             open: { model.walletPath.append(.settings($0.card.id, nil)) },
                             page: { model.walletPath.append(.card($0.id)) },
                             remove: { card in Task { await askRemove(card) } },
                             front: $front
                         )
+                        if let more = home.deckMore {
+                            Button {
+                                withAnimation(.spring(response: 0.5, dampingFraction: 0.8)) { allCards.toggle() }
+                            } label: {
+                                Label(allCards ? home.deckFewer : more, systemImage: allCards ? "chevron.up" : "chevron.down")
+                                    .font(.footnote.weight(.semibold))
+                            }
+                            .buttonStyle(.borderless)
+                            .tint(Color.primary)
+                        }
                         if let held = frontCard {
                             FrontControls(held: held, open: { model.walletPath.append(.settings(held.card.id, nil)) }, page: { model.walletPath.append(.card(held.card.id)) })
                                 .padding(.vertical, 2)
