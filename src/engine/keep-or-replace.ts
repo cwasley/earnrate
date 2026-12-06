@@ -551,7 +551,8 @@ export function keepOrReplaceHeadline(
   k: KeepOrReplace,
 ): string {
   const [best] = k.replacements
-  if (k.outcome === 'not-needed') return 'Your other cards earn what it does.'
+  if (k.outcome === 'not-needed' && whole(k.added + k.fee) <= 0)
+    return 'Your other cards earn what it does.'
   if (k.outcome === 'ahead' && best !== undefined)
     return `The ${nameOf(catalog, best.cardId)} adds ${whole(best.net) === whole(k.added) ? 'as much' : 'more'}, for ${money(best.feeSaved)} less.`
   if (whole(k.added) > 0)

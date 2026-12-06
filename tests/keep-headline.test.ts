@@ -5,6 +5,7 @@ import {
   keepOrReplaceHeadline,
   type KeepOrReplace,
 } from '../src/engine/keep-or-replace.ts'
+import { wholeDollars } from '../src/engine/text.ts'
 import type { Wallet } from '../src/schema/wallet.ts'
 import { TODAY } from './golden/fixtures.ts'
 
@@ -64,8 +65,39 @@ describe("Keep or replace's headline", () => {
 
   test('a card the other cards already cover says so', () => {
     expect(
-      keepOrReplaceHeadline(catalog, { ...base, outcome: 'not-needed' }),
+      keepOrReplaceHeadline(catalog, {
+        ...base,
+        outcome: 'not-needed',
+        added: -base.fee,
+      }),
     ).toBe('Your other cards earn what it does.')
+  })
+
+  test('a card the others cover that still earns something says how far short of its fee it falls', () => {
+    const gold = ask(['amex-gold', 'citi-double-cash'], 'amex-gold')
+    expect(gold.outcome).toBe('not-needed')
+    expect(keepOrReplaceHeadline(catalog, gold)).toBe(
+      `It falls ${wholeDollars(-gold.added)} short of its fee.`,
+    )
+    const csr = ask(
+      ['chase-sapphire-reserve', 'citi-double-cash'],
+      'chase-sapphire-reserve',
+    )
+    expect(csr.outcome).toBe('not-needed')
+    expect(keepOrReplaceHeadline(catalog, csr)).toBe(
+      `It falls ${wholeDollars(-csr.added)} short of its fee.`,
+    )
+  })
+
+  test('a real card that adds nothing beyond the others says they earn what it does', () => {
+    const k = ask(
+      ['capital-one-quicksilverone', 'citi-double-cash'],
+      'capital-one-quicksilverone',
+    )
+    expect(k.outcome).toBe('not-needed')
+    expect(keepOrReplaceHeadline(catalog, k)).toBe(
+      'Your other cards earn what it does.',
+    )
   })
 
   test('real answers never lead with a minus sign', () => {
