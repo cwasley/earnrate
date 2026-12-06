@@ -2342,7 +2342,6 @@ p.callout .link,
 }
 
 .keep-answer .keep-unsaid {
-  color: var(--accent);
   font-size: 15px;
 }
 

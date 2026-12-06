@@ -556,7 +556,7 @@ export function keepOrReplaceHeadline(
   if (k.outcome === 'ahead' && best !== undefined)
     return `The ${nameOf(catalog, best.cardId)} adds ${whole(best.net) === whole(k.added) ? 'as much' : 'more'}, for ${money(best.feeSaved)} less.`
   if (whole(k.added) > 0)
-    return `Keep it: it adds about ${wholeDollars(k.added)} a year after its fee.`
+    return `Keep it. It adds about ${wholeDollars(k.added)} a year after its fee.`
   return whole(k.added) === 0
     ? 'It earns about what its fee costs.'
     : `It falls ${wholeDollars(-k.added)} short of its fee.`

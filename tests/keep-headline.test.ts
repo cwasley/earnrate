@@ -30,7 +30,7 @@ describe("Keep or replace's headline", () => {
     for (const outcome of ['keeps', 'none-close'] as const)
       expect(
         keepOrReplaceHeadline(catalog, { ...base, outcome, added: 2099.4 }),
-      ).toBe('Keep it: it adds about $2,099 a year after its fee.')
+      ).toBe('Keep it. It adds about $2,099 a year after its fee.')
   })
 
   test('a card that falls short of its fee says by how much, with no minus', () => {
