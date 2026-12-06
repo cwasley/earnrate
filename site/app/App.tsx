@@ -758,6 +758,22 @@ export function App() {
   useEffect(() => {
     track(`tab-${tab}`)
   }, [tab])
+  // A store asked about with Your cards before any were saved: My wallet's
+  // Done comes back to its answer. Kept only in the page, and dropped once
+  // another tab opens.
+  const [returnTo, setReturnTo] = useState<string | null>(null)
+  useEffect(() => {
+    if (tab !== 'wallet') setReturnTo(null)
+  }, [tab])
+  const backToStore =
+    returnTo === null
+      ? null
+      : () => {
+          setReturnTo(null)
+          setScope('yours')
+          step.current = 'sent'
+          setView({ tab: 'best', query: returnTo, focus: true })
+        }
   // The home page's story below the app shows with At a store only
   // (app.css, by main's data-tab). Without the app it all shows.
   const tabNow = useRef(tab)
@@ -885,6 +901,7 @@ export function App() {
             }}
             scope={scope}
             onScope={setScope}
+            onStartWallet={(q) => setReturnTo(q === '' ? null : q)}
             focus={focus === true}
           />
         ) : tab === 'spending' ? (
@@ -910,6 +927,7 @@ export function App() {
             lockNote={edit.note}
             syncTop={syncTop}
             connect={connect}
+            afterDone={backToStore}
           />
         )}
       </div>

@@ -1099,6 +1099,7 @@ export function MyWallet({
   lockNote,
   syncTop,
   connect,
+  afterDone,
 }: {
   wallet: Wallet | null
   perform: (op: WalletOp) => Promise<Outcome>
@@ -1108,6 +1109,8 @@ export function MyWallet({
   lockNote: string | null
   syncTop: ComponentChildren // sync status, the first-connection choice
   connect: ComponentChildren // "Use the same wallet as Claude or ChatGPT"
+  // Back to the store answer that sent the visitor here to add cards.
+  afterDone: (() => void) | null
 }) {
   const [message, setMessage] = useState<{
     text: string
@@ -1182,6 +1185,10 @@ export function MyWallet({
   const doneBuilding = () => {
     setBuilding(false)
     setGridAdded([])
+    if (afterDone) {
+      afterDone()
+      return
+    }
     const today = localToday()
     const needs = wallet
       ? wallet.cards.flatMap((held) =>

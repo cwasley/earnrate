@@ -393,13 +393,13 @@ function NextSteps({
 }
 
 // Your cards before any are saved: a way to My wallet, in place of the search.
-function StartWallet() {
+function StartWallet({ onStart }: { onStart: () => void }) {
   return (
     <section class="add-yours" aria-labelledby="add-yours-title">
       <h3 id="add-yours-title">Check with your own cards</h3>
       <p>Save them in My wallet, and this tab answers from them.</p>
       <div class="row-buttons">
-        <a class="row-link primary" href="#wallet">
+        <a class="row-link primary" href="#wallet" onClick={onStart}>
           Start a wallet
         </a>
       </div>
@@ -418,6 +418,7 @@ export function BestFor({
   onQuery,
   scope,
   onScope,
+  onStartWallet,
   focus,
 }: {
   settings: Settings
@@ -431,6 +432,9 @@ export function BestFor({
   onQuery: (q: string, sent: boolean) => void
   scope: Scope
   onScope: (scope: Scope) => void
+  // Start a wallet from the answer to `query`, which the wallet's Done
+  // comes back to.
+  onStartWallet: (query: string) => void
   // A store page's "Check with your own cards" opened this answer.
   focus: boolean
 }) {
@@ -569,7 +573,7 @@ export function BestFor({
       <div class="panel store-search" ref={panel}>
         <ScopeSwitch scope={scope} onScope={onScope} />
         {adder ? (
-          <StartWallet />
+          <StartWallet onStart={() => onStartWallet(query)} />
         ) : (
           <>
             <form
