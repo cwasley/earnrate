@@ -11,6 +11,7 @@ import { TRANSFER_VALUES } from './fee-worth.ts'
 import {
   compareOffers,
   offerEligibility,
+  offerLastChecked,
   type OfferEligibility,
   type OfferSummary,
 } from './offers.ts'
@@ -31,6 +32,9 @@ export type RankedOffer = OfferSummary & {
   membership: string | null
   // The bonus at transfer value (Amex and Chase points), and that value.
   transfer: { cents: number; value: number; firstYearValue: number } | null
+  // With checks/sources.json loaded: lastVerified, or a later day the
+  // offers check passed (offerLastChecked).
+  checked?: string
 }
 
 const EMPTY = { valuations: {}, memberships: [], cards: [] }
@@ -72,6 +76,9 @@ export function rankedOffers(
               )
         return {
           ...o,
+          ...(catalog.checks && card
+            ? { checked: offerLastChecked(card, catalog.checks) }
+            : {}),
           transfer:
             cents === undefined || value === null
               ? null

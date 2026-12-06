@@ -75,7 +75,7 @@ export function offerRow(ctx: PageContext, o: RankedOffer, rank: number) {
     esc(ctx.feeLabel(o.cardId)),
     `<a href="/bonus-rules">${esc(BONUS_RULES_COLUMN)}</a> ${esc(repeat)}`,
   ]
-  return `<li data-anchor="${esc(o.cardId)}"><span class="rank">${String(rank)}</span>${ctx.art(o.cardId)}<div><span class="row-head"><a class="row-link" href="/cards/${esc(o.cardId)}">${esc(ctx.shortName(o.cardId))}</a> <span class="rate">${yearFigureHtml(o.firstYearValue)}</span></span><span class="muted row-note">${esc(publicTerms(ctx, o))} · checked ${esc(shortDate(o.lastVerified))}</span><ul>${lines.map((l) => `<li>${l}</li>`).join('')}</ul>${
+  return `<li data-anchor="${esc(o.cardId)}"><span class="rank">${String(rank)}</span>${ctx.art(o.cardId)}<div><span class="row-head"><a class="row-link" href="/cards/${esc(o.cardId)}">${esc(ctx.shortName(o.cardId))}</a> <span class="rate">${yearFigureHtml(o.firstYearValue)}</span></span><span class="muted row-note">${esc(publicTerms(ctx, o))} · checked ${esc(shortDate(o.checked ?? o.lastVerified))}</span><ul>${lines.map((l) => `<li>${l}</li>`).join('')}</ul>${
     details.length === 0
       ? ''
       : `<details class="fine"><summary>About this offer</summary>${details.map((d) => `<p>${esc(d)}</p>`).join('')}</details>`
