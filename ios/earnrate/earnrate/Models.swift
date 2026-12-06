@@ -832,7 +832,7 @@ struct WalletHome: Decodable {
         let card: CardRow
         let note: String?
         let ask: Bool
-        let quiet: Bool
+        let renewal: String?
         let action: String
         var id: String { card.id }
     }

@@ -176,7 +176,12 @@ private struct WalletList: View {
                             .tint(Color.primary)
                         }
                         if let held = frontCard {
-                            FrontControls(held: held, open: { model.walletPath.append(.settings(held.card.id, nil)) }, page: { model.walletPath.append(.card(held.card.id)) })
+                            FrontControls(
+                                held: held,
+                                open: { model.walletPath.append(.settings(held.card.id, nil)) },
+                                renewal: { model.walletPath.append(.settings(held.card.id, .anniversary)) },
+                                page: { model.walletPath.append(.card(held.card.id)) }
+                            )
                                 .padding(.vertical, 2)
                         }
                     }
@@ -339,32 +344,45 @@ private struct WalletList: View {
     }
 }
 
-// Under the deck: what the front card is waiting for, and its page. (A
-// tap on the card itself opens its settings.)
+// Under the deck: what the front card is waiting for, the ask for its
+// renewal date, and its page. (A tap on the card itself opens its settings.)
+// Bonus progress is a long line, so with the renewal ask it takes its own
+// row and the two short buttons share the next.
 private struct FrontControls: View {
     @Environment(AppModel.self) private var model
     let held: WalletHome.Held
     let open: () -> Void
+    let renewal: () -> Void
     let page: () -> Void
 
+    private var split: Bool { held.note != nil && held.renewal != nil }
+
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 8) { buttons }
-            VStack(spacing: 8) { buttons }
+        VStack(spacing: 8) {
+            if split { main }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { rest }
+                VStack(spacing: 8) { rest }
+            }
         }
         .frame(maxWidth: .infinity)
     }
 
-    @ViewBuilder private var buttons: some View {
-        if let note = held.note, held.quiet {
-            Button(note, action: open)
-                .buttonStyle(PlateButtonStyle())
-        } else if let note = held.note {
+    @ViewBuilder private var main: some View {
+        if let note = held.note {
             Button(note, action: open)
                 .buttonStyle(AccentButtonStyle())
         } else if held.ask {
             Button(held.action, action: open)
                 .buttonStyle(AccentButtonStyle())
+        }
+    }
+
+    @ViewBuilder private var rest: some View {
+        if !split { main }
+        if let ask = held.renewal {
+            Button(ask, action: renewal)
+                .buttonStyle(PlateButtonStyle())
         }
         Button(model.walletHome.cardPage, action: page)
             .buttonStyle(PlateButtonStyle())

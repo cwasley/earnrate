@@ -2809,13 +2809,14 @@ export type WalletHome = {
     pass: { label: string; note: string; failed: string }
   } | null
   cardsTitle: string
-  // Under the front card: what it's waiting for. `quiet` is a detail
-  // that can wait (its renewal date), so it isn't the screen's main button.
+  // Under the front card: its bonus progress (`note`) or the picks it's
+  // waiting for (`ask`), and beside either the ask for a fee card's renewal
+  // date, which can wait, so it's never the screen's main button.
   cards: {
     card: CardRow
     note: string | null
     ask: boolean
-    quiet: boolean
+    renewal: string | null
     action: string
   }[]
   cardPage: string // the front card's page
@@ -3048,18 +3049,15 @@ export function walletHome(request: {
         )
         const note =
           bonusLine(c, wallet, h, today) ?? milestoneLine(card, h, today)
-        const ask =
-          note === null &&
-          (card.annual_fee ?? 0) > 0 &&
-          anniversaryOf(h) === null
         // Unset picks change answers; a renewal date only times a
         // reminder, so picks are asked first.
-        const renewal = note === null && ask && !needsPick
+        const renewal =
+          (card.annual_fee ?? 0) > 0 && anniversaryOf(h) === null && !needsPick
         return {
           card: cardRow(h.id, held),
-          note: note ?? (renewal ? RENEWAL_ASK : null),
-          ask: note === null && (ask || needsPick),
-          quiet: renewal,
+          note,
+          ask: note === null && needsPick,
+          renewal: renewal ? RENEWAL_ASK : null,
           action: needsPick ? 'Set picks' : 'Settings',
         }
       }),

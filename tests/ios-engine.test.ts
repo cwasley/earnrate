@@ -529,7 +529,7 @@ describe('the iPhone app bridge', () => {
     ).toBe('Netflix')
     expect(w.todoShown).toBe(2)
     expect(w.cards).toHaveLength(4)
-    expect(w.cards.find((c) => c.card.id === 'amex-gold')?.note).toBe(
+    expect(w.cards.find((c) => c.card.id === 'amex-gold')?.renewal).toBe(
       'Add renewal date',
     )
     expect(walletHome({ wallet: null, today })).toMatchObject({
@@ -2082,14 +2082,60 @@ describe('answers say why where the pick is', () => {
     )
   })
 
-  test('a renewal date is asked quietly under the front card', () => {
+  test('a renewal date is asked under the front card until the card has one', () => {
     const home = walletHome({ wallet: walletWith(['amex-gold']), today })
     expect(home.cards[0]).toMatchObject({
-      note: 'Add renewal date',
-      quiet: true,
+      note: null,
+      ask: false,
+      renewal: 'Add renewal date',
     })
     const none = walletHome({ wallet: walletWith(['citi-double-cash']), today })
-    expect(none.cards[0]).toMatchObject({ note: null, quiet: false })
+    expect(none.cards[0]).toMatchObject({ note: null, renewal: null })
+
+    const id = 'amex-hilton-honors-surpass'
+    const spending = ok(
+      editCard({
+        wallet: walletWith([id]),
+        id,
+        edit: { milestoneSpent: 2000 },
+        today,
+      }),
+    )
+    expect(walletHome({ wallet: spending, today }).cards[0]).toMatchObject({
+      note: 'Spend bonus: $2,000 of $15,000',
+      renewal: 'Add renewal date',
+    })
+    const dated = ok(
+      editCard({
+        wallet: spending,
+        id,
+        edit: { anniversary: { month: 6, day: 1 } },
+        today,
+      }),
+    )
+    expect(walletHome({ wallet: dated, today }).cards[0]).toMatchObject({
+      note: 'Spend bonus: $2,000 of $15,000',
+      renewal: null,
+    })
+  })
+
+  test("a tracked welcome bonus's account date is the fee date, so none is asked for", () => {
+    const id = 'amex-gold'
+    const tracked = ok(
+      editCard({
+        wallet: walletWith([id]),
+        id,
+        edit: { opened: { date: '2026-11-01', tracking: true } },
+        today,
+      }),
+    )
+    expect(walletHome({ wallet: tracked, today }).cards[0]).toMatchObject({
+      note: 'Welcome bonus: $0 of $8,000 · 163 days left',
+      renewal: null,
+    })
+    expect(
+      cardSettings({ wallet: tracked, id, today }).anniversary,
+    ).toMatchObject({ label: 'Fee date', month: 11, day: 1 })
   })
 })
 

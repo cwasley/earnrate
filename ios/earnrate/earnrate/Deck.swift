@@ -333,7 +333,7 @@ struct WalletDeck: View {
                         .offset(y: CGFloat(position) * band)
                         .zIndex(Double(position))
                         .accessibilityLabel(held.card.shortName)
-                        .accessibilityValue([held.card.fee, held.note].compactMap { $0 }.joined(separator: ". "))
+                        .accessibilityValue([held.card.fee, held.note, held.renewal].compactMap { $0 }.joined(separator: ". "))
                         .accessibilityHint(isFront ? "Opens its settings" : "Brings it to the front")
                         .accessibilityAction(named: "Settings") { open(held) }
                         .accessibilityAction(named: "Card page") { page(held.card) }
