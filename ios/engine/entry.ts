@@ -1280,6 +1280,34 @@ function siteCreditSaid(
   )
 }
 
+// A card's return where it's the figure people read, never with a minus:
+// abroad, a foreign transaction fee can outweigh what a card earns, and
+// that reads "Costs 1%" ("costs 1%" inside a line).
+function returnFigure(n: number, inLine = false): string {
+  if (n >= -EPSILON) return pct(Math.max(n, 0))
+  return `${inLine ? 'costs' : 'Costs'} ${pct(-n)}`
+}
+
+// What one purchase earns beside its return: a cost reads as a plain
+// amount, since the return beside it already says "Costs".
+const earnedFigure = (n: number | null) =>
+  n === null ? null : dollarsAndCents(Math.abs(n))
+
+// The answer's headline detail ("2% back, about $4.00"), or what the card
+// costs when its foreign fee outweighs what it earns.
+function answerDetail(
+  n: number,
+  earned: number | null,
+  credit: Parameters<typeof verdictDetail>[2],
+): string {
+  if (n >= -EPSILON) return verdictDetail(n, earned, credit)
+  return [
+    returnFigure(n),
+    ...(earned === null ? [] : [`about ${dollarsAndCents(Math.abs(earned))}`]),
+    ...(credit?.dollars ? [`plus ${creditPlus(credit, credit.dollars)}`] : []),
+  ].join(', ')
+}
+
 function everyRow(
   e: ExploreEntry,
   rank: number,
@@ -1290,8 +1318,8 @@ function everyRow(
   return {
     rank,
     card: cardRow(e.cardId, held),
-    rate: pct(e.effectiveReturnPct),
-    earned: e.earned === null ? null : dollarsAndCents(e.earned),
+    rate: returnFigure(e.effectiveReturnPct),
+    earned: earnedFigure(e.earned),
     tag: null,
     reason: shortReason(e, today),
     site: e.reminder ?? null,
@@ -1324,8 +1352,8 @@ function yourRow(
     rate:
       leads && r.credit?.left != null
         ? creditLeftFigure(r.credit.left, r.credit.called)
-        : pct(r.effectiveReturnPct),
-    earned: leads || r.earned === null ? null : dollarsAndCents(r.earned),
+        : returnFigure(r.effectiveReturnPct),
+    earned: leads ? null : earnedFigure(r.earned),
     tag:
       enrollable.has(r.cardId) && r.credit?.left != null
         ? creditLeftFigure(r.credit.left, r.credit.called)
@@ -1583,7 +1611,7 @@ export function answer(request: {
                   ? creditLeftFigure(lead.left, top.credit.called)
                   : top.charged === 0 && top.credit?.dollars
                     ? `${creditPlus(top.credit, top.credit.dollars)} covers all of it`
-                    : verdictDetail(
+                    : answerDetail(
                         decided.effectiveReturnPct,
                         top.earned,
                         top.credit ?? null,
@@ -1705,7 +1733,7 @@ export function answer(request: {
             cardId: first.cardId,
             label: BEST_CARD,
             name: shortName(first.cardId),
-            detail: verdictDetail(first.effectiveReturnPct, first.earned, null),
+            detail: answerDetail(first.effectiveReturnPct, first.earned, null),
             reason: shortReason(first, today),
             ends: endsLine(first.cardId, first.matchedRule),
             site: first.reminder ?? null,
@@ -1769,7 +1797,7 @@ export function answer(request: {
     memberRows: shown.membersOnly.map((e) => ({
       membership: membershipName(c, e.needsMembership ?? ''),
       card: cardRow(e.cardId, held),
-      rate: pct(e.effectiveReturnPct),
+      rate: returnFigure(e.effectiveReturnPct),
     })),
     membersTitle: MEMBERS_TITLE,
     perkLines: r.perks.map((p) => p.text),
@@ -2965,7 +2993,10 @@ function sheetRows(
       query: item ? quickPickText(item) : null,
       cardId: row.cardId,
       name: row.cardId === null ? NO_CARD_OF_YOURS : shortName(row.cardId),
-      rate: row.effectiveReturnPct === null ? '' : pct(row.effectiveReturnPct),
+      rate:
+        row.effectiveReturnPct === null
+          ? ''
+          : returnFigure(row.effectiveReturnPct),
       note: item ? row.note : null,
       fee: fee === null || fee === 0 ? null : travelFee(fee).fee,
       travel: item === undefined,
@@ -5504,7 +5535,11 @@ function situationRows(
       id: 'abroad',
       title: SITUATIONS.abroad,
       value: abroad
-        ? `${narrowName(c, abroad.cardId)} · ${pct(abroad.effectiveReturnPct)}`
+        ? `${narrowName(c, abroad.cardId)} · ${
+            abroad.effectiveReturnPct < -EPSILON
+              ? `${returnFigure(abroad.effectiveReturnPct, true)} abroad`
+              : pct(abroad.effectiveReturnPct)
+          }`
         : null,
       art: abroad ? artOf(abroad.cardId) : null,
     },
@@ -5576,7 +5611,7 @@ const TRIP_KINDS = EVERYDAY_PURCHASES.flatMap((item) =>
 
 export type TravelRow = {
   card: CardRow
-  rate: string // what it nets abroad: "2%", "-1%"
+  rate: string // what it nets abroad: "2%", or "Costs 1%"
   fee: string // "No fee", "3% fee"
   charges: boolean
   kinds: string[] // "Dining 4%": where it earns more than on everything else abroad
@@ -5645,7 +5680,7 @@ function travelRow(
   const fee = travelFee(card.foreign_transaction_fee)
   return {
     card: cardRow(r.cardId, held),
-    rate: pct(r.effectiveReturnPct),
+    rate: returnFigure(r.effectiveReturnPct),
     ...fee,
     kinds: kinds.flatMap(({ label, ranked }) => {
       const k = ranked.find((x) => x.cardId === r.cardId)
@@ -7028,16 +7063,21 @@ export function widgets(request: { wallet?: unknown; today?: string }): {
         const name =
           row.cardId === null ? 'None of your cards' : shortName(row.cardId)
         const short = row.cardId === null ? name : narrowName(c, row.cardId)
-        const rate =
-          row.effectiveReturnPct === null ? '' : pct(row.effectiveReturnPct)
+        const [rate, said] =
+          row.effectiveReturnPct === null
+            ? ['', '']
+            : [
+                returnFigure(row.effectiveReturnPct),
+                returnFigure(row.effectiveReturnPct, true),
+              ]
         return {
           label: row.label,
           query: item ? quickPickText(item) : null,
           name,
           rate,
-          line: `${row.label} · ${rate === '' ? name : `${name} ${rate}`}`,
+          line: `${row.label} · ${said === '' ? name : `${name} ${said}`}`,
           short,
-          shortLine: `${row.label} · ${rate === '' ? short : `${short} ${rate}`}`,
+          shortLine: `${row.label} · ${said === '' ? short : `${short} ${said}`}`,
           via: row.via ?? null,
           art: row.cardId === null ? null : artOf(row.cardId),
         }
@@ -7638,7 +7678,7 @@ export function nearby(request: {
       if (pick)
         card = {
           name: shortName(pick.cardId),
-          rate: pct(pick.effectiveReturnPct),
+          rate: returnFigure(pick.effectiveReturnPct, true),
           art: artOf(pick.cardId),
         }
       else if (why !== '') note = `${NONE_OF_YOURS} ${why}`
