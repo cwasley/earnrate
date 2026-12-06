@@ -1,6 +1,7 @@
 {
   "name": "earnrate",
-  // Static files; the Worker runs only for /count and /api/* (site/worker.ts).
+  // Static files; the Worker runs only for /count, /api/*, /r and /statement
+  // (site/worker.ts).
   "main": "site/worker.ts",
   // The codes a short report link may name (yarn site:build writes it).
   "alias": { "earnrate:report-codes": "./site/report-codes.gen.json" },
@@ -13,7 +14,7 @@
     "directory": "./site-dist",
     "not_found_handling": "404-page",
     "binding": "ASSETS",
-    "run_worker_first": ["/count", "/api/*", "/r", "/r/*"],
+    "run_worker_first": ["/count", "/api/*", "/r", "/r/*", "/statement"],
   },
   // Opt-in wallet sync: /api/* reaches the hosted server (remote/) directly.
   // No storage of its own; the tokens stay in the visitor's cookie.

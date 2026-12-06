@@ -49,6 +49,24 @@ export function headerPolicy(html: string): string {
 // the policy would block (and log as an error) anyway.
 export const STATEMENT_CACHE = 'no-transform'
 
+// no-transform also keeps Cloudflare from compressing the page, so the
+// build writes a gzipped copy that the site Worker sends when the browser
+// takes gzip (statementPage in site/worker.ts).
+export const STATEMENT_GZIP = '/statement.html.gz'
+
+// The headers earnrate.dev's _headers gives the page, which the Worker,
+// serving it, sends itself.
+export function statementHeaders(html: string): Record<string, string> {
+  return {
+    'content-type': 'text/html; charset=utf-8',
+    'content-security-policy': headerPolicy(html),
+    'cache-control': STATEMENT_CACHE,
+    'x-content-type-options': 'nosniff',
+    'referrer-policy': 'strict-origin-when-cross-origin',
+    vary: 'accept-encoding',
+  }
+}
+
 const BEGIN = '# statement-check: written by site/statement.config.ts'
 const END = '# statement-check: end'
 
