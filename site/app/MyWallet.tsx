@@ -41,6 +41,7 @@ import {
 import { addsAtOnce, askAddText } from './add-from-link.ts'
 import { ABROAD_ROW } from './answer-page.ts'
 import { transferAsk } from './transfer-ask.ts'
+import { groupCredits } from './group-credits.ts'
 import { CardArt } from './CardArt.tsx'
 import { pastCardNote } from './card-history.ts'
 import { CardPicker } from './AddCards.tsx'
@@ -643,7 +644,7 @@ type OpenCard = (cardId: string, keep?: boolean, credits?: CreditFocus) => void
 // Used so far box, Answer, Enroll and Set up at its tiles.
 function creditFocus(item: ChecklistRowItem): CreditFocus | undefined {
   if (item.ref === undefined) return undefined
-  if (item.kind === 'credit') return { ids: [item.ref], used: true }
+  if (item.kind === 'credit') return { ids: item.ref.split(','), used: true }
   if (item.kind === 'enroll') return { ids: item.ref.split(','), used: false }
   return undefined
 }
@@ -712,8 +713,9 @@ function ThisQuarter({
   const [open, setOpen] = useState(() => load('todo', { open: true }).open)
   const [all, setAll] = useState(false)
   if (items.length === 0) return null
-  const tasks = items.filter((i) => i.row.note !== true)
-  const notes = items.filter((i) => i.row.note === true)
+  const rows = groupCredits(items)
+  const tasks = rows.filter((i) => i.row.note !== true)
+  const notes = rows.filter((i) => i.row.note === true)
   const shown = all ? tasks : tasks.slice(0, TODO_SHOWN)
   const dated = items.some(
     (i) => i.due !== null && i.kind !== 'cap' && i.kind !== 'rotation',
