@@ -26,7 +26,7 @@ import {
 import type { PaymentMethod } from '../../src/schema/card.ts'
 import type { Wallet } from '../../src/schema/wallet.ts'
 import { CardArt } from './CardArt.tsx'
-import { pct, shortName } from './format.ts'
+import { returnText, shortName } from './format.ts'
 import { PayingHints } from './PayingWith.tsx'
 import { kindCategory } from './place-kinds.ts'
 import { Protections } from './Protections.tsx'
@@ -265,7 +265,7 @@ export function WalletAnswer({
                     </small>
                   </span>
                 ) : (
-                  <span class="rate">{pct(r.effectiveReturnPct)}</span>
+                  <span class="rate">{returnText(r.effectiveReturnPct)}</span>
                 )}
               </div>
               {r.reminder ? <SiteOnly text={r.reminder} /> : null}

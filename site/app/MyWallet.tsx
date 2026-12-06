@@ -61,7 +61,8 @@ import {
   issuerName,
   issuers,
   membershipName,
-  pct,
+  returnText,
+  sheetNote,
   shortName,
 } from './format.ts'
 import { load, save } from './settings.ts'
@@ -153,13 +154,18 @@ function CheatSheet({ wallet }: { wallet: Wallet }) {
                 {held ? <CardArt id={held.id} width={30} /> : null}
                 <span class="sheet-card-name">
                   {held ? shortName(held.id) : 'None of your cards'}
-                  {row.note ? <span class="row-note">{row.note}</span> : null}
+                  {sheetNote(row) ? (
+                    <span class="row-note">{sheetNote(row)}</span>
+                  ) : null}
                 </span>
               </span>
-              <span class="sheet-rate">
+              <span
+                class="sheet-rate"
+                data-cost={(row.effectiveReturnPct ?? 0) < 0 ? '' : undefined}
+              >
                 {row.effectiveReturnPct === null
                   ? ''
-                  : pct(row.effectiveReturnPct)}
+                  : returnText(row.effectiveReturnPct)}
               </span>
             </li>
           )

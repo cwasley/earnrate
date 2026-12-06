@@ -25,7 +25,7 @@ const H = 1350
 export function cheatSheetImage(
   sheet: CheatSheet,
   cardName: (cardId: string) => string,
-  pct: (n: number) => string,
+  rate: (n: number) => string,
   dark: boolean,
 ): Promise<Blob | null> {
   const picture = newPicture(W, H, dark)
@@ -45,22 +45,34 @@ export function cheatSheetImage(
     ctx.fillStyle = muted
     ctx.font = `500 28px ${FONT}`
     ctx.fillText(fit(ctx, row.label, 280), PAD, mid)
+    // A cost ("Costs 1.5%") is wider than a rate: the name gives way.
+    const rateText =
+      row.effectiveReturnPct === null ? null : rate(row.effectiveReturnPct)
+    ctx.font = `700 40px ${FONT}`
+    const nameRoom = Math.min(
+      470,
+      W -
+        PAD -
+        (PAD + 300) -
+        24 -
+        (rateText ? ctx.measureText(rateText).width : 0),
+    )
     ctx.fillStyle = ink
     ctx.font = `650 34px ${FONT}`
     const name = row.cardId === null ? NO_CARD_OF_YOURS : cardName(row.cardId)
     // A rate that needs its travel site says which, under the card.
     const via = row.via === undefined ? null : sheetPictureVia(row.via)
-    ctx.fillText(fit(ctx, name, 470), PAD + 300, via ? mid - 16 : mid)
+    ctx.fillText(fit(ctx, name, nameRoom), PAD + 300, via ? mid - 16 : mid)
     if (via) {
       ctx.fillStyle = muted
       ctx.font = `500 24px ${FONT}`
-      ctx.fillText(fit(ctx, via, 470), PAD + 300, mid + 22)
+      ctx.fillText(fit(ctx, via, nameRoom), PAD + 300, mid + 22)
     }
-    if (row.effectiveReturnPct !== null) {
+    if (rateText !== null) {
       ctx.fillStyle = accent
       ctx.font = `700 40px ${FONT}`
       ctx.textAlign = 'right'
-      ctx.fillText(pct(row.effectiveReturnPct), W - PAD, mid)
+      ctx.fillText(rateText, W - PAD, mid)
       ctx.textAlign = 'left'
     }
     if (i < sheet.rows.length - 1) {

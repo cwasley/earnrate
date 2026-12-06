@@ -48,8 +48,8 @@ import {
   feeLabel,
   issuerName,
   membershipUpgrade,
-  pct,
   requirementLines,
+  returnText,
   shortName,
 } from './format.ts'
 import { ABROAD_NOTE } from './AbroadToggle.tsx'
@@ -182,7 +182,7 @@ function CardRow({
           </span>
         </div>
         <span class="rate">
-          {pct(entry.effectiveReturnPct)}
+          {returnText(entry.effectiveReturnPct)}
           {entry.earned === null ? null : (
             <small class="first-year">{dollarsAndCents(entry.earned)}</small>
           )}
@@ -329,7 +329,7 @@ function Example({
               <strong>{shortName(e.cardId)}</strong>
               <span class="muted">{feeLabel(e.cardId)}</span>
             </span>
-            <span class="rate">{pct(e.effectiveReturnPct)}</span>
+            <span class="rate">{returnText(e.effectiveReturnPct)}</span>
           </li>
         ))}
       </ol>

@@ -1046,6 +1046,12 @@ p[data-tone='site'] {
   text-align: right;
 }
 
+.sheet-rate[data-cost] {
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.25;
+}
+
 .held {
   list-style: none;
   padding: 0;

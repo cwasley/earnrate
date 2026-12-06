@@ -88,6 +88,10 @@
   font-variant-numeric: tabular-nums;
 }
 
+.sent-sheet .sheet-rate[data-cost] {
+  font-size: 16px;
+}
+
 .sent-sheet .wallet-pass {
   padding: 4px 16px 18px;
 }

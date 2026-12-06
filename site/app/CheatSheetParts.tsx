@@ -4,7 +4,7 @@ import type { CheatSheet } from '../../src/engine/cheat-sheet.ts'
 import { localToday } from '../../src/engine/periods.ts'
 import type { Wallet } from '../../src/schema/wallet.ts'
 import { encodeSheet, sendable } from '../sheet/link.ts'
-import { pct, shortName } from './format.ts'
+import { returnText, shortName } from './format.ts'
 import { passForm, PASS_NOTE, PASS_URL } from './pass-request.ts'
 import { passDiffers, PASS_VALUES_NOTE } from './pass-values.ts'
 import { download, prefersDark } from './picture.ts'
@@ -43,7 +43,12 @@ export function WalletPass({ wallet }: { wallet: Wallet }) {
 }
 
 async function saveSheet(sheet: CheatSheet) {
-  const blob = await cheatSheetImage(sheet, shortName, pct, prefersDark())
+  const blob = await cheatSheetImage(
+    sheet,
+    shortName,
+    returnText,
+    prefersDark(),
+  )
   if (!blob) return
   download(blob, sheetPictureFile(sheet.quarter))
 }
