@@ -2278,7 +2278,8 @@ function compareAnswer(c: Comparison): string {
   const lead = sentence([x.sim.net, y.sim.net], '')
   const tiles = (nets: [number, number]) => {
     const g = Math.round(nets[0]) - Math.round(nets[1])
-    return `<div class="vs-tiles">${[x, y]
+    const costs = nets.some((v) => Math.round(v) < 0)
+    return `<div class="vs-tiles"${costs ? ' data-costs' : ''}>${[x, y]
       .map((s, i) => {
         const ahead = g !== 0 && (i === 0 ? g > 0 : g < 0)
         return `<div${ahead ? ' class="ahead"' : ''}><span class="tile-name">${n(s)}</span><span class="tile-num">${esc(yearFigure(nets[i] ?? 0))}<small> a year</small></span><span class="muted">${esc(capitalize(costText(s.sim)))}</span></div>`

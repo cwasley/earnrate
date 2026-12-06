@@ -1107,7 +1107,7 @@ describe('the built static pages', () => {
       const answer = /<p class="answer">([\s\S]*?)<\/p>/.exec(html)?.[1] ?? ''
       expect(answer, file).toMatch(/^At typical U\.S\. spending, /)
       expect(answer, file).not.toMatch(/That's|Counting|against/)
-      const tiles = html.match(/<div class="vs-tiles">/g) ?? []
+      const tiles = html.match(/<div class="vs-tiles"( data-costs)?>/g) ?? []
       const toggle = html.includes('name="rank-value"')
       expect(tiles.length, file).toBe(toggle ? 2 : 1)
       if (toggle) switched++

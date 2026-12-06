@@ -1613,6 +1613,17 @@ ol.cards .rate-chips {
   color: var(--muted);
   letter-spacing: 0;
 }
+/* "Costs $599 a year" stays on one line in a phone's narrow tile. */
+.vs-tiles[data-costs] > div {
+  container-type: inline-size;
+}
+.vs-tiles[data-costs] .tile-num {
+  white-space: nowrap;
+  font-size: min(26px, 12cqi);
+}
+.vs-tiles[data-costs] .tile-num small {
+  font-size: 0.54em;
+}
 .vs-tiles .muted {
   font-size: 13.5px;
   line-height: 1.35;
