@@ -418,11 +418,7 @@ import {
   matchWalletCard,
   walletCardName,
 } from '../../src/engine/wallet-card-name.ts'
-import {
-  netFigure,
-  oneRate,
-  reportStart,
-} from '../../src/engine/wallet-report.ts'
+import { oneRate, reportStart } from '../../src/engine/wallet-report.ts'
 import { walletReportInput } from '../../site/rate/own-report.ts'
 import { wherePhrase } from '../../src/engine/wallet-summary.ts'
 import {
@@ -3071,8 +3067,8 @@ export function walletHome(request: {
 }
 
 // My wallet's number tile: what the cards net in a year at typical
-// spending, as /rate works it out ("$646", or "$304 to $948" while credits
-// are unmarked), with what that assumes a tap away. Null with no cards.
+// spending, counting only the credits marked as used, as /rate's figure
+// does, with what that assumes a tap away. Null with no cards.
 export type WalletWorth = {
   value: string
   label: string
@@ -3107,8 +3103,13 @@ export function walletWorth(request: {
         .filter((x): x is string => x !== undefined && x !== 'cash'),
     ),
   ]
+  const value = wholeDollars(r.net)
+  const high =
+    r.range === null
+      ? null
+      : `${r.range.low < 0 && r.range.high > 0 ? '+' : ''}${wholeDollars(r.range.high)}`
   return {
-    value: netFigure(r),
+    value,
     label: 'Your cards, a year after fees',
     title: 'What this assumes',
     assumes: [
@@ -3116,11 +3117,9 @@ export function walletWorth(request: {
       fees > 0
         ? `${rewards}, less ${wholeDollars(fees)} in fees.`
         : `${rewards}, no annual fees.`,
-      ...(r.range === null
+      ...(high === null || high === value
         ? []
-        : [
-            "The higher figure counts each credit you haven't marked, as if you use it.",
-          ]),
+        : [`Up to ${high} if you use every credit.`]),
       ...(currencies.length === 0
         ? []
         : [

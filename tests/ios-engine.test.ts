@@ -11,7 +11,8 @@ import { simulateCatalog, typicalSpendLines } from '../src/engine/simulate.ts'
 import { ALL_PERSONAL_CARDS } from '../src/engine/explore.ts'
 import { cardText } from '../src/format/card-text.ts'
 import { catalogFile } from '../src/data/load.ts'
-import { netFigure, reportStart } from '../src/engine/wallet-report.ts'
+import { reportStart } from '../src/engine/wallet-report.ts'
+import { wholeDollars } from '../src/engine/text.ts'
 import { walletReportInput } from '../site/rate/own-report.ts'
 import {
   about,
@@ -553,16 +554,48 @@ describe('the iPhone app bridge', () => {
         typical: true,
       },
     )
-    expect(worth?.value).toBe(netFigure(site))
+    expect(site.range).not.toBeNull()
+    expect(worth?.value).toBe(wholeDollars(site.net))
     expect(worth?.assumes[0]).toMatch(/^On typical U\.S\. spending/)
     expect(worth?.assumes[1]).toMatch(
       /^\$[\d,]+ in rewards, less \$420 in fees\.$/,
+    )
+    expect(worth?.assumes[2]).toBe(
+      `Up to ${wholeDollars(site.range?.high ?? 0)} if you use every credit.`,
     )
     expect(worth?.assumes.some((a) => a.startsWith('Points count at'))).toBe(
       true,
     )
     expect(walletWorth({ wallet: walletWith([]), today })).toBeNull()
     expect(walletWorth({ wallet: null, today })).toBeNull()
+  })
+
+  test('the worth tile counts only credits marked as used, with no “up to” once every one is answered', () => {
+    const gold = catalog.cards.find((k) => k.id === 'amex-gold')
+    const ids = [
+      ...(gold?.credits ?? []).map((x) => x.id),
+      ...(gold?.free_nights ?? []).map((x) => x.id),
+    ]
+    const [used, ...rest] = ids
+    const wallet = walletWith(['amex-gold', 'citi-double-cash']) as {
+      cards: { id: string }[]
+    }
+    const marked = {
+      ...wallet,
+      cards: wallet.cards.map((h) =>
+        h.id === 'amex-gold'
+          ? { ...h, enrolled: [used], skipped_credits: rest }
+          : h,
+      ),
+    }
+    const unmarked = walletWorth({ wallet, today })
+    const worth = walletWorth({ wallet: marked, today })
+    expect(worth?.value).not.toBe(unmarked?.value)
+    expect(worth?.value).toMatch(/^\$[\d,]+$/)
+    expect(worth?.assumes[1]).toMatch(
+      / in credits you use, less \$325 in fees\.$/,
+    )
+    expect(worth?.assumes.some((a) => a.startsWith('Up to'))).toBe(false)
   })
 
   test("a card's settings change through the wallet's update rules", () => {
