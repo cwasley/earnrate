@@ -10,6 +10,7 @@ struct BonusEntry: TimelineEntry {
     let title: String
     let bonuses: [BonusSnapshot.Bonus]
     let empty: WidgetSnapshot.Empty?
+    var sample = false
 }
 
 enum BonusTimeline {
@@ -34,11 +35,18 @@ enum BonusTimeline {
 
 struct BonusProvider: TimelineProvider {
     func placeholder(in context: Context) -> BonusEntry {
-        BonusEntry(date: .now, title: "Welcome bonus", bonuses: [], empty: nil)
+        BonusEntry(date: .now, title: "Welcome bonus", bonuses: [.sample], empty: nil, sample: true)
     }
 
+    // The gallery shows the placeholder until a bonus is tracked, so it
+    // never presents the empty state as what the widget looks like.
     func getSnapshot(in context: Context, completion: @escaping (BonusEntry) -> Void) {
-        completion(BonusTimeline.entries().0.first ?? placeholder(in: context))
+        let entry = BonusTimeline.entries().0.first
+        if context.isPreview, entry?.bonuses.isEmpty ?? true {
+            completion(placeholder(in: context))
+        } else {
+            completion(entry ?? placeholder(in: context))
+        }
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<BonusEntry>) -> Void) {
@@ -52,6 +60,7 @@ struct BonusWidget: Widget {
         StaticConfiguration(kind: "WelcomeBonus", provider: BonusProvider()) { entry in
             BonusFamilyReader { family in
                 BonusWidgetView(title: entry.title, bonuses: entry.bonuses, empty: entry.empty, family: family)
+                    .redacted(reason: entry.sample ? .placeholder : [])
             }
         }
         .configurationDisplayName("Welcome bonus")

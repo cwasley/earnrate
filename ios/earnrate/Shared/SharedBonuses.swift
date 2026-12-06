@@ -40,6 +40,25 @@ nonisolated struct BonusSnapshot: Codable {
     }
 }
 
+extension BonusSnapshot.Bonus {
+    // The widget's placeholder, for the gallery and the app's preview with
+    // nothing tracked. Only ever drawn redacted, so none of its words show:
+    // it gives the gray bars the shape of a bonus part spent.
+    static let sample = BonusSnapshot.Bonus(
+        cardId: "",
+        name: "Card name here",
+        fullName: "",
+        art: CardArt(color: "#b8b2aa", chip: "#d9c89c", light: true),
+        progress: "$0,000 of $0,000",
+        figure: "$0,000",
+        of: "of $0,000",
+        fraction: 0.45,
+        days: "00 days left",
+        pace: nil,
+        posts: nil
+    )
+}
+
 // The bonus widget's file in the App Group's container, beside the cheat
 // sheet's. The app writes it with the cheat sheet; the widget only reads it.
 nonisolated enum SharedBonuses {

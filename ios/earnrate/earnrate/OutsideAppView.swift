@@ -15,6 +15,7 @@ struct OutsideAppView: View {
         let snapshot = sheet
         let bonuses = bonuses
         let today = Day.text(.now)
+        let tracked = bonuses?.bonuses(on: today) ?? []
         List {
             Section {
                 VStack(spacing: 14) {
@@ -24,7 +25,8 @@ struct OutsideAppView: View {
                     HStack(alignment: .top, spacing: 14) {
                         Preview(name: text.widgets.bonus) {
                             WidgetTile(ratio: 1) {
-                                BonusWidgetView(title: bonuses?.title ?? text.widgets.bonus, bonuses: bonuses?.bonuses(on: today) ?? [], empty: bonuses?.empty, family: .systemSmall)
+                                BonusWidgetView(title: bonuses?.title ?? text.widgets.bonus, bonuses: tracked.isEmpty ? [.sample] : tracked, empty: bonuses?.empty, family: .systemSmall)
+                                    .redacted(reason: tracked.isEmpty ? .placeholder : [])
                             }
                         }
                         Preview(name: text.widgets.purchase) {
