@@ -11,6 +11,7 @@ import WidgetKit
         WindowGroup {
             RootView()
                 .environment(model)
+                .disclosureGroupStyle(RowDisclosureStyle())
                 .task { await model.start() }
                 .onOpenURL { url in
                     if let link = AppLink(url) {

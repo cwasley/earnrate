@@ -841,3 +841,39 @@ private extension TextAlignment {
         }
     }
 }
+
+// The chevron the system draws on a row that opens a screen, for rows
+// that open something else.
+struct RowChevron: View {
+    var body: some View {
+        Image(systemName: "chevron.forward")
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(.tertiary)
+            .padding(.trailing, 2)
+            .accessibilityHidden(true)
+    }
+}
+
+// A fold-out row with the chevron of the rows beside it, turned down while
+// open. The content follows the label rather than sitting inside it, so a
+// list still gives each of its views a row of its own.
+struct RowDisclosureStyle: DisclosureGroupStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Button {
+            withAnimation(.snappy) { configuration.isExpanded.toggle() }
+        } label: {
+            HStack {
+                configuration.label
+                Spacer(minLength: 4)
+                RowChevron()
+                    .rotationEffect(.degrees(configuration.isExpanded ? 90 : 0))
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityValue(configuration.isExpanded ? "Expanded" : "Collapsed")
+        if configuration.isExpanded {
+            configuration.content
+        }
+    }
+}

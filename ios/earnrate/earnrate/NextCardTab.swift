@@ -223,10 +223,7 @@ private struct NextCardList: View {
             HStack {
                 LinkRow(title: next.compare.title, text: next.compare.text, symbol: "rectangle.on.rectangle")
                 Spacer(minLength: 4)
-                Image(systemName: "chevron.forward")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.tertiary)
-                    .accessibilityHidden(true)
+                RowChevron()
             }
             .contentShape(Rectangle())
         }
