@@ -427,7 +427,8 @@ export function BestFor({
   purchase: Purchase
   onPurchase: (p: Purchase) => void
   query: string
-  onQuery: (q: string) => void
+  // `sent`: a chip, a suggestion or the search sent, not letters typed.
+  onQuery: (q: string, sent: boolean) => void
   scope: Scope
   onScope: (scope: Scope) => void
   // A store page's "Check with your own cards" opened this answer.
@@ -536,7 +537,7 @@ export function BestFor({
     ran.current = q
     setText(q)
     setAll(false)
-    onQuery(q)
+    onQuery(q, show)
     if (show) setShownCount((n) => n + 1)
   }
   const suggested = useMemo(

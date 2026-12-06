@@ -12,7 +12,14 @@ import {
   type Purchase,
 } from './ThisPurchase.tsx'
 import { track } from './track.ts'
-import { TABS, tabFor, type Tab } from '../tabs.ts'
+import {
+  TABS,
+  addsStep,
+  tabFor,
+  tabHash,
+  type Change,
+  type Tab,
+} from '../tabs.ts'
 import { cardCount, issuerName, issuers } from './format.ts'
 import {
   load,
@@ -107,18 +114,16 @@ function linkedSection(): HTMLElement | null {
     : null
 }
 
-// The first tab with no search keeps #best for someone with saved cards,
-// so reloading it doesn't land on My wallet.
-function writeHash(tab: Tab, query: string) {
-  const hash =
-    tab !== 'best'
-      ? `#${tab}`
-      : query !== ''
-        ? `#best=${encodeURIComponent(query).replace(/%20/g, '+')}`
-        : holdsCards()
-          ? '#best'
-          : ''
-  history.replaceState(null, '', `${location.pathname}${hash}`)
+// A step made by typing is marked in its history state, so the next letters
+// rewrite it rather than add another.
+function writeHash(tab: Tab, query: string, change: Change) {
+  const from = `${location.pathname}${location.hash}`
+  const to = `${location.pathname}${tabHash(tab, query, holdsCards())}`
+  const typedHere =
+    (history.state as { typed?: boolean } | null)?.typed === true
+  if (addsStep(change, typedHere, from, to))
+    history.pushState(change === 'typed' ? { typed: true } : null, '', to)
+  else history.replaceState(history.state, '', to)
 }
 
 // Memberships the site asks about, from data/memberships.yaml: one checkbox
@@ -742,9 +747,12 @@ export function App() {
   useEffect(() => {
     section.current?.scrollIntoView()
   }, [])
+  // Set by the change a visitor makes, read by the address it writes.
+  const step = useRef<Change>('none')
   useEffect(() => {
     if (section.current) section.current = null
-    else writeHash(tab, query)
+    else writeHash(tab, query, step.current)
+    step.current = 'none'
   }, [tab, query])
   useEffect(() => {
     track(`tab-${tab}`)
@@ -844,7 +852,10 @@ export function App() {
             aria-selected={tab === t.id}
             onPointerDown={t.id === 'spending' ? prepareFind : undefined}
             onFocus={t.id === 'spending' ? prepareFind : undefined}
-            onClick={() => setView({ tab: t.id, query })}
+            onClick={() => {
+              step.current = 'sent'
+              setView({ tab: t.id, query })
+            }}
           >
             {t.name}
           </button>
@@ -867,7 +878,10 @@ export function App() {
             purchase={purchase}
             onPurchase={setPurchase}
             query={query}
-            onQuery={(q) => setView({ tab: 'best', query: q })}
+            onQuery={(q, sent) => {
+              step.current = sent ? 'sent' : 'typed'
+              setView({ tab: 'best', query: q })
+            }}
             scope={scope}
             onScope={setScope}
             focus={focus === true}
