@@ -25,7 +25,6 @@ import {
 } from '../src/engine/text.ts'
 import { ALL_PERSONAL_CARDS, exploreCards } from '../src/engine/explore.ts'
 import { pageContext, type PageContext } from '../scripts/pages/context.ts'
-import { TABS } from '../site/tabs.ts'
 import { EVENTS } from '../site/events.ts'
 import {
   feeWorthKit,
@@ -68,6 +67,7 @@ import { ChangesFileSchema } from '../src/schema/changes.ts'
 import {
   DESCRIPTION_MAX,
   esc,
+  HOME_LINK,
   NOTIFY_SCRIPT,
   safariOnApple,
   TITLE_MAX,
@@ -329,7 +329,6 @@ describe('the built static pages', () => {
     }
     const card = readFileSync(path.join(out, 'cards', 'amex-gold.html'), 'utf8')
     expect(card).toContain('<a href="/rate">Rate my wallet</a>')
-    for (const t of TABS) expect(card).toContain(`href="${t.href}"`)
   })
 
   test('the welcome-offer hub and each life-event page are built, indexed and linked: the hub from the footer, card pages and bonus rules, each event from the hub', () => {
@@ -368,6 +367,9 @@ describe('the built static pages', () => {
     expect(gold).toContain('href="/welcome-offers"')
     expect(siteFooter()).toContain('href="/welcome-offers"')
     expect(siteFooter()).toContain('href="/bonus-rules"')
+    expect(siteFooter()).toContain(
+      '<p>Free, no affiliate links, made by Collin Wasley.',
+    )
     const taxes = events.find((e) => e.path === '/welcome-offers/taxes')?.html
     expect(taxes).toContain('<h2 id="fees">')
     expect(taxes).toContain('Pay1040')
@@ -1341,8 +1343,8 @@ describe('the built static pages', () => {
     )
   })
 
-  test("every built page's header opens the app's tabs by their names, and the home page has only the tabs", () => {
-    const nav = TABS.map((t) => `<a href="${t.href}">${t.name}</a>`).join('')
+  test("every built page's header links home saying what earnrate is, and the home page has only the tabs", () => {
+    const nav = `<a href="/">${HOME_LINK}</a>`
     for (const { file, html } of pages) {
       if (file.startsWith(out)) expect(html, file).toContain(nav)
       if (file === path.join(ROOT, 'site', 'index.html'))
