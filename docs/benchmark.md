@@ -100,5 +100,5 @@ Things RightCard did well that earnrate matches: the next-best card after a cap,
 
 ## The previous runs
 
-- **2026-11-03,** `rightcard-mcp@0.1.17`: RightCard 7 right, 5 wrong or unsupported and 3 partial on the 15 original cases, and 6 right, 1 partial and 1 wrong on the 8 newer cases it could express (19b was wrong). Coverage: RightCard 315 of 323, earnrate 311 (95 before that day's merchant release).
+- **2026-11-03,** `rightcard-mcp@0.1.17`: RightCard 7 right, 5 wrong or unsupported and 3 partial on the 15 original cases, and 6 right, 1 partial and 1 wrong on the 8 newer cases it could express (19b was wrong). Coverage: RightCard 315 of 323, earnrate 311 (95 of 323 before that day's merchant release).
 - **2026-10-24,** `rightcard-mcp@0.1.14`: 5 right, 7 wrong or unsupported and 3 partial on the 15 original cases; earnrate scored 15. That run caught a real earnrate bug: "Costco.com" was taken as in-store, so a merchant matched by its web address now defaults to online.

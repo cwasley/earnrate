@@ -12,7 +12,7 @@ Give earnrate a store, and it tells you which credit card earns the most there, 
 - Runs on your machine, in your browser at [earnrate.dev](https://earnrate.dev) (which you can add to your phone's Home Screen and use offline), in the [iPhone app](https://apps.apple.com/app/id6837844691), or in Claude and ChatGPT through the hosted server at `https://mcp.earnrate.dev`, with nothing to install. earnrate.dev, Claude and ChatGPT can share one wallet. No account and no affiliate links; the hosted server counts requests by tool name, nothing about what you ask. See the [privacy page](https://earnrate.dev/privacy).
 - U.S. cards and U.S. stores, for now.
 
-> **Status:** early, and it works: the engine, CLI, optional Claude store lookup, MCP server, the hosted server for Claude and ChatGPT, and the iPhone app. See [the benchmark](docs/benchmark.md) (run 2026-11-03) for how it compares to an existing card-picking MCP server.
+> **Status:** early, and it works: the engine, CLI, optional Claude store lookup, MCP server, the hosted server for Claude and ChatGPT, and the iPhone app. See [the benchmark](docs/benchmark.md) (run 2026-12-05) for how it compares to an existing card-picking MCP server.
 
 ## Try it
 
