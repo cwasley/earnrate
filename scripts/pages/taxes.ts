@@ -45,7 +45,9 @@ export const taxCost =
     const left =
       net <= 0 && o.firstYearValue > 0
         ? 'more than the offer is worth after its fee'
-        : `leaving ${wholeDollars(net)}`
+        : Math.round(net) < 0
+          ? `leaving a ${wholeDollars(-net)} cost`
+          : `leaving ${wholeDollars(net)}`
     return {
       net,
       text: `Paying its ${wholeDollars(o.spend)} minimum as tax costs ${money(fee)} through ${processor.name}, ${left}.`,

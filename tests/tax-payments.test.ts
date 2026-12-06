@@ -8,6 +8,7 @@ import {
   percentFee,
   taxPaymentProblems,
 } from '../src/engine/tax-payments.ts'
+import { wholeDollars } from '../src/engine/text.ts'
 import { rankedOffers } from '../src/engine/welcome-offers.ts'
 import type { TaxPayments } from '../src/schema/tax-payments.ts'
 import { pageContext } from '../scripts/pages/context.ts'
@@ -156,6 +157,15 @@ describe('the taxes page parts', () => {
       business.firstYearValue -
         cheapestFee(tax, business.spend, 'commercial_card').fee,
     )
+  })
+
+  test('an offer already below its fee says what paying by card costs, with no minus', () => {
+    const cost = taxCost(tax)
+    const offer = offers.personal.find((o) => o.spend > 0)
+    if (!offer) throw new Error('no offers')
+    const { net, text } = cost({ ...offer, firstYearValue: -150 }, 'personal')
+    expect(text).toContain(`leaving a ${wholeDollars(-net)} cost.`)
+    expect(text).not.toMatch(/[−-]\$/)
   })
 
   test('names the offers the fee outweighs, and only those', () => {
