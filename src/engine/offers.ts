@@ -1,5 +1,6 @@
 import type { Card } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
+import { passedOn, type SourceStatus } from '../schema/checks.ts'
 import type { Wallet } from '../schema/wallet.ts'
 import { bonusDollars } from './bonus.ts'
 import { allCreditsYear } from './credits.ts'
@@ -204,6 +205,17 @@ export const offerCheckedOn = (
   card.offer_checked !== undefined && card.offer_checked > card.last_verified
     ? card.offer_checked
     : card.last_verified
+
+// The day to show beside a card's offer: its review date, or a later
+// offers check that passed on the quotes the card has now.
+export function offerLastChecked(
+  card: Pick<Card, 'id' | 'evidence' | 'last_verified' | 'offer_checked'>,
+  checks: SourceStatus | undefined,
+): string {
+  const reviewed = offerCheckedOn(card)
+  const passed = passedOn(checks, card, 'offers')
+  return passed !== null && passed > reviewed ? passed : reviewed
+}
 
 type OfferTerms = {
   points?: number | null | undefined

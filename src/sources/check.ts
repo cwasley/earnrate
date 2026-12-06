@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import type { Catalog } from '../schema/catalog.ts'
 import { OFFER_RULES, type Card } from '../schema/card.ts'
+import { OFFER_CHECK_RULES } from '../schema/checks.ts'
 import { containsQuote, earningLines, lineKey, pageKey } from './text.ts'
 
 export type PageLoad = {
@@ -51,6 +52,9 @@ type NewLines = { url: string; lines: string[]; plain: boolean }
 type RemovedLines = { url: string; keys: string[]; plain: boolean }
 
 export type SourcesReport = {
+  // The cards (and other files) whose quotes the run checked: all of them,
+  // or those named with --cards.
+  checked: string[]
   missingEvidence: MissingQuote[]
   plainReadQuotes: QuoteRef[]
   checkedQuotes: (QuoteRef & { result: QuoteResult; loads: number })[]
@@ -200,14 +204,7 @@ export function cardsToCheck(
   return new Set(only === undefined ? ids : ids.filter((id) => only.has(id)))
 }
 
-// The quotes the Thursday offers-only run checks: what a welcome offer
-// is, its first-year fee and the cards it rules out. A repeat-bonus rule
-// sits in the issuer's terms, which change rarely: the weekly run has it.
-export const OFFER_CHECK_RULES: ReadonlySet<string> = new Set([
-  'welcome_offer',
-  'not_with',
-  'first_year_fee',
-])
+export { OFFER_CHECK_RULES }
 
 // The pages carrying those quotes (mostly each card's own page), with the
 // cards whose quotes are on them.
@@ -260,6 +257,9 @@ export function compareSources(
 ): { report: SourcesReport; nextLock: SourcesLock } {
   snapshots = withoutEmptyPlainReads(catalog, snapshots, others)
   const report: SourcesReport = {
+    checked: sourced(catalog, others)
+      .map((c) => c.id)
+      .filter((id) => !only || only.has(id)),
     missingEvidence: [],
     plainReadQuotes: [],
     checkedQuotes: [],
@@ -339,6 +339,9 @@ export function compareOfferSources(
 ): SourcesReport {
   snapshots = withoutEmptyPlainReads(catalog, snapshots)
   const report: SourcesReport = {
+    checked: catalog.cards
+      .map((c) => c.id)
+      .filter((id) => !only || only.has(id)),
     missingEvidence: [],
     plainReadQuotes: [],
     checkedQuotes: [],

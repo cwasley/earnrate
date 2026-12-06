@@ -2,7 +2,12 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
-import { DATA_DIR, loadCatalog, loadTaxPayments } from '../data/load.ts'
+import {
+  DATA_DIR,
+  loadCatalog,
+  loadChecks,
+  loadTaxPayments,
+} from '../data/load.ts'
 import { localToday } from '../engine/periods.ts'
 import {
   compareOfferSources,
@@ -27,6 +32,7 @@ import {
   withPerkEvidence,
 } from './check.ts'
 import { fetchSnapshots } from './fetch.ts'
+import { formatStatus, recordStatus } from './status.ts'
 import { earningLines } from './text.ts'
 
 // Exit codes: 0 nothing changed, 2 only something to check by hand (see
@@ -46,6 +52,9 @@ const { values } = parseArgs({
     'skip-issuer': { type: 'string' },
     once: { type: 'boolean' },
     pause: { type: 'string' },
+    // The status file (checks/sources.json) to update with the cards that
+    // passed: the day each last passed, never issuer text.
+    record: { type: 'string' },
   },
 })
 
@@ -197,6 +206,19 @@ if (values.update) {
       ]
   await writeFile(CACHE, `${JSON.stringify(lines)}\n`)
   process.stderr.write(`Updated ${path.relative(process.cwd(), LOCK)}\n`)
+}
+if (values.record) {
+  const file = path.resolve(values.record)
+  const status = recordStatus(
+    catalog,
+    report,
+    offersOnly ? 'offers' : 'full',
+    today,
+    await loadChecks(file),
+  )
+  await mkdir(path.dirname(file), { recursive: true })
+  await writeFile(file, formatStatus(status))
+  process.stderr.write(`Recorded ${path.relative(process.cwd(), file)}\n`)
 }
 
 process.exitCode = hasChanges(report) ? 3 : needsHandCheck(report) ? 2 : 0

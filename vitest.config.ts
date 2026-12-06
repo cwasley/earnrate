@@ -31,6 +31,9 @@ export default defineConfig({
     ...(maxWorkers === undefined ? {} : { maxWorkers }),
     include: ['src/**/*.test.ts', 'tests/**/*.test.ts'],
     setupFiles: ['tests/catalog-cache.ts'],
+    // No checks/sources.json, whatever this checkout holds: a test that wants
+    // one names its own fixture.
+    env: { EARNRATE_CHECKS: '' },
     // The fee-math tests take about three times as long on CI runners as on
     // a laptop, and timed out at the 5-second default.
     testTimeout: 20_000,
