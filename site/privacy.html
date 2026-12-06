@@ -638,13 +638,11 @@
           name, the amount left and the date) from storage the app shares only
           with its own widgets, readable while the phone is locked so a Lock
           Screen widget can show it. The Card for here control in Control Center
-          and on the Action button only opens the app. Abroad mode ranks cards
-          for paying outside the U.S.: with location allowed, it follows the
-          country of the places Card for here or store nudges already look up in
-          Apple Maps, and keeps that country only on the phone; turned on by
-          hand, it lasts 24 hours. To keep notifications few, the app counts the
-          ones it shows each day, on the phone, and holds the rest for a later
-          day. None of this is sent anywhere.
+          and on the Action button only opens the app. Abroad mode (see Card for
+          here below) can also be turned on by hand; then it lasts 24 hours. To
+          keep notifications few, the app counts the ones it shows each day, on
+          the phone, and holds the rest for a later day. None of this is sent
+          anywhere.
         </p>
         <p id="apple-pay">
           Logging Apple Pay purchases is off until you set it up yourself, as an
@@ -675,46 +673,51 @@
           that on the phone, in the app's own storage: the store's name, Apple
           Maps' identifier for it and where it is (to about 10 meters), so Card
           for here and store nudges know it next time. That's never sent
-          anywhere, and choosing Not sure there forgets it. Apart from store
-          nudges (below), it doesn't check where you are at any other time or in
-          the background. How Apple handles the search is up to Apple and its
-          privacy policy.
+          anywhere, and choosing Not sure there forgets it. When the places
+          Apple Maps returns (here or for store nudges) are outside the U.S.,
+          the app keeps their country on the phone and ranks cards for paying
+          abroad until it finds you back in the U.S.; earnrate never gets the
+          country either. Apart from store nudges (below), it doesn't check
+          where you are at any other time or in the background. How Apple
+          handles the search is up to Apple and its privacy policy.
         </p>
         <p id="store-nudges">
           Store nudges are off until you turn them on in the app's settings.
           Then, when you walk into a store where your usual card isn't the best,
-          the app shows a notification saying which of your cards to use there.
-          They need location set to Always, which iOS asks for when you turn
-          them on. By default they're automatic: when your iPhone has moved a
-          good way (iOS's significant location changes, which can wake the app
-          in the background), at most every 2 minutes and only once it's about
-          500 meters from where it last looked, and when you've stopped
-          somewhere (iOS's visits, which can also wake the app), the app sends
-          your location to Apple Maps to find the stores within about a
-          kilometer of you of the kinds where one of your cards earns more
-          (supermarkets, say), and Costco or another store that takes only some
-          cards when one of yours can't be used there. It also watches stores
-          within that kilometer that you told Card for here the kind of, when
-          one of your cards earns more there; it finds those on the phone,
-          without a search. When you've stopped within 150 meters of one of
-          those stores, the app takes it as arriving there. With "Only stores I
-          pick", the app makes no searches in the background: you pick stores
-          yourself (from Card for here, or Add stores near me, which searches
-          Apple Maps the same way). Either way, your iPhone watches the stores
-          (Core Location's monitoring, which runs in iOS) and wakes the app when
-          you arrive. Stores close together give one nudge, which names the
-          others. A store stays quiet once the same nudge has shown there twice,
-          until the answer changes, and there are at most 3 nudges a day. The
-          stores, where they are, what each nudge says and the nudges you were
-          shown are kept only on the phone, in the app's own storage, readable
-          after the phone's first unlock so a nudge can come while it's locked.
-          Your location, the stores and your arrivals are never sent to
-          earnrate; your location goes only to Apple Maps, as above, and how
-          Apple handles those searches is up to Apple. Turning nudges off, or
-          choosing "Only stores I pick", stops the automatic searches; deleting
-          the app deletes the stores. When a card you saved gives primary rental
-          car coverage, store nudges also watch for rental car counters, the
-          same way.
+          or where one of your cards has a credit left to use, the app shows a
+          notification saying which of your cards to use there. They need
+          location set to Always, which iOS asks for when you turn them on. By
+          default they're automatic: when your iPhone has moved a good way
+          (iOS's significant location changes, which can wake the app in the
+          background), at most every 2 minutes and only once it's about 500
+          meters from where it last looked, and when you've stopped somewhere
+          (iOS's visits, which can also wake the app), the app sends your
+          location to Apple Maps to find the stores within about a kilometer of
+          you of the kinds where one of your cards earns more (supermarkets,
+          say), Costco or another store that takes only some cards when one of
+          yours can't be used there, and, in the month a credit on one of your
+          cards runs out, a few of the stores it pays at (Dunkin', say),
+          searched by name. It also watches stores within that kilometer that
+          you told Card for here the kind of, when one of your cards earns more
+          there; it finds those on the phone, without a search. When you've
+          stopped within 150 meters of one of those stores, the app takes it as
+          arriving there. With "Only stores I pick", the app makes no searches
+          in the background: you pick stores yourself (from Card for here, or
+          Add stores near me, which searches Apple Maps the same way). Either
+          way, your iPhone watches the stores (Core Location's monitoring, which
+          runs in iOS) and wakes the app when you arrive. Stores close together
+          give one nudge, which names the others. A store stays quiet once the
+          same nudge has shown there twice, until the answer changes, and there
+          are at most 3 nudges a day. The stores, where they are, what each
+          nudge says and the nudges you were shown are kept only on the phone,
+          in the app's own storage, readable after the phone's first unlock so a
+          nudge can come while it's locked. Your location, the stores and your
+          arrivals are never sent to earnrate; your location goes only to Apple
+          Maps, as above, and how Apple handles those searches is up to Apple.
+          Turning nudges off, or choosing "Only stores I pick", stops the
+          automatic searches; deleting the app deletes the stores. When a card
+          you saved gives primary rental car coverage, store nudges also watch
+          for rental car counters, the same way.
         </p>
       </section>
 
@@ -851,7 +854,8 @@
           December 5, 2026: the iPhone app's Bills, renewal months, welcome
           bonus widget, abroad mode and daily notification count, all kept on
           the phone; and store nudges at rental car counters when a saved card
-          gives primary coverage.
+          gives primary coverage, and at a few stores a credit pays at, searched
+          in Apple Maps by name, in the month the credit runs out.
         </p>
       </section>
 
