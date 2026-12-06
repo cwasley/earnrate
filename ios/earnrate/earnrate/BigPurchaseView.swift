@@ -155,6 +155,7 @@ struct BigPurchaseView: View {
             }
         }
         .listSectionSpacing(.compact)
+        .cardBackdrop([])
     }
 
     private func choices<Content: View>(_ label: String, @ViewBuilder content: () -> Content) -> some View {

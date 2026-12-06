@@ -543,6 +543,7 @@ struct ComparePickerSheet: View {
                 ComparePickerList(first: chosen) { finish(chosen, $0) }
             }
         }
+        .presentationBackground(Color.canvas)
     }
 
     private func finish(_ a: String, _ b: String) {
@@ -601,8 +602,10 @@ private struct ComparePickerList: View {
                 } header: {
                     Text(group.title).foregroundStyle(Color.inkSecondary)
                 }
+                .surfaceRows()
             }
         }
+        .canvasList()
         .navigationTitle(picker?.title ?? "")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

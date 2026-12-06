@@ -48,13 +48,16 @@ struct WhatChangedView: View {
                     Text(screen.empty)
                         .foregroundStyle(Color.inkSecondary)
                 }
+                .surfaceRows()
             }
             ForEach(screen.changes) { change in
                 Section {
                     ChangeRow(change: change)
                 }
+                .surfaceRows()
             }
         }
+        .canvasList()
     }
 }
 

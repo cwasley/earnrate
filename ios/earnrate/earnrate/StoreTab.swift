@@ -24,11 +24,10 @@ private struct StoreSearch: View {
     @State private var pending: String?
 
     var body: some View {
-        StartList(open: open)
+        // The matches are the list's own rows, not searchSuggestions, whose
+        // list iOS draws on its plain white background.
+        StartList(suggestions: query.isEmpty ? nil : suggestions, open: open)
             .searchable(text: $query, isPresented: $searching, placement: .navigationBarDrawer(displayMode: .always), prompt: model.home?.searchPrompt ?? "")
-            .searchSuggestions {
-                SuggestionRows(suggestions: suggestions, open: open)
-            }
             .autocorrectionDisabled()
             .onSubmit(of: .search) { submit() }
             .task(id: query) {
@@ -91,81 +90,95 @@ struct SuggestionRows: View {
 // recent searches and the everyday purchases.
 private struct StartList: View {
     @Environment(AppModel.self) private var model
+    // While something is typed: its matches, in place of the start list.
+    let suggestions: [Suggestion]?
     let open: (String) -> Void
 
     var body: some View {
         List {
-            if let here = model.home?.here {
+            if let suggestions {
                 Section {
-                    NavigationLink(value: Route.here) {
-                        Label {
-                            Text(here.button)
-                                .fontWeight(.semibold)
-                        } icon: {
-                            Image(systemName: "location.fill")
-                                .foregroundStyle(.tint)
-                        }
-                    }
+                    SuggestionRows(suggestions: suggestions, open: open)
                 }
                 .surfaceRows()
+            } else {
+                start
             }
-            if model.showsNudge, let nudge = model.home?.nudge {
-                Section {
-                    NudgeCard(nudge: nudge)
-                }
-                .surfaceRows()
-            }
-            if !model.recents.isEmpty {
-                Section {
-                    ForEach(model.recents, id: \.self) { recent in
-                        Button {
-                            open(recent)
-                        } label: {
-                            SearchRow(text: recent, symbol: "clock.arrow.circlepath")
-                        }
-                        .foregroundStyle(.primary)
-                        .swipeActions {
-                            Button("Remove", systemImage: "trash", role: .destructive) {
-                                model.forget(recent)
-                            }
-                        }
-                    }
-                } header: {
-                    HStack {
-                        Text("Recent")
-                            .foregroundStyle(Color.inkSecondary)
-                        Spacer()
-                        Button("Clear") { model.forgetRecents() }
-                            .font(.subheadline)
-                            .textCase(nil)
-                            .buttonStyle(PlateButtonStyle())
-                    }
-                }
-                .surfaceRows()
-            }
+        }
+        .cardBackdrop([])
+        .animation(.default, value: model.showsNudge)
+    }
+
+    @ViewBuilder
+    private var start: some View {
+        if let here = model.home?.here {
             Section {
-                ForEach(model.home?.everyday ?? [], id: \.self) { item in
-                    Button {
-                        open(item.query)
-                    } label: {
-                        SearchRow(text: item.label, symbol: "magnifyingglass")
+                NavigationLink(value: Route.here) {
+                    Label {
+                        Text(here.button)
+                            .fontWeight(.semibold)
+                    } icon: {
+                        Image(systemName: "location.fill")
+                            .foregroundStyle(.tint)
                     }
-                    .foregroundStyle(.primary)
-                }
-            } header: {
-                Text("Everyday")
-                    .foregroundStyle(Color.inkSecondary)
-            } footer: {
-                if let note = model.home?.startNote, model.walletLoaded, !model.hasCards, !model.showsNudge {
-                    Text(note.every)
-                        .foregroundStyle(Color.inkSecondary)
-                        .endsList()
                 }
             }
             .surfaceRows()
         }
-        .cardBackdrop([])
-        .animation(.default, value: model.showsNudge)
+        if model.showsNudge, let nudge = model.home?.nudge {
+            Section {
+                NudgeCard(nudge: nudge)
+            }
+            .surfaceRows()
+        }
+        if !model.recents.isEmpty {
+            Section {
+                ForEach(model.recents, id: \.self) { recent in
+                    Button {
+                        open(recent)
+                    } label: {
+                        SearchRow(text: recent, symbol: "clock.arrow.circlepath")
+                    }
+                    .foregroundStyle(.primary)
+                    .swipeActions {
+                        Button("Remove", systemImage: "trash", role: .destructive) {
+                            model.forget(recent)
+                        }
+                    }
+                }
+            } header: {
+                HStack {
+                    Text("Recent")
+                        .foregroundStyle(Color.inkSecondary)
+                    Spacer()
+                    Button("Clear") { model.forgetRecents() }
+                        .font(.subheadline)
+                        .textCase(nil)
+                        .buttonStyle(PlateButtonStyle())
+                }
+            }
+            .surfaceRows()
+        }
+        Section {
+            ForEach(model.home?.everyday ?? [], id: \.self) { item in
+                Button {
+                    open(item.query)
+                } label: {
+                    SearchRow(text: item.label, symbol: "magnifyingglass")
+                }
+                .foregroundStyle(.primary)
+            }
+        } header: {
+            Text("Everyday")
+                .foregroundStyle(Color.inkSecondary)
+        } footer: {
+            if let note = model.home?.startNote, model.walletLoaded, !model.hasCards, !model.showsNudge {
+                Text(note.every)
+                    .foregroundStyle(Color.inkSecondary)
+                    .endsList()
+            }
+        }
+        .surfaceRows()
     }
 }
 
