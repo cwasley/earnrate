@@ -179,7 +179,7 @@ struct HereScreen: View {
     private func content(_ here: Here) -> some View {
         switch state {
         case .finding:
-            ProgressView(here.finding)
+            ProgressView { Text(here.finding).foregroundStyle(Color.inkSecondary) }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .denied:
             Notice(notice: here.denied, symbol: "location.slash") {

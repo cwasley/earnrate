@@ -363,7 +363,7 @@ struct AddStoresView: View {
         let near = text.near
         switch phase {
         case .finding:
-            ProgressView(near.finding)
+            ProgressView { Text(near.finding).foregroundStyle(Color.inkSecondary) }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .denied:
             Notice(notice: near.denied, symbol: "location.slash") {
