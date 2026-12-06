@@ -7,17 +7,58 @@ const USER_AGENT =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36'
 const MIN_TEXT = 1500
 
+// Some issuers' firewalls (Bank of America, PNC, Fidelity, Synchrony) refuse
+// any headless browser from a cloud host such as GitHub's runners, before
+// the page loads: an "Access Denied" 403 or a reset HTTP/2 stream. Some do
+// serve a plain request that says what it is. So such a page is read again
+// as plain HTML, by a client that names earnrate, fetching only the page and
+// its stylesheets (so text the page's CSS hides stays hidden) and running
+// none of its scripts. Nothing here hides that it's automated; a site that
+// refuses this too is reported as unreachable, for a check by hand.
+const PLAIN_USER_AGENT = 'earnrate-source-check (+https://earnrate.dev)'
+const PLAIN_HEADERS = {
+  'user-agent': PLAIN_USER_AGENT,
+  accept: 'text/html,text/css,*/*;q=0.8',
+  'accept-language': 'en-US,en;q=0.9',
+}
+
+// A refusal of the browser itself, as opposed to a missing page or a slow one.
+export function refusedAtEdge(reason: string): boolean {
+  return reason === 'HTTP 403' || reason.includes('ERR_HTTP2_PROTOCOL_ERROR')
+}
+
 async function load(
   browser: Browser,
   url: string,
+  plain = false,
 ): Promise<{ ok: true; load: PageLoad } | { ok: false; reason: string }> {
   // Some issuers' content security policies block page scripts that read the
   // DOM; bypassCSP and the locator text APIs avoid that.
-  const context = await browser.newContext({
-    userAgent: USER_AGENT,
-    bypassCSP: true,
-  })
+  const context = await browser.newContext(
+    plain
+      ? { userAgent: PLAIN_USER_AGENT, javaScriptEnabled: false }
+      : { userAgent: USER_AGENT, bypassCSP: true },
+  )
   const page = await context.newPage()
+  if (plain)
+    // Playwright's own HTTP client (HTTP/1.1, from Node) makes the requests.
+    await page.route('**/*', async (route) => {
+      const request = route.request()
+      const type = request.resourceType()
+      const wanted =
+        type === 'stylesheet' ||
+        (type === 'document' && request.frame() === page.mainFrame())
+      if (!wanted || request.method() !== 'GET') {
+        await route.abort()
+        return
+      }
+      try {
+        const response = await route.fetch({ headers: PLAIN_HEADERS })
+        await route.fulfill({ response })
+      } catch {
+        await route.abort().catch(() => undefined)
+      }
+    })
   try {
     const response = await page.goto(url, {
       waitUntil: 'domcontentloaded',
@@ -104,23 +145,47 @@ export async function fetchSnapshots(
   const browser = await chromium.launch()
   const snapshots = new Map<string, PageSnapshot>()
   let lastHost: string | null = null
+  const read = async (url: string): Promise<PageSnapshot> => {
+    const host = new URL(url).hostname
+    if (host === lastHost && sameHostPauseMs > 0)
+      await new Promise((resolve) => setTimeout(resolve, sameHostPauseMs))
+    lastHost = host
+    const loads: PageLoad[] = []
+    let plain = false
+    let failure: string | null = null
+    for (let i = 0; i < loadsPerPage && failure === null; i++) {
+      let result = await withDeadline(
+        load(browser, url, plain),
+        PAGE_DEADLINE_MS,
+      )
+      if (
+        !result.ok &&
+        !plain &&
+        loads.length === 0 &&
+        refusedAtEdge(result.reason)
+      ) {
+        plain = true
+        const again = await withDeadline(
+          load(browser, url, true),
+          PAGE_DEADLINE_MS,
+        )
+        result = again.ok
+          ? again
+          : {
+              ok: false,
+              reason: `${result.reason} in the browser, and ${again.reason} as plain HTML`,
+            }
+      }
+      if (result.ok) loads.push(result.load)
+      else failure = result.reason
+    }
+    return failure === null
+      ? { url, ok: true, loads, ...(plain ? { plain: true as const } : {}) }
+      : { url, ok: false, reason: failure }
+  }
   try {
     for (const url of urls) {
-      const host = new URL(url).hostname
-      if (host === lastHost && sameHostPauseMs > 0)
-        await new Promise((resolve) => setTimeout(resolve, sameHostPauseMs))
-      lastHost = host
-      const loads: PageLoad[] = []
-      let failure: string | null = null
-      for (let i = 0; i < loadsPerPage && failure === null; i++) {
-        const result = await withDeadline(load(browser, url), PAGE_DEADLINE_MS)
-        if (result.ok) loads.push(result.load)
-        else failure = result.reason
-      }
-      const s: PageSnapshot =
-        failure === null
-          ? { url, ok: true, loads }
-          : { url, ok: false, reason: failure }
+      const s = await read(url)
       snapshots.set(url, s)
       onPage(s)
     }

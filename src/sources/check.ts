@@ -11,7 +11,9 @@ export type PageLoad = {
   pageData: string
 }
 export type PageSnapshot =
-  | { url: string; ok: true; loads: PageLoad[] }
+  // `plain`: the issuer's firewall refused the browser, so the page was read
+  // as plain HTML without running its scripts (see fetch.ts).
+  | { url: string; ok: true; loads: PageLoad[]; plain?: true }
   | { url: string; ok: false; reason: string }
 
 export const SourcesLockSchema = z.strictObject({
@@ -36,6 +38,9 @@ export type SourcesReport = {
     // An offer quote in the page's hidden text but not what it shows: stale
     // copy, or a collapsed section whose quote isn't marked `in_collapsed`.
     onlyInHiddenText: boolean
+    // The page was read as plain HTML: a quote the page's scripts write in
+    // wouldn't be there.
+    plainRead: boolean
   }[]
   newLines: { url: string; lines: string[] }[]
   removedLines: { url: string; keys: string[] }[]
@@ -109,6 +114,33 @@ const sourced = (catalog: Catalog, others: OtherSource[]): Sourced[] => [
   ...catalog.cards,
   ...others,
 ]
+
+// A page read as plain HTML (see fetch.ts) that has none of its quotes in
+// any text is one whose card details the page's scripts write in, as on
+// Bank of America's card pages: it counts as unreachable, not as every rule
+// gone, and keeps its lock entry.
+export function withoutEmptyPlainReads(
+  catalog: Catalog,
+  snapshots: Map<string, PageSnapshot>,
+  others: OtherSource[] = [],
+): Map<string, PageSnapshot> {
+  const out = new Map(snapshots)
+  for (const [url, snap] of snapshots) {
+    if (!snap.ok || snap.plain !== true) continue
+    const quotes = sourced(catalog, others).flatMap((c) =>
+      c.evidence.filter((e) => pageKey(e.url) === url).map((e) => e.quote),
+    )
+    const texts = snap.loads.flatMap((l) => [l.innerText, l.fullText])
+    if (quotes.length > 0 && !quotes.some((q) => containsQuote(texts, q)))
+      out.set(url, {
+        url,
+        ok: false,
+        reason:
+          "the issuer's firewall refused the browser, and the page's plain HTML has none of its quotes (its scripts write them in)",
+      })
+  }
+  return out
+}
 
 export function sourceUrls(
   catalog: Catalog,
@@ -184,6 +216,7 @@ export function compareSources(
   only?: ReadonlySet<string>,
   others: OtherSource[] = [],
 ): { report: SourcesReport; nextLock: SourcesLock } {
+  snapshots = withoutEmptyPlainReads(catalog, snapshots, others)
   const report: SourcesReport = {
     missingEvidence: [],
     newLines: [],
@@ -247,6 +280,7 @@ export function compareOfferSources(
   lock: SourcesLock,
   only?: ReadonlySet<string>,
 ): SourcesReport {
+  snapshots = withoutEmptyPlainReads(catalog, snapshots)
   const report: SourcesReport = {
     missingEvidence: [],
     newLines: [],
@@ -329,6 +363,7 @@ function checkQuotes(
             snap.loads.map((l) => l.fullText),
             e.quote,
           ),
+          plainRead: snap.plain === true,
         })
       }
     }
@@ -393,6 +428,8 @@ function whereFound(m: SourcesReport['missingEvidence'][number]): string {
     return ": only in the page's hidden text, not what it shows. If a section of the page that opens on click (offer details, a tab) shows it, add `in_collapsed: true` to the quote; otherwise it's stale copy and the offer has changed."
   if (m.onlyInPageData)
     return ": only in the page's embedded data, not its text. If a popup on the page shows it, add `in_popup: true` to the quote; otherwise the page no longer says it."
+  if (m.plainRead)
+    return ": the issuer's firewall refused the browser, so the page was read as plain HTML without its scripts. Check it in a browser before changing the card: the page may write this text in with a script."
   return ''
 }
 

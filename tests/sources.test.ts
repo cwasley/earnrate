@@ -22,6 +22,7 @@ import {
   normalizeText,
   splitPage,
 } from '../src/sources/text.ts'
+import { refusedAtEdge } from '../src/sources/fetch.ts'
 
 const realCatalog = await loadCatalog()
 const sofi = realCatalog.cards.find((c) => c.id === 'sofi-unlimited-2')
@@ -360,6 +361,56 @@ describe('compareSources', () => {
     expect(text).toContain(`"${card.evidence[0]?.quote ?? ''}"`)
   })
 
+  test('a quote missing from a page read as plain HTML says to check it in a browser', () => {
+    const first = card.evidence[0]?.quote ?? ''
+    const plain = (text: string): PageSnapshot => ({
+      url,
+      ok: true,
+      plain: true,
+      loads: [{ innerText: text, fullText: text, pageData: '' }],
+    })
+    const { report } = compareSources(
+      catalog,
+      new Map([[url, plain(first)]]),
+      baseline(PAGE),
+      '2026-10-31',
+    )
+    expect(report.missingEvidence.length).toBeGreaterThan(0)
+    expect(report.missingEvidence.some((m) => m.quote === first)).toBe(false)
+    expect(report.missingEvidence.every((m) => m.plainRead)).toBe(true)
+    expect(formatReport(report, '2026-10-31')).toMatch(
+      /refused the browser, so the page was read as plain HTML without its scripts\. Check it in a browser/,
+    )
+    const browser = compareSources(
+      catalog,
+      new Map([[url, ok(first)]]),
+      baseline(PAGE),
+      '2026-10-31',
+    ).report
+    expect(browser.missingEvidence.some((m) => m.plainRead)).toBe(false)
+  })
+
+  test("a plain HTML read with none of the page's quotes counts as unreachable", () => {
+    const empty: PageSnapshot = {
+      url,
+      ok: true,
+      plain: true,
+      loads: [{ innerText: 'Menu', fullText: 'Menu', pageData: '' }],
+    }
+    const { report, nextLock } = compareSources(
+      catalog,
+      new Map([[url, empty]]),
+      baseline(PAGE),
+      '2026-10-31',
+    )
+    expect(report.missingEvidence).toEqual([])
+    expect(report.unreachable.map((u) => u.url)).toEqual([url])
+    expect(report.unreachable[0]?.reason).toMatch(
+      /plain HTML has none of its quotes/,
+    )
+    expect(nextLock.pages[url]?.checked).toBe('2026-10-24')
+  })
+
   test('only the named cards are checked; other pages keep their lock entries', () => {
     const other = 'https://other.example.com/'
     const lock = baseline(PAGE)
@@ -695,4 +746,20 @@ test("data/protections.yaml's quotes are checked with their card's, popups marke
       { rule: 'car-rental-coverage', url, quote: 'a quote in its text' },
     ],
   )
+})
+
+describe('fetching', () => {
+  test("a firewall's refusal of the browser is told apart from other failures", () => {
+    expect(refusedAtEdge('HTTP 403')).toBe(true)
+    expect(
+      refusedAtEdge(
+        'page.goto: net::ERR_HTTP2_PROTOCOL_ERROR at https://www.pnc.com/',
+      ),
+    ).toBe(true)
+    expect(refusedAtEdge('HTTP 404')).toBe(false)
+    expect(refusedAtEdge('no response within 120s')).toBe(false)
+    expect(refusedAtEdge('only 455 characters of text (likely blocked)')).toBe(
+      false,
+    )
+  })
 })

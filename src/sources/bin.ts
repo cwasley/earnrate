@@ -95,7 +95,7 @@ const snapshots = await fetchSnapshots(
     const seconds = Math.round((Date.now() - started) / 1000)
     started = Date.now()
     process.stderr.write(
-      `${s.ok ? 'ok  ' : 'FAIL'} ${String(seconds).padStart(3)}s ${s.url}${s.ok ? '' : ` (${s.reason})`}\n`,
+      `${s.ok ? 'ok  ' : 'FAIL'} ${String(seconds).padStart(3)}s ${s.url}${s.ok ? (s.plain ? ' (plain HTML)' : '') : ` (${s.reason})`}\n`,
     )
   },
   offersOnly ? SAME_HOST_PAUSE_MS : 0,
