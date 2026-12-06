@@ -918,7 +918,7 @@ ul.fine-rules ul {
 /* An issuer's definitions next to the others' on wide screens. */
 .issuers {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
   align-items: start;
   gap: 12px;
 }
@@ -1054,8 +1054,9 @@ table.numbers tr:last-child td {
 }
 .group summary {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: 12px;
+  gap: 0 12px;
   padding: 12px 40px 12px 16px;
   position: relative;
   cursor: pointer;
