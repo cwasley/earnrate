@@ -179,11 +179,22 @@ private struct QuickTile: View {
             .contentShape(RoundedRectangle(cornerRadius: 14))
             .animation(.snappy, value: on)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(KeptTileStyle())
         .disabled(kept)
         .accessibilityLabel(card.shortName)
         .accessibilityValue(on ? (kept ? "In your wallet" : "Added") : "")
         .accessibilityAddTraits(on ? .isSelected : [])
+    }
+}
+
+// A card already in the wallet stays readable (4.5:1 or better): the plain
+// style's disabled look halves it, and the tick already says it's added.
+private struct KeptTileStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .opacity(isEnabled ? (configuration.isPressed ? 0.6 : 1) : 0.75)
     }
 }
 
