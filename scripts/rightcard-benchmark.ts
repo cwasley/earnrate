@@ -31,6 +31,7 @@ import {
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const VERSION = await packageVersion()
+const REQUEST_TIMEOUT_MS = Number(process.env.RIGHTCARD_TIMEOUT_MS) || 30_000
 
 // RightCard's ids for the golden wallet (tests/golden/fixtures.ts), checked by
 // hand against its search_cards. The other cards are found with its
@@ -60,7 +61,7 @@ type Case = {
   wallet: Wallet
   // RightCard's best_card input beyond wallet, merchant and valuation. null
   // when the case needs state it has no input for.
-  rightcard: { on: string; chosen_categories?: Record<string, string[]> } | null
+  rightcard: { on: string } | null
 }
 
 const flex =
@@ -312,7 +313,36 @@ function startRightCard(dir: string) {
   })
   let buffer = ''
   let next = 0
-  const waiting = new Map<number, (message: Record<string, unknown>) => void>()
+  let failure: Error | null = null
+  const waiting = new Map<
+    number,
+    {
+      resolve: (message: Record<string, unknown>) => void
+      reject: (error: Error) => void
+      timer: NodeJS.Timeout
+    }
+  >()
+  const failAll = (error: Error) => {
+    failure ??= error
+    for (const pending of waiting.values()) {
+      clearTimeout(pending.timer)
+      pending.reject(failure)
+    }
+    waiting.clear()
+  }
+  child.on('error', (error) => {
+    failAll(new Error(`rightcard-mcp couldn't run: ${error.message}`))
+  })
+  child.on('exit', (code, signal) => {
+    failAll(
+      new Error(
+        `rightcard-mcp exited (${signal ? `signal ${signal}` : `code ${String(code)}`})`,
+      ),
+    )
+  })
+  // A write to a child that has gone fails with EPIPE; the exit handler or
+  // the request's time limit reports it instead.
+  child.stdin.on('error', () => {})
   child.stdout.setEncoding('utf8')
   child.stdout.on('data', (chunk: string) => {
     buffer += chunk
@@ -320,20 +350,40 @@ function startRightCard(dir: string) {
       const line = buffer.slice(0, i).trim()
       buffer = buffer.slice(i + 1)
       if (!line) continue
-      const message = JSON.parse(line) as Record<string, unknown>
-      const done = waiting.get(message.id as number)
-      if (done) {
-        waiting.delete(message.id as number)
-        done(message)
+      let message: unknown
+      try {
+        message = JSON.parse(line)
+      } catch {
+        continue
+      }
+      if (typeof message !== 'object' || message === null) continue
+      const id = (message as { id?: unknown }).id as number
+      const pending = waiting.get(id)
+      if (pending) {
+        waiting.delete(id)
+        clearTimeout(pending.timer)
+        pending.resolve(message as Record<string, unknown>)
       }
     }
   })
   const send = (message: object) =>
     child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', ...message })}\n`)
   const request = (method: string, params: object) =>
-    new Promise<Record<string, unknown>>((resolve) => {
+    new Promise<Record<string, unknown>>((resolve, reject) => {
+      if (failure) {
+        reject(failure)
+        return
+      }
       const id = ++next
-      waiting.set(id, resolve)
+      const timer = setTimeout(() => {
+        waiting.delete(id)
+        reject(
+          new Error(
+            `rightcard-mcp didn't answer ${method} within ${String(REQUEST_TIMEOUT_MS)} ms`,
+          ),
+        )
+      }, REQUEST_TIMEOUT_MS)
+      waiting.set(id, { resolve, reject, timer })
       send({ id, method, params })
     })
   return {
@@ -462,11 +512,25 @@ async function main() {
     ) as { version: string }
     rcVersion = `rightcard-mcp@${pkg.version}`
     rc = startRightCard(values.rightcard)
+  }
+  try {
+    console.log(await report(catalog, dataVersion, rc, rcVersion))
+  } finally {
+    rc?.close()
+  }
+}
+
+async function report(
+  catalog: Catalog,
+  dataVersion: string,
+  rc: RightCard | null,
+  rcVersion: string,
+): Promise<string> {
+  if (rc) {
     await rc.init()
     // It reads its catalog on the first call; stop here if it can't.
     const probe = await rc.call('card', { id: 'amex_gold' })
     if (probe.isError) {
-      rc.close()
       throw new Error(
         `RightCard couldn't load its catalog: ${probe.text ?? 'no reason given'}`,
       )
@@ -512,9 +576,15 @@ async function main() {
       `RightCard matched ${String(names.length - rcMissed.length)}; missed: ${rcMissed.join(', ') || 'none'}.`,
       `Missed by both: ${rcMissed.filter((n) => earnrateMissed.includes(n)).join(', ') || 'none'}.`,
     )
-    rc.close()
   }
-  console.log(out.join('\n'))
+  return out.join('\n')
 }
 
-await main()
+try {
+  await main()
+} catch (error) {
+  console.error(
+    `rightcard-benchmark: ${error instanceof Error ? error.message : String(error)}`,
+  )
+  process.exitCode = 1
+}
