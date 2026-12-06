@@ -226,16 +226,30 @@ export function resolveMerchantById(
 
 // Curated merchant data always wins over a category supplied with the
 // request; the caller's category wins over an unknown name or a different
-// category word.
+// category word. A category word given another category ("cafe" with
+// dining) is a question about that kind of purchase, under the word typed.
+// Without `catalog` it's named by the word and keeps its channel.
 export function withCallerCategory(
   merchant: MerchantResolution,
   category: string | null,
+  catalog?: Catalog,
 ): MerchantResolution {
   if (category === null) return merchant
-  const otherWord =
-    merchant.source === 'category' && merchant.category !== category
-  if (merchant.source !== 'none' && !otherWord) return merchant
-  return { ...merchant, category, confidence: 'medium', source: 'caller' }
+  if (merchant.source === 'none')
+    return { ...merchant, category, confidence: 'medium', source: 'caller' }
+  if (merchant.source !== 'category' || merchant.category === category)
+    return merchant
+  const input = merchant.input.trim()
+  if (!catalog?.categories.some((c) => c.id === category))
+    return { ...merchant, resolvedName: input, category }
+  return {
+    ...categoryResolution(
+      catalog,
+      category,
+      onlineCategory(catalog, merchant.category) ? null : merchant.channel,
+    ),
+    input,
+  }
 }
 
 const plainWords = (s: string) =>

@@ -74,6 +74,7 @@ import {
 } from '../scripts/pages/site.ts'
 import { quoteText } from '../scripts/pages/rules.ts'
 import { ROOT } from './helpers.ts'
+import { scan, unexplained, type Finding } from './no-minus-helpers.ts'
 import { PAGES_CSS_LINK } from '../scripts/pages/site.ts'
 import { FILTER_SCRIPT, filterScript } from '../scripts/pages/filter.ts'
 import { landingPage } from '../site/vite.config.ts'
@@ -391,6 +392,29 @@ describe('the built static pages', () => {
         /<td>−\$|class="(?:rate|tile-num)">−|a year to the [^.<]*−\$/,
       )
     }
+  })
+
+  test('no page shows a negative figure in its words, its labels, its description or its structured data', () => {
+    const found: Finding[] = []
+    for (const { file, html } of pages) {
+      const where = path.relative(out, file)
+      for (const m of html.matchAll(
+        /<script type="application\/ld\+json">([^]*?)<\/script>/g,
+      ))
+        scan(`${where} ld+json`, JSON.parse(m[1] ?? 'null'), found)
+      for (const m of html.matchAll(
+        /\s(?:alt|title|aria-label|content|placeholder)="([^"]*)"/g,
+      ))
+        scan(`${where} attribute`, unescape(m[1] ?? ''), found)
+      const words = html.replace(
+        /<script[^]*?<\/script>|<style[^]*?<\/style>|<!--[^]*?-->/g,
+        '<>',
+      )
+      for (const m of words.matchAll(/>([^<]+)</g))
+        scan(where, unescape(m[1] ?? '').trim(), found)
+    }
+    expect(pages.length).toBeGreaterThan(500)
+    expect(unexplained(found, [])).toEqual([])
   })
 
   test('welcome-offer rows say each offer is the public one, and one visible line says an offer sent to you can differ', () => {
@@ -905,7 +929,7 @@ describe('the built static pages', () => {
     )
     expect(vons).toMatch(/<a href="\/cards\/amex-gold">[^<]+<\/a> \(4x [^)]+\)/)
     expect(vons).toContain(
-      "American Express's examples include Smart &amp; Final, Stop &amp; Shop, Trader Joe's, Vons, Whole Foods and Winn-Dixie.",
+      "American Express' examples include Smart &amp; Final, Stop &amp; Shop, Trader Joe's, Vons, Whole Foods and Winn-Dixie.",
     )
     expect(vons).toContain(
       'href="https://www.americanexpress.com/us/content/rewards-info/retail.html"',

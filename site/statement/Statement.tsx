@@ -20,7 +20,7 @@ import {
 import type { Wallet } from '../../src/schema/wallet.ts'
 import { CardArt } from '../app/CardArt.tsx'
 import { cards, issuerName, shortName } from '../app/format.ts'
-import { QUICK_CARDS } from '../app/quick-cards.ts'
+import { QUICK_CARDS } from '../../src/engine/quick-cards.ts'
 import { QuickCards } from '../app/QuickCards.tsx'
 import { loadWallet } from '../app/saved-wallet.ts'
 import { SearchInput } from '../app/SearchInput.tsx'

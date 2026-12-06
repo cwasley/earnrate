@@ -26,7 +26,13 @@ import {
 import type { PaymentMethod } from '../../src/schema/card.ts'
 import type { Wallet } from '../../src/schema/wallet.ts'
 import { CardArt } from './CardArt.tsx'
-import { costVerdict, returnText, rowWarning, shortName } from './format.ts'
+import {
+  costVerdict,
+  returnCostMark,
+  returnText,
+  rowWarning,
+  shortName,
+} from './format.ts'
 import { PayingHints } from './PayingWith.tsx'
 import { kindCategory } from './place-kinds.ts'
 import { Protections } from './Protections.tsx'
@@ -87,6 +93,7 @@ export function askWallet(
     withCallerCategory(
       resolvePlace(catalog, merchant, null),
       kind === null ? null : kindCategory(kind),
+      catalog,
     ),
     { savedValues: Object.keys(wallet.valuations), travelSites: true },
   )
@@ -159,7 +166,6 @@ export function WalletAnswer({
     )
   return (
     <div class="answer">
-      {rec.categoryNote ? <p class="callout">{rec.categoryNote}</p> : null}
       {decided && held && lead && top?.credit?.from ? (
         <>
           <p class="verdict">{lead.detail}.</p>
@@ -203,6 +209,7 @@ export function WalletAnswer({
         <p class="verdict">{NONE_OF_YOURS}</p>
       )}
       {decided && top?.reminder ? <SiteOnly text={top.reminder} /> : null}
+      {rec.categoryNote ? <p class="callout">{rec.categoryNote}</p> : null}
       {balanceLine ? <p class="muted">{balanceLine}</p> : null}
       {rec.perks.map((p) => (
         <p class="muted" key={p.perkId}>
@@ -273,7 +280,12 @@ export function WalletAnswer({
                     </small>
                   </span>
                 ) : (
-                  <span class="rate">{returnText(r.effectiveReturnPct)}</span>
+                  <span
+                    class="rate"
+                    data-cost={returnCostMark(r.effectiveReturnPct)}
+                  >
+                    {returnText(r.effectiveReturnPct)}
+                  </span>
                 )}
               </div>
               {r.reminder ? <SiteOnly text={r.reminder} /> : null}

@@ -13,9 +13,11 @@ import { ABROAD } from '../../src/engine/recommend.ts'
 import { ruleWhat } from '../../src/engine/rule-text.ts'
 import {
   bareRate,
+  capitalize,
   listed,
   NETWORK_SHORT,
   pct,
+  returnWords,
   shortDate,
 } from '../../src/engine/text.ts'
 import type { Card, Rule } from '../../src/schema/card.ts'
@@ -186,12 +188,12 @@ export function abroadPage(ctx: PageContext, lastmod: string): GeneratedPage {
     const fee = card(e.cardId)?.foreign_transaction_fee
     return fee === null || fee === undefined ? 'Not on file' : pct(fee)
   }
-  const feeTable = `<div class="table-box"><table class="compare">
+  const feeTable = `<div class="table-box"><table class="compare fees-abroad">
           <thead><tr><th scope="col">Card</th><th scope="col">Fee</th><th scope="col">Nets abroad</th></tr></thead>
           <tbody>${charging
             .map(
               (e) =>
-                `<tr><th scope="row"><a href="/cards/${e.cardId}">${esc(shortName(e.cardId))}</a></th><td>${esc(feeCell(e))}</td><td>${esc(pct(e.effectiveReturnPct))}</td></tr>`,
+                `<tr><th scope="row"><a href="/cards/${e.cardId}">${esc(shortName(e.cardId))}</a></th><td>${esc(feeCell(e))}</td><td>${esc(capitalize(returnWords(e.effectiveReturnPct)))}</td></tr>`,
             )
             .join('')}</tbody>
         </table></div>`

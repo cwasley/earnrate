@@ -325,6 +325,19 @@ svg.rate-bar {
   color: var(--muted);
 }
 
+/* The figures read as a sum: earns, less the fee, is its share. The
+   operators are silent to screen readers, which read "Fee", not "minus Fee";
+   the first declaration is for browsers without alt text in `content`. */
+.rate-fee-figures > div:nth-child(2) dt::before {
+  content: '− ';
+  content: '− ' / '';
+}
+
+.rate-fee-figures > div:nth-child(3) dt::before {
+  content: '= ';
+  content: '= ' / '';
+}
+
 .rate-fee-figures dd {
   margin: auto 0 0;
   font-size: 20px;

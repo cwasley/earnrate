@@ -15,6 +15,7 @@ import { pageContext } from '../scripts/pages/context.ts'
 import {
   outweighed,
   taxCost,
+  taxAnswer,
   taxFeeSection,
   taxWorthSection,
 } from '../scripts/pages/taxes.ts'
@@ -192,5 +193,15 @@ describe('the taxes page parts', () => {
     }
     expect(html).toContain(`href="${tax.e_file_url}"`)
     expect(html).toContain('State and local tax offices')
+  })
+
+  test('the Past the minimum tile says what a card costs when its rate is under the fee, never with a minus, on one line in a narrow tile', () => {
+    const html = taxAnswer(ctx, two, offers, { html: 'the card', pct: 1.5 })
+    expect(html).toContain('Costs 0.25%')
+    expect(html).toContain('<div class="vs-tiles" data-costs>')
+    expect(html).not.toMatch(/−/)
+    const earns = taxAnswer(ctx, two, offers, { html: 'the card', pct: 2 })
+    expect(earns).toContain('+0.25%')
+    expect(earns).toContain('<div class="vs-tiles">')
   })
 })

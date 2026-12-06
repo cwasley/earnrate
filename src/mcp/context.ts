@@ -112,7 +112,10 @@ export function makeContext(deps: ServerDeps) {
     const known = resolvePlace(catalog, merchant, channel)
     const resolved =
       known.source !== 'none' || category !== null || !deps.llm
-        ? { merchant: withCallerCategory(known, category), notices: [] }
+        ? {
+            merchant: withCallerCategory(known, category, catalog),
+            notices: [],
+          }
         : await deps.llm.resolve(catalog, merchant, channel)
     const source = resolved.merchant.source
     if (

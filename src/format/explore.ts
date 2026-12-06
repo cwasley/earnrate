@@ -23,6 +23,8 @@ import {
   choiceName,
   creditGroupTitle,
   categoryScope,
+  afterFeesText,
+  costsFigure,
   categoryTitleMid,
   CREDITS_APART,
   setUpFirst,
@@ -32,7 +34,7 @@ import {
   hostname,
   feeText,
   dollarsAndCents,
-  pct,
+  returnWords,
   wholeDollars,
   words,
   listed,
@@ -101,9 +103,10 @@ export function formatExploration(
   ]
   const perks = r.perks.map((p) => p.text)
   shown.forEach((e: ExploreEntry, i) => {
-    const earned = e.earned === null ? '' : `  ${dollarsAndCents(e.earned)}`
+    const earned =
+      e.earned === null ? '' : `  ${dollarsAndCents(Math.abs(e.earned))}`
     lines.push(
-      `${String(i + 1).padStart(2)}. ${e.cardName.padEnd(width)}  ${pct(e.effectiveReturnPct).padStart(5)}${earned}  ${feeText(e)}`,
+      `${String(i + 1).padStart(2)}. ${e.cardName.padEnd(width)}  ${capitalize(returnWords(e.effectiveReturnPct)).padStart(5)}${earned}  ${feeText(e)}`,
     )
     for (const c of e.conditions) lines.push(`    ${c}`)
     const upgrade = membershipUpgradeText(catalog, e.withMembership)
@@ -181,7 +184,7 @@ export function formatCatalogSimulation(
     const card = s.cards[0]
     if (!card) return
     lines.push(
-      `${String(i + 1).padStart(2)}. ${name(card.cardId)}  ${wholeDollars(s.net)}  (${wholeDollars(s.rewards)} rewards, ${wholeDollars(s.annualFees)} fee)${ifCreditsShort(unheld(s), s.netIfCreditsUsed)}${picksText(catalog, card.cardId, card.picks)}`,
+      `${String(i + 1).padStart(2)}. ${name(card.cardId)}  ${costsFigure(s.net)}  (${wholeDollars(s.rewards)} rewards, ${wholeDollars(s.annualFees)} fee)${ifCreditsShort(unheld(s), s.netIfCreditsUsed)}${picksText(catalog, card.cardId, card.picks)}`,
     )
   })
   const pairs = r.pairs.slice(0, top)
@@ -189,7 +192,7 @@ export function formatCatalogSimulation(
     lines.push('', 'Best two-card pairs:')
     pairs.forEach((s, i) => {
       lines.push(
-        `${String(i + 1).padStart(2)}. ${s.cards.map((c) => `${name(c.cardId)}${picksText(catalog, c.cardId, c.picks)}`).join(' + ')}  ${wholeDollars(s.net)}${ifCreditsShort(unheld(s), s.netIfCreditsUsed, '', 'their')}`,
+        `${String(i + 1).padStart(2)}. ${s.cards.map((c) => `${name(c.cardId)}${picksText(catalog, c.cardId, c.picks)}`).join(' + ')}  ${costsFigure(s.net)}${ifCreditsShort(unheld(s), s.netIfCreditsUsed, '', 'their')}`,
       )
       if (s.alternatives.length > 0)
         lines.push(
@@ -224,7 +227,7 @@ export function formatAdditions(
 ): string {
   const name = cardNamer(catalog)
   const lines = [
-    `Your wallet earns about ${wholeDollars(r.current.rewards)} a year on this spending${r.current.annualFees > 0 ? `, with ${wholeDollars(r.current.annualFees)} in annual fees${r.current.heldCredits > 0 ? ` and ${wholeDollars(r.current.heldCredits)} of ${r.current.credits.some((c) => c.held && c.nights > 0) ? 'credits and free nights' : 'credits'} you use` : ''}: ${wholeDollars(r.current.net)} after fees` : ''}.`,
+    `Your wallet earns about ${wholeDollars(r.current.rewards)} a year on this spending${r.current.annualFees > 0 ? `, with ${wholeDollars(r.current.annualFees)} in annual fees${r.current.heldCredits > 0 ? ` and ${wholeDollars(r.current.heldCredits)} of ${r.current.credits.some((c) => c.held && c.nights > 0) ? 'credits and free nights' : 'credits'} you use` : ''}: ${afterFeesText(r.current.net)}` : ''}.`,
   ]
   for (const split of splitText(r.current, name)) lines.push(`  ${split}`)
   const gains = r.additions.filter((a) => a.gain > 0)

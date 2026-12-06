@@ -50,6 +50,7 @@ import {
   shortName,
   wholeDollars,
 } from './format.ts'
+import { costMark } from './return-text.ts'
 import { skippedIssuersOp, type LocalOp } from './sync.ts'
 import { track } from './track.ts'
 
@@ -204,7 +205,7 @@ function OfferRow({
             <span class="year-split">{yearTwoText(plan.yearTwo)}</span>
           </span>
         </span>
-        <span class="rate">
+        <span class="rate" data-cost={costMark(plan.twoYears)}>
           {signedDollars(plan.twoYears)}
           <small>{TWO_YEARS_PER}</small>
         </span>
@@ -376,9 +377,8 @@ export function NewCard({
           <strong>{shortName(a.cardId)}</strong>
           <span class="muted">{feeLabel(a.cardId)}</span>
         </span>
-        <span class="rate">
-          {a.gain > 0 ? '+' : ''}
-          {wholeDollars(a.gain)}
+        <span class="rate" data-cost={costMark(a.gain)}>
+          {signedDollars(a.gain)}
           <small>/yr</small>
         </span>
       </button>

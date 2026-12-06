@@ -49,6 +49,7 @@ import {
   issuerName,
   membershipUpgrade,
   requirementLines,
+  returnCostMark,
   returnText,
   rowWarning,
   shortName,
@@ -74,7 +75,7 @@ import { Protections } from './Protections.tsx'
 import { answerPage, type AnswerPage } from './answer-page.ts'
 
 // A chip reads as the cheat sheet's row, but searches what the resolver
-// knows: "Flights & travel" searches "Travel".
+// knows: "Flights & travel" searches "Flights".
 const QUICK = EVERYDAY_PURCHASES.map((item) => ({
   search: quickPickText(item),
   label: item.search === undefined ? quickPickText(item) : item.label,
@@ -129,6 +130,7 @@ function explore(
       : withCallerCategory(
           resolvePlace(catalog, merchant, null),
           kindCategory(kind),
+          catalog,
         ),
   )
 }
@@ -182,7 +184,7 @@ function CardRow({
             })}
           </span>
         </div>
-        <span class="rate">
+        <span class="rate" data-cost={returnCostMark(entry.effectiveReturnPct)}>
           {returnText(entry.effectiveReturnPct)}
           {entry.earned === null ? null : (
             <small class="first-year">{dollarsAndCents(entry.earned)}</small>
@@ -330,7 +332,9 @@ function Example({
               <strong>{shortName(e.cardId)}</strong>
               <span class="muted">{feeLabel(e.cardId)}</span>
             </span>
-            <span class="rate">{returnText(e.effectiveReturnPct)}</span>
+            <span class="rate" data-cost={returnCostMark(e.effectiveReturnPct)}>
+              {returnText(e.effectiveReturnPct)}
+            </span>
           </li>
         ))}
       </ol>

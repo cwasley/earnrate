@@ -8,6 +8,7 @@ import { loadCatalog, loadWallet } from '../src/data/load.ts'
 import { mapAmexCategory } from '../src/import/amex.ts'
 import { analyzeStatement, resolveLine } from '../src/import/analyze.ts'
 import { mapChaseCategory } from '../src/import/chase.ts'
+import { withCallerCategory } from '../src/merchants/resolve.ts'
 import { parseCsv } from '../src/import/csv.ts'
 import {
   cleanDescriptor,
@@ -200,6 +201,25 @@ test.each([
   ['DD *DOORDASH ROCK &amp; ROLL', 'DOORDASH ROCK & ROLL'],
 ])('cleanDescriptor(%j)', (input, expected) => {
   expect(cleanDescriptor(input)).toBe(expected)
+})
+
+test("a statement line's issuer category is applied as an answer's caller category is, with the catalog", async () => {
+  const catalog = await loadCatalog()
+  for (const [description, category] of [
+    ['CAFE', 'dining'],
+    ['TRADER JOE S #552', 'dining'],
+    ['NETFLIX.COM', 'grocery'],
+    ['SOME UNKNOWN SHOP 12', 'gas'],
+  ] as const) {
+    const { merchant, known } = resolveLine(catalog, {
+      date: '2026-01-15',
+      description,
+      amount: 10,
+      issuerCategory: null,
+      category,
+    })
+    expect(merchant).toEqual(withCallerCategory(known, category, catalog))
+  }
 })
 
 describe('a statement line names its store', () => {

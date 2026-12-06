@@ -262,7 +262,7 @@ export function stalePicksText(
   const period = choicePeriod(card)
   if (staleChoice === null || period === null) return null
   const key = periodKey(period, date, null) ?? ''
-  return `Nothing was recorded: ${held.checkout_label ?? cardText(catalog).shortName(cardId)}'s category picks on file are ${periodPhrase(period, staleChoice)}, and this purchase is from ${periodPhrase(period, key).replace(/^for /, '')}, so it can't be matched to that period's picks or cap.`
+  return `Nothing was recorded: ${possessive(held.checkout_label ?? cardText(catalog).shortName(cardId))} category picks on file are ${periodPhrase(period, staleChoice)}, and this purchase is from ${periodPhrase(period, key).replace(/^for /, '')}, so it can't be matched to that period's picks or cap.`
 }
 
 // A subscription credit pays in full each period, so nothing is booked

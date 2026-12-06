@@ -92,7 +92,7 @@ describe('cheat sheet', () => {
     expect(rows(['chase-sapphire-preferred'])['Flights & travel']).toEqual([
       'chase-sapphire-preferred',
       5,
-      'Only when prepaid through Chase Travel.',
+      'Only for prepaid flights booked through Chase Travel.',
       'Chase Travel',
     ])
     expect(rows(['chase-united-explorer'])['Hotels']).toEqual([

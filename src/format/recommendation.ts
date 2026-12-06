@@ -7,7 +7,9 @@ import {
   creditLeftFigure,
   dollarsAndCents,
   money,
+  costsBelowZero,
   pct,
+  returnWords,
 } from '../engine/text.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type {
@@ -30,7 +32,7 @@ const label = (c: RankedCard | ExcludedCard) => c.checkoutLabel ?? c.cardName
 const figure = (c: RankedCard) =>
   c.leadsOnCredit && c.credit?.left != null
     ? creditLeftFigure(c.credit.left, c.credit.called)
-    : pct(c.effectiveReturnPct)
+    : capitalize(returnWords(c.effectiveReturnPct))
 
 function header(
   catalog: Catalog,
@@ -68,7 +70,7 @@ function cardLines(
   const under = ' '.repeat(String(rankWidth).length + 4)
   cards.forEach((c) => {
     const earned =
-      (c.earned === null ? '' : `  ${dollarsAndCents(c.earned)}`) +
+      (c.earned === null ? '' : `  ${dollarsAndCents(Math.abs(c.earned))}`) +
       (c.milestoneBonus === null
         ? ''
         : ` + ${money(c.milestoneBonus.dollars)} spend bonus`) +
@@ -109,12 +111,12 @@ export function formatRecommendation(
   const scope = askedScope(catalog, rec.merchant)
   const lines = [header(catalog, rec, purchase), ...(scope ? [scope] : []), '']
   const assumptions = rec.assumptions.filter((a) => a !== scope)
-  if (rec.categoryNote !== null) lines.push(rec.categoryNote, '')
   const top =
     rec.ranked.find((r) => r.cardId === rec.decision?.cardId) ?? rec.ranked[0]
   const noCard = noCardText(rec.merchant.resolvedName)
 
   if (noteOnly(rec)) {
+    if (rec.categoryNote !== null) lines.push(rec.categoryNote, '')
     const said = [...rec.warnings, ...notices].map((w) =>
       style('yellow', `! ${w}`),
     )
@@ -143,7 +145,9 @@ export function formatRecommendation(
     )
   } else if (rec.decision && top) {
     const earned =
-      top.earned === null ? '' : `, about ${dollarsAndCents(top.earned)}`
+      top.earned === null
+        ? ''
+        : `, about ${dollarsAndCents(Math.abs(top.earned))}`
     const milestone =
       top.milestoneBonus === null
         ? ''
@@ -159,12 +163,13 @@ export function formatRecommendation(
         ? `${capitalize(creditPlus(top.credit, top.credit.dollars))} covers all of it`
         : null
     lines.push(
-      `${style('bold', `Use ${label(top)}${why}: ${covered ?? `${pct(top.effectiveReturnPct)} back${earned}${milestone}${credit}`}.`)} ${capitalize(confidence)} confidence.`,
+      `${style('bold', `Use ${label(top)}${why}: ${covered ?? `${costsBelowZero(top.effectiveReturnPct) ? returnWords(top.effectiveReturnPct) : `${pct(top.effectiveReturnPct)} back`}${earned}${milestone}${credit}`}.`)} ${capitalize(confidence)} confidence.`,
     )
     if (rec.bonus && rec.notes[0]) lines.push(rec.notes[0])
   } else {
     lines.push(style('bold', noCard))
   }
+  if (rec.categoryNote !== null) lines.push(rec.categoryNote)
   if (balanceLine) lines.push(balanceLine)
   for (const p of rec.perks) lines.push(p.text)
   for (const e of rec.ifEnrolled) lines.push(e.text)

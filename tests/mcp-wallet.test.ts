@@ -306,6 +306,20 @@ describe('wallet setup', () => {
       ).allCards.merchant.category,
     ).toBe('dining')
 
+    const taxes = await client.callTool({
+      name: 'best_card_for_purchase',
+      arguments: { merchant: 'taxes', amount: 5000 },
+    })
+    const owed = taxes.structuredContent as {
+      categoryNote: string | null
+      allCards: { categoryNote: string | null }
+    }
+    expect(owed.allCards.categoryNote).toMatch(
+      /^After the lowest IRS card fee, 1\.75% \(\$87\.50\), .+ comes out about \$12\.50 ahead\.$/,
+    )
+    expect(owed.categoryNote).toBe(owed.allCards.categoryNote)
+    expect(text(taxes)).toContain(owed.categoryNote ?? '-')
+
     const sheet = await client.callTool({ name: 'cheat_sheet', arguments: {} })
     const allSheet = sheet.structuredContent as {
       scope: string

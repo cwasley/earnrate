@@ -4,7 +4,11 @@ import { walletProblems } from '../../src/data/integrity.ts'
 import { ABROAD, recommend } from '../../src/engine/recommend.ts'
 import { cardInfo } from '../../src/engine/setup.ts'
 import type { Spending } from '../../src/engine/renewal.ts'
-import { resolveMerchant, resolvePlace } from '../../src/merchants/resolve.ts'
+import {
+  resolveMerchant,
+  resolvePlace,
+  withCallerCategory,
+} from '../../src/merchants/resolve.ts'
 import { catalogCheatSheet, cheatSheet } from '../../src/engine/cheat-sheet.ts'
 import { bookPurchase } from '../../src/engine/record.ts'
 import { checklist, checklistCalendar } from '../../src/engine/checklist.ts'
@@ -16,9 +20,16 @@ import {
 import { formatExploration } from '../../src/format/explore.ts'
 import { formatCatalogSimulation } from '../../src/format/explore.ts'
 import { formatRecommendation } from '../../src/format/recommendation.ts'
-import { cardProtections } from '../../src/engine/protections.ts'
+import {
+  cardProtections,
+  heldProtections,
+} from '../../src/engine/protections.ts'
 import { compareOffers } from '../../src/engine/offers.ts'
-import { minimumSpendText, wholeDollars } from '../../src/engine/text.ts'
+import {
+  minimumSpendText,
+  shortCardName,
+  wholeDollars,
+} from '../../src/engine/text.ts'
 import {
   keepOrReplace,
   keepOrReplaceMath,
@@ -934,10 +945,10 @@ describe('#24 foreign transaction fees', () => {
         etsy('GB'),
       )
       expect(entry(rec, 'chase-freedom-unlimited').warnings).toContain(
-        'Charges a 3% foreign transaction fee here, so it nets −0.45%.',
+        'Charges a 3% foreign transaction fee here, so it costs 0.45%.',
       )
       expect(entry(rec, 'amex-blue-cash-preferred').warnings.join(' ')).toMatch(
-        /Charges a 2\.7% foreign transaction fee here, so it nets −1\.7%\./,
+        /Charges a 2\.7% foreign transaction fee here, so it costs 1\.7%\./,
       )
       expect(entry(rec, 'sofi-unlimited-2').warnings.join(' ')).not.toMatch(
         /foreign transaction/,
@@ -4663,19 +4674,14 @@ describe('#46 cell phone and rental car protections', () => {
     )
 
   goldenTest(
-    "#46a phone bill: the held card with cell phone protection is named with what it needs, and the pick doesn't move",
+    '#46a phone bill: the held card with cell phone protection is named with what it needs, and a card that earns more keeps the pick',
     () => {
-      const cards = wallet([
-        'amex-gold',
-        'amex-platinum',
-        'chase-sapphire-preferred',
-      ])
+      const cards = wallet(['citi-double-cash', 'amex-gold', 'amex-platinum'])
       const rec = recommend(fixture, cards, at('Verizon', { amount: 90 }))
       const plain = recommend(without, cards, at('Verizon', { amount: 90 }))
+      expect(rec.decision?.cardId).toBe('citi-double-cash')
       expect(rec.decision).toEqual(plain.decision)
-      expect(rec.ranked.map((r) => r.cardId)).toEqual(
-        plain.ranked.map((r) => r.cardId),
-      )
+      expect(rec.ranked[0]?.cardId).toBe(plain.ranked[0]?.cardId)
       expect(rec.protections).toEqual([
         {
           kind: 'cell_phone',
@@ -4689,7 +4695,8 @@ describe('#46 cell phone and rental car protections', () => {
               claims: 2,
             },
           ],
-          text: 'For cell phone protection, pay the bill with Amex Platinum instead (it also earns 1% here): up to $800 a claim, $50 deductible, up to 2 claims in 12 months.',
+          trade: { cardId: 'amex-platinum', less: 0.9 },
+          text: 'Paying with Amex Platinum instead earns $0.90 less and comes with cell phone protection, up to $800 a claim with a $50 deductible. Pay the monthly bill with it.',
         },
       ])
       expect(plain.protections).toEqual([])
@@ -4700,7 +4707,7 @@ describe('#46 cell phone and rental car protections', () => {
   )
 
   goldenTest(
-    '#46b car rental: one line for the strongest coverage, primary before secondary, with every holder and its own coverage in cards',
+    '#46b car rental: one line for the strongest coverage, primary before secondary, with every holder and its own coverage in cards; a covered pick keeps its own line over secondary',
     () => {
       const cards = wallet([
         'citi-double-cash',
@@ -4720,7 +4727,7 @@ describe('#46 cell phone and rental car protections', () => {
         ['citi-double-cash', null],
       ])
       expect(rec.protections[0]?.text).toBe(
-        "Chase Sapphire Preferred's rental car coverage is primary (it pays before your own car insurance) when you pay for the whole rental with it and decline the rental company's collision waiver.",
+        "Chase Sapphire Preferred comes with primary rental car coverage. It pays before your own car insurance. Pay for the whole rental with it and decline the counter's collision waiver.",
       )
       const secondary = recommend(
         fixture,
@@ -4734,15 +4741,16 @@ describe('#46 cell phone and rental car protections', () => {
         ]),
       ).toEqual([
         [
-          'secondary',
+          null,
           [
-            ['amex-gold', 'secondary'],
             ['citi-double-cash', null],
+            ['amex-gold', 'secondary'],
           ],
         ],
       ])
+      expect(secondary.decision?.cardId).toBe('citi-double-cash')
       expect(secondary.protections.map((p) => p.text)).toEqual([
-        "Amex Gold's rental car coverage is secondary (it pays after your own car insurance) when you pay for the whole rental with it and decline the rental company's collision waiver: up to $50,000.",
+        "Citi Double Cash comes with rental car coverage. Pay for the whole rental with it and decline the counter's collision waiver.",
       ])
     },
   )
@@ -4752,7 +4760,7 @@ describe('#46 cell phone and rental car protections', () => {
     () => {
       const rec = recommend(fixture, wallet(['citi-double-cash']), at('Avis'))
       expect(rec.protections.map((p) => p.text)).toEqual([
-        "Citi Double Cash has rental car coverage when you pay for the whole rental with it and decline the rental company's collision waiver.",
+        "Citi Double Cash comes with rental car coverage. Pay for the whole rental with it and decline the counter's collision waiver.",
       ])
     },
   )
@@ -4834,7 +4842,7 @@ describe('#46 cell phone and rental car protections', () => {
         at('Hertz', { amount: 300 }),
       )
       expect(rental.protections.map((p) => p.text)).toEqual([
-        "Chase Sapphire Preferred's rental car coverage is primary (it pays before your own car insurance) when you pay for the whole rental with it and decline the rental company's collision waiver: up to $60,000. For New York residents it's secondary inside the U.S.",
+        "Chase Sapphire Preferred comes with primary rental car coverage, up to $60,000. It pays before your own car insurance. Pay for the whole rental with it and decline the counter's collision waiver. For New York residents it's secondary inside the U.S.",
       ])
       const amex = recommend(
         catalog,
@@ -4842,15 +4850,16 @@ describe('#46 cell phone and rental car protections', () => {
         at('Hertz', { amount: 300 }),
       )
       expect(amex.protections.map((p) => p.text)).toEqual([
-        "Amex Gold's rental car coverage is secondary (it pays after your own car insurance) when you pay for the whole rental with it and decline the rental company's collision waiver. Not for rentals in Australia, Italy or New Zealand.",
+        "Amex Gold comes with secondary rental car coverage. It pays after your own car insurance. Pay for the whole rental with it and decline the counter's collision waiver. Not for rentals in Australia, Italy or New Zealand.",
       ])
       const phone = recommend(
         catalog,
         wallet(['amex-gold', 'amex-platinum']),
         at('T-Mobile', { amount: 90 }),
       )
+      expect(phone.decision?.cardId).toBe('amex-platinum')
       expect(phone.protections.map((p) => p.text)).toEqual([
-        'For cell phone protection, pay the bill with Amex Platinum instead (it also earns 1% here): up to $800 a claim, $50 deductible, up to 2 claims in 12 months.',
+        'Amex Platinum comes with cell phone protection, up to $800 a claim with a $50 deductible. Pay the monthly bill with it.',
       ])
       const sapphire = catalog.cards.find(
         (c) => c.id === 'chase-sapphire-preferred',
@@ -4871,10 +4880,10 @@ describe('#46 cell phone and rental car protections', () => {
         recommend(catalog, wallet(cards), at('Verizon', { amount: 90 }))
           .protections[0]?.text
       expect(line(['citi-double-cash', 'amex-platinum'])).toBe(
-        'For cell phone protection, pay the bill with Amex Platinum instead (it earns 1% here): up to $800 a claim, $50 deductible, up to 2 claims in 12 months.',
+        'Paying with Amex Platinum instead earns $0.90 less and comes with cell phone protection, up to $800 a claim with a $50 deductible. Pay the monthly bill with it.',
       )
       expect(line(['amex-platinum'])).toBe(
-        'Amex Platinum also covers your phone when you pay the monthly bill with it: up to $800 a claim, $50 deductible, up to 2 claims in 12 months.',
+        'Amex Platinum comes with cell phone protection, up to $800 a claim with a $50 deductible. Pay the monthly bill with it.',
       )
       const own = recommend(
         catalog,
@@ -4883,7 +4892,7 @@ describe('#46 cell phone and rental car protections', () => {
       )
       expect(own.decision?.cardId).toBe('wells-fargo-active-cash')
       expect(own.protections[0]?.text).toBe(
-        'Wells Fargo Active Cash also covers your phone when you pay the monthly bill with it: up to $600 a claim, $25 deductible, up to 2 claims in 12 months.',
+        'Wells Fargo Active Cash comes with cell phone protection, up to $600 a claim with a $25 deductible. Pay the monthly bill with it.',
       )
       expect(own.protections[0]?.cards.map((c) => c.cardId)).toEqual([
         'wells-fargo-active-cash',
@@ -4904,7 +4913,9 @@ describe('#46 cell phone and rental car protections', () => {
         wallet(['chase-united-club', 'citi-double-cash']),
         at('Hertz'),
       )
-      expect(held.protections[0]?.text).toMatch(/^United Club Card's rental/)
+      expect(held.protections[0]?.text).toMatch(
+        /^United Club Card comes with primary rental/,
+      )
     },
   )
 
@@ -4970,7 +4981,7 @@ describe('#46 cell phone and rental car protections', () => {
           at('Hertz', { country }),
         ).protections[0]?.text
       expect(line('IT')).toBe(
-        "Chase Sapphire Preferred's rental car coverage is primary (it pays before your own car insurance) when you pay for the whole rental with it and decline the rental company's collision waiver: up to $60,000.",
+        "Chase Sapphire Preferred comes with primary rental car coverage, up to $60,000. It pays before your own car insurance. Pay for the whole rental with it and decline the counter's collision waiver.",
       )
       expect(line('US')).toContain(
         "For New York residents it's secondary inside the U.S.",
@@ -5517,8 +5528,1007 @@ describe('#48 a kind of travel counts each card’s own travel site', () => {
         '5x Chase Ultimate Rewards on Chase Travel. Bookings through FROSCH or Valerie Wilson Travel by Chase Travel earn 2x instead.',
       )
       expect(reason('car rentals')).not.toContain(credit)
-      expect(reason('hotels')).toContain(credit)
       expect(reason('Chase Travel')).toContain(credit)
+    },
+  )
+
+  goldenTest(
+    '#48p a pick whose hotel credit has its own line says the credit once: its rate reason leaves the credit sentence out',
+    () => {
+      const ask = (cards: string[]) =>
+        recommend(
+          catalog,
+          wallet(cards),
+          on('hotels'),
+          resolvePlace(catalog, 'hotels', null),
+          { travelSites: true },
+        )
+      const credit = 'The first $100 of Chase Travel hotel purchases'
+      const own = ask(['chase-sapphire-preferred'])
+      expect(own.decision?.cardId).toBe('chase-sapphire-preferred')
+      expect(entry(own, 'chase-sapphire-preferred').reasoning[0]).toBe(
+        '5x Chase Ultimate Rewards on Chase Travel. Bookings through FROSCH or Valerie Wilson Travel by Chase Travel earn 2x instead.',
+      )
+      expect(own.notes).toContain(
+        'Chase Sapphire Preferred also gives $100 back each cardmember year at hotels through Chase Travel.',
+      )
+      expect(own.assumptions).toContain(
+        "Counts Chase Sapphire Preferred's rate on the whole booking; the part its $100 credit pays may earn nothing.",
+      )
+      const said = [
+        ...own.ranked.flatMap((r) => r.reasoning),
+        ...own.notes,
+      ].filter((line) => /\$100/.test(line))
+      expect(said).toHaveLength(1)
+
+      const second = ask([
+        'chase-sapphire-preferred',
+        'chase-freedom-unlimited',
+      ])
+      expect(second.decision?.cardId).toBe('chase-freedom-unlimited')
+      expect(second.notes.join(' ')).not.toContain('also gives')
+      expect(entry(second, 'chase-sapphire-preferred').reasoning[0]).toContain(
+        credit,
+      )
+
+      const vx = ask(['capital-one-venture-x'])
+      expect(vx.notes.join(' ')).toContain(
+        'Capital One Venture X Rewards also gives $300 back',
+      )
+      expect(entry(vx, 'capital-one-venture-x').reasoning[0]).toContain(
+        'hotel incidentals or upgrades paid outside Capital One Travel earn the base 2X.',
+      )
+
+      const bilt = ask(['bilt-obsidian'])
+      expect(bilt.notes.join(' ')).toContain(
+        'Bilt Obsidian also gives $50 back',
+      )
+      expect(entry(bilt, 'bilt-obsidian').reasoning[0]).toContain(
+        'No portal bonus if any part is paid with Bilt Points, Bilt Cash or travel credit.',
+      )
+    },
+  )
+})
+
+describe('#49 a kind of place typed with another category given', () => {
+  const cards = withProfile(
+    WalletSchema.parse({
+      cards: [{ id: 'chase-sapphire-preferred' }, { id: 'citi-double-cash' }],
+    }),
+    'flat',
+  )
+
+  goldenTest(
+    '#49a "cafe" with dining given is an answer about restaurants, titled by the word typed',
+    () => {
+      const asked = withCallerCategory(
+        resolvePlace(catalog, 'cafe', null),
+        'dining',
+        catalog,
+      )
+      expect(asked).toMatchObject({
+        input: 'cafe',
+        resolvedName: 'Restaurants',
+        category: 'dining',
+        source: 'category',
+        confidence: 'high',
+      })
+      const rec = recommend(catalog, cards, purchase('cafe'), asked)
+      expect(rec.decision).toMatchObject({
+        cardId: 'chase-sapphire-preferred',
+        confidence: 'high',
+      })
+      expect(rec.warnings).toEqual([])
+      expect(rec.assumptions[0]).toBe('Ranks purchases at restaurants.')
+      expect(rec.assumptions.join(' ')).not.toMatch(/Fast food|counts as/)
+      expect(formatRecommendation(rec, purchase('cafe'), catalog)).toMatch(
+        /^Cafe\nRanks purchases at restaurants\.\n\nUse Chase Sapphire Preferred Card: 3% back\. High confidence\.\n/,
+      )
+    },
+  )
+
+  goldenTest(
+    '#49b the word’s own category, a known store and an unknown one read as before',
+    () => {
+      const cafe = resolvePlace(catalog, 'cafe', null)
+      expect(withCallerCategory(cafe, 'dining.fast_food', catalog)).toEqual(
+        cafe,
+      )
+      const costco = resolvePlace(catalog, 'costco', null)
+      expect(withCallerCategory(costco, 'dining', catalog)).toEqual(costco)
+      const unknown = withCallerCategory(
+        resolvePlace(catalog, "Lucky's Market", null),
+        'grocery.supermarket',
+        catalog,
+      )
+      expect(unknown).toMatchObject({
+        resolvedName: "Lucky's Market",
+        source: 'caller',
+        confidence: 'medium',
+      })
+    },
+  )
+
+  goldenTest(
+    '#49c a word for something bought online, given a kind of store, is no longer taken as an online purchase',
+    () => {
+      const streaming = resolvePlace(catalog, 'streaming', null)
+      expect(streaming.channel).toBe('online')
+      expect(
+        withCallerCategory(streaming, 'dining', catalog).channel,
+      ).toBeNull()
+      expect(
+        withCallerCategory(
+          resolvePlace(catalog, 'cafe', 'in_store'),
+          'dining',
+          catalog,
+        ).channel,
+      ).toBe('in_store')
+    },
+  )
+
+  goldenTest(
+    '#49d without the catalog it is still a kind of purchase, named by the word typed',
+    () => {
+      expect(
+        withCallerCategory(resolvePlace(catalog, 'cafe', null), 'dining'),
+      ).toMatchObject({
+        resolvedName: 'cafe',
+        category: 'dining',
+        source: 'category',
+        confidence: 'high',
+      })
+    },
+  )
+})
+
+describe('#50 the card to fall back on when the pick may be declined', () => {
+  const wallet = (cards: string[]) =>
+    withProfile(
+      WalletSchema.parse({ cards: cards.map((id) => ({ id })) }),
+      'flat',
+    )
+  const declined = (cards: string[], country: string) => {
+    const rec = recommend(
+      catalog,
+      wallet(cards),
+      purchase('restaurants', { amount: 100, country, date: '2026-12-05' }),
+      resolvePlace(catalog, 'restaurants', null),
+    )
+    expect(rec.decision?.cardId).toBe('amex-gold')
+    return rec.warnings.filter((w) => w.startsWith('Not every business'))
+  }
+
+  goldenTest(
+    '#50a abroad, a card that nets less than nothing after its foreign fee is never the fallback',
+    () => {
+      expect(declined(['amex-gold', 'citi-double-cash'], 'FR')).toEqual([
+        "Not every business takes American Express. If it's declined, none of your cards on another network comes out ahead here.",
+      ])
+    },
+  )
+
+  goldenTest(
+    '#50b the fallback is the best card on another network that comes out ahead',
+    () => {
+      expect(
+        declined(
+          ['amex-gold', 'citi-double-cash', 'chase-freedom-unlimited'],
+          'FR',
+        ),
+      ).toEqual([
+        "Not every business takes American Express. If it's declined, none of your cards on another network comes out ahead here.",
+      ])
+      expect(
+        declined(
+          ['amex-gold', 'citi-double-cash', 'capital-one-quicksilver'],
+          'FR',
+        ),
+      ).toEqual([
+        "Not every business takes American Express. If it's declined, Capital One Quicksilver Cash Rewards is your best card on another network.",
+      ])
+      expect(declined(['amex-gold', 'citi-double-cash'], 'US')).toEqual([
+        "Not every business takes American Express. If it's declined, Citi Double Cash is your best card on another network.",
+      ])
+    },
+  )
+
+  goldenTest('#50c with no card on another network, nothing is said', () => {
+    expect(declined(['amex-gold', 'amex-platinum'], 'FR')).toEqual([])
+  })
+})
+
+describe('#51 billers that may charge a fee to pay by card', () => {
+  const cards = withProfile(
+    WalletSchema.parse({
+      cards: [{ id: 'chase-sapphire-preferred' }, { id: 'citi-double-cash' }],
+    }),
+    'flat',
+  )
+  const DATE = '2026-12-05'
+  const ask = (text: string, amount: number | null = null) =>
+    recommend(
+      catalog,
+      cards,
+      purchase(text, { amount, date: DATE }),
+      resolvePlace(catalog, text, null),
+    )
+  const every = (text: string) =>
+    exploreCards(
+      catalog,
+      {
+        merchant: text,
+        category: null,
+        amount: null,
+        channel: null,
+        date: DATE,
+      },
+      { filters: ALL_PERSONAL_CARDS, memberships: [], valuations: {} },
+    )
+  const fee = (who: string) =>
+    `${who} may charge a fee to pay by card, and it can be more than the card earns.`
+
+  goldenTest(
+    '#51a tuition, utilities and government fees get one sentence, and the pick stays',
+    () => {
+      const tuition = ask('tuition', 5000)
+      expect(tuition.decision).toMatchObject({
+        cardId: 'citi-double-cash',
+        effectiveReturnPct: 2,
+        confidence: 'high',
+      })
+      expect(tuition.warnings).toEqual([fee('Schools')])
+      expect(tuition.categoryNote).toBeNull()
+      expect(ask('utilities', 150).warnings).toEqual([fee('Utility companies')])
+      expect(ask('ComEd', 150).warnings).toEqual([fee('Utility companies')])
+      expect(ask('dmv').warnings).toEqual([fee('Government offices')])
+    },
+  )
+
+  goldenTest('#51b every card ranked says the same sentence', () => {
+    expect(every('tuition').warnings).toEqual([fee('Schools')])
+    expect(every('utilities').warnings).toEqual([fee('Utility companies')])
+    expect(formatExploration(every('tuition'), catalog, false)).toContain(
+      `! ${fee('Schools')}`,
+    )
+  })
+
+  goldenTest(
+    '#51c other bills say nothing of a fee, and taxes keep their own line',
+    () => {
+      for (const text of [
+        'insurance',
+        'doctor',
+        'phone bill',
+        'internet',
+        'restaurants',
+        'Verizon',
+      ]) {
+        expect(ask(text, 100).warnings.join(' ')).not.toMatch(/fee to pay/)
+        expect(every(text).warnings.join(' ')).not.toMatch(/fee to pay/)
+      }
+      expect(ask('taxes', 5000).warnings).toEqual([])
+      expect(every('taxes').warnings).toEqual([])
+    },
+  )
+
+  goldenTest(
+    '#51d a store earnrate was told is a school says it after the line about the store',
+    () => {
+      const rec = recommend(
+        catalog,
+        cards,
+        purchase('Maple Street Academy', { date: DATE }),
+        withCallerCategory(
+          resolvePlace(catalog, 'Maple Street Academy', null),
+          'education',
+          catalog,
+        ),
+      )
+      expect(rec.warnings).toEqual([
+        'earnrate doesn\'t know "Maple Street Academy", so it\'s treated as a school here; your statement shows how it really counts.',
+        fee('Schools'),
+      ])
+    },
+  )
+})
+
+describe('#52 a tax payment says what it nets after the processor fee', () => {
+  const DATE = '2026-12-05'
+  const wallet = (cards: (string | { id: string; bonus?: object })[]) =>
+    withProfile(
+      WalletSchema.parse({
+        cards: cards.map((c) => (typeof c === 'string' ? { id: c } : c)),
+      }),
+      'flat',
+    )
+  const TYPICAL = [
+    'chase-sapphire-preferred',
+    'chase-freedom-unlimited',
+    'citi-double-cash',
+  ]
+  const ask = (
+    cards: Parameters<typeof wallet>[0],
+    amount: number | null,
+    c: Catalog = catalog,
+  ) =>
+    recommend(
+      c,
+      wallet(cards),
+      purchase('taxes', { amount, date: DATE }),
+      resolvePlace(c, 'taxes', null),
+    )
+  const every = (amount: number | null, c: Catalog = catalog) =>
+    exploreCards(
+      c,
+      { merchant: 'taxes', category: null, amount, channel: null, date: DATE },
+      { filters: ALL_PERSONAL_CARDS, memberships: [], valuations: {} },
+    )
+  const { taxPayments: _, ...noFees } = catalog
+  const DATA_NOTE =
+    "The IRS and most tax offices take cards only through payment processors that charge a fee on each payment, which can outweigh what a card earns. Check the fee first; it can still make sense when it gets you to a welcome offer's minimum spend."
+  const WELCOME = 'It can still make sense when it gets you to a welcome bonus.'
+
+  goldenTest(
+    "#52a a 2% card on $5,000 comes out ahead of Pay1040's 1.75%, and the ranking stays by what each card earns",
+    () => {
+      const rec = ask(TYPICAL, 5000)
+      expect(rec.decision).toMatchObject({
+        cardId: 'citi-double-cash',
+        effectiveReturnPct: 2,
+        confidence: 'high',
+      })
+      expect(rec.ranked.map((r) => [r.cardId, r.earned])).toEqual([
+        ['citi-double-cash', 100],
+        ['chase-freedom-unlimited', 75],
+        ['chase-sapphire-preferred', 50],
+      ])
+      expect(rec.categoryNote).toBe(
+        'After the lowest IRS card fee, 1.75% ($87.50), Citi Double Cash comes out about $12.50 ahead.',
+      )
+      expect(rec.assumptions).toContain(
+        'Assumes a federal tax payment through Pay1040, the IRS processor that charges the least for this card. State and local tax offices set their own fees.',
+      )
+      const plain = ask(TYPICAL, 5000, noFees)
+      expect(plain.categoryNote).toBe(DATA_NOTE)
+      expect(plain.assumptions.join(' ')).not.toContain('Pay1040')
+      expect(rec.decision).toEqual(plain.decision)
+      expect(rec.ranked).toEqual(plain.ranked)
+    },
+  )
+
+  goldenTest(
+    '#52b a 1% card costs more than it earns, and the welcome bonus point stays',
+    () => {
+      expect(ask(['chase-sapphire-preferred'], 5000).categoryNote).toBe(
+        `After the lowest IRS card fee, 1.75% ($87.50), Chase Sapphire Preferred costs about $37.50 more than it earns. ${WELCOME}`,
+      )
+      expect(ask(['chase-freedom-unlimited'], 5000).categoryNote).toBe(
+        `After the lowest IRS card fee, 1.75% ($87.50), Chase Freedom Unlimited costs about $12.50 more than it earns. ${WELCOME}`,
+      )
+    },
+  )
+
+  goldenTest('#52c with no amount, the same in percent', () => {
+    expect(ask(TYPICAL, null).categoryNote).toBe(
+      'After the lowest IRS card fee, 1.75%, Citi Double Cash comes out about 0.25% ahead.',
+    )
+    expect(ask(['chase-sapphire-preferred'], null).categoryNote).toBe(
+      `After the lowest IRS card fee, 1.75%, Chase Sapphire Preferred costs about 0.75% more than it earns. ${WELCOME}`,
+    )
+  })
+
+  goldenTest("#52d a small payment pays the processor's dollar minimum", () => {
+    expect(ask(['citi-double-cash'], 100).categoryNote).toBe(
+      `After the lowest IRS card fee, $2.50 on a payment this size, Citi Double Cash costs about $0.50 more than it earns. ${WELCOME}`,
+    )
+  })
+
+  goldenTest(
+    '#52e a business card is counted at the commercial card fee',
+    () => {
+      expect(ask(['chase-ink-business-unlimited'], 5000).categoryNote).toBe(
+        `After the lowest IRS fee for business cards, 2.89% ($144.50), Ink Business Unlimited costs about $69.50 more than it earns. ${WELCOME}`,
+      )
+    },
+  )
+
+  goldenTest(
+    '#52f a pick already made for its welcome bonus says the cost without the welcome bonus sentence',
+    () => {
+      const rec = ask(
+        [
+          {
+            id: 'chase-sapphire-preferred',
+            bonus: { opened: '2026-10-01', spent: 500 },
+          },
+          { id: 'citi-double-cash' },
+        ],
+        5000,
+      )
+      expect(rec.bonus?.cardId).toBe('chase-sapphire-preferred')
+      expect(rec.categoryNote).toBe(
+        'After the lowest IRS card fee, 1.75% ($87.50), Chase Sapphire Preferred costs about $37.50 more than it earns.',
+      )
+    },
+  )
+
+  goldenTest(
+    '#52g the answer leads with the pick, and the fee sentence is right under it',
+    () => {
+      const text = formatRecommendation(
+        ask(TYPICAL, 5000),
+        purchase('taxes', { amount: 5000, date: DATE }),
+        catalog,
+      )
+      expect(text).toMatch(
+        /^Taxes · \$5,000\n\nUse Citi Double Cash Card: 2% back, about \$100\.00\. High confidence\.\nAfter the lowest IRS card fee, 1\.75% \(\$87\.50\), Citi Double Cash comes out about \$12\.50 ahead\.\n\n {2}1\. /,
+      )
+      expect(text).not.toContain('Check the fee first')
+    },
+  )
+
+  goldenTest(
+    '#52h every card ranked: the sentence is about the top card, and the ranking is unchanged',
+    () => {
+      const all = every(5000)
+      const top = all.ranked[0]
+      expect(top).toMatchObject({ effectiveReturnPct: 2, earned: 100 })
+      expect(all.categoryNote).toBe(
+        `After the lowest IRS card fee, 1.75% ($87.50), ${shortCardName(top?.cardName ?? '')} comes out about $12.50 ahead.`,
+      )
+      const plain = every(5000, noFees)
+      expect(plain.categoryNote).toBe(DATA_NOTE)
+      expect(all.ranked.map((e) => e.cardId)).toEqual(
+        plain.ranked.map((e) => e.cardId),
+      )
+      expect(every(null).categoryNote).toMatch(
+        /^After the lowest IRS card fee, 1\.75%, .+ comes out about 0\.25% ahead\.$/,
+      )
+    },
+  )
+
+  goldenTest('#52i a card that earns exactly the fee breaks even', () => {
+    const tax = catalog.taxPayments
+    if (!tax) throw new Error('no tax payments')
+    const even: Catalog = {
+      ...catalog,
+      taxPayments: {
+        ...tax,
+        processors: tax.processors.map((p) => ({
+          ...p,
+          credit_card: { percent: 2, minimum: 2.5 },
+        })),
+      },
+    }
+    expect(ask(['citi-double-cash'], 5000, even).categoryNote).toBe(
+      `After the lowest IRS card fee, 2% ($100.00), Citi Double Cash about breaks even. ${WELCOME}`,
+    )
+  })
+
+  goldenTest('#52j other government payments and rent are untouched', () => {
+    expect(ask(TYPICAL, 5000).warnings).toEqual([])
+    const dmv = recommend(
+      catalog,
+      wallet(TYPICAL),
+      purchase('dmv', { amount: 50, date: DATE }),
+      resolvePlace(catalog, 'dmv', null),
+    )
+    expect(dmv.categoryNote).toBeNull()
+    const rent = recommend(
+      catalog,
+      wallet(TYPICAL),
+      purchase('rent', { amount: 2000, date: DATE }),
+      resolvePlace(catalog, 'rent', null),
+    )
+    expect(rent.categoryNote).toMatch(/^Most landlords and lenders/)
+    expect(rent.decision).toBeNull()
+  })
+
+  goldenTest('#52k "irs 5000" answers like "taxes 5000"', () => {
+    const answer = (text: string) => {
+      const rec = recommend(
+        catalog,
+        wallet(TYPICAL),
+        purchase(text, { amount: 5000, date: DATE }),
+        resolvePlace(catalog, text, null),
+      )
+      return {
+        decision: rec.decision,
+        ranked: rec.ranked,
+        categoryNote: rec.categoryNote,
+        assumptions: rec.assumptions,
+        warnings: rec.warnings,
+      }
+    }
+    const taxes = answer('taxes')
+    expect(taxes.categoryNote).toMatch(/^After the lowest IRS card fee/)
+    for (const text of ['irs', 'IRS', 'irs payment', 'federal taxes'])
+      expect(answer(text)).toEqual(taxes)
+    const title = (text: string) =>
+      formatRecommendation(
+        recommend(
+          catalog,
+          wallet(TYPICAL),
+          purchase(text, { amount: 5000, date: DATE }),
+          resolvePlace(catalog, text, null),
+        ),
+        purchase(text, { amount: 5000, date: DATE }),
+        catalog,
+      ).split('\n')[0]
+    expect(title('irs')).toBe('IRS · $5,000')
+    expect(title('irs payments')).toBe('IRS payments · $5,000')
+  })
+})
+
+describe('#53 a protection says the trade in dollars, and settles an exact tie', () => {
+  const DATE = '2026-12-05'
+  const wallet = (cards: string[], valuations: object = {}) => {
+    const w = WalletSchema.parse({ cards: cards.map((id) => ({ id })) })
+    return Object.keys(valuations).length === 0
+      ? withProfile(w, 'flat')
+      : WalletSchema.parse({ ...w, valuations })
+  }
+  const ask = (
+    cards: string[],
+    store: string,
+    more: Partial<Omit<Purchase, 'merchant'>> = {},
+    c: Catalog = catalog,
+    valuations: object = {},
+  ) =>
+    recommend(
+      c,
+      wallet(cards, valuations),
+      purchase(store, { date: DATE, ...more }),
+      resolvePlace(c, store, null),
+    )
+  const PREMIUM = [
+    'amex-platinum',
+    'amex-gold',
+    'chase-sapphire-reserve',
+    'citi-double-cash',
+  ]
+  const without: Catalog = {
+    ...catalog,
+    protections: { cell_phone: [], car_rental: [] },
+  }
+  const PHONE =
+    'cell phone protection, up to $800 a claim with a $50 deductible. Pay the monthly bill with it.'
+  const RENTAL_NEEDS =
+    "Pay for the whole rental with it and decline the counter's collision waiver."
+
+  goldenTest(
+    '#53a a phone bill: what the covered card gives up in dollars, its cap and what it needs; the pick is still the card that earns the most',
+    () => {
+      const rec = ask(PREMIUM, 'Verizon', { amount: 90 })
+      expect(rec.decision?.cardId).toBe('citi-double-cash')
+      expect(rec.decision).toEqual(
+        ask(PREMIUM, 'Verizon', { amount: 90 }, without).decision,
+      )
+      expect(rec.protections).toHaveLength(1)
+      expect(rec.protections[0]).toMatchObject({
+        kind: 'cell_phone',
+        trade: { cardId: 'amex-platinum', less: 0.9 },
+        text: `Paying with Amex Platinum instead earns $0.90 less and comes with ${PHONE}`,
+      })
+      expect(rec.protections[0]?.cards[0]).toEqual({
+        cardId: 'amex-platinum',
+        coverage: null,
+        max: 800,
+        deductible: 50,
+        claims: 2,
+      })
+    },
+  )
+
+  goldenTest('#53b with no amount, the trade is in percent', () => {
+    const rec = ask(PREMIUM, 'Verizon')
+    expect(rec.protections[0]).toMatchObject({
+      trade: { cardId: 'amex-platinum', less: null },
+      text: `Paying with Amex Platinum instead earns 1% here, not 2%, and comes with ${PHONE}`,
+    })
+  })
+
+  goldenTest(
+    '#53c a rental has the same shape, with what primary means and the issuer’s own condition',
+    () => {
+      const rec = ask(PREMIUM, 'Hertz', { amount: 300 })
+      expect(rec.decision?.cardId).toBe('citi-double-cash')
+      expect(rec.protections.map((p) => [p.trade, p.text])).toEqual([
+        [
+          { cardId: 'chase-sapphire-reserve', less: 3 },
+          `Paying with Chase Sapphire Reserve instead earns $3.00 less and comes with primary rental car coverage, up to $75,000. It pays before your own car insurance. ${RENTAL_NEEDS} For New York residents it's secondary inside the U.S.`,
+        ],
+      ])
+      const secondary = ask(['citi-double-cash', 'amex-gold'], 'Hertz', {
+        amount: 300,
+      })
+      expect(secondary.protections[0]?.text).toBe(
+        `Paying with Amex Gold instead earns $3.00 less and comes with secondary rental car coverage. It pays after your own car insurance. ${RENTAL_NEEDS} Not for rentals in Australia, Italy or New Zealand.`,
+      )
+    },
+  )
+
+  goldenTest(
+    '#53d a pick that has the cover says so with no trade, and a wallet with none on file says nothing',
+    () => {
+      const phone = ask(['wells-fargo-autograph', 'amex-platinum'], 'Verizon', {
+        amount: 90,
+      })
+      expect(phone.decision?.cardId).toBe('wells-fargo-autograph')
+      expect(phone.protections[0]).toMatchObject({
+        trade: null,
+        text: 'Wells Fargo Autograph comes with cell phone protection, up to $600 a claim with a $25 deductible. Pay the monthly bill with it.',
+      })
+      const rental = ask(['chase-sapphire-preferred'], 'Hertz', { amount: 300 })
+      expect(rental.protections[0]).toMatchObject({
+        trade: null,
+        text: `Chase Sapphire Preferred comes with primary rental car coverage, up to $60,000. It pays before your own car insurance. ${RENTAL_NEEDS} For New York residents it's secondary inside the U.S.`,
+      })
+      const none = ask(
+        ['citi-double-cash', 'chase-freedom-unlimited'],
+        'Verizon',
+        { amount: 90 },
+      )
+      expect(none.protections).toEqual([])
+      expect(
+        [...none.notes, ...none.warnings, ...none.assumptions].join(' '),
+      ).not.toMatch(/protection|coverage/i)
+    },
+  )
+
+  goldenTest(
+    '#53e a pick with weaker rental coverage says its own first, then the trade for primary',
+    () => {
+      const rec = ask(
+        ['wells-fargo-autograph', 'chase-sapphire-preferred'],
+        'Hertz',
+        { amount: 300 },
+      )
+      expect(rec.decision?.cardId).toBe('wells-fargo-autograph')
+      expect(rec.protections[0]?.text).toBe(
+        `Wells Fargo Autograph's own rental car coverage is secondary. Paying with Chase Sapphire Preferred instead earns $3.00 less and comes with primary rental car coverage, up to $60,000. It pays before your own car insurance. ${RENTAL_NEEDS} For New York residents it's secondary inside the U.S.`,
+      )
+    },
+  )
+
+  goldenTest(
+    '#53f phone bill, two cards that earn the same: the one with cell phone protection is the pick, and the tie line says why',
+    () => {
+      const cards = ['wells-fargo-active-cash', 'citi-double-cash']
+      const rec = ask(cards, 'Verizon', { amount: 90 })
+      expect(rec.ranked.map((r) => [r.cardId, r.earned])).toEqual([
+        ['wells-fargo-active-cash', 1.8],
+        ['citi-double-cash', 1.8],
+      ])
+      expect(rec.decision?.cardId).toBe('wells-fargo-active-cash')
+      expect(rec.notes).toContain(
+        'Citi Double Cash also earns 2% here. Wells Fargo Active Cash wins the tie because it comes with cell phone protection.',
+      )
+      expect(rec.protections[0]).toMatchObject({
+        trade: null,
+        text: 'Wells Fargo Active Cash comes with cell phone protection, up to $600 a claim with a $25 deductible. Pay the monthly bill with it.',
+      })
+      const plain = ask(cards, 'Verizon', { amount: 90 }, without)
+      expect(plain.decision?.cardId).toBe('citi-double-cash')
+    },
+  )
+
+  goldenTest(
+    '#53g the cover outranks points upside, a cap and wider acceptance, but only in an exact tie',
+    () => {
+      const tied = ask(PREMIUM, 'Verizon', { amount: 90 }, catalog, {
+        MR: { value: 2 },
+      })
+      expect(tied.decision?.cardId).toBe('amex-platinum')
+      expect(tied.notes).toContain(
+        'Citi Double Cash and Amex Gold also earn 2% here. Amex Platinum wins the tie because it comes with cell phone protection.',
+      )
+      const close = ask(PREMIUM, 'Verizon', { amount: 90 }, catalog, {
+        MR: { value: 1.99 },
+      })
+      expect(close.decision?.cardId).toBe('citi-double-cash')
+      expect(close.protections[0]?.trade).toEqual({
+        cardId: 'amex-platinum',
+        less: 0.01,
+      })
+    },
+  )
+
+  goldenTest(
+    '#53h a rental tie goes to the covered card, primary before secondary',
+    () => {
+      const rec = ask(
+        ['chase-sapphire-preferred', 'citi-double-cash'],
+        'Hertz',
+        {
+          amount: 300,
+        },
+      )
+      expect(rec.decision?.cardId).toBe('chase-sapphire-preferred')
+      expect(rec.notes).toContain(
+        'Citi Double Cash also earns 2% here. Chase Sapphire Preferred wins the tie because it comes with primary rental car coverage.',
+      )
+      const evidence = [{ url: 'https://example.com/', quote: 'a fixture' }]
+      const both: Catalog = {
+        ...catalog,
+        protections: {
+          cell_phone: [],
+          car_rental: [
+            { card: 'citi-double-cash', coverage: 'secondary', evidence },
+            { card: 'wells-fargo-active-cash', coverage: 'primary', evidence },
+          ],
+        },
+      }
+      const pair = ask(
+        ['citi-double-cash', 'wells-fargo-active-cash'],
+        'Hertz',
+        {},
+        both,
+      )
+      expect(pair.decision?.cardId).toBe('wells-fargo-active-cash')
+      expect(pair.notes).toContain(
+        'Citi Double Cash also earns 2% here. Wells Fargo Active Cash wins the tie because its rental car coverage is primary.',
+      )
+    },
+  )
+
+  goldenTest(
+    '#53i no other tie moves: the same wallets tie as before at a store no protection applies to',
+    () => {
+      for (const cards of [
+        ['wells-fargo-active-cash', 'citi-double-cash'],
+        ['chase-sapphire-preferred', 'citi-double-cash', 'amex-platinum'],
+      ])
+        for (const store of ['Target', 'Marriott', 'Delta', 'Best Buy']) {
+          const rec = ask(cards, store, { amount: 100 })
+          const plain = ask(cards, store, { amount: 100 }, without)
+          expect(rec.decision).toEqual(plain.decision)
+          expect(rec.ranked.map((r) => r.cardId)).toEqual(
+            plain.ranked.map((r) => r.cardId),
+          )
+          expect(rec.notes).toEqual(plain.notes)
+          expect(rec.protections).toEqual([])
+        }
+    },
+  )
+
+  goldenTest(
+    '#53j abroad, only coverage that holds in that country settles a tie',
+    () => {
+      const evidence = [{ url: 'https://example.com/', quote: 'a fixture' }]
+      const fixture: Catalog = {
+        ...catalog,
+        protections: {
+          cell_phone: [],
+          car_rental: [
+            {
+              card: 'wells-fargo-active-cash',
+              coverage: 'secondary',
+              not_in: ['IT'],
+              note: 'A note for the U.S.',
+              note_geography: 'us_only',
+              evidence,
+            },
+            {
+              card: 'citi-double-cash',
+              coverage: 'secondary',
+              geography: 'us_only',
+              evidence,
+            },
+          ],
+        },
+      }
+      const pick = (country: string) => {
+        const rec = ask(
+          ['citi-double-cash', 'wells-fargo-active-cash'],
+          'Hertz',
+          { country },
+          fixture,
+        )
+        return [
+          rec.decision?.cardId,
+          rec.notes.find((n) => n.includes('wins the tie')) ?? null,
+          rec.protections.map((p) => p.text).join(' '),
+        ]
+      }
+      expect(pick('US').slice(0, 2)).toEqual(['citi-double-cash', null])
+      const [card, why, text] = pick('FR')
+      expect(card).toBe('wells-fargo-active-cash')
+      expect(why).toContain(
+        'Wells Fargo Active Cash wins the tie because it comes with secondary rental car coverage.',
+      )
+      expect(text).not.toContain('A note for the U.S.')
+      expect(pick('IT')).toEqual(['citi-double-cash', null, ''])
+    },
+  )
+
+  goldenTest(
+    '#53k a pick made for its welcome bonus keeps the pick, and the cover is offered at no cost',
+    () => {
+      const rec = recommend(
+        catalog,
+        withProfile(
+          WalletSchema.parse({
+            cards: [
+              {
+                id: 'citi-double-cash',
+                bonus: { opened: '2026-11-20', spent: 0 },
+              },
+              { id: 'wells-fargo-active-cash' },
+            ],
+          }),
+          'flat',
+        ),
+        purchase('Verizon', { amount: 90, date: DATE }),
+      )
+      expect(rec.bonus?.cardId).toBe('citi-double-cash')
+      expect(rec.decision?.cardId).toBe('citi-double-cash')
+      expect(rec.protections[0]).toMatchObject({
+        trade: { cardId: 'wells-fargo-active-cash', less: 0 },
+        text: 'Paying with Wells Fargo Active Cash instead earns the same and comes with cell phone protection, up to $600 a claim with a $25 deductible. Pay the monthly bill with it.',
+      })
+    },
+  )
+
+  goldenTest(
+    '#53l every card ranked has no pick to settle: its order is the same with or without protections',
+    () => {
+      const every = (store: string, amount: number | null, c: Catalog) =>
+        exploreCards(
+          c,
+          {
+            merchant: store,
+            category: null,
+            amount,
+            channel: null,
+            date: DATE,
+          },
+          { filters: ALL_PERSONAL_CARDS, memberships: [], valuations: {} },
+        )
+      for (const store of ['Hertz', 'Verizon', 'phone bill', 'car rental'])
+        for (const amount of [null, 300]) {
+          const all = every(store, amount, catalog)
+          expect(all.ranked.map((e) => e.cardId)).toEqual(
+            every(store, amount, without).ranked.map((e) => e.cardId),
+          )
+          expect(all.protections.length).toBeGreaterThan(0)
+          expect(all.protections.every((p) => p.trade === null)).toBe(true)
+        }
+    },
+  )
+
+  goldenTest(
+    '#53m a pick with rental coverage of a type not on file names its own coverage over secondary, and trades only for primary',
+    () => {
+      const gold = ask(['citi-costco-anywhere-visa', 'amex-gold'], 'Hertz', {
+        amount: 300,
+      })
+      expect(gold.decision?.cardId).toBe('citi-costco-anywhere-visa')
+      expect(gold.protections[0]).toMatchObject({
+        trade: null,
+        text: `Costco Anywhere Visa by Citi comes with rental car coverage. ${RENTAL_NEEDS}`,
+      })
+      expect(gold.protections[0]?.cards.map((c) => c.cardId)).toEqual([
+        'citi-costco-anywhere-visa',
+        'amex-gold',
+      ])
+      const csp = ask(
+        ['citi-costco-anywhere-visa', 'chase-sapphire-preferred'],
+        'Hertz',
+        { amount: 300 },
+      )
+      expect(csp.decision?.cardId).toBe('citi-costco-anywhere-visa')
+      expect(csp.protections[0]).toMatchObject({
+        trade: { cardId: 'chase-sapphire-preferred', less: 3 },
+        text: `Costco Anywhere Visa by Citi has rental car coverage of its own, but its terms on file don't say primary or secondary. Paying with Chase Sapphire Preferred instead earns $3.00 less and comes with primary rental car coverage, up to $60,000. It pays before your own car insurance. ${RENTAL_NEEDS} For New York residents it's secondary inside the U.S.`,
+      })
+    },
+  )
+
+  goldenTest(
+    '#53n a rental tie names only what separates the tied cards: no reason when nothing on file does',
+    () => {
+      const unsaid = ask(
+        ['citi-costco-anywhere-visa', 'wells-fargo-autograph'],
+        'Hertz',
+        { amount: 300 },
+      )
+      expect(unsaid.decision?.cardId).toBe('wells-fargo-autograph')
+      expect(unsaid.notes).toContain(
+        'Costco Anywhere Visa by Citi also earns 3% here.',
+      )
+      expect(unsaid.notes.join(' ')).not.toContain('wins the tie')
+      const evidence = [{ url: 'https://example.com/', quote: 'a fixture' }]
+      const fixture = (
+        car_rental: Catalog['protections'] extends infer P
+          ? P extends { car_rental: infer R }
+            ? R
+            : never
+          : never,
+      ): Catalog => ({
+        ...catalog,
+        protections: { cell_phone: [], car_rental },
+      })
+      const tie = (c: Catalog) =>
+        ask(
+          ['citi-double-cash', 'wells-fargo-active-cash'],
+          'Hertz',
+          {},
+          c,
+        ).notes.find((n) => n.includes('also earns')) ?? null
+      expect(
+        tie(
+          fixture([
+            { card: 'citi-double-cash', evidence },
+            { card: 'wells-fargo-active-cash', coverage: 'primary', evidence },
+          ]),
+        ),
+      ).toBe(
+        'Citi Double Cash also earns 2% here. Wells Fargo Active Cash wins the tie because its rental car coverage is primary.',
+      )
+      expect(
+        tie(fixture([{ card: 'wells-fargo-active-cash', evidence }])),
+      ).toBe(
+        'Citi Double Cash also earns 2% here. Wells Fargo Active Cash wins the tie because it comes with rental car coverage.',
+      )
+      expect(
+        tie(
+          fixture([
+            { card: 'citi-double-cash', evidence },
+            {
+              card: 'wells-fargo-active-cash',
+              coverage: 'secondary',
+              evidence,
+            },
+          ]),
+        ),
+      ).toBe('Citi Double Cash also earns 2% here.')
+    },
+  )
+
+  goldenTest(
+    '#53p the trade with no amount reads with no minus for every sign of the two rates',
+    () => {
+      const trade = (pick: number, other: number) =>
+        heldProtections(
+          catalog,
+          'phone',
+          [
+            { cardId: 'citi-double-cash', name: 'Citi Double Cash', pct: pick },
+            { cardId: 'amex-platinum', name: 'Amex Platinum', pct: other },
+          ],
+          { pick: 'citi-double-cash' },
+        )[0]?.text.split(' and comes with')[0]
+      expect(trade(2, 1)).toBe(
+        'Paying with Amex Platinum instead earns 1% here, not 2%,',
+      )
+      expect(trade(1, -1.7)).toBe(
+        'Paying with Amex Platinum instead costs 1.7% here, not the 1% Citi Double Cash earns,',
+      )
+      expect(trade(-1, -1.7)).toBe(
+        'Paying with Amex Platinum instead costs 1.7% here, not 1%,',
+      )
+      expect(trade(-1, 0.5)).toBe(
+        'Paying with Amex Platinum instead earns 0.5% here, not the 1% Citi Double Cash costs,',
+      )
+    },
+  )
+
+  goldenTest(
+    '#53o a phone tie between two covered cards never credits the protection',
+    () => {
+      const rec = ask(
+        ['wells-fargo-active-cash', 'amex-platinum'],
+        'Verizon',
+        { amount: 90 },
+        catalog,
+        { MR: { value: 2 } },
+      )
+      const note = rec.notes.find((n) => n.includes('also earns')) ?? ''
+      expect(note).not.toBe('')
+      expect(note).not.toContain('cell phone protection')
+      expect(rec.protections[0]?.trade).toBeNull()
     },
   )
 })

@@ -7,6 +7,13 @@ const costs = (n: number) => Math.round(n * 100) < 0
 export const returnText = (n: number) =>
   costs(n) ? `Costs ${pct(-n)}` : pct(n)
 
+// `data-cost` on a row's whole-dollar figure that reads "Costs $40", so it
+// isn't shown in the reward color.
+export const costMark = (n: number) => (Math.round(n) < 0 ? '' : undefined)
+
+// `data-cost` on a return that `returnText` says as "Costs 1.5%".
+export const returnCostMark = (n: number) => (costs(n) ? '' : undefined)
+
 // "It costs 1% here, about $0.50": the verdict's second sentence for a pick
 // that costs money here. A credit in the figure keeps the engine's wording.
 export function costVerdict(
@@ -21,9 +28,9 @@ export function costVerdict(
 }
 
 // An answer row's warning, without the engine's repeat of a cost the row's
-// figure already says: "…fee here, so it nets −1%." ends at "here."
+// figure already says: "…fee here, so it costs 1%." ends at "here."
 export const rowWarning = (w: string, n: number) =>
-  costs(n) ? w.replace(/, so it nets −[\d.]+%\.$/, '.') : w
+  costs(n) ? w.replace(/, so it (?:nets −|costs )[\d.]+%\.$/, '.') : w
 
 // A cheat sheet row's note, left off when the row's figure is a cost: the
 // engine's note says the same with a minus ("so it nets −1%"), and the

@@ -37,6 +37,7 @@ import {
   listed,
   midSentence,
   minimumSpendText,
+  costsFigure,
   pairCreditsUsedText,
   withArticle,
 } from '../../src/engine/text.ts'
@@ -62,6 +63,7 @@ import {
   welcomeOfferText,
 } from '../../src/engine/next-card-text.ts'
 import { feeLabel, shortName, wholeDollars } from './format.ts'
+import { costMark } from './return-text.ts'
 import {
   isTypicalRows,
   loadSpendingRows,
@@ -521,8 +523,8 @@ export function Spending({
               {rank === 1 && ties > 0 ? ` · ${tiesText(ties)}` : ''}
             </span>
           </span>
-          <span class="rate">
-            {wholeDollars(s.net)}
+          <span class="rate" data-cost={costMark(s.net)}>
+            {costsFigure(s.net)}
             <small>/yr</small>
             {first !== null ? (
               <small class="first-year">{firstYearText(first)}</small>
@@ -633,8 +635,8 @@ export function Spending({
             </strong>
             <span class="muted">{feesText(p.annualFees)}</span>
           </span>
-          <span class="rate">
-            {wholeDollars(p.net)}
+          <span class="rate" data-cost={costMark(p.net)}>
+            {costsFigure(p.net)}
             <small>/yr</small>
           </span>
         </button>

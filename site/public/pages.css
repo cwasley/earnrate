@@ -713,6 +713,24 @@ table.compare tbody th {
   font-weight: 600;
 }
 
+/* /abroad's fee table: card names wrap between words on a phone, and
+   "Costs 1.5%" stays on one line. */
+table.fees-abroad thead th {
+  width: 22%;
+}
+table.fees-abroad thead th:first-child {
+  width: 44%;
+}
+table.fees-abroad thead th:last-child {
+  width: 34%;
+}
+table.fees-abroad tbody th a {
+  overflow-wrap: normal;
+}
+table.fees-abroad td:last-child {
+  white-space: nowrap;
+}
+
 table.compare td.win {
   background: var(--accent-soft);
 }

@@ -9,10 +9,10 @@ const PercentFee = z.strictObject({
 })
 
 // The processors the IRS approves for paying federal taxes by card, and
-// how often a card can pay each kind of tax, from irs.gov. Read only by the
-// site's build (the taxes page), never by the app or the hosted server, so
-// it stays out of the catalog. Checked by the weekly source check like a
-// card: every value has a quote from one of `source_urls`.
+// how often a card can pay each kind of tax, from irs.gov. Tax answers and
+// the site's taxes page read it; it stays out of the catalog file the iPhone
+// app downloads, as data/perks.yaml does. Checked by the weekly source check
+// like a card: every value has a quote from one of `source_urls`.
 export const TaxPaymentsSchema = z.strictObject({
   last_verified: IsoDate,
   verified_by: z.string().min(1),

@@ -618,6 +618,23 @@ a.card-link,
   color: var(--muted);
 }
 
+/* A cost isn't shown in the reward color, and on a phone "Costs $1,790/2
+   yrs" breaks after "Costs" so the card's name keeps its room. */
+.rate[data-cost] {
+  color: var(--muted);
+}
+
+@media (max-width: 480px) {
+  .rate[data-cost] {
+    width: min-content;
+    white-space: normal;
+  }
+
+  .rate[data-cost] small {
+    white-space: nowrap;
+  }
+}
+
 .result p,
 .result ul,
 .result details {
@@ -2080,6 +2097,13 @@ p.callout .link,
   white-space: nowrap;
 }
 
+/* "costs $895 year one ·" is wider than a phone's name column. */
+@media (max-width: 480px) {
+  .year-split {
+    white-space: normal;
+  }
+}
+
 /* Wallet sync with Claude. A locked fieldset wraps the controls that change
    the wallet, so one `disabled` covers them while offline or saving. */
 .app fieldset.lock {
@@ -3225,7 +3249,7 @@ main:not([data-saved]) .app-frame .result.hero .result-top {
 /* Cell phone protection or rental car coverage under an answer: one line,
    its terms and conditions a tap away. */
 details.protection {
-  margin: 10px 0 0;
+  margin: 10px 0 14px;
   font-size: 15px;
 }
 

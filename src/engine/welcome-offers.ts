@@ -137,6 +137,13 @@ export function worthText(o: RankedOffer): string {
   return `Worth ${wholeDollars(o.bonusValue)}${at}${transfer}`
 }
 
+// "$655 after the $95 first-year fee", or "costs $150 after its $650
+// first-year fee" when the bonus is worth less than the fee.
+const afterFee = (value: number, fee: string) =>
+  Math.round(value) < 0
+    ? `costs ${wholeDollars(-value)} after its ${fee}`
+    : `${wholeDollars(value)} after the ${fee}`
+
 // "Worth $750 at 1¢ each, $655 after the $95 first-year fee; $1,275 if you
 // transfer points (1.7¢), $1,180 after the fee"
 export function worthAfterFee(o: RankedOffer): string {
@@ -145,12 +152,12 @@ export function worthAfterFee(o: RankedOffer): string {
   const first =
     fee === 0
       ? `Worth ${wholeDollars(o.bonusValue)}${at}, no fee the first year`
-      : `Worth ${wholeDollars(o.bonusValue)}${at}, ${wholeDollars(o.firstYearValue)} after the ${wholeDollars(fee)} first-year fee`
+      : `Worth ${wholeDollars(o.bonusValue)}${at}, ${afterFee(o.firstYearValue, `${wholeDollars(fee)} first-year fee`)}`
   if (o.transfer === null) return first
   const transfer = `${wholeDollars(o.transfer.value)} if you transfer points (${centsWords(o.transfer.cents)})`
   return fee === 0
     ? `${first}; ${transfer}`
-    : `${first}; ${transfer}, ${wholeDollars(o.transfer.firstYearValue)} after the fee`
+    : `${first}; ${transfer}, ${afterFee(o.transfer.firstYearValue, 'fee')}`
 }
 
 // "less the $95 first-year fee", or "no fee the first year"

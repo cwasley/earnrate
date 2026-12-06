@@ -28,7 +28,7 @@ import {
 import { daysBetween } from './periods.ts'
 import { counts, creditAt, creditDollars, type CreditState } from './credits.ts'
 import { perkOpen, perksAt } from './checkout.ts'
-import { heldProtections } from './protections.ts'
+import { coverRanks, coverReason, heldProtections } from './protections.ts'
 import { pickName, rulePreposition, ruleWhat } from './rule-text.ts'
 import { heldRotationGap } from './rotation.ts'
 import { leftOutBy, namedBy, namesAsItsCategory } from './named.ts'
@@ -46,6 +46,7 @@ import {
   balancePayText,
   balanceTradeText,
   bareRate,
+  billerFeeText,
   bookedAsText,
   bookedDirectText,
   CAP_ADJECTIVES,
@@ -82,6 +83,10 @@ import {
   perkTradeText,
   paidText,
   paymentUnknownText,
+  bonusOutweighsText,
+  costsBelowZero,
+  earnsWords,
+  returnWords,
   pct,
   percentagePoints,
   pointValuesText,
@@ -97,6 +102,7 @@ import {
   unknownStoreWarning,
   callerCategoryWarning,
   welcomeCatchUpText,
+  welcomeFeeAbroadText,
   widerTakenText,
 } from './text.ts'
 import type {
@@ -108,6 +114,7 @@ import type {
   Recommendation,
 } from './types.ts'
 import { cardValuation, unpooledNotes, type Valuation } from './valuation.ts'
+import { taxFeeLines } from './tax-payments.ts'
 import {
   isTravelSite,
   namedByRule,
@@ -195,6 +202,9 @@ type Entry = {
   // For a named hotel, airline or rental company, ranked booked direct:
   // the card's own travel site booking that would earn it more.
   siteOption: { booking: SiteBooking; returnPct: number } | null
+  // On a phone bill or a car rental: how well the card is covered there
+  // (`coverRanks`), which settles an exact tie. Null with none on file.
+  cover: number | null
 }
 
 // A card in a sentence: its checkout label, or its short name ("Amex
@@ -219,6 +229,7 @@ const earning = (e: Entry): Earning => ({
   capped: e.evaluation.best.cap !== null,
   network: e.card.network,
   site: e.through !== null,
+  ...(e.cover === null ? {} : { cover: e.cover }),
 })
 
 function compareEntries(a: Entry, b: Entry): number {
@@ -379,6 +390,7 @@ function rankEntries(
     options.credits === false
       ? []
       : balancesAt(catalog, wallet, { ...merchant, category }, purchase.date)
+  const covers = coverRanks(catalog, category, purchase.country)
 
   for (const held of wallet.cards) {
     const card = catalog.cards.find((c) => c.id === held.id)
@@ -543,6 +555,7 @@ function rankEntries(
         booking: option.booking,
         returnPct: option.rate * valuation.centsPerUnit - fee,
       },
+      cover: covers.get(card.id) ?? null,
     })
   }
 
@@ -678,6 +691,8 @@ function reasoningFor(
   merchant: MerchantResolution,
   leadsOnCredit: boolean,
   isPick: boolean,
+  // The answer has a line for this card's credit at its travel site.
+  creditSaid: boolean,
 ): string[] {
   const { amount } = purchase
   const { card, valuation, evaluation } = entry
@@ -712,6 +727,7 @@ function reasoningFor(
                 ? null
                 : travelSiteOf(catalog, merchant.merchantId)),
             entry.reminder !== null,
+            creditSaid,
           )
     if (choice && picks.length > 0) {
       // The pick that pays here, with only its own fine print when the
@@ -845,6 +861,10 @@ function reasoningFor(
   return lines
 }
 
+// "nets 1%", or "costs 1%" once the fee outweighs what the card earns.
+const netsWords = (n: number) =>
+  costsBelowZero(n) ? returnWords(n) : `nets ${pct(n)}`
+
 function warningsFor(
   catalog: Catalog,
   entry: Entry,
@@ -856,11 +876,11 @@ function warningsFor(
   const warnings: string[] = []
   if (isForeign(purchase) && card.foreign_transaction_fee === null)
     warnings.push(
-      `Its foreign transaction fee isn't on file, so earnrate assumes the usual ${pct(entry.fee)} and it nets ${pct(entry.rateReturnPct)}. Check the issuer's terms before using it abroad.`,
+      `Its foreign transaction fee isn't on file, so earnrate assumes the usual ${pct(entry.fee)} and it ${netsWords(entry.rateReturnPct)}. Check the issuer's terms before using it abroad.`,
     )
   else if (entry.fee > 0)
     warnings.push(
-      `Charges a ${pct(entry.fee)} foreign transaction fee here, so it nets ${pct(entry.rateReturnPct)}.`,
+      `Charges a ${pct(entry.fee)} foreign transaction fee here, so it ${netsWords(entry.rateReturnPct)}.`,
     )
   const capLabel = (e: typeof best) =>
     e.cap
@@ -942,6 +962,7 @@ function toRanked(
   merchant: MerchantResolution,
   leadsOnCredit: boolean,
   isPick: boolean,
+  creditSaid: boolean,
 ): RankedCard {
   const { card, held, valuation, evaluation } = entry
   return {
@@ -996,6 +1017,7 @@ function toRanked(
       merchant,
       leadsOnCredit,
       isPick,
+      creditSaid,
     ),
     warnings: warningsFor(catalog, entry, purchase, today),
     ...(entry.through
@@ -1024,7 +1046,12 @@ const siteBooking = (b: SiteBooking) => ({
   prepaid: b.site.prepaid === true,
 })
 
-function tieNote(entries: Entry[]): string | null {
+function tieNote(
+  entries: Entry[],
+  // Why the winner's protection settles a tie with these cards, when what's
+  // on file says so.
+  covered: (tiedIds: string[]) => string | null,
+): string | null {
   const [winner, ...rest] = entries
   if (!winner) return null
   const tied = rest.filter(
@@ -1034,23 +1061,27 @@ function tieNote(entries: Entry[]): string | null {
   const first = tied[0]
   if (!first) return null
   const names = listed(tied.map(displayName))
-  const verb = tied.length === 1 ? 'earns' : 'earn'
+  const costs = costsBelowZero(winner.rateReturnPct)
+  const verb = `${costs ? 'cost' : 'earn'}${tied.length === 1 ? 's' : ''}`
   const why =
     winner.through === null && tied.every((e) => e.through !== null)
       ? 'because it needs no travel site'
-      : winner.upside - first.upside > EPSILON
-        ? 'because its points can be worth more'
-        : winner.evaluation.best.cap === null &&
-            tied.some((e) => e.evaluation.best.cap !== null)
-          ? 'because its rate has no cap'
-          : !takenFewerPlaces(winner.card.network) &&
-              tied.every((e) => takenFewerPlaces(e.card.network))
-            ? widerTakenText(
-                winner.card.network,
-                tied.map((e) => e.card.network),
-              )
-            : null
-  const same = `${names} also ${verb} ${pct(winner.rateReturnPct)} here.`
+      : winner.cover !== null &&
+          tied.every((e) => e.cover === null || e.cover > (winner.cover ?? 0))
+        ? covered(tied.map((e) => e.card.id))
+        : winner.upside - first.upside > EPSILON
+          ? 'because its points can be worth more'
+          : winner.evaluation.best.cap === null &&
+              tied.some((e) => e.evaluation.best.cap !== null)
+            ? 'because its rate has no cap'
+            : !takenFewerPlaces(winner.card.network) &&
+                tied.every((e) => takenFewerPlaces(e.card.network))
+              ? widerTakenText(
+                  winner.card.network,
+                  tied.map((e) => e.card.network),
+                )
+              : null
+  const same = `${names} also ${verb} ${pct(Math.abs(winner.rateReturnPct))} here.`
   // A tie settled only by the fixed order has no reason worth saying
   // (Collin's call, 2026-12-04).
   return why === null
@@ -1384,18 +1415,6 @@ export function recommend(
     ...enrollable,
     ...entries.filter((e) => !head.includes(e) && !enrollable.includes(e)),
   ]
-  const ranked = order.map((e, i) =>
-    toRanked(
-      catalog,
-      wallet,
-      e,
-      purchase,
-      options.today ?? purchase.date,
-      merchant,
-      leads.includes(e),
-      i === 0,
-    ),
-  )
   const warnings: string[] = []
   const notes: string[] = []
   const charging = entries.filter(
@@ -1404,10 +1423,12 @@ export function recommend(
   const assumed = entries.filter(
     (e) => e.fee > 0 && e.card.foreign_transaction_fee === null,
   )
-  if (charging.length > 0 && entries.length > 1)
-    notes.push(
-      `${foreignFeesText(charging.map((e) => ({ name: displayName(e), fee: e.fee })))}, already subtracted in the ranking.`,
-    )
+  const chargingText = (cards: Entry[]) =>
+    `${foreignFeesText(cards.map((e) => ({ name: displayName(e), fee: e.fee })))}, already subtracted in the ranking.`
+  const chargingAt =
+    charging.length > 0 && entries.length > 1
+      ? notes.push(chargingText(charging)) - 1
+      : -1
   if (assumed.length > 0 && entries.length > 1)
     notes.push(
       `${listed(assumed.map(displayName))} ${assumed.length === 1 ? 'has' : 'have'} no foreign transaction fee on file, so the usual ${pct(ASSUMED_FOREIGN_FEE)} is subtracted.`,
@@ -1432,6 +1453,8 @@ export function recommend(
       `"${merchant.input}" isn't in earnrate's store list, so its category is Claude's guess (${merchant.inference.model}${saved}). Check how it codes on your statement.`,
     )
   }
+  const billerFee = billerFeeText(catalog, merchant.category)
+  if (billerFee !== null) warnings.push(billerFee)
 
   if (merchant.ambiguity) {
     const alternatives = merchant.ambiguity.mayCodeAs.map((c) =>
@@ -1452,7 +1475,7 @@ export function recommend(
       const as = `If it counts ${categoryAs(catalog, category)}`
       if (alt.card.id !== winner.card.id) {
         ifCounts.push(
-          `${as}, ${displayName(alt)} wins (${pct(alt.rateReturnPct)}).`,
+          `${as}, ${displayName(alt)} wins (${returnWords(alt.rateReturnPct)}).`,
         )
         continue
       }
@@ -1468,7 +1491,7 @@ export function recommend(
           alt.effectiveReturnPct - e.effectiveReturnPct <= EPSILON,
       )
       ifCounts.push(
-        `${as}, ${displayName(alt)} earns ${pct(alt.rateReturnPct)}${twin ? `, and so does ${displayName(twin)}` : ''}.`,
+        `${as}, ${displayName(alt)} ${earnsWords(alt.rateReturnPct)}${twin ? `, and so does ${displayName(twin)}` : ''}.`,
       )
     }
     warnings.push(
@@ -1505,7 +1528,7 @@ export function recommend(
       : undefined
     if (alt)
       warnings.push(
-        `Ordering online instead? ${displayName(alt)} works there (${pct(alt.rateReturnPct)}).`,
+        `Ordering online instead? ${displayName(alt)} works there (${returnWords(alt.rateReturnPct)}).`,
       )
   } else if (
     first &&
@@ -1519,7 +1542,7 @@ export function recommend(
       warnings.push(
         notEverywhereText(
           NETWORK_NAMES[first.card.network] ?? first.card.network,
-          displayName(backup),
+          backup.effectiveReturnPct > EPSILON ? displayName(backup) : null,
         ),
       )
   }
@@ -1595,7 +1618,25 @@ export function recommend(
       ),
     )
 
-  const open = bonusPick(catalog, wallet, entries, purchase.date)
+  // Abroad, a card with a foreign transaction fee takes the pick for its
+  // welcome bonus only where it earns the most anyway or the best card
+  // charges a fee too (the fee can't be avoided); otherwise the answer says
+  // why it wasn't picked (`welcomeFeeAbroadText`).
+  const feeFreeBest = first !== undefined && first.fee <= 0
+  const feeHeld = (e: Entry) =>
+    feeFreeBest && e.fee > 0 && e !== first && e !== winner
+  const open = bonusPick(
+    catalog,
+    wallet,
+    entries.filter((e) => !feeHeld(e)),
+    purchase.date,
+  )
+  const passedAbroad = bonusPick(
+    catalog,
+    wallet,
+    entries.filter(feeHeld),
+    purchase.date,
+  )
   // Behind pace, the bonus card takes the pick; on pace, only where it earns
   // as much as the best card (it costs nothing there). Within a point, it's
   // mentioned; otherwise the bonus isn't this purchase's business.
@@ -1609,19 +1650,35 @@ export function recommend(
   // Unused credit ends with its period; the bonus's spending can move to
   // other purchases. Any card ranked above the bonus card counts: a spend
   // bonus can put another card first.
+  const creditAmong = (cards: Entry[]) =>
+    cards.find(
+      (e) =>
+        e.credit !== null &&
+        counts(e.credit) &&
+        (e.creditDollars ?? e.credit.left ?? 0) > 0,
+    )
   const creditEntry =
     !leader && open?.behind && !isBest && !ties
-      ? entries
-          .slice(0, entries.indexOf(open.entry))
-          .find(
-            (e) =>
-              e.credit !== null &&
-              counts(e.credit) &&
-              (e.creditDollars ?? e.credit.left ?? 0) > 0,
-          )
+      ? creditAmong(entries.slice(0, entries.indexOf(open.entry)))
       : undefined
   const bonus =
     open && !leader && !creditEntry && (open.behind || ties) ? open : null
+  // The held card's sentence only where, without its fee, the same rule would
+  // have picked it.
+  const heldWouldTake = (() => {
+    if (!passedAbroad || leader || !winner) return false
+    const gross = passedAbroad.entry.effectiveReturnPct + passedAbroad.entry.fee
+    if (winner.effectiveReturnPct - gross <= EPSILON) return true
+    return (
+      passedAbroad.behind &&
+      !creditAmong(
+        entries.filter(
+          (e) =>
+            e !== passedAbroad.entry && e.effectiveReturnPct > gross + EPSILON,
+        ),
+      )
+    )
+  })()
   const passed = leader ? null : passedOnSpendBonus(entries)
   const firstCredit = creditEntry ?? (passed ? winner : undefined)
   if (firstCredit?.credit)
@@ -1666,6 +1723,23 @@ export function recommend(
       `${displayName(open.entry)} earns ${pct(open.entry.rateReturnPct)} here, ${percentagePoints(gap)} less than ${pct(best)}, and would help its welcome bonus (${toGo}). You're on pace, so this uses the higher rate.`,
     )
   const chosen = leader ?? bonus?.entry ?? creditEntry ?? winner
+  if (passedAbroad && heldWouldTake && passedAbroad.entry !== chosen) {
+    const e = passedAbroad.entry
+    const said = welcomeFeeAbroadText(
+      displayName(e),
+      passedAbroad.status.remaining,
+      e.card.foreign_transaction_fee,
+    )
+    const others = charging.filter((c) => c !== e)
+    if (chargingAt < 0) notes.push(said)
+    else
+      notes.splice(
+        chargingAt,
+        1,
+        said,
+        ...(others.length > 0 ? [chargingText(others)] : []),
+      )
+  }
   // A pick that needs its travel site: the best card booked direct, for the
   // desk or the hotel's own site.
   if (chosen?.through) {
@@ -1700,6 +1774,19 @@ export function recommend(
       )
     : null
   if (siteCredit) notes.push(siteCredit.note)
+  const ranked = order.map((e, i) =>
+    toRanked(
+      catalog,
+      wallet,
+      e,
+      purchase,
+      options.today ?? purchase.date,
+      merchant,
+      leads.includes(e),
+      i === 0,
+      siteCredit !== null && e === chosen,
+    ),
+  )
   // A balance that covers the whole purchase ties every card that spends
   // it, which says nothing about their rates.
   const covered =
@@ -1709,7 +1796,19 @@ export function recommend(
   // A tie among the top cards doesn't matter when a welcome bonus or a
   // credit decides.
   const tie =
-    leader || bonus || creditEntry || covered ? null : tieNote(entries)
+    leader || bonus || creditEntry || covered
+      ? null
+      : tieNote(entries, (tiedIds) =>
+          winner
+            ? coverReason(
+                catalog,
+                merchant.category,
+                winner.card.id,
+                tiedIds,
+                purchase.country,
+              )
+            : null,
+        )
   if (tie) notes.push(tie)
   const top = ranked.find((r) => r.cardId === chosen?.card.id)
   const rateFirst = winner && ranked.find((r) => r.cardId === winner.card.id)
@@ -1750,13 +1849,32 @@ export function recommend(
             isBest
               ? ''
               : costHere === null
-                ? ` It earns ${pct(top.effectiveReturnPct)} here against ${pct(rateFirst.effectiveReturnPct)} on ${displayName(entries[0] ?? bonus.entry)}, which the bonus outweighs.`
+                ? ` ${bonusOutweighsText(top.effectiveReturnPct, rateFirst.effectiveReturnPct, displayName(entries[0] ?? bonus.entry))}`
                 : ` Using it here earns ${money(costHere)} less than ${displayName(entries[0] ?? bonus.entry)}, which the bonus outweighs.`
           }`,
     )
   }
 
   const note = categoryNote(catalog, merchant.category)
+  const taxFee =
+    chosen && top
+      ? taxFeeLines(
+          catalog,
+          merchant.category,
+          {
+            name: displayName(chosen),
+            business: chosen.card.business,
+            returnPct: top.effectiveReturnPct,
+          },
+          purchase.amount,
+          top.earned === null
+            ? null
+            : top.earned +
+                (top.milestoneBonus?.dollars ?? 0) +
+                (top.credit?.dollars ?? 0),
+          bonusResult !== null,
+        )
+      : null
   // The note leads the answer; the pick is as sure as the category's read,
   // as resolve_merchant says it.
   let confidence: Confidence = merchant.confidence
@@ -1917,7 +2035,11 @@ export function recommend(
         pct: e.effectiveReturnPct,
       }),
     ),
-    { country: purchase.country, pick: chosen?.card.id ?? null },
+    {
+      country: purchase.country,
+      pick: chosen?.card.id ?? null,
+      amount: purchase.amount,
+    },
   )
 
   return {
@@ -1931,7 +2053,7 @@ export function recommend(
           }
         : null,
     merchant,
-    categoryNote: note,
+    categoryNote: taxFee?.note ?? note,
     ranked,
     excluded,
     assumptions: [
@@ -1944,6 +2066,7 @@ export function recommend(
         options.savedValues,
       ),
       ...(siteCredit ? [siteCredit.assumption] : []),
+      ...(taxFee ? [taxFee.assumption] : []),
     ],
     warnings,
     notes,

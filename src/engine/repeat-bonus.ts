@@ -1,7 +1,7 @@
 import type { Card } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet } from '../schema/wallet.ts'
-import { listed, monthYear, shortCardName } from './text.ts'
+import { listed, monthYear, possessive, shortCardName } from './text.ts'
 
 // Whether the person can get a card's welcome bonus again, from the
 // issuer's published repeat rule (`welcome_offer.repeat`) and the cards
@@ -119,7 +119,7 @@ export function bonusEligibility(
   if (!repeat)
     return plain(
       'unstated',
-      `${issuer}'s pages don't say whether you can get this bonus again after having the card.`,
+      `${possessive(issuer)} pages don't say whether you can get this bonus again after having the card.`,
     )
 
   const may = repeat.may === true
@@ -337,7 +337,7 @@ export function repeatRuleParts(
     catalog.issuers.find((i) => i.id === card.issuer)?.name ?? card.issuer
   const r = card.welcome_offer?.repeat
   if (!r) {
-    const detail = `${issuer}'s pages don't say whether you can earn it again after having the card.`
+    const detail = `${possessive(issuer)} pages don't say whether you can earn it again after having the card.`
     return { label: null, detail, sentence: detail }
   }
   const others = (r.also ?? []).map((id) => cardName(catalog, id))

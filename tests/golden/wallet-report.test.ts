@@ -594,7 +594,7 @@ describe('#42 rate my wallet: credits not answered yet', () => {
     () => {
       const r = report(input(['amex-gold', 'amex-platinum']), typical())
       expect(walletReportText(catalog, r)).toMatch(
-        /^Without credits, your 2 cards net about −\$[\d,]+ a year: \$[\d,]+ in rewards, less \$1,220 in annual fees, on typical U\.S\. spending/,
+        /^Without credits, your 2 cards cost about \$[\d,]+ a year: \$[\d,]+ in rewards, less \$1,220 in annual fees, on typical U\.S\. spending/,
       )
       const one = report(
         input(['amex-gold', 'citi-double-cash']),

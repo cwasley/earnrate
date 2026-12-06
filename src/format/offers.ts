@@ -6,6 +6,8 @@ import {
 } from '../engine/offers.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import {
+  aboutDollars,
+  bonusAloneText,
   capitalize,
   feeText,
   minimumSpendText,
@@ -39,7 +41,7 @@ export function formatOffers(
             offerOrder,
           ).map((o) => ({
             membership: o.membership,
-            text: `${o.cardName}, ${o.plan ? `about ${wholeDollars(o.plan.twoYears)} over the first two years` : `about ${wholeDollars(o.firstYearValue)} the first year`}`,
+            text: `${o.cardName}, ${o.plan ? `${aboutDollars(o.plan.twoYears)} over the first two years` : `${aboutDollars(o.firstYearValue)} the first year`}`,
           })),
         )
   if (c.offers.length === 0) {
@@ -57,7 +59,7 @@ export function formatOffers(
     const pace =
       o.spend > 0 ? ` (about ${wholeDollars(o.spend / weeks)} a week)` : ''
     lines.push(
-      `${String(i + 1).padStart(2)}. ${o.cardName.padEnd(width)}  ${o.ineligible !== null ? ineligibleText : o.plan ? twoYearText(o.plan) : `about ${wholeDollars(o.firstYearValue)} the first year`}${offerPerksText(
+      `${String(i + 1).padStart(2)}. ${o.cardName.padEnd(width)}  ${o.ineligible !== null ? ineligibleText : o.plan ? twoYearText(o.plan) : `${aboutDollars(o.firstYearValue)} the first year`}${offerPerksText(
         o.credits,
         o.freeNights,
       )
@@ -66,7 +68,7 @@ export function formatOffers(
       `    ${offerTerms(o, currencyName(o.currency))}${pace}. ${capitalize(feeText(o))}.${o.held ? ' In your wallet.' : ''}`,
     )
     lines.push(
-      `    ${o.validTo ? `Offer ends ${shortDate(o.validTo)}. ` : ''}Public offer as of ${shortDate(o.lastVerified)}. The bonus alone is worth about ${wholeDollars(o.firstYearValue)}${o.firstYearFee === 0 ? '' : " after the first year's fee"}.`,
+      `    ${o.validTo ? `Offer ends ${shortDate(o.validTo)}. ` : ''}Public offer as of ${shortDate(o.lastVerified)}. ${bonusAloneText(o.firstYearValue, o.firstYearFee)}`,
     )
     if (o.offerHigh) lines.push(`    ${o.offerHigh.text}`)
     if (o.plan?.minimumSpend)

@@ -32,7 +32,7 @@ import {
   currencyName,
   listed,
   num,
-  twoYearText,
+  withWelcomeBonusText,
   wholeDollars,
 } from './text.ts'
 import { cardValuation, type Valuation } from './valuation.ts'
@@ -742,7 +742,7 @@ export function additionText(
         : `Beside ${beside}, the ${name} would earn ${wholeDollars(add.extraRewards)} more a year, less than its ${feeWords} fee.`
   const bonus =
     add.plan !== null && add.ineligible === null
-      ? [`With its welcome bonus, ${twoYearText(add.plan)}.`]
+      ? [withWelcomeBonusText(add.plan)]
       : []
   return [lead, ...bonus]
 }

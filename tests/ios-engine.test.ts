@@ -298,7 +298,7 @@ describe('the iPhone app bridge', () => {
       ['Gas', 'Ranks purchases at gas stations.'],
       ['Amazon', null],
       ['Costco', null],
-      ['Travel', null],
+      ['Flights', null],
       ['Hotels', null],
       ['Netflix', null],
       ['Drugstores', 'Ranks purchases at drugstores and pharmacies.'],
@@ -993,7 +993,7 @@ describe('phase 1d: lighter next cards, card pages, card data updates', () => {
     })
   })
 
-  test('a downloaded catalog is used only when it reads and is newer', async () => {
+  test('a downloaded catalog is used only when it reads and is newer, and keeps the bundled perks, protections and travel sites but not yet the tax processors', async () => {
     const file = await catalogFile()
     try {
       useCatalog(catalog, '2026.01.01')
@@ -1007,7 +1007,9 @@ describe('phase 1d: lighter next cards, card pages, card data updates', () => {
         catalog: Catalog
       }
       expect(stored.version).toBe(file.version)
-      expect(stored.catalog).toEqual(catalog)
+      const { taxPayments, ...carried } = catalog
+      expect(taxPayments?.processors.length).toBeGreaterThan(0)
+      expect(stored.catalog).toEqual(carried)
       expect(catalogInfo().version).toBe(file.version)
       expect(() => checkCatalog(JSON.stringify(file))).toThrow(/not newer/)
       const a = about({ appVersion: '1.0 (1)', downloaded: true })

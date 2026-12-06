@@ -18,10 +18,11 @@ import {
 } from '../../src/engine/keep-or-replace.ts'
 import { localToday } from '../../src/engine/periods.ts'
 import type { Spending } from '../../src/engine/renewal.ts'
-import { capitalize } from '../../src/engine/text.ts'
+import { capitalize, costsFigure } from '../../src/engine/text.ts'
 import type { Wallet } from '../../src/schema/wallet.ts'
 import { CardArt } from './CardArt.tsx'
 import { feeLabel, shortName, wholeDollars } from './format.ts'
+import { costMark } from './return-text.ts'
 
 // Where the spending amounts are entered, for "add them as their own lines".
 const SPENDING_TAB = ' in Best setups'
@@ -88,8 +89,8 @@ export function KeepOrReplace({
                       <span class="muted">{samePointsTag(catalog, k)}</span>
                     ) : null}
                   </span>
-                  <span class="rate">
-                    {wholeDollars(r.net)}
+                  <span class="rate" data-cost={costMark(r.net)}>
+                    {costsFigure(r.net)}
                     <small>/yr</small>
                   </span>
                 </button>

@@ -3,6 +3,7 @@ import { loadCatalog } from '../src/data/load.ts'
 import { cheatSheet } from '../src/engine/cheat-sheet.ts'
 import { recommend } from '../src/engine/recommend.ts'
 import {
+  costMark,
   costVerdict,
   returnText,
   rowWarning,
@@ -14,6 +15,13 @@ describe('a return on the site', () => {
     expect(returnText(-1.5)).toBe('Costs 1.5%')
     expect(returnText(2)).toBe('2%')
     expect(returnText(0)).toBe('0%')
+  })
+
+  test("a row's dollar figure that costs money is marked, so it isn't shown in the reward color", () => {
+    expect(costMark(-40)).toBe('')
+    expect(costMark(-0.4)).toBeUndefined()
+    expect(costMark(0)).toBeUndefined()
+    expect(costMark(131)).toBeUndefined()
   })
 
   test("the cheat sheet's Abroad row for a card with a foreign fee reads Costs", async () => {
@@ -66,6 +74,7 @@ describe('a return on the site', () => {
     for (const w of row.warnings) {
       const shown = rowWarning(w, row.effectiveReturnPct)
       expect(shown).not.toMatch(/−/)
+      expect(shown).not.toMatch(/costs/)
     }
     expect(rowWarning('Charges a 3% fee here, so it nets 1%.', 1)).toBe(
       'Charges a 3% fee here, so it nets 1%.',

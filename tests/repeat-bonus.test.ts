@@ -1,5 +1,9 @@
 import { describe, expect, test } from 'vitest'
-import { bonusEligibility } from '../src/engine/repeat-bonus.ts'
+import {
+  bonusEligibility,
+  repeatRuleParts,
+} from '../src/engine/repeat-bonus.ts'
+import { activationText } from '../src/engine/text.ts'
 import { CardSchema } from '../src/schema/card.ts'
 import type { Catalog } from '../src/schema/catalog.ts'
 import { WalletSchema } from '../src/schema/wallet.ts'
@@ -54,6 +58,7 @@ const catalog = {
     }),
     card('venture', 'capital-one', { after_months: 48, from: 'bonus' }),
     card('nfcu', 'navy-federal'),
+    card('barclays-plain', 'barclays'),
   ],
   issuers: [
     { id: 'chase', name: 'Chase' },
@@ -62,6 +67,7 @@ const catalog = {
     { id: 'bank-of-america', name: 'Bank of America' },
     { id: 'capital-one', name: 'Capital One' },
     { id: 'navy-federal', name: 'Navy Federal' },
+    { id: 'barclays', name: 'Barclays' },
   ],
 } as unknown as Catalog
 
@@ -187,6 +193,21 @@ describe('repeat sign-up bonus rules', () => {
     expect(r?.text).toBe(
       "Navy Federal's pages don't say whether you can get this bonus again after having the card.",
     )
+  })
+
+  test("an issuer whose name ends in s takes the plain apostrophe: Barclays' pages", () => {
+    expect(
+      check('barclays-plain', { past_cards: [{ id: 'barclays-plain' }] })?.text,
+    ).toBe(
+      "Barclays' pages don't say whether you can get this bonus again after having the card.",
+    )
+    const plain = catalog.cards.find((c) => c.id === 'barclays-plain')
+    expect(plain && repeatRuleParts(catalog, plain).detail).toBe(
+      "Barclays' pages don't say whether you can earn it again after having the card.",
+    )
+    expect(
+      activationText('Barclays', [{ activate_by: '2026-01-01' }], TODAY),
+    ).toBe("Barclays' deadline to activate was Jan 1, 2026.")
   })
 
   test("the month a wait ends is hedged: it runs to the day, which earnrate doesn't know", () => {

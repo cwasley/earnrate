@@ -5,6 +5,7 @@ import { cardText } from '../../src/format/card-text.ts'
 export { pct, wholeDollars, words } from '../../src/engine/text.ts'
 export {
   costVerdict,
+  returnCostMark,
   returnText,
   rowWarning,
   sheetNote,

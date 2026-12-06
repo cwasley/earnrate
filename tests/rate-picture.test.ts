@@ -269,7 +269,7 @@ describe("the report's picture", () => {
     expect(feeFigure(0.2)).toBe('About what its fee costs')
   })
 
-  test('behind its tap, a card with a fee is three figures that add up, its part of the headline: what it earns here, its fee and its share, a share below zero as a cost', () => {
+  test('behind its tap, a card with a fee is three figures that add up, its part of the headline: what it earns here, its fee as a fee with no minus, and its share, a share below zero as a cost', () => {
     for (const given of [input(), answered(own)]) {
       const start = reportStart(catalog, given, TODAY, typical)
       const shares = cardShares(catalog, start)
@@ -282,7 +282,7 @@ describe("the report's picture", () => {
         ])
         expect(figures.map((f) => f.value)).toEqual([
           wholeDollars(s.earned),
-          wholeDollars(-s.fee),
+          wholeDollars(s.fee),
           Math.round(s.net) < 0
             ? `Costs ${wholeDollars(-s.net)}`
             : wholeDollars(s.net),

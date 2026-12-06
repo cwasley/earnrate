@@ -17,6 +17,7 @@ import {
   earnText,
   listed,
   pct,
+  possessive,
   shortDate,
   words,
   capSentence,
@@ -360,7 +361,7 @@ function cardSection(ctx: PageContext, q: Quarter, qc: QuarterCard): string {
     button === ''
       ? `<p class="muted">${esc(activation)}</p>`
       : `<p class="actions">${button}${dated ? '' : `<span class="muted">${esc(activation)}</span>`}</p>`
-  const fine = `${dated ? `<p>${esc(activation)}</p>` : ''}${quotes.length > 0 ? `<p><strong>From ${esc(issuer)}'s terms:</strong></p><ul class="quotes">${quotes.map((e) => `<li>${ctx.quoteHtml(e)}</li>`).join('')}</ul>` : ''}${ruleItems(ctx, card, qc.rules, said)}`
+  const fine = `${dated ? `<p>${esc(activation)}</p>` : ''}${quotes.length > 0 ? `<p><strong>From ${esc(possessive(issuer))} terms:</strong></p><ul class="quotes">${quotes.map((e) => `<li>${ctx.quoteHtml(e)}</li>`).join('')}</ul>` : ''}${ruleItems(ctx, card, qc.rules, said)}`
   return `<section class="quarter-card summary-card">${head}${rateChips(ctx, card, qc.rules)}<p>${esc(`${dates}${capSentence(cap, earnText(ctx.catalog, cap.then_rate, card.currency), 'combined purchases in these categories')}.`)}</p>${next}${finePrint(fine)}</section>`
 }
 

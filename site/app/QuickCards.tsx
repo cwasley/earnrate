@@ -1,7 +1,7 @@
 import type { Wallet } from '../../src/schema/wallet.ts'
 import { CardArt } from './CardArt.tsx'
 import { cards, shortName } from './format.ts'
-import { QUICK_CARDS } from './quick-cards.ts'
+import { QUICK_CARDS } from '../../src/engine/quick-cards.ts'
 
 export const Check = () => (
   <span class="quick-check" aria-hidden="true">
