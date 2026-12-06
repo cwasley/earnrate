@@ -495,12 +495,12 @@ const truncate = (s: string, n: number) =>
 export type LineCache = Record<string, string[]>
 
 function whereFound(m: SourcesReport['missingEvidence'][number]): string {
+  if (m.plainRead)
+    return `: the issuer's firewall refused the browser, so the page was read as plain HTML without its scripts. Check it in a browser before changing the card: the page may write this text in with a script.${m.onlyInHiddenText || m.onlyInPageData ? ' Its HTML has the text, hidden, which a script may show.' : ''}`
   if (m.onlyInHiddenText)
     return ": only in the page's hidden text, not what it shows. If a section of the page that opens on click (offer details, a tab) shows it, add `in_collapsed: true` to the quote; otherwise it's stale copy and the offer has changed."
   if (m.onlyInPageData)
     return ": only in the page's embedded data, not its text. If a popup on the page shows it, add `in_popup: true` to the quote; otherwise the page no longer says it."
-  if (m.plainRead)
-    return ": the issuer's firewall refused the browser, so the page was read as plain HTML without its scripts. Check it in a browser before changing the card: the page may write this text in with a script."
   return ''
 }
 

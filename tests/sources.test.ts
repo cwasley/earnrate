@@ -645,6 +645,29 @@ describe('a page read as plain HTML', () => {
     )
     expect(loadLine(ok(PAGE), '  3s')).toBe(`ok     3s ${url}\n`)
   })
+
+  test('a miss there blames the plain read, even when its HTML hides the quote', () => {
+    const { text } = splitPage(
+      `<html><body><main>${PAGE}</main><div style="display: none">${OFFER}</div></body></html>`,
+    )
+    const load = { innerText: PAGE, fullText: text, pageData: '' }
+    const { report } = run(
+      { url, ok: true, plain: true, loads: [load, load] },
+      withOffer,
+    )
+    expect(report.missingEvidence).toEqual([
+      expect.objectContaining({
+        rule: 'welcome_offer',
+        onlyInHiddenText: true,
+        plainRead: true,
+      }),
+    ])
+    const out = formatReport(report, '2026-10-31')
+    expect(out).toMatch(
+      /read as plain HTML without its scripts\..* Its HTML has the text, hidden, which a script may show\./,
+    )
+    expect(out).not.toMatch(/the offer has changed/)
+  })
 })
 
 describe('a data file that is not a card', () => {
