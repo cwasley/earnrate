@@ -20,7 +20,7 @@ import {
   type Change,
   type Tab,
 } from '../tabs.ts'
-import { cardCount, issuerName, issuers } from './format.ts'
+import { cardCount, cards, issuerName, issuers } from './format.ts'
 import {
   load,
   loadState,
@@ -61,6 +61,8 @@ import {
 } from './Sync.tsx'
 import { askText, tierGroups } from '../../src/engine/memberships.ts'
 import { highestTier, oneTierEach } from './tiers.ts'
+import { shownMemberships } from './memberships-shown.ts'
+import { membershipsFor } from '../../src/engine/setup.ts'
 import { localToday } from '../../src/engine/periods.ts'
 import { VALUATION_PROFILES } from '../../src/engine/profiles.ts'
 import { listed } from '../../src/engine/text.ts'
@@ -135,6 +137,11 @@ const ASKED = catalog.memberships.flatMap((m) => {
   return ask === null ? [] : [{ id: m.id, ask }]
 })
 const TIER_GROUPS = tierGroups(catalog)
+// One checkbox per membership, then one menu per group of tiers.
+const MEMBERSHIP_ITEMS = [
+  ...ASKED.map((m) => ({ key: m.id, ids: [m.id] })),
+  ...TIER_GROUPS.map((g) => ({ key: g.label, ids: g.tiers.map((t) => t.id) })),
+]
 
 // "Values Amex Membership Rewards and Chase Ultimate Rewards points at 1.7¢
 // instead of 1¢": the profiles' own numbers, with the programs' names.
@@ -156,6 +163,7 @@ function Filters({
   onChange,
   memberships,
   onMemberships,
+  used,
   synced,
   locked,
   note,
@@ -167,6 +175,8 @@ function Filters({
   onChange: (s: Settings) => void
   memberships: string[]
   onMemberships: (memberships: string[]) => void
+  // Memberships the saved cards earn more with.
+  used: string[]
   synced: boolean
   locked: boolean
   note: string | null
@@ -177,6 +187,12 @@ function Filters({
   allCards?: boolean
 }) {
   const set = (patch: Partial<Settings>) => onChange({ ...settings, ...patch })
+  const [allShown, setAllShown] = useState(false)
+  const { shown, more } = shownMemberships(MEMBERSHIP_ITEMS, memberships, used)
+  const visible = new Set(
+    (allShown ? MEMBERSHIP_ITEMS : shown).map((i) => i.key),
+  )
+  const groups = TIER_GROUPS.filter((g) => visible.has(g.label))
   const has = (m: string) => memberships.includes(m)
   const toggle = (m: string, on: boolean) =>
     onMemberships(on ? [...memberships, m] : memberships.filter((x) => x !== m))
@@ -284,7 +300,7 @@ function Filters({
           </p>
           <fieldset class="lock" disabled={locked}>
             <div class="filter-checks">
-              {ASKED.map((m) => (
+              {ASKED.filter((m) => visible.has(m.id)).map((m) => (
                 <label class="check" key={m.id}>
                   <input
                     type="checkbox"
@@ -295,9 +311,9 @@ function Filters({
                 </label>
               ))}
             </div>
-            {TIER_GROUPS.length > 0 ? (
+            {groups.length > 0 ? (
               <div class="filter-row">
-                {TIER_GROUPS.map(({ label, tiers }) => {
+                {groups.map(({ label, tiers }) => {
                   const ids = tiers.map((t) => t.id)
                   return (
                     <label key={label}>
@@ -324,6 +340,15 @@ function Filters({
                   )
                 })}
               </div>
+            ) : null}
+            {!allShown && more.length > 0 ? (
+              <button
+                type="button"
+                class="link more-memberships"
+                onClick={() => setAllShown(true)}
+              >
+                {more.length} more
+              </button>
             ) : null}
           </fieldset>
           {allCards ? (
@@ -740,6 +765,10 @@ export function App() {
     settings,
     onChange: setSettings,
     memberships: saved.memberships,
+    used: saved.cards.flatMap((h) => {
+      const card = cards.get(h.id)
+      return card ? membershipsFor(card) : []
+    }),
     onMemberships: (memberships: string[]) =>
       void perform(membershipsOp(oneTierEach(catalog, memberships))),
     synced,
