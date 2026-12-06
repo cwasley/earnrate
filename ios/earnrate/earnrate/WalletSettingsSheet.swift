@@ -96,6 +96,7 @@ struct WalletSettingsSheet: View {
                     NavigationLink("About earnrate") { AboutView() }
                 }
             }
+            .listSectionSpacing(24)
             .navigationTitle(model.walletHome.settings)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -154,8 +155,8 @@ private struct PointValueRow: View {
     }
 }
 
-// A setting's footer: what it does in a line with the rest behind an (i),
-// and where it's worked out beside a lock.
+// A setting's footer: what it does in a line, then where it's worked out
+// led by an (i) with the rest.
 struct SettingFooter: View {
     var line: String? = nil
     let privacy: String
@@ -166,12 +167,11 @@ struct SettingFooter: View {
             if let line {
                 Text(line).foregroundStyle(Color.inkSecondary)
             }
-            HStack(spacing: 6) {
-                Label(privacy, systemImage: "lock.fill")
-                    .labelStyle(TagLabelStyle())
-                    .foregroundStyle(Color.inkSecondary)
-                InfoButton(lines: [more])
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                InfoButton(lines: [more], label: privacy)
                     .font(.footnote)
+                Text(privacy)
+                    .foregroundStyle(Color.inkSecondary)
             }
         }
     }
