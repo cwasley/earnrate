@@ -7,6 +7,7 @@ struct CardRow: Decodable, Hashable, Identifiable {
     let id: String
     let name: String
     let shortName: String
+    let narrowName: String // where shortName can't fit without cutting a word
     let issuer: String
     let fee: String
     let art: CardArt
@@ -434,6 +435,7 @@ struct Answer: Decodable {
         let cardId: String
         let label: String
         let name: String
+        let narrowName: String
         let detail: String
         let reason: String
         let ends: String?
@@ -1210,6 +1212,7 @@ struct ComparePicker: Decodable {
     }
 
     let title: String
+    let narrowTitle: String
     let lead: String?
     let prompt: String
     let none: String
@@ -1295,6 +1298,8 @@ struct CompareScreen: Decodable {
 
     let title: String
     let titleSwapped: String
+    let narrowTitle: String
+    let narrowTitleSwapped: String
     let a: CardRow
     let b: CardRow
     let swap: String

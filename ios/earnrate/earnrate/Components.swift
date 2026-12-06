@@ -676,3 +676,168 @@ struct AssumesDisclosure: View {
         .sensoryFeedback(.selection, trigger: open)
     }
 }
+
+// A card's name is never cut inside a word or truncated. SwiftUI does both
+// without saying so, so where a name has a set width or a line limit the
+// fit is measured with UIKit's text layout at the current text size, and
+// the narrow name the widgets use stands in for a short name that can't fit.
+enum NameFit {
+    static func font(_ style: Font.TextStyle, _ weight: UIFont.Weight, _ size: DynamicTypeSize) -> UIFont {
+        let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(size))
+        let base = UIFont.preferredFont(forTextStyle: style.uiKit, compatibleWith: traits)
+        return UIFont.systemFont(ofSize: base.pointSize, weight: weight)
+    }
+
+    // Fits in `lines` lines of `width`, wrapping only between words.
+    static func fits(_ text: String, font: UIFont, width: CGFloat, lines: Int) -> Bool {
+        let attributes: [NSAttributedString.Key: Any] = [.font: font]
+        let room = width - 1
+        for word in text.split(separator: " ") where (String(word) as NSString).size(withAttributes: attributes).width > room {
+            return false
+        }
+        let height = (text as NSString).boundingRect(
+            with: CGSize(width: room, height: .greatestFiniteMagnitude),
+            options: [.usesLineFragmentOrigin, .usesFontLeading],
+            attributes: attributes,
+            context: nil
+        ).height
+        return height <= font.lineHeight * CGFloat(lines) + 1
+    }
+
+    // The first of `titles` that fits a navigation bar on one line beside
+    // a button on each side, else nil.
+    static func barTitle(_ titles: [String], barWidth: CGFloat) -> String? {
+        let font = UIFont.preferredFont(forTextStyle: .headline)
+        return titles.first { ($0 as NSString).size(withAttributes: [.font: font]).width <= barWidth - 96 }
+    }
+}
+
+// A navigation bar title naming cards: the first of `titles` that fits on
+// one line, else the last on two smaller lines, else shrunk onto one.
+struct BarTitle: View {
+    let titles: [String]
+    let barWidth: CGFloat
+    @Environment(\.dynamicTypeSize) private var size
+
+    var body: some View {
+        Group {
+            if let one = NameFit.barTitle(titles, barWidth: barWidth) {
+                Text(one)
+                    .font(.headline)
+                    .lineLimit(1)
+            } else if let last = titles.last, NameFit.fits(last, font: NameFit.font(.footnote, .semibold, size), width: barWidth - 96, lines: 2) {
+                Text(last)
+                    .font(.footnote.weight(.semibold))
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                Text(titles.last ?? "")
+                    .font(.headline)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+            }
+        }
+        .accessibilityLabel(titles.first ?? "")
+        .accessibilityAddTraits(.isHeader)
+    }
+}
+
+// A card's name in `lines` lines at most: the short name where it fits,
+// else the narrow name; one that fits neither wraps onto more lines, a
+// little smaller if its longest word is wider than the room. Takes the
+// width it's offered unless given one.
+struct FittedName: View {
+    let short: String
+    let narrow: String
+    var style: Font.TextStyle = .body
+    var weight: UIFont.Weight = .regular
+    var lines = 1
+    var width: CGFloat?
+    var alignment: TextAlignment = .leading
+    @Environment(\.dynamicTypeSize) private var size
+    @State private var measured: CGFloat?
+
+    init(_ card: CardRow, style: Font.TextStyle = .body, weight: UIFont.Weight = .regular, lines: Int = 1, width: CGFloat? = nil, alignment: TextAlignment = .leading) {
+        self.init(short: card.shortName, narrow: card.narrowName, style: style, weight: weight, lines: lines, width: width, alignment: alignment)
+    }
+
+    init(short: String, narrow: String, style: Font.TextStyle = .body, weight: UIFont.Weight = .regular, lines: Int = 1, width: CGFloat? = nil, alignment: TextAlignment = .leading) {
+        self.short = short
+        self.narrow = narrow
+        self.style = style
+        self.weight = weight
+        self.lines = lines
+        self.width = width
+        self.alignment = alignment
+    }
+
+    private var choice: (text: String, font: Font) {
+        let standard = Font.system(style, weight: Font.Weight(weight))
+        guard let room = width ?? measured else { return (short, standard) }
+        let font = NameFit.font(style, weight, size)
+        for name in [short, narrow] where NameFit.fits(name, font: font, width: room, lines: lines) {
+            return (name, standard)
+        }
+        let widest = narrow.split(separator: " ")
+            .map { (String($0) as NSString).size(withAttributes: [.font: font]).width }
+            .max() ?? room
+        guard widest > room - 1 else { return (narrow, standard) }
+        return (narrow, .system(size: font.pointSize * (room - 1) / widest, weight: Font.Weight(weight)))
+    }
+
+    var body: some View {
+        let choice = choice
+        let text = Text(choice.text)
+            .font(choice.font)
+            .multilineTextAlignment(alignment)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityLabel(short)
+        if width == nil {
+            text
+                .frame(maxWidth: .infinity, alignment: alignment.frame)
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { measured = $0 }
+        } else {
+            text
+        }
+    }
+}
+
+private extension Font.TextStyle {
+    var uiKit: UIFont.TextStyle {
+        switch self {
+        case .largeTitle: .largeTitle
+        case .title: .title1
+        case .title2: .title2
+        case .title3: .title3
+        case .headline: .headline
+        case .subheadline: .subheadline
+        case .callout: .callout
+        case .footnote: .footnote
+        case .caption: .caption1
+        case .caption2: .caption2
+        default: .body
+        }
+    }
+}
+
+private extension Font.Weight {
+    init(_ weight: UIFont.Weight) {
+        switch weight {
+        case .medium: self = .medium
+        case .semibold: self = .semibold
+        case .bold: self = .bold
+        default: self = .regular
+        }
+    }
+}
+
+private extension TextAlignment {
+    var frame: Alignment {
+        switch self {
+        case .center: .center
+        case .trailing: .trailing
+        default: .leading
+        }
+    }
+}

@@ -251,7 +251,7 @@ private struct OfferTile: View {
     var body: some View {
         Button(action: open) {
             VStack(alignment: .leading, spacing: 8) {
-                CardFace(art: row.card.art, name: row.card.shortName, width: width - 28, shine: focused, lifted: focused)
+                CardFace(art: row.card.art, name: row.card.shortName, narrow: row.card.narrowName, width: width - 28, shine: focused, lifted: focused)
                     .padding(.bottom, 4)
                 HStack(alignment: .firstTextBaseline, spacing: 2) {
                     Text(row.total)

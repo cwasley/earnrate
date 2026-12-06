@@ -165,11 +165,7 @@ private struct QuickTile: View {
                             .transition(.scale.combined(with: .opacity))
                     }
                 }
-                Text(card.shortName)
-                    .font(.footnote.weight(on ? .semibold : .regular))
-                    .multilineTextAlignment(.center)
-                    .lineLimit(3)
-                    .fixedSize(horizontal: false, vertical: true)
+                FittedName(card, style: .footnote, weight: on ? .semibold : .regular, lines: 3, alignment: .center)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .padding(.vertical, 10)

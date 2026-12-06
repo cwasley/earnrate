@@ -357,6 +357,7 @@ struct WalletDeck: View {
                             CardFace(
                                 art: held.card.art,
                                 name: held.card.shortName,
+                                narrow: held.card.narrowName,
                                 footer: isFront ? held.card.fee : nil,
                                 width: cardWidth,
                                 shine: isFront,
@@ -422,7 +423,7 @@ struct AnswerHero: View {
                     ForEach(Array(behind.enumerated()), id: \.element.id) { index, row in
                         let depth = index + 1
                         NavigationLink(value: Route.card(row.card.id)) {
-                            CardFace(art: row.card.art, name: row.card.shortName, trailing: row.tag ?? row.rate, width: cardWidth)
+                            CardFace(art: row.card.art, name: row.card.shortName, narrow: row.card.narrowName, trailing: row.tag ?? row.rate, width: cardWidth)
                         }
                         .buttonStyle(.plain)
                         .scaleEffect(1 - CGFloat(depth) * 0.05, anchor: .top)
@@ -433,7 +434,7 @@ struct AnswerHero: View {
                         .accessibilitySortPriority(Double(-depth))
                     }
                     NavigationLink(value: Route.card(pick.cardId)) {
-                        CardFace(art: pick.art, name: pick.name, width: cardWidth, shine: true, sparkle: true, lifted: true)
+                        CardFace(art: pick.art, name: pick.name, narrow: pick.narrowName, width: cardWidth, shine: true, sparkle: true, lifted: true)
                             .modifier(CardTilt())
                     }
                     .buttonStyle(.plain)

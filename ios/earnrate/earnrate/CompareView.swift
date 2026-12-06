@@ -16,12 +16,18 @@ struct CompareView: View {
     @State private var open: Set<String> = []
     @State private var refusal: String?
     @State private var width: CGFloat = 400
+    @State private var barWidth: CGFloat = 390
     @Environment(\.dynamicTypeSize) private var size
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var title: String {
         guard let screen else { return "" }
         return flipped ? screen.titleSwapped : screen.title
+    }
+
+    private var titles: [String] {
+        guard let screen else { return [] }
+        return [title, flipped ? screen.narrowTitleSwapped : screen.narrowTitle]
     }
 
     var body: some View {
@@ -41,15 +47,11 @@ struct CompareView: View {
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            // Two long names shrink to fit rather than lose the second one.
             ToolbarItem(placement: .principal) {
-                Text(title)
-                    .font(.headline)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                    .accessibilityAddTraits(.isHeader)
+                BarTitle(titles: titles, barWidth: barWidth)
             }
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { barWidth = $0 }
         .task(id: "\(model.revision)|\(attempt)") {
             if let ready = model.cachedCompare(a, b) {
                 screen = ready
@@ -261,11 +263,8 @@ private struct CardSide: View {
         VStack(alignment: stacked ? .leading : .center, spacing: 8) {
             CardArtView(art: card.art, width: width, shine: true, scales: false)
                 .shadow(color: .black.opacity(0.15), radius: 6, y: 3)
-            Text(card.shortName)
-                .font(.subheadline.weight(.semibold))
+            FittedName(card, style: .subheadline, weight: .semibold, lines: 3, width: stacked ? nil : width, alignment: stacked ? .leading : .center)
                 .foregroundStyle(Color.primary)
-                .multilineTextAlignment(stacked ? .leading : .center)
-                .fixedSize(horizontal: false, vertical: true)
             Text(card.fee)
                 .font(.caption)
                 .foregroundStyle(Color.inkSecondary)
@@ -292,11 +291,8 @@ private struct ColumnHeads: View {
     }
 
     private func head(_ card: CardRow) -> some View {
-        Text(card.shortName)
-            .font(.caption.weight(.semibold))
+        FittedName(card, style: .caption, weight: .semibold, lines: 3, width: column, alignment: .trailing)
             .foregroundStyle(Color.inkSecondary)
-            .multilineTextAlignment(.trailing)
-            .lineLimit(3)
             .frame(width: column, alignment: .trailing)
     }
 }
@@ -559,6 +555,7 @@ private struct ComparePickerList: View {
     let pick: (String) -> Void
 
     @State private var query = ""
+    @State private var barWidth: CGFloat = 390
     @State private var picker: ComparePicker?
     @State private var failure: String?
     @State private var attempt = 0
@@ -612,7 +609,11 @@ private struct ComparePickerList: View {
             ToolbarItem(placement: .cancellationAction) {
                 Button(role: .cancel) { dismiss() }
             }
+            ToolbarItem(placement: .principal) {
+                BarTitle(titles: picker.map { [$0.title, $0.narrowTitle] } ?? [], barWidth: barWidth)
+            }
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { barWidth = $0 }
         .overlay {
             if let failure {
                 LoadFailed(title: model.home?.failed.cards ?? "", message: failure) {

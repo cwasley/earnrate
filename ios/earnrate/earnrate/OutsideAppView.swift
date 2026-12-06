@@ -114,20 +114,32 @@ struct OutsideAppView: View {
         }
     }
 
-    // The Lock Screen widget in white on a dark Lock Screen, as iOS tints it.
+    // The Lock Screen widget in white on a dark Lock Screen, as iOS tints it,
+    // drawn at the widget's own size and scaled to the tile, so its words
+    // fit as they do on the Lock Screen.
     private struct LockTile<Content: View>: View {
         let label: String
         @ViewBuilder let content: Content
+        @State private var width: CGFloat = Self.widget.width
+
+        private static var widget: CGSize { CGSize(width: 160, height: 72) }
 
         var body: some View {
+            let scale = width / Self.widget.width
             VStack(spacing: 8) {
                 Text(label)
                     .font(.caption2.weight(.semibold))
                     .foregroundStyle(.white.opacity(0.7))
-                content
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .frame(height: 64)
-                    .foregroundStyle(.white.opacity(0.92))
+                Color.clear
+                    .frame(maxWidth: .infinity)
+                    .frame(height: Self.widget.height * scale)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+                    .overlay {
+                        content
+                            .frame(width: Self.widget.width, height: Self.widget.height, alignment: .leading)
+                            .foregroundStyle(.white.opacity(0.92))
+                            .scaleEffect(scale)
+                    }
             }
             .padding(12)
             .frame(maxWidth: .infinity, maxHeight: .infinity)

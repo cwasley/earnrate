@@ -15,6 +15,7 @@ struct CardSettingsView: View {
     @State private var refusal: String?
     @State private var removal: Removal?
     @State private var scrolled = false
+    @State private var barWidth: CGFloat = 390
 
     var body: some View {
         Group {
@@ -41,8 +42,9 @@ struct CardSettingsView: View {
             }
         }
         .canvasList()
-        .navigationTitle(settings?.card.shortName ?? "")
+        .navigationTitle(settings.map { NameFit.barTitle([$0.card.shortName], barWidth: barWidth) ?? $0.card.narrowName } ?? "")
         .navigationBarTitleDisplayMode(.inline)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { barWidth = $0 }
         .task(id: model.revision) {
             do {
                 settings = try await model.cardSettings(id)

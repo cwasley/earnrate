@@ -77,12 +77,8 @@ struct CardPageView: View {
         }
     }
 
-    // The bar cuts a long title with an ellipsis, inside a word: where the
-    // short name can't fit beside the back button, the narrow one is used.
     private func title(_ page: CardPage) -> String {
-        let font = UIFont.preferredFont(forTextStyle: .headline)
-        let needed = (page.shortName as NSString).size(withAttributes: [.font: font]).width
-        return needed <= barWidth - 96 ? page.shortName : page.narrowName
+        NameFit.barTitle([page.shortName], barWidth: barWidth) ?? page.narrowName
     }
 
     private func content(_ page: CardPage) -> some View {

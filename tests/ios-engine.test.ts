@@ -464,6 +464,38 @@ describe('the iPhone app bridge', () => {
     expect(page.narrowName).toBe('Marriott Bonvoy Business')
     expect(cardPage({ id: 'amex-gold', today }).narrowName).toBe('Amex Gold')
   })
+
+  test('every card row, compare title and pick carries the narrow name too', () => {
+    const marriott = 'amex-marriott-bonvoy-business'
+    const pair = compareCards({
+      a: marriott,
+      b: 'citi-aadvantage-platinum-select',
+      today,
+    })
+    expect(pair.a.narrowName).toBe('Marriott Bonvoy Business')
+    expect(pair.b.shortName).toBe(
+      'Citi / AAdvantage Platinum Select World Elite Mastercard',
+    )
+    expect(pair.b.narrowName).toBe('AAdvantage Platinum')
+    expect(pair.narrowTitle).toBe(
+      'Marriott Bonvoy Business vs AAdvantage Platinum',
+    )
+    expect(pair.narrowTitleSwapped).toBe(
+      'AAdvantage Platinum vs Marriott Bonvoy Business',
+    )
+    const picker = comparePicker({ id: marriott })
+    expect(picker.title).toBe(
+      'Compare Marriott Bonvoy Business American Express with',
+    )
+    expect(picker.narrowTitle).toBe('Compare Marriott Bonvoy Business with')
+    expect(comparePicker({}).narrowTitle).toBe(comparePicker({}).title)
+    const pick = answer({
+      query: 'Dining',
+      wallet: walletWith([marriott]),
+      today,
+    }).pick
+    expect(pick?.narrowName).toBe('Marriott Bonvoy Business')
+  })
   test('after adding cards, setup asks only for picks, memberships and activations', () => {
     const ids = [
       'chase-freedom-flex',

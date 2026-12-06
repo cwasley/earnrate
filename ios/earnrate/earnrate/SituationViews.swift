@@ -185,10 +185,17 @@ private struct TravelRowView: View {
     let toggle: () -> Void
     @Environment(\.dynamicTypeSize) private var size
 
-    private var head: AnyLayout {
-        size.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
-            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
+    private var name: some View {
+        Text(row.card.shortName)
+            .font(.body.weight(.semibold))
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var rate: some View {
+        Text(row.rate)
+            .font(.body.weight(.semibold).monospacedDigit())
+            .foregroundStyle(row.charges ? AnyShapeStyle(Color.caution) : AnyShapeStyle(.tint))
+            .fixedSize()
     }
 
     var body: some View {
@@ -201,15 +208,19 @@ private struct TravelRowView: View {
                     CardArtView(art: row.card.art, width: 44)
                         .padding(.top, 2)
                     VStack(alignment: .leading, spacing: 4) {
-                        head {
-                            Text(row.card.shortName)
-                                .font(.body.weight(.semibold))
-                                .fixedSize(horizontal: false, vertical: true)
-                            if !size.isAccessibilitySize { Spacer(minLength: 4) }
-                            Text(row.rate)
-                                .font(.body.weight(.semibold).monospacedDigit())
-                                .foregroundStyle(row.charges ? AnyShapeStyle(Color.caution) : AnyShapeStyle(.tint))
-                                .fixedSize()
+                        if size.isAccessibilitySize {
+                            VStack(alignment: .leading, spacing: 2) {
+                                name
+                                rate
+                            }
+                        } else {
+                            BesideName(alignment: .firstTextBaseline, spacing: 8, below: 2) {
+                                name
+                            } lead: {
+                                name
+                            } trail: { _ in
+                                rate
+                            }
                         }
                         HStack(spacing: 6) {
                             TravelFee(row: row)
@@ -427,10 +438,18 @@ private struct ProtectionRowView: View {
     let toggle: () -> Void
     @Environment(\.dynamicTypeSize) private var size
 
-    private var head: AnyLayout {
-        size.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
-            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
+    private var name: some View {
+        Text(row.card.shortName)
+            .font(.body.weight(.semibold))
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    @ViewBuilder private var rate: some View {
+        if let rate = row.rate {
+            (Text(rate).font(.body.weight(.semibold).monospacedDigit()).foregroundStyle(.tint)
+                + Text(" \(rateLabel)").font(.caption).foregroundStyle(Color.inkSecondary))
+                .fixedSize()
+        }
     }
 
     var body: some View {
@@ -443,15 +462,18 @@ private struct ProtectionRowView: View {
                     CardArtView(art: row.card.art, width: 44)
                         .padding(.top, 2)
                     VStack(alignment: .leading, spacing: 4) {
-                        head {
-                            Text(row.card.shortName)
-                                .font(.body.weight(.semibold))
-                                .fixedSize(horizontal: false, vertical: true)
-                            if !size.isAccessibilitySize { Spacer(minLength: 4) }
-                            if let rate = row.rate {
-                                (Text(rate).font(.body.weight(.semibold).monospacedDigit()).foregroundStyle(.tint)
-                                    + Text(" \(rateLabel)").font(.caption).foregroundStyle(Color.inkSecondary))
-                                    .fixedSize()
+                        if size.isAccessibilitySize {
+                            VStack(alignment: .leading, spacing: 2) {
+                                name
+                                rate
+                            }
+                        } else {
+                            BesideName(alignment: .firstTextBaseline, spacing: 8, below: 2) {
+                                name
+                            } lead: {
+                                name
+                            } trail: { _ in
+                                rate
                             }
                         }
                         HStack(spacing: 6) {

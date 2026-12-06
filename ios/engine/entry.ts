@@ -603,6 +603,9 @@ export type CardRow = {
   id: string
   name: string
   shortName: string
+  // Where the short name can't fit without cutting a word: the cheat sheet
+  // widgets' name ("AAdvantage Platinum" for the Citi / AAdvantage card).
+  narrowName: string
   issuer: string
   fee: string
   art: CardArt
@@ -616,6 +619,7 @@ function cardRow(id: string, held: Set<string>): CardRow {
     id,
     name: card.name,
     shortName: shortName(id),
+    narrowName: narrowName(loaded(), id),
     issuer: issuerName(card.issuer),
     fee: feeLabel(id),
     art: artOf(id),
@@ -1108,6 +1112,7 @@ export type Answer = {
     cardId: string
     label: string // "Use" for your card, "Best card" from every card
     name: string
+    narrowName: string // where name can't fit on the drawn card
     detail: string
     reason: string
     ends: string | null // "This rate runs through Dec 31", for a rotating or promotional rate
@@ -1729,6 +1734,7 @@ export function answer(request: {
               cardId: decided.cardId,
               label: rec.bonus ? `${USE_CARD}, ${FOR_WELCOME_BONUS}` : USE_CARD,
               name: shortName(decided.cardId),
+              narrowName: narrowName(c, decided.cardId),
               detail:
                 lead && top.credit
                   ? creditLeftFigure(lead.left, top.credit.called)
@@ -1857,6 +1863,7 @@ export function answer(request: {
             cardId: first.cardId,
             label: BEST_CARD,
             name: shortName(first.cardId),
+            narrowName: narrowName(c, first.cardId),
             detail: answerDetail(first.effectiveReturnPct, first.earned, null),
             reason: shortReason(first, today),
             ends: endsLine(first.cardId, first.matchedRule),
@@ -4517,6 +4524,7 @@ const COMPARE = {
 
 export type ComparePicker = {
   title: string
+  narrowTitle: string // the title with the narrow name, where it can't fit
   lead: string | null
   prompt: string
   none: string
@@ -4572,6 +4580,9 @@ export function comparePicker(request: {
   )
   return {
     title: first ? `Compare ${shortName(first.id)} with` : COMPARE.title,
+    narrowTitle: first
+      ? `Compare ${narrowName(c, first.id)} with`
+      : COMPARE.title,
     lead: first ? null : COMPARE.pickFirst,
     prompt: COMPARE.prompt,
     none: COMPARE.none,
@@ -4621,6 +4632,9 @@ export type CompareOffer = {
 export type CompareScreen = {
   title: string
   titleSwapped: string // after the swap button
+  // Both with the narrow names, where the short ones can't fit.
+  narrowTitle: string
+  narrowTitleSwapped: string
   a: CardRow
   b: CardRow
   swap: string
@@ -4955,6 +4969,8 @@ export function compareCards(request: {
   return {
     title: `${name(a.id)} vs ${name(b.id)}`,
     titleSwapped: `${name(b.id)} vs ${name(a.id)}`,
+    narrowTitle: `${narrowName(c, a.id)} vs ${narrowName(c, b.id)}`,
+    narrowTitleSwapped: `${narrowName(c, b.id)} vs ${narrowName(c, a.id)}`,
     a: cardRow(a.id, held),
     b: cardRow(b.id, held),
     swap: COMPARE.swap,

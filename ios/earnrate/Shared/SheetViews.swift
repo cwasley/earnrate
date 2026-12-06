@@ -175,6 +175,7 @@ private struct CardName: View {
             HStack(spacing: 0) {
                 Text(row.short ?? row.name)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.75)
                 if let via = row.via {
                     Text(" · \(via)")
                         .lineLimit(1)
