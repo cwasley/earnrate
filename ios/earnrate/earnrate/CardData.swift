@@ -27,6 +27,12 @@ nonisolated enum CardData {
     struct Source {
         let catalog: String
         let downloaded: Bool
+
+        // An engine on this data. A download is loaded with the app's own
+        // catalog beside it, for the facts a download never has.
+        func engine() throws -> Engine {
+            try Engine(catalog: catalog, bundle: downloaded ? CardData.bundled().catalog : nil)
+        }
     }
 
     private static var folder: URL { URL.applicationSupportDirectory.appending(path: "card-data") }

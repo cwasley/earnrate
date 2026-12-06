@@ -283,11 +283,11 @@ enum AppTab: Hashable {
     // is deleted, and the app's own data used.
     nonisolated static func open() async throws -> (Engine, CardData.Source) {
         if let downloaded = CardData.downloaded() {
-            if let engine = try? Engine(catalog: downloaded.catalog) { return (engine, downloaded) }
+            if let engine = try? downloaded.engine() { return (engine, downloaded) }
             CardData.discard()
         }
         let bundled = try CardData.bundled()
-        return (try Engine(catalog: bundled.catalog), bundled)
+        return (try bundled.engine(), bundled)
     }
 
     // MARK: Card data updates
@@ -367,7 +367,7 @@ enum AppTab: Hashable {
             #endif
             let checked = await Task.detached(priority: .utility) { () async throws -> (Engine, String, CatalogVersion) in
                 let fresh = try Engine()
-                let stored = try await fresh.adopt(file)
+                let stored = try await fresh.adopt(file, bundle: CardData.bundled().catalog)
                 let version = try await fresh.info()
                 guard version.isNewer(than: current.version) else {
                     throw Engine.Failure.script("Card data \(version.version) isn't newer.")
@@ -794,8 +794,8 @@ enum AppTab: Hashable {
 
     private func workerEngine() async throws -> Engine {
         if let worker { return try await worker.value }
-        guard let catalog = source?.catalog else { throw Engine.Failure.script("The engine isn't loaded yet.") }
-        let task = Task.detached(priority: .utility) { try Engine(catalog: catalog) }
+        guard let source else { throw Engine.Failure.script("The engine isn't loaded yet.") }
+        let task = Task.detached(priority: .utility) { try source.engine() }
         worker = task
         return try await task.value
     }

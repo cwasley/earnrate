@@ -9519,28 +9519,47 @@ export function catalogInfo(): { version: string; format: number } {
   return { version: dataVersion, format: CATALOG_FILE_FORMAT }
 }
 
-// A catalog file downloaded from earnrate.dev, checked by this engine's own
-// schemas and integrity rules. One it can't read, or no newer than the data
-// it runs on, throws; one it can is used from then on, and comes back in
-// the form the app stores.
-export function checkCatalog(json: string): string {
-  const { version, catalog: next } = parseCatalogFile(JSON.parse(json))
-  if (dataVersion !== '' && compareDataVersions(version, dataVersion) <= 0) {
-    throw new Error(`Card data ${version} is not newer than ${dataVersion}.`)
-  }
-  // The downloaded file never has data/perks.yaml's,
-  // data/protections.yaml's or data/travel-sites.yaml's facts (an app that
-  // didn't know them would refuse it): they stay those of the data the app
-  // already runs on, from its bundle or an earlier update.
-  const perks = next.perks ?? catalog?.perks
-  const protections = next.protections ?? catalog?.protections
-  const travelSites = next.travelSites ?? catalog?.travelSites
-  const kept = {
+// A downloaded file never has data/perks.yaml's, data/protections.yaml's or
+// data/travel-sites.yaml's facts (an app that didn't know them would refuse
+// it), so they always come from the catalog in the app's bundle: named with
+// every stored or downloaded catalog, since the engine that checks a
+// download starts with no data at all. A stored copy's own never win, so one
+// saved without them is made whole and an app update's take over at once.
+// With no bundle named (the bundle's own load, tests), the catalog's own
+// stay, then those of the data already loaded.
+function withBundleFacts(next: Catalog, bundle?: string): Catalog {
+  const from =
+    bundle === undefined ? null : (JSON.parse(bundle) as StoredCatalog).catalog
+  const perks = from?.perks ?? next.perks ?? catalog?.perks
+  const protections =
+    from?.protections ?? next.protections ?? catalog?.protections
+  const travelSites =
+    from?.travelSites ?? next.travelSites ?? catalog?.travelSites
+  return {
     ...next,
     ...(perks === undefined ? {} : { perks }),
     ...(protections === undefined ? {} : { protections }),
     ...(travelSites === undefined ? {} : { travelSites }),
   }
+}
+
+// The app's stored card data, loaded: its bundle's, or a download with the
+// bundle's beside it.
+export function loadStored(json: string, bundle?: string): number {
+  const stored = JSON.parse(json) as StoredCatalog
+  return useCatalog(withBundleFacts(stored.catalog, bundle), stored.version)
+}
+
+// A catalog file downloaded from earnrate.dev, checked by this engine's own
+// schemas and integrity rules. One it can't read, or no newer than the data
+// it runs on, throws; one it can is used from then on, and comes back in
+// the form the app stores.
+export function checkCatalog(json: string, bundle?: string): string {
+  const { version, catalog: next } = parseCatalogFile(JSON.parse(json))
+  if (dataVersion !== '' && compareDataVersions(version, dataVersion) <= 0) {
+    throw new Error(`Card data ${version} is not newer than ${dataVersion}.`)
+  }
+  const kept = withBundleFacts(next, bundle)
   useCatalog(kept, version)
   return JSON.stringify({ version, catalog: kept } satisfies StoredCatalog)
 }
@@ -9552,10 +9571,7 @@ const call =
     JSON.stringify(f(JSON.parse(request) as never))
 
 const engine = {
-  load: (json: string): number => {
-    const stored = JSON.parse(json) as StoredCatalog
-    return useCatalog(stored.catalog, stored.version)
-  },
+  load: loadStored,
   checkCatalog,
   catalogInfo: () => JSON.stringify(catalogInfo()),
   about: call(about),
