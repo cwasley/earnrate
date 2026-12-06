@@ -146,7 +146,7 @@ main[data-loading] .sheet-frame {
   display: block;
 }
 
-main[data-loading] #sheet > :is(h1, noscript) {
+main[data-loading] #sheet > :is(h1, noscript, .sheet-none) {
   display: none;
 }
 

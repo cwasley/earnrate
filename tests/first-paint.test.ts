@@ -133,6 +133,31 @@ describe("/sheet's first paint", () => {
     expect(sent.read).toEqual([])
     expect('loading' in run(script, { hash: '' }, WALLET).dataset).toBe(false)
   })
+
+  test('without a sent sheet, shows the words its script draws', () => {
+    const html = read('site/sheet.html')
+    const none = /<div class="sheet-none">([\s\S]*?)<\/div>/.exec(html)?.[1]
+    const source = words(read('site/sheet/Sheet.tsx'))
+    const texts = [...(none ?? '').matchAll(/>([^<>]+)</g)]
+      .map((m) => words(m[1] ?? ''))
+      .filter((t) => t !== '')
+    expect(texts.length).toBeGreaterThan(2)
+    for (const text of texts) expect(source).toContain(text)
+  })
+})
+
+describe("/bills' first paint", () => {
+  const [script = ''] = inlineScripts(read('site/bills.html'))
+
+  test('holds the footer back until the picker is drawn, reading nothing', () => {
+    const { dataset, read: keys } = run(script, { hash: '' }, WALLET)
+    expect('loading' in dataset).toBe(true)
+    expect(keys).toEqual([])
+    expect(read('site/bills/bills.css')).toContain(
+      'main[data-loading] > :not(header, #bills)',
+    )
+    expect(read('site/bills/main.tsx')).toContain('dataset.loading')
+  })
 })
 
 test("/statement's first panel matches the one its script draws", () => {

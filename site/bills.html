@@ -40,6 +40,16 @@
             JavaScript turned on.
           </p>
         </noscript>
+        <script>
+          // What's below the picker waits for it (bills.css), so nothing
+          // moves when it arrives. If the script never starts, the page shows
+          // as it would without scripts.
+          ;(() => {
+            const main = document.currentScript.parentElement.parentElement
+            main.dataset.loading = ''
+            addEventListener('load', () => delete main.dataset.loading)
+          })()
+        </script>
       </div>
 
       <!--earnrate:footer-->
