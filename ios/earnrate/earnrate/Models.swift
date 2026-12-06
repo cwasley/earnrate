@@ -1673,7 +1673,6 @@ struct FeeWorth: Decodable {
     }
 
     let tilesLead: String?
-    let spentOn: String?
     let tiles: [Tile]
     let typical: String?
 }

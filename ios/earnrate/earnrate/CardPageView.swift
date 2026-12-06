@@ -354,15 +354,8 @@ private struct FeeWorthRows: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(worth.tilesLead ?? lead)
-                    .font(.subheadline.weight(.semibold))
-                if let place = worth.spentOn {
-                    Text(place)
-                        .font(.footnote)
-                        .foregroundStyle(Color.inkSecondary)
-                }
-            }
+            Text(worth.tilesLead ?? lead)
+                .font(.subheadline.weight(.semibold))
             NumberTiles(tiles: worth.tiles.map { tile in
                 NumberTile(label: tile.label, value: tile.value, per: tile.per, tone: Self.tone(tile.tone))
             })

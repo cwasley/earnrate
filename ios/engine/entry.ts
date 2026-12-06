@@ -92,6 +92,7 @@ import {
   fromAmount,
   highText,
   lineWords,
+  STEP as FEE_STEP,
   TRANSFER_VALUES,
   withCreditsAmount,
 } from '../../src/engine/fee-worth.ts'
@@ -123,6 +124,7 @@ import {
   nightStates,
   unsaidCreditsYear,
   walletCreditsAt,
+  type CreditsYear,
 } from '../../src/engine/credits.ts'
 import { bonusStatus } from '../../src/engine/bonus.ts'
 import { activationGroup } from '../../src/engine/evaluate.ts'
@@ -4885,45 +4887,62 @@ export type FeeWorthParts = {
   why: string | null
   more: string[]
   moreTitle: string
-  // The amounts as tiles: the monthly spending it comes out ahead from on
-  // earning alone, with transfers and with its credits, under a short lead
-  // and the kinds of spending; `typical` when that's far below them.
+  // The amounts as tiles under a lead that names the spending and the fee:
+  // the monthly spending it beats a no-fee card at on earning alone, with
+  // transferred points and with its credits; `typical` when that's far
+  // below them.
   tilesLead: string | null
-  spentOn: string | null
   tiles: FeeTile[]
   typical: string | null
 }
 
 export type FeeTile = {
   label: string
-  value: string // "$2,710+", "Any", "None"
-  per: string | null // "/mo"
+  value: string // "$2,140", "$350 to $1,800", "Never", "From $0"
+  per: string | null // "a month"
   tone: 'good' | 'weak' | 'plain'
 }
 
-// "$2,710+ /mo", "$1,000–$3,000 /mo", or "None" up to the most tried.
-function feeTileAmount(
+const A_MONTH = 'a month'
+
+// "$2,140 a month", "$350 to $1,800 a month", or "Never" up to the most
+// tried.
+export function feeTileAmount(
   breakEven: number | null,
   stopsAt: number | null,
 ): { value: string; per: string | null } {
-  if (breakEven === null) return { value: 'None', per: null }
+  if (breakEven === null) return { value: 'Never', per: null }
   return stopsAt === null
-    ? { value: `${wholeDollars(breakEven)}+`, per: '/mo' }
+    ? { value: wholeDollars(breakEven), per: A_MONTH }
     : {
-        value: `${wholeDollars(breakEven)}–${wholeDollars(stopsAt)}`,
-        per: '/mo',
+        value: `${wholeDollars(breakEven)} to ${wholeDollars(stopsAt)}`,
+        per: A_MONTH,
       }
 }
 
-function feeTileCredits(
+export function feeTileCredits(
   creditsBreakEven: number | null,
   creditsStopAt: number | null,
 ): { value: string; per: string | null } {
   if (creditsBreakEven !== 0)
     return feeTileAmount(creditsBreakEven, creditsStopAt)
-  if (creditsStopAt === null) return { value: 'Any', per: null }
-  return { value: `Up to ${wholeDollars(creditsStopAt)}`, per: '/mo' }
+  if (creditsStopAt === null) return { value: 'From $0', per: null }
+  return creditsStopAt === 0
+    ? { value: `Under ${wholeDollars(FEE_STEP)}`, per: A_MONTH }
+    : { value: `Up to ${wholeDollars(creditsStopAt)}`, per: A_MONTH }
 }
+
+// What a card's rewards are, for the tiles: "points", "miles", or
+// "rewards" for cash back.
+const rewardsWord = (c: Catalog, currency: string) =>
+  currency === 'cash'
+    ? 'rewards'
+    : /miles$/i.test(currencyName(c, currency))
+      ? 'miles'
+      : 'points'
+
+// More bonus lines than this are named only in how it's worked out.
+const LEAD_LINES = 4
 
 // Good where the amount is within typical spending on these lines: a
 // break-even past it comes with `high`, and none at all is weak.
@@ -4945,6 +4964,7 @@ function creditsTone(w: {
   high: { typical: number } | null
 }): FeeTile['tone'] {
   if (w.creditsBreakEven === 0) return 'good'
+  if (w.creditsBreakEven === null) return 'weak'
   const against = w.high?.typical ?? w.breakEven
   return against === null
     ? 'plain'
@@ -4975,7 +4995,6 @@ export function cardFeeWorth(request: {
       more: [],
       moreTitle: HOW_WORKED_OUT,
       tilesLead: null,
-      spentOn: null,
       tiles: [],
       typical: null,
     }
@@ -4998,6 +5017,12 @@ export function cardFeeWorth(request: {
   const where = w.everywhere
     ? 'spending'
     : `spending on ${inOrder(w.lines.map(lineWords))}`
+  const spentOn = w.everywhere
+    ? ''
+    : w.lines.length > LEAD_LINES
+      ? ' in its bonus categories'
+      : ` on ${inOrder(w.lines.map(lineWords))}`
+  const rewards = rewardsWord(c, card.currency)
   return {
     text,
     // The site card page's line over the same amounts (scripts/pages/fee-worth.ts).
@@ -5034,13 +5059,10 @@ export function cardFeeWorth(request: {
       text.slice(text.indexOf(ASSUMES)),
     ].filter((t) => t !== ''),
     moreTitle: HOW_WORKED_OUT,
-    tilesLead: `Ahead of a no-fee card, after its ${wholeDollars(card.annual_fee ?? 0)} fee, from`,
-    spentOn: w.everywhere
-      ? 'All spending'
-      : capitalize(inOrder(w.lines.map(lineWords))),
+    tilesLead: `Spending${spentOn} where it beats a no-fee card, after its ${wholeDollars(card.annual_fee ?? 0)} fee`,
     tiles: [
       {
-        label: 'Earning alone',
+        label: `On ${rewards} alone`,
         ...feeTileAmount(w.breakEven, w.stopsAt),
         tone: feeTileTone(w.breakEven, w.high, w.high?.typical ?? null),
       },
@@ -5048,7 +5070,7 @@ export function cardFeeWorth(request: {
         ? []
         : [
             {
-              label: `Transferring at ${num(transfer.cents)}¢`,
+              label: `With ${rewards} at ${num(transfer.cents)}¢`,
               ...feeTileAmount(
                 transfer.worth?.breakEven ?? null,
                 transfer.worth?.stopsAt ?? null,
@@ -5064,7 +5086,7 @@ export function cardFeeWorth(request: {
         ? []
         : [
             {
-              label: `With ${wholeDollars(w.credits.yearly)}/yr of credits`,
+              label: creditsTileLabel(w.credits),
               ...feeTileCredits(w.creditsBreakEven, w.creditsStopAt),
               tone: creditsTone(w),
             },
@@ -5073,8 +5095,16 @@ export function cardFeeWorth(request: {
     typical:
       w.high === null
         ? null
-        : `Typical spending on these: about ${wholeDollars(w.high.typical)}/mo`,
+        : `Typical spending on these: about ${wholeDollars(w.high.typical)} ${A_MONTH}`,
   }
+}
+
+// "If you use its $2,994 of credits", "If you use its $725 of credits and
+// free night", "If you use its $175 free night"
+function creditsTileLabel(credits: CreditsYear): string {
+  const statement = credits.names.length - credits.nightIds.length
+  const what = perksNoun(credits, false)
+  return `If you use its ${wholeDollars(credits.yearly)}${statement === 0 ? '' : ' of'} ${what}`
 }
 
 const HOW_WORKED_OUT = 'How this is worked out'

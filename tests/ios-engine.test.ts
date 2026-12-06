@@ -25,6 +25,8 @@ import {
   bonusRulesScreen,
   brief,
   cardFeeWorth,
+  feeTileAmount,
+  feeTileCredits,
   cardIndex,
   cardPage,
   applePayText,
@@ -4946,18 +4948,118 @@ describe('the app says it in figures, with the sentences a tap away', () => {
 
   test('whether the fee is worth it comes as tiles, toned against typical spending', () => {
     const worth = cardFeeWorth({ id: 'amex-gold', today })
+    expect(worth.tilesLead).toBe(
+      'Spending on supermarkets, restaurants, flights and hotels where it beats a no-fee card, after its $325 fee',
+    )
     expect(worth.tiles.map((t) => t.label)).toEqual([
-      'Earning alone',
-      'Transferring at 1.7¢',
-      expect.stringMatching(/^With \$[\d,]+\/yr of credits$/),
+      'On points alone',
+      'With points at 1.7¢',
+      expect.stringMatching(/^If you use its \$[\d,]+ of credits$/),
     ])
-    for (const t of worth.tiles)
-      expect(t.value).toMatch(
-        /^(\$[\d,]+(\+|–\$[\d,]+)|Any|None|Up to \$[\d,]+)$/,
-      )
-    expect(worth.tiles[2]).toMatchObject({ value: 'Any', tone: 'good' })
+    expect(worth.tiles[2]).toMatchObject({
+      value: 'From $0',
+      per: null,
+      tone: 'good',
+    })
     expect(worth.typical === null || worth.tiles[0]?.tone === 'weak').toBe(true)
-    expect(worth.spentOn).toMatch(/^[A-Z]/)
+    expect(worth.typical).toMatch(
+      /^Typical spending on these: about \$[\d,]+ a month$/,
+    )
+  })
+
+  test('the fee tiles read the same way in every state, and agree with how it is worked out', () => {
+    const tiles = (id: string, wallet?: unknown) => {
+      const w = cardFeeWorth({ id, today, wallet })
+      return {
+        lead: w.tilesLead,
+        tiles: w.tiles.map((t) =>
+          [t.value, t.per].filter((x) => x !== null).join(' '),
+        ),
+        labels: w.tiles.map((t) => t.label),
+        more: w.more.join(' '),
+      }
+    }
+    const platinum = tiles('amex-platinum')
+    expect(platinum.lead).toBe(
+      'Spending on flights and hotels where it beats a no-fee card, after its $895 fee',
+    )
+    expect(platinum.labels).toEqual([
+      'On points alone',
+      'With points at 1.7¢',
+      expect.stringMatching(/^If you use its \$[\d,]+ of credits$/),
+    ])
+    expect(platinum.tiles[0]).toBe('Never')
+    expect(platinum.tiles[1]).toMatch(/^\$[\d,]+ a month$/)
+    expect(platinum.tiles[2]).toBe('From $0')
+    expect(platinum.more).toContain(
+      `it comes out ahead from about ${platinum.tiles[1] ?? ''}`,
+    )
+    expect(platinum.more).toContain('so it comes out ahead at any amount')
+
+    // A saved point value takes the transfer tile away.
+    expect(
+      tiles('amex-platinum', {
+        version: 1,
+        valuations: { MR: 2 },
+        cards: [{ id: 'amex-platinum' }],
+      }).labels,
+    ).toEqual([
+      'On points alone',
+      expect.stringMatching(/^If you use its \$[\d,]+ of credits$/),
+    ])
+
+    const cash = tiles('amex-blue-cash-preferred')
+    expect(cash.labels[0]).toBe('On rewards alone')
+    expect(cash.tiles[0]).toMatch(/^\$[\d,]+ to \$[\d,]+ a month$/)
+    expect(cash.more).toContain('(past that, a spending cap ends its lead)')
+    expect(cash.tiles[1]).toMatch(/^Up to \$[\d,]+ a month$/)
+    expect(cash.more).toContain(
+      `comes out ahead up to about ${cash.tiles[1]?.replace('Up to ', '') ?? ''}`,
+    )
+
+    const everywhere = tiles('amex-delta-skymiles-reserve')
+    expect(everywhere.lead).toBe(
+      'Spending where it beats a no-fee card, after its $650 fee',
+    )
+    expect(everywhere.labels[0]).toBe('On miles alone')
+    expect(everywhere.tiles).toEqual(['Never', 'Never'])
+    expect(everywhere.more).toContain("it doesn't come out ahead within")
+
+    expect(tiles('amex-marriott-bonvoy-business').labels[1]).toMatch(
+      /^If you use its \$[\d,]+ free night$/,
+    )
+    expect(tiles('chase-ink-business-preferred').lead).toBe(
+      'Spending in its bonus categories where it beats a no-fee card, after its $95 fee',
+    )
+    for (const t of Object.values(tiles('capital-one-spark-cash')))
+      expect(JSON.stringify(t)).not.toMatch(/[-−–]\$|\$-/)
+  })
+
+  test('fee tile amounts cover the states no card is in today', () => {
+    expect(feeTileAmount(null, null)).toEqual({ value: 'Never', per: null })
+    expect(feeTileAmount(1200, null)).toEqual({
+      value: '$1,200',
+      per: 'a month',
+    })
+    expect(feeTileAmount(350, 1800)).toEqual({
+      value: '$350 to $1,800',
+      per: 'a month',
+    })
+    expect(feeTileCredits(0, null)).toEqual({ value: 'From $0', per: null })
+    expect(feeTileCredits(0, 0)).toEqual({ value: 'Under $50', per: 'a month' })
+    expect(feeTileCredits(0, 700)).toEqual({
+      value: 'Up to $700',
+      per: 'a month',
+    })
+    expect(feeTileCredits(400, null)).toEqual({
+      value: '$400',
+      per: 'a month',
+    })
+    expect(feeTileCredits(400, 900)).toEqual({
+      value: '$400 to $900',
+      per: 'a month',
+    })
+    expect(feeTileCredits(null, null)).toEqual({ value: 'Never', per: null })
   })
 
   test("a kind of purchase shows its category as a chip, with what doesn't count a tap away", () => {

@@ -487,17 +487,12 @@ struct NumberTiles: View {
         layout {
             ForEach(tiles) { tile in
                 VStack(alignment: .leading, spacing: 2) {
-                    HStack(alignment: .lastTextBaseline, spacing: 1) {
-                        Text(tile.value)
-                            .font(.figure(.title3))
-                            .foregroundStyle(color(tile.tone))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.7)
-                        if let per = tile.per {
-                            Text(per)
-                                .font(.caption2)
-                                .foregroundStyle(Color.inkSecondary)
-                                .lineLimit(1)
+                    ViewThatFits(in: .horizontal) {
+                        HStack(alignment: .lastTextBaseline, spacing: 4) {
+                            figure(tile)
+                        }
+                        VStack(alignment: .leading, spacing: 0) {
+                            figure(tile)
                         }
                     }
                     Text(tile.label)
@@ -506,12 +501,29 @@ struct NumberTiles: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(onWash ? 16 : 10)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .background(onWash ? AnyShapeStyle(Color.surface) : AnyShapeStyle(.fill.quaternary), in: RoundedRectangle(cornerRadius: onWash ? 24 : 12, style: .continuous))
                 .accessibilityElement(children: .combine)
             }
         }
+        // The row as tall as its tallest tile, and every tile that tall.
+        .fixedSize(horizontal: false, vertical: true)
         .padding(.vertical, 2)
+    }
+
+    // The value and what it's per ("a month"), beside it when they fit.
+    @ViewBuilder private func figure(_ tile: NumberTile) -> some View {
+        Text(tile.value)
+            .font(.figure(.title3))
+            .foregroundStyle(color(tile.tone))
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+        if let per = tile.per {
+            Text(per)
+                .font(.caption2)
+                .foregroundStyle(Color.inkSecondary)
+                .lineLimit(1)
+        }
     }
 
     private func color(_ tone: NumberTile.Tone) -> AnyShapeStyle {
