@@ -110,11 +110,13 @@ struct PastCardsView: View {
                     .font(.subheadline)
                 }
                 .surfaceRows()
+                .gapOnPixel(headed: false, row.index == past.rows.first?.index)
             }
             Section {
                 Button(past.addTitle, systemImage: "plus.circle") { adding = true }
             }
             .surfaceRows()
+            .gapOnPixel(headed: false, past.rows.isEmpty)
         }
     }
 }

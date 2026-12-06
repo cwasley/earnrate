@@ -132,6 +132,7 @@ struct CardSettingsView: View {
                 CreditsSection(credits: credits, save: save)
                     .id(SettingsFocus.credits)
                     .surfaceRows()
+                    .gapOnPixel(headed: true)
             }
 
             if let anniversary = s.anniversary {
@@ -166,12 +167,14 @@ struct CardSettingsView: View {
                     Text(intro.title).foregroundStyle(Color.inkSecondary)
                 }
                 .surfaceRows()
+                .gapOnPixel(headed: true)
             }
 
             if let bonus = s.bonus {
                 BonusSection(bonus: bonus, hasIntro: s.intro != nil, save: save)
                     .id(SettingsFocus.bonus)
                     .surfaceRows()
+                    .gapOnPixel(headed: true)
             }
 
             if let milestone = s.milestone {
@@ -188,6 +191,7 @@ struct CardSettingsView: View {
                     Text(milestone.title).foregroundStyle(Color.inkSecondary)
                 }
                 .surfaceRows()
+                .gapOnPixel(headed: true)
             }
 
             Section {

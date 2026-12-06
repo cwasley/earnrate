@@ -233,6 +233,7 @@ struct RecordSheet: View {
                             .foregroundStyle(Color.caution)
                     }
                     .surfaceRows()
+                    .gapOnPixel(headed: false, recorded == nil)
                 }
             }
             .scrollContentBackground(.hidden)

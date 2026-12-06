@@ -44,6 +44,7 @@ struct ApplePaySetupView: View {
                 Text(text.stepsTitle).foregroundStyle(Color.inkSecondary)
             }
             .surfaceRows()
+            .gapOnPixel(headed: true)
             Section {
                 if let last = log.lastLogged {
                     Label {
@@ -97,6 +98,7 @@ struct ApplePaySetupView: View {
                 }
             }
             .surfaceRows()
+            .gapOnPixel(headed: false)
         }
         .canvasList()
         .navigationTitle(text.title)
@@ -183,6 +185,7 @@ struct PurchaseLogView: View {
                     Text(text.needsKind).foregroundStyle(Color.inkSecondary)
                 }
                 .surfaceRows()
+                .gapOnPixel(headed: true, !cards.isEmpty)
             }
             if !rest.isEmpty {
                 Section {
@@ -232,6 +235,7 @@ struct PurchaseLogView: View {
                     Text(text.logged).foregroundStyle(Color.inkSecondary)
                 }
                 .surfaceRows()
+                .gapOnPixel(headed: true, !cards.isEmpty || !kinds.isEmpty)
             }
             if !log.names.isEmpty {
                 Section {
@@ -248,6 +252,7 @@ struct PurchaseLogView: View {
                     Text(text.namesFooter).foregroundStyle(Color.inkSecondary)
                 }
                 .surfaceRows()
+                .gapOnPixel(headed: true, !cards.isEmpty || !kinds.isEmpty || !rest.isEmpty)
             }
         }
         .overlay {

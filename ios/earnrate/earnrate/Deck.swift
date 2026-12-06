@@ -97,6 +97,14 @@ extension View {
         listRowBackground(Color.surface)
     }
 
+    // iOS leaves 17.5pt above a header after a section with no footer, and
+    // after a footer before a section with no header. On a 3x screen that
+    // sets the rows below on a half pixel, and UIKit rounds each row's frame
+    // on its own, so two can end a pixel apart and the canvas shows through.
+    func gapOnPixel(headed: Bool, _ applies: Bool = true) -> some View {
+        modifier(GapOnPixel(headed: headed, applies: applies))
+    }
+
     // A list with no cards to wash it: the plain canvas. Its sections each
     // take surfaceRows(); on the list itself it never reaches the rows.
     func canvasList() -> some View {
@@ -109,6 +117,18 @@ extension View {
         padding(.horizontal, 14)
             .padding(.vertical, 10)
             .background(Color.surface.opacity(0.9), in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+    }
+}
+
+private struct GapOnPixel: ViewModifier {
+    let headed: Bool
+    let applies: Bool
+    @Environment(\.displayScale) private var scale
+
+    func body(content: Content) -> some View {
+        let gap = 17.5 * scale
+        let top = (headed ? 0 : 17.5) + (gap.rounded(.up) - gap) / scale
+        content.listSectionMargins(.top, applies ? top : nil)
     }
 }
 

@@ -34,6 +34,7 @@ struct AboutView: View {
                     Text(about.app)
                 }
                 .surfaceRows()
+                .gapOnPixel(headed: false)
                 Section {
                     ForEach(about.links) { link in
                         if let url = URL(string: link.url) {
