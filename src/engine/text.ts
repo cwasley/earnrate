@@ -1893,11 +1893,15 @@ export function feeCardExtrasText(
   return extras.length > 0 ? `, plus ${listed(extras)}` : ''
 }
 
-// "$325 fee", "$795 fee, up from $0 the first year".
-function renewalFeeWords(r: { fee: number; firstYearFee: number | null }) {
+// "$325 fee", "$795 fee, up from $0 the first year"; with its article, "an $895 fee".
+function renewalFeeWords(
+  r: { fee: number; firstYearFee: number | null },
+  article = false,
+) {
+  const fee = article ? aMoney(r.fee) : money(r.fee)
   return r.firstYearFee === null
-    ? `${money(r.fee)} fee`
-    : `${money(r.fee)} fee, up from ${money(r.firstYearFee)} the first year`
+    ? `${fee} fee`
+    : `${fee} fee, up from ${money(r.firstYearFee)} the first year`
 }
 
 // The fee coming and when, without whether it's worth paying: the iPhone
@@ -1908,7 +1912,7 @@ export function renewalNoticeText(
   r: { due: string; fee: number; firstYearFee: number | null },
 ): string {
   const day = dateWords(r.due, { month: 'short', day: 'numeric' })
-  return `${name} renews around ${day} with a ${renewalFeeWords(r)}.`
+  return `${name} renews around ${day} with ${renewalFeeWords(r, true)}.`
 }
 
 // The renewal check on the to-do list. A card well ahead gets one short
