@@ -195,7 +195,11 @@ function Filters({
   return (
     <details class="filters">
       <summary>
-        {allCards ? 'Filters and memberships' : 'Memberships and this purchase'}
+        {!purchase
+          ? 'Filters and memberships'
+          : allCards
+            ? 'Abroad, filters, memberships'
+            : 'Abroad, Apple Pay, memberships'}
         {active > 0 ? <span class="badge">{active}</span> : null}
       </summary>
       <div class="filter-panel">

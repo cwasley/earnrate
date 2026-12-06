@@ -717,8 +717,8 @@ export function BestFor({
                 {kinds}
                 {result.ranked.length === 0 && !noteOnly(result) ? (
                   <p class="callout">
-                    No card matches your filters. Open Filters and memberships
-                    to widen them.
+                    No card matches your filters. Open the filters to widen
+                    them.
                   </p>
                 ) : null}
                 <PayingHints
