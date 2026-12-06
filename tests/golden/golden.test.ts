@@ -5435,4 +5435,90 @@ describe('#48 a kind of travel counts each card’s own travel site', () => {
       )
     },
   )
+
+  goldenTest(
+    '#48m no "Not every business takes" line without a card on another network, or on a travel-site pick',
+    () => {
+      const ask = (cards: string[], store: string) =>
+        recommend(
+          catalog,
+          wallet(cards),
+          on(store),
+          resolvePlace(catalog, store, null),
+          { travelSites: true },
+        )
+      const notEvery = (rec: Recommendation) =>
+        rec.warnings.filter((w) => w.startsWith('Not every business'))
+      expect(notEvery(ask(['amex-gold'], 'restaurants'))).toEqual([])
+      expect(notEvery(ask(['amex-platinum'], 'flights'))).toEqual([])
+      expect(
+        notEvery(ask(['amex-gold', 'chase-freedom-flex'], 'restaurants')),
+      ).toEqual([
+        "Not every business takes American Express. If it's declined, Chase Freedom Flex is your best card on another network.",
+      ])
+      const hotels = ask(['amex-gold', 'chase-freedom-flex'], 'hotels')
+      expect(hotels.decision?.cardId).toBe('amex-gold')
+      expect(entry(hotels, 'amex-gold').through?.site).toBe('Amex Travel')
+      expect(notEvery(hotels)).toEqual([])
+    },
+  )
+
+  goldenTest(
+    '#48n a rate reason leaves out what its reminder line says, and keeps it when there’s no reminder',
+    () => {
+      const hotels = recommend(
+        catalog,
+        wallet(['amex-gold', 'capital-one-venture-x']),
+        on('hotels'),
+        resolvePlace(catalog, 'hotels', null),
+        { travelSites: true },
+      )
+      expect(
+        entry(hotels, 'capital-one-venture-x').reasoning.slice(0, 2),
+      ).toEqual([
+        '10x Capital One miles on hotels through Capital One Travel and car rentals through Capital One Travel. Purchases paid with the annual $300 Capital One Travel credit earn no miles, and hotel incidentals or upgrades paid outside Capital One Travel earn the base 2X.',
+        'Only for hotels booked through Capital One Travel.',
+      ])
+      expect(entry(hotels, 'amex-gold').reasoning.slice(0, 2)).toEqual([
+        '5x Amex Membership Rewards on hotels through Amex Travel.',
+        'Only for prepaid hotels booked through Amex Travel.',
+      ])
+      const site = 'Hotel through Capital One Travel'
+      const direct = recommend(
+        catalog,
+        wallet(['capital-one-venture-x']),
+        on(site),
+        resolvePlace(catalog, site, null),
+      )
+      const vx = entry(direct, 'capital-one-venture-x')
+      expect(vx.reminder).toBeUndefined()
+      expect(vx.reasoning[0]).toContain(
+        'Only when booked through Capital One Travel. Purchases paid with',
+      )
+    },
+  )
+
+  goldenTest(
+    '#48o Sapphire Preferred’s hotel-credit sentence shows on hotels and Chase Travel itself, not on flights',
+    () => {
+      const reason = (store: string) =>
+        entry(
+          recommend(
+            catalog,
+            wallet(['chase-sapphire-preferred']),
+            on(store),
+            resolvePlace(catalog, store, null),
+            { travelSites: true },
+          ),
+          'chase-sapphire-preferred',
+        ).reasoning[0]
+      const credit = 'The first $100 of Chase Travel hotel purchases'
+      expect(reason('flights')).toBe(
+        '5x Chase Ultimate Rewards on Chase Travel. Bookings through FROSCH or Valerie Wilson Travel by Chase Travel earn 2x instead.',
+      )
+      expect(reason('car rentals')).not.toContain(credit)
+      expect(reason('hotels')).toContain(credit)
+      expect(reason('Chase Travel')).toContain(credit)
+    },
+  )
 })

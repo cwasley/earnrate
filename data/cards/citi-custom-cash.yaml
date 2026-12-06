@@ -14,11 +14,12 @@ source_urls:
   - https://www.citi.com/credit-cards/citi-custom-cash-credit-card
   - https://www.thankyou.com/ccterms
   # Citi's featured cards page, whose Custom Cash pricing section still
-  # states the foreign purchase fee.
+  # states the annual fee and the foreign purchase fee.
   - https://www.citi.com/usc/Multi/Featured/default.htm
 # Paid as ThankYou Points, which redeem at 1¢ for cash back on this card, so a
 # point here is 1%.
 base_rate: 1
+annual_fee: 0
 foreign_transaction_fee: 3
 # Points can be combined into one ThankYou account, which then runs on that
 # account's terms: pooled with a Strata card, they transfer like Strata points.
@@ -107,9 +108,11 @@ todo:
   - Network set to mastercard, but no current Citi page states it (the card page is now a "Not Available" stub). Check your card.
   - Travel agencies (MCC 4722) count toward select travel, but a choice option can only list categories or merchants, so they aren't in the option.
   - Citi Travel hotel bookings may also count toward select travel (Citi Travel is a travel agency). Possible 5% + 4% stacking is unconfirmed.
-  - "Closed to new applicants since May 28, 2026, so there's no welcome offer. Its $0 annual fee appears only in the card page's embedded product data, not visible text, so it isn't recorded."
 # Issuer text backing each rule; `yarn check-sources` checks it weekly.
 evidence:
+  - rule: annual_fee
+    url: https://www.citi.com/usc/Multi/Featured/default.htm
+    quote: 'Annual fee - None'
   - rule: foreign_transaction_fee
     url: https://www.citi.com/usc/Multi/Featured/default.htm
     quote: 'Fee for foreign purchases — 3% of each purchase transaction in US dollars'

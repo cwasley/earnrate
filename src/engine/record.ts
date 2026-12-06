@@ -1,12 +1,13 @@
 import { resolveMerchant } from '../merchants/resolve.ts'
-import type { Cap, Credit, Milestone } from '../schema/card.ts'
+import type { Cap, Card, Credit, Milestone } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
-import type { Wallet } from '../schema/wallet.ts'
+import type { Wallet, WalletCard } from '../schema/wallet.ts'
 import { bonusStatus, countsTowardBonus } from './bonus.ts'
 import {
   evaluateCard,
   purchaseContext,
   usableAt,
+  type Earning,
   type PurchaseContext,
 } from './evaluate.ts'
 import {
@@ -60,7 +61,23 @@ export function capBooking(
       date: purchase.date,
       country: 'US',
     })
-  const { cap, rule } = evaluateCard(card, held, ctx).nominal
+  return nominalBooking(
+    card,
+    held,
+    evaluateCard(card, held, ctx).nominal,
+    purchase.amount,
+  )
+}
+
+// The booking against `nominal`, the earning `evaluateCard` books spend
+// against, for a caller that has already evaluated the purchase.
+export function nominalBooking(
+  card: Card,
+  held: WalletCard,
+  nominal: Earning,
+  amount: number,
+): CapBooking | null {
+  const { cap, rule } = nominal
   if (!cap || !rule || cap.period === null) return null
 
   const previous = held.cap_usage[cap.key]
@@ -73,7 +90,7 @@ export function capBooking(
     periodKind: cap.cap.period,
     capAmount: cap.cap.amount,
     before,
-    after: roundCents(before + purchase.amount),
+    after: roundCents(before + amount),
   }
 }
 

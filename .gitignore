@@ -33,6 +33,9 @@ yarn-error.log*
 # Test coverage reports
 coverage
 
+# yarn check:fast's caches
+.check-fast/
+
 # Maintainer-only files, a separate private repo
 private/
 

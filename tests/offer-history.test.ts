@@ -227,6 +227,46 @@ describe('offer history', () => {
     })
   })
 
+  test('the highest offer back again names its earlier stretch too', () => {
+    const back = card('cash-back', { dollars: 300, spend: 1000, months: 4 })
+    const c = catalogOf(
+      [back],
+      [
+        release('2026.11.12', [
+          {
+            cause: 'issuer',
+            card: 'cash-back',
+            field: 'welcome_offer',
+            was: { dollars: 200, spend: 500, months: 3 },
+            now: { dollars: 300, spend: 1000, months: 4 },
+            source: 'https://example.com/card',
+          },
+        ]),
+        release('2026.10.31', [
+          {
+            cause: 'issuer',
+            card: 'cash-back',
+            field: 'welcome_offer',
+            was: { dollars: 300, spend: 1000, months: 4 },
+            now: { dollars: 200, spend: 500, months: 3 },
+            source: 'https://example.com/card',
+          },
+        ]),
+        release('2026.10.27', [
+          {
+            cause: 'addition',
+            card: 'cash-back',
+            field: 'welcome_offer',
+            summary: 'Offers.',
+          },
+        ]),
+      ],
+    )
+    expect(offerHigh(c, back, TODAY)?.text).toBe(
+      'Highest public offer earnrate has recorded: this one, since Nov 12, 2026 (also Oct 27 – Oct 30, 2026).',
+    )
+  })
+
   test('an old offer with an end date ran through it', () => {
     const dated = card('cash-dated', { dollars: 300, spend: 1000, months: 3 })
     const c = catalogOf(

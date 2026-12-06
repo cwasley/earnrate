@@ -7,7 +7,13 @@ import type { Card } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
 import { allCreditsYear, usedCreditsYear, type CreditsYear } from './credits.ts'
-import { evaluateCard, purchaseContext, usableAt } from './evaluate.ts'
+import {
+  evaluateCard,
+  purchaseContext,
+  usableAt,
+  type Earning,
+  type PurchaseContext,
+} from './evaluate.ts'
 import {
   idealHolding,
   matchesFilters,
@@ -21,7 +27,7 @@ import {
   type MembershipCost,
 } from './memberships.ts'
 import { choicePeriod, periodKey } from './periods.ts'
-import { applyBooking, capBooking } from './record.ts'
+import { applyBooking, capBooking, nominalBooking } from './record.ts'
 import { liveMilestones, milestoneStarts, milestoneWhat } from './milestones.ts'
 import { heldRotationGap } from './rotation.ts'
 import {
@@ -240,6 +246,56 @@ export function withCurrentPicks(
   }
 }
 
+// A line's purchase (apart from its date) and travel-site bookings, which
+// the fee math needs at a hundred amounts: kept per merchant resolution and
+// the memberships and cards they read. Shared, so nothing may change them;
+// bookings change only cap usage, which they don't read.
+type LineFrame = { context: PurchaseContext; sites: SiteContext[] }
+const FRAMES_PER_MERCHANT = 64
+const lineFrames = new WeakMap<
+  Catalog,
+  WeakMap<MerchantResolution, Map<string, LineFrame>>
+>()
+
+function lineFrame(
+  catalog: Catalog,
+  wallet: Wallet,
+  merchant: MerchantResolution,
+  start: string,
+  key: string,
+): LineFrame {
+  let byMerchant = lineFrames.get(catalog)
+  if (!byMerchant) {
+    byMerchant = new WeakMap()
+    lineFrames.set(catalog, byMerchant)
+  }
+  let frames = byMerchant.get(merchant)
+  if (!frames) {
+    frames = new Map()
+    byMerchant.set(merchant, frames)
+  }
+  const hit = frames.get(key)
+  if (hit) return hit
+  const frame: LineFrame = {
+    context: purchaseContext(catalog, wallet, merchant, merchant.category, {
+      amount: null,
+      date: start,
+      country: 'US',
+    }),
+    sites: countsTravelSites(catalog, { merchant })
+      ? siteContexts(catalog, wallet, merchant.category, {
+          amount: null,
+          date: start,
+          country: 'US',
+          channel: merchant.channel,
+        })
+      : [],
+  }
+  if (frames.size >= FRAMES_PER_MERCHANT) frames.clear()
+  frames.set(key, frame)
+  return frame
+}
+
 // Spends `lines` every month for a year. Each dollar goes to the card that
 // earns the most on it right then, so spend moves to another card once a
 // cap runs out.
@@ -257,7 +313,11 @@ export function simulateWallet(
   const cards = wallet.cards.map((held) => {
     const card = catalog.cards.find((c) => c.id === held.id)
     if (!card) throw new Error(`${held.id} isn't in the card catalog`)
-    return { card, cents: cardValuation(catalog, wallet, card).centsPerUnit }
+    return {
+      card,
+      cents: cardValuation(catalog, wallet, card).centsPerUnit,
+      byAmount: card.rules.some((r) => r.min_amount !== undefined),
+    }
   })
   let state = wallet
   const earnedBy = new Map<string, number>()
@@ -269,26 +329,14 @@ export function simulateWallet(
     sites: new Map<string, SiteContext>(),
   }))
 
-  // Each line's purchase, apart from its date. Bookings change only cap
-  // usage, which the context doesn't read.
-  const contexts = lines.map((line) =>
-    purchaseContext(catalog, wallet, line.merchant, line.merchant.category, {
-      amount: null,
-      date: start,
-      country: 'US',
-    }),
+  const frameKey = `${start}|${JSON.stringify(wallet.memberships)}|${JSON.stringify(wallet.cards.map((c) => c.id))}`
+  const frames = lines.map((line) =>
+    lineFrame(catalog, wallet, line.merchant, start, frameKey),
   )
-  const sites = lines.map((line) =>
-    countsTravelSites(catalog, line)
-      ? siteContexts(catalog, wallet, line.merchant.category, {
-          amount: null,
-          date: start,
-          country: 'US',
-          channel: line.merchant.channel,
-        })
-      : [],
-  )
-  for (const date of monthDates(start)) {
+  const contexts = frames.map((f) => f.context)
+  const sites = frames.map((f) => f.sites)
+  const dates = monthDates(start)
+  for (const date of dates) {
     lines.forEach((line, i) => {
       const result = results[i]
       const base = contexts[i]
@@ -304,8 +352,11 @@ export function simulateWallet(
           perDollar: number
           room: number
           site: SiteContext | null
+          held: WalletCard
+          nominal: Earning
+          byAmount: boolean
         } | null = null
-        for (const { card, cents } of cards) {
+        for (const { card, cents, byAmount } of cards) {
           if (!usableAt(card, line.merchant)) continue
           const raw = state.cards.find((h) => h.id === card.id)
           if (!raw) continue
@@ -322,7 +373,16 @@ export function simulateWallet(
           const room =
             best.cap && best.cap.remaining > 0 ? best.cap.remaining : Infinity
           if (!pick || perDollar > pick.perDollar + EPSILON)
-            pick = { card, rate: best.rate, perDollar, room, site }
+            pick = {
+              card,
+              rate: best.rate,
+              perDollar,
+              room,
+              site,
+              held,
+              nominal: evaluation.nominal,
+              byAmount,
+            }
         }
         if (!pick) break
         const chosen = pick
@@ -342,28 +402,32 @@ export function simulateWallet(
         )
         if (chosen.site && !result.sites.has(chosen.card.id))
           result.sites.set(chosen.card.id, chosen.site)
-        // A booking through the site is booked against the site's cap.
+        // A booking through the site is booked against the site's cap. The
+        // month's evaluation had no amount, which only a minimum amount
+        // makes matter to the booked rule.
         const at = chosen.site ?? { merchant: line.merchant, ctx }
-        const booking = capBooking(
-          catalog,
-          {
-            ...state,
-            cards: state.cards.map((h) =>
-              h.id === chosen.card.id
-                ? withCurrentPicks(chosen.card, h, date)
-                : h,
-            ),
-          },
-          {
-            cardId: chosen.card.id,
-            merchant: line.label,
-            amount,
-            date,
-            channel: line.merchant.channel,
-          },
-          at.merchant,
-          { ...at.ctx, date, amount },
-        )
+        const booking = chosen.byAmount
+          ? capBooking(
+              catalog,
+              {
+                ...state,
+                cards: state.cards.map((h) =>
+                  h.id === chosen.card.id
+                    ? withCurrentPicks(chosen.card, h, date)
+                    : h,
+                ),
+              },
+              {
+                cardId: chosen.card.id,
+                merchant: line.label,
+                amount,
+                date,
+                channel: line.merchant.channel,
+              },
+              at.merchant,
+              { ...at.ctx, date, amount },
+            )
+          : nominalBooking(chosen.card, chosen.held, chosen.nominal, amount)
         if (booking) state = applyBooking(state, booking)
         left -= amount
       }
@@ -412,7 +476,7 @@ export function simulateWallet(
   const milestones: SimulatedMilestone[] = []
   const yearlyPoints: SimulatedYearlyPoints[] = []
   const milestoneNotes: string[] = []
-  const lastMonth = monthDates(start).at(-1) ?? start
+  const lastMonth = dates.at(-1) ?? start
   for (const { card, cents } of cards) {
     const spent = results.reduce(
       (sum, r) => sum + (r.byCard.get(card.id) ?? 0),
@@ -530,7 +594,6 @@ export function simulateWallet(
     cards.map(({ card }) => ({ name: shortCardName(card.name), card })),
   )
   if (paying !== null) notes.push(paying)
-  const dates = monthDates(start)
   for (const { card } of cards) {
     const gaps = [
       ...new Set(
@@ -651,6 +714,54 @@ function walletWith(
   }
 }
 
+// Pick sets depend on the lines' merchants, not their amounts, so they're
+// kept per card for the merchant resolutions (by identity) asked about.
+// Each caller gets its own copy.
+const PICK_SETS_PER_CARD = 256
+const pickSets = new WeakMap<Catalog, WeakMap<Card, Map<string, Picks[]>>>()
+const merchantNumbers = new WeakMap<MerchantResolution, number>()
+let merchantsNumbered = 0
+
+function merchantNumber(merchant: MerchantResolution): number {
+  let n = merchantNumbers.get(merchant)
+  if (n === undefined) {
+    n = ++merchantsNumbered
+    merchantNumbers.set(merchant, n)
+  }
+  return n
+}
+
+function picksToTry(
+  catalog: Catalog,
+  card: Card,
+  lines: ResolvedLine[],
+  memberships: string[],
+  date: string,
+): Picks[] {
+  let byCard = pickSets.get(catalog)
+  if (!byCard) {
+    byCard = new WeakMap()
+    pickSets.set(catalog, byCard)
+  }
+  let sets = byCard.get(card)
+  if (!sets) {
+    sets = new Map()
+    byCard.set(card, sets)
+  }
+  const key = `${date}|${JSON.stringify(memberships)}|${lines.map((l) => merchantNumber(l.merchant)).join(',')}`
+  let found = sets.get(key)
+  if (!found) {
+    found = candidatePicks(catalog, card, lines, memberships, date)
+    if (sets.size >= PICK_SETS_PER_CARD) sets.clear()
+    sets.set(key, found)
+  }
+  return found.map((picks) =>
+    Object.fromEntries(
+      Object.entries(picks).map(([choice, options]) => [choice, [...options]]),
+    ),
+  )
+}
+
 // The best picks for `card` alongside the cards already in `base`.
 export function bestSimulation(
   catalog: Catalog,
@@ -660,7 +771,7 @@ export function bestSimulation(
   options: SimulateOptions,
 ): Simulation {
   let best: Simulation | null = null
-  for (const picks of candidatePicks(
+  for (const picks of picksToTry(
     catalog,
     card,
     lines,

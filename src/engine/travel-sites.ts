@@ -75,6 +75,50 @@ export function siteReminder(site: TravelSite, kind: string | null): string {
   return travelSiteOnly(site.what ?? kind, site.site, site.prepaid === true)
 }
 
+// A rule's note in an answer about a booking on a travel site (`booking`,
+// null elsewhere). Sentences about another kind of booking on the same
+// site ("The first $100 of Chase Travel hotel purchases …" on a flight) are
+// left out, and, when the reminder line is shown, so are those it already
+// says ("Only when booked through Capital One Travel.", "Prepaid hotels
+// only.").
+export function noteAtBooking(
+  catalog: Catalog,
+  note: string,
+  booking: TravelSite | null,
+  reminderShown: boolean,
+): string {
+  if (booking === null) return note
+  // "Chase Travel hotel": how a note names one kind of the site's bookings.
+  const kind = (what: string) => `${booking.site} ${what.replace(/s$/, '')}`
+  const own = booking.what === undefined ? null : kind(booking.what)
+  const others =
+    own === null
+      ? []
+      : (catalog.travelSites ?? []).flatMap((s) =>
+          s.site === booking.site &&
+          s.what !== undefined &&
+          !s.books.some((k) => booking.books.includes(k))
+            ? [kind(s.what)]
+            : [],
+        )
+  const said = [
+    travelSiteOnly(null, booking.site),
+    travelSiteOnly(null, booking.site, true),
+  ]
+  const repeats = (sentence: string) =>
+    reminderShown &&
+    (said.includes(sentence) ||
+      (booking.prepaid === true && /^Prepaid [^.]+ only\.$/.test(sentence)))
+  const elsewhere = (sentence: string) =>
+    own !== null &&
+    !sentence.includes(own) &&
+    others.some((o) => sentence.includes(o))
+  return note
+    .split(/(?<=\.) (?=\S)/)
+    .filter((sentence) => !repeats(sentence) && !elsewhere(sentence))
+    .join(' ')
+}
+
 // A spending line counts travel sites when it's a kind of travel a site
 // books (flights, hotels), not travel as a whole: "Other travel" is trains,
 // tours and agencies too.
