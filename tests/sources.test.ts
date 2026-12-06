@@ -9,6 +9,7 @@ import {
   loadLine,
   needsHandCheck,
   offerSourceUrls,
+  pagesToConfirm,
   pagesToLoadAgain,
   SourcesLockSchema,
   sourceUrls,
@@ -667,6 +668,106 @@ describe('a page read as plain HTML', () => {
       /read as plain HTML without its scripts\..* Its HTML has the text, hidden, which a script may show\./,
     )
     expect(out).not.toMatch(/the offer has changed/)
+  })
+})
+
+describe('a page read once', () => {
+  const once = (text: string): PageSnapshot => ({
+    url,
+    ok: true,
+    loads: [{ innerText: text, fullText: text, pageData: '' }],
+  })
+  const run = (snaps: Map<string, PageSnapshot>, cat = catalog) =>
+    compareSources(cat, snaps, lockOf(PAGE), '2026-10-31').report
+  const one = (text: string) => new Map([[url, once(text)]])
+  const two = (first: string, second: string) =>
+    withLoads(one(first), one(second))
+
+  test('new and removed lines on its one load are unconfirmed, not changes', () => {
+    const report = run(one(CHANGED))
+    expect(report.newLines).toEqual([])
+    expect(report.removedLines).toEqual([])
+    expect(report.oneLoad.newLines).toEqual([
+      { url, lines: [ADDED], plain: false },
+    ])
+    expect(report.oneLoad.removedLines).toEqual([
+      { url, keys: [lineKey(GONE)], plain: false },
+    ])
+    expect(hasChanges(report)).toBe(false)
+    expect(needsHandCheck(report)).toBe(true)
+    expect(pagesToConfirm(report)).toEqual([url])
+    const text = formatReport(report, '2026-10-31')
+    expect(text).not.toMatch(/## New earning lines/)
+    expect(text).toMatch(/## Seen on one load only/)
+    expect(text).toContain(`  - ${ADDED}`)
+  })
+
+  test('a second load confirms them, or shows they varied', () => {
+    const confirmed = run(two(CHANGED, CHANGED))
+    expect(confirmed.newLines).toEqual([{ url, lines: [ADDED], plain: false }])
+    expect(confirmed.oneLoad.newLines).toEqual([])
+    expect(pagesToConfirm(confirmed)).toEqual([])
+    expect(
+      withLoads(
+        one(PAGE),
+        new Map([[url, { ...once(PAGE), plain: true }]]),
+      ).get(url),
+    ).toMatchObject({ plain: true })
+    const varied = run(two(CHANGED, PAGE))
+    expect(varied.newLines).toEqual([])
+    expect(varied.removedLines).toEqual([])
+    expect(hasChanges(varied)).toBe(false)
+    expect(needsHandCheck(varied)).toBe(false)
+  })
+
+  test('a quote missing from its one load is unconfirmed until a second load', () => {
+    const report = run(one(PAGE), withOffer)
+    expect(report.missingEvidence).toEqual([])
+    expect(report.oneLoad.missingEvidence).toEqual([
+      expect.objectContaining({ rule: 'welcome_offer', quote: OFFER }),
+    ])
+    expect(
+      report.checkedQuotes.find((q) => q.rule === 'welcome_offer'),
+    ).toMatchObject({ result: 'missing', loads: 1 })
+    expect(hasChanges(report)).toBe(false)
+    expect(pagesToConfirm(report)).toEqual([url])
+    expect(formatReport(report, 'd')).toMatch(
+      /## Seen on one load only[\s\S]*\*\*sofi-unlimited-2\*\* `welcome_offer`/,
+    )
+
+    const shownOnSecond = run(two(PAGE, `${PAGE}\n${OFFER}.`), withOffer)
+    expect(shownOnSecond.varyingOffers).toEqual([
+      { cardId: card.id, url, quote: OFFER },
+    ])
+    expect(
+      run(two(PAGE, PAGE), withOffer).missingEvidence.map((m) => m.rule),
+    ).toEqual(['welcome_offer'])
+  })
+
+  test('a page that passes on its one load says offers that vary between visits were not looked for', () => {
+    const report = run(one(PAGE))
+    expect(report.readOnce).toEqual([url])
+    expect(hasChanges(report)).toBe(false)
+    expect(needsHandCheck(report)).toBe(false)
+    expect(
+      report.checkedQuotes.every((q) => q.result === 'shown' && q.loads === 1),
+    ).toBe(true)
+    const text = formatReport(report, 'd')
+    expect(text).toMatch(/Every rule is still backed/)
+    expect(text).toMatch(
+      /## Pages read once\n\n.*offers that vary between visits.*\n\n- /,
+    )
+    expect(run(two(PAGE, PAGE)).readOnce).toEqual([])
+  })
+
+  test('the offers-only check holds a one-load miss back the same way', () => {
+    const report = compareOfferSources(withOffer, one(PAGE), lockOf(PAGE))
+    expect(report.missingEvidence).toEqual([])
+    expect(report.oneLoad.missingEvidence.map((m) => m.rule)).toEqual([
+      'welcome_offer',
+    ])
+    expect(report.readOnce).toEqual([url])
+    expect(pagesToConfirm(report)).toEqual([url])
   })
 })
 

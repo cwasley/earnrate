@@ -37,23 +37,35 @@ type QuoteRef = { cardId: string; rule: string; url: string; quote: string }
 export type QuoteResult =
   'shown' | 'varies' | 'plain-html' | 'missing' | 'unreachable'
 
+type MissingQuote = QuoteRef & {
+  // In the page's embedded data but not its text: stale copy, or a popup
+  // whose quote isn't marked `in_popup`.
+  onlyInPageData: boolean
+  // An offer quote in the page's hidden text but not what it shows: stale
+  // copy, or a collapsed section whose quote isn't marked `in_collapsed`.
+  onlyInHiddenText: boolean
+  // The page was read as plain HTML: a quote the page's scripts write in
+  // wouldn't be there.
+  plainRead: boolean
+}
+type NewLines = { url: string; lines: string[]; plain: boolean }
+type RemovedLines = { url: string; keys: string[]; plain: boolean }
+
 export type SourcesReport = {
-  missingEvidence: (QuoteRef & {
-    // In the page's embedded data but not its text: stale copy, or a popup
-    // whose quote isn't marked `in_popup`.
-    onlyInPageData: boolean
-    // An offer quote in the page's hidden text but not what it shows: stale
-    // copy, or a collapsed section whose quote isn't marked `in_collapsed`.
-    onlyInHiddenText: boolean
-    // The page was read as plain HTML: a quote the page's scripts write in
-    // wouldn't be there.
-    plainRead: boolean
-  })[]
+  missingEvidence: MissingQuote[]
   plainReadQuotes: QuoteRef[]
   // Every quote checked, with how it was found and on how many loads.
   checkedQuotes: (QuoteRef & { result: QuoteResult; loads: number })[]
-  newLines: { url: string; lines: string[]; plain: boolean }[]
-  removedLines: { url: string; keys: string[]; plain: boolean }[]
+  newLines: NewLines[]
+  removedLines: RemovedLines[]
+  // From pages loaded once: not changes until a second load agrees.
+  oneLoad: {
+    missingEvidence: MissingQuote[]
+    newLines: NewLines[]
+    removedLines: RemovedLines[]
+  }
+  // Pages loaded once, where an offer that varies between visits can't show.
+  readOnce: string[]
   plainPages: { url: string; cards: string[] }[]
   unreachable: {
     url: string
@@ -258,6 +270,8 @@ export function compareSources(
     checkedQuotes: [],
     newLines: [],
     removedLines: [],
+    oneLoad: { missingEvidence: [], newLines: [], removedLines: [] },
+    readOnce: [],
     plainPages: [],
     unreachable: [],
     newPages: [],
@@ -290,6 +304,9 @@ export function compareSources(
     }
     const plain = snap.plain === true
     if (plain) report.plainPages.push({ url, cards })
+    const once = snap.loads.length < 2
+    if (once) report.readOnce.push(url)
+    const lines = once ? report.oneLoad : report
     const perLoad = snap.loads.map((l) => earningLines(l.innerText))
     const seen = new Set(perLoad.flat().map(lineKey))
     const everyLoad = (perLoad[0] ?? []).filter((line) =>
@@ -301,10 +318,10 @@ export function compareSources(
     } else {
       const before = new Set(previous.lines)
       const added = everyLoad.filter((l) => !before.has(lineKey(l)))
-      if (added.length > 0) report.newLines.push({ url, lines: added, plain })
+      if (added.length > 0) lines.newLines.push({ url, lines: added, plain })
       const removed = previous.lines.filter((k) => !seen.has(k))
       if (removed.length > 0)
-        report.removedLines.push({ url, keys: removed, plain })
+        lines.removedLines.push({ url, keys: removed, plain })
     }
     nextLock.pages[url] = {
       checked: today,
@@ -332,6 +349,8 @@ export function compareOfferSources(
     checkedQuotes: [],
     newLines: [],
     removedLines: [],
+    oneLoad: { missingEvidence: [], newLines: [], removedLines: [] },
+    readOnce: [],
     plainPages: [],
     unreachable: [],
     newPages: [],
@@ -341,6 +360,7 @@ export function compareOfferSources(
     const snap = snapshots.get(url)
     if (snap?.ok) {
       if (snap.plain === true) report.plainPages.push({ url, cards })
+      if (snap.loads.length < 2) report.readOnce.push(url)
       continue
     }
     report.unreachable.push({
@@ -418,18 +438,20 @@ function checkQuotes(
         record('shown')
       } else {
         record('missing')
-        report.missingEvidence.push({
-          ...ref,
-          onlyInPageData: containsQuote(
-            snap.loads.map((l) => l.pageData),
-            e.quote,
-          ),
-          onlyInHiddenText: containsQuote(
-            snap.loads.map((l) => l.fullText),
-            e.quote,
-          ),
-          plainRead: snap.plain === true,
-        })
+        ;(snap.loads.length < 2 ? report.oneLoad : report).missingEvidence.push(
+          {
+            ...ref,
+            onlyInPageData: containsQuote(
+              snap.loads.map((l) => l.pageData),
+              e.quote,
+            ),
+            onlyInHiddenText: containsQuote(
+              snap.loads.map((l) => l.fullText),
+              e.quote,
+            ),
+            plainRead: snap.plain === true,
+          },
+        )
       }
     }
   }
@@ -455,6 +477,19 @@ export function pagesToLoadAgain(
   ]
 }
 
+// Pages read once where something differed from the lock or a quote was
+// missing: a second load decides whether it's a change.
+export function pagesToConfirm(report: SourcesReport): string[] {
+  const { missingEvidence, newLines, removedLines } = report.oneLoad
+  return [
+    ...new Set([
+      ...missingEvidence.map((m) => pageKey(m.url)),
+      ...newLines.map((l) => l.url),
+      ...removedLines.map((l) => l.url),
+    ]),
+  ]
+}
+
 // A page's extra loads added to its earlier ones; a failed extra load
 // leaves the page as it was.
 export function withLoads(
@@ -465,7 +500,11 @@ export function withLoads(
   for (const [url, more] of extra) {
     const before = merged.get(url)
     if (before?.ok && more.ok)
-      merged.set(url, { ...before, loads: [...before.loads, ...more.loads] })
+      merged.set(url, {
+        ...before,
+        loads: [...before.loads, ...more.loads],
+        ...(more.plain === true ? { plain: true as const } : {}),
+      })
   }
   return merged
 }
@@ -481,9 +520,14 @@ export function hasChanges(report: SourcesReport): boolean {
 }
 
 // Nothing changed, but something only a person can settle: an unreachable
-// page or a quote found only in a plain read.
+// page, a quote found only in a plain read, or what one load alone showed.
 export function needsHandCheck(report: SourcesReport): boolean {
-  return report.unreachable.length > 0 || report.plainReadQuotes.length > 0
+  const { missingEvidence, newLines, removedLines } = report.oneLoad
+  return (
+    report.unreachable.length > 0 ||
+    report.plainReadQuotes.length > 0 ||
+    missingEvidence.length + newLines.length + removedLines.length > 0
+  )
 }
 
 const truncate = (s: string, n: number) =>
@@ -527,6 +571,29 @@ export function formatReport(
       : `# Card source check, ${today}`,
     '',
   ]
+  const { oneLoad } = report
+  const page = (url: string, plain: boolean) =>
+    `${url}${plain ? PLAIN_MARK : ''}`
+  const newLineEntries = (p: NewLines, note: string) => {
+    out.push(`- ${page(p.url, p.plain)}${note}`)
+    for (const l of p.lines.slice(0, 15)) out.push(`  - ${truncate(l, 220)}`)
+    if (p.lines.length > 15)
+      out.push(`  - …and ${String(p.lines.length - 15)} more`)
+  }
+  const removedEntries = (r: RemovedLines, note: string) => {
+    const gone = (previous[r.url] ?? []).filter((l) =>
+      r.keys.includes(lineKey(l)),
+    )
+    const head = `- ${page(r.url, r.plain)}`
+    if (gone.length === 0) {
+      out.push(`${head}: ${String(r.keys.length)} line(s)${note}`)
+      return
+    }
+    out.push(note === '' ? head : `${head}: lines${note}`)
+    for (const l of gone) out.push(`  - ${truncate(l, 220)}`)
+    if (gone.length < r.keys.length)
+      out.push(`  - …and ${String(r.keys.length - gone.length)} more`)
+  }
   if (offersOnly)
     out.push(
       "Offers only: the welcome offer, first-year fee and ruled-out-card quotes, on the pages that carry them. Monday's full check covers the rest.",
@@ -568,12 +635,7 @@ export function formatReport(
       'Could be a new perk, a changed rate, or a promo. Worth a look.',
       '',
     )
-    for (const p of report.newLines) {
-      out.push(`- ${p.url}${p.plain ? PLAIN_MARK : ''}`)
-      for (const l of p.lines.slice(0, 15)) out.push(`  - ${truncate(l, 220)}`)
-      if (p.lines.length > 15)
-        out.push(`  - …and ${String(p.lines.length - 15)} more`)
-    }
+    for (const p of report.newLines) newLineEntries(p, '')
     out.push('')
   }
   if (report.varyingOffers.length > 0) {
@@ -599,22 +661,30 @@ export function formatReport(
       out.push(`- **${q.cardId}** \`${q.rule}\`: "${q.quote}" (${q.url})`)
     out.push('')
   }
+  if (
+    oneLoad.missingEvidence.length +
+      oneLoad.newLines.length +
+      oneLoad.removedLines.length >
+    0
+  ) {
+    out.push(
+      '## Seen on one load only',
+      '',
+      "These pages were read once (`--once`), and the second load that would confirm what's below didn't happen or failed, so none of it counts as a change yet. Re-read the page with `yarn check-sources --cards <ids>` or in a browser.",
+      '',
+    )
+    for (const m of oneLoad.missingEvidence)
+      out.push(
+        `- **${m.cardId}** \`${m.rule}\`: "${m.quote}" (${m.url}): not on its one load${whereFound(m)}`,
+      )
+    for (const p of oneLoad.newLines) newLineEntries(p, ': new on its one load')
+    for (const r of oneLoad.removedLines)
+      removedEntries(r, ' not on its one load')
+    out.push('')
+  }
   if (report.removedLines.length > 0) {
     out.push('## Earning lines that disappeared', '')
-    for (const r of report.removedLines) {
-      const page = `${r.url}${r.plain ? PLAIN_MARK : ''}`
-      const gone = (previous[r.url] ?? []).filter((l) =>
-        r.keys.includes(lineKey(l)),
-      )
-      if (gone.length === 0) {
-        out.push(`- ${page}: ${String(r.keys.length)} line(s)`)
-        continue
-      }
-      out.push(`- ${page}`)
-      for (const l of gone) out.push(`  - ${truncate(l, 220)}`)
-      if (gone.length < r.keys.length)
-        out.push(`  - …and ${String(r.keys.length - gone.length)} more`)
-    }
+    for (const r of report.removedLines) removedEntries(r, '')
     out.push('')
   }
   if (report.unreachable.length > 0) {
@@ -644,6 +714,16 @@ export function formatReport(
     )
     for (const p of report.plainPages)
       out.push(`- ${p.url} (${p.cards.join(', ')})`)
+    out.push('')
+  }
+  if (report.readOnce.length > 0) {
+    out.push(
+      '## Pages read once',
+      '',
+      'Each was loaded once (`--once`), so offers that vary between visits were not looked for on them.',
+      '',
+    )
+    for (const u of report.readOnce) out.push(`- ${u}`)
     out.push('')
   }
   if (report.newPages.length > 0) {

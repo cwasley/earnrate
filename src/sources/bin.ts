@@ -10,6 +10,7 @@ import {
   compareSources,
   formatReport,
   offerSourceUrls,
+  pagesToConfirm,
   pagesToLoadAgain,
   type PageSnapshot,
   takingTurns,
@@ -22,6 +23,7 @@ import {
   SourcesLockSchema,
   sourceUrls,
   type SourcesLock,
+  type SourcesReport,
   withPerkEvidence,
 } from './check.ts'
 import { fetchSnapshots } from './fetch.ts'
@@ -166,33 +168,34 @@ const compare = (loaded: Map<string, PageSnapshot>) =>
         nextLock: lock,
       }
     : compareSources(catalog, loaded, lock, today, checked, others)
-const first = compare(snapshots)
-const again = pagesToLoadAgain(catalog, first.report)
-const { report, nextLock } =
-  again.length === 0
-    ? first
-    : compare(
-        withLoads(
-          snapshots,
-          await fetchSnapshots(
-            again,
-            (s) => {
-              process.stderr.write(loadLine(s, 'again'))
-            },
-            pauseSeconds !== undefined
-              ? pauseSeconds * 1000
-              : SAME_HOST_PAUSE_MS,
-            1,
-          ),
-        ),
-      )
+const loadAgain = (pages: string[]) =>
+  fetchSnapshots(
+    pages,
+    (s) => {
+      process.stderr.write(loadLine(s, 'again'))
+    },
+    pauseSeconds !== undefined ? pauseSeconds * 1000 : SAME_HOST_PAUSE_MS,
+    1,
+  )
+let loaded = snapshots
+let result = compare(loaded)
+for (const next of [
+  pagesToConfirm,
+  (r: SourcesReport) => pagesToLoadAgain(catalog, r),
+]) {
+  const pages = next(result.report)
+  if (pages.length === 0) continue
+  loaded = withLoads(loaded, await loadAgain(pages))
+  result = compare(loaded)
+}
+const { report, nextLock } = result
 const text = formatReport(report, today, previous, offersOnly)
 process.stdout.write(text)
 if (values.report) await writeFile(values.report, text)
 if (values.update) {
   await writeFile(LOCK, `${JSON.stringify(nextLock, null, 2)}\n`)
   const lines: LineCache = { ...previous }
-  for (const s of snapshots.values())
+  for (const s of loaded.values())
     if (s.ok)
       lines[s.url] = [
         ...new Set(s.loads.flatMap((l) => earningLines(l.innerText))),
