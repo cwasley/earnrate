@@ -3185,6 +3185,9 @@ export type CardSettings = {
     tracking: boolean
     openedLabel: string
     opened: string | null
+    // Beside the calendar that turning tracking on opens when the account
+    // has no date: tracking is saved only with one.
+    needsDate: string
     spentLabel: string
     spent: number
     // What's left by when, a month, and whether it's on pace.
@@ -3299,6 +3302,8 @@ export function cardSettings(request: {
             tracking: h.bonus !== undefined,
             openedLabel: 'Account opened',
             opened: h.bonus?.opened ?? h.opened ?? null,
+            needsDate:
+              'The bonus deadline counts from the day you opened the account. Nothing is tracked until you save that day.',
             spentLabel: 'Spent toward it so far',
             spent: h.bonus?.spent ?? 0,
             pace: (() => {

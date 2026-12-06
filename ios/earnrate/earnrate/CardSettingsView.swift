@@ -16,10 +16,6 @@ struct CardSettingsView: View {
     @State private var refusal: String?
     @State private var removal: Removal?
     @State private var scrolled = false
-    // Tracking turned on before there's an account date to save it with,
-    // and spending typed meanwhile: nothing is saved until the date is.
-    @State private var trackingDraft = false
-    @State private var unsaved: Double?
 
     var body: some View {
         Group {
@@ -154,17 +150,13 @@ struct CardSettingsView: View {
                             .foregroundStyle(.secondary)
                     }
                     OpenedPicker(label: intro.label, opened: intro.opened) { date in
-                        save(["opened": [
-                            "date": date,
-                            "tracking": (s.bonus?.tracking ?? false) || trackingDraft,
-                            "unsaved": orNull(unsaved),
-                        ]])
+                        save(["opened": ["date": date, "tracking": s.bonus?.tracking ?? false]])
                     }
                 }
             }
 
             if let bonus = s.bonus {
-                BonusSection(bonus: bonus, hasIntro: s.intro != nil, draft: $trackingDraft, unsaved: $unsaved, save: save)
+                BonusSection(bonus: bonus, hasIntro: s.intro != nil, save: save)
                     .id(SettingsFocus.bonus)
             }
 
@@ -456,12 +448,21 @@ private struct OpenedPicker: View {
 private struct DaySheet: View {
     @Environment(\.dismiss) private var dismiss
     let label: String
+    var note: String? = nil
     let save: (Date) -> Void
     @State private var date = Date.now
 
     var body: some View {
         NavigationStack {
             ScrollView {
+                if let note {
+                    Text(note)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal)
+                        .padding(.top, 8)
+                }
                 DatePicker(label, selection: $date, in: ...Date.now, displayedComponents: .date)
                     .datePickerStyle(.graphical)
                     .padding(.horizontal)
@@ -480,17 +481,14 @@ private struct DaySheet: View {
     }
 }
 
-// Turning tracking on saves it only with the account's date: the one saved
-// already, or the one the person picks next. Spending typed before then
-// waits for that date, as on the site.
+// Tracking is on only once it's saved, which takes the account's date: the
+// one saved already, or the one the calendar asks for when it's turned on.
+// Canceled, the switch stays off.
 private struct BonusSection: View {
     let bonus: CardSettings.Bonus
     let hasIntro: Bool
-    @Binding var draft: Bool
-    @Binding var unsaved: Double?
     let save: ([String: Any]) -> Void
-
-    private var tracking: Bool { bonus.tracking || draft }
+    @State private var asking = false
 
     var body: some View {
         Section {
@@ -499,21 +497,24 @@ private struct BonusSection: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
-            SwiftUI.Toggle(bonus.label, isOn: Binding(get: { tracking }, set: turn))
-            if tracking {
+            SwiftUI.Toggle(bonus.label, isOn: Binding(get: { bonus.tracking }, set: turn))
+                .sheet(isPresented: $asking) {
+                    DaySheet(label: bonus.openedLabel, note: bonus.needsDate) { date in
+                        asking = false
+                        save(["opened": ["date": Day.text(date), "tracking": true]])
+                    }
+                    .presentationDetents([.large])
+                }
+            if bonus.tracking {
                 if !hasIntro {
                     OpenedPicker(label: bonus.openedLabel, opened: bonus.opened) { date in
-                        save(["opened": ["date": date, "tracking": true, "unsaved": orNull(unsaved)]])
+                        save(["opened": ["date": date, "tracking": true]])
                     }
                 }
-                DollarField(label: bonus.spentLabel, value: bonus.tracking ? bonus.spent : unsaved) { dollars in
-                    if bonus.tracking {
-                        save(["spent": ["dollars": dollars ?? 0, "opened": orNull(bonus.opened)]])
-                    } else {
-                        unsaved = dollars
-                    }
+                DollarField(label: bonus.spentLabel, value: bonus.spent) { dollars in
+                    save(["spent": ["dollars": dollars ?? 0, "opened": orNull(bonus.opened)]])
                 }
-                if bonus.tracking, let pace = bonus.pace {
+                if let pace = bonus.pace {
                     Text(pace.text)
                         .font(.subheadline)
                         .foregroundStyle(pace.behind ? AnyShapeStyle(Color.caution) : AnyShapeStyle(.secondary))
@@ -522,23 +523,15 @@ private struct BonusSection: View {
         } header: {
             Text(bonus.title)
         }
-        .onChange(of: bonus.tracking) {
-            if bonus.tracking {
-                draft = false
-                unsaved = nil
-            }
-        }
     }
 
     private func turn(_ on: Bool) {
-        if on, let opened = bonus.opened {
-            save(["tracking": ["on": true, "opened": opened, "unsaved": orNull(unsaved)]])
-        } else if on {
-            draft = true
-        } else {
-            draft = false
-            unsaved = nil
+        if !on {
             if bonus.tracking { save(["tracking": ["on": false, "opened": NSNull()]]) }
+        } else if let opened = bonus.opened {
+            save(["tracking": ["on": true, "opened": opened]])
+        } else {
+            asking = true
         }
     }
 }

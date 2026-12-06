@@ -703,6 +703,21 @@ describe('the iPhone app bridge', () => {
     expect(cardSettings({ wallet: waiting, id, today }).bonus).toMatchObject({
       tracking: false,
       opened: null,
+      needsDate:
+        'The bonus deadline counts from the day you opened the account. Nothing is tracked until you save that day.',
+    })
+    const turnedOn = ok(
+      editCard({
+        wallet,
+        id,
+        edit: { opened: { date: '2026-09-15', tracking: true } },
+        today,
+      }),
+    )
+    expect(cardSettings({ wallet: turnedOn, id, today }).bonus).toMatchObject({
+      tracking: true,
+      opened: '2026-09-15',
+      spent: 0,
     })
     const dated = ok(
       editCard({

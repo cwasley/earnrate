@@ -941,6 +941,7 @@ struct CardSettings: Decodable {
         let tracking: Bool
         let openedLabel: String
         let opened: String?
+        let needsDate: String
         let spentLabel: String
         let spent: Double
         let pace: Pace?
