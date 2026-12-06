@@ -81,6 +81,24 @@ struct CardPageView: View {
         NameFit.barTitle([page.shortName], barWidth: barWidth) ?? page.narrowName
     }
 
+    @ViewBuilder
+    private func actions(_ page: CardPage) -> some View {
+        if !held {
+            Button {
+                Task { refusal = await model.add(id) }
+            } label: {
+                Label("Add to My wallet", systemImage: "plus.circle")
+            }
+            .buttonStyle(AccentButtonStyle())
+        }
+        Button {
+            comparing = true
+        } label: {
+            Label(page.compare, systemImage: "rectangle.on.rectangle")
+        }
+        .buttonStyle(PlateButtonStyle())
+    }
+
     private func content(_ page: CardPage) -> some View {
         List {
             Section {
@@ -100,21 +118,11 @@ struct CardPageView: View {
                             .foregroundStyle(Color.inkSecondary)
                     }
                     .multilineTextAlignment(.center)
-                    HStack(spacing: 10) {
-                        if !held {
-                            Button {
-                                Task { refusal = await model.add(id) }
-                            } label: {
-                                Label("Add to My wallet", systemImage: "plus.circle")
-                            }
-                            .buttonStyle(AccentButtonStyle())
-                        }
-                        Button {
-                            comparing = true
-                        } label: {
-                            Label(page.compare, systemImage: "rectangle.on.rectangle")
-                        }
-                        .buttonStyle(PlateButtonStyle())
+                    // Side by side while both fit on one line, else one over
+                    // the other: a button's word never breaks.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 10) { actions(page) }
+                        VStack(spacing: 10) { actions(page) }
                     }
                 }
                 .frame(maxWidth: .infinity)

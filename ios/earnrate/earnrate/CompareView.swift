@@ -17,6 +17,8 @@ struct CompareView: View {
     @State private var refusal: String?
     @State private var width: CGFloat = 400
     @State private var barWidth: CGFloat = 390
+    @State private var rowWidth: CGFloat = 0
+    @ScaledMetric(relativeTo: .subheadline) private var column: CGFloat = 96
     @Environment(\.dynamicTypeSize) private var size
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -69,8 +71,20 @@ struct CompareView: View {
         .refusalAlert($refusal)
     }
 
+    // The tables' labels over the cards' values wherever a label's word
+    // can't fit beside the two columns.
+    private func stacked(_ s: CompareScreen) -> Bool {
+        if size.isAccessibilitySize { return true }
+        guard rowWidth > 0 else { return false }
+        let room = rowWidth - column * 2 - 8 * 2 - 16
+        let font = NameFit.font(.subheadline, .semibold, size)
+        let labels = (s.wins.rows + (s.wins.more?.rows ?? [])).map(\.label) + (s.year.rows + s.small.rows).map(\.label)
+        return labels.contains { !NameFit.fits($0, font: font, width: room, lines: .max) }
+    }
+
     private func content(_ s: CompareScreen) -> some View {
         let sides = Sides(screen: s, flipped: flipped)
+        let stacked = stacked(s)
         return List {
             Section {
             } header: {
@@ -93,20 +107,22 @@ struct CompareView: View {
                                 .foregroundStyle(Color.inkSecondary)
                         }
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { rowWidth = $0 }
                     .padding(.vertical, 4)
                 }
 
                 Section {
-                    if !size.isAccessibilitySize {
+                    if !stacked {
                         ColumnHeads(sides: sides)
                     }
                     ForEach(s.wins.rows) { row in
-                        rateRow(row, sides)
+                        rateRow(row, sides, stacked: stacked)
                     }
                     if let more = s.wins.more {
                         DisclosureGroup(more.label) {
                             ForEach(more.rows) { row in
-                                rateRow(row, sides)
+                                rateRow(row, sides, stacked: stacked)
                             }
                         }
                         .font(.subheadline.weight(.semibold))
@@ -118,11 +134,11 @@ struct CompareView: View {
                 }
 
                 Section {
-                    if !size.isAccessibilitySize {
+                    if !stacked {
                         ColumnHeads(sides: sides)
                     }
                     ForEach(s.year.rows) { line in
-                        LineRow(line: line, sides: sides, emphasis: line.total)
+                        LineRow(line: line, sides: sides, emphasis: line.total, stacked: stacked)
                     }
                 } header: {
                     SectionTitle(s.year.title)
@@ -156,11 +172,11 @@ struct CompareView: View {
                 }
 
                 Section {
-                    if !size.isAccessibilitySize {
+                    if !stacked {
                         ColumnHeads(sides: sides)
                     }
                     ForEach(s.small.rows) { line in
-                        LineRow(line: line, sides: sides, emphasis: false, small: true)
+                        LineRow(line: line, sides: sides, emphasis: false, small: true, stacked: stacked)
                     }
                 } header: {
                     SectionTitle(s.small.title)
@@ -213,8 +229,8 @@ struct CompareView: View {
     }
 
     @ViewBuilder
-    private func rateRow(_ row: CompareScreen.RateRow, _ sides: Sides) -> some View {
-        RateRowView(row: row, sides: sides, expanded: open.contains(row.id)) {
+    private func rateRow(_ row: CompareScreen.RateRow, _ sides: Sides, stacked: Bool) -> some View {
+        RateRowView(row: row, sides: sides, stacked: stacked, expanded: open.contains(row.id)) {
             withAnimation(.snappy) {
                 if open.contains(row.id) { open.remove(row.id) } else { open.insert(row.id) }
             }
@@ -302,9 +318,9 @@ private struct ColumnHeads: View {
 private struct RateRowView: View {
     let row: CompareScreen.RateRow
     let sides: Sides
+    let stacked: Bool
     let expanded: Bool
     let toggle: () -> Void
-    @Environment(\.dynamicTypeSize) private var size
     @ScaledMetric(relativeTo: .subheadline) private var column: CGFloat = 96
 
     var body: some View {
@@ -344,7 +360,7 @@ private struct RateRowView: View {
 
     @ViewBuilder
     private func line(hasNotes: Bool) -> some View {
-        if size.isAccessibilitySize {
+        if stacked {
             VStack(alignment: .leading, spacing: 6) {
                 label(hasNotes: hasNotes)
                 stacked(sides.left, sides.left(row), sides.leftWins(row.winner))
@@ -378,7 +394,7 @@ private struct RateRowView: View {
 
     private func stacked(_ card: CardRow, _ cell: CompareScreen.Cell, _ wins: Bool) -> some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(card.shortName)
+            Text(card.narrowName)
                 .font(.footnote)
                 .foregroundStyle(Color.inkSecondary)
             RateText(cell: cell, wins: wins)
@@ -412,12 +428,12 @@ private struct LineRow: View {
     let sides: Sides
     let emphasis: Bool
     var small = false
-    @Environment(\.dynamicTypeSize) private var size
+    let stacked: Bool
     @ScaledMetric(relativeTo: .subheadline) private var column: CGFloat = 96
 
     var body: some View {
         Group {
-            if size.isAccessibilitySize {
+            if stacked {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(line.label)
                         .font(.subheadline.weight(.semibold))
@@ -449,7 +465,7 @@ private struct LineRow: View {
 
     private func stacked(_ card: CardRow, _ text: String, _ wins: Bool) -> some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(card.shortName)
+            Text(card.narrowName)
                 .font(.footnote)
                 .foregroundStyle(Color.inkSecondary)
             value(text, wins: wins)
