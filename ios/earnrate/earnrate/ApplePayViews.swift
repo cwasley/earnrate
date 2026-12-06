@@ -106,6 +106,7 @@ struct ApplePaySetupView: View {
         ForEach(Array(steps.enumerated()), id: \.offset) { i, step in
             Label {
                 Text(step)
+                    .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
             } icon: {
                 Text("\(i + 1)")
                     .font(.footnote.weight(.bold))

@@ -437,6 +437,9 @@ struct NumberTile: Identifiable {
 
 struct NumberTiles: View {
     let tiles: [NumberTile]
+    // On the wash rather than in a row: the warm surface and corners of the
+    // cards around it.
+    var onWash = false
     @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
@@ -464,9 +467,9 @@ struct NumberTiles: View {
                         .foregroundStyle(Color.inkSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                .padding(10)
+                .padding(onWash ? 16 : 10)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(.fill.quaternary, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .background(onWash ? AnyShapeStyle(Color.surface) : AnyShapeStyle(.fill.quaternary), in: RoundedRectangle(cornerRadius: onWash ? 24 : 12, style: .continuous))
                 .accessibilityElement(children: .combine)
             }
         }

@@ -211,10 +211,10 @@ private struct WalletList: View {
 
             if let worth, !home.cards.isEmpty {
                 Section {
-                    NumberTiles(tiles: [NumberTile(label: worth.label, value: worth.value)])
+                    NumberTiles(tiles: [NumberTile(label: worth.label, value: worth.value)], onWash: true)
                         .overlay(alignment: .topTrailing) {
                             InfoButton(title: worth.title, lines: worth.assumes, label: worth.title)
-                                .padding(10)
+                                .padding(16)
                         }
                         .listRowBackground(Color.clear)
                         .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))

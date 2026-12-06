@@ -8,6 +8,8 @@ struct PocketCard: View {
     let rows: [WalletHome.Sheet.Row]
     let open: (String) -> Void
     var travel: (() -> Void)? = nil
+    // In a list, a row clips its shadow to a square band under the corners.
+    var lifted = true
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
@@ -45,13 +47,13 @@ struct PocketCard: View {
         .padding(.top, 18)
         .padding(.bottom, 10)
         .background(Color.surface, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .shadow(color: .black.opacity(scheme == .dark ? 0.4 : 0.08), radius: 14, y: 6)
+        .shadow(color: .black.opacity(lifted ? (scheme == .dark ? 0.4 : 0.08) : 0), radius: 14, y: 6)
     }
 }
 
 extension PocketCard {
     init(sheet: WalletHome.Sheet, open: @escaping (String) -> Void, travel: @escaping () -> Void) {
-        self.init(title: sheet.title, subtitle: sheet.subtitle, rows: sheet.rows, open: open, travel: travel)
+        self.init(title: sheet.title, subtitle: sheet.subtitle, rows: sheet.rows, open: open, travel: travel, lifted: false)
     }
 
     // A purchase opens its answer; Abroad opens International travel.

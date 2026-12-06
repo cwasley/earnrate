@@ -203,7 +203,7 @@ struct HereScreen: View {
                     if AbroadMode.shared.on {
                         AbroadBanner()
                             .textCase(nil)
-                            .padding(.bottom, 8)
+                            .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 8, trailing: 0))
                     }
                 } footer: {
                     Text(here.footer)

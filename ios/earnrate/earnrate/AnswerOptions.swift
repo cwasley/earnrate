@@ -108,6 +108,8 @@ private struct AmountSheet: View {
                     }
                 }
             }
+            .scrollContentBackground(.hidden)
+            .surfaceRows()
             .navigationTitle(ask.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -125,7 +127,7 @@ private struct AmountSheet: View {
             }
         }
         .presentationDetents([.medium])
-        .presentationBackground(Color(.systemGroupedBackground))
+        .presentationBackground(Color.canvas)
         .onAppear {
             text = start.map { $0.replacingOccurrences(of: "$", with: "").replacingOccurrences(of: ",", with: "") } ?? ""
             focused = true
@@ -228,6 +230,8 @@ struct RecordSheet: View {
                     }
                 }
             }
+            .scrollContentBackground(.hidden)
+            .surfaceRows()
             .navigationTitle(ask.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -255,7 +259,7 @@ struct RecordSheet: View {
         }
         // At the accessibility sizes the sentence needs the whole height.
         .presentationDetents(size.isAccessibilitySize ? [.large] : [.medium, .large])
-        .presentationBackground(Color(.systemGroupedBackground))
+        .presentationBackground(Color.canvas)
         .sensoryFeedback(.success, trigger: recorded?.changed == true)
         .onAppear {
             if let given = ask.amount {

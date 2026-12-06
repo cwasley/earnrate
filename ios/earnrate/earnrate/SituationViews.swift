@@ -125,7 +125,6 @@ struct TravelView: View {
                 }
             }
             .surfaceRows()
-            .endsList()
         }
         .listSectionSpacing(.compact)
         .cardBackdrop((t.best ?? t.picks.first).map { [$0.card.art] } ?? [])
@@ -404,7 +403,6 @@ struct ProtectionView: View {
                     }
                 }
                 .surfaceRows()
-                .endsList()
             }
         }
         .listSectionSpacing(.compact)
