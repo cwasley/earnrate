@@ -7,14 +7,10 @@ const USER_AGENT =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36'
 const MIN_TEXT = 1500
 
-// Some issuers' firewalls (Bank of America, PNC, Fidelity, Synchrony) refuse
-// any headless browser from a cloud host such as GitHub's runners, before
-// the page loads: an "Access Denied" 403 or a reset HTTP/2 stream. Some do
-// serve a plain request that says what it is. So such a page is read again
-// as plain HTML, by a client that names earnrate, fetching only the page and
-// its stylesheets (so text the page's CSS hides stays hidden) and running
-// none of its scripts. Nothing here hides that it's automated; a site that
-// refuses this too is reported as unreachable, for a check by hand.
+// Some issuers' firewalls refuse any headless browser from GitHub's runners
+// (a 403 or a reset HTTP/2 stream) but serve a plain request that names
+// itself. Keep this read honest: it names earnrate, runs no scripts and hides
+// nothing about being automated. A site that refuses it too is unreachable.
 const PLAIN_USER_AGENT = 'earnrate-source-check (+https://earnrate.dev)'
 const PLAIN_HEADERS = {
   'user-agent': PLAIN_USER_AGENT,
@@ -22,7 +18,6 @@ const PLAIN_HEADERS = {
   'accept-language': 'en-US,en;q=0.9',
 }
 
-// A refusal of the browser itself, as opposed to a missing page or a slow one.
 export function refusedAtEdge(reason: string): boolean {
   return reason === 'HTTP 403' || reason.includes('ERR_HTTP2_PROTOCOL_ERROR')
 }
@@ -41,7 +36,9 @@ async function load(
   )
   const page = await context.newPage()
   if (plain)
-    // Playwright's own HTTP client (HTTP/1.1, from Node) makes the requests.
+    // route.fetch sends from Node, not Chrome's network stack, which these
+    // firewalls refuse. Stylesheets load so text the page's CSS hides stays
+    // hidden.
     await page.route('**/*', async (route) => {
       const request = route.request()
       const type = request.resourceType()

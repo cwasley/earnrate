@@ -11,8 +11,7 @@ export type PageLoad = {
   pageData: string
 }
 export type PageSnapshot =
-  // `plain`: the issuer's firewall refused the browser, so the page was read
-  // as plain HTML without running its scripts (see fetch.ts).
+  // `plain`: read as plain HTML, scripts off (see fetch.ts).
   | { url: string; ok: true; loads: PageLoad[]; plain?: true }
   | { url: string; ok: false; reason: string }
 
@@ -54,7 +53,6 @@ type RemovedLines = { url: string; keys: string[]; plain: boolean }
 export type SourcesReport = {
   missingEvidence: MissingQuote[]
   plainReadQuotes: QuoteRef[]
-  // Every quote checked, with how it was found and on how many loads.
   checkedQuotes: (QuoteRef & { result: QuoteResult; loads: number })[]
   newLines: NewLines[]
   removedLines: RemovedLines[]
@@ -138,10 +136,8 @@ const sourced = (catalog: Catalog, others: OtherSource[]): Sourced[] => [
   ...others,
 ]
 
-// A page read as plain HTML (see fetch.ts) that has none of its quotes in
-// any text is one whose card details the page's scripts write in, as on
-// Bank of America's card pages: it counts as unreachable, not as every rule
-// gone, and keeps its lock entry.
+// A plain read with none of its page's quotes is a page whose scripts write
+// the details in (Bank of America's): unreachable, not every rule gone.
 export function withoutEmptyPlainReads(
   catalog: Catalog,
   snapshots: Map<string, PageSnapshot>,
@@ -181,9 +177,8 @@ export function sourceUrls(
   return pages
 }
 
-// The cards (and other sources) one run checks, or undefined for every one:
-// those `only` names, narrowed to `issuers` or to all but `skipIssuers`.
-// Other sources have no issuer, so they go with a run that skips one.
+// Other sources have no issuer: they go with the run that skips one, so an
+// issuer's run and the rest's check each of them once.
 export function cardsToCheck(
   catalog: Catalog,
   others: OtherSource[],
@@ -477,8 +472,6 @@ export function pagesToLoadAgain(
   ]
 }
 
-// Pages read once where something differed from the lock or a quote was
-// missing: a second load decides whether it's a change.
 export function pagesToConfirm(report: SourcesReport): string[] {
   const { missingEvidence, newLines, removedLines } = report.oneLoad
   return [
@@ -519,8 +512,6 @@ export function hasChanges(report: SourcesReport): boolean {
   )
 }
 
-// Nothing changed, but something only a person can settle: an unreachable
-// page, a quote found only in a plain read, or what one load alone showed.
 export function needsHandCheck(report: SourcesReport): boolean {
   const { missingEvidence, newLines, removedLines } = report.oneLoad
   return (

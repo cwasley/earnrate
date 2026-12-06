@@ -42,13 +42,8 @@ const { values } = parseArgs({
     // Only the welcome offer quotes, on the pages that carry them (the
     // Thursday run). Reports only; the lock stays as it is.
     offers: { type: 'boolean' },
-    // Comma-separated issuer ids: check only (or all but) their cards'
-    // pages. CI checks Amex in a job of its own (see data/CLAUDE.md).
     issuer: { type: 'string' },
     'skip-issuer': { type: 'string' },
-    // Read each page once, not twice, and wait this many seconds between
-    // pages from one site: for an issuer that limits how many pages one
-    // address may load.
     once: { type: 'boolean' },
     pause: { type: 'string' },
   },
