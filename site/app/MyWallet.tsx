@@ -40,6 +40,7 @@ import {
   type ChecklistRowItem,
 } from '../../src/engine/checklist.ts'
 import { addsAtOnce, askAddText } from './add-from-link.ts'
+import { ABROAD_ROW } from './answer-page.ts'
 import { CardArt } from './CardArt.tsx'
 import { pastCardNote } from './card-history.ts'
 import { CardPicker } from './AddCards.tsx'
@@ -140,7 +141,13 @@ function CheatSheet({ wallet }: { wallet: Wallet }) {
           const held = wallet.cards.find((c) => c.id === row.cardId)
           return (
             <li key={row.label}>
-              <span class="sheet-label">{row.label}</span>
+              <span class="sheet-label">
+                {row.label === ABROAD_ROW ? (
+                  <a href="/abroad">{row.label}</a>
+                ) : (
+                  row.label
+                )}
+              </span>
               <span class="sheet-card">
                 {held ? <CardArt id={held.id} width={30} /> : null}
                 <span class="sheet-card-name">

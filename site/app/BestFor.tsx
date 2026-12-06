@@ -70,6 +70,7 @@ import {
   quickPickText,
 } from '../../src/engine/cheat-sheet.ts'
 import { Protections } from './Protections.tsx'
+import { answerPage, type AnswerPage } from './answer-page.ts'
 
 // A chip reads as the cheat sheet's row, but searches what the resolver
 // knows: "Flights & travel" searches "Travel".
@@ -367,9 +368,11 @@ function ScopeSwitch({
 function NextSteps({
   addCards,
   onAdd,
+  page,
 }: {
   addCards: boolean
   onAdd: () => void
+  page: AnswerPage | null
 }) {
   return (
     <div class="next-steps">
@@ -389,13 +392,19 @@ function NextSteps({
           to rank just yours. They stay in this browser.
         </p>
       ) : null}
-      <p>
-        Ask the same thing in Claude or ChatGPT, by name or with your cards:{' '}
-        <a href="#claude" data-count="cta-after-answer">
-          connect earnrate
-        </a>
-        .
-      </p>
+      {page ? (
+        <p>
+          <a href={page.href}>{page.label}</a>
+        </p>
+      ) : (
+        <p>
+          Ask the same thing in Claude or ChatGPT, by name or with your cards:{' '}
+          <a href="#claude" data-count="cta-after-answer">
+            connect earnrate
+          </a>
+          .
+        </p>
+      )}
     </div>
   )
 }
@@ -773,6 +782,7 @@ export function BestFor({
             ) : null}
             {noteOnly(answer) ? null : (
               <NextSteps
+                page={answerPage(answer.merchant.category, abroad)}
                 addCards={!hasCards}
                 onAdd={() => {
                   onScope('yours')
