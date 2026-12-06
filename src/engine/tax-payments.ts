@@ -1,9 +1,10 @@
 // What paying federal taxes by card costs, from the IRS's processors
-// (data/tax-payments.yaml), for the site's taxes page: the cheapest
-// processor's fee on a payment, and what a welcome offer is worth once
-// that fee is paid on its minimum. Node-free.
+// (data/tax-payments.yaml): the cheapest processor's fee on a payment, what
+// a card nets after it (tax answers), and what a welcome offer is worth
+// once that fee is paid on its minimum (the site's taxes page). Node-free.
+import type { Catalog } from '../schema/catalog.ts'
 import type { TaxPayments } from '../schema/tax-payments.ts'
-import { roundCents } from './text.ts'
+import { roundCents, taxFeeAssumption, taxFeeText } from './text.ts'
 
 export type CardKind = 'credit_card' | 'commercial_card'
 type Processor = TaxPayments['processors'][number]
@@ -42,6 +43,51 @@ export function offerAfterTaxFee(
 ): { fee: number; net: number } {
   const fee = offer.spend > 0 ? cheapestFee(tax, offer.spend, kind).fee : 0
   return { fee, net: roundCents(offer.firstYearValue - fee) }
+}
+
+const TAXES = 'government.taxes'
+
+// For a tax payment: the line that says what the answer's card nets after
+// the lowest fee an IRS processor charges it, and the assumption behind it.
+// A business card is counted at the commercial card fee, as the taxes page
+// counts business offers. `gain` is what the card brings in on `amount`;
+// without both, the line is in percent. Null for any other purchase, and
+// where the fees aren't bundled.
+export function taxFeeLines(
+  catalog: Catalog,
+  category: string,
+  card: { name: string; business: boolean; returnPct: number },
+  amount: number | null,
+  gain: number | null,
+  forBonus = false,
+): { note: string; assumption: string } | null {
+  const tax = catalog.taxPayments
+  if (!tax || (category !== TAXES && !category.startsWith(`${TAXES}.`)))
+    return null
+  const kind: CardKind = card.business ? 'commercial_card' : 'credit_card'
+  const paid =
+    amount === null || gain === null ? null : cheapestFee(tax, amount, kind)
+  const processor =
+    paid?.processor ??
+    tax.processors.reduce((low, p) =>
+      p[kind].percent < low[kind].percent ? p : low,
+    )
+  const { percent, minimum } = processor[kind]
+  return {
+    note: taxFeeText({
+      card: card.name,
+      business: card.business,
+      percent,
+      fee: paid?.fee ?? null,
+      minimum: paid !== null && paid.fee <= minimum,
+      net:
+        paid !== null && gain !== null
+          ? roundCents(gain - paid.fee)
+          : card.returnPct - percent,
+      forBonus,
+    }),
+    assumption: taxFeeAssumption(processor.name),
+  }
 }
 
 const dollars = (n: number) => `$${n.toFixed(2)}`

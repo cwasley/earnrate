@@ -3,6 +3,22 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.06'
+  date: 2026-12-06
+  changes:
+    - cause: addition
+      categories: [government.taxes]
+      field: aliases
+      summary: '"IRS", "IRS payment" and "federal taxes" find taxes, so a federal tax payment gets the fee sentence.'
+    - cause: addition
+      categories: [travel.flights]
+      field: aliases
+      summary: '"Flights & travel", the cheat sheet''s row, finds flights, as its tap does.'
+    - cause: addition
+      merchants: [netflix]
+      field: aliases
+      summary: '"Streaming (Netflix)", the cheat sheet''s row, finds Netflix, as its tap does.'
+
 - version: '2026.12.05.6'
   date: 2026-12-05
   changes:

@@ -7,6 +7,7 @@ import type { Membership } from './membership.ts'
 import type { Merchant } from './merchant.ts'
 import type { Perks } from './perks.ts'
 import type { Protections } from './protections.ts'
+import type { TaxPayments } from './tax-payments.ts'
 import type { TravelSite } from './travel-sites.ts'
 
 export type Catalog = {
@@ -30,4 +31,7 @@ export type Catalog = {
   // What each card's travel site books, from data/travel-sites.yaml, kept
   // out of the app's catalog file the same way.
   travelSites?: TravelSite[]
+  // The IRS's card processors and their fees, from data/tax-payments.yaml,
+  // kept out of the app's catalog file the same way.
+  taxPayments?: TaxPayments
 }

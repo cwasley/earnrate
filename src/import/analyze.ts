@@ -156,7 +156,7 @@ export function resolveLine(
   }
   const cleaned = cleanDescriptor(line.description)
   const head = cleaned.split('*')[0]?.trim() ?? ''
-  const merchant = withCallerCategory(known, line.category)
+  const merchant = withCallerCategory(known, line.category, catalog)
   const name =
     known.source === 'none'
       ? (head || cleaned)

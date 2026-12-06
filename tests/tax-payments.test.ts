@@ -8,12 +8,14 @@ import {
   percentFee,
   taxPaymentProblems,
 } from '../src/engine/tax-payments.ts'
+import { wholeDollars } from '../src/engine/text.ts'
 import { rankedOffers } from '../src/engine/welcome-offers.ts'
 import type { TaxPayments } from '../src/schema/tax-payments.ts'
 import { pageContext } from '../scripts/pages/context.ts'
 import {
   outweighed,
   taxCost,
+  taxAnswer,
   taxFeeSection,
   taxWorthSection,
 } from '../scripts/pages/taxes.ts'
@@ -158,6 +160,15 @@ describe('the taxes page parts', () => {
     )
   })
 
+  test('an offer already below its fee says what paying by card costs, with no minus', () => {
+    const cost = taxCost(tax)
+    const offer = offers.personal.find((o) => o.spend > 0)
+    if (!offer) throw new Error('no offers')
+    const { net, text } = cost({ ...offer, firstYearValue: -150 }, 'personal')
+    expect(text).toContain(`leaving a ${wholeDollars(-net)} cost.`)
+    expect(text).not.toMatch(/[−-]\$/)
+  })
+
   test('names the offers the fee outweighs, and only those', () => {
     const html = taxWorthSection(ctx, tax, offers)
     for (const kind of ['personal', 'business'] as const) {
@@ -182,5 +193,15 @@ describe('the taxes page parts', () => {
     }
     expect(html).toContain(`href="${tax.e_file_url}"`)
     expect(html).toContain('State and local tax offices')
+  })
+
+  test('the Past the minimum tile says what a card costs when its rate is under the fee, never with a minus, on one line in a narrow tile', () => {
+    const html = taxAnswer(ctx, two, offers, { html: 'the card', pct: 1.5 })
+    expect(html).toContain('Costs 0.25%')
+    expect(html).toContain('<div class="vs-tiles" data-costs>')
+    expect(html).not.toMatch(/−/)
+    const earns = taxAnswer(ctx, two, offers, { html: 'the card', pct: 2 })
+    expect(earns).toContain('+0.25%')
+    expect(earns).toContain('<div class="vs-tiles">')
   })
 })

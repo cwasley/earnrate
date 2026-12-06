@@ -127,7 +127,9 @@ export type Recommendation = {
     confidence: Confidence
   } | null
   merchant: MerchantResolution
-  // Every surface shows it before the ranking.
+  // The category's note, or for a tax payment what the pick nets after the
+  // lowest IRS processor fee. Every surface shows it with the pick, before
+  // the ranking; with no ranking (rent) it's the whole answer.
   categoryNote: string | null
   ranked: RankedCard[]
   excluded: ExcludedCard[]
@@ -186,8 +188,9 @@ export type Recommendation = {
   }[]
   // For a phone bill or a car rental: one line naming the held card with the
   // strongest cell phone protection or rental car coverage (the pick when
-  // it's as strong) and what the benefit needs; `cards` lists every held
-  // card that has one. Shown, never ranked.
+  // it's as strong), what it needs and, when it isn't the pick, what paying
+  // with it instead gives up (`trade`); `cards` lists every held card that
+  // has one. It settles only an exact tie: the pick earns the most.
   protections: ProtectionNote[]
   // Other cards whose credit here pays only once enrolled, which the wallet
   // doesn't mark: ranked right after the pick, each with a line for under it.

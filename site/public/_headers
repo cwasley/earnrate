@@ -1,9 +1,11 @@
 # A script-src policy would also have to allow the Web Analytics beacon
-# Cloudflare injects.
+# Cloudflare injects. HSTS leaves out includeSubDomains: nothing says every
+# subdomain is HTTPS-only.
 /*
   Content-Security-Policy: frame-ancestors 'none'; base-uri 'self'; object-src 'none'
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
+  Strict-Transport-Security: max-age=31536000
 
 # Built scripts and styles are named by their contents, so a saved copy is
 # never stale.

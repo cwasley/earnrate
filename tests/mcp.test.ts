@@ -79,6 +79,19 @@ describe('tools', () => {
     })
   })
 
+  test("best_card_for_purchase's protections text says only what holds: a welcome bonus can take the pick, and a trade can earn more", async () => {
+    const client = await connect(await walletCopy())
+    const { tools } = await client.listTools()
+    const about =
+      tools.find((t) => t.name === 'best_card_for_purchase')?.description ?? ''
+    expect(about).not.toContain(
+      'The pick is still the card that earns the most',
+    )
+    expect(about).not.toContain('how many dollars less')
+    expect(about).toContain('negative when it earns more')
+    expect(about).toContain('never say a card has no coverage')
+  })
+
   test('named cards can carry credits enrolled in and an opening date', async () => {
     const client = await connect(await walletCopy())
     const credit = await client.callTool({
@@ -1016,7 +1029,9 @@ describe('category words', () => {
       arguments: { merchant: 'restaurants', category: 'grocery.supermarket' },
     })
     expect(result.structuredContent).toMatchObject({
-      source: 'caller',
+      input: 'restaurants',
+      resolvedName: 'Supermarkets',
+      source: 'category',
       category: 'grocery.supermarket',
     })
   })

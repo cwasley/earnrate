@@ -153,7 +153,8 @@ export type BillAssignment = {
   assumptions: string[]
   warnings: string[]
   notes: string[]
-  // Cell phone protection on a phone bill: named, never ranked.
+  // Cell phone protection on a phone bill: named with what it costs against
+  // the bill's card. It settles only an exact tie.
   protections: ProtectionNote[]
 }
 
@@ -933,7 +934,7 @@ export function billsAudit(
                   }
                 }),
             ],
-            { pick: card.id },
+            { pick: card.id, amount: r.monthly },
           )
         : catalogProtections(
             catalog,

@@ -12,6 +12,7 @@ import type { TravelSite } from '../schema/travel-sites.ts'
 import { Network } from '../schema/common.ts'
 import type { WalletCard } from '../schema/wallet.ts'
 import { findCategory, onlineCategory } from '../merchants/resolve.ts'
+import { HALF_CENT } from './compare.ts'
 import { singleMcc } from './evaluate.ts'
 import { currentPeriodEnd, periodKey } from './periods.ts'
 import type { Channel, MerchantResolution } from './types.ts'
@@ -23,6 +24,14 @@ export const pct = (n: number) => `${num(n).replace(/^-/, '−')}%`
 export const percentagePoints = (n: number) =>
   `${num(n)} percentage ${n === 1 ? 'point' : 'points'}`
 export const roundCents = (n: number) => Math.round(n * 100) / 100
+// A return as people read it, never with a minus: where a foreign fee
+// outweighs what a card earns, "costs 1%".
+export const costsBelowZero = (n: number) => pct(n).startsWith('−')
+export const returnWords = (n: number) =>
+  costsBelowZero(n) ? `costs ${pct(-n)}` : pct(n)
+// "earns 2%", or "costs 1%" once a foreign fee outweighs the rate.
+export const earnsWords = (n: number) =>
+  costsBelowZero(n) ? returnWords(n) : `earns ${pct(n)}`
 
 // How far a place is, as U.S. maps say it: "150 ft" up close (to the
 // nearest 10), "0.3 mi" past a tenth of a mile.
@@ -210,9 +219,15 @@ export const travelSiteOnly = (
     : `Only for ${prepaid ? 'prepaid ' : ''}${what} booked through ${site}.`
 
 // Under a pick on a network fewer businesses take, with the best card on
-// another one. Without such a card there's nothing to say.
-export const notEverywhereText = (network: string, backup: string): string =>
-  `Not every business takes ${network}. If it's declined, ${backup} is your best card on another network.`
+// another one, or null when each of those nets nothing or less here (a
+// foreign fee). With no card on another network there's nothing to say.
+export const notEverywhereText = (
+  network: string,
+  backup: string | null,
+): string =>
+  backup === null
+    ? `Not every business takes ${network}. If it's declined, none of your cards on another network comes out ahead here.`
+    : `Not every business takes ${network}. If it's declined, ${backup} is your best card on another network.`
 
 // Under a pick that earns its rate only through a travel site: the best card
 // without one, for booking with the hotel or airline itself or paying at the
@@ -389,7 +404,8 @@ export function askedWords(
     categoryUnranked(catalog, merchant.category)
   )
     return null
-  const name = catalog.categories.find((c) => c.id === merchant.category)?.name
+  const category = catalog.categories.find((c) => c.id === merchant.category)
+  const name = category?.name
   const plain = (t: string) =>
     t
       .toLowerCase()
@@ -397,9 +413,17 @@ export function askedWords(
       .trim()
       .replace(/s$/, '')
   const asked = merchant.input.trim().replace(/\s+/g, ' ')
-  return asked === '' || name === undefined || plain(asked) === plain(name)
-    ? null
-    : asked
+  if (asked === '' || name === undefined || plain(asked) === plain(name))
+    return null
+  // An alias written with capitals ("IRS") keeps them however it was typed,
+  // "irs payments" included.
+  const lower = asked.toLowerCase()
+  const cased = category?.aliases.find(
+    (a) =>
+      a !== a.toLowerCase() &&
+      (lower === a.toLowerCase() || lower.startsWith(`${a.toLowerCase()} `)),
+  )
+  return cased === undefined ? asked : `${cased}${asked.slice(cased.length)}`
 }
 
 // Asked words as a title: "Groceries", "EV" for "ev".
@@ -455,6 +479,67 @@ export function categoryNote(catalog: Catalog, id: string): string | null {
   const dot = id.lastIndexOf('.')
   return dot === -1 ? null : categoryNote(catalog, id.slice(0, dot))
 }
+
+// Kinds of bill whose billers commonly add a fee for paying by card:
+// colleges, utilities and government offices, often through a payment
+// processor. earnrate has no fee on file for any of them, so the sentence
+// gives no number. Kept out of data/categories.yaml: a new category field
+// makes installed iPhone apps refuse every later data release.
+const CARD_FEE_BILLERS: Record<string, string> = {
+  education: 'Schools',
+  utilities: 'Utility companies',
+  government: 'Government offices',
+}
+
+// The warning on a purchase there. Null where the category's own note
+// already speaks to a fee (taxes).
+export function billerFeeText(catalog: Catalog, id: string): string | null {
+  if (categoryNote(catalog, id) !== null) return null
+  for (let at = id; ; at = at.slice(0, at.lastIndexOf('.'))) {
+    const who = CARD_FEE_BILLERS[at]
+    if (who !== undefined)
+      return `${who} may charge a fee to pay by card, and it can be more than the card earns.`
+    if (!at.includes('.')) return null
+  }
+}
+
+// Under a tax payment's pick: what the card nets after the lowest fee an IRS
+// processor charges it. `fee` is dollars on this payment, or null with no
+// amount, when `net` is in percent. `minimum`: the fee is the processor's
+// dollar minimum, not its percent. A pick already made for its welcome
+// bonus (`forBonus`) isn't told a bonus can make it worthwhile.
+export function taxFeeText(p: {
+  card: string
+  business: boolean
+  percent: number
+  fee: number | null
+  minimum: boolean
+  net: number
+  forBonus: boolean
+}): string {
+  const charged =
+    p.fee === null
+      ? pct(p.percent)
+      : p.minimum
+        ? `${dollarsAndCents(p.fee)} on a payment this size`
+        : `${pct(p.percent)} (${dollarsAndCents(p.fee)})`
+  const size =
+    p.fee === null ? pct(Math.abs(p.net)) : dollarsAndCents(Math.abs(p.net))
+  const ahead = p.net >= HALF_CENT
+  const outcome = ahead
+    ? `comes out about ${size} ahead`
+    : p.net <= -HALF_CENT
+      ? `costs about ${size} more than it earns`
+      : 'about breaks even'
+  const welcome =
+    ahead || p.forBonus
+      ? ''
+      : ' It can still make sense when it gets you to a welcome bonus.'
+  return `After the lowest IRS ${p.business ? 'fee for business cards' : 'card fee'}, ${charged}, ${p.card} ${outcome}.${welcome}`
+}
+
+export const taxFeeAssumption = (processor: string) =>
+  `Assumes a federal tax payment through ${processor}, the IRS processor that charges the least for this card. State and local tax offices set their own fees.`
 
 // Leads the links to a category's cards, after its note.
 export const CATEGORY_CARDS_LEAD = 'More on each card:'
@@ -558,8 +643,10 @@ export function verdictDetail(
   credit: (CreditDollarWords & { dollars: number | null }) | null,
 ): string {
   return [
-    `${pct(effectiveReturnPct)} back`,
-    ...(earned === null ? [] : [`about ${dollarsAndCents(earned)}`]),
+    costsBelowZero(effectiveReturnPct)
+      ? returnWords(effectiveReturnPct)
+      : `${pct(effectiveReturnPct)} back`,
+    ...(earned === null ? [] : [`about ${dollarsAndCents(Math.abs(earned))}`]),
     ...(credit?.dollars ? [`plus ${creditPlus(credit, credit.dollars)}`] : []),
   ].join(', ')
 }
@@ -1493,6 +1580,37 @@ export const welcomeCatchUpText = (
 ) =>
   `${possessive(card)} welcome bonus can catch up on other purchases (${money(remaining)} more to spend by ${shortDate(deadline)}).`
 
+// Abroad, why a card working on its welcome bonus isn't the pick: "Chase
+// Freedom Unlimited still needs $500 for its welcome bonus, but it charges a
+// 3% foreign transaction fee here." A fee not on file is only "may".
+export const welcomeFeeAbroadText = (
+  card: string,
+  remaining: number | null,
+  fee: number | null,
+) =>
+  `${
+    remaining === null
+      ? `${card} is still working on its welcome bonus`
+      : `${card} still needs ${money(remaining)} for its welcome bonus`
+  }, but it ${
+    fee === null
+      ? 'may charge a foreign transaction fee'
+      : `charges a ${pct(fee)} foreign transaction fee`
+  } here.`
+
+// After a behind-pace bonus pick that earns less than the best card: "It
+// earns 3% here against 4% on Amex Gold, which the bonus outweighs." Abroad,
+// where both cards may cost, "Here it costs 1.5% and Citi Double Cash costs
+// 1%, a gap the bonus outweighs."
+export const bonusOutweighsText = (
+  here: number,
+  best: number,
+  bestCard: string,
+) =>
+  costsBelowZero(here) || costsBelowZero(best)
+    ? `Here it ${earnsWords(here)} and ${bestCard} ${earnsWords(best)}, a gap the bonus outweighs.`
+    : `It earns ${pct(here)} here against ${pct(best)} on ${bestCard}, which the bonus outweighs.`
+
 // A line for an answer that uses the card's credit, or says why it doesn't.
 export function creditAnswerText(
   c: CreditWords,
@@ -1963,14 +2081,82 @@ export function renewalText(
   return `${when}. ${basis}, ${earns}${credits}: ${result}`
 }
 
+// A row's figure that can fall below zero, never with a minus: "$590", or
+// "Costs $590".
+export function costsFigure(n: number): string {
+  const r = Math.round(n)
+  return r < 0 ? `Costs ${money(-r)}` : money(r)
+}
+
+// What a wallet nets after its fees: "$420 after fees", or "it costs $599
+// after fees".
+export function afterFeesText(n: number): string {
+  const r = Math.round(n)
+  return r < 0 ? `it costs ${money(-r)} after fees` : `${money(r)} after fees`
+}
+
+// A rounded figure that can fall below zero, never with a minus: "about
+// $355", or "costs about $150" when it's a loss.
+export function aboutDollars(n: number): string {
+  const r = Math.round(n)
+  return r < 0 ? `costs about ${money(-r)}` : `about ${money(r)}`
+}
+
 // The next-card planner's figures: "about $1,690 over the first two years
-// ($1,290 the first year, then $394 a year)".
-export const twoYearText = (p: {
+// ($1,290 the first year, then $394 a year)". When the two years together
+// lose money the sentence leads with "costs", so a year that's ahead says
+// "ahead" and a year that costs is a bare amount.
+export function twoYearText(p: {
   yearOne: number
   yearTwo: number
   twoYears: number
-}) =>
-  `about ${wholeDollars(p.twoYears)} over the first two years (${wholeDollars(p.yearOne)} the first year, then ${wholeDollars(p.yearTwo)} a year${p.yearTwo < 0 ? ' after its fee' : ''})`
+}): string {
+  const one = Math.round(p.yearOne)
+  const two = Math.round(p.yearTwo)
+  const total = Math.round(p.twoYears)
+  if (total < 0) {
+    const first =
+      one < 0
+        ? `${money(-one)} the first year`
+        : `${money(one)} ahead the first year`
+    const then =
+      two < 0
+        ? `${money(-two)} a year after its fee`
+        : `${money(two)} a year ahead after its fee`
+    return `costs about ${money(-total)} over the first two years (${first}, then ${then})`
+  }
+  const first =
+    one < 0
+      ? `costs ${money(-one)} the first year`
+      : `${money(one)} the first year`
+  const then =
+    two < 0
+      ? `costs ${money(-two)} a year after its fee`
+      : `${money(two)} a year`
+  return `about ${money(total)} over the first two years (${first}, then ${then})`
+}
+
+// "With its welcome bonus, about $1,690 over the first two years (…).", or
+// "With its welcome bonus, it costs about $791 over …".
+export function withWelcomeBonusText(p: {
+  yearOne: number
+  yearTwo: number
+  twoYears: number
+}): string {
+  const two = twoYearText(p)
+  return `With its welcome bonus, ${Math.round(p.twoYears) < 0 ? `it ${two}` : two}.`
+}
+
+// The welcome bonus less the first year's fee: "The bonus alone is worth
+// about $355 after the first year's fee.", or "The bonus alone falls $150
+// short of the first year's fee."
+export function bonusAloneText(value: number, firstYearFee: number | null) {
+  const r = Math.round(value)
+  if (firstYearFee === 0) return `The bonus alone is worth about ${money(r)}.`
+  return r < 0
+    ? `The bonus alone falls ${money(-r)} short of the first year's fee.`
+    : `The bonus alone is worth about ${money(r)} after the first year's fee.`
+}
 
 // Whether a welcome offer's minimum spend fits, at the person's spending.
 export function minimumSpendText(
@@ -2011,7 +2197,7 @@ export function activationText(
   if (deadlines.length === 0)
     return `Activate with ${issuer}${from === '' ? ' first' : from}; it's free. ${issuer} hasn't given a deadline in the pages earnrate reads.`
   if (deadlines.every((d) => d < today))
-    return `${issuer}'s deadline to activate was ${listed(deadlines.map(shortDate), 'or')}.`
+    return `${possessive(issuer)} deadline to activate was ${listed(deadlines.map(shortDate), 'or')}.`
   return `Activate with ${issuer}${from === '' ? '' : `${from} and`} by ${listed(deadlines.map(shortDate), 'or')}; it's free.`
 }
 

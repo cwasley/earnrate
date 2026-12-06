@@ -132,7 +132,8 @@ const IfPayingSchema = z.array(
 )
 
 // Cell phone protection or rental car coverage, for a phone bill or a car
-// rental: shown, never ranked. Say each line after the pick.
+// rental. Say each line after the pick: it says what the covered card
+// costs against it. A protection settles only an exact tie for the pick.
 const ProtectionsSchema = z.array(
   z.object({
     kind: z.enum(['cell_phone', 'car_rental']),
@@ -146,6 +147,13 @@ const ProtectionsSchema = z.array(
         claims: z.number().nullable(), // per 12 months
       }),
     ),
+    // The covered card when it isn't the pick, and the dollars it earns
+    // less than the pick on this purchase (negative when more, null with no
+    // amount).
+    trade: z
+      .object({ cardId: z.string(), less: z.number().nullable() })
+      .nullable()
+      .optional(),
     text: z.string(),
   }),
 )

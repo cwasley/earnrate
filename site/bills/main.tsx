@@ -13,4 +13,6 @@ if (root) {
     </WalletBoundary>,
     root,
   )
+  // What bills.html held back until now (bills.css).
+  delete root.closest('main')?.dataset.loading
 }

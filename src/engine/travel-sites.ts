@@ -80,12 +80,17 @@ export function siteReminder(site: TravelSite, kind: string | null): string {
 // site ("The first $100 of Chase Travel hotel purchases …" on a flight) are
 // left out, and, when the reminder line is shown, so are those it already
 // says ("Only when booked through Capital One Travel.", "Prepaid hotels
-// only.").
+// only."). With `creditSaid`, the answer has its own line for the card's
+// credit there, so a sentence saying only that the credited part earns
+// nothing is left out too; one that goes on to something else (Venture X's
+// incidentals) or names the credit for another reason (Bilt's portal bonus)
+// stays.
 export function noteAtBooking(
   catalog: Catalog,
   note: string,
   booking: TravelSite | null,
   reminderShown: boolean,
+  creditSaid = false,
 ): string {
   if (booking === null) return note
   // "Chase Travel hotel": how a note names one kind of the site's bookings.
@@ -113,9 +118,16 @@ export function noteAtBooking(
     own !== null &&
     !sentence.includes(own) &&
     others.some((o) => sentence.includes(o))
+  const credit = (sentence: string) =>
+    creditSaid &&
+    /\bcredit\b.*\bearns? no\b/.test(sentence) &&
+    !sentence.includes(', and ')
   return note
     .split(/(?<=\.) (?=\S)/)
-    .filter((sentence) => !repeats(sentence) && !elsewhere(sentence))
+    .filter(
+      (sentence) =>
+        !repeats(sentence) && !elsewhere(sentence) && !credit(sentence),
+    )
     .join(' ')
 }
 

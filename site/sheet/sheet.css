@@ -88,6 +88,11 @@
   font-variant-numeric: tabular-nums;
 }
 
+.sent-sheet .sheet-rate[data-cost] {
+  font-size: 16px;
+  white-space: nowrap;
+}
+
 .sent-sheet .wallet-pass {
   padding: 4px 16px 18px;
 }
@@ -102,7 +107,7 @@
   }
 
   .sent-sheet .sheet-rows li {
-    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.5fr) 4.6em;
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.5fr) minmax(4.6em, auto);
     grid-template-areas: 'label card rate';
     align-items: center;
   }
@@ -146,7 +151,7 @@ main[data-loading] .sheet-frame {
   display: block;
 }
 
-main[data-loading] #sheet > :is(h1, noscript) {
+main[data-loading] #sheet > :is(h1, noscript, .sheet-none) {
   display: none;
 }
 

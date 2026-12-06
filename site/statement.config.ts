@@ -1,9 +1,11 @@
 import { createHash } from 'node:crypto'
 import { readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
+import { gzipSync } from 'node:zlib'
 import { defineConfig, type Plugin } from 'vite'
 import { esc } from '../scripts/pages/site.ts'
 import {
+  STATEMENT_GZIP,
   statementPolicy,
   withStatementHeaders,
   type PageHashes,
@@ -93,6 +95,13 @@ function singleFile(): Plugin {
       const file = path.join(options.dir ?? '', '_headers')
       const headers = await readFile(file, 'utf8').catch(() => '')
       await writeFile(file, withStatementHeaders(headers, policy))
+      const page = await readFile(
+        path.join(options.dir ?? '', 'statement.html'),
+      )
+      await writeFile(
+        path.join(options.dir ?? '', STATEMENT_GZIP.slice(1)),
+        gzipSync(page, { level: 9 }),
+      )
     },
   }
 }

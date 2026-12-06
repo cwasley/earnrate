@@ -29,9 +29,18 @@ export const spendingBasisText = (typical: boolean, monthly: number) =>
     ? `On typical U.S. spending, about ${wholeDollars(monthly)} a month.`
     : `On your spending, ${wholeDollars(monthly)} a month.`
 
-// A dollar figure that adds to something: "+$1,050", or "−$40".
+// A dollar figure that adds to something: "+$1,050", or "Costs $40".
 export const signedDollars = (n: number) =>
-  `${n > 0 ? '+' : ''}${wholeDollars(n)}`
+  Math.round(n) < 0
+    ? `Costs ${wholeDollars(-Math.round(n))}`
+    : `${n > 0 ? '+' : ''}${wholeDollars(n)}`
+
+// A year's figure under a row, never with a minus: "$893 year one",
+// "costs $7 year two".
+const yearFigure = (n: number, year: string) =>
+  Math.round(n) < 0
+    ? `costs ${wholeDollars(-Math.round(n))} ${year}`
+    : `${wholeDollars(n)} ${year}`
 
 // ---------------------------------------------------------------------------
 // A new card: what each would add over its first two years.
@@ -45,8 +54,8 @@ export const TWO_YEARS_LEAD =
 export const NO_OFFER_AHEAD =
   "No card's first two years would add more than its fees cost."
 export const TWO_YEARS_PER = '/2 yrs'
-export const yearOneText = (n: number) => `${wholeDollars(n)} year one`
-export const yearTwoText = (n: number) => `${wholeDollars(n)} year two`
+export const yearOneText = (n: number) => yearFigure(n, 'year one')
+export const yearTwoText = (n: number) => yearFigure(n, 'year two')
 export const HOW_RANKED = 'How this is ranked'
 
 // "Offer ends Dec 31, 2026. Public offer as of Nov 18, 2026."
@@ -93,7 +102,7 @@ export const BONUS_UNSURE = 'bonus may not apply'
 export const SEE_CARD_DETAILS = 'See card details'
 export const ADD_TO_MY_WALLET = 'Add to my wallet'
 
-export const firstYearText = (n: number) => `${wholeDollars(n)} first year`
+export const firstYearText = (n: number) => yearFigure(n, 'first year')
 
 // A card's annual fee on a row: "$95/yr", "$0, then $95/yr" when the first
 // year's is different, "No annual fee".

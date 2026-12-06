@@ -32,17 +32,27 @@ export type Earning = {
   network: string
   // Earned only through the card's own travel site.
   site?: boolean
+  // On a purchase a protection applies to (a phone bill, a car rental): how
+  // well the card is covered there, lower first (`coverRanks` in
+  // protections.ts). Absent for a card with none on file and for any other
+  // purchase.
+  cover?: number
 }
 
+const UNCOVERED = 9
+
 // Negative when `a` ranks first: the higher return, then a rate booked
-// direct over one that needs a travel site, points that can be worth more,
-// the better own rate (a checkout credit can cover the whole purchase), an
+// direct over one that needs a travel site, the card better covered on a
+// purchase a protection applies to, points that can be worth more, the
+// better own rate (a checkout credit can cover the whole purchase), an
 // uncapped rate, and the card more businesses take. Zero when only a fixed
 // order is left, which the caller supplies.
 export function byEarning(a: Earning, b: Earning): number {
   const byReturn = b.returnPct - a.returnPct
   if (Math.abs(byReturn) > EPSILON) return byReturn
   if (Boolean(a.site) !== Boolean(b.site)) return a.site ? 1 : -1
+  const byCover = (a.cover ?? UNCOVERED) - (b.cover ?? UNCOVERED)
+  if (byCover !== 0) return byCover
   const byUpside = b.upside - a.upside
   if (Math.abs(byUpside) > EPSILON) return byUpside
   const byRate = b.rateReturnPct - a.rateReturnPct

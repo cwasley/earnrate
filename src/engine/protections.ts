@@ -1,9 +1,24 @@
-// Cell phone protection and rental car coverage (data/protections.yaml):
-// said with an answer for a phone bill or a car rental, never ranked.
+// Cell phone protection and rental car coverage (data/protections.yaml),
+// for a phone bill or a car rental. The pick stays the card that earns the
+// most: an answer says in one sentence what paying with the covered card
+// instead gives up, and only among cards that earn exactly the same does
+// the covered one come first (`coverRanks`, `byEarning` in compare.ts). A
+// card with no entry has none on file, which isn't the same as none: no
+// line ever says a card lacks it.
 import type { Catalog } from '../schema/catalog.ts'
 import type { CarRentalCoverage } from '../schema/protections.ts'
-import { EPSILON } from './compare.ts'
-import { listed, money, pct, possessive, USE_CARD } from './text.ts'
+import { EPSILON, HALF_CENT } from './compare.ts'
+import {
+  costsBelowZero,
+  dollarsAndCents,
+  earnsWords,
+  listed,
+  money,
+  pct,
+  possessive,
+  roundCents,
+  USE_CARD,
+} from './text.ts'
 
 export type ProtectionKind = 'cell_phone' | 'car_rental'
 export type Coverage = 'primary' | 'secondary'
@@ -23,6 +38,10 @@ export type ProtectionNote = {
     deductible: number | null
     claims: number | null // per 12 months
   }[]
+  // In an answer that picked a card, when the card the line names isn't the
+  // pick: that card, and the dollars it earns less than the pick on this
+  // purchase (negative when more, null with no amount).
+  trade: { cardId: string; less: number | null } | null
   text: string
 }
 
@@ -128,41 +147,99 @@ function cardLine(
   return `${what} when you ${RENTAL_NEEDS.replace('the card', 'it')}${termsText(kind, e)}.${note}`
 }
 
-// Primary coverage before secondary before unsaid; a phone's higher
-// maximum first. Equal ones keep the order given.
+// Primary rental coverage before secondary before unsaid; any phone
+// protection alike.
 const COVERAGE_ORDER = { primary: 0, secondary: 1 } as const
-const strength = (kind: ProtectionKind, e: Entry) =>
+const coverRank = (kind: ProtectionKind, e: Entry) =>
   kind === 'car_rental'
     ? e.coverage === undefined
       ? 2
       : COVERAGE_ORDER[e.coverage]
-    : -(e.max ?? 0)
+    : 0
 
-// The phone line under an answer that picked a card: the pick's own
-// coverage, or another card's as a trade for the pick's rate ("For cell
-// phone protection, pay the bill with Amex Platinum instead (it earns 1%
-// here): …").
-function heldPhoneLine(
-  best: Named & { e: Entry },
-  pick: Named | undefined,
-): string {
-  const terms = termsText('cell_phone', best.e)
-  if (pick?.cardId === best.cardId)
-    return `${best.name} also covers your phone when you pay the monthly bill with it${terms}.`
-  if (pick === undefined) return cardLine('cell_phone', best.name, best.e)
-  const earns =
-    best.pct === undefined
+// What the cover needs, as its own sentence after the one that names it.
+const NEEDS: Record<ProtectionKind, string> = {
+  cell_phone: 'Pay the monthly bill with it.',
+  car_rental:
+    "Pay for the whole rental with it and decline the counter's collision waiver.",
+}
+
+// "cell phone protection", "primary rental car coverage"
+const coverName = (kind: ProtectionKind, e: Entry): string =>
+  kind === 'cell_phone'
+    ? 'cell phone protection'
+    : `${e.coverage === undefined ? '' : `${e.coverage} `}rental car coverage`
+
+// The cover and its cap, then what primary or secondary means and what the
+// cover needs, each a short sentence: "cell phone protection, up to $800 a
+// claim with a $50 deductible. Pay the monthly bill with it." The claims
+// limit stays in the note's `cards`, for whoever wants the fine print.
+function coverWords(kind: ProtectionKind, e: Entry): string {
+  const deductible =
+    e.deductible === undefined
       ? ''
-      : ` (it ${pick.pct !== undefined && Math.abs(pick.pct - best.pct) <= EPSILON ? 'also earns' : 'earns'} ${pct(best.pct)} here)`
-  return `For cell phone protection, pay the bill with ${best.name} instead${earns}${terms}.`
+      : e.deductible === 0
+        ? 'no deductible'
+        : `a ${money(e.deductible)} deductible`
+  const cap =
+    e.max === undefined
+      ? deductible === ''
+        ? ''
+        : ` with ${deductible}`
+      : `, up to ${money(e.max)}${
+          kind === 'cell_phone'
+            ? ` a claim${deductible === '' ? '' : ` with ${deductible}`}`
+            : ''
+        }`
+  const pays =
+    kind === 'car_rental' && e.coverage !== undefined
+      ? ` It pays ${e.coverage === 'primary' ? 'before' : 'after'} your own car insurance.`
+      : ''
+  return `${coverName(kind, e)}${cap}.${pays} ${NEEDS[kind]}`
+}
+
+// What paying with the covered card instead of the pick gives up: dollars
+// on this purchase, or the two rates with no amount.
+function tradeWords(
+  pick: Named,
+  best: Named,
+  amount: number | null,
+): { less: number | null; words: string } {
+  if (pick.pct === undefined || best.pct === undefined)
+    return { less: null, words: '' }
+  const gap = pick.pct - best.pct
+  if (amount === null) {
+    const pickCosts = costsBelowZero(pick.pct)
+    const theirs =
+      costsBelowZero(best.pct) === pickCosts
+        ? pct(Math.abs(pick.pct))
+        : `the ${pct(Math.abs(pick.pct))} ${pick.name} ${pickCosts ? 'costs' : 'earns'}`
+    return {
+      less: null,
+      words:
+        Math.abs(gap) <= EPSILON
+          ? 'earns the same and '
+          : `${earnsWords(best.pct)} here, not ${theirs}, and `,
+    }
+  }
+  const less = roundCents((amount * gap) / 100) + 0
+  return {
+    less,
+    words:
+      Math.abs(less) < HALF_CENT
+        ? 'earns the same and '
+        : `earns ${dollarsAndCents(Math.abs(less))} ${less > 0 ? 'less' : 'more'} and `,
+  }
 }
 
 // The person's cards that carry the protection this purchase can use where
-// it's made, in one line naming the strongest (the pick when it's as strong
-// as any, and for a phone whenever it has one); `cards` lists every one,
-// that card first, each with its own coverage (the note's is the strongest).
-// With `pick`, the answer's pick, a phone line says what using another card
-// trades.
+// it's made, in one line: the covered card to use (the pick when it has
+// cover of its own, unless another card's rental coverage is primary and
+// the pick's isn't; else the strongest coverage, and of those the card that
+// earns the most), the facts that decide it and what it needs. With `pick`,
+// the answer's pick, a line about another card says what using it instead
+// gives up (`trade`). `cards` lists every covered card, the named one
+// first, each with its own terms.
 export function heldProtections(
   catalog: Catalog,
   category: string,
@@ -170,7 +247,8 @@ export function heldProtections(
   {
     country = 'US',
     pick = null,
-  }: { country?: string; pick?: string | null } = {},
+    amount = null,
+  }: { country?: string; pick?: string | null; amount?: number | null } = {},
 ): ProtectionNote[] {
   const kind = protectionFor(category)
   if (kind === null) return []
@@ -182,27 +260,91 @@ export function heldProtections(
     })
     .sort(
       (a, b) =>
-        // The pick's own phone protection is the one to name: no trade.
-        (kind === 'cell_phone'
-          ? Number(b.cardId === pick) - Number(a.cardId === pick)
-          : 0) || strength(kind, a.e) - strength(kind, b.e),
+        coverRank(kind, a.e) - coverRank(kind, b.e) ||
+        Number(b.cardId === pick) - Number(a.cardId === pick) ||
+        (b.pct ?? -Infinity) - (a.pct ?? -Infinity),
     )
   const [best] = held
   if (!best) return []
+  const picked = cards.find((c) => c.cardId === pick)
+  const own = held.find((h) => h.cardId === pick)
+  // A covered pick is traded only for primary rental coverage it lacks.
+  const named =
+    own !== undefined &&
+    !(
+      kind === 'car_rental' &&
+      best.e.coverage === 'primary' &&
+      own.e.coverage !== 'primary'
+    )
+      ? own
+      : best
+  const covers = `comes with ${coverWords(kind, named.e)}${noteFor(named.e, country)}`
+  const other = picked !== undefined && picked.cardId !== named.cardId
+  const { less, words } = other
+    ? tradeWords(picked, named, amount)
+    : { less: null, words: '' }
+  const ownLine =
+    !other || own === undefined
+      ? ''
+      : own.e.coverage === 'secondary'
+        ? `${possessive(own.name)} own rental car coverage is secondary. `
+        : `${own.name} has rental car coverage of its own, but its terms on file don't say primary or secondary. `
   return [
     {
       kind,
-      coverage: best.e.coverage ?? null,
-      cards: held.map((h) => cardTerms(h.e)),
-      text:
-        kind === 'cell_phone' && pick !== null
-          ? heldPhoneLine(
-              best,
-              cards.find((c) => c.cardId === pick),
-            )
-          : cardLine(kind, best.name, best.e, country),
+      coverage: named.e.coverage ?? null,
+      cards: [named, ...held.filter((h) => h !== named)].map((h) =>
+        cardTerms(h.e),
+      ),
+      trade: other ? { cardId: named.cardId, less } : null,
+      text: other
+        ? `${ownLine}Paying with ${named.name} instead ${words}${covers}`
+        : `${named.name} ${covers}`,
     },
   ]
+}
+
+// For cards that earn exactly the same on a purchase a protection applies
+// to: how well each card with one on file is covered where the purchase is
+// made, lower first (primary rental coverage, secondary, unsaid; any phone
+// protection alike). A card with none there isn't in it. Empty for any
+// other purchase, so no other tie moves.
+export function coverRanks(
+  catalog: Catalog,
+  category: string,
+  country = 'US',
+): Map<string, number> {
+  const kind = protectionFor(category)
+  if (kind === null) return new Map()
+  return new Map(
+    entriesAt(catalog, kind, country).map((e) => [e.card, coverRank(kind, e)]),
+  )
+}
+
+// Why a covered card won such a tie over the cards it tied with, saying
+// only what's on file: "because it comes with secondary rental car
+// coverage" when none of them has any, "because its rental car coverage is
+// primary" when theirs isn't, else null (secondary over a type not on file
+// separates nothing a person can rely on).
+export function coverReason(
+  catalog: Catalog,
+  category: string,
+  cardId: string,
+  tiedIds: string[],
+  country = 'US',
+): string | null {
+  const kind = protectionFor(category)
+  if (kind === null) return null
+  const entries = entriesAt(catalog, kind, country)
+  const e = entries.find((x) => x.card === cardId)
+  if (!e) return null
+  const others = entries.filter((x) => tiedIds.includes(x.card))
+  if (others.length === 0) return `because it comes with ${coverName(kind, e)}`
+  return kind === 'car_rental' &&
+    e.coverage === 'primary' &&
+    others.every((o) => o.coverage !== 'primary')
+    ? 'because its rental car coverage is primary'
+    : null
 }
 
 // A card's own protections, for its card page: one line each, with the
@@ -243,7 +385,7 @@ export function counterCoverage(
       const e = entries.find((x) => x.card === c.cardId)
       return e ? [{ ...c, e }] : []
     })
-    .sort((a, b) => strength('car_rental', a.e) - strength('car_rental', b.e))
+    .sort((a, b) => coverRank('car_rental', a.e) - coverRank('car_rental', b.e))
   if (!best) return null
   const { e } = best
   const what =
@@ -296,6 +438,7 @@ export function catalogProtections(
         kind,
         coverage: null,
         cards: found.map((f) => cardTerms(f.e)),
+        trade: null,
         text: `Cell phone protection comes with ${namedCards(found.map((f) => f.name))} when you pay the monthly phone bill with the card.`,
       },
     ]
@@ -312,6 +455,7 @@ export function catalogProtections(
         kind,
         coverage,
         cards: group.map((f) => cardTerms(f.e)),
+        trade: null,
         text: `${what} comes with ${namedCards(group.map((f) => f.name))} when you ${RENTAL_NEEDS}.`,
       },
     ]

@@ -3,9 +3,9 @@
 // title and description lengths search results show.
 import type { Catalog } from '../../src/schema/catalog.ts'
 import { cardArtSvg, cardColor } from '../../src/format/card-art.ts'
-import { TABS } from '../../site/tabs.ts'
 import { APP_BANNER, APP_STORE_URL } from '../../site/app-store.ts'
 import { slugify } from '../../src/engine/site-paths.ts'
+import { wholeDollars } from '../../src/engine/text.ts'
 import { TIP_ICON, TIP_URL } from '../../site/tip.ts'
 
 export const SITE = 'https://earnrate.dev'
@@ -21,6 +21,7 @@ const FOOTER_GROUPS: [string, [string, string][]][] = [
       ['/cards/', 'All cards'],
       ['/compare/', 'Card comparisons'],
       ['/welcome-offers', 'Best welcome offers'],
+      ['/bonus-rules', 'Getting a bonus again'],
       ['/quarterly/', "This quarter's 5% categories"],
       ['/year-end/', 'Credits that end Dec 31'],
       ['/statement', 'Check a statement'],
@@ -63,7 +64,7 @@ export const siteFooter = (before = '') =>
       `<div><p class="footer-head">${head}</p><ul>${links.map(([href, label]) => `<li>${footerLink(href, label)}</li>`).join('')}</ul></div>`,
   ).join(
     '',
-  )}</nav><p>No affiliate links. Code MIT; card data CC BY-NC 4.0, free for personal use and <a href="mailto:licensing@earnrate.dev">licensed</a> for commercial use.</p></footer>`
+  )}</nav><p>Free, no affiliate links, made by Collin Wasley. Code MIT; card data CC BY-NC 4.0, free for personal use and <a href="mailto:licensing@earnrate.dev">licensed</a> for commercial use.</p></footer>`
 
 // Search results cut titles and descriptions past about these lengths;
 // tests/pages.test.ts holds every page to them.
@@ -79,9 +80,15 @@ export const esc = (s: string) =>
 
 export { slugify }
 
-// The app's tabs, so a visitor who lands here from a search can see what
-// else the site does. The home page has the tabs themselves.
-const APP_NAV = `<nav class="app-nav" aria-label="earnrate.dev">${TABS.map((t) => `<a href="${t.href}">${esc(t.name)}</a>`).join('')}</nav>`
+// A yearly figure that can fall below zero, said without a minus: what the
+// card costs. "Costs $599"
+export const yearFigure = (n: number) =>
+  Math.round(n) < 0 ? `Costs ${wholeDollars(-n)}` : wholeDollars(n)
+
+// One link home, saying what the site is, for a visitor who lands here
+// from a search. The home page has the app's tabs themselves.
+export const HOME_LINK = 'Which card to use, free'
+const APP_NAV = `<nav class="app-nav" aria-label="earnrate.dev"><a href="/">${HOME_LINK}</a></nav>`
 
 // The stylesheet link, after the page-to-page fade's opt-in. Chromium can
 // decide on the fade at a page's first inline script, before /pages.css has
@@ -90,7 +97,8 @@ export const PAGES_CSS_LINK = '<link rel="stylesheet" href="/pages.css" />'
 export const PAGES_CSS = `<style>@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }</style>
     ${PAGES_CSS_LINK}`
 
-// The wordmark and the tabs, on every static page and the statement check.
+// The wordmark and the link home, on every static page and the statement
+// check.
 export const PAGE_HEADER = `<header><a class="wordmark" href="/"><svg class="mark" viewBox="0 -20 120 120" aria-hidden="true"><rect x="24" y="8" width="88" height="56" rx="10" fill="none" stroke="currentColor" stroke-width="7" opacity=".35"/><rect x="8" y="22" width="92" height="58" rx="10" fill="currentColor"/><rect x="20" y="38" width="18" height="13" rx="3" fill="var(--surface)"/></svg>earnrate</a>${APP_NAV}</header>`
 
 const BRAND = ' | earnrate'

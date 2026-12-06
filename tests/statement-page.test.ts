@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
+import { gunzipSync } from 'node:zlib'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import { loadCatalog } from '../src/data/load.ts'
@@ -26,9 +27,12 @@ import {
   missedByStore,
 } from '../site/statement/check.ts'
 import preview from '../site/preview-worker.ts'
+import worker from '../site/worker.ts'
 import {
   FALLBACK_POLICY,
   headerPolicy,
+  STATEMENT_GZIP,
+  statementHeaders,
   statementPolicy,
   STATEMENT_PATHS,
   withStatementHeaders,
@@ -206,11 +210,66 @@ describe('the built statement check', () => {
         'Cache-Control: no-transform',
       ])
     expect(blocks.get('/*')?.[0]).toMatch(/^Content-Security-Policy: /)
-    expect(text.match(/statement-check: end/g)).toHaveLength(1)
-    // Served from the static files, where _headers applies, not the Worker.
-    expect(read('wrangler.jsonc')).toContain(
-      '"run_worker_first": ["/count", "/api/*", "/r", "/r/*"]',
+    expect(blocks.get('/*')).toContain(
+      'Strict-Transport-Security: max-age=31536000',
     )
+    // The Worker that serves the page sends every other header the rest of
+    // the site gets.
+    const sent = statementHeaders(html)
+    for (const line of blocks.get('/*') ?? []) {
+      const [name = '', value] = line.split(': ')
+      if (name !== 'Content-Security-Policy')
+        expect(sent[name.toLowerCase()], name).toBe(value)
+    }
+    expect(text.match(/statement-check: end/g)).toHaveLength(1)
+  })
+
+  describe('the site Worker, which serves /statement', () => {
+    const assets = {
+      fetch: (request: Request) => {
+        const { pathname } = new URL(request.url)
+        const file =
+          pathname === '/statement'
+            ? 'statement.html'
+            : pathname === STATEMENT_GZIP
+              ? STATEMENT_GZIP.slice(1)
+              : null
+        return Promise.resolve(
+          file === null
+            ? new Response('missing', { status: 404 })
+            : new Response(readFileSync(path.join(out, file))),
+        )
+      },
+    }
+    const get = (headers: Record<string, string> = {}, method = 'GET') =>
+      worker.fetch(
+        new Request('https://earnrate.dev/statement', { method, headers }),
+        { ASSETS: assets },
+      )
+
+    test('sends the gzipped copy, with the headers _headers gives the page', async () => {
+      expect(read('wrangler.jsonc')).toContain(
+        '"run_worker_first": ["/count", "/api/*", "/r", "/r/*", "/statement"]',
+      )
+      const response = await get({ 'accept-encoding': 'gzip, deflate, br' })
+      expect(response.status).toBe(200)
+      expect(response.headers.get('content-encoding')).toBe('gzip')
+      expect(response.headers.get('content-security-policy')).toBe(policy)
+      expect(response.headers.get('cache-control')).toBe('no-transform')
+      expect(response.headers.get('x-content-type-options')).toBe('nosniff')
+      expect(response.headers.get('vary')).toBe('accept-encoding')
+      const body = Buffer.from(await response.arrayBuffer())
+      expect(body.length).toBeLessThan(html.length / 3)
+      expect(gunzipSync(body).toString('utf8')).toBe(html)
+    })
+
+    test('sends the page as it is to a browser that takes no gzip', async () => {
+      const response = await get()
+      expect(response.headers.get('content-encoding')).toBeNull()
+      expect(response.headers.get('content-security-policy')).toBe(policy)
+      expect(response.headers.get('cache-control')).toBe('no-transform')
+      expect(await response.text()).toBe(html)
+    })
   })
 
   test("preview.earnrate.dev's Worker sends it for the page and nowhere else", async () => {

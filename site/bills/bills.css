@@ -30,6 +30,12 @@
   margin: 0 0 18px;
 }
 
+/* Before the page's script has run (bills.html): the footer waits for the
+   picker, which pushes it down. */
+main[data-loading] > :not(header, #bills) {
+  visibility: hidden;
+}
+
 #bills h2 {
   font-size: 19px;
   letter-spacing: -0.01em;

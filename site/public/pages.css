@@ -713,6 +713,24 @@ table.compare tbody th {
   font-weight: 600;
 }
 
+/* /abroad's fee table: card names wrap between words on a phone, and
+   "Costs 1.5%" stays on one line. */
+table.fees-abroad thead th {
+  width: 22%;
+}
+table.fees-abroad thead th:first-child {
+  width: 44%;
+}
+table.fees-abroad thead th:last-child {
+  width: 34%;
+}
+table.fees-abroad tbody th a {
+  overflow-wrap: normal;
+}
+table.fees-abroad td:last-child {
+  white-space: nowrap;
+}
+
 table.compare td.win {
   background: var(--accent-soft);
 }
@@ -918,7 +936,7 @@ ul.fine-rules ul {
 /* An issuer's definitions next to the others' on wide screens. */
 .issuers {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
   align-items: start;
   gap: 12px;
 }
@@ -1054,8 +1072,9 @@ table.numbers tr:last-child td {
 }
 .group summary {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: 12px;
+  gap: 0 12px;
   padding: 12px 40px 12px 16px;
   position: relative;
   cursor: pointer;
@@ -1611,6 +1630,17 @@ ol.cards .rate-chips {
   font-weight: 500;
   color: var(--muted);
   letter-spacing: 0;
+}
+/* "Costs $599 a year" stays on one line in a phone's narrow tile. */
+.vs-tiles[data-costs] > div {
+  container-type: inline-size;
+}
+.vs-tiles[data-costs] .tile-num {
+  white-space: nowrap;
+  font-size: min(26px, 12cqi);
+}
+.vs-tiles[data-costs] .tile-num small {
+  font-size: 0.54em;
 }
 .vs-tiles .muted {
   font-size: 13.5px;

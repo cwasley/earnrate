@@ -12,8 +12,15 @@ import {
   type Purchase,
 } from './ThisPurchase.tsx'
 import { track } from './track.ts'
-import { TABS, tabFor, type Tab } from '../tabs.ts'
-import { cardCount, issuerName, issuers } from './format.ts'
+import {
+  TABS,
+  addsStep,
+  tabFor,
+  tabHash,
+  type Change,
+  type Tab,
+} from '../tabs.ts'
+import { cardCount, cards, issuerName, issuers } from './format.ts'
 import {
   load,
   loadState,
@@ -53,6 +60,9 @@ import {
   type SyncView,
 } from './Sync.tsx'
 import { askText, tierGroups } from '../../src/engine/memberships.ts'
+import { highestTier, oneTierEach } from './tiers.ts'
+import { shownMemberships } from './memberships-shown.ts'
+import { membershipsFor } from '../../src/engine/setup.ts'
 import { localToday } from '../../src/engine/periods.ts'
 import { VALUATION_PROFILES } from '../../src/engine/profiles.ts'
 import { listed } from '../../src/engine/text.ts'
@@ -107,18 +117,16 @@ function linkedSection(): HTMLElement | null {
     : null
 }
 
-// The first tab with no search keeps #best for someone with saved cards,
-// so reloading it doesn't land on My wallet.
-function writeHash(tab: Tab, query: string) {
-  const hash =
-    tab !== 'best'
-      ? `#${tab}`
-      : query !== ''
-        ? `#best=${encodeURIComponent(query).replace(/%20/g, '+')}`
-        : holdsCards()
-          ? '#best'
-          : ''
-  history.replaceState(null, '', `${location.pathname}${hash}`)
+// A step made by typing is marked in its history state, so the next letters
+// rewrite it rather than add another.
+function writeHash(tab: Tab, query: string, change: Change) {
+  const from = `${location.pathname}${location.hash}`
+  const to = `${location.pathname}${tabHash(tab, query, holdsCards())}`
+  const typedHere =
+    (history.state as { typed?: boolean } | null)?.typed === true
+  if (addsStep(change, typedHere, from, to))
+    history.pushState(change === 'typed' ? { typed: true } : null, '', to)
+  else history.replaceState(history.state, '', to)
 }
 
 // Memberships the site asks about, from data/memberships.yaml: one checkbox
@@ -129,6 +137,11 @@ const ASKED = catalog.memberships.flatMap((m) => {
   return ask === null ? [] : [{ id: m.id, ask }]
 })
 const TIER_GROUPS = tierGroups(catalog)
+// One checkbox per membership, then one menu per group of tiers.
+const MEMBERSHIP_ITEMS = [
+  ...ASKED.map((m) => ({ key: m.id, ids: [m.id] })),
+  ...TIER_GROUPS.map((g) => ({ key: g.label, ids: g.tiers.map((t) => t.id) })),
+]
 
 // "Values Amex Membership Rewards and Chase Ultimate Rewards points at 1.7¢
 // instead of 1¢": the profiles' own numbers, with the programs' names.
@@ -150,6 +163,7 @@ function Filters({
   onChange,
   memberships,
   onMemberships,
+  used,
   synced,
   locked,
   note,
@@ -161,6 +175,8 @@ function Filters({
   onChange: (s: Settings) => void
   memberships: string[]
   onMemberships: (memberships: string[]) => void
+  // Memberships the saved cards earn more with.
+  used: string[]
   synced: boolean
   locked: boolean
   note: string | null
@@ -171,6 +187,12 @@ function Filters({
   allCards?: boolean
 }) {
   const set = (patch: Partial<Settings>) => onChange({ ...settings, ...patch })
+  const [allShown, setAllShown] = useState(false)
+  const { shown, more } = shownMemberships(MEMBERSHIP_ITEMS, memberships, used)
+  const visible = new Set(
+    (allShown ? MEMBERSHIP_ITEMS : shown).map((i) => i.key),
+  )
+  const groups = TIER_GROUPS.filter((g) => visible.has(g.label))
   const has = (m: string) => memberships.includes(m)
   const toggle = (m: string, on: boolean) =>
     onMemberships(on ? [...memberships, m] : memberships.filter((x) => x !== m))
@@ -189,7 +211,11 @@ function Filters({
   return (
     <details class="filters">
       <summary>
-        {allCards ? 'Filters and memberships' : 'Memberships and this purchase'}
+        {!purchase
+          ? 'Filters and memberships'
+          : allCards
+            ? 'Abroad, filters, memberships'
+            : 'Abroad, Apple Pay, memberships'}
         {active > 0 ? <span class="badge">{active}</span> : null}
       </summary>
       <div class="filter-panel">
@@ -274,7 +300,7 @@ function Filters({
           </p>
           <fieldset class="lock" disabled={locked}>
             <div class="filter-checks">
-              {ASKED.map((m) => (
+              {ASKED.filter((m) => visible.has(m.id)).map((m) => (
                 <label class="check" key={m.id}>
                   <input
                     type="checkbox"
@@ -285,15 +311,15 @@ function Filters({
                 </label>
               ))}
             </div>
-            {TIER_GROUPS.length > 0 ? (
+            {groups.length > 0 ? (
               <div class="filter-row">
-                {TIER_GROUPS.map(({ label, tiers }) => {
+                {groups.map(({ label, tiers }) => {
                   const ids = tiers.map((t) => t.id)
                   return (
                     <label key={label}>
                       {label}
                       <select
-                        value={memberships.find((m) => ids.includes(m)) ?? ''}
+                        value={highestTier(ids, memberships) ?? ''}
                         onChange={(e) =>
                           onMemberships([
                             ...memberships.filter((m) => !ids.includes(m)),
@@ -314,6 +340,15 @@ function Filters({
                   )
                 })}
               </div>
+            ) : null}
+            {!allShown && more.length > 0 ? (
+              <button
+                type="button"
+                class="link more-memberships"
+                onClick={() => setAllShown(true)}
+              >
+                {more.length} more
+              </button>
             ) : null}
           </fieldset>
           {allCards ? (
@@ -730,8 +765,12 @@ export function App() {
     settings,
     onChange: setSettings,
     memberships: saved.memberships,
+    used: saved.cards.flatMap((h) => {
+      const card = cards.get(h.id)
+      return card ? membershipsFor(card) : []
+    }),
     onMemberships: (memberships: string[]) =>
-      void perform(membershipsOp(memberships)),
+      void perform(membershipsOp(oneTierEach(catalog, memberships))),
     synced,
     locked,
     note: edit.note,
@@ -742,13 +781,32 @@ export function App() {
   useEffect(() => {
     section.current?.scrollIntoView()
   }, [])
+  // Set by the change a visitor makes, read by the address it writes.
+  const step = useRef<Change>('none')
   useEffect(() => {
     if (section.current) section.current = null
-    else writeHash(tab, query)
+    else writeHash(tab, query, step.current)
+    step.current = 'none'
   }, [tab, query])
   useEffect(() => {
     track(`tab-${tab}`)
   }, [tab])
+  // A store asked about with Your cards before any were saved: My wallet's
+  // Done comes back to its answer. Kept only in the page, and dropped once
+  // another tab opens.
+  const [returnTo, setReturnTo] = useState<string | null>(null)
+  useEffect(() => {
+    if (tab !== 'wallet') setReturnTo(null)
+  }, [tab])
+  const backToStore =
+    returnTo === null
+      ? null
+      : () => {
+          setReturnTo(null)
+          setScope('yours')
+          step.current = 'sent'
+          setView({ tab: 'best', query: returnTo, focus: true })
+        }
   // The home page's story below the app shows with At a store only
   // (app.css, by main's data-tab). Without the app it all shows.
   const tabNow = useRef(tab)
@@ -844,7 +902,10 @@ export function App() {
             aria-selected={tab === t.id}
             onPointerDown={t.id === 'spending' ? prepareFind : undefined}
             onFocus={t.id === 'spending' ? prepareFind : undefined}
-            onClick={() => setView({ tab: t.id, query })}
+            onClick={() => {
+              step.current = 'sent'
+              setView({ tab: t.id, query })
+            }}
           >
             {t.name}
           </button>
@@ -867,9 +928,13 @@ export function App() {
             purchase={purchase}
             onPurchase={setPurchase}
             query={query}
-            onQuery={(q) => setView({ tab: 'best', query: q })}
+            onQuery={(q, sent) => {
+              step.current = sent ? 'sent' : 'typed'
+              setView({ tab: 'best', query: q })
+            }}
             scope={scope}
             onScope={setScope}
+            onStartWallet={(q) => setReturnTo(q === '' ? null : q)}
             focus={focus === true}
           />
         ) : tab === 'spending' ? (
@@ -895,6 +960,7 @@ export function App() {
             lockNote={edit.note}
             syncTop={syncTop}
             connect={connect}
+            afterDone={backToStore}
           />
         )}
       </div>

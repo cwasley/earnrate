@@ -2,11 +2,10 @@ import { useMemo, useState } from 'preact/hooks'
 import { catalog } from 'virtual:catalog'
 import {
   alternativesText,
-  feeSavedText,
   hiddenRatesText,
   keepOrReplace,
   keepOrReplaceAssumes,
-  keepOrReplaceLead,
+  keepOrReplaceHeadline,
   keepOrReplaceMath,
   keepOrReplaceUnsaid,
   PERKS_NOT_COUNTED,
@@ -19,10 +18,11 @@ import {
 } from '../../src/engine/keep-or-replace.ts'
 import { localToday } from '../../src/engine/periods.ts'
 import type { Spending } from '../../src/engine/renewal.ts'
-import { capitalize } from '../../src/engine/text.ts'
+import { capitalize, costsFigure } from '../../src/engine/text.ts'
 import type { Wallet } from '../../src/schema/wallet.ts'
 import { CardArt } from './CardArt.tsx'
 import { feeLabel, shortName, wholeDollars } from './format.ts'
+import { costMark } from './return-text.ts'
 
 // Where the spending amounts are entered, for "add them as their own lines".
 const SPENDING_TAB = ' in Best setups'
@@ -44,21 +44,30 @@ export function KeepOrReplace({
   )
   if (!k) return null
   const unsaid = keepOrReplaceUnsaid(k)
-  const [best] = k.replacements
-  const notes = [
+  const withAll = k.added + k.unsaid.yearly
+  const details = [
+    unsaid,
     samePointsText(catalog, k),
     transferText(catalog, k),
     hiddenRatesText(k, SPENDING_TAB),
+    keepOrReplaceMath(k),
+    PERKS_NOT_COUNTED,
+    ...keepOrReplaceAssumes(catalog, k, SPENDING_TAB),
   ].filter((t) => t !== '')
   return (
     <div class="keep-answer" aria-live="polite">
       <p>
-        <strong>{keepOrReplaceLead(catalog, k)}</strong>
-        {best ? ` ${feeSavedText(k, best)}` : ''}
+        <strong>{keepOrReplaceHeadline(catalog, k)}</strong>
       </p>
-      {unsaid === '' ? null : (
-        <p class="keep-unsaid">{unsaid} Say which you use above.</p>
-      )}
+      {k.unsaid.yearly > 0 ? (
+        <p class="keep-unsaid">
+          {Math.round(withAll) > 0
+            ? `With all its credits used, the ${shortName(k.cardId)} adds up to ${wholeDollars(withAll)} a year after its fee.`
+            : "Its credits aren't counted yet."}{' '}
+          Say which you use above.
+        </p>
+      ) : null}
+      {k.replacements.length > 0 ? <h4>Cheaper cards in its place</h4> : null}
       {k.replacements.length > 0 ? (
         <ol class="result-list keep-list">
           {k.replacements.map((r) => {
@@ -80,8 +89,8 @@ export function KeepOrReplace({
                       <span class="muted">{samePointsTag(catalog, k)}</span>
                     ) : null}
                   </span>
-                  <span class="rate">
-                    +{wholeDollars(r.net)}
+                  <span class="rate" data-cost={costMark(r.net)}>
+                    {costsFigure(r.net)}
                     <small>/yr</small>
                   </span>
                 </button>
@@ -106,19 +115,14 @@ export function KeepOrReplace({
           })}
         </ol>
       ) : null}
-      {notes.map((t) => (
-        <p key={t}>{t}</p>
-      ))}
       {k.members.map((m) => (
         <p class="muted small" key={m}>
           {m}
         </p>
       ))}
-      <p class="muted small">{keepOrReplaceMath(k)}</p>
-      <p class="small">{PERKS_NOT_COUNTED}</p>
       <details class="filters keep-assumes">
         <summary>What this assumes</summary>
-        {keepOrReplaceAssumes(catalog, k, SPENDING_TAB).map((line) => (
+        {details.map((line) => (
           <p class="muted small" key={line}>
             {line}
           </p>

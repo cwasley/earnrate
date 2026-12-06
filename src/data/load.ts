@@ -71,6 +71,7 @@ export async function loadCatalog(dir = DATA_DIR): Promise<Catalog> {
     perks,
     protections,
     travelSites,
+    taxPayments,
   ] = await Promise.all([
     readYaml(path.join(dir, 'categories.yaml'), CategoriesFileSchema),
     readYaml(path.join(dir, 'currencies.yaml'), CurrenciesFileSchema),
@@ -86,6 +87,7 @@ export async function loadCatalog(dir = DATA_DIR): Promise<Catalog> {
     readYaml(path.join(dir, 'perks.yaml'), PerksFileSchema),
     readYaml(path.join(dir, 'protections.yaml'), ProtectionsFileSchema),
     readYaml(path.join(dir, 'travel-sites.yaml'), TravelSitesFileSchema),
+    loadTaxPayments(dir),
   ])
   return {
     ...catalogOf({
@@ -100,6 +102,7 @@ export async function loadCatalog(dir = DATA_DIR): Promise<Catalog> {
     perks,
     protections,
     travelSites,
+    taxPayments,
   }
 }
 
@@ -126,8 +129,9 @@ export async function catalogFile(dir = DATA_DIR): Promise<CatalogFile> {
   return { format: CATALOG_FILE_FORMAT, version, data }
 }
 
-// The IRS's card processors for the site's taxes page; not part of the
-// catalog, so neither the app nor the hosted server reads it.
+// The IRS's card processors and their fees, checked against their quotes.
+// loadCatalog() bundles them for tax answers; the catalog file the iPhone
+// app downloads leaves them out.
 export async function loadTaxPayments(dir = DATA_DIR): Promise<TaxPayments> {
   const tax = await readYaml(
     path.join(dir, 'tax-payments.yaml'),

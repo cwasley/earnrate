@@ -1,7 +1,14 @@
 import type { Card } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Membership } from '../schema/membership.ts'
-import { listed, money, pct, withArticle, words } from './text.ts'
+import {
+  costsBelowZero,
+  listed,
+  money,
+  pct,
+  withArticle,
+  words,
+} from './text.ts'
 
 export type MembershipCost = {
   id: string
@@ -30,7 +37,10 @@ export function membershipUpgradeText(
 ): string | null {
   const best = upgrades[0]
   if (best === undefined) return null
-  return `${upgrades.length > 1 ? 'Up to ' : ''}${pct(best.effectiveReturnPct)} with ${membershipName(catalog, best.membership)}`
+  const name = membershipName(catalog, best.membership)
+  if (costsBelowZero(best.effectiveReturnPct))
+    return `Costs ${upgrades.length > 1 ? 'as little as ' : ''}${pct(-best.effectiveReturnPct)} with ${name}`
+  return `${upgrades.length > 1 ? 'Up to ' : ''}${pct(best.effectiveReturnPct)} with ${name}`
 }
 
 // A row whose rate needs a membership: "With your BofA Rewards Preferred

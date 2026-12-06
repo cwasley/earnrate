@@ -1,12 +1,17 @@
 import { describe, expect, test } from 'vitest'
 import { loadCatalog } from '../src/data/load.ts'
 import {
+  cardsToCheck,
   compareOfferSources,
   compareSources,
   formatReport,
   hasChanges,
+  loadLine,
+  needsHandCheck,
   offerSourceUrls,
+  pagesToConfirm,
   pagesToLoadAgain,
+  SourcesLockSchema,
   sourceUrls,
   takingTurns,
   withLoads,
@@ -22,6 +27,7 @@ import {
   normalizeText,
   splitPage,
 } from '../src/sources/text.ts'
+import { refusedAtEdge } from '../src/sources/fetch.ts'
 
 const realCatalog = await loadCatalog()
 const sofi = realCatalog.cards.find((c) => c.id === 'sofi-unlimited-2')
@@ -40,10 +46,17 @@ if (url === undefined) throw new Error('no source url')
 const quotes = card.evidence.map((e) => e.quote).join('. ')
 const PAGE = `SoFi Unlimited 2% Credit Card\n${quotes}.\nVariable APR 19.99% to 29.99%.\nEarn 2% cash back on every purchase when you redeem into SoFi.`
 
+const loadsOf = (texts: string[]) =>
+  (texts.length === 1 ? [texts[0] ?? '', texts[0] ?? ''] : texts).map((t) => ({
+    innerText: t,
+    fullText: t,
+    pageData: '',
+  }))
+// One text: two loads that both show it, as a run without --once reads a page.
 const ok = (...texts: string[]): PageSnapshot => ({
   url,
   ok: true,
-  loads: texts.map((t) => ({ innerText: t, fullText: t, pageData: '' })),
+  loads: loadsOf(texts),
 })
 
 describe('text', () => {
@@ -297,11 +310,17 @@ describe('compareSources', () => {
       '2026-10-31',
     )
     expect(report.newLines).toEqual([
-      { url, lines: ['Earn 3% cash back at restaurants through 12/31/27.'] },
+      {
+        url,
+        lines: ['Earn 3% cash back at restaurants through 12/31/27.'],
+        plain: false,
+      },
     ])
     const gone =
       'Earn 2% cash back on every purchase when you redeem into SoFi.'
-    expect(report.removedLines).toEqual([{ url, keys: [lineKey(gone)] }])
+    expect(report.removedLines).toEqual([
+      { url, keys: [lineKey(gone)], plain: false },
+    ])
     expect(formatReport(report, '2026-10-31')).toContain(`- ${url}: 1 line(s)`)
     expect(formatReport(report, '2026-10-31', { [url]: [gone] })).toContain(
       `  - ${gone}`,
@@ -358,6 +377,75 @@ describe('compareSources', () => {
     const text = formatReport(report, '2026-10-31')
     expect(text).toMatch(/HTTP 403; last read 2026-10-24/)
     expect(text).toContain(`"${card.evidence[0]?.quote ?? ''}"`)
+  })
+
+  test('an unreachable page lists its quotes as unchecked', () => {
+    const { report } = compareSources(
+      catalog,
+      new Map([[url, { url, ok: false, reason: 'HTTP 500' }]]),
+      baseline(PAGE),
+      '2026-10-31',
+    )
+    expect(report.checkedQuotes).toEqual(
+      card.evidence.map((e) => ({
+        cardId: card.id,
+        rule: e.rule,
+        url: e.url,
+        quote: e.quote,
+        result: 'unreachable',
+        loads: 0,
+      })),
+    )
+  })
+
+  test('a quote missing from a page read as plain HTML says to check it in a browser', () => {
+    const first = card.evidence[0]?.quote ?? ''
+    const plain = (text: string): PageSnapshot => ({
+      url,
+      ok: true,
+      plain: true,
+      loads: loadsOf([text]),
+    })
+    const { report } = compareSources(
+      catalog,
+      new Map([[url, plain(first)]]),
+      baseline(PAGE),
+      '2026-10-31',
+    )
+    expect(report.missingEvidence.length).toBeGreaterThan(0)
+    expect(report.missingEvidence.some((m) => m.quote === first)).toBe(false)
+    expect(report.missingEvidence.every((m) => m.plainRead)).toBe(true)
+    expect(formatReport(report, '2026-10-31')).toMatch(
+      /refused the browser, so the page was read as plain HTML without its scripts\. Check it in a browser/,
+    )
+    const browser = compareSources(
+      catalog,
+      new Map([[url, ok(first)]]),
+      baseline(PAGE),
+      '2026-10-31',
+    ).report
+    expect(browser.missingEvidence.some((m) => m.plainRead)).toBe(false)
+  })
+
+  test("a plain HTML read with none of the page's quotes counts as unreachable", () => {
+    const empty: PageSnapshot = {
+      url,
+      ok: true,
+      plain: true,
+      loads: [{ innerText: 'Menu', fullText: 'Menu', pageData: '' }],
+    }
+    const { report, nextLock } = compareSources(
+      catalog,
+      new Map([[url, empty]]),
+      baseline(PAGE),
+      '2026-10-31',
+    )
+    expect(report.missingEvidence).toEqual([])
+    expect(report.unreachable.map((u) => u.url)).toEqual([url])
+    expect(report.unreachable[0]?.reason).toMatch(
+      /plain HTML has none of its quotes/,
+    )
+    expect(nextLock.pages[url]?.checked).toBe('2026-10-24')
   })
 
   test('only the named cards are checked; other pages keep their lock entries', () => {
@@ -441,6 +529,248 @@ describe('compareSources', () => {
   })
 })
 
+const GONE = 'Earn 2% cash back on every purchase when you redeem into SoFi.'
+const ADDED = 'Earn 3% cash back at restaurants through 12/31/27.'
+const CHANGED = PAGE.replace(GONE, ADDED)
+const OFFER = 'Earn a $200 bonus after you spend $500 in the first 3 months'
+const withOffer = {
+  ...catalog,
+  cards: [
+    {
+      ...card,
+      welcome_offer: { dollars: 200, spend: 500, months: 3 },
+      evidence: [
+        ...card.evidence,
+        { rule: 'welcome_offer', url, quote: OFFER },
+      ],
+    },
+  ],
+}
+const lockOf = (text: string): SourcesLock =>
+  compareSources(
+    catalog,
+    new Map([[url, ok(text)]]),
+    { version: 1, pages: {} },
+    '2026-10-24',
+  ).nextLock
+
+describe('a page read as plain HTML', () => {
+  const plain = (...texts: string[]): PageSnapshot => ({
+    url,
+    ok: true,
+    plain: true,
+    loads: loadsOf(texts),
+  })
+  const run = (snap: PageSnapshot, cat = catalog) =>
+    compareSources(cat, new Map([[url, snap]]), lockOf(PAGE), '2026-10-31')
+
+  test("a quote found there is in the page's HTML, not confirmed as shown: neither verified nor missing", () => {
+    const { report } = run(plain(PAGE))
+    expect(report.missingEvidence).toEqual([])
+    expect(report.plainReadQuotes).toEqual(
+      card.evidence.map((e) => ({
+        cardId: card.id,
+        rule: e.rule,
+        url: e.url,
+        quote: e.quote,
+      })),
+    )
+    expect(report.checkedQuotes.map((q) => q.result)).toEqual(
+      card.evidence.map(() => 'plain-html'),
+    )
+    expect(hasChanges(report)).toBe(false)
+    expect(needsHandCheck(report)).toBe(true)
+    const text = formatReport(report, '2026-10-31')
+    expect(text).not.toMatch(/Every rule is still backed/)
+    expect(text).toMatch(
+      /## Quotes found only in a plain HTML read\n\n.*not confirmed as shown/,
+    )
+    const [first] = card.evidence
+    expect(text).toContain(
+      `- **${card.id}** \`${first?.rule ?? ''}\`: "${first?.quote ?? ''}" (${url})`,
+    )
+  })
+
+  test('the same quotes read in a browser are verified', () => {
+    const { report } = run(ok(PAGE))
+    expect(report.plainReadQuotes).toEqual([])
+    expect(
+      report.checkedQuotes.every((q) => q.result === 'shown' && q.loads === 2),
+    ).toBe(true)
+    expect(needsHandCheck(report)).toBe(false)
+  })
+
+  test('an offer quote found there is unconfirmed in the offers-only check too', () => {
+    const report = compareOfferSources(
+      withOffer,
+      new Map([[url, plain(`${PAGE}\n${OFFER}.`)]]),
+      lockOf(PAGE),
+    )
+    expect(report.missingEvidence).toEqual([])
+    expect(report.varyingOffers).toEqual([])
+    expect(report.plainReadQuotes).toEqual([
+      { cardId: card.id, rule: 'welcome_offer', url, quote: OFFER },
+    ])
+    expect(formatReport(report, '2026-11-20', {}, true)).not.toMatch(
+      /Every welcome offer is still/,
+    )
+  })
+
+  test('every page read this way is marked: its lines, the page list, the lock and the load log', () => {
+    const { report, nextLock } = run(plain(CHANGED))
+    expect(report.plainPages).toEqual([{ url, cards: [card.id] }])
+    expect(report.newLines).toEqual([{ url, lines: [ADDED], plain: true }])
+    expect(report.removedLines).toEqual([
+      { url, keys: [lineKey(GONE)], plain: true },
+    ])
+    const text = formatReport(report, '2026-10-31')
+    expect(text).toContain(`- ${url} (read as plain HTML)\n  - ${ADDED}`)
+    expect(text).toContain(`- ${url} (read as plain HTML): 1 line(s)`)
+    expect(text).toMatch(
+      new RegExp(
+        `## Pages read as plain HTML\n\n.*\n\n- ${url.replace(/[.?*+()]/g, '\\$&')} \\(${card.id}\\)`,
+      ),
+    )
+    expect(formatReport(run(plain(PAGE)).report, 'd')).toMatch(
+      /## Pages read as plain HTML/,
+    )
+    expect(nextLock.pages[url]).toMatchObject({
+      checked: '2026-10-31',
+      plain: true,
+    })
+    expect(SourcesLockSchema.parse(nextLock)).toEqual(nextLock)
+    expect(run(ok(CHANGED)).nextLock.pages[url]).not.toHaveProperty('plain')
+    expect(SourcesLockSchema.parse(lockOf(PAGE))).toEqual(lockOf(PAGE))
+    expect(loadLine(plain(PAGE), 'again')).toBe(
+      `ok   again ${url} (plain HTML)\n`,
+    )
+    expect(loadLine(ok(PAGE), '  3s')).toBe(`ok     3s ${url}\n`)
+  })
+
+  test('a miss there blames the plain read, even when its HTML hides the quote', () => {
+    const { text } = splitPage(
+      `<html><body><main>${PAGE}</main><div style="display: none">${OFFER}</div></body></html>`,
+    )
+    const load = { innerText: PAGE, fullText: text, pageData: '' }
+    const { report } = run(
+      { url, ok: true, plain: true, loads: [load, load] },
+      withOffer,
+    )
+    expect(report.missingEvidence).toEqual([
+      expect.objectContaining({
+        rule: 'welcome_offer',
+        onlyInHiddenText: true,
+        plainRead: true,
+      }),
+    ])
+    const out = formatReport(report, '2026-10-31')
+    expect(out).toMatch(
+      /read as plain HTML without its scripts\..* Its HTML has the text, hidden, which a script may show\./,
+    )
+    expect(out).not.toMatch(/the offer has changed/)
+  })
+})
+
+describe('a page read once', () => {
+  const once = (text: string): PageSnapshot => ({
+    url,
+    ok: true,
+    loads: [{ innerText: text, fullText: text, pageData: '' }],
+  })
+  const run = (snaps: Map<string, PageSnapshot>, cat = catalog) =>
+    compareSources(cat, snaps, lockOf(PAGE), '2026-10-31').report
+  const one = (text: string) => new Map([[url, once(text)]])
+  const two = (first: string, second: string) =>
+    withLoads(one(first), one(second))
+
+  test('new and removed lines on its one load are unconfirmed, not changes', () => {
+    const report = run(one(CHANGED))
+    expect(report.newLines).toEqual([])
+    expect(report.removedLines).toEqual([])
+    expect(report.oneLoad.newLines).toEqual([
+      { url, lines: [ADDED], plain: false },
+    ])
+    expect(report.oneLoad.removedLines).toEqual([
+      { url, keys: [lineKey(GONE)], plain: false },
+    ])
+    expect(hasChanges(report)).toBe(false)
+    expect(needsHandCheck(report)).toBe(true)
+    expect(pagesToConfirm(report)).toEqual([url])
+    const text = formatReport(report, '2026-10-31')
+    expect(text).not.toMatch(/## New earning lines/)
+    expect(text).toMatch(/## Seen on one load only/)
+    expect(text).toContain(`  - ${ADDED}`)
+  })
+
+  test('a second load confirms them, or shows they varied', () => {
+    const confirmed = run(two(CHANGED, CHANGED))
+    expect(confirmed.newLines).toEqual([{ url, lines: [ADDED], plain: false }])
+    expect(confirmed.oneLoad.newLines).toEqual([])
+    expect(pagesToConfirm(confirmed)).toEqual([])
+    expect(
+      withLoads(
+        one(PAGE),
+        new Map([[url, { ...once(PAGE), plain: true }]]),
+      ).get(url),
+    ).toMatchObject({ plain: true })
+    const varied = run(two(CHANGED, PAGE))
+    expect(varied.newLines).toEqual([])
+    expect(varied.removedLines).toEqual([])
+    expect(hasChanges(varied)).toBe(false)
+    expect(needsHandCheck(varied)).toBe(false)
+  })
+
+  test('a quote missing from its one load is unconfirmed until a second load', () => {
+    const report = run(one(PAGE), withOffer)
+    expect(report.missingEvidence).toEqual([])
+    expect(report.oneLoad.missingEvidence).toEqual([
+      expect.objectContaining({ rule: 'welcome_offer', quote: OFFER }),
+    ])
+    expect(
+      report.checkedQuotes.find((q) => q.rule === 'welcome_offer'),
+    ).toMatchObject({ result: 'missing', loads: 1 })
+    expect(hasChanges(report)).toBe(false)
+    expect(pagesToConfirm(report)).toEqual([url])
+    expect(formatReport(report, 'd')).toMatch(
+      /## Seen on one load only[\s\S]*\*\*sofi-unlimited-2\*\* `welcome_offer`/,
+    )
+
+    const shownOnSecond = run(two(PAGE, `${PAGE}\n${OFFER}.`), withOffer)
+    expect(shownOnSecond.varyingOffers).toEqual([
+      { cardId: card.id, url, quote: OFFER },
+    ])
+    expect(
+      run(two(PAGE, PAGE), withOffer).missingEvidence.map((m) => m.rule),
+    ).toEqual(['welcome_offer'])
+  })
+
+  test('a page that passes on its one load says offers that vary between visits were not looked for', () => {
+    const report = run(one(PAGE))
+    expect(report.readOnce).toEqual([url])
+    expect(hasChanges(report)).toBe(false)
+    expect(needsHandCheck(report)).toBe(false)
+    expect(
+      report.checkedQuotes.every((q) => q.result === 'shown' && q.loads === 1),
+    ).toBe(true)
+    const text = formatReport(report, 'd')
+    expect(text).toMatch(/Every rule is still backed/)
+    expect(text).toMatch(
+      /## Pages read once\n\n.*offers that vary between visits.*\n\n- /,
+    )
+    expect(run(two(PAGE, PAGE)).readOnce).toEqual([])
+  })
+
+  test('the offers-only check holds a one-load miss back the same way', () => {
+    const report = compareOfferSources(withOffer, one(PAGE), lockOf(PAGE))
+    expect(report.missingEvidence).toEqual([])
+    expect(report.oneLoad.missingEvidence.map((m) => m.rule)).toEqual([
+      'welcome_offer',
+    ])
+    expect(report.readOnce).toEqual([url])
+    expect(pagesToConfirm(report)).toEqual([url])
+  })
+})
+
 describe('a data file that is not a card', () => {
   const irs =
     'https://www.irs.gov/payments/pay-your-taxes-by-debit-or-credit-card'
@@ -453,7 +783,7 @@ describe('a data file that is not a card', () => {
   const snap = (text: string): PageSnapshot => ({
     url: irs,
     ok: true,
-    loads: [{ innerText: text, fullText: text, pageData: '' }],
+    loads: loadsOf([text]),
   })
   const run = (text: string, only?: ReadonlySet<string>) =>
     compareSources(
@@ -507,7 +837,7 @@ describe('offers-only check', () => {
   const snap = (page: string, ...texts: string[]): PageSnapshot => ({
     url: page,
     ok: true,
-    loads: texts.map((t) => ({ innerText: t, fullText: t, pageData: '' })),
+    loads: loadsOf(texts),
   })
 
   test('reads only the pages with offer quotes', () => {
@@ -695,4 +1025,67 @@ test("data/protections.yaml's quotes are checked with their card's, popups marke
       { rule: 'car-rental-coverage', url, quote: 'a quote in its text' },
     ],
   )
+})
+
+describe('splitting a run by issuer', () => {
+  const tax = { id: 'tax-payments', source_urls: [], evidence: [] }
+  const amex = realCatalog.cards
+    .filter((c) => c.issuer === 'amex')
+    .map((c) => c.id)
+
+  test('without issuers, the run checks what --cards names', () => {
+    expect(cardsToCheck(realCatalog, [tax])).toBeUndefined()
+    const only = new Set(['amex-gold'])
+    expect(cardsToCheck(realCatalog, [tax], only)).toBe(only)
+  })
+
+  test("one issuer's run and the rest's run check every card once", () => {
+    const amexRun = cardsToCheck(
+      realCatalog,
+      [tax],
+      undefined,
+      new Set(['amex']),
+    )
+    const rest = cardsToCheck(
+      realCatalog,
+      [tax],
+      undefined,
+      undefined,
+      new Set(['amex']),
+    )
+    expect(amex.length).toBeGreaterThan(0)
+    expect([...(amexRun ?? [])].sort()).toEqual([...amex].sort())
+    expect(rest?.has('tax-payments')).toBe(true)
+    expect(amex.some((id) => rest?.has(id))).toBe(false)
+    expect((amexRun?.size ?? 0) + (rest?.size ?? 0)).toBe(
+      realCatalog.cards.length + 1,
+    )
+  })
+
+  test('--cards narrows an issuer run', () => {
+    expect([
+      ...(cardsToCheck(
+        realCatalog,
+        [tax],
+        new Set(['amex-gold', 'tax-payments']),
+        new Set(['amex']),
+      ) ?? []),
+    ]).toEqual(['amex-gold'])
+  })
+})
+
+describe('fetching', () => {
+  test("a firewall's refusal of the browser is told apart from other failures", () => {
+    expect(refusedAtEdge('HTTP 403')).toBe(true)
+    expect(
+      refusedAtEdge(
+        'page.goto: net::ERR_HTTP2_PROTOCOL_ERROR at https://www.pnc.com/',
+      ),
+    ).toBe(true)
+    expect(refusedAtEdge('HTTP 404')).toBe(false)
+    expect(refusedAtEdge('no response within 120s')).toBe(false)
+    expect(refusedAtEdge('only 455 characters of text (likely blocked)')).toBe(
+      false,
+    )
+  })
 })

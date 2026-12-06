@@ -76,7 +76,7 @@ describe('earnrate.dev counts', () => {
     for (const event of EVENTS) expect(privacy, event).toContain(event)
   })
 
-  test('the site Worker keeps no logs, stores only short report links, and runs only for /count, /api/* and /r', async () => {
+  test('the site Worker keeps no logs, stores only short report links, and runs only for /count, /api/*, /r and /statement', async () => {
     for (const file of ['../wrangler.jsonc', '../wrangler.preview.jsonc']) {
       const config = await readFile(new URL(file, import.meta.url), 'utf8')
       expect(config, file).toContain('"observability": { "enabled": false }')
@@ -100,7 +100,7 @@ describe('earnrate.dev counts', () => {
       'utf8',
     )
     expect(config).toContain(
-      '"run_worker_first": ["/count", "/api/*", "/r", "/r/*"]',
+      '"run_worker_first": ["/count", "/api/*", "/r", "/r/*", "/statement"]',
     )
   })
 })

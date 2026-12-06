@@ -26,14 +26,20 @@ import {
   type ReportInput,
 } from '../src/engine/wallet-report.ts'
 import {
+  amountText,
   comparisonRows,
   countedNote,
   perYear,
+  rateHeadline,
   ratePictureText,
   upToText,
   type RatePicture,
 } from '../site/rate/picture-text.ts'
-import { countedText, shareFigures } from '../site/rate/fee-figures.ts'
+import {
+  countedText,
+  feeFigure,
+  shareFigures,
+} from '../site/rate/fee-figures.ts'
 import { TODAY } from './golden/fixtures.ts'
 
 const catalog = await loadCatalog()
@@ -97,35 +103,34 @@ const everyWord = (t: RatePicture) =>
   ].join('\n')
 
 describe("the report's picture", () => {
-  test('with credits unanswered, leads with the figure without them and says what every one would add', () => {
+  test('with credits unanswered and the figure below zero, leads with what every credit used would make', () => {
     const { start, best, text } = picture(input(), typical)
     expect(start.range).not.toBeNull()
-    expect(text.figure).toBe(wholeDollars(start.net))
-    expect(text.figure).not.toMatch(/ to /)
-    expect(text.per).toBe('a\u00a0year in rewards, after\u00a0fees')
+    expect(start.net).toBeLessThan(0)
     const high = wholeDollars(start.range?.high ?? NaN)
-    expect(text.upTo).toBe(
-      `Up to ${start.net < 0 ? '+' : ''}${high} if I use every\u00a0credit`,
+    expect(text.figure).toBe(`Up to ${high}`)
+    expect(text.per).toBe(
+      'a\u00a0year if I use every\u00a0credit, after\u00a0fees',
     )
-    expect(upToText(start)).toBe(
-      `Up to ${start.net < 0 ? '+' : ''}${high} if you use every\u00a0credit`,
-    )
+    expect(text.upTo).toBeNull()
+    expect(upToText(start)).toBe(`Up to +${high} if you use every\u00a0credit`)
     expect(upToText(start, 'neutral')).toMatch(/if every credit is\u00a0used$/)
     const page = comparisonRows(start, best, name)
     expect(text.rows.map((r) => r.amount)).toEqual(
-      page.map((r) => wholeDollars(r.value ?? NaN)),
+      page.map((r) => amountText(r.value ?? NaN)),
     )
-    expect(text.rows[0]?.label).toBe('My cards')
-    expect(page[0]?.label).toBe('Your cards')
+    expect(text.rows[0]?.label).toBe('My cards before credits')
+    expect(page[0]?.label).toBe('Your cards before credits')
     expect(text.notes.at(-1)).toBe(
       'On typical U.S. spending. Credits count only once marked used.',
     )
   })
 
   test('with every credit answered, shows the one number the page shows', () => {
-    const { start, text } = picture(answered(own), own)
+    const { start, best, text } = picture(answered(own), own)
     expect(start.range).toBeNull()
-    expect(text.figure).toBe(wholeDollars(start.net))
+    expect(comparisonRows(start, best, name)[0]?.label).toBe('Your cards')
+    expect(text.figure).toBe(rateHeadline(start, 'I').figure)
     expect(text.upTo).toBeNull()
     expect(text.per).toBe(
       'a\u00a0year in rewards and credits I use, after\u00a0fees',
@@ -147,7 +152,7 @@ describe("the report's picture", () => {
       const words = everyWord(text).replace(/^Rate my wallet$/m, '')
       expect(words).not.toMatch(/\b(my|I|me|mine)\b/i)
       expect(text.subtitle).toMatch(/^These 3 cards · /)
-      expect(text.rows[0]?.label).toBe('These cards')
+      expect(text.rows[0]?.label).toMatch(/^These cards( before credits)?$/)
     }
     const { start, best } = picture(answered(own), own)
     const text = ratePictureText(start, best, name, TODAY, 'neutral')
@@ -258,17 +263,29 @@ describe("the report's picture", () => {
     expect(breakdownText(catalog, start)).toMatch(/in credits you use/)
   })
 
-  test('a card with a fee is three figures that add up, its part of the headline: what it earns here, its fee and what it nets', () => {
+  test('a card with a fee shows one figure, what it adds or how far short of its fee it falls, with no minus', () => {
+    expect(feeFigure(2103.2)).toBe('Adds $2,103 after its fee')
+    expect(feeFigure(-107)).toBe('$107 short of its fee')
+    expect(feeFigure(0.2)).toBe('About what its fee costs')
+  })
+
+  test('behind its tap, a card with a fee is three figures that add up, its part of the headline: what it earns here, its fee as a fee with no minus, and its share, a share below zero as a cost', () => {
     for (const given of [input(), answered(own)]) {
       const start = reportStart(catalog, given, TODAY, typical)
       const shares = cardShares(catalog, start)
       for (const s of shares) {
         const figures = shareFigures(s)
-        expect(figures.map((f) => f.label)).toEqual(['Earns', 'Fee', 'Nets'])
+        expect(figures.map((f) => f.label)).toEqual([
+          'Earns',
+          'Fee',
+          'Its share',
+        ])
         expect(figures.map((f) => f.value)).toEqual([
           wholeDollars(s.earned),
-          wholeDollars(-s.fee),
-          wholeDollars(s.net),
+          wholeDollars(s.fee),
+          Math.round(s.net) < 0
+            ? `Costs ${wholeDollars(-s.net)}`
+            : wholeDollars(s.net),
         ])
       }
       expect(wholeDollars(shares.reduce((n, s) => n + s.net, 0))).toBe(

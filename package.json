@@ -71,6 +71,7 @@
     "validate": "yarn typecheck && yarn lint && yarn format:check && yarn test",
     "validate:queued": "node scripts/validate-slot.ts",
     "check:fast": "node scripts/check-fast.ts",
+    "check:no-minus": "EARNRATE_NO_MINUS_ALL=1 vitest run tests/no-minus-",
     "data:renumber": "node scripts/data-renumber.ts"
   },
   "dependencies": {

@@ -40,6 +40,7 @@ import {
   roundCents,
   shortDate,
 } from './text.ts'
+import { QUICK_CARDS } from './quick-cards.ts'
 import { yearlyPointsLine } from './yearly-points.ts'
 
 export type CardChoiceInfo = {
@@ -452,7 +453,9 @@ export function cardInfo(
 
 // Every word of the query has to match a word of the card's id, name or
 // issuer (as a prefix, or with a typo or two in a long word). With no full
-// match, the cards matching the most words come back instead.
+// match, the cards matching the most words come back instead. After an
+// exact name, the common cards come first (`QUICK_CARDS`), then the
+// shortest ids.
 export function searchCards(
   catalog: Catalog,
   query: string,
@@ -502,7 +505,12 @@ export function searchCards(
     const matches = matcher(catalog, card)
     return { card, score: tokens.filter((t) => matches(t)).length }
   })
+  const common = (c: Card) => {
+    const i = QUICK_CARDS.indexOf(c.id)
+    return i < 0 ? QUICK_CARDS.length : i
+  }
   const byShortestId = (a: { card: Card }, b: { card: Card }) =>
+    common(a.card) - common(b.card) ||
     searchWords(a.card.id).length - searchWords(b.card.id).length ||
     a.card.id.localeCompare(b.card.id)
   const full = scored.filter((s) => s.score === tokens.length)

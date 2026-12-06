@@ -322,6 +322,7 @@ export async function runStore(argv: string[], io: Io): Promise<number> {
   let merchant: MerchantResolution = withCallerCategory(
     resolvePlace(catalog, purchase.merchant, purchase.channel),
     options.category,
+    catalog,
   )
   const notices: string[] = []
   if (llmOn && merchant.source === 'none') {

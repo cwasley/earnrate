@@ -683,9 +683,11 @@ export function headlineText(catalog: Catalog, r: ReportStart): string {
       ? 'There are no cards to rate yet.'
       : `There are no cards to rate yet. ${capitalize(spendingBasis(r))}, the ${nameOf(catalog, r.flat.cardId)} alone would net about ${wholeDollars(r.flat.net)} a year.`
   const one = r.cards.length === 1
+  const net = whole(r.net)
+  const verb = net < 0 ? 'cost' : 'net'
   const subject = one
-    ? `Your ${nameOf(catalog, r.cards[0]?.cardId ?? '')} nets`
-    : `Your ${String(r.cards.length)} cards net`
+    ? `Your ${nameOf(catalog, r.cards[0]?.cardId ?? '')} ${verb}s`
+    : `Your ${String(r.cards.length)} cards ${verb}`
   const fees = r.simulation.annualFees + r.simulation.membershipFees
   const counted = perksTotal(r.counted)
   const extras =
@@ -702,7 +704,7 @@ export function headlineText(catalog: Catalog, r: ReportStart): string {
       : extras === ''
         ? ` in rewards, with no annual fee${one ? '' : 's'}`
         : `: ${wholeDollars(r.simulation.rewards)} in rewards${extras}, with no annual fee${one ? '' : 's'}`
-  const sentence = `${subject} about ${wholeDollars(r.net)} a year${made}, ${spendingBasis(r)}.`
+  const sentence = `${subject} about ${money(Math.abs(net))} a year${made}, ${spendingBasis(r)}.`
   return r.range !== null && r.counted.length === 0
     ? `Without credits, ${sentence.charAt(0).toLowerCase()}${sentence.slice(1)}`
     : sentence

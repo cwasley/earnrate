@@ -239,12 +239,46 @@ describe('searchCards', () => {
     ])
     expect(ids('capital one venture')[0]).toBe('capital-one-venture')
     expect(ids('venture')).toEqual([
+      'capital-one-venture-x',
       'capital-one-venture',
       'capital-one-ventureone',
-      'capital-one-venture-x',
       'capital-one-venture-x-business',
     ])
     expect(ids('cash+')).toContain('usbank-cash-plus')
+  })
+
+  test('a brand search lists the common cards first, in the common-cards order, then the rest as before', () => {
+    expect(ids('chase').slice(0, 6)).toEqual([
+      'chase-sapphire-preferred',
+      'chase-freedom-unlimited',
+      'chase-freedom-flex',
+      'chase-prime-visa',
+      'chase-aeroplan',
+      'chase-freedom-rise',
+    ])
+    expect(ids('amex').slice(0, 6)).toEqual([
+      'amex-gold',
+      'amex-platinum',
+      'amex-blue-cash-everyday',
+      'amex-blue-cash-preferred',
+      'amex-business-gold',
+      'amex-business-platinum',
+    ])
+    expect(ids('capital one').slice(0, 4)).toEqual([
+      'capital-one-quicksilver',
+      'capital-one-savor',
+      'capital-one-venture-x',
+      'capital-one-quicksilverone',
+    ])
+    expect(ids('citi').slice(0, 4)).toEqual([
+      'citi-double-cash',
+      'citi-custom-cash',
+      'citi-costco-anywhere-visa',
+      'citi-strata',
+    ])
+    expect(ids('platinum')[0]).toBe('amex-platinum')
+    expect(ids('Chase Sapphire Reserve')[0]).toBe('chase-sapphire-reserve')
+    expect(ids('capital one venture')[0]).toBe('capital-one-venture')
   })
 
   test('a typo still finds the card, marked as a close match', () => {

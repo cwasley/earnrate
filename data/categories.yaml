@@ -138,7 +138,16 @@
 - id: travel.flights
   name: Flights
   preposition: on
-  aliases: [flights, airfare, airlines, flight, plane tickets]
+  aliases:
+    [
+      flights,
+      airfare,
+      airlines,
+      flight,
+      plane tickets,
+      flights & travel,
+      flights and travel,
+    ]
   mccs: [4511]
 - id: travel.hotels
   name: Hotels
@@ -237,7 +246,21 @@
 - id: government.taxes
   preposition: on
   name: Taxes
-  aliases: [tax, taxes, tax payment, tax payments, income tax, property tax]
+  aliases:
+    [
+      tax,
+      taxes,
+      tax payment,
+      tax payments,
+      income tax,
+      property tax,
+      IRS,
+      IRS payment,
+      IRS tax payment,
+      federal tax,
+      federal taxes,
+      federal tax payment,
+    ]
   mccs: [9311]
   note: "The IRS and most tax offices take cards only through payment processors that charge a fee on each payment, which can outweigh what a card earns. Check the fee first; it can still make sense when it gets you to a welcome offer's minimum spend."
 - id: medical

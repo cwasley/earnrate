@@ -109,6 +109,18 @@
   gap: 8px 24px;
 }
 
+.filter-panel .more-memberships {
+  justify-self: start;
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--accent);
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 .filter-panel label {
   display: grid;
   gap: 4px;
@@ -580,6 +592,15 @@ input::-webkit-list-button {
   line-height: 1.3;
 }
 
+a.card-link,
+.sheet-label a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--muted) 50%, transparent);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
+
 .result-name .muted {
   font-size: 14px;
 }
@@ -595,6 +616,23 @@ input::-webkit-list-button {
   font-size: 13px;
   font-weight: 500;
   color: var(--muted);
+}
+
+/* A cost isn't shown in the reward color, and on a phone "Costs $1,790/2
+   yrs" breaks after "Costs" so the card's name keeps its room. */
+.rate[data-cost] {
+  color: var(--muted);
+}
+
+@media (max-width: 480px) {
+  .rate[data-cost] {
+    width: min-content;
+    white-space: normal;
+  }
+
+  .rate[data-cost] small {
+    white-space: nowrap;
+  }
 }
 
 .result p,
@@ -954,7 +992,7 @@ p[data-tone='site'] {
 
 .sheet-rows li {
   display: grid;
-  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.4fr) 3.8em;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.4fr) minmax(3.8em, auto);
   gap: 12px;
   align-items: baseline;
   padding: 12px 0;
@@ -1023,6 +1061,13 @@ p[data-tone='site'] {
   font-weight: 700;
   font-size: 19px;
   text-align: right;
+}
+
+.sheet-rate[data-cost] {
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.25;
+  white-space: nowrap;
 }
 
 .held {
@@ -2052,6 +2097,13 @@ p.callout .link,
   white-space: nowrap;
 }
 
+/* "costs $895 year one ·" is wider than a phone's name column. */
+@media (max-width: 480px) {
+  .year-split {
+    white-space: normal;
+  }
+}
+
 /* Wallet sync with Claude. A locked fieldset wraps the controls that change
    the wallet, so one `disabled` covers them while offline or saving. */
 .app fieldset.lock {
@@ -2228,6 +2280,10 @@ p.callout .link,
   margin-bottom: 8px;
 }
 
+.spend-edit + .results > h3:first-child {
+  margin-top: 16px;
+}
+
 .spend-edit summary .basis {
   color: var(--muted);
   font-weight: 400;
@@ -2311,12 +2367,17 @@ p.callout .link,
 }
 
 .keep-answer .keep-unsaid {
-  color: var(--accent);
   font-size: 15px;
 }
 
+.keep-answer h4 {
+  margin: 14px 0 0;
+  font-size: 15px;
+  color: var(--muted);
+}
+
 .keep-list {
-  margin: 10px 0 4px;
+  margin: 8px 0 4px;
 }
 
 .keep-list .result {
@@ -2346,6 +2407,7 @@ p.callout .link,
   margin: 0 0 8px;
   font-size: 15px;
   font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
 /* 16px: iOS zooms into a smaller select when it's tapped. */
@@ -3187,7 +3249,7 @@ main:not([data-saved]) .app-frame .result.hero .result-top {
 /* Cell phone protection or rental car coverage under an answer: one line,
    its terms and conditions a tap away. */
 details.protection {
-  margin: 10px 0 0;
+  margin: 10px 0 14px;
   font-size: 15px;
 }
 
@@ -3227,4 +3289,15 @@ details.protection ul {
 
 details.protection ul {
   padding-left: 18px;
+}
+
+.tier-pick select {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 9px 10px;
+  font-size: 16px;
+  color: var(--text);
+  min-width: 0;
+  max-width: 100%;
 }

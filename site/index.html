@@ -202,6 +202,11 @@
         font-size: 17px;
         margin: 0 0 4px;
       }
+      .signed {
+        margin-top: -4px;
+        color: var(--muted);
+        font-weight: 600;
+      }
       .lede {
         font-size: 19px;
         color: var(--muted);
@@ -236,6 +241,12 @@
         color: var(--text);
         text-decoration: none;
         font-size: 14.5px;
+      }
+      main > section h3.links-for {
+        margin: 24px 0 0;
+      }
+      .links-for + .popular-links {
+        margin-top: 12px;
       }
       .popular-links a:hover {
         border-color: var(--accent);
@@ -328,6 +339,16 @@
         font-size: 16px;
         font-weight: 600;
         line-height: 1.4;
+      }
+      .tile p a {
+        color: inherit;
+        text-decoration-color: color-mix(
+          in srgb,
+          var(--muted) 50%,
+          transparent
+        );
+        text-decoration-thickness: 1.5px;
+        text-underline-offset: 3px;
       }
       .viz {
         background: var(--accent-faint);
@@ -734,7 +755,7 @@
         </div>
         <h1>Which credit card should I use?</h1>
         <p class="lede">
-          Every card's rate at any store, quoted from the issuer's own terms.
+          Every card's rate at any store, free, from the issuer's own terms.
         </p>
         <div id="app">
           <!-- The outline of the tab the address asks for, until the app
@@ -793,7 +814,7 @@
                 </div>
                 <details class="filters">
                   <summary>
-                    <span class="frame-text">Filters and memberships</span>
+                    <span class="frame-text">Abroad, filters, memberships</span>
                   </summary>
                 </details>
               </div>
@@ -854,6 +875,14 @@
                   ><span class="frame-line"></span
                 ></span>
               </div>
+              <details class="filters spend-edit frame-unheld">
+                <summary>
+                  <span class="frame-text frame-basis"
+                    >On typical U.S. spending, about $1,990 a month.</span
+                  >
+                  <span class="frame-text">Change it</span>
+                </summary>
+              </details>
               <section class="results">
                 <h3 class="frame-unheld">
                   <span class="frame-line frame-heading"></span>
@@ -901,7 +930,7 @@
                   >
                 </p>
               </section>
-              <details class="filters spend-edit">
+              <details class="filters spend-edit frame-held">
                 <summary>
                   <span class="frame-text frame-basis"
                     >On typical U.S. spending, about $1,990 a month.</span
@@ -1219,6 +1248,7 @@
           Apple Pay is locked down. So I built the next best thing. Before I
           shop, I ask in plain words, and earnrate does the research.
         </p>
+        <p class="signed">Collin Wasley</p>
         <div class="chat" aria-label="Example conversation">
           <div class="bubble me">
             I'm about to go to Trader Joe's. Which card should I use?
@@ -1258,7 +1288,11 @@
                 </tr>
               </table>
             </div>
-            <p>The card that would add the most to the ones you have.</p>
+            <p>
+              <a href="/#spending"
+                >The card that would add the most to the ones you have.</a
+              >
+            </p>
           </li>
           <li class="tile">
             <div class="viz" aria-hidden="true">
@@ -1269,9 +1303,11 @@
               <span class="todo-item"><!--earnrate:credit_viz_todo--></span>
             </div>
             <p>
-              Reminds you to use
-              <!--earnrate:credit_names-->
-              and other credits.
+              <a href="/#wallet"
+                >Reminds you to use
+                <!--earnrate:credit_names-->
+                and other credits.</a
+              >
             </p>
           </li>
           <li class="tile">
@@ -1280,7 +1316,11 @@
                 <!--earnrate:cheat-->
               </table>
             </div>
-            <p>A cheat sheet for the checkout line, also in Apple Wallet.</p>
+            <p>
+              <a href="/#wallet"
+                >A cheat sheet for the checkout line, also in Apple Wallet.</a
+              >
+            </p>
           </li>
           <li class="tile">
             <div class="viz" aria-hidden="true">
@@ -1297,8 +1337,9 @@
             </div>
             <p>
               <a href="/statement" data-count="statement-check"
-                >Check an Amex or Chase statement</a
-              >: what it would have earned with the best of your cards.
+                >Check an Amex or Chase statement: what it would have earned
+                with the best of your cards.</a
+              >
             </p>
           </li>
           <li class="tile">
@@ -1310,7 +1351,9 @@
                 >Pick next quarter's Cash+ categories</span
               >
             </div>
-            <p>Activation deadlines, on your calendar.</p>
+            <p>
+              <a href="/#wallet">Activation deadlines, on your calendar.</a>
+            </p>
           </li>
           <li class="tile">
             <div class="viz" aria-hidden="true">
@@ -1321,7 +1364,10 @@
               <div class="bar"><span style="width: 45%"></span></div>
             </div>
             <p>
-              How close you are to a welcome bonus, and whether you're on pace.
+              <a href="/#wallet"
+                >How close you are to a welcome bonus, and whether you're on
+                pace.</a
+              >
             </p>
           </li>
           <li class="tile">
@@ -1333,7 +1379,10 @@
               <div class="bar"><span style="width: 36%"></span></div>
             </div>
             <p>
-              When a bonus cap runs out, answers move to your next-best card.
+              <a href="/#claude"
+                >In Claude or ChatGPT, when a bonus cap runs out, answers move
+                to your next-best card.</a
+              >
             </p>
           </li>
           <li class="tile">
@@ -1341,7 +1390,11 @@
               <span class="pill">Costco · Visa only</span>
               <span class="pill no">Amex Gold</span>
             </div>
-            <p>Costco takes only Visa, so your Amex never comes up there.</p>
+            <p>
+              <a href="/#best=Costco"
+                >Costco takes only Visa, so your Amex never comes up there.</a
+              >
+            </p>
           </li>
         </ul>
         <p class="get-app" data-iphone hidden>
@@ -1582,16 +1635,23 @@
               ><!--earnrate:decide_compare--></a
             >
           </li>
+          <li><a href="/welcome-offers">Best welcome offers</a></li>
           <li>
-            <a href="/quarterly/" data-count="decide-quarterly"
-              >This quarter's 5% categories</a
-            >
+            <a href="/welcome-offers#big-expense">Cards for a big expense</a>
           </li>
           <li>
             <a href="/best/" data-count="decide-best"
               >Best card for every store</a
             >
           </li>
+          <li>
+            <a href="/quarterly/" data-count="decide-quarterly"
+              >This quarter's 5% categories</a
+            >
+          </li>
+        </ul>
+        <h3 class="links-for">For cards you have</h3>
+        <ul class="popular-links" aria-label="For cards you have">
           <li>
             <a href="/rate" data-count="decide-rate">Rate my wallet</a>
           </li>

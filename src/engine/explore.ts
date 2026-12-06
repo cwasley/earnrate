@@ -37,6 +37,7 @@ import { membershipsUsed } from './setup.ts'
 import { optionName } from './rule-text.ts'
 import {
   amountUnknownText,
+  billerFeeText,
   bookedAsText,
   bookedDirectText,
   capSentence,
@@ -79,6 +80,7 @@ import { byAcceptance, EPSILON } from './compare.ts'
 import { namedBy } from './named.ts'
 import { siteCreditLines, travelSiteOf } from './travel-sites.ts'
 import { supportingQuote } from './quotes.ts'
+import { taxFeeLines } from './tax-payments.ts'
 
 export type CardFilters = {
   kind: 'any' | 'cash' | 'points'
@@ -584,9 +586,25 @@ export function exploreCards(
     .filter((e) => e.needsMembership !== null)
     .sort(compareExplored)
 
+  const first = open[0]
+  const taxFee = first
+    ? taxFeeLines(
+        catalog,
+        merchant.category,
+        {
+          name: shortCardName(first.cardName),
+          business:
+            catalog.cards.find((c) => c.id === first.cardId)?.business === true,
+          returnPct: first.effectiveReturnPct,
+        },
+        purchase.amount,
+        first.earned,
+      )
+    : null
+
   return {
     merchant,
-    categoryNote: categoryNote(catalog, merchant.category),
+    categoryNote: taxFee?.note ?? categoryNote(catalog, merchant.category),
     credits: creditPicks(catalog, merchant, open, query.date),
     perks: storePerks(catalog, merchant, open, query.date),
     protections: catalogProtections(
@@ -609,6 +627,7 @@ export function exploreCards(
         ifLarger,
       ),
       ...siteCreditAssumptions(catalog, open, query.date),
+      ...(taxFee ? [taxFee.assumption] : []),
     ],
     warnings: exploreWarnings(catalog, merchant),
     ifPaying: paidAtTop(open, ifPaid).map(({ entry, paid }) => ({
@@ -987,6 +1006,8 @@ function exploreWarnings(
   if (merchant.source === 'none') {
     warnings.push(unknownStoreExploreWarning(merchant.input))
   }
+  const billerFee = billerFeeText(catalog, merchant.category)
+  if (billerFee !== null) warnings.push(billerFee)
   if (merchant.ambiguity) {
     const alternatives = merchant.ambiguity.mayCodeAs.map((c) =>
       categoryAs(catalog, c),

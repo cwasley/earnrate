@@ -27,7 +27,7 @@ import {
 import type { Card } from '../../src/schema/card.ts'
 import type { Catalog } from '../../src/schema/catalog.ts'
 import type { PageContext } from './context.ts'
-import { esc } from './site.ts'
+import { esc, yearFigure } from './site.ts'
 
 export type CheaperRow = {
   cardId: string
@@ -120,7 +120,9 @@ function leadText(ctx: PageContext, c: CheaperCards): string {
     : 'On typical spending in these categories'
   const verdict =
     whole(best.net) > whole(c.own.net)
-      ? `${spending}, a cheaper card nets more: the ${other}, about ${wholeDollars(best.net)} a year to ${possessive(`the ${name}`)} ${wholeDollars(c.own.net)}.`
+      ? whole(c.own.net) < 0
+        ? `${spending}, a cheaper card nets more: the ${other}, about ${wholeDollars(best.net)} a year, while the ${name} costs ${wholeDollars(-c.own.net)}.`
+        : `${spending}, a cheaper card nets more: the ${other}, about ${wholeDollars(best.net)} a year to ${possessive(`the ${name}`)} ${wholeDollars(c.own.net)}.`
       : whole(best.net) === whole(c.own.net)
         ? `${spending}, the ${other} nets about as much as the ${name}, for a lower fee.`
         : `${spending}, the ${name} nets more than any cheaper card; the closest, the ${other}, keeps about ${String(c.k.replacements[0]?.share ?? 0)}% of it.`
@@ -137,22 +139,32 @@ function leadText(ctx: PageContext, c: CheaperCards): string {
 function creditsText(c: CheaperCards): string {
   const u = c.k.unsaid
   if (u.yearly <= 0) return ''
-  const total = wholeDollars(c.own.net + u.yearly)
+  const net = c.own.net + u.yearly
   const noun = perksNoun(u, true, true)
+  const nets =
+    whole(net) < 0
+      ? `it still costs ${u.nights > 0 ? 'at least ' : ''}about ${wholeDollars(-net)}`
+      : `it nets ${u.nights > 0 ? 'up to ' : ''}about ${wholeDollars(net)}`
   if (u.nights > 0)
-    return `Use its ${noun} (up to ${wholeDollars(u.yearly)} a year) and it nets up to about ${total}.`
+    return `Use its ${noun} (up to ${wholeDollars(u.yearly)} a year) and ${nets}.`
   return u.names.length === 1
-    ? `Use its ${wholeDollars(u.yearly)} ${noun} and it nets about ${total}.`
-    : `Use all ${wholeDollars(u.yearly)} of its ${noun} and it nets about ${total}.`
+    ? `Use its ${wholeDollars(u.yearly)} ${noun} and ${nets}.`
+    : `Use all ${wholeDollars(u.yearly)} of its ${noun} and ${nets}.`
 }
 
 export function cheaperCardsTable(ctx: PageContext, c: CheaperCards): string {
-  // A word joiner keeps a loss's minus sign on the line with its amount.
-  const figure = (n: number) => wholeDollars(n).replace(/^−/, '−⁠')
-  const cell = (r: CheaperRow) =>
-    c.cents !== null && r.transferNet !== null
-      ? `${figure(r.net)}, or ${figure(r.transferNet)} at ${num(c.cents)}¢`
-      : figure(r.net)
+  const cell = (r: CheaperRow) => {
+    if (c.cents === null || r.transferNet === null) return yearFigure(r.net)
+    const t = r.transferNet
+    const costs = whole(r.net) < 0
+    const second =
+      whole(t) < 0 === costs
+        ? wholeDollars(Math.abs(t))
+        : whole(t) < 0
+          ? `costs ${wholeDollars(-t)}`
+          : `nets ${wholeDollars(t)}`
+    return `${yearFigure(r.net)}, or ${second} at ${num(c.cents)}¢`
+  }
   const fee = (r: CheaperRow) => (r.fee === 0 ? 'None' : wholeDollars(r.fee))
   const row = (r: CheaperRow, own: boolean) =>
     `<tr><td>${own ? `<strong>${esc(ctx.shortName(r.cardId))}</strong>` : `<a href="/cards/${r.cardId}">${esc(ctx.shortName(r.cardId))}</a>`}</td><td>${esc(fee(r))}</td><td>${esc(cell(r))}</td></tr>`

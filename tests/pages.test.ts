@@ -25,7 +25,6 @@ import {
 } from '../src/engine/text.ts'
 import { ALL_PERSONAL_CARDS, exploreCards } from '../src/engine/explore.ts'
 import { pageContext, type PageContext } from '../scripts/pages/context.ts'
-import { TABS } from '../site/tabs.ts'
 import { EVENTS } from '../site/events.ts'
 import {
   feeWorthKit,
@@ -68,12 +67,14 @@ import { ChangesFileSchema } from '../src/schema/changes.ts'
 import {
   DESCRIPTION_MAX,
   esc,
+  HOME_LINK,
   NOTIFY_SCRIPT,
   safariOnApple,
   TITLE_MAX,
 } from '../scripts/pages/site.ts'
 import { quoteText } from '../scripts/pages/rules.ts'
 import { ROOT } from './helpers.ts'
+import { scan, unexplained, type Finding } from './no-minus-helpers.ts'
 import { PAGES_CSS_LINK } from '../scripts/pages/site.ts'
 import { FILTER_SCRIPT, filterScript } from '../scripts/pages/filter.ts'
 import { landingPage } from '../site/vite.config.ts'
@@ -329,7 +330,6 @@ describe('the built static pages', () => {
     }
     const card = readFileSync(path.join(out, 'cards', 'amex-gold.html'), 'utf8')
     expect(card).toContain('<a href="/rate">Rate my wallet</a>')
-    for (const t of TABS) expect(card).toContain(`href="${t.href}"`)
   })
 
   test('the welcome-offer hub and each life-event page are built, indexed and linked: the hub from the footer, card pages and bonus rules, each event from the hub', () => {
@@ -354,6 +354,9 @@ describe('the built static pages', () => {
       expect(page.html, page.path).toContain('BreadcrumbList')
     }
     for (const e of events) expect(hub, e.path).toContain(`href="${e.path}"`)
+    const bigExpense = hub.indexOf('<h2 id="big-expense">')
+    expect(bigExpense).toBeGreaterThan(hub.indexOf('<section class="picker"'))
+    expect(bigExpense).toBeLessThan(hub.indexOf('id="personal"'))
     expect(hub).toContain('"@type":"ItemList"')
     expect(hub).toContain('<h1>Best credit card welcome offers</h1>')
     expect(
@@ -364,6 +367,10 @@ describe('the built static pages', () => {
     const gold = readFileSync(path.join(out, 'cards', 'amex-gold.html'), 'utf8')
     expect(gold).toContain('href="/welcome-offers"')
     expect(siteFooter()).toContain('href="/welcome-offers"')
+    expect(siteFooter()).toContain('href="/bonus-rules"')
+    expect(siteFooter()).toContain(
+      '<p>Free, no affiliate links, made by Collin Wasley.',
+    )
     const taxes = events.find((e) => e.path === '/welcome-offers/taxes')?.html
     expect(taxes).toContain('<h2 id="fees">')
     expect(taxes).toContain('Pay1040')
@@ -374,6 +381,40 @@ describe('the built static pages', () => {
       expect(e.html.split(esc(CARD_SURCHARGE_NOTE)).length - 1, e.path).toBe(
         e.path === '/welcome-offers/taxes' ? 0 : 1,
       )
+  })
+
+  test('comparison pages, fee tables, cheaper-card leads and offer rows never show a minus figure', () => {
+    for (const { file, html } of pages) {
+      if (!file.startsWith(out)) continue
+      if (file.includes(`${path.sep}compare${path.sep}`))
+        expect(html, file).not.toContain('−$')
+      expect(html, file).not.toMatch(
+        /<td>−\$|class="(?:rate|tile-num)">−|a year to the [^.<]*−\$/,
+      )
+    }
+  })
+
+  test('no page shows a negative figure in its words, its labels, its description or its structured data', () => {
+    const found: Finding[] = []
+    for (const { file, html } of pages) {
+      const where = path.relative(out, file)
+      for (const m of html.matchAll(
+        /<script type="application\/ld\+json">([^]*?)<\/script>/g,
+      ))
+        scan(`${where} ld+json`, JSON.parse(m[1] ?? 'null'), found)
+      for (const m of html.matchAll(
+        /\s(?:alt|title|aria-label|content|placeholder)="([^"]*)"/g,
+      ))
+        scan(`${where} attribute`, unescape(m[1] ?? ''), found)
+      const words = html.replace(
+        /<script[^]*?<\/script>|<style[^]*?<\/style>|<!--[^]*?-->/g,
+        '<>',
+      )
+      for (const m of words.matchAll(/>([^<]+)</g))
+        scan(where, unescape(m[1] ?? '').trim(), found)
+    }
+    expect(pages.length).toBeGreaterThan(500)
+    expect(unexplained(found, [])).toEqual([])
   })
 
   test('welcome-offer rows say each offer is the public one, and one visible line says an offer sent to you can differ', () => {
@@ -888,7 +929,7 @@ describe('the built static pages', () => {
     )
     expect(vons).toMatch(/<a href="\/cards\/amex-gold">[^<]+<\/a> \(4x [^)]+\)/)
     expect(vons).toContain(
-      "American Express's examples include Smart &amp; Final, Stop &amp; Shop, Trader Joe's, Vons, Whole Foods and Winn-Dixie.",
+      "American Express' examples include Smart &amp; Final, Stop &amp; Shop, Trader Joe's, Vons, Whole Foods and Winn-Dixie.",
     )
     expect(vons).toContain(
       'href="https://www.americanexpress.com/us/content/rewards-info/retail.html"',
@@ -1090,7 +1131,7 @@ describe('the built static pages', () => {
       const answer = /<p class="answer">([\s\S]*?)<\/p>/.exec(html)?.[1] ?? ''
       expect(answer, file).toMatch(/^At typical U\.S\. spending, /)
       expect(answer, file).not.toMatch(/That's|Counting|against/)
-      const tiles = html.match(/<div class="vs-tiles">/g) ?? []
+      const tiles = html.match(/<div class="vs-tiles"( data-costs)?>/g) ?? []
       const toggle = html.includes('name="rank-value"')
       expect(tiles.length, file).toBe(toggle ? 2 : 1)
       if (toggle) switched++
@@ -1111,7 +1152,8 @@ describe('the built static pages', () => {
 
   test("a comparison's answer follows the points switch: each sentence agrees with its tiles", () => {
     const dollars = (s: string) =>
-      Number(s.replace(/[$,]/g, '').replace('−', '-'))
+      (s.startsWith('Costs ') ? -1 : 1) *
+      Number(s.replace(/^Costs /, '').replace(/[$,]/g, ''))
     let checked = 0
     let flipped = 0
     for (const file of htmlFiles(path.join(out, 'compare'))) {
@@ -1337,8 +1379,8 @@ describe('the built static pages', () => {
     )
   })
 
-  test("every built page's header opens the app's tabs by their names, and the home page has only the tabs", () => {
-    const nav = TABS.map((t) => `<a href="${t.href}">${t.name}</a>`).join('')
+  test("every built page's header links home saying what earnrate is, and the home page has only the tabs", () => {
+    const nav = `<a href="/">${HOME_LINK}</a>`
     for (const { file, html } of pages) {
       if (file.startsWith(out)) expect(html, file).toContain(nav)
       if (file === path.join(ROOT, 'site', 'index.html'))
@@ -1936,13 +1978,15 @@ describe('cheaper cards in the annual-fee section', () => {
     const c = answer('amex-platinum')
     expect(c.own.net).toBeLessThan(0)
     const html = unescape(cheaperCardsTable(ctx, c) + cheaperCardsText(ctx, c))
-    expect(html).toContain(
-      `<td>${wholeDollars(c.own.net).replace('−', '−⁠')}, or `,
-    )
+    expect(html).toContain(`<td>Costs ${wholeDollars(-c.own.net)}, or `)
     expect(html).toContain('a cheaper card nets more')
+    const withCredits = c.own.net + c.k.unsaid.yearly
     expect(html).toContain(
-      `it nets about ${wholeDollars(c.own.net + c.k.unsaid.yearly)}.`,
+      Math.round(withCredits) < 0
+        ? `it still costs about ${wholeDollars(-withCredits)}.`
+        : `it nets about ${wholeDollars(withCredits)}.`,
     )
+    expect(html).not.toMatch(/[−-]\u2060?\$/)
   }, 60_000)
 
   test("a business card's cheaper cards are business cards", () => {

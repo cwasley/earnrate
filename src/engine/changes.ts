@@ -29,7 +29,7 @@ import {
 } from './text.ts'
 
 // A membership tier's rate changed in the same release as the card's own
-// rate on the same purchases (Atmos Business's 2.2x with a Bank of America
+// rate on the same purchases (Atmos Business' 2.2x with a Bank of America
 // account beside its 2x): said in the base change's line, not its own.
 export type TierChange = { membership: string; was: unknown; now: unknown }
 

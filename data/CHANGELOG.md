@@ -2,6 +2,16 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.06
+
+"IRS", "IRS payment", "IRS tax payment", "federal tax", "federal taxes" and "federal tax payment" are names for **Taxes** (`government.taxes`), so typing them gets the tax answer and what the card nets after the processor fee. No rates changed.
+
+Two cheat-sheet rows are names too, so typing a row's label, or an assistant passing it, answers as tapping the row does: "Flights & travel" (and "flights and travel") for **Flights** (`travel.flights`), and "Streaming (Netflix)" for **Netflix** (`netflix`). Both had matched nothing and answered at base rates.
+
+Answers changed with this release too, with no data behind it. On a phone bill or a car rental, a card with cell phone protection or rental car coverage on file now wins an exact tie: among cards that earn the same there, the covered one comes first, primary rental coverage before secondary. A card that earns more still keeps the pick, and every-card rankings keep their order. The 2026.12.03.6 note that answers never rank on these no longer holds.
+
+Abroad, a card that charges a foreign transaction fee no longer takes the pick for its welcome bonus unless it earns the most there anyway: the answer picks the best earner and says why, as in "Chase Freedom Unlimited still needs $500 for its welcome bonus, but it charges a 3% foreign transaction fee here." A bonus card with no fee still takes the pick abroad, and answers at home are unchanged. And when two cards tie exactly on the cheat sheet's Hotels or Flights & travel row, each only through its own travel site, the row names the card the answer picks.
+
 ## 2026.12.05.6
 
 More convenience-store chains are known by name, so a search or a place on the map no longer guesses their kind (Apple Maps lists ExtraMile as a food market, which answered as a supermarket). No rates changed. Like Wawa and Sheetz, each sells fuel and counts as a gas station, since gas categories such as Chase's cover purchases inside the station; a location without pumps may code as a convenience store, and answers say so.

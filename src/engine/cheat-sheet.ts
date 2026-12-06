@@ -50,11 +50,12 @@ import type { MerchantResolution, RankedCard } from './types.ts'
 // keeping a store's name isn't it; `search` is what its quick pick searches
 // for, when the label isn't it.
 // `travel` makes a category row rank booking with each card's own travel
-// site too (`travelSources`): `lodging` for hotels and stays, `other` for
-// every other kind of travel. `category` is the direct booking it's named
-// for, which its quick pick and pages use.
+// site too (`travelSources`): `lodging` for hotels and stays, `flights` for
+// flights (where a card's rate on all travel counts too). `category` is the
+// direct booking it's named for, which its quick pick and pages use, so the
+// row and its quick pick pick the same card.
 export type CheatSheetItem = { phrase?: string; search?: string } & (
-  | { label: string; category: string; travel?: 'lodging' | 'other' }
+  | { label: string; category: string; travel?: 'lodging' | 'flights' }
   | { label: string; merchant: string }
 )
 
@@ -71,10 +72,10 @@ export const EVERYDAY_PURCHASES: CheatSheetItem[] = [
   { label: 'Costco', merchant: 'costco' },
   {
     label: 'Flights & travel',
-    category: 'travel',
-    travel: 'other',
+    category: 'travel.flights',
+    travel: 'flights',
     phrase: 'flights and travel',
-    search: 'Travel',
+    search: 'Flights',
   },
   { label: 'Hotels', category: 'travel.hotels', travel: 'lodging' },
   {
@@ -94,40 +95,29 @@ export const quickPickText = (item: CheatSheetItem) =>
 // What a travel row ranks: the direct bookings (the row's categories) and,
 // after them, the travel-site bookings for the row (data/travel-sites.yaml:
 // Hotels takes those that book hotels, Flights & travel those that book
-// flights or travel as a whole) that some card's rule pays at (`cardIds`'
-// rules; every card's with null). A site no rule names earns what plain
-// travel does, so it adds nothing.
+// flights) that some card's rule pays at (`cardIds`' rules; every card's
+// with null). The same as an answer for that kind of travel, so a row and
+// its quick pick agree. A site no rule names earns what plain travel does,
+// so it adds nothing.
 export type TravelSource =
   | { kind: 'category'; id: string }
   | { kind: 'site'; merchant: Merchant; site: TravelSite }
 
 export function travelSources(
   catalog: Catalog,
-  travel: 'lodging' | 'other',
+  travel: 'lodging' | 'flights',
   cardIds: readonly string[] | null,
 ): TravelSource[] {
-  const lodging = (id: string) =>
-    id === 'travel.hotels' || id.startsWith('travel.hotels.')
+  const kind = travel === 'lodging' ? 'travel.hotels' : 'travel.flights'
   const categories = catalog.categories
     .map((c) => c.id)
-    .filter(
-      (id) =>
-        (id === 'travel' || id.startsWith('travel.')) &&
-        (travel === 'lodging' ? lodging(id) : !lodging(id)),
-    )
+    .filter((id) => id === kind || id.startsWith(`${kind}.`))
   const named = catalog.cards
     .filter((c) => cardIds === null || cardIds.includes(c.id))
     .flatMap((c) => c.rules.flatMap((r) => r.match.merchants ?? []))
-  const kinds =
-    travel === 'lodging' ? ['travel.hotels'] : ['travel', 'travel.flights']
-  const seen = new Set<string>()
-  const sites = kinds
-    .flatMap((kind) => siteBookings(catalog, kind))
-    .filter((b) => {
-      if (seen.has(b.site.merchant)) return false
-      seen.add(b.site.merchant)
-      return namedByRule(catalog, named, b)
-    })
+  const sites = siteBookings(catalog, kind).filter((b) =>
+    namedByRule(catalog, named, b),
+  )
   return [
     ...categories.map((id) => ({ kind: 'category' as const, id })),
     ...sites.map((b) => ({
@@ -163,9 +153,9 @@ function sourceResolution(
 
 type Ranked = RankedCard & { network?: string }
 
-// The source a travel row names, in the ranking's own tie order
-// (`byEarning`), then direct booking before a travel site, then the order
-// given.
+// The source a travel row names: direct booking before a travel site at an
+// equal return, then the answer's own tie order (`byEarning`, then card id),
+// so a row and its quick pick name the same card.
 function bestSource<F extends { source: RowSource; top: Ranked | undefined }>(
   catalog: Catalog,
   valuations: Wallet['valuations'],
@@ -201,7 +191,9 @@ function bestSource<F extends { source: RowSource; top: Ranked | undefined }>(
     const cmp =
       Math.abs(b.returnPct - a.returnPct) > EPSILON
         ? b.returnPct - a.returnPct
-        : order(f) - order(best) || byEarning(a, b)
+        : order(f) - order(best) ||
+          byEarning(a, b) ||
+          f.top.cardId.localeCompare(best.top.cardId)
     if (cmp < 0) best = f
   }
   return best

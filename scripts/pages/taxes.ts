@@ -13,10 +13,13 @@ import type { RankedOffer } from '../../src/engine/welcome-offers.ts'
 import { PICKER_AMOUNTS } from '../../src/engine/welcome-offers.ts'
 import {
   aMoney,
+  capitalize,
+  costsBelowZero,
   inOrder,
   money,
   num,
   pct,
+  returnWords,
   wholeDollars,
 } from '../../src/engine/text.ts'
 import type { TaxPayments } from '../../src/schema/tax-payments.ts'
@@ -45,7 +48,9 @@ export const taxCost =
     const left =
       net <= 0 && o.firstYearValue > 0
         ? 'more than the offer is worth after its fee'
-        : `leaving ${wholeDollars(net)}`
+        : Math.round(net) < 0
+          ? `leaving a ${wholeDollars(-net)} cost`
+          : `leaving ${wholeDollars(net)}`
     return {
       net,
       text: `Paying its ${wholeDollars(o.spend)} minimum as tax costs ${money(fee)} through ${processor.name}, ${left}.`,
@@ -97,7 +102,7 @@ export function taxAnswer(
   const gap = best.pct - lowestPercent(tax, 'credit_card')
   const tile = (name: string, num: string, note: string, ahead = false) =>
     `<div${ahead ? ' class="ahead"' : ''}><span class="tile-name">${esc(name)}</span><span class="tile-num">${num}</span><span class="muted">${note}</span></div>`
-  const tiles = `<div class="vs-tiles">${tile(
+  const tiles = `<div class="vs-tiles"${costsBelowZero(gap) ? ' data-costs' : ''}>${tile(
     'IRS card fee',
     esc(pct(lowestPercent(tax, 'credit_card'))),
     `${esc(cheapestProcessor(tax).name)}${minimum === '' ? '' : `, ${esc(minimum.slice(2, -1))}`}`,
@@ -112,7 +117,7 @@ export function taxAnswer(
         )
   }${tile(
     'Past the minimum',
-    `${gap >= 0 ? '+' : '−'}${esc(pct(Math.abs(gap)))}`,
+    esc(costsBelowZero(gap) ? capitalize(returnWords(gap)) : `+${pct(gap)}`),
     `${esc(wholeDollars(Math.abs((gap / 100) * EXAMPLE_PAYMENT)))} ${gap >= 0 ? 'more' : 'less'} than the fee on ${esc(wholeDollars(EXAMPLE_PAYMENT))}, earning ${esc(pct(best.pct))}`,
   )}</div>`
   return `${tiles}${finePrint(`<p class="answer">Paying federal taxes by credit card costs ${fees}${minimum}, the processors the IRS approves.${offer} Past the minimum, ${best.html} on taxes, ${pastMinimum(tax, best.pct)}.</p>`, 'How it adds up')}`

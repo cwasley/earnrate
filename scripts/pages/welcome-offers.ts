@@ -34,7 +34,14 @@ import {
   type RankedOffer,
 } from '../../src/engine/welcome-offers.ts'
 import type { GeneratedPage, PageContext } from './context.ts'
-import { esc, finePrint, fitDescription, fitTitle, SITE } from './site.ts'
+import {
+  esc,
+  finePrint,
+  fitDescription,
+  fitTitle,
+  SITE,
+  yearFigure,
+} from './site.ts'
 
 export const HUB_PATH = '/welcome-offers'
 export const HUB_SHORT = 'Welcome offers'
@@ -67,7 +74,7 @@ export function offerRow(ctx: PageContext, o: RankedOffer, rank: number) {
     esc(ctx.feeLabel(o.cardId)),
     `<a href="/bonus-rules">${esc(BONUS_RULES_COLUMN)}</a> ${esc(repeat)}`,
   ]
-  return `<li data-anchor="${esc(o.cardId)}"><span class="rank">${String(rank)}</span>${ctx.art(o.cardId)}<div><span class="row-head"><a class="row-link" href="/cards/${esc(o.cardId)}">${esc(ctx.shortName(o.cardId))}</a> <span class="rate">${esc(wholeDollars(o.firstYearValue))}</span></span><span class="muted row-note">${esc(publicTerms(ctx, o))} · checked ${esc(shortDate(o.lastVerified))}</span><ul>${lines.map((l) => `<li>${l}</li>`).join('')}</ul>${
+  return `<li data-anchor="${esc(o.cardId)}"><span class="rank">${String(rank)}</span>${ctx.art(o.cardId)}<div><span class="row-head"><a class="row-link" href="/cards/${esc(o.cardId)}">${esc(ctx.shortName(o.cardId))}</a> <span class="rate">${esc(yearFigure(o.firstYearValue))}</span></span><span class="muted row-note">${esc(publicTerms(ctx, o))} · checked ${esc(shortDate(o.lastVerified))}</span><ul>${lines.map((l) => `<li>${l}</li>`).join('')}</ul>${
     details.length === 0
       ? ''
       : `<details class="fine"><summary>About this offer</summary>${details.map((d) => `<p>${esc(d)}</p>`).join('')}</details>`
@@ -119,7 +126,7 @@ function pickRow(
 ): string {
   const after = cost?.(o, kind)
   const value = after?.net ?? o.firstYearValue
-  return `<li data-kind="${kind}" data-unlocks="${unlockedAt(o).join(' ')}" hidden><div><span class="row-head"><a class="row-link" href="/cards/${esc(o.cardId)}">${esc(ctx.shortName(o.cardId))}</a> <span class="rate">${esc(wholeDollars(value))}</span></span><span class="muted row-note">${esc(publicTerms(ctx, o))}. ${esc(worthAfterFee(o))}.${after ? ` ${esc(after.text)}` : ''}</span></div></li>`
+  return `<li data-kind="${kind}" data-unlocks="${unlockedAt(o).join(' ')}" hidden><div><span class="row-head"><a class="row-link" href="/cards/${esc(o.cardId)}">${esc(ctx.shortName(o.cardId))}</a> <span class="rate">${esc(yearFigure(value))}</span></span><span class="muted row-note">${esc(publicTerms(ctx, o))}. ${esc(worthAfterFee(o))}.${after ? ` ${esc(after.text)}` : ''}</span></div></li>`
 }
 
 const byValue = (kind: OfferKind, offers: RankedOffer[], cost?: OfferCost) =>
@@ -292,6 +299,8 @@ export function welcomeOffersHub(
         heading: 'What a big purchase unlocks',
         lead: 'Tap about how much you plan to put on a new card, and over how many months.',
       })}
+      <h2 id="big-expense">Cards for a big expense</h2>
+      <ul class="chip-links">${events.map((e) => `<li><a href="${e.path}">${esc(e.name)}</a></li>`).join('')}</ul>
       <h2 id="personal">Personal cards</h2>
       ${offerList(ctx, personal)}
       <h2 id="business">Business cards</h2>
@@ -300,9 +309,7 @@ export function welcomeOffersHub(
       <h2 id="open-first">Which card to open first</h2>
       <p>Opening one card before another can keep both bonuses possible under the issuers' published rules.</p>
       ${finePrint(`<p>${esc(OPEN_FIRST_LEAD)}</p>${openFirstList(ctx, pairs)}`, `The ${String(pairs.length)} cards to open first`)}
-      <p>Every card's rule for earning its bonus again: <a href="/bonus-rules">bonus rules</a>.</p>
-      <h2>Cards for a big expense</h2>
-      <ul class="chip-links">${events.map((e) => `<li><a href="${e.path}">${esc(e.name)}</a></li>`).join('')}</ul>`
+      <p>Every card's rule for earning its bonus again: <a href="/bonus-rules">bonus rules</a>.</p>`
   return {
     file: 'welcome-offers.html',
     path: HUB_PATH,

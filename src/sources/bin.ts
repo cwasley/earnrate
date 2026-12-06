@@ -6,9 +6,11 @@ import { DATA_DIR, loadCatalog, loadTaxPayments } from '../data/load.ts'
 import { localToday } from '../engine/periods.ts'
 import {
   compareOfferSources,
+  cardsToCheck,
   compareSources,
   formatReport,
   offerSourceUrls,
+  pagesToConfirm,
   pagesToLoadAgain,
   type PageSnapshot,
   takingTurns,
@@ -16,16 +18,20 @@ import {
   type LineCache,
   type OtherSource,
   hasChanges,
+  loadLine,
+  needsHandCheck,
   SourcesLockSchema,
   sourceUrls,
   type SourcesLock,
+  type SourcesReport,
   withPerkEvidence,
 } from './check.ts'
 import { fetchSnapshots } from './fetch.ts'
 import { earningLines } from './text.ts'
 
-// Exit codes: 0 nothing changed, 2 only pages that couldn't be reached,
-// 3 something changed. 1 stays free for crashes, so CI can tell them apart.
+// Exit codes: 0 nothing changed, 2 only something to check by hand (see
+// needsHandCheck), 3 something changed. 1 stays free for crashes, so CI can
+// tell them apart.
 const { values } = parseArgs({
   options: {
     update: { type: 'boolean' },
@@ -36,6 +42,10 @@ const { values } = parseArgs({
     // Only the welcome offer quotes, on the pages that carry them (the
     // Thursday run). Reports only; the lock stays as it is.
     offers: { type: 'boolean' },
+    issuer: { type: 'string' },
+    'skip-issuer': { type: 'string' },
+    once: { type: 'boolean' },
+    pause: { type: 'string' },
   },
 })
 
@@ -68,15 +78,16 @@ const catalog = withPerkEvidence(await loadCatalog())
 // Pages that aren't a card's, checked the same way; `--cards` takes their ids.
 const tax = await loadTaxPayments()
 const others: OtherSource[] = [{ id: 'tax-payments', ...tax }]
-const only =
-  values.cards === undefined
+const idList = (value: string | undefined) =>
+  value === undefined
     ? undefined
     : new Set(
-        values.cards
+        value
           .split(',')
           .map((id) => id.trim())
           .filter(Boolean),
       )
+const only = idList(values.cards)
 const unknown = [...(only ?? [])].filter(
   (id) =>
     !catalog.cards.some((c) => c.id === id) && !others.some((o) => o.id === id),
@@ -85,20 +96,42 @@ if (unknown.length > 0) {
   process.stderr.write(`Unknown card id: ${unknown.join(', ')}\n`)
   process.exit(1)
 }
+const issuers = idList(values.issuer)
+const skipIssuers = idList(values['skip-issuer'])
+const unknownIssuers = [...(issuers ?? []), ...(skipIssuers ?? [])].filter(
+  (id) => !catalog.issuers.some((i) => i.id === id),
+)
+if (unknownIssuers.length > 0) {
+  process.stderr.write(`Unknown issuer id: ${unknownIssuers.join(', ')}\n`)
+  process.exit(1)
+}
+const pauseSeconds =
+  values.pause === undefined ? undefined : Number(values.pause)
+if (
+  pauseSeconds !== undefined &&
+  (!Number.isFinite(pauseSeconds) || pauseSeconds < 0)
+) {
+  process.stderr.write('--pause takes a number of seconds\n')
+  process.exit(1)
+}
+const checked = cardsToCheck(catalog, others, only, issuers, skipIssuers)
 const urls = offersOnly
-  ? takingTurns([...offerSourceUrls(catalog, only).keys()])
-  : [...sourceUrls(catalog, only, others).keys()]
+  ? takingTurns([...offerSourceUrls(catalog, checked).keys()])
+  : [...sourceUrls(catalog, checked, others).keys()]
 let started = Date.now()
 const snapshots = await fetchSnapshots(
   urls,
   (s) => {
     const seconds = Math.round((Date.now() - started) / 1000)
     started = Date.now()
-    process.stderr.write(
-      `${s.ok ? 'ok  ' : 'FAIL'} ${String(seconds).padStart(3)}s ${s.url}${s.ok ? '' : ` (${s.reason})`}\n`,
-    )
+    process.stderr.write(loadLine(s, `${String(seconds).padStart(3)}s`))
   },
-  offersOnly ? SAME_HOST_PAUSE_MS : 0,
+  pauseSeconds !== undefined
+    ? pauseSeconds * 1000
+    : offersOnly
+      ? SAME_HOST_PAUSE_MS
+      : 0,
+  values.once === true ? 1 : undefined,
 )
 
 if (values.dump) {
@@ -126,37 +159,38 @@ try {
 const compare = (loaded: Map<string, PageSnapshot>) =>
   offersOnly
     ? {
-        report: compareOfferSources(catalog, loaded, lock, only),
+        report: compareOfferSources(catalog, loaded, lock, checked),
         nextLock: lock,
       }
-    : compareSources(catalog, loaded, lock, today, only, others)
-const first = compare(snapshots)
-const again = pagesToLoadAgain(catalog, first.report)
-const { report, nextLock } =
-  again.length === 0
-    ? first
-    : compare(
-        withLoads(
-          snapshots,
-          await fetchSnapshots(
-            again,
-            (s) => {
-              process.stderr.write(
-                `${s.ok ? 'ok  ' : 'FAIL'} again ${s.url}${s.ok ? '' : ` (${s.reason})`}\n`,
-              )
-            },
-            SAME_HOST_PAUSE_MS,
-            1,
-          ),
-        ),
-      )
+    : compareSources(catalog, loaded, lock, today, checked, others)
+const loadAgain = (pages: string[]) =>
+  fetchSnapshots(
+    pages,
+    (s) => {
+      process.stderr.write(loadLine(s, 'again'))
+    },
+    pauseSeconds !== undefined ? pauseSeconds * 1000 : SAME_HOST_PAUSE_MS,
+    1,
+  )
+let loaded = snapshots
+let result = compare(loaded)
+for (const next of [
+  pagesToConfirm,
+  (r: SourcesReport) => pagesToLoadAgain(catalog, r),
+]) {
+  const pages = next(result.report)
+  if (pages.length === 0) continue
+  loaded = withLoads(loaded, await loadAgain(pages))
+  result = compare(loaded)
+}
+const { report, nextLock } = result
 const text = formatReport(report, today, previous, offersOnly)
 process.stdout.write(text)
 if (values.report) await writeFile(values.report, text)
 if (values.update) {
   await writeFile(LOCK, `${JSON.stringify(nextLock, null, 2)}\n`)
   const lines: LineCache = { ...previous }
-  for (const s of snapshots.values())
+  for (const s of loaded.values())
     if (s.ok)
       lines[s.url] = [
         ...new Set(s.loads.flatMap((l) => earningLines(l.innerText))),
@@ -165,8 +199,4 @@ if (values.update) {
   process.stderr.write(`Updated ${path.relative(process.cwd(), LOCK)}\n`)
 }
 
-process.exitCode = hasChanges(report)
-  ? 3
-  : report.unreachable.length > 0
-    ? 2
-    : 0
+process.exitCode = hasChanges(report) ? 3 : needsHandCheck(report) ? 2 : 0

@@ -381,9 +381,6 @@ function isNameList(quote: string): boolean {
 
 const squash = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '')
 
-// "U.S. Bank's", "Barclays'", "American Express's".
-const whose = (name: string) => (/[^s]s$/.test(name) ? `${name}'` : `${name}'s`)
-
 // Who says it: the issuer on its own site, else the company whose site it
 // is ("Venmo" for a Synchrony card's page on venmo.com).
 function speaker(ctx: PageContext, card: Card, urls: string[]): string {
@@ -540,7 +537,7 @@ function issuerListsHtml(ctx: PageContext, merchant: Merchant): string {
         ...(names.length > 0
           ? [
               {
-                html: `${esc(whose(who))} ${examples ? 'examples include' : 'list includes'} ${esc(inOrder(names))}.`,
+                html: `${esc(possessive(who))} ${examples ? 'examples include' : 'list includes'} ${esc(inOrder(names))}.`,
                 urls: [{ url, card: n.card }],
               },
             ]
@@ -634,7 +631,7 @@ function issuerListsHtml(ctx: PageContext, merchant: Merchant): string {
         ({ namings: own, examples, lines }) =>
           `<p>${namingSentence(ctx, merchant, own, who, examples)}</p><ul class="quotes">${lines.map((l) => `<li>${l.html} ${links(l.urls)}</li>`).join('')}</ul>`,
       )
-      return `<p class="muted">${esc(label)}</p>${chips}${finePrint(fine.join(''), `${whose(who)} words`)}`
+      return `<p class="muted">${esc(label)}</p>${chips}${finePrint(fine.join(''), `${possessive(who)} words`)}`
     })
     return `<div class="definition"><p><strong>${esc(who)}</strong></p>${parts.join('')}</div>`
   })

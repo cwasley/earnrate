@@ -10,7 +10,6 @@ import {
   PAST_CARDS_LEAD,
   POINT_VALUE_RANGE,
   RENEWAL_ASK,
-  TRANSFER_POINTS_ASK,
 } from '../../src/engine/held-text.ts'
 import { movable, moveUrl } from '../../src/engine/move-link.ts'
 import { localToday } from '../../src/engine/periods.ts'
@@ -40,6 +39,9 @@ import {
   type ChecklistRowItem,
 } from '../../src/engine/checklist.ts'
 import { addsAtOnce, askAddText } from './add-from-link.ts'
+import { ABROAD_ROW } from './answer-page.ts'
+import { transferAsk } from './transfer-ask.ts'
+import { groupCredits } from './group-credits.ts'
 import { CardArt } from './CardArt.tsx'
 import { pastCardNote } from './card-history.ts'
 import { CardPicker } from './AddCards.tsx'
@@ -48,6 +50,8 @@ import { Logo } from './Logo.tsx'
 import { MONTH_LABELS, MonthAskField, monthFieldsFor } from './MonthAsk.tsx'
 import { MonthPick } from './MonthPick.tsx'
 import { track } from './track.ts'
+import { highestTier, oneTierEach } from './tiers.ts'
+import { tierGroups } from '../../src/engine/memberships.ts'
 import { SheetDownload, useSheetSend, WalletPass } from './CheatSheetParts.tsx'
 import { savedSpending } from './saved-spending.ts'
 import {
@@ -57,7 +61,8 @@ import {
   issuerName,
   issuers,
   membershipName,
-  pct,
+  returnText,
+  sheetNote,
   shortName,
 } from './format.ts'
 import { load, save } from './settings.ts'
@@ -86,6 +91,8 @@ function anniversaryLead(cardId: string, name: string): string {
     ? capitalize(anniversaryText(card, possessive(name)))
     : `${name} counts its year from your account anniversary`
 }
+
+const TIER_GROUPS = tierGroups(catalog)
 
 const activatesWith = (cardId: string) => {
   const issuer = cards.get(cardId)?.issuer
@@ -136,18 +143,29 @@ function CheatSheet({ wallet }: { wallet: Wallet }) {
           const held = wallet.cards.find((c) => c.id === row.cardId)
           return (
             <li key={row.label}>
-              <span class="sheet-label">{row.label}</span>
+              <span class="sheet-label">
+                {row.label === ABROAD_ROW ? (
+                  <a href="/abroad">{row.label}</a>
+                ) : (
+                  row.label
+                )}
+              </span>
               <span class="sheet-card">
                 {held ? <CardArt id={held.id} width={30} /> : null}
                 <span class="sheet-card-name">
                   {held ? shortName(held.id) : 'None of your cards'}
-                  {row.note ? <span class="row-note">{row.note}</span> : null}
+                  {sheetNote(row) ? (
+                    <span class="row-note">{sheetNote(row)}</span>
+                  ) : null}
                 </span>
               </span>
-              <span class="sheet-rate">
+              <span
+                class="sheet-rate"
+                data-cost={(row.effectiveReturnPct ?? 0) < 0 ? '' : undefined}
+              >
                 {row.effectiveReturnPct === null
                   ? ''
-                  : pct(row.effectiveReturnPct)}
+                  : returnText(row.effectiveReturnPct)}
               </span>
             </li>
           )
@@ -268,7 +286,14 @@ function Memberships({
   )
   const relevant = knownMemberships(catalog).filter((m) => used.has(m))
   if (relevant.length === 0) return null
-  const on = relevant.filter((m) => wallet.memberships.includes(m))
+  const held = oneTierEach(catalog, wallet.memberships)
+  const groups = TIER_GROUPS.filter(({ tiers }) =>
+    tiers.some((t) => relevant.includes(t.id)),
+  )
+  const grouped = new Set(groups.flatMap(({ tiers }) => tiers.map((t) => t.id)))
+  const on = relevant.filter((m) => held.includes(m))
+  const set = (memberships: string[]) =>
+    void onChange(membershipsOp(oneTierEach(catalog, memberships)))
   return (
     <details class="panel fold-panel">
       <summary>
@@ -279,24 +304,49 @@ function Memberships({
       </summary>
       <p class="muted">Some of your cards earn more with these.</p>
       <fieldset class="lock" disabled={locked}>
-        {relevant.map((m) => (
-          <label class="check" key={m}>
-            <input
-              type="checkbox"
-              checked={wallet.memberships.includes(m)}
-              onChange={(e) =>
-                void onChange(
-                  membershipsOp(
+        {relevant
+          .filter((m) => !grouped.has(m))
+          .map((m) => (
+            <label class="check" key={m}>
+              <input
+                type="checkbox"
+                checked={held.includes(m)}
+                onChange={(e) =>
+                  set(
                     e.currentTarget.checked
-                      ? [...wallet.memberships, m]
-                      : wallet.memberships.filter((x) => x !== m),
-                  ),
-                )
-              }
-            />
-            {membershipName(m)}
-          </label>
-        ))}
+                      ? [...held, m]
+                      : held.filter((x) => x !== m),
+                  )
+                }
+              />
+              {membershipName(m)}
+            </label>
+          ))}
+        {groups.map(({ label, tiers }) => {
+          const ids = tiers.map((t) => t.id)
+          return (
+            <label class="field tier-pick" key={label}>
+              {label}
+              <select
+                value={highestTier(ids, held) ?? ''}
+                onChange={(e) => {
+                  const tier = e.currentTarget.value
+                  set([
+                    ...held.filter((m) => !ids.includes(m)),
+                    ...(tier ? [tier] : []),
+                  ])
+                }}
+              >
+                <option value="">None</option>
+                {tiers.map((t) => (
+                  <option value={t.id} key={t.id}>
+                    {t.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )
+        })}
       </fieldset>
     </details>
   )
@@ -525,7 +575,7 @@ function PointValues({
                 )
               }
             />
-            {TRANSFER_POINTS_ASK}
+            {transferAsk(catalog, transferable)}
           </label>
         ) : null}
         {ids.map((id) => {
@@ -600,7 +650,7 @@ type OpenCard = (cardId: string, keep?: boolean, credits?: CreditFocus) => void
 // Used so far box, Answer, Enroll and Set up at its tiles.
 function creditFocus(item: ChecklistRowItem): CreditFocus | undefined {
   if (item.ref === undefined) return undefined
-  if (item.kind === 'credit') return { ids: [item.ref], used: true }
+  if (item.kind === 'credit') return { ids: item.ref.split(','), used: true }
   if (item.kind === 'enroll') return { ids: item.ref.split(','), used: false }
   return undefined
 }
@@ -669,8 +719,9 @@ function ThisQuarter({
   const [open, setOpen] = useState(() => load('todo', { open: true }).open)
   const [all, setAll] = useState(false)
   if (items.length === 0) return null
-  const tasks = items.filter((i) => i.row.note !== true)
-  const notes = items.filter((i) => i.row.note === true)
+  const rows = groupCredits(items)
+  const tasks = rows.filter((i) => i.row.note !== true)
+  const notes = rows.filter((i) => i.row.note === true)
   const shown = all ? tasks : tasks.slice(0, TODO_SHOWN)
   const dated = items.some(
     (i) => i.due !== null && i.kind !== 'cap' && i.kind !== 'rotation',
@@ -824,8 +875,8 @@ function InstallHint() {
 // on a later visit once that's dismissed, so there's never more than one.
 // The button's link carries the wallet after its # (src/engine/move-link.ts),
 // which the browser never sends anywhere.
-// The app's hint goes above the cheat sheet, where an iPhone visitor sees it;
-// the Home Screen hint stays under the cards.
+// The app's hint goes right under the cheat sheet, so the sheet comes
+// first; the Home Screen hint stays under the cards.
 function PhoneHint({
   wallet,
   place,
@@ -902,13 +953,13 @@ function PhoneHint({
 // it replaces the Claude wallet too, so it asks first.
 function useImport(
   synced: boolean,
-  onImport: (op: WalletOp) => Promise<Outcome>,
+  onImport: (yaml: string) => Promise<string | null>,
 ) {
   const [error, setError] = useState<string | null>(null)
   const [pending, setPending] = useState<string | null>(null)
   const run = (yaml: string) => {
-    void onImport(importOp(yaml)).then((result) => {
-      if (!result.ok) setError(result.error)
+    void onImport(yaml).then((failed) => {
+      if (failed !== null) setError(failed)
       else {
         track('wallet-import')
         setError(null)
@@ -960,7 +1011,7 @@ function ImportLink({
 }: {
   synced: boolean
   locked: boolean
-  onImport: (op: WalletOp) => Promise<Outcome>
+  onImport: (yaml: string) => Promise<string | null>
 }) {
   const file = useImport(synced, onImport)
   return (
@@ -988,7 +1039,7 @@ function Transfer({
   wallet: Wallet
   synced: boolean
   locked: boolean
-  onImport: (op: WalletOp) => Promise<Outcome>
+  onImport: (yaml: string) => Promise<string | null>
   onDelete: () => void
 }) {
   const [confirming, setConfirming] = useState(false)
@@ -1063,6 +1114,7 @@ export function MyWallet({
   lockNote,
   syncTop,
   connect,
+  afterDone,
 }: {
   wallet: Wallet | null
   perform: (op: WalletOp) => Promise<Outcome>
@@ -1072,6 +1124,8 @@ export function MyWallet({
   lockNote: string | null
   syncTop: ComponentChildren // sync status, the first-connection choice
   connect: ComponentChildren // "Use the same wallet as Claude or ChatGPT"
+  // Back to the store answer that sent the visitor here to add cards.
+  afterDone: (() => void) | null
 }) {
   const [message, setMessage] = useState<{
     text: string
@@ -1146,6 +1200,10 @@ export function MyWallet({
   const doneBuilding = () => {
     setBuilding(false)
     setGridAdded([])
+    if (afterDone) {
+      afterDone()
+      return
+    }
     const today = localToday()
     const needs = wallet
       ? wallet.cards.flatMap((held) =>
@@ -1367,6 +1425,42 @@ export function MyWallet({
       </section>
     )
 
+  // Replaces the whole wallet, then offers Undo: the wallet it replaced,
+  // imported back the same way.
+  const importFile = async (yaml: string): Promise<string | null> => {
+    const before = wallet
+    const result = await perform(importOp(yaml))
+    if (!result.ok) return result.error
+    setBuilding(false)
+    setGridAdded([])
+    const { importDone } = await import('./wallet-import.ts')
+    const done = importDone(catalog, before, yaml)
+    const { restore } = done
+    setMessage({
+      text: done.text,
+      error: false,
+      ...(restore === null
+        ? {}
+        : {
+            undo: () => {
+              void perform(importOp(restore)).then((back) => {
+                setMessage(
+                  back.ok
+                    ? { text: 'Your wallet is back as it was.', error: false }
+                    : { text: back.error, error: true },
+                )
+              })
+            },
+          }),
+    })
+    requestAnimationFrame(() => {
+      const line = document.querySelector('.message-line')
+      line?.scrollIntoView({ block: 'center' })
+      line?.querySelector('button')?.focus({ preventScroll: true })
+    })
+    return null
+  }
+
   const problems = wallet ? walletProblems(wallet, catalog) : []
 
   const shown: typeof message =
@@ -1404,7 +1498,7 @@ export function MyWallet({
           wallet={wallet}
           synced={synced}
           locked={locked}
-          onImport={perform}
+          onImport={importFile}
           onDelete={onDelete}
         />
       </div>
@@ -1453,7 +1547,7 @@ export function MyWallet({
           )}
         </section>
         {count === 0 ? (
-          <ImportLink synced={synced} locked={locked} onImport={perform} />
+          <ImportLink synced={synced} locked={locked} onImport={importFile} />
         ) : null}
         {count === 0 &&
         ((wallet?.past_cards ?? []).length > 0 || historyOpened > 0) ? (
@@ -1537,8 +1631,8 @@ export function MyWallet({
     <div class="panels wallet-grid">
       {syncTop}
       {askAdd}
-      <PhoneHint wallet={wallet} place="top" />
       <CheatSheet wallet={wallet} />
+      <PhoneHint wallet={wallet} place="top" />
       <div class="wallet-main">
         <ThisQuarter wallet={wallet} onOpenCard={openCardSettings} />
         <section class="panel" aria-labelledby="your-cards-title">
@@ -1589,7 +1683,7 @@ export function MyWallet({
           wallet={wallet}
           synced={synced}
           locked={locked}
-          onImport={perform}
+          onImport={importFile}
           onDelete={onDelete}
         />
       </div>

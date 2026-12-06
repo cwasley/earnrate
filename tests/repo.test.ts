@@ -153,6 +153,21 @@ test('counts in the docs match the catalog and the tool lists', async () => {
   )
 })
 
+test("every home-page tile's sentence leads somewhere", async () => {
+  const catalog = await loadCatalog()
+  const sample = await loadWallet(path.join(ROOT, 'wallet.example.yaml'))
+  const home = renderLanding(
+    await readFile(path.join(ROOT, 'site/index.html'), 'utf8'),
+    landingFacts(catalog, sample, '2026-11-03'),
+  )
+  const tiles = [...home.matchAll(/<li class="tile">([\s\S]*?)<\/li>/g)]
+  expect(tiles.length).toBeGreaterThan(0)
+  for (const [, tile = ''] of tiles) {
+    const sentence = /<p>([\s\S]*?)<\/p>/.exec(tile)?.[1] ?? ''
+    expect(sentence.match(/<a href="[^"]+"/g), tile).toHaveLength(1)
+  }
+})
+
 test('the companies page states the catalog’s counts and promises no hosted plan', async () => {
   const catalog = await loadCatalog()
   const sample = await loadWallet(path.join(ROOT, 'wallet.example.yaml'))

@@ -1,11 +1,12 @@
-import { useState } from 'preact/hooks'
+import { useMemo, useState } from 'preact/hooks'
 import { catalog } from 'virtual:catalog'
 import type { CheatSheet } from '../../src/engine/cheat-sheet.ts'
 import { localToday } from '../../src/engine/periods.ts'
 import type { Wallet } from '../../src/schema/wallet.ts'
 import { encodeSheet, sendable } from '../sheet/link.ts'
-import { pct, shortName } from './format.ts'
+import { returnText, shortName } from './format.ts'
 import { passForm, PASS_NOTE, PASS_URL } from './pass-request.ts'
+import { passDiffers, PASS_VALUES_NOTE } from './pass-values.ts'
 import { download, prefersDark } from './picture.ts'
 import { cheatSheetImage } from './sheet-image.ts'
 import { sheetPictureFile } from './sheet-picture-text.ts'
@@ -14,7 +15,12 @@ import { track } from './track.ts'
 // The one thing earnrate.dev sends anywhere: what the pass needs
 // (pass-request.ts), never amounts or searches.
 export function WalletPass({ wallet }: { wallet: Wallet }) {
-  const sent = passForm(wallet, localToday())
+  const today = localToday()
+  const sent = passForm(wallet, today)
+  const differs = useMemo(
+    () => passDiffers(catalog, wallet, today),
+    [wallet, today],
+  )
   return (
     <form
       class="wallet-pass"
@@ -29,13 +35,20 @@ export function WalletPass({ wallet }: { wallet: Wallet }) {
       <button type="submit" aria-label="Add to Apple Wallet">
         <img src="/add-to-apple-wallet.svg" alt="" width="126" height="40" />
       </button>
-      <p class="muted">{PASS_NOTE}</p>
+      <p class="muted">
+        {differs ? `${PASS_NOTE} ${PASS_VALUES_NOTE}` : PASS_NOTE}
+      </p>
     </form>
   )
 }
 
 async function saveSheet(sheet: CheatSheet) {
-  const blob = await cheatSheetImage(sheet, shortName, pct, prefersDark())
+  const blob = await cheatSheetImage(
+    sheet,
+    shortName,
+    returnText,
+    prefersDark(),
+  )
   if (!blob) return
   download(blob, sheetPictureFile(sheet.quarter))
 }

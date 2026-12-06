@@ -14,7 +14,13 @@ import { siteCreditLines } from '../../src/engine/travel-sites.ts'
 import { walletProblems } from '../../src/data/integrity.ts'
 import type { MerchantResolution } from '../../src/engine/types.ts'
 import type { Wallet } from '../../src/schema/wallet.ts'
-import { askWallet, Assumes, SiteOnly, WalletAnswer } from './WalletAnswer.tsx'
+import {
+  askWallet,
+  Assumes,
+  CardLink,
+  SiteOnly,
+  WalletAnswer,
+} from './WalletAnswer.tsx'
 import {
   resolvePlace,
   splitPurchaseText,
@@ -42,8 +48,10 @@ import {
   feeLabel,
   issuerName,
   membershipUpgrade,
-  pct,
   requirementLines,
+  returnCostMark,
+  returnText,
+  rowWarning,
   shortName,
 } from './format.ts'
 import { ABROAD_NOTE } from './AbroadToggle.tsx'
@@ -64,13 +72,22 @@ import {
   quickPickText,
 } from '../../src/engine/cheat-sheet.ts'
 import { Protections } from './Protections.tsx'
+import { answerPage, type AnswerPage } from './answer-page.ts'
 
 // A chip reads as the cheat sheet's row, but searches what the resolver
-// knows: "Flights & travel" searches "Travel".
+// knows: "Flights & travel" searches "Flights".
 const QUICK = EVERYDAY_PURCHASES.map((item) => ({
   search: quickPickText(item),
   label: item.search === undefined ? quickPickText(item) : item.label,
 }))
+
+// The link to every store's page sits fourth, where a phone still shows it.
+const EVERY_AT = 3
+const EVERY_CHIP = (
+  <a class="chip" role="listitem" href="/best/">
+    Every store and category
+  </a>
+)
 
 const TOP = 8
 // Below this width the search, chips and filters fill the first screen, so
@@ -113,6 +130,7 @@ function explore(
       : withCallerCategory(
           resolvePlace(catalog, merchant, null),
           kindCategory(kind),
+          catalog,
         ),
   )
 }
@@ -156,7 +174,7 @@ function CardRow({
         <CardArt id={entry.cardId} />
         <div class="result-name">
           <strong>
-            {shortName(entry.cardId)}
+            <CardLink id={entry.cardId} />
             {held ? <span data-yours="">Yours</span> : null}
           </strong>
           <span class="muted">
@@ -166,8 +184,8 @@ function CardRow({
             })}
           </span>
         </div>
-        <span class="rate">
-          {pct(entry.effectiveReturnPct)}
+        <span class="rate" data-cost={returnCostMark(entry.effectiveReturnPct)}>
+          {returnText(entry.effectiveReturnPct)}
           {entry.earned === null ? null : (
             <small class="first-year">{dollarsAndCents(entry.earned)}</small>
           )}
@@ -201,7 +219,7 @@ function CardRow({
       {upgrade ? <p class="muted small">{upgrade}</p> : null}
       {entry.warnings.map((w) => (
         <p class="warn" key={w}>
-          {w}
+          {rowWarning(w, entry.effectiveReturnPct)}
         </p>
       ))}
       <details>
@@ -238,7 +256,9 @@ function CreditRow({ pick }: { pick: CreditPick }) {
       <div class="result-top">
         <CardArt id={pick.cardId} width={44} />
         <div class="result-name">
-          <strong>{shortName(pick.cardId)}</strong>
+          <strong>
+            <CardLink id={pick.cardId} />
+          </strong>
           <span class="muted">
             {issuerName(pick.issuer)} ·{' '}
             {feeLabel(pick.cardId, { membership: false })}
@@ -312,7 +332,9 @@ function Example({
               <strong>{shortName(e.cardId)}</strong>
               <span class="muted">{feeLabel(e.cardId)}</span>
             </span>
-            <span class="rate">{pct(e.effectiveReturnPct)}</span>
+            <span class="rate" data-cost={returnCostMark(e.effectiveReturnPct)}>
+              {returnText(e.effectiveReturnPct)}
+            </span>
           </li>
         ))}
       </ol>
@@ -359,9 +381,11 @@ function ScopeSwitch({
 function NextSteps({
   addCards,
   onAdd,
+  page,
 }: {
   addCards: boolean
   onAdd: () => void
+  page: AnswerPage | null
 }) {
   return (
     <div class="next-steps">
@@ -381,25 +405,31 @@ function NextSteps({
           to rank just yours. They stay in this browser.
         </p>
       ) : null}
-      <p>
-        Ask the same thing in Claude or ChatGPT, by name or with your cards:{' '}
-        <a href="#claude" data-count="cta-after-answer">
-          connect earnrate
-        </a>
-        .
-      </p>
+      {page ? (
+        <p>
+          <a href={page.href}>{page.label}</a>
+        </p>
+      ) : (
+        <p>
+          Ask the same thing in Claude or ChatGPT, by name or with your cards:{' '}
+          <a href="#claude" data-count="cta-after-answer">
+            connect earnrate
+          </a>
+          .
+        </p>
+      )}
     </div>
   )
 }
 
 // Your cards before any are saved: a way to My wallet, in place of the search.
-function StartWallet() {
+function StartWallet({ onStart }: { onStart: () => void }) {
   return (
     <section class="add-yours" aria-labelledby="add-yours-title">
       <h3 id="add-yours-title">Check with your own cards</h3>
       <p>Save them in My wallet, and this tab answers from them.</p>
       <div class="row-buttons">
-        <a class="row-link primary" href="#wallet">
+        <a class="row-link primary" href="#wallet" onClick={onStart}>
           Start a wallet
         </a>
       </div>
@@ -418,6 +448,7 @@ export function BestFor({
   onQuery,
   scope,
   onScope,
+  onStartWallet,
   focus,
 }: {
   settings: Settings
@@ -427,9 +458,13 @@ export function BestFor({
   purchase: Purchase
   onPurchase: (p: Purchase) => void
   query: string
-  onQuery: (q: string) => void
+  // `sent`: a chip, a suggestion or the search sent, not letters typed.
+  onQuery: (q: string, sent: boolean) => void
   scope: Scope
   onScope: (scope: Scope) => void
+  // Start a wallet from the answer to `query`, which the wallet's Done
+  // comes back to.
+  onStartWallet: (query: string) => void
   // A store page's "Check with your own cards" opened this answer.
   focus: boolean
 }) {
@@ -536,7 +571,7 @@ export function BestFor({
     ran.current = q
     setText(q)
     setAll(false)
-    onQuery(q)
+    onQuery(q, show)
     if (show) setShownCount((n) => n + 1)
   }
   const suggested = useMemo(
@@ -568,7 +603,7 @@ export function BestFor({
       <div class="panel store-search" ref={panel}>
         <ScopeSwitch scope={scope} onScope={onScope} />
         {adder ? (
-          <StartWallet />
+          <StartWallet onStart={() => onStartWallet(query)} />
         ) : (
           <>
             <form
@@ -585,7 +620,7 @@ export function BestFor({
               <SearchInput
                 id="best-for"
                 type="search"
-                placeholder="Store or category"
+                placeholder="Groceries, Costco 80"
                 autocomplete="off"
                 enterkeyhint="search"
                 value={text}
@@ -609,24 +644,23 @@ export function BestFor({
               <Suggestions names={suggested} onPick={(name) => ask(name)} />
             ) : (
               <div class="chips" role="list">
-                {QUICK.map((q) => (
-                  <button
-                    type="button"
-                    role="listitem"
-                    class={
-                      q.search.toLowerCase() === query.toLowerCase()
-                        ? 'chip on'
-                        : 'chip'
-                    }
-                    key={q.search}
-                    onClick={() => ask(q.search)}
-                  >
-                    {q.label}
-                  </button>
+                {QUICK.map((q, i) => (
+                  <Fragment key={q.search}>
+                    {i === EVERY_AT ? EVERY_CHIP : null}
+                    <button
+                      type="button"
+                      role="listitem"
+                      class={
+                        q.search.toLowerCase() === query.toLowerCase()
+                          ? 'chip on'
+                          : 'chip'
+                      }
+                      onClick={() => ask(q.search)}
+                    >
+                      {q.label}
+                    </button>
+                  </Fragment>
                 ))}
-                <a class="chip" role="listitem" href="/best/">
-                  Every store and category
-                </a>
               </div>
             )}
             {filters}
@@ -695,8 +729,8 @@ export function BestFor({
                 {kinds}
                 {result.ranked.length === 0 && !noteOnly(result) ? (
                   <p class="callout">
-                    No card matches your filters. Open Filters and memberships
-                    to widen them.
+                    No card matches your filters. Open the filters to widen
+                    them.
                   </p>
                 ) : null}
                 <PayingHints
@@ -760,6 +794,7 @@ export function BestFor({
             ) : null}
             {noteOnly(answer) ? null : (
               <NextSteps
+                page={answerPage(answer.merchant.category, abroad)}
                 addCards={!hasCards}
                 onAdd={() => {
                   onScope('yours')

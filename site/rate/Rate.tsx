@@ -20,7 +20,6 @@ import {
   feeCardBadge,
   feeCardCreditsShort,
   feeCardKeepShort,
-  shareCreditsShort,
   flatNote,
   gapText,
   lineName,
@@ -35,8 +34,8 @@ import {
   type ReportInput,
   type ReportStart,
 } from '../../src/engine/wallet-report.ts'
-import { optionName } from '../../src/engine/rule-text.ts'
-import { listed, type Voice } from '../../src/engine/text.ts'
+import { pickName } from '../../src/engine/rule-text.ts'
+import { capitalize, listed, type Voice } from '../../src/engine/text.ts'
 import type { Wallet } from '../../src/schema/wallet.ts'
 import { CardArt } from '../app/CardArt.tsx'
 import { CreditPicks } from '../app/CreditPicks.tsx'
@@ -74,13 +73,15 @@ import { spendingLines, walletReportInput } from './own-report.ts'
 import {
   comparisonRows,
   countedNote,
+  amountText,
   perYear,
+  rateHeadline,
   ratePictureText,
-  upToText,
+  withCreditsPer,
   type CompareRow,
   type RatePicture,
 } from './picture-text.ts'
-import { countedText, shareFigures } from './fee-figures.ts'
+import { countedText, feeFigure, shareFigures } from './fee-figures.ts'
 import { SaveImage } from './SaveImage.tsx'
 import { REPORT_FRAME } from './frame.ts'
 import { runReport } from './run.ts'
@@ -369,9 +370,22 @@ function Comparison({
   return (
     <section class="panel rate-part" aria-busy={busy}>
       <h2>Next to other cards</h2>
-      <div class="rate-compare" role="list">
+      <div
+        class="rate-compare"
+        role="list"
+        data-costs={
+          rows.some((r) => Math.round(r.value ?? 0) < 0) ? '' : undefined
+        }
+      >
         {rows.map((r) => (
-          <div class="rate-row" role="listitem" key={r.key}>
+          <div
+            class="rate-row"
+            role="listitem"
+            key={r.key}
+            data-cost={
+              r.value !== null && Math.round(r.value) < 0 ? '' : undefined
+            }
+          >
             <span class="rate-label">{r.label}</span>
             {r.value === null ? (
               <>
@@ -384,7 +398,7 @@ function Comparison({
               <>
                 <Bar value={r.value} max={max} quiet={!r.mine} />
                 <span class="rate-amount">
-                  <Words text={wholeDollars(r.value)} />
+                  <Words text={amountText(r.value)} />
                 </span>
               </>
             )}
@@ -398,7 +412,7 @@ function Comparison({
           </div>
         ))}
       </div>
-      {start.counted.length === 0 && start.creditChoices.length === 0 ? null : (
+      {start.counted.length === 0 ? null : (
         <p class="muted small">{countedNote(voice)}</p>
       )}
     </section>
@@ -434,7 +448,7 @@ function FeeCards({
       <h2>
         {shares.length === 1
           ? 'Card with an annual fee'
-          : 'What each card nets'}
+          : 'What each card adds'}
       </h2>
       <ul class="rate-fees">
         {withFee.map((s) => {
@@ -451,11 +465,16 @@ function FeeCards({
                   </span>
                 </span>
                 {v ? (
-                  <span
-                    class="tag"
-                    data-tone={v.paysForItself ? undefined : 'warn'}
-                  >
-                    {feeCardBadge(v)}
+                  <span class="rate-fee-verdict">
+                    <span
+                      class="tag"
+                      data-tone={v.paysForItself ? undefined : 'warn'}
+                    >
+                      {feeCardBadge(v)}
+                    </span>
+                    <strong>
+                      <Words text={feeFigure(v.net)} />
+                    </strong>
                   </span>
                 ) : v === undefined ? (
                   <span class="tag rate-skel-tag" aria-hidden="true">
@@ -481,23 +500,12 @@ function FeeCards({
           </li>
         ))}
       </ul>
-      {shares.length > 1 ? (
-        <p class="rate-fee-total">
-          <span>
-            {voice === 'you' ? 'Your' : 'The'} {String(shares.length)} cards
-            together
-          </span>
-          <strong>
-            <Words text={wholeDollars(shares.reduce((n, s) => n + s.net, 0))} />
-          </strong>
-        </p>
-      ) : null}
     </section>
   )
 }
 
-// Earns, less its fee, nets; then keep or swap in a sentence, the credits
-// counted, and what the ones not answered would make it.
+// Behind a tap: earns, less its fee, its share; then keep or swap in a
+// sentence, the credits counted, and what the ones not answered would add.
 function FeeLines({
   share,
   start,
@@ -510,14 +518,13 @@ function FeeLines({
   voice: Voice
 }) {
   const counted = start.counted.find((c) => c.cardId === share.cardId)
-  const unsaid = start.credits.find((c) => c.cardId === share.cardId)
   const notes = [
     countedText(counted?.names ?? []),
-    shareCreditsShort(share, unsaid),
-    v && v.unsaid.yearly <= 0 ? feeCardCreditsShort(v, voice) : '',
+    v ? feeCardCreditsShort(v, voice) : '',
   ].filter((t) => t !== '')
   return (
-    <>
+    <details class="rate-fee-more">
+      <summary>How it adds up</summary>
       <dl class="rate-fee-figures">
         {shareFigures(share).map((f) => (
           <div key={f.label}>
@@ -540,7 +547,7 @@ function FeeLines({
           <Words text={notes.join(' ')} />
         </p>
       )}
-    </>
+    </details>
   )
 }
 
@@ -693,7 +700,23 @@ function Report({
     [],
   )
   const choices = start.creditChoices.length > 0
-  const upTo = upToText(start, voice)
+  const headline = rateHeadline(start, voice)
+  const tellUs =
+    voice === 'you' ? (
+      <button
+        type="button"
+        class="link"
+        onClick={() => {
+          const title = document.getElementById('rate-credits-title')
+          if (!title) return
+          title.tabIndex = -1
+          title.scrollIntoView({ block: 'start' })
+          title.focus({ preventScroll: true })
+        }}
+      >
+        Tell us which you use ↓
+      </button>
+    ) : null
   if (nothing)
     return (
       <div class="rate-report">
@@ -704,9 +727,9 @@ function Report({
   return (
     <div class="rate-report" aria-live="polite">
       <p class="rate-figure">
-        <Words text={wholeDollars(start.net)} />
+        <Words text={headline.figure} />
         <span class="rate-per">
-          <span>{perYear(start, voice)}</span>
+          <span>{headline.per}</span>
           {choices ? (
             <>
               <span class="rate-per-room" aria-hidden="true">
@@ -715,37 +738,24 @@ function Report({
               <span class="rate-per-room" aria-hidden="true">
                 {perYear(ONE_COUNTED, voice)}
               </span>
+              <span class="rate-per-room" aria-hidden="true">
+                {withCreditsPer(voice)}
+              </span>
             </>
           ) : null}
         </span>
       </p>
       {choices ? (
         <p class="rate-up-to">
-          {upTo === null ? (
-            <span aria-hidden="true">{' '}</span>
-          ) : (
+          {headline.upTo !== null ? (
             <>
-              <Words text={upTo} />
-              {voice === 'you' ? (
-                <>
-                  {' '}
-                  <button
-                    type="button"
-                    class="link"
-                    onClick={() => {
-                      const title =
-                        document.getElementById('rate-credits-title')
-                      if (!title) return
-                      title.tabIndex = -1
-                      title.scrollIntoView({ block: 'start' })
-                      title.focus({ preventScroll: true })
-                    }}
-                  >
-                    Tell us which you use ↓
-                  </button>
-                </>
-              ) : null}
+              <Words text={headline.upTo} />
+              {tellUs ? <> {tellUs}</> : null}
             </>
+          ) : headline.kind === 'credits' && tellUs ? (
+            tellUs
+          ) : (
+            <span aria-hidden="true">{' '}</span>
           )}
         </p>
       ) : null}
@@ -757,9 +767,11 @@ function Report({
           </li>
         ))}
       </ul>
-      <p class="rate-lead">
-        <Words text={breakdownText(catalog, start, voice)} />
-      </p>
+      {headline.kind === 'rewards' ? null : (
+        <p class="rate-lead">
+          <Words text={breakdownText(catalog, start, voice)} />
+        </p>
+      )}
       {editors ?? <p class="muted rate-basis">{basisText(start, voice)}</p>}
       <div class="rate-blocks">
         {answers}
@@ -918,7 +930,8 @@ function PicksEditor({
                 ...picks,
                 [c.cardId]: { ...c.picks, [choice.id]: next },
               })
-            const name = (o: string) => optionName(catalog, card, choice.id, o)
+            const name = (o: string) =>
+              capitalize(pickName(catalog, card, choice.id, o))
             return choice.pick === 1 ? (
               <label class="field" key={`${c.cardId}/${choice.id}`}>
                 {shortName(c.cardId)}

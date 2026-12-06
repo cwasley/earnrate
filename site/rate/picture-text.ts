@@ -37,6 +37,68 @@ export function upToText(
     : `Up to ${amount} if ${voice} use every\u00a0credit`
 }
 
+// A figure that can fall below zero, said without a minus: what the cards
+// cost. "Costs $1,290"
+export function amountText(n: number): string {
+  return Math.round(n) < 0 ? `Costs ${wholeDollars(-n)}` : wholeDollars(n)
+}
+
+export type Headline = {
+  figure: string
+  per: string
+  upTo: string | null // under the figure, while it leaves credits out
+  // What the figure is: the net, the net with every credit used, or the
+  // rewards before fees.
+  kind: 'net' | 'credits' | 'rewards'
+}
+
+// After a figure that counts every credit used.
+export const withCreditsPer = (voice: Voice = 'you') =>
+  voice === 'neutral'
+    ? ' a\u00a0year if every credit is\u00a0used, after\u00a0fees'
+    : ` a\u00a0year if ${voice} use every\u00a0credit, after\u00a0fees`
+
+// What the cards net after fees, never below zero (Collin's call,
+// 2026-12-05). Below zero, what they'd net with every credit used; when
+// that's below zero too, or there are no credits to use, the year's
+// rewards with the fees named.
+export function rateHeadline(
+  start: Pick<ReportStart, 'net' | 'range'> & {
+    counted: readonly unknown[]
+    simulation: { annualFees: number; membershipFees: number }
+  },
+  voice: Voice = 'you',
+): Headline {
+  if (Math.round(start.net) >= 0)
+    return {
+      figure: wholeDollars(start.net),
+      per: perYear(start, voice),
+      upTo: upToText(start, voice),
+      kind: 'net',
+    }
+  const high = start.range?.high ?? null
+  if (high !== null && Math.round(high) > 0)
+    return {
+      figure: `Up to ${wholeDollars(high)}`,
+      per: withCreditsPer(voice),
+      upTo: null,
+      kind: 'credits',
+    }
+  const fees = start.simulation.annualFees + start.simulation.membershipFees
+  const what =
+    start.counted.length === 0
+      ? 'rewards'
+      : voice === 'neutral'
+        ? 'rewards and credits used'
+        : `rewards and credits ${voice} use`
+  return {
+    figure: wholeDollars(start.net + fees),
+    per: ` a\u00a0year in ${what}, before ${wholeDollars(fees)} in\u00a0fees`,
+    upTo: null,
+    kind: 'rewards',
+  }
+}
+
 export type CompareRow = { label: string; value: number | null; mine: boolean }
 
 // The cards rated, the best two, and the best no-fee card with one rate, on
@@ -49,16 +111,18 @@ export function comparisonRows(
   voice: Voice = 'you',
 ): CompareRow[] {
   const top = best === null ? null : pairBeats(best) ? best.pair : best.single
+  const cards =
+    start.cards.length === 1
+      ? cardName(start.cards[0]?.cardId ?? '')
+      : voice === 'you'
+        ? 'Your cards'
+        : voice === 'I'
+          ? 'My cards'
+          : 'These cards'
+  const beforeCredits = start.range !== null && start.counted.length === 0
   return [
     {
-      label:
-        start.cards.length === 1
-          ? cardName(start.cards[0]?.cardId ?? '')
-          : voice === 'you'
-            ? 'Your cards'
-            : voice === 'I'
-              ? 'My cards'
-              : 'These cards',
+      label: beforeCredits ? `${cards} before credits` : cards,
       value: start.net,
       mine: true,
     },
@@ -116,6 +180,7 @@ export function ratePictureText(
 ): RatePicture | null {
   if (start.empty || best === null) return null
   const rows = comparisonRows(start, best, cardName, voice)
+  const headline = rateHeadline(start, voice)
   const n = start.cards.length
   const mine = voice === 'I'
   const cards =
@@ -131,16 +196,16 @@ export function ratePictureText(
       cardId: c.cardId,
       name: cardName(c.cardId),
     })),
-    figure: wholeDollars(start.net),
-    per: perYear(start, voice).trim(),
-    upTo: upToText(start, voice),
+    figure: headline.figure,
+    per: headline.per.trim(),
+    upTo: headline.upTo,
     rows: rows.flatMap((r) =>
       r.value === null
         ? []
         : [
             {
               label: r.label,
-              amount: wholeDollars(r.value),
+              amount: amountText(r.value),
               value: r.value,
               quiet: !r.mine,
             },

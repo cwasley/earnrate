@@ -544,6 +544,24 @@ export function keepOrReplaceLead(
       : `${inPlace} would add more to ${wallet} than the ${k.name}: about ${net} a year after its fee, against ${wholeDollars(k.added)}.`
 }
 
+// The verdict in a line, for a screen with the details a tap away. Never a
+// minus: a card short of its fee says by how much.
+export function keepOrReplaceHeadline(
+  catalog: Catalog,
+  k: KeepOrReplace,
+): string {
+  const [best] = k.replacements
+  if (k.outcome === 'not-needed' && whole(k.added + k.fee) <= 0)
+    return 'Your other cards earn what it does.'
+  if (k.outcome === 'ahead' && best !== undefined)
+    return `The ${nameOf(catalog, best.cardId)} adds ${whole(best.net) === whole(k.added) ? 'as much' : 'more'}, for ${money(best.feeSaved)} less.`
+  if (whole(k.added) > 0)
+    return `Keep it. It adds about ${wholeDollars(k.added)} a year after its fee.`
+  return whole(k.added) === 0
+    ? 'It earns about what its fee costs.'
+    : `It falls ${wholeDollars(-k.added)} short of its fee.`
+}
+
 // How the held card's figure is made up.
 export function keepOrReplaceMath(k: KeepOrReplace): string {
   const when =

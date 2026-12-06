@@ -20,7 +20,9 @@ import { searchCards } from '../src/engine/setup.ts'
 import { periodKeysText } from '../src/engine/text.ts'
 import { walletFromCards } from '../src/engine/transient.ts'
 import { formatCardInfo } from '../src/format/cards.ts'
+import { stalePicksText } from '../src/format/wallet.ts'
 import { createEarnrateServer, type WalletSaving } from '../src/mcp/server.ts'
+import { WalletSchema } from '../src/schema/wallet.ts'
 import { TODAY } from './golden/fixtures.ts'
 import { EXAMPLE_WALLET, memoryBackend, text } from './helpers.ts'
 
@@ -440,7 +442,7 @@ describe('answers', () => {
       merchant: 'pay my taxes',
     })
     expect(taxes).toMatch(
-      /^Best cards for taxes\nRanks purchases on taxes\.\n\nThe IRS [^\n]+\n\n 1\. /,
+      /^Best cards for taxes\nRanks purchases on taxes\.\n\nAfter the lowest IRS card fee, 1\.75%, [^\n]+ comes out about 0\.25% ahead\.\n\n 1\. /,
     )
     expect(taxes.match(/Ranks purchases on taxes/g)).toHaveLength(1)
   })
@@ -1140,4 +1142,26 @@ describe('answers never show internal ids', () => {
     }
     expect(found).toEqual([])
   })
+})
+
+test("a card's own name ending in s takes the plain apostrophe in the stale-picks line", async () => {
+  const catalog = await loadCatalog()
+  const wallet = WalletSchema.parse({
+    cards: [
+      {
+        id: 'usbank-cash-plus',
+        checkout_label: 'Streaming Rewards',
+        chosen: {
+          period: '2026-Q4',
+          picks: {
+            'five-percent': ['tv-internet-streaming', 'movie-theaters'],
+            'two-percent': ['gas-ev-charging'],
+          },
+        },
+      },
+    ],
+  })
+  expect(
+    stalePicksText(catalog, wallet, 'usbank-cash-plus', '2026-09-15'),
+  ).toMatch(/^Nothing was recorded: Streaming Rewards' category picks/)
 })

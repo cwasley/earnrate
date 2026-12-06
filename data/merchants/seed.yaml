@@ -853,7 +853,12 @@
   category: transit.rideshare
 
 # Streaming, TV, internet, phone, utilities
-- { id: netflix, name: Netflix, category: streaming }
+- {
+    id: netflix,
+    name: Netflix,
+    aliases: [streaming (netflix)],
+    category: streaming,
+  }
 - { id: hulu, name: Hulu, category: streaming }
 - {
     id: disney-plus,

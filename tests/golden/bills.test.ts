@@ -408,7 +408,7 @@ describe('bills from every card', () => {
     expect(audit.single).toBeNull()
   })
 
-  test('a phone bill names the cards with cell phone protection, never ranked by it', () => {
+  test('a phone bill names the cards with cell phone protection', () => {
     const every = billsAudit(catalog, null, [store('verizon', 115)], {
       date: TODAY,
     })
@@ -436,9 +436,10 @@ describe('bills from every card', () => {
       { date: TODAY },
     )
     expect(own.bills[0]?.cardId).toBe('citi-double-cash')
-    expect(own.bills[0]?.protections[0]?.text).toBe(
-      'For cell phone protection, pay the bill with Amex Platinum instead (it earns 1% here): up to $800 a claim, $50 deductible, up to 2 claims in 12 months.',
-    )
+    expect(own.bills[0]?.protections[0]).toMatchObject({
+      trade: { cardId: 'amex-platinum', less: 1.15 },
+      text: 'Paying with Amex Platinum instead earns $1.15 less and comes with cell phone protection, up to $800 a claim with a $50 deductible. Pay the monthly bill with it.',
+    })
   })
 })
 

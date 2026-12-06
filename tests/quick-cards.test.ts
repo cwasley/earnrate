@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { loadCatalog } from '../src/data/load.ts'
-import { QUICK_CARDS } from '../site/app/quick-cards.ts'
+import { QUICK_CARDS } from '../src/engine/quick-cards.ts'
 
 describe("My wallet's tap-to-add cards", () => {
   test('every one is a personal card earnrate knows, listed once', async () => {
