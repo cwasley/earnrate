@@ -60,6 +60,7 @@ import {
   type SyncView,
 } from './Sync.tsx'
 import { askText, tierGroups } from '../../src/engine/memberships.ts'
+import { highestTier, oneTierEach } from './tiers.ts'
 import { localToday } from '../../src/engine/periods.ts'
 import { VALUATION_PROFILES } from '../../src/engine/profiles.ts'
 import { listed } from '../../src/engine/text.ts'
@@ -298,7 +299,7 @@ function Filters({
                     <label key={label}>
                       {label}
                       <select
-                        value={memberships.find((m) => ids.includes(m)) ?? ''}
+                        value={highestTier(ids, memberships) ?? ''}
                         onChange={(e) =>
                           onMemberships([
                             ...memberships.filter((m) => !ids.includes(m)),
@@ -736,7 +737,7 @@ export function App() {
     onChange: setSettings,
     memberships: saved.memberships,
     onMemberships: (memberships: string[]) =>
-      void perform(membershipsOp(memberships)),
+      void perform(membershipsOp(oneTierEach(catalog, memberships))),
     synced,
     locked,
     note: edit.note,

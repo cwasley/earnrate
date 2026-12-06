@@ -48,6 +48,8 @@ import { Logo } from './Logo.tsx'
 import { MONTH_LABELS, MonthAskField, monthFieldsFor } from './MonthAsk.tsx'
 import { MonthPick } from './MonthPick.tsx'
 import { track } from './track.ts'
+import { highestTier, oneTierEach } from './tiers.ts'
+import { tierGroups } from '../../src/engine/memberships.ts'
 import { SheetDownload, useSheetSend, WalletPass } from './CheatSheetParts.tsx'
 import { savedSpending } from './saved-spending.ts'
 import {
@@ -86,6 +88,8 @@ function anniversaryLead(cardId: string, name: string): string {
     ? capitalize(anniversaryText(card, possessive(name)))
     : `${name} counts its year from your account anniversary`
 }
+
+const TIER_GROUPS = tierGroups(catalog)
 
 const activatesWith = (cardId: string) => {
   const issuer = cards.get(cardId)?.issuer
@@ -268,7 +272,14 @@ function Memberships({
   )
   const relevant = knownMemberships(catalog).filter((m) => used.has(m))
   if (relevant.length === 0) return null
-  const on = relevant.filter((m) => wallet.memberships.includes(m))
+  const held = oneTierEach(catalog, wallet.memberships)
+  const groups = TIER_GROUPS.filter(({ tiers }) =>
+    tiers.some((t) => relevant.includes(t.id)),
+  )
+  const grouped = new Set(groups.flatMap(({ tiers }) => tiers.map((t) => t.id)))
+  const on = relevant.filter((m) => held.includes(m))
+  const set = (memberships: string[]) =>
+    void onChange(membershipsOp(oneTierEach(catalog, memberships)))
   return (
     <details class="panel fold-panel">
       <summary>
@@ -279,24 +290,49 @@ function Memberships({
       </summary>
       <p class="muted">Some of your cards earn more with these.</p>
       <fieldset class="lock" disabled={locked}>
-        {relevant.map((m) => (
-          <label class="check" key={m}>
-            <input
-              type="checkbox"
-              checked={wallet.memberships.includes(m)}
-              onChange={(e) =>
-                void onChange(
-                  membershipsOp(
+        {relevant
+          .filter((m) => !grouped.has(m))
+          .map((m) => (
+            <label class="check" key={m}>
+              <input
+                type="checkbox"
+                checked={held.includes(m)}
+                onChange={(e) =>
+                  set(
                     e.currentTarget.checked
-                      ? [...wallet.memberships, m]
-                      : wallet.memberships.filter((x) => x !== m),
-                  ),
-                )
-              }
-            />
-            {membershipName(m)}
-          </label>
-        ))}
+                      ? [...held, m]
+                      : held.filter((x) => x !== m),
+                  )
+                }
+              />
+              {membershipName(m)}
+            </label>
+          ))}
+        {groups.map(({ label, tiers }) => {
+          const ids = tiers.map((t) => t.id)
+          return (
+            <label class="field tier-pick" key={label}>
+              {label}
+              <select
+                value={highestTier(ids, held) ?? ''}
+                onChange={(e) => {
+                  const tier = e.currentTarget.value
+                  set([
+                    ...held.filter((m) => !ids.includes(m)),
+                    ...(tier ? [tier] : []),
+                  ])
+                }}
+              >
+                <option value="">None</option>
+                {tiers.map((t) => (
+                  <option value={t.id} key={t.id}>
+                    {t.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )
+        })}
       </fieldset>
     </details>
   )
