@@ -869,8 +869,8 @@ function InstallHint() {
 // on a later visit once that's dismissed, so there's never more than one.
 // The button's link carries the wallet after its # (src/engine/move-link.ts),
 // which the browser never sends anywhere.
-// The app's hint goes above the cheat sheet, where an iPhone visitor sees it;
-// the Home Screen hint stays under the cards.
+// The app's hint goes right under the cheat sheet, so the sheet comes
+// first; the Home Screen hint stays under the cards.
 function PhoneHint({
   wallet,
   place,
@@ -1625,8 +1625,8 @@ export function MyWallet({
     <div class="panels wallet-grid">
       {syncTop}
       {askAdd}
-      <PhoneHint wallet={wallet} place="top" />
       <CheatSheet wallet={wallet} />
+      <PhoneHint wallet={wallet} place="top" />
       <div class="wallet-main">
         <ThisQuarter wallet={wallet} onOpenCard={openCardSettings} />
         <section class="panel" aria-labelledby="your-cards-title">
