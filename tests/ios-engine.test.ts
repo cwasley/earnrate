@@ -168,6 +168,19 @@ describe('the iPhone app bridge', () => {
     expect(suggest({ query: 'e', limit: 3 }).suggestions).toHaveLength(3)
   })
 
+  test('text that matches nothing still gets a row, which asks it as typed', () => {
+    expect(suggest({ query: ' zzyzx hardware ' }).suggestions).toEqual([
+      {
+        text: 'zzyzx hardware',
+        kind: 'search',
+        query: 'zzyzx hardware',
+        label: 'Search for “zzyzx hardware”',
+      },
+    ])
+    const asked = answer({ query: 'zzyzx hardware', today })
+    expect(asked.kinds).not.toBeNull()
+  })
+
   test('a typed amount keeps the suggestions coming, and rides along on a tap', () => {
     const [hertz] = suggest({ query: 'Hertz 200' }).suggestions
     expect(hertz).toEqual({

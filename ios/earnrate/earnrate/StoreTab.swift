@@ -71,15 +71,18 @@ struct SuggestionRows: View {
     let suggestions: [Suggestion]
     let open: (String) -> Void
 
+    private static let symbols: [Suggestion.Kind: String] = [.store: "storefront", .place: "tag", .search: "magnifyingglass"]
+    private static let hints: [Suggestion.Kind: String] = [.store: "Store", .place: "Kind of place"]
+
     var body: some View {
         ForEach(suggestions, id: \.self) { suggestion in
             Button {
                 open(suggestion.query)
             } label: {
-                SearchRow(text: suggestion.label, symbol: suggestion.kind == .store ? "storefront" : "tag")
+                SearchRow(text: suggestion.label, symbol: Self.symbols[suggestion.kind] ?? "tag")
             }
             .foregroundStyle(.primary)
-            .accessibilityHint(suggestion.kind == .store ? "Store" : "Kind of place")
+            .accessibilityHint(Self.hints[suggestion.kind] ?? "")
         }
     }
 }

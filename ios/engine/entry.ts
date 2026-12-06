@@ -833,7 +833,9 @@ export function home(request: { ios?: number } = {}): Home {
 
 export type Suggestion = {
   text: string
-  kind: 'store' | 'place'
+  // 'search' is the row for text that matches nothing: a tap asks it as
+  // typed, which answers a store earnrate doesn't know.
+  kind: 'store' | 'place' | 'search'
   // With an amount typed ("Hertz 200"): what a tap asks, "Hertz $200",
   // and the row, "Hertz · $200".
   query: string
@@ -903,6 +905,19 @@ export function suggest(request: { query: string; limit?: number }): {
       seen.add(key)
       return true
     })
+  if (scored.length === 0) {
+    const typed = request.query.trim()
+    return {
+      suggestions: [
+        {
+          text: typed,
+          kind: 'search',
+          query: typed,
+          label: `Search for “${typed}”`,
+        },
+      ],
+    }
+  }
   return {
     suggestions: scored.slice(0, request.limit ?? 8).map((s) => ({
       text: s.text,

@@ -359,6 +359,7 @@ nonisolated struct Suggestion: Decodable, Hashable {
     enum Kind: String, Decodable {
         case store
         case place
+        case search // matches nothing: asks it as typed
     }
 
     let text: String
