@@ -9815,10 +9815,11 @@ export function catalogInfo(): { version: string; format: number } {
   return { version: dataVersion, format: CATALOG_FILE_FORMAT }
 }
 
-// A downloaded file never has data/perks.yaml's, data/protections.yaml's or
-// data/travel-sites.yaml's facts (an app that didn't know them would refuse
-// it), so the bundle's, when named, always win over a stored copy's own.
-// With no bundle named, the catalog's own stay, then the loaded data's.
+// A downloaded file never has data/perks.yaml's, data/protections.yaml's,
+// data/travel-sites.yaml's or data/tax-payments.yaml's facts (an app that
+// didn't know them would refuse it), so the bundle's, when named, always
+// win over a stored copy's own. With no bundle named, the catalog's own
+// stay, then the loaded data's.
 function withBundleFacts(next: Catalog, bundle?: string): Catalog {
   const from =
     bundle === undefined ? null : (JSON.parse(bundle) as StoredCatalog).catalog
@@ -9827,11 +9828,14 @@ function withBundleFacts(next: Catalog, bundle?: string): Catalog {
     from?.protections ?? next.protections ?? catalog?.protections
   const travelSites =
     from?.travelSites ?? next.travelSites ?? catalog?.travelSites
+  const taxPayments =
+    from?.taxPayments ?? next.taxPayments ?? catalog?.taxPayments
   return {
     ...next,
     ...(perks === undefined ? {} : { perks }),
     ...(protections === undefined ? {} : { protections }),
     ...(travelSites === undefined ? {} : { travelSites }),
+    ...(taxPayments === undefined ? {} : { taxPayments }),
   }
 }
 

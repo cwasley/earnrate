@@ -30,7 +30,7 @@ let script = ''
 let catalog: Catalog
 let bundle = ''
 let file: File
-let whole: { phone: string[]; rental: string[] }
+let whole: Covered
 
 beforeAll(async () => {
   const built = await build({
@@ -74,10 +74,12 @@ function walletOf(engine: Engine, ids: string[]): unknown {
 }
 
 type Screen = { yours: { card: { id: string } }[]; none: string | null }
+type Covered = { phone: string[]; rental: string[]; tax: string[] }
 
 // The cards of a wallet a protection screen names: its phone protection
-// and rental coverage come only from data/protections.yaml.
-function covered(engine: Engine): { phone: string[]; rental: string[] } {
+// and rental coverage come only from data/protections.yaml. And a tax
+// payment's fee line, which comes only from data/tax-payments.yaml.
+function covered(engine: Engine): Covered {
   const wallet = walletOf(engine, [
     'chase-sapphire-preferred',
     'wells-fargo-active-cash',
@@ -86,21 +88,49 @@ function covered(engine: Engine): { phone: string[]; rental: string[] } {
     (ask(engine.protection, { id, wallet, today }) as Screen).yours.map(
       (y) => y.card.id,
     )
-  return { phone: yours('phone'), rental: yours('rental') }
+  return {
+    phone: yours('phone'),
+    rental: yours('rental'),
+    tax: taxLines(engine),
+  }
 }
 
-const without = ({ perks, protections, travelSites, ...rest }: Catalog) => rest
+const TAX_LINE =
+  'After the lowest IRS card fee, 1.75% ($87.50), Citi Double Cash comes out about $12.50 ahead.'
+
+function taxLines(engine: Engine): string[] {
+  const wallet = walletOf(engine, [
+    'chase-sapphire-preferred',
+    'citi-double-cash',
+  ])
+  const screen = ask(engine.answer, {
+    query: 'taxes 5000',
+    wallet,
+    today,
+  }) as { callouts: string[] }
+  return screen.callouts.filter((c) => c.includes('IRS card fee'))
+}
+
+const without = ({
+  perks,
+  protections,
+  travelSites,
+  taxPayments,
+  ...rest
+}: Catalog) => rest
 
 describe('downloaded card data keeps what only the app has', () => {
   test('the facts are in the data to begin with', () => {
     expect(catalog.perks).toBeDefined()
     expect(catalog.protections).toBeDefined()
     expect(catalog.travelSites).toBeDefined()
+    expect(catalog.taxPayments).toBeDefined()
     expect(whole.phone).toContain('wells-fargo-active-cash')
     expect(whole.rental).toContain('chase-sapphire-preferred')
+    expect(whole.tax).toEqual([TAX_LINE])
   })
 
-  test('a release checked by an engine with nothing loaded keeps all three', () => {
+  test('a release checked by an engine with nothing loaded keeps all four', () => {
     const checker = fresh()
     const stored = JSON.parse(
       checker.checkCatalog(JSON.stringify(file), bundle),
@@ -124,11 +154,36 @@ describe('downloaded card data keeps what only the app has', () => {
     })
     const broken = fresh()
     broken.load(stripped)
-    expect(covered(broken)).toEqual({ phone: [], rental: [] })
+    expect(covered(broken)).toEqual({ phone: [], rental: [], tax: [] })
 
     const repaired = fresh()
     repaired.load(stripped, bundle)
     expect(covered(repaired)).toEqual(whole)
+  })
+
+  test('a stored copy build 48 saved gets the tax fees at the next launch and keeps them after a download', () => {
+    const { taxPayments, ...saved } = catalog
+    expect(taxPayments).toBeDefined()
+    const stored = JSON.stringify({ version: file.version, catalog: saved })
+    const relaunched = fresh()
+    relaunched.load(stored, bundle)
+    expect(covered(relaunched)).toEqual(whole)
+
+    const release = {
+      ...file,
+      version: `${file.version}.9`,
+    }
+    const updated = fresh()
+    updated.load(stored, bundle)
+    const next = JSON.parse(
+      updated.checkCatalog(JSON.stringify(release), bundle),
+    ) as Stored
+    expect(next.catalog.taxPayments).toEqual(catalog.taxPayments)
+    expect(covered(updated)).toEqual(whole)
+
+    const later = fresh()
+    later.load(JSON.stringify(next))
+    expect(taxLines(later)).toEqual([TAX_LINE])
   })
 
   test("an app update's facts replace the ones a stored copy was saved with", () => {

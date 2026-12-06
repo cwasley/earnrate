@@ -26,8 +26,8 @@ actor Engine {
     // An engine on the card data in `catalog` (the stored form: the parsed
     // catalog with its version), or with none yet, to check a download.
     // `bundle` is the app's own catalog, named whenever `catalog` isn't it:
-    // a download never has perks, protections or travel sites, which the
-    // engine takes from the bundle's.
+    // a download never has perks, protections, travel sites or tax payment
+    // fees, which the engine takes from the bundle's.
     init(catalog: String? = nil, bundle: String? = nil, checks: String? = nil) throws {
         guard let context = JSContext() else { throw Failure.script("No JavaScript context.") }
         context.name = "earnrate"
@@ -73,8 +73,8 @@ actor Engine {
 
     // Checks a catalog file downloaded from earnrate.dev with this engine's
     // own schemas and integrity rules, and runs on it from then on, with
-    // the perks, protections and travel sites of `bundle`, the app's own
-    // catalog. Throws if the file can't be read or isn't newer than the
+    // the perks, protections, travel sites and tax payment fees of `bundle`,
+    // the app's own catalog. Throws if the file can't be read or isn't newer than the
     // data loaded; returns the catalog in the form the app stores.
     func adopt(_ downloaded: String, bundle: String) throws -> String {
         let result = earnrate.invokeMethod("checkCatalog", withArguments: [downloaded, bundle])
