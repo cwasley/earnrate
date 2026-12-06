@@ -354,6 +354,9 @@ describe('the built static pages', () => {
       expect(page.html, page.path).toContain('BreadcrumbList')
     }
     for (const e of events) expect(hub, e.path).toContain(`href="${e.path}"`)
+    const bigExpense = hub.indexOf('<h2 id="big-expense">')
+    expect(bigExpense).toBeGreaterThan(hub.indexOf('<section class="picker"'))
+    expect(bigExpense).toBeLessThan(hub.indexOf('id="personal"'))
     expect(hub).toContain('"@type":"ItemList"')
     expect(hub).toContain('<h1>Best credit card welcome offers</h1>')
     expect(

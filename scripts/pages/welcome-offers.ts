@@ -292,6 +292,8 @@ export function welcomeOffersHub(
         heading: 'What a big purchase unlocks',
         lead: 'Tap about how much you plan to put on a new card, and over how many months.',
       })}
+      <h2 id="big-expense">Cards for a big expense</h2>
+      <ul class="chip-links">${events.map((e) => `<li><a href="${e.path}">${esc(e.name)}</a></li>`).join('')}</ul>
       <h2 id="personal">Personal cards</h2>
       ${offerList(ctx, personal)}
       <h2 id="business">Business cards</h2>
@@ -300,9 +302,7 @@ export function welcomeOffersHub(
       <h2 id="open-first">Which card to open first</h2>
       <p>Opening one card before another can keep both bonuses possible under the issuers' published rules.</p>
       ${finePrint(`<p>${esc(OPEN_FIRST_LEAD)}</p>${openFirstList(ctx, pairs)}`, `The ${String(pairs.length)} cards to open first`)}
-      <p>Every card's rule for earning its bonus again: <a href="/bonus-rules">bonus rules</a>.</p>
-      <h2 id="big-expense">Cards for a big expense</h2>
-      <ul class="chip-links">${events.map((e) => `<li><a href="${e.path}">${esc(e.name)}</a></li>`).join('')}</ul>`
+      <p>Every card's rule for earning its bonus again: <a href="/bonus-rules">bonus rules</a>.</p>`
   return {
     file: 'welcome-offers.html',
     path: HUB_PATH,
