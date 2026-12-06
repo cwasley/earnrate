@@ -3,6 +3,26 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.05.6'
+  date: 2026-12-05
+  changes:
+    - cause: addition
+      merchants:
+        [
+          extramile,
+          loaf-n-jug,
+          fas-mart,
+          parkers-kitchen,
+          oncue,
+          enmarket,
+          spinx,
+        ]
+      summary: Convenience-store chains that sell fuel, known by name as gas stations that may code as convenience stores, like Wawa and Sheetz. ExtraMile is the store at Chevron and Texaco stations.
+    - cause: addition
+      merchants: [seven-eleven, quiktrip, circle-k, kwik-trip]
+      field: aliases
+      summary: More of the names people type ("7-11", "711", "quick trip", "circlek", "kwikstar").
+
 - version: '2026.12.05.5'
   date: 2026-12-05
   changes:

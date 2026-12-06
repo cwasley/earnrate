@@ -110,6 +110,22 @@ describe('merchant lookup', () => {
     }
   })
 
+  test('convenience-store chains resolve by the names people type', () => {
+    for (const [name, id] of [
+      ['7-11', 'seven-eleven'],
+      ['Seven Eleven', 'seven-eleven'],
+      ['Caseys', 'caseys'],
+      ['Kwik Star', 'kwik-trip'],
+      ['ExtraMile', 'extramile'],
+      ["Loaf 'N Jug", 'loaf-n-jug'],
+    ] as const)
+      expect(resolveMerchant(catalog, name, null).merchantId).toBe(id)
+    expect(resolveMerchant(catalog, 'ExtraMile', null)).toMatchObject({
+      category: 'gas',
+      ambiguity: { mayCodeAs: ['convenience_store'] },
+    })
+  })
+
   test('falls back to the seed table, then to unknown', () => {
     expect(resolveMerchant(catalog, 'sweetgreen', null).source).toBe('seed')
     const unknown = resolveMerchant(catalog, 'Tiny Bookshop', null)

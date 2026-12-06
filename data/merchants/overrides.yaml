@@ -575,6 +575,7 @@
     note: Sheetz is a gas station with a convenience store. A location without fuel pumps may code as a convenience store.
 - id: circle-k
   name: Circle K
+  aliases: [circlek]
   domains: [circlek.com]
   category: gas
   ambiguity:
@@ -590,7 +591,7 @@
     note: "Casey's is a gas station with a convenience store. A location without fuel pumps may code as a convenience store."
 - id: quiktrip
   name: QuikTrip
-  aliases: [qt, quik trip]
+  aliases: [qt, quik trip, quick trip]
   domains: [quiktrip.com]
   category: gas
   ambiguity:
@@ -621,7 +622,7 @@
     note: Cumberland Farms is a gas station with a convenience store. A location without fuel pumps may code as a convenience store.
 - id: kwik-trip
   name: Kwik Trip
-  aliases: [kwik star]
+  aliases: [kwik star, kwikstar, kwiktrip]
   domains: [kwiktrip.com]
   category: gas
   ambiguity:
@@ -1278,6 +1279,54 @@
   ambiguity:
     may_code_as: [convenience_store]
     note: 'Yesway is a gas station with a convenience store. A location without fuel pumps may code as a convenience store.'
+- id: extramile
+  name: ExtraMile
+  aliases: [extra mile]
+  domains: [chevronextramile.com]
+  category: gas
+  ambiguity:
+    may_code_as: [convenience_store]
+    note: 'ExtraMile is the store at Chevron and Texaco stations. A location without fuel pumps may code as a convenience store.'
+- id: loaf-n-jug
+  name: "Loaf 'N Jug"
+  aliases: [loaf n jug, loaf and jug]
+  category: gas
+  ambiguity:
+    may_code_as: [convenience_store]
+    note: "Loaf 'N Jug is a gas station with a convenience store. A location without fuel pumps may code as a convenience store."
+- id: fas-mart
+  name: Fas Mart
+  aliases: [fasmart]
+  category: gas
+  ambiguity:
+    may_code_as: [convenience_store]
+    note: 'Fas Mart is a gas station with a convenience store. A location without fuel pumps may code as a convenience store.'
+- id: parkers-kitchen
+  name: "Parker's Kitchen"
+  aliases: [parkers kitchen]
+  category: gas
+  ambiguity:
+    may_code_as: [convenience_store]
+    note: "Parker's Kitchen is a gas station with a convenience store. A location without fuel pumps may code as a convenience store."
+- id: oncue
+  name: OnCue
+  aliases: [on cue, oncue express]
+  category: gas
+  ambiguity:
+    may_code_as: [convenience_store]
+    note: 'OnCue is a gas station with a convenience store. A location without fuel pumps may code as a convenience store.'
+- id: enmarket
+  name: Enmarket
+  category: gas
+  ambiguity:
+    may_code_as: [convenience_store]
+    note: 'Enmarket is a gas station with a convenience store. A location without fuel pumps may code as a convenience store.'
+- id: spinx
+  name: Spinx
+  category: gas
+  ambiguity:
+    may_code_as: [convenience_store]
+    note: 'Spinx is a gas station with a convenience store. A location without fuel pumps may code as a convenience store.'
 
 # Airport parking
 - id: the-parking-spot

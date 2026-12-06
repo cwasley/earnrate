@@ -2,6 +2,13 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.05.6
+
+More convenience-store chains are known by name, so a search or a place on the map no longer guesses their kind (Apple Maps lists ExtraMile as a food market, which answered as a supermarket). No rates changed. Like Wawa and Sheetz, each sells fuel and counts as a gas station, since gas categories such as Chase's cover purchases inside the station; a location without pumps may code as a convenience store, and answers say so.
+
+- New: **ExtraMile** (`extramile`, the store at Chevron and Texaco stations), **Loaf 'N Jug** (`loaf-n-jug`), **Fas Mart** (`fas-mart`), **Parker's Kitchen** (`parkers-kitchen`), **OnCue** (`oncue`), **Enmarket** (`enmarket`) and **Spinx** (`spinx`).
+- More names people type: "7-11", "711" and "7eleven" for 7-Eleven; "quick trip" for QuikTrip; "circlek" for Circle K; "kwikstar" and "kwiktrip" for Kwik Trip.
+
 ## 2026.12.05.5
 
 The **Citi Custom Cash** (`citi-custom-cash`) annual fee is on file: none. The Custom Cash pricing section of Citi's featured cards page states it: "Annual fee - None" ([featured cards page](https://www.citi.com/usc/Multi/Featured/default.htm), read 2026-12-05). Card search now says "no annual fee" instead of "annual fee not on file".
