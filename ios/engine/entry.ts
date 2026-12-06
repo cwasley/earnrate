@@ -1946,6 +1946,14 @@ export type ApplePayText = {
   stepsTitle: string
   steps: string[]
   open: string
+  // The ready-made shortcut's steps, with today's by hand folded under
+  // them; null until there's a link to it.
+  shortcut: {
+    link: string
+    add: string
+    steps: string[]
+    byHand: string
+  } | null
   limitsTitle: string
   limits: string[]
   status: { waiting: string; working: string }
@@ -1972,7 +1980,11 @@ export type ApplePayText = {
   }
 }
 
-function applePayText(): ApplePayText {
+// The ready-made "Log to earnrate" shortcut's iCloud link. While it's
+// empty the setup screen shows only the steps by hand.
+const LOG_SHORTCUT_LINK = ''
+
+export function applePayText(link: string = LOG_SHORTCUT_LINK): ApplePayText {
   return {
     title: 'Log Apple Pay purchases',
     lead: "Each Apple Pay purchase counts toward that card's limits, welcome bonus and credits. No typing.",
@@ -1987,6 +1999,20 @@ function applePayText(): ApplePayText {
       'Tap Done. Your next Apple Pay purchase shows up here.',
     ],
     open: 'Open Shortcuts',
+    shortcut:
+      link === ''
+        ? null
+        : {
+            link,
+            add: 'Add the shortcut',
+            steps: [
+              'Tap Add the shortcut, then Add Shortcut.',
+              'In Shortcuts, tap Automation, then +, then Transaction.',
+              'Pick the cards you added to earnrate. Choose Run Immediately, then tap Next.',
+              'Pick Log to earnrate. Your next Apple Pay purchase shows up here.',
+            ],
+            byHand: 'Set it up by hand',
+          },
     limitsTitle: 'Good to know',
     limits: [
       "Only Apple Pay purchases are logged. A swiped card or a card number typed online isn't seen.",
