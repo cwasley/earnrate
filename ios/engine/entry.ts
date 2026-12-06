@@ -622,7 +622,7 @@ export type AbroadText = {
 const TRAVEL_TITLE = 'International travel'
 
 const ABROAD_TEXT: AbroadText = {
-  named: '{country} · ranked after foreign fees',
+  named: 'In {country} · ranked after foreign fees',
   plain: 'Ranked after foreign fees',
   until: { today: 'Until {time}', tomorrow: 'Until {time} tomorrow' },
   back: "I'm in the U.S.",

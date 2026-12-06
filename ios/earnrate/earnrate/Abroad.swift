@@ -43,7 +43,7 @@ import SwiftUI
     }
 
     // "the United Kingdom": English names some countries with "the".
-    private static let withThe: Set<String> = ["AE", "BS", "CF", "DO", "FK", "GB", "GM", "KM", "KY", "MH", "MV", "NL", "PH", "SB", "TC", "VA", "VG", "VI"]
+    private static let withThe: Set<String> = ["AE", "AX", "BQ", "BS", "CC", "CF", "CK", "DO", "FK", "FO", "GB", "GM", "HM", "IC", "KM", "KY", "MH", "MP", "MV", "NL", "PH", "PN", "PS", "SB", "TC", "TF", "UM", "VA", "VG", "VI"]
 
     var countryName: String? {
         guard let country, let name = Locale(identifier: "en_US").localizedString(forRegionCode: country) else { return nil }
@@ -143,16 +143,14 @@ import SwiftUI
 // back.
 struct AbroadBanner: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.dynamicTypeSize) private var size
     private var mode: AbroadMode { .shared }
 
     var body: some View {
         if mode.on, let text = model.home?.abroad {
             let line = mode.countryName.map { text.named.replacingOccurrences(of: "{country}", with: $0) } ?? text.plain
-            let layout = size.isAccessibilitySize
-                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
-                : AnyLayout(HStackLayout(spacing: 10))
-            layout {
+            // The line gets the banner's whole width and the way back sits
+            // under it: squeezed beside the button, large text broke words.
+            VStack(alignment: .bannerText, spacing: 8) {
                 NavigationLink(value: Route.travel) {
                     HStack(spacing: 8) {
                         Group {
@@ -176,7 +174,9 @@ struct AbroadBanner: View {
                             }
                         }
                         .multilineTextAlignment(.leading)
-                        Spacer(minLength: 4)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .alignmentGuide(.bannerText) { $0[.leading] }
                         Image(systemName: "chevron.forward")
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(.tertiary)
@@ -198,4 +198,12 @@ struct AbroadBanner: View {
             .background(Color.surface.opacity(0.9), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         }
     }
+}
+
+private extension HorizontalAlignment {
+    private enum BannerText: AlignmentID {
+        static func defaultValue(in context: ViewDimensions) -> CGFloat { context[.leading] }
+    }
+
+    static let bannerText = HorizontalAlignment(BannerText.self)
 }

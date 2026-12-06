@@ -191,18 +191,19 @@ struct HereScreen: View {
             Notice(notice: here.empty, symbol: "mappin.slash", action: nil)
         case .rows(let rows, let found):
             List {
-                if AbroadMode.shared.on {
-                    Section {
-                        AbroadBanner()
-                    }
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
-                }
                 Section {
                     ForEach(rows) { row in
                         NavigationLink(value: Route.place(row.query, kind: row.kind, from: row.kindFrom, at: Spot(row.title, place: row.place, in: found))) {
                             HereRow(row: row)
                         }
+                    }
+                } header: {
+                    // A header, not a row: a row's link gets List's own
+                    // chevron next to the banner's.
+                    if AbroadMode.shared.on {
+                        AbroadBanner()
+                            .textCase(nil)
+                            .padding(.bottom, 8)
                     }
                 } footer: {
                     Text(here.footer)
