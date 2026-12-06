@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { loadCatalog } from '../src/data/load.ts'
 import {
+  cardsToCheck,
   compareOfferSources,
   compareSources,
   formatReport,
@@ -746,6 +747,53 @@ test("data/protections.yaml's quotes are checked with their card's, popups marke
       { rule: 'car-rental-coverage', url, quote: 'a quote in its text' },
     ],
   )
+})
+
+describe('splitting a run by issuer', () => {
+  const tax = { id: 'tax-payments', source_urls: [], evidence: [] }
+  const amex = realCatalog.cards
+    .filter((c) => c.issuer === 'amex')
+    .map((c) => c.id)
+
+  test('without issuers, the run checks what --cards names', () => {
+    expect(cardsToCheck(realCatalog, [tax])).toBeUndefined()
+    const only = new Set(['amex-gold'])
+    expect(cardsToCheck(realCatalog, [tax], only)).toBe(only)
+  })
+
+  test("one issuer's run and the rest's run check every card once", () => {
+    const amexRun = cardsToCheck(
+      realCatalog,
+      [tax],
+      undefined,
+      new Set(['amex']),
+    )
+    const rest = cardsToCheck(
+      realCatalog,
+      [tax],
+      undefined,
+      undefined,
+      new Set(['amex']),
+    )
+    expect(amex.length).toBeGreaterThan(0)
+    expect([...(amexRun ?? [])].sort()).toEqual([...amex].sort())
+    expect(rest?.has('tax-payments')).toBe(true)
+    expect(amex.some((id) => rest?.has(id))).toBe(false)
+    expect((amexRun?.size ?? 0) + (rest?.size ?? 0)).toBe(
+      realCatalog.cards.length + 1,
+    )
+  })
+
+  test('--cards narrows an issuer run', () => {
+    expect([
+      ...(cardsToCheck(
+        realCatalog,
+        [tax],
+        new Set(['amex-gold', 'tax-payments']),
+        new Set(['amex']),
+      ) ?? []),
+    ]).toEqual(['amex-gold'])
+  })
 })
 
 describe('fetching', () => {

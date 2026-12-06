@@ -6,6 +6,7 @@ import { DATA_DIR, loadCatalog, loadTaxPayments } from '../data/load.ts'
 import { localToday } from '../engine/periods.ts'
 import {
   compareOfferSources,
+  cardsToCheck,
   compareSources,
   formatReport,
   offerSourceUrls,
@@ -36,6 +37,15 @@ const { values } = parseArgs({
     // Only the welcome offer quotes, on the pages that carry them (the
     // Thursday run). Reports only; the lock stays as it is.
     offers: { type: 'boolean' },
+    // Comma-separated issuer ids: check only (or all but) their cards'
+    // pages. CI checks Amex in a job of its own (see data/CLAUDE.md).
+    issuer: { type: 'string' },
+    'skip-issuer': { type: 'string' },
+    // Read each page once, not twice, and wait this many seconds between
+    // pages from one site: for an issuer that limits how many pages one
+    // address may load.
+    once: { type: 'boolean' },
+    pause: { type: 'string' },
   },
 })
 
@@ -68,15 +78,16 @@ const catalog = withPerkEvidence(await loadCatalog())
 // Pages that aren't a card's, checked the same way; `--cards` takes their ids.
 const tax = await loadTaxPayments()
 const others: OtherSource[] = [{ id: 'tax-payments', ...tax }]
-const only =
-  values.cards === undefined
+const idList = (value: string | undefined) =>
+  value === undefined
     ? undefined
     : new Set(
-        values.cards
+        value
           .split(',')
           .map((id) => id.trim())
           .filter(Boolean),
       )
+const only = idList(values.cards)
 const unknown = [...(only ?? [])].filter(
   (id) =>
     !catalog.cards.some((c) => c.id === id) && !others.some((o) => o.id === id),
@@ -85,9 +96,28 @@ if (unknown.length > 0) {
   process.stderr.write(`Unknown card id: ${unknown.join(', ')}\n`)
   process.exit(1)
 }
+const issuers = idList(values.issuer)
+const skipIssuers = idList(values['skip-issuer'])
+const unknownIssuers = [...(issuers ?? []), ...(skipIssuers ?? [])].filter(
+  (id) => !catalog.issuers.some((i) => i.id === id),
+)
+if (unknownIssuers.length > 0) {
+  process.stderr.write(`Unknown issuer id: ${unknownIssuers.join(', ')}\n`)
+  process.exit(1)
+}
+const pauseSeconds =
+  values.pause === undefined ? undefined : Number(values.pause)
+if (
+  pauseSeconds !== undefined &&
+  (!Number.isFinite(pauseSeconds) || pauseSeconds < 0)
+) {
+  process.stderr.write('--pause takes a number of seconds\n')
+  process.exit(1)
+}
+const checked = cardsToCheck(catalog, others, only, issuers, skipIssuers)
 const urls = offersOnly
-  ? takingTurns([...offerSourceUrls(catalog, only).keys()])
-  : [...sourceUrls(catalog, only, others).keys()]
+  ? takingTurns([...offerSourceUrls(catalog, checked).keys()])
+  : [...sourceUrls(catalog, checked, others).keys()]
 let started = Date.now()
 const snapshots = await fetchSnapshots(
   urls,
@@ -98,7 +128,12 @@ const snapshots = await fetchSnapshots(
       `${s.ok ? 'ok  ' : 'FAIL'} ${String(seconds).padStart(3)}s ${s.url}${s.ok ? (s.plain ? ' (plain HTML)' : '') : ` (${s.reason})`}\n`,
     )
   },
-  offersOnly ? SAME_HOST_PAUSE_MS : 0,
+  pauseSeconds !== undefined
+    ? pauseSeconds * 1000
+    : offersOnly
+      ? SAME_HOST_PAUSE_MS
+      : 0,
+  values.once === true ? 1 : undefined,
 )
 
 if (values.dump) {
@@ -126,10 +161,10 @@ try {
 const compare = (loaded: Map<string, PageSnapshot>) =>
   offersOnly
     ? {
-        report: compareOfferSources(catalog, loaded, lock, only),
+        report: compareOfferSources(catalog, loaded, lock, checked),
         nextLock: lock,
       }
-    : compareSources(catalog, loaded, lock, today, only, others)
+    : compareSources(catalog, loaded, lock, today, checked, others)
 const first = compare(snapshots)
 const again = pagesToLoadAgain(catalog, first.report)
 const { report, nextLock } =
@@ -145,7 +180,9 @@ const { report, nextLock } =
                 `${s.ok ? 'ok  ' : 'FAIL'} again ${s.url}${s.ok ? '' : ` (${s.reason})`}\n`,
               )
             },
-            SAME_HOST_PAUSE_MS,
+            pauseSeconds !== undefined
+              ? pauseSeconds * 1000
+              : SAME_HOST_PAUSE_MS,
             1,
           ),
         ),

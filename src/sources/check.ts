@@ -158,6 +158,30 @@ export function sourceUrls(
   return pages
 }
 
+// The cards (and other sources) one run checks, or undefined for every one:
+// those `only` names, narrowed to `issuers` or to all but `skipIssuers`.
+// Other sources have no issuer, so they go with a run that skips one.
+export function cardsToCheck(
+  catalog: Catalog,
+  others: OtherSource[],
+  only?: ReadonlySet<string>,
+  issuers?: ReadonlySet<string>,
+  skipIssuers?: ReadonlySet<string>,
+): ReadonlySet<string> | undefined {
+  if (issuers === undefined && skipIssuers === undefined) return only
+  const ids = [
+    ...catalog.cards
+      .filter(
+        (c) =>
+          (issuers === undefined || issuers.has(c.issuer)) &&
+          !(skipIssuers?.has(c.issuer) ?? false),
+      )
+      .map((c) => c.id),
+    ...(issuers === undefined ? others.map((o) => o.id) : []),
+  ]
+  return new Set(only === undefined ? ids : ids.filter((id) => only.has(id)))
+}
+
 // The quotes the Thursday offers-only run checks: what a welcome offer
 // is, its first-year fee and the cards it rules out. A repeat-bonus rule
 // sits in the issuer's terms, which change rarely: the weekly run has it.
