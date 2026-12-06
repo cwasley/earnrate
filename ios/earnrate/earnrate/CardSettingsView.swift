@@ -442,6 +442,7 @@ private struct OpenedPicker: View {
                     save(Day.text(date))
                 }
                 .presentationDetents([.medium, .large])
+                .presentationBackground(Color(.systemBackground))
             }
         }
     }

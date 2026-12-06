@@ -122,6 +122,8 @@ struct WalletSettingsSheet: View {
             }
         }
         .presentationDetents([.medium, .large])
+        // Solid at every height: over the deck, glass let card colors show through the footnotes.
+        .presentationBackground(Color(.systemGroupedBackground))
     }
 }
 

@@ -125,6 +125,7 @@ private struct AmountSheet: View {
             }
         }
         .presentationDetents([.medium])
+        .presentationBackground(Color(.systemGroupedBackground))
         .onAppear {
             text = start.map { $0.replacingOccurrences(of: "$", with: "").replacingOccurrences(of: ",", with: "") } ?? ""
             focused = true
@@ -254,6 +255,7 @@ struct RecordSheet: View {
         }
         // At the accessibility sizes the sentence needs the whole height.
         .presentationDetents(size.isAccessibilitySize ? [.large] : [.medium, .large])
+        .presentationBackground(Color(.systemGroupedBackground))
         .sensoryFeedback(.success, trigger: recorded?.changed == true)
         .onAppear {
             if let given = ask.amount {
