@@ -172,6 +172,9 @@ nonisolated struct NudgeWatchRows: Decodable {
     // An arrival delivered this late (the phone was off, or locked before
     // its first unlock) is let go.
     static let late: TimeInterval = 30 * 60
+    // A fix less sure than this (meters) says too little about where the
+    // phone is to look for stores around it.
+    private static let roughest: CLLocationAccuracy = 5000
     // How long circles entered together are gathered before deciding.
     private static let gather: TimeInterval = 2
     static let category = "storeNudge"
@@ -409,9 +412,20 @@ nonisolated struct NudgeWatchRows: Decodable {
     // more. A look, if it's far enough from the last one.
     private func moved(to location: CLLocation) async {
         #if DEBUG
-        print("store nudges: moved to \(location.coordinate.latitude),\(location.coordinate.longitude) ±\(Int(location.horizontalAccuracy)) m")
+        print("store nudges: moved to \(location.coordinate.latitude),\(location.coordinate.longitude) ±\(Int(location.horizontalAccuracy)) m, \(Int(Date.now.timeIntervalSince(location.timestamp))) s old")
         #endif
+        guard Self.usable(location) else { return }
         await look(near: location)
+    }
+
+    // iOS hands over the last place it knew when the service starts, which
+    // after a flight is the country the phone left: a look there would turn
+    // abroad mode off again. So a fix counts only while it's recent and
+    // close enough to say where the phone is; the next real move brings one.
+    static func usable(_ location: CLLocation, now: Date = .now) -> Bool {
+        location.horizontalAccuracy >= 0
+            && location.horizontalAccuracy <= roughest
+            && now.timeIntervalSince(location.timestamp) < late
     }
 
     // A stop (iOS's visits): the phone has stayed somewhere a few minutes.
