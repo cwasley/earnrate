@@ -762,7 +762,7 @@ describe('the iPhone app bridge', () => {
       editCard({
         wallet,
         id,
-        edit: { tracking: { on: true, opened: null, unsaved: 500 } },
+        edit: { tracking: { on: true, opened: null } },
         today,
       }),
     )
@@ -789,14 +789,14 @@ describe('the iPhone app bridge', () => {
       editCard({
         wallet: waiting,
         id,
-        edit: { opened: { date: '2026-09-15', tracking: true, unsaved: 500 } },
+        edit: { opened: { date: '2026-09-15', tracking: true } },
         today,
       }),
     )
     expect(cardSettings({ wallet: dated, id, today }).bonus).toMatchObject({
       tracking: true,
       opened: '2026-09-15',
-      spent: 500,
+      spent: 0,
     })
   })
 

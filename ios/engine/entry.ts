@@ -3403,10 +3403,8 @@ export type CardEdit =
   | { nightValue: { id: string; dollars: number | null } }
   // Month 0 takes the saved date away.
   | { anniversary: { month: number; day: number } }
-  // `unsaved` is spending typed before there was a date to save the bonus
-  // with: nothing is saved until the person gives the account's date.
-  | { tracking: { on: boolean; opened: string | null; unsaved?: number } }
-  | { opened: { date: string | null; tracking: boolean; unsaved?: number } }
+  | { tracking: { on: boolean; opened: string | null } }
+  | { opened: { date: string | null; tracking: boolean } }
   | { spent: { dollars: number; opened: string | null } }
   | { milestoneSpent: number }
 
@@ -3486,17 +3484,12 @@ function cardInputFor(
       : null
   }
   if ('tracking' in edit)
-    return trackingChange(
-      h,
-      edit.tracking.on,
-      edit.tracking.opened ?? '',
-      String(edit.tracking.unsaved ?? ''),
-    )
+    return trackingChange(h, edit.tracking.on, edit.tracking.opened ?? '', '')
   if ('opened' in edit)
     return openedChange(h, edit.opened.date ?? '', {
       tracking: edit.opened.tracking,
       introRates: cardInfo(c, card, null, today).introRates.length > 0,
-      unsaved: String(edit.opened.unsaved ?? ''),
+      unsaved: '',
     })
   if ('spent' in edit)
     return spentChange(h, edit.spent.opened ?? '', String(edit.spent.dollars))
@@ -9573,12 +9566,8 @@ export function catalogInfo(): { version: string; format: number } {
 
 // A downloaded file never has data/perks.yaml's, data/protections.yaml's or
 // data/travel-sites.yaml's facts (an app that didn't know them would refuse
-// it), so they always come from the catalog in the app's bundle: named with
-// every stored or downloaded catalog, since the engine that checks a
-// download starts with no data at all. A stored copy's own never win, so one
-// saved without them is made whole and an app update's take over at once.
-// With no bundle named (the bundle's own load, tests), the catalog's own
-// stay, then those of the data already loaded.
+// it), so the bundle's, when named, always win over a stored copy's own.
+// With no bundle named, the catalog's own stay, then the loaded data's.
 function withBundleFacts(next: Catalog, bundle?: string): Catalog {
   const from =
     bundle === undefined ? null : (JSON.parse(bundle) as StoredCatalog).catalog
