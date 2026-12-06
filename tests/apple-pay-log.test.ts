@@ -426,10 +426,33 @@ describe('the iPhone app logs an Apple Pay purchase', () => {
   })
 
   test('the setup guide and list say it in plain words', () => {
-    const text = home().applePay
+    const text = home({ ios: 26 }).applePay
     expect(text.title).toBe('Log Apple Pay purchases')
     expect(text.steps.length).toBeLessThanOrEqual(6)
     for (const line of [...text.steps, ...text.limits, text.lead, text.privacy])
       expect(line).toMatch(/[.!?]$/)
+  })
+
+  test("the setup steps follow the phone's iOS version", () => {
+    const before = home({ ios: 26 }).applePay
+    expect(before.steps[1]).toBe('Tap +, then Transaction.')
+    expect(before.steps.join(' ')).toContain('Shortcut Input')
+    expect(before.steps.join(' ')).toContain('Run Immediately')
+
+    for (const ios of [27, 28]) {
+      const text = home({ ios }).applePay
+      expect(text.steps).toEqual([
+        'Open Shortcuts and go back to Library. Tap Automation.',
+        'Tap +. If a “describe a shortcut” box appears, tap Edit.',
+        'At the bottom, tap Automation, then Wallet. Leave it on Any Card.',
+        'Search for earnrate and tap Log a Purchase.',
+        'Tap Amount, then Select Variable, then Transaction. Tap that Transaction and choose Amount.',
+        'Do the same for Store (choose Merchant) and Card (choose Card or Pass).',
+        'Tap the back arrow. It saves itself, switched on.',
+      ])
+      for (const line of text.steps) expect(line).toMatch(/[.!?]$/)
+      expect({ ...text, steps: before.steps }).toEqual(before)
+    }
+    expect(home().applePay.steps).toEqual(home({ ios: 27 }).applePay.steps)
   })
 })

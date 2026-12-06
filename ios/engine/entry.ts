@@ -735,7 +735,9 @@ function siriStores(): SiriStore[] {
 
 // What the store tab shows before anything is typed: the everyday purchases
 // as quick picks; and the first-launch welcome.
-export function home(): Home {
+// `ios` is the phone's iOS version (its first number), for words that
+// follow Apple's screens.
+export function home(request: { ios?: number } = {}): Home {
   return {
     quick: EVERYDAY_PURCHASES.map(quickPickText),
     everyday: EVERYDAY_PURCHASES.map((item) => ({
@@ -771,7 +773,7 @@ export function home(): Home {
     failed: FAILED,
     here: here(),
     nudges: storeNudges(),
-    applePay: applePayText(),
+    applePay: applePayText(request.ios),
     abroad: ABROAD_TEXT,
   }
 }
@@ -1930,10 +1932,10 @@ function recordInto(request: {
 }
 
 // ---------------------------------------------------------------------------
-// Apple Pay purchases: Shortcuts' Transaction automation hands the app the
-// store, the amount and the card's name in Apple Wallet each time the
-// person pays, and the app records it here through the same rules as "I
-// used it". Everything stays on the phone.
+// Apple Pay purchases: Shortcuts' Transaction automation (the Wallet one
+// from iOS 27) hands the app the store, the amount and the card's name in
+// Apple Wallet each time the person pays, and the app records it here
+// through the same rules as "I used it". Everything stays on the phone.
 
 // A store earnrate doesn't know that's none of the kinds offered: counted
 // as everything else, toward the welcome bonus and spend bonuses only.
@@ -1972,20 +1974,40 @@ export type ApplePayText = {
   }
 }
 
-function applePayText(): ApplePayText {
+// The words in each step are Apple's own labels, as Shortcuts shows them.
+// iOS 27 builds the automation inside the shortcut: its trigger is Wallet,
+// it starts on every card, and the purchase is a variable named Transaction.
+const WALLET_TRIGGER_IOS = 27
+
+const SHORTCUT_STEPS = [
+  'Open Shortcuts and go back to Library. Tap Automation.',
+  'Tap +. If a “describe a shortcut” box appears, tap Edit.',
+  'At the bottom, tap Automation, then Wallet. Leave it on Any Card.',
+  'Search for earnrate and tap Log a Purchase.',
+  'Tap Amount, then Select Variable, then Transaction. Tap that Transaction and choose Amount.',
+  'Do the same for Store (choose Merchant) and Card (choose Card or Pass).',
+  'Tap the back arrow. It saves itself, switched on.',
+]
+
+const SHORTCUT_STEPS_BEFORE = [
+  'Open Shortcuts and tap Automation.',
+  'Tap +, then Transaction.',
+  'Pick the cards you added to earnrate. Choose Run Immediately, then tap Next.',
+  'Tap New Blank Automation, then Add Action. Search for earnrate and tap Log a Purchase.',
+  'Tap Store, then Shortcut Input, then Merchant. Do the same for Amount (pick Amount) and Card (pick Card or Pass).',
+  'Tap Done. Your next Apple Pay purchase shows up here.',
+]
+
+function applePayText(ios?: number): ApplePayText {
   return {
     title: 'Log Apple Pay purchases',
     lead: "Each Apple Pay purchase counts toward that card's limits, welcome bonus and credits. No typing.",
     privacy: 'Store, amount and card name only. They stay on this phone.',
     stepsTitle: 'Set it up in Shortcuts',
-    steps: [
-      'Open Shortcuts and tap Automation.',
-      'Tap +, then Transaction.',
-      'Pick the cards you added to earnrate. Choose Run Immediately, then tap Next.',
-      'Tap New Blank Automation, then Add Action. Search for earnrate and tap Log a Purchase.',
-      'Tap Store, then Shortcut Input, then Merchant. Do the same for Amount (pick Amount) and Card (pick Card or Pass).',
-      'Tap Done. Your next Apple Pay purchase shows up here.',
-    ],
+    steps:
+      ios !== undefined && ios < WALLET_TRIGGER_IOS
+        ? SHORTCUT_STEPS_BEFORE
+        : SHORTCUT_STEPS,
     open: 'Open Shortcuts',
     limitsTitle: 'Good to know',
     limits: [

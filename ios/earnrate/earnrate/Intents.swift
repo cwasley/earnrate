@@ -111,7 +111,7 @@ nonisolated private struct SystemAppearance: ViewModifier {
 // a build whose intent metadata says "Apple" (tests/ios-intents.test.ts).
 struct LogPurchaseIntent: AppIntent {
     static let title: LocalizedStringResource = "Log a Purchase"
-    static let description = IntentDescription("Logs a purchase toward the card's bonus limits, welcome bonus and credits in earnrate. Add it to a Transaction automation in Shortcuts and set each field from Shortcut Input.")
+    static let description = IntentDescription("Logs a purchase toward the card's bonus limits, welcome bonus and credits in earnrate. Add it to a Wallet automation in Shortcuts (Transaction before iOS 27) and set each field from the transaction.")
     static let supportedModes: IntentModes = .background
     // Runs while the phone is locked; the purchase waits there until it's
     // unlocked, when the wallet can be read (ApplePayLog).

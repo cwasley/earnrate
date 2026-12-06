@@ -179,7 +179,7 @@ enum AppTab: Hashable {
             dataVersion = try await engine.info().version
             dataDownloaded = source.downloaded
             phase = .ready(engine)
-            home = try await request("home", [:])
+            home = try await request("home", Self.homeFields)
             if let home { StoreNudges.shared.useText(home.nudges) }
             try await refreshWallet()
             walletLoaded = true
@@ -212,6 +212,11 @@ enum AppTab: Hashable {
         EarnrateShortcuts.updateAppShortcutParameters()
         await ApplePayLog.shared.process()
         await checkForData()
+    }
+
+    // Shortcuts' screens differ by iOS version, and so do the steps for them.
+    private static var homeFields: [String: Any] {
+        ["ios": ProcessInfo.processInfo.operatingSystemVersion.majorVersion]
     }
 
     #if DEBUG
@@ -305,7 +310,7 @@ enum AppTab: Hashable {
         phase = .ready(fresh)
         dataVersion = version.version
         dataDownloaded = true
-        home = try? await request("home", [:])
+        home = try? await request("home", Self.homeFields)
         try? await refreshWallet()
         await OfferWatch.check(fresh)
         await CardChanges.check(fresh, after: before, version: version.version)
@@ -1073,7 +1078,7 @@ enum AppTab: Hashable {
     // Siri to offer and to match by name.
     func suggestedStores() async -> [StoreEntity] {
         var loaded = home
-        if loaded == nil { loaded = try? await request("home", [:]) }
+        if loaded == nil { loaded = try? await request("home", Self.homeFields) }
         let named = (loaded?.quick ?? []) + recents
         let stores = named.map { StoreEntity(id: $0) }
             + (loaded?.siriStores ?? []).map { StoreEntity(id: $0.name, synonyms: $0.also) }
