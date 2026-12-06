@@ -17,6 +17,7 @@ struct CompareView: View {
     @State private var refusal: String?
     @State private var width: CGFloat = 400
     @Environment(\.dynamicTypeSize) private var size
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var title: String {
         guard let screen else { return "" }
@@ -177,7 +178,7 @@ struct CompareView: View {
         .listSectionSpacing(.compact)
         .cardBackdrop([sides.left.art, sides.right.art])
         .washedBar([sides.left.art])
-        .animation(.snappy, value: flipped)
+        .animation(reduceMotion ? nil : .snappy, value: flipped)
     }
 
     // The two cards at the top, side by side with the swap between them;

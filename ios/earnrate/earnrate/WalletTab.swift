@@ -87,6 +87,7 @@ private struct WalletList: View {
     @State private var explainingNudges = false
     @State private var picking: WalletHome.Todo?
     @State private var allCards = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var worth: WalletWorth?
 
     private var frontCard: WalletHome.Held? {
@@ -167,7 +168,7 @@ private struct WalletList: View {
                         )
                         if let more = home.deckMore {
                             Button {
-                                withAnimation(.spring(response: 0.5, dampingFraction: 0.8)) { allCards.toggle() }
+                                withAnimation(reduceMotion ? nil : .spring(response: 0.5, dampingFraction: 0.8)) { allCards.toggle() }
                             } label: {
                                 Label(allCards ? home.deckFewer : more, systemImage: allCards ? "chevron.up" : "chevron.down")
                                     .font(.footnote.weight(.semibold))
