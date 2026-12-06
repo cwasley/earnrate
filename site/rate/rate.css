@@ -196,6 +196,13 @@
   gap: 4px 12px;
 }
 
+/* Room for "Costs $1,290". */
+@media (min-width: 560px) {
+  .rate-compare[data-costs] .rate-row {
+    grid-template-columns: minmax(10em, 18em) minmax(0, 1fr) 7.5em;
+  }
+}
+
 .rate-label {
   font-size: 15px;
   overflow-wrap: anywhere;

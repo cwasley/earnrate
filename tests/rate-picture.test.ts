@@ -26,9 +26,11 @@ import {
   type ReportInput,
 } from '../src/engine/wallet-report.ts'
 import {
+  amountText,
   comparisonRows,
   countedNote,
   perYear,
+  rateHeadline,
   ratePictureText,
   upToText,
   type RatePicture,
@@ -97,23 +99,21 @@ const everyWord = (t: RatePicture) =>
   ].join('\n')
 
 describe("the report's picture", () => {
-  test('with credits unanswered, leads with the figure without them and says what every one would add', () => {
+  test('with credits unanswered and the figure below zero, leads with what every credit used would make', () => {
     const { start, best, text } = picture(input(), typical)
     expect(start.range).not.toBeNull()
-    expect(text.figure).toBe(wholeDollars(start.net))
-    expect(text.figure).not.toMatch(/ to /)
-    expect(text.per).toBe('a\u00a0year in rewards, after\u00a0fees')
+    expect(start.net).toBeLessThan(0)
     const high = wholeDollars(start.range?.high ?? NaN)
-    expect(text.upTo).toBe(
-      `Up to ${start.net < 0 ? '+' : ''}${high} if I use every\u00a0credit`,
+    expect(text.figure).toBe(`Up to ${high}`)
+    expect(text.per).toBe(
+      'a\u00a0year if I use every\u00a0credit, after\u00a0fees',
     )
-    expect(upToText(start)).toBe(
-      `Up to ${start.net < 0 ? '+' : ''}${high} if you use every\u00a0credit`,
-    )
+    expect(text.upTo).toBeNull()
+    expect(upToText(start)).toBe(`Up to +${high} if you use every\u00a0credit`)
     expect(upToText(start, 'neutral')).toMatch(/if every credit is\u00a0used$/)
     const page = comparisonRows(start, best, name)
     expect(text.rows.map((r) => r.amount)).toEqual(
-      page.map((r) => wholeDollars(r.value ?? NaN)),
+      page.map((r) => amountText(r.value ?? NaN)),
     )
     expect(text.rows[0]?.label).toBe('My cards')
     expect(page[0]?.label).toBe('Your cards')
@@ -125,7 +125,7 @@ describe("the report's picture", () => {
   test('with every credit answered, shows the one number the page shows', () => {
     const { start, text } = picture(answered(own), own)
     expect(start.range).toBeNull()
-    expect(text.figure).toBe(wholeDollars(start.net))
+    expect(text.figure).toBe(rateHeadline(start, 'I').figure)
     expect(text.upTo).toBeNull()
     expect(text.per).toBe(
       'a\u00a0year in rewards and credits I use, after\u00a0fees',

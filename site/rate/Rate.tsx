@@ -74,9 +74,11 @@ import { spendingLines, walletReportInput } from './own-report.ts'
 import {
   comparisonRows,
   countedNote,
+  amountText,
   perYear,
+  rateHeadline,
   ratePictureText,
-  upToText,
+  withCreditsPer,
   type CompareRow,
   type RatePicture,
 } from './picture-text.ts'
@@ -369,7 +371,13 @@ function Comparison({
   return (
     <section class="panel rate-part" aria-busy={busy}>
       <h2>Next to other cards</h2>
-      <div class="rate-compare" role="list">
+      <div
+        class="rate-compare"
+        role="list"
+        data-costs={
+          rows.some((r) => Math.round(r.value ?? 0) < 0) ? '' : undefined
+        }
+      >
         {rows.map((r) => (
           <div class="rate-row" role="listitem" key={r.key}>
             <span class="rate-label">{r.label}</span>
@@ -384,7 +392,7 @@ function Comparison({
               <>
                 <Bar value={r.value} max={max} quiet={!r.mine} />
                 <span class="rate-amount">
-                  <Words text={wholeDollars(r.value)} />
+                  <Words text={amountText(r.value)} />
                 </span>
               </>
             )}
@@ -488,7 +496,7 @@ function FeeCards({
             together
           </span>
           <strong>
-            <Words text={wholeDollars(shares.reduce((n, s) => n + s.net, 0))} />
+            <Words text={amountText(shares.reduce((n, s) => n + s.net, 0))} />
           </strong>
         </p>
       ) : null}
@@ -693,7 +701,23 @@ function Report({
     [],
   )
   const choices = start.creditChoices.length > 0
-  const upTo = upToText(start, voice)
+  const headline = rateHeadline(start, voice)
+  const tellUs =
+    voice === 'you' ? (
+      <button
+        type="button"
+        class="link"
+        onClick={() => {
+          const title = document.getElementById('rate-credits-title')
+          if (!title) return
+          title.tabIndex = -1
+          title.scrollIntoView({ block: 'start' })
+          title.focus({ preventScroll: true })
+        }}
+      >
+        Tell us which you use ↓
+      </button>
+    ) : null
   if (nothing)
     return (
       <div class="rate-report">
@@ -704,9 +728,9 @@ function Report({
   return (
     <div class="rate-report" aria-live="polite">
       <p class="rate-figure">
-        <Words text={wholeDollars(start.net)} />
+        <Words text={headline.figure} />
         <span class="rate-per">
-          <span>{perYear(start, voice)}</span>
+          <span>{headline.per}</span>
           {choices ? (
             <>
               <span class="rate-per-room" aria-hidden="true">
@@ -715,37 +739,24 @@ function Report({
               <span class="rate-per-room" aria-hidden="true">
                 {perYear(ONE_COUNTED, voice)}
               </span>
+              <span class="rate-per-room" aria-hidden="true">
+                {withCreditsPer(voice)}
+              </span>
             </>
           ) : null}
         </span>
       </p>
       {choices ? (
         <p class="rate-up-to">
-          {upTo === null ? (
-            <span aria-hidden="true">{' '}</span>
-          ) : (
+          {headline.upTo !== null ? (
             <>
-              <Words text={upTo} />
-              {voice === 'you' ? (
-                <>
-                  {' '}
-                  <button
-                    type="button"
-                    class="link"
-                    onClick={() => {
-                      const title =
-                        document.getElementById('rate-credits-title')
-                      if (!title) return
-                      title.tabIndex = -1
-                      title.scrollIntoView({ block: 'start' })
-                      title.focus({ preventScroll: true })
-                    }}
-                  >
-                    Tell us which you use ↓
-                  </button>
-                </>
-              ) : null}
+              <Words text={headline.upTo} />
+              {tellUs ? <> {tellUs}</> : null}
             </>
+          ) : headline.kind === 'credits' && tellUs ? (
+            tellUs
+          ) : (
+            <span aria-hidden="true">{' '}</span>
           )}
         </p>
       ) : null}
@@ -757,9 +768,11 @@ function Report({
           </li>
         ))}
       </ul>
-      <p class="rate-lead">
-        <Words text={breakdownText(catalog, start, voice)} />
-      </p>
+      {headline.kind === 'rewards' ? null : (
+        <p class="rate-lead">
+          <Words text={breakdownText(catalog, start, voice)} />
+        </p>
+      )}
       {editors ?? <p class="muted rate-basis">{basisText(start, voice)}</p>}
       <div class="rate-blocks">
         {answers}
