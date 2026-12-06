@@ -28,6 +28,9 @@ struct ApplePaySetupView: View {
                     Button(shortcut.add, systemImage: "plus.square.on.square") { openURL(link) }
                         .fontWeight(.semibold)
                     numbered(shortcut.steps)
+                    Text(shortcut.twice)
+                        .font(.subheadline)
+                        .foregroundStyle(Color.inkSecondary)
                     DisclosureGroup(shortcut.byHand) {
                         numbered(text.steps)
                         openShortcuts

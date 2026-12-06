@@ -1956,6 +1956,7 @@ export type ApplePayText = {
     link: string
     add: string
     steps: string[]
+    twice: string
     byHand: string
   } | null
   limitsTitle: string
@@ -2040,6 +2041,8 @@ export function applePayText(
             link,
             add: 'Add the shortcut',
             steps: SHORTCUT_ADDED_STEPS,
+            twice:
+              'Set this up by hand before? Delete that automation first, or each purchase is logged twice.',
             byHand: 'Or set it up by hand',
           },
     limitsTitle: 'Good to know',

@@ -2207,6 +2207,8 @@ describe('Apple Pay setup', () => {
         'Go back to Library and tap Automation.',
         'Turn on “When I tap a Wallet pass or payment card”.',
       ],
+      twice:
+        'Set this up by hand before? Delete that automation first, or each purchase is logged twice.',
       byHand: 'Or set it up by hand',
     })
     expect({ ...text, shortcut: null }).toEqual(applePayText(27, ''))

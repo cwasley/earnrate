@@ -136,6 +136,7 @@ struct ApplePayText: Decodable {
         let link: String
         let add: String
         let steps: [String]
+        let twice: String
         let byHand: String
     }
 
