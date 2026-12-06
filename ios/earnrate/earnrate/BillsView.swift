@@ -456,6 +456,9 @@ private struct AmountMenu: View {
         }
         .buttonStyle(.plain)
         .fixedSize()
+        // A menu keeps its label's old width for a while after the text
+        // changes; a new menu for each amount sizes to it at once.
+        .id(amount.label)
         .accessibilityLabel(name)
         .accessibilityValue(amount.label)
         // Voice Control shows and listens for the first: the chip's own text.
