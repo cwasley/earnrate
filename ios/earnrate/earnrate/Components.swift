@@ -50,6 +50,44 @@ struct FlowLayout: Layout {
     }
 }
 
+// A card's row with something trailing it (a figure, a button): side by
+// side while the card's name fits on one line beside it; otherwise the
+// trailing part goes under the name, which then takes the row's width and
+// wraps between words, never inside one. The probe is the row's lead with
+// the name on one line, only measured; the lead marks its name's column.
+struct BesideName<Probe: View, Lead: View, Trail: View>: View {
+    var alignment: VerticalAlignment = .center
+    var spacing: CGFloat = 12
+    var below: CGFloat = 6
+    @ViewBuilder let probe: Probe
+    @ViewBuilder let lead: Lead
+    @ViewBuilder let trail: (_ beside: Bool) -> Trail
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: alignment, spacing: spacing) {
+                ZStack(alignment: .leading) {
+                    probe.fixedSize().hidden()
+                    lead.frame(idealWidth: 0, maxWidth: .infinity, alignment: .leading)
+                }
+                trail(true).fixedSize()
+            }
+            VStack(alignment: .nameColumn, spacing: below) {
+                lead
+                trail(false)
+            }
+        }
+    }
+}
+
+extension HorizontalAlignment {
+    private enum NameColumn: AlignmentID {
+        static func defaultValue(in d: ViewDimensions) -> CGFloat { d[.leading] }
+    }
+
+    static let nameColumn = HorizontalAlignment(NameColumn.self)
+}
+
 // A tappable choice, on or off.
 struct Chip: View {
     let label: String

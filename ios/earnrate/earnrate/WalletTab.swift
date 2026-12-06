@@ -399,33 +399,29 @@ private struct TodoRow: View {
         Button {
             open(item)
         } label: {
-            let layout = size.isAccessibilitySize
-                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
-                : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
-            layout {
-                art
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(item.title)
-                        .font(.subheadline.weight(.semibold))
-                    meta
-                        .font(.footnote)
-                    if let pace = item.pace {
-                        Text(pace.text)
-                            .font(.footnote)
-                            .foregroundStyle(pace.behind ? AnyShapeStyle(Color.caution) : AnyShapeStyle(Color.inkSecondary))
+            Group {
+                if size.isAccessibilitySize {
+                    VStack(alignment: .leading, spacing: 6) {
+                        art
+                        column
+                        button
                     }
-                }
-                if !size.isAccessibilitySize { Spacer(minLength: 8) }
-                if let button = item.button {
-                    HStack(spacing: 2) {
-                        Text(button)
-                        Image(systemName: item.url == nil ? "chevron.right" : "arrow.up.right")
-                            .font(.caption2.weight(.bold))
-                            .accessibilityHidden(true)
+                } else {
+                    BesideName(spacing: 8) {
+                        HStack(spacing: 12) {
+                            art
+                            Text(cardName)
+                                .font(.footnote)
+                        }
+                    } lead: {
+                        HStack(spacing: 12) {
+                            art
+                            column
+                                .alignmentGuide(.nameColumn) { $0[.leading] }
+                        }
+                    } trail: { _ in
+                        button
                     }
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.tint)
-                    .fixedSize()
                 }
             }
             .contentShape(Rectangle())
@@ -510,6 +506,39 @@ private struct ReminderOfferRow: View {
 }
 
 extension TodoRow {
+    // The card's name, which starts the detail line ("Amex Gold · $10 left").
+    fileprivate var cardName: String {
+        item.detail.components(separatedBy: " · ").first ?? item.detail
+    }
+
+    fileprivate var column: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(item.title)
+                .font(.subheadline.weight(.semibold))
+            meta
+                .font(.footnote)
+            if let pace = item.pace {
+                Text(pace.text)
+                    .font(.footnote)
+                    .foregroundStyle(pace.behind ? AnyShapeStyle(Color.caution) : AnyShapeStyle(Color.inkSecondary))
+            }
+        }
+    }
+
+    @ViewBuilder fileprivate var button: some View {
+        if let button = item.button {
+            HStack(spacing: 2) {
+                Text(button)
+                Image(systemName: item.url == nil ? "chevron.right" : "arrow.up.right")
+                    .font(.caption2.weight(.bold))
+                    .accessibilityHidden(true)
+            }
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(.tint)
+            .fixedSize()
+        }
+    }
+
     // Several cards' row: their art fanned, the first in front.
     @ViewBuilder fileprivate var art: some View {
         if item.cards.count > 1 {

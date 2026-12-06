@@ -366,52 +366,74 @@ private struct BillRowView: View {
         .padding(.vertical, 4)
     }
 
-    private func cardLine(_ card: CardRow) -> some View {
-        let layout = size.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
-            : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
-        return layout {
-            if !size.isAccessibilitySize {
-                CardArtView(art: card.art, width: 44)
+    @ViewBuilder private func cardLine(_ card: CardRow) -> some View {
+        if size.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 6) {
+                cardName(card)
+                yearly(beside: false)
             }
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 6) {
-                    Text(card.shortName)
-                        .font(.body.weight(.semibold))
-                        .fixedSize(horizontal: false, vertical: true)
-                    if screen.scope == .every && card.held { HeldTag() }
+        } else {
+            BesideName {
+                HStack(spacing: 12) {
+                    CardArtView(art: card.art, width: 44)
+                    cardTitle(card)
                 }
-                HStack(spacing: 6) {
-                    if let rate = row.rate {
-                        Text(rate)
-                            .font(.subheadline.weight(.semibold).monospacedDigit())
-                            .foregroundStyle(.tint)
-                    }
-                    if let credit = row.credit {
-                        Text(credit)
-                            .font(.caption)
-                            .foregroundStyle(Color.inkSecondary)
-                    }
+            } lead: {
+                HStack(spacing: 12) {
+                    CardArtView(art: card.art, width: 44)
+                    cardName(card)
+                        .alignmentGuide(.nameColumn) { $0[.leading] }
                 }
+            } trail: { beside in
+                yearly(beside: beside)
             }
-            if !size.isAccessibilitySize { Spacer(minLength: 4) }
-            VStack(alignment: size.isAccessibilitySize ? .leading : .trailing, spacing: 2) {
-                if let yearly = row.yearly {
-                    (Text(yearly).font(.body.weight(.semibold).monospacedDigit())
-                        + Text(" \(screen.labels.perYear)").font(.caption).foregroundStyle(Color.inkSecondary))
-                    if let versus = row.versus {
-                        Text(versus)
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(versus.hasPrefix("+") ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.inkSecondary))
-                    }
-                } else {
-                    Text(screen.labels.pickAmount)
+        }
+    }
+
+    private func cardTitle(_ card: CardRow) -> some View {
+        HStack(spacing: 6) {
+            Text(card.shortName)
+                .font(.body.weight(.semibold))
+                .fixedSize(horizontal: false, vertical: true)
+            if screen.scope == .every && card.held { HeldTag() }
+        }
+    }
+
+    private func cardName(_ card: CardRow) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            cardTitle(card)
+            HStack(spacing: 6) {
+                if let rate = row.rate {
+                    Text(rate)
+                        .font(.subheadline.weight(.semibold).monospacedDigit())
+                        .foregroundStyle(.tint)
+                }
+                if let credit = row.credit {
+                    Text(credit)
                         .font(.caption)
                         .foregroundStyle(Color.inkSecondary)
                 }
             }
-            .fixedSize()
         }
+    }
+
+    private func yearly(beside: Bool) -> some View {
+        VStack(alignment: beside ? .trailing : .leading, spacing: 2) {
+            if let yearly = row.yearly {
+                (Text(yearly).font(.body.weight(.semibold).monospacedDigit())
+                    + Text(" \(screen.labels.perYear)").font(.caption).foregroundStyle(Color.inkSecondary))
+                if let versus = row.versus {
+                    Text(versus)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(versus.hasPrefix("+") ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.inkSecondary))
+                }
+            } else {
+                Text(screen.labels.pickAmount)
+                    .font(.caption)
+                    .foregroundStyle(Color.inkSecondary)
+            }
+        }
+        .fixedSize()
     }
 
     private var details: some View {
@@ -474,39 +496,64 @@ private struct ToGetLine: View {
 
     var body: some View {
         NavigationLink(value: Route.card(toGet.card.id)) {
-            let layout = size.isAccessibilitySize
-                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
-                : AnyLayout(HStackLayout(alignment: .center, spacing: 10))
-            layout {
-                if !size.isAccessibilitySize {
-                    CardArtView(art: toGet.card.art, width: 32)
-                }
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(label)
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(Color.inkSecondary)
-                    (Text(toGet.card.shortName).font(.subheadline.weight(.medium))
-                        + Text("  \(toGet.rate)").font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(.tint))
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                if !size.isAccessibilitySize { Spacer(minLength: 4) }
-                VStack(alignment: size.isAccessibilitySize ? .leading : .trailing, spacing: 2) {
-                    if let gain = toGet.gain {
-                        Text(gain)
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(.tint)
+            Group {
+                if size.isAccessibilitySize {
+                    VStack(alignment: .leading, spacing: 4) {
+                        name
+                        figures(beside: false)
                     }
-                    if let fee = toGet.fee {
-                        FeeBadge(text: fee)
+                } else {
+                    BesideName(spacing: 10) {
+                        HStack(spacing: 10) {
+                            CardArtView(art: toGet.card.art, width: 32)
+                            nameLine
+                        }
+                    } lead: {
+                        HStack(spacing: 10) {
+                            CardArtView(art: toGet.card.art, width: 32)
+                            name
+                                .alignmentGuide(.nameColumn) { $0[.leading] }
+                        }
+                    } trail: { beside in
+                        figures(beside: beside)
                     }
                 }
-                .fixedSize()
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(8)
             .background(.fill.quaternary, in: RoundedRectangle(cornerRadius: 10))
             .contentShape(RoundedRectangle(cornerRadius: 10))
             .accessibilityElement(children: .combine)
         }
         .buttonStyle(.plain)
+    }
+
+    private var nameLine: Text {
+        Text(toGet.card.shortName).font(.subheadline.weight(.medium))
+            + Text("  \(toGet.rate)").font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(.tint)
+    }
+
+    private var name: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(label)
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(Color.inkSecondary)
+            nameLine
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func figures(beside: Bool) -> some View {
+        VStack(alignment: beside ? .trailing : .leading, spacing: 2) {
+            if let gain = toGet.gain {
+                Text(gain)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.tint)
+            }
+            if let fee = toGet.fee {
+                FeeBadge(text: fee)
+            }
+        }
+        .fixedSize()
     }
 }

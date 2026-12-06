@@ -170,7 +170,7 @@ private struct ReplacementRow: View {
                     .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 4 }
             }
             VStack(alignment: .leading, spacing: 3) {
-                LedgerLine {
+                LedgerLine(wholeName: true) {
                     Text(row.card.shortName)
                         .font(.body.weight(.semibold))
                 } figure: {

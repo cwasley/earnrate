@@ -648,7 +648,7 @@ private struct RankRow: View {
                     .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 3 }
             }
             VStack(alignment: .leading, spacing: 3) {
-                LedgerLine {
+                LedgerLine(wholeName: true) {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         Text(row.card.shortName)
                             .font(.body.weight(.semibold))

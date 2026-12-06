@@ -346,23 +346,19 @@ private struct OfferRowView: View {
             CardArtView(art: row.card.art, width: 44)
                 .padding(.top, 2)
             VStack(alignment: .leading, spacing: 3) {
-                let head = size.isAccessibilitySize
-                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
-                    : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
-                head {
-                    Text(row.card.shortName)
-                        .font(.body.weight(.semibold))
-                        .fixedSize(horizontal: false, vertical: true)
-                    if !size.isAccessibilitySize { Spacer(minLength: 4) }
-                    HStack(alignment: .firstTextBaseline, spacing: 1) {
-                        Text(row.total)
-                            .font(.body.weight(.semibold).monospacedDigit())
-                            .foregroundStyle(row.ineligible == nil ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.inkSecondary))
-                        Text(row.per)
-                            .font(.caption)
-                            .foregroundStyle(Color.inkSecondary)
+                if size.isAccessibilitySize {
+                    VStack(alignment: .leading, spacing: 2) {
+                        name
+                        total
                     }
-                    .fixedSize()
+                } else {
+                    BesideName(alignment: .firstTextBaseline, spacing: 12, below: 2) {
+                        name
+                    } lead: {
+                        name
+                    } trail: { _ in
+                        total
+                    }
                 }
                 Text(row.offerShort)
                     .font(.subheadline)
@@ -380,6 +376,24 @@ private struct OfferRowView: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(row.card.shortName)
         .accessibilityValue([row.totalLabel, row.flag, row.offerShort, row.fee, row.asOf].compactMap { $0 }.joined(separator: ". "))
+    }
+
+    private var name: some View {
+        Text(row.card.shortName)
+            .font(.body.weight(.semibold))
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var total: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 1) {
+            Text(row.total)
+                .font(.body.weight(.semibold).monospacedDigit())
+                .foregroundStyle(row.ineligible == nil ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.inkSecondary))
+            Text(row.per)
+                .font(.caption)
+                .foregroundStyle(Color.inkSecondary)
+        }
+        .fixedSize()
     }
 
     private var details: some View {
