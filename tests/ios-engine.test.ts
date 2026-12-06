@@ -2721,10 +2721,8 @@ describe('store nudges', () => {
     })
     expect(nudges.autoFooter).toContain('stopped somewhere')
     expect(nudges.footer).toContain('no searches in the background')
-    for (const words of [nudges.footer, nudges.autoFooter]) {
+    for (const words of [nudges.footer, nudges.autoFooter])
       expect(words).toContain('Apple Maps')
-      expect(words).toMatch(/never (to earnrate|gets it)/)
-    }
     expect(nudges.explainer.quiet).toContain('3 times a day')
     expect(nudges.explainer.pickedPrivacy).toContain('no searches')
     expect(nudges.explainer.pickedPrivacy).not.toContain('Apple Maps finds')
@@ -4917,13 +4915,16 @@ describe('the app says it in figures, with the sentences a tap away', () => {
     for (const m of s.memberRows) expect(m.net).toMatch(/^\$/)
   })
 
-  test('settings footers are one line and a lock, with the whole of it a tap away', () => {
+  test("settings footers are one line and where it's worked out, with only what they don't say a tap away", () => {
     const s = walletSettings({})
-    for (const x of [s.reminders, s.cardChanges]) {
+    for (const x of [s.reminders, s.cardChanges])
       expect(x.short.split(' ').length).toBeLessThanOrEqual(10)
-      expect(x.footer.length).toBeGreaterThan(x.short.length)
-    }
-    expect(home().nudges.privacy).toBe('earnrate never gets your location')
+    expect(s.reminders.footer.length).toBeGreaterThan(s.reminders.short.length)
+    expect(s.cardChanges).not.toHaveProperty('footer')
+    const nudges = home().nudges
+    expect(nudges.privacy).toBe('earnrate never gets your location')
+    for (const more of [s.reminders.footer, nudges.footer, nudges.autoFooter])
+      expect(more).not.toMatch(/never gets|nothing is sent|never to earnrate/)
   })
 
   test('a fee card asks for its fee date by name, with why a tap away', () => {

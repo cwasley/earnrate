@@ -153,8 +153,8 @@ private struct StartList: View {
                 Text("Everyday")
                     .foregroundStyle(Color.inkSecondary)
             } footer: {
-                if let note = model.home?.startNote {
-                    Text(model.hasCards ? note.yours : note.every)
+                if let note = model.home?.startNote, model.walletLoaded, !model.hasCards, !model.showsNudge {
+                    Text(note.every)
                         .foregroundStyle(Color.inkSecondary)
                         .endsList()
                 }

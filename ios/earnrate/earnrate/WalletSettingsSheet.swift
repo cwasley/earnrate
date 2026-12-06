@@ -40,7 +40,7 @@ struct WalletSettingsSheet: View {
                     } header: {
                         Text(settings.cardChanges.title).foregroundStyle(Color.inkSecondary)
                     } footer: {
-                        SettingFooter(line: settings.cardChanges.short, privacy: settings.cardChanges.privacy, more: settings.cardChanges.footer)
+                        SettingFooter(line: settings.cardChanges.short, privacy: settings.cardChanges.privacy)
                     }
                     if let nudges = model.home?.nudges {
                         StoreNudgesSection(text: nudges, explaining: $explainingNudges)
@@ -155,12 +155,12 @@ private struct PointValueRow: View {
     }
 }
 
-// A setting's footer: what it does in a line, then where it's worked out
-// led by an (i) with the rest.
+// A setting's footer: what it does in a line, then where it's worked out,
+// led by an (i) when there's more to say.
 struct SettingFooter: View {
     var line: String? = nil
     let privacy: String
-    let more: String
+    var more: String? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -168,8 +168,10 @@ struct SettingFooter: View {
                 Text(line).foregroundStyle(Color.inkSecondary)
             }
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                InfoButton(lines: [more], label: privacy)
-                    .font(.footnote)
+                if let more {
+                    InfoButton(lines: [more], label: privacy)
+                        .font(.footnote)
+                }
                 Text(privacy)
                     .foregroundStyle(Color.inkSecondary)
             }

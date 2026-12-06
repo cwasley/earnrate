@@ -3580,8 +3580,8 @@ export type WalletSettings = {
   othersTitle: string
   otherToggles: Toggle[]
   otherMenus: Menu[]
-  // Each setting's footer is one short line and a lock line; `footer` is
-  // the whole of it, a tap away.
+  // Each setting's footer is one short line and where it's worked out;
+  // `footer`, where there's more to say, is a tap away.
   reminders: {
     title: string
     label: string
@@ -3596,7 +3596,6 @@ export type WalletSettings = {
     label: string
     short: string
     privacy: string
-    footer: string
   }
   points: {
     title: string
@@ -4148,8 +4147,6 @@ const CARD_CHANGES_SETTING = {
   label: 'Tell me when my cards change',
   short: 'When an issuer changes a rate, fee or credit.',
   privacy: 'Worked out on this phone',
-  footer:
-    'When new card data shows an issuer changed a rate, fee or credit on one of your cards. Worked out on this phone, and nothing is sent anywhere.',
 }
 
 const changeCount = (n: number) =>
@@ -7780,9 +7777,9 @@ function storeNudges(): StoreNudges {
     title: 'Store nudges',
     toggle: "Nudge me when my usual card isn't the best",
     footer:
-      'Your iPhone watches the stores you pick, with no searches in the background. Your location goes to Apple Maps only when you look up stores near you, never to earnrate.',
+      'Your iPhone watches the stores you pick, with no searches in the background. Your location goes to Apple Maps only when you look up stores near you.',
     autoFooter:
-      "When you've moved or stopped somewhere, your location goes to Apple Maps to find the stores within about a kilometer. earnrate never gets it.",
+      "When you've moved or stopped somewhere, your location goes to Apple Maps to find the stores within about a kilometer.",
     privacy: 'earnrate never gets your location',
     modes: {
       title: 'Stores',
@@ -9000,7 +8997,7 @@ const REMINDER_SETTING = {
   short: 'Activations, credits, bonus deadlines and fees.',
   privacy: 'Set on this phone, nothing sent',
   footer:
-    "earnrate reminds you a few days before an activation deadline or a credit you use runs out, two weeks before a welcome bonus's spending deadline, and a month before a card's annual fee. Reminders are set on this phone, and nothing is sent anywhere.",
+    "earnrate reminds you a few days before an activation deadline or a credit you use runs out, two weeks before a welcome bonus's spending deadline, and a month before a card's annual fee.",
   denied: 'Notifications for earnrate are off in the Settings app.',
   openSettings: 'Open Settings',
 }
