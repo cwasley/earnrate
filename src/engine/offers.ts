@@ -189,7 +189,7 @@ export function historyOf(wallet: Wallet | null): Wallet | null {
 }
 
 export const OFFERS_MAY_DIFFER =
-  'Yours may differ: issuers test and target offers, so use the one shown to you when you apply.'
+  'A mailed, referral or pre-approved offer can be higher or lower than the public one.'
 
 // The one line about paying a big bill by card that no issuer's terms give.
 export const CARD_SURCHARGE_NOTE =

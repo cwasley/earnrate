@@ -28,5 +28,5 @@ export function offerHistorySection(ctx: PageContext, card: Card): string {
     offer !== undefined && inEffect(offer, ctx.today)
       ? '<h3>Offer history</h3>'
       : '<h2>Welcome offer history</h2>'
-  return `${heading}<p>${esc(history.lead)}</p>${earlier}<p class="muted">Checked twice a week. Offers vary by person.</p>${finePrint(`<p class="muted">${esc(OFFER_HISTORY_CAVEAT)}</p>`, 'How offers are tracked')}`
+  return `${heading}<p>${esc(history.lead)}</p>${earlier}<p class="muted">Checked twice a week.</p>${finePrint(`<p class="muted">${esc(OFFER_HISTORY_CAVEAT)}</p>`, 'How offers are tracked')}`
 }

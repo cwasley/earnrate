@@ -2,7 +2,11 @@ import { expect, test } from 'vitest'
 import { WALLET_ENV_VAR } from '../src/brand.ts'
 import { run } from '../src/cli/run.ts'
 import { loadCatalog } from '../src/data/load.ts'
-import { compareOffers, type OfferFilters } from '../src/engine/offers.ts'
+import {
+  compareOffers,
+  OFFERS_MAY_DIFFER,
+  type OfferFilters,
+} from '../src/engine/offers.ts'
 import { formatOffers } from '../src/format/offers.ts'
 import { CardSchema } from '../src/schema/card.ts'
 import type { Catalog } from '../src/schema/catalog.ts'
@@ -108,7 +112,19 @@ test('an offer that varies reads as "up to", and every offer says when it was ch
   )
   expect(text).toMatch(/Up to 100,000 points after \$6,000/)
   expect(text).toMatch(/^ {4}60,000 points after \$4,000/m)
-  expect(text).toMatch(/Public offer as of Oct 1, 2026; yours may differ\./)
+  expect(text).toMatch(/Public offer as of Oct 1, 2026\. The bonus alone/)
+  expect(text).not.toMatch(/may differ/i)
+  expect(text.split(OFFERS_MAY_DIFFER).length - 1).toBe(1)
+})
+
+test('the line about offers sent to you is short and plain, and gives no figure', () => {
+  expect(OFFERS_MAY_DIFFER.split(' ').length).toBeLessThanOrEqual(15)
+  expect(OFFERS_MAY_DIFFER).toMatch(/mailed/)
+  expect(OFFERS_MAY_DIFFER).toMatch(/referral/)
+  expect(OFFERS_MAY_DIFFER).toMatch(/pre-approved/)
+  expect(OFFERS_MAY_DIFFER).toMatch(/higher or lower/)
+  expect(OFFERS_MAY_DIFFER).toMatch(/public/)
+  expect(OFFERS_MAY_DIFFER).not.toMatch(/[\d$%:;()—]/)
 })
 
 test("an offer re-read after the card's last full check is dated that day", () => {

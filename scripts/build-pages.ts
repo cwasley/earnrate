@@ -1459,11 +1459,7 @@ function offerText(card: Card): string {
     "Safari's Notify Me (in the page menu) can tell you when this offer changes.",
   )
   const again = `<p><b>Can you get it again?</b> ${esc(repeatRuleText(catalog, card))} <a href="/bonus-rules">Every card's rule</a></p>${o.repeat ? finePrint([evidenceFor(card, 'repeat')], "The issuer's words") : ''}<p><a href="${WELCOME_OFFERS}">Every card's welcome offer, ranked</a></p>`
-  // The history's caveat says what OFFERS_MAY_DIFFER does, and more.
-  const differ = history === '' ? esc(OFFERS_MAY_DIFFER) : ''
-  return o.note
-    ? `<h2>Public welcome offer</h2><p>${offer} Offers vary by person.</p>${tip}${again}${finePrint([`<p>${esc(o.note)}</p>`, differ === '' ? '' : `<p>${differ}</p>`], 'Who can get it')}${history}`
-    : `<h2>Public welcome offer</h2><p>${offer}${differ === '' ? '' : ` ${differ}`}</p>${tip}${again}${history}`
+  return `<h2>Public welcome offer</h2><p>${offer} ${esc(OFFERS_MAY_DIFFER)}</p>${tip}${again}${o.note ? finePrint([`<p>${esc(o.note)}</p>`], 'Who can get it') : ''}${history}`
 }
 
 function placements(
