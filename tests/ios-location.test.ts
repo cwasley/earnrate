@@ -41,3 +41,25 @@ test('Card for here waits past a fix more than 2 minutes old', async () => {
   expect(age).toBeGreaterThan(-1)
   expect(locate.indexOf('best = location')).toBeGreaterThan(age)
 })
+
+test('the Always location prompt covers every nudge that uses it', async () => {
+  const project = await readFile(
+    path.join(ROOT, 'ios/earnrate/earnrate.xcodeproj/project.xcproj'),
+    'utf8',
+  )
+  const always = [
+    ...project.matchAll(
+      /"INFOPLIST_KEY_NSLocationAlwaysAndWhenInUseUsageDescription": "([^"]*)"/g,
+    ),
+  ].map((m) => m[1] ?? '')
+  expect(always.length).toBeGreaterThan(0)
+  for (const text of always) {
+    expect(text).not.toMatch(/^[^.]*:/)
+    expect(text).toContain('store')
+    expect(text).toContain('rental car counter')
+    expect(text).toContain('credit')
+    expect(text).toMatch(
+      / Your location goes only to Apple Maps, never to earnrate\.$/,
+    )
+  }
+})
