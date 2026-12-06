@@ -4036,6 +4036,9 @@ export type CardPage = {
   id: string
   name: string
   shortName: string
+  // Where the short name can't fit on one line: the cheat sheet widgets'
+  // name ("Marriott Bonvoy Business" for its American Express card).
+  narrowName: string
   issuer: string
   network: string
   fee: string
@@ -4139,6 +4142,7 @@ export function cardPage(request: {
     id: card.id,
     name: card.name,
     shortName: row.shortName,
+    narrowName: narrowName(c, card.id),
     issuer: row.issuer,
     network: NETWORK_NAMES[card.network] ?? card.network,
     fee: row.fee,

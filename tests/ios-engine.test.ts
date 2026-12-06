@@ -457,6 +457,13 @@ describe('the iPhone app bridge', () => {
       "Unknown card 'no-such-card'.",
     )
   })
+
+  test("a card's page has a narrow name for a title its short name can't fill", () => {
+    const page = cardPage({ id: 'amex-marriott-bonvoy-business', today })
+    expect(page.shortName).toBe('Marriott Bonvoy Business American Express')
+    expect(page.narrowName).toBe('Marriott Bonvoy Business')
+    expect(cardPage({ id: 'amex-gold', today }).narrowName).toBe('Amex Gold')
+  })
   test('after adding cards, setup asks only for picks, memberships and activations', () => {
     const ids = [
       'chase-freedom-flex',

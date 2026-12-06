@@ -1094,6 +1094,7 @@ struct CardPage: Decodable {
     let id: String
     let name: String
     let shortName: String
+    let narrowName: String // where shortName can't fit on one line
     let issuer: String
     let network: String
     let fee: String

@@ -189,6 +189,8 @@ struct AccentButtonStyle: ButtonStyle {
 struct CardFace: View {
     let art: CardArt
     let name: String
+    // Said instead of name where name can't fit, so no word is cut.
+    var narrow: String?
     var trailing: String?
     var footer: String?
     let width: CGFloat
@@ -206,10 +208,18 @@ struct CardFace: View {
             )
             .overlay(alignment: .topLeading) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(name)
+                    if let narrow, narrow != name {
+                        ViewThatFits(in: .horizontal) {
+                            Text(name).lineLimit(1)
+                            Text(narrow).lineLimit(1).minimumScaleFactor(0.75)
+                        }
                         .font(.subheadline.weight(.semibold))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.75)
+                    } else {
+                        Text(name)
+                            .font(.subheadline.weight(.semibold))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                    }
                     Spacer(minLength: 4)
                     if let trailing {
                         Text(trailing)

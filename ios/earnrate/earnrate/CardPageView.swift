@@ -18,6 +18,7 @@ struct CardPageView: View {
     @State private var removal: Removal?
     @State private var comparing = false
     @State private var width: CGFloat = 400
+    @State private var barWidth: CGFloat = 390
     @State private var watching = false
     @State private var watchRefused = false
     @State private var scrolled = false
@@ -47,8 +48,9 @@ struct CardPageView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .navigationTitle(page?.shortName ?? "")
+        .navigationTitle(page.map(title) ?? "")
         .navigationBarTitleDisplayMode(.inline)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { barWidth = $0 }
         .task(id: model.revision) {
             watching = OfferWatch.isWatching(id)
             do {
@@ -75,12 +77,20 @@ struct CardPageView: View {
         }
     }
 
+    // The bar cuts a long title with an ellipsis, inside a word: where the
+    // short name can't fit beside the back button, the narrow one is used.
+    private func title(_ page: CardPage) -> String {
+        let font = UIFont.preferredFont(forTextStyle: .headline)
+        let needed = (page.shortName as NSString).size(withAttributes: [.font: font]).width
+        return needed <= barWidth - 96 ? page.shortName : page.narrowName
+    }
+
     private func content(_ page: CardPage) -> some View {
         List {
             Section {
             } header: {
                 VStack(spacing: 14) {
-                    CardFace(art: page.art, name: page.shortName, width: heroWidth, shine: true, lifted: true)
+                    CardFace(art: page.art, name: page.shortName, narrow: page.narrowName, width: heroWidth, shine: true, lifted: true)
                         .modifier(CardTilt())
                         .padding(.top, 8)
                         .accessibilityHidden(true)
