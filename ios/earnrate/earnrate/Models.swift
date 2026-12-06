@@ -132,9 +132,17 @@ struct ApplePayText: Decodable {
     let title: String
     let lead: String
     let privacy: String
+    struct Shortcut: Decodable {
+        let link: String
+        let add: String
+        let steps: [String]
+        let byHand: String
+    }
+
     let stepsTitle: String
     let steps: [String]
     let open: String
+    let shortcut: Shortcut?
     let limitsTitle: String
     let limits: [String]
     let status: Status

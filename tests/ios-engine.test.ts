@@ -27,6 +27,7 @@ import {
   cardFeeWorth,
   cardIndex,
   cardPage,
+  applePayText,
   cards,
   catalogInfo,
   compareCards,
@@ -2136,6 +2137,35 @@ describe('answers say why where the pick is', () => {
     expect(
       cardSettings({ wallet: tracked, id, today }).anniversary,
     ).toMatchObject({ label: 'Fee date', month: 11, day: 1 })
+  })
+})
+
+describe('Apple Pay setup', () => {
+  const link = 'https://www.icloud.com/shortcuts/abc123'
+
+  test('with no shortcut link, only the steps by hand', () => {
+    for (const ios of [26, 27]) {
+      expect(home({ ios }).applePay.shortcut).toBeNull()
+      expect(home({ ios }).applePay).toEqual(applePayText(ios, ''))
+    }
+  })
+
+  test('with a shortcut link, iOS 27 gets the button, what is left after it and the steps by hand under them', () => {
+    const text = applePayText(27, link)
+    expect(text.shortcut).toEqual({
+      link,
+      add: 'Add the shortcut',
+      steps: [
+        'Tap Add Shortcut.',
+        'Open the shortcut and turn on Automation at the top.',
+      ],
+      byHand: 'Or set it up by hand',
+    })
+    expect({ ...text, shortcut: null }).toEqual(applePayText(27, ''))
+  })
+
+  test('with a shortcut link, iOS 26 still gets only the steps by hand', () => {
+    expect(applePayText(26, link)).toEqual(applePayText(26, ''))
   })
 })
 

@@ -1948,6 +1948,16 @@ export type ApplePayText = {
   stepsTitle: string
   steps: string[]
   open: string
+  // The ready-made shortcut: its button, what's left to do after it, and
+  // the steps by hand folded under them. Null until there's a link to it,
+  // and before iOS 27, where a shared shortcut arrives without its
+  // automation.
+  shortcut: {
+    link: string
+    add: string
+    steps: string[]
+    byHand: string
+  } | null
   limitsTitle: string
   limits: string[]
   status: { waiting: string; working: string }
@@ -1998,17 +2008,38 @@ const SHORTCUT_STEPS_BEFORE = [
   'Tap Done. Your next Apple Pay purchase shows up here.',
 ]
 
-function applePayText(ios?: number): ApplePayText {
+// The ready-made shortcut's iCloud link, set here and nowhere else. While
+// it's empty the setup screen shows only the steps by hand.
+const LOG_SHORTCUT_LINK = ''
+
+// What's left after the button, in Apple's words. Not yet checked against
+// a real shared shortcut: confirm each label when the link is set.
+const SHORTCUT_ADDED_STEPS = [
+  'Tap Add Shortcut.',
+  'Open the shortcut and turn on Automation at the top.',
+]
+
+export function applePayText(
+  ios?: number,
+  link: string = LOG_SHORTCUT_LINK,
+): ApplePayText {
+  const before = ios !== undefined && ios < WALLET_TRIGGER_IOS
   return {
     title: 'Log Apple Pay purchases',
     lead: "Each Apple Pay purchase counts toward that card's limits, welcome bonus and credits. No typing.",
     privacy: 'Store, amount and card name only. They stay on this phone.',
     stepsTitle: 'Set it up in Shortcuts',
-    steps:
-      ios !== undefined && ios < WALLET_TRIGGER_IOS
-        ? SHORTCUT_STEPS_BEFORE
-        : SHORTCUT_STEPS,
+    steps: before ? SHORTCUT_STEPS_BEFORE : SHORTCUT_STEPS,
     open: 'Open Shortcuts',
+    shortcut:
+      link === '' || before
+        ? null
+        : {
+            link,
+            add: 'Add the shortcut',
+            steps: SHORTCUT_ADDED_STEPS,
+            byHand: 'Or set it up by hand',
+          },
     limitsTitle: 'Good to know',
     limits: [
       "Only Apple Pay purchases are logged. A swiped card or a card number typed online isn't seen.",
