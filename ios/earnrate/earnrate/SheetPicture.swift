@@ -182,18 +182,13 @@ struct SheetActions: View {
                 : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
             layout {
                 if PKAddPassesViewController.canAddPasses() {
-                    HStack(spacing: 8) {
-                        ZStack {
-                            AddPassButton(dark: scheme == .dark) { Task { await addPass() } }
-                                .frame(width: 150, height: 44)
-                                .opacity(making ? 0.4 : 1)
-                                .disabled(making)
-                                .accessibilityLabel(sheet.pass.label)
-                            if making { ProgressView() }
-                        }
-                        // What the pass sends, before it's tapped.
-                        InfoButton(lines: [sheet.pass.note], label: "What Add to Apple Wallet sends")
-                            .font(.title3)
+                    ZStack {
+                        AddPassButton(dark: scheme == .dark) { Task { await addPass() } }
+                            .frame(width: 136, height: 44)
+                            .opacity(making ? 0.4 : 1)
+                            .disabled(making)
+                            .accessibilityLabel(sheet.pass.label)
+                        if making { ProgressView() }
                     }
                 }
                 if let picture {
