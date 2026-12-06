@@ -581,7 +581,7 @@ private struct SituationRow: View {
                     }
                     Text(value)
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.inkSecondary)
                 }
             }
         }

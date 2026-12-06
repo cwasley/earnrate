@@ -120,7 +120,7 @@ struct TravelView: View {
                     ForEach(t.how, id: \.self) {
                         Text($0)
                             .font(.footnote)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.inkSecondary)
                     }
                 }
             }
@@ -279,7 +279,7 @@ private struct TravelDetails: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(row.why)
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.inkSecondary)
             ForEach(row.conditions, id: \.self) {
                 Text($0)
                     .font(.footnote)
@@ -302,7 +302,7 @@ struct HeldTag: View {
         if let held = model.home?.held {
             Text(held)
                 .font(.caption2.weight(.semibold))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.inkSecondary)
                 .padding(.horizontal, 6)
                 .padding(.vertical, 2)
                 .background(.fill.tertiary, in: Capsule())
@@ -369,7 +369,7 @@ struct ProtectionView: View {
             } else if let none = p.none {
                 Section {
                     Label(none, systemImage: "shield.slash")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.inkSecondary)
                 }
                 .surfaceRows()
             }
@@ -399,7 +399,7 @@ struct ProtectionView: View {
                         ForEach(p.conditions, id: \.self) {
                             Text($0)
                                 .font(.footnote)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Color.inkSecondary)
                         }
                     }
                 }
@@ -452,7 +452,7 @@ private struct ProtectionRowView: View {
                             if !size.isAccessibilitySize { Spacer(minLength: 4) }
                             if let rate = row.rate {
                                 (Text(rate).font(.body.weight(.semibold).monospacedDigit()).foregroundStyle(.tint)
-                                    + Text(" \(rateLabel)").font(.caption).foregroundStyle(.secondary))
+                                    + Text(" \(rateLabel)").font(.caption).foregroundStyle(Color.inkSecondary))
                                     .fixedSize()
                             }
                         }
@@ -470,7 +470,7 @@ private struct ProtectionRowView: View {
                         if !row.terms.isEmpty {
                             Text(row.terms)
                                 .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Color.inkSecondary)
                         }
                     }
                 }
@@ -507,7 +507,7 @@ private struct CoverageTag: View {
     var body: some View {
         Text(text)
             .font(.caption2.weight(.semibold))
-            .foregroundStyle(strong ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+            .foregroundStyle(strong ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.inkSecondary))
             .padding(.horizontal, 6)
             .padding(.vertical, 2)
             .background(strong ? AnyShapeStyle(Color("AccentColor").opacity(0.14)) : AnyShapeStyle(.fill.tertiary), in: Capsule())

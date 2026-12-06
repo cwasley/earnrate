@@ -173,7 +173,7 @@ private struct SetupRowView: View {
             if let sites = row.sites {
                 Label(sites, systemImage: "airplane")
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.inkSecondary)
             }
             if expanded { details }
         }
@@ -278,7 +278,7 @@ private struct MemberSetupRow: View {
                     .font(.figure(.title3))
                 Text(row.per)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.inkSecondary)
             }
             .fixedSize()
         }

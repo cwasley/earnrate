@@ -408,7 +408,7 @@ extension View {
                     ForEach(lines, id: \.self) {
                         Text($0)
                             .font(.footnote)
-                            .foregroundStyle(title == nil ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
+                            .foregroundStyle(title == nil ? AnyShapeStyle(.primary) : AnyShapeStyle(Color.inkSecondary))
                     }
                 }
                 .fixedSize(horizontal: false, vertical: true)
@@ -452,7 +452,7 @@ struct NumberTiles: View {
                         if let per = tile.per {
                             Text(per)
                                 .font(.caption2)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Color.inkSecondary)
                                 .lineLimit(1)
                         }
                     }

@@ -167,7 +167,7 @@ struct BillsView: View {
                         ForEach(s.assumes, id: \.self) {
                             Text($0)
                                 .font(.footnote)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Color.inkSecondary)
                         }
                     }
                 }
@@ -247,11 +247,11 @@ private struct SingleCard: View {
                             .foregroundStyle(.tint)
                         Text(perYear)
                             .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.inkSecondary)
                     }
                     Text(single.afterFee ?? single.card.fee)
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.inkSecondary)
                 }
             }
             .accessibilityElement(children: .combine)
@@ -271,17 +271,17 @@ private struct TotalTile: View {
                     .font(.figure(.largeTitle))
                 Text(total.per)
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.inkSecondary)
             }
             if let versus = total.versus {
                 Text(versus)
                     .font(.subheadline)
-                    .foregroundStyle(versus.hasPrefix("+") ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+                    .foregroundStyle(versus.hasPrefix("+") ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.inkSecondary))
             }
             if let fees = total.fees {
                 Text(fees)
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.inkSecondary)
             }
         }
         .accessibilityElement(children: .combine)
@@ -328,7 +328,7 @@ private struct BillRowView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(screen.labels.payers)
                         .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.inkSecondary)
                     FlowLayout(spacing: 8) {
                         ForEach(row.payers) { payer in
                             NavigationLink(value: Route.card(payer.id)) {
@@ -349,7 +349,7 @@ private struct BillRowView: View {
             if let none = row.none {
                 Label(none, systemImage: "creditcard.trianglebadge.exclamationmark")
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.inkSecondary)
             }
             ForEach(row.protections) { ProtectionDisclosure(row: $0) }
             if let toGet = row.toGet {
@@ -391,7 +391,7 @@ private struct BillRowView: View {
                     if let credit = row.credit {
                         Text(credit)
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.inkSecondary)
                     }
                 }
             }
@@ -399,16 +399,16 @@ private struct BillRowView: View {
             VStack(alignment: size.isAccessibilitySize ? .leading : .trailing, spacing: 2) {
                 if let yearly = row.yearly {
                     (Text(yearly).font(.body.weight(.semibold).monospacedDigit())
-                        + Text(" \(screen.labels.perYear)").font(.caption).foregroundStyle(.secondary))
+                        + Text(" \(screen.labels.perYear)").font(.caption).foregroundStyle(Color.inkSecondary))
                     if let versus = row.versus {
                         Text(versus)
                             .font(.caption.weight(.semibold))
-                            .foregroundStyle(versus.hasPrefix("+") ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+                            .foregroundStyle(versus.hasPrefix("+") ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.inkSecondary))
                     }
                 } else {
                     Text(screen.labels.pickAmount)
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.inkSecondary)
                 }
             }
             .fixedSize()
@@ -422,7 +422,7 @@ private struct BillRowView: View {
             ForEach(row.why, id: \.self) {
                 Text($0)
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.inkSecondary)
             }
             if let card = row.card {
                 NavigationLink(value: Route.card(card.id)) {
@@ -477,7 +477,7 @@ private struct ToGetLine: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(label)
                         .font(.caption2.weight(.semibold))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.inkSecondary)
                     (Text(toGet.card.shortName).font(.subheadline.weight(.medium))
                         + Text("  \(toGet.rate)").font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(.tint))
                         .fixedSize(horizontal: false, vertical: true)
