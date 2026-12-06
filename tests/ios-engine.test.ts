@@ -599,22 +599,57 @@ describe('the iPhone app bridge', () => {
     expect(worth?.assumes.some((a) => a.startsWith('Up to'))).toBe(false)
   })
 
-  test('a worth tile whose cards cost more than they earn leads with the figure with credits used, never a minus', () => {
-    const wallet = walletWith([
-      'amex-platinum',
-      'amex-gold',
-      'chase-sapphire-preferred',
-      'citi-double-cash',
-      'chase-freedom-unlimited',
-    ])
-    const worth = walletWorth({ wallet, today })
-    expect(worth?.value).toMatch(/^Up to \$[\d,]+$/)
-    expect(worth?.label).toBe("A year if you use your cards' credits")
-    expect(worth?.assumes[1]).toMatch(
-      /^\$[\d,]+ in rewards, less \$[\d,]+ in fees: −\$[\d,]+ before credits\.$/,
-    )
-    expect(worth?.assumes[2]).toBe(
-      'Mark the credits you use on each card to see your own number.',
+  test('a worth tile whose cards cost more than they earn leads with the figure with credits used, and its (i) adds up to it', () => {
+    const dollars = (text: string) =>
+      [...text.matchAll(/\$([\d,]+)/g)].map((m) =>
+        Number((m[1] ?? '').replaceAll(',', '')),
+      )
+    const platinum = catalog.cards.find((k) => k.id === 'amex-platinum')
+    const plain = walletWith(['amex-platinum', 'citi-double-cash']) as {
+      cards: { id: string }[]
+    }
+    const marked = {
+      ...plain,
+      cards: plain.cards.map((h) =>
+        h.id === 'amex-platinum'
+          ? { ...h, enrolled: [platinum?.credits[0]?.id ?? ''] }
+          : h,
+      ),
+    }
+    const wallets = [
+      walletWith([
+        'amex-platinum',
+        'amex-gold',
+        'chase-sapphire-preferred',
+        'citi-double-cash',
+        'chase-freedom-unlimited',
+      ]),
+      walletWith(['amex-platinum']),
+      marked,
+    ]
+    for (const wallet of wallets) {
+      const worth = walletWorth({ wallet, today })
+      expect(worth?.value).toMatch(/^Up to \$[\d,]+$/)
+      expect(worth?.label).toBe("A year if you use your cards' credits")
+      expect(worth?.assumes[1]).toMatch(
+        /^\$[\d,]+ in rewards(?: and \$[\d,]+ in credits you use)?, less \$[\d,]+ in fees\.$/,
+      )
+      expect(worth?.assumes[2]).toMatch(
+        /^Plus \$[\d,]+ in (?:your other )?credits if you use every one: \$[\d,]+\.$/,
+      )
+      expect(worth?.assumes.join(' ')).not.toContain('−')
+      const [headline] = dollars(worth?.value ?? '')
+      const before = dollars(worth?.assumes[1] ?? '')
+      const fees = before.pop() ?? 0
+      const [plus = 0, total] = dollars(worth?.assumes[2] ?? '')
+      expect(total).toBe(headline)
+      expect(before.reduce((a, b) => a + b, 0) - fees + plus).toBe(headline)
+      expect(worth?.assumes[3]).toBe(
+        'Mark the credits you use on each card to see your own number.',
+      )
+    }
+    expect(walletWorth({ wallet: marked, today })?.assumes[2]).toContain(
+      'your other credits',
     )
   })
 

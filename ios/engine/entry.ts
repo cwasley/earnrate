@@ -3246,7 +3246,13 @@ export function walletWorth(request: {
       value: `Up to ${wholeDollars(upTo)}`,
       label: "A year if you use your cards' credits",
       title: 'What this assumes',
-      assumes: [basis, breakdown, ...mark, ...points],
+      assumes: [
+        basis,
+        `${rewards}, less ${wholeDollars(fees)} in fees.`,
+        `Plus ${wholeDollars(upTo - Math.round(r.net))} in ${r.counted.length > 0 && credits > 0 ? 'your other credits' : 'credits'} if you use every one: ${wholeDollars(upTo)}.`,
+        ...mark,
+        ...points,
+      ],
     }
   return {
     value: wholeDollars(earned),
