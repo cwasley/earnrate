@@ -2007,7 +2007,7 @@ const SHORTCUT_STEPS_BEFORE = [
   'Pick the cards you added to earnrate. Choose Run Immediately, then tap Next.',
   'Tap New Blank Automation, then Add Action. Search for earnrate and tap Log a Purchase.',
   'Tap Store, then Shortcut Input, then Merchant. Do the same for Amount (pick Amount) and Card (pick Card or Pass).',
-  'Tap Done. Your next Apple Pay purchase shows up here.',
+  'Tap Done. The next time you tap to pay, it shows up here.',
 ]
 
 // The ready-made shortcut's iCloud link, set here and nowhere else. With
@@ -2030,7 +2030,7 @@ export function applePayText(
   const before = ios !== undefined && ios < WALLET_TRIGGER_IOS
   return {
     title: 'Log Apple Pay purchases',
-    lead: "Each Apple Pay purchase counts toward that card's limits, welcome bonus and credits. No typing.",
+    lead: "Each time you tap to pay, the purchase counts toward that card's limits, welcome bonus and credits. No typing.",
     privacy: 'Store, amount and card name only. They stay on this phone.',
     stepsTitle: 'Set it up in Shortcuts',
     steps: before ? SHORTCUT_STEPS_BEFORE : SHORTCUT_STEPS,
@@ -2048,13 +2048,13 @@ export function applePayText(
           },
     limitsTitle: 'Good to know',
     limits: [
-      "Only Apple Pay purchases are logged. A swiped card or a card number typed online isn't seen.",
+      "Only purchases you tap to pay with Apple Pay are logged. A swiped card or a card number typed online isn't seen.",
       "The amount is what Wallet shows when you pay, so a tip added later isn't counted.",
       'You can take any purchase back out below.',
     ],
     status: {
       waiting:
-        "Not working yet. Once it's set up, pay with Apple Pay and check back here.",
+        "Not working yet. Once it's set up, tap to pay with Apple Pay and check back here.",
       working: 'Working. Last logged',
     },
     better: {
