@@ -902,13 +902,13 @@ function PhoneHint({
 // it replaces the Claude wallet too, so it asks first.
 function useImport(
   synced: boolean,
-  onImport: (op: WalletOp) => Promise<Outcome>,
+  onImport: (yaml: string) => Promise<string | null>,
 ) {
   const [error, setError] = useState<string | null>(null)
   const [pending, setPending] = useState<string | null>(null)
   const run = (yaml: string) => {
-    void onImport(importOp(yaml)).then((result) => {
-      if (!result.ok) setError(result.error)
+    void onImport(yaml).then((failed) => {
+      if (failed !== null) setError(failed)
       else {
         track('wallet-import')
         setError(null)
@@ -960,7 +960,7 @@ function ImportLink({
 }: {
   synced: boolean
   locked: boolean
-  onImport: (op: WalletOp) => Promise<Outcome>
+  onImport: (yaml: string) => Promise<string | null>
 }) {
   const file = useImport(synced, onImport)
   return (
@@ -988,7 +988,7 @@ function Transfer({
   wallet: Wallet
   synced: boolean
   locked: boolean
-  onImport: (op: WalletOp) => Promise<Outcome>
+  onImport: (yaml: string) => Promise<string | null>
   onDelete: () => void
 }) {
   const [confirming, setConfirming] = useState(false)
@@ -1367,6 +1367,42 @@ export function MyWallet({
       </section>
     )
 
+  // Replaces the whole wallet, then offers Undo: the wallet it replaced,
+  // imported back the same way.
+  const importFile = async (yaml: string): Promise<string | null> => {
+    const before = wallet
+    const result = await perform(importOp(yaml))
+    if (!result.ok) return result.error
+    setBuilding(false)
+    setGridAdded([])
+    const { importDone } = await import('./wallet-import.ts')
+    const done = importDone(catalog, before, yaml)
+    const { restore } = done
+    setMessage({
+      text: done.text,
+      error: false,
+      ...(restore === null
+        ? {}
+        : {
+            undo: () => {
+              void perform(importOp(restore)).then((back) => {
+                setMessage(
+                  back.ok
+                    ? { text: 'Your wallet is back as it was.', error: false }
+                    : { text: back.error, error: true },
+                )
+              })
+            },
+          }),
+    })
+    requestAnimationFrame(() => {
+      const line = document.querySelector('.message-line')
+      line?.scrollIntoView({ block: 'center' })
+      line?.querySelector('button')?.focus({ preventScroll: true })
+    })
+    return null
+  }
+
   const problems = wallet ? walletProblems(wallet, catalog) : []
 
   const shown: typeof message =
@@ -1404,7 +1440,7 @@ export function MyWallet({
           wallet={wallet}
           synced={synced}
           locked={locked}
-          onImport={perform}
+          onImport={importFile}
           onDelete={onDelete}
         />
       </div>
@@ -1453,7 +1489,7 @@ export function MyWallet({
           )}
         </section>
         {count === 0 ? (
-          <ImportLink synced={synced} locked={locked} onImport={perform} />
+          <ImportLink synced={synced} locked={locked} onImport={importFile} />
         ) : null}
         {count === 0 &&
         ((wallet?.past_cards ?? []).length > 0 || historyOpened > 0) ? (
@@ -1589,7 +1625,7 @@ export function MyWallet({
           wallet={wallet}
           synced={synced}
           locked={locked}
-          onImport={perform}
+          onImport={importFile}
           onDelete={onDelete}
         />
       </div>
