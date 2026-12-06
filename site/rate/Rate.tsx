@@ -412,7 +412,7 @@ function Comparison({
           </div>
         ))}
       </div>
-      {start.counted.length === 0 && start.creditChoices.length === 0 ? null : (
+      {start.counted.length === 0 ? null : (
         <p class="muted small">{countedNote(voice)}</p>
       )}
     </section>
