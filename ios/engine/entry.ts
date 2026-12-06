@@ -3656,7 +3656,7 @@ export function walletSettings(request: { wallet?: unknown }): WalletSettings {
     ...shown,
     othersTitle:
       shown.toggles.length + shown.menus.length === 0
-        ? 'Memberships'
+        ? 'All memberships'
         : 'Other memberships',
     otherToggles: toggles.filter((t) => !relevant(t.id)),
     otherMenus: menus.filter((m) => !tiersUsed(m)),

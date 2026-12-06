@@ -845,7 +845,7 @@ describe('the iPhone app bridge', () => {
     let wallet = walletWith(['chase-sapphire-preferred'])
     const s = walletSettings({ wallet })
     expect(s.toggles).toEqual([])
-    expect(s.othersTitle).toBe('Memberships')
+    expect(s.othersTitle).toBe('All memberships')
     expect(s.otherToggles.map((t) => t.id)).toContain('amazon-prime')
     expect(s.points?.values.map((v) => v.id)).toEqual(['UR'])
     wallet = ok(
