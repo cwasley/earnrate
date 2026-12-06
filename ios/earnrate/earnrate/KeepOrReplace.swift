@@ -23,7 +23,7 @@ struct KeepOrReplaceSection: View {
                 VStack(alignment: .leading, spacing: 10) {
                     Text(keep.lead)
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.inkSecondary)
                     Button(keep.button) {
                         asked = true
                     }
@@ -40,7 +40,7 @@ struct KeepOrReplaceSection: View {
                         .font(.subheadline.weight(.semibold))
                     Text(failure)
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.inkSecondary)
                     Button(model.home?.failed.retry ?? "") {
                         self.failure = nil
                         attempt += 1
@@ -86,7 +86,7 @@ struct KeepOrReplaceSection: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text(unsaid)
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.inkSecondary)
                 NavigationLink(value: Route.settings(id, .credits)) {
                     Text(k.unsaidButton)
                         .font(.footnote.weight(.semibold))
@@ -109,13 +109,13 @@ struct KeepOrReplaceSection: View {
             Text(k.perks)
         }
         .font(.footnote)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Color.inkSecondary)
         DisclosureGroup(k.assumesTitle) {
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(k.assumes, id: \.self) { Text($0) }
             }
             .font(.footnote)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Color.inkSecondary)
         }
         .font(.subheadline)
     }
@@ -149,7 +149,7 @@ private struct ReplacementRow: View {
                     .buttonStyle(.borderless)
                 }
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.inkSecondary)
                 .padding(.leading, size.isAccessibilitySize ? 0 : 42)
                 .transition(.opacity)
             }
@@ -172,7 +172,7 @@ private struct ReplacementRow: View {
                             .font(.figure(.title3, weight: .semibold))
                         Text(row.per)
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.inkSecondary)
                     }
                 }
                 Text(row.short)

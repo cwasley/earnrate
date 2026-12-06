@@ -210,7 +210,7 @@ private struct RuleRow: View {
                 Text("“\(quote)”")
                     .font(.footnote)
                     .italic()
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.inkSecondary)
             }
             if let yours = row.yours {
                 Text(yours)

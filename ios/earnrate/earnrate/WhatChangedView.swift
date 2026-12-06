@@ -40,13 +40,13 @@ struct WhatChangedView: View {
         List {
             Section {
             } footer: {
-                Text(screen.lead)
+                Text(screen.lead).foregroundStyle(Color.inkSecondary)
                     .font(.subheadline)
             }
             if screen.changes.isEmpty {
                 Section {
                     Text(screen.empty)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.inkSecondary)
                 }
             }
             ForEach(screen.changes) { change in
@@ -80,7 +80,7 @@ private struct ChangeRow: View {
                 }
             }
             .font(.footnote)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Color.inkSecondary)
         }
         .padding(.vertical, 2)
     }

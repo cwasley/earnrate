@@ -73,7 +73,7 @@ private struct CardPicker: View {
                     QuickGrid(cards: found.quick, held: held, before: before, toggle: toggle)
                         .listRowInsets(EdgeInsets(top: 12, leading: 12, bottom: 12, trailing: 12))
                 } header: {
-                    Text(found.quickTitle)
+                    Text(found.quickTitle).foregroundStyle(Color.inkSecondary)
                 }
             }
             ForEach(found?.groups ?? []) { group in
@@ -84,7 +84,7 @@ private struct CardPicker: View {
                         }
                     }
                 } header: {
-                    if !group.title.isEmpty { Text(group.title) }
+                    if !group.title.isEmpty { Text(group.title).foregroundStyle(Color.inkSecondary) }
                 }
                 .sectionIndexLabel(group.index.isEmpty ? nil : group.index)
             }
@@ -200,7 +200,7 @@ private struct CardPickRow: View {
                 Spacer()
                 Image(systemName: on ? "checkmark.circle.fill" : "plus.circle")
                     .font(.title3)
-                    .foregroundStyle(on ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+                    .foregroundStyle(on ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.inkSecondary))
             }
             .contentShape(Rectangle())
         }
@@ -226,7 +226,7 @@ struct SetupView: View {
             if let setup {
                 Section {
                 } footer: {
-                    Text(setup.lead)
+                    Text(setup.lead).foregroundStyle(Color.inkSecondary)
                         .font(.subheadline)
                 }
                 ForEach(setup.cards) { card in
@@ -234,7 +234,7 @@ struct SetupView: View {
                         ForEach(card.notes, id: \.self) { note in
                             Text(note)
                                 .font(.footnote)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Color.inkSecondary)
                         }
                         ForEach(card.picks) { group in
                             PickChips(group: group) { option in
@@ -257,8 +257,10 @@ struct SetupView: View {
                     }
                 }
                 if let memberships = setup.memberships {
-                    Section(memberships.title) {
+                    Section {
                         MembershipControls(toggles: memberships.toggles, menus: memberships.menus, refusal: $refusal)
+                    } header: {
+                        Text(memberships.title).foregroundStyle(Color.inkSecondary)
                     }
                 }
             }
@@ -295,7 +297,7 @@ struct PickChips: View {
                 Spacer()
                 Text(group.count)
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.inkSecondary)
             }
             FlowLayout(spacing: 8) {
                 ForEach(group.options) { option in
@@ -309,7 +311,7 @@ struct PickChips: View {
                 DisclosureGroup(info.question) {
                     Text(info.answer)
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.inkSecondary)
                 }
                 .font(.footnote)
             }
@@ -335,7 +337,7 @@ struct ActivationToggles: View {
                     if let opens = row.opens {
                         Text(opens)
                             .font(.footnote)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.inkSecondary)
                     }
                 }
             }
