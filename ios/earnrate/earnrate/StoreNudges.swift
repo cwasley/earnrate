@@ -152,6 +152,9 @@ nonisolated struct NudgeWatchRows: Decodable {
     @ObservationIgnored private var watching: Task<Void, Never>?
     @ObservationIgnored private var moves: MoveWatcher?
     @ObservationIgnored private var accessWatcher: AccessWatcher?
+    // Kept for the app's life: iOS takes a location prompt down when the
+    // manager that asked goes away.
+    @ObservationIgnored private let locationAsk = LocationAsk()
     @ObservationIgnored private var looking = false
     // Arrivals are decided one at a time: circles and a stop at one
     // building or lot can come together, and the log only knows of the
@@ -216,13 +219,14 @@ nonisolated struct NudgeWatchRows: Decodable {
 
     // MARK: Turning on and off
 
-    // The explainer's button: Always location, then notifications. Nudges
+    // The explainer's button: notifications, then location, one prompt at a
+    // time. Location comes second because its Always prompt is the one iOS
+    // doesn't report the end of, so nothing may be asked after it. Nudges
     // are on either way, automatic unless the person chose only their own
     // stores; the setting says what's missing until it's given.
     func turnOn(mode: Mode? = nil) async {
-        _ = await LocationAsk().always()
-        access = Self.access(CLLocationManager().authorizationStatus)
         notificationsDenied = !(await ReminderSchedule.allow())
+        access = await locationAsk.always()
         if let mode {
             self.mode = mode
             UserDefaults.standard.set(mode.rawValue, forKey: Self.modeKey)
@@ -277,7 +281,7 @@ nonisolated struct NudgeWatchRows: Decodable {
     // The setting's button when nudges are on but location was never asked
     // (or was reset in the Settings app): the same questions as turning on.
     func askLocation() async {
-        _ = await LocationAsk().always()
+        _ = await locationAsk.always()
         await refreshAccess()
     }
 
@@ -948,36 +952,19 @@ private final class LocationAsk {
 
     func always() async -> StoreNudges.Access {
         if manager.authorizationStatus == .notDetermined {
-            await ask { manager.requestWhenInUseAuthorization() }
-            // The prompt doesn't always make the app inactive, and any answer
-            // changes this, so wait for it (up to two minutes) before Always.
+            manager.requestWhenInUseAuthorization()
+            // Any answer changes this, so wait for it (up to two minutes)
+            // before Always.
             for _ in 0..<1200 where manager.authorizationStatus == .notDetermined {
                 try? await Task.sleep(for: .milliseconds(100))
             }
         }
+        // Not waited for: Keep Only While Using changes nothing, and the
+        // prompt doesn't reliably make the app inactive, so there's no
+        // telling when it has gone. AccessWatcher reports Always if given.
         if manager.authorizationStatus == .authorizedWhenInUse {
-            await ask { manager.requestAlwaysAuthorization() }
+            manager.requestAlwaysAuthorization()
         }
         return StoreNudges.access(manager.authorizationStatus)
-    }
-
-    // A prompt makes the app inactive while it shows, often a second after
-    // the request; one iOS won't show again (Always asked before) never
-    // does, and nothing changes.
-    private func ask(_ request: () -> Void) async {
-        let before = manager.authorizationStatus
-        request()
-        for _ in 0..<30 {
-            if manager.authorizationStatus != before { return }
-            if UIApplication.shared.applicationState != .active { break }
-            try? await Task.sleep(for: .milliseconds(100))
-        }
-        if UIApplication.shared.applicationState == .active { return }
-        for await _ in NotificationCenter.default.notifications(named: UIApplication.didBecomeActiveNotification) {
-            break
-        }
-        for _ in 0..<10 where manager.authorizationStatus == before {
-            try? await Task.sleep(for: .milliseconds(100))
-        }
     }
 }
