@@ -106,6 +106,7 @@ private struct AmountSheet: View {
                             save(0)
                             dismiss()
                         }
+                        .destructiveText()
                     }
                     .surfaceRows()
                 }

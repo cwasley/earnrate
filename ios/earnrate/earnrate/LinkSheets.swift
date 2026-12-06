@@ -115,6 +115,7 @@ private struct MoveSheet: View {
                         .padding(.vertical, 6)
                 }
                 .buttonStyle(.glass)
+                .destructiveText()
                 // On the button, so the question points at it.
                 .confirmationDialog(offer.confirmReplace?.title ?? "", isPresented: $replacing, titleVisibility: .visible) {
                     if let ask = offer.confirmReplace {

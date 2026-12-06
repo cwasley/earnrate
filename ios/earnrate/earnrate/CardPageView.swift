@@ -195,7 +195,7 @@ struct CardPageView: View {
                                 }
                             }
                         }
-                        .tint(.red)
+                        .destructiveText()
                         // On the button, so the question points at it.
                         .confirmationDialog(removal?.title ?? "", isPresented: Binding(get: { removal != nil }, set: { if !$0 { removal = nil } }), titleVisibility: .visible) {
                             if let removal {

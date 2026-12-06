@@ -109,6 +109,7 @@ struct PastCardsView: View {
                         save(["remove": row.index])
                     }
                     .font(.subheadline)
+                    .destructiveText()
                 }
                 .surfaceRows()
                 .gapOnPixel(headed: false, row.index == past.rows.first?.index)

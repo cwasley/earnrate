@@ -97,6 +97,13 @@ extension View {
         listRowBackground(Color.surface)
     }
 
+    // A destructive button's words: the system red is too light on the
+    // warm surface.
+    func destructiveText() -> some View {
+        foregroundStyle(Color.destructive)
+            .tint(Color.destructive)
+    }
+
     // iOS leaves 17.5pt above a header after a section with no footer, and
     // after a footer before a section with no header. On a 3x screen that
     // sets the rows below on a half pixel, and UIKit rounds each row's frame
