@@ -5963,7 +5963,14 @@ export type BillsScreen = {
     afterFee: string | null
   } | null
   listTitle: string | null
-  total: { yearly: string; per: string; versus: string | null } | null
+  total: {
+    yearly: string
+    per: string
+    versus: string | null
+    // "Before the Blue Cash Preferred's $95 annual fee.": a card for each bill
+    // counts what the bills earn, not what a card it names costs to hold.
+    fees: string | null
+  } | null
   rows: BillRowScreen[]
   uncounted: string | null
   assumesTitle: string
@@ -6154,6 +6161,21 @@ export function bills(request: {
       : null
   const own = audit?.scope === 'wallet'
   const counted = audit?.bills.filter((b) => b.yearly !== null).length ?? 0
+  const feeCards = own
+    ? []
+    : [
+        ...new Set(
+          (audit?.bills ?? []).flatMap((b) =>
+            b.yearly !== null && b.cardId !== null && !held.has(b.cardId)
+              ? [b.cardId]
+              : [],
+          ),
+        ),
+      ].filter((id) => (cardOf(id).annual_fee ?? 0) > 0)
+  const fees = feeCards.reduce(
+    (sum, id) => sum + (cardOf(id).annual_fee ?? 0),
+    0,
+  )
   const uncounted = audit?.total.uncounted ?? 0
   const everyday = audit?.everyday ?? null
   return {
@@ -6210,6 +6232,12 @@ export function bills(request: {
                 : audit.total.gain >= BILL_GAIN
                   ? `+${wholeDollars(audit.total.gain)} vs. all on ${everyday.cardName} (${pct(everyday.effectiveReturnPct)})`
                   : `About the same as all on ${everyday.cardName}`,
+            fees:
+              feeCards.length === 0
+                ? null
+                : feeCards.length === 1
+                  ? `Before the ${possessive(names().shortName(feeCards[0] ?? ''))} ${wholeDollars(fees)} annual fee.`
+                  : `Before ${wholeDollars(fees)} in annual fees (${listed(feeCards.map((id) => names().shortName(id)))}).`,
           },
     rows:
       audit?.bills.map((b, i) =>

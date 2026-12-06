@@ -1469,6 +1469,7 @@ struct BillsScreen: Decodable {
         let yearly: String
         let per: String
         let versus: String?
+        let fees: String?
     }
 
     struct Amount: Decodable {

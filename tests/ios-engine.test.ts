@@ -4616,6 +4616,27 @@ describe('bills', () => {
     expect(bills({ picked, today }).canChooseScope).toBe(false)
   })
 
+  test("every card: a card for each bill says the annual fees its total doesn't count", () => {
+    const netflix = [{ key: 'netflix', monthly: 18 }]
+    const s = bills({ picked: netflix, scope: 'every', today })
+    const card = s.rows[0]?.card
+    expect(card?.id).toBe('amex-blue-cash-preferred')
+    expect(s.total?.fees).toBe(
+      "Before the Amex Blue Cash Preferred's $95 annual fee.",
+    )
+    expect(
+      bills({
+        wallet: walletWith(['amex-blue-cash-preferred']),
+        picked: netflix,
+        scope: 'every',
+        today,
+      }).total?.fees,
+    ).toBeNull()
+    expect(
+      bills({ wallet: casual(), picked: netflix, today }).total?.fees,
+    ).toBeNull()
+  })
+
   test('a phone bill shows phone protection', () => {
     const s = bills({
       wallet: walletWith(['capital-one-venture-x', 'citi-double-cash']),

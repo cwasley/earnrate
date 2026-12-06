@@ -278,6 +278,11 @@ private struct TotalTile: View {
                     .font(.subheadline)
                     .foregroundStyle(versus.hasPrefix("+") ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
             }
+            if let fees = total.fees {
+                Text(fees)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
         }
         .accessibilityElement(children: .combine)
         .padding(.vertical, 4)
