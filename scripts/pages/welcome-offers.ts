@@ -301,7 +301,7 @@ export function welcomeOffersHub(
       <p>Opening one card before another can keep both bonuses possible under the issuers' published rules.</p>
       ${finePrint(`<p>${esc(OPEN_FIRST_LEAD)}</p>${openFirstList(ctx, pairs)}`, `The ${String(pairs.length)} cards to open first`)}
       <p>Every card's rule for earning its bonus again: <a href="/bonus-rules">bonus rules</a>.</p>
-      <h2>Cards for a big expense</h2>
+      <h2 id="big-expense">Cards for a big expense</h2>
       <ul class="chip-links">${events.map((e) => `<li><a href="${e.path}">${esc(e.name)}</a></li>`).join('')}</ul>`
   return {
     file: 'welcome-offers.html',

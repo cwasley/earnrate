@@ -237,6 +237,12 @@
         text-decoration: none;
         font-size: 14.5px;
       }
+      main > section h3.links-for {
+        margin: 24px 0 0;
+      }
+      .links-for + .popular-links {
+        margin-top: 12px;
+      }
       .popular-links a:hover {
         border-color: var(--accent);
         color: var(--accent);
@@ -1614,16 +1620,23 @@
               ><!--earnrate:decide_compare--></a
             >
           </li>
+          <li><a href="/welcome-offers">Best welcome offers</a></li>
           <li>
-            <a href="/quarterly/" data-count="decide-quarterly"
-              >This quarter's 5% categories</a
-            >
+            <a href="/welcome-offers#big-expense">Cards for a big expense</a>
           </li>
           <li>
             <a href="/best/" data-count="decide-best"
               >Best card for every store</a
             >
           </li>
+          <li>
+            <a href="/quarterly/" data-count="decide-quarterly"
+              >This quarter's 5% categories</a
+            >
+          </li>
+        </ul>
+        <h3 class="links-for">For cards you have</h3>
+        <ul class="popular-links" aria-label="For cards you have">
           <li>
             <a href="/rate" data-count="decide-rate">Rate my wallet</a>
           </li>
