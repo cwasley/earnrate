@@ -662,15 +662,20 @@
           never kept). The app counts the purchase toward that card in your
           wallet on the phone. When it can't tell which of your saved cards that
           name is, the purchase waits as a Which card? question and counts
-          nothing until you answer. It keeps the purchases it logged (store,
-          amount, date, the Wallet card name and which of your cards it was) for
-          up to six months, which Wallet card name is which of your cards, and
-          when it last said another card would have earned more at a store. A
-          purchase made while the phone is locked waits in a small file,
-          readable after the phone's first unlock, until you unlock it. All of
-          this stays in the app's own storage and is never sent anywhere; its
-          notifications are made on the phone. Deleting the automation in
-          Shortcuts stops it, and deleting the app deletes the log.
+          nothing until you answer. A payment that comes with no store or amount
+          is still kept, marked Not counted. It keeps the purchases it logged
+          (store, amount, date, the Wallet card name and which of your cards it
+          was) and which Wallet card name is which of your cards. It also keeps
+          the kind of place you picked for a store, the card names and stores it
+          has already asked you about (so it asks once), and when it last said
+          another card would have earned more at a store. Each time a purchase
+          comes in, it drops the ones older than 180 days, except ones still
+          waiting on your tap, and keeps the newest 200. A purchase made while
+          the phone is locked waits in a small file, readable after the phone's
+          first unlock, until you unlock it. All of this stays in the app's own
+          storage and is never sent anywhere; its notifications are made on the
+          phone. Deleting the automation in Shortcuts stops it, and deleting the
+          app deletes the log.
         </p>
         <p id="card-for-here">
           Card for here, on the At a store tab, lists the stores near you. Only
@@ -872,7 +877,11 @@
           a day has had 4 notifications, some wait for a later day and some
           aren't shown; and on iOS 27, logging Apple Pay purchases can be set up
           from a shortcut shared through Apple's iCloud, and gets every payment
-          with a card or pass in Apple Wallet, not only cards you picked.
+          with a card or pass in Apple Wallet, not only cards you picked; its
+          log also keeps the kind of place picked for a store and what it
+          already asked about, keeps a payment with no store or amount as Not
+          counted, and keeps a purchase waiting on a tap past 180 days, up to
+          200 in all.
         </p>
       </section>
 
