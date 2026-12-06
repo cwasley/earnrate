@@ -63,6 +63,7 @@ export function statementHeaders(html: string): Record<string, string> {
     'cache-control': STATEMENT_CACHE,
     'x-content-type-options': 'nosniff',
     'referrer-policy': 'strict-origin-when-cross-origin',
+    'strict-transport-security': 'max-age=31536000',
     vary: 'accept-encoding',
   }
 }

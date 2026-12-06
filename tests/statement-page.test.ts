@@ -32,6 +32,7 @@ import {
   FALLBACK_POLICY,
   headerPolicy,
   STATEMENT_GZIP,
+  statementHeaders,
   statementPolicy,
   STATEMENT_PATHS,
   withStatementHeaders,
@@ -209,6 +210,17 @@ describe('the built statement check', () => {
         'Cache-Control: no-transform',
       ])
     expect(blocks.get('/*')?.[0]).toMatch(/^Content-Security-Policy: /)
+    expect(blocks.get('/*')).toContain(
+      'Strict-Transport-Security: max-age=31536000',
+    )
+    // The Worker that serves the page sends every other header the rest of
+    // the site gets.
+    const sent = statementHeaders(html)
+    for (const line of blocks.get('/*') ?? []) {
+      const [name = '', value] = line.split(': ')
+      if (name !== 'Content-Security-Policy')
+        expect(sent[name.toLowerCase()], name).toBe(value)
+    }
     expect(text.match(/statement-check: end/g)).toHaveLength(1)
   })
 
