@@ -20,6 +20,7 @@ import type { Wallet } from '../../src/schema/wallet.ts'
 import { cards } from '../app/format.ts'
 import { Bar, DataTable } from './charts.tsx'
 import { monthSpan } from './check.ts'
+import { recapFees } from './recap-fees.ts'
 import { valuesFor } from './Result.tsx'
 import { SaveYearImage } from './SaveImage.tsx'
 import { recapYear, yearPictureText } from './year-picture-text.ts'
@@ -50,6 +51,11 @@ export function YearRecap({
 }) {
   const year = recapYear(recap)
   const used = analysis.byCard.map((t) => t.cardId)
+  const fees = recapFees(
+    recap.from,
+    recap.to,
+    used.map((id) => cards.get(id)?.annual_fee ?? 0),
+  )
   const gain = roundCents(recap.best - recap.earned)
   const differs = gain > HALF_CENT
   const top = best?.singles[0] ?? null
@@ -88,8 +94,9 @@ export function YearRecap({
       <div class="hero">
         <p class="hero-figure">{dollarsAndCents(recap.earned)}</p>
         <p class="hero-caption">
-          earned on{' '}
-          {used.length === 1 ? nameOf(used[0] ?? '') : 'the cards you used'}
+          {fees > 0
+            ? `earned before ${wholeDollars(fees)} in fees`
+            : `earned on ${used.length === 1 ? nameOf(used[0] ?? '') : 'the cards you used'}`}
         </p>
         <p class="hero-pace">
           {differs
