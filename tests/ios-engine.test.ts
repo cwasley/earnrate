@@ -2016,7 +2016,7 @@ describe('answers say why where the pick is', () => {
 
 describe('Apple Pay setup', () => {
   test('with no shortcut link, only the steps by hand', () => {
-    const text = home().applePay
+    const text = applePayText('')
     expect(text.shortcut).toBeNull()
     expect(text.steps[0]).toBe('Open Shortcuts and tap Automation.')
     expect(text.steps).toHaveLength(6)
@@ -2031,7 +2031,8 @@ describe('Apple Pay setup', () => {
       byHand: 'Set it up by hand',
     })
     expect(text.shortcut?.steps.at(-1)).toMatch(/^Pick Log to earnrate\./)
-    expect(text.steps).toEqual(home().applePay.steps)
+    expect(text.steps).toEqual(applePayText('').steps)
+    expect(home().applePay.steps).toEqual(text.steps)
   })
 })
 
