@@ -3,7 +3,12 @@ import { membershipUpgradeText } from '../../src/engine/memberships.ts'
 import { cardText } from '../../src/format/card-text.ts'
 
 export { pct, wholeDollars, words } from '../../src/engine/text.ts'
-export { returnText, sheetNote } from './return-text.ts'
+export {
+  costVerdict,
+  returnText,
+  rowWarning,
+  sheetNote,
+} from './return-text.ts'
 
 export const {
   cards,

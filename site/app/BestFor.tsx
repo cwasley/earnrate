@@ -50,6 +50,7 @@ import {
   membershipUpgrade,
   requirementLines,
   returnText,
+  rowWarning,
   shortName,
 } from './format.ts'
 import { ABROAD_NOTE } from './AbroadToggle.tsx'
@@ -216,7 +217,7 @@ function CardRow({
       {upgrade ? <p class="muted small">{upgrade}</p> : null}
       {entry.warnings.map((w) => (
         <p class="warn" key={w}>
-          {w}
+          {rowWarning(w, entry.effectiveReturnPct)}
         </p>
       ))}
       <details>

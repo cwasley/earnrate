@@ -26,7 +26,7 @@ import {
 import type { PaymentMethod } from '../../src/schema/card.ts'
 import type { Wallet } from '../../src/schema/wallet.ts'
 import { CardArt } from './CardArt.tsx'
-import { returnText, shortName } from './format.ts'
+import { costVerdict, returnText, rowWarning, shortName } from './format.ts'
 import { PayingHints } from './PayingWith.tsx'
 import { kindCategory } from './place-kinds.ts'
 import { Protections } from './Protections.tsx'
@@ -138,6 +138,13 @@ export function WalletAnswer({
   const decided = rec.decision
   const top = rec.ranked.find((r) => r.cardId === decided?.cardId)
   const held = wallet.cards.find((c) => c.id === decided?.cardId)
+  const cost = decided
+    ? costVerdict(
+        decided.effectiveReturnPct,
+        top?.earned ?? null,
+        top?.credit?.dollars ?? null,
+      )
+    : null
   const lead = rec.creditLead
   // With an amount, what Uber Cash pays goes right under the pick.
   const balanceLine = rec.balance && !lead ? rec.balance.text : null
@@ -183,13 +190,14 @@ export function WalletAnswer({
           <strong>
             <CardLink id={held.id} />
           </strong>
-          {rec.bonus ? ` ${FOR_WELCOME_BONUS}` : ''}:{' '}
-          {verdictDetail(
-            decided.effectiveReturnPct,
-            top?.earned ?? null,
-            top?.credit ?? null,
-          )}
-          .
+          {rec.bonus ? ` ${FOR_WELCOME_BONUS}` : ''}
+          {cost === null
+            ? `: ${verdictDetail(
+                decided.effectiveReturnPct,
+                top?.earned ?? null,
+                top?.credit ?? null,
+              )}.`
+            : `. ${cost}.`}
         </p>
       ) : (
         <p class="verdict">{NONE_OF_YOURS}</p>
@@ -287,7 +295,7 @@ export function WalletAnswer({
               })()}
               {r.warnings.map((w) => (
                 <p class="warn" key={w}>
-                  {w}
+                  {rowWarning(w, r.effectiveReturnPct)}
                 </p>
               ))}
               <details>

@@ -1,7 +1,13 @@
 import { describe, expect, test } from 'vitest'
 import { loadCatalog } from '../src/data/load.ts'
 import { cheatSheet } from '../src/engine/cheat-sheet.ts'
-import { returnText, sheetNote } from '../site/app/return-text.ts'
+import { recommend } from '../src/engine/recommend.ts'
+import {
+  costVerdict,
+  returnText,
+  rowWarning,
+  sheetNote,
+} from '../site/app/return-text.ts'
 
 describe('a return on the site', () => {
   test('below zero, it says what the card costs, with no minus', () => {
@@ -28,5 +34,41 @@ describe('a return on the site', () => {
       sheetNote(sheet.rows.at(-1) ?? { note: null, effectiveReturnPct: null }),
     ).toBeNull()
     for (const row of sheet.rows) expect(sheetNote(row) ?? '').not.toMatch(/−/)
+  })
+
+  test('an answer whose pick costs money abroad says so in words, once', async () => {
+    const catalog = await loadCatalog()
+    const rec = recommend(
+      catalog,
+      {
+        cards: [{ id: 'citi-double-cash', cap_usage: {}, activated: [] }],
+        memberships: [],
+        valuations: {},
+      },
+      {
+        merchant: 'dining',
+        amount: null,
+        channel: null,
+        date: '2026-12-05',
+        country: 'ZZ',
+      },
+    )
+    const [row] = rec.ranked
+    if (!row) throw new Error('no row')
+    expect(costVerdict(row.effectiveReturnPct, null, null)).toBe(
+      `It costs ${returnText(row.effectiveReturnPct).replace('Costs ', '')} here`,
+    )
+    expect(costVerdict(row.effectiveReturnPct, -0.5, null)).toMatch(
+      /^It costs [\d.]+% here, about \$0\.50$/,
+    )
+    expect(costVerdict(2, 1, null)).toBeNull()
+    expect(row.warnings.length).toBeGreaterThan(0)
+    for (const w of row.warnings) {
+      const shown = rowWarning(w, row.effectiveReturnPct)
+      expect(shown).not.toMatch(/−/)
+    }
+    expect(rowWarning('Charges a 3% fee here, so it nets 1%.', 1)).toBe(
+      'Charges a 3% fee here, so it nets 1%.',
+    )
   })
 })
