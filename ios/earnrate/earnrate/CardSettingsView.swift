@@ -456,7 +456,7 @@ private struct OpenedPicker: View {
                     save(Day.text(date))
                 }
                 .presentationDetents([.medium, .large])
-                .presentationBackground(Color(.systemBackground))
+                .presentationBackground(Color.canvas)
             }
         }
     }
@@ -472,19 +472,19 @@ private struct DaySheet: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                if let note {
-                    Text(note)
-                        .font(.subheadline)
-                        .foregroundStyle(Color.inkSecondary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal)
-                        .padding(.top, 8)
+            Form {
+                Section {
+                    if let note {
+                        Text(note)
+                            .font(.subheadline)
+                            .foregroundStyle(Color.inkSecondary)
+                    }
+                    DatePicker(label, selection: $date, in: ...Date.now, displayedComponents: .date)
+                        .datePickerStyle(.graphical)
                 }
-                DatePicker(label, selection: $date, in: ...Date.now, displayedComponents: .date)
-                    .datePickerStyle(.graphical)
-                    .padding(.horizontal)
+                .surfaceRows()
             }
+            .canvasList()
             .navigationTitle(label)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -522,6 +522,7 @@ private struct BonusSection: View {
                         save(["opened": ["date": Day.text(date), "tracking": true]])
                     }
                     .presentationDetents([.large])
+                    .presentationBackground(Color.canvas)
                 }
             if bonus.tracking {
                 if !hasIntro {

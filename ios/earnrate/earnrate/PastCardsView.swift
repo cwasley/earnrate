@@ -49,6 +49,7 @@ struct PastCardsView: View {
                     adding = false
                     save(["add": id])
                 }
+                .presentationBackground(Color.canvas)
             }
         }
         .refusalAlert($refusal)
@@ -159,9 +160,12 @@ private struct AddPastCard: View {
                     } header: {
                         Text(group.issuer).foregroundStyle(Color.inkSecondary)
                     }
+                    .surfaceRows()
+                    .gapOnPixel(headed: true, group.id != shown.first?.id)
                     .sectionIndexLabel(query.isEmpty ? indexLabel(group) : nil)
                 }
             }
+            .canvasList()
             .listSectionIndexVisibility(query.isEmpty ? .visible : .hidden)
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always))
             .autocorrectionDisabled()

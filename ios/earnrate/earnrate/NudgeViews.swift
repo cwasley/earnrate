@@ -348,6 +348,7 @@ struct AddStoresView: View {
 
     var body: some View {
         content
+            .canvasList()
             .navigationTitle(text.near.title)
             .task(id: attempt) { await find() }
             .onChange(of: scenePhase) {
@@ -381,6 +382,7 @@ struct AddStoresView: View {
                     } header: {
                         Text(near.everyday).foregroundStyle(Color.inkSecondary)
                     }
+                    .surfaceRows()
                 }
                 if !stores.other.isEmpty {
                     Section {
@@ -390,6 +392,8 @@ struct AddStoresView: View {
                     } footer: {
                         Text(near.footer).foregroundStyle(Color.inkSecondary)
                     }
+                    .surfaceRows()
+                    .gapOnPixel(headed: true, !stores.everyday.isEmpty)
                 }
                 if stores.other.isEmpty {
                     Section {} footer: { Text(near.footer).foregroundStyle(Color.inkSecondary) }

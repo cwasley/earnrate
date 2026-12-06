@@ -37,6 +37,7 @@ struct AddCardsFlow: View {
                     SetupView(ids: added) { done() }
                 }
         }
+        .presentationBackground(Color.canvas)
         .onAppear { before = Set(model.walletCards.map(\.id)) }
         .task(id: added) {
             setup = added.isEmpty ? nil : try? await model.setup(for: added)
@@ -75,6 +76,7 @@ private struct CardPicker: View {
                 } header: {
                     Text(found.quickTitle).foregroundStyle(Color.inkSecondary)
                 }
+                .surfaceRows()
             }
             ForEach(found?.groups ?? []) { group in
                 Section {
@@ -86,9 +88,12 @@ private struct CardPicker: View {
                 } header: {
                     if !group.title.isEmpty { Text(group.title).foregroundStyle(Color.inkSecondary) }
                 }
+                .surfaceRows()
+                .gapOnPixel(headed: true, !group.title.isEmpty && !(found?.quick.isEmpty ?? true && group.id == found?.groups.first?.id))
                 .sectionIndexLabel(group.index.isEmpty ? nil : group.index)
             }
         }
+        .canvasList()
         .listSectionIndexVisibility(query.isEmpty ? .visible : .hidden)
         .overlay {
             if let found, found.groups.isEmpty && !query.isEmpty {
@@ -289,6 +294,8 @@ struct SetupView: View {
                                 .textCase(nil)
                         }
                     }
+                    .surfaceRows()
+                    .gapOnPixel(headed: true, card.id != setup.cards.first?.id)
                 }
                 if let memberships = setup.memberships {
                     Section {
@@ -296,9 +303,12 @@ struct SetupView: View {
                     } header: {
                         Text(memberships.title).foregroundStyle(Color.inkSecondary)
                     }
+                    .surfaceRows()
+                    .gapOnPixel(headed: true, !setup.cards.isEmpty)
                 }
             }
         }
+        .canvasList()
         .navigationTitle(setup?.title ?? "")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
