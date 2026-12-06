@@ -407,6 +407,8 @@ svg.rate-bar {
 
 .rate-picks .field {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
   gap: 4px;
   margin: 0 0 12px;
   border: 0;
@@ -414,6 +416,7 @@ svg.rate-bar {
 }
 
 .rate-picks select {
+  min-width: 0;
   max-width: 100%;
 }
 

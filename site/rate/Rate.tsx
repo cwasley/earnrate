@@ -35,8 +35,8 @@ import {
   type ReportInput,
   type ReportStart,
 } from '../../src/engine/wallet-report.ts'
-import { optionName } from '../../src/engine/rule-text.ts'
-import { listed, type Voice } from '../../src/engine/text.ts'
+import { pickName } from '../../src/engine/rule-text.ts'
+import { capitalize, listed, type Voice } from '../../src/engine/text.ts'
 import type { Wallet } from '../../src/schema/wallet.ts'
 import { CardArt } from '../app/CardArt.tsx'
 import { CreditPicks } from '../app/CreditPicks.tsx'
@@ -918,7 +918,8 @@ function PicksEditor({
                 ...picks,
                 [c.cardId]: { ...c.picks, [choice.id]: next },
               })
-            const name = (o: string) => optionName(catalog, card, choice.id, o)
+            const name = (o: string) =>
+              capitalize(pickName(catalog, card, choice.id, o))
             return choice.pick === 1 ? (
               <label class="field" key={`${c.cardId}/${choice.id}`}>
                 {shortName(c.cardId)}
