@@ -24,17 +24,19 @@ struct ApplePaySetupView: View {
                 .foregroundStyle(Color.inkSecondary)
             }
             Section {
-                if let shortcut = text.shortcut, let link = URL(string: shortcut.link) {
-                    Button(shortcut.add, systemImage: "plus.square.on.square") { openURL(link) }
-                        .fontWeight(.semibold)
-                    numbered(shortcut.steps)
-                    openShortcuts
-                    DisclosureGroup(shortcut.byHand) {
-                        numbered(text.steps)
+                ForEach(Array(text.steps.enumerated()), id: \.offset) { i, step in
+                    Label {
+                        Text(step)
+                    } icon: {
+                        Text("\(i + 1)")
+                            .font(.footnote.weight(.bold))
+                            .foregroundStyle(Color.onAccent)
+                            .frame(width: 24, height: 24)
+                            .background(Color.accentColor, in: Circle())
                     }
-                } else {
-                    numbered(text.steps)
-                    openShortcuts
+                }
+                Button(text.open, systemImage: "arrow.up.forward.app") {
+                    if let url = URL(string: "shortcuts://") { openURL(url) }
                 }
             } header: {
                 Text(text.stepsTitle)
@@ -96,26 +98,6 @@ struct ApplePaySetupView: View {
             guard scenePhase == .active else { return }
             await log.process()
             await model.checkNotifications()
-        }
-    }
-
-    private func numbered(_ steps: [String]) -> some View {
-        ForEach(Array(steps.enumerated()), id: \.offset) { i, step in
-            Label {
-                Text(step)
-            } icon: {
-                Text("\(i + 1)")
-                    .font(.footnote.weight(.bold))
-                    .foregroundStyle(Color.onAccent)
-                    .frame(width: 24, height: 24)
-                    .background(Color.accentColor, in: Circle())
-            }
-        }
-    }
-
-    private var openShortcuts: some View {
-        Button(text.open, systemImage: "arrow.up.forward.app") {
-            if let url = URL(string: "shortcuts://") { openURL(url) }
         }
     }
 }

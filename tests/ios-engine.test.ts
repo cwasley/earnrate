@@ -27,7 +27,6 @@ import {
   cardFeeWorth,
   cardIndex,
   cardPage,
-  applePayText,
   cards,
   catalogInfo,
   compareCards,
@@ -2011,27 +2010,6 @@ describe('answers say why where the pick is', () => {
     })
     const none = walletHome({ wallet: walletWith(['citi-double-cash']), today })
     expect(none.cards[0]).toMatchObject({ note: null, quiet: false })
-  })
-})
-
-describe('Apple Pay setup', () => {
-  test('with no shortcut link, only the steps by hand', () => {
-    const text = home().applePay
-    expect(text.shortcut).toBeNull()
-    expect(text.steps[0]).toBe('Open Shortcuts and tap Automation.')
-    expect(text.steps).toHaveLength(6)
-  })
-
-  test('with a shortcut link, short steps and the steps by hand folded under them', () => {
-    const link = 'https://www.icloud.com/shortcuts/abc123'
-    const text = applePayText(link)
-    expect(text.shortcut).toMatchObject({
-      link,
-      add: 'Add the shortcut',
-      byHand: 'Set it up by hand',
-    })
-    expect(text.shortcut?.steps.at(-1)).toMatch(/^Pick Log to earnrate\./)
-    expect(text.steps).toEqual(home().applePay.steps)
   })
 })
 
