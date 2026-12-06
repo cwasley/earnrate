@@ -79,6 +79,14 @@ const QUICK = EVERYDAY_PURCHASES.map((item) => ({
   label: item.search === undefined ? quickPickText(item) : item.label,
 }))
 
+// The link to every store's page sits fourth, where a phone still shows it.
+const EVERY_AT = 3
+const EVERY_CHIP = (
+  <a class="chip" role="listitem" href="/best/">
+    Every store and category
+  </a>
+)
+
 const TOP = 8
 // Below this width the search, chips and filters fill the first screen, so
 // a search the visitor runs scrolls its answer up to the top.
@@ -631,24 +639,23 @@ export function BestFor({
               <Suggestions names={suggested} onPick={(name) => ask(name)} />
             ) : (
               <div class="chips" role="list">
-                {QUICK.map((q) => (
-                  <button
-                    type="button"
-                    role="listitem"
-                    class={
-                      q.search.toLowerCase() === query.toLowerCase()
-                        ? 'chip on'
-                        : 'chip'
-                    }
-                    key={q.search}
-                    onClick={() => ask(q.search)}
-                  >
-                    {q.label}
-                  </button>
+                {QUICK.map((q, i) => (
+                  <Fragment key={q.search}>
+                    {i === EVERY_AT ? EVERY_CHIP : null}
+                    <button
+                      type="button"
+                      role="listitem"
+                      class={
+                        q.search.toLowerCase() === query.toLowerCase()
+                          ? 'chip on'
+                          : 'chip'
+                      }
+                      onClick={() => ask(q.search)}
+                    >
+                      {q.label}
+                    </button>
+                  </Fragment>
                 ))}
-                <a class="chip" role="listitem" href="/best/">
-                  Every store and category
-                </a>
               </div>
             )}
             {filters}
