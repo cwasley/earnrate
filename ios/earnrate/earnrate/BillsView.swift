@@ -172,7 +172,6 @@ struct BillsView: View {
                     }
                 }
                 .surfaceRows()
-                .endsList()
             }
         }
         .listSectionSpacing(.compact)
