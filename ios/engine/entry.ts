@@ -3335,6 +3335,7 @@ export type CardEdit =
   | { credits: 'all' | 'none' }
   | { creditUsed: { id: string; dollars: number } }
   | { nightValue: { id: string; dollars: number | null } }
+  // Month 0 takes the saved date away.
   | { anniversary: { month: number; day: number } }
   // `unsaved` is spending typed before there was a date to save the bonus
   // with: nothing is saved until the person gives the account's date.
@@ -3441,6 +3442,20 @@ function cardInputFor(
   }
 }
 
+// The wallet's update rules set an anniversary but never take one away, so
+// the card is rewritten without it here. Totals kept by cardmember year stay
+// in the file and count again once a date is back.
+function withoutAnniversary(wallet: Wallet, id: string): Wallet {
+  return {
+    ...wallet,
+    cards: wallet.cards.map((k) => {
+      if (k.id !== id) return k
+      const { anniversary, ...rest } = k
+      return rest
+    }),
+  }
+}
+
 export function editCard(request: {
   wallet?: unknown
   id: string
@@ -3453,6 +3468,8 @@ export function editCard(request: {
   const h = wallet?.cards.find((k) => k.id === request.id)
   if (!wallet || !h)
     return { ok: false, error: `${request.id} isn't in the wallet.` }
+  if ('anniversary' in request.edit && request.edit.anniversary.month === 0)
+    return { ok: true, wallet: withoutAnniversary(wallet, h.id), notes: [] }
   const input = cardInputFor(c, wallet, cardOf(h.id), h, request.edit, today)
   if (input === null) return { ok: true, wallet, notes: [] }
   return changed(updateInWallet(c, wallet, { id: h.id, ...input }, today))

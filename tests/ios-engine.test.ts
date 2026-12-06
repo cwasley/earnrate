@@ -689,6 +689,71 @@ describe('the iPhone app bridge', () => {
     )
   })
 
+  test('a fee date saved on the 1st reads as around that day, and can be taken away', () => {
+    const id = 'amex-gold'
+    const day = '2026-12-05'
+    const wallet = walletWith([id, 'citi-double-cash'])
+    const dated = ok(
+      editCard({
+        wallet,
+        id,
+        edit: { anniversary: { month: 1, day: 1 } },
+        today: day,
+      }),
+    )
+    expect(
+      cardSettings({ wallet: dated, id, today: day }).anniversary,
+    ).toMatchObject({ label: 'Fee date', month: 1, day: 1 })
+    expect(
+      reminders({ wallet: dated, today: day }).reminders.find(
+        (r) => r.cardId === id && r.opens === 'keep',
+      ),
+    ).toMatchObject({
+      body: 'Amex Gold renews around Jan 1 with a $325 fee.',
+      due: '2027-01-01',
+    })
+    expect(
+      walletHome({ wallet: dated, today: day }).todo.find(
+        (t) => t.cardId === id && t.opens === 'keep',
+      ),
+    ).toMatchObject({ when: 'around Jan 1, 2027' })
+    expect(
+      keepOrReplace({ id, wallet: dated, today: day }).answer?.math,
+    ).toMatch(/^For the year after it renews around Jan 1, 2027 /)
+
+    const cleared = ok(
+      editCard({
+        wallet: dated,
+        id,
+        edit: { anniversary: { month: 0, day: 0 } },
+        today: day,
+      }),
+    )
+    expect(
+      cardSettings({ wallet: cleared, id, today: day }).anniversary,
+    ).toMatchObject({ month: 0, day: 0 })
+    expect(
+      reminders({ wallet: cleared, today: day }).reminders.some(
+        (r) => r.cardId === id && r.opens === 'keep',
+      ),
+    ).toBe(false)
+    expect(cleared).toEqual(wallet)
+  })
+
+  test('a month with no day saves nothing', () => {
+    const wallet = walletWith(['amex-gold'])
+    expect(
+      ok(
+        editCard({
+          wallet,
+          id: 'amex-gold',
+          edit: { anniversary: { month: 3, day: 0 } },
+          today,
+        }),
+      ),
+    ).toEqual(wallet)
+  })
+
   test('tracking a welcome bonus waits for the account date', () => {
     const wallet = walletWith(['chase-sapphire-preferred'])
     const id = 'chase-sapphire-preferred'

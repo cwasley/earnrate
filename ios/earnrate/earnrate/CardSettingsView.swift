@@ -6,7 +6,6 @@ import SwiftUI
 // part it's about.
 struct CardSettingsView: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.dynamicTypeSize) private var size
     @Environment(\.dismiss) private var dismiss
     let id: String
     let focus: SettingsFocus?
@@ -66,6 +65,8 @@ struct CardSettingsView: View {
         AnniversaryPicker(anniversary: anniversary, months: model.home?.months ?? []) { month, day in
             save(["anniversary": ["month": month, "day": day]])
         }
+        // A long month's name would wrap inside its menu button.
+        .fixedSize()
     }
 
     private func save(_ edit: [String: Any]) {
@@ -130,13 +131,16 @@ struct CardSettingsView: View {
 
             if let anniversary = s.anniversary {
                 Section {
-                    let layout = size.isAccessibilitySize
-                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
-                        : AnyLayout(HStackLayout(spacing: 6))
-                    layout {
-                        anniversaryLabel(anniversary)
-                        if !size.isAccessibilitySize { Spacer(minLength: 4) }
-                        anniversaryPicker(anniversary)
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 6) {
+                            anniversaryLabel(anniversary)
+                            Spacer(minLength: 4)
+                            anniversaryPicker(anniversary)
+                        }
+                        VStack(alignment: .leading, spacing: 4) {
+                            anniversaryLabel(anniversary)
+                            anniversaryPicker(anniversary)
+                        }
                     }
                 }
                 .id(SettingsFocus.anniversary)
@@ -371,50 +375,45 @@ private extension View {
     }
 }
 
-// The account anniversary as a month and a day; saved once both are set.
+// The fee date or anniversary as a month and a day, always showing what's
+// saved. Picking a month saves it at once, on the 1st until a day is picked;
+// taking the month away takes the date away. There's no day without a month.
 struct AnniversaryPicker: View {
     let anniversary: CardSettings.Anniversary
     let months: [String]
     let save: (Int, Int) -> Void
-    @State private var month = 0
-    @State private var day = 0
 
     private static let days = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
 
     var body: some View {
+        let month = anniversary.month
+        let day = anniversary.day
         HStack {
-            Picker("Month", selection: $month) {
+            Picker("Month", selection: Binding(get: { month }, set: pick)) {
                 Text("Month").tag(0)
                 ForEach(Array(months.enumerated()), id: \.offset) { i, name in
                     Text(name).tag(i + 1)
                 }
             }
-            Picker("Day", selection: $day) {
-                Text("Day").tag(0)
-                ForEach(1...(month > 0 ? Self.days[month - 1] : 31), id: \.self) { d in
-                    Text(String(d)).tag(d)
+            Picker("Day", selection: Binding(get: { day }, set: { if $0 != day { save(month, $0) } })) {
+                if day == 0 { Text("Day").tag(0) }
+                if month > 0 {
+                    ForEach(1...Self.days[month - 1], id: \.self) { d in
+                        Text(String(d)).tag(d)
+                    }
                 }
             }
+            .disabled(month == 0)
         }
         .pickerStyle(.menu)
         .labelsHidden()
         .accessibilityElement(children: .contain)
         .accessibilityLabel(anniversary.label)
-        .onAppear {
-            month = anniversary.month
-            day = anniversary.day
-        }
-        .onChange(of: month) {
-            if month > 0 && day > Self.days[month - 1] { day = Self.days[month - 1] }
-            send()
-        }
-        .onChange(of: day) { send() }
     }
 
-    private func send() {
-        if month > 0 && day > 0 && (month != anniversary.month || day != anniversary.day) {
-            save(month, day)
-        }
+    private func pick(_ month: Int) {
+        guard month != anniversary.month else { return }
+        save(month, month == 0 ? 0 : min(max(anniversary.day, 1), Self.days[month - 1]))
     }
 }
 
