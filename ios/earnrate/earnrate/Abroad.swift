@@ -7,8 +7,9 @@ import SwiftUI
 // country Apple Maps gives for the places Card for here or store nudges
 // find: on in another country, off back in the U.S. "I'm in the U.S."
 // turns it off for the rest of that country's trip. Turned on by hand with
-// no country found, it lasts 24 hours, so a forgotten switch never keeps
-// ranking for abroad at home. The country never leaves the phone:
+// no country found, it lasts 24 hours whatever lookups in the U.S. find, so
+// a forgotten switch never keeps ranking for abroad at home. The country
+// never leaves the phone:
 // answers get only abroad or not, and store nudges the country too, for
 // rental counters' coverage.
 @Observable final class AbroadMode {
@@ -73,6 +74,8 @@ import SwiftUI
         let was = on
         let wasIn = country
         if code == "US" {
+            // Set by hand, it holds for its 24 hours wherever the phone is.
+            if on, until != nil { return false }
             stored = false
             country = nil
             declined = nil
