@@ -151,6 +151,13 @@ enum AppTab: Hashable {
         reminderOfferAnswered = UserDefaults.standard.bool(forKey: Self.reminderOfferKey)
         filters = UserDefaults.standard.data(forKey: Self.filtersKey)
             .flatMap { try? JSONDecoder().decode(NextFilters.self, from: $0) } ?? NextFilters()
+        // Versions before 1.4 kept no word on whether the reward kind was
+        // picked. One saved that isn't the default was, so an update keeps
+        // it instead of following the saved cards.
+        if UserDefaults.standard.object(forKey: Self.kindChosenKey) == nil {
+            kindChosen = filters.kind != NextFilters().kind
+            UserDefaults.standard.set(kindChosen, forKey: Self.kindChosenKey)
+        }
     }
 
     private static func save(_ value: some Encodable, _ key: String) {
