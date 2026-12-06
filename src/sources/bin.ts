@@ -17,6 +17,7 @@ import {
   type LineCache,
   type OtherSource,
   hasChanges,
+  loadLine,
   needsHandCheck,
   SourcesLockSchema,
   sourceUrls,
@@ -126,9 +127,7 @@ const snapshots = await fetchSnapshots(
   (s) => {
     const seconds = Math.round((Date.now() - started) / 1000)
     started = Date.now()
-    process.stderr.write(
-      `${s.ok ? 'ok  ' : 'FAIL'} ${String(seconds).padStart(3)}s ${s.url}${s.ok ? (s.plain ? ' (plain HTML)' : '') : ` (${s.reason})`}\n`,
-    )
+    process.stderr.write(loadLine(s, `${String(seconds).padStart(3)}s`))
   },
   pauseSeconds !== undefined
     ? pauseSeconds * 1000
@@ -178,9 +177,7 @@ const { report, nextLock } =
           await fetchSnapshots(
             again,
             (s) => {
-              process.stderr.write(
-                `${s.ok ? 'ok  ' : 'FAIL'} again ${s.url}${s.ok ? '' : ` (${s.reason})`}\n`,
-              )
+              process.stderr.write(loadLine(s, 'again'))
             },
             pauseSeconds !== undefined
               ? pauseSeconds * 1000

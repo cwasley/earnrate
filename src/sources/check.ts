@@ -21,7 +21,11 @@ export const SourcesLockSchema = z.strictObject({
   // Hashes of each page's earning lines, never the issuer's text itself.
   pages: z.record(
     z.string(),
-    z.strictObject({ checked: z.string(), lines: z.array(z.string()) }),
+    z.strictObject({
+      checked: z.string(),
+      lines: z.array(z.string()),
+      plain: z.literal(true).optional(),
+    }),
   ),
 })
 export type SourcesLock = z.infer<typeof SourcesLockSchema>
@@ -48,8 +52,9 @@ export type SourcesReport = {
   plainReadQuotes: QuoteRef[]
   // Every quote checked, with how it was found and on how many loads.
   checkedQuotes: (QuoteRef & { result: QuoteResult; loads: number })[]
-  newLines: { url: string; lines: string[] }[]
-  removedLines: { url: string; keys: string[] }[]
+  newLines: { url: string; lines: string[]; plain: boolean }[]
+  removedLines: { url: string; keys: string[]; plain: boolean }[]
+  plainPages: { url: string; cards: string[] }[]
   unreachable: {
     url: string
     reason: string
@@ -253,6 +258,7 @@ export function compareSources(
     checkedQuotes: [],
     newLines: [],
     removedLines: [],
+    plainPages: [],
     unreachable: [],
     newPages: [],
     varyingOffers: [],
@@ -282,6 +288,8 @@ export function compareSources(
       })
       continue
     }
+    const plain = snap.plain === true
+    if (plain) report.plainPages.push({ url, cards })
     const perLoad = snap.loads.map((l) => earningLines(l.innerText))
     const seen = new Set(perLoad.flat().map(lineKey))
     const everyLoad = (perLoad[0] ?? []).filter((line) =>
@@ -293,11 +301,16 @@ export function compareSources(
     } else {
       const before = new Set(previous.lines)
       const added = everyLoad.filter((l) => !before.has(lineKey(l)))
-      if (added.length > 0) report.newLines.push({ url, lines: added })
+      if (added.length > 0) report.newLines.push({ url, lines: added, plain })
       const removed = previous.lines.filter((k) => !seen.has(k))
-      if (removed.length > 0) report.removedLines.push({ url, keys: removed })
+      if (removed.length > 0)
+        report.removedLines.push({ url, keys: removed, plain })
     }
-    nextLock.pages[url] = { checked: today, lines: [...seen].sort() }
+    nextLock.pages[url] = {
+      checked: today,
+      lines: [...seen].sort(),
+      ...(plain ? { plain: true as const } : {}),
+    }
   }
 
   checkQuotes(catalog, snapshots, report, only, undefined, others)
@@ -319,13 +332,17 @@ export function compareOfferSources(
     checkedQuotes: [],
     newLines: [],
     removedLines: [],
+    plainPages: [],
     unreachable: [],
     newPages: [],
     varyingOffers: [],
   }
   for (const [url, cards] of offerSourceUrls(catalog, only)) {
     const snap = snapshots.get(url)
-    if (snap?.ok) continue
+    if (snap?.ok) {
+      if (snap.plain === true) report.plainPages.push({ url, cards })
+      continue
+    }
     report.unreachable.push({
       url,
       reason: snap?.ok === false ? snap.reason : 'not fetched',
@@ -487,6 +504,17 @@ function whereFound(m: SourcesReport['missingEvidence'][number]): string {
   return ''
 }
 
+export function loadLine(s: PageSnapshot, when: string): string {
+  const note = s.ok
+    ? s.plain === true
+      ? ' (plain HTML)'
+      : ''
+    : ` (${s.reason})`
+  return `${s.ok ? 'ok  ' : 'FAIL'} ${when} ${s.url}${note}\n`
+}
+
+const PLAIN_MARK = ' (read as plain HTML)'
+
 export function formatReport(
   report: SourcesReport,
   today: string,
@@ -541,7 +569,7 @@ export function formatReport(
       '',
     )
     for (const p of report.newLines) {
-      out.push(`- ${p.url}`)
+      out.push(`- ${p.url}${p.plain ? PLAIN_MARK : ''}`)
       for (const l of p.lines.slice(0, 15)) out.push(`  - ${truncate(l, 220)}`)
       if (p.lines.length > 15)
         out.push(`  - …and ${String(p.lines.length - 15)} more`)
@@ -574,14 +602,15 @@ export function formatReport(
   if (report.removedLines.length > 0) {
     out.push('## Earning lines that disappeared', '')
     for (const r of report.removedLines) {
+      const page = `${r.url}${r.plain ? PLAIN_MARK : ''}`
       const gone = (previous[r.url] ?? []).filter((l) =>
         r.keys.includes(lineKey(l)),
       )
       if (gone.length === 0) {
-        out.push(`- ${r.url}: ${String(r.keys.length)} line(s)`)
+        out.push(`- ${page}: ${String(r.keys.length)} line(s)`)
         continue
       }
-      out.push(`- ${r.url}`)
+      out.push(`- ${page}`)
       for (const l of gone) out.push(`  - ${truncate(l, 220)}`)
       if (gone.length < r.keys.length)
         out.push(`  - …and ${String(r.keys.length - gone.length)} more`)
@@ -604,6 +633,17 @@ export function formatReport(
           `  - **${q.cardId}** \`${q.rule}\`: "${truncate(q.quote, 220)}"`,
         )
     }
+    out.push('')
+  }
+  if (report.plainPages.length > 0) {
+    out.push(
+      '## Pages read as plain HTML',
+      '',
+      "The issuer's firewall refused the browser, so these were read as plain HTML with no scripts run: their lines and quotes come from the page's HTML, not what it shows.",
+      '',
+    )
+    for (const p of report.plainPages)
+      out.push(`- ${p.url} (${p.cards.join(', ')})`)
     out.push('')
   }
   if (report.newPages.length > 0) {

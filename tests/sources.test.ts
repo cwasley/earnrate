@@ -6,9 +6,11 @@ import {
   compareSources,
   formatReport,
   hasChanges,
+  loadLine,
   needsHandCheck,
   offerSourceUrls,
   pagesToLoadAgain,
+  SourcesLockSchema,
   sourceUrls,
   takingTurns,
   withLoads,
@@ -307,11 +309,17 @@ describe('compareSources', () => {
       '2026-10-31',
     )
     expect(report.newLines).toEqual([
-      { url, lines: ['Earn 3% cash back at restaurants through 12/31/27.'] },
+      {
+        url,
+        lines: ['Earn 3% cash back at restaurants through 12/31/27.'],
+        plain: false,
+      },
     ])
     const gone =
       'Earn 2% cash back on every purchase when you redeem into SoFi.'
-    expect(report.removedLines).toEqual([{ url, keys: [lineKey(gone)] }])
+    expect(report.removedLines).toEqual([
+      { url, keys: [lineKey(gone)], plain: false },
+    ])
     expect(formatReport(report, '2026-10-31')).toContain(`- ${url}: 1 line(s)`)
     expect(formatReport(report, '2026-10-31', { [url]: [gone] })).toContain(
       `  - ${gone}`,
@@ -520,6 +528,9 @@ describe('compareSources', () => {
   })
 })
 
+const GONE = 'Earn 2% cash back on every purchase when you redeem into SoFi.'
+const ADDED = 'Earn 3% cash back at restaurants through 12/31/27.'
+const CHANGED = PAGE.replace(GONE, ADDED)
 const OFFER = 'Earn a $200 bonus after you spend $500 in the first 3 months'
 const withOffer = {
   ...catalog,
@@ -602,6 +613,37 @@ describe('a page read as plain HTML', () => {
     expect(formatReport(report, '2026-11-20', {}, true)).not.toMatch(
       /Every welcome offer is still/,
     )
+  })
+
+  test('every page read this way is marked: its lines, the page list, the lock and the load log', () => {
+    const { report, nextLock } = run(plain(CHANGED))
+    expect(report.plainPages).toEqual([{ url, cards: [card.id] }])
+    expect(report.newLines).toEqual([{ url, lines: [ADDED], plain: true }])
+    expect(report.removedLines).toEqual([
+      { url, keys: [lineKey(GONE)], plain: true },
+    ])
+    const text = formatReport(report, '2026-10-31')
+    expect(text).toContain(`- ${url} (read as plain HTML)\n  - ${ADDED}`)
+    expect(text).toContain(`- ${url} (read as plain HTML): 1 line(s)`)
+    expect(text).toMatch(
+      new RegExp(
+        `## Pages read as plain HTML\n\n.*\n\n- ${url.replace(/[.?*+()]/g, '\\$&')} \\(${card.id}\\)`,
+      ),
+    )
+    expect(formatReport(run(plain(PAGE)).report, 'd')).toMatch(
+      /## Pages read as plain HTML/,
+    )
+    expect(nextLock.pages[url]).toMatchObject({
+      checked: '2026-10-31',
+      plain: true,
+    })
+    expect(SourcesLockSchema.parse(nextLock)).toEqual(nextLock)
+    expect(run(ok(CHANGED)).nextLock.pages[url]).not.toHaveProperty('plain')
+    expect(SourcesLockSchema.parse(lockOf(PAGE))).toEqual(lockOf(PAGE))
+    expect(loadLine(plain(PAGE), 'again')).toBe(
+      `ok   again ${url} (plain HTML)\n`,
+    )
+    expect(loadLine(ok(PAGE), '  3s')).toBe(`ok     3s ${url}\n`)
   })
 })
 
