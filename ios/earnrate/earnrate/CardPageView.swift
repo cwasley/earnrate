@@ -41,7 +41,7 @@ struct CardPageView: View {
                         }
                 }
             } else if let failure {
-                ContentUnavailableView("Couldn't open this card", systemImage: "exclamationmark.triangle", description: Text(failure))
+                ContentUnavailableView("Couldn't open this card", systemImage: "exclamationmark.triangle", description: Text(failure).foregroundStyle(Color.inkSecondary))
             } else {
                 ProgressView()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -151,7 +151,7 @@ struct CardPageView: View {
                 Section {
                     Text(page.fee)
                     Text(page.foreignFee)
-                    LabeledContent("Network", value: page.network)
+                    LabeledContent("Network") { Text(page.network).foregroundStyle(Color.inkSecondary) }
                 } header: {
                     SectionTitle("Fees")
                 }
@@ -162,7 +162,7 @@ struct CardPageView: View {
                             ForEach(page.changes, id: \.self) {
                                 Text($0)
                                     .font(.subheadline)
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(Color.inkSecondary)
                             }
                         }
                     }
@@ -231,13 +231,13 @@ struct CardPageView: View {
                     Text(offer.terms)
                     Text(offer.asOf)
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.inkSecondary)
                 }
                 LabeledContent {
                     EmptyView()
                 } label: {
                     Text("Can you get it again?").font(.subheadline.weight(.semibold))
-                    Text(offer.again)
+                    Text(offer.again).foregroundStyle(Color.inkSecondary)
                 }
                 if let note = offer.note {
                     DisclosureGroup("Who can get it") {
@@ -249,7 +249,7 @@ struct CardPageView: View {
                         EmptyView()
                     } label: {
                         Text("Offer history").font(.subheadline.weight(.semibold))
-                        Text(history)
+                        Text(history).foregroundStyle(Color.inkSecondary)
                     }
                 }
                 if let watch = page.watch {
@@ -282,7 +282,7 @@ struct CardPageView: View {
             }))
             Text(watch.note)
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.inkSecondary)
             if watchRefused && model.notificationsDenied {
                 Text(watch.denied)
                     .font(.footnote)

@@ -176,7 +176,7 @@ struct EngineGate<Content: View>: View {
             ProgressView()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .failed(let message):
-            ContentUnavailableView("Couldn't load cards", systemImage: "exclamationmark.triangle", description: Text(message))
+            ContentUnavailableView("Couldn't load cards", systemImage: "exclamationmark.triangle", description: Text(message).foregroundStyle(Color.inkSecondary))
         case .ready:
             content()
         }

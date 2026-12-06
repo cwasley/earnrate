@@ -34,7 +34,7 @@ struct CardSettingsView: View {
                         }
                 }
             } else if let failure {
-                ContentUnavailableView(model.home?.failed.notHeld ?? "", systemImage: "wallet.pass", description: Text(failure))
+                ContentUnavailableView(model.home?.failed.notHeld ?? "", systemImage: "wallet.pass", description: Text(failure).foregroundStyle(Color.inkSecondary))
             } else {
                 ProgressView()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -91,7 +91,7 @@ struct CardSettingsView: View {
                                 .font(.headline)
                             Text(s.card.fee)
                                 .font(.subheadline)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Color.inkSecondary)
                             if let note = s.note {
                                 Text(note)
                                     .font(.footnote)
@@ -147,15 +147,17 @@ struct CardSettingsView: View {
             }
 
             if let intro = s.intro {
-                Section(intro.title) {
+                Section {
                     ForEach(intro.lines, id: \.self) {
                         Text($0)
                             .font(.footnote)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.inkSecondary)
                     }
                     OpenedPicker(label: intro.label, opened: intro.opened) { date in
                         save(["opened": ["date": date, "tracking": s.bonus?.tracking ?? false]])
                     }
+                } header: {
+                    Text(intro.title).foregroundStyle(Color.inkSecondary)
                 }
             }
 
@@ -165,15 +167,17 @@ struct CardSettingsView: View {
             }
 
             if let milestone = s.milestone {
-                Section(milestone.title) {
+                Section {
                     ForEach(milestone.lines, id: \.self) {
                         Text($0)
                             .font(.footnote)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.inkSecondary)
                     }
                     DollarField(label: milestone.label, value: milestone.spent) { dollars in
                         if let dollars { save(["milestoneSpent": dollars]) }
                     }
+                } header: {
+                    Text(milestone.title).foregroundStyle(Color.inkSecondary)
                 }
             }
 
@@ -229,7 +233,7 @@ private struct CreditsSection: View {
             if let enroll = credits.enroll {
                 Label(enroll, systemImage: "info.circle")
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.inkSecondary)
             }
             DisclosureGroup(credits.detailsTitle) {
                 ForEach(credits.details) { detail in
@@ -238,7 +242,7 @@ private struct CreditsSection: View {
                             .font(.subheadline.weight(.semibold))
                         Text(detail.text)
                             .font(.footnote)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.inkSecondary)
                         if let used = detail.used {
                             DollarField(label: used.label, value: used.value) { dollars in
                                 save(["creditUsed": ["id": detail.id, "dollars": dollars ?? 0]])
@@ -255,7 +259,7 @@ private struct CreditsSection: View {
             }
         } header: {
             HStack {
-                Text(credits.title)
+                Text(credits.title).foregroundStyle(Color.inkSecondary)
                 Spacer()
                 Button(credits.all) {
                     tapped += 1
@@ -328,12 +332,12 @@ private struct CreditTile: View {
                         if let worth = tile.worth {
                             Text(worth)
                                 .font(.footnote)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Color.inkSecondary)
                         }
                         if skipped {
                             Text(tile.state)
                                 .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Color.inkSecondary)
                         }
                     }
                     .fixedSize(horizontal: false, vertical: true)
@@ -494,7 +498,7 @@ private struct BonusSection: View {
             if !bonus.offer.isEmpty {
                 Text(bonus.offer)
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.inkSecondary)
             }
             SwiftUI.Toggle(bonus.label, isOn: Binding(get: { bonus.tracking }, set: turn))
                 .sheet(isPresented: $asking) {
@@ -516,11 +520,11 @@ private struct BonusSection: View {
                 if let pace = bonus.pace {
                     Text(pace.text)
                         .font(.subheadline)
-                        .foregroundStyle(pace.behind ? AnyShapeStyle(Color.caution) : AnyShapeStyle(.secondary))
+                        .foregroundStyle(pace.behind ? AnyShapeStyle(Color.caution) : AnyShapeStyle(Color.inkSecondary))
                 }
             }
         } header: {
-            Text(bonus.title)
+            Text(bonus.title).foregroundStyle(Color.inkSecondary)
         }
     }
 

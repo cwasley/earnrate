@@ -59,7 +59,7 @@ struct BigPurchaseView: View {
             Section {
                 Text(s.lead)
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.inkSecondary)
                 choices(s.eventsLabel) {
                     ForEach(s.events) { e in
                         Chip(label: e.label, on: e.on) {
@@ -98,7 +98,7 @@ struct BigPurchaseView: View {
             Section {
                 if let prompt = s.prompt {
                     Text(prompt)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.inkSecondary)
                 }
                 if let empty = s.empty {
                     Text(empty)
@@ -140,7 +140,7 @@ struct BigPurchaseView: View {
                         CodingRowView(row: row)
                     }
                 } header: {
-                    Text(event.codesTitle)
+                    Text(event.codesTitle).foregroundStyle(Color.inkSecondary)
                 } footer: {
                     VStack(alignment: .leading, spacing: 6) {
                         ForEach(event.notes, id: \.self) { Text($0) }
@@ -237,7 +237,7 @@ private struct BigPurchaseRowView: View {
                     .font(.subheadline)
                 Text(row.worth)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.inkSecondary)
                 if let membership = row.membership {
                     Text(membership)
                         .font(.caption)
@@ -262,7 +262,7 @@ private struct CodingRowView: View {
                 .filter { !$0.isEmpty }
                 .joined(separator: " · "))
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.inkSecondary)
         }
         .accessibilityElement(children: .combine)
     }

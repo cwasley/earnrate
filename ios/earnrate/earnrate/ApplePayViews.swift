@@ -40,7 +40,7 @@ struct ApplePaySetupView: View {
                     openShortcuts
                 }
             } header: {
-                Text(text.stepsTitle)
+                Text(text.stepsTitle).foregroundStyle(Color.inkSecondary)
             }
             Section {
                 if let last = log.lastLogged {
@@ -81,14 +81,14 @@ struct ApplePaySetupView: View {
                     }
                 }
             } footer: {
-                Text(text.better.footer)
+                Text(text.better.footer).foregroundStyle(Color.inkSecondary)
             }
             Section {
                 DisclosureGroup(text.limitsTitle) {
                     ForEach(text.limits, id: \.self) { line in
                         Text(line)
                             .font(.footnote)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.inkSecondary)
                     }
                 }
             }
@@ -151,7 +151,7 @@ struct PurchaseLogView: View {
         let rest = log.entries.filter { !$0.needsTap }
         List {
             if !cards.isEmpty {
-                Section(text.needsCard) {
+                Section {
                     ForEach(cards) { entry in
                         PurchaseRow(entry: entry, text: text, cardName: cardName) {
                             cardMenu(entry, text: text, label: entry.ask ?? text.pick, first: entry.candidates, notMine: { log.notMine(entry) }) { id in
@@ -159,19 +159,23 @@ struct PurchaseLogView: View {
                             }
                         }
                     }
+                } header: {
+                    Text(text.needsCard).foregroundStyle(Color.inkSecondary)
                 }
             }
             if !kinds.isEmpty {
-                Section(text.needsKind) {
+                Section {
                     ForEach(kinds) { entry in
                         PurchaseRow(entry: entry, text: text, cardName: cardName) {
                             kindMenu(entry, label: entry.message)
                         }
                     }
+                } header: {
+                    Text(text.needsKind).foregroundStyle(Color.inkSecondary)
                 }
             }
             if !rest.isEmpty {
-                Section(text.logged) {
+                Section {
                     ForEach(rest) { entry in
                         PurchaseRow(entry: entry, text: text, cardName: cardName) {
                             switch entry.state {
@@ -214,21 +218,23 @@ struct PurchaseLogView: View {
                             }
                         }
                     }
+                } header: {
+                    Text(text.logged).foregroundStyle(Color.inkSecondary)
                 }
             }
             if !log.names.isEmpty {
                 Section {
                     ForEach(log.names.keys.sorted(), id: \.self) { name in
                         let id = log.names[name] ?? ""
-                        LabeledContent(name, value: id.isEmpty ? text.notCounted : cardName(id))
+                        LabeledContent(name) { Text(id.isEmpty ? text.notCounted : cardName(id)).foregroundStyle(Color.inkSecondary) }
                             .swipeActions {
                                 Button(text.forget, role: .destructive) { log.forget(name) }
                             }
                     }
                 } header: {
-                    Text(text.names)
+                    Text(text.names).foregroundStyle(Color.inkSecondary)
                 } footer: {
-                    Text(text.namesFooter)
+                    Text(text.namesFooter).foregroundStyle(Color.inkSecondary)
                 }
             }
         }

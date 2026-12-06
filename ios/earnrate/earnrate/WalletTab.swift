@@ -65,7 +65,7 @@ private struct EmptyWallet: View {
             if model.walletHome.past.shown {
                 Section {
                     NavigationLink(value: Route.pastCards) {
-                        LabeledContent(model.walletHome.past.title, value: model.walletHome.past.count)
+                        LabeledContent(model.walletHome.past.title) { Text(model.walletHome.past.count).foregroundStyle(Color.inkSecondary) }
                     }
                 }
                 .surfaceRows()
@@ -250,7 +250,7 @@ private struct WalletList: View {
                     ForEach(home.notes, id: \.self) { note in
                         Text(note.text)
                             .font(.footnote)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.inkSecondary)
                     }
                     if model.showsReminderOffer, let offer = home.reminderOffer {
                         ReminderOfferRow(offer: offer)
@@ -274,12 +274,12 @@ private struct WalletList: View {
                 }
                 if let changes = home.changes {
                     NavigationLink(value: Route.changes) {
-                        LabeledContent(changes.title, value: changes.count)
+                        LabeledContent(changes.title) { Text(changes.count).foregroundStyle(Color.inkSecondary) }
                     }
                 }
                 if home.past.shown {
                     NavigationLink(value: Route.pastCards) {
-                        LabeledContent(home.past.title, value: home.past.count)
+                        LabeledContent(home.past.title) { Text(home.past.count).foregroundStyle(Color.inkSecondary) }
                     }
                 }
             }
@@ -411,7 +411,7 @@ private struct TodoRow: View {
                     if let pace = item.pace {
                         Text(pace.text)
                             .font(.footnote)
-                            .foregroundStyle(pace.behind ? AnyShapeStyle(Color.caution) : AnyShapeStyle(.secondary))
+                            .foregroundStyle(pace.behind ? AnyShapeStyle(Color.caution) : AnyShapeStyle(Color.inkSecondary))
                     }
                 }
                 if !size.isAccessibilitySize { Spacer(minLength: 8) }
@@ -453,7 +453,7 @@ private struct NudgeOffer: View {
                     .font(.subheadline.weight(.semibold))
                 Text(text.offer.text)
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.inkSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                 Button(text.offer.button, action: open)
                     .buttonStyle(AccentButtonStyle())
@@ -465,7 +465,7 @@ private struct NudgeOffer: View {
             } label: {
                 Image(systemName: "xmark")
                     .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.inkSecondary)
                     .frame(width: 28, height: 28)
                     .contentShape(Rectangle())
             }
@@ -526,7 +526,7 @@ extension TodoRow {
     // "Amex Gold · $10 left · by Nov 30", the date in amber, kept on one
     // line with its dot so a wrap never leaves the dot hanging.
     fileprivate var meta: Text {
-        let detail = Text(item.detail).foregroundStyle(.secondary)
+        let detail = Text(item.detail).foregroundStyle(Color.inkSecondary)
         guard let when = item.when else { return detail }
         let date = Text(when.replacingOccurrences(of: " ", with: "\u{00A0}")).foregroundStyle(Color.caution)
         return Text("\(detail)\u{00A0}·\u{00A0}\(date)")
@@ -547,7 +547,7 @@ struct CardListRow: View {
                 Text(card.shortName)
                 Text(card.fee)
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.inkSecondary)
             }
         }
         .accessibilityElement(children: .combine)

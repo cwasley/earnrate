@@ -180,7 +180,7 @@ private struct NextCardList: View {
                     ForEach([next.lead, next.basis] + next.how, id: \.self) {
                         Text($0)
                             .font(.footnote)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.inkSecondary)
                     }
                 }
                 NavigationLink(value: Route.bonusRules) {
@@ -300,7 +300,7 @@ struct LinkRow: View {
                     .font(.body.weight(.semibold))
                 Text(text)
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.inkSecondary)
             }
         } icon: {
             Image(systemName: symbol)
@@ -356,10 +356,10 @@ private struct OfferRowView: View {
                     HStack(alignment: .firstTextBaseline, spacing: 1) {
                         Text(row.total)
                             .font(.body.weight(.semibold).monospacedDigit())
-                            .foregroundStyle(row.ineligible == nil ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+                            .foregroundStyle(row.ineligible == nil ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.inkSecondary))
                         Text(row.per)
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.inkSecondary)
                     }
                     .fixedSize()
                 }
@@ -367,12 +367,12 @@ private struct OfferRowView: View {
                     .font(.subheadline)
                     .lineLimit(size.isAccessibilitySize ? nil : 2)
                 if let flag = row.flag {
-                    Text("\(Text("\(row.fee) · \(row.asOf)").foregroundStyle(.secondary)) · \(Text("\(Image(systemName: "exclamationmark.triangle.fill")) \(flag)").foregroundStyle(Color.caution))")
+                    Text("\(Text("\(row.fee) · \(row.asOf)").foregroundStyle(Color.inkSecondary)) · \(Text("\(Image(systemName: "exclamationmark.triangle.fill")) \(flag)").foregroundStyle(Color.caution))")
                         .font(.caption)
                 } else {
                     Text("\(row.fee) · \(row.asOf)")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.inkSecondary)
                 }
             }
         }
@@ -403,16 +403,16 @@ private struct OfferRowView: View {
             }
             Text(row.offer)
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.inkSecondary)
             if let minimum = row.minimum, minimum.reachable {
                 Text(minimum.text)
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.inkSecondary)
             }
             if let history = row.history {
                 Text(history)
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.inkSecondary)
             }
             NavigationLink(value: Route.card(row.card.id)) {
                 Label(row.card.shortName, systemImage: "creditcard")

@@ -44,7 +44,7 @@ struct KeepOrReplaceSection: View {
                         .font(.subheadline.weight(.semibold))
                     Text(failure)
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.inkSecondary)
                     Button(model.home?.failed.retry ?? "") {
                         self.failure = nil
                         attempt += 1
@@ -106,7 +106,7 @@ struct KeepOrReplaceSection: View {
                 }
             }
             .font(.footnote)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Color.inkSecondary)
         }
         .font(.subheadline)
         DisclosureGroup(k.assumesTitle) {
@@ -114,7 +114,7 @@ struct KeepOrReplaceSection: View {
                 ForEach(k.assumes, id: \.self) { Text($0) }
             }
             .font(.footnote)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Color.inkSecondary)
         }
         .font(.subheadline)
     }
@@ -156,7 +156,7 @@ private struct ReplacementRow: View {
                     .buttonStyle(.borderless)
                 }
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.inkSecondary)
                 .padding(.leading, size.isAccessibilitySize ? 0 : 42)
                 .transition(.opacity)
             }
@@ -179,7 +179,7 @@ private struct ReplacementRow: View {
                             .font(.figure(.title3, weight: .semibold))
                         Text(row.per)
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.inkSecondary)
                     }
                 }
                 Text(row.short)

@@ -249,7 +249,7 @@ struct Notice: View {
         ContentUnavailableView {
             Label(notice.title, systemImage: symbol)
         } description: {
-            Text(notice.text)
+            Text(notice.text).foregroundStyle(Color.inkSecondary)
         } actions: {
             if let button = notice.button, let action {
                 Button(button, action: action)

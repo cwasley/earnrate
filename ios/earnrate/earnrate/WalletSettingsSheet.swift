@@ -29,7 +29,7 @@ struct WalletSettingsSheet: View {
                             }
                         }
                     } header: {
-                        Text(settings.reminders.title)
+                        Text(settings.reminders.title).foregroundStyle(Color.inkSecondary)
                     } footer: {
                         SettingFooter(line: settings.reminders.short, privacy: settings.reminders.privacy, more: settings.reminders.footer)
                     }
@@ -38,7 +38,7 @@ struct WalletSettingsSheet: View {
                             Task { await model.setCardChanges(on) }
                         }))
                     } header: {
-                        Text(settings.cardChanges.title)
+                        Text(settings.cardChanges.title).foregroundStyle(Color.inkSecondary)
                     } footer: {
                         SettingFooter(line: settings.cardChanges.short, privacy: settings.cardChanges.privacy, more: settings.cardChanges.footer)
                     }
@@ -58,9 +58,9 @@ struct WalletSettingsSheet: View {
                             }
                         }
                     } header: {
-                        Text(settings.membershipsTitle)
+                        Text(settings.membershipsTitle).foregroundStyle(Color.inkSecondary)
                     } footer: {
-                        Text(settings.membershipsLead)
+                        Text(settings.membershipsLead).foregroundStyle(Color.inkSecondary)
                     }
                     if let points = settings.points {
                         Section {
@@ -75,9 +75,9 @@ struct WalletSettingsSheet: View {
                                 }
                             }
                         } header: {
-                            Text(points.title)
+                            Text(points.title).foregroundStyle(Color.inkSecondary)
                         } footer: {
-                            Text(points.range)
+                            Text(points.range).foregroundStyle(Color.inkSecondary)
                         }
                     }
                 } else if let failure {
@@ -87,9 +87,9 @@ struct WalletSettingsSheet: View {
                             attempt += 1
                         }
                     } header: {
-                        Label(model.home?.failed.settings ?? "", systemImage: "exclamationmark.triangle")
+                        Label(model.home?.failed.settings ?? "", systemImage: "exclamationmark.triangle").foregroundStyle(Color.inkSecondary)
                     } footer: {
-                        Text(failure)
+                        Text(failure).foregroundStyle(Color.inkSecondary)
                     }
                 }
                 Section {
@@ -138,7 +138,7 @@ private struct PointValueRow: View {
                     Spacer()
                     Text(value.text)
                         .monospacedDigit()
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.inkSecondary)
                 }
             }
             .accessibilityValue(value.text)

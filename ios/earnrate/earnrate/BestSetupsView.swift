@@ -106,7 +106,7 @@ struct BestSetupsView: View {
                     if let note = s.pairsNote {
                         Text(note)
                             .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.inkSecondary)
                     }
                     ForEach(s.pairs) { row in
                         SetupRowView(row: row, held: s.held, expanded: open.contains(row.key), toggle: { toggle(row.key) }, refusal: $refusal)
@@ -122,7 +122,7 @@ struct BestSetupsView: View {
                     ForEach(s.how, id: \.self) {
                         Text($0)
                             .font(.footnote)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.inkSecondary)
                     }
                 }
             }
@@ -168,7 +168,7 @@ private struct SetupRowView: View {
             if let split = row.split {
                 Text(split)
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.inkSecondary)
             }
             if let sites = row.sites {
                 Label(sites, systemImage: "airplane")
@@ -206,7 +206,7 @@ private struct SetupRowView: View {
                 }
                 Text(row.fee)
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.inkSecondary)
             }
             if !size.isAccessibilitySize { Spacer(minLength: 8) }
             VStack(alignment: .trailing, spacing: 0) {
@@ -215,12 +215,12 @@ private struct SetupRowView: View {
                         .font(.title3.weight(.semibold).monospacedDigit())
                     Text(row.per)
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.inkSecondary)
                 }
                 if let first = row.first {
                     Text(first)
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.inkSecondary)
                 }
             }
             .fixedSize()
@@ -234,7 +234,7 @@ private struct SetupRowView: View {
             ForEach(row.lines, id: \.self) {
                 Text($0)
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.inkSecondary)
             }
             if let note = row.eligibility {
                 Text(note)

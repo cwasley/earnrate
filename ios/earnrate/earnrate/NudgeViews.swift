@@ -215,11 +215,11 @@ struct StoreNudgesSection: View {
                 }
             }
         } header: {
-            Text(text.title)
+            Text(text.title).foregroundStyle(Color.inkSecondary)
         }
         if nudges.on {
             if auto, let targets = nudges.targets, !targets.empty {
-                Section(text.nearNow) {
+                Section {
                     if nudges.nearby.isEmpty {
                         Text(nudges.looked == nil ? text.notYet : text.near.empty.title)
                             .font(.subheadline)
@@ -228,6 +228,8 @@ struct StoreNudgesSection: View {
                     ForEach(nudges.nearby) { place in
                         PlaceRow(place: place, text: text, removable: false)
                     }
+                } header: {
+                    Text(text.nearNow).foregroundStyle(Color.inkSecondary)
                 }
             }
             Section {
@@ -251,7 +253,7 @@ struct StoreNudgesSection: View {
                     }
                 }
             } header: {
-                Text(text.picked)
+                Text(text.picked).foregroundStyle(Color.inkSecondary)
             } footer: {
                 SettingFooter(privacy: text.privacy, more: auto ? text.autoFooter : text.footer)
             }
@@ -374,21 +376,23 @@ struct AddStoresView: View {
         case .rows(let stores, let found):
             List {
                 if !stores.everyday.isEmpty {
-                    Section(near.everyday) {
+                    Section {
                         ForEach(stores.everyday) { row in StoreRow(row: row, found: found, text: text, full: $full) }
+                    } header: {
+                        Text(near.everyday).foregroundStyle(Color.inkSecondary)
                     }
                 }
                 if !stores.other.isEmpty {
                     Section {
                         ForEach(stores.other) { row in StoreRow(row: row, found: found, text: text, full: $full) }
                     } header: {
-                        Text(near.other)
+                        Text(near.other).foregroundStyle(Color.inkSecondary)
                     } footer: {
-                        Text(near.footer)
+                        Text(near.footer).foregroundStyle(Color.inkSecondary)
                     }
                 }
                 if stores.other.isEmpty {
-                    Section {} footer: { Text(near.footer) }
+                    Section {} footer: { Text(near.footer).foregroundStyle(Color.inkSecondary) }
                 }
             }
             .refreshable { await find() }

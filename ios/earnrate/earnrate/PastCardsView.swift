@@ -61,7 +61,7 @@ struct PastCardsView: View {
         List {
             Section {
             } footer: {
-                Text(past.lead)
+                Text(past.lead).foregroundStyle(Color.inkSecondary)
                     .font(.subheadline)
             }
             ForEach(past.rows) { row in
@@ -91,7 +91,7 @@ struct PastCardsView: View {
                     if let text = row.text {
                         Text(text)
                             .font(.footnote)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.inkSecondary)
                     }
                     if let ask = row.ask {
                         LabeledContent(ask.label) {
@@ -141,7 +141,7 @@ private struct AddPastCard: View {
         NavigationStack {
             List {
                 ForEach(shown) { group in
-                    Section(group.issuer) {
+                    Section {
                         ForEach(group.cards) { card in
                             Button {
                                 add(card.id)
@@ -150,6 +150,8 @@ private struct AddPastCard: View {
                             }
                             .foregroundStyle(.primary)
                         }
+                    } header: {
+                        Text(group.issuer).foregroundStyle(Color.inkSecondary)
                     }
                     .sectionIndexLabel(query.isEmpty ? indexLabel(group) : nil)
                 }
