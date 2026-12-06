@@ -10,7 +10,7 @@ Golden cases from `tests/golden/`, run through RightCard's `best_card` tool and 
 - **Valuation:** RightCard has two fixed modes. `cash` caps points at 1¢, which matches our `flat`. `points` uses a fixed 1.8¢ for MR and UR, close to our `points-heavy` at 1.7¢. RightCard doesn't let you pass your own values.
 - **Inputs:** both got the same merchant strings. Both ran on the golden tests' date, 2026-10-24 (RightCard's `on` input), except cases that set their own date. earnrate gets the state a case needs (cap usage, activation, channel, country). RightCard has no input for amount, channel, cap usage, memberships, activation or country, and returns a single winner. earnrate returns a ranked list. RightCard's `chosen_categories` input, new since the last run, covers Custom Cash, Customized Cash and a few others, but not Cash+.
 
-To reproduce RightCard's side, install `rightcard-mcp@0.1.17` outside this repo and call `best_card` with `{ wallet, merchant, valuation: 'cash' | 'points', on }` for each row. earnrate's side is `yarn vitest run tests/golden`.
+To reproduce it, install `rightcard-mcp` in an empty directory outside this repo (`npm install rightcard-mcp@latest`) and run `node scripts/rightcard-benchmark.ts --rightcard <that directory>`. It calls RightCard's `best_card` with `{ wallet, merchant, valuation: 'cash' | 'points', on }` for each row, runs the same rows through earnrate's `recommend()`, counts both directories' matches on `docs/benchmark-merchants.txt`, and prints the tables; the verdicts are written by hand. RightCard reads its catalog from its own database when it starts, so the run needs network access to it. The golden tests themselves are `yarn vitest run tests/golden`.
 
 ## Results
 
