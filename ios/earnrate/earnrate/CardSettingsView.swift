@@ -346,7 +346,7 @@ private struct CreditTile: View {
                 }
                 Spacer(minLength: 0)
                 Image(systemName: used ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(used ? AnyShapeStyle(.tint) : AnyShapeStyle(.tertiary))
+                    .foregroundStyle(used ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.inkSecondary))
                     .font(.title3)
             }
             .padding(.horizontal, 12)
