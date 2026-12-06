@@ -8526,7 +8526,9 @@ export type NudgeWatchRow = {
 // Of each store, its nearest two places. Places known only by Apple's kind
 // come after the stores and are fewer: Apple's kind is a guess (a wine
 // shop can be a "food market"), and a wrong nudge is worse than none. A
-// place the person said the kind of counts as a store.
+// food market earnrate doesn't know by name is too often a convenience
+// store, so it never nudges on its own. A place the person said the kind
+// of counts as a store.
 const AUTO_STORE_PLACES = 2
 const AUTO_KIND_PLACES = 2
 
@@ -8554,6 +8556,7 @@ export function nudgeWatch(request: {
     const { name, query, kind, from, resolved, store } = place
     const id = resolved.merchantId
     const credit = store && kind === null && id !== null && credited.has(id)
+    if (place.market) continue
     if (resolved.source === 'none' || !autoPlace(c, place, credit)) continue
     const nudges: (Arrival | null)[] =
       kind !== null

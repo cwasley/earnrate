@@ -2643,21 +2643,12 @@ describe('automatic store nudges', () => {
       ['Whole Foods Market', 0, null],
       ['Costco', 1, null],
       ['Whole Foods Market', 6, null],
-      ["Rosa's Corner Market", 2, 'grocery.supermarket'],
-      ['Zzyx Fresh Market', 8, 'grocery.supermarket'],
     ])
-    expect(rows[4]?.nudges).toEqual([
-      {
-        title: "Rosa's Corner Market",
-        body: 'Use Amex Gold: 4% back, 4x at supermarkets.',
-        card: 'Amex Gold',
-      },
-      {
-        title: "Rosa's Corner Market",
-        body: 'Use Amex Gold: 4% back, 4x at supermarkets.',
-        card: 'Amex Gold',
-      },
-    ])
+    expect(rows[1]?.nudges[0]).toEqual({
+      title: 'Whole Foods Market',
+      body: 'Use Amex Gold: 4% back, 4x at supermarkets.',
+      card: 'Amex Gold',
+    })
     expect(rows[2]?.nudges[0]?.body).toBe(
       'Use Sapphire Preferred. Costco takes only Visa in-store.',
     )
@@ -2925,22 +2916,35 @@ describe('places earnrate doesn’t know by name', () => {
     ).toMatchObject({ kind: 'drugstore', subtitle: 'Drugstore' })
   })
 
-  test('a food market whose name says otherwise isn’t watched as a supermarket', () => {
+  test('a food market known only by Apple’s kind is never watched', () => {
     const wallet = walletWith(['amex-gold', 'citi-double-cash'])
     const targets = nudgeTargets({ wallet, today })
-    const market = (name: string, meters: number) => ({
+    const market = (name: string, meters: number, picked?: string) => ({
       name,
       category: 'MKPOICategoryFoodMarket',
       meters,
+      ...(picked === undefined ? {} : { picked }),
     })
-    const { rows } = nudgeWatch({
-      targets,
-      places: [
-        market('Val De Cole Wines & Spirits', 10),
-        market('Corner Market', 20),
-      ],
+    const places = [
+      market('Val De Cole Wines & Spirits', 10),
+      market('Corner Market', 20),
+      market('Zzyx Fresh Market', 30, 'grocery.supermarket'),
+      market('Safeway', 40),
+    ]
+    const { rows } = nudgeWatch({ targets, places })
+    expect(rows.map((r) => [r.title, r.kind])).toEqual([
+      ['Zzyx Fresh Market', 'grocery.supermarket'],
+      ['Safeway', null],
+    ])
+    const corner = nearby({ places, wallet, today }).rows.find(
+      (r) => r.title === 'Corner Market',
+    )
+    expect(corner).toMatchObject({
+      subtitle: 'Probably a supermarket',
+      kind: 'grocery.supermarket',
+      kindFrom: 'apple',
     })
-    expect(rows.map((r) => r.title)).toEqual(['Corner Market'])
+    expect(corner?.card?.name).toBe('Amex Gold')
   })
 
   test('a picked kind Apple Maps has no kind for is watched too', () => {
