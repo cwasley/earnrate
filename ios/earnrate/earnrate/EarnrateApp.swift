@@ -118,6 +118,9 @@ struct RootView: View {
             if model.screenshotDetail == "bonus", let bonuses = SharedBonuses.read() {
                 BonusLockMock(snapshot: bonuses)
             }
+            if model.screenshotDetail == "bonus-home", let bonuses = SharedBonuses.read() {
+                BonusHomeMock(snapshot: bonuses)
+            }
         }
         .overlay(alignment: .top) {
             if let brief = model.screenshotBrief {
@@ -324,6 +327,34 @@ private struct BonusLockMock: View {
                 Spacer()
             }
             .foregroundStyle(.white.opacity(0.92))
+            .padding(.top, 70)
+        }
+    }
+}
+
+// `-EarnrateOpen widgets:bonus-home`: the Home Screen sizes, the medium
+// one with only the first bonus and then with all of them.
+private struct BonusHomeMock: View {
+    let snapshot: BonusSnapshot
+
+    var body: some View {
+        let bonuses = snapshot.bonuses(on: Day.text(.now))
+        ZStack {
+            LinearGradient(colors: [Color(hex: "#1c1a33"), Color(hex: "#3a3f6b")], startPoint: .top, endPoint: .bottom)
+                .ignoresSafeArea()
+            VStack(spacing: 20) {
+                BonusWidgetView(title: snapshot.title, bonuses: Array(bonuses.prefix(1)), empty: snapshot.empty, family: .systemSmall)
+                    .padding(16)
+                    .frame(width: 170, height: 170)
+                    .background(Color.surface, in: RoundedRectangle(cornerRadius: 22))
+                ForEach(Array([1, bonuses.count].enumerated()), id: \.offset) { _, n in
+                    BonusWidgetView(title: snapshot.title, bonuses: Array(bonuses.prefix(n)), empty: snapshot.empty, family: .systemMedium)
+                        .padding(16)
+                        .frame(width: 364, height: 170)
+                        .background(Color.surface, in: RoundedRectangle(cornerRadius: 22))
+                }
+                Spacer()
+            }
             .padding(.top, 70)
         }
     }

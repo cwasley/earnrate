@@ -56,7 +56,8 @@ struct BonusWidgetView: View {
         .widgetURL(BonusLink.url(card: bonus.cardId))
     }
 
-    // Up to two bonuses, soonest deadline first, each opening its card.
+    // Up to two bonuses, soonest deadline first, each opening its card; a
+    // lone bonus fills the space.
     private var medium: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
@@ -69,9 +70,14 @@ struct BonusWidgetView: View {
                     .accessibilityHidden(true)
             }
             TearLine()
-            ForEach(bonuses.prefix(size.isAccessibilitySize ? 1 : 2)) { bonus in
-                Link(destination: BonusLink.url(card: bonus.cardId)) {
-                    BonusRow(bonus: bonus)
+            if bonuses.count == 1, let bonus = bonuses.first, !size.isAccessibilitySize {
+                Spacer(minLength: 0)
+                BonusSolo(bonus: bonus)
+            } else {
+                ForEach(bonuses.prefix(size.isAccessibilitySize ? 1 : 2)) { bonus in
+                    Link(destination: BonusLink.url(card: bonus.cardId)) {
+                        BonusRow(bonus: bonus)
+                    }
                 }
             }
             Spacer(minLength: 0)
@@ -92,16 +98,26 @@ struct BonusWidgetView: View {
             }
             .gaugeStyle(.linearCapacity)
             .accessibilityHidden(true)
-            ViewThatFits(in: .horizontal) {
-                if let days = bonus.days {
+            if let days = bonus.days {
+                ViewThatFits {
                     Text("\(bonus.progress) · \(days)")
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(bonus.progress)
+                        Text(days)
+                            .font(.figure(.footnote, weight: .regular))
+                    }
+                    Text("\(bonus.figure) · \(days)")
+                    Text(bonus.progress)
                 }
+                .font(.figure(.body, weight: .regular))
+                .lineLimit(1)
+            } else {
                 Text(bonus.progress)
+                    .font(.figure(.body, weight: .regular))
+                    .lineLimit(1)
             }
-            .font(.figure(.body, weight: .regular))
-            .lineLimit(1)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .accessibilityElement(children: .combine)
         .widgetURL(BonusLink.url(card: bonus.cardId))
     }
@@ -200,6 +216,64 @@ private struct BonusRow: View {
                             .lineLimit(1)
                             .minimumScaleFactor(0.85)
                     }
+                }
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+// The medium widget's one bonus, big: the card, spent of required, the bar
+// and the whole pace line.
+private struct BonusSolo: View {
+    let bonus: BonusSnapshot.Bonus
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 14) {
+            CardDrawing(art: bonus.art)
+                .frame(width: 62)
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(bonus.name)
+                        .font(.subheadline.weight(.semibold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                        .accessibilityLabel(bonus.fullName)
+                    Spacer(minLength: 4)
+                    if let days = bonus.days {
+                        Text(days)
+                            .font(.figure(.caption, weight: .medium))
+                            .foregroundStyle(Color.inkSecondary)
+                            .fixedSize()
+                    }
+                }
+                HStack(alignment: .firstTextBaseline, spacing: 5) {
+                    Text(bonus.figure)
+                        .font(.figure(bonus.of == nil ? .title2 : .title))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .layoutPriority(1)
+                    if let of = bonus.of {
+                        Text(of)
+                            .font(.figure(.subheadline, weight: .medium))
+                            .foregroundStyle(Color.inkSecondary)
+                            .lineLimit(1)
+                    }
+                }
+                BonusBar(bonus: bonus)
+                    .padding(.vertical, 1)
+                if let pace = bonus.pace {
+                    Text(pace.short)
+                        .font(.footnote.weight(.medium))
+                        .foregroundStyle(pace.behind ? Color.caution : Color("AccentColor"))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                } else if let posts = bonus.posts {
+                    Text(posts)
+                        .font(.footnote)
+                        .foregroundStyle(Color.inkSecondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
                 }
             }
         }
