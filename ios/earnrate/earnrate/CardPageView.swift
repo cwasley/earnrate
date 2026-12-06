@@ -27,7 +27,7 @@ struct CardPageView: View {
             if let page {
                 content(page)
             } else if let failure {
-                ContentUnavailableView("Couldn't open this card", systemImage: "exclamationmark.triangle", description: Text(failure))
+                ContentUnavailableView("Couldn't open this card", systemImage: "exclamationmark.triangle", description: Text(failure).foregroundStyle(Color.inkSecondary))
             } else {
                 ProgressView()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -137,7 +137,7 @@ struct CardPageView: View {
                 Section {
                     Text(page.fee)
                     Text(page.foreignFee)
-                    LabeledContent("Network", value: page.network)
+                    LabeledContent("Network") { Text(page.network).foregroundStyle(Color.inkSecondary) }
                 } header: {
                     SectionTitle("Fees")
                 }
@@ -223,7 +223,7 @@ struct CardPageView: View {
                     EmptyView()
                 } label: {
                     Text("Can you get it again?").font(.subheadline.weight(.semibold))
-                    Text(offer.again)
+                    Text(offer.again).foregroundStyle(Color.inkSecondary)
                 }
                 if let note = offer.note {
                     DisclosureGroup("Who can get it") {
@@ -235,7 +235,7 @@ struct CardPageView: View {
                         EmptyView()
                     } label: {
                         Text("Offer history").font(.subheadline.weight(.semibold))
-                        Text(history)
+                        Text(history).foregroundStyle(Color.inkSecondary)
                     }
                 }
                 if let watch = page.watch {

@@ -38,7 +38,7 @@ struct CardSettingsView: View {
                         }
                 }
             } else if let failure {
-                ContentUnavailableView(model.home?.failed.notHeld ?? "", systemImage: "wallet.pass", description: Text(failure))
+                ContentUnavailableView(model.home?.failed.notHeld ?? "", systemImage: "wallet.pass", description: Text(failure).foregroundStyle(Color.inkSecondary))
             } else {
                 ProgressView()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -131,7 +131,7 @@ struct CardSettingsView: View {
             }
 
             if let intro = s.intro {
-                Section(intro.title) {
+                Section {
                     ForEach(intro.lines, id: \.self) {
                         Text($0)
                             .font(.footnote)
@@ -144,6 +144,8 @@ struct CardSettingsView: View {
                             "unsaved": orNull(unsaved),
                         ]])
                     }
+                } header: {
+                    Text(intro.title).foregroundStyle(Color.inkSecondary)
                 }
             }
 
@@ -153,7 +155,7 @@ struct CardSettingsView: View {
             }
 
             if let milestone = s.milestone {
-                Section(milestone.title) {
+                Section {
                     ForEach(milestone.lines, id: \.self) {
                         Text($0)
                             .font(.footnote)
@@ -162,6 +164,8 @@ struct CardSettingsView: View {
                     DollarField(label: milestone.label, value: milestone.spent) { dollars in
                         if let dollars { save(["milestoneSpent": dollars]) }
                     }
+                } header: {
+                    Text(milestone.title).foregroundStyle(Color.inkSecondary)
                 }
             }
 
@@ -243,7 +247,7 @@ private struct CreditsSection: View {
             }
         } header: {
             HStack {
-                Text(credits.title)
+                Text(credits.title).foregroundStyle(Color.inkSecondary)
                 Spacer()
                 Button(credits.all) {
                     tapped += 1
@@ -504,7 +508,7 @@ private struct BonusSection: View {
                 }
             }
         } header: {
-            Text(bonus.title)
+            Text(bonus.title).foregroundStyle(Color.inkSecondary)
         }
         .onChange(of: bonus.tracking) {
             if bonus.tracking {

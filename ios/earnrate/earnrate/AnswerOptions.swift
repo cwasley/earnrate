@@ -23,10 +23,12 @@ struct PurchaseMenu: View {
         SwiftUI.Menu {
             // Checkmark items, not an inline picker: in a menu the picker
             // takes the section's place and its "Paying with" heading goes.
-            Section(options.payingTitle) {
+            Section {
                 ForEach(options.paying) { p in
                     Toggle(p.label, isOn: Binding(get: { p.id == payment }, set: { if $0 { payment = p.id } }))
                 }
+            } header: {
+                Text(options.payingTitle).foregroundStyle(Color.inkSecondary)
             }
             Section {
                 Toggle(options.abroadLabel, isOn: $abroad)
@@ -123,7 +125,7 @@ struct RecordSheet: View {
                                 .accessibilityLabel(ask.amountLabel)
                         }
                     } footer: {
-                        Text(ask.lead)
+                        Text(ask.lead).foregroundStyle(Color.inkSecondary)
                     }
                 }
                 if let failure {

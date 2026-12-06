@@ -40,7 +40,7 @@ struct WhatChangedView: View {
         List {
             Section {
             } footer: {
-                Text(screen.lead)
+                Text(screen.lead).foregroundStyle(Color.inkSecondary)
                     .font(.subheadline)
             }
             if screen.changes.isEmpty {

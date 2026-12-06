@@ -321,7 +321,7 @@ struct LoadFailed: View {
         ContentUnavailableView {
             Label(title, systemImage: "exclamationmark.triangle")
         } description: {
-            Text(message)
+            Text(message).foregroundStyle(Color.inkSecondary)
         } actions: {
             Button(model.home?.failed.retry ?? "", action: retry)
                 .buttonStyle(AccentButtonStyle())

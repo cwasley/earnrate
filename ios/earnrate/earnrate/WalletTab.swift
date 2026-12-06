@@ -65,7 +65,7 @@ private struct EmptyWallet: View {
             if model.walletHome.past.shown {
                 Section {
                     NavigationLink(value: Route.pastCards) {
-                        LabeledContent(model.walletHome.past.title, value: model.walletHome.past.count)
+                        LabeledContent(model.walletHome.past.title) { Text(model.walletHome.past.count).foregroundStyle(Color.inkSecondary) }
                     }
                 }
                 .surfaceRows()
@@ -242,12 +242,12 @@ private struct WalletList: View {
                 }
                 if let changes = home.changes {
                     NavigationLink(value: Route.changes) {
-                        LabeledContent(changes.title, value: changes.count)
+                        LabeledContent(changes.title) { Text(changes.count).foregroundStyle(Color.inkSecondary) }
                     }
                 }
                 if home.past.shown {
                     NavigationLink(value: Route.pastCards) {
-                        LabeledContent(home.past.title, value: home.past.count)
+                        LabeledContent(home.past.title) { Text(home.past.count).foregroundStyle(Color.inkSecondary) }
                     }
                 }
             }

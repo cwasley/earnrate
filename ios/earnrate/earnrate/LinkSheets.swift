@@ -53,7 +53,7 @@ private struct MoveSheet: View {
                                 .textCase(nil)
                                 .padding(.bottom, 4)
                         } footer: {
-                            if let unknown = offer.unknown { Text(unknown) }
+                            if let unknown = offer.unknown { Text(unknown).foregroundStyle(Color.inkSecondary) }
                         }
                     }
                     .scrollContentBackground(.hidden)
@@ -255,7 +255,7 @@ private struct Refused: View {
         ContentUnavailableView {
             Label(title, systemImage: "link")
         } description: {
-            if let message { Text(message) }
+            if let message { Text(message).foregroundStyle(Color.inkSecondary) }
         } actions: {
             Button(close ?? "OK", action: done)
                 .buttonStyle(.glass)

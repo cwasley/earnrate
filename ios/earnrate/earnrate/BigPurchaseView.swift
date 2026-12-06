@@ -137,7 +137,7 @@ struct BigPurchaseView: View {
                         CodingRowView(row: row)
                     }
                 } header: {
-                    Text(event.codesTitle)
+                    Text(event.codesTitle).foregroundStyle(Color.inkSecondary)
                 } footer: {
                     VStack(alignment: .leading, spacing: 6) {
                         ForEach(event.notes, id: \.self) { Text($0) }

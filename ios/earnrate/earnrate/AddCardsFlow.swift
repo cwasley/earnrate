@@ -73,7 +73,7 @@ private struct CardPicker: View {
                     QuickGrid(cards: found.quick, held: held, before: before, toggle: toggle)
                         .listRowInsets(EdgeInsets(top: 12, leading: 12, bottom: 12, trailing: 12))
                 } header: {
-                    Text(found.quickTitle)
+                    Text(found.quickTitle).foregroundStyle(Color.inkSecondary)
                 }
             }
             ForEach(found?.groups ?? []) { group in
@@ -84,7 +84,7 @@ private struct CardPicker: View {
                         }
                     }
                 } header: {
-                    if !group.title.isEmpty { Text(group.title) }
+                    if !group.title.isEmpty { Text(group.title).foregroundStyle(Color.inkSecondary) }
                 }
                 .sectionIndexLabel(group.index.isEmpty ? nil : group.index)
             }
@@ -226,7 +226,7 @@ struct SetupView: View {
             if let setup {
                 Section {
                 } footer: {
-                    Text(setup.lead)
+                    Text(setup.lead).foregroundStyle(Color.inkSecondary)
                         .font(.subheadline)
                 }
                 ForEach(setup.cards) { card in
@@ -257,8 +257,10 @@ struct SetupView: View {
                     }
                 }
                 if let memberships = setup.memberships {
-                    Section(memberships.title) {
+                    Section {
                         MembershipControls(toggles: memberships.toggles, menus: memberships.menus, refusal: $refusal)
+                    } header: {
+                        Text(memberships.title).foregroundStyle(Color.inkSecondary)
                     }
                 }
             }

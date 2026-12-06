@@ -14,7 +14,7 @@ struct AboutView: View {
                 Section {
                     Text(about.lead)
                 } footer: {
-                    Text(about.privacy)
+                    Text(about.privacy).foregroundStyle(Color.inkSecondary)
                 }
                 Section {
                     VStack(alignment: .leading, spacing: 2) {
@@ -57,7 +57,7 @@ struct AboutView: View {
                     }
                 } footer: {
                     VStack(alignment: .leading, spacing: 6) {
-                        ForEach(about.notes, id: \.self) { Text($0) }
+                        ForEach(about.notes, id: \.self) { Text($0).foregroundStyle(Color.inkSecondary) }
                     }
                 }
             }
