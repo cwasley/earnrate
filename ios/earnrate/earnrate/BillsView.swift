@@ -313,7 +313,7 @@ private struct BillRowView: View {
                     .fixedSize(horizontal: false, vertical: true)
                 if !size.isAccessibilitySize { Spacer(minLength: 4) }
                 if let a = row.amount {
-                    AmountMenu(amount: a, choices: screen.amounts, set: amount)
+                    AmountMenu(name: row.name, amount: a, choices: screen.amounts, set: amount)
                 }
             }
             if let card = row.card {
@@ -439,6 +439,7 @@ private struct BillRowView: View {
 // The amount as a menu: the typical one (or "Amount?" where the bill
 // needs one), then what most bills come to.
 private struct AmountMenu: View {
+    let name: String
     let amount: BillsScreen.Amount
     let choices: [BillsScreen.Choice]
     let set: (Double?) -> Void
@@ -455,6 +456,10 @@ private struct AmountMenu: View {
         }
         .buttonStyle(.plain)
         .fixedSize()
+        .accessibilityLabel(name)
+        .accessibilityValue(amount.label)
+        // Voice Control shows and listens for the first: the chip's own text.
+        .accessibilityInputLabels([amount.label, name])
     }
 }
 

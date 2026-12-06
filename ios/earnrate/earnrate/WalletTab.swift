@@ -420,6 +420,7 @@ private struct TodoRow: View {
                         Text(button)
                         Image(systemName: item.url == nil ? "chevron.right" : "arrow.up.right")
                             .font(.caption2.weight(.bold))
+                            .accessibilityHidden(true)
                     }
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(.tint)
