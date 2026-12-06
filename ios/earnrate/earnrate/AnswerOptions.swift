@@ -93,7 +93,7 @@ private struct AmountSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("$0", text: $text)
+                    TextField("", text: $text, prompt: Text("$0").foregroundStyle(Color.inkSecondary.opacity(0.75)))
                         .keyboardType(.decimalPad)
                         .font(.title2.weight(.semibold))
                         .focused($focused)
@@ -210,7 +210,7 @@ struct RecordSheet: View {
                 } else {
                     Section {
                         LabeledContent(ask.amountLabel) {
-                            TextField("$0", text: $text)
+                            TextField("", text: $text, prompt: Text("$0").foregroundStyle(Color.inkSecondary.opacity(0.75)))
                                 .keyboardType(.decimalPad)
                                 .multilineTextAlignment(.trailing)
                                 .focused($focused)

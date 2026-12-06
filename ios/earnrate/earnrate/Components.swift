@@ -227,7 +227,8 @@ struct DollarField: View {
 
     var body: some View {
         LabeledContent {
-            TextField(placeholder, text: $text)
+            // Faded so it reads as empty; no lighter, or it falls under 4.5:1 on white.
+            TextField("", text: $text, prompt: Text(placeholder).foregroundStyle(Color.inkSecondary.opacity(0.75)))
                 .keyboardType(.decimalPad)
                 .multilineTextAlignment(.trailing)
                 .focused($focused)
