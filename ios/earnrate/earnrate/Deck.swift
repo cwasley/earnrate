@@ -97,6 +97,13 @@ extension View {
         listRowBackground(Color.surface)
     }
 
+    // A list with no cards to wash it: the plain canvas. Its sections each
+    // take surfaceRows(); on the list itself it never reaches the rows.
+    func canvasList() -> some View {
+        scrollContentBackground(.hidden)
+            .background(Color.canvas)
+    }
+
     // Text laid over the wash: a near-opaque piece of the surface behind it.
     func plate(cornerRadius: CGFloat = 18) -> some View {
         padding(.horizontal, 14)

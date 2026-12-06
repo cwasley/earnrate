@@ -23,6 +23,7 @@ struct ApplePaySetupView: View {
                 .font(.subheadline)
                 .foregroundStyle(Color.inkSecondary)
             }
+            .surfaceRows()
             Section {
                 if let shortcut = text.shortcut, let link = URL(string: shortcut.link) {
                     Button(shortcut.add, systemImage: "plus.square.on.square") { openURL(link) }
@@ -42,6 +43,7 @@ struct ApplePaySetupView: View {
             } header: {
                 Text(text.stepsTitle).foregroundStyle(Color.inkSecondary)
             }
+            .surfaceRows()
             Section {
                 if let last = log.lastLogged {
                     Label {
@@ -61,6 +63,7 @@ struct ApplePaySetupView: View {
                 }
                 NavigationLink(text.list.title) { PurchaseLogView() }
             }
+            .surfaceRows()
             Section {
                 SwiftUI.Toggle(text.better.toggle, isOn: Binding(get: { log.betterNotes }, set: { on in
                     log.betterNotes = on
@@ -83,6 +86,7 @@ struct ApplePaySetupView: View {
             } footer: {
                 Text(text.better.footer).foregroundStyle(Color.inkSecondary)
             }
+            .surfaceRows()
             Section {
                 DisclosureGroup(text.limitsTitle) {
                     ForEach(text.limits, id: \.self) { line in
@@ -92,7 +96,9 @@ struct ApplePaySetupView: View {
                     }
                 }
             }
+            .surfaceRows()
         }
+        .canvasList()
         .navigationTitle(text.title)
         .navigationBarTitleDisplayMode(.inline)
         .task(id: scenePhase) {
@@ -140,6 +146,7 @@ struct PurchaseLogView: View {
                     .navigationTitle(text.list.title)
             }
         }
+        .canvasList()
         .navigationBarTitleDisplayMode(.inline)
         .task { await log.process() }
         .refusalAlert($refusal)
@@ -163,6 +170,7 @@ struct PurchaseLogView: View {
                 } header: {
                     Text(text.needsCard).foregroundStyle(Color.inkSecondary)
                 }
+                .surfaceRows()
             }
             if !kinds.isEmpty {
                 Section {
@@ -174,6 +182,7 @@ struct PurchaseLogView: View {
                 } header: {
                     Text(text.needsKind).foregroundStyle(Color.inkSecondary)
                 }
+                .surfaceRows()
             }
             if !rest.isEmpty {
                 Section {
@@ -222,6 +231,7 @@ struct PurchaseLogView: View {
                 } header: {
                     Text(text.logged).foregroundStyle(Color.inkSecondary)
                 }
+                .surfaceRows()
             }
             if !log.names.isEmpty {
                 Section {
@@ -237,6 +247,7 @@ struct PurchaseLogView: View {
                 } footer: {
                     Text(text.namesFooter).foregroundStyle(Color.inkSecondary)
                 }
+                .surfaceRows()
             }
         }
         .overlay {

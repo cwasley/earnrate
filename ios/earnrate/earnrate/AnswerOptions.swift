@@ -99,6 +99,7 @@ private struct AmountSheet: View {
                         .focused($focused)
                         .accessibilityLabel(ask.label)
                 }
+                .surfaceRows()
                 if start != nil {
                     Section {
                         Button(ask.clear, role: .destructive) {
@@ -106,10 +107,10 @@ private struct AmountSheet: View {
                             dismiss()
                         }
                     }
+                    .surfaceRows()
                 }
             }
             .scrollContentBackground(.hidden)
-            .surfaceRows()
             .navigationTitle(ask.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -198,6 +199,7 @@ struct RecordSheet: View {
                     }
                     .accessibilityElement(children: .combine)
                 }
+                .surfaceRows()
 
                 if let recorded {
                     Section {
@@ -209,6 +211,7 @@ struct RecordSheet: View {
                         }
                         .font(.subheadline)
                     }
+                    .surfaceRows()
                 } else {
                     Section {
                         LabeledContent(ask.amountLabel) {
@@ -221,6 +224,7 @@ struct RecordSheet: View {
                     } footer: {
                         Text(ask.lead).foregroundStyle(Color.inkSecondary)
                     }
+                    .surfaceRows()
                 }
                 if let failure {
                     Section {
@@ -228,10 +232,10 @@ struct RecordSheet: View {
                             .font(.subheadline)
                             .foregroundStyle(Color.caution)
                     }
+                    .surfaceRows()
                 }
             }
             .scrollContentBackground(.hidden)
-            .surfaceRows()
             .navigationTitle(ask.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

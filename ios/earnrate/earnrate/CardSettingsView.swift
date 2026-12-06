@@ -40,6 +40,7 @@ struct CardSettingsView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
+        .canvasList()
         .navigationTitle(settings?.card.shortName ?? "")
         .navigationBarTitleDisplayMode(.inline)
         .task(id: model.revision) {
@@ -103,6 +104,7 @@ struct CardSettingsView: View {
                     .accessibilityHint(s.cardPage)
                 }
             }
+            .surfaceRows()
 
             if !s.picks.isEmpty {
                 Section {
@@ -112,6 +114,7 @@ struct CardSettingsView: View {
                         }
                     }
                 }
+                .surfaceRows()
                 .id(SettingsFocus.picks)
             }
 
@@ -121,12 +124,14 @@ struct CardSettingsView: View {
                         save(["activate": ["rule": rule, "on": on]])
                     }
                 }
+                .surfaceRows()
                 .id(SettingsFocus.activations)
             }
 
             if let credits = s.credits {
                 CreditsSection(credits: credits, save: save)
                     .id(SettingsFocus.credits)
+                    .surfaceRows()
             }
 
             if let anniversary = s.anniversary {
@@ -143,6 +148,7 @@ struct CardSettingsView: View {
                         }
                     }
                 }
+                .surfaceRows()
                 .id(SettingsFocus.anniversary)
             }
 
@@ -159,11 +165,13 @@ struct CardSettingsView: View {
                 } header: {
                     Text(intro.title).foregroundStyle(Color.inkSecondary)
                 }
+                .surfaceRows()
             }
 
             if let bonus = s.bonus {
                 BonusSection(bonus: bonus, hasIntro: s.intro != nil, save: save)
                     .id(SettingsFocus.bonus)
+                    .surfaceRows()
             }
 
             if let milestone = s.milestone {
@@ -179,6 +187,7 @@ struct CardSettingsView: View {
                 } header: {
                     Text(milestone.title).foregroundStyle(Color.inkSecondary)
                 }
+                .surfaceRows()
             }
 
             Section {
@@ -201,6 +210,7 @@ struct CardSettingsView: View {
                     }
                 }
             }
+            .surfaceRows()
         }
     }
 }

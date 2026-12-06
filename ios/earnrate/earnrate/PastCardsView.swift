@@ -24,6 +24,7 @@ struct PastCardsView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
+        .canvasList()
         .navigationTitle(past?.title ?? "")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -64,6 +65,7 @@ struct PastCardsView: View {
                 Text(past.lead).foregroundStyle(Color.inkSecondary)
                     .font(.subheadline)
             }
+            .surfaceRows()
             ForEach(past.rows) { row in
                 Section {
                     HStack(spacing: 12) {
@@ -107,10 +109,12 @@ struct PastCardsView: View {
                     }
                     .font(.subheadline)
                 }
+                .surfaceRows()
             }
             Section {
                 Button(past.addTitle, systemImage: "plus.circle") { adding = true }
             }
+            .surfaceRows()
         }
     }
 }

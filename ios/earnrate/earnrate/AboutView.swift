@@ -16,6 +16,7 @@ struct AboutView: View {
                 } footer: {
                     Text(about.privacy).foregroundStyle(Color.inkSecondary)
                 }
+                .surfaceRows()
                 Section {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(about.data.label)
@@ -32,6 +33,7 @@ struct AboutView: View {
                     .accessibilityElement(children: .combine)
                     Text(about.app)
                 }
+                .surfaceRows()
                 Section {
                     ForEach(about.links) { link in
                         if let url = URL(string: link.url) {
@@ -60,8 +62,10 @@ struct AboutView: View {
                         ForEach(about.notes, id: \.self) { Text($0).foregroundStyle(Color.inkSecondary) }
                     }
                 }
+                .surfaceRows()
             }
         }
+        .canvasList()
         .overlay {
             if let failure {
                 LoadFailed(title: model.home?.failed.about ?? "", message: failure) {

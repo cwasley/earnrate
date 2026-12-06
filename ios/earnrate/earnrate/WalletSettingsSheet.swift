@@ -33,6 +33,7 @@ struct WalletSettingsSheet: View {
                     } footer: {
                         SettingFooter(line: settings.reminders.short, privacy: settings.reminders.privacy, more: settings.reminders.footer)
                     }
+                    .surfaceRows()
                     Section {
                         SwiftUI.Toggle(settings.cardChanges.label, isOn: Binding(get: { model.cardChangesOn && model.notificationsAllowed }, set: { on in
                             Task { await model.setCardChanges(on) }
@@ -42,13 +43,16 @@ struct WalletSettingsSheet: View {
                     } footer: {
                         SettingFooter(line: settings.cardChanges.short, privacy: settings.cardChanges.privacy)
                     }
+                    .surfaceRows()
                     if let nudges = model.home?.nudges {
                         StoreNudgesSection(text: nudges, explaining: $explainingNudges)
+                            .surfaceRows()
                     }
                     if let applePay = model.home?.applePay {
                         Section {
                             NavigationLink(applePay.title) { ApplePaySetupView(text: applePay) }
                         }
+                        .surfaceRows()
                     }
                     Section {
                         MembershipControls(toggles: settings.toggles, menus: settings.menus, refusal: $refusal)
@@ -62,6 +66,7 @@ struct WalletSettingsSheet: View {
                     } footer: {
                         Text(settings.membershipsLead).foregroundStyle(Color.inkSecondary)
                     }
+                    .surfaceRows()
                     if let points = settings.points {
                         Section {
                             if let transfer = points.transfer {
@@ -79,6 +84,7 @@ struct WalletSettingsSheet: View {
                         } footer: {
                             Text(points.range).foregroundStyle(Color.inkSecondary)
                         }
+                        .surfaceRows()
                     }
                 } else if let failure {
                     Section {
@@ -91,12 +97,15 @@ struct WalletSettingsSheet: View {
                     } footer: {
                         Text(failure).foregroundStyle(Color.inkSecondary)
                     }
+                    .surfaceRows()
                 }
                 Section {
                     NavigationLink("About earnrate") { AboutView() }
                 }
+                .surfaceRows()
             }
             .listSectionSpacing(24)
+            .canvasList()
             .navigationTitle(model.walletHome.settings)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -124,7 +133,7 @@ struct WalletSettingsSheet: View {
         }
         .presentationDetents([.medium, .large])
         // Solid at every height: over the deck, glass let card colors show through the footnotes.
-        .presentationBackground(Color(.systemGroupedBackground))
+        .presentationBackground(Color.canvas)
     }
 }
 
