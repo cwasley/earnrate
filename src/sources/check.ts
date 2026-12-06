@@ -11,7 +11,8 @@ export type PageLoad = {
   pageData: string
 }
 export type PageSnapshot =
-  | { url: string; ok: true; loads: PageLoad[] }
+  // `plain`: read as plain HTML, scripts off (see fetch.ts).
+  | { url: string; ok: true; loads: PageLoad[]; plain?: true }
   | { url: string; ok: false; reason: string }
 
 export const SourcesLockSchema = z.strictObject({
@@ -19,26 +20,51 @@ export const SourcesLockSchema = z.strictObject({
   // Hashes of each page's earning lines, never the issuer's text itself.
   pages: z.record(
     z.string(),
-    z.strictObject({ checked: z.string(), lines: z.array(z.string()) }),
+    z.strictObject({
+      checked: z.string(),
+      lines: z.array(z.string()),
+      plain: z.literal(true).optional(),
+    }),
   ),
 })
 export type SourcesLock = z.infer<typeof SourcesLockSchema>
 
+type QuoteRef = { cardId: string; rule: string; url: string; quote: string }
+
+// `plain-html`: found only in a page read as plain HTML, whose scripts may
+// hide or replace it, so it isn't confirmed as shown.
+export type QuoteResult =
+  'shown' | 'varies' | 'plain-html' | 'missing' | 'unreachable'
+
+type MissingQuote = QuoteRef & {
+  // In the page's embedded data but not its text: stale copy, or a popup
+  // whose quote isn't marked `in_popup`.
+  onlyInPageData: boolean
+  // An offer quote in the page's hidden text but not what it shows: stale
+  // copy, or a collapsed section whose quote isn't marked `in_collapsed`.
+  onlyInHiddenText: boolean
+  // The page was read as plain HTML: a quote the page's scripts write in
+  // wouldn't be there.
+  plainRead: boolean
+}
+type NewLines = { url: string; lines: string[]; plain: boolean }
+type RemovedLines = { url: string; keys: string[]; plain: boolean }
+
 export type SourcesReport = {
-  missingEvidence: {
-    cardId: string
-    rule: string
-    url: string
-    quote: string
-    // In the page's embedded data but not its text: stale copy, or a popup
-    // whose quote isn't marked `in_popup`.
-    onlyInPageData: boolean
-    // An offer quote in the page's hidden text but not what it shows: stale
-    // copy, or a collapsed section whose quote isn't marked `in_collapsed`.
-    onlyInHiddenText: boolean
-  }[]
-  newLines: { url: string; lines: string[] }[]
-  removedLines: { url: string; keys: string[] }[]
+  missingEvidence: MissingQuote[]
+  plainReadQuotes: QuoteRef[]
+  checkedQuotes: (QuoteRef & { result: QuoteResult; loads: number })[]
+  newLines: NewLines[]
+  removedLines: RemovedLines[]
+  // From pages loaded once: not changes until a second load agrees.
+  oneLoad: {
+    missingEvidence: MissingQuote[]
+    newLines: NewLines[]
+    removedLines: RemovedLines[]
+  }
+  // Pages loaded once, where an offer that varies between visits can't show.
+  readOnce: string[]
+  plainPages: { url: string; cards: string[] }[]
   unreachable: {
     url: string
     reason: string
@@ -110,6 +136,31 @@ const sourced = (catalog: Catalog, others: OtherSource[]): Sourced[] => [
   ...others,
 ]
 
+// A plain read with none of its page's quotes is a page whose scripts write
+// the details in (Bank of America's): unreachable, not every rule gone.
+export function withoutEmptyPlainReads(
+  catalog: Catalog,
+  snapshots: Map<string, PageSnapshot>,
+  others: OtherSource[] = [],
+): Map<string, PageSnapshot> {
+  const out = new Map(snapshots)
+  for (const [url, snap] of snapshots) {
+    if (!snap.ok || snap.plain !== true) continue
+    const quotes = sourced(catalog, others).flatMap((c) =>
+      c.evidence.filter((e) => pageKey(e.url) === url).map((e) => e.quote),
+    )
+    const texts = snap.loads.flatMap((l) => [l.innerText, l.fullText])
+    if (quotes.length > 0 && !quotes.some((q) => containsQuote(texts, q)))
+      out.set(url, {
+        url,
+        ok: false,
+        reason:
+          "the issuer's firewall refused the browser, and the page's plain HTML has none of its quotes (its scripts write them in)",
+      })
+  }
+  return out
+}
+
 export function sourceUrls(
   catalog: Catalog,
   only?: ReadonlySet<string>,
@@ -124,6 +175,29 @@ export function sourceUrls(
     }
   }
   return pages
+}
+
+// Other sources have no issuer: they go with the run that skips one, so an
+// issuer's run and the rest's check each of them once.
+export function cardsToCheck(
+  catalog: Catalog,
+  others: OtherSource[],
+  only?: ReadonlySet<string>,
+  issuers?: ReadonlySet<string>,
+  skipIssuers?: ReadonlySet<string>,
+): ReadonlySet<string> | undefined {
+  if (issuers === undefined && skipIssuers === undefined) return only
+  const ids = [
+    ...catalog.cards
+      .filter(
+        (c) =>
+          (issuers === undefined || issuers.has(c.issuer)) &&
+          !(skipIssuers?.has(c.issuer) ?? false),
+      )
+      .map((c) => c.id),
+    ...(issuers === undefined ? others.map((o) => o.id) : []),
+  ]
+  return new Set(only === undefined ? ids : ids.filter((id) => only.has(id)))
 }
 
 // The quotes the Thursday offers-only run checks: what a welcome offer
@@ -184,10 +258,16 @@ export function compareSources(
   only?: ReadonlySet<string>,
   others: OtherSource[] = [],
 ): { report: SourcesReport; nextLock: SourcesLock } {
+  snapshots = withoutEmptyPlainReads(catalog, snapshots, others)
   const report: SourcesReport = {
     missingEvidence: [],
+    plainReadQuotes: [],
+    checkedQuotes: [],
     newLines: [],
     removedLines: [],
+    oneLoad: { missingEvidence: [], newLines: [], removedLines: [] },
+    readOnce: [],
+    plainPages: [],
     unreachable: [],
     newPages: [],
     varyingOffers: [],
@@ -217,6 +297,11 @@ export function compareSources(
       })
       continue
     }
+    const plain = snap.plain === true
+    if (plain) report.plainPages.push({ url, cards })
+    const once = snap.loads.length < 2
+    if (once) report.readOnce.push(url)
+    const lines = once ? report.oneLoad : report
     const perLoad = snap.loads.map((l) => earningLines(l.innerText))
     const seen = new Set(perLoad.flat().map(lineKey))
     const everyLoad = (perLoad[0] ?? []).filter((line) =>
@@ -228,11 +313,16 @@ export function compareSources(
     } else {
       const before = new Set(previous.lines)
       const added = everyLoad.filter((l) => !before.has(lineKey(l)))
-      if (added.length > 0) report.newLines.push({ url, lines: added })
+      if (added.length > 0) lines.newLines.push({ url, lines: added, plain })
       const removed = previous.lines.filter((k) => !seen.has(k))
-      if (removed.length > 0) report.removedLines.push({ url, keys: removed })
+      if (removed.length > 0)
+        lines.removedLines.push({ url, keys: removed, plain })
     }
-    nextLock.pages[url] = { checked: today, lines: [...seen].sort() }
+    nextLock.pages[url] = {
+      checked: today,
+      lines: [...seen].sort(),
+      ...(plain ? { plain: true as const } : {}),
+    }
   }
 
   checkQuotes(catalog, snapshots, report, only, undefined, others)
@@ -247,17 +337,27 @@ export function compareOfferSources(
   lock: SourcesLock,
   only?: ReadonlySet<string>,
 ): SourcesReport {
+  snapshots = withoutEmptyPlainReads(catalog, snapshots)
   const report: SourcesReport = {
     missingEvidence: [],
+    plainReadQuotes: [],
+    checkedQuotes: [],
     newLines: [],
     removedLines: [],
+    oneLoad: { missingEvidence: [], newLines: [], removedLines: [] },
+    readOnce: [],
+    plainPages: [],
     unreachable: [],
     newPages: [],
     varyingOffers: [],
   }
   for (const [url, cards] of offerSourceUrls(catalog, only)) {
     const snap = snapshots.get(url)
-    if (snap?.ok) continue
+    if (snap?.ok) {
+      if (snap.plain === true) report.plainPages.push({ url, cards })
+      if (snap.loads.length < 2) report.readOnce.push(url)
+      continue
+    }
     report.unreachable.push({
       url,
       reason: snap?.ok === false ? snap.reason : 'not fetched',
@@ -292,7 +392,17 @@ function checkQuotes(
     for (const e of card.evidence) {
       if (rules && !rules.has(e.rule)) continue
       const snap = snapshots.get(pageKey(e.url))
-      if (!snap?.ok) continue
+      const ref = { cardId: card.id, rule: e.rule, url: e.url, quote: e.quote }
+      const record = (result: QuoteResult) =>
+        report.checkedQuotes.push({
+          ...ref,
+          result,
+          loads: snap?.ok === true ? snap.loads.length : 0,
+        })
+      if (!snap?.ok) {
+        record('unreachable')
+        continue
+      }
       // An old offer left in hidden markup must not back the current one.
       const hidden =
         e.in_popup === true ||
@@ -304,32 +414,39 @@ function checkQuotes(
         ...(e.in_popup === true ? [l.pageData] : []),
       ]
       const found = containsQuote(snap.loads.flatMap(texts), e.quote)
-      if (
+      if (found && snap.plain === true) {
+        report.plainReadQuotes.push(ref)
+        record('plain-html')
+      } else if (
         found &&
         e.rule === 'welcome_offer' &&
         card.welcome_offer?.varies !== true &&
         !snap.loads.every((l) => containsQuote(texts(l), e.quote))
-      )
+      ) {
         report.varyingOffers.push({
           cardId: card.id,
           url: e.url,
           quote: e.quote,
         })
-      if (!found) {
-        report.missingEvidence.push({
-          cardId: card.id,
-          rule: e.rule,
-          url: e.url,
-          quote: e.quote,
-          onlyInPageData: containsQuote(
-            snap.loads.map((l) => l.pageData),
-            e.quote,
-          ),
-          onlyInHiddenText: containsQuote(
-            snap.loads.map((l) => l.fullText),
-            e.quote,
-          ),
-        })
+        record('varies')
+      } else if (found) {
+        record('shown')
+      } else {
+        record('missing')
+        ;(snap.loads.length < 2 ? report.oneLoad : report).missingEvidence.push(
+          {
+            ...ref,
+            onlyInPageData: containsQuote(
+              snap.loads.map((l) => l.pageData),
+              e.quote,
+            ),
+            onlyInHiddenText: containsQuote(
+              snap.loads.map((l) => l.fullText),
+              e.quote,
+            ),
+            plainRead: snap.plain === true,
+          },
+        )
       }
     }
   }
@@ -355,6 +472,17 @@ export function pagesToLoadAgain(
   ]
 }
 
+export function pagesToConfirm(report: SourcesReport): string[] {
+  const { missingEvidence, newLines, removedLines } = report.oneLoad
+  return [
+    ...new Set([
+      ...missingEvidence.map((m) => pageKey(m.url)),
+      ...newLines.map((l) => l.url),
+      ...removedLines.map((l) => l.url),
+    ]),
+  ]
+}
+
 // A page's extra loads added to its earlier ones; a failed extra load
 // leaves the page as it was.
 export function withLoads(
@@ -365,7 +493,11 @@ export function withLoads(
   for (const [url, more] of extra) {
     const before = merged.get(url)
     if (before?.ok && more.ok)
-      merged.set(url, { ...before, loads: [...before.loads, ...more.loads] })
+      merged.set(url, {
+        ...before,
+        loads: [...before.loads, ...more.loads],
+        ...(more.plain === true ? { plain: true as const } : {}),
+      })
   }
   return merged
 }
@@ -380,6 +512,15 @@ export function hasChanges(report: SourcesReport): boolean {
   )
 }
 
+export function needsHandCheck(report: SourcesReport): boolean {
+  const { missingEvidence, newLines, removedLines } = report.oneLoad
+  return (
+    report.unreachable.length > 0 ||
+    report.plainReadQuotes.length > 0 ||
+    missingEvidence.length + newLines.length + removedLines.length > 0
+  )
+}
+
 const truncate = (s: string, n: number) =>
   s.length > n ? `${s.slice(0, n - 1)}…` : s
 
@@ -389,12 +530,25 @@ const truncate = (s: string, n: number) =>
 export type LineCache = Record<string, string[]>
 
 function whereFound(m: SourcesReport['missingEvidence'][number]): string {
+  if (m.plainRead)
+    return `: the issuer's firewall refused the browser, so the page was read as plain HTML without its scripts. Check it in a browser before changing the card: the page may write this text in with a script.${m.onlyInHiddenText || m.onlyInPageData ? ' Its HTML has the text, hidden, which a script may show.' : ''}`
   if (m.onlyInHiddenText)
     return ": only in the page's hidden text, not what it shows. If a section of the page that opens on click (offer details, a tab) shows it, add `in_collapsed: true` to the quote; otherwise it's stale copy and the offer has changed."
   if (m.onlyInPageData)
     return ": only in the page's embedded data, not its text. If a popup on the page shows it, add `in_popup: true` to the quote; otherwise the page no longer says it."
   return ''
 }
+
+export function loadLine(s: PageSnapshot, when: string): string {
+  const note = s.ok
+    ? s.plain === true
+      ? ' (plain HTML)'
+      : ''
+    : ` (${s.reason})`
+  return `${s.ok ? 'ok  ' : 'FAIL'} ${when} ${s.url}${note}\n`
+}
+
+const PLAIN_MARK = ' (read as plain HTML)'
 
 export function formatReport(
   report: SourcesReport,
@@ -408,12 +562,35 @@ export function formatReport(
       : `# Card source check, ${today}`,
     '',
   ]
+  const { oneLoad } = report
+  const page = (url: string, plain: boolean) =>
+    `${url}${plain ? PLAIN_MARK : ''}`
+  const newLineEntries = (p: NewLines, note: string) => {
+    out.push(`- ${page(p.url, p.plain)}${note}`)
+    for (const l of p.lines.slice(0, 15)) out.push(`  - ${truncate(l, 220)}`)
+    if (p.lines.length > 15)
+      out.push(`  - …and ${String(p.lines.length - 15)} more`)
+  }
+  const removedEntries = (r: RemovedLines, note: string) => {
+    const gone = (previous[r.url] ?? []).filter((l) =>
+      r.keys.includes(lineKey(l)),
+    )
+    const head = `- ${page(r.url, r.plain)}`
+    if (gone.length === 0) {
+      out.push(`${head}: ${String(r.keys.length)} line(s)${note}`)
+      return
+    }
+    out.push(note === '' ? head : `${head}: lines${note}`)
+    for (const l of gone) out.push(`  - ${truncate(l, 220)}`)
+    if (gone.length < r.keys.length)
+      out.push(`  - …and ${String(r.keys.length - gone.length)} more`)
+  }
   if (offersOnly)
     out.push(
       "Offers only: the welcome offer, first-year fee and ruled-out-card quotes, on the pages that carry them. Monday's full check covers the rest.",
       '',
     )
-  if (!hasChanges(report) && report.unreachable.length === 0) {
+  if (!hasChanges(report) && !needsHandCheck(report)) {
     out.push(
       offersOnly
         ? 'Every welcome offer is still on its issuer page.'
@@ -449,12 +626,7 @@ export function formatReport(
       'Could be a new perk, a changed rate, or a promo. Worth a look.',
       '',
     )
-    for (const p of report.newLines) {
-      out.push(`- ${p.url}`)
-      for (const l of p.lines.slice(0, 15)) out.push(`  - ${truncate(l, 220)}`)
-      if (p.lines.length > 15)
-        out.push(`  - …and ${String(p.lines.length - 15)} more`)
-    }
+    for (const p of report.newLines) newLineEntries(p, '')
     out.push('')
   }
   if (report.varyingOffers.length > 0) {
@@ -469,21 +641,41 @@ export function formatReport(
     }
     out.push('')
   }
+  if (report.plainReadQuotes.length > 0) {
+    out.push(
+      '## Quotes found only in a plain HTML read',
+      '',
+      "The issuer's firewall refused the browser, so these pages were read as plain HTML with no scripts run. Each quote is in the page's HTML but not confirmed as shown: the page's scripts may hide or replace it. Check it in a browser.",
+      '',
+    )
+    for (const q of report.plainReadQuotes)
+      out.push(`- **${q.cardId}** \`${q.rule}\`: "${q.quote}" (${q.url})`)
+    out.push('')
+  }
+  if (
+    oneLoad.missingEvidence.length +
+      oneLoad.newLines.length +
+      oneLoad.removedLines.length >
+    0
+  ) {
+    out.push(
+      '## Seen on one load only',
+      '',
+      "These pages were read once (`--once`), and the second load that would confirm what's below didn't happen or failed, so none of it counts as a change yet. Re-read the page with `yarn check-sources --cards <ids>` or in a browser.",
+      '',
+    )
+    for (const m of oneLoad.missingEvidence)
+      out.push(
+        `- **${m.cardId}** \`${m.rule}\`: "${m.quote}" (${m.url}): not on its one load${whereFound(m)}`,
+      )
+    for (const p of oneLoad.newLines) newLineEntries(p, ': new on its one load')
+    for (const r of oneLoad.removedLines)
+      removedEntries(r, ' not on its one load')
+    out.push('')
+  }
   if (report.removedLines.length > 0) {
     out.push('## Earning lines that disappeared', '')
-    for (const r of report.removedLines) {
-      const gone = (previous[r.url] ?? []).filter((l) =>
-        r.keys.includes(lineKey(l)),
-      )
-      if (gone.length === 0) {
-        out.push(`- ${r.url}: ${String(r.keys.length)} line(s)`)
-        continue
-      }
-      out.push(`- ${r.url}`)
-      for (const l of gone) out.push(`  - ${truncate(l, 220)}`)
-      if (gone.length < r.keys.length)
-        out.push(`  - …and ${String(r.keys.length - gone.length)} more`)
-    }
+    for (const r of report.removedLines) removedEntries(r, '')
     out.push('')
   }
   if (report.unreachable.length > 0) {
@@ -502,6 +694,27 @@ export function formatReport(
           `  - **${q.cardId}** \`${q.rule}\`: "${truncate(q.quote, 220)}"`,
         )
     }
+    out.push('')
+  }
+  if (report.plainPages.length > 0) {
+    out.push(
+      '## Pages read as plain HTML',
+      '',
+      "The issuer's firewall refused the browser, so these were read as plain HTML with no scripts run: their lines and quotes come from the page's HTML, not what it shows.",
+      '',
+    )
+    for (const p of report.plainPages)
+      out.push(`- ${p.url} (${p.cards.join(', ')})`)
+    out.push('')
+  }
+  if (report.readOnce.length > 0) {
+    out.push(
+      '## Pages read once',
+      '',
+      'Each was loaded once (`--once`), so offers that vary between visits were not looked for on them.',
+      '',
+    )
+    for (const u of report.readOnce) out.push(`- ${u}`)
     out.push('')
   }
   if (report.newPages.length > 0) {
