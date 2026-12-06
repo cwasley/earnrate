@@ -26,12 +26,15 @@ export const SourcesLockSchema = z.strictObject({
 })
 export type SourcesLock = z.infer<typeof SourcesLockSchema>
 
+type QuoteRef = { cardId: string; rule: string; url: string; quote: string }
+
+// `plain-html`: found only in a page read as plain HTML, whose scripts may
+// hide or replace it, so it isn't confirmed as shown.
+export type QuoteResult =
+  'shown' | 'varies' | 'plain-html' | 'missing' | 'unreachable'
+
 export type SourcesReport = {
-  missingEvidence: {
-    cardId: string
-    rule: string
-    url: string
-    quote: string
+  missingEvidence: (QuoteRef & {
     // In the page's embedded data but not its text: stale copy, or a popup
     // whose quote isn't marked `in_popup`.
     onlyInPageData: boolean
@@ -41,7 +44,10 @@ export type SourcesReport = {
     // The page was read as plain HTML: a quote the page's scripts write in
     // wouldn't be there.
     plainRead: boolean
-  }[]
+  })[]
+  plainReadQuotes: QuoteRef[]
+  // Every quote checked, with how it was found and on how many loads.
+  checkedQuotes: (QuoteRef & { result: QuoteResult; loads: number })[]
   newLines: { url: string; lines: string[] }[]
   removedLines: { url: string; keys: string[] }[]
   unreachable: {
@@ -243,6 +249,8 @@ export function compareSources(
   snapshots = withoutEmptyPlainReads(catalog, snapshots, others)
   const report: SourcesReport = {
     missingEvidence: [],
+    plainReadQuotes: [],
+    checkedQuotes: [],
     newLines: [],
     removedLines: [],
     unreachable: [],
@@ -307,6 +315,8 @@ export function compareOfferSources(
   snapshots = withoutEmptyPlainReads(catalog, snapshots)
   const report: SourcesReport = {
     missingEvidence: [],
+    plainReadQuotes: [],
+    checkedQuotes: [],
     newLines: [],
     removedLines: [],
     unreachable: [],
@@ -350,7 +360,17 @@ function checkQuotes(
     for (const e of card.evidence) {
       if (rules && !rules.has(e.rule)) continue
       const snap = snapshots.get(pageKey(e.url))
-      if (!snap?.ok) continue
+      const ref = { cardId: card.id, rule: e.rule, url: e.url, quote: e.quote }
+      const record = (result: QuoteResult) =>
+        report.checkedQuotes.push({
+          ...ref,
+          result,
+          loads: snap?.ok === true ? snap.loads.length : 0,
+        })
+      if (!snap?.ok) {
+        record('unreachable')
+        continue
+      }
       // An old offer left in hidden markup must not back the current one.
       const hidden =
         e.in_popup === true ||
@@ -362,23 +382,27 @@ function checkQuotes(
         ...(e.in_popup === true ? [l.pageData] : []),
       ]
       const found = containsQuote(snap.loads.flatMap(texts), e.quote)
-      if (
+      if (found && snap.plain === true) {
+        report.plainReadQuotes.push(ref)
+        record('plain-html')
+      } else if (
         found &&
         e.rule === 'welcome_offer' &&
         card.welcome_offer?.varies !== true &&
         !snap.loads.every((l) => containsQuote(texts(l), e.quote))
-      )
+      ) {
         report.varyingOffers.push({
           cardId: card.id,
           url: e.url,
           quote: e.quote,
         })
-      if (!found) {
+        record('varies')
+      } else if (found) {
+        record('shown')
+      } else {
+        record('missing')
         report.missingEvidence.push({
-          cardId: card.id,
-          rule: e.rule,
-          url: e.url,
-          quote: e.quote,
+          ...ref,
           onlyInPageData: containsQuote(
             snap.loads.map((l) => l.pageData),
             e.quote,
@@ -439,6 +463,12 @@ export function hasChanges(report: SourcesReport): boolean {
   )
 }
 
+// Nothing changed, but something only a person can settle: an unreachable
+// page or a quote found only in a plain read.
+export function needsHandCheck(report: SourcesReport): boolean {
+  return report.unreachable.length > 0 || report.plainReadQuotes.length > 0
+}
+
 const truncate = (s: string, n: number) =>
   s.length > n ? `${s.slice(0, n - 1)}…` : s
 
@@ -474,7 +504,7 @@ export function formatReport(
       "Offers only: the welcome offer, first-year fee and ruled-out-card quotes, on the pages that carry them. Monday's full check covers the rest.",
       '',
     )
-  if (!hasChanges(report) && report.unreachable.length === 0) {
+  if (!hasChanges(report) && !needsHandCheck(report)) {
     out.push(
       offersOnly
         ? 'Every welcome offer is still on its issuer page.'
@@ -528,6 +558,17 @@ export function formatReport(
     for (const v of report.varyingOffers) {
       out.push(`- **${v.cardId}**: "${v.quote}" (${v.url})`)
     }
+    out.push('')
+  }
+  if (report.plainReadQuotes.length > 0) {
+    out.push(
+      '## Quotes found only in a plain HTML read',
+      '',
+      "The issuer's firewall refused the browser, so these pages were read as plain HTML with no scripts run. Each quote is in the page's HTML but not confirmed as shown: the page's scripts may hide or replace it. Check it in a browser.",
+      '',
+    )
+    for (const q of report.plainReadQuotes)
+      out.push(`- **${q.cardId}** \`${q.rule}\`: "${q.quote}" (${q.url})`)
     out.push('')
   }
   if (report.removedLines.length > 0) {

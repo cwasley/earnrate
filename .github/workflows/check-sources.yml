@@ -44,7 +44,7 @@ jobs:
             printf '### %s\n\n' "${{ matrix.part }}" | cat - report.md > body.md
             cat body.md >> "$GITHUB_STEP_SUMMARY"
           fi
-          # 0 nothing changed, 2 only unreachable pages, 3 changes; anything else is a crash.
+          # 0 nothing changed, 2 only pages or quotes to check by hand, 3 changes; anything else is a crash.
           [ "$code" = 0 ] || [ "$code" = 2 ] || [ "$code" = 3 ]
       # Pages it couldn't read get an issue too, so they're checked by hand.
       - name: Open or update the issue

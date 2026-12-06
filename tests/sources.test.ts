@@ -6,6 +6,7 @@ import {
   compareSources,
   formatReport,
   hasChanges,
+  needsHandCheck,
   offerSourceUrls,
   pagesToLoadAgain,
   sourceUrls,
@@ -42,10 +43,17 @@ if (url === undefined) throw new Error('no source url')
 const quotes = card.evidence.map((e) => e.quote).join('. ')
 const PAGE = `SoFi Unlimited 2% Credit Card\n${quotes}.\nVariable APR 19.99% to 29.99%.\nEarn 2% cash back on every purchase when you redeem into SoFi.`
 
+const loadsOf = (texts: string[]) =>
+  (texts.length === 1 ? [texts[0] ?? '', texts[0] ?? ''] : texts).map((t) => ({
+    innerText: t,
+    fullText: t,
+    pageData: '',
+  }))
+// One text: two loads that both show it, as a run without --once reads a page.
 const ok = (...texts: string[]): PageSnapshot => ({
   url,
   ok: true,
-  loads: texts.map((t) => ({ innerText: t, fullText: t, pageData: '' })),
+  loads: loadsOf(texts),
 })
 
 describe('text', () => {
@@ -362,13 +370,32 @@ describe('compareSources', () => {
     expect(text).toContain(`"${card.evidence[0]?.quote ?? ''}"`)
   })
 
+  test('an unreachable page lists its quotes as unchecked', () => {
+    const { report } = compareSources(
+      catalog,
+      new Map([[url, { url, ok: false, reason: 'HTTP 500' }]]),
+      baseline(PAGE),
+      '2026-10-31',
+    )
+    expect(report.checkedQuotes).toEqual(
+      card.evidence.map((e) => ({
+        cardId: card.id,
+        rule: e.rule,
+        url: e.url,
+        quote: e.quote,
+        result: 'unreachable',
+        loads: 0,
+      })),
+    )
+  })
+
   test('a quote missing from a page read as plain HTML says to check it in a browser', () => {
     const first = card.evidence[0]?.quote ?? ''
     const plain = (text: string): PageSnapshot => ({
       url,
       ok: true,
       plain: true,
-      loads: [{ innerText: text, fullText: text, pageData: '' }],
+      loads: loadsOf([text]),
     })
     const { report } = compareSources(
       catalog,
@@ -493,6 +520,91 @@ describe('compareSources', () => {
   })
 })
 
+const OFFER = 'Earn a $200 bonus after you spend $500 in the first 3 months'
+const withOffer = {
+  ...catalog,
+  cards: [
+    {
+      ...card,
+      welcome_offer: { dollars: 200, spend: 500, months: 3 },
+      evidence: [
+        ...card.evidence,
+        { rule: 'welcome_offer', url, quote: OFFER },
+      ],
+    },
+  ],
+}
+const lockOf = (text: string): SourcesLock =>
+  compareSources(
+    catalog,
+    new Map([[url, ok(text)]]),
+    { version: 1, pages: {} },
+    '2026-10-24',
+  ).nextLock
+
+describe('a page read as plain HTML', () => {
+  const plain = (...texts: string[]): PageSnapshot => ({
+    url,
+    ok: true,
+    plain: true,
+    loads: loadsOf(texts),
+  })
+  const run = (snap: PageSnapshot, cat = catalog) =>
+    compareSources(cat, new Map([[url, snap]]), lockOf(PAGE), '2026-10-31')
+
+  test("a quote found there is in the page's HTML, not confirmed as shown: neither verified nor missing", () => {
+    const { report } = run(plain(PAGE))
+    expect(report.missingEvidence).toEqual([])
+    expect(report.plainReadQuotes).toEqual(
+      card.evidence.map((e) => ({
+        cardId: card.id,
+        rule: e.rule,
+        url: e.url,
+        quote: e.quote,
+      })),
+    )
+    expect(report.checkedQuotes.map((q) => q.result)).toEqual(
+      card.evidence.map(() => 'plain-html'),
+    )
+    expect(hasChanges(report)).toBe(false)
+    expect(needsHandCheck(report)).toBe(true)
+    const text = formatReport(report, '2026-10-31')
+    expect(text).not.toMatch(/Every rule is still backed/)
+    expect(text).toMatch(
+      /## Quotes found only in a plain HTML read\n\n.*not confirmed as shown/,
+    )
+    const [first] = card.evidence
+    expect(text).toContain(
+      `- **${card.id}** \`${first?.rule ?? ''}\`: "${first?.quote ?? ''}" (${url})`,
+    )
+  })
+
+  test('the same quotes read in a browser are verified', () => {
+    const { report } = run(ok(PAGE))
+    expect(report.plainReadQuotes).toEqual([])
+    expect(
+      report.checkedQuotes.every((q) => q.result === 'shown' && q.loads === 2),
+    ).toBe(true)
+    expect(needsHandCheck(report)).toBe(false)
+  })
+
+  test('an offer quote found there is unconfirmed in the offers-only check too', () => {
+    const report = compareOfferSources(
+      withOffer,
+      new Map([[url, plain(`${PAGE}\n${OFFER}.`)]]),
+      lockOf(PAGE),
+    )
+    expect(report.missingEvidence).toEqual([])
+    expect(report.varyingOffers).toEqual([])
+    expect(report.plainReadQuotes).toEqual([
+      { cardId: card.id, rule: 'welcome_offer', url, quote: OFFER },
+    ])
+    expect(formatReport(report, '2026-11-20', {}, true)).not.toMatch(
+      /Every welcome offer is still/,
+    )
+  })
+})
+
 describe('a data file that is not a card', () => {
   const irs =
     'https://www.irs.gov/payments/pay-your-taxes-by-debit-or-credit-card'
@@ -505,7 +617,7 @@ describe('a data file that is not a card', () => {
   const snap = (text: string): PageSnapshot => ({
     url: irs,
     ok: true,
-    loads: [{ innerText: text, fullText: text, pageData: '' }],
+    loads: loadsOf([text]),
   })
   const run = (text: string, only?: ReadonlySet<string>) =>
     compareSources(
@@ -559,7 +671,7 @@ describe('offers-only check', () => {
   const snap = (page: string, ...texts: string[]): PageSnapshot => ({
     url: page,
     ok: true,
-    loads: texts.map((t) => ({ innerText: t, fullText: t, pageData: '' })),
+    loads: loadsOf(texts),
   })
 
   test('reads only the pages with offer quotes', () => {

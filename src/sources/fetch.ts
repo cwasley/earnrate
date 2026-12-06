@@ -70,6 +70,13 @@ async function load(
       // Pages with long-polling never go idle; what has rendered is enough.
     })
     const read = async (): Promise<PageLoad> => {
+      // With scripts off, the browser renders <noscript> content as page text.
+      if (plain)
+        await page
+          .locator('noscript')
+          .evaluateAll((els: { remove(): void }[]) => {
+            for (const el of els) el.remove()
+          })
       const innerText = await page.locator('body').innerText()
       const { text, data } = splitPage(await page.content())
       return { innerText, fullText: text, pageData: data }

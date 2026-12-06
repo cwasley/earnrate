@@ -17,6 +17,7 @@ import {
   type LineCache,
   type OtherSource,
   hasChanges,
+  needsHandCheck,
   SourcesLockSchema,
   sourceUrls,
   type SourcesLock,
@@ -25,8 +26,9 @@ import {
 import { fetchSnapshots } from './fetch.ts'
 import { earningLines } from './text.ts'
 
-// Exit codes: 0 nothing changed, 2 only pages that couldn't be reached,
-// 3 something changed. 1 stays free for crashes, so CI can tell them apart.
+// Exit codes: 0 nothing changed, 2 only something to check by hand (see
+// needsHandCheck), 3 something changed. 1 stays free for crashes, so CI can
+// tell them apart.
 const { values } = parseArgs({
   options: {
     update: { type: 'boolean' },
@@ -202,8 +204,4 @@ if (values.update) {
   process.stderr.write(`Updated ${path.relative(process.cwd(), LOCK)}\n`)
 }
 
-process.exitCode = hasChanges(report)
-  ? 3
-  : report.unreachable.length > 0
-    ? 2
-    : 0
+process.exitCode = hasChanges(report) ? 3 : needsHandCheck(report) ? 2 : 0
