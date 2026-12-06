@@ -111,6 +111,15 @@ export function Assumes({ lines: all }: { lines: string[] }) {
 
 // The travel site a rate needs, kept in sight wherever that rate is shown.
 // data-tone, not a class: what it says depends on the search.
+// Every card has its own page.
+export function CardLink({ id }: { id: string }) {
+  return (
+    <a class="card-link" href={`/cards/${id}`}>
+      {shortName(id)}
+    </a>
+  )
+}
+
 export function SiteOnly({ text }: { text: string }) {
   return <p data-tone="site">{text}</p>
 }
@@ -152,18 +161,28 @@ export function WalletAnswer({
       ) : decided && held && lead ? (
         <>
           <p class="verdict">
-            {USE_CARD} <strong>{shortName(held.id)}</strong>: {lead.detail}.
+            {USE_CARD}{' '}
+            <strong>
+              <CardLink id={held.id} />
+            </strong>
+            : {lead.detail}.
           </p>
           {lead.after === null ? null : <p class="muted">{lead.after}</p>}
         </>
       ) : decided && held && top?.charged === 0 && top.credit?.dollars ? (
         <p class="verdict">
-          {USE_CARD} <strong>{shortName(held.id)}</strong>:{' '}
-          {creditPlus(top.credit, top.credit.dollars)} covers all of it.
+          {USE_CARD}{' '}
+          <strong>
+            <CardLink id={held.id} />
+          </strong>
+          : {creditPlus(top.credit, top.credit.dollars)} covers all of it.
         </p>
       ) : decided && held ? (
         <p class="verdict">
-          {USE_CARD} <strong>{shortName(held.id)}</strong>
+          {USE_CARD}{' '}
+          <strong>
+            <CardLink id={held.id} />
+          </strong>
           {rec.bonus ? ` ${FOR_WELCOME_BONUS}` : ''}:{' '}
           {verdictDetail(
             decided.effectiveReturnPct,

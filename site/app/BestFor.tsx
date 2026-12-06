@@ -14,7 +14,13 @@ import { siteCreditLines } from '../../src/engine/travel-sites.ts'
 import { walletProblems } from '../../src/data/integrity.ts'
 import type { MerchantResolution } from '../../src/engine/types.ts'
 import type { Wallet } from '../../src/schema/wallet.ts'
-import { askWallet, Assumes, SiteOnly, WalletAnswer } from './WalletAnswer.tsx'
+import {
+  askWallet,
+  Assumes,
+  CardLink,
+  SiteOnly,
+  WalletAnswer,
+} from './WalletAnswer.tsx'
 import {
   resolvePlace,
   splitPurchaseText,
@@ -156,7 +162,7 @@ function CardRow({
         <CardArt id={entry.cardId} />
         <div class="result-name">
           <strong>
-            {shortName(entry.cardId)}
+            <CardLink id={entry.cardId} />
             {held ? <span data-yours="">Yours</span> : null}
           </strong>
           <span class="muted">
@@ -238,7 +244,9 @@ function CreditRow({ pick }: { pick: CreditPick }) {
       <div class="result-top">
         <CardArt id={pick.cardId} width={44} />
         <div class="result-name">
-          <strong>{shortName(pick.cardId)}</strong>
+          <strong>
+            <CardLink id={pick.cardId} />
+          </strong>
           <span class="muted">
             {issuerName(pick.issuer)} ·{' '}
             {feeLabel(pick.cardId, { membership: false })}

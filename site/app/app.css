@@ -580,6 +580,14 @@ input::-webkit-list-button {
   line-height: 1.3;
 }
 
+a.card-link {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--muted) 50%, transparent);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
+
 .result-name .muted {
   font-size: 14px;
 }
