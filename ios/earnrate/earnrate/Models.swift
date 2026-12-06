@@ -81,6 +81,37 @@ struct Home: Decodable {
     let nudges: NudgeText
     let applePay: ApplePayText
     let abroad: AbroadText
+    let outside: OutsideText
+}
+
+// Settings → Widgets, Control Center and Siri (OutsideAppView).
+struct OutsideText: Decodable {
+    struct Widgets: Decodable {
+        let title: String
+        let sheet: String
+        let bonus: String
+        let purchase: String
+        let lock: String
+        let how: String
+    }
+
+    struct Control: Decodable {
+        let title: String
+        let name: String
+        let how: String
+    }
+
+    struct Siri: Decodable {
+        let title: String
+        let phrases: [String]
+        let how: String
+    }
+
+    let row: String
+    let title: String
+    let widgets: Widgets
+    let control: Control
+    let siri: Siri
 }
 
 // The banner while answers rank for paying abroad (AbroadBanner).

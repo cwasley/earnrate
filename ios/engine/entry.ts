@@ -655,6 +655,54 @@ export type Home = {
   nudges: StoreNudges
   applePay: ApplePayText
   abroad: AbroadText
+  outside: OutsideText
+}
+
+// Settings' row to earnrate outside the app: the widgets, the Card for
+// Here control and Siri. The names are the widgets' and control's own
+// (EarnrateWidgets.swift, BonusWidget.swift, CardForHereControl.swift) and
+// each phrase is one of Intents.swift's with a store in it, which
+// tests/ios-outside.test.ts checks.
+export type OutsideText = {
+  row: string
+  title: string
+  widgets: {
+    title: string
+    sheet: string
+    bonus: string
+    purchase: string
+    lock: string // over the Lock Screen widget's picture
+    how: string
+  }
+  control: { title: string; name: string; how: string }
+  siri: { title: string; phrases: string[]; how: string }
+}
+
+const OUTSIDE_TEXT: OutsideText = {
+  row: 'Widgets, Control Center and Siri',
+  title: 'Outside the app',
+  widgets: {
+    title: 'Widgets',
+    sheet: 'Cheat sheet',
+    bonus: 'Welcome bonus',
+    purchase: 'Card for a purchase',
+    lock: 'Lock Screen',
+    how: 'Touch and hold the Home Screen or Lock Screen, tap Edit or Customize, and search for earnrate.',
+  },
+  control: {
+    title: 'Control Center',
+    name: 'Card for Here',
+    how: 'In Control Center, tap +, then Add a Control, and search for earnrate.',
+  },
+  siri: {
+    title: 'Siri',
+    phrases: [
+      'Which card at Costco in earnrate',
+      'Best card at Target in earnrate',
+      'Card for here in earnrate',
+    ],
+    how: 'Say one to Siri, with any store.',
+  },
 }
 
 // Said above answers and Card for here while they rank for paying outside
@@ -828,6 +876,7 @@ export function home(request: { ios?: number } = {}): Home {
     nudges: storeNudges(),
     applePay: applePayText(request.ios),
     abroad: ABROAD_TEXT,
+    outside: OUTSIDE_TEXT,
   }
 }
 

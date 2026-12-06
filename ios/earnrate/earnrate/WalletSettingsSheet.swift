@@ -100,6 +100,9 @@ struct WalletSettingsSheet: View {
                     .surfaceRows()
                 }
                 Section {
+                    if let outside = model.home?.outside {
+                        NavigationLink(outside.row) { OutsideAppView(text: outside) }
+                    }
                     NavigationLink("About earnrate") { AboutView() }
                 }
                 .surfaceRows()
