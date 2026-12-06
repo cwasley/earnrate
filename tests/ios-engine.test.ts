@@ -204,6 +204,8 @@ describe('the iPhone app bridge', () => {
     expect(a.scope).toBe('every')
     expect(a.canChooseScope).toBe(false)
     expect(a.scopeNote).toMatch(/every personal card/)
+    expect(a.scopeAdd).toBe('Add yours in My wallet')
+    expect(a.scopeNote).toContain(a.scopeAdd)
     expect(a.title).toBe('Whole Foods Market')
     expect(a.subtitle).toBeNull()
     expect(
@@ -288,6 +290,7 @@ describe('the iPhone app bridge', () => {
     })
     expect(a.scope).toBe('every')
     expect(a.canChooseScope).toBe(true)
+    expect(a.scopeAdd).toBeNull()
     expect(
       answer({
         query: 'Whole Foods',

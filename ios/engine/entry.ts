@@ -1037,6 +1037,9 @@ export type Answer = {
   scope: 'yours' | 'every'
   canChooseScope: boolean // only with cards saved
   scopeNote: string | null
+  // The part of the note a tap acts on: with no cards saved, it opens
+  // adding them.
+  scopeAdd: string | null
   pick: {
     cardId: string
     label: string // "Use" for your card, "Best card" from every card
@@ -1468,6 +1471,9 @@ const ANSWER_LABELS = {
   held: 'Yours',
 }
 
+// Must stay a piece of EVERY_CARD_NOTE: the app finds it there to tint it.
+const EVERY_CARD_ADD = 'Add yours in My wallet'
+
 // One store or category, from the saved cards or from every card. With no
 // cards saved, it's every card; that's a whole answer, never a prompt.
 export function answer(request: {
@@ -1652,6 +1658,7 @@ export function answer(request: {
       scope,
       canChooseScope: true,
       scopeNote: null,
+      scopeAdd: null,
       pick:
         decided && top
           ? {
@@ -1778,6 +1785,7 @@ export function answer(request: {
     scope: 'every',
     canChooseScope: hasCards && problems.length === 0,
     scopeNote: only ? null : hasCards ? EVERY_CARD_TOO : EVERY_CARD_NOTE,
+    scopeAdd: only || hasCards ? null : EVERY_CARD_ADD,
     pick:
       first === undefined
         ? null

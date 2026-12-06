@@ -39,6 +39,7 @@ struct AddCardsFlow: View {
         }
         .presentationBackground(Color.canvas)
         .onAppear { before = Set(model.walletCards.map(\.id)) }
+        .onDisappear { model.addingCardsInPlace = false }
         .task(id: added) {
             setup = added.isEmpty ? nil : try? await model.setup(for: added)
         }
@@ -51,7 +52,7 @@ struct AddCardsFlow: View {
 
     private func done() {
         finished += 1
-        model.tab = .wallet
+        if !model.addingCardsInPlace { model.tab = .wallet }
         dismiss()
     }
 }

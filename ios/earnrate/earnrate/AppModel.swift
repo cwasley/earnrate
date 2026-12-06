@@ -80,6 +80,8 @@ enum AppTab: Hashable {
     @ObservationIgnored private var defaultingKind = false
     var showingWelcome = false
     var addingCards = false
+    // Opened from an answer: Done goes back to it, not to My wallet.
+    var addingCardsInPlace = false
     var showingSettings = false
     // A sent cheat sheet or moved cards, shown before anything is added.
     var incoming: IncomingLink?

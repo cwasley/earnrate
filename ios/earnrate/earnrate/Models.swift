@@ -501,6 +501,7 @@ struct Answer: Decodable {
     let scope: Scope
     let canChooseScope: Bool
     let scopeNote: String?
+    let scopeAdd: String? // the part of the note a tap opens adding cards from
     let pick: Pick?
     let verdict: String?
     let protections: [ProtectionRow]

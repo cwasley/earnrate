@@ -155,6 +155,15 @@ private struct AnswerList: View {
         answer.record?.cards.contains(id) == true
     }
 
+    private func linked(_ note: String, _ part: String) -> AttributedString {
+        var text = AttributedString(note)
+        if let range = text.range(of: part) {
+            text[range].foregroundColor = Color.accentColor
+            text[range].font = .footnote.weight(.semibold)
+        }
+        return text
+    }
+
     var body: some View {
         List {
             Section {
@@ -204,7 +213,18 @@ private struct AnswerList: View {
                 .padding(.bottom, 8)
             } footer: {
                 if let note = answer.scopeNote {
-                    Text(note).foregroundStyle(Color.inkSecondary)
+                    if let add = answer.scopeAdd {
+                        // The whole sentence is the link, as on the site.
+                        Button {
+                            model.addingCardsInPlace = true
+                            model.addingCards = true
+                        } label: {
+                            Text(linked(note, add)).foregroundStyle(Color.inkSecondary)
+                        }
+                        .buttonStyle(.plain)
+                    } else {
+                        Text(note).foregroundStyle(Color.inkSecondary)
+                    }
                 }
             }
 
