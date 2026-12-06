@@ -360,20 +360,28 @@ svg.rate-bar {
   font-weight: 400;
 }
 
-/* The cards' nets added up: the figure at the top. */
-.rate-fee-total {
+/* The verdict and its one figure, side by side under the name. */
+.rate-fee-verdict {
+  grid-column: 2;
   display: flex;
-  justify-content: space-between;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: 12px;
-  margin: 12px 0 0;
-  padding-top: 10px;
-  border-top: 2px solid var(--line);
+  gap: 4px 10px;
 }
 
-.rate-fee-total strong {
-  font-size: 20px;
+.rate-fee-verdict strong {
   font-variant-numeric: tabular-nums;
+}
+
+.rate-fee-more {
+  margin: 8px 0 0 50px;
+}
+
+.rate-fee-more > summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-size: 15px;
+  font-weight: 600;
 }
 
 .tag {

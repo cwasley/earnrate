@@ -35,7 +35,11 @@ import {
   upToText,
   type RatePicture,
 } from '../site/rate/picture-text.ts'
-import { countedText, shareFigures } from '../site/rate/fee-figures.ts'
+import {
+  countedText,
+  feeFigure,
+  shareFigures,
+} from '../site/rate/fee-figures.ts'
 import { TODAY } from './golden/fixtures.ts'
 
 const catalog = await loadCatalog()
@@ -258,13 +262,23 @@ describe("the report's picture", () => {
     expect(breakdownText(catalog, start)).toMatch(/in credits you use/)
   })
 
-  test('a card with a fee is three figures that add up, its part of the headline: what it earns here, its fee and what it nets', () => {
+  test('a card with a fee shows one figure, what it adds or how far short of its fee it falls, with no minus', () => {
+    expect(feeFigure(2103.2)).toBe('Adds $2,103 after its fee')
+    expect(feeFigure(-107)).toBe('$107 short of its fee')
+    expect(feeFigure(0.2)).toBe('About what its fee costs')
+  })
+
+  test('behind its tap, a card with a fee is three figures that add up, its part of the headline: what it earns here, its fee and its share', () => {
     for (const given of [input(), answered(own)]) {
       const start = reportStart(catalog, given, TODAY, typical)
       const shares = cardShares(catalog, start)
       for (const s of shares) {
         const figures = shareFigures(s)
-        expect(figures.map((f) => f.label)).toEqual(['Earns', 'Fee', 'Nets'])
+        expect(figures.map((f) => f.label)).toEqual([
+          'Earns',
+          'Fee',
+          'Its share',
+        ])
         expect(figures.map((f) => f.value)).toEqual([
           wholeDollars(s.earned),
           wholeDollars(-s.fee),

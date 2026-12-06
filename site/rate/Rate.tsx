@@ -20,7 +20,6 @@ import {
   feeCardBadge,
   feeCardCreditsShort,
   feeCardKeepShort,
-  shareCreditsShort,
   flatNote,
   gapText,
   lineName,
@@ -82,7 +81,7 @@ import {
   type CompareRow,
   type RatePicture,
 } from './picture-text.ts'
-import { countedText, shareFigures } from './fee-figures.ts'
+import { countedText, feeFigure, shareFigures } from './fee-figures.ts'
 import { SaveImage } from './SaveImage.tsx'
 import { REPORT_FRAME } from './frame.ts'
 import { runReport } from './run.ts'
@@ -442,7 +441,7 @@ function FeeCards({
       <h2>
         {shares.length === 1
           ? 'Card with an annual fee'
-          : 'What each card nets'}
+          : 'What each card adds'}
       </h2>
       <ul class="rate-fees">
         {withFee.map((s) => {
@@ -459,11 +458,16 @@ function FeeCards({
                   </span>
                 </span>
                 {v ? (
-                  <span
-                    class="tag"
-                    data-tone={v.paysForItself ? undefined : 'warn'}
-                  >
-                    {feeCardBadge(v)}
+                  <span class="rate-fee-verdict">
+                    <span
+                      class="tag"
+                      data-tone={v.paysForItself ? undefined : 'warn'}
+                    >
+                      {feeCardBadge(v)}
+                    </span>
+                    <strong>
+                      <Words text={feeFigure(v.net)} />
+                    </strong>
                   </span>
                 ) : v === undefined ? (
                   <span class="tag rate-skel-tag" aria-hidden="true">
@@ -489,23 +493,12 @@ function FeeCards({
           </li>
         ))}
       </ul>
-      {shares.length > 1 ? (
-        <p class="rate-fee-total">
-          <span>
-            {voice === 'you' ? 'Your' : 'The'} {String(shares.length)} cards
-            together
-          </span>
-          <strong>
-            <Words text={amountText(shares.reduce((n, s) => n + s.net, 0))} />
-          </strong>
-        </p>
-      ) : null}
     </section>
   )
 }
 
-// Earns, less its fee, nets; then keep or swap in a sentence, the credits
-// counted, and what the ones not answered would make it.
+// Behind a tap: earns, less its fee, its share; then keep or swap in a
+// sentence, the credits counted, and what the ones not answered would add.
 function FeeLines({
   share,
   start,
@@ -518,14 +511,13 @@ function FeeLines({
   voice: Voice
 }) {
   const counted = start.counted.find((c) => c.cardId === share.cardId)
-  const unsaid = start.credits.find((c) => c.cardId === share.cardId)
   const notes = [
     countedText(counted?.names ?? []),
-    shareCreditsShort(share, unsaid),
-    v && v.unsaid.yearly <= 0 ? feeCardCreditsShort(v, voice) : '',
+    v ? feeCardCreditsShort(v, voice) : '',
   ].filter((t) => t !== '')
   return (
-    <>
+    <details class="rate-fee-more">
+      <summary>How it adds up</summary>
       <dl class="rate-fee-figures">
         {shareFigures(share).map((f) => (
           <div key={f.label}>
@@ -548,7 +540,7 @@ function FeeLines({
           <Words text={notes.join(' ')} />
         </p>
       )}
-    </>
+    </details>
   )
 }
 
