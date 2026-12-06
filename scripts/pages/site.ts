@@ -5,6 +5,7 @@ import type { Catalog } from '../../src/schema/catalog.ts'
 import { cardArtSvg, cardColor } from '../../src/format/card-art.ts'
 import { APP_BANNER, APP_STORE_URL } from '../../site/app-store.ts'
 import { slugify } from '../../src/engine/site-paths.ts'
+import { wholeDollars } from '../../src/engine/text.ts'
 import { TIP_ICON, TIP_URL } from '../../site/tip.ts'
 
 export const SITE = 'https://earnrate.dev'
@@ -78,6 +79,11 @@ export const esc = (s: string) =>
     .replace(/"/g, '&quot;')
 
 export { slugify }
+
+// A yearly figure that can fall below zero, said without a minus: what the
+// card costs. "Costs $599"
+export const yearFigure = (n: number) =>
+  Math.round(n) < 0 ? `Costs ${wholeDollars(-n)}` : wholeDollars(n)
 
 // One link home, saying what the site is, for a visitor who lands here
 // from a search. The home page has the app's tabs themselves.

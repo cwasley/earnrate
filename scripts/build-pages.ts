@@ -165,6 +165,7 @@ import {
   notifyTip,
   SITE,
   slugify,
+  yearFigure,
 } from './pages/site.ts'
 import { categoryAddress } from '../src/engine/site-paths.ts'
 import { ownCards } from './pages/store-cards.ts'
@@ -2280,7 +2281,7 @@ function compareAnswer(c: Comparison): string {
     return `<div class="vs-tiles">${[x, y]
       .map((s, i) => {
         const ahead = g !== 0 && (i === 0 ? g > 0 : g < 0)
-        return `<div${ahead ? ' class="ahead"' : ''}><span class="tile-name">${n(s)}</span><span class="tile-num">${esc(wholeDollars(nets[i] ?? 0))}<small> a year</small></span><span class="muted">${esc(capitalize(costText(s.sim)))}</span></div>`
+        return `<div${ahead ? ' class="ahead"' : ''}><span class="tile-name">${n(s)}</span><span class="tile-num">${esc(yearFigure(nets[i] ?? 0))}<small> a year</small></span><span class="muted">${esc(capitalize(costText(s.sim)))}</span></div>`
       })
       .join('')}</div>`
   }
@@ -2371,9 +2372,18 @@ function compareVerdict(c: Comparison): string {
   const gap = Math.round(x.sim.net) - Math.round(y.sim.net)
   const [win, lose] = gap >= 0 ? [x, y] : [y, x]
   const n = (s: typeof x) => esc(shortName(s.card.id))
-  return gap === 0
-    ? `At typical U.S. spending, the ${n(x)} and the ${n(y)} come out even: about ${wholeDollars(x.sim.net)} a year each after fees.`
-    : `At typical U.S. spending, the ${n(win)} earns more: about ${wholeDollars(win.sim.net)} a year ${esc(costText(win.sim))}, against ${wholeDollars(lose.sim.net)} for the ${n(lose)} ${esc(costText(lose.sim))}. That's ${wholeDollars(Math.abs(gap))} a year more.`
+  const costs = (s: typeof x) => Math.round(s.sim.net) < 0
+  const amount = (s: typeof x) => wholeDollars(Math.abs(s.sim.net))
+  const year = wholeDollars(Math.abs(gap))
+  if (gap === 0)
+    return costs(x)
+      ? `At typical U.S. spending, the ${n(x)} and the ${n(y)} come out even: each costs about ${amount(x)} a year after fees.`
+      : `At typical U.S. spending, the ${n(x)} and the ${n(y)} come out even: about ${amount(x)} a year each after fees.`
+  if (costs(win))
+    return `At typical U.S. spending, both cost more than they earn. The ${n(win)} costs less: about ${amount(win)} a year ${esc(costText(win.sim))}, against ${amount(lose)} for the ${n(lose)} ${esc(costText(lose.sim))}. That's ${year} a year less.`
+  return costs(lose)
+    ? `At typical U.S. spending, the ${n(win)} earns more: about ${amount(win)} a year ${esc(costText(win.sim))}, while the ${n(lose)} costs about ${amount(lose)} a year ${esc(costText(lose.sim))}. That's ${year} a year apart.`
+    : `At typical U.S. spending, the ${n(win)} earns more: about ${amount(win)} a year ${esc(costText(win.sim))}, against ${amount(lose)} for the ${n(lose)} ${esc(costText(lose.sim))}. That's ${year} a year more.`
 }
 
 // "groceries", "streaming (Netflix)", "Amazon": a typical line mid-sentence,
@@ -2659,8 +2669,12 @@ function renderCompare(c: Comparison): string {
   const verdicts =
     gap === 0
       ? [
-          `they come out even at typical U.S. spending, about ${wholeDollars(c.year.a.net)} a year each after fees.`,
-          `they come out even at typical U.S. spending, about ${wholeDollars(c.year.a.net)} a year each.`,
+          Math.round(c.year.a.net) < 0
+            ? `they come out even at typical U.S. spending, each costing about ${wholeDollars(-c.year.a.net)} a year after fees.`
+            : `they come out even at typical U.S. spending, about ${wholeDollars(c.year.a.net)} a year each after fees.`,
+          Math.round(c.year.a.net) < 0
+            ? `they come out even at typical U.S. spending.`
+            : `they come out even at typical U.S. spending, about ${wholeDollars(c.year.a.net)} a year each.`,
           'they come out even at typical U.S. spending.',
         ]
       : [

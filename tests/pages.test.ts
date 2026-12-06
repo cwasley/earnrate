@@ -382,6 +382,17 @@ describe('the built static pages', () => {
       )
   })
 
+  test('comparison pages, fee tables, cheaper-card leads and offer rows never show a minus figure', () => {
+    for (const { file, html } of pages) {
+      if (!file.startsWith(out)) continue
+      if (file.includes(`${path.sep}compare${path.sep}`))
+        expect(html, file).not.toContain('−$')
+      expect(html, file).not.toMatch(
+        /<td>−\$|class="(?:rate|tile-num)">−|a year to the [^.<]*−\$/,
+      )
+    }
+  })
+
   test('welcome-offer rows say each offer is the public one, and one visible line says an offer sent to you can differ', () => {
     const outsideDetails = (html: string) =>
       html.replace(/<details[\s\S]*?<\/details>/g, '')
@@ -1117,7 +1128,8 @@ describe('the built static pages', () => {
 
   test("a comparison's answer follows the points switch: each sentence agrees with its tiles", () => {
     const dollars = (s: string) =>
-      Number(s.replace(/[$,]/g, '').replace('−', '-'))
+      (s.startsWith('Costs ') ? -1 : 1) *
+      Number(s.replace(/^Costs /, '').replace(/[$,]/g, ''))
     let checked = 0
     let flipped = 0
     for (const file of htmlFiles(path.join(out, 'compare'))) {

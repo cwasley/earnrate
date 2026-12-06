@@ -120,7 +120,9 @@ function leadText(ctx: PageContext, c: CheaperCards): string {
     : 'On typical spending in these categories'
   const verdict =
     whole(best.net) > whole(c.own.net)
-      ? `${spending}, a cheaper card nets more: the ${other}, about ${wholeDollars(best.net)} a year to ${possessive(`the ${name}`)} ${wholeDollars(c.own.net)}.`
+      ? whole(c.own.net) < 0
+        ? `${spending}, a cheaper card nets more: the ${other}, about ${wholeDollars(best.net)} a year, while the ${name} costs ${wholeDollars(-c.own.net)}.`
+        : `${spending}, a cheaper card nets more: the ${other}, about ${wholeDollars(best.net)} a year to ${possessive(`the ${name}`)} ${wholeDollars(c.own.net)}.`
       : whole(best.net) === whole(c.own.net)
         ? `${spending}, the ${other} nets about as much as the ${name}, for a lower fee.`
         : `${spending}, the ${name} nets more than any cheaper card; the closest, the ${other}, keeps about ${String(c.k.replacements[0]?.share ?? 0)}% of it.`
