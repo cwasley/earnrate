@@ -148,7 +148,7 @@ struct CardPageView: View {
                             ForEach(page.changes, id: \.self) {
                                 Text($0)
                                     .font(.subheadline)
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(Color.inkSecondary)
                             }
                         }
                     }
@@ -217,7 +217,7 @@ struct CardPageView: View {
                     Text(offer.terms)
                     Text(offer.asOf)
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.inkSecondary)
                 }
                 LabeledContent {
                     EmptyView()
@@ -268,7 +268,7 @@ struct CardPageView: View {
             }))
             Text(watch.note)
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.inkSecondary)
             if watchRefused && model.notificationsDenied {
                 Text(watch.denied)
                     .font(.footnote)

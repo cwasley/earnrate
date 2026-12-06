@@ -97,7 +97,7 @@ struct RecordSheet: View {
                                 .font(.body.weight(.semibold))
                             Text(store)
                                 .font(.subheadline)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Color.inkSecondary)
                         }
                     }
                     .accessibilityElement(children: .combine)

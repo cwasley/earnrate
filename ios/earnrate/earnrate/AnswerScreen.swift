@@ -517,7 +517,7 @@ private struct RankRow: View {
             ForEach(row.lines, id: \.self) { line in
                 Text(line)
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.inkSecondary)
             }
             Text(labels.why)
                 .font(.footnote.weight(.semibold))
@@ -525,7 +525,7 @@ private struct RankRow: View {
             ForEach(row.why, id: \.self) { line in
                 Text(line)
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.inkSecondary)
             }
             if let usedLabel {
                 Button(action: used) {
@@ -564,7 +564,7 @@ private struct CreditRowView: View {
                     .font(.body.weight(.semibold))
                 Text(credit.text)
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.inkSecondary)
             }
             Spacer(minLength: 8)
             Text(credit.amount)

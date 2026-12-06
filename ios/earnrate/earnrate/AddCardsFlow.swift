@@ -200,7 +200,7 @@ private struct CardPickRow: View {
                 Spacer()
                 Image(systemName: on ? "checkmark.circle.fill" : "plus.circle")
                     .font(.title3)
-                    .foregroundStyle(on ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+                    .foregroundStyle(on ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.inkSecondary))
             }
             .contentShape(Rectangle())
         }
@@ -234,7 +234,7 @@ struct SetupView: View {
                         ForEach(card.notes, id: \.self) { note in
                             Text(note)
                                 .font(.footnote)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Color.inkSecondary)
                         }
                         ForEach(card.picks) { group in
                             PickChips(group: group) { option in
@@ -295,7 +295,7 @@ struct PickChips: View {
                 Spacer()
                 Text(group.count)
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.inkSecondary)
             }
             FlowLayout(spacing: 8) {
                 ForEach(group.options) { option in
@@ -309,7 +309,7 @@ struct PickChips: View {
                 DisclosureGroup(info.question) {
                     Text(info.answer)
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.inkSecondary)
                 }
                 .font(.footnote)
             }
@@ -335,7 +335,7 @@ struct ActivationToggles: View {
                     if let opens = row.opens {
                         Text(opens)
                             .font(.footnote)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.inkSecondary)
                     }
                 }
             }

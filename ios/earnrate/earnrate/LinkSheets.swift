@@ -40,7 +40,7 @@ private struct MoveSheet: View {
                                         Spacer(minLength: 4)
                                         Text(offer.held ?? "")
                                             .font(.caption.weight(.semibold))
-                                            .foregroundStyle(.secondary)
+                                            .foregroundStyle(Color.inkSecondary)
                                     }
                                 }
                                 .accessibilityElement(children: .combine)

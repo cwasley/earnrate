@@ -138,7 +138,7 @@ private struct PointValueRow: View {
                     Spacer()
                     Text(value.text)
                         .monospacedDigit()
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.inkSecondary)
                 }
             }
             .accessibilityValue(value.text)

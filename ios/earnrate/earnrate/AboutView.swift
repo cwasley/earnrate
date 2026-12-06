@@ -21,7 +21,7 @@ struct AboutView: View {
                         Text(about.data.label)
                         Text(about.data.detail)
                             .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.inkSecondary)
                         if let refused = about.data.refused {
                             Text(refused)
                                 .font(.subheadline)
@@ -43,13 +43,13 @@ struct AboutView: View {
                                         if let detail = link.detail {
                                             Text(detail)
                                                 .font(.subheadline)
-                                                .foregroundStyle(Color.secondary)
+                                                .foregroundStyle(Color.inkSecondary)
                                         }
                                     }
                                     Spacer()
                                     Image(systemName: "arrow.up.forward")
                                         .font(.footnote.weight(.semibold))
-                                        .foregroundStyle(Color.secondary)
+                                        .foregroundStyle(Color.inkSecondary)
                                         .accessibilityHidden(true)
                                 }
                             }

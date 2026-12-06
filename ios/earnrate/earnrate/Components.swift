@@ -233,6 +233,9 @@ struct DollarField: View {
                 .focused($focused)
                 .frame(maxWidth: 120)
                 .onSubmit(save)
+                // Named for VoiceOver and Voice Control, which would
+                // otherwise call it by its placeholder ("0").
+                .accessibilityLabel(label)
         } label: {
             Text(label)
         }

@@ -91,7 +91,7 @@ struct PastCardsView: View {
                     if let text = row.text {
                         Text(text)
                             .font(.footnote)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.inkSecondary)
                     }
                     if let ask = row.ask {
                         LabeledContent(ask.label) {
