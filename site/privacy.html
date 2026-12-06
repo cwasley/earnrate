@@ -631,34 +631,45 @@
           while it's locked. You can turn these off in the app's settings.
         </p>
         <p id="bills-abroad">
-          Bills keeps the bills you pick, and the card you chose for each, only
+          Bills keeps the bills you pick, and the amount you pick for each, only
           on the phone. So do the renewal months you can add when you save a
           card; the annual fee heads-up is worked out on the phone from them.
           The welcome bonus widget shows a bonus you're working on (the card's
-          name, the amount left and the date) from storage the app shares only
-          with its own widgets, readable while the phone is locked so a Lock
-          Screen widget can show it. The Card for here control in Control Center
-          and on the Action button only opens the app. Abroad mode (see Card for
-          here below) can also be turned on by hand; then it lasts 24 hours. To
-          keep notifications few, the app counts the ones it shows each day, on
-          the phone, and holds the rest for a later day. None of this is sent
-          anywhere.
+          name, how much you've spent of what it takes, the days left and your
+          pace, or once you've spent enough, the month you did) from storage the
+          app shares only with its own widgets, readable while the phone is
+          locked so a Lock Screen widget can show it. The Card for here control
+          in Control Center and on the Action button only opens the app. Abroad
+          mode (see Card for here below) can also be turned on by hand; then it
+          lasts 24 hours. To keep notifications few, the app counts the ones it
+          shows each day, on the phone. Once a day has had 4, a card change or a
+          watched offer waits for a later day, and a store nudge or a note that
+          another card would have earned more isn't shown at all. A question
+          about an Apple Pay purchase (which card it was, or what kind of place)
+          always comes, and counts; so does each morning's reminder. None of
+          this is sent anywhere.
         </p>
         <p id="apple-pay">
           Logging Apple Pay purchases is off until you set it up yourself, as an
-          automation in Apple's Shortcuts app. Then, each time you pay with
-          Apple Pay on a card you picked there, Shortcuts hands the app the
-          store's name, the amount and the card's name as Apple Wallet shows it
-          (the app drops any run of four or more digits from that name, so a
-          card number or last four is never kept). The app counts the purchase
-          toward that card in your wallet on the phone. It keeps the purchases
-          it logged (store, amount, date, the Wallet card name and which of your
-          cards it was) for up to six months, which Wallet card name is which of
-          your cards, and when it last said another card would have earned more
-          at a store. A purchase made while the phone is locked waits in a small
-          file, readable after the phone's first unlock, until you unlock it.
-          All of this stays in the app's own storage and is never sent anywhere;
-          its notifications are made on the phone. Deleting the automation in
+          automation in Apple's Shortcuts app. On iOS 27, the app's Add the
+          shortcut button opens a ready-made one in the Shortcuts app, shared
+          through Apple's iCloud; the shortcut runs on the phone and sends
+          nothing to earnrate. Then, each time you pay with Apple Pay (on iOS
+          27, with any card or pass in Apple Wallet; on iOS 26, with a card you
+          picked there), Shortcuts hands the app the store's name, the amount
+          and the card's name as Apple Wallet shows it (the app drops any run of
+          four or more digits from that name, so a card number or last four is
+          never kept). The app counts the purchase toward that card in your
+          wallet on the phone. When it can't tell which of your saved cards that
+          name is, the purchase waits as a Which card? question and counts
+          nothing until you answer. It keeps the purchases it logged (store,
+          amount, date, the Wallet card name and which of your cards it was) for
+          up to six months, which Wallet card name is which of your cards, and
+          when it last said another card would have earned more at a store. A
+          purchase made while the phone is locked waits in a small file,
+          readable after the phone's first unlock, until you unlock it. All of
+          this stays in the app's own storage and is never sent anywhere; its
+          notifications are made on the phone. Deleting the automation in
           Shortcuts stops it, and deleting the app deletes the log.
         </p>
         <p id="card-for-here">
@@ -855,7 +866,13 @@
           bonus widget, abroad mode and daily notification count, all kept on
           the phone; and store nudges at rental car counters when a saved card
           gives primary coverage, and at a few stores a credit pays at, searched
-          in Apple Maps by name, in the month the credit runs out.
+          in Apple Maps by name, in the month the credit runs out. Also December
+          5: the iPhone app's Bills keeps each bill's amount, not a card; its
+          welcome bonus widget's storage also holds your progress and pace; once
+          a day has had 4 notifications, some wait for a later day and some
+          aren't shown; and on iOS 27, logging Apple Pay purchases can be set up
+          from a shortcut shared through Apple's iCloud, and gets every payment
+          with a card or pass in Apple Wallet, not only cards you picked.
         </p>
       </section>
 
