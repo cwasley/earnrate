@@ -488,7 +488,9 @@ export function CardSettings({
       ) : null}
       {card.welcome_offer || held.bonus || milestones.length > 0 ? (
         <details class="how more-settings" open={tracking}>
-          <summary>More</summary>
+          <summary>
+            {card.welcome_offer || held.bonus ? 'Welcome bonus' : 'More'}
+          </summary>
           {card.welcome_offer || held.bonus ? (
             <fieldset>
               <legend>Welcome bonus</legend>
