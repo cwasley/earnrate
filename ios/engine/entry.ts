@@ -1982,11 +1982,11 @@ const WALLET_TRIGGER_IOS = 27
 const SHORTCUT_STEPS = [
   'Open Shortcuts and go back to Library. Tap Automation.',
   'Tap +. If a “describe a shortcut” box appears, tap Edit.',
-  'At the bottom, tap Automation, then Wallet. Leave it on Any Card.',
+  'At the bottom, tap Automation. Scroll to Wallet and tap it. Leave it on Any Card.',
   'Search for earnrate and tap Log a Purchase.',
   'Tap Amount, then Select Variable, then Transaction. Tap that Transaction and choose Amount.',
   'Do the same for Store (choose Merchant) and Card (choose Card or Pass).',
-  'Tap the back arrow. It saves itself, switched on.',
+  'Go back to Automation. It saves itself, switched on.',
 ]
 
 const SHORTCUT_STEPS_BEFORE = [
