@@ -599,6 +599,47 @@ describe('the iPhone app bridge', () => {
     expect(worth?.assumes.some((a) => a.startsWith('Up to'))).toBe(false)
   })
 
+  test('a worth tile whose cards cost more than they earn leads with the figure with credits used, never a minus', () => {
+    const wallet = walletWith([
+      'amex-platinum',
+      'amex-gold',
+      'chase-sapphire-preferred',
+      'citi-double-cash',
+      'chase-freedom-unlimited',
+    ])
+    const worth = walletWorth({ wallet, today })
+    expect(worth?.value).toMatch(/^Up to \$[\d,]+$/)
+    expect(worth?.label).toBe("A year if you use your cards' credits")
+    expect(worth?.assumes[1]).toMatch(
+      /^\$[\d,]+ in rewards, less \$[\d,]+ in fees: −\$[\d,]+ before credits\.$/,
+    )
+    expect(worth?.assumes[2]).toBe(
+      'Mark the credits you use on each card to see your own number.',
+    )
+  })
+
+  test('a worth tile with fees above rewards and no credits left to count shows the rewards, with the fees named', () => {
+    const platinum = catalog.cards.find((k) => k.id === 'amex-platinum')
+    const wallet = walletWith(['amex-platinum']) as { cards: { id: string }[] }
+    const skipped = {
+      ...wallet,
+      cards: wallet.cards.map((h) => ({
+        ...h,
+        skipped_credits: [
+          ...(platinum?.credits ?? []).map((x) => x.id),
+          ...(platinum?.free_nights ?? []).map((x) => x.id),
+        ],
+      })),
+    }
+    const worth = walletWorth({ wallet: skipped, today })
+    expect(worth?.value).toMatch(/^\$[\d,]+$/)
+    expect(worth?.label).toMatch(/^A year in rewards, before \$[\d,]+ in fees$/)
+    expect(worth?.assumes.some((a) => a.startsWith('Up to'))).toBe(false)
+    expect(worth?.assumes.some((a) => a.startsWith('Mark the credits'))).toBe(
+      false,
+    )
+  })
+
   test("a card's settings change through the wallet's update rules", () => {
     let wallet = walletWith([
       'amex-gold',

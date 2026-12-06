@@ -3168,33 +3168,65 @@ export function walletWorth(request: {
         .filter((x): x is string => x !== undefined && x !== 'cash'),
     ),
   ]
-  const value = wholeDollars(r.net)
+  const net = wholeDollars(r.net)
   const high =
     r.range === null
       ? null
       : `${r.range.low < 0 && r.range.high > 0 ? '+' : ''}${wholeDollars(r.range.high)}`
+  const points =
+    currencies.length === 0
+      ? []
+      : [
+          `Points count at ${listed(
+            currencies.map((id) => {
+              const v = currencyValuation(c, wallet, id)
+              return `${num(v.centsPerUnit)}¢ for ${currencyName(c, id)}${wallet.valuations[id] === undefined ? '' : ' (your value)'}`
+            }),
+          )}.`,
+        ]
+  const basis = spendingBasisText(true, r.monthly)
+  if (Math.round(r.net) >= 0)
+    return {
+      value: net,
+      label: 'Your cards, a year after fees',
+      title: 'What this assumes',
+      assumes: [
+        basis,
+        fees > 0
+          ? `${rewards}, less ${wholeDollars(fees)} in fees.`
+          : `${rewards}, no annual fees.`,
+        ...(high === null || high === net
+          ? []
+          : [`Up to ${high} if you use every credit.`]),
+        ...points,
+      ],
+    }
+  // Fees above what the cards earn: the headline never shows a minus. It's
+  // the figure with the credits used, or else the rewards with the fees
+  // named beside them; the (i) has the rest.
+  const breakdown = `${rewards}, less ${wholeDollars(fees)} in fees: ${net} ${r.counted.length > 0 && credits > 0 ? 'before your other credits' : 'before credits'}.`
+  const mark =
+    r.range === null
+      ? []
+      : ['Mark the credits you use on each card to see your own number.']
+  const upTo = r.range === null ? 0 : Math.round(r.range.high)
+  if (upTo > 0)
+    return {
+      value: `Up to ${wholeDollars(upTo)}`,
+      label: "A year if you use your cards' credits",
+      title: 'What this assumes',
+      assumes: [basis, breakdown, ...mark, ...points],
+    }
   return {
-    value,
-    label: 'Your cards, a year after fees',
+    value: wholeDollars(earned),
+    label: `A year in rewards, before ${wholeDollars(fees)} in fees`,
     title: 'What this assumes',
     assumes: [
-      spendingBasisText(true, r.monthly),
-      fees > 0
-        ? `${rewards}, less ${wholeDollars(fees)} in fees.`
-        : `${rewards}, no annual fees.`,
-      ...(high === null || high === value
-        ? []
-        : [`Up to ${high} if you use every credit.`]),
-      ...(currencies.length === 0
-        ? []
-        : [
-            `Points count at ${listed(
-              currencies.map((id) => {
-                const v = currencyValuation(c, wallet, id)
-                return `${num(v.centsPerUnit)}¢ for ${currencyName(c, id)}${wallet.valuations[id] === undefined ? '' : ' (your value)'}`
-              }),
-            )}.`,
-          ]),
+      basis,
+      breakdown,
+      ...(high === null ? [] : [`Up to ${high} if you use every credit.`]),
+      ...mark,
+      ...points,
     ],
   }
 }
