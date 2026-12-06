@@ -41,7 +41,7 @@ struct WalletSettingsSheet: View {
                     } header: {
                         Text(settings.cardChanges.title).foregroundStyle(Color.inkSecondary)
                     } footer: {
-                        SettingFooter(line: settings.cardChanges.short, privacy: settings.cardChanges.privacy)
+                        SettingFooter(line: settings.cardChanges.short, privacy: settings.cardChanges.privacy, more: settings.cardChanges.footer)
                     }
                     .surfaceRows()
                     if let nudges = model.home?.nudges {

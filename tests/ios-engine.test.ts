@@ -4919,11 +4919,16 @@ describe('the app says it in figures, with the sentences a tap away', () => {
     const s = walletSettings({})
     for (const x of [s.reminders, s.cardChanges])
       expect(x.short.split(' ').length).toBeLessThanOrEqual(10)
-    expect(s.reminders.footer.length).toBeGreaterThan(s.reminders.short.length)
-    expect(s.cardChanges).not.toHaveProperty('footer')
+    for (const x of [s.reminders, s.cardChanges])
+      expect(x.footer.length).toBeGreaterThan(x.short.length)
     const nudges = home().nudges
     expect(nudges.privacy).toBe('earnrate never gets your location')
-    for (const more of [s.reminders.footer, nudges.footer, nudges.autoFooter])
+    for (const more of [
+      s.reminders.footer,
+      s.cardChanges.footer,
+      nudges.footer,
+      nudges.autoFooter,
+    ])
       expect(more).not.toMatch(/never gets|nothing is sent|never to earnrate/)
   })
 

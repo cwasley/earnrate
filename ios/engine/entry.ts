@@ -3596,6 +3596,7 @@ export type WalletSettings = {
     label: string
     short: string
     privacy: string
+    footer: string
   }
   points: {
     title: string
@@ -4147,6 +4148,8 @@ const CARD_CHANGES_SETTING = {
   label: 'Tell me when my cards change',
   short: 'When an issuer changes a rate, fee or credit.',
   privacy: 'Worked out on this phone',
+  footer:
+    "earnrate checks each time it gets new card data, and tells you only about changes to cards you've saved, made since you saved them.",
 }
 
 const changeCount = (n: number) =>
