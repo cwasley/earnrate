@@ -25,6 +25,18 @@ jobs:
           yarn -s check-sources --offers --issuer amex --once --pause 20 --report offers.md
           echo "exit $?"
           cat offers.md >> "$GITHUB_STEP_SUMMARY" || true
+
+  amex-full:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: yarn
+      - run: yarn install --frozen-lockfile
+      - run: yarn playwright install --with-deps chromium
       - name: Full part
         run: |
           set +e
