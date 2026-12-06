@@ -55,17 +55,19 @@ function fresh(): Engine {
   return runInContext('earnrate', context) as Engine
 }
 
-const ask = <T>(f: (request: string) => string, request: object): T =>
-  JSON.parse(f(JSON.stringify(request))) as T
+const ask = (f: (request: string) => string, request: object): unknown =>
+  JSON.parse(f(JSON.stringify(request)))
 
 function walletOf(engine: Engine, ids: string[]): unknown {
   let wallet: unknown = null
   for (const id of ids)
-    wallet = ask<{ wallet: unknown }>(engine.addCard, {
-      wallet,
-      id,
-      today,
-    }).wallet
+    wallet = (
+      ask(engine.addCard, {
+        wallet,
+        id,
+        today,
+      }) as { wallet: unknown }
+    ).wallet
   return wallet
 }
 
@@ -79,7 +81,7 @@ function covered(engine: Engine): { phone: string[]; rental: string[] } {
     'wells-fargo-active-cash',
   ])
   const yours = (id: string) =>
-    ask<Screen>(engine.protection, { id, wallet, today }).yours.map(
+    (ask(engine.protection, { id, wallet, today }) as Screen).yours.map(
       (y) => y.card.id,
     )
   return { phone: yours('phone'), rental: yours('rental') }
@@ -159,12 +161,13 @@ describe('downloaded card data keeps what only the app has', () => {
     expect(covered(engine)).toEqual(whole)
     const wallet = walletOf(engine, [added])
     for (const id of ['phone', 'rental']) {
-      const screen = ask<Screen>(engine.protection, { id, wallet, today })
+      const screen = ask(engine.protection, { id, wallet, today }) as Screen
       expect(screen.yours).toEqual([])
       expect(screen.none).not.toBeNull()
     }
     expect(
-      ask<{ name: string }>(engine.cardPage, { id: added, wallet, today }).name,
+      (ask(engine.cardPage, { id: added, wallet, today }) as { name: string })
+        .name,
     ).toBe('Citi Double Cash Two')
   })
 
@@ -187,18 +190,17 @@ describe('downloaded card data keeps what only the app has', () => {
     engine.checkCatalog(JSON.stringify(release), bundle)
     const wallet = walletOf(engine, ['chase-sapphire-preferred'])
     for (const id of ['phone', 'rental']) {
-      const screen = ask<Screen & { every: { card: { id: string } }[] }>(
-        engine.protection,
-        { id, wallet, today },
-      )
+      const screen = ask(engine.protection, { id, wallet, today }) as Screen & {
+        every: { card: { id: string } }[]
+      }
       expect(screen.every.map((e) => e.card.id)).not.toContain(dropped)
     }
     expect(
-      ask<{ answer: unknown }>(engine.answer, {
+      ask(engine.answer, {
         query: 'Hertz',
         wallet,
         today,
-      }),
+      }) as { answer: unknown },
     ).toBeDefined()
   })
 })
