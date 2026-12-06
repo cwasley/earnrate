@@ -8115,8 +8115,17 @@ function counterArrival(
   const fee = abroad
     ? ` ${foreignFeeText(cardOf(card.cardId).foreign_transaction_fee ?? null)}.`
     : ''
+  // A notification shows about four lines, so an exception for some
+  // people in the U.S. ("For New York residents…") would be cut off: the
+  // answer the nudge opens has it on its coverage row. A condition on the
+  // coverage itself ("That's when you rent for business.") stays.
+  const entry = c.protections?.car_rental.find((e) => e.card === found.cardId)
+  const text =
+    entry?.note !== undefined && entry.note_geography === 'us_only'
+      ? found.text.replace(` ${entry.note}`, '')
+      : found.text
   return {
-    arrival: { title, body: `${found.text}${fee}`, card: card.name },
+    arrival: { title, body: `${text}${fee}`, card: card.name },
     refused: false,
     quiet: null,
     pct: card.pct,

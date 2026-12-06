@@ -3917,7 +3917,7 @@ describe('rental counters', () => {
   test('names the card with primary coverage over secondary, and what it needs', () => {
     expect(at(['amex-gold', 'chase-sapphire-preferred'])).toEqual({
       title: 'Hertz',
-      body: `Use Sapphire Preferred for its primary rental car coverage: ${needs} For New York residents it's secondary inside the U.S.`,
+      body: `Use Sapphire Preferred for its primary rental car coverage: ${needs}`,
       card: 'Sapphire Preferred',
     })
     expect(
@@ -3929,7 +3929,7 @@ describe('rental counters', () => {
     expect(
       at(['chase-sapphire-preferred', 'wells-fargo-autograph'])?.body,
     ).toBe(
-      `Use Sapphire Preferred for its primary rental car coverage: ${needs} For New York residents it's secondary inside the U.S. It earns 2% here, Wells Fargo Autograph 3%.`,
+      `Use Sapphire Preferred for its primary rental car coverage: ${needs} It earns 2% here, Wells Fargo Autograph 3%.`,
     )
   })
 
@@ -3941,11 +3941,19 @@ describe('rental counters', () => {
     ).not.toContain('MKPOICategoryCarRental')
   })
 
-  test("keeps the issuer's condition, but not where it covers", () => {
+  test("keeps the issuer's condition, but not where it covers or an exception for some U.S. residents", () => {
     expect(at(['chase-ink-business-cash', 'citi-double-cash'])?.body).toContain(
       "That's when you rent for business.",
     )
     expect(at(['chase-sapphire-preferred'])?.body).not.toContain('Australia')
+    expect(at(['chase-sapphire-preferred'])?.body).not.toContain('New York')
+    expect(
+      answer({
+        query: 'Hertz',
+        wallet: walletWith(['chase-sapphire-preferred']),
+        today,
+      }),
+    ).toSatisfy((a: object) => JSON.stringify(a).includes('New York'))
   })
 
   test('no card with rental car coverage, no nudge and no rental counters watched', () => {
