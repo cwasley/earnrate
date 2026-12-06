@@ -378,7 +378,14 @@ function Comparison({
         }
       >
         {rows.map((r) => (
-          <div class="rate-row" role="listitem" key={r.key}>
+          <div
+            class="rate-row"
+            role="listitem"
+            key={r.key}
+            data-cost={
+              r.value !== null && Math.round(r.value) < 0 ? '' : undefined
+            }
+          >
             <span class="rate-label">{r.label}</span>
             {r.value === null ? (
               <>

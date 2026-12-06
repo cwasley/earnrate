@@ -119,16 +119,17 @@ describe("the report's picture", () => {
     expect(text.rows.map((r) => r.amount)).toEqual(
       page.map((r) => amountText(r.value ?? NaN)),
     )
-    expect(text.rows[0]?.label).toBe('My cards')
-    expect(page[0]?.label).toBe('Your cards')
+    expect(text.rows[0]?.label).toBe('My cards before credits')
+    expect(page[0]?.label).toBe('Your cards before credits')
     expect(text.notes.at(-1)).toBe(
       'On typical U.S. spending. Credits count only once marked used.',
     )
   })
 
   test('with every credit answered, shows the one number the page shows', () => {
-    const { start, text } = picture(answered(own), own)
+    const { start, best, text } = picture(answered(own), own)
     expect(start.range).toBeNull()
+    expect(comparisonRows(start, best, name)[0]?.label).toBe('Your cards')
     expect(text.figure).toBe(rateHeadline(start, 'I').figure)
     expect(text.upTo).toBeNull()
     expect(text.per).toBe(
@@ -151,7 +152,7 @@ describe("the report's picture", () => {
       const words = everyWord(text).replace(/^Rate my wallet$/m, '')
       expect(words).not.toMatch(/\b(my|I|me|mine)\b/i)
       expect(text.subtitle).toMatch(/^These 3 cards · /)
-      expect(text.rows[0]?.label).toBe('These cards')
+      expect(text.rows[0]?.label).toMatch(/^These cards( before credits)?$/)
     }
     const { start, best } = picture(answered(own), own)
     const text = ratePictureText(start, best, name, TODAY, 'neutral')
@@ -268,7 +269,7 @@ describe("the report's picture", () => {
     expect(feeFigure(0.2)).toBe('About what its fee costs')
   })
 
-  test('behind its tap, a card with a fee is three figures that add up, its part of the headline: what it earns here, its fee and its share', () => {
+  test('behind its tap, a card with a fee is three figures that add up, its part of the headline: what it earns here, its fee and its share, a share below zero as a cost', () => {
     for (const given of [input(), answered(own)]) {
       const start = reportStart(catalog, given, TODAY, typical)
       const shares = cardShares(catalog, start)
@@ -282,7 +283,9 @@ describe("the report's picture", () => {
         expect(figures.map((f) => f.value)).toEqual([
           wholeDollars(s.earned),
           wholeDollars(-s.fee),
-          wholeDollars(s.net),
+          Math.round(s.net) < 0
+            ? `Costs ${wholeDollars(-s.net)}`
+            : wholeDollars(s.net),
         ])
       }
       expect(wholeDollars(shares.reduce((n, s) => n + s.net, 0))).toBe(

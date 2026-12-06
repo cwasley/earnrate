@@ -243,6 +243,13 @@
   .rate-label {
     grid-column: 1 / -1;
   }
+  /* A cost has no bar, so its figure sits beside its label. */
+  .rate-row[data-cost] .rate-label {
+    grid-column: 1;
+  }
+  .rate-row[data-cost] .rate-bar {
+    display: none;
+  }
 }
 
 svg.rate-bar {

@@ -111,16 +111,18 @@ export function comparisonRows(
   voice: Voice = 'you',
 ): CompareRow[] {
   const top = best === null ? null : pairBeats(best) ? best.pair : best.single
+  const cards =
+    start.cards.length === 1
+      ? cardName(start.cards[0]?.cardId ?? '')
+      : voice === 'you'
+        ? 'Your cards'
+        : voice === 'I'
+          ? 'My cards'
+          : 'These cards'
+  const beforeCredits = start.range !== null && start.counted.length === 0
   return [
     {
-      label:
-        start.cards.length === 1
-          ? cardName(start.cards[0]?.cardId ?? '')
-          : voice === 'you'
-            ? 'Your cards'
-            : voice === 'I'
-              ? 'My cards'
-              : 'These cards',
+      label: beforeCredits ? `${cards} before credits` : cards,
       value: start.net,
       mine: true,
     },

@@ -10,7 +10,13 @@ export function shareFigures(s: CardShare): FeeFigure[] {
   return [
     { label: 'Earns', value: wholeDollars(s.earned) },
     { label: 'Fee', value: wholeDollars(-s.fee) },
-    { label: 'Its share', value: wholeDollars(s.net) },
+    {
+      label: 'Its share',
+      value:
+        Math.round(s.net) < 0
+          ? `Costs ${wholeDollars(-s.net)}`
+          : wholeDollars(s.net),
+    },
   ]
 }
 
