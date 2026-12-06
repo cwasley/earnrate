@@ -536,13 +536,13 @@ export function cardChecked(
     : { day: card.last_verified, pages: false }
 }
 
-// "Checked on American Express's pages Dec 1, 2026." (an issuer's pages as
-// the offer's "Can you get it again?" says them), or the review's "Checked
-// against the issuer's terms Nov 1, 2026."
+// "Checked on American Express' pages Dec 1, 2026." (possessive(), as
+// earnrate.dev writes it), or the review's "Checked against the issuer's
+// terms Nov 1, 2026."
 function checkedText(card: Card, today: string): string {
   const { day, pages } = cardChecked(card, today)
   return pages
-    ? `Checked on ${names().issuerName(card.issuer)}'s pages ${shortDate(day)}.`
+    ? `Checked on ${possessive(names().issuerName(card.issuer))} pages ${shortDate(day)}.`
     : `Checked against the issuer's terms ${shortDate(day)}.`
 }
 

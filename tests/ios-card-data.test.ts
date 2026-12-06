@@ -246,7 +246,7 @@ describe("a card's checked day", () => {
   test("a later check of the issuer's pages names the issuer and its day", () => {
     const engine = loadedWith(JSON.stringify({ 'amex-platinum': '2026-12-01' }))
     expect(checked(engine)).toBe(
-      "Checked on American Express's pages Dec 1, 2026.",
+      "Checked on American Express' pages Dec 1, 2026.",
     )
     expect(checked(engine, 'chase-sapphire-preferred')).toMatch(
       /^Checked against the issuer's terms /,
