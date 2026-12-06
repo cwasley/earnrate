@@ -99,6 +99,12 @@ private struct SheetHeading: View {
     }
 }
 
+extension String {
+    // The engine's figure for a card whose foreign fee outweighs what it
+    // earns ("Costs 1%"): shown in the warning color, never a rate's accent.
+    var isCost: Bool { hasPrefix("Costs ") }
+}
+
 // "Groceries ···· 4%" with the card under it, as on the pocket card. A row
 // no card earns on (Costco without a Visa) has no figure, so no dots.
 private struct SheetRow: View {
@@ -115,7 +121,7 @@ private struct SheetRow: View {
                 } figure: {
                     Text(row.rate)
                         .font(.figure(.subheadline, weight: .semibold))
-                        .foregroundStyle(Color("AccentColor"))
+                        .foregroundStyle(row.rate.isCost ? Color.caution : Color("AccentColor"))
                 }
             }
             HStack(spacing: 5) {

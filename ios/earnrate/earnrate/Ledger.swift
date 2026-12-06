@@ -97,7 +97,7 @@ private struct PocketRow: View {
                 } figure: {
                     Text(row.rate)
                         .font(.figure(.title3, weight: .semibold))
-                        .foregroundStyle(.tint)
+                        .foregroundStyle(row.rate.isCost ? AnyShapeStyle(Color.caution) : AnyShapeStyle(.tint))
                 }
             }
             HStack(alignment: .firstTextBaseline, spacing: 7) {

@@ -504,6 +504,7 @@ private struct MemberRowView: View {
                 Spacer(minLength: 6)
                 Text(row.rate)
                     .font(.figure(.body, weight: .semibold))
+                    .foregroundStyle(row.rate.isCost ? Color.caution : Color.primary)
             }
             .accessibilityElement(children: .combine)
         }
@@ -514,6 +515,15 @@ private struct MemberRowView: View {
 // The words under the pick: what to use, the rate big, and why.
 private struct PickText: View {
     let pick: Answer.Pick
+
+    // Under a headline that says what the card costs, the shared line's
+    // "so it nets −1%" only repeats it; the fee's size stays.
+    private var warnings: [String] {
+        guard pick.detail.isCost else { return pick.warnings }
+        return pick.warnings.map {
+            $0.replacingOccurrences(of: #", so it nets [^,]+%\.$"#, with: ".", options: .regularExpression)
+        }
+    }
 
     var body: some View {
         VStack(spacing: 4) {
@@ -527,7 +537,7 @@ private struct PickText: View {
                 .foregroundStyle(Color.primary)
             Text(pick.detail)
                 .font(.figure(.largeTitle))
-                .foregroundStyle(Color.primary)
+                .foregroundStyle(pick.detail.isCost ? Color.caution : Color.primary)
             Text(pick.reason)
                 .font(.subheadline)
                 .foregroundStyle(Color.inkSecondary)
@@ -556,7 +566,7 @@ private struct PickText: View {
                     .background(Color.accentColor.opacity(0.1), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .padding(.top, 6)
             }
-            ForEach(pick.warnings, id: \.self) { warning in
+            ForEach(warnings, id: \.self) { warning in
                 Label(warning, systemImage: "exclamationmark.triangle.fill")
                     .font(.footnote)
                     .foregroundStyle(Color.caution)
@@ -659,6 +669,7 @@ private struct RankRow: View {
                         }
                         Text(row.rate)
                             .font(.figure(.title3, weight: .semibold))
+                            .foregroundStyle(row.rate.isCost ? Color.caution : Color.primary)
                         if let earned = row.earned {
                             Text("· \(earned)")
                                 .font(.figure(.subheadline, weight: .medium))
