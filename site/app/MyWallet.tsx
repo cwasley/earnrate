@@ -10,7 +10,6 @@ import {
   PAST_CARDS_LEAD,
   POINT_VALUE_RANGE,
   RENEWAL_ASK,
-  TRANSFER_POINTS_ASK,
 } from '../../src/engine/held-text.ts'
 import { movable, moveUrl } from '../../src/engine/move-link.ts'
 import { localToday } from '../../src/engine/periods.ts'
@@ -41,6 +40,7 @@ import {
 } from '../../src/engine/checklist.ts'
 import { addsAtOnce, askAddText } from './add-from-link.ts'
 import { ABROAD_ROW } from './answer-page.ts'
+import { transferAsk } from './transfer-ask.ts'
 import { CardArt } from './CardArt.tsx'
 import { pastCardNote } from './card-history.ts'
 import { CardPicker } from './AddCards.tsx'
@@ -568,7 +568,7 @@ function PointValues({
                 )
               }
             />
-            {TRANSFER_POINTS_ASK}
+            {transferAsk(catalog, transferable)}
           </label>
         ) : null}
         {ids.map((id) => {
