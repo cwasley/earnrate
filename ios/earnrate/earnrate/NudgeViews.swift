@@ -173,6 +173,22 @@ struct StoreNudgesSection: View {
     // down when the form redraws, which turning nudges on makes it do.
     @Binding var explaining: Bool
 
+    private var blocked: Bool {
+        StoreNudges.shared.access != .always || StoreNudges.shared.notificationsDenied
+    }
+
+    // What stops nudges, once location has been asked: one line, one button.
+    private var offText: String? {
+        let nudges = StoreNudges.shared
+        let location = nudges.access != .always
+        switch (location, nudges.notificationsDenied) {
+        case (true, true): return text.denied.bothOff
+        case (true, false): return nudges.access == .whileUsing ? text.denied.whileUsing : text.denied.location
+        case (false, true): return text.denied.notificationsOff
+        case (false, false): return nil
+        }
+    }
+
     var body: some View {
         let nudges = StoreNudges.shared
         let auto = nudges.mode == .auto
@@ -194,7 +210,7 @@ struct StoreNudgesSection: View {
                     Text(text.modes.auto).tag(StoreNudges.Mode.auto)
                     Text(text.modes.picked).tag(StoreNudges.Mode.picked)
                 }
-                if auto, let targets = nudges.targets {
+                if auto, !blocked, let targets = nudges.targets {
                     Text(targets.watching ?? text.nothing)
                         .font(.subheadline)
                         .foregroundStyle(Color.inkSecondary)
@@ -203,14 +219,11 @@ struct StoreNudgesSection: View {
                     Problem(text: text.denied.unasked, button: text.denied.ask) {
                         Task { await nudges.askLocation() }
                     }
-                } else if nudges.access != .always {
-                    Problem(text: nudges.access == .whileUsing ? text.denied.whileUsing : text.denied.location, button: text.denied.open) {
-                        if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
-                    }
-                }
-                if nudges.notificationsDenied {
-                    Problem(text: text.denied.notifications, button: text.denied.open) {
-                        if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
+                } else if let off = offText {
+                    // The app's own page in Settings holds both switches.
+                    Problem(text: off, button: text.denied.open) {
+                        let page = nudges.access == .always ? UIApplication.openNotificationSettingsURLString : UIApplication.openSettingsURLString
+                        if let url = URL(string: page) { openURL(url) }
                     }
                 }
             }
@@ -218,7 +231,7 @@ struct StoreNudgesSection: View {
             Text(text.title).foregroundStyle(Color.inkSecondary)
         }
         if nudges.on {
-            if auto, let targets = nudges.targets, !targets.empty {
+            if auto, !blocked, let targets = nudges.targets, !targets.empty {
                 Section {
                     if nudges.nearby.isEmpty {
                         Text(nudges.looked == nil ? text.notYet : text.near.empty.title)

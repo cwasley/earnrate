@@ -7848,6 +7848,9 @@ export type StoreNudges = {
     unasked: string
     ask: string
     notifications: string
+    // Nudges on but blocked: said in place of what they'd watch.
+    notificationsOff: string
+    bothOff: string
     open: string
   }
   explainer: {
@@ -7953,13 +7956,14 @@ function storeNudges(): StoreNudges {
     full: `You can pick up to ${String(NUDGE_MAX)} stores. Remove one to add another.`,
     max: NUDGE_MAX,
     denied: {
-      location:
-        'Location for earnrate is off. Nudges need it set to Always in the Settings app.',
+      location: 'Not watching: location for earnrate is off.',
       whileUsing:
-        'Location for earnrate is set to While Using. Nudges need Always in the Settings app.',
-      unasked: 'Nudges need location set to Always.',
+        'Not watching: location for earnrate is set to While Using, not Always.',
+      unasked: 'Not watching yet: nudges need location set to Always.',
       ask: 'Turn on location',
       notifications: 'Notifications for earnrate are off in the Settings app.',
+      notificationsOff: 'Not watching: notifications for earnrate are off.',
+      bothOff: 'Not watching: location and notifications for earnrate are off.',
       open: 'Open Settings',
     },
     explainer: {

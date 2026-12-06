@@ -2805,6 +2805,21 @@ describe('store nudges', () => {
     expect(nudges.explainer.pickedPrivacy).toContain('no searches')
     expect(nudges.explainer.pickedPrivacy).not.toContain('Apple Maps finds')
   })
+
+  test('nudges that a refused permission stops say they are not watching, in one line', () => {
+    const { denied } = home().nudges
+    for (const line of [
+      denied.location,
+      denied.whileUsing,
+      denied.notificationsOff,
+      denied.bothOff,
+    ]) {
+      expect(line).toMatch(/^Not watching: /)
+      expect(line.split('. ')).toHaveLength(1)
+    }
+    expect(denied.unasked).toMatch(/^Not watching yet: /)
+    expect(denied.open).toBe('Open Settings')
+  })
 })
 
 describe('automatic store nudges', () => {

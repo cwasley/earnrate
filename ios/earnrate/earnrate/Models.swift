@@ -202,6 +202,8 @@ struct NudgeText: Decodable {
         let unasked: String
         let ask: String
         let notifications: String
+        let notificationsOff: String
+        let bothOff: String
         let open: String
     }
 
