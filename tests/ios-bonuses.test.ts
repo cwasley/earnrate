@@ -63,6 +63,7 @@ describe('a big purchase coming up', () => {
     expect(s.count).toBe(
       `${String(site.length)} of ${String(rankedOffers(catalog, today).personal.length)} ${PICKER_TEXT.reach}`,
     )
+    expect(s.leftOutTitle).toBeNull()
     expect(s.rows[0]?.worth).toMatch(
       /^Worth \$[\d,]+.*(, \$[\d,]+ after the \$[\d,]+ first-year fee|, no fee the first year).*\.$/,
     )
@@ -90,6 +91,12 @@ describe('a big purchase coming up', () => {
     expect(ids).not.toContain('chase-sapphire-preferred')
     expect(s.leftOut).toMatch(
       /^Leaves out \d+ offers you likely can't get now:/,
+    )
+    const left = Number(/^Leaves out (\d+)/.exec(s.leftOut ?? '')?.[1])
+    expect(s.leftOutTitle).toBe(`${String(left)} offers left out`)
+    const all = rankedOffers(catalog, today).personal.length
+    expect(s.count).toBe(
+      `${String(s.rows.length)} of ${String(all - left)} ${PICKER_TEXT.reach}`,
     )
     expect(s.leftOut).toContain('you have the Amex Gold')
     expect(s.leftOut).toContain('Sapphire Preferred')

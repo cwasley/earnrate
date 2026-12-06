@@ -3,7 +3,8 @@ import SwiftUI
 // A big purchase coming up: tap what it's for, or just how much and over
 // how many months, and see which welcome offers it unlocks, as the site's
 // /welcome-offers picker ranks them. Offers the person likely can't get
-// are left out with a line; an event also says where its purchases code.
+// are left out, and a row under the count says which; an event also says
+// where its purchases code.
 // Nothing tapped here is saved.
 struct BigPurchaseView: View {
     @Environment(AppModel.self) private var model
@@ -107,18 +108,19 @@ struct BigPurchaseView: View {
                     Text(count)
                         .font(.subheadline.weight(.semibold))
                 }
+                if let title = s.leftOutTitle, let leftOut = s.leftOut {
+                    DisclosureGroup(title) {
+                        Text(leftOut)
+                            .font(.footnote)
+                            .foregroundStyle(Color.inkSecondary)
+                    }
+                    .font(.subheadline)
+                }
                 ForEach(s.rows) { row in
                     BigPurchaseRowView(row: row, refusal: $refusal)
                 }
                 if let more = s.moreLabel {
                     Button(more) { pick.all = true }
-                }
-            } footer: {
-                if let leftOut = s.leftOut {
-                    Text(leftOut)
-                        .font(.caption)
-                        .foregroundStyle(Color.inkSecondary)
-                        .padding(.top, 4)
                 }
             }
             .surfaceRows()

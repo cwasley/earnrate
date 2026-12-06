@@ -6478,6 +6478,7 @@ export type BigPurchase = {
   empty: string | null
   rows: BigPurchaseRow[]
   moreLabel: string | null
+  leftOutTitle: string | null // "4 offers left out", opening leftOut
   leftOut: string | null
   assumesTitle: string
   assumes: string
@@ -6583,6 +6584,16 @@ export function bigPurchase(request: {
     unlocked === null
       ? 0
       : offers.length + unlocked.held.length + unlocked.ruledOut.length
+  // The count says of how many offers the person could get, so it matches
+  // the list: offers left out at any amount aren't among them.
+  const gettable = list.filter(
+    (o) =>
+      !held.has(o.cardId) &&
+      (wallet === null ||
+        offerEligibility(c, wallet, o.cardId, today).ineligible === null),
+  ).length
+  const left =
+    unlocked === null ? 0 : unlocked.held.length + unlocked.ruledOut.length
   return {
     title: BIG_PURCHASE.title,
     lead: BIG_PURCHASE.lead,
@@ -6612,9 +6623,9 @@ export function bigPurchase(request: {
     event: coding,
     prompt: amount === null ? PICKER_TEXT.none : null,
     count:
-      unlocked === null || reached === 0
+      unlocked === null || offers.length === 0
         ? null
-        : reachText(reached, list.length),
+        : reachText(offers.length, gettable),
     empty: unlocked !== null && reached === 0 ? PICKER_TEXT.empty : null,
     rows: shown.map((o, i) => {
       const card = cardOf(o.cardId)
@@ -6633,6 +6644,10 @@ export function bigPurchase(request: {
       offers.length > shown.length
         ? showMoreText(offers.length - shown.length)
         : null,
+    leftOutTitle:
+      left === 0
+        ? null
+        : `${left === 1 ? 'One offer' : `${String(left)} offers`} left out`,
     leftOut: unlocked === null ? null : leftOutText(c, unlocked),
     assumesTitle: ASSUMES_TITLE,
     assumes: `${EVEN_SPENDING} ${FROM_OPENING}`,

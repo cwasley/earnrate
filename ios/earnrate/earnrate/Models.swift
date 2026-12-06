@@ -1836,6 +1836,7 @@ struct BigPurchase: Decodable {
     let empty: String?
     let rows: [Row]
     let moreLabel: String?
+    let leftOutTitle: String? // "4 offers left out", opening leftOut
     let leftOut: String?
     let assumes: String
     let assumesTitle: String
