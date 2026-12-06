@@ -131,6 +131,17 @@ export const wholeDollars = (n: number) => money(Math.round(n))
 export const money = (n: number) =>
   `${n < 0 ? '−' : ''}$${Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })}`
 
+// "a $95 fee", "an $895 fee": the article for the amount as it's said, so
+// $11,000 takes "an" and $1,100 ("one thousand one hundred") takes "a".
+export function aMoney(n: number): string {
+  const cents = Math.round(Math.abs(n) * 100)
+  let lead = cents >= 100 ? Math.floor(cents / 100) : cents
+  while (lead >= 1000) lead = Math.floor(lead / 1000)
+  const an =
+    n >= 0 && (lead === 11 || lead === 18 || String(lead).startsWith('8'))
+  return `${an ? 'an' : 'a'} ${money(n)}`
+}
+
 // "No foreign transaction fee", "3% foreign transaction fee"
 export const foreignFeeText = (fee: number | null) =>
   fee === null

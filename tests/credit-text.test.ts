@@ -112,6 +112,60 @@ describe('withArticle', () => {
   })
 })
 
+describe('aMoney', () => {
+  test('takes "an" where the amount starts with eight, eleven or eighteen aloud', async () => {
+    const { aMoney } = await import('../src/engine/text.ts')
+    const cases: [number, string][] = [
+      [0, 'a $0'],
+      [7, 'a $7'],
+      [8, 'an $8'],
+      [9, 'a $9'],
+      [10, 'a $10'],
+      [11, 'an $11'],
+      [12, 'a $12'],
+      [17, 'a $17'],
+      [18, 'an $18'],
+      [19, 'a $19'],
+      [79, 'a $79'],
+      [80, 'an $80'],
+      [89, 'an $89'],
+      [90, 'a $90'],
+      [95, 'a $95'],
+      [110, 'a $110'],
+      [118, 'a $118'],
+      [180, 'a $180'],
+      [799, 'a $799'],
+      [800, 'an $800'],
+      [895, 'an $895'],
+      [899, 'an $899'],
+      [900, 'a $900'],
+      [1100, 'a $1,100'],
+      [1800, 'a $1,800'],
+      [7999, 'a $7,999'],
+      [8000, 'an $8,000'],
+      [8999, 'an $8,999'],
+      [9000, 'a $9,000'],
+      [10_000, 'a $10,000'],
+      [11_000, 'an $11,000'],
+      [11_999, 'an $11,999'],
+      [12_000, 'a $12,000'],
+      [18_000, 'an $18,000'],
+      [80_000, 'an $80,000'],
+      [110_000, 'a $110,000'],
+      [800_000, 'an $800,000'],
+      [1_800_000, 'a $1,800,000'],
+      [8_000_000, 'an $8,000,000'],
+      [8.5, 'an $8.50'],
+      [7.999, 'an $8.00'],
+      [0.8, 'an $0.80'],
+      [0.4, 'a $0.40'],
+      [-8, 'a −$8'],
+    ]
+    for (const [amount, text] of cases)
+      expect(aMoney(amount), String(amount)).toBe(text)
+  })
+})
+
 describe('rule wording', () => {
   test('one rule picks "on" or "at" for every surface', async () => {
     const { rulePreposition } = await import('../src/engine/rule-text.ts')

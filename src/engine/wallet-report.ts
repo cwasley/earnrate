@@ -51,6 +51,7 @@ import {
   type Simulation,
 } from './simulate.ts'
 import {
+  aMoney,
   capitalize,
   creditsOnlyIf,
   feeCardExtrasText,
@@ -940,7 +941,7 @@ export function feeCardShort(
       ? `${verb} about ${wholeDollars(v.net)} a year${beyond} after ${fee}${counting}.`
       : whole(gross) <= 0
         ? v.alone
-          ? `${verb} no more${v.against === null ? '' : ` than the ${v.against}`}, and has ${v.fee > 0 ? `a ${money(v.fee)} fee` : 'no fee'}.`
+          ? `${verb} no more${v.against === null ? '' : ` than the ${v.against}`}, and has ${v.fee > 0 ? `${aMoney(v.fee)} fee` : 'no fee'}.`
           : `${verb} nothing${beyond}, against ${fee}.`
         : `${verb} about ${wholeDollars(gross)} a year${beyond}${counting}, ${whole(v.net) === 0 ? `about what ${fee} costs` : `less than ${fee}`}.`
   return [lead, insteadShort(catalog, v)].filter((s) => s !== '').join(' ')
@@ -954,7 +955,7 @@ export function insteadShort(catalog: Catalog, v: FeeVerdict): string {
   const name = nameOf(catalog, i.cardId)
   const net = wholeDollars(i.net)
   const withFee =
-    i.annualFee === 0 ? 'with no fee' : `with a ${money(i.annualFee)} fee`
+    i.annualFee === 0 ? 'with no fee' : `with ${aMoney(i.annualFee)} fee`
   if (v.alone)
     return `In its place, the ${name} would net about ${net} a year, ${withFee}.`
   if (v.outcome === 'keeps')
@@ -979,7 +980,7 @@ export function feeCardKeepShort(
     const i = v.instead
     if (i === null) return 'No card with a lower fee comes close.'
     const withFee =
-      i.annualFee === 0 ? 'with no fee' : `with a ${money(i.annualFee)} fee`
+      i.annualFee === 0 ? 'with no fee' : `with ${aMoney(i.annualFee)} fee`
     return `The ${nameOf(catalog, i.cardId)}, ${withFee}, would net ${wholeDollars(i.net)} on the same spending.`
   }
   const adds = whole(v.net)
