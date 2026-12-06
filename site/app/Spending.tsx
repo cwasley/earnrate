@@ -109,31 +109,29 @@ function Split({ sim }: { sim: Simulation }) {
 }
 
 // The lines a card's rate counts only through its own travel site, short:
-// "Flights and hotels → Capital One Travel", or with the pair's card named,
-// "Hotels → Venture X · Capital One Travel". The full reminder is in the
-// notes.
+// "Flights and hotels booked through Capital One Travel", or with the pair's
+// card named, "Hotels booked through Capital One Travel with the Venture X".
+// The full reminder is in the notes.
 function SiteLines({ sim, named }: { sim: Simulation; named: boolean }) {
   const groups: { key: string; labels: string[]; text: string }[] = []
   for (const line of sim.lines)
     for (const t of line.through ?? []) {
       const key = `${t.cardId} ${t.site} ${String(t.prepaid)}`
-      const text = `${named ? `${shortName(t.cardId)} · ` : ''}${t.site}${t.prepaid ? ', prepaid' : ''}`
+      const text = `${t.site}${t.prepaid ? ', prepaid' : ''}${named ? ` with the ${shortName(t.cardId)}` : ''}`
       const group = groups.find((g) => g.key === key)
       if (group) group.labels.push(line.label)
       else groups.push({ key, labels: [line.label], text })
     }
   if (groups.length === 0) return null
   return (
-    <p class="muted small">
-      {groups.map((g, i) => (
-        <Fragment key={g.key}>
-          {i > 0 ? '; ' : ''}
-          {listed(
-            g.labels.map((l, j) => (j === 0 ? l : midSentence(l))),
-          )} → {g.text}
-        </Fragment>
+    <>
+      {groups.map((g) => (
+        <p class="muted small" key={g.key}>
+          {listed(g.labels.map((l, j) => (j === 0 ? l : midSentence(l))))}{' '}
+          booked through {g.text}
+        </p>
       ))}
-    </p>
+    </>
   )
 }
 
@@ -827,6 +825,10 @@ export function Spending({
         </p>
       ) : null}
       {leftOut !== null ? <p class="callout">{leftOut}</p> : null}
+      {/* The same child of the page whatever the answer, so the editor
+          keeps its focus while the answer changes around it. With a new
+          card for the wallet, it goes inside that answer. */}
+      {forWallet ? (nothing ? editor : null) : editor}
       {forWallet ? (
         nothing ? null : (
           <NewCard
@@ -945,10 +947,6 @@ export function Spending({
                 })}
         </section>
       ) : null}
-      {/* The same child of the page whatever the answer, so the editor
-          keeps its focus while the answer changes around it. With a new
-          card for the wallet, it goes inside that answer. */}
-      {forWallet ? (nothing ? editor : null) : editor}
       {forWallet ? null : filters}
       {!forWallet && ranked ? (
         <section class="results" aria-busy={working}>

@@ -2249,6 +2249,10 @@ p.callout .link,
   margin-bottom: 8px;
 }
 
+.spend-edit + .results > h3:first-child {
+  margin-top: 16px;
+}
+
 .spend-edit summary .basis {
   color: var(--muted);
   font-weight: 400;
