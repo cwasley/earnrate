@@ -2145,9 +2145,20 @@ describe('Apple Pay setup', () => {
 
   test('with no shortcut link, only the steps by hand', () => {
     for (const ios of [26, 27]) {
-      expect(home({ ios }).applePay.shortcut).toBeNull()
-      expect(home({ ios }).applePay).toEqual(applePayText(ios, ''))
+      const text = applePayText(ios, '')
+      expect(text.shortcut).toBeNull()
+      expect(text.steps).toEqual(home({ ios }).applePay.steps)
     }
+  })
+
+  test("the app's own link is to the shortcut on iCloud, offered from iOS 27", () => {
+    expect(home({ ios: 26 }).applePay.shortcut).toBeNull()
+    expect(home({ ios: 27 }).applePay.shortcut?.link).toMatch(
+      /^https:\/\/www\.icloud\.com\/shortcuts\/[0-9a-f]{32}$/,
+    )
+    expect(home({ ios: 27 }).applePay).toEqual(
+      applePayText(27, home({ ios: 27 }).applePay.shortcut?.link),
+    )
   })
 
   test('with a shortcut link, iOS 27 gets the button, what is left after it and the steps by hand under them', () => {
@@ -2157,7 +2168,8 @@ describe('Apple Pay setup', () => {
       add: 'Add the shortcut',
       steps: [
         'Tap Add Shortcut.',
-        'Open the shortcut and turn on Automation at the top.',
+        'Go back to Library and tap Automation.',
+        'Turn on “When I tap a Wallet pass or payment card”.',
       ],
       byHand: 'Or set it up by hand',
     })

@@ -2008,15 +2008,17 @@ const SHORTCUT_STEPS_BEFORE = [
   'Tap Done. Your next Apple Pay purchase shows up here.',
 ]
 
-// The ready-made shortcut's iCloud link, set here and nowhere else. While
-// it's empty the setup screen shows only the steps by hand.
-const LOG_SHORTCUT_LINK = ''
+// The ready-made shortcut's iCloud link, set here and nowhere else. With
+// none ('') the setup screen shows only the steps by hand.
+const LOG_SHORTCUT_LINK =
+  'https://www.icloud.com/shortcuts/a1e2f6862ea541af94f51feba1421e59'
 
-// What's left after the button, in Apple's words. Not yet checked against
-// a real shared shortcut: confirm each label when the link is set.
+// What's left after the button, in Apple's words: a shared shortcut
+// arrives with its automation switched off.
 const SHORTCUT_ADDED_STEPS = [
   'Tap Add Shortcut.',
-  'Open the shortcut and turn on Automation at the top.',
+  'Go back to Library and tap Automation.',
+  'Turn on “When I tap a Wallet pass or payment card”.',
 ]
 
 export function applePayText(

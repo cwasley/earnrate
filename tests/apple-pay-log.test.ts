@@ -451,7 +451,7 @@ describe('the iPhone app logs an Apple Pay purchase', () => {
         'Go back to Automation. It saves itself, switched on.',
       ])
       for (const line of text.steps) expect(line).toMatch(/[.!?]$/)
-      expect({ ...text, steps: before.steps }).toEqual(before)
+      expect({ ...text, steps: before.steps, shortcut: null }).toEqual(before)
     }
     expect(home().applePay.steps).toEqual(home({ ios: 27 }).applePay.steps)
   })
