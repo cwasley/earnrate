@@ -2082,9 +2082,13 @@ describe('Card for here', () => {
   test("Apple's food markets are probably supermarkets, and a chip says convenience store", () => {
     const rows = nearby({
       places: [
-        { name: 'ExtraMile', category: 'MKPOICategoryFoodMarket', meters: 40 },
         {
-          name: 'ExtraMile',
+          name: 'Lakeside Stop',
+          category: 'MKPOICategoryFoodMarket',
+          meters: 40,
+        },
+        {
+          name: 'Lakeside Stop',
           category: 'MKPOICategoryFoodMarket',
           meters: 40,
           picked: 'convenience_store',
@@ -2097,7 +2101,7 @@ describe('Card for here', () => {
       ['You said this is a convenience store', 'convenience_store', 'picked'],
     ])
     const kinds = answer({
-      query: 'ExtraMile',
+      query: 'Lakeside Stop',
       kind: 'grocery.supermarket',
     }).kinds
     const quick = kinds?.quick.map((k) => k.label) ?? []
@@ -2105,7 +2109,7 @@ describe('Card for here', () => {
     expect(kinds?.more.map((k) => k.key)).not.toContain('convenience_store')
     expect(
       answer({
-        query: 'ExtraMile',
+        query: 'Lakeside Stop',
         kind: 'convenience_store',
         kindFrom: 'picked',
       }).kinds?.lead,
