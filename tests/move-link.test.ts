@@ -495,13 +495,33 @@ describe('earnrate.dev links the app opens', () => {
     expect(at('/best/costco?utm=x#top')).toMatchObject({ kind: 'answer' })
   })
 
+  test('a comparison opens Compare with its two cards, in its order', () => {
+    expect(at('/compare/amex-gold-vs-chase-sapphire-preferred')).toEqual({
+      kind: 'compare',
+      a: 'amex-gold',
+      b: 'chase-sapphire-preferred',
+    })
+    expect(at('/compare/chase-sapphire-preferred-vs-amex-gold/')).toEqual({
+      kind: 'compare',
+      a: 'chase-sapphire-preferred',
+      b: 'amex-gold',
+    })
+    for (const p of [
+      '/compare/',
+      '/compare/amex-gold',
+      '/compare/amex-gold-vs-amex-gold',
+      '/compare/amex-gold-vs-no-such-card',
+      '/compare/amex-gold-vs-chase-sapphire-preferred/more',
+    ])
+      expect(at(p), p).toEqual({ kind: 'none' })
+  })
+
   test('everything else stays on the site', () => {
     for (const p of [
       '',
       '/',
       '/best/',
       '/best/no-such-store',
-      '/compare/amex-gold-vs-chase-sapphire-preferred',
       '/rate',
       '/rate#w=1/abcd',
       '/statement',
@@ -568,6 +588,7 @@ describe("the app's Universal Links file", () => {
       ['/best/costco', ''],
       ['/best/groceries', ''],
       ['/cards/amex-gold', ''],
+      ['/compare/amex-gold-vs-chase-sapphire-preferred', ''],
       ['/sheet', 's=1/2026-11-12/abcd'],
       ['/move', 'm=1/2026-11-22/abcd'],
     ] as const) {
@@ -578,6 +599,7 @@ describe("the app's Universal Links file", () => {
       '/',
       '/best/',
       '/cards/',
+      '/compare/',
       '/rate',
       '/statement',
       '/changes',

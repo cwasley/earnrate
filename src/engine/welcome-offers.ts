@@ -5,16 +5,24 @@
 // two cards to open first so both bonuses stay possible. Node-free.
 import type { Card } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
+import type { Wallet } from '../schema/wallet.ts'
 import { bonusDollars } from './bonus.ts'
 import { TRANSFER_VALUES } from './fee-worth.ts'
-import { compareOffers, type OfferSummary } from './offers.ts'
+import {
+  compareOffers,
+  offerEligibility,
+  type OfferEligibility,
+  type OfferSummary,
+} from './offers.ts'
 import { inEffect } from './periods.ts'
 import {
   capitalize,
   listed,
+  num,
   possessive,
   roundCents,
   shortCardName,
+  wholeDollars,
 } from './text.ts'
 
 export type RankedOffer = OfferSummary & {
@@ -98,6 +106,59 @@ export function reachesMinimum(
 export const PICKER_AMOUNTS = [1000, 2500, 5000, 10000, 15000, 25000]
 export const PICKER_MONTHS = [1, 3, 6, 12]
 
+// The picker's words, on the site and in the app.
+export const PICKER_TEXT = {
+  amount: 'About how much',
+  months: 'Over how many months',
+  personal: 'Personal cards',
+  business: 'Business cards',
+  none: 'Tap an amount to see which offers it unlocks.',
+  empty: "No offer's minimum is reached at that amount over that many months.",
+  reach: 'offers reach their minimum, highest first:',
+}
+
+export const amountWords = (n: number) =>
+  n >= 1000 ? `$${String(n / 1000)}k` : wholeDollars(n)
+
+export const monthsWords = (m: number) => `${String(m)} mo`
+
+export const reachText = (shown: number, all: number) =>
+  `${String(shown)} of ${String(all)} ${PICKER_TEXT.reach}`
+
+const centsWords = (cents: number) => `${num(cents)}¢`
+
+// "Worth $1,750 at 1¢ each; $2,975 if you transfer points (1.7¢)"
+export function worthText(o: RankedOffer): string {
+  const at = o.points === null ? '' : ` at ${centsWords(o.centsPerUnit)} each`
+  const transfer =
+    o.transfer === null
+      ? ''
+      : `; ${wholeDollars(o.transfer.value)} if you transfer points (${centsWords(o.transfer.cents)})`
+  return `Worth ${wholeDollars(o.bonusValue)}${at}${transfer}`
+}
+
+// "Worth $750 at 1¢ each, $655 after the $95 first-year fee; $1,275 if you
+// transfer points (1.7¢), $1,180 after the fee"
+export function worthAfterFee(o: RankedOffer): string {
+  const fee = o.firstYearFee ?? 0
+  const at = o.points === null ? '' : ` at ${centsWords(o.centsPerUnit)} each`
+  const first =
+    fee === 0
+      ? `Worth ${wholeDollars(o.bonusValue)}${at}, no fee the first year`
+      : `Worth ${wholeDollars(o.bonusValue)}${at}, ${wholeDollars(o.firstYearValue)} after the ${wholeDollars(fee)} first-year fee`
+  if (o.transfer === null) return first
+  const transfer = `${wholeDollars(o.transfer.value)} if you transfer points (${centsWords(o.transfer.cents)})`
+  return fee === 0
+    ? `${first}; ${transfer}`
+    : `${first}; ${transfer}, ${wholeDollars(o.transfer.firstYearValue)} after the fee`
+}
+
+// "less the $95 first-year fee", or "no fee the first year"
+export const firstYearFeeWords = (o: Pick<RankedOffer, 'firstYearFee'>) =>
+  o.firstYearFee === null || o.firstYearFee === 0
+    ? 'no fee the first year'
+    : `less the ${wholeDollars(o.firstYearFee)} first-year fee`
+
 export const pickerKey = (total: number, months: number) =>
   `${String(total)}-${String(months)}`
 
@@ -108,6 +169,85 @@ export const unlockedAt = (offer: { spend: number; months: number }) =>
       pickerKey(total, m),
     ),
   )
+
+// The window most offers give, so the months start where most offers are.
+export function usualMonths(offers: RankedOffer[]): number {
+  const counts = new Map<number, number>()
+  for (const o of offers) counts.set(o.months, (counts.get(o.months) ?? 0) + 1)
+  const best = [...counts.entries()]
+    .filter(([m]) => PICKER_MONTHS.includes(m))
+    .sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]
+  return best?.[0] ?? PICKER_MONTHS[0] ?? 3
+}
+
+// The offers a planned amount unlocks for someone, from rankedOffers' list
+// for one kind of card: a card they hold, or one whose issuer's rules
+// likely rule them out now, is left out and named; an offer whose rule needs
+// a month they haven't given stays, with its note.
+export type UnlockedOffers = {
+  offers: (RankedOffer & OfferEligibility)[]
+  held: string[] // card ids
+  ruledOut: string[] // card ids
+}
+
+export function unlockedOffers(
+  catalog: Catalog,
+  ranked: RankedOffer[],
+  wallet: Wallet | null,
+  today: string,
+  total: number,
+  overMonths: number,
+): UnlockedOffers {
+  const result: UnlockedOffers = { offers: [], held: [], ruledOut: [] }
+  for (const o of ranked) {
+    if (!reachesMinimum(o, total, overMonths)) continue
+    if (wallet === null) {
+      result.offers.push({
+        ...o,
+        ineligible: null,
+        eligibleFrom: null,
+        eligibilityNote: null,
+        monthAsk: null,
+      })
+      continue
+    }
+    if (wallet.cards.some((c) => c.id === o.cardId)) {
+      result.held.push(o.cardId)
+      continue
+    }
+    const eligibility = offerEligibility(catalog, wallet, o.cardId, today)
+    if (eligibility.ineligible !== null) result.ruledOut.push(o.cardId)
+    else result.offers.push({ ...o, ...eligibility })
+  }
+  return result
+}
+
+// "Leaves out 3 offers you likely can't get now: you have the Amex Gold,
+// and the issuers' bonus rules rule out the Sapphire Preferred and
+// Sapphire Reserve."
+export function leftOutText(
+  catalog: Catalog,
+  left: Pick<UnlockedOffers, 'held' | 'ruledOut'>,
+): string | null {
+  const n = left.held.length + left.ruledOut.length
+  if (n === 0) return null
+  const short = (id: string) =>
+    shortCardName(catalog.cards.find((c) => c.id === id)?.name ?? id)
+  const issuers = new Set(
+    left.ruledOut.map(
+      (id) => catalog.cards.find((c) => c.id === id)?.issuer ?? id,
+    ),
+  )
+  const parts = [
+    left.held.length === 0
+      ? null
+      : `you have the ${listed(left.held.map(short))}`,
+    left.ruledOut.length === 0
+      ? null
+      : `the ${issuers.size === 1 ? "issuer's" : "issuers'"} bonus rules rule out the ${listed(left.ruledOut.map(short))}`,
+  ].filter((p) => p !== null)
+  return `Leaves out ${n === 1 ? 'an offer' : `${String(n)} offers`} you likely can't get now: ${parts.join(', and ')}.`
+}
 
 export const EVEN_SPENDING =
   'This assumes the same amount each month, all on the new card, and counts an offer when its minimum is reached inside its own window.'

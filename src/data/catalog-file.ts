@@ -18,6 +18,8 @@ import {
   type Change,
   type Release,
 } from '../schema/changes.ts'
+
+export { compareDataVersions } from '../schema/changes.ts'
 import { CurrenciesFileSchema } from '../schema/currency.ts'
 import { IssuersFileSchema } from '../schema/issuer.ts'
 import { MembershipsFileSchema } from '../schema/membership.ts'
@@ -159,15 +161,4 @@ export function parseCatalogFile(raw: unknown): {
     throw new Error(`The card data has problems:\n${problems.join('\n')}`)
   }
   return { version: file.version, catalog }
-}
-
-// Newer data versions sort later: "2026.11.17.2" after "2026.11.17".
-export function compareDataVersions(a: string, b: string): number {
-  const parts = (v: string) => v.split('.').map(Number)
-  const [x, y] = [parts(a), parts(b)]
-  for (let i = 0; i < Math.max(x.length, y.length); i++) {
-    const d = (x[i] ?? 0) - (y[i] ?? 0)
-    if (d !== 0) return d
-  }
-  return 0
 }

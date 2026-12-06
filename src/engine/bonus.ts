@@ -104,3 +104,18 @@ export function countsTowardBonus(
     (window.deadline === null || date <= window.deadline)
   )
 }
+
+// Behind a steady pace by more than a week's share of the spending, or by
+// anything in the last two weeks. A smaller shortfall closes with ordinary
+// spending, so it doesn't justify a card that earns less.
+export function behindPace(status: BonusStatus, date: string): boolean {
+  if (status.spend === null || status.deadline === null) return false
+  const window = Math.max(1, daysBetween(status.opened, status.deadline))
+  const elapsed = Math.min(window, daysBetween(status.opened, date))
+  const short = (status.spend * elapsed) / window - status.spent
+  if (short <= 0) return false
+  return (
+    short > (status.spend * 7) / window ||
+    daysBetween(date, status.deadline) <= 14
+  )
+}

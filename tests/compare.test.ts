@@ -131,8 +131,8 @@ test("a comparison's numbers are the engine's", () => {
   })
   const single = (id: string) =>
     sim.singles.find((s) => s.cards[0]?.cardId === id)
-  expect(c.typical.a.net).toBe(single(pair.a)?.net)
-  expect(c.typical.b.net).toBe(single(pair.b)?.net)
+  expect(c.year.a.net).toBe(single(pair.a)?.net)
+  expect(c.year.b.net).toBe(single(pair.b)?.net)
 
   const groceries = exploreCards(
     catalog,

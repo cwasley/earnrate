@@ -46,7 +46,7 @@ describe('checklist', () => {
     expect(items[2]?.text).toMatch(/\$800 left of \$6,000/)
     expect(items[3]?.text).toMatch(/5% and 2% categories for this quarter/)
     expect(items[4]?.text).toMatch(
-      /\$2,100 to go by Apr 1, 2027, about \$\d+ a week\.$/,
+      /\$2,100 to go by Apr 1, 2027, about \$\d+ a month\. You're on pace\.$/,
     )
   })
 

@@ -588,6 +588,10 @@ export const EVERY_CARD_TOO =
 // screen with kinds of places to tap says it instead.
 export const unknownStoreWarning = (input: string) =>
   `Couldn't identify "${input}", so only base rates apply. If you know what kind of business it is, give its category (like dining or grocery) to find bonus rates.`
+// A store earnrate doesn't know, answered for the kind of place the asker
+// gave.
+export const callerCategoryWarning = (input: string, as: string) =>
+  `earnrate doesn't know "${input}", so it's treated ${as} here; your statement shows how it really counts.`
 export const unknownStoreExploreWarning = (input: string) =>
   `earnrate doesn't know "${input}" yet, so only base rates apply. Try a category, or the name of a larger chain.`
 export const unknownStoreTapText = (name: string) =>

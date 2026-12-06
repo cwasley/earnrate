@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
+import { EVERYDAY_PURCHASES } from '../src/engine/cheat-sheet.ts'
 import { beforeAll, describe, expect, test } from 'vitest'
-import { loadApplePoi, loadCatalog } from '../src/data/load.ts'
+import { loadApplePoi, loadCatalog, loadPlaceWords } from '../src/data/load.ts'
 import { recommend } from '../src/engine/recommend.ts'
 import type { Catalog } from '../src/schema/catalog.ts'
 import { WalletSchema } from '../src/schema/wallet.ts'
@@ -24,6 +25,8 @@ import {
   cardPage,
   cards,
   catalogInfo,
+  compareCards,
+  comparePicker,
   checkCatalog,
   cardSettings,
   editCard,
@@ -46,9 +49,11 @@ import {
   removal,
   removeCard,
   setup,
+  SIRI_STORE_IDS,
   suggest,
   useApplePoi,
   useCatalog,
+  usePlaceWords,
   walletCards,
   walletHome,
   walletPass,
@@ -78,6 +83,7 @@ beforeAll(async () => {
   catalog = await loadCatalog()
   useCatalog(catalog)
   useApplePoi(await loadApplePoi(undefined, catalog))
+  usePlaceWords(await loadPlaceWords(undefined, catalog))
 })
 
 describe('the iPhone app bridge', () => {
@@ -86,6 +92,37 @@ describe('the iPhone app bridge', () => {
     expect(home().quick).toContain('Costco')
     expect(home().searchPrompt).toBe('Store or category')
     expect(home().noCards).toBe('No cards yet')
+  })
+
+  test('Siri learns about 40 known stores by name, with the short names people say', () => {
+    const stores = home().siriStores
+    expect(stores).toHaveLength(SIRI_STORE_IDS.length)
+    expect(stores.length).toBeLessThanOrEqual(45)
+    expect(stores).toContainEqual({ name: 'Target', also: [] })
+    expect(stores).toContainEqual({
+      name: 'The Home Depot',
+      also: ['Home Depot'],
+    })
+    expect(stores).toContainEqual({ name: 'CVS Pharmacy', also: ['CVS'] })
+    const said = stores.flatMap((s) => [s.name, ...s.also])
+    expect(said.filter((s) => /apple/i.test(s))).toEqual([])
+  })
+
+  test("a widget set to a renamed cheat sheet row finds the row's new label", async () => {
+    const swift = await readFile(
+      'ios/earnrate/Shared/SharedSheet.swift',
+      'utf8',
+    )
+    const table = /renamedRows: \[String: String\] = \[([^\]]*)\]/.exec(swift)
+    const renames = [
+      ...(table?.[1] ?? '').matchAll(/"([^"]+)":\s*"([^"]+)"/g),
+    ].map(([, from, to]) => ({ from, to }))
+    const labels = EVERYDAY_PURCHASES.map((p) => p.label)
+    expect(renames).toContainEqual({ from: 'Travel', to: 'Flights & travel' })
+    for (const { from, to } of renames) {
+      expect(labels).toContain(to)
+      expect(labels).not.toContain(from)
+    }
   })
 
   test('a screen the engine could not answer says what failed and offers a retry', () => {
@@ -1058,6 +1095,23 @@ describe('phase 2: widgets, Siri, Spotlight and reminders', () => {
     expect(unknown.note).toMatch(/Tap the kind of place/)
   })
 
+  test('Siri says the Uber Cash rule, card and rate, without its fine print', () => {
+    const wallet = walletWith(['amex-platinum', 'amex-gold'])
+    const said = (query: string) =>
+      brief({ query, wallet, today: '2026-12-05' }).spoken
+    expect(said('Uber')).toBe(
+      'Your Uber Cash covers up to $45 this month. Pay with Amex Gold for 1% on anything over.',
+    )
+    expect(said('Uber Eats')).toBe(
+      'Your Uber Cash covers up to $45 this month. Pay with Amex Gold for 4% on anything over.',
+    )
+    expect(said('Uber Eats $60')).toBe(
+      'Use Amex Gold. $45 of your Uber Cash pays first, so Amex Gold is charged the other $15 and earns 4% on it.',
+    )
+    const shown = answer({ query: 'Uber', wallet, scope: 'yours', today })
+    expect(shown.lead).toMatch(/not for a card added through Apple Pay/)
+  })
+
   test('with no amount a held credit leads: the pick shows what is left, and Siri says why', () => {
     const wallet = walletWith([
       'amex-platinum',
@@ -1076,7 +1130,9 @@ describe('phase 2: widgets, Siri, Spotlight and reminders', () => {
     })
     expect(a.rows[0]).toMatchObject({ rank: 2, rate: '1%' })
     expect(a.rows[1]).toMatchObject({ rank: 3, rate: '1%' })
-    expect(brief({ query: 'Uber', wallet, today }).spoken).toBe(a.lead)
+    expect(brief({ query: 'Uber', wallet, today }).spoken).toBe(
+      'Your Uber Cash covers up to $25 this month. Pay with Amex Blue Cash Preferred, also an Amex, for 3% on anything over.',
+    )
     const december = answer({
       query: 'Uber',
       wallet,
@@ -1100,7 +1156,7 @@ describe('phase 2: widgets, Siri, Spotlight and reminders', () => {
     expect(
       brief({ query: 'Uber $60', wallet, today: '2026-12-05' }).spoken,
     ).toBe(
-      'Use Amex Blue Cash Preferred. $45 of your Uber Cash pays first ($35 from Amex Platinum and $10 from Amex Gold this month), so Amex Blue Cash Preferred is charged the other $15 and earns 3% on it. Only on U.S. rides and orders paid with an Amex card; not for a card added through Apple Pay or PayPal.',
+      'Use Amex Blue Cash Preferred. $45 of your Uber Cash pays first, so Amex Blue Cash Preferred is charged the other $15 and earns 3% on it.',
     )
     const covered = answer({
       query: 'Uber $25',
@@ -2199,6 +2255,7 @@ describe('automatic store nudges', () => {
       search: null,
       watching: null,
       periods: [],
+      picks: [],
     })
     expect(nudgeTargets({ today }).watching).toBeNull()
   })
@@ -2326,6 +2383,299 @@ describe('automatic store nudges', () => {
       ],
     })
     expect(rows).toEqual([])
+  })
+})
+
+describe('places earnrate doesn’t know by name', () => {
+  const store = (name: string, meters = 10, picked?: string) => ({
+    name,
+    category: 'MKPOICategoryStore',
+    meters,
+    ...(picked === undefined ? {} : { picked }),
+  })
+  const rowFor = (place: ReturnType<typeof store>) =>
+    nearby({ places: [place], today }).rows[0]
+  const pharmacies = () =>
+    walletWith(['chase-freedom-unlimited', 'citi-double-cash'])
+
+  test('a kind the person picked answers as that kind and says so', () => {
+    const row = rowFor(store('RWT Collective', 10, 'toy_store'))
+    expect(row).toMatchObject({
+      title: 'RWT Collective',
+      subtitle: 'You said this is a toy and hobby store',
+      kind: 'toy_store',
+      kindFrom: 'picked',
+    })
+    const opened = answer({
+      query: row?.query ?? '',
+      kind: row?.kind ?? null,
+      kindFrom: row?.kindFrom ?? null,
+      whole: true,
+      wallet: walletWith(['amex-gold', 'citi-double-cash']),
+      today,
+    })
+    expect(opened.title).toBe('RWT Collective')
+    expect(opened.kinds).toMatchObject({
+      lead: 'You said this is a toy and hobby store.',
+      confirm: null,
+      prompt: 'What kind of place is “RWT Collective”?',
+    })
+    expect(opened.kind).toBe('toy_store')
+  })
+
+  test('a pick comes before Apple’s kind and a guess, never before a store’s name', () => {
+    const [market, pizza, costco] = nearby({
+      places: [
+        {
+          name: 'Bay Wine Market',
+          category: 'MKPOICategoryFoodMarket',
+          meters: 10,
+          picked: 'liquor_store',
+        },
+        store('Corner Pizza', 20, 'dining.fast_food|Coffee shop'),
+        store('Costco Wholesale', 30, 'toy_store'),
+      ],
+      today,
+    }).rows
+    expect(market).toMatchObject({
+      kind: 'liquor_store',
+      kindFrom: 'picked',
+      subtitle: 'You said this is a liquor store',
+    })
+    expect(pizza).toMatchObject({
+      kind: 'dining.fast_food|Coffee shop',
+      subtitle: 'You said this is a coffee shop',
+    })
+    expect(costco).toMatchObject({ title: 'Costco', kind: null })
+  })
+
+  test('a store Apple files under no kind is guessed from its name', () => {
+    const guessed = (name: string) => {
+      const row = rowFor(store(name))
+      return [row?.kind, row?.kindFrom, row?.subtitle]
+    }
+    expect(guessed('Main Street Hardware')).toEqual([
+      'home_improvement',
+      'guess',
+      'Guessed from the name: a home improvement store',
+    ])
+    expect(guessed('Oak Pharmacy')).toEqual([
+      'drugstore',
+      'guess',
+      'Guessed from the name: a drugstore',
+    ])
+    expect(guessed('Bay Wine & Spirits')[0]).toBe('liquor_store')
+    expect(guessed('Paws Pet Supplies')[0]).toBe('pet_store')
+    expect(guessed('Galaxy Comics & Cards')[0]).toBe('toy_store')
+    expect(guessed('Cards and Games Unlimited')[0]).toBe('toy_store')
+    expect(guessed('Taqueria El Sol')[0]).toBe('dining')
+    expect(guessed('Fiesta Supermercado')[0]).toBe('grocery.supermarket')
+    expect(guessed('Downtown Gas')[0]).toBe('gas')
+    expect(guessed('Joe’s Café')[0]).toBe('dining.fast_food')
+    expect(guessed("Joe's Bar & Grill")[0]).toBe('dining')
+    expect(guessed('The Wine Bar')[0]).toBe('dining.bars')
+    expect(guessed('Cafe & Grill')[0]).toBe('dining')
+  })
+
+  test('generic or mixed names aren’t guessed', () => {
+    for (const name of [
+      'RWT Collective',
+      'Little Shop',
+      'Main Street Market',
+      'General Store',
+      'Smith & Sons',
+      'Gift Shop',
+      'Bargain Outlet',
+      'Gastown Antiques',
+      'Fuel Cafe',
+      'Pet Grooming Plus',
+      'Nail Salon Deluxe',
+      'Mini Golf Park',
+    ])
+      expect([name, rowFor(store(name))?.subtitle]).toEqual([
+        name,
+        'Pick what kind of place',
+      ])
+  })
+
+  test('a name that says otherwise beats Apple’s food market, as a guess', () => {
+    expect(
+      rowFor({
+        name: 'Val De Cole Wines & Spirits',
+        category: 'MKPOICategoryFoodMarket',
+        meters: 10,
+      }),
+    ).toMatchObject({
+      kind: 'liquor_store',
+      kindFrom: 'guess',
+      subtitle: 'Guessed from the name: a liquor store',
+    })
+    expect(
+      rowFor({
+        name: 'Oak Pharmacy',
+        category: 'MKPOICategoryFoodMarket',
+        meters: 10,
+      }),
+    ).toMatchObject({ kind: 'drugstore', kindFrom: 'guess' })
+  })
+
+  test('only a store Apple files under no kind is guessed', () => {
+    expect(
+      rowFor({
+        name: 'Rosa’s Pizza Market',
+        category: 'MKPOICategoryFoodMarket',
+        meters: 10,
+      }),
+    ).toMatchObject({ kind: 'grocery.supermarket', kindFrom: 'apple' })
+    expect(
+      nearby({
+        places: [
+          { name: 'Pizza Park', category: 'MKPOICategoryPark', meters: 10 },
+        ],
+        today,
+      }).rows,
+    ).toEqual([])
+  })
+
+  test('a guessed answer says so, with low confidence and a way to keep or change it', () => {
+    const row = rowFor(store('Oak Pharmacy'))
+    const opened = (wallet?: unknown) =>
+      answer({
+        query: row?.query ?? '',
+        kind: row?.kind ?? null,
+        kindFrom: row?.kindFrom ?? null,
+        whole: true,
+        wallet,
+        today,
+      })
+    for (const a of [opened(), opened(pharmacies())]) {
+      expect(a.kinds).toMatchObject({
+        lead: 'Guessed from the name: a drugstore.',
+        confirm: 'That’s right',
+      })
+      expect(a.callouts[0]).toBe(
+        'A guess from the name, so low confidence. Your statement shows how it really counts.',
+      )
+      expect(a.callouts.join(' ')).not.toContain("so it's treated")
+      expect(a.kinds?.quick.some((k) => k.key === 'drugstore')).toBe(true)
+    }
+    expect(opened(pharmacies()).pick?.name).toBe('Chase Freedom Unlimited')
+  })
+
+  test('a corrected or kept guess becomes a pick', () => {
+    const guess = rowFor(store('Oak Pharmacy'))
+    expect(guess?.kindFrom).toBe('guess')
+    const kept = rowFor(store('Oak Pharmacy', 10, 'drugstore'))
+    expect(kept).toMatchObject({
+      kind: 'drugstore',
+      kindFrom: 'picked',
+      subtitle: 'You said this is a drugstore',
+    })
+    const changed = rowFor(store('Oak Pharmacy', 10, 'cosmetics'))
+    expect(changed).toMatchObject({ kind: 'cosmetics', kindFrom: 'picked' })
+    expect(
+      answer({
+        query: 'Oak Pharmacy',
+        kind: 'cosmetics',
+        kindFrom: 'picked',
+        whole: true,
+        today,
+      }).kinds?.lead,
+    ).toBe('You said this is a cosmetics store.')
+  })
+
+  test('a guess never makes a nudge; a pick of a kind that nudges does', () => {
+    const targets = nudgeTargets({ wallet: pharmacies(), today })
+    expect(targets.kinds).toContain('MKPOICategoryPharmacy')
+    expect(
+      nudgeWatch({ targets, places: [store('Oak Pharmacy')] }).rows,
+    ).toEqual([])
+    expect(nudgeStores({ places: [store('Oak Pharmacy')] }).everyday).toEqual(
+      [],
+    )
+    const { rows } = nudgeWatch({
+      targets,
+      places: [store('Oak Pharmacy', 10, 'drugstore')],
+    })
+    expect(rows.map((r) => [r.title, r.kind])).toEqual([
+      ['Oak Pharmacy', 'drugstore'],
+    ])
+    expect(rows[0]?.nudges[0]?.body).toBe(
+      arrival({
+        query: 'Oak Pharmacy',
+        kind: 'drugstore',
+        wallet: pharmacies(),
+        today,
+      })?.body,
+    )
+    expect(
+      nudgeStores({ places: [store('Oak Pharmacy', 10, 'drugstore')] })
+        .everyday[0],
+    ).toMatchObject({ kind: 'drugstore', subtitle: 'Drugstore' })
+  })
+
+  test('a food market whose name says otherwise isn’t watched as a supermarket', () => {
+    const wallet = walletWith(['amex-gold', 'citi-double-cash'])
+    const targets = nudgeTargets({ wallet, today })
+    const market = (name: string, meters: number) => ({
+      name,
+      category: 'MKPOICategoryFoodMarket',
+      meters,
+    })
+    const { rows } = nudgeWatch({
+      targets,
+      places: [
+        market('Val De Cole Wines & Spirits', 10),
+        market('Corner Market', 20),
+      ],
+    })
+    expect(rows.map((r) => r.title)).toEqual(['Corner Market'])
+  })
+
+  test('a picked kind Apple Maps has no kind for is watched too', () => {
+    const wallet = ok(
+      editCard({
+        wallet: walletWith(['citi-strata', 'citi-double-cash']),
+        id: 'citi-strata',
+        edit: { pick: { choice: 'self-select', option: 'pet-supply-stores' } },
+        today,
+      }),
+    )
+    const without = nudgeTargets({ wallet, today })
+    expect(without.picks).toEqual([])
+    expect(without.periods[0]?.kinds.pet_store).toBeUndefined()
+    const targets = nudgeTargets({
+      wallet,
+      today,
+      picked: ['pet_store', 'toy_store'],
+    })
+    expect(targets.picks).toEqual(['pet_store'])
+    expect(targets.kinds).toEqual(without.kinds)
+    expect(targets.watching).toBe(
+      `${without.watching?.slice(0, -1) ?? ''}, and places you said are pet stores.`,
+    )
+    const { rows } = nudgeWatch({
+      targets,
+      places: [
+        store('Paws Pet Supplies', 10),
+        { name: 'Bark Place', category: null, meters: 20, picked: 'pet_store' },
+        store('RWT Collective', 30, 'toy_store'),
+      ],
+    })
+    expect(rows.map((r) => [r.title, r.kind])).toEqual([
+      ['Bark Place', 'pet_store'],
+    ])
+    expect(rows[0]?.nudges[0]?.body).toMatch(/^Use Citi Strata: 3% back/)
+  })
+
+  test('with only picked places to watch, the setting says so', () => {
+    const targets = nudgeTargets({
+      wallet: walletWith(['wells-fargo-active-cash']),
+      today,
+      picked: ['toy_store'],
+    })
+    expect(targets.picks).toEqual([])
+    expect(targets.watching).toBeNull()
   })
 })
 
@@ -2755,6 +3105,206 @@ function ok(change: Change): unknown {
   if (!change.ok) throw new Error(change.error)
   return change.wallet
 }
+
+describe('card vs card', () => {
+  const pair = { a: 'amex-gold', b: 'chase-sapphire-preferred', today }
+
+  test('the verdict is for you with a wallet, and typical without one', () => {
+    const plain = compareCards(pair)
+    expect(plain.title).toBe('Amex Gold vs Chase Sapphire Preferred')
+    expect(plain.verdict).toMatch(
+      /^At typical U\.S\. spending, the (Amex Gold|Chase Sapphire Preferred) nets about \$[\d,]+ more a year than the (Amex Gold|Chase Sapphire Preferred)\.$/,
+    )
+    expect(plain.year.title).toBe('A typical year')
+    expect(plain.basis).toMatch(
+      /^On typical U\.S\. spending, about \$[\d,]+ a month\./,
+    )
+    expect(plain.basis).toContain('1¢ for Amex Membership Rewards')
+    expect(plain.transfer).toMatch(/^Counting .* at 1\.7¢ a point/)
+    expect(plain.transfer).not.toMatch(/amex-gold|chase-sapphire/)
+
+    const valued = compareCards({
+      ...pair,
+      wallet: { version: 1, valuations: { MR: 2 }, memberships: [], cards: [] },
+    })
+    expect(valued.verdict).toMatch(/^For you, /)
+    expect(valued.year.title).toBe('Your year')
+    expect(valued.basis).toContain(
+      '2¢ for Amex Membership Rewards (your value)',
+    )
+    const net = (s: typeof plain, side: 'a' | 'b') =>
+      s.year.rows.find((r) => r.id === 'net')?.[side]
+    expect(net(valued, 'a')).not.toBe(net(plain, 'a'))
+    expect(net(valued, 'b')).toBe(net(plain, 'b'))
+  })
+
+  test('a card the store refuses says so in its row', () => {
+    const c = compareCards(pair)
+    const costco = c.wins.rows.find((r) => r.label === 'Costco')
+    expect(costco?.a).toEqual({
+      rate: 'Not accepted',
+      note: null,
+      usable: false,
+    })
+    expect(costco?.winner).toBe('b')
+    expect(costco?.spoken).toBe(
+      `Costco: Amex Gold Not accepted, Chase Sapphire Preferred ${costco?.b.rate ?? ''}. The Chase Sapphire Preferred earns more.`,
+    )
+    expect(c.wins.notes).toContain('Costco takes only Visa in-store.')
+    expect(c.wins.rows.at(-1)?.label).toBe('Everything else')
+    expect(c.wins.more?.label).toBe(
+      `${String(c.wins.more?.rows.length)} more purchases`,
+    )
+  })
+
+  test("travel rows split flights from hotels and a site's rate carries its reminder", () => {
+    const c = compareCards({
+      a: 'capital-one-venture-x',
+      b: 'chase-sapphire-reserve',
+      today,
+    })
+    const labels = c.wins.rows.map((r) => r.label)
+    expect(labels).toContain('Flights & travel')
+    expect(labels).toContain('Hotels')
+    expect(labels).not.toContain('Travel')
+    const hotels = c.wins.rows.find((r) => r.label === 'Hotels')
+    expect(hotels?.a.note).toMatch(
+      /^Only for hotels booked through Capital One Travel\./,
+    )
+  })
+
+  test('Together shows only when one of the two cards is held', () => {
+    expect(compareCards(pair).together).toBeNull()
+    expect(
+      compareCards({
+        ...pair,
+        wallet: walletWith(['amex-gold', 'chase-sapphire-preferred']),
+      }).together,
+    ).toBeNull()
+    expect(
+      compareCards({ ...pair, wallet: walletWith(['citi-double-cash']) })
+        .together,
+    ).toBeNull()
+    const one = compareCards({ ...pair, wallet: walletWith(['amex-gold']) })
+    expect(one.together?.card.id).toBe('chase-sapphire-preferred')
+    expect(one.together?.lines[0]).toMatch(
+      /^Beside your Amex Gold, the Chase Sapphire Preferred would /,
+    )
+    const two = compareCards({
+      a: 'chase-sapphire-preferred',
+      b: 'amex-gold',
+      wallet: walletWith(['amex-gold', 'citi-double-cash']),
+      today,
+    })
+    expect(two.together?.lines[0]).toMatch(/^Beside your 2 cards, /)
+    const next = nextCard({
+      wallet: walletWith(['amex-gold', 'citi-double-cash']),
+      today,
+      all: true,
+    })
+    const row = next.rows.find((r) => r.card.id === 'chase-sapphire-preferred')
+    expect(row?.total).toMatch(/^\+\$/)
+    expect(two.together?.lines[1]).toContain(
+      `about ${row?.total.replace('+', '') ?? ''} over the first two years`,
+    )
+  })
+
+  test('offers say whether this person can get each bonus', () => {
+    const c = compareCards({ ...pair, wallet: walletWith(['amex-gold']) })
+    const [gold, sapphire] = c.offers.cards
+    expect(gold?.yours).toBe(
+      'American Express says you may not get this bonus again, since you have this card now.',
+    )
+    expect(gold?.warn).toBe(true)
+    expect(gold?.again).toMatch(/^Once per card/)
+    expect(sapphire?.yours).toBeNull()
+    expect(sapphire?.terms).toMatch(
+      /Chase Ultimate Rewards after \$[\d,]+ in purchases/,
+    )
+    expect(c.offers.mayDiffer).toMatch(/^Yours may differ/)
+
+    const had = compareCards({
+      ...pair,
+      wallet: {
+        version: 1,
+        valuations: {},
+        memberships: [],
+        cards: [],
+        past_cards: [{ id: 'chase-sapphire-preferred' }],
+      },
+    })
+    expect(had.offers.cards[1]?.yours).toMatch(/^Chase says/)
+  })
+
+  test("a held card's year counts only the credits marked used", () => {
+    const c = compareCards({
+      ...pair,
+      wallet: {
+        version: 1,
+        valuations: {},
+        memberships: [],
+        cards: [{ id: 'amex-gold', enrolled: ['dining'] }],
+      },
+    })
+    const credits = c.year.rows.find((r) => r.id === 'credits')
+    expect(credits?.a).toBe('+$120')
+    expect(credits?.b).toBe('Not counted')
+    expect(c.year.notes[0]).toMatch(
+      /^The Amex Gold's credits you haven't marked as used \(\$[\d,]+ a year: /,
+    )
+    expect(c.year.notes[1]).toMatch(
+      /^If you'd use all the Chase Sapphire Preferred's statement credits/,
+    )
+  })
+
+  test('the same pair comes out the same every time', () => {
+    const wallet = walletWith(['amex-gold', 'citi-double-cash'])
+    expect(JSON.stringify(compareCards({ ...pair, wallet }))).toBe(
+      JSON.stringify(compareCards({ ...pair, wallet })),
+    )
+    expect(() =>
+      compareCards({ a: 'amex-gold', b: 'amex-gold', today }),
+    ).toThrow()
+  })
+
+  test('the picker lists your cards, then the usual rivals, then every card', () => {
+    const wallet = walletWith(['amex-gold', 'citi-double-cash'])
+    const p = comparePicker({ id: 'amex-gold', wallet })
+    expect(p.title).toBe('Compare Amex Gold with')
+    expect(p.groups.map((g) => g.title)).toEqual([
+      'Your cards',
+      'Often compared',
+      'Every card',
+    ])
+    expect(p.groups[0]?.cards.map((c) => c.id)).toEqual(['citi-double-cash'])
+    expect(p.groups[1]?.cards.map((c) => c.id)).toContain(
+      'chase-sapphire-preferred',
+    )
+    const ids = p.groups.flatMap((g) => g.cards.map((c) => c.id))
+    expect(ids).not.toContain('amex-gold')
+    expect(new Set(ids).size).toBe(ids.length)
+    expect(ids.length).toBe(catalog.cards.length - 1)
+
+    const typed = comparePicker({ id: 'amex-gold', wallet, query: 'sapphire' })
+    expect(typed.groups.map((g) => g.title)).toEqual([
+      'Often compared',
+      'Every card',
+    ])
+    const first = comparePicker({ wallet })
+    expect(first.lead).toBe('Pick the first card to compare.')
+    expect(first.groups[0]?.cards.map((c) => c.id)).toEqual([
+      'amex-gold',
+      'citi-double-cash',
+    ])
+    expect(comparePicker({ query: 'zzzz' }).groups).toEqual([])
+  })
+
+  test('card pages and Next card offer it', () => {
+    expect(cardPage({ id: 'amex-gold', today }).compare).toBe('Compare')
+    expect(nextCard({ today }).compare.title).toBe('Compare two cards')
+    expect(home().failed.compare).toBe("Couldn't compare these cards")
+  })
+})
 
 describe('when the app may ask for a rating', () => {
   const day = '2026-12-01'

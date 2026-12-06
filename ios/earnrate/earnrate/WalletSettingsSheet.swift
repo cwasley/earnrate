@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-// Reminders, store nudges, memberships and point values: most people never
+// Reminders, card changes, store nudges, memberships and point values: most people never
 // change them, so they live behind the gear.
 struct WalletSettingsSheet: View {
     @Environment(AppModel.self) private var model
@@ -33,8 +33,22 @@ struct WalletSettingsSheet: View {
                     } footer: {
                         Text(settings.reminders.footer)
                     }
+                    Section {
+                        SwiftUI.Toggle(settings.cardChanges.label, isOn: Binding(get: { model.cardChangesOn && model.notificationsAllowed }, set: { on in
+                            Task { await model.setCardChanges(on) }
+                        }))
+                    } header: {
+                        Text(settings.cardChanges.title)
+                    } footer: {
+                        Text(settings.cardChanges.footer)
+                    }
                     if let nudges = model.home?.nudges {
                         StoreNudgesSection(text: nudges, explaining: $explainingNudges)
+                    }
+                    if let applePay = model.home?.applePay {
+                        Section {
+                            NavigationLink(applePay.title) { ApplePaySetupView(text: applePay) }
+                        }
                     }
                     Section {
                         MembershipControls(toggles: settings.toggles, menus: settings.menus, refusal: $refusal)

@@ -33,6 +33,8 @@ enum AppTab: Hashable {
         case settings(String, SettingsFocus?)
         case web(URL) // an earnrate.dev link (Universal Links)
         case watched(String) // a store nudge, by its place's id
+        case purchases // the Apple Pay purchases logged
+        case changes // What changed on the saved cards
     }
 
     private(set) var phase: Phase = .loading
@@ -73,6 +75,9 @@ enum AppTab: Hashable {
     private(set) var reminderOfferAnswered: Bool
     // The phone has notifications off for earnrate, so reminders can't be.
     private(set) var notificationsDenied = false
+    // The phone lets earnrate notify, so card changes can be told.
+    private(set) var notificationsAllowed = false
+    private(set) var cardChangesOn = CardChanges.on
     // Goes up each time RootView may ask iOS for its rating prompt.
     private(set) var ratingRequests = 0
 
@@ -88,6 +93,12 @@ enum AppTab: Hashable {
     @ObservationIgnored private var warming: Task<Void, Never>?
     @ObservationIgnored private var checkingData = false
     @ObservationIgnored private var pending: Destination?
+    // Taps wait in `pending` until the wallet is read and the first screen
+    // picked; routed sooner, start() would overwrite them.
+    @ObservationIgnored private var routable = false
+    // Counts taps from outside the app, so a link still being looked up
+    // never lands after a newer tap.
+    @ObservationIgnored private var routes = 0
     @ObservationIgnored private var elsewhere: Task<Void, Never>?
     @ObservationIgnored private var elsewhereDay = ""
     @ObservationIgnored private var nudging: Task<Void, Never>?
@@ -95,7 +106,7 @@ enum AppTab: Hashable {
     private static let welcomedKey = "welcomed"
     private static let nudgeKey = "addCardsNudgeDismissed"
     private static let filtersKey = "nextCardFilters"
-    private static let dataCheckedKey = "cardDataChecked"
+    nonisolated private static let dataCheckedKey = "cardDataChecked"
     private static let remindersKey = "remindersOn"
     private static let reminderOfferKey = "reminderOfferAnswered"
     private static let indexedKey = "spotlightIndexedPlaces"
@@ -155,6 +166,7 @@ enum AppTab: Hashable {
             if let home { StoreNudges.shared.useText(home.nudges) }
             try await refreshWallet()
             walletLoaded = true
+            routable = true
             // Someone who opened the app from a link sees what it opened,
             // not the welcome.
             let arriving = pending != nil
@@ -166,6 +178,12 @@ enum AppTab: Hashable {
             }
             #if DEBUG
             if let screen = UserDefaults.standard.string(forKey: "EarnrateOpen") { openForScreenshot(screen) }
+            if let id = UserDefaults.standard.string(forKey: "EarnrateOfferWatchTest") {
+                Task { await debugOfferWatch(id, engine) }
+            }
+            if let taps = UserDefaults.standard.string(forKey: "EarnrateLogPurchase") {
+                Task { await debugLogPurchases(taps) }
+            }
             #endif
             if !arriving && !UserDefaults.standard.bool(forKey: Self.welcomedKey) && !hasCards {
                 showingWelcome = true
@@ -175,11 +193,13 @@ enum AppTab: Hashable {
             return
         }
         EarnrateShortcuts.updateAppShortcutParameters()
+        await ApplePayLog.shared.process()
         await checkForData()
     }
 
     #if DEBUG
-    // `-EarnrateOpen next`, `store`, `here` (Card for here), `answer:Whole Foods`, `card:amex-gold`,
+    // `-EarnrateOpen next`, `big` (A big purchase coming up), `store`, `here` (Card for here), `purchases` (Apple Pay purchases), `answer:Whole Foods`, `card:amex-gold`,
+    // `compare:amex-gold,chase-sapphire-preferred` (from the first card's page),
     // `wallet:sheet` (scrolled to the cheat sheet) or `wallet:deck` (each
     // card brought forward in turn), `settings` (the wallet's settings) or
     // `brief:Whole Foods` (Siri's snippet for it), for screenshots and
@@ -192,6 +212,9 @@ enum AppTab: Hashable {
         screenshotDetail = parts.count == 2 ? parts[1] : nil
         switch parts.first {
         case "next": tab = .next
+        case "big":
+            tab = .next
+            nextPath = [.bigPurchase]
         case "cards": tab = .cards
         case "store": tab = .store
         case "here":
@@ -200,6 +223,9 @@ enum AppTab: Hashable {
         case "settings":
             tab = .wallet
             showingSettings = true
+        case "purchases":
+            tab = .wallet
+            walletPath = [.purchases]
         case "brief" where parts.count == 2:
             tab = .wallet
             Task { screenshotBrief = try? await brief(parts[1]) }
@@ -209,6 +235,12 @@ enum AppTab: Hashable {
         case "card" where parts.count == 2:
             tab = .wallet
             walletPath = [.card(parts[1])]
+        case "compare" where parts.count == 2:
+            let ids = parts[1].split(separator: ",").map(String.init)
+            if ids.count == 2 {
+                tab = .wallet
+                walletPath = [.card(ids[0]), .compare(ids[0], ids[1])]
+            }
         case "web" where parts.count == 2:
             if let url = URL(string: parts[1]) { go(.web(url)) }
         default: tab = .wallet
@@ -229,28 +261,64 @@ enum AppTab: Hashable {
 
     // MARK: Card data updates
 
-    // At most once a day (on launch, or back in the foreground): asks
-    // earnrate.dev for its card data's version and, only when that's newer
-    // than the data here, downloads it, checks it with a fresh engine and
-    // stores it. Offline, or with data the engine can't read, nothing
-    // changes.
+    // At most once a day (on launch, back in the foreground, or when iOS
+    // runs the background refresh): asks earnrate.dev for its card data's
+    // version and, only when that's newer than the data here, downloads
+    // it, checks it with a fresh engine and stores it. Offline, or with
+    // data the engine can't read, nothing changes. New data is then checked
+    // against the offers being watched.
     func checkForData() async {
         guard case .ready(let engine) = phase, !checkingData else { return }
-        let base = Self.dataBase
-        let defaults = UserDefaults.standard
-        if base == CardDataFetcher.site,
-           let last = defaults.object(forKey: Self.dataCheckedKey) as? Date,
-           Date.now.timeIntervalSince(last) < 24 * 60 * 60 {
-            return
-        }
         checkingData = true
         defer { checkingData = false }
+        let before = dataVersion
+        guard let (fresh, stored, version) = await Self.downloadNewer(engine) else { return }
+        guard case .ready = phase else { return }
+        source = CardData.Source(catalog: stored, downloaded: true)
+        worker = nil
+        phase = .ready(fresh)
+        dataVersion = version.version
+        dataDownloaded = true
+        home = try? await request("home", [:])
+        try? await refreshWallet()
+        await OfferWatch.check(fresh)
+        await CardChanges.check(fresh, after: before, version: version.version)
+    }
+
+    // The background refresh. In a process iOS launched just for it, the
+    // screens haven't opened an engine: the check runs on the process's
+    // first engine, and the screens open whatever data is stored by then.
+    func refreshInBackground() async {
+        OfferWatch.scheduleRefresh()
+        if isReady {
+            await checkForData()
+            return
+        }
+        guard let engine = try? await EngineLoader.open().0,
+              let before = try? await engine.info().version,
+              let (fresh, _, version) = await Self.downloadNewer(engine)
+        else { return }
+        if !isReady { EngineLoader.reset() }
+        await OfferWatch.check(fresh)
+        await CardChanges.check(fresh, after: before, version: version.version)
+    }
+
+    // A newer release from earnrate.dev, checked and stored, with an engine
+    // on it; nil when there's none, it's been checked today, or it fails.
+    nonisolated private static func downloadNewer(_ engine: Engine) async -> (Engine, String, CatalogVersion)? {
+        let base = dataBase
+        let defaults = UserDefaults.standard
+        if base == CardDataFetcher.site,
+           let last = defaults.object(forKey: dataCheckedKey) as? Date,
+           Date.now.timeIntervalSince(last) < 24 * 60 * 60 {
+            return nil
+        }
         do {
             let current = try await engine.info()
             let fetcher = CardDataFetcher(base: base)
             let latest = try await fetcher.latest(etag: defaults.string(forKey: CardData.etagKey))
-            defaults.set(Date.now, forKey: Self.dataCheckedKey)
-            guard case .version(let release, let etag) = latest else { return }
+            defaults.set(Date.now, forKey: dataCheckedKey)
+            guard case .version(let release, let etag) = latest else { return nil }
             // The ETag is kept once this release is dealt with, so a check
             // that fails partway is tried again. A release this engine
             // refused once isn't downloaded again.
@@ -259,7 +327,7 @@ enum AppTab: Hashable {
                   defaults.string(forKey: CardData.refusedKey) != release.version
             else {
                 defaults.set(etag, forKey: CardData.etagKey)
-                return
+                return nil
             }
             let file = try await fetcher.catalog(release.version)
             #if DEBUG
@@ -279,10 +347,10 @@ enum AppTab: Hashable {
             #if DEBUG
             print("card data: \(release.version) checked in \(began.duration(to: clock.now)): \(checked.map { _ in "used" })")
             #endif
-            let fresh: Engine, stored: String, version: CatalogVersion
             switch checked {
             case .success(let result):
-                (fresh, stored, version) = result
+                defaults.set(etag, forKey: CardData.etagKey)
+                return result
             case .failure(let error as Engine.Failure):
                 defaults.set(etag, forKey: CardData.etagKey)
                 defaults.set(release.version, forKey: CardData.refusedKey)
@@ -290,26 +358,18 @@ enum AppTab: Hashable {
             case .failure(let error):
                 throw error
             }
-            defaults.set(etag, forKey: CardData.etagKey)
-            guard case .ready = phase else { return }
-            source = CardData.Source(catalog: stored, downloaded: true)
-            worker = nil
-            phase = .ready(fresh)
-            dataVersion = version.version
-            dataDownloaded = true
-            home = try? await request("home", [:])
-            try? await refreshWallet()
         } catch {
             #if DEBUG
             print("card data: \(error.localizedDescription)")
             #endif
+            return nil
         }
     }
 
     // Debug builds can point at another copy of the site, such as
     // site-dist served on this Mac: launch with -EarnrateCardData <url>.
     // That also checks on every launch.
-    private static var dataBase: URL {
+    nonisolated private static var dataBase: URL {
         #if DEBUG
         if let given = UserDefaults.standard.string(forKey: "EarnrateCardData"),
            let url = URL(string: given) {
@@ -421,10 +481,12 @@ enum AppTab: Hashable {
     // `payment` and `abroad` are how this one purchase is paid, as the
     // site's This purchase asks; neither is saved. `whole` reads the query
     // as a place's name, never for an amount.
-    func answer(_ query: String, scope: Scope?, kind: String?, all: Bool, payment: String? = nil, abroad: Bool = false, whole: Bool = false) async throws -> Answer {
+    // `kindFrom` says where `kind` came from, for a place Card for here found.
+    func answer(_ query: String, scope: Scope?, kind: String?, kindFrom: String? = nil, all: Bool, payment: String? = nil, abroad: Bool = false, whole: Bool = false) async throws -> Answer {
         var fields: [String: Any] = ["query": query, "all": all, "abroad": abroad, "whole": whole]
         if let scope { fields["scope"] = scope.rawValue }
         if let kind { fields["kind"] = kind }
+        if let kindFrom { fields["kindFrom"] = kindFrom }
         if let payment { fields["payment"] = payment }
         return try await request("answer", fields, wallet: true)
     }
@@ -451,6 +513,41 @@ enum AppTab: Hashable {
         return Recorded(message: message, changed: true, before: before)
     }
 
+    // An Apple Pay purchase, through the same rules as "I used it". The
+    // wallet is saved only when the engine recorded something: all of it,
+    // or, for a store whose kind it asks, what counts whatever the store.
+    // `picked` is the kind the person said a place by this name is.
+    func logPurchase(_ cardId: String, merchant: String, amount: Double, kind: String?, picked: String? = nil) async throws -> LoggedPurchase {
+        var fields: [String: Any] = ["cardId": cardId, "merchant": merchant, "amount": amount]
+        if let kind { fields["kind"] = kind }
+        if let picked { fields["picked"] = picked }
+        let data = try await raw("logPurchase", fields, wallet: true)
+        guard let result = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            throw Engine.Failure.script("The engine's answer didn't make sense.")
+        }
+        if ["recorded", "store"].contains(result["status"] as? String), let next = result["wallet"], !(next is NSNull) {
+            try wallet.save(JSONSerialization.data(withJSONObject: next, options: [.sortedKeys]))
+            try await refreshWallet()
+        }
+        return try JSONDecoder().decode(LoggedPurchase.self, from: data)
+    }
+
+    // Takes a logged purchase back out of the wallet as it is now.
+    func undoLogged(_ undo: String) async throws {
+        guard let object = try? JSONSerialization.jsonObject(with: Data(undo.utf8)) else { return }
+        let data = try await raw("undoLogged", ["undo": object], wallet: true)
+        guard let result = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let next = result["wallet"], !(next is NSNull)
+        else { return }
+        try wallet.save(JSONSerialization.data(withJSONObject: next, options: [.sortedKeys]))
+        try await refreshWallet()
+    }
+
+    // Which saved card a card's name in Apple Wallet is, if only one fits.
+    func matchCard(_ name: String) async throws -> CardNameMatch {
+        try await request("matchCard", ["name": name], wallet: true)
+    }
+
     // Puts the wallet back as it was before a purchase was recorded.
     func undo(_ recorded: Recorded) async throws {
         guard recorded.changed, let before = recorded.before else { return }
@@ -462,6 +559,31 @@ enum AppTab: Hashable {
     func keepOrReplace(_ id: String) async throws -> KeepAnswer? {
         let data = try await slow("keep|\(id)", "keepOrReplace", ["id": id])
         return try JSONDecoder().decode(KeepResult.self, from: data).answer
+    }
+
+    // Two cards side by side: on the second engine, like Keep or replace.
+    func compareCards(_ a: String, _ b: String) async throws -> CompareScreen {
+        let data = try await slow("compare|\(a)|\(b)", "compareCards", ["a": a, "b": b])
+        return try JSONDecoder().decode(CompareScreen.self, from: data)
+    }
+
+    func cachedCompare(_ a: String, _ b: String) -> CompareScreen? {
+        done["compare|\(a)|\(b)"].flatMap { try? JSONDecoder().decode(CompareScreen.self, from: $0) }
+    }
+
+    // The cards to compare `first` with, or to start from with none.
+    func comparePicker(first: String?, matching query: String) async throws -> ComparePicker {
+        try await request("comparePicker", ["id": orNull(first), "query": query], wallet: true)
+    }
+
+    // Opens a screen on top of the tab that's showing.
+    func push(_ route: Route) {
+        switch tab {
+        case .store: storePath.append(route)
+        case .wallet: walletPath.append(route)
+        case .next: nextPath.append(route)
+        case .cards: cardsPath.append(route)
+        }
     }
 
     // The form the site's Add to Apple Wallet button posts, for the saved
@@ -526,6 +648,16 @@ enum AppTab: Hashable {
 
     func bestSetups() async throws -> BestSetups {
         try JSONDecoder().decode(BestSetups.self, from: try await slow(setupsKey, "bestSetups", ["filters": filters.json]))
+    }
+
+    // A big purchase's offers: every offer is ranked once, on the second
+    // engine, so each tap after the first is quick.
+    func cachedBigPurchase(_ pick: BigPurchasePick) -> BigPurchase? {
+        done[pick.key].flatMap { try? JSONDecoder().decode(BigPurchase.self, from: $0) }
+    }
+
+    func bigPurchase(_ pick: BigPurchasePick) async throws -> BigPurchase {
+        try JSONDecoder().decode(BigPurchase.self, from: try await slow(pick.key, "bigPurchase", pick.fields))
     }
 
     // Next card's empty state: the filters back to none, and any issuers
@@ -647,6 +779,7 @@ enum AppTab: Hashable {
         walletCards = listed.cards
         walletProblems = listed.problems
         walletHome = try await request("walletHome", [:], wallet: true)
+        CardChanges.remember(wallet: wallet.load())
         revision += 1
         done = [:]
         working = [:]
@@ -659,20 +792,33 @@ enum AppTab: Hashable {
     func remember(_ query: String) {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
+        let before = recents
         recents.removeAll { $0.caseInsensitiveCompare(trimmed) == .orderedSame }
         recents.insert(trimmed, at: 0)
         recents = Array(recents.prefix(Self.recentsKept))
         UserDefaults.standard.set(recents, forKey: Self.recentsKey)
+        recentsChanged(from: before)
     }
 
     func forget(_ query: String) {
+        let before = recents
         recents.removeAll { $0 == query }
         UserDefaults.standard.set(recents, forKey: Self.recentsKey)
+        recentsChanged(from: before)
     }
 
     func forgetRecents() {
+        let before = recents
         recents = []
         UserDefaults.standard.removeObject(forKey: Self.recentsKey)
+        recentsChanged(from: before)
+    }
+
+    // Siri learns store names only when told the list changed; a search
+    // already in the list just moves up, which changes nothing for it.
+    private func recentsChanged(from before: [String]) {
+        guard Set(before.map { $0.lowercased() }) != Set(recents.map { $0.lowercased() }) else { return }
+        EarnrateShortcuts.updateAppShortcutParameters()
     }
 
     // MARK: Plumbing
@@ -703,10 +849,11 @@ enum AppTab: Hashable {
     // MARK: Outside the app
 
     // A tap on a widget, a Spotlight result, Siri's answer or a reminder. One
-    // that comes while the engine is still loading waits for it, and then
-    // takes the place of the usual first tab.
+    // that comes while the app is still starting waits for it, and then
+    // takes the place of the usual first tab; the latest tap wins.
     func go(_ destination: Destination) {
-        guard isReady else {
+        routes += 1
+        guard routable else {
             pending = destination
             return
         }
@@ -739,10 +886,18 @@ enum AppTab: Hashable {
             tab = .wallet
             walletPath = walletCards.contains { $0.id == id } ? [.settings(id, focus)] : []
         case .web(let url):
-            Task { await openWeb(url) }
+            let route = routes
+            Task { await openWeb(url, route: route) }
+        case .purchases:
+            tab = .wallet
+            walletPath = [.purchases]
+        case .changes:
+            tab = .wallet
+            walletPath = [.changes]
         case .watched(let id):
             guard let place = StoreNudges.shared.places.first(where: { $0.id == id }) else { return }
-            let route = Route.place(place.query, kind: place.kind, at: Spot(place))
+            let picked = place.kind != nil && PlaceKinds.shared.kind(name: place.name, mapID: nil, at: place.location) == place.kind
+            let route = Route.place(place.query, kind: place.kind, from: picked ? "picked" : nil, at: Spot(place))
             if hasCards {
                 tab = .wallet
                 walletPath = [route]
@@ -759,8 +914,10 @@ enum AppTab: Hashable {
     // cards open a sheet that adds nothing until it's tapped. Any other
     // page opens in the app's web view, never UIApplication.open: iOS
     // sends an app's own universal links to Safari.
-    private func openWeb(_ url: URL) async {
-        guard let route: WebRoute = try? await request("openLink", ["url": url.absoluteString]) else {
+    private func openWeb(_ url: URL, route tap: Int) async {
+        let found: WebRoute? = try? await request("openLink", ["url": url.absoluteString])
+        guard routes == tap else { return }
+        guard let route = found else {
             showWeb(url)
             return
         }
@@ -772,6 +929,15 @@ enum AppTab: Hashable {
         case "cards":
             tab = .cards
             cardsPath = []
+        case "compare":
+            guard let a = route.a, let b = route.b else { return }
+            if hasCards {
+                tab = .wallet
+                walletPath = [.compare(a, b)]
+            } else {
+                tab = .cards
+                cardsPath = [.compare(a, b)]
+            }
         case "sheet":
             incoming = .sheet(route.fragment ?? "")
         case "move":
@@ -808,17 +974,16 @@ enum AppTab: Hashable {
         try await request("brief", ["query": query], wallet: true)
     }
 
-    // The everyday purchases and recent searches, for Siri to offer.
-    func suggestedStores() async -> [String] {
-        let everyday: [String]
-        if let home {
-            everyday = home.quick
-        } else {
-            let fetched: Home? = try? await request("home", [:])
-            everyday = fetched?.quick ?? []
-        }
+    // The everyday purchases, recent searches and well-known stores, for
+    // Siri to offer and to match by name.
+    func suggestedStores() async -> [StoreEntity] {
+        var loaded = home
+        if loaded == nil { loaded = try? await request("home", [:]) }
+        let named = (loaded?.quick ?? []) + recents
+        let stores = named.map { StoreEntity(id: $0) }
+            + (loaded?.siriStores ?? []).map { StoreEntity(id: $0.name, synonyms: $0.also) }
         var seen = Set<String>()
-        return (everyday + recents).filter { seen.insert($0.lowercased()).inserted }
+        return stores.filter { seen.insert($0.id.lowercased()).inserted }
     }
 
     // Reminders on or off. Turning them on is when the phone asks to allow
@@ -833,10 +998,58 @@ enum AppTab: Hashable {
         }
         let allowed = await ReminderSchedule.allow()
         notificationsDenied = !allowed
+        notificationsAllowed = allowed
         remindersOn = allowed
         UserDefaults.standard.set(allowed, forKey: Self.remindersKey)
         if allowed { await scheduleReminders() }
     }
+
+    // Watching an offer needs notifications; refused, it stays off.
+    func watchOffer(_ id: String, _ on: Bool) async -> Bool {
+        guard on else {
+            OfferWatch.remove(id)
+            return true
+        }
+        guard await ReminderSchedule.allow() else {
+            notificationsDenied = true
+            return false
+        }
+        notificationsDenied = false
+        notificationsAllowed = true
+        guard let offer: WatchedOffer = try? await request("watchOffer", ["id": id]) else { return false }
+        OfferWatch.add(offer)
+        return true
+    }
+
+    #if DEBUG
+    // `-EarnrateOfferWatchTest amex-gold`: watches that card as if its offer
+    // had been worth nothing at the last look, then checks the card data
+    // here, as new data would be, so the notification shows.
+    private func debugOfferWatch(_ id: String, _ engine: Engine) async {
+        guard await ReminderSchedule.allow() else { return }
+        OfferWatch.add(WatchedOffer(id: id, value: 0, terms: nil, notified: nil))
+        try? await Task.sleep(for: .seconds(2))
+        await OfferWatch.check(engine)
+    }
+    #endif
+
+    #if DEBUG
+    // `-EarnrateLogPurchase "Whole Foods Market|42.10|Gold Card;Blue Bottle|5.25|Sapphire"`:
+    // runs Log a Purchase once for each, as the Transaction automation
+    // would, since the Simulator has no Apple Pay to set one off.
+    private func debugLogPurchases(_ taps: String) async {
+        for tap in taps.split(separator: ";") {
+            let parts = tap.split(separator: "|", omittingEmptySubsequences: false).map(String.init)
+            guard parts.count == 3 else { continue }
+            let intent = LogPurchaseIntent()
+            intent.merchant = parts[0]
+            intent.amount = Double(parts[1])
+            intent.card = parts[2]
+            let said = try? await intent.perform().value
+            print("log purchase: \(tap) → \(said ?? "nil")")
+        }
+    }
+    #endif
 
     func answerReminderOffer() {
         reminderOfferAnswered = true
@@ -846,6 +1059,22 @@ enum AppTab: Hashable {
     // Whether notifications were turned off in the Settings app since.
     func checkNotifications() async {
         notificationsDenied = await ReminderSchedule.denied()
+        notificationsAllowed = await CardChanges.allowed()
+    }
+
+    // Card change notifications on or off. On, the phone asks to allow
+    // notifications if it never has, as turning on reminders does.
+    func setCardChanges(_ on: Bool) async {
+        cardChangesOn = on
+        CardChanges.setOn(on)
+        guard on else { return }
+        let allowed = await ReminderSchedule.allow()
+        notificationsDenied = !allowed
+        notificationsAllowed = allowed
+    }
+
+    func whatChanged() async throws -> WhatChanged {
+        try await request("whatChanged", [:], wallet: true)
     }
 
     // Once a day, the widgets' sheet and the reminders move forward even
@@ -885,7 +1114,7 @@ enum AppTab: Hashable {
     private func workOutNudges() async {
         let nudges = StoreNudges.shared
         guard nudges.on else { return }
-        if let data = try? await raw("nudgeTargets", [:], wallet: true, worker: true), !Task.isCancelled {
+        if let data = try? await raw("nudgeTargets", ["picked": PlaceKinds.shared.kinds], wallet: true, worker: true), !Task.isCancelled {
             nudges.useTargets(String(decoding: data, as: UTF8.self))
         }
         let places: [[String: Any]] = nudges.places.map { ["id": $0.id, "query": $0.query, "kind": orNull($0.kind)] }
@@ -982,6 +1211,12 @@ enum EngineLoader {
             opening = nil
             throw error
         }
+    }
+
+    // After a background refresh stored newer data, so the screens open
+    // that and not the engine the refresh started from.
+    static func reset() {
+        opening = nil
     }
 }
 

@@ -1,7 +1,8 @@
 // earnrate.dev's addresses, and which of them the iPhone app opens itself.
 // The app's apple-app-site-association file (site/public/.well-known/)
-// sends it /best/<store or category>, /cards/<card>, /sheet#s=… and
-// /move#…; appRoute reads those. Node-free, for the app's engine.
+// sends it /best/<store or category>, /cards/<card>, /compare/<a>-vs-<b>,
+// /sheet#s=… and /move#…; appRoute reads those. Node-free, for the app's
+// engine.
 import { resolvePlace } from '../merchants/resolve.ts'
 import type { Catalog } from '../schema/catalog.ts'
 
@@ -26,6 +27,7 @@ export type AppRoute =
   | { kind: 'answer'; query: string }
   | { kind: 'card'; id: string }
   | { kind: 'cards' }
+  | { kind: 'compare'; a: string; b: string }
   | { kind: 'sheet'; fragment: string }
   | { kind: 'move'; fragment: string }
   | { kind: 'none' }
@@ -94,6 +96,18 @@ export function appRoute(catalog: Catalog, url: string): AppRoute {
       return catalog.cards.some((c) => c.id === slug)
         ? { kind: 'card', id: slug }
         : { kind: 'cards' }
+    case 'compare': {
+      const known = (id: string) => catalog.cards.some((c) => c.id === id)
+      for (
+        let at = slug.indexOf('-vs-');
+        at > 0;
+        at = slug.indexOf('-vs-', at + 1)
+      ) {
+        const [a, b] = [slug.slice(0, at), slug.slice(at + 4)]
+        if (a !== b && known(a) && known(b)) return { kind: 'compare', a, b }
+      }
+      return { kind: 'none' }
+    }
     case 'sheet':
       return second === '' ? { kind: 'sheet', fragment } : { kind: 'none' }
     case 'move':

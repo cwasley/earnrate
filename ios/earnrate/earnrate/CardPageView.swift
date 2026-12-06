@@ -14,7 +14,11 @@ struct CardPageView: View {
     @State private var failure: String?
     @State private var refusal: String?
     @State private var removal: Removal?
+    @State private var comparing = false
     @State private var width: CGFloat = 400
+    @State private var watching = false
+    @State private var watchRefused = false
+    @Environment(\.openURL) private var openURL
 
     private var held: Bool { model.walletCards.contains { $0.id == id } }
 
@@ -32,6 +36,7 @@ struct CardPageView: View {
         .navigationTitle(page?.shortName ?? "")
         .navigationBarTitleDisplayMode(.inline)
         .task(id: model.revision) {
+            watching = OfferWatch.isWatching(id)
             do {
                 page = try await model.cardPage(id)
             } catch {
@@ -50,6 +55,10 @@ struct CardPageView: View {
             }
         }
         .refusalAlert($refusal)
+        .sheet(isPresented: $comparing) {
+            ComparePickerSheet(first: id)
+                .tint(Color("AccentColor"))
+        }
     }
 
     private func content(_ page: CardPage) -> some View {
@@ -71,13 +80,21 @@ struct CardPageView: View {
                             .foregroundStyle(Color.inkSecondary)
                     }
                     .multilineTextAlignment(.center)
-                    if !held {
-                        Button {
-                            Task { refusal = await model.add(id) }
-                        } label: {
-                            Label("Add to My wallet", systemImage: "plus.circle")
+                    HStack(spacing: 10) {
+                        if !held {
+                            Button {
+                                Task { refusal = await model.add(id) }
+                            } label: {
+                                Label("Add to My wallet", systemImage: "plus.circle")
+                            }
+                            .buttonStyle(AccentButtonStyle())
                         }
-                        .buttonStyle(AccentButtonStyle())
+                        Button {
+                            comparing = true
+                        } label: {
+                            Label(page.compare, systemImage: "rectangle.on.rectangle")
+                        }
+                        .buttonStyle(PlateButtonStyle())
                     }
                 }
                 .frame(maxWidth: .infinity)
@@ -221,6 +238,9 @@ struct CardPageView: View {
                         Text(history)
                     }
                 }
+                if let watch = page.watch {
+                    watchRow(watch)
+                }
             } header: {
                 SectionTitle("Public welcome offer")
             } footer: {
@@ -233,6 +253,34 @@ struct CardPageView: View {
                 SectionTitle("Offer history")
             }
         }
+    }
+
+    // "Tell me when this offer goes up", kept on this phone.
+    @ViewBuilder private func watchRow(_ watch: CardPage.Watch) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Toggle(watch.label, isOn: Binding(get: { watching }, set: { on in
+                watching = on
+                Task {
+                    let done = await model.watchOffer(id, on)
+                    watching = OfferWatch.isWatching(id)
+                    watchRefused = !done
+                }
+            }))
+            Text(watch.note)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            if watchRefused && model.notificationsDenied {
+                Text(watch.denied)
+                    .font(.footnote)
+                    .foregroundStyle(Color.caution)
+                Button(watch.openSettings) {
+                    if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                }
+                .font(.footnote.weight(.semibold))
+                .buttonStyle(.borderless)
+            }
+        }
+        .sensoryFeedback(.selection, trigger: watching)
     }
 
     @ViewBuilder private func whatItGives(_ page: CardPage) -> some View {

@@ -16,7 +16,10 @@ import {
   PASS_URL,
 } from '../../site/app/pass-request.ts'
 import { askAddText } from '../../site/app/add-from-link.ts'
-import { placeKinds } from '../../site/app/place-kinds.ts'
+import {
+  kindCategory as kindCategoryOf,
+  placeKinds,
+} from '../../site/app/place-kinds.ts'
 import { decodeSheet, RAN_OUT, ranOut } from '../../site/sheet/link.ts'
 import {
   ABROAD_LABEL,
@@ -62,6 +65,18 @@ import {
 } from '../../src/engine/card-search.ts'
 import { cardDetails } from '../../src/engine/card-details.ts'
 import {
+  additionText,
+  additionTo,
+  comparePartners,
+  comparisonKit,
+  PLAIN,
+  transferText as compareTransferText,
+  verdictText,
+  walletInput,
+  type CompareCell,
+  type CompareRow,
+} from '../../src/engine/card-vs-card.ts'
+import {
   EARNING_ONLY,
   feeWorthAnswer,
   feeWorthCredits,
@@ -98,7 +113,9 @@ import {
   creditChoices,
   creditStates,
   nightStates,
+  unsaidCreditsYear,
 } from '../../src/engine/credits.ts'
+import { bonusStatus } from '../../src/engine/bonus.ts'
 import { activationGroup, usableAt } from '../../src/engine/evaluate.ts'
 import {
   ALL_PERSONAL_CARDS,
@@ -112,6 +129,7 @@ import {
   activationLabel,
   anniversaryLabel,
   bonusLine,
+  bonusPace,
   cents,
   creditDetailText,
   creditWorth,
@@ -132,13 +150,57 @@ import {
   askText,
   effectiveMemberships,
   ifMemberLines,
+  membershipNeeded,
+  paidMemberships,
   membershipName,
+  membershipText,
   placedAmong,
   sameGroup,
   tierGroups,
 } from '../../src/engine/memberships.ts'
+import {
+  codingRows,
+  eventAnswer,
+  eventGroups,
+  LIFE_EVENTS,
+  noCategoryNote,
+  PLAIN_MARKS,
+  storeCodingNotes,
+  viaSite,
+} from '../../src/engine/life-events.ts'
 import { milestoneSummaries } from '../../src/engine/milestones.ts'
+import {
+  amountWords,
+  EVEN_SPENDING,
+  FROM_OPENING,
+  leftOutText,
+  monthsWords,
+  PICKER_AMOUNTS,
+  PICKER_MONTHS,
+  PICKER_TEXT,
+  rankedOffers,
+  reachText,
+  unlockedOffers,
+  usualMonths,
+  worthAfterFee,
+} from '../../src/engine/welcome-offers.ts'
 import { offerHistoryText } from '../../src/engine/offer-history.ts'
+import {
+  offerNews as watchedOfferNews,
+  watchable,
+  WATCH_OFFER,
+  watchOffer as watchedOffer,
+  type OfferNews,
+  type WatchedOffer,
+} from '../../src/engine/offer-watch.ts'
+import {
+  cardNews as cardNewsOf,
+  recentCardChanges,
+  type CardChange,
+  type CardNews,
+  type WatchedCard,
+} from '../../src/engine/card-news.ts'
+import { HOLDER_NEWS_DAYS } from '../../src/engine/changes.ts'
 import {
   backBeforeFeesText,
   backBeforeFeeText,
@@ -186,6 +248,7 @@ import {
 import {
   compareOffers,
   historyOf,
+  offerEligibility,
   OFFERS_MAY_DIFFER,
   offerCheckedOn,
   offerOrder,
@@ -226,7 +289,12 @@ import {
   noteOnly,
   recommend,
 } from '../../src/engine/recommend.ts'
-import { bookPurchase } from '../../src/engine/record.ts'
+import {
+  purchaseUndo,
+  undoPurchase,
+  type PurchaseUndo,
+} from '../../src/engine/purchase-undo.ts'
+import { bookPurchase, type BookedPurchase } from '../../src/engine/record.ts'
 import { anniversaryOf } from '../../src/engine/renewal.ts'
 import {
   bonusEligibility,
@@ -257,11 +325,14 @@ import {
   capitalize,
   askedScope,
   bareRate,
+  dollarsAndCents,
+  roundCents,
   categoryAs,
   categoryPhrase,
   categoryScope,
   categorySingular,
   categoryTitle,
+  callerCategoryWarning,
   CREDIT_GROUP,
   CREDIT_PERIODS,
   CREDIT_THIS_PERIOD,
@@ -285,6 +356,7 @@ import {
   listed,
   leftOutLines,
   minimumSpendText,
+  midSentence,
   money,
   MONTH_NAMES,
   NETWORK_NAMES,
@@ -297,6 +369,9 @@ import {
   pct,
   perksNoun,
   placeKindAsk,
+  possessive,
+  creditsYearText,
+  withArticle,
   shopperAssumptions,
   shortCardName,
   shortDate,
@@ -311,6 +386,10 @@ import {
 } from '../../src/engine/text.ts'
 import type { MerchantResolution, RankedCard } from '../../src/engine/types.ts'
 import { cardValuation, currencyValuation } from '../../src/engine/valuation.ts'
+import {
+  matchWalletCard,
+  walletCardName,
+} from '../../src/engine/wallet-card-name.ts'
 import { oneRate } from '../../src/engine/wallet-report.ts'
 import { wherePhrase } from '../../src/engine/wallet-summary.ts'
 import {
@@ -454,6 +533,7 @@ const PASS_FAILED = "Couldn't make the pass"
 // The words the app's own screens need around the engine's answers.
 export type Home = {
   quick: string[]
+  siriStores: SiriStore[]
   months: string[]
   welcome: {
     title: string
@@ -472,6 +552,7 @@ export type Home = {
   failed: Failed
   here: Here
   nudges: StoreNudges
+  applePay: ApplePayText
 }
 
 // What a screen says when the engine couldn't answer it, with a button to
@@ -486,8 +567,10 @@ export type Failed = {
   cards: string
   bonusRules: string
   keep: string
+  compare: string
   settings: string
   about: string
+  changes: string
 }
 
 const FAILED: Failed = {
@@ -500,8 +583,81 @@ const FAILED: Failed = {
   cards: "Couldn't load the cards",
   bonusRules: "Couldn't load the bonus rules",
   keep: "Couldn't compare cheaper cards",
+  compare: "Couldn't compare these cards",
   settings: "Couldn't load your settings",
   about: "Couldn't load About earnrate",
+  changes: "Couldn't load what changed",
+}
+
+// Stores Siri learns by name for "Which card at <store> in earnrate": it
+// matches only names the app hands it, never what was said. Each name is
+// learned once per App Shortcut phrase and Apple caps an app near 1,000, so
+// keep this near 40. Merchant ids only; none may say "apple" (ITMS-90626).
+export const SIRI_STORE_IDS = [
+  'target',
+  'walmart',
+  'costco',
+  'amazon',
+  'whole-foods',
+  'trader-joes',
+  'kroger',
+  'safeway',
+  'publix',
+  'aldi',
+  'sams-club',
+  'starbucks',
+  'mcdonalds',
+  'chipotle',
+  'chick-fil-a',
+  'dunkin',
+  'cvs',
+  'walgreens',
+  'home-depot',
+  'lowes',
+  'best-buy',
+  'ikea',
+  'tj-maxx',
+  'macys',
+  'sephora',
+  'uber',
+  'uber-eats',
+  'lyft',
+  'doordash',
+  'instacart',
+  'delta',
+  'united',
+  'american-airlines',
+  'southwest',
+  'marriott',
+  'hilton',
+  'hyatt',
+  'airbnb',
+  'shell',
+  'chevron',
+] as const
+
+// A store's name as searched, and the shorter names people say for it
+// ("Home Depot" for The Home Depot): an alias made of words from the name.
+export type SiriStore = { name: string; also: string[] }
+
+const spokenWord = (w: string) => w.toLowerCase().replace(/[^a-z0-9+&-]/g, '')
+
+function siriStores(): SiriStore[] {
+  const { seed, overrides } = loaded().merchants
+  const byId = new Map([...seed, ...overrides].map((m) => [m.id, m]))
+  return SIRI_STORE_IDS.flatMap((id) => {
+    const m = byId.get(id)
+    if (!m) return []
+    const words = m.name.split(/\s+/)
+    const also = m.aliases.flatMap((alias) => {
+      const said = alias.split(/\s+/).map(spokenWord)
+      const kept = words.filter((w) => said.includes(spokenWord(w)))
+      return kept.length === said.length && kept.length < words.length
+        ? [kept.join(' ')]
+        : []
+    })
+    return [{ name: m.name, also: [...new Set(also)] }]
+  })
 }
 
 // What the store tab shows before anything is typed: the everyday purchases
@@ -509,6 +665,7 @@ const FAILED: Failed = {
 export function home(): Home {
   return {
     quick: EVERYDAY_PURCHASES.map(quickPickText),
+    siriStores: siriStores(),
     months: MONTH_NAMES,
     welcome: {
       title: 'earnrate',
@@ -537,6 +694,7 @@ export function home(): Home {
     failed: FAILED,
     here: here(),
     nudges: storeNudges(),
+    applePay: applePayText(),
   }
 }
 
@@ -673,7 +831,10 @@ export type Answer = {
   footer: string[]
   // What kind of place an unknown store is, to answer for that instead.
   kinds: {
-    lead: string | null // only for a store not known at all
+    // For a store not known at all, or the kind the person said it is
+    // ("You said this is a toy and hobby store."), or guessed from its name.
+    lead: string | null
+    confirm: string | null // only for a guess: keeps it as the person's pick
     prompt: string
     quick: { key: string; label: string }[]
     moreLabel: string
@@ -940,6 +1101,8 @@ export function answer(request: {
   // A place's name as Apple Maps gives it ("Pier 39"), never read for an
   // amount.
   whole?: boolean
+  // Where `kind` came from, for a place Card for here found.
+  kindFrom?: KindFrom | null
 }): Answer {
   const c = loaded()
   const today = request.today ?? localToday()
@@ -962,10 +1125,15 @@ export function answer(request: {
       ? null
       : ([...kinds.quick, ...kinds.more].find((k) => k.key === kindKey)
           ?.category ?? null)
-  const resolved = withCallerCategory(
+  const asKind = withCallerCategory(
     resolvePlace(c, asked.merchant, null),
     kindCategory,
   )
+  const kindFrom = kindKey === null ? null : (request.kindFrom ?? null)
+  const guess = kindFrom === 'guess' && asKind.source === 'caller'
+  const resolved: MerchantResolution = guess
+    ? { ...asKind, confidence: 'low' }
+    : asKind
   const payment = request.payment ?? null
   const abroad = request.abroad === true
   const purchase = {
@@ -1000,10 +1168,21 @@ export function answer(request: {
   // "give its category" warning gives way to one that says to tap.
   const asksKind = (m: MerchantResolution) =>
     m.source === 'none' || m.source === 'caller'
+  const kindLead = (m: MerchantResolution) =>
+    m.source === 'none'
+      ? unknownStoreTapText(m.input)
+      : kindKey === null || m.source !== 'caller'
+        ? null
+        : kindFrom === 'picked'
+          ? `${pickedText(c, kindKey)}.`
+          : guess
+            ? `${guessText(c, kindKey)}.`
+            : null
   const kindsFor = (m: MerchantResolution): Answer['kinds'] =>
     asksKind(m)
       ? {
-          lead: m.source === 'none' ? unknownStoreTapText(m.input) : null,
+          lead: kindLead(m),
+          confirm: guess ? GUESS_RIGHT : null,
           prompt: placeKindAsk(m.resolvedName),
           quick: kinds.quick.map((k) => ({ key: k.key, label: k.label })),
           moreLabel: SOMETHING_ELSE,
@@ -1011,6 +1190,7 @@ export function answer(request: {
           clear: 'Not sure',
         }
       : null
+  // A guess says so where the engine says the kind came with the question.
   const tapInstead = (m: MerchantResolution, warnings: string[]) =>
     m.source === 'none'
       ? warnings.filter(
@@ -1018,7 +1198,15 @@ export function answer(request: {
             w !== unknownStoreWarning(m.input) &&
             w !== unknownStoreExploreWarning(m.input),
         )
-      : warnings
+      : guess
+        ? [
+            GUESS_LOW,
+            ...warnings.filter(
+              (w) =>
+                w !== callerCategoryWarning(m.input, categoryAs(c, m.category)),
+            ),
+          ]
+        : warnings
   const { shortName } = names()
 
   if (scope === 'yours' && wallet) {
@@ -1211,6 +1399,43 @@ export function recordPurchase(request: {
   today?: string
   whole?: boolean // as the answer's
 }): Recorded {
+  const done = recordInto(request)
+  return done.ok
+    ? {
+        ok: true,
+        recorded: done.recorded,
+        wallet: done.wallet,
+        message: done.message,
+      }
+    : done
+}
+
+type RecordedInto =
+  | {
+      ok: true
+      recorded: boolean
+      wallet: Wallet | null
+      message: string
+      before: Wallet
+      merchant: MerchantResolution
+      amount: number
+      today: string
+      booked: BookedPurchase
+      marked: string | null // a subscription credit marked as used
+    }
+  | { ok: false; error: string; unknownStore?: boolean }
+
+// `kind` may also be `other`: a store earnrate doesn't know that the person
+// says is none of the kinds offered.
+function recordInto(request: {
+  wallet?: unknown
+  cardId: string
+  query: string
+  kind?: string | null
+  amount: number
+  today?: string
+  whole?: boolean
+}): RecordedInto {
   const c = loaded()
   const today = request.today ?? localToday()
   const wallet = walletOf(request.wallet)
@@ -1227,14 +1452,20 @@ export function recordPurchase(request: {
   const kindCategory =
     request.kind === undefined || request.kind === null
       ? null
-      : ([...kinds.quick, ...kinds.more].find((k) => k.key === request.kind)
-          ?.category ?? null)
+      : request.kind === EVERYTHING_ELSE
+        ? EVERYTHING_ELSE
+        : ([...kinds.quick, ...kinds.more].find((k) => k.key === request.kind)
+            ?.category ?? null)
   const merchant = withCallerCategory(
     resolvePlace(c, asked.merchant, null),
     kindCategory,
   )
   if (merchant.source === 'none')
-    return { ok: false, error: placeKindAsk(merchant.resolvedName) }
+    return {
+      ok: false,
+      error: placeKindAsk(merchant.resolvedName),
+      unknownStore: true,
+    }
   const purchase = {
     cardId: request.cardId,
     merchant: asked.merchant,
@@ -1251,7 +1482,7 @@ export function recordPurchase(request: {
     today,
   )
   let next = booked.wallet
-  let marked = false
+  let marked: string | null = null
   if (paying && mark) {
     const held = next.cards.find((h) => h.id === request.cardId)
     const change = updateInWallet(
@@ -1265,7 +1496,7 @@ export function recordPurchase(request: {
     )
     if (change.ok) {
       next = change.wallet
-      marked = true
+      marked = paying.credit.id
     }
   }
   const { recorded, text } = recordedText(
@@ -1273,15 +1504,392 @@ export function recordPurchase(request: {
     wallet,
     purchase,
     booked,
-    subscriptionText(names().shortName(request.cardId), paying, marked),
+    subscriptionText(
+      names().shortName(request.cardId),
+      paying,
+      marked !== null,
+    ),
     'Saved in My wallet.',
     "add the total so far in the card's settings",
   )
+  const changed = recorded || marked !== null
   return {
     ok: true,
-    recorded: recorded || marked,
-    wallet: recorded || marked ? next : wallet,
+    recorded: changed,
+    wallet: changed ? next : wallet,
     message: text,
+    before: wallet,
+    merchant,
+    amount,
+    today,
+    booked,
+    marked,
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Apple Pay purchases: Shortcuts' Transaction automation hands the app the
+// store, the amount and the card's name in Apple Wallet each time the
+// person pays, and the app records it here through the same rules as "I
+// used it". Everything stays on the phone.
+
+// A store earnrate doesn't know that's none of the kinds offered: counted
+// as everything else, toward the welcome bonus and spend bonuses only.
+const EVERYTHING_ELSE = 'other'
+
+export type ApplePayText = {
+  title: string
+  lead: string
+  privacy: string
+  stepsTitle: string
+  steps: string[]
+  open: string
+  limitsTitle: string
+  limits: string[]
+  status: { waiting: string; working: string }
+  better: { toggle: string; footer: string }
+  list: {
+    title: string
+    empty: string
+    needsCard: string // a section heading
+    needsKind: string
+    logged: string
+    pick: string // the menu on a purchase that needs its card
+    notMine: string
+    countOn: string // the menu on one taken back out
+    undo: string
+    undone: string
+    notCounted: string
+    other: string // a store that's none of the kinds offered
+    otherKind: string // the menu on a purchase whose kind was guessed
+    names: string // the Apple Wallet names remembered
+    namesFooter: string
+    forget: string
+    attention: string // on My wallet, when some need a tap
+    attentionOne: string
+  }
+}
+
+function applePayText(): ApplePayText {
+  return {
+    title: 'Log Apple Pay purchases',
+    lead: "Pay with Apple Pay and earnrate counts it toward that card's bonus limits, welcome bonus and credits. No typing, and no bank login.",
+    privacy:
+      "Shortcuts hands earnrate the store, the amount and the card's name. They stay on this phone.",
+    stepsTitle: 'Set it up in Shortcuts',
+    steps: [
+      'Open Shortcuts and tap Automation.',
+      'Tap +, then Transaction.',
+      'Pick the cards you added to earnrate. Choose Run Immediately, then tap Next.',
+      'Tap New Blank Automation, then Add Action. Search for earnrate and tap Log a Purchase.',
+      'Tap Store, then Shortcut Input, then Merchant. Do the same for Amount (pick Amount) and Card (pick Card or Pass).',
+      'Tap Done. Your next Apple Pay purchase shows up here.',
+    ],
+    open: 'Open Shortcuts',
+    limitsTitle: 'Good to know',
+    limits: [
+      "Only Apple Pay purchases are logged. A swiped card or a card number typed online isn't seen.",
+      "The amount is what Wallet shows when you pay, so a tip added later isn't counted.",
+      'You can take any purchase back out below.',
+    ],
+    status: {
+      waiting:
+        "Not working yet. Once it's set up, pay with Apple Pay and check back here.",
+      working: 'Working. Last logged',
+    },
+    better: {
+      toggle: 'Tell me when another card earns more',
+      footer: `A quiet notification after a purchase where another of your cards would have earned at least ${String(NUDGE_GAIN)}% more. At most once a week for each store.`,
+    },
+    list: {
+      title: 'Apple Pay purchases',
+      empty: 'Nothing logged yet.',
+      needsCard: 'Which card?',
+      needsKind: 'What kind of place?',
+      logged: 'Logged',
+      pick: 'Pick the card',
+      notMine: 'Not one of my cards',
+      countOn: 'Count it on…',
+      undo: 'Undo',
+      undone: 'Taken back out of My wallet.',
+      notCounted: 'Not counted',
+      other: 'None of these',
+      otherKind: 'Pick another kind',
+      names: 'Card names in Apple Wallet',
+      namesFooter:
+        'earnrate remembers which card each name is. Forget one to be asked again.',
+      forget: 'Forget',
+      attention: 'Apple Pay purchases need a tap',
+      attentionOne: 'An Apple Pay purchase needs a tap',
+    },
+  }
+}
+
+export type CardNameMatch = {
+  name: string // as kept: never a card number or a last four
+  cardId: string | null
+  candidates: string[]
+  ask: string // "Which card is “Gold Card”?"
+}
+
+// Which saved card a card's name in Apple Wallet means, only when exactly
+// one fits.
+export function matchCard(request: {
+  wallet?: unknown
+  name: string
+}): CardNameMatch {
+  const c = loaded()
+  const wallet = walletOf(request.wallet) ?? EMPTY
+  const name = walletCardName(request.name)
+  return {
+    name,
+    ...matchWalletCard(c, wallet, name),
+    ask: name === '' ? 'Which card did you use?' : `Which card is “${name}”?`,
+  }
+}
+
+export type LoggedPurchase = {
+  // recorded: saved in the wallet; nothing: nothing to track on this card
+  // here; store: earnrate doesn't know the store and asks its kind, having
+  // counted what any purchase counts toward (`counted`); failed: not
+  // counted, with why.
+  status: 'recorded' | 'nothing' | 'store' | 'failed'
+  message: string
+  store: string
+  // One store however Wallet spells it, for the better-card note's limit.
+  storeKey: string | null
+  wallet: Wallet | null
+  undo: PurchaseUndo | null
+  better: string | null
+  // The kinds of place to pick from: for a store earnrate doesn't know, and
+  // for one whose kind was guessed or picked before, to set it right.
+  kinds: LoggedKinds | null
+  // For a store earnrate doesn't know by name, the kind it was counted as
+  // and where that came from: the person's own pick for a place by this
+  // name, or a guess from the name, as Card for here makes them.
+  kind: string | null
+  kindFrom: KindFrom | null
+  // While the kind is asked: what the purchase already counted toward
+  // whatever the store (a welcome bonus, a spend bonus, a cap on every
+  // purchase), with `wallet` and `undo` for it. Picking the kind takes this
+  // back out and counts the whole purchase.
+  counted: string | null
+}
+
+type LoggedKinds = {
+  quick: { key: string; label: string }[]
+  moreLabel: string
+  more: { key: string; label: string }[]
+  other: { key: string; label: string }
+}
+
+function loggedKinds(c: Catalog): LoggedKinds {
+  const kinds = placeKinds(c)
+  const row = (k: { key: string; label: string }) => ({
+    key: k.key,
+    label: k.label,
+  })
+  return {
+    quick: kinds.quick.map(row),
+    moreLabel: SOMETHING_ELSE,
+    more: kinds.more.map(row),
+    other: { key: EVERYTHING_ELSE, label: applePayText().list.other },
+  }
+}
+
+// The kind an Apple Pay purchase at a store earnrate doesn't know counts
+// as when the list hasn't said: the person's pick for a place by that name,
+// else a guess from the name (data/place-words.yaml).
+function loggedKind(
+  c: Catalog,
+  store: string,
+  picked: string | null,
+): { kind: string; from: KindFrom } | null {
+  if (resolvePlace(c, store, null).source !== 'none') return null
+  const kinds = placeKinds(c)
+  const keys = new Set([...kinds.quick, ...kinds.more].map((k) => k.key))
+  if (picked !== null && (keys.has(picked) || picked === EVERYTHING_ELSE))
+    return { kind: picked, from: 'picked' }
+  const guessed = guessedKind(c, store, keys)
+  return guessed === null ? null : { kind: guessed, from: 'guess' }
+}
+
+// One Apple Pay purchase on a saved card, recorded as "I used it" records
+// it, with what it added (for Undo later) and, when another saved card
+// would have earned at least NUDGE_GAIN points more and the purchase didn't
+// count toward a welcome bonus on this one, a note saying so.
+export function logPurchase(request: {
+  wallet?: unknown
+  cardId: string
+  merchant: string
+  amount: number
+  kind?: string | null // picked in the list
+  // The kind of place the person said a place by this name is, from Card
+  // for here's picks or the list's; the engine checks it's still a kind.
+  picked?: string | null
+  today?: string
+}): LoggedPurchase {
+  const c = loaded()
+  const store = request.merchant.trim()
+  const quiet = {
+    store,
+    storeKey: null,
+    wallet: null,
+    undo: null,
+    better: null,
+    kinds: null,
+    kind: null,
+    kindFrom: null,
+    counted: null,
+  }
+  if (store === '')
+    return {
+      ...quiet,
+      status: 'failed',
+      message: "Wallet didn't say the store.",
+    }
+  const given = request.kind ?? null
+  const found =
+    given === null ? loggedKind(c, store, request.picked ?? null) : null
+  const done = recordInto({
+    wallet: request.wallet,
+    cardId: request.cardId,
+    query: store,
+    kind: given ?? found?.kind ?? null,
+    amount: request.amount,
+    today: request.today ?? localToday(),
+    whole: true,
+  })
+  if (!done.ok) {
+    if (done.unknownStore !== true)
+      return { ...quiet, status: 'failed', message: done.error }
+    const asking = {
+      ...quiet,
+      status: 'store' as const,
+      message: done.error,
+      kinds: loggedKinds(c),
+    }
+    // Counted as none of the kinds, it reaches only what any purchase
+    // reaches; the store's own rules wait for its kind.
+    const now = recordInto({
+      wallet: request.wallet,
+      cardId: request.cardId,
+      query: store,
+      kind: EVERYTHING_ELSE,
+      amount: request.amount,
+      today: request.today ?? localToday(),
+      whole: true,
+    })
+    if (!now.ok || !now.recorded || now.wallet === null) return asking
+    return {
+      ...asking,
+      wallet: now.wallet,
+      undo: purchaseUndo(request.cardId, now.booked, now.marked),
+      counted: now.message,
+    }
+  }
+  // Said first, as Card for here's answer says it.
+  const from =
+    found === null || found.kind === EVERYTHING_ELSE
+      ? null
+      : found.from === 'guess'
+        ? `${guessText(c, found.kind)}.`
+        : `${pickedText(c, found.kind)}.`
+  const guess = found?.from === 'guess'
+  const base = {
+    ...quiet,
+    message: from === null ? done.message : `${from} ${done.message}`,
+    store:
+      done.merchant.source === 'caller' ? store : titleOf(c, done.merchant),
+    storeKey: done.merchant.merchantId ?? fold(store),
+    kinds: found === null ? null : loggedKinds(c),
+    kind: given ?? found?.kind ?? null,
+    kindFrom: found?.from ?? null,
+    // A credit paid some of it back, which the rates alone don't show, or
+    // it counted toward the card's welcome bonus, worth more than a rate.
+    // A guessed kind is too unsure to say another card was better.
+    better:
+      done.booked.credits.length > 0 || done.booked.bonus !== null || guess
+        ? null
+        : betterCard(
+            c,
+            done.before,
+            request.cardId,
+            done.merchant,
+            done.amount,
+            done.today,
+          ),
+  }
+  if (!done.recorded || done.wallet === null)
+    return { ...base, status: 'nothing' }
+  return {
+    ...base,
+    status: 'recorded',
+    wallet: done.wallet,
+    undo: purchaseUndo(request.cardId, done.booked, done.marked),
+  }
+}
+
+// "Amex Gold would have earned 4x here: about $1.20 more.", ranked on the
+// wallet as it was before the purchase, by the cards' own rates (no credits
+// or welcome bonus), paying with Apple Pay.
+function betterCard(
+  c: Catalog,
+  wallet: Wallet,
+  used: string,
+  merchant: MerchantResolution,
+  amount: number,
+  today: string,
+): string | null {
+  const rec = recommend(
+    c,
+    wallet,
+    {
+      merchant: merchant.input,
+      amount,
+      channel: null,
+      date: today,
+      country: 'US',
+      payment: 'apple-pay',
+    },
+    merchant,
+    { credits: false, today },
+  )
+  const own = rec.ranked.find((r) => r.cardId === used)
+  if (own === undefined) return null
+  const best = rec.ranked.reduce<RankedCard | null>(
+    (top, r) =>
+      top === null || r.effectiveReturnPct > top.effectiveReturnPct + EPSILON
+        ? r
+        : top,
+    null,
+  )
+  if (
+    best === null ||
+    best.cardId === used ||
+    best.effectiveReturnPct < own.effectiveReturnPct + NUDGE_GAIN - EPSILON
+  )
+    return null
+  const more = roundCents((best.earned ?? 0) - (own.earned ?? 0))
+  if (more < 0.01) return null
+  const card = cardOf(best.cardId)
+  const rule = card.rules.find((x) => x.id === best.matchedRule)
+  const rate =
+    best.currency === 'cash'
+      ? `${pct(best.effectiveReturnPct)} back`
+      : bareRate(rule?.rate ?? card.base_rate, best.currency)
+  return `${narrowName(c, best.cardId)} would have earned ${rate} here: about ${dollarsAndCents(more)} more.`
+}
+
+// Takes a logged purchase back out of the wallet as it is now.
+export function undoLogged(request: { wallet?: unknown; undo: PurchaseUndo }): {
+  ok: true
+  wallet: Wallet | null
+} {
+  const wallet = walletOf(request.wallet)
+  return {
+    ok: true,
+    wallet: wallet === null ? null : undoPurchase(wallet, request.undo),
   }
 }
 
@@ -1675,6 +2283,20 @@ export type TodoRow = {
   button: string | null
   url: string | null // the issuer's page, or one of earnrate.dev's
   focus: 'picks' | 'activations' | 'credits' | 'bonus' | 'anniversary' | null
+  // A welcome bonus's spending to finish it, and whether it's on pace.
+  pace: { text: string; behind: boolean } | null
+}
+
+// The pace of a saved card's open welcome bonus, if it has one.
+function paceOf(
+  c: Catalog,
+  wallet: Wallet,
+  cardId: string,
+  today: string,
+): ReturnType<typeof bonusPace> {
+  const h = wallet.cards.find((k) => k.id === cardId)
+  const status = h ? bonusStatus(c, wallet, h, today) : null
+  return status ? bonusPace(status, today) : null
 }
 
 export type WalletHome = {
@@ -1735,6 +2357,8 @@ export type WalletHome = {
   // Asked once, beside the to-do, when something in it has a deadline a
   // reminder could fall before.
   reminderOffer: { text: string; yes: string; no: string } | null
+  // The What changed list's row, while there are saved cards.
+  changes: { title: string; count: string } | null
 }
 
 const focusOf = (kind: string): TodoRow['focus'] => {
@@ -1836,6 +2460,20 @@ export function walletHome(request: {
     settings: 'Settings',
     problems,
     reminderOffer: null,
+    changes:
+      wallet && wallet.cards.length > 0
+        ? {
+            title: WHAT_CHANGED.title,
+            count: changeCount(
+              recentCardChanges(
+                c,
+                wallet.cards.map((h) => h.id),
+                today,
+                names().shortName,
+              ).length,
+            ),
+          }
+        : null,
   }
   if (!wallet || wallet.cards.length === 0 || problems.length > 0)
     return {
@@ -1866,6 +2504,11 @@ export function walletHome(request: {
       button: i.row.button,
       url: i.row.url ?? null,
       focus: focusOf(i.kind),
+      pace: (() => {
+        const pace =
+          i.kind === 'bonus' ? paceOf(c, wallet, i.cardId, today) : null
+        return pace ? { text: pace.short, behind: pace.behind } : null
+      })(),
     }))
   const notes = items
     .filter((i) => i.row.note === true)
@@ -1980,6 +2623,8 @@ export type CardSettings = {
     opened: string | null
     spentLabel: string
     spent: number
+    // What's left by when, a month, and whether it's on pace.
+    pace: { text: string; behind: boolean } | null
   } | null
   milestone: {
     title: string
@@ -2091,6 +2736,10 @@ export function cardSettings(request: {
             opened: h.bonus?.opened ?? h.opened ?? null,
             spentLabel: 'Spent toward it so far',
             spent: h.bonus?.spent ?? 0,
+            pace: (() => {
+              const pace = paceOf(c, wallet, card.id, today)
+              return pace ? { text: pace.text, behind: pace.behind } : null
+            })(),
           }
         : null,
     milestone:
@@ -2258,6 +2907,7 @@ export type WalletSettings = {
     denied: string // when the phone has notifications off for earnrate
     openSettings: string
   }
+  cardChanges: { title: string; label: string; footer: string }
   points: {
     title: string
     transfer: Toggle | null
@@ -2322,6 +2972,7 @@ export function walletSettings(request: { wallet?: unknown }): WalletSettings {
     otherToggles: toggles.filter((t) => !relevant(t.id)),
     otherMenus: menus.filter((m) => !tiersUsed(m)),
     reminders: REMINDER_SETTING,
+    cardChanges: CARD_CHANGES_SETTING,
     points:
       ids.length === 0
         ? null
@@ -2615,6 +3266,15 @@ export type CardPage = {
   // A saved fee card's Keep or replace, asked for before it's worked out
   // (keepOrReplace), as the site's card settings do.
   keep: { title: string; lead: string; button: string } | null
+  compare: string // the button that opens the picker for a second card
+  // "Tell me when this offer goes up", for a card with a public offer
+  // that isn't held; which cards are watched is kept by the app.
+  watch: {
+    label: string
+    note: string
+    denied: string
+    openSettings: string
+  } | null
 }
 
 // "4x Amex Membership Rewards at restaurants" as "4x at restaurants", with
@@ -2712,6 +3372,100 @@ export function cardPage(request: {
             button: COMPARE_CHEAPER,
           }
         : null,
+    compare: COMPARE.button,
+    watch:
+      !row.held && watchable(card, today)
+        ? {
+            ...WATCH_OFFER,
+            denied: REMINDER_SETTING.denied,
+            openSettings: REMINDER_SETTING.openSettings,
+          }
+        : null,
+  }
+}
+
+// What the app keeps for a watched offer, from the card data now.
+export function watchOffer(request: {
+  id: string
+  today?: string
+}): WatchedOffer {
+  return watchedOffer(
+    loaded(),
+    cardOf(request.id),
+    request.today ?? localToday(),
+  )
+}
+
+// Run after the app takes new card data: the notifications to post, and
+// the watches to keep in place of those sent.
+export function offerNews(request: {
+  watched: WatchedOffer[]
+  today?: string
+}): { news: OfferNews[]; watched: WatchedOffer[] } {
+  return watchedOfferNews(
+    loaded(),
+    request.watched,
+    request.today ?? localToday(),
+  )
+}
+
+// ---------------------------------------------------------------------------
+// "Your cards changed": what an issuer changed on the saved cards, from the
+// change record in the card data. The app keeps which cards to tell about
+// and since when, readable while the phone is locked, so a background
+// refresh needs no wallet.
+
+const WHAT_CHANGED = {
+  title: 'What changed',
+  lead: `What issuers changed on your cards in the last ${String(HOLDER_NEWS_DAYS)} days, from their own pages.`,
+  empty: `Nothing in the last ${String(HOLDER_NEWS_DAYS)} days.`,
+}
+
+const CARD_CHANGES_SETTING = {
+  title: 'Card changes',
+  label: 'Tell me when my cards change',
+  footer:
+    'When new card data shows an issuer changed a rate, fee or credit on one of your cards. Worked out on this phone, and nothing is sent anywhere.',
+}
+
+const changeCount = (n: number) =>
+  n === 0 ? 'None lately' : `${String(n)} ${n === 1 ? 'change' : 'changes'}`
+
+export type WhatChanged = {
+  title: string
+  lead: string
+  empty: string
+  changes: (CardChange & { art: CardArt })[]
+}
+
+export function whatChanged(request: {
+  wallet?: unknown
+  today?: string
+}): WhatChanged {
+  const ids = walletOf(request.wallet)?.cards.map((h) => h.id) ?? []
+  return {
+    ...WHAT_CHANGED,
+    changes: recentCardChanges(
+      loaded(),
+      ids.filter((id) => names().cards.has(id)),
+      request.today ?? localToday(),
+      names().shortName,
+    ).map((change) => ({ ...change, art: artOf(change.cardId) })),
+  }
+}
+
+// Run after the app takes new card data, with the version it had before:
+// the one notification to post, if any.
+export function cardNews(request: { cards: WatchedCard[]; after: string }): {
+  news: CardNews | null
+} {
+  return {
+    news: cardNewsOf(
+      loaded(),
+      request.cards.filter((h) => names().cards.has(h.id)),
+      request.after,
+      names().shortName,
+    ),
   }
 }
 
@@ -2786,6 +3540,512 @@ export function keepOrReplace(request: {
       assumes: keepOrReplaceAssumes(c, k),
       cardPage: ANSWER_LABELS.cardPage,
     },
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Card vs card: the site's /compare pages, with the saved wallet's point
+// values, memberships and its own setup of either card.
+
+const COMPARE = {
+  button: 'Compare',
+  title: 'Compare two cards',
+  text: 'Where each earns more, and what each nets in a year',
+  pickFirst: 'Pick the first card to compare.',
+  prompt: 'Search cards',
+  none: 'No cards match',
+  yours: 'Your cards',
+  often: 'Often compared',
+  every: 'Every card',
+  swap: 'Swap the cards',
+  wins: 'Where each wins',
+  earnsMore: 'Earns more',
+  together: 'Together',
+  offers: 'Welcome offers',
+  small: 'Small print',
+}
+
+export type ComparePicker = {
+  title: string
+  lead: string | null
+  prompt: string
+  none: string
+  groups: { id: string; title: string; cards: CardRow[] }[]
+}
+
+// The cards to compare a card with: the person's own, then the ones it's
+// usually weighed against (its closest sibling and the site's matchups),
+// then every card, narrowed by what's typed. With no first card, every
+// card to start from.
+export function comparePicker(request: {
+  id?: string | null
+  query?: string
+  wallet?: unknown
+}): ComparePicker {
+  const c = loaded()
+  const wallet = walletOf(request.wallet)
+  const held = heldIds(wallet)
+  const { shortName } = names()
+  const first = request.id ? cardOf(request.id) : null
+  const query = request.query?.trim() ?? ''
+  const shown = new Set(first ? [first.id] : [])
+  const take = (list: Card[]) =>
+    list
+      .filter((card) => {
+        if (shown.has(card.id)) return false
+        if (!matchesTyped(cardSearchWords(c, card, shortName), query))
+          return false
+        shown.add(card.id)
+        return true
+      })
+      .map((card) => cardRow(card.id, held))
+  const yours = take(
+    (wallet?.cards ?? []).flatMap((h) => names().cards.get(h.id) ?? []),
+  )
+  const often = first ? take(comparePartners(c, first)) : []
+  const closeness = (card: Card) => {
+    const { spoken, abbreviated } = cardNames(card, shortName)
+    return query === ''
+      ? 0
+      : typedCloseness([...spoken, ...abbreviated, shortName(card.id)], query)
+  }
+  const every = take(
+    c.cards
+      .map((card) => ({ card, close: closeness(card) }))
+      .sort(
+        (x, y) =>
+          x.close - y.close ||
+          Number(x.card.business) - Number(y.card.business) ||
+          shortName(x.card.id).localeCompare(shortName(y.card.id)),
+      )
+      .map((x) => x.card),
+  )
+  return {
+    title: first ? `Compare ${shortName(first.id)} with` : COMPARE.title,
+    lead: first ? null : COMPARE.pickFirst,
+    prompt: COMPARE.prompt,
+    none: COMPARE.none,
+    groups: [
+      { id: 'yours', title: COMPARE.yours, cards: yours },
+      { id: 'often', title: COMPARE.often, cards: often },
+      { id: 'every', title: COMPARE.every, cards: every },
+    ].filter((g) => g.cards.length > 0),
+  }
+}
+
+export type CompareCellText = {
+  rate: string // "4%", or why the card can't be used there
+  note: string | null // what earning it takes
+  usable: boolean
+}
+
+export type CompareRateRow = {
+  id: string
+  label: string
+  a: CompareCellText
+  b: CompareCellText
+  winner: 'a' | 'b' | null
+  spoken: string // the row for VoiceOver
+}
+
+export type CompareLine = {
+  id: string
+  label: string
+  a: string
+  b: string
+  winner: 'a' | 'b' | null
+  total: boolean // the line the others add up to
+}
+
+export type CompareOffer = {
+  card: CardRow
+  terms: string
+  asOf: string | null
+  firstYear: string | null
+  again: string | null // the issuer's repeat-bonus rule
+  yours: string | null // what the rule means for this person
+  warn: boolean // they likely can't get it
+  ask: Ask
+}
+
+export type CompareScreen = {
+  title: string
+  titleSwapped: string // after the swap button
+  a: CardRow
+  b: CardRow
+  swap: string
+  verdict: string
+  transfer: string | null
+  basis: string
+  earnsMore: string
+  wins: {
+    title: string
+    rows: CompareRateRow[]
+    more: { label: string; rows: CompareRateRow[] } | null
+    notes: string[]
+  }
+  year: { title: string; rows: CompareLine[]; notes: string[] }
+  together: { title: string; card: CardRow; lines: string[] } | null
+  offers: { title: string; cards: CompareOffer[]; mayDiffer: string }
+  small: { title: string; rows: CompareLine[] }
+  cardPage: string
+}
+
+const plural = (n: number, one: string, many: string) =>
+  `${String(n)} ${n === 1 ? one : many}`
+
+// Two cards side by side, as the site's /compare page has them, on typical
+// spending (the app has none of its own) and the saved wallet: its point
+// values and memberships, and for a card it holds, its picks and the
+// credits marked used. Slow-ish, like Keep or replace.
+export function compareCards(request: {
+  a: string
+  b: string
+  wallet?: unknown
+  today?: string
+}): CompareScreen {
+  const c = loaded()
+  const today = request.today ?? localToday()
+  const wallet = usableWallet(request.wallet)
+  const { shortName, feeLabel, requirementLines, membershipName } = names()
+  const a = cardOf(request.a)
+  const b = cardOf(request.b)
+  if (a.id === b.id) throw new Error('Pick two different cards.')
+  const held = heldIds(wallet)
+  const input = walletInput(c, wallet)
+  const r = comparisonKit(c, today, input)(a, b)
+  const yours =
+    held.has(a.id) ||
+    held.has(b.id) ||
+    input.memberships.length > 0 ||
+    Object.keys(input.valuations).length > 0
+  const side = { a, b }
+  const name = (id: string) => shortName(id)
+
+  const cellText = (cell: CompareCell): CompareCellText => {
+    const e = cell.entry
+    if (!e)
+      return {
+        rate: cell.excluded ? 'Not accepted' : 'Not usable',
+        note: null,
+        usable: false,
+      }
+    const lines = [
+      // A reminder already says what the rate is for.
+      ...(e.reminder
+        ? [e.reminder.replace(/\.$/, '')]
+        : cell.where
+          ? [capitalize(cell.where)]
+          : []),
+      ...requirementLines(
+        e.cardId,
+        e.requirements,
+        rateEnds(e.cardId, e.matchedRule),
+      ),
+    ]
+    if (cardOf(e.cardId).rules.find((x) => x.id === e.matchedRule)?.unverified)
+      lines.push('Not yet confirmed')
+    return {
+      rate: pct(e.effectiveReturnPct),
+      note: lines.length === 0 ? null : `${lines.join('. ')}.`,
+      usable: true,
+    }
+  }
+  const rateRow = (row: CompareRow, i: number): CompareRateRow => {
+    const [ta, tb] = [cellText(row.a), cellText(row.b)]
+    const win = row.winner === null ? null : side[row.winner]
+    return {
+      id: `${String(i)}|${row.label}`,
+      label: row.label,
+      a: ta,
+      b: tb,
+      winner: row.winner,
+      spoken: `${row.label}: ${name(a.id)} ${ta.rate}, ${name(b.id)} ${tb.rate}.${win ? ` The ${name(win.id)} earns more.` : ''}`,
+    }
+  }
+  const rows = r.rows.map(rateRow)
+  const last = r.rows.length - 1
+  const everyday = rows.filter((_, i) => r.rows[i]?.weight === 2 || i === last)
+  const more = rows.filter((row) => !everyday.includes(row))
+  const refused = [
+    ...new Set(
+      r.rows.flatMap((row) =>
+        [row.a.excluded, row.b.excluded].filter((x) => x !== null),
+      ),
+    ),
+  ]
+  // Said once, not in every row the membership raises.
+  const members = (['a', 'b'] as const).flatMap((s) => {
+    const best = r.rows
+      .flatMap((row) => row[s].entry?.withMembership.slice(0, 1) ?? [])
+      .sort((x, y) => y.effectiveReturnPct - x.effectiveReturnPct)[0]
+    return best
+      ? [
+          `With ${membershipName(best.membership)}, the ${name(side[s].id)} earns more, up to ${pct(best.effectiveReturnPct)}.`,
+        ]
+      : []
+  })
+
+  const sims = { a: r.year.a, b: r.year.b }
+  const winnerOf = (x: number, y: number): 'a' | 'b' | null =>
+    Math.round(x) > Math.round(y)
+      ? 'a'
+      : Math.round(y) > Math.round(x)
+        ? 'b'
+        : null
+  const feeText = (card: Card) => {
+    const fee = card.annual_fee ?? 0
+    const first = card.first_year_fee
+    if (fee === 0) return 'None'
+    return !held.has(card.id) && first !== undefined && first !== fee
+      ? `${wholeDollars(-fee)} (${first === 0 ? '$0' : wholeDollars(first)} the first year)`
+      : wholeDollars(-fee)
+  }
+  const creditText = (s: 'a' | 'b') => {
+    const sim = sims[s]
+    if (held.has(side[s].id))
+      return sim.heldCredits > 0 ? `+${wholeDollars(sim.heldCredits)}` : '$0'
+    return sim.otherCredits > 0 ? 'Not counted' : 'None'
+  }
+  const anyCredits = (['a', 'b'] as const).some(
+    (s) => sims[s].credits.length > 0,
+  )
+  const anyMembership = (['a', 'b'] as const).some(
+    (s) => sims[s].membershipFees > 0,
+  )
+  const yearRows: CompareLine[] = [
+    {
+      id: 'rewards',
+      label: 'Rewards',
+      a: wholeDollars(sims.a.rewards),
+      b: wholeDollars(sims.b.rewards),
+      winner: winnerOf(sims.a.rewards, sims.b.rewards),
+      total: false,
+    },
+    {
+      id: 'fee',
+      label: 'Annual fee',
+      a: feeText(a),
+      b: feeText(b),
+      winner: null,
+      total: false,
+    },
+    ...(anyMembership
+      ? [
+          {
+            id: 'membership',
+            label: 'Membership it needs',
+            a:
+              sims.a.membershipFees > 0
+                ? wholeDollars(-sims.a.membershipFees)
+                : 'None',
+            b:
+              sims.b.membershipFees > 0
+                ? wholeDollars(-sims.b.membershipFees)
+                : 'None',
+            winner: null,
+            total: false,
+          },
+        ]
+      : []),
+    ...(anyCredits
+      ? [
+          {
+            id: 'credits',
+            label: 'Credits you use',
+            a: creditText('a'),
+            b: creditText('b'),
+            winner: null,
+            total: false,
+          },
+        ]
+      : []),
+    {
+      id: 'net',
+      label: 'Net a year',
+      a: wholeDollars(sims.a.net),
+      b: wholeDollars(sims.b.net),
+      winner: winnerOf(sims.a.net, sims.b.net),
+      total: true,
+    },
+  ]
+  const yearNotes = (['a', 'b'] as const).flatMap((s) => {
+    const card = side[s]
+    const sim = sims[s]
+    const owner = `the ${possessive(name(card.id))}`
+    const holding = wallet?.cards.find((h) => h.id === card.id)
+    if (holding) {
+      const u = unsaidCreditsYear(c, card, holding, today, input.valuations)
+      if (u.yearly <= 0) return []
+      const one = u.names.length === 1
+      return [
+        `${capitalize(owner)} ${perksNoun(u, false, true)} you haven't marked as used (${creditsYearText(u)}) ${one ? "isn't" : "aren't"} counted.`,
+      ]
+    }
+    return sim.credits
+      .filter((k) => !k.held)
+      .map((k) => ifCreditsUsedText(k, sim.netIfCreditsUsed, 'nets', owner))
+  })
+  const simNotes = [
+    ...new Set(
+      [...sims.a.notes, ...sims.b.notes].filter(
+        (n) => !n.startsWith('Statement credits'),
+      ),
+    ),
+  ]
+  const programs = [
+    ...new Map(
+      [r.value.a, r.value.b]
+        .filter((v) => v.currency !== 'cash')
+        .map((v) => [v.currency, v]),
+    ).values(),
+  ]
+  const valueText =
+    programs.length === 0
+      ? 'Both earn cash back.'
+      : `Points count at ${listed(
+          programs.map(
+            (v) =>
+              `${num(v.centsPerUnit)}¢ for ${currencyName(c, v.currency)}${input.valuations[v.currency] === undefined ? '' : ' (your value)'}`,
+          ),
+        )}.`
+  const ownSetup = [a, b]
+    .filter((k) => held.has(k.id) && k.choices.length > 0)
+    .map((k) => `Your ${name(k.id)} runs with your picks.`)
+  const monthly = monthlyOf(c, input.lines)
+
+  const heldOne = [a, b].filter((k) => held.has(k.id))
+  const other =
+    heldOne.length === 1 ? [a, b].find((k) => !held.has(k.id)) : undefined
+  const add =
+    wallet && other ? additionTo(c, wallet, other, input.lines, today) : null
+  const besideWords =
+    wallet?.cards.length === 1
+      ? `your ${name(heldOne[0]?.id ?? '')}`
+      : `your ${plural(wallet?.cards.length ?? 0, 'card', 'cards')}`
+  const together =
+    add && other
+      ? {
+          title: COMPARE.together,
+          card: cardRow(other.id, held),
+          lines: [
+            ...additionText(add, besideWords, name(other.id)),
+            ...(add.membership === null
+              ? []
+              : [
+                  `Counted as if you had ${withArticle(membershipName(add.membership))}, which it needs.`,
+                ]),
+          ],
+        }
+      : null
+
+  const offerOf = (card: Card): CompareOffer => {
+    const o = card.welcome_offer
+    const live = o !== undefined && inEffect(o, today) ? o : null
+    const checked = shortDate(offerCheckedOn(card))
+    const fee = card.annual_fee
+    const first = card.first_year_fee
+    const e = wallet
+      ? offerEligibility(c, wallet, card.id, today, held.has(card.id))
+      : null
+    return {
+      card: cardRow(card.id, held),
+      terms: live
+        ? `${offerTerms(live, currencyName(c, card.currency))}${live.valid_to ? `, through ${shortDate(live.valid_to)}` : ''}.`
+        : `No public welcome offer on its issuer's page as of ${checked}.`,
+      asOf: live ? `Per the issuer's page as of ${checked}.` : null,
+      firstYear:
+        fee !== undefined && first !== undefined && first !== fee
+          ? `Annual fee ${first === 0 ? 'waived' : wholeDollars(first)} the first year, then ${wholeDollars(fee)}.`
+          : null,
+      again: live ? repeatRuleText(c, card) : null,
+      yours: live ? (e?.ineligible ?? e?.eligibilityNote ?? null) : null,
+      warn: live !== null && e?.ineligible != null,
+      ask: live ? askOf(e?.monthAsk ?? null) : null,
+    }
+  }
+
+  const fx = (k: Card) => {
+    const f = k.foreign_transaction_fee
+    return f === null ? 'Not on file' : f === 0 ? 'None' : pct(f)
+  }
+  const line = (
+    id: string,
+    label: string,
+    f: (k: Card) => string,
+  ): CompareLine => ({
+    id,
+    label,
+    a: f(a),
+    b: f(b),
+    winner: null,
+    total: false,
+  })
+  const small = [
+    line('fee', 'Annual fee', (k) => feeLabel(k.id, { membership: false })),
+    line('fx', 'Foreign transaction fee', fx),
+    line('network', 'Network', (k) => NETWORK_NAMES[k.network] ?? k.network),
+    line('earns', 'Earns', (k) => capitalize(earnUnit(c, k.currency))),
+    ...(a.requires_membership !== undefined ||
+    b.requires_membership !== undefined
+      ? [
+          line('needs', 'Membership needed', (k) =>
+            k.requires_membership === undefined
+              ? 'None'
+              : capitalize(membershipText(c, k.requires_membership)),
+          ),
+        ]
+      : []),
+    line('checked', 'Checked against the issuer', (k) =>
+      shortDate(k.last_verified),
+    ),
+  ]
+
+  const transfer = compareTransferText(c, r, { ...PLAIN, name }).trim()
+  return {
+    title: `${name(a.id)} vs ${name(b.id)}`,
+    titleSwapped: `${name(b.id)} vs ${name(a.id)}`,
+    a: cardRow(a.id, held),
+    b: cardRow(b.id, held),
+    swap: COMPARE.swap,
+    verdict: verdictText(r, name, yours),
+    transfer: transfer === '' ? null : transfer,
+    basis: [
+      spendingBasisText(true, monthly),
+      'Each card is used alone for everything, with its best bonus picks.',
+      ...ownSetup,
+      valueText,
+    ].join(' '),
+    earnsMore: COMPARE.earnsMore,
+    wins: {
+      title: COMPARE.wins,
+      rows: everyday,
+      more:
+        more.length === 0
+          ? null
+          : {
+              label: plural(more.length, 'more purchase', 'more purchases'),
+              rows: more,
+            },
+      notes: [
+        'What each purchase earns back, with each card set up at its best for it: the right bonus pick, any activation done, no cap used up yet.',
+        ...refused,
+        ...members,
+      ],
+    },
+    year: {
+      title: yours ? 'Your year' : 'A typical year',
+      rows: yearRows,
+      notes: [...yearNotes, ...simNotes],
+    },
+    together,
+    offers: {
+      title: COMPARE.offers,
+      cards: [offerOf(a), offerOf(b)],
+      mayDiffer: OFFERS_MAY_DIFFER,
+    },
+    small: { title: COMPARE.small, rows: small },
+    cardPage: ANSWER_LABELS.cardPage,
   }
 }
 
@@ -3091,6 +4351,8 @@ export type NextCard = {
   noMatch: { title: string; clear: string } | null
   best: { title: string; text: string }
   rules: { title: string; text: string }
+  compare: { title: string; text: string }
+  bigPurchase: { title: string; text: string }
 }
 
 const OFFERS_SHOWN = 10
@@ -3252,6 +4514,215 @@ export function nextCard(request: {
     noMatch,
     best: { title: BEST_SETUPS, text: BEST_SETUPS_LEAD },
     rules: { title: BONUS_RULES_SHORT, text: BONUS_RULES_TITLE },
+    compare: { title: COMPARE.title, text: COMPARE.text },
+    bigPurchase: { title: BIG_PURCHASE.title, text: BIG_PURCHASE.text },
+  }
+}
+
+// ---------------------------------------------------------------------------
+// A big purchase coming up: which welcome offers a planned amount unlocks,
+// as the site's /welcome-offers picker ranks them (the bonus less the first
+// year's fee), for someone with these cards and this card history. An event
+// also says where its purchases code, as its /welcome-offers/<event> page
+// does. The taxes event is left out: its page counts the IRS processors'
+// fees, which aren't in the app's card data.
+
+export type BigPurchaseRow = {
+  rank: number
+  card: CardRow
+  value: string // "$1,655": the bonus less the first year's fee
+  terms: string
+  worth: string // "Worth $1,750 at 1¢ each, less the $95 first-year fee."
+  membership: string | null // "Needs a Costco membership ($65 a year)."
+  note: string | null // a repeat-bonus rule that needs a month
+  ask: Ask
+}
+
+export type BigPurchase = {
+  title: string
+  lead: string
+  eventsLabel: string
+  events: { id: string; label: string; on: boolean }[]
+  amountLabel: string
+  amounts: { value: number; label: string; on: boolean }[]
+  monthsLabel: string
+  months: { value: number; label: string; on: boolean }[]
+  kinds: { id: 'personal' | 'business'; label: string; on: boolean }[]
+  event: {
+    name: string
+    answer: string
+    codesTitle: string
+    rows: {
+      id: string
+      label: string
+      codes: string // what it counts as
+      card: string | null // the card that earns the most there
+      rate: string | null // "2%", "5% through Mar 31, 2027"
+    }[]
+    notes: string[]
+  } | null
+  prompt: string | null // before an amount is tapped
+  count: string | null
+  empty: string | null
+  rows: BigPurchaseRow[]
+  moreLabel: string | null
+  leftOut: string | null
+  assumes: string
+  mayDiffer: string
+}
+
+const BIG_PURCHASE = {
+  title: 'A big purchase coming up',
+  text: 'Which welcome offers it unlocks',
+  lead: "Tap what it's for, or just how much will go on a new card and over how many months.",
+  eventsLabel: "What it's for",
+  codesTitle: 'Where each purchase codes',
+}
+
+const BIG_PURCHASE_SHOWN = 10
+
+const APP_EVENTS = LIFE_EVENTS.filter((e) => e.taxes !== true)
+
+// Every offer ranked from no cards, worked out once a day and card data.
+let rankedCache: {
+  catalog: Catalog
+  today: string
+  offers: ReturnType<typeof rankedOffers>
+} | null = null
+
+function rankedFor(c: Catalog, today: string) {
+  if (rankedCache?.catalog !== c || rankedCache.today !== today)
+    rankedCache = { catalog: c, today, offers: rankedOffers(c, today) }
+  return rankedCache.offers
+}
+
+export function bigPurchase(request: {
+  wallet?: unknown
+  event?: string | null
+  amount?: number | null
+  months?: number | null
+  business?: boolean
+  all?: boolean
+  today?: string
+}): BigPurchase {
+  const c = loaded()
+  const today = request.today ?? localToday()
+  const wallet = usableWallet(request.wallet)
+  const held = heldIds(wallet)
+  const ranked = rankedFor(c, today)
+  const kind = request.business === true ? 'business' : 'personal'
+  const list = ranked[kind]
+  const amount =
+    request.amount !== undefined &&
+    request.amount !== null &&
+    PICKER_AMOUNTS.includes(request.amount)
+      ? request.amount
+      : null
+  const months =
+    request.months !== undefined &&
+    request.months !== null &&
+    PICKER_MONTHS.includes(request.months)
+      ? request.months
+      : usualMonths(ranked.personal)
+  const event = APP_EVENTS.find((e) => e.slug === request.event) ?? null
+  const { shortName } = names()
+
+  const coding = (() => {
+    if (event === null) return null
+    const { resolved, groups } = eventGroups(c, today, event)
+    return {
+      name: event.name,
+      answer: eventAnswer(c, resolved, groups, PLAIN_MARKS),
+      codesTitle: BIG_PURCHASE.codesTitle,
+      rows: codingRows(c, resolved, groups).map((r, i) => ({
+        id: `${String(i)}-${r.resolved.line.label}`,
+        label: r.resolved.line.label,
+        codes: r.category,
+        card: r.top === null ? null : shortName(r.top.cardId),
+        rate:
+          r.top === null
+            ? null
+            : `${pct(r.top.effectiveReturnPct)}${viaSite(r.top)}${r.ends === null ? '' : ` through ${r.ends}`}`,
+      })),
+      notes: [
+        ...storeCodingNotes(c, resolved, {
+          ...PLAIN_MARKS,
+          store: (m) => m.name,
+        }),
+        ...[noCategoryNote(c, resolved, PLAIN_MARKS)].filter((n) => n !== null),
+      ],
+    }
+  })()
+
+  const unlocked =
+    amount === null
+      ? null
+      : unlockedOffers(c, list, wallet, today, amount, months)
+  const paid = paidMemberships(c, {
+    memberships: wallet?.memberships ?? [],
+    heldCards: [...held],
+    merchantIds: [],
+  })
+  const offers = unlocked?.offers ?? []
+  const shown =
+    request.all === true ? offers : offers.slice(0, BIG_PURCHASE_SHOWN)
+  const reached =
+    unlocked === null
+      ? 0
+      : offers.length + unlocked.held.length + unlocked.ruledOut.length
+  return {
+    title: BIG_PURCHASE.title,
+    lead: BIG_PURCHASE.lead,
+    eventsLabel: BIG_PURCHASE.eventsLabel,
+    events: APP_EVENTS.map((e) => ({
+      id: e.slug,
+      label: e.name,
+      on: e === event,
+    })),
+    amountLabel: PICKER_TEXT.amount,
+    amounts: PICKER_AMOUNTS.map((a) => ({
+      value: a,
+      label: amountWords(a),
+      on: a === amount,
+    })),
+    monthsLabel: PICKER_TEXT.months,
+    months: PICKER_MONTHS.map((m) => ({
+      value: m,
+      label: monthsWords(m),
+      on: m === months,
+    })),
+    kinds: (['personal', 'business'] as const).map((k) => ({
+      id: k,
+      label: PICKER_TEXT[k],
+      on: k === kind,
+    })),
+    event: coding,
+    prompt: amount === null ? PICKER_TEXT.none : null,
+    count:
+      unlocked === null || reached === 0
+        ? null
+        : reachText(reached, list.length),
+    empty: unlocked !== null && reached === 0 ? PICKER_TEXT.empty : null,
+    rows: shown.map((o, i) => {
+      const card = cardOf(o.cardId)
+      return {
+        rank: i + 1,
+        card: cardRow(o.cardId, held),
+        value: wholeDollars(o.firstYearValue),
+        terms: offerShortTerms(o, currencyName(c, o.currency)),
+        worth: `${worthAfterFee(o)}.`,
+        membership: membershipNeeded(c, card, paid)[0] ?? null,
+        note: o.eligibilityNote,
+        ask: askOf(o.monthAsk),
+      }
+    }),
+    moreLabel:
+      offers.length > shown.length
+        ? showMoreText(offers.length - shown.length)
+        : null,
+    leftOut: unlocked === null ? null : leftOutText(c, unlocked),
+    assumes: `${EVEN_SPENDING} ${FROM_OPENING}`,
+    mayDiffer: OFFERS_MAY_DIFFER,
   }
 }
 
@@ -3779,6 +5250,26 @@ export type Brief = {
   spoken: string // the answer in a sentence or two, for Siri to say
 }
 
+// A credit's lead as Siri says it: the rule, the card and the rate, without
+// each card's share of a pooled balance or the credit's fine print (Uber
+// Cash's terms), which the snippet and the answer still show.
+function toSay(c: Catalog, lead: string): string {
+  const fine = new Set(
+    (c.perks?.checkout ?? []).flatMap(
+      (e) =>
+        c.cards
+          .find((x) => x.id === e.card)
+          ?.credits.find((x) => x.id === e.credit)
+          ?.note?.split(/(?<=[.!?])\s+/) ?? [],
+    ),
+  )
+  return lead
+    .replace(/ \([^()]* from [^()]*\)/g, '')
+    .split(/(?<=[.!?])\s+/)
+    .filter((sentence) => !fine.has(sentence))
+    .join(' ')
+}
+
 // One store's answer, short enough for Siri to say and a snippet to show:
 // the pick, its rate and the rule behind it.
 export function brief(request: {
@@ -3799,7 +5290,7 @@ export function brief(request: {
       return [a.verdict ?? NONE_OF_YOURS, ...a.callouts.slice(0, 1)].join(' ')
     if (m.source === 'none')
       return `earnrate doesn't know “${m.input}” yet, so only base rates apply. ${pick.name} earns the most on those, ${pick.detail}.`
-    if (a.lead !== null) return [a.lead, ...a.accepts].join(' ')
+    if (a.lead !== null) return [toSay(c, a.lead), ...a.accepts].join(' ')
     const earns = [
       `It earns ${pick.detail}, ${pick.reason}.`,
       ...(pick.ends === null ? [] : [`${pick.ends}.`]),
@@ -3909,6 +5400,73 @@ export function useApplePoi(map: Record<string, string>): void {
   applePoi = map
 }
 
+// Words in a place's name → category id, or null for words that name no
+// kind (data/place-words.yaml), for guessing a store earnrate doesn't know.
+// Bundled like EARNRATE_APPLE_POI; tests pass it with usePlaceWords.
+declare const EARNRATE_PLACE_WORDS: Record<string, string | null> | undefined
+type PlaceWord = { words: string[]; category: string | null }
+let placeWords: PlaceWord[] = placeWordsOf(
+  typeof EARNRATE_PLACE_WORDS === 'undefined' ? {} : EARNRATE_PLACE_WORDS,
+)
+
+function placeWordsOf(map: Record<string, string | null>): PlaceWord[] {
+  return Object.entries(map).map(([words, category]) => ({
+    words: words.split(' '),
+    category,
+  }))
+}
+
+export function usePlaceWords(map: Record<string, string | null>): void {
+  placeWords = placeWordsOf(map)
+}
+
+// "Joe’s Bar & Grill" → joes, bar, and, grill: the form the word list is
+// written in.
+const nameWords = (name: string) =>
+  name
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/&/g, ' and ')
+    .replace(/['’]/g, '')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+    .split(' ')
+    .filter((w) => w !== '')
+
+// The kind a name's words suggest, or null. Words inside a longer key found
+// in the name don't count; a key that names no kind stops the guess, and so
+// do words pointing at different kinds, unless one is the others' parent.
+function guessedKind(c: Catalog, name: string, keys: Set<string>) {
+  const words = nameWords(name)
+  const found: { from: number; to: number; category: string | null }[] = []
+  for (const entry of placeWords) {
+    const n = entry.words.length
+    for (let i = 0; i + n <= words.length; i += 1)
+      if (entry.words.every((w, j) => words[i + j] === w))
+        found.push({ from: i, to: i + n, category: entry.category })
+  }
+  const kept = found.filter(
+    (f) =>
+      !found.some(
+        (g) =>
+          g.to - g.from > f.to - f.from && g.from <= f.from && f.to <= g.to,
+      ),
+  )
+  if (kept.length === 0) return null
+  const ids = new Set<string>()
+  for (const f of kept) {
+    if (f.category === null) return null
+    ids.add(f.category)
+  }
+  const parent = [...ids].find((id) => [...ids].every((x) => within(x, id)))
+  return parent !== undefined &&
+    keys.has(parent) &&
+    c.categories.some((cat) => cat.id === parent)
+    ? parent
+    : null
+}
+
 export type Here = {
   button: string
   title: string
@@ -3924,6 +5482,7 @@ export type Here = {
 }
 
 const APPLE_STORE = 'MKPOICategoryStore'
+const APPLE_FOOD_MARKET = 'MKPOICategoryFoodMarket'
 const DINING = 'dining'
 
 const within = (id: string, parent: string) =>
@@ -3961,7 +5520,14 @@ export type NearbyPlace = {
   name: string
   category: string | null // Apple's MKPointOfInterestCategory raw value
   meters: number
+  // The kind of place the person said this one is (a kind's key), which
+  // the app keeps on the phone and matches to the place itself.
+  picked?: string | null
 }
+
+// Where a place's kind came from: Apple Maps' kind of place, the person's
+// own pick, or a guess from its name (data/place-words.yaml).
+export type KindFrom = 'apple' | 'picked' | 'guess'
 
 export type NearbyRow = {
   id: string
@@ -3969,13 +5535,15 @@ export type NearbyRow = {
   // of its places are near), else the place's name as Apple Maps gives it.
   title: string
   // Only for a place earnrate doesn't know by name: the kind of place it's
-  // taken for ("Supermarket"), or "Pick what kind of place".
+  // taken for ("Supermarket", "You said this is a toy and hobby store",
+  // "Guessed from the name: a drugstore"), or "Pick what kind of place".
   subtitle: string | null
   distance: string // "150 ft", to the nearest of its places
   // What the answer opens with: the query (read whole, never for an
   // amount) and, for a place known only by its kind, that kind picked.
   query: string
   kind: string | null
+  kindFrom: KindFrom | null // what the answer is told, with the kind
   // Which of the places passed it is (a store's nearest), so the app can
   // watch that one for store nudges.
   place: number
@@ -3992,6 +5560,35 @@ const NEARBY_MAX = 20
 const NEARBY_PER_CATEGORY = 3
 const NEARBY_DINING_MAX = 6
 const PICK_KIND = 'Pick what kind of place'
+
+// A kind of place as a noun in a sentence: "a toy and hobby store", "a
+// coffee shop", "a home improvement store", "fast food".
+function kindNoun(c: Catalog, key: string): string {
+  const { quick, more } = placeKinds(c)
+  const kind = [...quick, ...more].find((k) => k.key === key)
+  const id = kind?.category ?? kindCategoryOf(key)
+  const one =
+    kind !== undefined && kind.key !== kind.category
+      ? kind.label
+      : categorySingular(c, id)
+  if (one !== null && !one.includes(' at '))
+    return withArticle(midSentence(one))
+  const cat = c.categories.find((x) => x.id === id)
+  const name = midSentence(cat?.name ?? id)
+  if (name.endsWith(' stores') && !name.includes(' at '))
+    return withArticle(name.slice(0, -1))
+  return cat?.aliases.includes(`${name} store`) === true
+    ? withArticle(`${name} store`)
+    : name
+}
+
+const pickedText = (c: Catalog, key: string) =>
+  `You said this is ${kindNoun(c, key)}`
+const guessText = (c: Catalog, key: string) =>
+  `Guessed from the name: ${kindNoun(c, key)}`
+const GUESS_LOW =
+  'A guess from the name, so low confidence. Your statement shows how it really counts.'
+const GUESS_RIGHT = 'That’s right'
 
 // The category Apple's kind of place is, if the card data still has it.
 function appleCategory(c: Catalog, kind: string | null): string | null {
@@ -4031,6 +5628,7 @@ type MatchedPlace = {
   name: string
   query: string
   kind: string | null
+  from: KindFrom | null
   resolved: MerchantResolution
   store: boolean // one of earnrate's stores, known by its name
   apple: string | null // the category Apple's kind of place is
@@ -4038,7 +5636,12 @@ type MatchedPlace = {
   meters: number
 }
 
-function matchedPlaces(c: Catalog, places: NearbyPlace[]): MatchedPlace[] {
+// Only Card for here guesses from a name: a guess never makes a nudge.
+function matchedPlaces(
+  c: Catalog,
+  places: NearbyPlace[],
+  guesses = false,
+): MatchedPlace[] {
   const kinds = placeKinds(c)
   const kindKeys = new Set([...kinds.quick, ...kinds.more].map((k) => k.key))
   const out: MatchedPlace[] = []
@@ -4053,18 +5656,54 @@ function matchedPlaces(c: Catalog, places: NearbyPlace[]): MatchedPlace[] {
     const mapped = appleCategory(c, place.category)
     const { resolved: byName, query } = placeByName(c, name, mapped)
     const known = byName.source !== 'none'
-    const kind =
-      !known && mapped !== null && kindKeys.has(mapped) ? mapped : null
-    const unknownStore =
-      !known &&
-      kind === null &&
-      (place.category === null || place.category === APPLE_STORE)
-    if (!known && kind === null && !unknownStore) continue
+    const storeKind = place.category === null || place.category === APPLE_STORE
+    const picked =
+      place.picked !== undefined &&
+      place.picked !== null &&
+      kindKeys.has(place.picked)
+        ? place.picked
+        : null
+    const apple = mapped !== null && kindKeys.has(mapped) ? mapped : null
+    const foodMarket = place.category === APPLE_FOOD_MARKET
+    const nameKind =
+      !known && picked === null && (storeKind || foodMarket)
+        ? guessedKind(c, name, kindKeys)
+        : null
+    // Apple files some shops as food markets (a wine shop); a name that says
+    // otherwise wins, but only as a guess, so the place never nudges. Dining
+    // words don't: a pizza or taqueria market is usually still a market.
+    const overruled =
+      foodMarket &&
+      nameKind !== null &&
+      nameKind !== apple &&
+      !within(kindCategoryOf(nameKind), DINING)
+    if (overruled && !guesses) continue
+    const guessed =
+      guesses && (overruled || (storeKind && apple === null)) ? nameKind : null
+    const [kind, from]: [string | null, KindFrom | null] = known
+      ? [null, null]
+      : picked !== null
+        ? [picked, 'picked']
+        : apple !== null && !overruled
+          ? [apple, 'apple']
+          : guessed !== null
+            ? [guessed, 'guess']
+            : [null, null]
+    if (!known && kind === null && !storeKind) continue
+    const asKind = withCallerCategory(
+      byName,
+      kind === null ? mapped : kindCategoryOf(kind),
+    )
     out.push({
       name,
       query,
       kind,
-      resolved: known ? byName : withCallerCategory(byName, mapped),
+      from,
+      resolved: known
+        ? byName
+        : from === 'guess'
+          ? { ...asKind, confidence: 'low' }
+          : asKind,
       store: byName.source === 'seed' || byName.source === 'override',
       apple: mapped,
       index,
@@ -4100,9 +5739,9 @@ export function nearby(request: {
   const rows: NearbyRow[] = []
   let dining = 0
   const perCategory = new Map<string, number>()
-  for (const place of matchedPlaces(c, request.places)) {
+  for (const place of matchedPlaces(c, request.places, true)) {
     if (rows.length === NEARBY_MAX) break
-    const { name, query, kind, resolved, store } = place
+    const { name, query, kind, from, resolved, store } = place
     const key = store
       ? `store|${query.toLowerCase()}`
       : `${name.toLowerCase()}|${query.toLowerCase()}|${kind ?? ''}`
@@ -4150,10 +5789,15 @@ export function nearby(request: {
           ? PICK_KIND
           : kind === null
             ? null
-            : (categorySingular(c, kind) ?? kindLabels.get(kind) ?? null),
+            : from === 'picked'
+              ? pickedText(c, kind)
+              : from === 'guess'
+                ? guessText(c, kind)
+                : (categorySingular(c, kind) ?? kindLabels.get(kind) ?? null),
       distance: distanceText(place.meters),
       query,
       kind,
+      kindFrom: from,
       place: place.index,
       card,
       note,
@@ -4647,6 +6291,9 @@ export type NudgeTargets = {
   search: string | null // the one store to search for by name
   watching: string | null // what the setting says is watched; null: nothing
   periods: NudgeTargetPeriod[]
+  // Of the kinds the person said places are, those that would nudge: the
+  // app watches its places of these kinds near the phone too.
+  picks: string[]
 }
 
 // The dining group is left out: restaurants line every street, and the
@@ -4690,10 +6337,12 @@ const categoryOf = (c: Catalog, id: string) => {
 // The kinds of place where the wallet's best card beats its usual one (its
 // best for everything else) this quarter or the next, and the stores of
 // those kinds or that turn a saved card away (Costco takes only Visa), with
-// what each would say then.
+// what each would say then. `picked` are the kinds the person said places
+// are (kept on the phone, with the places), so those places can nudge too.
 export function nudgeTargets(request: {
   wallet?: unknown
   today?: string
+  picked?: string[]
 }): NudgeTargets {
   const c = loaded()
   const today = request.today ?? localToday()
@@ -4703,21 +6352,47 @@ export function nudgeTargets(request: {
     search: null,
     watching: null,
     periods: [],
+    picks: [],
   }
   if (wallet === null || wallet.cards.length === 0) return none
   const { quick, more } = placeKinds(c)
   const kindKeys = new Set([...quick, ...more].map((k) => k.key))
-  const categories = [...new Set(Object.values(applePoi))].filter(
+  const usable = (id: string) =>
+    autoCategory(id) &&
+    kindKeys.has(id) &&
+    c.categories.some((cat) => cat.id === id)
+  const categories = [...new Set(Object.values(applePoi))].filter(usable)
+  const picked = [...new Set(request.picked ?? [])].filter((key) =>
+    kindKeys.has(key),
+  )
+  const pickedCategories = [
+    ...new Set(picked.map((key) => kindCategoryOf(key))),
+  ].filter(
     (id) =>
+      !categories.includes(id) &&
       autoCategory(id) &&
-      kindKeys.has(id) &&
       c.categories.some((cat) => cat.id === id),
   )
   const watched = new Set<string>()
+  const said = new Set<string>()
   const periodFrom = (from: string): NudgeTargetPeriod => {
     const everyday = everydayCard(c, wallet, from)
     const kinds: Record<string, string> = {}
     const cards: Record<string, string> = {}
+    for (const id of pickedCategories) {
+      const { arrival } = arrivalAt(
+        c,
+        wallet,
+        everyday,
+        categoryOf(c, id).name,
+        categoryResolution(c, id, null),
+        from,
+      )
+      if (arrival === null) continue
+      kinds[id] = arrival.body
+      if (arrival.card !== undefined) cards[id] = arrival.card
+      said.add(id)
+    }
     for (const id of categories) {
       const { arrival } = arrivalAt(
         c,
@@ -4781,14 +6456,31 @@ export function nudgeTargets(request: {
       .map((id) => categoryPhrase(c, id)),
     ...(search === null ? [] : [search]),
   ]
-  if (names.length === 0) return none
+  const picks = picked.filter((key) => {
+    const id = kindCategoryOf(key)
+    return watched.has(id) || said.has(id)
+  })
+  const saidNames = pickedCategories
+    .filter((id) => said.has(id))
+    .map((id) => categoryPhrase(c, id))
+  if (names.length === 0 && picks.length === 0) return none
+  const places =
+    saidNames.length === 0 ? null : `places you said are ${listed(saidNames)}`
   return {
     kinds: Object.entries(applePoi)
       .filter(([, id]) => watched.has(id))
       .map(([kind]) => kind),
     search,
-    watching: `Watching ${listed(names)} near you.`,
+    watching:
+      names.length === 0
+        ? places === null
+          ? null
+          : `Watching ${places} near you.`
+        : places === null
+          ? `Watching ${listed(names)} near you.`
+          : `Watching ${listed(names)} near you, and ${places}.`,
     periods,
+    picks,
   }
 }
 
@@ -4800,17 +6492,19 @@ export type NudgeWatchRow = {
   nudges: (Arrival | null)[] // one for each of the targets' periods
 }
 
-// Of each store, its nearest two places. Places known only by their kind
+// Of each store, its nearest two places. Places known only by Apple's kind
 // come after the stores and are fewer: Apple's kind is a guess (a wine
-// shop can be a "food market"), and a wrong nudge is worse than none.
+// shop can be a "food market"), and a wrong nudge is worse than none. A
+// place the person said the kind of counts as a store.
 const AUTO_STORE_PLACES = 2
 const AUTO_KIND_PLACES = 2
 
 // Which of the places Apple Maps found to watch: those whose nudge says
-// something this quarter or the next, stores earnrate knows by name
-// first, each nearest first. Needs no wallet, only what `nudgeTargets`
-// worked out from it. The app keeps as many as there's room for beside the
-// stores the person picked.
+// something this quarter or the next, stores earnrate knows by name and
+// places the person said the kind of first, each nearest first. Never a
+// guess from a name. Needs no wallet, only what `nudgeTargets` worked out
+// from it. The app keeps as many as there's room for beside the stores the
+// person picked.
 export function nudgeWatch(request: {
   places: NearbyPlace[]
   targets: NudgeTargets
@@ -4821,7 +6515,7 @@ export function nudgeWatch(request: {
   const byKind: NudgeWatchRow[] = []
   const perStore = new Map<string, number>()
   for (const place of matchedPlaces(c, request.places)) {
-    const { name, query, kind, resolved, store } = place
+    const { name, query, kind, from, resolved, store } = place
     if (resolved.source === 'none' || !autoPlace(c, place)) continue
     const id = resolved.merchantId
     const nudges: (Arrival | null)[] =
@@ -4837,12 +6531,14 @@ export function nudgeWatch(request: {
           ? periods.map((p) => p.stores[id] ?? null)
           : []
     if (nudges.every((n) => n === null)) continue
-    const key = kind === null ? `store|${query.toLowerCase()}` : `kind|${kind}`
+    const byApple = from === 'apple'
+    const key = byApple
+      ? `kind|${kind ?? ''}`
+      : `store|${query.toLowerCase()}|${kind ?? ''}`
     const count = perStore.get(key) ?? 0
-    if (count === (kind === null ? AUTO_STORE_PLACES : AUTO_KIND_PLACES))
-      continue
+    if (count === (byApple ? AUTO_KIND_PLACES : AUTO_STORE_PLACES)) continue
     perStore.set(key, count + 1)
-    const list = kind === null ? rows : byKind
+    const list = byApple ? byKind : rows
     list.push({
       place: place.index,
       title: store ? query : name,
@@ -5158,13 +6854,21 @@ export function reminders(request: { wallet?: unknown; today?: string }): {
       const id = `${item.kind}-${item.cardId}-${item.ref ?? item.row.title}-${item.due}`
       if (found.has(id)) continue
       const on = addDays(item.due, -lead)
+      // A bonus's pace is said as it will stand that morning, if nothing
+      // more is recorded; recording more works the reminders out again.
+      const body =
+        item.kind === 'bonus' && on > today
+          ? (checklistRows(c, wallet, on, undefined, shortName).find(
+              (i) => i.kind === 'bonus' && i.cardId === item.cardId,
+            )?.text ?? item.text)
+          : item.text
       found.set(id, {
         id,
         cardId: item.cardId,
         focus: focusOf(item.kind),
         title: item.row.title,
         card: item.row.card,
-        body: item.text,
+        body,
         due: item.due,
         remindOn: on < today ? today : on,
       })
@@ -5462,6 +7166,9 @@ const engine = {
   suggest: call(suggest),
   answer: call(answer),
   recordPurchase: call(recordPurchase),
+  logPurchase: call(logPurchase),
+  undoLogged: call(undoLogged),
+  matchCard: call(matchCard),
   keepOrReplace: call(keepOrReplace),
   walletPass: call(walletPass),
   cards: call(cards),
@@ -5478,7 +7185,10 @@ const engine = {
   pastCards: call(pastCards),
   editPastCards: call(editPastCards),
   cardPage: call(cardPage),
+  comparePicker: call(comparePicker),
+  compareCards: call(compareCards),
   nextCard: call(nextCard),
+  bigPurchase: call(bigPurchase),
   bestSetups: call(bestSetups),
   cardIndex: call(cardIndex),
   bonusRules: call(bonusRulesScreen),
@@ -5493,6 +7203,10 @@ const engine = {
   nudgeWatch: call(nudgeWatch),
   nudgeStop: call(nudgeStop),
   reminders: call(reminders),
+  watchOffer: call(watchOffer),
+  offerNews: call(offerNews),
+  cardNews: call(cardNews),
+  whatChanged: call(whatChanged),
   openLink: call(openLink),
   moveOffer: call(moveOffer),
   applyMove: call(applyMove),

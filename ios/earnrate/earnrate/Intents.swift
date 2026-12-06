@@ -13,9 +13,10 @@ struct StoreEntity: AppEntity {
     static let defaultQuery = StoreQuery()
 
     let id: String
+    var synonyms: [String] = []
 
     var displayRepresentation: DisplayRepresentation {
-        DisplayRepresentation(title: "\(id)")
+        DisplayRepresentation(title: "\(id)", synonyms: synonyms.map { "\($0)" })
     }
 }
 
@@ -35,7 +36,7 @@ struct StoreQuery: EntityStringQuery {
     }
 
     func suggestedEntities() async throws -> [StoreEntity] {
-        await AppModel.shared.suggestedStores().map { StoreEntity(id: $0) }
+        await AppModel.shared.suggestedStores()
     }
 }
 
@@ -101,6 +102,40 @@ nonisolated private struct SystemAppearance: ViewModifier {
     }
 }
 
+// For Shortcuts' Transaction automation ("When I tap a card in Wallet"),
+// which hands over the store, the amount and the card's name in Apple
+// Wallet. iOS doesn't let an app make that automation, so the person adds
+// this action to it (Settings → Log Apple Pay purchases walks through it).
+// Every parameter is optional: a required one Wallet left empty would stop
+// an automation set to run immediately and ask. App Store processing refuses
+// a build whose intent metadata says "Apple" (tests/ios-intents.test.ts).
+struct LogPurchaseIntent: AppIntent {
+    static let title: LocalizedStringResource = "Log a Purchase"
+    static let description = IntentDescription("Logs a purchase toward the card's bonus limits, welcome bonus and credits in earnrate. Add it to a Transaction automation in Shortcuts and set each field from Shortcut Input.")
+    static let supportedModes: IntentModes = .background
+    // Runs while the phone is locked; the purchase waits there until it's
+    // unlocked, when the wallet can be read (ApplePayLog).
+    static let authenticationPolicy: IntentAuthenticationPolicy = .alwaysAllowed
+
+    @Parameter(title: "Store")
+    var merchant: String?
+
+    @Parameter(title: "Amount")
+    var amount: Double?
+
+    @Parameter(title: "Card")
+    var card: String?
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Log \(\.$amount) at \(\.$merchant) on \(\.$card)")
+    }
+
+    func perform() async throws -> some IntentResult & ReturnsValue<String> {
+        let said = await ApplePayLog.shared.receive(merchant: merchant, amount: amount, card: card)
+        return .result(value: said)
+    }
+}
+
 struct OpenStoreIntent: OpenIntent {
     static let title: LocalizedStringResource = "Open a Store's Answer"
 
@@ -133,6 +168,13 @@ struct EarnrateShortcuts: AppShortcutsProvider {
                 "Which card at \(\.$store) in \(.applicationName)",
                 "Which card for \(\.$store) in \(.applicationName)",
                 "Best card at \(\.$store) in \(.applicationName)",
+                "Best credit card at \(\.$store) in \(.applicationName)",
+                "Which credit card at \(\.$store) in \(.applicationName)",
+                "What's the best card at \(\.$store) in \(.applicationName)",
+                "What's the best credit card at \(\.$store) in \(.applicationName)",
+                "What card should I use at \(\.$store) in \(.applicationName)",
+                "What's the best credit card at \(\.$store) using \(.applicationName)",
+                "Which card at \(\.$store) using \(.applicationName)",
                 "Ask \(.applicationName) which card to use at \(\.$store)",
                 "Which card should I use in \(.applicationName)",
                 "Ask \(.applicationName) which card to use",

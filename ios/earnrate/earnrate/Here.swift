@@ -3,16 +3,23 @@ import MapKit
 import SwiftUI
 
 // A place Apple Maps found. Where it is stays in Swift: the engine gets
-// its name, kind and distance (`engine`), and only a place the person picks
-// for store nudges is kept, on this phone (StoreNudges.swift).
+// its name, kind, distance and the kind the person picked for it, if any
+// (`engine`). Only a place the person picks for store nudges or says the
+// kind of is kept, on this phone (StoreNudges.swift, PlaceKinds.swift).
 struct FoundPlace {
     let name: String
     let category: String?
     let meters: Double
     let coordinate: CLLocationCoordinate2D
+    var mapID: String? = nil // Apple Maps' identifier for the place
+
+    var location: CLLocation { CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude) }
 
     var engine: [String: Any] {
-        ["name": name, "category": orNull(category), "meters": meters]
+        [
+            "name": name, "category": orNull(category), "meters": meters,
+            "picked": orNull(PlaceKinds.shared.kind(for: self)),
+        ]
     }
 }
 
@@ -108,7 +115,8 @@ enum HereFinder {
                 name: name,
                 category: item.pointOfInterestCategory?.rawValue,
                 meters: item.location.distance(from: location),
-                coordinate: item.location.coordinate
+                coordinate: item.location.coordinate,
+                mapID: item.identifier?.rawValue
             )
         }
     }
@@ -146,6 +154,10 @@ struct HereScreen: View {
         .background { CardBackdrop(arts: []) }
         .navigationTitle(model.home?.here.title ?? "")
         .task(id: attempt) { await find() }
+        // A kind picked on a place's answer shows when coming back.
+        .onChange(of: PlaceKinds.shared.revision) {
+            Task { await relist() }
+        }
         .onChange(of: scenePhase) {
             // Back from Settings with location turned on.
             if scenePhase == .active, state == .denied, !HereFinder.denied { attempt += 1 }
@@ -170,7 +182,7 @@ struct HereScreen: View {
             List {
                 Section {
                     ForEach(rows) { row in
-                        NavigationLink(value: Route.place(row.query, kind: row.kind, at: Spot(row.title, place: row.place, in: found))) {
+                        NavigationLink(value: Route.place(row.query, kind: row.kind, from: row.kindFrom, at: Spot(row.title, place: row.place, in: found))) {
                             HereRow(row: row)
                         }
                     }
@@ -184,6 +196,13 @@ struct HereScreen: View {
             .cardBackdrop([])
             .refreshable { await find() }
         }
+    }
+
+    private func relist() async {
+        guard case .rows(_, let found) = state,
+              let rows = try? await model.nearby(found.map(\.engine))
+        else { return }
+        state = .rows(rows, found)
     }
 
     private func find() async {

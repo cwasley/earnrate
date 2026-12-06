@@ -1,0 +1,173 @@
+# Words in a place's name and the earnrate category each suggests, for the
+# iPhone app's Card for here: a store near the phone whose name earnrate
+# doesn't know and whose Apple Maps kind names no category ("store") is
+# guessed from its name, and the app says it's a guess. A guess never makes
+# a store nudge.
+#
+# Each key is whole words, lowercase, with "&" written "and" and apostrophes
+# dropped. When the words of a longer key are found, the shorter keys inside
+# them don't count ("wine bar" is a bar, not a liquor store). A key set to
+# null names no kind: it keeps the words inside it from guessing, and a name
+# with one isn't guessed at all ("nail salon", "pet grooming"). Names whose
+# words point at different kinds aren't guessed either, unless one kind is
+# the other's parent ("cafe and grill" is a restaurant). Generic words
+# ("market", "shop", "store", "mart") aren't here: a "market" can be a
+# supermarket, a fish market or a flea market. Only categories earnrate has:
+# florists and bookstores have none.
+#
+# Not part of the catalog: the app's engine bundles this file when the app
+# is built (scripts/build-ios-engine.ts), so the card data the app downloads,
+# the site and the hosted server never carry it. A change here reaches
+# people with the next app update.
+
+restaurant: dining
+restaurants: dining
+grill: dining
+bar and grill: dining
+pizza: dining
+pizzeria: dining
+taqueria: dining
+sushi: dining
+ramen: dining
+pho: dining
+bistro: dining
+diner: dining
+steakhouse: dining
+bbq: dining
+barbecue: dining
+trattoria: dining
+cantina: dining
+eatery: dining
+salad bar: dining
+oyster bar: dining
+
+cafe: dining.fast_food
+coffee: dining.fast_food
+espresso: dining.fast_food
+coffeehouse: dining.fast_food
+juice bar: dining.fast_food
+
+bar: dining.bars
+pub: dining.bars
+tavern: dining.bars
+saloon: dining.bars
+taproom: dining.bars
+brewpub: dining.bars
+wine bar: dining.bars
+sports bar: dining.bars
+
+supermarket: grocery.supermarket
+supermercado: grocery.supermarket
+grocery: grocery.supermarket
+groceries: grocery.supermarket
+grocer: grocery.supermarket
+grocers: grocery.supermarket
+
+convenience: convenience_store
+mini mart: convenience_store
+minimart: convenience_store
+bodega: convenience_store
+corner store: convenience_store
+
+liquor: liquor_store
+liquors: liquor_store
+spirits: liquor_store
+wine and spirits: liquor_store
+beer and wine: liquor_store
+wine shop: liquor_store
+bottle shop: liquor_store
+package store: liquor_store
+
+gas: gas
+gasoline: gas
+fuel: gas
+gas station: gas
+
+pharmacy: drugstore
+pharmacies: drugstore
+drug: drugstore
+drugs: drugstore
+drugstore: drugstore
+drug store: drugstore
+apothecary: drugstore
+
+bakery: bakery
+bakeshop: bakery
+bake shop: bakery
+patisserie: bakery
+boulangerie: bakery
+
+hardware: home_improvement
+home improvement: home_improvement
+lumber: home_improvement
+building supply: home_improvement
+building supplies: home_improvement
+
+toy: toy_store
+toys: toy_store
+hobby: toy_store
+hobbies: toy_store
+comic: toy_store
+comics: toy_store
+comic book: toy_store
+comic books: toy_store
+cards and games: toy_store
+card and game: toy_store
+trading card: toy_store
+trading cards: toy_store
+card shop: toy_store
+tcg: toy_store
+collectibles: toy_store
+board game: toy_store
+board games: toy_store
+
+pet: pet_store
+pets: pet_store
+pet supply: pet_store
+pet supplies: pet_store
+pet shop: pet_store
+pet store: pet_store
+pet food: pet_store
+pet grooming: null
+pet hospital: null
+pet clinic: null
+pet resort: null
+pet sitting: null
+
+clothing: clothing
+apparel: clothing
+electronics: electronics
+furniture: furniture
+mattress: furniture
+mattresses: furniture
+sporting goods: sporting_goods
+cosmetics: cosmetics
+beauty supply: cosmetics
+department store: department_store
+office supply: office_supply
+office supplies: office_supply
+
+salon: salons
+hair salon: salons
+barber: salons
+barbers: salons
+barbershop: salons
+barber shop: salons
+nail: null
+nails: null
+brow bar: null
+tanning: null
+
+gym: fitness
+fitness: fitness
+crossfit: fitness
+
+hotel: travel.hotels
+motel: travel.hotels
+parking: transit.parking
+cinema: movie_theaters
+cinemas: movie_theaters
+golf course: golf
+driving range: golf
+mini golf: null
+urgent care: medical

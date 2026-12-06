@@ -123,8 +123,7 @@ struct PurchaseProvider: AppIntentTimelineProvider {
         let (entries, policy) = SheetTimeline.entries()
         let label = configuration.purchase?.id
         return Timeline(entries: entries.map { entry in
-            let rows = entry.sheet?.rows ?? []
-            return PurchaseEntry(date: entry.date, row: rows.first { $0.label == label } ?? rows.first, empty: entry.empty)
+            PurchaseEntry(date: entry.date, row: entry.sheet?.row(for: label), empty: entry.empty)
         }, policy: policy)
     }
 }

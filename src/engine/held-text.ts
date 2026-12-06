@@ -3,7 +3,7 @@
 import type { Card } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
-import { bonusStatus } from './bonus.ts'
+import { behindPace, bonusStatus, type BonusStatus } from './bonus.ts'
 import type { CreditChoice, CreditState, NightState } from './credits.ts'
 import { activationGroup } from './evaluate.ts'
 import { milestoneSummaries } from './milestones.ts'
@@ -23,6 +23,7 @@ import {
   freeNightValueText,
   LISTED_CREDIT_USED,
   listed,
+  money,
   shortDate,
   wholeDollars,
   words,
@@ -103,6 +104,44 @@ export function bonusLine(
   const days =
     status.daysLeft === null ? '' : ` · ${String(status.daysLeft)} days left`
   return `Welcome bonus: ${wholeDollars(status.spent)} of ${wholeDollars(status.spend)}${days}`
+}
+
+// What's left of an open welcome bonus, what it comes to a month (a week
+// in its last month), and whether the spending recorded so far keeps pace:
+// "$2,300 to go by Mar 3, 2027, about $770 a month. You're on pace."
+export type BonusPace = {
+  behind: boolean
+  text: string
+  short: string // "About $770 a month, on pace"
+}
+
+const DAYS_A_MONTH = 365.25 / 12
+
+export function bonusPace(
+  status: BonusStatus,
+  today: string,
+): BonusPace | null {
+  const { remaining, deadline, daysLeft } = status
+  if (
+    status.state !== 'open' ||
+    remaining === null ||
+    deadline === null ||
+    daysLeft === null
+  )
+    return null
+  const behind = behindPace(status, today)
+  const verdict = behind ? 'behind pace' : 'on pace'
+  const per =
+    daysLeft >= DAYS_A_MONTH
+      ? `${wholeDollars(remaining / (daysLeft / DAYS_A_MONTH))} a month`
+      : daysLeft >= 7
+        ? `${wholeDollars(remaining / (daysLeft / 7))} a week`
+        : null
+  return {
+    behind,
+    text: `${money(remaining)} to go by ${shortDate(deadline)}${per === null ? '' : `, about ${per}`}. You're ${verdict}.`,
+    short: per === null ? capitalize(verdict) : `About ${per}, ${verdict}`,
+  }
 }
 
 // The next spend milestone still ahead this period, or the last one reached.

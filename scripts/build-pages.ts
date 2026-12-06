@@ -121,7 +121,8 @@ import {
   offerCardIds,
   welcomeOffersHub,
 } from './pages/welcome-offers.ts'
-import { eventPath, LIFE_EVENTS, lifeEventPage } from './pages/life-events.ts'
+import { LIFE_EVENTS } from '../src/engine/life-events.ts'
+import { eventPath, lifeEventPage } from './pages/life-events.ts'
 import { rankedOffers } from '../src/engine/welcome-offers.ts'
 import { categoryPageFor, categoryPages } from './pages/categories.ts'
 import {
@@ -184,6 +185,7 @@ import {
   type CompareRow,
   type Comparison,
 } from './compare.ts'
+import { transferText } from '../src/engine/card-vs-card.ts'
 import {
   countsTravelSites,
   type Simulation,
@@ -2219,7 +2221,7 @@ const quarterly = new Set(quarterlyCardIds(catalog))
 const yearEnd = yearEndLinks(ctx)
 const sideOf = (c: Comparison, side: 'a' | 'b') => ({
   card: c[side],
-  sim: c.typical[side],
+  sim: c.year[side],
   value: c.value[side],
   cell: (row: CompareRow) => row[side],
 })
@@ -2254,41 +2256,6 @@ function valueText(c: Comparison): string {
   ]
   if (programs.length === 0) return 'Both earn cash back.'
   return `Points are counted at ${listed(programs.map((v) => `${num(v.centsPerUnit)}¢ each for ${currencyName(catalog, v.currency)}`))}, what they're worth as cash or travel credit; transferring them to airlines or hotels can be worth more.`
-}
-
-// "Counting Amex Membership Rewards at 1.7¢, … the Amex Gold comes out
-// ahead instead", when either card earns Amex or Chase points.
-function transferText(c: Comparison): string {
-  const t = c.transfer
-  if (!t) return ''
-  const n = (id: string) => esc(shortName(id))
-  const programs = [
-    ...new Set(
-      [c.a, c.b]
-        .filter((k) => TRANSFER_VALUES[k.currency] !== undefined)
-        .map((k) => currencyName(catalog, k.currency)),
-    ),
-  ]
-  const before = Math.round(c.typical.a.net) - Math.round(c.typical.b.net)
-  const gap = Math.round(t.a.net) - Math.round(t.b.net)
-  const [win, lose] = gap >= 0 ? [t.a, t.b] : [t.b, t.a]
-  const [winId, loseId] = gap >= 0 ? [c.a.id, c.b.id] : [c.b.id, c.a.id]
-  // The other card's points, which this doesn't revalue (Capital One miles
-  // against Chase's), stay where the verdict counted them, and it says so.
-  const others = (['a', 'b'] as const)
-    .map((s) => c.value[s])
-    .filter(
-      (v) => v.currency !== 'cash' && TRANSFER_VALUES[v.currency] === undefined,
-    )
-    .map(
-      (v) =>
-        `${currencyName(catalog, v.currency)} stay at ${num(v.centsPerUnit)}¢`,
-    )
-  const counting = `Counting ${esc(listed(programs))} at ${String(t.cents)}¢ a point${others.length > 0 ? ` (${esc(listed([...new Set(others)]))})` : ''}, what transferring to airlines and hotels can be worth`
-  if (gap === 0)
-    return ` ${counting}, they come out even: about ${wholeDollars(t.a.net)} a year each.`
-  const flips = Math.sign(gap) !== Math.sign(before)
-  return ` ${counting}, the <strong>${n(winId)}</strong> ${flips ? 'comes out ahead instead' : 'still earns more'}: about ${wholeDollars(win.net)} a year against ${wholeDollars(lose.net)} for the ${n(loseId)}.`
 }
 
 // The verdict in one sentence, then each card's year as a tile; for Amex
@@ -2463,7 +2430,15 @@ function compareBasis(c: Comparison): string {
       .filter((l) => countsTravelSites(catalog, l))
       .map((l) => l.label),
   )
-  return `<details class="fine section-fine"><summary>How this is calculated</summary><p>${compareVerdict(c)}${transferText(c)}</p><p>Typical spending here is ${wholeDollars(c.typical.spend)} a year (a month: ${esc(spend)}), each card used on its own for everything, with its best bonus picks.${esc(yearly.join(''))}${sites.map((t) => ` ${esc(t)}`).join('')} ${esc(valueText(c))}${creditsText}</p></details>`
+  return `<details class="fine section-fine"><summary>How this is calculated</summary><p>${compareVerdict(c)}${transferText(
+    catalog,
+    c,
+    {
+      esc,
+      name: (id) => esc(shortName(id)),
+      strong: (t) => `<strong>${t}</strong>`,
+    },
+  )}</p><p>Typical spending here is ${wholeDollars(c.year.spend)} a year (a month: ${esc(spend)}), each card used on its own for everything, with its best bonus picks.${esc(yearly.join(''))}${sites.map((t) => ` ${esc(t)}`).join('')} ${esc(valueText(c))}${creditsText}</p></details>`
 }
 
 const unverifiedEntry = (e: ExploreEntry | null) =>
@@ -2678,7 +2653,7 @@ function renderCompare(c: Comparison): string {
     `${na} vs ${nb}`,
     `${c.a.short_name ?? na} vs ${c.b.short_name ?? nb}`,
   ])
-  const gap = Math.round(c.typical.a.net) - Math.round(c.typical.b.net)
+  const gap = Math.round(c.year.a.net) - Math.round(c.year.b.net)
   const [sa, sb] = [c.a.short_name ?? na, c.b.short_name ?? nb]
   // "A vs B" in the names people search for; the winner again by its short
   // name. A dollar figure always comes with the spending it assumes: past
@@ -2688,8 +2663,8 @@ function renderCompare(c: Comparison): string {
   const verdicts =
     gap === 0
       ? [
-          `they come out even at typical U.S. spending, about ${wholeDollars(c.typical.a.net)} a year each after fees.`,
-          `they come out even at typical U.S. spending, about ${wholeDollars(c.typical.a.net)} a year each.`,
+          `they come out even at typical U.S. spending, about ${wholeDollars(c.year.a.net)} a year each after fees.`,
+          `they come out even at typical U.S. spending, about ${wholeDollars(c.year.a.net)} a year each.`,
           'they come out even at typical U.S. spending.',
         ]
       : [

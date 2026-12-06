@@ -3,17 +3,7 @@
 import type { ExploreEntry } from '../../src/engine/explore.ts'
 import type { Catalog } from '../../src/schema/catalog.ts'
 
-// " via Citi Travel" after a rate that needs the site, else nothing.
-export const viaSite = (e: Pick<ExploreEntry, 'through'> | undefined) =>
-  e?.through ? ` via ${e.through.site}` : ''
-
-// For a title naming cards that tie: their one site, "travel sites" for
-// several, nothing when any of them earns it booked direct.
-export function viaSites(tied: Pick<ExploreEntry, 'through'>[]): string {
-  if (tied.length === 0 || tied.some((e) => !e.through)) return ''
-  const sites = new Set(tied.map((e) => e.through?.site))
-  return sites.size === 1 ? viaSite(tied[0]) : ' via travel sites'
-}
+export { viaSite, viaSites } from '../../src/engine/life-events.ts'
 
 // What the tied cards' reminders say, once: the one reminder they share,
 // or one sentence for different sites.

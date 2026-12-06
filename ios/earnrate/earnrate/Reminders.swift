@@ -69,7 +69,8 @@ enum ReminderSchedule {
 }
 
 // Shows a reminder or store nudge that arrives with the app open; a tapped
-// reminder opens the card's settings, a tapped nudge the store's answer.
+// reminder opens the card's settings, a tapped nudge the store's answer,
+// and a tapped card change What changed.
 // Store nudges start watching here, at every launch, so an arrival that
 // launched the app in the background reaches them.
 final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
@@ -90,6 +91,9 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         let info = response.notification.request.content.userInfo
         let place = info["nudge"] as? String
         let mute = response.actionIdentifier == StoreNudges.muteAction
+        let changes = info["changes"] != nil
+        let applePay = info["applePay"] != nil
+        let offer = info["offer"] as? String
         let cardId = info["cardId"] as? String
         let focus = info["focus"] as? String
         DispatchQueue.main.async {
@@ -99,6 +103,12 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
                 } else {
                     AppModel.shared.go(.watched(place))
                 }
+            } else if changes {
+                AppModel.shared.go(.changes)
+            } else if applePay {
+                AppModel.shared.go(.purchases)
+            } else if let offer {
+                AppModel.shared.go(.card(offer))
             } else if let cardId {
                 AppModel.shared.go(.settings(cardId, focus.flatMap(SettingsFocus.init(rawValue:))))
             }

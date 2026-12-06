@@ -124,12 +124,22 @@ private struct SheetRow: View {
                         .frame(width: 16)
                 }
                 // One name rule and one size for every row: no
-                // ViewThatFits or scaling here.
-                Text(row.short ?? row.name)
-                    .lineLimit(1)
-                    .font(.caption2)
-                    .foregroundStyle(Color.inkSecondary)
-                    .accessibilityLabel(row.name)
+                // ViewThatFits or scaling here. The travel site stays whole;
+                // the name gives way to it.
+                HStack(spacing: 0) {
+                    Text(row.short ?? row.name)
+                        .lineLimit(1)
+                    if let via = row.via {
+                        Text(" · \(via)")
+                            .lineLimit(1)
+                            .fixedSize()
+                            .layoutPriority(1)
+                    }
+                }
+                .font(.caption2)
+                .foregroundStyle(Color.inkSecondary)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(row.via.map { "\(row.name), through \($0)" } ?? row.name)
             }
         }
         .accessibilityElement(children: .combine)
@@ -150,14 +160,29 @@ private struct CardName: View {
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
-            Text(row.name)
+            Text(named(row.name))
                 .lineLimit(1)
                 .fixedSize(horizontal: true, vertical: false)
-            Text(row.short ?? row.name)
+            Text(named(row.short ?? row.name))
                 .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
+            HStack(spacing: 0) {
+                Text(row.short ?? row.name)
+                    .lineLimit(1)
+                if let via = row.via {
+                    Text(" · \(via)")
+                        .lineLimit(1)
+                        .fixedSize()
+                        .layoutPriority(1)
+                }
+            }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(row.name)
+        .accessibilityLabel(row.via.map { "\(row.name), through \($0)" } ?? row.name)
+    }
+
+    private func named(_ name: String) -> String {
+        row.via.map { "\(name) · \($0)" } ?? name
     }
 }
 
@@ -193,6 +218,12 @@ struct PurchaseView: View {
                 switch family {
                 case .accessoryInline:
                     ViewThatFits(in: .horizontal) {
+                        if let via = row.via {
+                            Text("\(row.line) · \(via)")
+                                .fixedSize(horizontal: true, vertical: false)
+                            Text("\(row.shortLine ?? row.line) · \(via)")
+                                .fixedSize(horizontal: true, vertical: false)
+                        }
                         Text(row.line)
                             .fixedSize(horizontal: true, vertical: false)
                         Text(row.shortLine ?? row.line)

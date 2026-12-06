@@ -176,6 +176,16 @@ private struct WalletList: View {
                 }
             }
 
+            if let text = model.home?.applePay, ApplePayLog.shared.attention > 0 {
+                let count = ApplePayLog.shared.attention
+                Section {
+                    NavigationLink(value: Route.purchases) {
+                        Label(count == 1 ? text.list.attentionOne : "\(count) \(text.list.attention)", systemImage: "wallet.pass")
+                    }
+                }
+                .surfaceRows()
+            }
+
             if let text = model.home?.nudges, !home.cards.isEmpty, !StoreNudges.shared.on, !StoreNudges.shared.offerDismissed {
                 Section {
                     NudgeOffer(text: text) { explainingNudges = true }
@@ -227,6 +237,14 @@ private struct WalletList: View {
 
             Section {
                 Button(home.addCards, systemImage: "plus.circle") { model.addingCards = true }
+                if let text = model.home?.applePay, !ApplePayLog.shared.entries.isEmpty {
+                    NavigationLink(text.list.title, value: Route.purchases)
+                }
+                if let changes = home.changes {
+                    NavigationLink(value: Route.changes) {
+                        LabeledContent(changes.title, value: changes.count)
+                    }
+                }
                 if home.past.shown {
                     NavigationLink(value: Route.pastCards) {
                         LabeledContent(home.past.title, value: home.past.count)
@@ -362,6 +380,11 @@ private struct TodoRow: View {
                         .font(.subheadline.weight(.semibold))
                     meta
                         .font(.footnote)
+                    if let pace = item.pace {
+                        Text(pace.text)
+                            .font(.footnote)
+                            .foregroundStyle(pace.behind ? AnyShapeStyle(Color.caution) : AnyShapeStyle(.secondary))
+                    }
                 }
                 if !size.isAccessibilitySize { Spacer(minLength: 8) }
                 if let button = item.button {

@@ -198,15 +198,21 @@ private struct CreditsSection: View {
     // What each tile was before this screen marked it used.
     @State private var before: [String: String?] = [:]
     @State private var tapped = 0
+    @State private var heights = CreditTile.Heights()
+    @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
         Section {
-            let columns = [GridItem(.adaptive(minimum: 140), spacing: 10)]
+            let columns = size >= .xxxLarge
+                ? [GridItem(.flexible())]
+                : [GridItem(.adaptive(minimum: 140), spacing: 10)]
             LazyVGrid(columns: columns, spacing: 10) {
                 ForEach(credits.tiles) { tile in
-                    CreditTile(tile: tile) { tap(tile) }
+                    CreditTile(tile: tile, heights: heights) { tap(tile) }
                 }
             }
+            .onPreferenceChange(CreditTile.TitleHeight.self) { heights.title = $0 }
+            .onPreferenceChange(CreditTile.FooterHeight.self) { heights.footer = $0 }
             .padding(.vertical, 6)
             if let enroll = credits.enroll {
                 Label(enroll, systemImage: "info.circle")
@@ -266,8 +272,31 @@ private struct CreditsSection: View {
     }
 }
 
+// Every tile takes the tallest title and the tallest amount line in the grid,
+// measured at their natural height, so titles, amounts and circles line up
+// across tiles whatever wraps (two-line titles, larger Dynamic Type).
 private struct CreditTile: View {
+    struct Heights: Equatable {
+        var title: CGFloat = 0
+        var footer: CGFloat = 0
+    }
+
+    struct TitleHeight: PreferenceKey {
+        static let defaultValue: CGFloat = 0
+        static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+            value = max(value, nextValue())
+        }
+    }
+
+    struct FooterHeight: PreferenceKey {
+        static let defaultValue: CGFloat = 0
+        static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+            value = max(value, nextValue())
+        }
+    }
+
     let tile: CardSettings.Credits.Tile
+    let heights: Heights
     let action: () -> Void
 
     private var used: Bool { tile.answer == "used" }
@@ -276,27 +305,36 @@ private struct CreditTile: View {
     var body: some View {
         Button(action: action) {
             HStack(alignment: .top, spacing: 8) {
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 4) {
                     Text(tile.name)
                         .font(.subheadline.weight(.semibold))
                         .multilineTextAlignment(.leading)
-                    if let worth = tile.worth {
-                        Text(worth)
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .measured(TitleHeight.self)
+                        .frame(minHeight: heights.title, alignment: .topLeading)
+                    VStack(alignment: .leading, spacing: 2) {
+                        if let worth = tile.worth {
+                            Text(worth)
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
+                        if skipped {
+                            Text(tile.state)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
                     }
-                    if skipped {
-                        Text(tile.state)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                    .measured(FooterHeight.self)
+                    .frame(minHeight: heights.footer, alignment: .topLeading)
                 }
                 Spacer(minLength: 0)
                 Image(systemName: used ? "checkmark.circle.fill" : "circle")
                     .foregroundStyle(used ? AnyShapeStyle(.tint) : AnyShapeStyle(.tertiary))
                     .font(.title3)
             }
-            .padding(10)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 12)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
@@ -314,6 +352,14 @@ private struct CreditTile: View {
         .accessibilityLabel(tile.name)
         .accessibilityValue([tile.worth, tile.state].compactMap { $0 }.joined(separator: ", "))
         .accessibilityAddTraits(used ? [.isButton, .isSelected] : .isButton)
+    }
+}
+
+private extension View {
+    func measured<K: PreferenceKey>(_ key: K.Type) -> some View where K.Value == CGFloat {
+        background(GeometryReader { proxy in
+            Color.clear.preference(key: key, value: proxy.size.height)
+        })
     }
 }
 
@@ -450,6 +496,11 @@ private struct BonusSection: View {
                     } else {
                         unsaved = dollars
                     }
+                }
+                if bonus.tracking, let pace = bonus.pace {
+                    Text(pace.text)
+                        .font(.subheadline)
+                        .foregroundStyle(pace.behind ? AnyShapeStyle(Color.caution) : AnyShapeStyle(.secondary))
                 }
             }
         } header: {

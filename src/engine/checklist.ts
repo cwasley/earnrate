@@ -39,6 +39,7 @@ import {
   setUpCreditText,
   periodKeyWords,
 } from './text.ts'
+import { bonusPace } from './held-text.ts'
 import { milestonePays } from './milestones.ts'
 import { renewalCheck, renewalDue, type Spending } from './renewal.ts'
 import { creditLabel, optionName } from './rule-text.ts'
@@ -402,12 +403,12 @@ export function checklistRows(
     }
 
     const b = s.bonus
-    if (b?.state === 'open' && b.remaining !== null && b.deadline !== null) {
-      const weeks = Math.max(1, (b.daysLeft ?? 7) / 7)
+    const pace = b ? bonusPace(b, today) : null
+    if (b && pace && b.remaining !== null && b.deadline !== null) {
       items.push({
         kind: 'bonus',
         cardId: card.id,
-        text: `${possessive(name)} welcome bonus: ${money(b.remaining)} to go by ${shortDate(b.deadline)}, about ${wholeDollars(b.remaining / weeks)} a week.`,
+        text: `${possessive(name)} welcome bonus: ${pace.text}`,
         due: b.deadline,
         row: row(
           'Spend for the welcome bonus',

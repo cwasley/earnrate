@@ -26,18 +26,25 @@ import WidgetKit
                     if let url = activity.webpageURL { model.go(.web(url)) }
                 }
         }
+        .backgroundTask(.appRefresh(OfferWatch.refreshTask)) {
+            await AppModel.shared.refreshInBackground()
+        }
     }
 }
 
 enum Route: Hashable {
     case answer(String)
     case here
-    case place(String, kind: String?, at: Spot? = nil) // a place Card for here found, or a watched one
+    case place(String, kind: String?, from: String? = nil, at: Spot? = nil) // a place Card for here found, or a watched one
     case card(String)
+    case compare(String, String)
     case settings(String, SettingsFocus?)
     case pastCards
     case bestSetups
     case bonusRules
+    case bigPurchase
+    case purchases
+    case changes
 }
 
 struct RootView: View {
@@ -67,7 +74,12 @@ struct RootView: View {
             if scenePhase == .active {
                 model.noteOpened()
                 model.refreshElsewhereIfNewDay()
-                Task { await model.checkForData() }
+                Task {
+                    await ApplePayLog.shared.process()
+                    await model.checkForData()
+                }
+            } else if scenePhase == .background {
+                OfferWatch.scheduleRefresh()
             }
         }
         // Apple's own prompt, which iOS shows or not, at most 3 times a year.
@@ -120,12 +132,16 @@ extension View {
             switch route {
             case .answer(let asked): AnswerScreen(query: asked).id(asked)
             case .here: HereScreen()
-            case .place(let name, let kind, let at): AnswerScreen(query: name, kind: kind, whole: true, at: at).id("\(name)|\(kind ?? "")")
+            case .place(let name, let kind, let from, let at): AnswerScreen(query: name, kind: kind, kindFrom: from, whole: true, at: at).id("\(name)|\(kind ?? "")")
             case .card(let id): CardPageView(id: id).id(id)
+            case .compare(let a, let b): CompareView(a: a, b: b).id("\(a)|\(b)")
             case .settings(let id, let focus): CardSettingsView(id: id, focus: focus).id(id)
             case .pastCards: PastCardsView()
             case .bestSetups: BestSetupsView()
             case .bonusRules: BonusRulesView()
+            case .bigPurchase: BigPurchaseView()
+            case .purchases: PurchaseLogView()
+            case .changes: WhatChangedView()
             }
         }
     }

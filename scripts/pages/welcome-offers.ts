@@ -13,18 +13,23 @@ import { BONUS_RULES_COLUMN } from '../../src/engine/bonus-rules.ts'
 import {
   currencyName,
   listed,
-  num,
   shortDate,
   wholeDollars,
 } from '../../src/engine/text.ts'
 import {
+  amountWords,
   EVEN_SPENDING,
   FROM_OPENING,
+  monthsWords,
   openFirst,
   PICKER_AMOUNTS,
   PICKER_MONTHS,
+  PICKER_TEXT,
   rankedOffers,
   unlockedAt,
+  usualMonths,
+  worthAfterFee,
+  worthText,
   type OpenFirst,
   type RankedOffer,
 } from '../../src/engine/welcome-offers.ts'
@@ -36,34 +41,6 @@ export const HUB_SHORT = 'Welcome offers'
 const TOP_SHOWN = 10
 
 export type Offers = ReturnType<typeof rankedOffers>
-
-const centsWords = (cents: number) => `${num(cents)}¢`
-
-// "Worth $1,750 at 1¢ each; $2,975 if you transfer points (1.7¢)"
-function worthText(ctx: PageContext, o: RankedOffer): string {
-  const at = o.points === null ? '' : ` at ${centsWords(o.centsPerUnit)} each`
-  const transfer =
-    o.transfer === null
-      ? ''
-      : `; ${wholeDollars(o.transfer.value)} if you transfer points (${centsWords(o.transfer.cents)})`
-  return `Worth ${wholeDollars(o.bonusValue)}${at}${transfer}`
-}
-
-// "Worth $750 at 1¢ each, $655 after the $95 first-year fee; $1,275 if you
-// transfer points (1.7¢), $1,180 after the fee"
-function worthAfterFee(o: RankedOffer): string {
-  const fee = o.firstYearFee ?? 0
-  const at = o.points === null ? '' : ` at ${centsWords(o.centsPerUnit)} each`
-  const first =
-    fee === 0
-      ? `Worth ${wholeDollars(o.bonusValue)}${at}, no fee the first year`
-      : `Worth ${wholeDollars(o.bonusValue)}${at}, ${wholeDollars(o.firstYearValue)} after the ${wholeDollars(fee)} first-year fee`
-  if (o.transfer === null) return first
-  const transfer = `${wholeDollars(o.transfer.value)} if you transfer points (${centsWords(o.transfer.cents)})`
-  return fee === 0
-    ? `${first}; ${transfer}`
-    : `${first}; ${transfer}, ${wholeDollars(o.transfer.firstYearValue)} after the fee`
-}
 
 const termsOf = (ctx: PageContext, o: RankedOffer) =>
   offerShortTerms(o, currencyName(ctx.catalog, o.currency))
@@ -83,7 +60,7 @@ export function offerRow(ctx: PageContext, o: RankedOffer, rank: number) {
     o.note,
   ].filter((d) => d !== null)
   const lines = [
-    esc(worthText(ctx, o)),
+    esc(worthText(o)),
     esc(ctx.feeLabel(o.cardId)),
     `<a href="/bonus-rules">${esc(BONUS_RULES_COLUMN)}</a> ${esc(repeat)}`,
   ]
@@ -108,9 +85,6 @@ function offerList(ctx: PageContext, offers: RankedOffer[]): string {
 // The picker: taps for an amount and a number of months, and every offer
 // with the picker keys it's unlocked at. Its script only shows and hides
 // rows: nothing picked is sent, saved or put in the address.
-const amountWords = (n: number) =>
-  n >= 1000 ? `$${String(n / 1000)}k` : wholeDollars(n)
-
 function seg(
   name: string,
   label: string,
@@ -123,16 +97,6 @@ function seg(
         `<label><input type="radio" name="${name}" value="${esc(value)}"${value === checked ? ' checked' : ''} />${esc(text)}</label>`,
     )
     .join('')}</div>`
-}
-
-// The window most offers give, so the months start where most offers are.
-export function usualMonths(offers: RankedOffer[]): number {
-  const counts = new Map<number, number>()
-  for (const o of offers) counts.set(o.months, (counts.get(o.months) ?? 0) + 1)
-  const best = [...counts.entries()]
-    .filter(([m]) => PICKER_MONTHS.includes(m))
-    .sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]
-  return best?.[0] ?? PICKER_MONTHS[0] ?? 3
 }
 
 // What reaching an offer costs on top of its card's fee (the processor's
@@ -175,33 +139,33 @@ export function offerPicker(
   return `<section class="picker" data-picker hidden>
       <h2 id="unlock">${esc(heading)}</h2>
       <p>${esc(lead)}</p>
-      <p class="pick-label">About how much</p>
+      <p class="pick-label">${PICKER_TEXT.amount}</p>
       ${seg(
         'offer-amount',
-        'About how much',
+        PICKER_TEXT.amount,
         PICKER_AMOUNTS.map((a) => [String(a), amountWords(a)]),
         null,
       )}
-      <p class="pick-label">Over how many months</p>
+      <p class="pick-label">${PICKER_TEXT.months}</p>
       ${seg(
         'offer-months',
-        'Over how many months',
-        PICKER_MONTHS.map((m) => [String(m), `${String(m)} mo`]),
+        PICKER_TEXT.months,
+        PICKER_MONTHS.map((m) => [String(m), monthsWords(m)]),
         String(months),
       )}
       ${seg(
         'offer-kind',
         'Card type',
         [
-          ['personal', 'Personal cards'],
-          ['business', 'Business cards'],
+          ['personal', PICKER_TEXT.personal],
+          ['business', PICKER_TEXT.business],
         ],
         'personal',
       )}
       <p class="muted">${esc(EVEN_SPENDING)} ${esc(FROM_OPENING)}</p>
-      <p data-picker-none>Tap an amount to see which offers it unlocks.</p>
+      <p data-picker-none>${PICKER_TEXT.none}</p>
       <p data-picker-count hidden></p>
-      <p data-picker-empty hidden>No offer's minimum is reached at that amount over that many months.</p>
+      <p data-picker-empty hidden>${PICKER_TEXT.empty}</p>
       <ol class="cards picks" data-picker-list hidden>${rows.join('')}</ol>
       <p data-picker-more hidden><button type="button" class="button quiet">Show them all</button></p>
     </section><script>${PICKER_SCRIPT}</script>`
@@ -247,7 +211,7 @@ export const PICKER_SCRIPT = `(() => {
     list.hidden = !ready || shown === 0
     empty.hidden = !ready || shown > 0
     count.hidden = !ready || shown === 0
-    count.textContent = shown + ' of ' + all + ' offers reach their minimum, highest first:'
+    count.textContent = shown + ' of ' + all + ' ${PICKER_TEXT.reach}'
   }
   box.addEventListener('change', () => {
     open = false
