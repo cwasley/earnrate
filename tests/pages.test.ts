@@ -1954,13 +1954,15 @@ describe('cheaper cards in the annual-fee section', () => {
     const c = answer('amex-platinum')
     expect(c.own.net).toBeLessThan(0)
     const html = unescape(cheaperCardsTable(ctx, c) + cheaperCardsText(ctx, c))
-    expect(html).toContain(
-      `<td>${wholeDollars(c.own.net).replace('−', '−⁠')}, or `,
-    )
+    expect(html).toContain(`<td>Costs ${wholeDollars(-c.own.net)}, or `)
     expect(html).toContain('a cheaper card nets more')
+    const withCredits = c.own.net + c.k.unsaid.yearly
     expect(html).toContain(
-      `it nets about ${wholeDollars(c.own.net + c.k.unsaid.yearly)}.`,
+      Math.round(withCredits) < 0
+        ? `it still costs about ${wholeDollars(-withCredits)}.`
+        : `it nets about ${wholeDollars(withCredits)}.`,
     )
+    expect(html).not.toMatch(/[−-]\u2060?\$/)
   }, 60_000)
 
   test("a business card's cheaper cards are business cards", () => {
