@@ -30,3 +30,14 @@ test('every move looks for stores, and only a recent, close enough fix changes a
   expect(usable).toContain('location.horizontalAccuracy <= roughest')
   expect(usable).toContain('now.timeIntervalSince(location.timestamp) < late')
 })
+
+test('Card for here waits past a fix more than 2 minutes old', async () => {
+  const source = await read('Here.swift')
+  expect(source).toContain('private static let oldest: TimeInterval = 2 * 60')
+  const locate = body(source, 'private static func locate()')
+  const age = locate.indexOf(
+    'Date.now.timeIntervalSince(location.timestamp) <= oldest,',
+  )
+  expect(age).toBeGreaterThan(-1)
+  expect(locate.indexOf('best = location')).toBeGreaterThan(age)
+})

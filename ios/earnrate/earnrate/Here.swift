@@ -44,6 +44,8 @@ enum HereFinder {
     private static let goodEnough: CLLocationAccuracy = 65
     // How long to wait for a better fix once updates are coming.
     private static let patience: Duration = .seconds(8)
+    // A fix older than this (seconds) may be from before a flight.
+    private static let oldest: TimeInterval = 2 * 60
 
     static var denied: Bool {
         let status = CLLocationManager().authorizationStatus
@@ -96,6 +98,7 @@ enum HereFinder {
                 let now = ContinuousClock.now
                 if since == nil { since = now }
                 if let location = update.location, location.horizontalAccuracy >= 0,
+                   Date.now.timeIntervalSince(location.timestamp) <= oldest,
                    location.horizontalAccuracy < best?.horizontalAccuracy ?? .infinity {
                     best = location
                 }
