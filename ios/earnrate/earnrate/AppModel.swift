@@ -107,6 +107,7 @@ enum AppTab: Hashable {
     @ObservationIgnored private var working: [String: Task<Data, Error>] = [:]
     @ObservationIgnored private var warming: Task<Void, Never>?
     @ObservationIgnored private var checkingData = false
+    @ObservationIgnored private var checksInUse = CardData.checks() ?? "{}"
     @ObservationIgnored private var pending: Destination?
     // Taps wait in `pending` until the wallet is read and the first screen
     // picked; routed sooner, start() would overwrite them.
@@ -310,17 +311,33 @@ enum AppTab: Hashable {
         checkingData = true
         defer { checkingData = false }
         let before = dataVersion
-        guard let (fresh, stored, version) = await Self.downloadNewer(engine) else { return }
+        guard let (fresh, stored, version) = await Self.downloadNewer(engine) else {
+            await useChecks()
+            return
+        }
         guard case .ready = phase else { return }
         source = CardData.Source(catalog: stored, downloaded: true)
         worker = nil
         phase = .ready(fresh)
+        await useChecks(fresh: true)
         dataVersion = version.version
         dataDownloaded = true
         home = try? await request("home", Self.homeFields)
         try? await refreshWallet()
         await OfferWatch.check(fresh)
         await CardChanges.check(fresh, after: before, version: version.version)
+    }
+
+    // The check days stored with the last version file, on the engines
+    // already running (`fresh` ones started without them); a screen worked
+    // out before them shows them next time.
+    private func useChecks(fresh: Bool = false) async {
+        let checks = CardData.checks() ?? "{}"
+        guard fresh || checks != checksInUse else { return }
+        checksInUse = checks
+        if case .ready(let engine) = phase { try? await engine.useChecks(checks) }
+        if let worker, let engine = try? await worker.value { try? await engine.useChecks(checks) }
+        done = done.filter { !$0.key.hasPrefix("compare|") }
     }
 
     // The background refresh. In a process iOS launched just for it, the
@@ -356,7 +373,8 @@ enum AppTab: Hashable {
             let fetcher = CardDataFetcher(base: base)
             let latest = try await fetcher.latest(etag: defaults.string(forKey: CardData.etagKey))
             defaults.set(Date.now, forKey: dataCheckedKey)
-            guard case .version(let release, let etag) = latest else { return nil }
+            guard case .version(let release, let etag, let checks) = latest else { return nil }
+            CardData.saveChecks(checks)
             // The ETag is kept once this release is dealt with, so a check
             // that fails partway is tried again. A release this engine
             // refused once isn't downloaded again.

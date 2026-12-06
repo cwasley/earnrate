@@ -15,7 +15,9 @@ type Engine = {
   addCard: (request: string) => string
   protection: (request: string) => string
   cardPage: (request: string) => string
+  compareCards: (request: string) => string
   answer: (request: string) => string
+  useChecks: (json: string) => number
 }
 
 type Stored = { version: string; catalog: Catalog }
@@ -202,5 +204,106 @@ describe('downloaded card data keeps what only the app has', () => {
         today,
       }) as { answer: unknown },
     ).toBeDefined()
+  })
+})
+
+describe("a card's checked day", () => {
+  type Page = { checked: string }
+  type Compare = {
+    small: { rows: { id: string; a: string; b: string }[] }
+    offers: { cards: { asOf: string | null }[] }
+  }
+  const platinum = () => {
+    const card = catalog.cards.find((c) => c.id === 'amex-platinum')
+    if (!card) throw new Error('no amex-platinum')
+    return card
+  }
+  const checked = (engine: Engine, id = 'amex-platinum') =>
+    (ask(engine.cardPage, { id, today }) as Page).checked
+  const review = () => {
+    const [y, m, d] = platinum().last_verified.split('-').map(Number)
+    return new Date(Date.UTC(y ?? 0, (m ?? 1) - 1, d)).toLocaleDateString(
+      'en-US',
+      { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' },
+    )
+  }
+  const loadedWith = (checks: string) => {
+    const engine = fresh()
+    engine.load(bundle)
+    engine.useChecks(checks)
+    return engine
+  }
+
+  test("with no checks it's the last full review, as before", () => {
+    const engine = fresh()
+    engine.load(bundle)
+    expect(platinum().last_verified <= '2026-12-01').toBe(true)
+    expect(checked(engine)).toBe(
+      `Checked against the issuer's terms ${review()}.`,
+    )
+  })
+
+  test("a later check of the issuer's pages names the issuer and its day", () => {
+    const engine = loadedWith(JSON.stringify({ 'amex-platinum': '2026-12-01' }))
+    expect(checked(engine)).toBe(
+      "Checked on American Express's pages Dec 1, 2026.",
+    )
+    expect(checked(engine, 'chase-sapphire-preferred')).toMatch(
+      /^Checked against the issuer's terms /,
+    )
+    const screen = ask(engine.compareCards, {
+      a: 'amex-platinum',
+      b: 'chase-sapphire-preferred',
+      today,
+    }) as Compare
+    expect(screen.small.rows.find((r) => r.id === 'checked')).toMatchObject({
+      a: 'Dec 1, 2026',
+      b: review(),
+    })
+  })
+
+  test('a check that is missing, malformed, in the future or before the review is left out', () => {
+    const before = `Checked against the issuer's terms ${review()}.`
+    for (const checks of [
+      '{}',
+      JSON.stringify({ 'chase-sapphire-preferred': '2026-12-01' }),
+      JSON.stringify({ 'amex-platinum': '2026-12-6' }),
+      JSON.stringify({ 'amex-platinum': '2026-02-30' }),
+      JSON.stringify({ 'amex-platinum': 'Dec 1, 2026' }),
+      JSON.stringify({ 'amex-platinum': 20261201 }),
+      JSON.stringify({ 'amex-platinum': null }),
+      JSON.stringify({ 'amex-platinum': '2026-12-06' }),
+      JSON.stringify({ 'amex-platinum': '2026-10-31' }),
+      JSON.stringify(['amex-platinum', '2026-12-01']),
+      'null',
+      '"2026-12-01"',
+      'not json',
+    ])
+      expect(checked(loadedWith(checks)), checks).toBe(before)
+  })
+
+  test("the offer keeps its own day, and checks don't follow a newer release", () => {
+    const engine = loadedWith(JSON.stringify({ 'amex-platinum': '2026-12-01' }))
+    const offers = (
+      ask(engine.compareCards, {
+        a: 'amex-platinum',
+        b: 'chase-sapphire-preferred',
+        today,
+      }) as Compare
+    ).offers.cards
+    expect(offers[0]?.asOf ?? '').not.toContain('Dec 1, 2026')
+    const reviewed = {
+      ...file,
+      data: {
+        ...file.data,
+        cards: (file.data.cards as { id: string }[]).map((c) =>
+          c.id === 'amex-platinum' ? { ...c, last_verified: '2026-12-03' } : c,
+        ),
+      },
+    }
+    engine.checkCatalog(JSON.stringify(reviewed), bundle)
+    expect(checked(engine)).toBe(
+      "Checked against the issuer's terms Dec 3, 2026.",
+    )
   })
 })

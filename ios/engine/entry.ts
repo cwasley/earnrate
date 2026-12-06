@@ -464,6 +464,7 @@ import {
 } from '../../src/merchants/resolve.ts'
 import type { Card, PaymentMethod } from '../../src/schema/card.ts'
 import type { Catalog } from '../../src/schema/catalog.ts'
+import { IsoDate } from '../../src/schema/common.ts'
 import {
   WalletSchema,
   type PastCard,
@@ -495,6 +496,55 @@ installURL()
 let catalog: Catalog | null = null
 let dataVersion = ''
 let text: ReturnType<typeof cardText> | null = null
+// The day earnrate.dev last checked each card's issuer pages, by card id,
+// from the `checks` in its catalog-version.json.
+let pageChecks: Record<string, string> = {}
+
+// The `checks` object as the app stored it; anything else, or a day that
+// isn't a string, is left out, so the page shows its review date as before.
+export function useChecks(json: string): number {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(json)
+  } catch {
+    parsed = null
+  }
+  pageChecks =
+    typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
+      ? Object.fromEntries(
+          Object.entries(parsed).filter(
+            (e): e is [string, string] => typeof e[1] === 'string',
+          ),
+        )
+      : {}
+  return Object.keys(pageChecks).length
+}
+
+// When a card was last checked against its issuer: the day its pages were
+// last checked when that's a real day, not after today and not before its
+// last full review (`last_verified`); otherwise that review.
+export function cardChecked(
+  card: Pick<Card, 'id' | 'last_verified'>,
+  today: string,
+): { day: string; pages: boolean } {
+  const day = pageChecks[card.id]
+  return day !== undefined &&
+    IsoDate.safeParse(day).success &&
+    day <= today &&
+    day >= card.last_verified
+    ? { day, pages: true }
+    : { day: card.last_verified, pages: false }
+}
+
+// "Checked on American Express's pages Dec 1, 2026." (an issuer's pages as
+// the offer's "Can you get it again?" says them), or the review's "Checked
+// against the issuer's terms Nov 1, 2026."
+function checkedText(card: Card, today: string): string {
+  const { day, pages } = cardChecked(card, today)
+  return pages
+    ? `Checked on ${names().issuerName(card.issuer)}'s pages ${shortDate(day)}.`
+    : `Checked against the issuer's terms ${shortDate(day)}.`
+}
 
 function loaded(): Catalog {
   if (catalog === null) throw new Error('Load the catalog first.')
@@ -4120,7 +4170,7 @@ export function cardPage(request: {
       (card.annual_fee ?? 0) > 0 &&
       card.applications_closed === undefined,
     changes: details?.changes ?? [],
-    checked: `Checked against the issuer's terms ${shortDate(card.last_verified)}.`,
+    checked: checkedText(card, today),
     sources: card.source_urls,
     keep:
       row.held &&
@@ -4821,7 +4871,7 @@ export function compareCards(request: {
         ]
       : []),
     line('checked', 'Checked against the issuer', (k) =>
-      shortDate(k.last_verified),
+      shortDate(cardChecked(k, today).day),
     ),
   ]
 
@@ -9704,6 +9754,7 @@ const call =
 const engine = {
   load: loadStored,
   checkCatalog,
+  useChecks,
   catalogInfo: () => JSON.stringify(catalogInfo()),
   about: call(about),
   ratingMoment: call(ratingMoment),

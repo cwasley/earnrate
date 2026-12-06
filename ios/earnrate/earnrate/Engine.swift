@@ -28,7 +28,7 @@ actor Engine {
     // `bundle` is the app's own catalog, named whenever `catalog` isn't it:
     // a download never has perks, protections or travel sites, which the
     // engine takes from the bundle's.
-    init(catalog: String? = nil, bundle: String? = nil) throws {
+    init(catalog: String? = nil, bundle: String? = nil, checks: String? = nil) throws {
         guard let context = JSContext() else { throw Failure.script("No JavaScript context.") }
         context.name = "earnrate"
         context.evaluateScript(try Self.resource("engine", "js"))
@@ -43,6 +43,17 @@ actor Engine {
             try Self.check(context)
             cardCount = Int(count?.toInt32() ?? 0)
         }
+        if let checks {
+            earnrate.invokeMethod("useChecks", withArguments: [checks])
+            try Self.check(context)
+        }
+    }
+
+    // The days earnrate.dev last checked each card's issuer pages, as
+    // CardData stored them.
+    func useChecks(_ checks: String) throws {
+        earnrate.invokeMethod("useChecks", withArguments: [checks])
+        try Self.check(context)
     }
 
     // One engine function: a JSON request in, its JSON answer out.
