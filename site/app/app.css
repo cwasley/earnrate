@@ -2340,8 +2340,14 @@ p.callout .link,
   font-size: 15px;
 }
 
+.keep-answer h4 {
+  margin: 14px 0 0;
+  font-size: 15px;
+  color: var(--muted);
+}
+
 .keep-list {
-  margin: 10px 0 4px;
+  margin: 8px 0 4px;
 }
 
 .keep-list .result {
