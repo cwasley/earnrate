@@ -12,6 +12,7 @@ import {
 import type { RankedOffer } from '../../src/engine/welcome-offers.ts'
 import { PICKER_AMOUNTS } from '../../src/engine/welcome-offers.ts'
 import {
+  aMoney,
   inOrder,
   money,
   num,
@@ -126,7 +127,7 @@ const cheapestProcessor = (tax: TaxPayments) =>
 // "0.25% more than the fee: $25 on a $10,000 payment"
 function pastMinimum(tax: TaxPayments, rate: number): string {
   const gap = rate - lowestPercent(tax, 'credit_card')
-  const on = `on a ${wholeDollars(EXAMPLE_PAYMENT)} payment`
+  const on = `on ${aMoney(EXAMPLE_PAYMENT)} payment`
   return gap > 0
     ? `${pct(gap)} more than the fee: ${money((gap / 100) * EXAMPLE_PAYMENT)} ${on}`
     : gap === 0

@@ -27,6 +27,7 @@ import {
   enrollCreditText,
   introEndsText,
   listed,
+  aMoney,
   money,
   shortDate,
   renewalText,
@@ -447,7 +448,7 @@ export function checklistRows(
         text: renewalText(name, issuerLabel(catalog, card.issuer), r),
         due,
         row: row(
-          `Renews with a ${money(r.fee)} fee`,
+          `Renews with ${aMoney(r.fee)} fee`,
           'Review',
           `around ${near(due)}`,
         ),

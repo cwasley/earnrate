@@ -4,11 +4,13 @@ import {
   BILL_CATEGORIES,
   billChoices,
   billsAudit,
+  billsFeesText,
   type Bill,
 } from '../../src/engine/bills.ts'
 import { ALL_PERSONAL_CARDS, exploreCards } from '../../src/engine/explore.ts'
 import { recommend } from '../../src/engine/recommend.ts'
 import { TYPICAL_MONTHLY_SPEND } from '../../src/engine/simulate.ts'
+import { money } from '../../src/engine/text.ts'
 import { WalletSchema, type Wallet } from '../../src/schema/wallet.ts'
 import { savedBills } from '../../site/bills/saved.ts'
 import { TODAY, baseWallet, purchase } from './fixtures.ts'
@@ -500,6 +502,130 @@ describe('every answer', () => {
       date: TODAY,
     })
     expect(phone.bills[0]?.merchant.channel).toBeNull()
+  })
+})
+
+describe('the annual fees a card for each bill leaves out', () => {
+  const bills = [
+    store('netflix', 20),
+    store('verizon', 115),
+    kind('insurance', 150),
+  ]
+  const fee = (id: string) =>
+    catalog.cards.find((c) => c.id === id)?.annual_fee ?? 0
+  const naming = (cardIds: string[], from: Wallet | null = null) => {
+    const audit = billsAudit(catalog, from, bills, { date: TODAY })
+    return {
+      ...audit,
+      bills: audit.bills.map((b, i) => ({
+        ...b,
+        cardId: cardIds[i] ?? b.cardId,
+      })),
+    }
+  }
+
+  test('one fee card is named with its fee', () => {
+    expect(
+      billsFeesText(
+        catalog,
+        naming([
+          'amex-blue-cash-preferred',
+          'citi-double-cash',
+          'citi-double-cash',
+        ]),
+      ),
+    ).toBe(
+      `Before the Amex Blue Cash Preferred's ${money(fee('amex-blue-cash-preferred'))} annual fee.`,
+    )
+  })
+
+  test('a fee card that takes several bills counts once', () => {
+    expect(
+      billsFeesText(
+        catalog,
+        naming([
+          'amex-blue-cash-preferred',
+          'amex-blue-cash-preferred',
+          'citi-double-cash',
+        ]),
+      ),
+    ).toBe(
+      `Before the Amex Blue Cash Preferred's ${money(fee('amex-blue-cash-preferred'))} annual fee.`,
+    )
+  })
+
+  test('several fee cards are added up and named in the order of their bills', () => {
+    const total =
+      fee('chase-sapphire-preferred') + fee('amex-blue-cash-preferred')
+    expect(
+      billsFeesText(
+        catalog,
+        naming([
+          'chase-sapphire-preferred',
+          'citi-double-cash',
+          'amex-blue-cash-preferred',
+        ]),
+      ),
+    ).toBe(
+      `Before ${money(total)} in annual fees (Chase Sapphire Preferred and Amex Blue Cash Preferred).`,
+    )
+  })
+
+  test('says nothing when no card named has a fee', () => {
+    expect(
+      billsFeesText(
+        catalog,
+        naming(['citi-double-cash', 'citi-double-cash', 'citi-double-cash']),
+      ),
+    ).toBeNull()
+  })
+
+  test('leaves out a card the person already holds', () => {
+    const audit = naming([
+      'chase-sapphire-preferred',
+      'citi-double-cash',
+      'amex-blue-cash-preferred',
+    ])
+    expect(billsFeesText(catalog, audit, ['chase-sapphire-preferred'])).toBe(
+      `Before the Amex Blue Cash Preferred's ${money(fee('amex-blue-cash-preferred'))} annual fee.`,
+    )
+    expect(
+      billsFeesText(catalog, audit, [
+        'chase-sapphire-preferred',
+        'amex-blue-cash-preferred',
+      ]),
+    ).toBeNull()
+  })
+
+  test("leaves out a card whose bill has no amount, as the total doesn't count it", () => {
+    const audit = naming([
+      'chase-sapphire-preferred',
+      'citi-double-cash',
+      'amex-blue-cash-preferred',
+    ])
+    expect(
+      billsFeesText(catalog, {
+        ...audit,
+        bills: audit.bills.map((b, i) =>
+          i === 0 ? { ...b, yearly: null } : b,
+        ),
+      }),
+    ).toBe(
+      `Before the Amex Blue Cash Preferred's ${money(fee('amex-blue-cash-preferred'))} annual fee.`,
+    )
+  })
+
+  test("answers from the person's own cards never say it", () => {
+    const own = wallet([
+      { id: 'amex-blue-cash-preferred' },
+      { id: 'chase-sapphire-preferred' },
+    ])
+    const audit = billsAudit(catalog, own, bills, { date: TODAY })
+    expect(audit.scope).toBe('wallet')
+    expect(
+      audit.bills.some((b) => b.cardId !== null && fee(b.cardId) > 0),
+    ).toBe(true)
+    expect(billsFeesText(catalog, audit)).toBeNull()
   })
 })
 

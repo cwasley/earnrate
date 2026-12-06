@@ -987,3 +987,31 @@ export function billsAudit(
     notes: [],
   }
 }
+
+// Under the total of a card for each bill, which counts what the bills earn
+// and not what a card it names costs to hold. Only every-card answers say
+// it, and never for a card in `held`: those fees are already being paid.
+export function billsFeesText(
+  catalog: Catalog,
+  audit: BillsAudit,
+  held: readonly string[] = [],
+): string | null {
+  if (audit.scope === 'wallet') return null
+  const ids = new Set(
+    audit.bills.flatMap((b) =>
+      b.yearly !== null && b.cardId !== null && !held.includes(b.cardId)
+        ? [b.cardId]
+        : [],
+    ),
+  )
+  const cards = [...ids].flatMap((id) => {
+    const card = catalog.cards.find((c) => c.id === id)
+    return card && (card.annual_fee ?? 0) > 0 ? [card] : []
+  })
+  const [first] = cards
+  if (!first) return null
+  const fees = money(sum(cards.map((c) => c.annual_fee ?? 0)))
+  return cards.length === 1
+    ? `Before the ${possessive(shortCardName(first.name))} ${fees} annual fee.`
+    : `Before ${fees} in annual fees (${listed(cards.map((c) => shortCardName(c.name)))}).`
+}
