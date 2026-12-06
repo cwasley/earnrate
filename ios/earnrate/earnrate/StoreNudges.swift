@@ -173,7 +173,7 @@ nonisolated struct NudgeWatchRows: Decodable {
     // its first unlock) is let go.
     static let late: TimeInterval = 30 * 60
     // A fix less sure than this (meters) says too little about where the
-    // phone is to look for stores around it.
+    // phone is to change abroad mode.
     private static let roughest: CLLocationAccuracy = 5000
     // How long circles entered together are gathered before deciding.
     private static let gather: TimeInterval = 2
@@ -414,14 +414,13 @@ nonisolated struct NudgeWatchRows: Decodable {
         #if DEBUG
         print("store nudges: moved to \(location.coordinate.latitude),\(location.coordinate.longitude) ±\(Int(location.horizontalAccuracy)) m, \(Int(Date.now.timeIntervalSince(location.timestamp))) s old")
         #endif
-        guard Self.usable(location) else { return }
-        await look(near: location)
+        await look(near: location, fresh: Self.usable(location))
     }
 
     // iOS hands over the last place it knew when the service starts, which
-    // after a flight is the country the phone left: a look there would turn
-    // abroad mode off again. So a fix counts only while it's recent and
-    // close enough to say where the phone is; the next real move brings one.
+    // after a flight is the country the phone left. A look from such a fix
+    // still finds stores, but only a recent, close enough fix may turn
+    // abroad mode on or off.
     static func usable(_ location: CLLocation, now: Date = .now) -> Bool {
         location.horizontalAccuracy >= 0
             && location.horizontalAccuracy <= roughest
@@ -453,7 +452,7 @@ nonisolated struct NudgeWatchRows: Decodable {
     // where a credit runs out this month; then the engine picks the nearest
     // that would nudge, and as many as fit beside the picked stores replace
     // the last look's.
-    func look(near location: CLLocation, now: Bool = false, stop: Bool = false) async {
+    func look(near location: CLLocation, now: Bool = false, stop: Bool = false, fresh: Bool = true) async {
         guard lookingAllowed || now, on, mode == .auto, stateRead, !looking,
               let first = targets, !first.empty, let firstJSON = state.targets
         else { return }
@@ -482,7 +481,7 @@ nonisolated struct NudgeWatchRows: Decodable {
         // In or back from another country: what to look for changes (cards
         // compare after foreign fees), so it's worked out again and looked
         // for once more here before choosing.
-        if AbroadMode.shared.saw(searched) {
+        if fresh, AbroadMode.shared.saw(searched) {
             await AppModel.shared.workOutNudgesNow()
             guard let next = self.targets, let nextJSON = state.targets, !next.empty else { return }
             targets = next

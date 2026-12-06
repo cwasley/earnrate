@@ -12,12 +12,18 @@ const body = (source: string, start: string) => {
   return source.slice(from, source.indexOf('\n    }\n', from))
 }
 
-test('a move looks for stores only from a recent, close enough fix', async () => {
+test('every move looks for stores, and only a recent, close enough fix changes abroad mode', async () => {
   const source = await read('StoreNudges.swift')
   const moved = body(source, 'private func moved(to location: CLLocation)')
-  const guard = moved.indexOf('guard Self.usable(location) else { return }')
-  expect(guard).toBeGreaterThan(-1)
-  expect(moved.indexOf('await look(near: location)')).toBeGreaterThan(guard)
+  expect(moved).not.toContain('guard Self.usable')
+  expect(moved).toContain(
+    'await look(near: location, fresh: Self.usable(location))',
+  )
+
+  const look = body(source, 'func look(near location: CLLocation')
+  expect(look).toContain('fresh: Bool = true')
+  expect(look).toContain('if fresh, AbroadMode.shared.saw(searched) {')
+  expect(look.match(/AbroadMode\.shared\.saw\(/g)).toHaveLength(1)
 
   const usable = body(source, 'static func usable(_ location: CLLocation')
   expect(usable).toContain('location.horizontalAccuracy >= 0')
