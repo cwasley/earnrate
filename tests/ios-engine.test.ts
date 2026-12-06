@@ -502,7 +502,7 @@ describe('the iPhone app bridge', () => {
     const again = setup({ wallet: dated, ids, asked: s.asked, today })
     expect(
       again.cards.find((c) => c.card.id === 'amex-gold')?.renewal,
-    ).toMatchObject({ month: 3, day: 14 })
+    ).toMatchObject({ month: 3, day: 14, clearable: true })
     expect(
       setup({ wallet: dated, ids, today }).cards.find(
         (c) => c.card.id === 'amex-gold',
@@ -704,7 +704,7 @@ describe('the iPhone app bridge', () => {
     )
     expect(
       cardSettings({ wallet: dated, id, today: day }).anniversary,
-    ).toMatchObject({ label: 'Fee date', month: 1, day: 1 })
+    ).toMatchObject({ label: 'Fee date', month: 1, day: 1, clearable: true })
     expect(
       reminders({ wallet: dated, today: day }).reminders.find(
         (r) => r.cardId === id && r.opens === 'keep',
@@ -732,7 +732,7 @@ describe('the iPhone app bridge', () => {
     )
     expect(
       cardSettings({ wallet: cleared, id, today: day }).anniversary,
-    ).toMatchObject({ month: 0, day: 0 })
+    ).toMatchObject({ month: 0, day: 0, clearable: false })
     expect(
       reminders({ wallet: cleared, today: day }).reminders.some(
         (r) => r.cardId === id && r.opens === 'keep',
@@ -2136,7 +2136,43 @@ describe('answers say why where the pick is', () => {
     })
     expect(
       cardSettings({ wallet: tracked, id, today }).anniversary,
-    ).toMatchObject({ label: 'Fee date', month: 11, day: 1 })
+    ).toMatchObject({ label: 'Fee date', month: 11, day: 1, clearable: false })
+  })
+
+  test('a fee date set by hand over the account date clears back to it', () => {
+    const id = 'chase-sapphire-preferred'
+    const opened = ok(
+      editCard({
+        wallet: walletWith([id]),
+        id,
+        edit: { opened: { date: '2026-11-01', tracking: true } },
+        today,
+      }),
+    )
+    const set = ok(
+      editCard({
+        wallet: opened,
+        id,
+        edit: { anniversary: { month: 3, day: 14 } },
+        today,
+      }),
+    )
+    expect(cardSettings({ wallet: set, id, today }).anniversary).toMatchObject({
+      month: 3,
+      day: 14,
+      clearable: true,
+    })
+    const cleared = ok(
+      editCard({
+        wallet: set,
+        id,
+        edit: { anniversary: { month: 0, day: 0 } },
+        today,
+      }),
+    )
+    expect(
+      cardSettings({ wallet: cleared, id, today }).anniversary,
+    ).toMatchObject({ month: 11, day: 1, clearable: false })
   })
 })
 

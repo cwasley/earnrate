@@ -2638,7 +2638,13 @@ export type SetupCard = {
   notes: string[] // a quarter the issuer hasn't posted
   // A card with an annual fee and no date for it yet: when the fee posts,
   // for the heads-up a month before. Optional, like the rest.
-  renewal: { label: string; why: string; month: number; day: number } | null
+  renewal: {
+    label: string
+    why: string
+    month: number
+    day: number
+    clearable: boolean
+  } | null
 }
 
 export type Setup = {
@@ -2718,6 +2724,7 @@ export function setup(request: {
           why: `${anniversaryLabel(false, true)}.`,
           month: Number(date?.slice(0, 2) ?? 0),
           day: Number(date?.slice(3, 5) ?? 0),
+          clearable: h.anniversary !== undefined,
         }
       : null
     if (
@@ -3218,12 +3225,14 @@ export type CardSettings = {
     }[]
   } | null
   // "Fee date" or "Anniversary" by the month and day, and why earnrate
-  // asks, a tap away.
+  // asks, a tap away. Only a hand-set date is `clearable`: one from the
+  // account's opening day comes straight back.
   anniversary: {
     label: string
     why: string
     month: number
     day: number
+    clearable: boolean
   } | null
   intro: {
     title: string
@@ -3335,6 +3344,7 @@ export function cardSettings(request: {
             why: `${anniversaryLabel(info.needsAnniversary, fee)}.`,
             month: Number(anniversary?.slice(0, 2) ?? 0),
             day: Number(anniversary?.slice(3, 5) ?? 0),
+            clearable: h.anniversary !== undefined,
           }
         : null,
     intro:

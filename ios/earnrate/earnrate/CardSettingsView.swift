@@ -390,7 +390,7 @@ struct AnniversaryPicker: View {
         let day = anniversary.day
         HStack {
             Picker("Month", selection: Binding(get: { month }, set: pick)) {
-                Text("Month").tag(0)
+                if month == 0 || anniversary.clearable { Text("Month").tag(0) }
                 ForEach(Array(months.enumerated()), id: \.offset) { i, name in
                     Text(name).tag(i + 1)
                 }

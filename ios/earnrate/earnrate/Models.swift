@@ -933,6 +933,7 @@ struct CardSettings: Decodable {
         let why: String
         let month: Int
         let day: Int
+        let clearable: Bool
     }
 
     struct Intro: Decodable {
