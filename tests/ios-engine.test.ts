@@ -6,7 +6,7 @@ import { recommend } from '../src/engine/recommend.ts'
 import type { Catalog } from '../src/schema/catalog.ts'
 import { WalletSchema } from '../src/schema/wallet.ts'
 import { bonusRules } from '../src/engine/bonus-rules.ts'
-import { compareOffers } from '../src/engine/offers.ts'
+import { compareOffers, OFFERS_MAY_DIFFER } from '../src/engine/offers.ts'
 import { simulateCatalog, typicalSpendLines } from '../src/engine/simulate.ts'
 import { ALL_PERSONAL_CARDS } from '../src/engine/explore.ts'
 import { cardText } from '../src/format/card-text.ts'
@@ -3221,7 +3221,7 @@ describe('card vs card', () => {
     expect(sapphire?.terms).toMatch(
       /Chase Ultimate Rewards after \$[\d,]+ in purchases/,
     )
-    expect(c.offers.mayDiffer).toMatch(/^Yours may differ/)
+    expect(c.offers.mayDiffer).toBe(OFFERS_MAY_DIFFER)
 
     const had = compareCards({
       ...pair,

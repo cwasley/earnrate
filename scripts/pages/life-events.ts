@@ -323,17 +323,17 @@ export function lifeEventPage(
         event.taxes
           ? {
               heading: 'Which welcome offers a tax payment unlocks',
-              lead: 'Tap about how much tax will go on a new card, and over how many months. Each offer is ranked after the fee on its minimum.',
+              lead: `Tap about how much tax will go on a new card, and over how many months. Each offer is ranked after the fee on its minimum. ${OFFERS_MAY_DIFFER}`,
               cost: taxCost(tax),
             }
           : {
               heading: 'Which welcome offers your budget unlocks',
-              lead: 'Tap about how much will go on a new card, and over how many months.',
+              lead: `Tap about how much will go on a new card, and over how many months. ${OFFERS_MAY_DIFFER}`,
             },
       )}
       ${businessLink}
       <h2 id="before">Before you pay</h2>
-      <ul class="change-notes">${event.taxes ? '' : `<li>${esc(CARD_SURCHARGE_NOTE)}</li>`}<li>${esc(FROM_OPENING)}</li><li>${esc(OFFERS_MAY_DIFFER)}</li></ul>
+      <ul class="change-notes">${event.taxes ? '' : `<li>${esc(CARD_SURCHARGE_NOTE)}</li>`}<li>${esc(FROM_OPENING)}</li></ul>
       ${finePrint(`<p>${esc(OPEN_FIRST_LEAD)}</p>${openFirstList(ctx, pairs)}`, 'Which card to open first')}
       <h2>Other big expenses</h2>
       <ul class="chip-links">${others2.map((e) => `<li><a href="${eventPath(e)}">${esc(e.name)}</a></li>`).join('')}<li><a href="${HUB_PATH}">Every welcome offer</a></li></ul>`

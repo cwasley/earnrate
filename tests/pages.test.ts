@@ -82,7 +82,7 @@ import { siteFooter } from '../scripts/pages/site.ts'
 import { LIFE_EVENTS } from '../src/engine/life-events.ts'
 import { eventPath } from '../scripts/pages/life-events.ts'
 import { PICKER_SCRIPT } from '../scripts/pages/welcome-offers.ts'
-import { CARD_SURCHARGE_NOTE } from '../src/engine/offers.ts'
+import { CARD_SURCHARGE_NOTE, OFFERS_MAY_DIFFER } from '../src/engine/offers.ts'
 
 const catalog = await loadCatalog()
 const today = localToday()
@@ -376,6 +376,46 @@ describe('the built static pages', () => {
       )
   })
 
+  test('welcome-offer rows say each offer is the public one, and one visible line says an offer sent to you can differ', () => {
+    const outsideDetails = (html: string) =>
+      html.replace(/<details[\s\S]*?<\/details>/g, '')
+    const differ = esc(OFFERS_MAY_DIFFER)
+    const hub = readFileSync(path.join(out, 'welcome-offers.html'), 'utf8')
+    const rows = hub.split('<li data-anchor=').slice(1)
+    expect(rows.length).toBeGreaterThan(10)
+    for (const row of rows)
+      expect(row.slice(0, row.indexOf('</li>'))).toMatch(
+        /class="muted row-note">Public offer of /,
+      )
+    expect(hub.split(differ).length - 1).toBe(1)
+    expect(outsideDetails(hub)).toContain(differ)
+    expect(hub.indexOf(differ)).toBeLessThan(hub.indexOf('<h2 id="personal">'))
+    expect(hub).not.toMatch(/Yours may differ|vary by person:/)
+    for (const e of LIFE_EVENTS) {
+      const html = readFileSync(
+        path.join(out, `${eventPath(e).slice(1)}.html`),
+        'utf8',
+      )
+      expect(html.split(differ).length - 1, e.slug).toBe(1)
+      const picker = html.slice(html.indexOf('<section class="picker"'))
+      expect(outsideDetails(picker).indexOf(differ), e.slug).toBeLessThan(
+        picker.indexOf('data-picker-list'),
+      )
+      expect(outsideDetails(picker).indexOf(differ), e.slug).toBeGreaterThan(0)
+    }
+    for (const page of [
+      hub,
+      readFileSync(path.join(out, 'welcome-offers', 'wedding.html'), 'utf8'),
+    ]) {
+      const picks = page.split('data-unlocks=').slice(1)
+      expect(picks.length).toBeGreaterThan(0)
+      for (const p of picks)
+        expect(p).toMatch(
+          /^[^<]*><div>.*?class="muted row-note">Public offer of /,
+        )
+    }
+  })
+
   test('the store, card and bonus-rule lists share one search box and script, hidden until the script runs', () => {
     for (const file of [
       'best/index.html',
@@ -626,6 +666,13 @@ describe('the built static pages', () => {
         readFileSync(path.join(out, 'cards', `${card.id}.html`), 'utf8'),
       )
       expect(html, card.id).not.toMatch(/\b(good|great|best) (deal|offer)\b/i)
+      expect(html, card.id).not.toContain('vary by person')
+      if (html.includes('<h2>Public welcome offer</h2>'))
+        expect(html, card.id).toMatch(
+          new RegExp(
+            `<h2>Public welcome offer</h2><p>[^<]*per the issuer's page as of [^<]*\\. ${OFFERS_MAY_DIFFER}</p>`,
+          ),
+        )
       const history = offerHistoryText(catalog, card, today)
       if (history === null) {
         expect(html, card.id).not.toContain('Offer history')
@@ -634,7 +681,7 @@ describe('the built static pages', () => {
       expect(html, card.id).toContain(history.lead)
       expect(html, card.id).toContain(OFFER_HISTORY_CAVEAT)
       expect(html, card.id).toContain(
-        '<p class="muted">Checked twice a week. Offers vary by person.</p>',
+        '<p class="muted">Checked twice a week.</p>',
       )
       for (const e of history.earlier)
         expect(html, card.id).toContain(`${dateRange(e.from, e.to)}</time>: `)
