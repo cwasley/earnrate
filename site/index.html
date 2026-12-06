@@ -329,6 +329,16 @@
         font-weight: 600;
         line-height: 1.4;
       }
+      .tile p a {
+        color: inherit;
+        text-decoration-color: color-mix(
+          in srgb,
+          var(--muted) 50%,
+          transparent
+        );
+        text-decoration-thickness: 1.5px;
+        text-underline-offset: 3px;
+      }
       .viz {
         background: var(--accent-faint);
         border-radius: 12px;
@@ -1258,7 +1268,11 @@
                 </tr>
               </table>
             </div>
-            <p>The card that would add the most to the ones you have.</p>
+            <p>
+              <a href="/#spending"
+                >The card that would add the most to the ones you have.</a
+              >
+            </p>
           </li>
           <li class="tile">
             <div class="viz" aria-hidden="true">
@@ -1269,9 +1283,11 @@
               <span class="todo-item"><!--earnrate:credit_viz_todo--></span>
             </div>
             <p>
-              Reminds you to use
-              <!--earnrate:credit_names-->
-              and other credits.
+              <a href="/#wallet"
+                >Reminds you to use
+                <!--earnrate:credit_names-->
+                and other credits.</a
+              >
             </p>
           </li>
           <li class="tile">
@@ -1280,7 +1296,11 @@
                 <!--earnrate:cheat-->
               </table>
             </div>
-            <p>A cheat sheet for the checkout line, also in Apple Wallet.</p>
+            <p>
+              <a href="/#wallet"
+                >A cheat sheet for the checkout line, also in Apple Wallet.</a
+              >
+            </p>
           </li>
           <li class="tile">
             <div class="viz" aria-hidden="true">
@@ -1310,7 +1330,9 @@
                 >Pick next quarter's Cash+ categories</span
               >
             </div>
-            <p>Activation deadlines, on your calendar.</p>
+            <p>
+              <a href="/#wallet">Activation deadlines, on your calendar.</a>
+            </p>
           </li>
           <li class="tile">
             <div class="viz" aria-hidden="true">
@@ -1321,7 +1343,10 @@
               <div class="bar"><span style="width: 45%"></span></div>
             </div>
             <p>
-              How close you are to a welcome bonus, and whether you're on pace.
+              <a href="/#wallet"
+                >How close you are to a welcome bonus, and whether you're on
+                pace.</a
+              >
             </p>
           </li>
           <li class="tile">
@@ -1344,7 +1369,11 @@
               <span class="pill">Costco · Visa only</span>
               <span class="pill no">Amex Gold</span>
             </div>
-            <p>Costco takes only Visa, so your Amex never comes up there.</p>
+            <p>
+              <a href="/#best=Costco"
+                >Costco takes only Visa, so your Amex never comes up there.</a
+              >
+            </p>
           </li>
         </ul>
         <p class="get-app" data-iphone hidden>
