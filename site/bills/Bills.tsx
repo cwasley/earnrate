@@ -3,6 +3,7 @@ import { catalog } from 'virtual:catalog'
 import {
   billChoices,
   billsAudit,
+  billsFeesText,
   type BillAssignment,
   type BillsAudit,
 } from '../../src/engine/bills.ts'
@@ -142,6 +143,7 @@ export function Bills() {
           busy={busy}
           picked={picked}
           scope={shownScope}
+          held={(wallet?.cards ?? []).map((c) => c.id)}
           onAmount={setAmount}
           onRemove={toggle}
         />
@@ -329,6 +331,7 @@ function Answer({
   busy,
   picked,
   scope,
+  held,
   onAmount,
   onRemove,
 }: {
@@ -336,6 +339,7 @@ function Answer({
   busy: boolean
   picked: SavedBill[]
   scope: Scope
+  held: string[]
   onAmount: (key: string, monthly: number | null) => void
   onRemove: (key: string) => void
 }) {
@@ -353,6 +357,7 @@ function Answer({
     )
   const { total, everyday } = audit
   const counted = audit.bills.filter((b) => b.yearly !== null).length
+  const fees = billsFeesText(catalog, audit, held)
   return (
     <section
       class="panel bills-answer"
@@ -381,6 +386,7 @@ function Answer({
                 : `About the same as all on ${everyday.cardName}`}
             </p>
           )}
+          {fees === null ? null : <p class="muted small">{fees}</p>}
         </div>
       )}
       <ul class="bills-list">
