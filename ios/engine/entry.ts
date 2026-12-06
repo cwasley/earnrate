@@ -2050,7 +2050,7 @@ export function applePayText(
     limits: [
       "Only purchases you tap to pay with Apple Pay are logged. A swiped card or a card number typed online isn't seen.",
       "The amount is what Wallet shows when you pay, so a tip added later isn't counted.",
-      'You can take any purchase back out below.',
+      'You can take any purchase back out above.',
     ],
     status: {
       waiting:
