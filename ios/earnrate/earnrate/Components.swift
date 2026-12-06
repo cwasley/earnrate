@@ -226,19 +226,21 @@ struct DollarField: View {
     private var fieldId: String { "dollars-\(label)" }
 
     var body: some View {
-        LabeledContent {
+        // Not LabeledContent: in a Form it holds its label to one line.
+        HStack {
+            Text(label)
+                .accessibilityHidden(true)
+            Spacer(minLength: 8)
             // Faded so it reads as empty; no lighter, or it falls under 4.5:1 on white.
             TextField("", text: $text, prompt: Text(placeholder).foregroundStyle(Color.inkSecondary.opacity(0.75)))
                 .keyboardType(.decimalPad)
                 .multilineTextAlignment(.trailing)
                 .focused($focused)
-                .frame(maxWidth: 120)
+                .frame(width: 120)
                 .onSubmit(save)
                 // Named for VoiceOver and Voice Control, which would
                 // otherwise call it by its placeholder ("0").
                 .accessibilityLabel(label)
-        } label: {
-            Text(label)
         }
         .toolbar {
             // Every field on a screen adds to the one keyboard bar, so only
