@@ -3047,11 +3047,12 @@ export function walletHome(request: {
         cardId: i.cardId,
         art: artOf(i.cardId),
         title: i.row.title,
-        // The amount and its words stay on one line with their dot: "$7 left".
+        // The card's name, and the amount with its dot ("· $7 left"), each
+        // stay on one line; a wrap falls before the dot.
         detail:
           i.row.amount === null
-            ? i.row.card
-            : `${i.row.card}\u00a0·\u00a0${i.row.amount.replace(/ /g, '\u00a0')}`,
+            ? i.row.card.replace(/ /g, '\u00a0')
+            : `${i.row.card.replace(/ /g, '\u00a0')} ·\u00a0${i.row.amount.replace(/ /g, '\u00a0')}`,
         when: i.row.when,
         button: i.row.button,
         url: i.row.url ?? null,

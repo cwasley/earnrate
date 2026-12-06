@@ -531,7 +531,7 @@ extension TodoRow {
         let detail = Text(item.detail).foregroundStyle(Color.inkSecondary)
         guard let when = item.when else { return detail }
         let date = Text(when.replacingOccurrences(of: " ", with: "\u{00A0}")).foregroundStyle(Color.caution)
-        return Text("\(detail)\u{00A0}·\u{00A0}\(date)")
+        return Text("\(detail) ·\u{00A0}\(date)")
     }
 }
 
