@@ -489,10 +489,13 @@ struct NumberTiles: View {
                 VStack(alignment: .leading, spacing: 2) {
                     ViewThatFits(in: .horizontal) {
                         HStack(alignment: .lastTextBaseline, spacing: 4) {
-                            figure(tile)
+                            figure(tile, lines: 1)
                         }
                         VStack(alignment: .leading, spacing: 0) {
-                            figure(tile)
+                            figure(tile, lines: 1)
+                        }
+                        VStack(alignment: .leading, spacing: 0) {
+                            figure(tile, lines: 2)
                         }
                     }
                     Text(tile.label)
@@ -511,12 +514,14 @@ struct NumberTiles: View {
         .padding(.vertical, 2)
     }
 
-    // The value and what it's per ("a month"), beside it when they fit.
-    @ViewBuilder private func figure(_ tile: NumberTile) -> some View {
+    // The value and what it's per ("a month"): side by side when they fit,
+    // else the value over it, wrapped between words ("Up to" over "$2,850")
+    // only when it doesn't fit on one line.
+    @ViewBuilder private func figure(_ tile: NumberTile, lines: Int) -> some View {
         Text(tile.value)
             .font(.figure(.title3))
             .foregroundStyle(color(tile.tone))
-            .lineLimit(1)
+            .lineLimit(lines)
             .minimumScaleFactor(0.7)
         if let per = tile.per {
             Text(per)
