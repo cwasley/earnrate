@@ -74,7 +74,7 @@ struct TravelView: View {
                 }
             } footer: {
                 if AbroadMode.shared.on, let text = model.home?.abroad.until, let until = AbroadMode.shared.untilLine(text) {
-                    Text(until)
+                    Text(until).foregroundStyle(Color.inkSecondary)
                 }
             }
             .surfaceRows()
@@ -387,7 +387,7 @@ struct ProtectionView: View {
                         ProtectionRowView(row: row, marksHeld: true, rateLabel: p.rateLabel, businessLabel: p.businessLabel, expanded: open.contains("every|\(row.id)")) { toggle("every|\(row.id)") }
                     }
                 } label: {
-                    LabeledContent(p.everyTitle, value: String(p.every.count))
+                    LabeledContent(p.everyTitle) { Text(String(p.every.count)).foregroundStyle(Color.inkSecondary) }
                         .font(.body.weight(.semibold))
                 }
             }

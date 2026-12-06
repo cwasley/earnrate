@@ -161,11 +161,12 @@ struct SettingFooter: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             if let line {
-                Text(line)
+                Text(line).foregroundStyle(Color.inkSecondary)
             }
             HStack(spacing: 6) {
                 Label(privacy, systemImage: "lock.fill")
                     .labelStyle(TagLabelStyle())
+                    .foregroundStyle(Color.inkSecondary)
                 InfoButton(lines: [more])
                     .font(.footnote)
             }
