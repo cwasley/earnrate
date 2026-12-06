@@ -479,6 +479,7 @@ import {
 import {
   billChoices,
   billsAudit,
+  billsFeesText,
   type BillAssignment,
   type BillGroup,
   type BillsAudit,
@@ -6167,21 +6168,6 @@ export function bills(request: {
       : null
   const own = audit?.scope === 'wallet'
   const counted = audit?.bills.filter((b) => b.yearly !== null).length ?? 0
-  const feeCards = own
-    ? []
-    : [
-        ...new Set(
-          (audit?.bills ?? []).flatMap((b) =>
-            b.yearly !== null && b.cardId !== null && !held.has(b.cardId)
-              ? [b.cardId]
-              : [],
-          ),
-        ),
-      ].filter((id) => (cardOf(id).annual_fee ?? 0) > 0)
-  const fees = feeCards.reduce(
-    (sum, id) => sum + (cardOf(id).annual_fee ?? 0),
-    0,
-  )
   const uncounted = audit?.total.uncounted ?? 0
   const everyday = audit?.everyday ?? null
   return {
@@ -6238,12 +6224,7 @@ export function bills(request: {
                 : audit.total.gain >= BILL_GAIN
                   ? `+${wholeDollars(audit.total.gain)} vs. all on ${everyday.cardName} (${pct(everyday.effectiveReturnPct)})`
                   : `About the same as all on ${everyday.cardName}`,
-            fees:
-              feeCards.length === 0
-                ? null
-                : feeCards.length === 1
-                  ? `Before the ${possessive(names().shortName(feeCards[0] ?? ''))} ${wholeDollars(fees)} annual fee.`
-                  : `Before ${wholeDollars(fees)} in annual fees (${listed(feeCards.map((id) => names().shortName(id)))}).`,
+            fees: billsFeesText(c, audit, [...held]),
           },
     rows:
       audit?.bills.map((b, i) =>
