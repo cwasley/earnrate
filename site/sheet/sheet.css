@@ -90,6 +90,7 @@
 
 .sent-sheet .sheet-rate[data-cost] {
   font-size: 16px;
+  white-space: nowrap;
 }
 
 .sent-sheet .wallet-pass {
@@ -106,7 +107,7 @@
   }
 
   .sent-sheet .sheet-rows li {
-    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.5fr) 4.6em;
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.5fr) minmax(4.6em, auto);
     grid-template-areas: 'label card rate';
     align-items: center;
   }

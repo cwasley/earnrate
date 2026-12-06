@@ -975,7 +975,7 @@ p[data-tone='site'] {
 
 .sheet-rows li {
   display: grid;
-  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.4fr) 3.8em;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.4fr) minmax(3.8em, auto);
   gap: 12px;
   align-items: baseline;
   padding: 12px 0;
@@ -1050,6 +1050,7 @@ p[data-tone='site'] {
   color: var(--muted);
   font-size: 15px;
   line-height: 1.25;
+  white-space: nowrap;
 }
 
 .held {
