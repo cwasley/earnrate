@@ -15,13 +15,22 @@ import {
   offerAsOfShortText,
   offerAsOfText,
 } from '../src/engine/next-card-text.ts'
-import { quotesHash, type SourceStatus } from '../src/schema/checks.ts'
+import {
+  checkedEvidence,
+  quotesHash,
+  type SourceStatus,
+} from '../src/schema/checks.ts'
 import type { Wallet } from '../src/schema/wallet.ts'
 import { compareOffers } from '../src/engine/offers.ts'
 import { EMPTY_WALLET } from '../src/engine/transient.ts'
 import { walletSummary } from '../src/engine/wallet-summary.ts'
 import { formatWalletSummary } from '../src/format/wallet.ts'
-import type { RunResults } from '../src/sources/status.ts'
+import { withPerkEvidence } from '../src/sources/check.ts'
+import {
+  applyResults,
+  handResults,
+  type RunResults,
+} from '../src/sources/status.ts'
 
 const catalog = await loadCatalog()
 const { shortName } = cardText(catalog)
@@ -34,7 +43,7 @@ const pass = (
   c: typeof card,
   passed: string,
   by: 'automatic' | 'browser' | 'hand',
-  hash = quotesHash(c, 'full'),
+  hash = quotesHash({ evidence: checkedEvidence(catalog, c) }, 'full'),
 ) => ({ passed, hash, by })
 
 const checks: SourceStatus = {
@@ -54,17 +63,17 @@ const checks: SourceStatus = {
 
 describe('the checked date', () => {
   test('is the later of the review and a pass on the quotes the card has now', () => {
-    expect(cardChecked(card, undefined)).toEqual({
+    expect(cardChecked(card, catalog)).toEqual({
       day: card.last_verified,
       by: 'review',
       reviewed: card.last_verified,
     })
-    expect(cardChecked(card, checks)).toEqual({
+    expect(cardChecked(card, { ...catalog, checks })).toEqual({
       day: '2099-01-04',
       by: 'automatic',
       reviewed: card.last_verified,
     })
-    expect(offerChecked(card, checks).day).toBe('2099-01-07')
+    expect(offerChecked(card, { ...catalog, checks }).day).toBe('2099-01-07')
     const edited = {
       ...card,
       evidence: [
@@ -72,12 +81,27 @@ describe('the checked date', () => {
         { rule: 'base', url: card.source_urls[0] ?? '', quote: 'new words' },
       ],
     }
-    expect(cardChecked(edited, checks).by).toBe('review')
+    expect(cardChecked(edited, { ...catalog, checks }).by).toBe('review')
     const before = {
       ...checks,
       cards: { [card.id]: { full: pass(card, '2000-01-01', 'automatic') } },
     }
-    expect(cardChecked(card, before).by).toBe('review')
+    expect(cardChecked(card, { ...catalog, checks: before }).by).toBe('review')
+  })
+
+  test("a pass the checker recorded with a card's perk and protection quotes counts where dates are shown", () => {
+    const platinum = catalog.cards.find((c) => c.id === 'amex-platinum')
+    if (!platinum) throw new Error('no amex-platinum')
+    expect(checkedEvidence(catalog, platinum).length).toBeGreaterThan(
+      platinum.evidence.length,
+    )
+    const status = applyResults(
+      { version: 1, cards: {} },
+      handResults(withPerkEvidence(catalog), [platinum.id], '2099-01-02'),
+    )
+    expect(cardChecked(platinum, { ...catalog, checks: status })).toMatchObject(
+      { day: '2099-01-02', by: 'hand' },
+    )
   })
 
   test('says how it was checked', () => {
@@ -128,7 +152,7 @@ describe('the checked date', () => {
     expect(
       kit.updatedHtml('2026-11-20', [card.id, other.id, 'amex-gold']),
     ).toBe(
-      `<p class="updated">Checked Jan 4, 2099 · Last changed Nov 20, 2026</p><p class="muted checked-older">Checked earlier: ${shortName('amex-gold')} ${shortDate(gold.last_verified)}, ${shortName(other.id)} Jan 1, 2099.</p>`,
+      `<p class="updated">Checked Jan 4, 2099 · Last changed Nov 20, 2026</p><details class="fine checked-older"><summary>2 cards checked earlier</summary><p>${shortName('amex-gold')} ${shortDate(gold.last_verified)}, ${shortName(other.id)} Jan 1, 2099.</p></details>`,
     )
     expect(checkKit(catalog).updatedHtml('2026-11-20', [card.id])).toBe(
       '<p class="updated">Updated Nov 20, 2026</p>',

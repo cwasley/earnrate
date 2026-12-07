@@ -927,7 +927,7 @@ function warningsFor(
       `This rate isn't confirmed against the issuer's terms yet: ${best.rule.unverified}`,
     )
   }
-  const checked = cardChecked(card, catalog.checks).day
+  const checked = cardChecked(card, catalog).day
   const age = daysBetween(checked, purchase.date)
   if (age > STALE_AFTER_DAYS) {
     warnings.push(
@@ -1910,7 +1910,7 @@ export function recommend(
   if (confidence === 'high' && chosen && top) {
     const unverified = chosen.evaluation.best.rule?.unverified !== undefined
     const stale =
-      daysBetween(cardChecked(chosen.card, catalog.checks).day, purchase.date) >
+      daysBetween(cardChecked(chosen.card, catalog).day, purchase.date) >
       STALE_AFTER_DAYS
     if (unverified || stale) confidence = 'medium'
   }

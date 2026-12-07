@@ -241,11 +241,8 @@ function CardRow({
         ) : null}
         {card ? (
           <p class="muted">
-            {checkedLine(
-              cardChecked(card, catalog.checks),
-              issuerName(card.issuer),
-            )}
-            . Wrong rate? <a href="/support">Tell us</a>.
+            {checkedLine(cardChecked(card, catalog), issuerName(card.issuer))}.
+            Wrong rate? <a href="/support">Tell us</a>.
           </p>
         ) : null}
       </details>

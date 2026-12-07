@@ -253,7 +253,7 @@ export function recentChangesSection(
 // every quote found in the last week, from Catalog.checks.
 export function checkedSentence(catalog: Catalog): string {
   const days = catalog.cards
-    .map((c) => cardChecked(c, catalog.checks))
+    .map((c) => cardChecked(c, catalog))
     .filter((c) => c.by !== 'review')
     .map((c) => c.day)
   const latest = days.sort().at(-1)

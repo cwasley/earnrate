@@ -211,7 +211,8 @@ export { offerCheckedOn }
 export const offerLastChecked = (
   card: Pick<Card, 'id' | 'evidence' | 'last_verified' | 'offer_checked'>,
   checks: SourceStatus | undefined,
-): string => offerChecked(card, checks).day
+): string =>
+  offerChecked(card, { cards: [], ...(checks ? { checks } : {}) }).day
 
 type OfferTerms = {
   points?: number | null | undefined
@@ -414,7 +415,7 @@ export function compareOffers(
       ...(catalog.checks === undefined
         ? {}
         : (({ day, by }) => ({ checked: day, checkedBy: by }))(
-            offerChecked(card, catalog.checks),
+            offerChecked(card, catalog),
           )),
       verifiedBy: card.verified_by,
       offerHigh: offerHigh(catalog, card, today),

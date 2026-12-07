@@ -53,7 +53,7 @@ export function checkKit(catalog: Catalog) {
   const byId = new Map(catalog.cards.map((c) => [c.id, c]))
   const { shortName } = cardText(catalog)
   const issuerOf = (card: Card) => issuerName(catalog, card.issuer)
-  const checked = (card: Card) => cardChecked(card, catalog.checks)
+  const checked = (card: Card) => cardChecked(card, catalog)
   return {
     cardChecked: checked,
     // "Checked on Chase's pages Dec 1, 2026", or the review's "Checked
@@ -62,13 +62,13 @@ export function checkKit(catalog: Catalog) {
     checkedDetail: (card: Card) => checkedDetail(checked(card), issuerOf(card)),
     // "offer seen on Chase's page Dec 4, 2026", or "per the issuer's page as
     // of Nov 4, 2026".
-    offerSeenDay: (card: Card) => offerChecked(card, catalog.checks).day,
+    offerSeenDay: (card: Card) => offerChecked(card, catalog).day,
     offerSeen: (card: Card) =>
-      offerSeenText(offerChecked(card, catalog.checks), issuerOf(card)),
+      offerSeenText(offerChecked(card, catalog), issuerOf(card)),
     // A page about many cards: "Updated Nov 20, 2026" (its lastmod) with no
     // checks, else "Checked Dec 4, 2026 · Last changed Nov 20, 2026", where
     // Checked is the latest check of its cards, and the cards checked
-    // earlier are named in a line under it.
+    // earlier are named behind a tap under it.
     // The latest check of these cards, for schema.org's lastReviewed; null
     // with no check later than their reviews.
     lastReviewed: (cardIds: readonly string[]): string | null => {
@@ -92,14 +92,13 @@ export function checkKit(catalog: Catalog) {
       const older = dates
         .filter((d) => d.day < day)
         .sort((a, b) => a.day.localeCompare(b.day))
-      const named = older
-        .slice(0, 5)
-        .map((d) => `${shortName(d.card.id)} ${shortDate(d.day)}`)
-      const more = older.length - named.length
+      const named = older.map(
+        (d) => `${shortName(d.card.id)} ${shortDate(d.day)}`,
+      )
       return `<p class="updated">Checked ${esc(shortDate(day))} · Last changed ${esc(shortDate(lastmod))}</p>${
         older.length === 0
           ? ''
-          : `<p class="muted checked-older">Checked earlier: ${esc(named.join(', '))}${more > 0 ? `, and ${String(more)} more` : ''}.</p>`
+          : `<details class="fine checked-older"><summary>${String(older.length)} ${older.length === 1 ? 'card' : 'cards'} checked earlier</summary><p>${esc(named.join(', '))}.</p></details>`
       }`
     },
   }

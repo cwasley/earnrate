@@ -4,7 +4,11 @@ import { build } from 'esbuild'
 import { beforeAll, describe, expect, test } from 'vitest'
 import { catalogFile, loadCatalog } from '../src/data/load.ts'
 import type { Catalog } from '../src/schema/catalog.ts'
-import { quotesHash, type SourceStatus } from '../src/schema/checks.ts'
+import {
+  checkedEvidence,
+  quotesHash,
+  type SourceStatus,
+} from '../src/schema/checks.ts'
 import { versionFile } from '../src/data/catalog-file.ts'
 import { ROOT } from './helpers.ts'
 
@@ -347,7 +351,10 @@ describe("a card's checked day", () => {
         [card.id]: {
           full: {
             passed: '2026-12-02',
-            hash: quotesHash(card, 'full'),
+            hash: quotesHash(
+              { evidence: checkedEvidence(catalog, card) },
+              'full',
+            ),
             by: 'automatic',
           },
         },

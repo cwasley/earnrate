@@ -1,5 +1,10 @@
 import type { Card } from '../schema/card.ts'
-import { validPass, type CheckMode, type CheckedBy } from '../schema/checks.ts'
+import {
+  checkedEvidence,
+  validPass,
+  type CheckMode,
+  type CheckedBy,
+} from '../schema/checks.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import { possessive, shortDate } from './text.ts'
 
@@ -27,23 +32,36 @@ type Checkable = Pick<
   'id' | 'evidence' | 'last_verified' | 'offer_checked'
 >
 
+// The catalog's checks, and what it adds to each card's quotes for the full
+// check (perks, protections, travel sites).
+export type CheckCatalog = Pick<
+  Catalog,
+  'checks' | 'cards' | 'perks' | 'protections' | 'travelSites'
+>
+
 function checkedFor(
   card: Checkable,
-  checks: Catalog['checks'],
+  catalog: CheckCatalog,
   mode: CheckMode,
 ): Checked {
   const reviewed = mode === 'offers' ? offerCheckedOn(card) : card.last_verified
-  const pass = validPass(checks, card, mode)
+  const pass = validPass(
+    catalog.checks,
+    mode === 'full'
+      ? { id: card.id, evidence: checkedEvidence(catalog, card) }
+      : card,
+    mode,
+  )
   return pass !== null && pass.passed > reviewed
     ? { day: pass.passed, by: pass.by, reviewed }
     : { day: reviewed, by: 'review', reviewed }
 }
 
-export const cardChecked = (card: Checkable, checks: Catalog['checks']) =>
-  checkedFor(card, checks, 'full')
+export const cardChecked = (card: Checkable, catalog: CheckCatalog) =>
+  checkedFor(card, catalog, 'full')
 
-export const offerChecked = (card: Checkable, checks: Catalog['checks']) =>
-  checkedFor(card, checks, 'offers')
+export const offerChecked = (card: Checkable, catalog: CheckCatalog) =>
+  checkedFor(card, catalog, 'offers')
 
 // "Checked on American Express' pages Dec 1, 2026", "Checked by hand against
 // Wells Fargo's pages Nov 20, 2026", or the review's "Checked against Chase's

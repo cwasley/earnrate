@@ -586,7 +586,7 @@ export function walletSummary(
     const card = catalog.cards.find((c) => c.id === held.id)
     if (!card) continue
     const valuation = cardValuation(catalog, wallet, card)
-    const checked = cardChecked(card, catalog.checks)
+    const checked = cardChecked(card, catalog)
     cards.push({
       cardId: card.id,
       cardName: card.name,

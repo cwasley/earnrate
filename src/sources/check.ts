@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import type { Catalog } from '../schema/catalog.ts'
 import { OFFER_RULES, type Card } from '../schema/card.ts'
-import { OFFER_CHECK_RULES } from '../schema/checks.ts'
+import { OFFER_CHECK_RULES, withPerkEvidence } from '../schema/checks.ts'
 import { containsQuote, earningLines, lineKey, pageKey } from './text.ts'
 
 export type PageLoad = {
@@ -85,47 +85,7 @@ export type SourcesReport = {
 
 // A data file other than a card that the check watches the same way, by its
 // pages and quotes (data/tax-payments.yaml). Reports name it by `id`.
-// The catalog with data/perks.yaml's, data/protections.yaml's and
-// data/travel-sites.yaml's quotes added to their cards' evidence, under
-// `<credit>.checkout`, the perk's id, the protection's or
-// `travel-site.<merchant>`, so `--cards` checks them too.
-export function withPerkEvidence(catalog: Catalog): Catalog {
-  const perks = catalog.perks ?? { checkout: [], perks: [], activate: [] }
-  const protections = catalog.protections ?? { cell_phone: [], car_rental: [] }
-  const extra = new Map<string, Card['evidence']>()
-  const add = (
-    card: string,
-    rule: string,
-    quotes: { url: string; quote: string; in_popup?: true | undefined }[],
-  ) =>
-    extra.set(card, [
-      ...(extra.get(card) ?? []),
-      ...quotes.map((q) => ({
-        rule,
-        url: q.url,
-        quote: q.quote,
-        ...(q.in_popup ? { in_popup: true as const } : {}),
-      })),
-    ])
-  for (const c of perks.checkout)
-    add(c.card, `${c.credit}.checkout`, c.evidence)
-  for (const p of perks.perks)
-    for (const c of p.cards) add(c.card, p.id, c.evidence)
-  for (const p of protections.cell_phone)
-    add(p.card, 'cell-phone-protection', p.evidence)
-  for (const p of protections.car_rental)
-    add(p.card, 'car-rental-coverage', p.evidence)
-  for (const t of catalog.travelSites ?? [])
-    for (const e of t.evidence) add(e.card, `travel-site.${t.merchant}`, [e])
-  if (extra.size === 0) return catalog
-  return {
-    ...catalog,
-    cards: catalog.cards.map((card) => ({
-      ...card,
-      evidence: [...card.evidence, ...(extra.get(card.id) ?? [])],
-    })),
-  }
-}
+export { withPerkEvidence }
 
 export type OtherSource = {
   id: string

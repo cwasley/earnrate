@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import type { Card } from './card.ts'
+import type { Catalog } from './catalog.ts'
 
 // The quotes the Thursday offers-only run checks: what a welcome offer
 // is, its first-year fee and the cards it rules out. A repeat-bonus rule
@@ -105,3 +106,68 @@ export const passedOn = (
   card: Quoted & Pick<Card, 'id'>,
   mode: CheckMode,
 ): string | null => validPass(status, card, mode)?.passed ?? null
+
+// The catalog with data/perks.yaml's, data/protections.yaml's and
+// data/travel-sites.yaml's quotes added to their cards' evidence, under
+// `<credit>.checkout`, the perk's id, the protection's or
+// `travel-site.<merchant>`, so `--cards` checks them too.
+export function withPerkEvidence(catalog: Catalog): Catalog {
+  const perks = catalog.perks ?? { checkout: [], perks: [], activate: [] }
+  const protections = catalog.protections ?? { cell_phone: [], car_rental: [] }
+  const extra = new Map<string, Card['evidence']>()
+  const add = (
+    card: string,
+    rule: string,
+    quotes: { url: string; quote: string; in_popup?: true | undefined }[],
+  ) =>
+    extra.set(card, [
+      ...(extra.get(card) ?? []),
+      ...quotes.map((q) => ({
+        rule,
+        url: q.url,
+        quote: q.quote,
+        ...(q.in_popup ? { in_popup: true as const } : {}),
+      })),
+    ])
+  for (const c of perks.checkout)
+    add(c.card, `${c.credit}.checkout`, c.evidence)
+  for (const p of perks.perks)
+    for (const c of p.cards) add(c.card, p.id, c.evidence)
+  for (const p of protections.cell_phone)
+    add(p.card, 'cell-phone-protection', p.evidence)
+  for (const p of protections.car_rental)
+    add(p.card, 'car-rental-coverage', p.evidence)
+  for (const t of catalog.travelSites ?? [])
+    for (const e of t.evidence) add(e.card, `travel-site.${t.merchant}`, [e])
+  if (extra.size === 0) return catalog
+  return {
+    ...catalog,
+    cards: catalog.cards.map((card) => ({
+      ...card,
+      evidence: [...card.evidence, ...(extra.get(card.id) ?? [])],
+    })),
+  }
+}
+
+// What the full check reads for a catalog's cards: each with its perk,
+// protection and travel-site quotes, as the source check hashed them.
+const withPerks = new WeakMap<object, Map<string, Card['evidence']>>()
+export function checkedEvidence(
+  catalog: Pick<Catalog, 'cards' | 'perks' | 'protections' | 'travelSites'>,
+  card: Pick<Card, 'id' | 'evidence'>,
+): Card['evidence'] {
+  let byId = withPerks.get(catalog)
+  if (!byId) {
+    byId = new Map(
+      withPerkEvidence(catalog as Catalog).cards.map((c) => [c.id, c.evidence]),
+    )
+    withPerks.set(catalog, byId)
+  }
+  const extra = byId.get(card.id)
+  const own = catalog.cards.find((c) => c.id === card.id)
+  // A card edited after the catalog was built (a test's copy) keeps its own
+  // quotes, with the extras the catalog adds.
+  return extra && own
+    ? [...card.evidence, ...extra.slice(own.evidence.length)]
+    : card.evidence
+}

@@ -45,7 +45,11 @@ import {
 import { creditWhere } from '../src/engine/rule-text.ts'
 import { offerCheckedOn, offerLastChecked } from '../src/engine/offers.ts'
 import { FROM_OPENING } from '../src/engine/welcome-offers.ts'
-import { quotesHash, type SourceStatus } from '../src/schema/checks.ts'
+import {
+  checkedEvidence,
+  quotesHash,
+  type SourceStatus,
+} from '../src/schema/checks.ts'
 import { formatStatus } from '../src/sources/status.ts'
 import {
   OFFER_HISTORY_CAVEAT,
@@ -124,7 +128,10 @@ const checks: SourceStatus = {
         },
         full: {
           passed: addDays(c.last_verified, 1),
-          hash: c.id === STALE ? '0123456789abcdef' : quotesHash(c, 'full'),
+          hash:
+            c.id === STALE
+              ? '0123456789abcdef'
+              : quotesHash({ evidence: checkedEvidence(catalog, c) }, 'full'),
           by: 'automatic' as const,
         },
       },
@@ -269,9 +276,7 @@ describe('the built static pages', () => {
         `<p class="updated">Checked [A-Z][a-z]{2} \\d+, \\d{4} · Last changed ${updated ?? ''}</p>`,
       ),
     )
-    expect(checked).toContain(
-      '<p class="muted checked-older">Checked earlier: ',
-    )
+    expect(checked).toContain('<details class="fine checked-older"><summary>')
   })
 
   test('every page that links pages.css opts in to page fades inline first', async () => {

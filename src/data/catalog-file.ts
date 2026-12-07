@@ -121,7 +121,7 @@ export const parseCatalogVersion = (raw: unknown): VersionFile =>
 export function appChecks(catalog: Catalog): Record<string, string> {
   const out: Record<string, string> = {}
   for (const card of catalog.cards) {
-    const c = cardChecked(card, catalog.checks)
+    const c = cardChecked(card, catalog)
     if (c.by !== 'review') out[card.id] = c.day
   }
   return out

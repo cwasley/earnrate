@@ -8,7 +8,7 @@ import { promisify } from 'node:util'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import { versionFile } from '../src/data/catalog-file.ts'
 import { loadCatalog } from '../src/data/load.ts'
-import { quotesHash } from '../src/schema/checks.ts'
+import { checkedEvidence, quotesHash } from '../src/schema/checks.ts'
 import { ROOT } from './helpers.ts'
 
 const catalog = await loadCatalog()
@@ -49,7 +49,10 @@ const built = versionFile(
           {
             full: {
               passed: '2099-01-01',
-              hash: quotesHash(c, 'full'),
+              hash: quotesHash(
+                { evidence: checkedEvidence(catalog, c) },
+                'full',
+              ),
               by: 'automatic' as const,
             },
           },
