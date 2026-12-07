@@ -206,12 +206,20 @@ struct RecordSheet: View {
                 if let recorded {
                     Section {
                         Label {
-                            Text(undone ? ask.undone : recorded.message)
+                            Text(undone ? ask.undone : recorded.short ?? recorded.message)
                         } icon: {
                             Image(systemName: recorded.changed && !undone ? "checkmark.circle.fill" : "info.circle")
                                 .foregroundStyle(recorded.changed && !undone ? Color.accentColor : Color.inkSecondary)
                         }
                         .font(.subheadline)
+                        if recorded.short != nil && !undone {
+                            DisclosureGroup(ask.details) {
+                                Text(recorded.message)
+                                    .font(.footnote)
+                                    .foregroundStyle(Color.inkSecondary)
+                            }
+                            .font(.subheadline)
+                        }
                     }
                     .surfaceRows()
                 } else {

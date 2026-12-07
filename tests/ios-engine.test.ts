@@ -2183,6 +2183,7 @@ describe('the answer options and the wallet extras', () => {
     expect(used).toMatchObject({
       ok: true,
       recorded: true,
+      short: 'Recorded $80 on Amex Gold.',
       message:
         'Recorded $80 on Amex Gold toward its supermarkets cap: $0 → $80 of $25,000 for 2026, $24,920 left. Saved in My wallet.',
     })
@@ -2197,7 +2198,7 @@ describe('the answer options and the wallet extras', () => {
       amount: 80,
       today,
     })
-    expect(nothing).toMatchObject({ ok: true, recorded: false })
+    expect(nothing).toMatchObject({ ok: true, recorded: false, short: null })
     if (nothing.ok)
       expect(nothing.message).toMatch(/^Nothing to track: Citi Double Cash/)
     expect(

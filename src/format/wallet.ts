@@ -330,6 +330,7 @@ export function subscriptionText(
 
 // What recording a purchase did, from the wallet as it was before; `saved`
 // says where it went ("Saved in your saved wallet.") when something was.
+// `short` heads the app's confirmation, with `text` as its details.
 export function recordedText(
   catalog: Catalog,
   wallet: Wallet,
@@ -341,7 +342,7 @@ export function recordedText(
   subscription: string | null,
   saved: string,
   addTotal?: string,
-): { recorded: boolean; text: string } {
+): { recorded: boolean; text: string; short: string | null } {
   const { cap, bonus, milestones, credit, credits, stale } = booked
   const shortName =
     wallet.cards.find((c) => c.id === purchase.cardId)?.checkout_label ??
@@ -354,11 +355,13 @@ export function recordedText(
       : undefined
     return {
       recorded: true,
+      short: `Recorded ${money(purchase.amount)} on ${shortName}.`,
       text: `${formatBooking(purchase.amount, shortName, cap, bonus, milestones, credits, capSummary?.label ?? null, capSummary?.afterCap ?? null, addTotal)}${stale.length === 0 ? '' : ` ${capitalize(staleText(stale, 'its'))}, so this purchase from ${shortDate(purchase.date)} wasn't added to ${stale.length === 1 ? 'it' : 'them'}.`}${subscription === null ? '' : ` ${subscription}`} ${saved}`,
     }
   }
   return {
     recorded: false,
+    short: null,
     text:
       stalePicksText(catalog, wallet, purchase.cardId, purchase.date) ??
       (stale.length > 0

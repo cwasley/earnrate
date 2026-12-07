@@ -565,12 +565,13 @@ enum AppTab: Hashable {
             throw Engine.Failure.script(result["error"] as? String ?? "That didn't work.")
         }
         let message = result["message"] as? String ?? ""
+        let short = result["short"] as? String
         guard result["recorded"] as? Bool == true, let next = result["wallet"], !(next is NSNull) else {
-            return Recorded(message: message, changed: false, before: nil)
+            return Recorded(message: message, short: nil, changed: false, before: nil)
         }
         try wallet.save(JSONSerialization.data(withJSONObject: next, options: [.sortedKeys]))
         try await refreshWallet()
-        return Recorded(message: message, changed: true, before: before)
+        return Recorded(message: message, short: short, changed: true, before: before)
     }
 
     // An Apple Pay purchase, through the same rules as "I used it". The

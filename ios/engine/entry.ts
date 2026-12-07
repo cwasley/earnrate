@@ -1320,6 +1320,7 @@ export type RecordAsk = {
   undo: string
   undone: string
   done: string
+  details: string // opens the full sentence under the short line
 }
 
 // The menu's own word for paying with the card itself. The site keeps
@@ -1376,6 +1377,7 @@ function recordAsk(
     undo: 'Undo',
     undone: 'Taken back out of My wallet.',
     done: 'Done',
+    details: 'Details',
   }
 }
 
@@ -2052,8 +2054,16 @@ export function answer(request: {
 // engine's record rules (caps, welcome bonus, spend bonuses, credits), as
 // Claude's record_purchase does, with the same sentences.
 
+// `short` heads the confirmation, `message` under it as details; with no
+// `short`, `message` says it all.
 export type Recorded =
-  | { ok: true; recorded: boolean; wallet: Wallet | null; message: string }
+  | {
+      ok: true
+      recorded: boolean
+      wallet: Wallet | null
+      message: string
+      short: string | null
+    }
   | { ok: false; error: string }
 
 export function recordPurchase(request: {
@@ -2072,6 +2082,7 @@ export function recordPurchase(request: {
         recorded: done.recorded,
         wallet: done.wallet,
         message: done.message,
+        short: done.short,
       }
     : done
 }
@@ -2082,6 +2093,7 @@ type RecordedInto =
       recorded: boolean
       wallet: Wallet | null
       message: string
+      short: string | null
       before: Wallet
       merchant: MerchantResolution
       amount: number
@@ -2166,7 +2178,7 @@ function recordInto(request: {
       marked = paying.credit.id
     }
   }
-  const { recorded, text } = recordedText(
+  const { recorded, text, short } = recordedText(
     c,
     wallet,
     purchase,
@@ -2185,6 +2197,7 @@ function recordInto(request: {
     recorded: changed,
     wallet: changed ? next : wallet,
     message: text,
+    short: recorded ? short : null,
     before: wallet,
     merchant,
     amount,
