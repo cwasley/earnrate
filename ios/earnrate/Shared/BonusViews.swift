@@ -13,12 +13,12 @@ struct BonusWidgetView: View {
 
     var body: some View {
         if let first = bonuses.first {
-            // A Home Screen widget can't grow, and at the accessibility
-            // sizes a bonus's figures and name overflow it: those stop at
-            // the largest standard size.
+            // A widget can't grow, and at the accessibility sizes a bonus's
+            // figures and name overflow it: those stop at the largest
+            // standard size.
             switch family {
             case .systemMedium: medium.dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-            case .accessoryRectangular: lock(first)
+            case .accessoryRectangular: lock(first).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             case .accessoryInline: Text(first.days.map { "\(first.name) · \($0)" } ?? "\(first.name) · \(first.progress)")
             default: small(first).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             }
@@ -114,13 +114,17 @@ struct BonusWidgetView: View {
                     }
                     Text("\(bonus.figure) · \(days)")
                     Text(bonus.progress)
+                    Text(bonus.figure)
                 }
                 .font(.figure(.body, weight: .regular))
                 .lineLimit(1)
             } else {
-                Text(bonus.progress)
-                    .font(.figure(.body, weight: .regular))
-                    .lineLimit(1)
+                ViewThatFits {
+                    Text(bonus.progress)
+                    Text(bonus.figure)
+                }
+                .font(.figure(.body, weight: .regular))
+                .lineLimit(1)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
