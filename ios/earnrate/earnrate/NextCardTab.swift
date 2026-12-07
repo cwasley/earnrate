@@ -250,13 +250,19 @@ private struct OfferTile: View {
             VStack(alignment: .leading, spacing: 8) {
                 CardFace(art: row.card.art, name: row.card.shortName, narrow: row.card.narrowName, width: width - 28, shine: focused, lifted: focused)
                     .padding(.bottom, 4)
-                HStack(alignment: .firstTextBaseline, spacing: 2) {
-                    Text(row.total)
-                        .font(.figure(.title))
-                        .foregroundStyle(row.ineligible == nil ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.inkSecondary))
-                    Text(row.per)
-                        .font(.subheadline)
-                        .foregroundStyle(Color.inkSecondary)
+                // "+$710 /2 yrs" on a line where it fits, else the period
+                // under the figure; the figure never breaks.
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline, spacing: 2) {
+                        total.fixedSize()
+                        per.fixedSize()
+                    }
+                    VStack(alignment: .leading, spacing: 0) {
+                        total
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.5)
+                        per
+                    }
                 }
                 Text(row.offerShort)
                     .font(.subheadline)
@@ -282,6 +288,18 @@ private struct OfferTile: View {
         .accessibilityLabel(row.card.shortName)
         .accessibilityValue([row.totalLabel, row.flag, row.offerShort, row.fee, row.asOf].compactMap { $0 }.joined(separator: ". "))
         .accessibilityAddTraits(.isButton)
+    }
+
+    private var total: some View {
+        Text(row.total)
+            .font(.figure(.title))
+            .foregroundStyle(row.ineligible == nil ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.inkSecondary))
+    }
+
+    private var per: some View {
+        Text(row.per)
+            .font(.subheadline)
+            .foregroundStyle(Color.inkSecondary)
     }
 }
 
