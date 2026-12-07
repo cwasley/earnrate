@@ -191,7 +191,7 @@ export function checklistRows(
           a.activateBy ??
           (a.from !== null && a.from > today ? a.from : a.to),
         row: row(
-          `Activate ${opens !== null && quarter !== null ? `${quarter} ` : ''}bonus: ${listedFew(a.parts)}`,
+          `Activate ${quarter !== null && (opens !== null || (a.from !== null && a.from > today)) ? `${quarter} ` : ''}bonus: ${listedFew(a.parts)}`,
           'Activate',
           opens !== null
             ? `from ${near(opens)}`
