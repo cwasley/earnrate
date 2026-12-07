@@ -408,6 +408,16 @@ describe('the iPhone app bridge', () => {
       'chase-sapphire-preferred',
     )
     expect(cards({ query: 'zzzz nothing' }).groups).toEqual([])
+    expect(
+      cards({ query: 'chase' })
+        .groups[0]?.cards.slice(0, 4)
+        .map((c) => c.id),
+    ).toEqual([
+      'chase-sapphire-preferred',
+      'chase-freedom-unlimited',
+      'chase-freedom-flex',
+      'chase-prime-visa',
+    ])
   })
 
   test("a card's drawing uses its color and says when it's light", () => {

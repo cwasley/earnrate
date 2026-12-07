@@ -31,7 +31,6 @@ import {
   payingHintText,
   THIS_PURCHASE,
 } from '../../site/app/purchase-options.ts'
-import { QUICK_CARDS } from '../../site/app/quick-cards.ts'
 import {
   protectionLabel,
   protectionNote,
@@ -342,6 +341,7 @@ import {
   searchCards,
   setupNotes,
 } from '../../src/engine/setup.ts'
+import { QUICK_CARDS } from '../../src/engine/quick-cards.ts'
 import {
   BEST_CARD,
   cantUseLines,
