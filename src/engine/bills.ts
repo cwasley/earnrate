@@ -21,6 +21,7 @@ import {
 import {
   catalogProtections,
   heldProtections,
+  protectionCategory,
   type ProtectionNote,
 } from './protections.ts'
 import { capBooking, applyBooking } from './record.ts'
@@ -910,7 +911,7 @@ export function billsAudit(
       protections: own
         ? heldProtections(
             catalog,
-            r.merchant.category,
+            protectionCategory(catalog, r.merchant),
             [
               {
                 cardId: card.id,
@@ -942,7 +943,7 @@ export function billsAudit(
           )
         : catalogProtections(
             catalog,
-            r.merchant.category,
+            protectionCategory(catalog, r.merchant),
             explore(r).ranked.map((e) => ({
               cardId: e.cardId,
               name: shortCardName(e.cardName),

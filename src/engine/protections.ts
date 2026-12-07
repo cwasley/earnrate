@@ -6,7 +6,9 @@
 // card with no entry has none on file, which isn't the same as none: no
 // line ever says a card lacks it.
 import type { Catalog } from '../schema/catalog.ts'
+import { findMerchant } from '../merchants/resolve.ts'
 import type { CarRentalCoverage } from '../schema/protections.ts'
+import type { MerchantResolution } from './types.ts'
 import { EPSILON, HALF_CENT } from './compare.ts'
 import {
   costsBelowZero,
@@ -65,6 +67,36 @@ export function protectionFor(category: string): ProtectionKind | null {
   ][])
     if (category === id || category.startsWith(`${id}.`)) return kind
   return null
+}
+
+// Whether a car rental here is at a car rental company in earnrate's
+// merchant data, or asked about as a kind of purchase. An unknown place
+// that only resolves to car rentals (a caller's category, a guess) keeps
+// car rental rates, but coverage is named, and settles ties, only here:
+// a place renting motorcycles, trucks or exotic cars can look the same.
+export function rentalCompany(
+  catalog: Catalog,
+  merchant: Pick<MerchantResolution, 'merchantId' | 'source'>,
+): boolean {
+  if (merchant.source === 'category') return true
+  const known =
+    merchant.merchantId === null
+      ? undefined
+      : findMerchant(catalog, merchant.merchantId)
+  return known !== undefined && protectionFor(known.category) === 'car_rental'
+}
+
+// The category to look up protections for at this merchant: its own,
+// except a car rental at a place `rentalCompany` doesn't know, which has
+// none.
+export function protectionCategory(
+  catalog: Catalog,
+  merchant: Pick<MerchantResolution, 'merchantId' | 'source' | 'category'>,
+): string {
+  return protectionFor(merchant.category) === 'car_rental' &&
+    !rentalCompany(catalog, merchant)
+    ? 'other'
+    : merchant.category
 }
 
 function entriesFor(catalog: Catalog, kind: ProtectionKind): Entry[] {

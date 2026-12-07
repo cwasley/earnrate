@@ -416,6 +416,7 @@ export function compareOffers(
       ? `Compares the ${String(catalog.cards.length)} cards earnrate knows, not every card on the market.`
       : `Compares only the cards you named: ${listed(only.map(cardName))}.`,
     `Each offer is the public one on the issuer's page on the date shown; earnrate checks them twice a week. Its history line is the highest public offer earnrate has recorded for the card. That misses offers that came and went between checks, and offers sent to people directly. ${OFFERS_MAY_DIFFER} Issuers also limit who can get a bonus: each card's note says how, and cards you have or had are checked against the issuer's repeat-bonus rule.`,
+    'Applying can affect your credit score, and approval is up to the issuer.',
     `Ranked on the first two years together: what each card ${wallet.cards.length > 0 ? 'adds to your cards' : 'earns'} on ${spending.typical ? 'typical U.S. spending' : 'your spending'}${wallet.cards.length > 0 ? ' (it takes the purchases where it earns more)' : ''}, plus the welcome bonus in year one if the minimum spend fits in the window with all your spending on it, less each year's annual fee. Year one counts the card at its standard rates${offers.some((o) => (catalog.cards.find((c) => c.id === o.cardId)?.yearly_points.length ?? 0) > 0) ? ', and points a card gives every year from year two, after its first anniversary' : ''}.`,
     "First-year value is the bonus alone at your point values, less the first year's fee.",
     ...linesCountSitesText(
