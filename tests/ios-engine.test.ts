@@ -4545,6 +4545,56 @@ describe('rental counters', () => {
     }
   })
 
+  const nudged = (query: string) =>
+    arrival({
+      query,
+      kind: 'travel.car_rental',
+      wallet: walletWith(['amex-gold', 'chase-sapphire-preferred']),
+      today,
+    })?.body ?? ''
+
+  test.each([
+    'Hertz Van Nuys',
+    'Avis Car Rental - Van Nuys',
+    'Enterprise Rent-A-Car Van Ness',
+    'Car Rental at Van Buren',
+    'Avis Car & Truck Rental',
+    'Budget Car and Truck Rental',
+    'Enterprise Rent-A-Car & Truck',
+    'Thrifty Car & Van Rental',
+    'Hertz Car Rental - Moto Plaza',
+    'Hertz',
+    'Avis',
+    'Enterprise',
+    'Budget',
+    'National',
+    'Alamo',
+    'Sixt',
+    'Dollar',
+    'Thrifty',
+  ])('%s keeps the rental car coverage nudge', (query) => {
+    expect(nudged(query)).toContain('rental car coverage')
+  })
+
+  test.each([
+    'Budget Truck Rental',
+    'Enterprise Truck Rental',
+    'Penske Truck Rental',
+    'U-Haul Moving & Storage',
+    "Joe's Van Rental",
+    'Cargo Van Rentals',
+    'Odyssey Motorcycle Rentals',
+    'Elite Exotics Car Rental',
+    'Bay Area Scooters',
+    'Turo',
+    'Zipcar',
+    'Getaround',
+    'Revel',
+    'Wheelz',
+  ])('%s gets no rental car coverage nudge', (query) => {
+    expect(nudged(query)).not.toMatch(/coverage|collision/)
+  })
+
   test("Apple Maps' kind of place can say it isn't a car rental counter", () => {
     const wallet = walletWith(['amex-gold', 'chase-sapphire-preferred'])
     const targets = nudgeTargets({ wallet, today })

@@ -8563,12 +8563,13 @@ function arrivalAt(
 // tools, exotic cars) or a car-sharing or peer-to-peer service, by its name
 // or Apple Maps' kind of place, isn't taken for a car rental counter,
 // whatever category it resolves to, and nothing is said there about
-// coverage.
+// coverage. Van, truck and moto are also street and place names ("Van
+// Nuys") and sit in car rental names ("Car & Truck Rental"), so they rule a
+// place out only when its name doesn't also say it rents cars.
 const NOT_CARS = new RegExp(
   `\\b(?:${[
     'motor ?cycles?',
     'motor ?bikes?',
-    'motos?',
     'scooters?',
     'mopeds?',
     'vespas?',
@@ -8577,8 +8578,6 @@ const NOT_CARS = new RegExp(
     'bicycles?',
     'cycles?',
     'harleys?(?:-davidsons?)?',
-    'trucks?',
-    'vans?',
     'moving',
     'u-?hauls?',
     'penskes?',
@@ -8616,6 +8615,9 @@ const NOT_CARS = new RegExp(
   ].join('|')})\\b`,
   'i',
 )
+const MAYBE_NOT_CARS = /\b(?:trucks?|vans?|motos?)\b/i
+const RENTS_CARS =
+  /\bcars?\b|\b(?:hertz|avis|enterprise|budget|national|alamo|sixt|dollar|thrifty)\b(?!\s+(?:trucks?|vans?\s+rentals?)\b)/i
 const NOT_CAR_KINDS = new Set([
   'MKPOICategoryRVPark',
   'MKPOICategoryCampground',
@@ -8634,6 +8636,7 @@ export function carCounter(
 ): boolean {
   return (
     !NOT_CARS.test(name) &&
+    (!MAYBE_NOT_CARS.test(name) || RENTS_CARS.test(name)) &&
     (appleKind === null || !NOT_CAR_KINDS.has(appleKind))
   )
 }
