@@ -80,7 +80,7 @@ import { byAcceptance, EPSILON } from './compare.ts'
 import { namedBy } from './named.ts'
 import { siteCreditLines, travelSiteOf } from './travel-sites.ts'
 import { supportingQuote } from './quotes.ts'
-import { taxFeeLines, taxPaidAtHome } from './tax-payments.ts'
+import { taxFeeLines, taxPaidAtHome, type TaxNet } from './tax-payments.ts'
 
 export type CardFilters = {
   kind: 'any' | 'cash' | 'points'
@@ -204,6 +204,10 @@ export type CreditPick = {
 export type Exploration = {
   merchant: MerchantResolution
   categoryNote: string | null
+  // A tax payment's headline for a pick and its note without the figure,
+  // for a surface that shows the first card as a pick; `categoryNote` keeps
+  // the figure for a ranking alone.
+  taxNet: TaxNet | null
   credits: CreditPick[]
   // Perks at this store some cards include, worth no set dollars (DashPass):
   // never ranked, one line each naming the cards.
@@ -450,6 +454,7 @@ export function exploreCards(
     return {
       merchant,
       categoryNote: categoryNote(catalog, merchant.category),
+      taxNet: null,
       credits: [],
       perks: [],
       protections: [],
@@ -608,6 +613,7 @@ export function exploreCards(
   return {
     merchant,
     categoryNote: taxFee?.note ?? categoryNote(catalog, merchant.category),
+    taxNet: taxFee?.net ?? null,
     credits: creditPicks(catalog, merchant, open, query.date),
     perks: storePerks(catalog, merchant, open, query.date),
     protections: catalogProtections(

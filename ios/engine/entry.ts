@@ -349,6 +349,7 @@ import {
   BEST_CARD,
   cantUseLines,
   capitalize,
+  lowerFirst,
   categoryCards,
   askedScope,
   bareRate,
@@ -1817,11 +1818,12 @@ export function answer(request: {
                   ? creditLeftFigure(lead.left, top.credit.called)
                   : top.charged === 0 && top.credit?.dollars
                     ? `${creditPlus(top.credit, top.credit.dollars)} covers all of it`
-                    : answerDetail(
+                    : (rec.taxNet?.headline ??
+                      answerDetail(
                         decided.effectiveReturnPct,
                         top.earned,
                         top.credit ?? null,
-                      ),
+                      )),
               reason:
                 lead && top.credit
                   ? creditLeadLine(top.credit)
@@ -1951,7 +1953,9 @@ export function answer(request: {
             label: BEST_CARD,
             name: shortName(first.cardId),
             narrowName: narrowName(c, first.cardId),
-            detail: answerDetail(first.effectiveReturnPct, first.earned, null),
+            detail:
+              r.taxNet?.headline ??
+              answerDetail(first.effectiveReturnPct, first.earned, null),
             reason: shortReason(first, today),
             ends: endsLine(first.cardId, first.matchedRule),
             site: first.reminder ?? null,
@@ -1965,7 +1969,7 @@ export function answer(request: {
     verdict: null,
     taxFee:
       first !== undefined && isTaxPayment(r.merchant.category)
-        ? r.categoryNote
+        ? (r.taxNet?.note ?? r.categoryNote)
         : null,
     lead: null,
     perks: [],
@@ -1977,7 +1981,11 @@ export function answer(request: {
         (p) => `The wallet saved on this phone has a problem: ${p}`,
       ),
       ...leftOut,
-      ...(r.categoryNote ? [r.categoryNote] : []),
+      ...(first !== undefined && r.taxNet
+        ? [r.taxNet.note]
+        : r.categoryNote
+          ? [r.categoryNote]
+          : []),
       ...tapInstead(r.merchant, r.warnings),
       ...notes.filter(
         (n) => (first === undefined || !isSiteLine(n)) && !creditSaid.has(n),
@@ -7580,7 +7588,9 @@ export function brief(request: {
     const earns = [
       pick.site
         ? `It earns ${pick.detail}, ${pick.site.charAt(0).toLowerCase()}${pick.site.slice(1)}`
-        : `It earns ${pick.detail}, ${pick.reason}.`,
+        : a.taxFee === null
+          ? `It earns ${pick.detail}, ${pick.reason}.`
+          : `It ${lowerFirst(pick.detail)}, earning ${pick.reason}.`,
       ...direct,
       ...(pick.ends === null ? [] : [`${pick.ends}.`]),
       ...(a.taxFee === null ? [] : [a.taxFee]),

@@ -1570,20 +1570,29 @@ describe('phase 2: widgets, Siri, Spotlight and reminders', () => {
         /Ranks purchases|[-−]\$?\d/,
       )
     }
+    const ahead = brief({
+      query: 'irs 5000',
+      wallet: walletWith(['citi-double-cash']),
+      today,
+    })
+    expect(ahead.detail).toBe('Nets about $12.50 after the IRS fee')
+    expect(ahead.spoken).toBe(
+      'Use Citi Double Cash for IRS. It nets about $12.50 after the IRS fee, earning 2% cash back on everything else. After the lowest IRS card fee, 1.75% ($87.50), Citi Double Cash comes out ahead.',
+    )
+    const behind = brief({
+      query: 'irs 5000',
+      wallet: walletWith(['chase-freedom-unlimited']),
+      today,
+    })
+    expect(behind.detail).toBe('Costs about $12.50 after the IRS fee')
+    expect(behind.spoken).toMatch(/ costs more than it earns\./)
     expect(
-      brief({
-        query: 'irs 5000',
-        wallet: walletWith(['citi-double-cash']),
-        today,
-      }).spoken,
-    ).toMatch(/comes out about \$\d+\.\d\d ahead\./)
-    expect(
-      brief({
-        query: 'irs 5000',
-        wallet: walletWith(['chase-freedom-unlimited']),
-        today,
-      }).spoken,
-    ).toMatch(/costs about \$\d+\.\d\d more than it earns\./)
+      answer({ query: 'irs', wallet: walletWith(['citi-double-cash']), today })
+        .pick?.detail,
+    ).toBe('Nets about 0.25% after the IRS fee')
+    expect(answer({ query: 'irs 5000', today }).pick?.detail).toMatch(
+      /^(Nets|Costs) about \$[\d,]+\.\d\d after the IRS fee$/,
+    )
     expect(brief({ query: 'irs', today }).subtitle).toMatch(
       /^After the lowest IRS card fee, [\d.]+%, /,
     )

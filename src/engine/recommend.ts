@@ -1379,6 +1379,7 @@ export function recommend(
       decision: null,
       merchant,
       categoryNote: categoryNote(catalog, merchant.category),
+      taxNet: null,
       ranked: [],
       excluded: [],
       assumptions: noteOnlyAssumptions(catalog, merchant),
@@ -2062,7 +2063,8 @@ export function recommend(
           }
         : null,
     merchant,
-    categoryNote: taxFee?.note ?? note,
+    categoryNote: taxFee?.net.note ?? note,
+    taxNet: taxFee?.net ?? null,
     ranked,
     excluded,
     assumptions: [

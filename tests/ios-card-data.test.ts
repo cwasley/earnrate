@@ -96,7 +96,7 @@ function covered(engine: Engine): Covered {
 }
 
 const TAX_LINE =
-  'After the lowest IRS card fee, 1.75% ($87.50), Citi Double Cash comes out about $12.50 ahead.'
+  'After the lowest IRS card fee, 1.75% ($87.50), Citi Double Cash comes out ahead.'
 
 function taxLines(engine: Engine): string[] {
   const wallet = walletOf(engine, [
