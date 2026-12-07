@@ -20,6 +20,8 @@ import type { Wallet } from '../schema/wallet.ts'
 import { cardText } from './card-text.ts'
 import {
   CAP_PERIODS,
+  capitalize,
+  listed,
   introAdjective,
   introSince,
   money,
@@ -265,6 +267,20 @@ export function stalePicksText(
   return `Nothing was recorded: ${possessive(held.checkout_label ?? cardText(catalog).shortName(cardId))} category picks on file are ${periodPhrase(period, staleChoice)}, and this purchase is from ${periodPhrase(period, key).replace(/^for /, '')}, so it can't be matched to that period's picks or cap.`
 }
 
+// "its cap and Resy credit", for what a late purchase wasn't counted toward
+// because the wallet already tracks a later period.
+const staleNames = (stale: BookedPurchase['stale']): string[] =>
+  stale.map((s) =>
+    s.kind === 'cap'
+      ? 'cap'
+      : s.kind === 'milestone'
+        ? 'spend bonus'
+        : creditCalled(s),
+  )
+
+const staleText = (stale: BookedPurchase['stale'], whose: string): string =>
+  `this purchase is from an earlier period than the ${stale.length === 1 ? 'one' : 'ones'} ${whose} ${listed(staleNames(stale))} ${stale.length === 1 ? 'tracks' : 'track'}`
+
 // A subscription credit pays in full each period, so nothing is booked
 // against it. Paying for one that needs no enrolling says the cardholder
 // uses its credit, unless they said they don't (`mark`).
@@ -309,13 +325,13 @@ export function recordedText(
   purchase: { cardId: string; amount: number; date: string },
   booked: Pick<
     BookedPurchase,
-    'cap' | 'bonus' | 'milestones' | 'credit' | 'credits'
+    'cap' | 'bonus' | 'milestones' | 'credit' | 'credits' | 'stale'
   >,
   subscription: string | null,
   saved: string,
   addTotal?: string,
 ): { recorded: boolean; text: string } {
-  const { cap, bonus, milestones, credit, credits } = booked
+  const { cap, bonus, milestones, credit, credits, stale } = booked
   const shortName =
     wallet.cards.find((c) => c.id === purchase.cardId)?.checkout_label ??
     cardText(catalog).shortName(purchase.cardId)
@@ -327,13 +343,16 @@ export function recordedText(
       : undefined
     return {
       recorded: true,
-      text: `${formatBooking(purchase.amount, shortName, cap, bonus, milestones, credits, capSummary?.label ?? null, capSummary?.afterCap ?? null, addTotal)}${subscription === null ? '' : ` ${subscription}`} ${saved}`,
+      text: `${formatBooking(purchase.amount, shortName, cap, bonus, milestones, credits, capSummary?.label ?? null, capSummary?.afterCap ?? null, addTotal)}${stale.length === 0 ? '' : ` ${capitalize(staleText(stale, 'its'))}, so it wasn't counted there.`}${subscription === null ? '' : ` ${subscription}`} ${saved}`,
     }
   }
   return {
     recorded: false,
     text:
       stalePicksText(catalog, wallet, purchase.cardId, purchase.date) ??
+      (stale.length > 0
+        ? `Nothing was recorded: ${staleText(stale, possessive(shortName))}.`
+        : null) ??
       (subscription === null
         ? `Nothing to track: ${shortName} has no spending cap, open welcome bonus, spend bonus or enrolled statement credit for this purchase, so the wallet wasn't changed.`
         : `${subscription} The wallet wasn't changed.`),

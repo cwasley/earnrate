@@ -30,56 +30,50 @@ describe('a purchase recorded late, dated in the quarter before', () => {
     ],
   })
 
-  test.fails(
-    'recording a Dec 31 purchase on Jan 2 keeps the Q1 cap spending already recorded',
-    () => {
-      let wallet = bookPurchase(catalog, flex, {
-        cardId: 'chase-freedom-flex',
-        merchant: 'Kroger',
-        amount: 1450,
-        date: '2027-01-02',
-        channel: null,
-      }).wallet
-      wallet = bookPurchase(catalog, wallet, {
-        cardId: 'chase-freedom-flex',
-        merchant: 'Kroger',
-        amount: 50,
-        date: '2026-12-31',
-        channel: null,
-      }).wallet
-      expect(wallet.cards[0]?.cap_usage['five-percent-quarterly']).toEqual({
-        period: '2027-Q1',
-        spent: 1450,
-      })
-    },
-  )
+  test('recording a Dec 31 purchase on Jan 2 keeps the Q1 cap spending already recorded', () => {
+    let wallet = bookPurchase(catalog, flex, {
+      cardId: 'chase-freedom-flex',
+      merchant: 'Kroger',
+      amount: 1450,
+      date: '2027-01-02',
+      channel: null,
+    }).wallet
+    wallet = bookPurchase(catalog, wallet, {
+      cardId: 'chase-freedom-flex',
+      merchant: 'Kroger',
+      amount: 50,
+      date: '2026-12-31',
+      channel: null,
+    }).wallet
+    expect(wallet.cards[0]?.cap_usage['five-percent-quarterly']).toEqual({
+      period: '2027-Q1',
+      spent: 1450,
+    })
+  })
 
-  test.fails(
-    'recording a Dec 31 Resy charge on Jan 2 keeps the Q1 Resy credit already used',
-    () => {
-      const platinum = WalletSchema.parse({
-        cards: [{ id: 'amex-platinum', enrolled: ['resy'] }],
-      })
-      let wallet = bookPurchase(catalog, platinum, {
-        cardId: 'amex-platinum',
-        merchant: 'Resy',
-        amount: 100,
-        date: '2027-01-02',
-        channel: null,
-      }).wallet
-      wallet = bookPurchase(catalog, wallet, {
-        cardId: 'amex-platinum',
-        merchant: 'Resy',
-        amount: 30,
-        date: '2026-12-31',
-        channel: null,
-      }).wallet
-      expect(wallet.cards[0]?.credit_usage?.resy).toEqual({
-        period: '2027-Q1',
-        used: 100,
-      })
-    },
-  )
+  test('recording a Dec 31 Resy charge on Jan 2 keeps the Q1 Resy credit already used', () => {
+    const platinum = WalletSchema.parse({
+      cards: [{ id: 'amex-platinum', enrolled: ['resy'] }],
+    })
+    let wallet = bookPurchase(catalog, platinum, {
+      cardId: 'amex-platinum',
+      merchant: 'Resy',
+      amount: 100,
+      date: '2027-01-02',
+      channel: null,
+    }).wallet
+    wallet = bookPurchase(catalog, wallet, {
+      cardId: 'amex-platinum',
+      merchant: 'Resy',
+      amount: 30,
+      date: '2026-12-31',
+      channel: null,
+    }).wallet
+    expect(wallet.cards[0]?.credit_usage?.resy).toEqual({
+      period: '2027-Q1',
+      used: 100,
+    })
+  })
 })
 
 describe("next quarter's category picks, made when the to-do asks", () => {

@@ -875,6 +875,31 @@ describe('wallet replies', () => {
     )
   })
 
+  test('record_purchase says when a late purchase is from a period before the one tracked', async () => {
+    const client = await local(
+      "cards:\n  - id: amex-gold\n    bonus: { opened: '2026-10-01', spent: 0 }\n    cap_usage:\n      us-supermarkets: { period: '2027', spent: 400 }\n  - id: amex-platinum\n    enrolled: [resy]\n    credit_usage:\n      resy: { period: '2027-Q1', used: 100 }\n  - id: chase-freedom-flex\n    activated: [q4-2026-grocery, q1-2027-grocery]\n    cap_usage:\n      five-percent-quarterly: { period: '2027-Q1', spent: 1450 }\n",
+      '2027-01-02',
+    )
+    const late = (cardId: string, merchant: string) =>
+      call(client, 'record_purchase', {
+        cardId,
+        merchant,
+        amount: 30,
+        date: '2026-12-31',
+      })
+    const gold = await late('amex-gold', 'whole foods')
+    expect(gold).toMatch(/^Welcome bonus on Amex Gold: \$30 of /)
+    expect(gold).toContain(
+      "This purchase is from an earlier period than the one its cap tracks, so it wasn't counted there.",
+    )
+    expect(await late('amex-platinum', 'Resy')).toContain(
+      "This purchase is from an earlier period than the one its Resy credit tracks, so it wasn't counted there.",
+    )
+    expect(await late('chase-freedom-flex', 'Kroger')).toMatch(
+      /^Nothing was recorded: this purchase is from an earlier period than the one Chase Freedom Flex's cap tracks\.$/m,
+    )
+  })
+
   test("update_card names its changes in words and says what's still to do", async () => {
     const out = await call(await local(), 'update_card', {
       cardId: 'amex-gold',
