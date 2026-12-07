@@ -63,6 +63,21 @@ test("a row's cost figure is the size of a rate, on one line, and goes under a n
   expect(MAX_NAME_LINES).toBe(3)
 })
 
+test("a cheat sheet's cost is the size of its rates, on one line, and goes under a name it would squeeze", () => {
+  const app = read('site/app/app.css')
+  const cost = rule(app, '.sheet-rate[data-cost]')
+  expect(cost).not.toContain('font-size')
+  expect(cost).toContain('white-space: nowrap')
+  expect(read('site/sheet/sheet.css')).not.toMatch(
+    /\.sheet-rate\[data-cost\] \{[^}]*font-size/,
+  )
+  expect(rule(app, '.sheet-rows li[data-stack] > .sheet-rate')).toContain(
+    'grid-row: 2',
+  )
+  expect(read('site/app/figure-stack.ts')).toContain('.sheet-rows li')
+  expect(read('site/sheet/main.tsx')).toContain('stackFigures(root)')
+})
+
 test('a name counts its lines wrapped between words', () => {
   const measure = (t: string) => t.length * 10
   const words = 'Citi / AAdvantage Executive World Legend Mastercard'.split(' ')

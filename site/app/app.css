@@ -1089,9 +1089,22 @@ p[data-tone='site'] {
 
 .sheet-rate[data-cost] {
   color: var(--muted);
-  font-size: 15px;
-  line-height: 1.25;
   white-space: nowrap;
+}
+
+/* Where "Costs 1%" would squeeze the card's name past two lines, it goes
+   under the name (`data-stack`, set by figure-stack.ts). */
+.sheet-rows li[data-stack] > .sheet-rate {
+  grid-row: 2;
+  grid-column: 2;
+  justify-self: start;
+  text-align: left;
+}
+
+@media (min-width: 640px) {
+  .sheet-rows li[data-stack] > .sheet-rate {
+    padding-left: 40px;
+  }
 }
 
 .held {
@@ -2878,6 +2891,10 @@ a.chip {
 
   .app .sheet-rate {
     grid-area: rate;
+  }
+
+  .app .sheet-rows li[data-stack] > .sheet-rate {
+    grid-area: 3 / 1 / 4 / -1;
   }
 }
 
