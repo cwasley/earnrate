@@ -1007,6 +1007,15 @@ enum AppTab: Hashable {
             tab = .store
             storePath = [.here]
             hereRequests += 1
+            // The control can be tapped over a sheet, which would hide Card
+            // for here. The sheet closes on the next turn: closed in the
+            // same update, the tab change is dropped or the screen is blank.
+            if showingSettings || addingCards {
+                Task {
+                    showingSettings = false
+                    addingCards = false
+                }
+            }
         case .keep(let id):
             tab = .wallet
             walletPath = walletCards.contains { $0.id == id } ? [.keep(id)] : []
