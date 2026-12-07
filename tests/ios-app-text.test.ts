@@ -62,6 +62,8 @@ import {
 // minus sign in anything a person reads.
 
 const TODAY = '2026-12-06'
+// The first card pages build the engine's card text, slow on a CI runner.
+const TIMEOUT = 60_000
 
 const catalog: Catalog = await loadCatalog()
 
@@ -94,7 +96,7 @@ const ALLOWED: Allowed[] = [
   },
   {
     match: /`note_geography` in data\/protections\.yaml/,
-    why: 'data/changes.yaml 2026.12.05 correction names a field, shown in Recent changes and What changed (reported 2026-12-07)',
+    why: 'data/changes.yaml 2026.12.04.2 correction names a field, shown in Recent changes and What changed (reported 2026-12-07)',
   },
 ]
 
@@ -314,19 +316,23 @@ describe("the iPhone app's text shows no raw id, placeholder or minus sign", () 
   })
 
   // In groups, so each test stays well inside the timeout on a CI runner.
-  test.for(groups)('the card pages from $first to $last', ({ ids: group }) => {
-    const ids: Finding[] = []
-    const minus: Finding[] = []
-    for (const id of group) {
-      const page = cardPage({ id, today: TODAY })
-      sweep(`card page ${id}`, page, ids)
-      scan(`card page ${id}`, page, minus)
-    }
-    expect(kinds(ids)).toEqual([])
-    expect(kinds(minus)).toEqual([])
-  })
+  test.for(groups)(
+    'the card pages from $first to $last',
+    { timeout: TIMEOUT },
+    ({ ids: group }) => {
+      const ids: Finding[] = []
+      const minus: Finding[] = []
+      for (const id of group) {
+        const page = cardPage({ id, today: TODAY })
+        sweep(`card page ${id}`, page, ids)
+        scan(`card page ${id}`, page, minus)
+      }
+      expect(kinds(ids)).toEqual([])
+      expect(kinds(minus)).toEqual([])
+    },
+  )
 
-  test.for(Object.keys(WALLETS))('with %s', (name) => {
+  test.for(Object.keys(WALLETS))('with %s', { timeout: TIMEOUT }, (name) => {
     const ids: Finding[] = []
     const minus: Finding[] = []
     for (const [where, value] of screens(WALLETS[name])) {
