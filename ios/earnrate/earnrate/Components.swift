@@ -269,16 +269,26 @@ struct DollarField: View {
             Text(label)
                 .accessibilityHidden(true)
             Spacer(minLength: 8)
-            // Faded so it reads as empty; no lighter, or it falls under 4.5:1 on white.
-            TextField("", text: $text, prompt: Text(placeholder).foregroundStyle(Color.inkSecondary.opacity(0.75)))
-                .keyboardType(.decimalPad)
-                .multilineTextAlignment(.trailing)
-                .focused($focused)
-                .frame(width: 120)
-                .onSubmit(save)
-                // Named for VoiceOver and Voice Control, which would
-                // otherwise call it by its placeholder ("0").
-                .accessibilityLabel(label)
+            // "$" beside the figure, typed or not; a tap anywhere here
+            // types in it.
+            HStack(spacing: 1) {
+                Text("$")
+                    .foregroundStyle(text.isEmpty ? Color.inkSecondary.opacity(0.75) : Color.primary)
+                    .accessibilityHidden(true)
+                // Faded so it reads as empty; no lighter, or it falls under 4.5:1 on white.
+                TextField("", text: $text, prompt: Text(placeholder).foregroundStyle(Color.inkSecondary.opacity(0.75)))
+                    .keyboardType(.decimalPad)
+                    .multilineTextAlignment(.trailing)
+                    .focused($focused)
+                    .fixedSize()
+                    .onSubmit(save)
+                    // Named for VoiceOver and Voice Control, which would
+                    // otherwise call it by its placeholder ("0").
+                    .accessibilityLabel(label)
+            }
+            .frame(minWidth: 120, alignment: .trailing)
+            .contentShape(Rectangle())
+            .onTapGesture { focused = true }
         }
         .toolbar {
             // Every field on a screen adds to the one keyboard bar, so only
