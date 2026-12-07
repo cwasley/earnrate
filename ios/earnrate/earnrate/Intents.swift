@@ -212,12 +212,13 @@ struct BriefSnippet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
-                Text(brief.title)
+                WholeWords(brief.title)
                     .font(.headline)
                 Spacer(minLength: 8)
                 Text("earnrate")
                     .font(.system(.footnote, design: .rounded, weight: .bold))
                     .foregroundStyle(Color("AccentColor"))
+                    .fixedSize()
                     .accessibilityHidden(true)
             }
             if let subtitle = brief.subtitle {
@@ -234,10 +235,7 @@ struct BriefSnippet: View {
                         .tracking(1)
                         .foregroundStyle(Color("AccentColor"))
                 }
-                let layout = size.isAccessibilitySize
-                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
-                    : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
-                layout { pick(name) }
+                pick(name)
                 if let reason = brief.reason {
                     Text(reason)
                         .font(.subheadline)
@@ -265,20 +263,66 @@ struct BriefSnippet: View {
         .accessibilityElement(children: .combine)
     }
 
+    // The card and its rate on one line where both fit whole; else the
+    // rate under the name, beside the card; else, and at the accessibility
+    // sizes, the card above them. Fixed alternatives only (see WholeWords).
     @ViewBuilder private func pick(_ name: String) -> some View {
+        if size.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 6) {
+                art
+                named(name)
+            }
+        } else {
+            beside(name)
+        }
+    }
+
+    private func beside(_ name: String) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .center, spacing: 12) {
+                art
+                Text(name)
+                    .font(.title3.weight(.semibold))
+                    .fixedSize()
+                Spacer(minLength: 8)
+                detail
+                    .fixedSize()
+            }
+            HStack(alignment: .center, spacing: 12) {
+                art
+                named(name)
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                art
+                named(name)
+            }
+        }
+    }
+
+    private func named(_ name: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            WholeWords(name)
+                .font(.title3.weight(.semibold))
+            if let detail = brief.detail {
+                WholeWords(detail)
+                    .font(.figure(.title2))
+                    .foregroundStyle(Color.primary)
+            }
+        }
+    }
+
+    @ViewBuilder private var art: some View {
         if let art = brief.art {
             CardDrawing(art: art)
-                .frame(width: 56)
+                .frame(width: 56, height: 35)
         }
-        Text(name)
-            .font(.title3.weight(.semibold))
-            .layoutPriority(1)
-        if !size.isAccessibilitySize { Spacer(minLength: 8) }
+    }
+
+    @ViewBuilder private var detail: some View {
         if let detail = brief.detail {
             Text(detail)
                 .font(.figure(.title2))
                 .foregroundStyle(Color.primary)
-                .fixedSize()
         }
     }
 }
