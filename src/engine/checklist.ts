@@ -12,7 +12,7 @@ import {
   holderFixesText,
   holderNews,
 } from './changes.ts'
-import { addDays, currentPeriodEnd, daysBetween } from './periods.ts'
+import { addDays, currentPeriodEnd } from './periods.ts'
 import {
   activationOpensText,
   CAP_PERIODS,
@@ -229,28 +229,6 @@ export function checklistRows(
           `this ${first.period.replace('_', ' ')}`,
         ),
       })
-    } else {
-      // Picks made for this period: near its end, a reminder to make the
-      // next period's (Cash+ asks each quarter).
-      const ending = card.choices.find(
-        (c) => c.period !== 'until_changed' && !c.default && current,
-      )
-      const end =
-        ending === undefined || ending.period === 'until_changed'
-          ? null
-          : currentPeriodEnd(ending.period, today, null)
-      if (ending && end !== null && daysBetween(today, end) <= 14)
-        items.push({
-          kind: 'pick',
-          cardId: card.id,
-          text: `${ending.automatic ? 'Set' : 'Pick'} ${possessive(name)} categories for next ${ending.period.replace('_', ' ')}; this one ends ${shortDate(end)}.`,
-          due: end,
-          row: row(
-            `${ending.automatic ? 'Set' : 'Pick'} next ${ending.period.replace('_', ' ')}'s categories`,
-            ending.automatic ? 'Set' : 'Pick',
-            `by ${near(end)}`,
-          ),
-        })
     }
 
     // A pick earnrate assumes because none was saved: worth confirming.

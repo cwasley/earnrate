@@ -92,30 +92,25 @@ describe("next quarter's category picks, made when the to-do asks", () => {
     ],
   })
 
-  test.fails(
-    "picks saved on Dec 20 for next quarter leave Q4's in place and count from Jan 1",
-    () => {
-      const [ask] = checklistRows(catalog, wallet, '2026-12-20').filter(
-        (i) => i.kind === 'pick',
-      )
-      expect(ask?.text).toMatch(/categories for next quarter/)
-      const change = updateInWallet(
-        catalog,
-        wallet,
-        {
-          id: 'usbank-cash-plus',
-          picks: { 'five-percent': ['home-utilities', 'cell-phone'] },
-        },
-        '2026-12-20',
-      )
-      if (!change.ok) throw new Error('refused')
-      const next = change.wallet
-      expect(rateOf(next, "McDonald's", '2026-12-20', 'usbank-cash-plus')).toBe(
-        5,
-      )
-      expect(rateOf(next, 'Verizon', '2027-01-02', 'usbank-cash-plus')).toBe(5)
-    },
-  )
+  test("the to-do doesn't ask for next quarter's picks before it starts, and picks saved on Dec 20 are Q4's", () => {
+    const asks = (date: string) =>
+      checklistRows(catalog, wallet, date).filter((i) => i.kind === 'pick')
+    expect(asks('2026-12-20')).toEqual([])
+    expect(asks('2027-01-01')[0]?.row.when).toBe('this quarter')
+    const change = updateInWallet(
+      catalog,
+      wallet,
+      {
+        id: 'usbank-cash-plus',
+        picks: { 'five-percent': ['home-utilities', 'cell-phone'] },
+      },
+      '2026-12-20',
+    )
+    if (!change.ok) throw new Error('refused')
+    const next = change.wallet
+    expect(next.cards[0]?.chosen?.period).toBe('2026-Q4')
+    expect(rateOf(next, 'Verizon', '2026-12-20', 'usbank-cash-plus')).toBe(5)
+  })
 })
 
 describe('to-do wording at the turn of the year', () => {

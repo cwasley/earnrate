@@ -597,14 +597,11 @@ describe('category picks across the new year', () => {
     )
   })
 
-  test('the to-do asks for next quarter in the last two weeks, then for this quarter on Jan 1', () => {
+  test('the to-do asks for picks on Jan 1, for this quarter, and not before', () => {
     const picks = (date: string) =>
       checklist(catalog, wallet, date).filter((i) => i.kind === 'pick')
-    expect(picks('2026-12-16')).toEqual([])
-    expect(picks('2026-12-17').map((i) => i.due)).toEqual([DEC_31])
-    expect(picks(DEC_31)[0]?.text).toBe(
-      "Pick U.S. Bank Cash+ Visa Signature Card's categories for next quarter; this one ends Dec 31, 2026.",
-    )
+    expect(picks('2026-12-17')).toEqual([])
+    expect(picks(DEC_31)).toEqual([])
     expect(picks(JAN_1)[0]?.text).toBe(
       "Pick U.S. Bank Cash+ Visa Signature Card's 5% and 2% categories for this quarter; until then they earn the base rate.",
     )
