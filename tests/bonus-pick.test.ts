@@ -104,7 +104,7 @@ test("a cheat sheet keeps each row's best card and names where the bonus card fi
     'chase-sapphire-preferred',
   )
   expect(sheet.notes[0]).toMatch(
-    /Savor.*welcome bonus: \$300 more by Jan 15, 2027\. It matches the listed card on .*dining/,
+    /Savor.*welcome bonus: \$300 more by Jan 15, 2027\. It is the listed card on .*dining/,
   )
   expect(sheet.notes.join(' ')).not.toMatch(/within a point/)
   const one = cheatSheet(

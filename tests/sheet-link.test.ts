@@ -67,13 +67,17 @@ const open = (wallet: Wallet, date = TODAY) => {
 }
 
 describe('a sent cheat sheet', () => {
-  test('opens to the same sheet on another phone', () => {
+  test('opens to the same sheet on another phone, without welcome bonus progress', () => {
     const link = open(COUPLE)
     expect(link.made).toBe(TODAY)
     expect(rows(link.wallet)).toEqual(
       rows({
         ...COUPLE,
-        cards: COUPLE.cards.map((c) => ({ ...c, cap_usage: {} })),
+        cards: COUPLE.cards.map((c) => {
+          const sent = { ...c, cap_usage: {} }
+          delete sent.bonus
+          return sent
+        }),
       }),
     )
     expect(rows(open(example).wallet)).toEqual(

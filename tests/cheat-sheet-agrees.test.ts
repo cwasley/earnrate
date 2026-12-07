@@ -97,6 +97,18 @@ const CASES: Case[] = [
     { id: 'amex-blue-cash-preferred', bonus: { opened: '2026-11-20' } },
     'citi-double-cash',
   ]),
+  own('Seven cards, Southwest Performance Business working on its bonus', [
+    'citi-aadvantage-platinum-select',
+    'amex-marriott-bonvoy-business',
+    {
+      id: 'chase-southwest-performance-business',
+      bonus: { opened: '2026-11-10', spent: 1200 },
+    },
+    'capital-one-quicksilverone',
+    'amex-delta-skymiles-platinum',
+    'chase-ink-business-preferred',
+    'bilt-palladium',
+  ]),
 ]
 
 const SEVERAL = new Set(
@@ -120,26 +132,17 @@ const keys = (surfaces: string[], wallet: string, rows: string[]) =>
 const KNOWN: { name: string; why: string; keys: string[] }[] = [
   {
     name: 'welcome bonus takes the tap',
-    why: 'The answer picks the card working on its welcome bonus (abroad too, when the best earner also charges a foreign fee); the row keeps the best earner for the quarter.',
+    why: 'The answer picks the card working on its welcome bonus (abroad too, when the best earner also charges a foreign fee) where it earns less; the row keeps the best earner for the quarter. Where they earn exactly the same, the row names the bonus card too.',
     keys: [
       ...keys(
         ['search', 'iPhone'],
         'Sapphire Preferred with a welcome bonus open, and Freedom Unlimited',
-        [
-          'Groceries',
-          'Dining',
-          'Amazon',
-          'Costco',
-          'Flights & travel',
-          'Hotels',
-          'Drugstores',
-          'Everything else',
-        ],
+        ['Groceries', 'Amazon', 'Costco', 'Drugstores', 'Everything else'],
       ),
       ...keys(
         ['search', 'iPhone'],
         'Freedom Unlimited with a welcome bonus open, and Savor',
-        ['Groceries', 'Dining', 'Hotels', 'Streaming (Netflix)'],
+        ['Groceries', 'Hotels', 'Streaming (Netflix)'],
       ),
       ...keys(
         ['search', 'iPhone'],
