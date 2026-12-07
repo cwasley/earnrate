@@ -310,7 +310,7 @@ describe('cardmember-year caps', () => {
     )
     expect(usedUp.matchedRule).toBeNull()
     expect(usedUp.rate).toBe(3)
-    expect(usedUp.warnings.join(' ')).toMatch(/used up for 2026/)
+    expect(usedUp.warnings.join(' ')).toMatch(/used up this cardmember year/)
     expect(
       testEntry(recommend(catalog, used('2025'), purchase('Marriott'))).rate,
     ).toBe(5)
