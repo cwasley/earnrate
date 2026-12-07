@@ -545,27 +545,37 @@ struct FiltersMenu: View {
 // what the figures are, with the rest a tap away.
 private struct NextChips: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var size
     let next: NextCard
 
+    // At the accessibility sizes one chip can fill the row, so they wrap
+    // instead of scrolling off the edge.
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            ScrollView(.horizontal) {
-                HStack(spacing: 8) {
-                    ForEach(next.chips.kinds) { kind in
-                        Chip(label: kind.label, on: model.filters.kind == kind.id) {
-                            model.filters.kind = kind.id
-                        }
-                    }
-                    Chip(label: next.chips.noFee, on: model.filters.noAnnualFee) {
-                        model.filters.noAnnualFee.toggle()
-                    }
+            if size.isAccessibilitySize {
+                FlowLayout(spacing: 8) { chips }
+                    .padding(.horizontal, 16)
+            } else {
+                ScrollView(.horizontal) {
+                    HStack(spacing: 8) { chips }
+                        .padding(.horizontal, 16)
                 }
-                .padding(.horizontal, 16)
+                .scrollIndicators(.hidden)
+                .scrollClipDisabled()
             }
-            .scrollIndicators(.hidden)
-            .scrollClipDisabled()
             InfoChip(label: next.about, title: next.lead, lines: [next.basis])
                 .padding(.horizontal, 16)
+        }
+    }
+
+    @ViewBuilder private var chips: some View {
+        ForEach(next.chips.kinds) { kind in
+            Chip(label: kind.label, on: model.filters.kind == kind.id) {
+                model.filters.kind = kind.id
+            }
+        }
+        Chip(label: next.chips.noFee, on: model.filters.noAnnualFee) {
+            model.filters.noAnnualFee.toggle()
         }
     }
 }
