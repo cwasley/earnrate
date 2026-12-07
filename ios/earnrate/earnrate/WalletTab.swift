@@ -128,7 +128,7 @@ private struct WalletList: View {
             if let item = picking {
                 ForEach(item.cards, id: \.cardId) { card in
                     Button(card.name) {
-                        model.walletPath.append(.settings(card.cardId, item.focus))
+                        model.walletPath.append(settings(item, card.cardId))
                     }
                 }
             }
@@ -324,8 +324,15 @@ private struct WalletList: View {
         } else if item.opens == .keep {
             model.walletPath.append(.keep(item.cardId))
         } else {
-            model.walletPath.append(.settings(item.cardId, item.focus))
+            model.walletPath.append(settings(item, item.cardId))
         }
+    }
+
+    // The engine names a credit's to-do "credit-<card>-<credit>".
+    private func settings(_ item: WalletHome.Todo, _ cardId: String) -> Route {
+        let prefix = "credit-\(item.cardId)-"
+        guard item.id.hasPrefix(prefix) else { return .settings(cardId, item.focus) }
+        return .credit(cardId, String(item.id.dropFirst(prefix.count)))
     }
 
     private func askRemove(_ card: CardRow) async {

@@ -43,6 +43,7 @@ enum Route: Hashable {
     case keep(String) // a saved card's page at Keep or replace
     case compare(String, String)
     case settings(String, SettingsFocus?)
+    case credit(String, String) // a credit's "Mark used": the card's settings, open at that credit
     case pastCards
     case bestSetups
     case bonusRules
@@ -151,6 +152,7 @@ extension View {
             case .keep(let id): CardPageView(id: id, keepFirst: true).id("keep|\(id)")
             case .compare(let a, let b): CompareView(a: a, b: b).id("\(a)|\(b)")
             case .settings(let id, let focus): CardSettingsView(id: id, focus: focus).id(id)
+            case .credit(let id, let credit): CardSettingsView(id: id, focus: .credits, credit: credit).id(id)
             case .pastCards: PastCardsView()
             case .bestSetups: BestSetupsView()
             case .bonusRules: BonusRulesView()

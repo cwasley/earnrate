@@ -10,6 +10,7 @@ struct CardSettingsView: View {
     @Environment(\.dynamicTypeSize) private var size
     let id: String
     let focus: SettingsFocus?
+    var credit: String? = nil
 
     @State private var settings: CardSettings?
     @State private var failure: String?
@@ -32,7 +33,15 @@ struct CardSettingsView: View {
                             scrolled = true
                             Task {
                                 try? await Task.sleep(for: .milliseconds(350))
-                                withAnimation { proxy.scrollTo(focus, anchor: .center) }
+                                withAnimation {
+                                    if let credit {
+                                        // Its Credit details row, by the ForEach's id: a List
+                                        // ignores an .id() set on a ForEach row.
+                                        proxy.scrollTo(credit, anchor: .bottom)
+                                    } else {
+                                        proxy.scrollTo(focus, anchor: .center)
+                                    }
+                                }
                             }
                         }
                 }
@@ -138,7 +147,7 @@ struct CardSettingsView: View {
             }
 
             if let credits = s.credits {
-                CreditsSection(credits: credits, save: save)
+                CreditsSection(credits: credits, opened: credit != nil, save: save)
                     .id(SettingsFocus.credits)
                     .surfaceRows()
                     .gapOnPixel(headed: true)
@@ -234,9 +243,11 @@ struct CardSettingsView: View {
 // each pays and how much of it is used this period.
 private struct CreditsSection: View {
     let credits: CardSettings.Credits
+    var opened = false
     let save: ([String: Any]) -> Void
     // What each tile was before this screen marked it used.
     @State private var before: [String: String?] = [:]
+    @State private var expanded: Bool?
     @State private var tapped = 0
     @State private var heights = CreditTile.Heights()
     @Environment(\.dynamicTypeSize) private var size
@@ -259,7 +270,7 @@ private struct CreditsSection: View {
                     .font(.footnote)
                     .foregroundStyle(Color.inkSecondary)
             }
-            DisclosureGroup(credits.detailsTitle) {
+            DisclosureGroup(credits.detailsTitle, isExpanded: Binding(get: { expanded ?? opened }, set: { expanded = $0 })) {
                 ForEach(credits.details) { detail in
                     VStack(alignment: .leading, spacing: 6) {
                         Text(detail.name)
