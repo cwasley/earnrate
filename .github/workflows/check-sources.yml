@@ -35,7 +35,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
+      # The token stays out of .git/config: only the step that pushes to
+      # source-checks gets it.
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
@@ -80,6 +84,8 @@ jobs:
       # read when they're built.
       - name: Record checked dates
         if: hashFiles('results.json') != ''
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           sh scripts/push-source-checks.sh results.json "Source check: ${{ matrix.part }}, ${{ github.run_id }}"
       # Green only when every card it checked passed: a card that keeps an

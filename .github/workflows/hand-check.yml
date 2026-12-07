@@ -24,7 +24,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      # The token stays out of .git/config: only the step that pushes to
+      # source-checks gets it.
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
@@ -33,6 +37,10 @@ jobs:
       - name: Record the hand check
         env:
           CARDS: ${{ inputs.cards }}
+        run: yarn -s check-sources --hand "$CARDS" --results results.json
+      - name: Push it to source-checks
+        env:
+          CARDS: ${{ inputs.cards }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
-          yarn -s check-sources --hand "$CARDS" --results results.json
           sh scripts/push-source-checks.sh results.json "Hand check: $CARDS"

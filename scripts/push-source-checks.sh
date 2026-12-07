@@ -4,12 +4,25 @@
 # 2026-12-05): never main, so a check is never a commit there or a data
 # release. A push that races another run's fetches the newer file and merges
 # again; merging keeps the later date per card, so no order loses one.
-#   sh scripts/push-source-checks.sh <results.json> <commit message>
+#   GITHUB_TOKEN=… sh scripts/push-source-checks.sh <results.json> <commit message>
+# The workflows check out with persist-credentials: false and hand the token
+# to this step alone, so nothing earlier in the job (yarn install, Playwright,
+# the check) can push. It goes to git only through per-command config, never
+# .git/config, and the push is to source-checks only, never forced.
 set -eu
 results=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
 message=$2
 branch=source-checks
 dir=.source-checks
+
+auth=$(printf 'x-access-token:%s' "${GITHUB_TOKEN:?GITHUB_TOKEN must be set}" | base64 | tr -d '\n')
+unset GITHUB_TOKEN
+authed() {
+  GIT_CONFIG_COUNT=1 \
+    GIT_CONFIG_KEY_0=http.https://github.com/.extraheader \
+    GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth" \
+    git "$@"
+}
 
 git config user.name 'github-actions[bot]'
 git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
@@ -18,7 +31,7 @@ attempt=1
 while :; do
   rm -rf "$dir"
   git worktree prune
-  if git fetch --depth=1 origin "$branch" 2>/dev/null; then
+  if authed fetch --depth=1 origin "$branch" 2>/dev/null; then
     git worktree add --detach "$dir" FETCH_HEAD
   else
     # The first run creates the branch with nothing on it but the file.
@@ -34,7 +47,7 @@ while :; do
       exit 0
     fi
     git commit -qm "$message"
-    git push origin "HEAD:refs/heads/$branch"
+    authed push origin "HEAD:refs/heads/$branch"
   ) && break
   if [ "$attempt" -ge 5 ]; then
     echo "Couldn't push to $branch after $attempt tries." >&2
