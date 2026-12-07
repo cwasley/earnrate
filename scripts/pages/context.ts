@@ -1,11 +1,19 @@
 // Everything a page module needs, built once from the catalog, so a test
 // can render a page from the same data the build uses.
+import {
+  cardChecked,
+  checkedDetail,
+  checkedLine,
+  offerChecked,
+  offerSeenText,
+} from '../../src/engine/checked.ts'
 import { longDate, quarterYear, shortDate } from '../../src/engine/text.ts'
-import { cardText } from '../../src/format/card-text.ts'
+import { cardText, issuerName } from '../../src/format/card-text.ts'
+import type { Card } from '../../src/schema/card.ts'
 import type { Catalog } from '../../src/schema/catalog.ts'
 import type { OgImage } from './og.ts'
 import { ruleKit } from './rules.ts'
-import { pageKit } from './site.ts'
+import { esc, pageKit } from './site.ts'
 
 export type GeneratedPage = {
   file: string // under site-dist: "quarterly/2026-q4.html"
@@ -33,6 +41,67 @@ export function pageContext(
     ...cardText(catalog),
     ...pageKit(catalog, { dataVersion: options.dataVersion, todayWords }),
     ...ruleKit(catalog, options.today),
+    ...checkKit(catalog),
+  }
+}
+
+// The checked dates every page shows (src/engine/checked.ts), from the
+// source check's status file when the build has one. They never move a
+// page's lastmod, sitemap entry, dateModified or IndexNow: those follow the
+// facts (scripts/lastmod.ts).
+export function checkKit(catalog: Catalog) {
+  const byId = new Map(catalog.cards.map((c) => [c.id, c]))
+  const { shortName } = cardText(catalog)
+  const issuerOf = (card: Card) => issuerName(catalog, card.issuer)
+  const checked = (card: Card) => cardChecked(card, catalog.checks)
+  return {
+    cardChecked: checked,
+    // "Checked on Chase's pages Dec 1, 2026", or the review's "Checked
+    // against Chase's terms Nov 1, 2026".
+    checkedLine: (card: Card) => checkedLine(checked(card), issuerOf(card)),
+    checkedDetail: (card: Card) => checkedDetail(checked(card), issuerOf(card)),
+    // "offer seen on Chase's page Dec 4, 2026", or "per the issuer's page as
+    // of Nov 4, 2026".
+    offerSeenDay: (card: Card) => offerChecked(card, catalog.checks).day,
+    offerSeen: (card: Card) =>
+      offerSeenText(offerChecked(card, catalog.checks), issuerOf(card)),
+    // A page about many cards: "Updated Nov 20, 2026" (its lastmod) with no
+    // checks, else "Checked Dec 4, 2026 · Last changed Nov 20, 2026", where
+    // Checked is the latest check of its cards, and the cards checked
+    // earlier are named in a line under it.
+    // The latest check of these cards, for schema.org's lastReviewed; null
+    // with no check later than their reviews.
+    lastReviewed: (cardIds: readonly string[]): string | null => {
+      const days = cardIds
+        .map((id) => byId.get(id))
+        .filter((c) => c !== undefined)
+        .map(checked)
+        .filter((c) => c.by !== 'review')
+        .map((c) => c.day)
+        .sort()
+      return days.at(-1) ?? null
+    },
+    updatedHtml: (lastmod: string, cardIds: readonly string[]): string => {
+      const dates = [...new Set(cardIds)]
+        .map((id) => byId.get(id))
+        .filter((c) => c !== undefined)
+        .map((c) => ({ card: c, ...checked(c) }))
+      if (!dates.some((d) => d.by !== 'review'))
+        return `<p class="updated">Updated ${esc(shortDate(lastmod))}</p>`
+      const day = dates.reduce((a, d) => (d.day > a ? d.day : a), '')
+      const older = dates
+        .filter((d) => d.day < day)
+        .sort((a, b) => a.day.localeCompare(b.day))
+      const named = older
+        .slice(0, 5)
+        .map((d) => `${shortName(d.card.id)} ${shortDate(d.day)}`)
+      const more = older.length - named.length
+      return `<p class="updated">Checked ${esc(shortDate(day))} · Last changed ${esc(shortDate(lastmod))}</p>${
+        older.length === 0
+          ? ''
+          : `<p class="muted checked-older">Checked earlier: ${esc(named.join(', '))}${more > 0 ? `, and ${String(more)} more` : ''}.</p>`
+      }`
+    },
   }
 }
 

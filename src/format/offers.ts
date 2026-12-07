@@ -1,4 +1,5 @@
 import { ifMemberLines, placedAmong } from '../engine/memberships.ts'
+import { offerAsOfText } from '../engine/next-card-text.ts'
 import {
   offerOrder,
   offerTerms,
@@ -12,7 +13,6 @@ import {
   feeText,
   minimumSpendText,
   offerPerksText,
-  shortDate,
   twoYearText,
   wholeDollars,
 } from '../engine/text.ts'
@@ -68,7 +68,7 @@ export function formatOffers(
       `    ${offerTerms(o, currencyName(o.currency))}${pace}. ${capitalize(feeText(o))}.${o.held ? ' In your wallet.' : ''}`,
     )
     lines.push(
-      `    ${o.validTo ? `Offer ends ${shortDate(o.validTo)}. ` : ''}Public offer as of ${shortDate(o.lastVerified)}. ${bonusAloneText(o.firstYearValue, o.firstYearFee)}`,
+      `    ${offerAsOfText(o)} ${bonusAloneText(o.firstYearValue, o.firstYearFee)}`,
     )
     if (o.offerHigh) lines.push(`    ${o.offerHigh.text}`)
     if (o.plan?.minimumSpend)

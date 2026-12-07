@@ -88,11 +88,7 @@ import { cardColor } from '../src/format/card-art.ts'
 import type { Card } from '../src/schema/card.ts'
 import type { Catalog } from '../src/schema/catalog.ts'
 import type { Merchant } from '../src/schema/merchant.ts'
-import {
-  OFFERS_MAY_DIFFER,
-  offerCheckedOn,
-  offerTerms,
-} from '../src/engine/offers.ts'
+import { OFFERS_MAY_DIFFER, offerTerms } from '../src/engine/offers.ts'
 import { repeatRuleText } from '../src/engine/repeat-bonus.ts'
 import { milestoneStarts, milestoneWhat } from '../src/engine/milestones.ts'
 import {
@@ -595,7 +591,7 @@ function sources(shown: ExploreEntry[]): string {
       const ev = e.evidence
       if (!ev || !card) return ''
       const host = hostname(ev.url)
-      return `<li><strong><a href="/cards/${e.cardId}">${esc(shortName(e.cardId))}</a>:</strong> “${esc(ev.quote)}” <a href="${esc(ev.url)}" rel="nofollow noopener">${esc(host)}</a>, checked ${esc(shortDate(card.last_verified))}.</li>`
+      return `<li><strong><a href="/cards/${e.cardId}">${esc(shortName(e.cardId))}</a>:</strong> “${esc(ev.quote)}” <a href="${esc(ev.url)}" rel="nofollow noopener">${esc(host)}</a>, checked ${esc(shortDate(ctx.cardChecked(card).day))}.</li>`
     })
     .join('')
   return items === ''
@@ -998,15 +994,17 @@ function renderPage(page: Page, all: Page[], r: Exploration): string {
   const definitions = categoryPageFor(page.categoryId)
   const appLink = `/#wallet=${encodeURIComponent(page.merchant?.name ?? catalog.categories.find((c) => c.id === page.categoryId)?.name ?? page.label).replace(/%20/g, '+')}`
   const updated = pageDates.get(page.slug) ?? dataDate
+  const shownIds = shown.map((e) => e.cardId)
+  const reviewed = ctx.lastReviewed(shownIds)
   const body = only
     ? `
       <h1>${esc(heading)}</h1>
-      <p class="updated">Updated ${esc(dayWords(updated))}</p>
+      ${ctx.updatedHtml(updated, shownIds)}
       ${answer(page, r, shown)}
       ${related(page, all)}`
     : `
       <h1>${esc(heading)}</h1>
-      <p class="updated">Updated ${esc(dayWords(updated))}</p>
+      ${ctx.updatedHtml(updated, shownIds)}
       ${answer(page, r, shown)}
       ${pageActions([
         {
@@ -1044,6 +1042,7 @@ function renderPage(page: Page, all: Page[], r: Exploration): string {
     description,
     url: canonical,
     dateModified: updated,
+    ...(reviewed === null ? {} : { lastReviewed: reviewed }),
     ...(only
       ? {}
       : {
@@ -1450,11 +1449,21 @@ function foreignFeeSection(card: Card): string {
   return `<h2>Paying abroad</h2><dl class="facts"><div><dt>Foreign transaction fee</dt><dd>${esc(feeValue)}</dd></div>${homeOnly.join('')}</dl>${finePrint([`<p>${esc(foreignFeeText(fee))}. ${esc(using)}</p>`, evidenceFor(card, 'foreign_transaction_fee')])}<p><a href="${ABROAD_PATH}">${esc(ABROAD_NAME)}, ranked</a></p>`
 }
 
+// A card page's line under its name: issuer and kind, then when it was last
+// checked; after a source check, how it was checked and its full review are
+// behind a tap.
+function checkedHead(card: Card, lead: string): string {
+  const line = `${lead} · ${ctx.checkedLine(card)}`
+  return ctx.cardChecked(card).by === 'review'
+    ? `<p class="updated">${esc(line)}</p>`
+    : `<details class="updated checked-on"><summary>${esc(line)}</summary><p>${esc(ctx.checkedDetail(card))}</p></details>`
+}
+
 function offerText(card: Card): string {
   const o = card.welcome_offer
   const history = offerHistorySection(ctx, card)
   if (!o || !inEffect(o, today)) return history
-  const offer = `${esc(offerTerms(o, currencyName(catalog, card.currency)))}${o.valid_to ? `, through ${esc(shortDate(o.valid_to))}` : ''}, per the issuer's page as of ${esc(shortDate(offerCheckedOn(card)))}.`
+  const offer = `${esc(offerTerms(o, currencyName(catalog, card.currency)))}${o.valid_to ? `, through ${esc(shortDate(o.valid_to))}` : ''}, ${esc(ctx.offerSeen(card))}.`
   // Who can get it is fine print: the offer line says what it is.
   const tip = notifyTip(
     "Safari's Notify Me (in the page menu) can tell you when this offer changes.",
@@ -2087,7 +2096,7 @@ function renderCard(
   ]
   const body = `
       <div class="card-head">${art(card.id, 112)}<h1>${esc(card.name)}</h1></div>
-      <p class="updated">${esc(issuer)} · ${esc(card.business ? 'Business card' : 'Personal card')} · Checked against ${esc(possessive(issuer))} terms ${esc(shortDate(card.last_verified))}</p>
+      ${checkedHead(card, `${issuer} · ${card.business ? 'Business card' : 'Personal card'}`)}
       <p class="answer">${esc(theName(name))} earns <strong>${esc(headline)}</strong>. ${esc(feeSentence)}${closed ? ` ${esc(issuer)} stopped taking applications for it on ${esc(shortDate(card.applications_closed ?? ''))}; cardholders keep earning.` : ''}${card.only_at ? ` It works only at ${esc(listed(card.only_at.map((id) => merchantName(id) ?? words(id))))}.` : ''}</p>
       <dl class="facts">${facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
       ${cardActions(card)}
@@ -2609,13 +2618,27 @@ function feesTable(c: Comparison): string {
   )}</tbody></table></div>`
 }
 
+const compareReviewed = (c: Comparison) => ctx.lastReviewed([c.a.id, c.b.id])
+
+// "Updated Nov 20, 2026" with no checks; else "Checked Dec 4, 2026 · Last
+// changed Nov 20, 2026", Checked the earlier of the two cards' dates, so it
+// holds for both.
+function compareDates(c: Comparison): string {
+  const changed = compareDate(c.pair)
+  const a = ctx.cardChecked(c.a)
+  const b = ctx.cardChecked(c.b)
+  if (a.by === 'review' && b.by === 'review')
+    return `Updated ${dayWords(changed)}`
+  return `Checked ${dayWords(a.day < b.day ? a.day : b.day)} · Last changed ${dayWords(changed)}`
+}
+
 function compareOffers(c: Comparison): string {
   const items = [c.a, c.b].map((card) => {
     const o = card.welcome_offer
     const name = `<strong>${esc(shortName(card.id))}:</strong>`
     if (!o || !inEffect(o, today))
-      return `<li>${name} no public welcome offer on its issuer's page as of ${esc(shortDate(offerCheckedOn(card)))}.</li>`
-    return `<li>${name} ${esc(offerTerms(o, currencyName(catalog, card.currency)))}${o.valid_to ? `, through ${esc(shortDate(o.valid_to))}` : ''}, per the issuer's page as of ${esc(shortDate(offerCheckedOn(card)))}.</li>`
+      return `<li>${name} no public welcome offer on its issuer's page as of ${esc(shortDate(ctx.offerSeenDay(card)))}.</li>`
+    return `<li>${name} ${esc(offerTerms(o, currencyName(catalog, card.currency)))}${o.valid_to ? `, through ${esc(shortDate(o.valid_to))}` : ''}, ${esc(ctx.offerSeen(card))}.</li>`
   })
   return `<h2>Public welcome offers</h2><ul>${items.join('')}</ul><p class="muted">${esc(OFFERS_MAY_DIFFER)}</p>`
 }
@@ -2640,8 +2663,7 @@ function compareQuotes(c: Comparison): string {
           .map((e) => [`${e.quote}|${e.url}`, e]),
       ).values(),
     ]
-    const issuer = issuerName(card.issuer)
-    return `<h3><a href="/cards/${card.id}">${esc(card.name)}</a></h3><p class="muted">Checked against ${esc(possessive(issuer))} terms ${esc(shortDate(card.last_verified))}.</p><ul class="quotes">${quotes
+    return `<h3><a href="/cards/${card.id}">${esc(card.name)}</a></h3><p class="muted">${esc(ctx.checkedLine(card))}.</p><ul class="quotes">${quotes
       .map(
         (e) =>
           `<li>“${esc(e.quote)}” <a href="${esc(e.url)}" rel="nofollow noopener">${esc(hostname(e.url))}</a></li>`,
@@ -2701,7 +2723,7 @@ function renderCompare(c: Comparison): string {
   const body = `
       <div class="vs-head">${art(c.a.id, 96)}<span class="vs">vs</span>${art(c.b.id, 96)}</div>
       <h1>${esc(na)} vs ${esc(nb)}</h1>
-      <p class="updated">Updated ${esc(dayWords(compareDate(c.pair)))} · ${esc(c.a.issuer === c.b.issuer ? issuerName(c.a.issuer) : `${issuerName(c.a.issuer)} and ${issuerName(c.b.issuer)}`)} · ${c.a.business ? 'Business cards' : 'Personal cards'}</p>
+      <p class="updated">${esc(compareDates(c))} · ${esc(c.a.issuer === c.b.issuer ? issuerName(c.a.issuer) : `${issuerName(c.a.issuer)} and ${issuerName(c.b.issuer)}`)} · ${c.a.business ? 'Business cards' : 'Personal cards'}</p>
       ${compareAnswer(c)}
       ${pageActions([
         {
@@ -2740,6 +2762,9 @@ function renderCompare(c: Comparison): string {
     description,
     url: canonical,
     dateModified: compareDate(c.pair),
+    ...(compareReviewed(c) === null
+      ? {}
+      : { lastReviewed: compareReviewed(c) }),
     about: [cardLd(c.a), cardLd(c.b)],
   }
   return layout({

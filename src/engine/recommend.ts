@@ -8,6 +8,7 @@ import type { Card, Rule } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
 import { behindPace, bonusStatus, type BonusStatus } from './bonus.ts'
+import { cardChecked } from './checked.ts'
 import {
   amountUpgrade,
   categoryMatches,
@@ -926,10 +927,11 @@ function warningsFor(
       `This rate isn't confirmed against the issuer's terms yet: ${best.rule.unverified}`,
     )
   }
-  const age = daysBetween(card.last_verified, purchase.date)
+  const checked = cardChecked(card, catalog.checks).day
+  const age = daysBetween(checked, purchase.date)
   if (age > STALE_AFTER_DAYS) {
     warnings.push(
-      `Card data last verified ${card.last_verified} (${String(age)} days ago). Check the issuer's terms before relying on it.`,
+      `Card data last checked ${shortDate(checked)} (${String(age)} days ago). Check the issuer's terms before relying on it.`,
     )
   }
   if (evaluation.staleChoice !== null) {
@@ -1908,7 +1910,8 @@ export function recommend(
   if (confidence === 'high' && chosen && top) {
     const unverified = chosen.evaluation.best.rule?.unverified !== undefined
     const stale =
-      daysBetween(chosen.card.last_verified, purchase.date) > STALE_AFTER_DAYS
+      daysBetween(cardChecked(chosen.card, catalog.checks).day, purchase.date) >
+      STALE_AFTER_DAYS
     if (unverified || stale) confidence = 'medium'
   }
 

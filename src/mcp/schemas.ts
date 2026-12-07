@@ -369,6 +369,10 @@ export const WalletSummarySchema = z.object({
       currencyName: z.string(),
       centsPerUnit: z.number(),
       lastVerified: z.string(),
+      // The hosted server only: the day to show (a source-check pass later
+      // than the review, or the review) and how it was checked.
+      checked: z.string().optional(),
+      checkedBy: z.enum(['automatic', 'browser', 'hand', 'review']).optional(),
       verifiedBy: z.string(),
       dataIsStale: z.boolean(),
       rotationGap: z.string().nullable(),
@@ -585,6 +589,10 @@ export const OfferComparisonSchema = z.object({
         .nullable(),
       held: z.boolean(),
       lastVerified: z.string(),
+      // The hosted server only: the day to show (a source-check pass later
+      // than the review, or the review) and how it was checked.
+      checked: z.string().optional(),
+      checkedBy: z.enum(['automatic', 'browser', 'hand', 'review']).optional(),
       verifiedBy: z.string(),
       offerHigh: OfferHighSchema.nullable(),
     }),

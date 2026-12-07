@@ -227,10 +227,14 @@ describe('the date beside each offer', () => {
       version: 1,
       cards: {
         'amex-business-platinum': {
-          offers: { passed, hash: quotesHash(amex, 'offers') },
+          offers: { passed, hash: quotesHash(amex, 'offers'), by: 'automatic' },
         },
         'amex-gold': {
-          offers: { passed: '2099-01-01', hash: '0123456789abcdef' },
+          offers: {
+            passed: '2099-01-01',
+            hash: '0123456789abcdef',
+            by: 'automatic',
+          },
         },
       },
     }
@@ -241,7 +245,9 @@ describe('the date beside each offer', () => {
     expect(offer('amex-business-platinum')?.lastVerified).toBe(
       offerCheckedOn(amex),
     )
+    expect(offer('amex-business-platinum')?.checkedBy).toBe('automatic')
     expect(offer('amex-gold')?.checked).toBe(offerCheckedOn(gold))
+    expect(offer('amex-gold')?.checkedBy).toBe('review')
     expect(all.every((o) => o.checked !== undefined)).toBe(true)
   })
 })

@@ -108,8 +108,8 @@ function htmlFiles(dir: string): string[] {
     .map((f) => path.join(dir, f))
 }
 
-// A pass a day after each card's offer review, except one card whose quotes
-// changed after its check.
+// Passes a day after each card's offer review and full review, except one
+// card whose quotes changed after its check.
 const STALE = 'amex-gold'
 const checks: SourceStatus = {
   version: 1,
@@ -120,6 +120,12 @@ const checks: SourceStatus = {
         offers: {
           passed: addDays(offerCheckedOn(c), 1),
           hash: c.id === STALE ? '0123456789abcdef' : quotesHash(c, 'offers'),
+          by: 'automatic' as const,
+        },
+        full: {
+          passed: addDays(c.last_verified, 1),
+          hash: c.id === STALE ? '0123456789abcdef' : quotesHash(c, 'full'),
+          by: 'automatic' as const,
         },
       },
     ]),
@@ -173,7 +179,9 @@ describe('the built static pages', () => {
         .slice(1)
         .map((row) => [
           row.slice(0, row.indexOf('"')),
-          /· checked ([^<]+)<\/span>/.exec(row)?.[1],
+          /· ((?:checked|offer seen on [^<]*? page) [A-Z][a-z]{2} \d+, \d{4})<\/span>/.exec(
+            row,
+          )?.[1],
         ]),
     )
 
@@ -190,17 +198,24 @@ describe('the built static pages', () => {
       for (const [id, date] of before) {
         const card = catalog.cards.find((c) => c.id === id)
         if (!card) throw new Error(`no card ${id}`)
-        expect(date, id).toBe(shortDate(offerCheckedOn(card)))
+        expect(date, id).toBe(`checked ${shortDate(offerCheckedOn(card))}`)
         const shown = offerLastChecked(card, checks)
-        expect(after.get(id), id).toBe(shortDate(shown))
+        if (shown === offerCheckedOn(card))
+          expect(after.get(id), id).toBe(`checked ${shortDate(shown)}`)
+        else {
+          expect(after.get(id), id).toMatch(
+            new RegExp(` page ${shortDate(shown)}$`),
+          )
+          expect(after.get(id), id).toMatch(/^offer seen on /)
+          later++
+        }
         if (id === STALE) expect(shown).toBe(offerCheckedOn(card))
-        else if (shown !== offerCheckedOn(card)) later++
       }
     }
     expect(later).toBeGreaterThan(0)
   })
 
-  test('the status file moves no lastmod, JSON-LD date or IndexNow input, and changes nothing but those row dates', () => {
+  test('the status file moves no lastmod, sitemap entry, JSON-LD date or IndexNow input', () => {
     const files = (dir: string) =>
       readdirSync(dir, { recursive: true, encoding: 'utf8' })
         .filter((f) => statSync(path.join(dir, f)).isFile())
@@ -208,21 +223,55 @@ describe('the built static pages', () => {
     const names = files(out)
     expect(files(outChecked)).toEqual(names)
     expect(names).toContain('sitemap.xml')
-    const withoutRowDates = (html: string) =>
-      html.replace(/ · checked [^<]+<\/span>/g, ' · checked</span>')
-    const offerFiles = new Set(
-      offerPages(out).map((f) => path.relative(out, f)),
-    )
+    let changed = 0
     for (const name of names) {
       const a = readFileSync(path.join(out, name), 'utf8')
       const b = readFileSync(path.join(outChecked, name), 'utf8')
-      if (offerFiles.has(name)) {
-        expect(withoutRowDates(b), name).toBe(withoutRowDates(a))
-        expect(b.match(/"dateModified":"[^"]*"/g), name).toEqual(
-          a.match(/"dateModified":"[^"]*"/g),
-        )
-      } else expect(b === a, name).toBe(true)
+      if (!name.endsWith('.html')) {
+        expect(b === a, name).toBe(true)
+        continue
+      }
+      expect(b.match(/"dateModified":"[^"]*"/g), name).toEqual(
+        a.match(/"dateModified":"[^"]*"/g),
+      )
+      if (b !== a) changed++
     }
+    expect(changed).toBeGreaterThan(100)
+  })
+
+  test('card pages give the last check, with the full review behind a tap', () => {
+    const page = (dir: string, id: string) =>
+      readFileSync(path.join(dir, 'cards', `${id}.html`), 'utf8')
+    const card = catalog.cards.find((c) => c.id === 'chase-freedom-unlimited')
+    if (!card) throw new Error('card missing')
+    const day = shortDate(addDays(card.last_verified, 1))
+    expect(page(out, card.id)).toContain(
+      `Checked against Chase's terms ${shortDate(card.last_verified)}</p>`,
+    )
+    const checked = page(outChecked, card.id)
+    expect(checked).toContain(
+      `<details class="updated checked-on"><summary>Chase · Personal card · Checked on Chase's pages ${day}</summary><p>Automatic check: every quoted term is still on Chase's pages. Full review: ${shortDate(card.last_verified)}.</p></details>`,
+    )
+    const stale = page(outChecked, STALE)
+    expect(stale).not.toContain('checked-on')
+  })
+
+  test('pages about many cards say when they were checked and when they last changed', () => {
+    const plain = readFileSync(path.join(out, 'welcome-offers.html'), 'utf8')
+    const checked = readFileSync(
+      path.join(outChecked, 'welcome-offers.html'),
+      'utf8',
+    )
+    const updated = /<p class="updated">Updated ([^<]+)<\/p>/.exec(plain)?.[1]
+    expect(updated).toBeDefined()
+    expect(checked).toMatch(
+      new RegExp(
+        `<p class="updated">Checked [A-Z][a-z]{2} \\d+, \\d{4} · Last changed ${updated ?? ''}</p>`,
+      ),
+    )
+    expect(checked).toContain(
+      '<p class="muted checked-older">Checked earlier: ',
+    )
   })
 
   test('every page that links pages.css opts in to page fades inline first', async () => {
