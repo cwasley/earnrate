@@ -4440,6 +4440,23 @@ describe('rental counters', () => {
     'Home Depot Tool Rental',
     'Sunbelt Equipment Rentals',
     'Exotic Car Rentals LA',
+    'Elite Exotics Car Rental',
+    'Miami Exotics',
+    'Harleys of Daytona Rentals',
+    'Valley U-Hauls',
+    'Bay Area Scooters',
+    'Golf Carts Rental',
+    'Turo',
+    'Getaround',
+    'Zipcar',
+    'Zipcars on 5th',
+    'Revel',
+    'Wheelz',
+    'Downtown Car Share',
+    'City Carshare',
+    'Car Sharing Hub',
+    'Car-Sharing Station',
+    'Peer-to-Peer Car Rental',
   ]
 
   test('a place renting motorcycles, trucks, RVs, boats or tools gets no coverage nudge', () => {
@@ -4471,6 +4488,45 @@ describe('rental counters', () => {
     expect(rows[1]?.nudges[0]?.body).toContain('rental car coverage')
   })
 
+  test('rental companies still get the coverage nudge and protection row', () => {
+    const wallet = walletWith(['amex-gold', 'chase-sapphire-preferred'])
+    const companies = [
+      'Hertz',
+      'Avis',
+      'Enterprise',
+      'Budget',
+      'National',
+      'Alamo',
+      'Sixt',
+      'Dollar',
+      'Thrifty',
+    ]
+    for (const query of companies) {
+      expect(
+        arrival({ query, kind: 'travel.car_rental', wallet, today })?.body,
+        query,
+      ).toContain('rental car coverage')
+      expect(
+        answer({
+          query,
+          kind: 'travel.car_rental',
+          whole: true,
+          wallet,
+          today,
+        }).protections.map((p) => p.kind),
+        query,
+      ).toEqual(['car_rental'])
+    }
+    const targets = nudgeTargets({ wallet, today })
+    for (const name of companies) {
+      const rows = nudgeWatch({
+        places: [{ name, category: 'MKPOICategoryCarRental', meters: 10 }],
+        targets,
+      }).rows
+      expect(rows[0]?.nudges[0]?.body, name).toContain('rental car coverage')
+    }
+  })
+
   test("Apple Maps' kind of place can say it isn't a car rental counter", () => {
     const wallet = walletWith(['amex-gold', 'chase-sapphire-preferred'])
     const targets = nudgeTargets({ wallet, today })
@@ -4493,7 +4549,14 @@ describe('rental counters', () => {
 
   test('the answer at a place renting something other than cars has no rental car coverage', () => {
     const wallet = walletWith(['chase-sapphire-preferred'])
-    for (const query of ['Odyssey Motorcycle Rentals', 'Penske Truck Rental'])
+    for (const query of [
+      'Odyssey Motorcycle Rentals',
+      'Penske Truck Rental',
+      'Elite Exotics Car Rental',
+      'Revel',
+      'Wheelz',
+      'Turo',
+    ])
       expect(
         answer({ query, kind: 'travel.car_rental', whole: true, wallet, today })
           .protections,

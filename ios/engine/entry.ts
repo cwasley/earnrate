@@ -8555,10 +8555,12 @@ function arrivalAt(
   }
 }
 
-// Cards' rental car coverage is for cars: a place renting anything else
-// (motorcycles, moving trucks, RVs, boats, tools), by its name or Apple
-// Maps' kind of place, isn't taken for a car rental counter, whatever
-// category it resolves to, and nothing is said there about coverage.
+// Cards' rental car coverage is for cars rented from a rental company: a
+// place renting anything else (motorcycles, moving trucks, RVs, boats,
+// tools, exotic cars) or a car-sharing or peer-to-peer service, by its name
+// or Apple Maps' kind of place, isn't taken for a car rental counter,
+// whatever category it resolves to, and nothing is said there about
+// coverage.
 const NOT_CARS = new RegExp(
   `\\b(?:${[
     'motor ?cycles?',
@@ -8571,12 +8573,12 @@ const NOT_CARS = new RegExp(
     'bikes?',
     'bicycles?',
     'cycles?',
-    'harley(?:-davidson)?',
+    'harleys?(?:-davidsons?)?',
     'trucks?',
     'vans?',
     'moving',
-    'u-?haul',
-    'penske',
+    'u-?hauls?',
+    'penskes?',
     'trailers?',
     'rvs?',
     'campers?',
@@ -8590,14 +8592,24 @@ const NOT_CARS = new RegExp(
     'paddle ?boards?',
     'yachts?',
     'pontoons?',
-    'equipment',
+    'equipments?',
     'tools?',
     'atvs?',
     'utvs?',
     'snowmobiles?',
     'golf carts?',
     'segways?',
-    'exotic',
+    'exotics?',
+    'turo',
+    'getaround',
+    'zipcars?',
+    'revel',
+    'wheelz',
+    'car ?shares?',
+    'car ?sharing',
+    'car-shar(?:e|es|ing)',
+    'peer-to-peer',
+    'peer to peer',
   ].join('|')})\\b`,
   'i',
 )
