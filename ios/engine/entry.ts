@@ -5048,7 +5048,12 @@ export function compareCards(request: {
         fee !== undefined && first !== undefined && first !== fee
           ? `Annual fee ${first === 0 ? 'waived' : wholeDollars(first)} the first year, then ${wholeDollars(fee)}.`
           : null,
-      again: live ? repeatRuleText(c, card) : null,
+      // A note on when this person can get it ("Citi counts 48 months
+      // from your last bonus…") says the rule already.
+      again:
+        live && (e?.ineligible != null || e?.eligibilityNote == null)
+          ? repeatRuleText(c, card)
+          : null,
       yours: live ? (e?.ineligible ?? e?.eligibilityNote ?? null) : null,
       warn: live !== null && e?.ineligible != null,
       ask: live ? askOf(e?.monthAsk ?? null) : null,

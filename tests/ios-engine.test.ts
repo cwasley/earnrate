@@ -4644,6 +4644,15 @@ describe('card vs card', () => {
     )
     expect(c.offers.mayDiffer).toBe(OFFERS_MAY_DIFFER)
 
+    const citi = compareCards({
+      a: 'citi-aadvantage-platinum-select',
+      b: 'chase-sapphire-preferred',
+      wallet: walletWith(['citi-aadvantage-platinum-select']),
+      today,
+    }).offers.cards[0]
+    expect(citi?.yours).toMatch(/^Citi counts 48 months/)
+    expect(citi?.again).toBeNull()
+
     const had = compareCards({
       ...pair,
       wallet: {
