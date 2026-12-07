@@ -276,7 +276,8 @@ private struct HereRow: View {
             if let card = row.card {
                 HStack(spacing: 8) {
                     CardArtView(art: card.art, width: 26)
-                    WholeWords("\(card.name) · \(card.rate)")
+                    // The rate keeps to the name's last word on a new line.
+                    WholeWords("\(card.name)\u{00A0}·\u{00A0}\(card.rate)")
                         .font(.subheadline.weight(.medium))
                 }
                 .padding(.top, 3)

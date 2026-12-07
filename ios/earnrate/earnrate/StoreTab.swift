@@ -109,6 +109,20 @@ private struct StartList: View {
         .animation(.default, value: model.showsNudge)
     }
 
+    private var recentTitle: some View {
+        Text("Recent")
+            .foregroundStyle(Color.inkSecondary)
+            .fixedSize()
+    }
+
+    private var clearRecents: some View {
+        Button("Clear") { model.forgetRecents() }
+            .font(.subheadline)
+            .textCase(nil)
+            .buttonStyle(PlateButtonStyle())
+            .fixedSize()
+    }
+
     @ViewBuilder
     private var start: some View {
         if let here = model.home?.here {
@@ -147,14 +161,17 @@ private struct StartList: View {
                     }
                 }
             } header: {
-                HStack {
-                    Text("Recent")
-                        .foregroundStyle(Color.inkSecondary)
-                    Spacer()
-                    Button("Clear") { model.forgetRecents() }
-                        .font(.subheadline)
-                        .textCase(nil)
-                        .buttonStyle(PlateButtonStyle())
+                // Side by side while both fit whole, else Clear under it.
+                ViewThatFits(in: .horizontal) {
+                    HStack {
+                        recentTitle
+                        Spacer()
+                        clearRecents
+                    }
+                    VStack(alignment: .leading, spacing: 6) {
+                        recentTitle
+                        clearRecents
+                    }
                 }
             }
             .surfaceRows()

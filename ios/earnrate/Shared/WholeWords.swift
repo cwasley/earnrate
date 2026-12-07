@@ -42,9 +42,9 @@ struct WholeWords: View {
     }
 
     // Each word on a line of its own, never shown: its width is the widest
-    // word's.
+    // word's. Words joined by a no-break space count as one.
     private func column(_ text: String) -> some View {
-        Text(text.replacingOccurrences(of: "-", with: "-\n").split(whereSeparator: \.isWhitespace).joined(separator: "\n"))
+        Text(text.replacingOccurrences(of: "-", with: "-\n").split(whereSeparator: { $0 == " " || $0 == "\n" }).joined(separator: "\n"))
             .hidden()
     }
 }

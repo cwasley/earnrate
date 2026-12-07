@@ -11,15 +11,23 @@ struct CheatSheetView: View {
     let family: WidgetFamily
     @Environment(\.dynamicTypeSize) private var size
 
+    // A Home Screen widget can't grow, and at the accessibility sizes its
+    // labels and names were cut to a letter or two: they stop at the
+    // largest standard size.
+    private var shown: DynamicTypeSize { min(size, .xxxLarge) }
+
     var body: some View {
-        if let sheet {
-            switch family {
-            case .systemMedium: medium(sheet)
-            default: small(sheet)
+        Group {
+            if let sheet {
+                switch family {
+                case .systemMedium: medium(sheet)
+                default: small(sheet)
+                }
+            } else {
+                WaitingView(text: empty?.text)
             }
-        } else {
-            WaitingView(text: empty?.text)
         }
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 
     // A purchase none of the cards earn on ("Costco: None of your cards")
@@ -32,7 +40,7 @@ struct CheatSheetView: View {
     private func small(_ sheet: WidgetSnapshot.Sheet) -> some View {
         VStack(alignment: .leading, spacing: 5) {
             SheetHeading(sheet: sheet, compact: true)
-            ForEach(earning(sheet).prefix(size.isAccessibilitySize ? 1 : size >= .xLarge ? 2 : 3)) { row in
+            ForEach(earning(sheet).prefix(shown.isAccessibilitySize ? 1 : shown >= .xLarge ? 2 : 3)) { row in
                 SheetRow(row: row, compact: true)
             }
             Spacer(minLength: 0)
@@ -43,8 +51,8 @@ struct CheatSheetView: View {
 
     // The pocket card: six purchases in two columns, each opening its answer.
     private func medium(_ sheet: WidgetSnapshot.Sheet) -> some View {
-        let columns = size.isAccessibilitySize ? 1 : 2
-        let perColumn = size >= .xLarge ? 2 : 3
+        let columns = shown.isAccessibilitySize ? 1 : 2
+        let perColumn = shown >= .xLarge ? 2 : 3
         let rows = Array(earning(sheet).prefix(columns * perColumn))
         return VStack(alignment: .leading, spacing: 6) {
             SheetHeading(sheet: sheet, compact: false)
@@ -75,31 +83,52 @@ private struct SheetHeading: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                if compact {
-                    Text(sheet.quarter)
-                        .font(.caption2.weight(.bold))
-                        .foregroundStyle(Color("AccentColor"))
-                } else {
-                    Text(sheet.title)
-                        .font(.subheadline.bold())
-                    // The scope gives way whole, never cut inside a word.
-                    ViewThatFits(in: .horizontal) {
-                        Text("\(sheet.quarter) · \(sheet.scope)")
-                            .fixedSize(horizontal: true, vertical: false)
-                        Text(sheet.quarter)
-                            .lineLimit(1)
+            if compact {
+                // The wordmark gives way whole to the quarter where both
+                // don't fit. Fixed alternatives only (see WordFitName).
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        quarter.fixedSize()
+                        Spacer(minLength: 4)
+                        wordmark.fixedSize()
                     }
-                    .font(.caption2)
-                    .foregroundStyle(Color.inkSecondary)
+                    quarter.fixedSize()
                 }
-                Spacer(minLength: 4)
-                Text("earnrate")
-                    .font(.system(.caption2, design: .rounded, weight: .bold))
-                    .foregroundStyle(Color("AccentColor"))
-                    .accessibilityHidden(true)
+            } else {
+                full
             }
             TearLine()
+        }
+    }
+
+    private var quarter: some View {
+        Text(sheet.quarter)
+            .font(.caption2.weight(.bold))
+            .foregroundStyle(Color("AccentColor"))
+    }
+
+    private var wordmark: some View {
+        Text("earnrate")
+            .font(.system(.caption2, design: .rounded, weight: .bold))
+            .foregroundStyle(Color("AccentColor"))
+            .accessibilityHidden(true)
+    }
+
+    private var full: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Text(sheet.title)
+                .font(.subheadline.bold())
+            // The scope gives way whole, never cut inside a word.
+            ViewThatFits(in: .horizontal) {
+                Text("\(sheet.quarter) · \(sheet.scope)")
+                    .fixedSize(horizontal: true, vertical: false)
+                Text(sheet.quarter)
+                    .lineLimit(1)
+            }
+            .font(.caption2)
+            .foregroundStyle(Color.inkSecondary)
+            Spacer(minLength: 4)
+            wordmark
         }
     }
 }

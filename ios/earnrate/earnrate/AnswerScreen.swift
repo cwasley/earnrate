@@ -3,6 +3,7 @@ import SwiftUI
 // One store or category's answer: the pick, then the rest of the ranking.
 struct AnswerScreen: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var size
     let query: String
     // A place found nearby: its name as Apple Maps gives it, and the kind
     // of place it is when earnrate knows it only by that.
@@ -82,7 +83,8 @@ struct AnswerScreen: View {
         // Blank until the answer names it: the typed text ("whole foods",
         // "groceries") isn't always the title, and a title that changes flashes.
         .navigationTitle(answer?.title ?? (failure == nil ? "" : query))
-        .navigationBarTitleDisplayMode(.large)
+        // A large title is cut at the accessibility sizes ("Whole Foo…").
+        .navigationBarTitleDisplayMode(size.isAccessibilitySize ? .inline : .large)
         .task(id: Key(scope: scope, kind: kind, kindFrom: kindFrom, all: all, payment: payment, abroad: abroad, amount: amount, revision: model.revision, attempt: attempt)) {
             do {
                 answer = try await model.answer(query, scope: scope, kind: kind, kindFrom: kindFrom, all: all, payment: payment, abroad: abroad, whole: whole, amount: amount)
