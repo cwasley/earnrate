@@ -8,6 +8,7 @@
 // Node-free: the app's engine runs this.
 import { z } from 'zod'
 import { holderReleases, offerEndDateChange } from '../engine/changes.ts'
+import { cardChecked } from '../engine/checked.ts'
 import { offerRecords } from '../engine/offer-history.ts'
 import { CardSchema } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
@@ -64,6 +65,13 @@ export function appChanges(changes: unknown): unknown {
 }
 
 export type CatalogVersion = { format: number; version: string }
+// catalog-version.json: the version, and the day each card last passed the
+// source check (`checks`, by card id), which iPhone 1.4 (build 49 on) shows
+// as its checked date. Installed apps decode the file with Codable, which
+// ignores keys it doesn't know (tests/ios-version-file.test.ts).
+export type VersionFile = CatalogVersion & {
+  checks?: Record<string, string> | undefined
+}
 export type CatalogFile = CatalogVersion & { data: CatalogSource }
 
 export function parsePart<S extends z.ZodType>(
@@ -98,8 +106,38 @@ const VersionSchema = z.strictObject({
   version: z.string().regex(DATA_VERSION),
 })
 
-export const parseCatalogVersion = (raw: unknown): CatalogVersion =>
-  parsePart('catalog version', raw, VersionSchema)
+export const parseCatalogVersion = (raw: unknown): VersionFile =>
+  parsePart(
+    'catalog version',
+    raw,
+    VersionSchema.extend({
+      checks: z.record(z.string(), z.iso.date()).optional(),
+    }),
+  )
+
+// Only passes on the quotes each card has now and later than its review,
+// since the app can't check the hash; only full checks, since the app shows
+// one date per card.
+export function appChecks(catalog: Catalog): Record<string, string> {
+  const out: Record<string, string> = {}
+  for (const card of catalog.cards) {
+    const c = cardChecked(card, catalog.checks)
+    if (c.by !== 'review') out[card.id] = c.day
+  }
+  return out
+}
+
+export function versionFile(
+  version: CatalogVersion,
+  catalog: Catalog,
+): VersionFile {
+  const checks = appChecks(catalog)
+  return {
+    format: version.format,
+    version: version.version,
+    ...(Object.keys(checks).length > 0 ? { checks } : {}),
+  }
+}
 
 // A downloaded catalog file, checked as the data files themselves are
 // checked (schemas, then the integrity rules). Throws on anything this
