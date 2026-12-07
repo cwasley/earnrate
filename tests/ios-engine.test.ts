@@ -4563,16 +4563,11 @@ describe('rental counters', () => {
           meters: 10,
         })),
         { name: 'Sixt', category: 'MKPOICategoryCarRental', meters: 20 },
-        {
-          name: 'Joe Car Rental',
-          category: 'MKPOICategoryCarRental',
-          meters: 30,
-        },
       ],
       targets,
     }).rows
-    expect(rows.map((r) => r.title)).toEqual(['Sixt', 'Joe Car Rental'])
-    expect(rows[1]?.nudges[0]?.body).toContain('rental car coverage')
+    expect(rows.map((r) => r.title)).toEqual(['Sixt'])
+    expect(rows[0]?.nudges[0]?.body).toContain('rental car coverage')
   })
 
   test("a protection's card list doesn't repeat the note its text ends with", () => {
@@ -4644,9 +4639,7 @@ describe('rental counters', () => {
     'Hertz Van Nuys',
     'Avis Car Rental - Van Nuys',
     'Enterprise Rent-A-Car Van Ness',
-    'Car Rental at Van Buren',
     'Avis Car & Truck Rental',
-    'Budget Car and Truck Rental',
     'Enterprise Rent-A-Car & Truck',
     'Thrifty Car & Van Rental',
     'Hertz Car Rental - Moto Plaza',
@@ -4667,6 +4660,7 @@ describe('rental counters', () => {
     'Budget Truck Rental',
     'Enterprise Truck Rental',
     'Penske Truck Rental',
+    'U-Haul',
     'U-Haul Moving & Storage',
     "Joe's Van Rental",
     'Cargo Van Rentals',
@@ -4682,15 +4676,12 @@ describe('rental counters', () => {
     expect(nudged(query)).not.toMatch(/coverage|collision/)
   })
 
-  test.each([
-    'Free2move',
-    'Free2Move',
-    'HyreCar',
-    'Sixt share',
-    'GIG Car Share',
-  ])('%s, a car-share service, gets no rental car coverage nudge', (query) => {
-    expect(nudged(query)).not.toMatch(/coverage|collision/)
-  })
+  test.each(['Free2move', 'Free2Move', 'HyreCar', 'GIG Car Share'])(
+    '%s, a car-share service, gets no rental car coverage nudge',
+    (query) => {
+      expect(nudged(query)).not.toMatch(/coverage|collision/)
+    },
+  )
 
   test.each([
     'Cruise America',
@@ -4711,31 +4702,50 @@ describe('rental counters', () => {
     },
   )
 
-  test.each(['Shared Car Rental', 'Shareholder Car Rental', 'Kyte'])(
-    '%s keeps the rental car coverage nudge: share counts only as a whole word, and Kyte delivers rental cars',
+  const unknownRentals = [
+    'Kyte',
+    'Gotham Dream Cars',
+    'Joe Car Rental',
+    'Car Rental at Van Buren',
+    'Shared Car Rental',
+  ]
+
+  test.each(unknownRentals)(
+    "%s, a car rental earnrate doesn't know by name, gets no rental car coverage nudge or protection row",
     (query) => {
-      expect(nudged(query)).toContain('rental car coverage')
+      expect(nudged(query)).not.toMatch(/coverage|collision/)
+      expect(
+        answer({
+          query,
+          kind: 'travel.car_rental',
+          whole: true,
+          wallet: walletWith(['chase-sapphire-preferred']),
+          today,
+        }).protections,
+      ).toEqual([])
     },
   )
 
-  test("Apple Maps' kind of place can say it isn't a car rental counter", () => {
+  test('a place Apple Maps files as a car rental is watched for coverage only when earnrate knows the company', () => {
     const wallet = walletWith(['amex-gold', 'chase-sapphire-preferred'])
     const targets = nudgeTargets({ wallet, today })
-    const at = (category: string) =>
+    const watched = (name: string, picked?: string) =>
       nudgeWatch({
         places: [
           {
-            name: 'Shoreline Rentals',
-            category,
+            name,
+            category: 'MKPOICategoryCarRental',
             meters: 10,
-            picked: 'travel.car_rental',
+            ...(picked === undefined ? {} : { picked }),
           },
         ],
         targets,
       }).rows
-    expect(at('MKPOICategoryCarRental')).toHaveLength(1)
-    expect(at('MKPOICategoryRVPark')).toEqual([])
-    expect(at('MKPOICategoryMarina')).toEqual([])
+    expect(watched('Hertz')).toHaveLength(1)
+    for (const name of [...unknownRentals, 'Shoreline Rentals']) {
+      expect(watched(name), name).toEqual([])
+      expect(watched(name, 'travel.car_rental'), name).toEqual([])
+    }
   })
 
   test('the answer at a place renting something other than cars has no rental car coverage', () => {

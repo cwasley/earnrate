@@ -3,6 +3,7 @@ import { useEffect, useState } from 'preact/hooks'
 import { catalog } from 'virtual:catalog'
 import { placedAmong } from '../../src/engine/memberships.ts'
 import {
+  APPLYING_AFFECTS_CREDIT,
   offerOrder,
   OFFERS_MAY_DIFFER,
   offerTerms,
@@ -53,10 +54,6 @@ import {
 import { costMark } from './return-text.ts'
 import { skippedIssuersOp, type LocalOp } from './sync.ts'
 import { track } from './track.ts'
-
-// As the iPhone's Next card and /welcome-offers say it.
-const APPLYING =
-  'Applying can affect your credit score, and approval is up to the issuer.'
 
 // Rows shown before "N more".
 const SHOWN = 3
@@ -500,7 +497,7 @@ export function NewCard({
             </Fragment>
           ))}
           <p class="muted small">
-            {OFFERS_MAY_DIFFER} {APPLYING}
+            {OFFERS_MAY_DIFFER} {APPLYING_AFFECTS_CREDIT}
           </p>
           <details class="filters whatif-more">
             <summary>{HOW_RANKED}</summary>
