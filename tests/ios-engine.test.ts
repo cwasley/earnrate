@@ -1119,6 +1119,9 @@ describe('Next card and Cards in the app', () => {
       offers.length,
     )
     expect(nextCard({ today }).lead).toMatch(/would earn/)
+    expect(n.mayDiffer).toBe(
+      `${OFFERS_MAY_DIFFER} Applying can affect your credit score, and approval is up to the issuer.`,
+    )
     const fees = new Map(
       nextCard({ today, all: true }).rows.map((r) => [r.card.id, r.fee]),
     )
@@ -1451,6 +1454,7 @@ describe('phase 1d: lighter next cards, card pages, card data updates', () => {
         'https://github.com/cwasley/earnrate',
       ])
       expect(a.privacy).toMatch(/sends nothing else/)
+      expect(a.lead).toMatch(/ It's information, not financial advice\.$/)
       expect(a.data.refused).toBeNull()
       expect(
         about({ appVersion: '1.0 (1)', downloaded: true, refused: '2099.1.1' })

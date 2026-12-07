@@ -5528,7 +5528,7 @@ export function about(request: {
   const refused = request.refused ?? null
   return {
     title: 'About earnrate',
-    lead: "earnrate picks the card that earns the most at a store, from each issuer's own terms, and says why.",
+    lead: "earnrate picks the card that earns the most at a store, from each issuer's own terms, and says why. It's information, not financial advice.",
     data: {
       label: `Card data ${dataVersion}`,
       detail: `${shortDate(versionDay(dataVersion))} · ${request.downloaded ? 'Updated from earnrate.dev' : 'Came with the app'}`,
@@ -5803,6 +5803,11 @@ function sharedRules(
 // what it adds over its first two years with its welcome offer, on typical
 // spending. The same ranking as compare_welcome_offers and the site's "A new
 // card" view.
+// Under Next card's offers, as on the site's (site/app/NewCard.tsx) and
+// /welcome-offers.
+const APPLYING =
+  'Applying can affect your credit score, and approval is up to the issuer.'
+
 export function nextCard(request: {
   wallet?: unknown
   filters?: NextFilters
@@ -5868,7 +5873,7 @@ export function nextCard(request: {
         : [withMembershipText(members, 'over two years')],
     howTitle: HOW_RANKED,
     how: comparison.notes,
-    mayDiffer: OFFERS_MAY_DIFFER,
+    mayDiffer: `${OFFERS_MAY_DIFFER} ${APPLYING}`,
     filters: menu,
     noMatch,
     best: { title: BEST_SETUPS, text: BEST_SETUPS_LEAD },
