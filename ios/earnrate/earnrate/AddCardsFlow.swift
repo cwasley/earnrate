@@ -237,10 +237,12 @@ struct SetupView: View {
     var body: some View {
         Form {
             if let setup {
-                Section {
-                } footer: {
-                    Text(setup.lead).foregroundStyle(Color.inkSecondary)
-                        .font(.subheadline)
+                if let lead = setup.lead {
+                    Section {
+                    } footer: {
+                        Text(lead).foregroundStyle(Color.inkSecondary)
+                            .font(.subheadline)
+                    }
                 }
                 ForEach(setup.cards) { card in
                     Section {

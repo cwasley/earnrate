@@ -771,7 +771,7 @@ struct Setup: Decodable {
     }
 
     let title: String
-    let lead: String
+    let lead: String?
     let cards: [Card]
     let memberships: Memberships?
     struct Asked: Codable {

@@ -558,6 +558,14 @@ describe('the iPhone app bridge', () => {
     expect(gold?.renewal?.why).toMatch(/^When its annual fee posts/)
     expect(s.cards.some((c) => c.card.id === 'citi-double-cash')).toBe(false)
     expect(s.skip).toBe('Skip')
+    expect(s.lead, 'a fee date alone changes no pick').toBeNull()
+    expect(
+      setup({
+        wallet: walletWith(['chase-freedom-flex']),
+        ids: ['chase-freedom-flex'],
+        today,
+      }).lead,
+    ).toMatch(/^These change which card earns the most/)
     const dated = ok(
       editCard({
         wallet,

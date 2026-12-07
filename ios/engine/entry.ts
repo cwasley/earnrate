@@ -2883,7 +2883,9 @@ export type SetupCard = {
 
 export type Setup = {
   title: string
-  lead: string
+  // Only when something asked changes which card earns the most: a fee
+  // date alone doesn't.
+  lead: string | null
   cards: SetupCard[]
   memberships: { title: string; toggles: Toggle[]; menus: Menu[] } | null
   skip: string
@@ -2988,9 +2990,17 @@ export function setup(request: {
     questions.toggles.length + questions.menus.length === 0
       ? null
       : { title: 'Memberships', ...questions }
+  const changesPicks =
+    memberships !== null ||
+    cards.some(
+      (k) =>
+        k.picks.length > 0 || k.activations.length > 0 || k.notes.length > 0,
+    )
   return {
     title: 'A few details',
-    lead: 'These change which card earns the most. Skip any you’re not sure of.',
+    lead: changesPicks
+      ? 'These change which card earns the most. Skip any you’re not sure of.'
+      : null,
     cards,
     memberships,
     skip: 'Skip',
