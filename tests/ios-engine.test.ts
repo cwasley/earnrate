@@ -2162,6 +2162,27 @@ describe('the answer options and the wallet extras', () => {
     expect(sheet?.pass.note).toMatch(/no amounts/)
   })
 
+  test('point values that change a row are said, once, to be left off the pass', () => {
+    const cards = [
+      { id: 'amex-gold' },
+      { id: 'amex-platinum' },
+      { id: 'chase-freedom-flex' },
+      { id: 'chase-sapphire-reserve' },
+    ]
+    const at = (valuations: Record<string, number>) =>
+      walletHome({ wallet: { version: 1, valuations, cards }, today }).sheet
+        ?.pass.values
+    expect(at({ MR: 1.7 })).toBe(
+      "The pass counts points at earnrate's usual values, not this sheet's, so some rows may differ.",
+    )
+    expect(at({})).toBeNull()
+    expect(at({ MR: 1 })).toBeNull()
+    const wallet = { version: 1, valuations: { MR: 1.7 }, cards }
+    expect(JSON.stringify(walletPass({ wallet, today })?.fields)).not.toMatch(
+      /valuations|1\.7/,
+    )
+  })
+
   test("Add to Apple Wallet sends exactly the site form's fields", () => {
     const wallet = walletWith(['amex-gold', 'chase-freedom-flex'])
     const pass = walletPass({ wallet, today })

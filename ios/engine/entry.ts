@@ -22,6 +22,7 @@ import {
   type PlaceKind,
 } from '../../site/app/place-kinds.ts'
 import { decodeSheet, RAN_OUT, ranOut } from '../../site/sheet/link.ts'
+import { passDiffers, PASS_VALUES_NOTE } from '../../site/app/pass-values.ts'
 import {
   ABROAD_LABEL,
   ABROAD_WORDS,
@@ -3084,7 +3085,14 @@ export type WalletHome = {
       filename: string
     }
     // The site's cheat-sheet pass (walletPass says what's sent).
-    pass: { label: string; note: string; failed: string }
+    pass: {
+      label: string
+      note: string
+      failed: string
+      // Under the button, only when the wallet's point values change a row:
+      // the pass counts points at earnrate's usual values.
+      values: string | null
+    }
   } | null
   cardsTitle: string
   // Under the front card: its bonus progress (`note`) or the picks it's
@@ -3320,6 +3328,7 @@ export function walletHome(request: {
         label: 'Add to Apple Wallet',
         note: PASS_NOTE_IN_APP,
         failed: PASS_FAILED,
+        values: passDiffers(c, wallet, today) ? PASS_VALUES_NOTE : null,
       },
       rows: sheetRows(c, sheet),
     },

@@ -867,6 +867,7 @@ struct WalletHome: Decodable {
             let label: String
             let note: String
             let failed: String
+            let values: String?
         }
 
         let title: String

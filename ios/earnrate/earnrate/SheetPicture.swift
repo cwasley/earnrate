@@ -199,6 +199,13 @@ struct SheetActions: View {
                     .accessibilityLabel(sheet.share.accessibility)
                 }
             }
+            if PKAddPassesViewController.canAddPasses(), let values = sheet.pass.values {
+                Text(values)
+                    .font(.footnote)
+                    .foregroundStyle(Color.inkSecondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
         .frame(maxWidth: .infinity)
         .padding(.horizontal, 16)
