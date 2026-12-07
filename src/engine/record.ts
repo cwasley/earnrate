@@ -18,6 +18,7 @@ import {
   type CreditState,
 } from './credits.ts'
 import { milestoneProgress } from './milestones.ts'
+import type { Period } from './periods.ts'
 import { roundCents, shortCardName } from './text.ts'
 import type { MerchantResolution, RecordedPurchase } from './types.ts'
 
@@ -367,11 +368,12 @@ export function applyCreditBooking(
 }
 
 // What a purchase would have counted toward but didn't, because the wallet
-// already tracks a later period of it.
-export type StaleBooking =
+// already tracks a later period of it (`counting`, a period key).
+export type StaleBooking = { counting: string; periodKind: Period } & (
   | { kind: 'cap' }
   | { kind: 'credit'; name: string; called: string | null }
   | { kind: 'milestone' }
+)
 
 export type BookedPurchase = {
   wallet: Wallet
@@ -414,29 +416,52 @@ export function bookPurchase(
   const allMilestones =
     charged.amount > 0 ? milestoneBookings(catalog, wallet, charged) : []
   const heldOf = (id: string) => wallet.cards.find((c) => c.id === id)
-  const staleCap =
-    anyCap !== null &&
-    olderThan(heldOf(anyCap.cardId)?.cap_usage[anyCap.capKey], anyCap.period)
+  const capStored =
+    anyCap === null
+      ? undefined
+      : heldOf(anyCap.cardId)?.cap_usage[anyCap.capKey]
+  const staleCap = anyCap !== null && olderThan(capStored, anyCap.period)
   const cap = staleCap ? null : anyCap
+  const creditStored = (c: CreditBooking) =>
+    heldOf(c.cardId)?.credit_usage?.[c.creditId]
   const credits = allCredits.filter(
-    (c) => !olderThan(heldOf(c.cardId)?.credit_usage?.[c.creditId], c.period),
+    (c) => !olderThan(creditStored(c), c.period),
   )
+  const milestoneStored = (m: MilestoneBooking) =>
+    heldOf(m.cardId)?.milestone_usage?.[m.milestoneId]
   const milestones = allMilestones.filter(
-    (m) =>
-      !olderThan(heldOf(m.cardId)?.milestone_usage?.[m.milestoneId], m.period),
+    (m) => !olderThan(milestoneStored(m), m.period),
   )
+  const staleMilestone = allMilestones.find((m) => !milestones.includes(m))
   const stale: StaleBooking[] = [
-    ...(staleCap ? [{ kind: 'cap' as const }] : []),
+    ...(staleCap
+      ? [
+          {
+            kind: 'cap' as const,
+            counting: capStored?.period ?? anyCap.period,
+            periodKind: anyCap.periodKind,
+          },
+        ]
+      : []),
     ...allCredits
       .filter((c) => !credits.includes(c))
       .map((c) => ({
         kind: 'credit' as const,
         name: c.name,
         called: c.called,
+        counting: creditStored(c)?.period ?? c.period,
+        periodKind: c.periodKind,
       })),
-    ...(milestones.length < allMilestones.length
-      ? [{ kind: 'milestone' as const }]
-      : []),
+    ...(staleMilestone === undefined
+      ? []
+      : [
+          {
+            kind: 'milestone' as const,
+            counting:
+              milestoneStored(staleMilestone)?.period ?? staleMilestone.period,
+            periodKind: staleMilestone.periodKind,
+          },
+        ]),
   ]
   let next = cap ? applyBooking(wallet, cap) : wallet
   if (bonus) next = applyBonusBooking(next, bonus)

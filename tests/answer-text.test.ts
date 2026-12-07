@@ -890,13 +890,13 @@ describe('wallet replies', () => {
     const gold = await late('amex-gold', 'whole foods')
     expect(gold).toMatch(/^Welcome bonus on Amex Gold: \$30 of /)
     expect(gold).toContain(
-      "This purchase is from an earlier period than the one its cap tracks, so it wasn't counted there.",
+      "Its cap is already counting 2027, so this purchase from Dec 31, 2026 wasn't added to it.",
     )
     expect(await late('amex-platinum', 'Resy')).toContain(
-      "This purchase is from an earlier period than the one its Resy credit tracks, so it wasn't counted there.",
+      "Its Resy credit is already counting Q1 2027, so this purchase from Dec 31, 2026 wasn't added to it.",
     )
     expect(await late('chase-freedom-flex', 'Kroger')).toMatch(
-      /^Nothing was recorded: this purchase is from an earlier period than the one Chase Freedom Flex's cap tracks\.$/m,
+      /^Nothing was recorded: Chase Freedom Flex's cap is already counting Q1 2027, and this purchase is from Dec 31, 2026\.$/m,
     )
   })
 

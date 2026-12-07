@@ -267,19 +267,30 @@ export function stalePicksText(
   return `Nothing was recorded: ${possessive(held.checkout_label ?? cardText(catalog).shortName(cardId))} category picks on file are ${periodPhrase(period, staleChoice)}, and this purchase is from ${periodPhrase(period, key).replace(/^for /, '')}, so it can't be matched to that period's picks or cap.`
 }
 
-// "its cap and Resy credit", for what a late purchase wasn't counted toward
-// because the wallet already tracks a later period.
-const staleNames = (stale: BookedPurchase['stale']): string[] =>
-  stale.map((s) =>
-    s.kind === 'cap'
-      ? 'cap'
-      : s.kind === 'milestone'
-        ? 'spend bonus'
-        : creditCalled(s),
+// "its cap is already counting Q1 2027", for what a late purchase wasn't
+// counted toward because the wallet already tracks a later period.
+function staleText(stale: BookedPurchase['stale'], whose: string): string {
+  const counting = new Map<string, string[]>()
+  for (const s of stale) {
+    const words =
+      s.periodKind === 'cardmember_year'
+        ? 'this cardmember year'
+        : periodPhrase(s.periodKind, s.counting).replace(/^for /, '')
+    const name =
+      s.kind === 'cap'
+        ? 'cap'
+        : s.kind === 'milestone'
+          ? 'spend bonus'
+          : creditCalled(s)
+    counting.set(words, [...(counting.get(words) ?? []), name])
+  }
+  return listed(
+    [...counting].map(
+      ([words, names], i) =>
+        `${i === 0 ? whose : 'its'} ${listed(names)} ${names.length === 1 ? 'is' : 'are'} already counting ${words}`,
+    ),
   )
-
-const staleText = (stale: BookedPurchase['stale'], whose: string): string =>
-  `this purchase is from an earlier period than the ${stale.length === 1 ? 'one' : 'ones'} ${whose} ${listed(staleNames(stale))} ${stale.length === 1 ? 'tracks' : 'track'}`
+}
 
 // A subscription credit pays in full each period, so nothing is booked
 // against it. Paying for one that needs no enrolling says the cardholder
@@ -343,7 +354,7 @@ export function recordedText(
       : undefined
     return {
       recorded: true,
-      text: `${formatBooking(purchase.amount, shortName, cap, bonus, milestones, credits, capSummary?.label ?? null, capSummary?.afterCap ?? null, addTotal)}${stale.length === 0 ? '' : ` ${capitalize(staleText(stale, 'its'))}, so it wasn't counted there.`}${subscription === null ? '' : ` ${subscription}`} ${saved}`,
+      text: `${formatBooking(purchase.amount, shortName, cap, bonus, milestones, credits, capSummary?.label ?? null, capSummary?.afterCap ?? null, addTotal)}${stale.length === 0 ? '' : ` ${capitalize(staleText(stale, 'its'))}, so this purchase from ${shortDate(purchase.date)} wasn't added to ${stale.length === 1 ? 'it' : 'them'}.`}${subscription === null ? '' : ` ${subscription}`} ${saved}`,
     }
   }
   return {
@@ -351,7 +362,7 @@ export function recordedText(
     text:
       stalePicksText(catalog, wallet, purchase.cardId, purchase.date) ??
       (stale.length > 0
-        ? `Nothing was recorded: ${staleText(stale, possessive(shortName))}.`
+        ? `Nothing was recorded: ${staleText(stale, possessive(shortName))}, and this purchase is from ${shortDate(purchase.date)}.`
         : null) ??
       (subscription === null
         ? `Nothing to track: ${shortName} has no spending cap, open welcome bonus, spend bonus or enrolled statement credit for this purchase, so the wallet wasn't changed.`
