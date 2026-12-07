@@ -909,7 +909,7 @@ function warningsFor(
     nominal.cap.remaining === 0
   ) {
     warnings.push(
-      `The ${capLabel(nominal)} on ${ruleWhat(catalog, nominal.rule, card)} is used up for ${nominal.cap.period ?? 'this period'}, so it earns ${earnText(catalog, nominal.afterCap ?? nominal.cap.cap.then_rate, valuation.currency)} until it resets.`,
+      `The ${capLabel(nominal)} on ${ruleWhat(catalog, nominal.rule, card)} is used up ${nominal.cap.period === null ? 'for this period' : periodPhrase(nominal.cap.cap.period, nominal.cap.period)}, so it earns ${earnText(catalog, nominal.afterCap ?? nominal.cap.cap.then_rate, valuation.currency)} until it resets.`,
     )
   }
   if (best.rule?.unverified !== undefined) {

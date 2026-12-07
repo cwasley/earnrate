@@ -926,3 +926,21 @@ describe('to-do wording at the turn of the year', () => {
     expect(row?.row.title).toMatch(/Q1 2027/)
   })
 })
+
+test('a used-up quarterly cap names its quarter in words', () => {
+  const wallet = WalletSchema.parse({
+    cards: [
+      {
+        id: 'chase-freedom-flex',
+        activated: ['q4-2026-grocery'],
+        cap_usage: {
+          'five-percent-quarterly': { period: '2026-Q4', spent: 1500 },
+        },
+      },
+      { id: 'citi-double-cash' },
+    ],
+  })
+  const text = JSON.stringify(answer(wallet, 'Kroger', DEC_15))
+  expect(text).toContain('is used up for Q4 2026')
+  expect(text).not.toContain('2026-Q4')
+})
