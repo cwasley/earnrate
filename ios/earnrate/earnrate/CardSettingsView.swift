@@ -7,6 +7,7 @@ import SwiftUI
 struct CardSettingsView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var size
     let id: String
     let focus: SettingsFocus?
 
@@ -90,10 +91,13 @@ struct CardSettingsView: View {
         Form {
             Section {
                 NavigationLink(value: Route.card(s.card.id)) {
-                    HStack(spacing: 14) {
+                    let layout = size.isAccessibilitySize
+                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                        : AnyLayout(HStackLayout(spacing: 14))
+                    layout {
                         CardArtView(art: s.card.art, width: 64)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(s.card.name)
+                            WholeWords(s.card.name, narrow: s.card.narrowName)
                                 .font(.headline)
                             Text(s.card.fee)
                                 .font(.subheadline)
