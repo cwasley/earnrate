@@ -37,6 +37,9 @@
       categories: [phone, electronics]
       field: aliases
       summary: '"Phone" names a phone you buy (electronics stores), not the phone bill, so "phone 1200" isn''t ranked as cell phone service. "Phone bill" and "cell phone" still are.'
+    - cause: addition
+      merchants: [ace-rent-a-car, rent-a-wreck, silvercar, toyota-rent-a-car]
+      summary: Four more car rental companies are known by name, so their answers rank car rental rates and name rental car coverage.
 
 - version: '2026.12.06'
   date: 2026-12-06

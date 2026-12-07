@@ -155,6 +155,23 @@ describe('merchant lookup', () => {
       expect(resolvePlace(catalog, text, null).category, text).toBe('phone')
   })
 
+  test('smaller car rental companies resolve as car rentals', () => {
+    for (const [name, id] of [
+      ['Ace Rent A Car', 'ace-rent-a-car'],
+      ['Ace Rent-A-Car', 'ace-rent-a-car'],
+      ['Rent-A-Wreck', 'rent-a-wreck'],
+      ['Silvercar by Audi', 'silvercar'],
+      ['Toyota Rent a Car', 'toyota-rent-a-car'],
+    ] as const)
+      expect(resolveMerchant(catalog, name, null), name).toMatchObject({
+        merchantId: id,
+        category: 'travel.car_rental',
+      })
+    expect(resolveMerchant(catalog, 'Ace Hardware', null).merchantId).toBe(
+      'ace-hardware',
+    )
+  })
+
   test('falls back to the seed table, then to unknown', () => {
     expect(resolveMerchant(catalog, 'sweetgreen', null).source).toBe('seed')
     const unknown = resolveMerchant(catalog, 'Tiny Bookshop', null)
