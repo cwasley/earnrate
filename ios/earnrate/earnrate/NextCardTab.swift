@@ -359,7 +359,7 @@ private struct OfferRowView: View {
                 }
                 Text(row.offerShort)
                     .font(.subheadline)
-                    .lineLimit(size.isAccessibilitySize ? nil : 2)
+                    .fixedSize(horizontal: false, vertical: true)
                 if let flag = row.flag {
                     Text("\(Text("\(row.fee) · \(row.asOf)").foregroundStyle(Color.inkSecondary)) · \(Text("\(Image(systemName: "exclamationmark.triangle.fill")) \(flag)").foregroundStyle(Color.caution))")
                         .font(.caption)
