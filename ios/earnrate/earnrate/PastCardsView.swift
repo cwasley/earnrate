@@ -71,7 +71,7 @@ struct PastCardsView: View {
                 Section {
                     HStack(spacing: 12) {
                         CardArtView(art: row.card.art, width: 44)
-                        Text(row.card.shortName)
+                        WholeWords(row.card.shortName, narrow: row.card.narrowName)
                             .font(.headline)
                     }
                     .swipeActions {

@@ -345,7 +345,7 @@ private struct RateRowView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     ForEach(notes, id: \.card.id) { item in
                         VStack(alignment: .leading, spacing: 1) {
-                            Text(item.card.shortName)
+                            WholeWords(item.card.shortName, narrow: item.card.narrowName)
                                 .font(.caption.weight(.semibold))
                             Text(item.note)
                                 .font(.footnote)
@@ -394,7 +394,7 @@ private struct RateRowView: View {
 
     private func stacked(_ card: CardRow, _ cell: CompareScreen.Cell, _ wins: Bool) -> some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(card.narrowName)
+            WholeWords(card.narrowName)
                 .font(.footnote)
                 .foregroundStyle(Color.inkSecondary)
             RateText(cell: cell, wins: wins)
@@ -465,7 +465,7 @@ private struct LineRow: View {
 
     private func stacked(_ card: CardRow, _ text: String, _ wins: Bool) -> some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(card.narrowName)
+            WholeWords(card.narrowName)
                 .font(.footnote)
                 .foregroundStyle(Color.inkSecondary)
             value(text, wins: wins)
@@ -485,7 +485,7 @@ private struct OfferBlock: View {
                 if !size.isAccessibilitySize {
                     CardArtView(art: offer.card.art, width: 32)
                 }
-                Text(offer.card.shortName)
+                WholeWords(offer.card.shortName, narrow: offer.card.narrowName)
                     .font(.headline)
             }
             Text(offer.terms)

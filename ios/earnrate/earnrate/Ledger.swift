@@ -15,13 +15,14 @@ struct PocketCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline) {
-                Text(title)
+                WholeWords(title)
                     .font(.title2.bold())
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 8)
                 Text("earnrate")
                     .font(.system(.footnote, design: .rounded, weight: .bold))
                     .foregroundStyle(.tint)
+                    .fixedSize()
                     .accessibilityHidden(true)
             }
             Text(subtitle)
@@ -110,15 +111,16 @@ private struct PocketRow: View {
                         }
                     }
                     if let note = row.note {
-                        Text(note)
+                        WholeWords(note)
                             .font(.caption)
                             .foregroundStyle(Color.caution)
-                            .lineLimit(nil)
-                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
             }
         }
+        // A list row's button can offer less height than its lines need,
+        // which cuts them short; every line of a row wraps whole instead.
+        .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 

@@ -285,7 +285,7 @@ struct SetupView: View {
                     } header: {
                         HStack(spacing: 10) {
                             CardArtView(art: card.card.art, width: 36)
-                            Text(card.card.shortName)
+                            WholeWords(card.card.shortName, narrow: card.card.narrowName)
                                 .font(.headline)
                                 .foregroundStyle(Color.primary)
                                 .textCase(nil)

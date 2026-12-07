@@ -264,8 +264,9 @@ struct BriefSnippet: View {
     }
 
     // The card and its rate on one line where both fit whole; else the
-    // rate under the name, beside the card; else, and at the accessibility
-    // sizes, the card above them. Fixed alternatives only (see WholeWords).
+    // rate under the name, beside the card; at the accessibility sizes, the
+    // card above them. Fixed alternatives only: a ForEach or an `if` among a
+    // ViewThatFits' children crashes the app.
     @ViewBuilder private func pick(_ name: String) -> some View {
         if size.isAccessibilitySize {
             VStack(alignment: .leading, spacing: 6) {
@@ -289,10 +290,6 @@ struct BriefSnippet: View {
                     .fixedSize()
             }
             HStack(alignment: .center, spacing: 12) {
-                art
-                named(name)
-            }
-            VStack(alignment: .leading, spacing: 6) {
                 art
                 named(name)
             }

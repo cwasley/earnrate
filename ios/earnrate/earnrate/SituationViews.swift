@@ -154,7 +154,7 @@ private struct BestAbroad: View {
                 layout {
                     CardArtView(art: row.card.art, width: 76)
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(row.card.shortName)
+                        WholeWords(row.card.shortName, narrow: row.card.narrowName)
                             .font(.body.weight(.semibold))
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
                             Text(row.rate)
@@ -186,7 +186,7 @@ private struct TravelRowView: View {
     @Environment(\.dynamicTypeSize) private var size
 
     private var name: some View {
-        Text(row.card.shortName)
+        WholeWords(row.card.shortName, narrow: row.card.narrowName)
             .font(.body.weight(.semibold))
             .fixedSize(horizontal: false, vertical: true)
     }
@@ -439,7 +439,7 @@ private struct ProtectionRowView: View {
     @Environment(\.dynamicTypeSize) private var size
 
     private var name: some View {
-        Text(row.card.shortName)
+        WholeWords(row.card.shortName, narrow: row.card.narrowName)
             .font(.body.weight(.semibold))
             .fixedSize(horizontal: false, vertical: true)
     }

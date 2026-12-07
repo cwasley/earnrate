@@ -227,7 +227,7 @@ private struct BigPurchaseRowView: View {
                 .padding(.top, 2)
             VStack(alignment: .leading, spacing: 3) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(row.card.shortName)
+                    WholeWords(row.card.shortName, narrow: row.card.narrowName)
                         .font(.body.weight(.semibold))
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 4)

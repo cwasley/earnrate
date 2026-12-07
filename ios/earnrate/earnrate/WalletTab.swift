@@ -575,7 +575,7 @@ struct CardListRow: View {
         layout {
             CardArtView(art: card.art, width: 48)
             VStack(alignment: .leading, spacing: 2) {
-                Text(card.shortName)
+                WholeWords(card.shortName, narrow: card.narrowName)
                 Text(card.fee)
                     .font(.subheadline)
                     .foregroundStyle(Color.inkSecondary)

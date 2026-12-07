@@ -12,6 +12,7 @@ import WidgetKit
             RootView()
                 .environment(model)
                 .disclosureGroupStyle(RowDisclosureStyle())
+                .labelStyle(RowLabelStyle())
                 .task { await model.start() }
                 .onOpenURL { url in
                     if let link = AppLink(url) {

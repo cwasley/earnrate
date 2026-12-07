@@ -92,7 +92,7 @@ struct OutsideAppView: View {
         var body: some View {
             VStack(spacing: 6) {
                 content
-                Text(name)
+                WholeWords(name)
                     .font(.caption.weight(.medium))
                     .foregroundStyle(Color.inkSecondary)
                     .multilineTextAlignment(.center)

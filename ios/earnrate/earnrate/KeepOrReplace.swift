@@ -171,7 +171,7 @@ private struct ReplacementRow: View {
             }
             VStack(alignment: .leading, spacing: 3) {
                 LedgerLine(wholeName: true) {
-                    Text(row.card.shortName)
+                    WholeWords(row.card.shortName, narrow: row.card.narrowName)
                         .font(.body.weight(.semibold))
                 } figure: {
                     HStack(alignment: .lastTextBaseline, spacing: 1) {

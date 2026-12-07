@@ -644,6 +644,31 @@ struct MembershipTag: View {
     }
 }
 
+// At the accessibility sizes a label's icon goes above its words, so they
+// get the whole width: beside the icon a word like "Settings" broke in two,
+// and a long title wrapped under the icon at an odd indent.
+struct RowLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        RowLabel(configuration: configuration)
+    }
+
+    private struct RowLabel: View {
+        let configuration: LabelStyleConfiguration
+        @Environment(\.dynamicTypeSize) private var size
+
+        var body: some View {
+            if size.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 6) {
+                    configuration.icon
+                    configuration.title
+                }
+            } else {
+                Label(configuration)
+            }
+        }
+    }
+}
+
 struct TagLabelStyle: LabelStyle {
     func makeBody(configuration: Configuration) -> some View {
         HStack(spacing: 4) {
@@ -688,10 +713,15 @@ enum NameFit {
         return UIFont.systemFont(ofSize: base.pointSize, weight: weight)
     }
 
+    // UIKit measures a word a little narrower than SwiftUI draws it at the
+    // largest sizes, so a word measured to just fit broke onto two lines
+    // ("QuicksilverOn / e"): the room measured against is a few percent less.
+    static func room(_ width: CGFloat) -> CGFloat { width * 0.96 - 1 }
+
     // Fits in `lines` lines of `width`, wrapping only between words.
     static func fits(_ text: String, font: UIFont, width: CGFloat, lines: Int) -> Bool {
         let attributes: [NSAttributedString.Key: Any] = [.font: font]
-        let room = width - 1
+        let room = room(width)
         for word in text.split(separator: " ") where (String(word) as NSString).size(withAttributes: attributes).width > room {
             return false
         }
@@ -782,8 +812,8 @@ struct FittedName: View {
         let widest = narrow.split(separator: " ")
             .map { (String($0) as NSString).size(withAttributes: [.font: font]).width }
             .max() ?? room
-        guard widest > room - 1 else { return (narrow, standard) }
-        return (narrow, .system(size: font.pointSize * (room - 1) / widest, weight: Font.Weight(weight)))
+        guard widest > NameFit.room(room) else { return (narrow, standard) }
+        return (narrow, .system(size: font.pointSize * NameFit.room(room) / widest, weight: Font.Weight(weight)))
     }
 
     var body: some View {

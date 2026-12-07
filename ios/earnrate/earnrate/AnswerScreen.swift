@@ -523,7 +523,7 @@ private struct MemberRowView: View {
                     CardArtView(art: row.card.art, width: 28)
                 }
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(row.card.shortName)
+                    WholeWords(row.card.shortName, narrow: row.card.narrowName)
                         .font(.subheadline.weight(.semibold))
                     MembershipTag(text: row.membership)
                 }
@@ -558,10 +558,10 @@ private struct PickText: View {
                 .textCase(.uppercase)
                 .tracking(1.2)
                 .foregroundStyle(.tint)
-            Text(pick.name)
+            WholeWords(pick.name, narrow: pick.narrowName)
                 .font(.title3.weight(.semibold))
                 .foregroundStyle(Color.primary)
-            Text(pick.detail)
+            WholeWords(pick.detail)
                 .font(.figure(.largeTitle))
                 .foregroundStyle(pick.detail.isCost ? Color.caution : Color.primary)
             Text(pick.reason)
@@ -676,7 +676,7 @@ private struct RankRow: View {
             VStack(alignment: .leading, spacing: 3) {
                 LedgerLine(wholeName: true) {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text(row.card.shortName)
+                        WholeWords(row.card.shortName, narrow: row.card.narrowName)
                             .font(.body.weight(.semibold))
                         if markHeld && row.card.held {
                             Text(labels.held)
@@ -802,7 +802,7 @@ private struct CreditRowView: View {
             CardArtView(art: credit.card.art, width: 44)
                 .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 8 }
             VStack(alignment: .leading, spacing: 3) {
-                Text(credit.card.shortName)
+                WholeWords(credit.card.shortName, narrow: credit.card.narrowName)
                     .font(.body.weight(.semibold))
                 if credit.card.held {
                     Text(held)

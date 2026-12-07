@@ -236,7 +236,7 @@ private struct SingleCard: View {
                 CardArtView(art: single.card.art, width: 76)
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 6) {
-                        Text(single.card.shortName)
+                        WholeWords(single.card.shortName, narrow: single.card.narrowName)
                             .font(.body.weight(.semibold))
                         if single.card.held { HeldTag() }
                     }
@@ -333,7 +333,7 @@ private struct BillRowView: View {
                             NavigationLink(value: Route.card(payer.id)) {
                                 HStack(spacing: 6) {
                                     CardArtView(art: payer.art, width: 28)
-                                    Text(payer.shortName)
+                                    WholeWords(payer.shortName, narrow: payer.narrowName)
                                         .font(.subheadline.weight(.medium))
                                 }
                                 .padding(.horizontal, 8)
@@ -392,7 +392,7 @@ private struct BillRowView: View {
 
     private func cardTitle(_ card: CardRow) -> some View {
         HStack(spacing: 6) {
-            Text(card.shortName)
+            WholeWords(card.shortName, narrow: card.narrowName)
                 .font(.body.weight(.semibold))
                 .fixedSize(horizontal: false, vertical: true)
             if screen.scope == .every && card.held { HeldTag() }

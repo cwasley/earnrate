@@ -376,7 +376,7 @@ private struct OfferRowView: View {
     }
 
     private var name: some View {
-        Text(row.card.shortName)
+        WholeWords(row.card.shortName, narrow: row.card.narrowName)
             .font(.body.weight(.semibold))
             .fixedSize(horizontal: false, vertical: true)
     }

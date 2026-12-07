@@ -268,7 +268,7 @@ private struct MemberSetupRow: View {
                 CardArtView(art: row.card.art, width: 44)
             }
             VStack(alignment: .leading, spacing: 4) {
-                Text(row.card.shortName)
+                WholeWords(row.card.shortName, narrow: row.card.narrowName)
                     .font(.body.weight(.semibold))
                 MembershipTag(text: row.membership)
             }

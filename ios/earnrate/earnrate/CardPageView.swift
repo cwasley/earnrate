@@ -109,7 +109,7 @@ struct CardPageView: View {
                         .padding(.top, 8)
                         .accessibilityHidden(true)
                     VStack(spacing: 4) {
-                        Text(page.name)
+                        WholeWords(page.name, narrow: page.narrowName)
                             .font(.title2.bold())
                             .foregroundStyle(Color.primary)
                             .accessibilityAddTraits(.isHeader)
