@@ -57,7 +57,7 @@ struct AnswerScreen: View {
     }
 
     private var largeTitleFits: Bool {
-        guard let title = answer?.title else { return true }
+        let title = answer?.title ?? query
         return NameFit.fits(title, font: NameFit.font(.largeTitle, .bold, size), width: width - 32, lines: 1)
     }
 
