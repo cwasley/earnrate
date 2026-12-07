@@ -16,6 +16,8 @@ The 2026.12.04.2 entry in `changes.yaml` no longer names a data file, since the 
 
 "DMV" and "RV park" are written with their capitals, so an answer to "dmv" is titled "DMV", not "Dmv", and "rv park" "RV park".
 
+"Phone" (and "phones") now names a phone you buy, answered as **Electronics stores** (`electronics`), so "phone 1200" is no longer ranked as a $1,200 phone bill. "Phone bill", "cell phone", "cell phone bill", "wireless" and the new "phone service" still name **Cell phone service** (`phone`).
+
 ## 2026.12.06
 
 "IRS", "IRS payment", "IRS tax payment", "federal tax", "federal taxes" and "federal tax payment" are names for **Taxes** (`government.taxes`), so typing them gets the tax answer and what the card nets after the processor fee. No rates changed.
