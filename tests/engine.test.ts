@@ -751,6 +751,19 @@ describe('gas sold at stores', () => {
     )
   })
 
+  test('"7-eleven gas" is a gas station that may code as a convenience store', () => {
+    for (const text of ['7-Eleven gas', '7-eleven fuel'])
+      expect(resolveMerchant(catalog, text, null), text).toMatchObject({
+        resolvedName: '7-Eleven gas',
+        category: 'gas',
+        confidence: 'medium',
+        ambiguity: { mayCodeAs: ['convenience_store'] },
+      })
+    expect(resolveMerchant(catalog, '7-Eleven', null).category).toBe(
+      'convenience_store',
+    )
+  })
+
   test('superstore and club gas loses the BCP and Cash+ gas bonuses', () => {
     const walmart = recommend(realCatalog, base(), purchase('walmart fuel'))
     expect(walmart.merchant.category).toBe('gas.superstore')

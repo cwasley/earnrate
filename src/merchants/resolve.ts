@@ -66,6 +66,12 @@ const STORE_GAS_CATEGORY: Record<string, string> = {
   'grocery.supermarket': 'gas.grocery_store',
   superstore: 'gas.superstore',
   warehouse_club: 'gas.superstore',
+  convenience_store: 'gas',
+}
+const STORE_GAS_NOTE: Record<string, string> = {
+  'gas.grocery_store':
+    'Gas at a grocery store can post as gas or as a grocery purchase, depending on the location.',
+  gas: 'Gas at a convenience store can post as gas or as a convenience store purchase, depending on the location.',
 }
 
 // Whether a purchase in this category is online by definition (its own or a
@@ -125,12 +131,9 @@ export function resolveMerchant(
       likelyMcc: null,
       accepts: found.in_store?.accepts ?? found.accepts ?? [...Network.options],
       ambiguity:
-        storeGas === 'gas.grocery_store'
-          ? {
-              mayCodeAs: [found.category],
-              note: 'Gas at a grocery store can post as gas or as a grocery purchase, depending on the location.',
-            }
-          : null,
+        STORE_GAS_NOTE[storeGas] === undefined
+          ? null
+          : { mayCodeAs: [found.category], note: STORE_GAS_NOTE[storeGas] },
       channel: 'in_store',
       confidence: 'medium',
       source,
