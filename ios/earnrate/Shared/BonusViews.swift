@@ -13,11 +13,14 @@ struct BonusWidgetView: View {
 
     var body: some View {
         if let first = bonuses.first {
+            // A Home Screen widget can't grow, and at the accessibility
+            // sizes a bonus's figures and name overflow it: those stop at
+            // the largest standard size.
             switch family {
-            case .systemMedium: medium
+            case .systemMedium: medium.dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             case .accessoryRectangular: lock(first)
             case .accessoryInline: Text(first.days.map { "\(first.name) · \($0)" } ?? "\(first.name) · \(first.progress)")
-            default: small(first)
+            default: small(first).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             }
         } else {
             emptyView
@@ -29,11 +32,11 @@ struct BonusWidgetView: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 5) {
                 CardDrawing(art: bonus.art)
-                    .frame(width: 22)
-                Text(bonus.name)
+                    .frame(width: 22, height: 14)
+                WholeWords(bonus.name)
                     .font(.caption.weight(.semibold))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
                     .accessibilityLabel(bonus.fullName)
             }
             Spacer(minLength: 0)
@@ -70,7 +73,9 @@ struct BonusWidgetView: View {
                     .accessibilityHidden(true)
             }
             TearLine()
-            if bonuses.count == 1, let bonus = bonuses.first, !size.isAccessibilitySize {
+            // The solo layout's name and figures fill the widget at the
+            // largest sizes, so there the compact row is used.
+            if bonuses.count == 1, let bonus = bonuses.first, size < .xxxLarge {
                 Spacer(minLength: 0)
                 BonusSolo(bonus: bonus)
             } else {
@@ -89,10 +94,11 @@ struct BonusWidgetView: View {
     // The soonest bonus beside the clock.
     private func lock(_ bonus: BonusSnapshot.Bonus) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(bonus.name)
+            WordFitName([bonus.name])
                 .font(.headline)
                 .widgetAccentable()
-                .lineLimit(1)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(bonus.fullName)
             Gauge(value: bonus.fraction ?? 0) {
                 EmptyView()
             }
@@ -175,18 +181,26 @@ struct BonusWidgetView: View {
 // of required and the pace.
 private struct BonusRow: View {
     let bonus: BonusSnapshot.Bonus
+    @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
         HStack(alignment: .center, spacing: 10) {
             CardDrawing(art: bonus.art)
                 .frame(width: 34)
             VStack(alignment: .leading, spacing: 3) {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(bonus.name)
+                // The days go under the name at the accessibility sizes, so
+                // the name keeps the width it needs.
+                let layout = size.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 1))
+                    : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 6))
+                layout {
+                    WholeWords(bonus.name)
                         .font(.caption.weight(.semibold))
-                        .lineLimit(1)
+                        .multilineTextAlignment(.leading)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
                         .accessibilityLabel(bonus.fullName)
-                    Spacer(minLength: 4)
+                    if !size.isAccessibilitySize { Spacer(minLength: 4) }
                     if let days = bonus.days {
                         Text(days)
                             .font(.figure(.caption2, weight: .medium))
@@ -234,10 +248,10 @@ private struct BonusSolo: View {
                 .frame(width: 62)
             VStack(alignment: .leading, spacing: 5) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(bonus.name)
+                    WholeWords(bonus.name)
                         .font(.subheadline.weight(.semibold))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.85)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
                         .accessibilityLabel(bonus.fullName)
                     Spacer(minLength: 4)
                     if let days = bonus.days {
