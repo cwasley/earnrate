@@ -146,9 +146,11 @@ struct BonusWidgetView: View {
                         Text(empty.short)
                             .font(.body)
                             .lineLimit(2)
+                            .minimumScaleFactor(0.8)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .accessibilityElement(children: .combine)
             default:
                 VStack(alignment: .leading, spacing: 6) {
@@ -173,8 +175,10 @@ struct BonusWidgetView: View {
                         .font(.caption)
                         .foregroundStyle(Color.inkSecondary)
                         .lineLimit(3)
+                        .minimumScaleFactor(0.8)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             }
         }
         .widgetURL(AppLink.sheet.url)
