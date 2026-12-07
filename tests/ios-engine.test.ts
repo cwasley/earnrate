@@ -1778,6 +1778,7 @@ describe('phase 2: widgets, Siri, Spotlight and reminders', () => {
         { id: 'amex-gold', enrolled: ['dunkin', 'dining', 'uber-cash'] },
         { id: 'amex-platinum', enrolled: ['uber-cash', 'resy'] },
         { id: 'chase-freedom-flex' },
+        { id: 'discover-it-cash-back' },
       ],
     }
     const { reminders: list, mornings } = reminders({
@@ -1799,7 +1800,7 @@ describe('phase 2: widgets, Siri, Spotlight and reminders', () => {
     const mixed = mornings.find((m) => m.on === '2027-03-28')
     expect(mixed).toMatchObject({
       title: '2 things due Wednesday',
-      body: 'Chase Freedom Flex activation and Resy credit',
+      body: 'Discover it Cash Back activation and Resy credit',
     })
     const lone = mornings.find((m) => m.items.length === 1)
     const item = list.find((r) => r.id === lone?.items[0])
