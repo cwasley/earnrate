@@ -5,6 +5,7 @@
 // ordering notes and the offer rows.
 import { repeatRuleParts } from '../../src/engine/repeat-bonus.ts'
 import {
+  APPLYING_AFFECTS_CREDIT,
   OFFERS_MAY_DIFFER,
   offerShortTerms,
   offerTerms,
@@ -300,7 +301,7 @@ export function welcomeOffersHub(
       <h1>Best credit card welcome offers</h1>
       <p class="updated">Updated ${esc(ctx.dayWords(lastmod))}</p>
       ${tiles}
-      <p>Ranked on what each bonus is worth, less the first year's fee. ${esc(OFFERS_MAY_DIFFER)}</p>
+      <p>Ranked on what each bonus is worth, less the first year's fee. ${esc(OFFERS_MAY_DIFFER)} ${esc(APPLYING_AFFECTS_CREDIT)}</p>
       <details class="fine"><summary>How it's ranked</summary>${answer}<p>Each offer is ranked on what its bonus is worth at earnrate's default point values, less the first year's annual fee.</p><p>Statement credits and what a card earns after the bonus aren't counted here; each card's page has them. Each row gives the point value it uses, and Amex and Chase points also at what transferring them to airlines and hotels can be worth.</p></details>
       ${offerPicker(ctx, offers, {
         heading: 'What a big purchase unlocks',

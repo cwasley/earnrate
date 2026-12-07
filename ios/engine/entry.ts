@@ -86,6 +86,7 @@ import {
   feeWorthAnswer,
   feeWorthCredits,
   feeWorthKit,
+  feeWorthSites,
   feeWorthTransfer,
   feeWorthVerdict,
   fromAmount,
@@ -257,6 +258,7 @@ import {
   yearTexts,
 } from '../../src/engine/next-card-text.ts'
 import {
+  APPLYING_AFFECTS_CREDIT,
   compareOffers,
   historyOf,
   offerEligibility,
@@ -489,6 +491,7 @@ import {
   heldProtections,
   protectionFor,
   type ProtectionNote,
+  rentalCompany,
   UNSAID_COVERAGE,
 } from '../../src/engine/protections.ts'
 import {
@@ -1103,10 +1106,6 @@ const withoutTiedRate = (note: string): string[] => {
   return tie[1] === undefined ? [] : [tie[1]]
 }
 
-// Rental car coverage only where a car is rented (carCounter).
-const atCounter = (notes: ProtectionNote[], merchant: string) =>
-  carCounter(merchant) ? notes : notes.filter((p) => p.kind !== 'car_rental')
-
 function protectionRows(
   notes: ProtectionNote[],
   ranked: RankedCard[] = [],
@@ -1319,6 +1318,7 @@ export type RecordAsk = {
   undo: string
   undone: string
   done: string
+  details: string // opens the full sentence under the short line
 }
 
 // The menu's own word for paying with the card itself. The site keeps
@@ -1375,6 +1375,7 @@ function recordAsk(
     undo: 'Undo',
     undone: 'Taken back out of My wallet.',
     done: 'Done',
+    details: 'Details',
   }
 }
 
@@ -1852,7 +1853,7 @@ export function answer(request: {
           : null),
       perks: rec.perks.map((p) => p.text),
       protections: protectionRows(
-        atCounter(rec.protections, asked.merchant),
+        rec.protections,
         rec.ranked,
         decided?.cardId ?? null,
       ),
@@ -1975,7 +1976,7 @@ export function answer(request: {
         : null,
     lead: null,
     perks: [],
-    protections: protectionRows(atCounter(r.protections, asked.merchant)),
+    protections: protectionRows(r.protections),
     bill: billFor(c, r.merchant),
     enroll: [],
     callouts: [
@@ -2051,8 +2052,16 @@ export function answer(request: {
 // engine's record rules (caps, welcome bonus, spend bonuses, credits), as
 // Claude's record_purchase does, with the same sentences.
 
+// `short` heads the confirmation, `message` under it as details; with no
+// `short`, `message` says it all.
 export type Recorded =
-  | { ok: true; recorded: boolean; wallet: Wallet | null; message: string }
+  | {
+      ok: true
+      recorded: boolean
+      wallet: Wallet | null
+      message: string
+      short: string | null
+    }
   | { ok: false; error: string }
 
 export function recordPurchase(request: {
@@ -2071,6 +2080,7 @@ export function recordPurchase(request: {
         recorded: done.recorded,
         wallet: done.wallet,
         message: done.message,
+        short: done.short,
       }
     : done
 }
@@ -2081,6 +2091,7 @@ type RecordedInto =
       recorded: boolean
       wallet: Wallet | null
       message: string
+      short: string | null
       before: Wallet
       merchant: MerchantResolution
       amount: number
@@ -2165,7 +2176,7 @@ function recordInto(request: {
       marked = paying.credit.id
     }
   }
-  const { recorded, text } = recordedText(
+  const { recorded, text, short } = recordedText(
     c,
     wallet,
     purchase,
@@ -2184,6 +2195,7 @@ function recordInto(request: {
     recorded: changed,
     wallet: changed ? next : wallet,
     message: text,
+    short: recorded ? short : null,
     before: wallet,
     merchant,
     amount,
@@ -3747,6 +3759,12 @@ export function cardSettings(request: {
             spentLabel: 'Spent toward it so far',
             spent: h.bonus?.spent ?? 0,
             pace: (() => {
+              const status = bonusStatus(c, wallet, h, today)
+              if (status?.state === 'met' && status.spend !== null)
+                return {
+                  text: `You've spent the ${money(status.spend)} this bonus needs.`,
+                  behind: false,
+                }
               const pace = paceOf(c, wallet, card.id, today)
               return pace ? { text: pace.text, behind: pace.behind } : null
             })(),
@@ -5384,11 +5402,52 @@ export function cardFeeWorth(request: {
     ? 'spending'
     : `spending on ${inOrder(w.lines.map(lineWords))}`
   const spentOn = w.everywhere
-    ? ''
+    ? ' on everything'
     : w.lines.length > LEAD_LINES
       ? ' in its bonus categories'
       : ` on ${inOrder(w.lines.map(lineWords))}`
   const rewards = rewardsWord(c, card.currency)
+  const tiles: FeeTile[] = [
+    {
+      label: `On ${rewards} alone`,
+      ...feeTileAmount(w.breakEven, w.stopsAt),
+      tone: feeTileTone(w.breakEven, w.high, w.high?.typical ?? null),
+    },
+    ...(transfer === null
+      ? []
+      : [
+          {
+            label: `With ${rewards} at ${num(transfer.cents)}¢`,
+            ...feeTileAmount(
+              transfer.worth?.breakEven ?? null,
+              transfer.worth?.stopsAt ?? null,
+            ),
+            tone: feeTileTone(
+              transfer.worth?.breakEven ?? null,
+              transfer.worth?.high ?? null,
+              w.high?.typical ?? null,
+            ),
+          },
+        ]),
+    ...(w.credits === null
+      ? []
+      : [
+          {
+            label: creditsTileLabel(w.credits),
+            ...feeTileCredits(w.creditsBreakEven, w.creditsStopAt),
+            tone: creditsTone(w),
+          },
+        ]),
+  ]
+  const verdict = feeWorthVerdict(w, shortCardName(card.name), undefined, false)
+  // Every tile would say "Never": the verdict says it in words instead.
+  const never =
+    w.breakEven === null &&
+    (transfer?.worth?.breakEven ?? null) === null &&
+    (w.credits === null || w.creditsBreakEven === null)
+  const sites = feeWorthSites(w)
+  const verdictAlone =
+    sites === '' ? verdict : verdict.slice(0, -(sites.length + 1))
   return {
     text,
     // The site card page's line over the same amounts (scripts/pages/fee-worth.ts).
@@ -5418,46 +5477,17 @@ export function cardFeeWorth(request: {
     why: why === '' ? null : why,
     // The engine's text without its why, a sentence group to a paragraph.
     more: [
-      feeWorthVerdict(w, shortCardName(card.name), undefined, false),
+      never ? sites : verdict,
       transfer === null ? '' : feeWorthTransfer(c, card, transfer),
       credits,
       EARNING_ONLY,
       text.slice(text.indexOf(ASSUMES)),
     ].filter((t) => t !== ''),
     moreTitle: HOW_WORKED_OUT,
-    tilesLead: `Spending${spentOn} where it beats a no-fee card, after its ${wholeDollars(card.annual_fee ?? 0)} fee`,
-    tiles: [
-      {
-        label: `On ${rewards} alone`,
-        ...feeTileAmount(w.breakEven, w.stopsAt),
-        tone: feeTileTone(w.breakEven, w.high, w.high?.typical ?? null),
-      },
-      ...(transfer === null
-        ? []
-        : [
-            {
-              label: `With ${rewards} at ${num(transfer.cents)}¢`,
-              ...feeTileAmount(
-                transfer.worth?.breakEven ?? null,
-                transfer.worth?.stopsAt ?? null,
-              ),
-              tone: feeTileTone(
-                transfer.worth?.breakEven ?? null,
-                transfer.worth?.high ?? null,
-                w.high?.typical ?? null,
-              ),
-            },
-          ]),
-      ...(w.credits === null
-        ? []
-        : [
-            {
-              label: creditsTileLabel(w.credits),
-              ...feeTileCredits(w.creditsBreakEven, w.creditsStopAt),
-              tone: creditsTone(w),
-            },
-          ]),
-    ],
+    tilesLead: never
+      ? verdictAlone
+      : `Spending${spentOn} where it beats a no-fee card, after its ${wholeDollars(card.annual_fee ?? 0)} fee`,
+    tiles: never ? [] : tiles,
     typical:
       w.high === null
         ? null
@@ -5503,7 +5533,7 @@ export function about(request: {
   const refused = request.refused ?? null
   return {
     title: 'About earnrate',
-    lead: "earnrate picks the card that earns the most at a store, from each issuer's own terms, and says why.",
+    lead: "earnrate picks the card that earns the most at a store, from each issuer's own terms, and says why. It's information, not financial advice.",
     data: {
       label: `Card data ${dataVersion}`,
       detail: `${shortDate(versionDay(dataVersion))} · ${request.downloaded ? 'Updated from earnrate.dev' : 'Came with the app'}`,
@@ -5843,7 +5873,7 @@ export function nextCard(request: {
         : [withMembershipText(members, 'over two years')],
     howTitle: HOW_RANKED,
     how: comparison.notes,
-    mayDiffer: OFFERS_MAY_DIFFER,
+    mayDiffer: `${OFFERS_MAY_DIFFER} ${APPLYING_AFFECTS_CREDIT}`,
     filters: menu,
     noMatch,
     best: { title: BEST_SETUPS, text: BEST_SETUPS_LEAD },
@@ -6477,7 +6507,7 @@ export type BillRowScreen = {
   rate: string | null // "5%"
   credit: string | null // "plus $120 a year in credits"
   yearly: string | null // "$69", null without an amount
-  versus: string | null // "+$41", or "Your everyday card"
+  versus: string | null // "+$41 vs. Double Cash", or "Your everyday card"
   none: string | null // no card earns on it, or none of the person's
   payers: CardRow[] // a bill no card is ranked for (rent): the cards its note names
   protections: ProtectionRow[]
@@ -6518,7 +6548,7 @@ function billRow(
           ? BILLS.everyday
           : null
         : gained
-          ? `+${wholeDollars(bill.gain ?? 0)}`
+          ? `+${wholeDollars(bill.gain ?? 0)} vs. ${narrowName(c, everyday.cardId)}`
           : null
   const against =
     everyday === null || bill.cardId === everyday.cardId || bill.yearly === null
@@ -8570,15 +8600,7 @@ function arrivalAt(
   const rental =
     byRates.refused || cover === null
       ? null
-      : counterArrival(
-          c,
-          rec,
-          merchant,
-          resolved,
-          title,
-          cover,
-          country !== 'US',
-        )
+      : counterArrival(c, rec, resolved, title, cover, country !== 'US')
   const rates = rental ?? byRates
   const held =
     country === 'US'
@@ -8630,102 +8652,6 @@ function arrivalAt(
   }
 }
 
-// Cards' rental car coverage is for cars rented from a rental company: a
-// place renting anything else (motorcycles, moving trucks, RVs, boats,
-// tools, exotic cars) or a car-sharing or peer-to-peer service, by its name
-// or Apple Maps' kind of place, isn't taken for a car rental counter,
-// whatever category it resolves to, and nothing is said there about
-// coverage. Van, truck and moto are also street and place names ("Van
-// Nuys") and sit in car rental names ("Car & Truck Rental"), so they rule a
-// place out only when its name doesn't also say it rents cars.
-const NOT_CARS = new RegExp(
-  `\\b(?:${[
-    'motor ?cycles?',
-    'motor ?bikes?',
-    'scooters?',
-    'mopeds?',
-    'vespas?',
-    'e-?bikes?',
-    'bikes?',
-    'bicycles?',
-    'cycles?',
-    'harleys?(?:-davidsons?)?',
-    'moving',
-    'u-?hauls?',
-    'penskes?',
-    'trailers?',
-    'rvs?',
-    'campers?',
-    'camper ?vans?',
-    'motor ?homes?',
-    'boats?',
-    'boating',
-    'jet ?skis?',
-    'kayaks?',
-    'canoes?',
-    'paddle ?boards?',
-    'yachts?',
-    'pontoons?',
-    'equipments?',
-    'tools?',
-    'atvs?',
-    'utvs?',
-    'snowmobiles?',
-    'golf carts?',
-    'segways?',
-    'exotics?',
-    'supercars?',
-    'lamborghinis?',
-    'ferraris?',
-    'mclarens?',
-    'cruise america',
-    'eaglerider',
-    'outdoorsy',
-    'rvshare',
-    'communauto',
-    'car2go',
-    'turo',
-    'getaround',
-    'zipcars?',
-    'revel',
-    'wheelz',
-    'free2move',
-    'hyrecar',
-    'share',
-    'car ?shares?',
-    'car ?sharing',
-    'car-shar(?:e|es|ing)',
-    'peer-to-peer',
-    'peer to peer',
-  ].join('|')})\\b`,
-  'i',
-)
-const MAYBE_NOT_CARS = /\b(?:trucks?|vans?|motos?)\b/i
-const RENTS_CARS =
-  /\bcars?\b|\b(?:hertz|avis|enterprise|budget|national|alamo|sixt|dollar|thrifty)\b(?!\s+(?:trucks?|vans?\s+rentals?)\b)/i
-const NOT_CAR_KINDS = new Set([
-  'MKPOICategoryRVPark',
-  'MKPOICategoryCampground',
-  'MKPOICategoryMarina',
-  'MKPOICategoryKayaking',
-  'MKPOICategorySurfing',
-  'MKPOICategorySkiing',
-  'MKPOICategoryGoKart',
-  'MKPOICategoryGolf',
-  'MKPOICategoryAutomotiveRepair',
-])
-
-export function carCounter(
-  name: string,
-  appleKind: string | null = null,
-): boolean {
-  return (
-    !NOT_CARS.test(name) &&
-    (!MAYBE_NOT_CARS.test(name) || RENTS_CARS.test(name)) &&
-    (appleKind === null || !NOT_CAR_KINDS.has(appleKind))
-  )
-}
-
 // At a rental counter, the card whose primary rental car coverage holds in
 // `cover`, with what it needs and what it trades against the pick. Only
 // primary coverage nudges or puts rental counters on the watch list:
@@ -8733,14 +8659,13 @@ export function carCounter(
 function counterArrival(
   c: Catalog,
   rec: ReturnType<typeof recommend>,
-  merchant: string,
   resolved: MerchantResolution,
   title: string,
   cover: string,
   abroad: boolean,
 ): { arrival: Arrival; refused: false; quiet: null; pct: number } | null {
   if (protectionFor(resolved.category) !== 'car_rental') return null
-  if (!carCounter(merchant)) return null
+  if (!rentalCompany(c, resolved)) return null
   const named = rec.ranked.map((r) => ({
     cardId: r.cardId,
     name: narrowName(c, r.cardId),
@@ -9295,7 +9220,7 @@ export function nudgeWatch(request: {
     // A kind's nudge at a rental counter is about its coverage.
     if (
       protectionFor(resolved.category) === 'car_rental' &&
-      !carCounter(name, place.appleKind)
+      !rentalCompany(c, resolved)
     )
       continue
     const nudges: (Arrival | null)[] =

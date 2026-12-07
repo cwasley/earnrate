@@ -88,7 +88,7 @@ test('on pace, a bonus card close to the best is mentioned, not picked', () => {
   )
   expect(rec.decision?.cardId).toBe('amex-gold')
   expect(rec.notes.join(' ')).toMatch(
-    /Savor.* earns 3% here, 1 percentage point less than 4%.*You're not behind pace, so this uses the higher rate\./,
+    /Savor.* earns 3% here, 1 percentage point less than 4%.*There's time to reach it with your usual spending, so this uses the higher rate\./,
   )
 })
 

@@ -601,11 +601,14 @@ struct RecordAsk: Decodable {
     let undo: String
     let undone: String
     let done: String
+    let details: String
 }
 
-// What recording a purchase did, in the record rules' own sentence.
+// What recording a purchase did, in the record rules' own sentence, headed
+// by a short line when something was recorded.
 struct Recorded {
     let message: String
+    let short: String?
     let changed: Bool
     // The wallet as it was, to put back with Undo.
     let before: Data?

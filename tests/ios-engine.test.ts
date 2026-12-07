@@ -1119,6 +1119,9 @@ describe('Next card and Cards in the app', () => {
       offers.length,
     )
     expect(nextCard({ today }).lead).toMatch(/would earn/)
+    expect(n.mayDiffer).toBe(
+      `${OFFERS_MAY_DIFFER} Applying can affect your credit score, and approval is up to the issuer.`,
+    )
     const fees = new Map(
       nextCard({ today, all: true }).rows.map((r) => [r.card.id, r.fee]),
     )
@@ -1451,6 +1454,7 @@ describe('phase 1d: lighter next cards, card pages, card data updates', () => {
         'https://github.com/cwasley/earnrate',
       ])
       expect(a.privacy).toMatch(/sends nothing else/)
+      expect(a.lead).toMatch(/ It's information, not financial advice\.$/)
       expect(a.data.refused).toBeNull()
       expect(
         about({ appVersion: '1.0 (1)', downloaded: true, refused: '2099.1.1' })
@@ -2183,6 +2187,7 @@ describe('the answer options and the wallet extras', () => {
     expect(used).toMatchObject({
       ok: true,
       recorded: true,
+      short: 'Recorded $80 on Amex Gold.',
       message:
         'Recorded $80 on Amex Gold toward its supermarkets cap: $0 → $80 of $25,000 for 2026, $24,920 left. Saved in My wallet.',
     })
@@ -2197,7 +2202,7 @@ describe('the answer options and the wallet extras', () => {
       amount: 80,
       today,
     })
-    expect(nothing).toMatchObject({ ok: true, recorded: false })
+    expect(nothing).toMatchObject({ ok: true, recorded: false, short: null })
     if (nothing.ok)
       expect(nothing.message).toMatch(/^Nothing to track: Citi Double Cash/)
     expect(
@@ -4558,16 +4563,11 @@ describe('rental counters', () => {
           meters: 10,
         })),
         { name: 'Sixt', category: 'MKPOICategoryCarRental', meters: 20 },
-        {
-          name: 'Joe Car Rental',
-          category: 'MKPOICategoryCarRental',
-          meters: 30,
-        },
       ],
       targets,
     }).rows
-    expect(rows.map((r) => r.title)).toEqual(['Sixt', 'Joe Car Rental'])
-    expect(rows[1]?.nudges[0]?.body).toContain('rental car coverage')
+    expect(rows.map((r) => r.title)).toEqual(['Sixt'])
+    expect(rows[0]?.nudges[0]?.body).toContain('rental car coverage')
   })
 
   test("a protection's card list doesn't repeat the note its text ends with", () => {
@@ -4639,9 +4639,7 @@ describe('rental counters', () => {
     'Hertz Van Nuys',
     'Avis Car Rental - Van Nuys',
     'Enterprise Rent-A-Car Van Ness',
-    'Car Rental at Van Buren',
     'Avis Car & Truck Rental',
-    'Budget Car and Truck Rental',
     'Enterprise Rent-A-Car & Truck',
     'Thrifty Car & Van Rental',
     'Hertz Car Rental - Moto Plaza',
@@ -4662,6 +4660,7 @@ describe('rental counters', () => {
     'Budget Truck Rental',
     'Enterprise Truck Rental',
     'Penske Truck Rental',
+    'U-Haul',
     'U-Haul Moving & Storage',
     "Joe's Van Rental",
     'Cargo Van Rentals',
@@ -4677,15 +4676,12 @@ describe('rental counters', () => {
     expect(nudged(query)).not.toMatch(/coverage|collision/)
   })
 
-  test.each([
-    'Free2move',
-    'Free2Move',
-    'HyreCar',
-    'Sixt share',
-    'GIG Car Share',
-  ])('%s, a car-share service, gets no rental car coverage nudge', (query) => {
-    expect(nudged(query)).not.toMatch(/coverage|collision/)
-  })
+  test.each(['Free2move', 'Free2Move', 'HyreCar', 'GIG Car Share'])(
+    '%s, a car-share service, gets no rental car coverage nudge',
+    (query) => {
+      expect(nudged(query)).not.toMatch(/coverage|collision/)
+    },
+  )
 
   test.each([
     'Cruise America',
@@ -4706,31 +4702,50 @@ describe('rental counters', () => {
     },
   )
 
-  test.each(['Shared Car Rental', 'Shareholder Car Rental', 'Kyte'])(
-    '%s keeps the rental car coverage nudge: share counts only as a whole word, and Kyte delivers rental cars',
+  const unknownRentals = [
+    'Kyte',
+    'Gotham Dream Cars',
+    'Joe Car Rental',
+    'Car Rental at Van Buren',
+    'Shared Car Rental',
+  ]
+
+  test.each(unknownRentals)(
+    "%s, a car rental earnrate doesn't know by name, gets no rental car coverage nudge or protection row",
     (query) => {
-      expect(nudged(query)).toContain('rental car coverage')
+      expect(nudged(query)).not.toMatch(/coverage|collision/)
+      expect(
+        answer({
+          query,
+          kind: 'travel.car_rental',
+          whole: true,
+          wallet: walletWith(['chase-sapphire-preferred']),
+          today,
+        }).protections,
+      ).toEqual([])
     },
   )
 
-  test("Apple Maps' kind of place can say it isn't a car rental counter", () => {
+  test('a place Apple Maps files as a car rental is watched for coverage only when earnrate knows the company', () => {
     const wallet = walletWith(['amex-gold', 'chase-sapphire-preferred'])
     const targets = nudgeTargets({ wallet, today })
-    const at = (category: string) =>
+    const watched = (name: string, picked?: string) =>
       nudgeWatch({
         places: [
           {
-            name: 'Shoreline Rentals',
-            category,
+            name,
+            category: 'MKPOICategoryCarRental',
             meters: 10,
-            picked: 'travel.car_rental',
+            ...(picked === undefined ? {} : { picked }),
           },
         ],
         targets,
       }).rows
-    expect(at('MKPOICategoryCarRental')).toHaveLength(1)
-    expect(at('MKPOICategoryRVPark')).toEqual([])
-    expect(at('MKPOICategoryMarina')).toEqual([])
+    expect(watched('Hertz')).toHaveLength(1)
+    for (const name of [...unknownRentals, 'Shoreline Rentals']) {
+      expect(watched(name), name).toEqual([])
+      expect(watched(name, 'travel.car_rental'), name).toEqual([])
+    }
   })
 
   test('the answer at a place renting something other than cars has no rental car coverage', () => {
@@ -5587,6 +5602,19 @@ describe('bills', () => {
     ).toBeNull()
   })
 
+  test('a bill on another card says how much more than the everyday card', () => {
+    const s = bills({
+      wallet: walletWith(['amex-blue-cash-preferred', 'citi-double-cash']),
+      picked: [
+        { key: 'verizon', monthly: null },
+        { key: 'netflix', monthly: 18 },
+      ],
+      today,
+    })
+    expect(s.rows[0]?.versus).toBe('Your everyday card')
+    expect(s.rows[1]?.versus).toMatch(/^\+\$\d+ vs\. Double Cash$/)
+  })
+
   test('a phone bill shows phone protection', () => {
     const s = bills({
       wallet: walletWith(['capital-one-venture-x', 'citi-double-cash']),
@@ -5885,13 +5913,16 @@ describe('the app says it in figures, with the sentences a tap away', () => {
       `comes out ahead up to about ${cash.tiles[1]?.replace('Up to ', '') ?? ''}`,
     )
 
-    const everywhere = tiles('amex-delta-skymiles-reserve')
-    expect(everywhere.lead).toBe(
-      'Spending where it beats a no-fee card, after its $650 fee',
+    const never = tiles('amex-delta-skymiles-reserve')
+    expect(never.lead).toBe(
+      "On earning alone, the Delta SkyMiles Reserve American Express doesn't earn more than the best no-fee card, the U.S. Bank Smartly, after its $650 fee, at any amount up to $5,000 a month of spending.",
     )
-    expect(everywhere.labels[0]).toBe('On miles alone')
-    expect(everywhere.tiles).toEqual(['Never', 'Never'])
-    expect(everywhere.more).toContain("it doesn't come out ahead within")
+    expect(never.tiles).toEqual([])
+    expect(never.more).not.toContain(never.lead ?? '')
+    expect(never.more).toContain("it doesn't come out ahead within")
+    expect(tiles('amex-marriott-bonvoy-bevy').lead).toMatch(
+      /^On earning alone, .* doesn't earn more than .* of spending on supermarkets and restaurants\.$/,
+    )
 
     expect(tiles('amex-marriott-bonvoy-business').labels[1]).toMatch(
       /^If you use its \$[\d,]+ free night$/,

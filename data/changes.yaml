@@ -36,6 +36,9 @@
     - cause: addition
       merchants: [ace-rent-a-car, rent-a-wreck, silvercar, toyota-rent-a-car]
       summary: Four more car rental companies are known by name, so their answers rank car rental rates and name rental car coverage.
+    - cause: addition
+      merchants: [enterprise-truck-rental]
+      summary: Enterprise Truck Rental is known by name, as a truck rental that isn't a car rental, so it's no longer taken for Enterprise Rent-A-Car.
 
 - version: '2026.12.06'
   date: 2026-12-06

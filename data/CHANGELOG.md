@@ -16,7 +16,9 @@ The 2026.12.04.2 entry in `changes.yaml` no longer names a data file, since the 
 
 "DMV" and "RV park" are written with their capitals, so an answer to "dmv" is titled "DMV", not "Dmv", and "rv park" "RV park".
 
-New car rental companies, so their answers rank car rental rates and name rental car coverage: **Ace Rent A Car** (`ace-rent-a-car`), **Rent-A-Wreck** (`rent-a-wreck`), **Silvercar** (`silvercar`) and **Toyota Rent a Car** (`toyota-rent-a-car`). Bare "Budget" and "National" stay unknown: as names they'd also catch other businesses that start with those words, such as Budget Inn or National Geographic.
+New car rental companies, so their answers rank car rental rates and name rental car coverage: **Ace Rent A Car** (`ace-rent-a-car`), **Rent-A-Wreck** (`rent-a-wreck`), **Silvercar** (`silvercar`) and **Toyota Rent a Car** (`toyota-rent-a-car`). New: **Enterprise Truck Rental** (`enterprise-truck-rental`), a truck and cargo van rental like Budget Truck Rental, so it's no longer taken for Enterprise Rent-A-Car.
+
+Answers changed with this release too, with no data behind it. Rental car coverage, and the advice to decline the counter's collision waiver, is named only at a car rental company earnrate knows by name, or for car rentals as a kind of purchase. A place earnrate doesn't know that's passed as a car rental still ranks at car rental rates, without it. "Budget", "Dollar" and "National" alone are Budget Car Rental, Dollar Rent A Car and National Car Rental, but only as the whole name: Budget Inn, Dollar General and National Grid aren't.
 
 ## 2026.12.06
 

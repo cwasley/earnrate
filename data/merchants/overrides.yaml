@@ -960,6 +960,11 @@
   domains: [budgettruck.com]
   category: other
   note: Moving truck rentals, which issuers don't count as car rental or travel. For cars, ask about Budget Car Rental.
+- id: enterprise-truck-rental
+  name: Enterprise Truck Rental
+  aliases: [enterprise truck, enterprise trucks]
+  category: other
+  note: Truck and cargo van rentals, which issuers don't count as car rental or travel. For cars, ask about Enterprise Rent-A-Car.
 
 # AT&T bills wireless and home internet separately.
 - id: att

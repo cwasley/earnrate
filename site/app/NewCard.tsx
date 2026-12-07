@@ -3,6 +3,7 @@ import { useEffect, useState } from 'preact/hooks'
 import { catalog } from 'virtual:catalog'
 import { placedAmong } from '../../src/engine/memberships.ts'
 import {
+  APPLYING_AFFECTS_CREDIT,
   offerOrder,
   OFFERS_MAY_DIFFER,
   offerTerms,
@@ -495,7 +496,9 @@ export function NewCard({
               <ol class="result-list">{offerRow(p, offerRank(p))}</ol>
             </Fragment>
           ))}
-          <p class="muted small">{OFFERS_MAY_DIFFER}</p>
+          <p class="muted small">
+            {OFFERS_MAY_DIFFER} {APPLYING_AFFECTS_CREDIT}
+          </p>
           <details class="filters whatif-more">
             <summary>{HOW_RANKED}</summary>
             {offers.notes.map((n) => (
