@@ -44,6 +44,8 @@
     "prepack": "yarn build",
     "smoke:pack": "node scripts/smoke-pack.ts",
     "ios:engine": "node scripts/build-ios-engine.ts",
+    "ios:sim": "node scripts/ios-sim.ts",
+    "ios:smoke": "node scripts/ios-sim.ts smoke",
     "mcpb:pack": "node scripts/build-mcpb.ts",
     "chatgpt:pack": "node scripts/pack-chatgpt.ts",
     "smoke:mcpb": "node scripts/smoke-mcpb.ts",
