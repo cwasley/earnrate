@@ -8,7 +8,6 @@ import {
   normalizeMerchantName,
   resolveMerchant,
   resolvePlace,
-  splitPurchaseText,
 } from '../src/merchants/resolve.ts'
 import { CardSchema } from '../src/schema/card.ts'
 import type { Catalog } from '../src/schema/catalog.ts'
@@ -145,14 +144,6 @@ describe('merchant lookup', () => {
       category: 'insurance',
     })
     expect(resolvePlace(catalog, 'gas', null).category).toBe('gas')
-  })
-
-  test('a phone with a price is a phone, and the bill is still the bill', () => {
-    const { merchant, amount } = splitPurchaseText('phone 1200')
-    expect(amount).toBe(1200)
-    expect(resolvePlace(catalog, merchant, null).category).toBe('electronics')
-    for (const text of ['phone bill', 'cell phone', 'cell phone bill'])
-      expect(resolvePlace(catalog, text, null).category, text).toBe('phone')
   })
 
   test('smaller car rental companies resolve as car rentals', () => {

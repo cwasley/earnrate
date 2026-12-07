@@ -182,7 +182,7 @@
 - id: phone
   preposition: on
   name: Cell phone service
-  aliases: [cell phone, phone bill, cell phone bill, phone service, wireless]
+  aliases: [phone, cell phone, phone bill, cell phone bill, wireless]
   mccs: [4814]
 - id: utilities
   preposition: on
@@ -363,8 +363,6 @@
   mccs: [5621, 5651, 5691]
 - id: electronics
   name: Electronics stores
-  # A phone with a price ("phone 1200") is one bought, not the bill.
-  aliases: [phone, phones]
   mccs: [5732]
 # Not under electronics: rates on electronics stores, or on physical goods
 # bought online, don't pay software. Codes inferred.
