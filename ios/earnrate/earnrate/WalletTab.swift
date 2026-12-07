@@ -394,7 +394,7 @@ private struct FrontControls: View {
     @ViewBuilder private var main: some View {
         if let note = held.note {
             // The bonus line is wider than the deck: one line, shrunk to
-            // fit, until the accessibility sizes, where it wraps instead.
+            // fit, up to XL; from XXL it wraps instead.
             Button(action: open) {
                 Text(note)
                     .lineLimit(size >= .xxLarge ? nil : 1)
