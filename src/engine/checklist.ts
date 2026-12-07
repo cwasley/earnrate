@@ -250,7 +250,7 @@ export function checklistRows(
     for (const cap of s.caps) {
       // Only caps nearly used up: the rest aren't something to do.
       if (cap.remaining === null || cap.remaining > cap.amount * 0.25) continue
-      const resets = cap.until
+      const resets = cap.until === null ? null : addDays(cap.until, 1)
       items.push({
         kind: 'cap',
         cardId: card.id,
@@ -258,7 +258,7 @@ export function checklistRows(
           cap.remaining === 0
             ? `${capNamed(possessive(name), cap.label)} is used up${resets === null ? '' : ` until ${shortDate(resets)}`}; another card may earn more there.`
             : `${name}: ${money(cap.remaining)} left of ${money(cap.amount)} ${CAP_PERIODS[cap.period]} at the bonus rate on ${cap.label}.`,
-        due: resets,
+        due: cap.until,
         row: row(
           `${capitalize(capNamed('', cap.label).trim())} ${cap.remaining === 0 ? 'used up' : 'nearly used'}`,
           null,

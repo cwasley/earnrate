@@ -114,7 +114,7 @@ describe("next quarter's category picks, made when the to-do asks", () => {
 })
 
 describe('to-do wording at the turn of the year', () => {
-  test.fails('a used-up cap says it resets on Jan 1, the day it does', () => {
+  test('a used-up cap says it resets on Jan 1, the day it does', () => {
     const wallet = WalletSchema.parse({
       cards: [
         {
@@ -126,7 +126,7 @@ describe('to-do wording at the turn of the year', () => {
     const [cap] = checklistRows(catalog, wallet, '2026-12-20').filter(
       (i) => i.kind === 'cap',
     )
-    expect(cap?.row.when).toBe('resets Jan 1')
+    expect(cap?.row.when).toBe('resets Jan 1, 2027')
   })
 
   test.fails(
