@@ -126,6 +126,26 @@ describe('merchant lookup', () => {
     })
   })
 
+  test('a bill and an insurer resolve by the words people type', () => {
+    for (const [text, category] of [
+      ['electric bill', 'utilities'],
+      ['electricity bill', 'utilities'],
+      ['power bill', 'utilities'],
+      ['water bill', 'utilities'],
+      ['gas bill', 'utilities'],
+      ['utility bill', 'utilities'],
+      ['internet bill', 'tv_internet'],
+      ['cable bill', 'tv_internet'],
+    ] as const)
+      expect(resolvePlace(catalog, text, null).category, text).toBe(category)
+    expect(resolvePlace(catalog, 'geico', null)).toMatchObject({
+      merchantId: 'geico',
+      resolvedName: 'GEICO',
+      category: 'insurance',
+    })
+    expect(resolvePlace(catalog, 'gas', null).category).toBe('gas')
+  })
+
   test('falls back to the seed table, then to unknown', () => {
     expect(resolveMerchant(catalog, 'sweetgreen', null).source).toBe('seed')
     const unknown = resolveMerchant(catalog, 'Tiny Bookshop', null)

@@ -22,6 +22,13 @@
       card: chase-freedom-flex
       field: evidence
       summary: Chase's guide to the rotating categories joins the card's sources, quoted for when activation closes ("until the 14th day of the third month in the quarter").
+    - cause: addition
+      categories: [utilities, tv_internet]
+      field: aliases
+      summary: '"Electric bill", "water bill", "gas bill", "internet bill" and other bills by name find their kind of purchase.'
+    - cause: addition
+      merchants: [geico]
+      summary: GEICO is known by name, as insurance.
 
 - version: '2026.12.06'
   date: 2026-12-06

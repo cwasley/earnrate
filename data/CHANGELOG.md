@@ -12,6 +12,8 @@ Every change to card rules, merchants, categories or currencies under `data/`. B
 
 The 2026.12.04.2 entry in `changes.yaml` no longer names a data file, since the /changes page shows its summary to people.
 
+"Electric bill", "electricity bill", "power bill", "water bill", "gas bill" and "utility bill" are names for **Home utilities** (`utilities`), and "internet bill" and "cable bill" for **TV and internet service** (`tv_internet`); each had matched nothing and answered at base rates. New: **GEICO** (`geico`), as insurance. No rates changed.
+
 ## 2026.12.06
 
 "IRS", "IRS payment", "IRS tax payment", "federal tax", "federal taxes" and "federal tax payment" are names for **Taxes** (`government.taxes`), so typing them gets the tax answer and what the card nets after the processor fee. No rates changed.

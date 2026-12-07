@@ -3097,6 +3097,11 @@
   name: Ultra Mobile
   domains: [ultramobile.com]
   category: phone
+- id: geico
+  name: GEICO
+  aliases: [geico insurance]
+  domains: [geico.com]
+  category: insurance
 
 # Gyms
 - id: pure-barre

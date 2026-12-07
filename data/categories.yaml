@@ -177,7 +177,7 @@
 - id: tv_internet
   preposition: on
   name: TV and internet service
-  aliases: [internet, cable]
+  aliases: [internet, cable, internet bill, cable bill]
   mccs: [4899]
 - id: phone
   preposition: on
@@ -187,7 +187,18 @@
 - id: utilities
   preposition: on
   name: Home utilities
-  aliases: [utilities, electric, electricity]
+  aliases:
+    [
+      utilities,
+      electric,
+      electricity,
+      electric bill,
+      electricity bill,
+      power bill,
+      water bill,
+      gas bill,
+      utility bill,
+    ]
   mccs: [4900]
 
 # No card earns a bonus here. The Bilt facts come from the Bilt cards' todo
