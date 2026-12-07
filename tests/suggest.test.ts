@@ -8,14 +8,15 @@ const names = searchNames(await loadCatalog())
 describe('search suggestions', () => {
   test('names starting with the text come before names with a word that does', () => {
     const got = suggestionsFor('rent', names, 20)
-    expect(got.slice(0, 4)).toEqual([
+    expect(got.slice(0, 5)).toEqual([
       'Rent and mortgage',
       'rent payment',
+      'Rent-A-Wreck',
       'rental cars',
       'renters insurance',
     ])
     expect(got).toContain('Advantage Rent a Car')
-    expect(got.indexOf('Advantage Rent a Car')).toBeGreaterThan(3)
+    expect(got.indexOf('Advantage Rent a Car')).toBeGreaterThan(4)
   })
 
   test("the typed name itself isn't suggested back, in any case", () => {

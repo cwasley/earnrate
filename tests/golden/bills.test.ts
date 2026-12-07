@@ -88,8 +88,10 @@ describe('the bills picker', () => {
   })
 
   test('a kind of bill with no stores in the data is offered as the kind', () => {
+    const housing = groups.find((g) => g.category === 'housing')
+    expect(housing?.items.map((i) => i.bill)).toEqual([kind('housing')])
     const insurance = groups.find((g) => g.category === 'insurance')
-    expect(insurance?.items.map((i) => i.bill)).toEqual([kind('insurance')])
+    expect(insurance?.items.at(-1)?.bill).toEqual(kind('insurance'))
   })
 
   test('memberships billed like subscriptions come from the data', () => {

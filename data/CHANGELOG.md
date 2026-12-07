@@ -12,6 +12,12 @@ Every change to card rules, merchants, categories or currencies under `data/`. B
 
 The 2026.12.04.2 entry in `changes.yaml` no longer names a data file, since the /changes page shows its summary to people.
 
+"Electric bill", "electricity bill", "power bill", "water bill", "gas bill" and "utility bill" are names for **Home utilities** (`utilities`), and "internet bill" and "cable bill" for **TV and internet service** (`tv_internet`); each had matched nothing and answered at base rates. New: **GEICO** (`geico`), as insurance. No rates changed.
+
+"DMV" and "RV park" are written with their capitals, so an answer to "dmv" is titled "DMV", not "Dmv", and "rv park" "RV park".
+
+New car rental companies, so their answers rank car rental rates and name rental car coverage: **Ace Rent A Car** (`ace-rent-a-car`), **Rent-A-Wreck** (`rent-a-wreck`), **Silvercar** (`silvercar`) and **Toyota Rent a Car** (`toyota-rent-a-car`). Bare "Budget" and "National" stay unknown: as names they'd also catch other businesses that start with those words, such as Budget Inn or National Geographic.
+
 ## 2026.12.06
 
 "IRS", "IRS payment", "IRS tax payment", "federal tax", "federal taxes" and "federal tax payment" are names for **Taxes** (`government.taxes`), so typing them gets the tax answer and what the card nets after the processor fee. No rates changed.

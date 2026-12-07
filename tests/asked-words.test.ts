@@ -26,6 +26,8 @@ describe('everyday words for a kind of purchase', () => {
     ['the grocery store', 'Grocery store', 'grocery store'],
     ['eating out', 'Eating out', 'eating out'],
     ['ev', 'EV', 'EV'],
+    ['dmv', 'DMV', 'DMV'],
+    ['rv park', 'RV park', 'RV park'],
   ])('"%s" titles its answer "%s"', (typed, title, mid) => {
     const m = place(typed)
     expect(m.source).toBe('category')

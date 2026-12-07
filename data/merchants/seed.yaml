@@ -2241,6 +2241,25 @@
   name: Europcar
   domains: [europcar.com]
   category: travel.car_rental
+- id: ace-rent-a-car
+  name: Ace Rent A Car
+  aliases: [ace car rental]
+  domains: [acerentacar.com]
+  category: travel.car_rental
+- id: rent-a-wreck
+  name: Rent-A-Wreck
+  domains: [rentawreck.com]
+  category: travel.car_rental
+- id: silvercar
+  name: Silvercar
+  aliases: [silvercar by audi]
+  domains: [silvercar.com]
+  category: travel.car_rental
+- id: toyota-rent-a-car
+  name: Toyota Rent a Car
+  aliases: [toyota car rental]
+  domains: [toyotarentacar.com]
+  category: travel.car_rental
 - id: msc-cruises
   name: MSC Cruises
   aliases: [msc cruise]
@@ -3097,6 +3116,11 @@
   name: Ultra Mobile
   domains: [ultramobile.com]
   category: phone
+- id: geico
+  name: GEICO
+  aliases: [geico insurance]
+  domains: [geico.com]
+  category: insurance
 
 # Gyms
 - id: pure-barre
