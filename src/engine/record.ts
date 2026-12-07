@@ -18,6 +18,7 @@ import {
   type CreditState,
 } from './credits.ts'
 import { milestoneProgress } from './milestones.ts'
+import type { Period } from './periods.ts'
 import { roundCents, shortCardName } from './text.ts'
 import type { MerchantResolution, RecordedPurchase } from './types.ts'
 
@@ -366,6 +367,14 @@ export function applyCreditBooking(
   }
 }
 
+// What a purchase would have counted toward but didn't, because the wallet
+// already tracks a later period of it (`counting`, a period key).
+export type StaleBooking = { counting: string; periodKind: Period } & (
+  | { kind: 'cap' }
+  | { kind: 'credit'; name: string; called: string | null }
+  | { kind: 'milestone' }
+)
+
 export type BookedPurchase = {
   wallet: Wallet
   cap: CapBooking | null
@@ -374,7 +383,18 @@ export type BookedPurchase = {
   credit: CreditBooking | null // the first of `credits`
   // Uber Cash can come from several cards: one booking for each.
   credits: CreditBooking[]
+  stale: StaleBooking[]
 }
+
+// The wallet keeps one period per cap, credit and milestone, so a purchase
+// recorded late from an earlier one would wipe the later one's total.
+const olderThan = (
+  stored: { period: string } | undefined,
+  period: string,
+): boolean =>
+  stored !== undefined &&
+  stored.period.length === period.length &&
+  period < stored.period
 
 export function bookPurchase(
   catalog: Catalog,
@@ -382,19 +402,67 @@ export function bookPurchase(
   purchase: RecordedPurchase,
   merchant?: MerchantResolution,
 ): BookedPurchase {
-  const credits = creditBookings(catalog, wallet, purchase, merchant)
+  const allCredits = creditBookings(catalog, wallet, purchase, merchant)
   // A credit taken off at checkout was never charged to the card, so caps
   // and spending totals count only the rest.
-  const off = credits
+  const off = allCredits
     .filter((c) => c.checkout)
     .reduce((sum, c) => sum + c.after - c.before, 0)
   const charged = { ...purchase, amount: roundCents(purchase.amount - off) }
-  const cap =
+  const anyCap =
     charged.amount > 0 ? capBooking(catalog, wallet, charged, merchant) : null
   const bonus =
     charged.amount > 0 ? bonusBooking(catalog, wallet, charged) : null
-  const milestones =
+  const allMilestones =
     charged.amount > 0 ? milestoneBookings(catalog, wallet, charged) : []
+  const heldOf = (id: string) => wallet.cards.find((c) => c.id === id)
+  const capStored =
+    anyCap === null
+      ? undefined
+      : heldOf(anyCap.cardId)?.cap_usage[anyCap.capKey]
+  const staleCap = anyCap !== null && olderThan(capStored, anyCap.period)
+  const cap = staleCap ? null : anyCap
+  const creditStored = (c: CreditBooking) =>
+    heldOf(c.cardId)?.credit_usage?.[c.creditId]
+  const credits = allCredits.filter(
+    (c) => !olderThan(creditStored(c), c.period),
+  )
+  const milestoneStored = (m: MilestoneBooking) =>
+    heldOf(m.cardId)?.milestone_usage?.[m.milestoneId]
+  const milestones = allMilestones.filter(
+    (m) => !olderThan(milestoneStored(m), m.period),
+  )
+  const staleMilestone = allMilestones.find((m) => !milestones.includes(m))
+  const stale: StaleBooking[] = [
+    ...(staleCap
+      ? [
+          {
+            kind: 'cap' as const,
+            counting: capStored?.period ?? anyCap.period,
+            periodKind: anyCap.periodKind,
+          },
+        ]
+      : []),
+    ...allCredits
+      .filter((c) => !credits.includes(c))
+      .map((c) => ({
+        kind: 'credit' as const,
+        name: c.name,
+        called: c.called,
+        counting: creditStored(c)?.period ?? c.period,
+        periodKind: c.periodKind,
+      })),
+    ...(staleMilestone === undefined
+      ? []
+      : [
+          {
+            kind: 'milestone' as const,
+            counting:
+              milestoneStored(staleMilestone)?.period ?? staleMilestone.period,
+            periodKind: staleMilestone.periodKind,
+          },
+        ]),
+  ]
   let next = cap ? applyBooking(wallet, cap) : wallet
   if (bonus) next = applyBonusBooking(next, bonus)
   for (const m of milestones) next = applyMilestoneBooking(next, m)
@@ -406,5 +474,6 @@ export function bookPurchase(
     milestones,
     credit: credits[0] ?? null,
     credits,
+    stale,
   }
 }

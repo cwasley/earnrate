@@ -191,7 +191,7 @@ export function checklistRows(
           a.activateBy ??
           (a.from !== null && a.from > today ? a.from : a.to),
         row: row(
-          `Activate ${opens !== null && quarter !== null ? `${quarter} ` : ''}bonus: ${listedFew(a.parts)}`,
+          `Activate ${quarter !== null && (opens !== null || (a.from !== null && a.from > today)) ? `${quarter} ` : ''}bonus: ${listedFew(a.parts)}`,
           'Activate',
           opens !== null
             ? `from ${near(opens)}`
@@ -230,27 +230,32 @@ export function checklistRows(
         ),
       })
     } else {
-      // Picks made for this period: near its end, a reminder to make the
-      // next period's (Cash+ asks each quarter).
+      // Picks made at the issuer: near the period's end, a reminder to make
+      // next period's there. No button, since a pick saved in earnrate now
+      // would replace this period's.
       const ending = card.choices.find(
-        (c) => c.period !== 'until_changed' && !c.default && current,
+        (c) =>
+          c.period !== 'until_changed' && !c.default && !c.automatic && current,
       )
       const end =
         ending === undefined || ending.period === 'until_changed'
           ? null
           : currentPeriodEnd(ending.period, today, null)
-      if (ending && end !== null && daysBetween(today, end) <= 14)
+      if (ending && end !== null && daysBetween(today, end) <= 14) {
+        const period = ending.period.replace('_', ' ')
+        const at = issuerOf(catalog, card.issuer)
         items.push({
           kind: 'pick',
           cardId: card.id,
-          text: `${ending.automatic ? 'Set' : 'Pick'} ${possessive(name)} categories for next ${ending.period.replace('_', ' ')}; this one ends ${shortDate(end)}.`,
+          text: `Choose ${possessive(name)} categories for next ${period} at ${at} by ${shortDate(end)}. Then pick them here on ${shortDate(addDays(end, 1))}.`,
           due: end,
           row: row(
-            `${ending.automatic ? 'Set' : 'Pick'} next ${ending.period.replace('_', ' ')}'s categories`,
-            ending.automatic ? 'Set' : 'Pick',
+            `Choose next ${period}'s categories at ${at}`,
+            null,
             `by ${near(end)}`,
           ),
         })
+      }
     }
 
     // A pick earnrate assumes because none was saved: worth confirming.
@@ -272,7 +277,7 @@ export function checklistRows(
     for (const cap of s.caps) {
       // Only caps nearly used up: the rest aren't something to do.
       if (cap.remaining === null || cap.remaining > cap.amount * 0.25) continue
-      const resets = cap.until
+      const resets = cap.until === null ? null : addDays(cap.until, 1)
       items.push({
         kind: 'cap',
         cardId: card.id,
@@ -280,7 +285,7 @@ export function checklistRows(
           cap.remaining === 0
             ? `${capNamed(possessive(name), cap.label)} is used up${resets === null ? '' : ` until ${shortDate(resets)}`}; another card may earn more there.`
             : `${name}: ${money(cap.remaining)} left of ${money(cap.amount)} ${CAP_PERIODS[cap.period]} at the bonus rate on ${cap.label}.`,
-        due: resets,
+        due: cap.until,
         row: row(
           `${capitalize(capNamed('', cap.label).trim())} ${cap.remaining === 0 ? 'used up' : 'nearly used'}`,
           null,

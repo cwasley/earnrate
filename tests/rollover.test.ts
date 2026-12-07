@@ -597,14 +597,12 @@ describe('category picks across the new year', () => {
     )
   })
 
-  test('the to-do asks for next quarter in the last two weeks, then for this quarter on Jan 1', () => {
+  test('the to-do asks for picks on Jan 1, for this quarter, and before then only to choose them at U.S. Bank', () => {
     const picks = (date: string) =>
-      checklist(catalog, wallet, date).filter((i) => i.kind === 'pick')
+      checklistRows(catalog, wallet, date).filter((i) => i.kind === 'pick')
     expect(picks('2026-12-16')).toEqual([])
-    expect(picks('2026-12-17').map((i) => i.due)).toEqual([DEC_31])
-    expect(picks(DEC_31)[0]?.text).toBe(
-      "Pick U.S. Bank Cash+ Visa Signature Card's categories for next quarter; this one ends Dec 31, 2026.",
-    )
+    expect(picks('2026-12-17').map((i) => i.row.button)).toEqual([null])
+    expect(picks(DEC_31).map((i) => i.row.button)).toEqual([null])
     expect(picks(JAN_1)[0]?.text).toBe(
       "Pick U.S. Bank Cash+ Visa Signature Card's 5% and 2% categories for this quarter; until then they earn the base rate.",
     )
@@ -750,3 +748,180 @@ describe.runIf(notice !== undefined)(
     })
   },
 )
+
+describe('a purchase recorded late, dated in the quarter before', () => {
+  const flex = WalletSchema.parse({
+    cards: [
+      {
+        id: 'chase-freedom-flex',
+        activated: ['q4-2026-grocery', 'q1-2027-grocery'],
+      },
+    ],
+  })
+
+  test('recording a Dec 31 purchase on Jan 2 keeps the Q1 cap spending already recorded', () => {
+    let wallet = bookPurchase(catalog, flex, {
+      cardId: 'chase-freedom-flex',
+      merchant: 'Kroger',
+      amount: 1450,
+      date: '2027-01-02',
+      channel: null,
+    }).wallet
+    wallet = bookPurchase(catalog, wallet, {
+      cardId: 'chase-freedom-flex',
+      merchant: 'Kroger',
+      amount: 50,
+      date: '2026-12-31',
+      channel: null,
+    }).wallet
+    expect(wallet.cards[0]?.cap_usage['five-percent-quarterly']).toEqual({
+      period: '2027-Q1',
+      spent: 1450,
+    })
+  })
+
+  test('recording a Dec 31 Resy charge on Jan 2 keeps the Q1 Resy credit already used', () => {
+    const platinum = WalletSchema.parse({
+      cards: [{ id: 'amex-platinum', enrolled: ['resy'] }],
+    })
+    let wallet = bookPurchase(catalog, platinum, {
+      cardId: 'amex-platinum',
+      merchant: 'Resy',
+      amount: 100,
+      date: '2027-01-02',
+      channel: null,
+    }).wallet
+    wallet = bookPurchase(catalog, wallet, {
+      cardId: 'amex-platinum',
+      merchant: 'Resy',
+      amount: 30,
+      date: '2026-12-31',
+      channel: null,
+    }).wallet
+    expect(wallet.cards[0]?.credit_usage?.resy).toEqual({
+      period: '2027-Q1',
+      used: 100,
+    })
+  })
+})
+
+describe("next quarter's category picks, made when the to-do asks", () => {
+  const wallet = WalletSchema.parse({
+    cards: [
+      {
+        id: 'usbank-cash-plus',
+        chosen: {
+          period: '2026-Q4',
+          picks: {
+            'five-percent': ['fast-food', 'ground-transportation'],
+            'two-percent': ['grocery'],
+          },
+        },
+      },
+    ],
+  })
+
+  test("on Dec 20 the to-do says to choose next quarter's picks at U.S. Bank, with no button, and picks saved then are Q4's", () => {
+    const asks = (date: string) =>
+      checklistRows(catalog, wallet, date).filter((i) => i.kind === 'pick')
+    expect(asks('2026-12-16')).toEqual([])
+    const [ask, ...more] = asks('2026-12-20')
+    expect(more).toEqual([])
+    expect(ask?.text).toBe(
+      "Choose U.S. Bank Cash+ Visa Signature Card's categories for next quarter at U.S. Bank by Dec 31, 2026. Then pick them here on Jan 1, 2027.",
+    )
+    expect(ask?.row).toMatchObject({
+      title: "Choose next quarter's categories at U.S. Bank",
+      when: 'by Dec 31',
+      button: null,
+    })
+    expect(ask?.due).toBe(DEC_31)
+    expect(asks('2027-01-01')[0]?.row.when).toBe('this quarter')
+    const change = updateInWallet(
+      catalog,
+      wallet,
+      {
+        id: 'usbank-cash-plus',
+        picks: { 'five-percent': ['home-utilities', 'cell-phone'] },
+      },
+      '2026-12-20',
+    )
+    if (!change.ok) throw new Error('refused')
+    const next = change.wallet
+    expect(next.cards[0]?.chosen?.period).toBe('2026-Q4')
+    expect(rateOf(next, 'Verizon', '2026-12-20', 'usbank-cash-plus')).toBe(5)
+  })
+
+  test("the iPhone's row for it doesn't open Settings at the picks", () => {
+    const picked = {
+      cards: [
+        {
+          id: 'usbank-cash-plus',
+          chosen: {
+            period: '2026-Q4',
+            picks: {
+              'five-percent': ['fast-food', 'ground-transportation'],
+              'two-percent': ['grocery-stores'],
+            },
+          },
+        },
+      ],
+    }
+    const home = walletHome({
+      wallet: picked,
+      today: '2026-12-20',
+    }) as unknown as {
+      todo: { title: string; button: string | null; focus: string | null }[]
+    }
+    const row = home.todo.find(
+      (t) => t.title === "Choose next quarter's categories at U.S. Bank",
+    )
+    expect(row).toMatchObject({ button: null, focus: null })
+  })
+
+  test('a card the issuer picks for itself gets no row before the period starts', () => {
+    const automatic = WalletSchema.parse({
+      cards: [
+        {
+          id: 'citi-custom-cash',
+          chosen: {
+            period: '2026-12',
+            picks: { 'top-category': ['restaurants'] },
+          },
+        },
+      ],
+    })
+    expect(
+      checklistRows(catalog, automatic, '2026-12-20').filter(
+        (i) => i.kind === 'pick',
+      ),
+    ).toEqual([])
+  })
+})
+
+describe('to-do wording at the turn of the year', () => {
+  test('a used-up cap says it resets on Jan 1, the day it does', () => {
+    const wallet = WalletSchema.parse({
+      cards: [
+        {
+          id: 'amex-blue-cash-preferred',
+          cap_usage: { 'us-supermarkets': { period: '2026', spent: 6000 } },
+        },
+      ],
+    })
+    const [cap] = checklistRows(catalog, wallet, '2026-12-20').filter(
+      (i) => i.kind === 'cap',
+    )
+    expect(cap?.row.when).toBe('resets Jan 1, 2027')
+  })
+
+  test("Freedom Flex's activation row still names Q1 2027 once activation opens on Dec 15", () => {
+    const wallet = WalletSchema.parse({
+      cards: [{ id: 'chase-freedom-flex', activated: ['q4-2026-grocery'] }],
+    })
+    const [row] = checklistRows(catalog, wallet, '2026-12-15').filter(
+      (i) => i.kind === 'activate',
+    )
+    expect(row?.row.title).toMatch(/Q1 2027/)
+  })
+})

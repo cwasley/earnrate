@@ -3369,7 +3369,10 @@ export function walletHome(request: {
         when: i.row.when,
         button: i.row.button,
         url: i.row.url ?? null,
-        focus: focusOf(i.kind),
+        // A pick row without a button is made at the issuer: Settings opened
+        // at the picks would save them for this period.
+        focus:
+          i.kind === 'pick' && i.row.button === null ? null : focusOf(i.kind),
         pace: (() => {
           const pace =
             i.kind === 'bonus' ? paceOf(c, wallet, i.cardId, today) : null

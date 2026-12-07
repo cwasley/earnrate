@@ -139,11 +139,11 @@ describe('checklist', () => {
     ])
     const late = checklist(catalog, w, '2026-12-20').map((i) => i.text)
     expect(late[0]).toMatch(
-      /categories for next quarter; this one ends Dec 31, 2026\./,
+      /categories for next quarter at U\.S\. Bank by Dec 31, 2026\. Then pick them here on Jan 1, 2027\./,
     )
   })
 
-  test('a cardmember-year cap resets the day before the anniversary', () => {
+  test('a cardmember-year cap resets on the anniversary', () => {
     const ink = WalletSchema.parse({
       cards: [
         {
@@ -157,7 +157,7 @@ describe('checklist', () => {
     })
     const [cap] = checklist(catalog, ink, '2027-01-10')
     expect(cap).toMatchObject({ kind: 'cap', due: '2027-03-14' })
-    expect(cap?.text).toMatch(/cap is used up until Mar 14, 2027;/)
+    expect(cap?.text).toMatch(/cap is used up until Mar 15, 2027;/)
   })
 
   test('the calendar has an event for each dated action, not for caps', () => {

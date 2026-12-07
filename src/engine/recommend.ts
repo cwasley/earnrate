@@ -1529,22 +1529,10 @@ export function recommend(
       warnings.push(
         `Ordering online instead? ${displayName(alt)} works there (${returnWords(alt.rateReturnPct)}).`,
       )
-  } else if (
-    first &&
-    merchant.accepts === null &&
-    // A card's own travel site takes it.
-    first.through === null &&
-    takenFewerPlaces(first.card.network)
-  ) {
-    const backup = entries.find((e) => e.card.network !== first.card.network)
-    if (backup)
-      warnings.push(
-        notEverywhereText(
-          NETWORK_NAMES[first.card.network] ?? first.card.network,
-          backup.effectiveReturnPct > EPSILON ? displayName(backup) : null,
-        ),
-      )
   }
+  // Filled in once the pick is known, which a welcome bonus or a credit can
+  // move off the top earner.
+  const notEverywhereAt = warnings.length
 
   const heldIds = wallet.cards.map((c) => c.id)
   for (const held of wallet.cards) {
@@ -1722,6 +1710,24 @@ export function recommend(
       `${displayName(open.entry)} earns ${pct(open.entry.rateReturnPct)} here, ${percentagePoints(gap)} less than ${pct(best)}, and would help its welcome bonus (${toGo}). You're on pace, so this uses the higher rate.`,
     )
   const chosen = leader ?? bonus?.entry ?? creditEntry ?? winner
+  if (
+    chosen &&
+    merchant.accepts === null &&
+    // A card's own travel site takes it.
+    chosen.through === null &&
+    takenFewerPlaces(chosen.card.network)
+  ) {
+    const backup = entries.find((e) => e.card.network !== chosen.card.network)
+    if (backup)
+      warnings.splice(
+        notEverywhereAt,
+        0,
+        notEverywhereText(
+          NETWORK_NAMES[chosen.card.network] ?? chosen.card.network,
+          backup.effectiveReturnPct > EPSILON ? displayName(backup) : null,
+        ),
+      )
+  }
   if (passedAbroad && heldWouldTake && passedAbroad.entry !== chosen) {
     const e = passedAbroad.entry
     const said = welcomeFeeAbroadText(
