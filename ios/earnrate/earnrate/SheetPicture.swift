@@ -1,7 +1,6 @@
-import CoreTransferable
+import LinkPresentation
 import PassKit
 import SwiftUI
-import UniformTypeIdentifiers
 
 // The cheat sheet as a picture to share, drawn like the site's
 // (site/app/sheet-image.ts): the quarter, each purchase with the card, rate
@@ -161,17 +160,36 @@ private struct StackedCards: View {
 }
 
 // The picture as a file for the share sheet, named as the site names it.
-struct SheetPictureFile: Transferable {
+struct SheetPictureFile {
     let png: Data
     let filename: String
+}
 
-    var preview: Image {
-        UIImage(data: png).map { Image(uiImage: $0) } ?? Image(systemName: "photo")
+// The picture's file for the share sheet, under the title and thumbnail
+// ShareLink's preview showed.
+final class SheetShareItem: NSObject, UIActivityItemSource {
+    let url: URL
+    let title: String
+    let image: UIImage?
+
+    init(url: URL, title: String, image: UIImage?) {
+        self.url = url
+        self.title = title
+        self.image = image
     }
 
-    static var transferRepresentation: some TransferRepresentation {
-        DataRepresentation(exportedContentType: .png) { $0.png }
-            .suggestedFileName { $0.filename }
+    func activityViewControllerPlaceholderItem(_ controller: UIActivityViewController) -> Any { url }
+
+    func activityViewController(_ controller: UIActivityViewController, itemForActivityType type: UIActivity.ActivityType?) -> Any? { url }
+
+    func activityViewControllerLinkMetadata(_ controller: UIActivityViewController) -> LPLinkMetadata? {
+        let metadata = LPLinkMetadata()
+        metadata.title = title
+        if let image {
+            metadata.imageProvider = NSItemProvider(object: image)
+            metadata.iconProvider = metadata.imageProvider
+        }
+        return metadata
     }
 }
 
@@ -185,6 +203,7 @@ struct SheetActions: View {
 
     @State private var picture: SheetPictureFile?
     @State private var making = false
+    @State private var sharing = false
     @State private var pass: PKPass?
     @State private var failure: (title: String, message: String)?
 
@@ -205,11 +224,16 @@ struct SheetActions: View {
                     }
                 }
                 if let picture {
-                    ShareLink(item: picture, preview: SharePreview(sheet.share.title, image: picture.preview)) {
-                        Label(sheet.share.label, systemImage: "square.and.arrow.up")
-                            .frame(minHeight: 26)
+                    Button { share(picture) } label: {
+                        Label {
+                            Text(sheet.share.label)
+                        } icon: {
+                            if sharing { ProgressView() } else { Image(systemName: "square.and.arrow.up") }
+                        }
+                        .frame(minHeight: 26)
                     }
                     .buttonStyle(PlateButtonStyle())
+                    .disabled(sharing)
                     .accessibilityLabel(sheet.share.accessibility)
                 }
             }
@@ -244,6 +268,37 @@ struct SheetActions: View {
         } message: {
             Text(failure?.message ?? "")
         }
+    }
+
+    // The share sheet comes from UIKit, not ShareLink, so the button can
+    // show it's opening until the sheet is up: iOS takes over a second.
+    private func share(_ picture: SheetPictureFile) {
+        guard !sharing else { return }
+        sharing = true
+        Task { @MainActor in
+            // A frame for the spinner before the sheet's setup holds the main thread.
+            try? await Task.sleep(for: .milliseconds(50))
+            let url = FileManager.default.temporaryDirectory.appending(path: picture.filename)
+            guard (try? picture.png.write(to: url)) != nil, let top = Self.topController() else {
+                sharing = false
+                return
+            }
+            let item = SheetShareItem(url: url, title: sheet.share.title, image: UIImage(data: picture.png))
+            let controller = UIActivityViewController(activityItems: [item], applicationActivities: nil)
+            top.present(controller, animated: true) { sharing = false }
+            // A present UIKit refuses (the last sheet still closing) never
+            // calls back, which would leave the button spinning.
+            if controller.presentingViewController == nil { sharing = false }
+        }
+    }
+
+    private static func topController() -> UIViewController? {
+        let scene = UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .first { $0.activationState == .foregroundActive }
+        var top = scene?.keyWindow?.rootViewController
+        while let next = top?.presentedViewController, !next.isBeingDismissed { top = next }
+        return top
     }
 
     private func addPass() async {
