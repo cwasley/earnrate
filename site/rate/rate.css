@@ -335,9 +335,15 @@ svg.rate-bar {
   content: '− ' / '';
 }
 
-.rate-fee-figures > div:nth-child(3) dt::before {
+.rate-fee-figures > div:nth-child(3):not(:has(.rate-fee-after)) dt::before {
   content: '= ';
   content: '= ' / '';
+}
+
+/* "Your other cards would earn $216 of that" reads as one line under the
+   two figures. */
+.rate-fee-figures > div:has(.rate-fee-after) {
+  grid-column: 1 / -1;
 }
 
 .rate-fee-figures dd {
@@ -345,6 +351,11 @@ svg.rate-bar {
   font-size: 20px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+}
+
+.rate-fee-after {
+  font-size: 15px;
+  font-weight: 400;
 }
 
 /* The art beside the name, and the verdict under the name. */
