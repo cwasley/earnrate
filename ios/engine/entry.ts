@@ -258,6 +258,7 @@ import {
   yearTexts,
 } from '../../src/engine/next-card-text.ts'
 import {
+  APPLYING_AFFECTS_CREDIT,
   compareOffers,
   historyOf,
   offerEligibility,
@@ -5800,11 +5801,6 @@ function sharedRules(
 // what it adds over its first two years with its welcome offer, on typical
 // spending. The same ranking as compare_welcome_offers and the site's "A new
 // card" view.
-// Under Next card's offers, as on the site's (site/app/NewCard.tsx) and
-// /welcome-offers.
-const APPLYING =
-  'Applying can affect your credit score, and approval is up to the issuer.'
-
 export function nextCard(request: {
   wallet?: unknown
   filters?: NextFilters
@@ -5870,7 +5866,7 @@ export function nextCard(request: {
         : [withMembershipText(members, 'over two years')],
     howTitle: HOW_RANKED,
     how: comparison.notes,
-    mayDiffer: `${OFFERS_MAY_DIFFER} ${APPLYING}`,
+    mayDiffer: `${OFFERS_MAY_DIFFER} ${APPLYING_AFFECTS_CREDIT}`,
     filters: menu,
     noMatch,
     best: { title: BEST_SETUPS, text: BEST_SETUPS_LEAD },
