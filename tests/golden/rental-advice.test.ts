@@ -117,7 +117,7 @@ describe('rental car coverage advice only at a known car rental company', () => 
     ['Budget', 'budget'],
     ['budget', 'budget'],
     ['National', 'national-car-rental'],
-    ['Dollar', 'dollar-car-rental'],
+    ['Dollar Rent A Car', 'dollar-car-rental'],
   ])('bare "%s" is the car rental company, with the advice', (name, id) => {
     const company = place(name)
     expect(company.merchantId).toBe(id)
@@ -140,3 +140,12 @@ describe('rental car coverage advice only at a known car rental company', () => 
     },
   )
 })
+
+goldenTest.each(['The National', 'the national', 'my budget', 'dollar'])(
+  '"%s" is not taken for a car rental company',
+  (name) => {
+    const found = place(name)
+    expect(found.category).not.toBe(CARS)
+    expect(advice(found)).toEqual([])
+  },
+)

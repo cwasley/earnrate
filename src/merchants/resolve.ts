@@ -64,7 +64,6 @@ function lookup(index: Map<string, Merchant>, query: string): Found | null {
 // apps too.
 const WHOLE_NAMES: Record<string, string> = {
   budget: 'budget',
-  dollar: 'dollar-car-rental',
   national: 'national-car-rental',
 }
 
@@ -376,6 +375,9 @@ export function resolvePlace(
   if (asGiven.source !== 'none') return asGiven
   const bare = text.trim().replace(TRAILING, '').replace(LEADING, '')
   if (bare === '' || bare === text.trim()) return asGiven
+  // "The National" is a restaurant, not National Car Rental: a name that
+  // counts only when typed whole doesn't count once a word was dropped.
+  if (Object.hasOwn(WHOLE_NAMES, normalizeMerchantName(bare))) return asGiven
   const found = attempt(bare)
   return found.source === 'none' ? asGiven : found
 }
