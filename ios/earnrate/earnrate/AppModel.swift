@@ -79,6 +79,8 @@ enum AppTab: Hashable {
     @ObservationIgnored private var kindChosen = UserDefaults.standard.bool(forKey: AppModel.kindChosenKey)
     @ObservationIgnored private var defaultingKind = false
     var showingWelcome = false
+    // The welcome's "Check a store": At a store's search takes the cursor.
+    var searchingStore = false
     var addingCards = false
     // Opened from an answer: Done goes back to it, not to My wallet.
     var addingCardsInPlace = false
@@ -479,7 +481,7 @@ enum AppTab: Hashable {
     func finishWelcome(addCards: Bool) {
         UserDefaults.standard.set(true, forKey: Self.welcomedKey)
         showingWelcome = false
-        if addCards { addingCards = true }
+        if addCards { addingCards = true } else { searchingStore = true }
     }
 
     // The days the app is opened on, kept only on this phone, for when it
