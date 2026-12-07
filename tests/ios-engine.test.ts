@@ -4770,6 +4770,56 @@ describe('abroad with a welcome bonus open', () => {
 describe('card vs card', () => {
   const pair = { a: 'amex-gold', b: 'chase-sapphire-preferred', today }
 
+  test('Earns names what the card page says, and the points answers count it as where the wallet pools it', () => {
+    const earns = (a: string, b: string, wallet?: unknown) => {
+      const line = compareCards({ a, b, wallet, today }).small.rows.find(
+        (r) => r.id === 'earns',
+      )
+      return [line?.a, line?.b]
+    }
+    const pairs = [
+      ['chase-freedom-flex', 'chase-freedom-unlimited'],
+      ['citi-custom-cash', 'citi-double-cash'],
+      ['amex-gold', 'citi-double-cash'],
+    ] as const
+    expect(pairs.map(([a, b]) => earns(a, b))).toEqual([
+      ['Cash back', 'Cash back'],
+      ['Cash back', 'Cash back'],
+      ['Amex Membership Rewards', 'Cash back'],
+    ])
+    const pooled = walletWith([
+      'chase-sapphire-preferred',
+      'citi-strata-premier',
+      'chase-freedom-flex',
+    ])
+    expect(pairs.map(([a, b]) => earns(a, b, pooled))).toEqual([
+      [
+        'Cash back that pools into Chase Ultimate Rewards',
+        'Cash back that pools into Chase Ultimate Rewards',
+      ],
+      [
+        'Cash back that pools into Citi ThankYou points',
+        'Cash back that pools into Citi ThankYou points',
+      ],
+      [
+        'Amex Membership Rewards',
+        'Cash back that pools into Citi ThankYou points',
+      ],
+    ])
+    expect(
+      JSON.stringify(answer({ query: 'Gas', wallet: pooled, today })),
+    ).toContain('Chase Ultimate Rewards at gas stations')
+    for (const id of ['chase-freedom-flex', 'amex-gold']) {
+      const page = cardPage({ id, wallet: pooled, today, feeWorth: false })
+      expect(page.earningCurrency).not.toBeNull()
+      expect(
+        earns(id, 'citi-double-cash', pooled)[0]
+          ?.toLowerCase()
+          .startsWith(page.earningCurrency?.toLowerCase() ?? '-'),
+      ).toBe(true)
+    }
+  })
+
   test('the verdict is for you with a wallet, and typical without one', () => {
     const plain = compareCards(pair)
     expect(plain.title).toBe('Amex Gold vs Chase Sapphire Preferred')

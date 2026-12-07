@@ -5147,7 +5147,13 @@ export function compareCards(request: {
     line('fee', 'Annual fee', (k) => feeLabel(k.id, { membership: false })),
     line('fx', 'Foreign transaction fee', fx),
     line('network', 'Network', (k) => NETWORK_NAMES[k.network] ?? k.network),
-    line('earns', 'Earns', (k) => capitalize(earnUnit(c, k.currency))),
+    line('earns', 'Earns', (k) => {
+      const own = capitalize(earnUnit(c, k.currency))
+      const pool = wallet ? cardValuation(c, wallet, k) : null
+      return pool?.pooledFrom
+        ? `${own} that pools into ${currencyName(c, pool.currency)}`
+        : own
+    }),
     ...(a.requires_membership !== undefined ||
     b.requires_membership !== undefined
       ? [
