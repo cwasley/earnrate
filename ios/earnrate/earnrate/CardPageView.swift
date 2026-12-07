@@ -46,6 +46,7 @@ struct CardPageView: View {
             } else {
                 ProgressView()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(Color.canvas.ignoresSafeArea())
             }
         }
         .navigationTitle(page.map(title) ?? "")
