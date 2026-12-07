@@ -662,6 +662,7 @@ export type Addition = {
   gain: number // extraRewards less the fee
   membership: string | null // one it needs that the wallet doesn't have
   plan: OfferPlan | null // with its welcome offer, when it has one
+  offer: { spend: number; months: number } | null
   ineligible: string | null
 }
 
@@ -697,6 +698,7 @@ export function additionTo(
       gain: plan.yearTwo,
       membership: member?.membership ?? null,
       plan,
+      offer: { spend: offer.spend, months: offer.months },
       ineligible: offer.ineligible,
     }
   // No offer to rank it on: the same what-if without one.
@@ -722,6 +724,7 @@ export function additionTo(
     gain: found.gain,
     membership: needs?.membership ?? null,
     plan: null,
+    offer: null,
     ineligible: null,
   }
 }
@@ -741,8 +744,8 @@ export function additionText(
         ? `Beside ${beside}, the ${name} would add about ${wholeDollars(add.gain)} a year${add.annualFee > 0 ? ` after its ${feeWords} fee` : ''}.`
         : `Beside ${beside}, the ${name} would earn ${wholeDollars(add.extraRewards)} more a year, less than its ${feeWords} fee.`
   const bonus =
-    add.plan !== null && add.ineligible === null
-      ? [withWelcomeBonusText(add.plan)]
+    add.plan !== null && add.offer !== null && add.ineligible === null
+      ? [withWelcomeBonusText(add.plan, add.offer, true)]
       : []
   return [lead, ...bonus]
 }

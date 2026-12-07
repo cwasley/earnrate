@@ -27,6 +27,7 @@ import {
   type IdGroup,
   currencyLabel,
   currencyName,
+  ANNIVERSARY,
   setUpFirst,
   LISTED_CREDIT,
   freeNightText,
@@ -613,7 +614,7 @@ export function setupNotes(
   if (needsAnniversary(card) && held.anniversary === undefined) {
     notes.push({
       kind: 'anniversary',
-      text: `${anniversaryText(card, possessive(name))}. Add the anniversary (MM-DD) so it can be tracked.`,
+      text: `${anniversaryText(card, possessive(name))}. Add the card's ${ANNIVERSARY} so it can be tracked.`,
     })
   }
 

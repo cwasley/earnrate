@@ -2013,8 +2013,10 @@ describe('cheaper cards in the annual-fee section', () => {
     const c = answer('amex-platinum')
     expect(c.own.net).toBeLessThan(0)
     const html = unescape(cheaperCardsTable(ctx, c) + cheaperCardsText(ctx, c))
+    const transfer = c.own.transferNet ?? 0
+    expect(transfer).toBeLessThan(0)
     expect(html).toContain(
-      `<td><span data-cost>Costs ${wholeDollars(-c.own.net)}</span>, or `,
+      `<td><span data-cost>Costs ${wholeDollars(-c.own.net)}, or ${wholeDollars(-transfer)} at ${String(c.cents)}¢</span></td>`,
     )
     expect(html).toContain('a cheaper card nets more')
     const withCredits = c.own.net + c.k.unsaid.yearly

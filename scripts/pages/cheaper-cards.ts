@@ -27,7 +27,7 @@ import {
 import type { Card } from '../../src/schema/card.ts'
 import type { Catalog } from '../../src/schema/catalog.ts'
 import type { PageContext } from './context.ts'
-import { esc, yearFigureHtml } from './site.ts'
+import { costHtml, esc, yearFigure, yearFigureHtml } from './site.ts'
 
 export type CheaperRow = {
   cardId: string
@@ -157,13 +157,16 @@ export function cheaperCardsTable(ctx: PageContext, c: CheaperCards): string {
     if (c.cents === null || r.transferNet === null) return yearFigureHtml(r.net)
     const t = r.transferNet
     const costs = whole(r.net) < 0
+    const at = ` at ${num(c.cents)}¢`
+    if (whole(t) < 0 === costs) {
+      const both = `${yearFigure(r.net)}, or ${wholeDollars(Math.abs(t))}${at}`
+      return costHtml(esc(both), costs)
+    }
     const second =
-      whole(t) < 0 === costs
-        ? wholeDollars(Math.abs(t))
-        : whole(t) < 0
-          ? `costs ${wholeDollars(-t)}`
-          : `nets ${wholeDollars(t)}`
-    return `${yearFigureHtml(r.net)}, or ${esc(second)} at ${esc(num(c.cents))}¢`
+      whole(t) < 0
+        ? costHtml(esc(`costs ${wholeDollars(-t)}${at}`), true)
+        : esc(`nets ${wholeDollars(t)}${at}`)
+    return `${yearFigureHtml(r.net)}, or ${second}`
   }
   const fee = (r: CheaperRow) => (r.fee === 0 ? 'None' : wholeDollars(r.fee))
   const row = (r: CheaperRow, own: boolean) =>

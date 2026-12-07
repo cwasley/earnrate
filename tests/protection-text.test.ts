@@ -79,7 +79,32 @@ test("in a mix of coverage, a card whose type isn't on file says so in its own l
   )
   expect(s.line).toBe('Costco Anywhere Visa by Citi')
   expect(s.items.map((i) => i.text)).toEqual([
-    "Costco Anywhere Visa by Citi has it, but its terms on file don't say primary or secondary",
+    "Costco Anywhere Visa by Citi has it, but its terms on file don't say primary or secondary.",
     'Amex Gold · secondary. Not for rentals in Australia, Italy or New Zealand.',
   ])
+})
+
+test('a list of cards with cover ends every line alike once one is a sentence', () => {
+  for (const [kind, ids] of [
+    [
+      'travel.car_rental',
+      ['citi-costco-anywhere-visa', 'amex-gold', 'chase-sapphire-reserve'],
+    ],
+    [
+      'travel.car_rental',
+      ['amex-gold', 'chase-sapphire-reserve', 'amex-platinum'],
+    ],
+    [
+      'phone',
+      ['amex-platinum', 'capital-one-venture-x', 'wells-fargo-autograph'],
+    ],
+  ] as const) {
+    const s = shown(
+      kind,
+      ids.map((id, i) => [id, 3 - i] as [string, number]),
+      300,
+    )
+    const ends = s.items.map((i) => i.text.endsWith('.'))
+    expect(new Set(ends).size, ids.join(' ')).toBeLessThanOrEqual(1)
+  }
 })

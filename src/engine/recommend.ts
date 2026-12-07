@@ -104,6 +104,7 @@ import {
   welcomeCatchUpText,
   welcomeFeeAbroadText,
   widerTakenText,
+  addAnniversaryText,
 } from './text.ts'
 import type {
   Confidence,
@@ -890,9 +891,7 @@ function warningsFor(
   if (best.cap && best.rule) {
     const { remaining, cap, period } = best.cap
     if (period === null) {
-      warnings.push(
-        `Add this card's anniversary (MM-DD) to your wallet so its ${capLabel(best)} can be tracked.`,
-      )
+      warnings.push(addAnniversaryText(`its ${capLabel(best)}`))
     } else if (purchase.amount !== null && purchase.amount > remaining) {
       warnings.push(
         `This purchase crosses the ${capLabel(best)} on ${ruleWhat(catalog, best.rule, card)}: only ${money(remaining)} is left ${periodPhrase(cap.period, period)}.`,

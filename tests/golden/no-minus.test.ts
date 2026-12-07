@@ -134,9 +134,9 @@ describe('#54 a card that costs money says what it costs, never with a minus', (
     '#54e two years that lose money lead with what they cost, whatever the sign of each year',
     () => {
       expect(
-        twoYearText({ yearOne: -395, yearTwo: -395, twoYears: -791 }),
+        twoYearText({ yearOne: -395, yearTwo: -394, twoYears: -789 }),
       ).toBe(
-        'costs about $791 over the first two years ($395 the first year, then $395 a year after its fee)',
+        'costs about $789 over the first two years ($395 the first year, then $394 a year after its fee)',
       )
       expect(twoYearText({ yearOne: 107, yearTwo: -393, twoYears: -285 })).toBe(
         'costs about $285 over the first two years ($107 ahead the first year, then $393 a year after its fee)',
@@ -148,9 +148,13 @@ describe('#54 a card that costs money says what it costs, never with a minus', (
         'about $50 over the first two years (costs $100 the first year, then $150 a year)',
       )
       expect(
-        withWelcomeBonusText({ yearOne: -395, yearTwo: -395, twoYears: -791 }),
+        withWelcomeBonusText(
+          { yearOne: 105, yearTwo: -395, twoYears: -290, minimumSpend: null },
+          { spend: 4000, months: 3 },
+          true,
+        ),
       ).toBe(
-        'With its welcome bonus, it costs about $791 over the first two years ($395 the first year, then $395 a year after its fee).',
+        'With its welcome bonus, it costs about $290 over the first two years ($105 ahead the first year, then $395 a year after its fee).',
       )
       expect(bonusAloneText(-150, 650)).toBe(
         "The bonus alone falls $150 short of the first year's fee.",
@@ -191,7 +195,7 @@ describe('#54 a card that costs money says what it costs, never with a minus', (
         catalog,
       )
       expect(text).toContain(
-        'Chase Sapphire Reserve                           costs about $791 over the first two years ($395 the first year, then $395 a year after its fee)',
+        'Chase Sapphire Reserve                           costs about $395 a year after its fee',
       )
       expect(text).toContain(
         "The bonus alone falls $150 short of the first year's fee.",

@@ -509,7 +509,7 @@ describe('wallet operations', () => {
           TODAY,
         ),
       ),
-    ).toMatch(/give the anniversary/)
+    ).toMatch(/add the account anniversary too/)
     const added = await store(file).updateCard(
       { id: 'chase-ink-business-preferred', anniversary: '03-15', capSpent },
       TODAY,
