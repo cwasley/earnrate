@@ -4223,14 +4223,14 @@ describe('abroad', () => {
 
 describe('rental counters', () => {
   const needs =
-    "pay for the whole rental with it and decline the rental company's collision waiver."
+    "Pay for the whole rental with it and decline the counter's collision waiver."
   const at = (ids: string[], query = 'Hertz', more = {}) =>
     arrival({ query, wallet: walletWith(ids), today, ...more })
 
   test('names the card with primary coverage over secondary, and what it needs', () => {
     expect(at(['amex-gold', 'chase-sapphire-preferred'])).toEqual({
       title: 'Hertz',
-      body: `Use Sapphire Preferred for its primary rental car coverage: ${needs}`,
+      body: `Use Sapphire Preferred for its primary rental car coverage. ${needs}`,
       card: 'Sapphire Preferred',
     })
     expect(
@@ -4242,7 +4242,7 @@ describe('rental counters', () => {
     expect(
       at(['chase-sapphire-preferred', 'wells-fargo-autograph'])?.body,
     ).toBe(
-      `Use Sapphire Preferred for its primary rental car coverage: ${needs} It earns 2% here, Wells Fargo Autograph 3%.`,
+      `Use Sapphire Preferred for its primary rental car coverage. ${needs} It earns 2% here, Wells Fargo Autograph 3%.`,
     )
   })
 
@@ -4253,7 +4253,7 @@ describe('rental counters', () => {
         country: 'FR',
       })?.body,
     ).toBe(
-      `Use Ink Business Cash for its primary rental car coverage: ${needs} That's when you rent for business. It costs 2% here, Double Cash costs 1%. 3% foreign transaction fee.`,
+      `Use Ink Business Cash for its primary rental car coverage. ${needs} That's when you rent for business. It costs 2% here, Double Cash costs 1%. 3% foreign transaction fee.`,
     )
   })
 
@@ -4310,7 +4310,7 @@ describe('rental counters', () => {
       'coverage',
     )
     expect(at(csp, 'Hertz', { abroad: true, country: 'FR' })?.body).toBe(
-      `Use Sapphire Preferred for its primary rental car coverage: ${needs} No foreign transaction fee.`,
+      `Use Sapphire Preferred for its primary rental car coverage. ${needs} No foreign transaction fee.`,
     )
     expect(
       at(['chase-sapphire-preferred'], 'Hertz', { abroad: true, country: 'IT' })
@@ -4328,6 +4328,88 @@ describe('rental counters', () => {
         country: 'IT',
       }).kinds,
     ).not.toContain('MKPOICategoryCarRental')
+  })
+
+  const notCars = [
+    'Odyssey Motorcycle Rentals',
+    'EagleRider Motorcycle Rental',
+    'Bay City Scooter Rentals',
+    'Moped Rentals of Key West',
+    'Blazing Saddles Bike Rentals',
+    'U-Haul Moving & Storage',
+    'Penske Truck Rental',
+    'Budget Truck Rental',
+    'Enterprise Truck Rental',
+    'Cargo Van Rentals',
+    'Cruise America RV Rental',
+    'Escape Camper Vans',
+    'Harbor Boat Rentals',
+    'Jet Ski Rentals Miami',
+    'Home Depot Tool Rental',
+    'Sunbelt Equipment Rentals',
+    'Exotic Car Rentals LA',
+  ]
+
+  test('a place renting motorcycles, trucks, RVs, boats or tools gets no coverage nudge', () => {
+    const wallet = walletWith(['amex-gold', 'chase-sapphire-preferred'])
+    for (const query of notCars)
+      expect(
+        arrival({ query, kind: 'travel.car_rental', wallet, today })?.body ??
+          '',
+        query,
+      ).not.toMatch(/coverage|collision/)
+    const targets = nudgeTargets({ wallet, today })
+    const rows = nudgeWatch({
+      places: [
+        ...notCars.map((name) => ({
+          name,
+          category: 'MKPOICategoryCarRental',
+          meters: 10,
+        })),
+        { name: 'Sixt', category: 'MKPOICategoryCarRental', meters: 20 },
+        {
+          name: 'Joe Car Rental',
+          category: 'MKPOICategoryCarRental',
+          meters: 30,
+        },
+      ],
+      targets,
+    }).rows
+    expect(rows.map((r) => r.title)).toEqual(['Sixt', 'Joe Car Rental'])
+    expect(rows[1]?.nudges[0]?.body).toContain('rental car coverage')
+  })
+
+  test("Apple Maps' kind of place can say it isn't a car rental counter", () => {
+    const wallet = walletWith(['amex-gold', 'chase-sapphire-preferred'])
+    const targets = nudgeTargets({ wallet, today })
+    const at = (category: string) =>
+      nudgeWatch({
+        places: [
+          {
+            name: 'Shoreline Rentals',
+            category,
+            meters: 10,
+            picked: 'travel.car_rental',
+          },
+        ],
+        targets,
+      }).rows
+    expect(at('MKPOICategoryCarRental')).toHaveLength(1)
+    expect(at('MKPOICategoryRVPark')).toEqual([])
+    expect(at('MKPOICategoryMarina')).toEqual([])
+  })
+
+  test('the answer at a place renting something other than cars has no rental car coverage', () => {
+    const wallet = walletWith(['chase-sapphire-preferred'])
+    for (const query of ['Odyssey Motorcycle Rentals', 'Penske Truck Rental'])
+      expect(
+        answer({ query, kind: 'travel.car_rental', whole: true, wallet, today })
+          .protections,
+        query,
+      ).toEqual([])
+    expect(
+      answer({ query: 'Hertz', wallet, today }).protections.map((p) => p.kind),
+    ).toEqual(['car_rental'])
   })
 
   test('a rental nudge keeps the store nudge limits', () => {

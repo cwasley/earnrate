@@ -16,6 +16,7 @@ import {
   money,
   pct,
   possessive,
+  returnWords,
   roundCents,
   USE_CARD,
 } from './text.ts'
@@ -427,11 +428,11 @@ export function counterCoverage(
     pick !== null &&
     pick.cardId !== best.cardId &&
     pick.pct > best.pct + EPSILON
-      ? ` It earns ${pct(best.pct)} here, ${pick.name} ${pct(pick.pct)}.`
+      ? ` It ${earnsWords(best.pct)} here, ${pick.name} ${returnWords(pick.pct)}.`
       : ''
   return {
     cardId: best.cardId,
-    text: `${USE_CARD} ${best.name} for its ${what}: ${RENTAL_NEEDS.replace('the card', 'it')}.${note}${trade}`,
+    text: `${USE_CARD} ${best.name} for its ${what}. ${NEEDS.car_rental}${note}${trade}`,
   }
 }
 

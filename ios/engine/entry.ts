@@ -1080,6 +1080,10 @@ function protectionTrade(
   )
 }
 
+// Rental car coverage only where a car is rented (carCounter).
+const atCounter = (notes: ProtectionNote[], merchant: string) =>
+  carCounter(merchant) ? notes : notes.filter((p) => p.kind !== 'car_rental')
+
 function protectionRows(
   notes: ProtectionNote[],
   ranked: RankedCard[] = [],
@@ -1810,7 +1814,7 @@ export function answer(request: {
           : null),
       perks: rec.perks.map((p) => p.text),
       protections: protectionRows(
-        rec.protections,
+        atCounter(rec.protections, asked.merchant),
         rec.ranked,
         decided?.cardId ?? null,
       ),
@@ -1925,7 +1929,7 @@ export function answer(request: {
     verdict: null,
     lead: null,
     perks: [],
-    protections: protectionRows(r.protections),
+    protections: protectionRows(atCounter(r.protections, asked.merchant)),
     bill: billFor(c, r.merchant),
     enroll: [],
     callouts: [
@@ -7786,6 +7790,7 @@ type MatchedPlace = {
   resolved: MerchantResolution
   store: boolean // one of earnrate's stores, known by its name
   apple: string | null // the category Apple's kind of place is
+  appleKind: string | null // Apple's kind of place itself
   // Its kind is Apple's food market, which is often a convenience store.
   market: boolean
   index: number // among the places the app passed
@@ -7863,6 +7868,7 @@ function matchedPlaces(
           : asKind,
       store: byName.source === 'seed' || byName.source === 'override',
       apple: mapped,
+      appleKind: place.category,
       market: foodMarket && from === 'apple',
       index,
       meters: place.meters,
@@ -8385,7 +8391,15 @@ function arrivalAt(
   const rental =
     byRates.refused || cover === null
       ? null
-      : counterArrival(c, rec, resolved, title, cover, country !== 'US')
+      : counterArrival(
+          c,
+          rec,
+          merchant,
+          resolved,
+          title,
+          cover,
+          country !== 'US',
+        )
   const rates = rental ?? byRates
   const held =
     country === 'US'
@@ -8437,6 +8451,74 @@ function arrivalAt(
   }
 }
 
+// Cards' rental car coverage is for cars: a place renting anything else
+// (motorcycles, moving trucks, RVs, boats, tools), by its name or Apple
+// Maps' kind of place, isn't taken for a car rental counter, whatever
+// category it resolves to, and nothing is said there about coverage.
+const NOT_CARS = new RegExp(
+  `\\b(?:${[
+    'motor ?cycles?',
+    'motor ?bikes?',
+    'motos?',
+    'scooters?',
+    'mopeds?',
+    'vespas?',
+    'e-?bikes?',
+    'bikes?',
+    'bicycles?',
+    'cycles?',
+    'harley(?:-davidson)?',
+    'trucks?',
+    'vans?',
+    'moving',
+    'u-?haul',
+    'penske',
+    'trailers?',
+    'rvs?',
+    'campers?',
+    'camper ?vans?',
+    'motor ?homes?',
+    'boats?',
+    'boating',
+    'jet ?skis?',
+    'kayaks?',
+    'canoes?',
+    'paddle ?boards?',
+    'yachts?',
+    'pontoons?',
+    'equipment',
+    'tools?',
+    'atvs?',
+    'utvs?',
+    'snowmobiles?',
+    'golf carts?',
+    'segways?',
+    'exotic',
+  ].join('|')})\\b`,
+  'i',
+)
+const NOT_CAR_KINDS = new Set([
+  'MKPOICategoryRVPark',
+  'MKPOICategoryCampground',
+  'MKPOICategoryMarina',
+  'MKPOICategoryKayaking',
+  'MKPOICategorySurfing',
+  'MKPOICategorySkiing',
+  'MKPOICategoryGoKart',
+  'MKPOICategoryGolf',
+  'MKPOICategoryAutomotiveRepair',
+])
+
+export function carCounter(
+  name: string,
+  appleKind: string | null = null,
+): boolean {
+  return (
+    !NOT_CARS.test(name) &&
+    (appleKind === null || !NOT_CAR_KINDS.has(appleKind))
+  )
+}
+
 // At a rental counter, the card whose primary rental car coverage holds in
 // `cover`, with what it needs and what it trades against the pick. Only
 // primary coverage nudges or puts rental counters on the watch list:
@@ -8444,12 +8526,14 @@ function arrivalAt(
 function counterArrival(
   c: Catalog,
   rec: ReturnType<typeof recommend>,
+  merchant: string,
   resolved: MerchantResolution,
   title: string,
   cover: string,
   abroad: boolean,
 ): { arrival: Arrival; refused: false; quiet: null; pct: number } | null {
   if (protectionFor(resolved.category) !== 'car_rental') return null
+  if (!carCounter(merchant)) return null
   const named = rec.ranked.map((r) => ({
     cardId: r.cardId,
     name: narrowName(c, r.cardId),
@@ -9001,6 +9085,12 @@ export function nudgeWatch(request: {
     const credit = store && kind === null && id !== null && credited.has(id)
     if (place.market) continue
     if (resolved.source === 'none' || !autoPlace(c, place, credit)) continue
+    // A kind's nudge at a rental counter is about its coverage.
+    if (
+      protectionFor(resolved.category) === 'car_rental' &&
+      !carCounter(name, place.appleKind)
+    )
+      continue
     const nudges: (Arrival | null)[] =
       kind !== null
         ? periods.map((p) => {
