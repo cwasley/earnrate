@@ -542,9 +542,7 @@ function FeeLines({
             <dt>{f.label}</dt>
             <dd>
               <Words text={f.value} />
-              {f.after ? (
-                <span class="rate-fee-after"> {f.after}</span>
-              ) : null}
+              {f.after ? <span class="rate-fee-after"> {f.after}</span> : null}
             </dd>
           </div>
         ))}
