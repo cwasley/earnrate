@@ -359,6 +359,7 @@ private struct WalletList: View {
 // row and the two short buttons share the next.
 private struct FrontControls: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var size
     let held: WalletHome.Held
     let open: () -> Void
     let renewal: () -> Void
@@ -379,8 +380,14 @@ private struct FrontControls: View {
 
     @ViewBuilder private var main: some View {
         if let note = held.note {
-            Button(note, action: open)
-                .buttonStyle(AccentButtonStyle())
+            // The bonus line is wider than the deck: one line, shrunk to
+            // fit, until the accessibility sizes, where it wraps instead.
+            Button(action: open) {
+                Text(note)
+                    .lineLimit(size.isAccessibilitySize ? nil : 1)
+                    .minimumScaleFactor(size.isAccessibilitySize ? 1 : 0.5)
+            }
+            .buttonStyle(AccentButtonStyle())
         } else if held.ask {
             Button(held.action, action: open)
                 .buttonStyle(AccentButtonStyle())
