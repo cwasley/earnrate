@@ -101,6 +101,7 @@ import {
   EVERYDAY_PURCHASES,
   quickPickText,
   travelSources,
+  type CheatSheetItem,
 } from '../../src/engine/cheat-sheet.ts'
 import {
   activationNotOpen,
@@ -848,6 +849,12 @@ function siriStores(): SiriStore[] {
   })
 }
 
+// A row for a kind of purchase opens under its own label ("Flights &
+// travel"), so the answer's title matches the row; a store row searches
+// the store.
+const rowQuery = (item: CheatSheetItem) =>
+  'category' in item ? item.label : quickPickText(item)
+
 // What the store tab shows before anything is typed: the everyday purchases
 // as quick picks; and the first-launch welcome.
 // `ios` is the phone's iOS version (its first number), for words that
@@ -857,7 +864,7 @@ export function home(request: { ios?: number } = {}): Home {
     quick: EVERYDAY_PURCHASES.map(quickPickText),
     everyday: EVERYDAY_PURCHASES.map((item) => ({
       label: item.label,
-      query: quickPickText(item),
+      query: rowQuery(item),
     })),
     siriStores: siriStores(),
     months: MONTH_NAMES,
@@ -3269,7 +3276,7 @@ function sheetRows(
         : (cardOf(row.cardId).foreign_transaction_fee ?? null)
     return {
       label: row.label,
-      query: item ? quickPickText(item) : null,
+      query: item ? rowQuery(item) : null,
       cardId: row.cardId,
       name: row.cardId === null ? NO_CARD_OF_YOURS : shortName(row.cardId),
       narrowName:
@@ -7484,7 +7491,7 @@ export function widgets(request: { wallet?: unknown; today?: string }): {
               ]
         return {
           label: row.label,
-          query: item ? quickPickText(item) : null,
+          query: item ? rowQuery(item) : null,
           name,
           rate,
           line: `${row.label} · ${said === '' ? name : `${name} ${said}`}`,

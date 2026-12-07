@@ -5638,10 +5638,10 @@ describe('travel answers count each card’s travel site', () => {
     for (const line of sites) expect(line).toMatch(/^[A-Z][^→]* → \S/)
   })
 
-  test('the Store tab shows the row’s label and searches what the site does', () => {
+  test('the Store tab’s quick picks search what the site does; a kind of purchase opens under its row’s label', () => {
     expect(home().everyday).toContainEqual({
       label: 'Flights & travel',
-      query: 'Flights',
+      query: 'Flights & travel',
     })
     expect(home().quick).toContain('Flights')
   })
@@ -5687,10 +5687,17 @@ describe('travel answers count each card’s travel site', () => {
       }
       const flights = sheet?.rows.find((r) => r.label === 'Flights & travel')
       expect([flights?.query, flights?.cardId]).toEqual([
-        'Flights',
+        'Flights & travel',
         'amex-platinum',
       ])
-      expect(answer({ query: 'Flights', wallet, today }).title).toBe('Flights')
+      for (const row of sheet?.rows ?? [])
+        if (row.query !== null && !/\(/.test(row.label))
+          expect(answer({ query: row.query, wallet, today }).title).toBe(
+            row.label,
+          )
+      expect(
+        answer({ query: 'Flights & travel', wallet, today }).pick?.cardId,
+      ).toBe(answer({ query: 'Flights', wallet, today }).pick?.cardId)
     },
   )
 })
