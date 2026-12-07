@@ -1,7 +1,15 @@
 import { describe, expect, test } from 'vitest'
 import { loadCatalog } from '../src/data/load.ts'
 import { cheatSheet } from '../src/engine/cheat-sheet.ts'
-import { ABROAD_ROW, answerPage } from '../site/app/answer-page.ts'
+import { recommend } from '../src/engine/recommend.ts'
+import { categoryResolution } from '../src/merchants/resolve.ts'
+import { WalletSchema } from '../src/schema/wallet.ts'
+import {
+  ABROAD_ROW,
+  answerPage,
+  rowReminder,
+  verdictReminder,
+} from '../site/app/answer-page.ts'
 
 describe("the page an answer's last line leads to", () => {
   test('an answer abroad leads to cards with no foreign fee', () => {
@@ -41,5 +49,31 @@ describe("the page an answer's last line leads to", () => {
       '2026-12-05',
     )
     expect(sheet.rows.at(-1)?.label).toBe(ABROAD_ROW)
+  })
+})
+
+describe("a travel site's reminder in an answer", () => {
+  test('is said once, under the verdict, not again on the pick', async () => {
+    const catalog = await loadCatalog()
+    const wallet = WalletSchema.parse({
+      cards: [{ id: 'chase-sapphire-preferred' }, { id: 'citi-double-cash' }],
+    })
+    const rec = recommend(
+      catalog,
+      wallet,
+      {
+        merchant: 'Flights',
+        amount: null,
+        channel: null,
+        date: '2026-12-06',
+        country: 'US',
+      },
+      categoryResolution(catalog, 'travel.flights', null),
+      { travelSites: true },
+    )
+    const verdict = verdictReminder(rec)
+    expect(verdict).toMatch(/Chase Travel/)
+    const shown = [verdict, ...rec.ranked.map((r) => rowReminder(rec, r))]
+    expect(shown.filter((t) => t === verdict)).toHaveLength(1)
   })
 })

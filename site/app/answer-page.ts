@@ -1,4 +1,5 @@
 import { BILL_CATEGORIES } from '../../src/engine/bills.ts'
+import type { RankedCard, Recommendation } from '../../src/engine/types.ts'
 
 // The cheat sheet's last row, spending outside the U.S.
 export const ABROAD_ROW = 'Abroad'
@@ -18,3 +19,17 @@ export function answerPage(
     return { href: '/bills', label: 'Which card for each bill' }
   return null
 }
+
+// The pick's travel-site reminder ("Only for prepaid flights booked through
+// Chase Travel."), said under the verdict.
+export const verdictReminder = (rec: Recommendation): string | null =>
+  rec.ranked.find((r) => r.cardId === rec.decision?.cardId)?.reminder ?? null
+
+// A row's reminder, which the pick's row leaves to the verdict.
+export const rowReminder = (
+  rec: Recommendation,
+  row: RankedCard,
+): string | null =>
+  row.cardId === rec.decision?.cardId && verdictReminder(rec) !== null
+    ? null
+    : (row.reminder ?? null)

@@ -607,7 +607,8 @@ a.card-link,
 
 /* A row's figure stays on one line: the name column beside it wraps between
    words instead (rows give it `minmax(min-content, 1fr)`), and the figure
-   steps down a size on the narrowest phones. */
+   steps down a size on the narrowest phones. A rate and a cost are the same
+   size. */
 .rate {
   font-size: min(20px, 6.4cqi);
   font-weight: 700;
@@ -643,16 +644,19 @@ a.card-link,
   }
 }
 
-/* A cost isn't shown in the reward color. Only when "Costs $1,790/2 yrs"
-   can't fit beside a name's longest word does it break after "Costs". */
+/* A cost isn't shown in the reward color. */
 .rate[data-cost] {
   color: var(--muted);
-  white-space: normal;
-  font-size: clamp(15px, 20px - (313px - 100cqi) * 0.09, 20px);
 }
 
-.rate[data-cost] small {
-  white-space: nowrap;
+/* Where the figure would squeeze the card's name past three lines, it goes
+   under the name (`data-stack`, set by figure-stack.ts). */
+.result-top[data-stack] > .rate,
+.example-list li[data-stack] > .rate {
+  grid-row: 2;
+  grid-column: -3 / -1;
+  justify-self: start;
+  text-align: left;
 }
 
 .result p,
@@ -1475,6 +1479,7 @@ p[data-tone='site'] {
 
 /* The check sits at the top right. */
 .app .credit-use {
+  container-type: inline-size;
   position: relative;
   flex: 1;
   display: flex;
@@ -1498,7 +1503,9 @@ p[data-tone='site'] {
   background: var(--accent-soft);
 }
 
-/* Two lines before an ellipsis: a row's tiles grow to the tallest. */
+/* Two lines before an ellipsis: a row's tiles grow to the tallest. A name
+   breaks only between words: on the narrowest tiles it steps down a size so
+   the longest word on file ("Squarespace") fits its line. */
 .credit-name {
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -1506,7 +1513,8 @@ p[data-tone='site'] {
   line-clamp: 2;
   overflow: hidden;
   font-weight: 600;
-  overflow-wrap: anywhere;
+  font-size: clamp(12px, 100cqi / 6.4, 14px);
+  overflow-wrap: break-word;
 }
 
 .credit-value {

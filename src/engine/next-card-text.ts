@@ -54,8 +54,20 @@ export const TWO_YEARS_LEAD =
 export const NO_OFFER_AHEAD =
   "No card's first two years would add more than its fees cost."
 export const TWO_YEARS_PER = '/2 yrs'
+// What a card would add before its fee, under its row: "$40 more back a
+// year before its fee.", or in words when it rounds to nothing.
+export const beforeFeeText = (extra: number) =>
+  Math.round(extra) < 1
+    ? 'It earns no more than your cards before its fee.'
+    : `${wholeDollars(extra)} more back a year before its fee.`
 export const yearOneText = (n: number) => yearFigure(n, 'year one')
 export const yearTwoText = (n: number) => yearFigure(n, 'year two')
+// Both years under a row, or one figure when they round the same: "costs
+// $866 a year".
+export const yearTexts = (yearOne: number, yearTwo: number): string[] =>
+  Math.round(yearOne) === Math.round(yearTwo)
+    ? [yearFigure(yearTwo, 'a year')]
+    : [yearOneText(yearOne), yearTwoText(yearTwo)]
 export const HOW_RANKED = 'How this is ranked'
 
 // "Offer ends Dec 31, 2026. Public offer as of Nov 18, 2026."

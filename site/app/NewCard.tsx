@@ -33,8 +33,8 @@ import {
   TWO_YEARS_LEAD,
   TWO_YEARS_PER,
   withMembershipText,
-  yearOneText,
-  yearTwoText,
+  yearTexts,
+  beforeFeeText,
 } from '../../src/engine/next-card-text.ts'
 import type { Wallet } from '../../src/schema/wallet.ts'
 import { followingOwnLink } from './add-from-link.ts'
@@ -201,8 +201,15 @@ function OfferRow({
         <span class="result-name">
           <strong>{shortName(o.cardId)}</strong>
           <span class="muted">
-            <span class="year-split">{yearOneText(plan.yearOne)} ·</span>{' '}
-            <span class="year-split">{yearTwoText(plan.yearTwo)}</span>
+            {yearTexts(plan.yearOne, plan.yearTwo).map((t, i, all) => (
+              <Fragment key={t}>
+                <span class="year-split">
+                  {t}
+                  {i < all.length - 1 ? ' ·' : ''}
+                </span>
+                {i < all.length - 1 ? ' ' : ''}
+              </Fragment>
+            ))}
           </span>
         </span>
         <span class="rate" data-cost={costMark(plan.twoYears)}>
@@ -383,9 +390,7 @@ export function NewCard({
         </span>
       </button>
       {open === a.cardId ? (
-        <p class="muted">
-          {wholeDollars(a.extraRewards)} more back a year before its fee.
-        </p>
+        <p class="muted">{beforeFeeText(a.extraRewards)}</p>
       ) : null}
       {open === a.cardId ? <AdditionCredits addition={a} /> : null}
       {open === a.cardId ? <AddLinks cardId={a.cardId} /> : null}

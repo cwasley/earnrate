@@ -17,6 +17,12 @@ import { singleMcc } from './evaluate.ts'
 import { currentPeriodEnd, periodKey } from './periods.ts'
 import type { Channel, MerchantResolution } from './types.ts'
 
+// The site's and the iPhone app's card settings name this date, which
+// people pick there: no answer asks for it in a typed format.
+export const ANNIVERSARY = 'account anniversary'
+export const addAnniversaryText = (what: string) =>
+  `Add this card's ${ANNIVERSARY} so ${what} can be tracked.`
+
 export const num = (n: number) => String(Number(n.toFixed(2)))
 export const pct = (n: number) => `${num(n).replace(/^-/, '−')}%`
 // The gap between two percent rates. Never bare "points": earnrate's points
@@ -2138,7 +2144,8 @@ export function aboutDollars(n: number): string {
 // The next-card planner's figures: "about $1,690 over the first two years
 // ($1,290 the first year, then $394 a year)". When the two years together
 // lose money the sentence leads with "costs", so a year that's ahead says
-// "ahead" and a year that costs is a bare amount.
+// "ahead" and a year that costs is a bare amount. Two years that round to
+// the same figure are said once: "costs about $395 a year after its fee".
 export function twoYearText(p: {
   yearOne: number
   yearTwo: number
@@ -2147,6 +2154,10 @@ export function twoYearText(p: {
   const one = Math.round(p.yearOne)
   const two = Math.round(p.yearTwo)
   const total = Math.round(p.twoYears)
+  if (one === two)
+    return two < 0
+      ? `costs about ${money(-two)} a year after its fee`
+      : `about ${money(two)} a year`
   if (total < 0) {
     const first =
       one < 0
@@ -2169,15 +2180,35 @@ export function twoYearText(p: {
   return `about ${money(total)} over the first two years (${first}, then ${then})`
 }
 
-// "With its welcome bonus, about $1,690 over the first two years (…).", or
-// "With its welcome bonus, it costs about $791 over …".
-export function withWelcomeBonusText(p: {
-  yearOne: number
-  yearTwo: number
-  twoYears: number
-}): string {
+// A card's first two years beside the cards held, after a line that already
+// says what it adds a year: "With its welcome bonus, about $1,690 over the
+// first two years (…).", or, when its minimum spend is out of reach, why the
+// bonus isn't counted and, unless that line said it, what the card costs.
+export function withWelcomeBonusText(
+  p: {
+    yearOne: number
+    yearTwo: number
+    twoYears: number
+    minimumSpend: { reachable: boolean; weeks: number } | null
+  },
+  offer: { spend: number; months: number },
+  typical: boolean,
+): string {
   const two = twoYearText(p)
-  return `With its welcome bonus, ${Math.round(p.twoYears) < 0 ? `it ${two}` : two}.`
+  const costs = Math.round(p.twoYears) < 0
+  if (p.minimumSpend && !p.minimumSpend.reachable) {
+    const why = minimumSpendText(
+      offer.spend,
+      offer.months,
+      p.minimumSpend,
+      typical,
+    )
+    if (costs) return `${why} It ${two}.`
+    return Math.round(p.yearOne) === Math.round(p.yearTwo)
+      ? why
+      : `${why} It adds ${two}.`
+  }
+  return `With its welcome bonus, ${costs ? `it ${two}` : two}.`
 }
 
 // The welcome bonus less the first year's fee: "The bonus alone is worth

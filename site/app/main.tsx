@@ -1,6 +1,7 @@
 import { render } from 'preact'
 import { onIPhone } from '../app-store.ts'
 import { App } from './App.tsx'
+import { stackFigures } from './figure-stack.ts'
 import { startMyLink } from './my-link.ts'
 import { copyButtons, trackClicks } from './track.ts'
 import { WalletBoundary } from './WalletBoundary.tsx'
@@ -23,6 +24,7 @@ if (root) {
     </WalletBoundary>,
     root,
   )
+  stackFigures(root)
   // The outline index.html showed until now (app.css).
   const main = root.closest('main')
   if (main) {

@@ -150,10 +150,18 @@ export function protectionShown(
     head !== undefined &&
     head.parts.length === 0 &&
     head.name === shortName(head.cardId)
-  const items = rows.slice(folded ? 1 : 0).map((r) => ({
-    cardId: r.cardId,
-    text: `${[r.name, ...r.parts].join(' · ')}${r.note === null ? '' : `. ${r.note}`}`,
-  }))
+  const listed = rows.slice(folded ? 1 : 0)
+  // Once one line is a sentence, every line ends as one.
+  const sentences = listed.some(
+    (r) => r.note !== null || r.name !== shortName(r.cardId),
+  )
+  const items = listed.map((r) => {
+    const text = `${[r.name, ...r.parts].join(' · ')}${r.note === null ? '' : `. ${r.note}`}`
+    return {
+      cardId: r.cardId,
+      text: sentences && !text.endsWith('.') ? `${text}.` : text,
+    }
+  })
   const how = [p.how ?? (said ? '' : p.text), (folded && head.note) || '']
     .filter((x) => x !== '')
     .join(' ')

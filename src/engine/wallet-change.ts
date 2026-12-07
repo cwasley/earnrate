@@ -18,6 +18,7 @@ import {
   type SetupNote,
 } from './setup.ts'
 import {
+  ANNIVERSARY,
   CREDIT_PERIODS,
   CREDIT_THIS_PERIOD,
   idList,
@@ -288,7 +289,7 @@ export function cardFields(
       const period = periodKey(cap.period, today, anniversary)
       if (period === null) {
         problems.push(
-          `The '${key}' cap resets on the card's anniversary; give the anniversary (MM-DD) too.`,
+          `The '${key}' cap resets on the card's ${ANNIVERSARY}, so add the ${ANNIVERSARY} too.`,
         )
         continue
       }
@@ -314,7 +315,7 @@ export function cardFields(
       const period = periodKey(milestone.period, today, anniversary)
       if (period === null) {
         problems.push(
-          `The '${id}' spend bonus resets on the card's anniversary; give the anniversary (MM-DD) too.`,
+          `The '${id}' spend bonus resets on the card's ${ANNIVERSARY}, so add the ${ANNIVERSARY} too.`,
         )
         continue
       }
@@ -411,7 +412,7 @@ export function cardFields(
         )
       if (period === null) {
         problems.push(
-          `The '${id}' credit resets on the card's anniversary; give the anniversary (MM-DD) too.`,
+          `The '${id}' credit resets on the card's ${ANNIVERSARY}, so add the ${ANNIVERSARY} too.`,
         )
         continue
       }

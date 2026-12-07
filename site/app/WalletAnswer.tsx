@@ -25,6 +25,7 @@ import {
 } from '../../src/merchants/resolve.ts'
 import type { PaymentMethod } from '../../src/schema/card.ts'
 import type { Wallet } from '../../src/schema/wallet.ts'
+import { rowReminder, verdictReminder } from './answer-page.ts'
 import { CardArt } from './CardArt.tsx'
 import {
   costVerdict,
@@ -208,7 +209,10 @@ export function WalletAnswer({
       ) : (
         <p class="verdict">{NONE_OF_YOURS}</p>
       )}
-      {decided && top?.reminder ? <SiteOnly text={top.reminder} /> : null}
+      {(() => {
+        const reminder = verdictReminder(rec)
+        return reminder === null ? null : <SiteOnly text={reminder} />
+      })()}
       {rec.categoryNote ? <p class="callout">{rec.categoryNote}</p> : null}
       {balanceLine ? <p class="muted">{balanceLine}</p> : null}
       {rec.perks.map((p) => (
@@ -288,7 +292,10 @@ export function WalletAnswer({
                   </span>
                 )}
               </div>
-              {r.reminder ? <SiteOnly text={r.reminder} /> : null}
+              {(() => {
+                const reminder = rowReminder(rec, r)
+                return reminder === null ? null : <SiteOnly text={reminder} />
+              })()}
               {r.credit ? (
                 <p class="upgrade">
                   {r.leadsOnCredit
