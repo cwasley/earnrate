@@ -62,3 +62,12 @@ A data release (any change under `data/`) also needs the site, the hosted server
 - Write the golden tests (spec §8) before the engine logic.
 - Flag any issuer terms page that contradicts the seed table (spec §7).
 - Prefer work that widens the differentiation gaps (spec §14) over features competitors already have.
+
+## Test-and-fix rounds (Collin, 2026-12-07)
+
+- Test wide once, before any fix: parallel testers, one lens each (a new user on a fresh install, the changed screens or answers, text sizes, Siri/widgets/pass, a function-level run of any rule that guesses from names). One merged findings list.
+- The bar. A blocker is a crash, a wrong card or rate, a raw id or developer string, or a main path that doesn't work. Fix in this build: anything a person would plausibly hit at normal text sizes. Everything else goes to the backlog (the iPhone's text-size bar is in `ios/CLAUDE.md`).
+- One fix round, then a 15-minute check of its diff by a different agent. After two rounds, stop and bring Collin what's left with a recommendation.
+- Fixes are the smallest local change: no app-wide modifier or shared-layout change in a fix round. A fix that needs a growing list of special cases is a design question for Collin.
+- Test each feature when it merges to a release branch (a new-user walk each time), not only the release at the end. Freeze before the final test: nothing new goes into a build on its test day without saying what it costs in hours.
+- Say how long a stretch will take before starting it, and when it slips. Don't hold a deliverable on an unanswered question. Every background wait has a time limit. Run `date` before writing a time down.
