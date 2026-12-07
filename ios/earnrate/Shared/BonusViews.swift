@@ -178,7 +178,8 @@ struct BonusWidgetView: View {
 }
 
 // One bonus in the medium widget: the card, days left, the bar, then spent
-// of required and the pace.
+// of required and the pace. Each row is a Link, which tints words left in
+// the default color, so every word here names its color.
 private struct BonusRow: View {
     let bonus: BonusSnapshot.Bonus
     @Environment(\.dynamicTypeSize) private var size
@@ -196,6 +197,7 @@ private struct BonusRow: View {
                 layout {
                     WholeWords(bonus.name)
                         .font(.caption.weight(.semibold))
+                        .foregroundStyle(Color.primary)
                         .multilineTextAlignment(.leading)
                         .lineLimit(2)
                         .fixedSize(horizontal: false, vertical: true)
@@ -212,6 +214,7 @@ private struct BonusRow: View {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text(bonus.progress)
                         .font(.figure(.caption, weight: .semibold))
+                        .foregroundStyle(Color.primary)
                         .lineLimit(1)
                         .layoutPriority(1)
                     Spacer(minLength: 4)
