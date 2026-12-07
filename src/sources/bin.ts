@@ -283,7 +283,7 @@ const results = cardResults(
   today,
   browserPages,
 )
-const text = `${formatReport(report, today, previous, offersOnly)}\n${formatResults(results)}${
+const text = `${formatReport(report, today, previous, offersOnly)}\n${formatResults(results, catalog.checks)}${
   browserPages.size === 0
     ? ''
     : `\n## Pages read in a full browser\n\nThe first read couldn't read these, or only as plain HTML; a second read in a full browser could.\n\n${[...browserPages].map((u) => `- ${u}`).join('\n')}\n`

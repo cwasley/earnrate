@@ -2,14 +2,19 @@
 // the cards it checked now show its day, which don't and why.
 //   node scripts/check-dates.ts <results.json> [--fail-unchecked]
 // The workflows end with --fail-unchecked, so a run that leaves any card
-// with an old date fails where Collin sees it, after its issue comment.
+// with an old date fails where Collin sees it, after its issue comment,
+// unless a person re-read it by hand in the last HAND_CHECK_DAYS days.
 import { readFile } from 'node:fs/promises'
 import { parseArgs } from 'node:util'
 import { loadCatalog } from '../src/data/load.ts'
-import { quotesHash } from '../src/schema/checks.ts'
+import { shortDate } from '../src/engine/text.ts'
+import { quotesHash, type SourceStatus } from '../src/schema/checks.ts'
 import { withPerkEvidence } from '../src/sources/check.ts'
 import {
+  failing,
+  HAND_CHECK_DAYS,
   problemLines,
+  recentHandCheck,
   runVerdict,
   RunResultsSchema,
   unchecked,
@@ -19,6 +24,7 @@ import {
 export function datesSummary(
   results: RunResults,
   currentHash: (id: string, mode: 'offers' | 'full') => string | null,
+  status?: SourceStatus,
 ): string {
   const mode = results.run === 'offers' ? 'offers' : 'full'
   const failed = new Set(unchecked(results).map((c) => c.id))
@@ -44,7 +50,10 @@ export function datesSummary(
   out.push(`  keep an earlier date: ${String(failed.size)}`)
   for (const c of results.cards) {
     if (!failed.has(c.id)) continue
-    out.push(`    ${c.id}`)
+    const hand = recentHandCheck(results, c, status)
+    out.push(
+      `    ${c.id}${hand === null ? '' : ` (hand-checked on ${shortDate(hand)})`}`,
+    )
     for (const line of problemLines(runVerdict(results, c)?.problems ?? []))
       out.push(`      ${line}`)
   }
@@ -68,14 +77,19 @@ if (import.meta.main) {
   )
   const catalog = withPerkEvidence(await loadCatalog())
   process.stdout.write(
-    datesSummary(results, (id, mode) => {
-      const card = catalog.cards.find((c) => c.id === id)
-      return card ? quotesHash(card, mode) : null
-    }),
+    datesSummary(
+      results,
+      (id, mode) => {
+        const card = catalog.cards.find((c) => c.id === id)
+        return card ? quotesHash(card, mode) : null
+      },
+      catalog.checks,
+    ),
   )
-  if (values['fail-unchecked'] === true && unchecked(results).length > 0) {
+  const red = failing(results, catalog.checks)
+  if (values['fail-unchecked'] === true && red.length > 0) {
     process.stderr.write(
-      `${String(unchecked(results).length)} card(s) weren't checked this run and keep an earlier date; see the run's report.\n`,
+      `${String(red.length)} card(s) weren't checked this run or by hand in the last ${String(HAND_CHECK_DAYS)} days, and keep an earlier date; see the run's report.\n`,
     )
     process.exitCode = 1
   }

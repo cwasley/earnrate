@@ -36,6 +36,7 @@ import {
 import {
   applyResults,
   cardResults,
+  failing,
   formatResults,
   formatStatus,
   handResults,
@@ -543,6 +544,41 @@ describe('hand checks and merging', () => {
     )
     expect(status.cards.alpha).toEqual(newer.cards.alpha)
     expect(status.cards.alpha?.offers?.hash).toBe(quotesHash(edited, 'offers'))
+  })
+
+  test('a card re-read by hand in the last 8 days keeps the run green, and the report says when', () => {
+    const results = cardResults(catalog, full({ [OFFER]: null }), 'full', TODAY)
+    expect(unchecked(results).map((c) => c.id)).toEqual(['alpha'])
+    const handOn = (day: string, cat: Catalog = catalog) =>
+      applyResults(earlier, handResults(cat, ['alpha'], day))
+    expect(failing(results, handOn('2026-11-25'))).toEqual([])
+    expect(formatResults(results, handOn('2026-11-25'))).toContain(
+      '- **alpha** (hand-checked on Nov 25, 2026)',
+    )
+    expect(failing(results, handOn('2026-11-24')).map((c) => c.id)).toEqual([
+      'alpha',
+    ])
+    expect(failing(results, undefined).map((c) => c.id)).toEqual(['alpha'])
+    expect(failing(results, earlier).map((c) => c.id)).toEqual(['alpha'])
+    const edited: Card = {
+      ...alpha,
+      evidence: [...alpha.evidence, { rule: 'base', url: TERMS, quote: rate }],
+    }
+    const stale = handOn('2026-12-02', { ...catalog, cards: [edited, beta] })
+    expect(failing(results, stale).map((c) => c.id)).toEqual(['alpha'])
+    expect(formatResults(results, stale)).toContain('- **alpha**\n')
+  })
+
+  test('the offers run counts a hand check of the offer quotes', () => {
+    const results = cardResults(
+      catalog,
+      offers({ [OFFER]: null }),
+      'offers',
+      TODAY,
+    )
+    const status = applyResults(earlier, handResults(catalog, ['alpha'], TODAY))
+    expect(unchecked(results).map((c) => c.id)).toEqual(['alpha'])
+    expect(failing(results, status)).toEqual([])
   })
 
   test('the results file holds no issuer text', () => {

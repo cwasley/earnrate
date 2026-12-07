@@ -10,6 +10,8 @@ import {
   type CheckPass,
   type SourceStatus,
 } from '../schema/checks.ts'
+import { addDays } from '../engine/periods.ts'
+import { shortDate } from '../engine/text.ts'
 import { pageKey } from './text.ts'
 import type { SourcesReport } from './check.ts'
 
@@ -266,6 +268,37 @@ export const runVerdict = (
 export const unchecked = (results: RunResults): CardResult[] =>
   results.cards.filter((c) => runVerdict(results, c)?.passed !== true)
 
+export const HAND_CHECK_DAYS = 8
+
+// The day a person re-read this card in Chrome (`--hand`) and found every
+// quote the run checked, when that's at most HAND_CHECK_DAYS before the run;
+// null otherwise. Cards the scheduled reads can't check (PNC, PenFed) then
+// don't turn a run red right after a hand check.
+export function recentHandCheck(
+  results: RunResults,
+  card: CardResult,
+  status: SourceStatus | undefined,
+): string | null {
+  const verdict = runVerdict(results, card)
+  const mode: CheckMode =
+    results.run === 'offers' || card.full === undefined ? 'offers' : 'full'
+  const pass = status?.cards[card.id]?.[mode]
+  if (!verdict || pass?.by !== 'hand' || pass.hash !== verdict.hash) return null
+  return pass.passed >= addDays(results.day, -HAND_CHECK_DAYS)
+    ? pass.passed
+    : null
+}
+
+// The cards that make the run red: not checked, and not re-read by hand lately.
+export const failing = (
+  results: RunResults,
+  status: SourceStatus | undefined,
+): CardResult[] =>
+  unchecked(results).filter((c) => recentHandCheck(results, c, status) === null)
+
+const handNote = (day: string | null) =>
+  day === null ? '' : ` (hand-checked on ${shortDate(day)})`
+
 const PROBLEM: Record<QuoteProblem['result'], string> = {
   missing: 'not on the page',
   unreachable: "page couldn't be read",
@@ -288,7 +321,10 @@ export function problemLines(problems: readonly QuoteProblem[]): string[] {
 
 // The report's summary of which cards' dates moved, and the cards that
 // keep an earlier date with each quote that stopped them.
-export function formatResults(results: RunResults): string {
+export function formatResults(
+  results: RunResults,
+  status?: SourceStatus,
+): string {
   const failed = unchecked(results)
   const passed = results.cards.length - failed.length
   const byKind = (kind: CheckedBy) =>
@@ -310,7 +346,7 @@ export function formatResults(results: RunResults): string {
       '',
     )
     for (const c of failed) {
-      out.push(`- **${c.id}**`)
+      out.push(`- **${c.id}**${handNote(recentHandCheck(results, c, status))}`)
       for (const line of problemLines(runVerdict(results, c)?.problems ?? []))
         out.push(`  - ${line}`)
     }
