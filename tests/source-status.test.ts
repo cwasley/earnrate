@@ -525,6 +525,26 @@ describe('hand checks and merging', () => {
     expect(status.cards.beta?.full?.passed).toBe('2026-12-01')
   })
 
+  test('an older run never moves a date back, even on quotes the card has since changed', () => {
+    const edited: Card = {
+      ...alpha,
+      evidence: [
+        { rule: 'base', url: TERMS, quote: rate },
+        { rule: 'welcome_offer', url: OFFER, quote: `${offer} in 3 months` },
+      ],
+    }
+    const newer = applyResults(
+      earlier,
+      handResults({ ...catalog, cards: [edited, beta] }, ['alpha'], TODAY),
+    )
+    const status = applyResults(
+      newer,
+      cardResults(catalog, full(), 'full', '2026-12-01'),
+    )
+    expect(status.cards.alpha).toEqual(newer.cards.alpha)
+    expect(status.cards.alpha?.offers?.hash).toBe(quotesHash(edited, 'offers'))
+  })
+
   test('the results file holds no issuer text', () => {
     const text = JSON.stringify(
       cardResults(

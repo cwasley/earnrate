@@ -172,8 +172,9 @@ function merged(
 ): CheckPass | undefined {
   if (!result?.passed) return before
   const same = before?.hash === result.hash
-  // A date never moves backwards: a run merged late keeps a later pass.
-  if (same && before.passed > day) return before
+  // A date never moves backwards: a run merged late, or re-run on an older
+  // commit's quotes, keeps a later pass whatever its hash.
+  if (before && before.passed > day) return before
   const varied =
     result.varied === true
       ? day
