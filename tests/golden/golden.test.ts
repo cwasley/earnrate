@@ -5489,7 +5489,7 @@ describe('#48 a kind of travel counts each card’s own travel site', () => {
       expect(
         entry(hotels, 'capital-one-venture-x').reasoning.slice(0, 2),
       ).toEqual([
-        '10x Capital One miles on hotels through Capital One Travel and car rentals through Capital One Travel. Purchases paid with the annual $300 Capital One Travel credit earn no miles, and hotel incidentals or upgrades paid outside Capital One Travel earn the base 2X.',
+        '10x Capital One miles on hotels and car rentals through Capital One Travel. Purchases paid with the annual $300 Capital One Travel credit earn no miles, and hotel incidentals or upgrades paid outside Capital One Travel earn the base 2X.',
         'Only for hotels booked through Capital One Travel.',
       ])
       expect(entry(hotels, 'amex-gold').reasoning.slice(0, 2)).toEqual([
