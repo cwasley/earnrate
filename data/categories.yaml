@@ -165,7 +165,7 @@
   mccs: [4411]
 - id: travel.campgrounds
   name: Campgrounds and RV parks
-  aliases: [campground, camping, campsite, rv park, trailer park]
+  aliases: [campground, camping, campsite, RV park, trailer park]
   mccs: [7033]
 
 - id: streaming
@@ -177,7 +177,7 @@
 - id: tv_internet
   preposition: on
   name: TV and internet service
-  aliases: [internet, cable]
+  aliases: [internet, cable, internet bill, cable bill]
   mccs: [4899]
 - id: phone
   preposition: on
@@ -187,7 +187,18 @@
 - id: utilities
   preposition: on
   name: Home utilities
-  aliases: [utilities, electric, electricity]
+  aliases:
+    [
+      utilities,
+      electric,
+      electricity,
+      electric bill,
+      electricity bill,
+      power bill,
+      water bill,
+      gas bill,
+      utility bill,
+    ]
   mccs: [4900]
 
 # No card earns a bonus here. The Bilt facts come from the Bilt cards' todo
@@ -239,7 +250,7 @@
 - id: government
   preposition: on
   name: Government services
-  aliases: [government, government services, government fees, dmv, court fees]
+  aliases: [government, government services, government fees, DMV, court fees]
   mccs: [9399, 9222, 9211]
 # Under government: U.S. Bank Smartly leaves out tax but not other
 # government services.

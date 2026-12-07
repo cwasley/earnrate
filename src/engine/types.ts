@@ -1,3 +1,4 @@
+import type { TaxNet } from './tax-payments.ts'
 import type { z } from 'zod'
 import type { Credit, PaymentMethod } from '../schema/card.ts'
 import type { Network } from '../schema/common.ts'
@@ -131,6 +132,10 @@ export type Recommendation = {
   // lowest IRS processor fee. Every surface shows it with the pick, before
   // the ranking; with no ranking (rent) it's the whole answer.
   categoryNote: string | null
+  // A tax payment's headline in the pick's figure's place ("Nets about
+  // $12.50 after the IRS fee"), and its note without the figure: then
+  // `categoryNote` is that note.
+  taxNet: TaxNet | null
   ranked: RankedCard[]
   excluded: ExcludedCard[]
   assumptions: string[]

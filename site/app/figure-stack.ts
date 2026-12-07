@@ -5,7 +5,7 @@
 
 import { lineCount, MAX_NAME_LINES } from './name-lines.ts'
 
-const ROWS = '.result-top, .example-list li'
+const ROWS = '.result-top, .example-list li, .sheet-rows li'
 
 let context: CanvasRenderingContext2D | null | undefined
 
@@ -21,18 +21,44 @@ function measurer(el: Element): ((text: string) => number) | null {
   }
 }
 
-// Whether the row's figure goes under its name: when the name would take
-// more than three lines beside it, or a word of the name wouldn't fit. The
-// room beside the figure is worked out from the name's left edge, the same
-// in either layout, so a row never flips back and forth.
-function stacks(row: HTMLElement): boolean {
+// A row's name (the box whose left edge it starts at, and its words) and
+// figure, with how many lines the name may take beside it. On a cheat sheet
+// only a cost ("Costs 1%") is wide enough to squeeze a name, and two lines
+// is the most a sheet row's name takes beside a rate.
+function rowParts(row: HTMLElement) {
+  if (row.matches('.sheet-rows li')) {
+    const name = row.querySelector<HTMLElement>(
+      ':scope > .sheet-card > .sheet-card-name',
+    )
+    const figure = row.querySelector<HTMLElement>(
+      ':scope > .sheet-rate[data-cost]',
+    )
+    if (!name || !figure) return null
+    const text = [...name.childNodes]
+      .filter((n) => n.nodeType === Node.TEXT_NODE)
+      .map((n) => n.textContent)
+      .join(' ')
+    return { name, text, font: name, figure, lines: 2 }
+  }
   const name = row.querySelector<HTMLElement>(
     ':scope > .result-name, :scope > .example-name',
   )
   const strong = name?.querySelector('strong')
   const figure = row.querySelector<HTMLElement>(':scope > .rate')
-  if (!name || !strong || !figure) return false
-  const measure = measurer(strong)
+  if (!name || !strong || !figure) return null
+  const text = strong.textContent
+  return { name, text, font: strong, figure, lines: MAX_NAME_LINES }
+}
+
+// Whether the row's figure goes under its name: when the name would take
+// more lines beside it than it may, or a word of the name wouldn't fit. The
+// room beside the figure is worked out from the name's left edge, the same
+// in either layout, so a row never flips back and forth.
+function stacks(row: HTMLElement): boolean {
+  const parts = rowParts(row)
+  if (!parts) return false
+  const { name, figure } = parts
+  const measure = measurer(parts.font)
   if (!measure) return false
   const style = getComputedStyle(row)
   const right =
@@ -42,10 +68,10 @@ function stacks(row: HTMLElement): boolean {
   const gap = parseFloat(style.columnGap) || 0
   const beside =
     right - name.getBoundingClientRect().left - figure.offsetWidth - gap
-  const words = strong.textContent.split(/\s+/).filter((w) => w !== '')
+  const words = parts.text.split(/\s+/).filter((w) => w !== '')
   return (
     words.some((w) => measure(w) > beside) ||
-    lineCount(words, beside, measure) > MAX_NAME_LINES
+    lineCount(words, beside, measure) > parts.lines
   )
 }
 

@@ -686,7 +686,7 @@ describe('#21 Freedom Flex activation', () => {
       expect(flex.matchedRule).toBeNull()
       expectSome(
         flex.warnings,
-        /^Activation opens Dec 15, 2026: activate this bonus with Chase \(it's free\) to earn 5x Chase Ultimate Rewards here through Mar 31, 2027\.$/,
+        /^Activation opens Dec 15, 2026: activate this bonus with Chase \(it's free\) by Mar 14, 2027 to earn 5x Chase Ultimate Rewards here through Mar 31, 2027\.$/,
       )
       const open = recommend(
         catalog,
@@ -714,7 +714,7 @@ describe('#21g to-do: next quarter opens for activation', () => {
         .map((i) => i.text)
       expect(texts).toEqual([
         "Activate Freedom Flex's bonus at grocery stores, restaurants and American Red Cross by Dec 14, 2026.",
-        "Freedom Flex's Q1 2027 bonus at grocery stores and on select streaming services opens for activation Dec 15, 2026.",
+        "Freedom Flex's Q1 2027 bonus at grocery stores and on select streaming services opens for activation Dec 15, 2026; activate it by Mar 14, 2027.",
       ])
     },
   )
@@ -5489,7 +5489,7 @@ describe('#48 a kind of travel counts each card’s own travel site', () => {
       expect(
         entry(hotels, 'capital-one-venture-x').reasoning.slice(0, 2),
       ).toEqual([
-        '10x Capital One miles on hotels through Capital One Travel and car rentals through Capital One Travel. Purchases paid with the annual $300 Capital One Travel credit earn no miles, and hotel incidentals or upgrades paid outside Capital One Travel earn the base 2X.',
+        '10x Capital One miles on hotels and car rentals through Capital One Travel. Purchases paid with the annual $300 Capital One Travel credit earn no miles, and hotel incidentals or upgrades paid outside Capital One Travel earn the base 2X.',
         'Only for hotels booked through Capital One Travel.',
       ])
       expect(entry(hotels, 'amex-gold').reasoning.slice(0, 2)).toEqual([
@@ -5738,6 +5738,52 @@ describe('#50 the card to fall back on when the pick may be declined', () => {
   goldenTest('#50c with no card on another network, nothing is said', () => {
     expect(declined(['amex-gold', 'amex-platinum'], 'FR')).toEqual([])
   })
+
+  const forBonus = (bonusCard: string, other: string, store: string) =>
+    recommend(
+      catalog,
+      withProfile(
+        WalletSchema.parse({
+          cards: [
+            { id: other },
+            { id: bonusCard, bonus: { opened: '2026-10-01', spent: 500 } },
+          ],
+        }),
+        'flat',
+      ),
+      purchase(store, { amount: 100, date: '2026-12-05' }),
+      resolvePlace(catalog, store, null),
+    )
+
+  goldenTest(
+    '#50d a Visa picked for its welcome bonus over a top-earning Amex gets no Amex line',
+    () => {
+      const rec = forBonus(
+        'chase-sapphire-preferred',
+        'amex-gold',
+        'restaurants',
+      )
+      expect(rec.ranked[0]?.cardId).toBe('amex-gold')
+      expect(rec.bonus?.cardId).toBe('chase-sapphire-preferred')
+      expect(rec.decision?.cardId).toBe('chase-sapphire-preferred')
+      expect(
+        rec.warnings.filter((w) => w.startsWith('Not every business')),
+      ).toEqual([])
+    },
+  )
+
+  goldenTest(
+    '#50e an Amex picked for its welcome bonus names the top earner on another network as the fallback',
+    () => {
+      const rec = forBonus('amex-gold', 'citi-double-cash', 'gas')
+      expect(rec.decision?.cardId).toBe('amex-gold')
+      expect(
+        rec.warnings.filter((w) => w.startsWith('Not every business')),
+      ).toEqual([
+        "Not every business takes American Express. If it's declined, Citi Double Cash is your best card on another network.",
+      ])
+    },
+  )
 })
 
 describe('#51 billers that may charge a fee to pay by card', () => {
@@ -5885,8 +5931,9 @@ describe('#52 a tax payment says what it nets after the processor fee', () => {
         ['chase-freedom-unlimited', 75],
         ['chase-sapphire-preferred', 50],
       ])
+      expect(rec.taxNet?.headline).toBe('Nets about $12.50 after the IRS fee')
       expect(rec.categoryNote).toBe(
-        'After the lowest IRS card fee, 1.75% ($87.50), Citi Double Cash comes out about $12.50 ahead.',
+        'After the lowest IRS card fee, 1.75% ($87.50), Citi Double Cash comes out ahead.',
       )
       expect(rec.assumptions).toContain(
         'Assumes a federal tax payment through Pay1040, the IRS processor that charges the least for this card. State and local tax offices set their own fees.',
@@ -5902,35 +5949,47 @@ describe('#52 a tax payment says what it nets after the processor fee', () => {
   goldenTest(
     '#52b a 1% card costs more than it earns, and the welcome bonus point stays',
     () => {
-      expect(ask(['chase-sapphire-preferred'], 5000).categoryNote).toBe(
-        `After the lowest IRS card fee, 1.75% ($87.50), Chase Sapphire Preferred costs about $37.50 more than it earns. ${WELCOME}`,
+      const csp = ask(['chase-sapphire-preferred'], 5000)
+      expect(csp.taxNet?.headline).toBe('Costs about $37.50 after the IRS fee')
+      expect(csp.categoryNote).toBe(
+        `After the lowest IRS card fee, 1.75% ($87.50), Chase Sapphire Preferred costs more than it earns. ${WELCOME}`,
       )
-      expect(ask(['chase-freedom-unlimited'], 5000).categoryNote).toBe(
-        `After the lowest IRS card fee, 1.75% ($87.50), Chase Freedom Unlimited costs about $12.50 more than it earns. ${WELCOME}`,
+      const cfu = ask(['chase-freedom-unlimited'], 5000)
+      expect(cfu.taxNet?.headline).toBe('Costs about $12.50 after the IRS fee')
+      expect(cfu.categoryNote).toBe(
+        `After the lowest IRS card fee, 1.75% ($87.50), Chase Freedom Unlimited costs more than it earns. ${WELCOME}`,
       )
     },
   )
 
   goldenTest('#52c with no amount, the same in percent', () => {
-    expect(ask(TYPICAL, null).categoryNote).toBe(
-      'After the lowest IRS card fee, 1.75%, Citi Double Cash comes out about 0.25% ahead.',
+    const dc = ask(TYPICAL, null)
+    expect(dc.taxNet?.headline).toBe('Nets about 0.25% after the IRS fee')
+    expect(dc.categoryNote).toBe(
+      'After the lowest IRS card fee, 1.75%, Citi Double Cash comes out ahead.',
     )
-    expect(ask(['chase-sapphire-preferred'], null).categoryNote).toBe(
-      `After the lowest IRS card fee, 1.75%, Chase Sapphire Preferred costs about 0.75% more than it earns. ${WELCOME}`,
+    const csp = ask(['chase-sapphire-preferred'], null)
+    expect(csp.taxNet?.headline).toBe('Costs about 0.75% after the IRS fee')
+    expect(csp.categoryNote).toBe(
+      `After the lowest IRS card fee, 1.75%, Chase Sapphire Preferred costs more than it earns. ${WELCOME}`,
     )
   })
 
   goldenTest("#52d a small payment pays the processor's dollar minimum", () => {
-    expect(ask(['citi-double-cash'], 100).categoryNote).toBe(
-      `After the lowest IRS card fee, $2.50 on a payment this size, Citi Double Cash costs about $0.50 more than it earns. ${WELCOME}`,
+    const small = ask(['citi-double-cash'], 100)
+    expect(small.taxNet?.headline).toBe('Costs about $0.50 after the IRS fee')
+    expect(small.categoryNote).toBe(
+      `After the lowest IRS card fee, $2.50 on a payment this size, Citi Double Cash costs more than it earns. ${WELCOME}`,
     )
   })
 
   goldenTest(
     '#52e a business card is counted at the commercial card fee',
     () => {
-      expect(ask(['chase-ink-business-unlimited'], 5000).categoryNote).toBe(
-        `After the lowest IRS fee for business cards, 2.89% ($144.50), Ink Business Unlimited costs about $69.50 more than it earns. ${WELCOME}`,
+      const ink = ask(['chase-ink-business-unlimited'], 5000)
+      expect(ink.taxNet?.headline).toBe('Costs about $69.50 after the IRS fee')
+      expect(ink.categoryNote).toBe(
+        `After the lowest IRS fee for business cards, 2.89% ($144.50), Ink Business Unlimited costs more than it earns. ${WELCOME}`,
       )
     },
   )
@@ -5949,8 +6008,9 @@ describe('#52 a tax payment says what it nets after the processor fee', () => {
         5000,
       )
       expect(rec.bonus?.cardId).toBe('chase-sapphire-preferred')
+      expect(rec.taxNet?.headline).toBe('Costs about $37.50 after the IRS fee')
       expect(rec.categoryNote).toBe(
-        'After the lowest IRS card fee, 1.75% ($87.50), Chase Sapphire Preferred costs about $37.50 more than it earns.',
+        'After the lowest IRS card fee, 1.75% ($87.50), Chase Sapphire Preferred costs more than it earns.',
       )
     },
   )
@@ -5964,7 +6024,7 @@ describe('#52 a tax payment says what it nets after the processor fee', () => {
         catalog,
       )
       expect(text).toMatch(
-        /^Taxes · \$5,000\n\nUse Citi Double Cash Card: 2% back, about \$100\.00\. High confidence\.\nAfter the lowest IRS card fee, 1\.75% \(\$87\.50\), Citi Double Cash comes out about \$12\.50 ahead\.\n\n {2}1\. /,
+        /^Taxes · \$5,000\n\nUse Citi Double Cash Card: nets about \$12\.50 after the IRS fee\. High confidence\.\nAfter the lowest IRS card fee, 1\.75% \(\$87\.50\), Citi Double Cash comes out ahead\.\n\n {2}1\. /,
       )
       expect(text).not.toContain('Check the fee first')
     },
@@ -5979,6 +6039,7 @@ describe('#52 a tax payment says what it nets after the processor fee', () => {
       expect(all.categoryNote).toBe(
         `After the lowest IRS card fee, 1.75% ($87.50), ${shortCardName(top?.cardName ?? '')} comes out about $12.50 ahead.`,
       )
+      expect(all.taxNet?.headline).toBe('Nets about $12.50 after the IRS fee')
       const plain = every(5000, noFees)
       expect(plain.categoryNote).toBe(DATA_NOTE)
       expect(all.ranked.map((e) => e.cardId)).toEqual(

@@ -94,10 +94,6 @@ const ALLOWED: Allowed[] = [
     match: /\{(country|time)\}/,
     why: "abroad mode's {country} and {time}, filled in by the app",
   },
-  {
-    match: /`note_geography` in data\/protections\.yaml/,
-    why: 'data/changes.yaml 2026.12.04.2 correction names a field, shown in Recent changes and What changed (reported 2026-12-07)',
-  },
 ]
 
 // Text that never belongs in front of a person: a date format, a field

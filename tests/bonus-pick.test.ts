@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { loadCatalog } from '../src/data/load.ts'
-import { resolveMerchant } from '../src/merchants/resolve.ts'
+import { resolveMerchant, resolvePlace } from '../src/merchants/resolve.ts'
 import { cheatSheet } from '../src/engine/cheat-sheet.ts'
 import { compareOffers } from '../src/engine/offers.ts'
 import { recommend } from '../src/engine/recommend.ts'
@@ -88,7 +88,7 @@ test('on pace, a bonus card close to the best is mentioned, not picked', () => {
   )
   expect(rec.decision?.cardId).toBe('amex-gold')
   expect(rec.notes.join(' ')).toMatch(
-    /Savor.* earns 3% here, 1 percentage point less than 4%.*You're on pace/,
+    /Savor.* earns 3% here, 1 percentage point less than 4%.*You're not behind pace, so this uses the higher rate\./,
   )
 })
 
@@ -96,6 +96,39 @@ test("on pace, a bonus card that trails by half isn't mentioned", () => {
   const rec = at('Home Depot')
   expect(rec.decision?.cardId).toBe('citi-double-cash')
   expect(rec.notes.join(' ')).not.toMatch(/welcome bonus/)
+})
+
+test('on a bill with a card fee, the fee note stands alone: a close bonus card on pace is not mentioned', () => {
+  const withGold = WalletSchema.parse({
+    valuations: { MR: 1.5 },
+    cards: [
+      { id: 'citi-double-cash' },
+      {
+        id: 'amex-gold',
+        bonus: { opened: '2026-10-15', spent: 3000, spend: 8000 },
+      },
+    ],
+  })
+  for (const merchant of ['IRS', 'Tuition']) {
+    const rec = recommend(
+      catalog,
+      withGold,
+      {
+        merchant,
+        amount: 2000,
+        channel: null,
+        date: '2026-12-07',
+        country: 'US',
+      },
+      resolvePlace(catalog, merchant, null),
+    )
+    expect(rec.decision?.cardId, merchant).toBe('citi-double-cash')
+    expect(
+      [rec.categoryNote ?? '', ...rec.warnings].join(' '),
+      merchant,
+    ).toMatch(/fee/)
+    expect(rec.notes.join(' '), merchant).not.toMatch(/welcome bonus/)
+  }
 })
 
 test("a cheat sheet keeps each row's best card and names where the bonus card fits", () => {

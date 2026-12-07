@@ -460,20 +460,17 @@ export function registerAnswerTools(
         ),
       }
       const more = comparison.offers.length - trimmed.offers.length
-      const leaned =
-        wallet === null
-          ? null
-          : ctx.leanedOn(wallet, [
-              ...wallet.cards.map((c) => c.id),
-              ...trimmed.offers.map((o) => o.cardId),
-              ...trimmed.membersOnly.map((o) => o.cardId),
-            ])
+      const leaned = ctx.leanedOn(found, [
+        ...found.cards.map((c) => c.id),
+        ...trimmed.offers.map((o) => o.cardId),
+        ...trimmed.membersOnly.map((o) => o.cardId),
+      ])
       return {
         content: [
           {
             type: 'text',
             text:
-              (leaned === null
+              (wallet === null
                 ? ''
                 : await ctx.fromCards(args.cards, args, leaned)) +
               formatOffers(
@@ -485,9 +482,7 @@ export function registerAnswerTools(
               (more > 0
                 ? `\nThe top ${String(TOP)} of ${String(comparison.offers.length)} offers${trimmed.offers.length > TOP ? `, plus ${String(trimmed.offers.length - TOP)} likely not eligible` : ''}. Narrow them with kind, noAnnualFee or business.\n`
                 : '') +
-              (leaned === null
-                ? ''
-                : await ctx.savedValuesLine(args.cards, args, leaned)),
+              (await ctx.countedValuesLine(args, leaned)),
           },
         ],
         structuredContent: {
@@ -625,7 +620,7 @@ export function registerAnswerTools(
             .slice(0, TOP_SIMULATED)
             .map((a) => a.cardId),
         ])
-        const text = `${await ctx.fromCards(args.cards, args, leaned)}${formatAdditions(result, catalog, false)}${await ctx.savedValuesLine(args.cards, args, leaned)}`
+        const text = `${await ctx.fromCards(args.cards, args, leaned)}${formatAdditions(result, catalog, false)}${await ctx.countedValuesLine(args, leaned)}`
         return {
           content: [{ type: 'text', text: [...notes, text].join('\n\n') }],
           structuredContent: {
@@ -651,7 +646,14 @@ export function registerAnswerTools(
       }
       if (wantsTheirs) notes.push(ALL_CARDS_NOTE)
       const result = simulateCatalog(catalog, lines, options)
-      const text = formatCatalogSimulation(result, catalog, false)
+      const leaned = ctx.leanedOn(
+        { ...EMPTY_WALLET, valuations: options.valuations },
+        [
+          ...result.singles.slice(0, TOP_SIMULATED),
+          ...result.pairs.slice(0, TOP_SIMULATED),
+        ].flatMap((s) => s.cards.map((c) => c.cardId)),
+      )
+      const text = `${formatCatalogSimulation(result, catalog, false)}${await ctx.countedValuesLine(args, leaned)}`
       return {
         content: [{ type: 'text', text: [...notes, text].join('\n\n') }],
         structuredContent: {

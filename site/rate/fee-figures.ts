@@ -1,24 +1,54 @@
-import { listed, wholeDollars } from '../../src/engine/text.ts'
-import type { CardShare } from '../../src/engine/wallet-report.ts'
+import { listed, wholeDollars, type Voice } from '../../src/engine/text.ts'
+import type { CardShare, FeeVerdict } from '../../src/engine/wallet-report.ts'
 
-export type FeeFigure = { label: string; value: string }
+// `after` follows the value in plain type: "$216" then "of that".
+export type FeeFigure = { label: string; value: string; after?: string }
 
-// A card with an annual fee on /rate, behind its "How it adds up" tap, as
-// three figures that add up: what it earns in this wallet, less its fee
-// (shown as the fee, its label saying so), and its share of the headline
-// figure (`cardShares`).
-export function shareFigures(s: CardShare): FeeFigure[] {
-  return [
+// A card with an annual fee on /rate, behind its "How it adds up" tap: what
+// it earns in this wallet, its fee (shown as the fee, its label saying so),
+// and how much of that the other cards would earn without it, so the three
+// come to the figure beside its tag (`feeFigure`). A card held alone, or
+// one with no verdict, shows its share of the headline (`cardShares`)
+// instead; with the verdict still coming, it shows the first two.
+export function shareFigures(
+  s: CardShare,
+  v?: FeeVerdict | null,
+  voice: Voice = 'you',
+): FeeFigure[] {
+  const figures = [
     { label: 'Earns', value: wholeDollars(s.earned) },
     { label: 'Fee', value: wholeDollars(s.fee) },
+  ]
+  if (v === undefined) return figures
+  if (v === null || v.alone)
+    return [
+      ...figures,
+      {
+        label: 'Its share',
+        value:
+          Math.round(s.net) < 0
+            ? `Costs ${wholeDollars(-s.net)}`
+            : wholeDollars(s.net),
+      },
+    ]
+  const kept = otherCardsEarn(s, v)
+  return [
+    ...figures,
     {
-      label: 'Its share',
-      value:
-        Math.round(s.net) < 0
-          ? `Costs ${wholeDollars(-s.net)}`
-          : wholeDollars(s.net),
+      label:
+        voice === 'you'
+          ? 'Your other cards would earn'
+          : 'The other cards would earn',
+      value: kept > 0 ? wholeDollars(kept) : 'None',
+      after: 'of that',
     },
   ]
+}
+
+// Its earnings less its fee and what it adds after its fee, in whole
+// dollars, so the figures shown add up to the one beside its tag.
+export function otherCardsEarn(s: CardShare, v: FeeVerdict): number {
+  return s.earned - s.fee - Math.round(v.net)
 }
 
 // The one figure beside a fee card's tag: what it adds to the wallet after

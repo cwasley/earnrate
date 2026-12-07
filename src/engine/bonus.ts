@@ -105,17 +105,32 @@ export function countsTowardBonus(
   )
 }
 
+// How far spending is behind a steady pace to the deadline, in dollars
+// (zero or less when it's even or ahead), and a week's share of the spend.
+function shortfall(
+  status: BonusStatus,
+  date: string,
+): { short: number; week: number } | null {
+  if (status.spend === null || status.deadline === null) return null
+  const window = Math.max(1, daysBetween(status.opened, status.deadline))
+  const elapsed = Math.min(window, daysBetween(status.opened, date))
+  return {
+    short: (status.spend * elapsed) / window - status.spent,
+    week: (status.spend * 7) / window,
+  }
+}
+
 // Behind a steady pace by more than a week's share of the spending, or by
 // anything in the last two weeks. A smaller shortfall closes with ordinary
 // spending, so it doesn't justify a card that earns less.
 export function behindPace(status: BonusStatus, date: string): boolean {
-  if (status.spend === null || status.deadline === null) return false
-  const window = Math.max(1, daysBetween(status.opened, status.deadline))
-  const elapsed = Math.min(window, daysBetween(status.opened, date))
-  const short = (status.spend * elapsed) / window - status.spent
-  if (short <= 0) return false
-  return (
-    short > (status.spend * 7) / window ||
-    daysBetween(date, status.deadline) <= 14
-  )
+  const s = shortfall(status, date)
+  if (s === null || s.short <= 0 || status.deadline === null) return false
+  return s.short > s.week || daysBetween(date, status.deadline) <= 14
+}
+
+// Spending under way and even with or ahead of a steady pace.
+export function onPace(status: BonusStatus, date: string): boolean {
+  const s = shortfall(status, date)
+  return s !== null && status.spent > 0 && s.short <= 0
 }

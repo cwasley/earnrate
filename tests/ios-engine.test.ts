@@ -169,6 +169,18 @@ describe('the iPhone app bridge', () => {
     expect(suggest({ query: 'e', limit: 3 }).suggestions).toHaveLength(3)
   })
 
+  test('suggestions match the start of a word, never inside one', () => {
+    const texts = (query: string) =>
+      suggest({ query }).suggestions.map((s) => s.text)
+    expect(texts('IRS')).toEqual(['Taxes'])
+    expect(texts('star')).toContain('Starbucks')
+    expect(texts('whole')[0]).toBe('Whole Foods Market')
+    expect(texts('mc')).toContain("McDonald's")
+    expect(texts('7-ele')).toContain('7-Eleven')
+    expect(texts('eleven')).toContain('7-Eleven')
+    expect(texts('foods mar')).toContain('Whole Foods Market')
+  })
+
   test('text that matches nothing still gets a row, which asks it as typed', () => {
     expect(suggest({ query: ' zzyzx hardware ' }).suggestions).toEqual([
       {
@@ -1100,6 +1112,8 @@ describe('Next card and Cards in the app', () => {
     expect(first?.per).toBe('/2 yrs')
     expect(first?.years).toHaveLength(2)
     expect(first?.offer).toMatch(/Public offer as of \w{3} \d+, \d{4}\.$/)
+    for (const r of n.rows)
+      expect(r.offer, r.card.id).not.toMatch(/ after \$| with no spending/)
     expect(n.moreLabel).toMatch(/^Show \d+ more$/)
     expect(nextCard({ wallet, today, all: true }).rows.length).toBe(
       offers.length,
@@ -1318,7 +1332,7 @@ describe('phase 1d: lighter next cards, card pages, card data updates', () => {
     const n = nextCard({ today })
     const first = n.rows[0]
     expect(first?.offerShort).toMatch(/ after \$[\d,]+ in \d+ months?$/)
-    expect(first?.offerShort.length).toBeLessThan(first?.offer.length ?? 0)
+    expect(first?.offer).toMatch(/^(Offer ends [^.]+\. )?Public offer as of /)
     expect(first?.asOf).toMatch(/^Offer as of \w{3} \d+, \d{4}/)
     expect(first?.flag).toBeNull()
     const had = ok(
@@ -1568,26 +1582,50 @@ describe('phase 2: widgets, Siri, Spotlight and reminders', () => {
         /Ranks purchases|[-−]\$?\d/,
       )
     }
+    const ahead = brief({
+      query: 'irs 5000',
+      wallet: walletWith(['citi-double-cash']),
+      today,
+    })
+    expect(ahead.detail).toBe('Nets about $12.50 after the IRS fee')
+    expect(ahead.spoken).toBe(
+      'Use Citi Double Cash for IRS. It nets about $12.50 after the IRS fee, earning 2% cash back on everything else. After the lowest IRS card fee, 1.75% ($87.50), Citi Double Cash comes out ahead.',
+    )
+    const behind = brief({
+      query: 'irs 5000',
+      wallet: walletWith(['chase-freedom-unlimited']),
+      today,
+    })
+    expect(behind.detail).toBe('Costs about $12.50 after the IRS fee')
+    expect(behind.spoken).toMatch(/ costs more than it earns\./)
     expect(
-      brief({
-        query: 'irs 5000',
-        wallet: walletWith(['citi-double-cash']),
-        today,
-      }).spoken,
-    ).toMatch(/comes out about \$\d+\.\d\d ahead\./)
-    expect(
-      brief({
-        query: 'irs 5000',
-        wallet: walletWith(['chase-freedom-unlimited']),
-        today,
-      }).spoken,
-    ).toMatch(/costs about \$\d+\.\d\d more than it earns\./)
+      answer({ query: 'irs', wallet: walletWith(['citi-double-cash']), today })
+        .pick?.detail,
+    ).toBe('Nets about 0.25% after the IRS fee')
+    expect(answer({ query: 'irs 5000', today }).pick?.detail).toMatch(
+      /^(Nets|Costs) about \$[\d,]+\.\d\d after the IRS fee$/,
+    )
     expect(brief({ query: 'irs', today }).subtitle).toMatch(
       /^After the lowest IRS card fee, [\d.]+%, /,
     )
     expect(brief({ query: 'groceries', today }).subtitle).toMatch(
       /^Ranks purchases at supermarkets/,
     )
+  })
+
+  test('a tax payment in abroad mode picks as at home, with no foreign fee', () => {
+    const wallet = walletWith(['chase-freedom-unlimited', 'capital-one-savor'])
+    const home = answer({ query: 'irs 5000', wallet, today })
+    const away = answer({ query: 'irs 5000', wallet, today, abroad: true })
+    expect(away.pick?.cardId).toBe(home.pick?.cardId)
+    expect(away.taxFee).toBe(home.taxFee)
+    expect(JSON.stringify(away)).not.toMatch(/foreign transaction fee/)
+    expect(brief({ query: 'irs 5000', wallet, today }).spoken).toContain(
+      away.pick?.name ?? '-',
+    )
+    expect(
+      answer({ query: 'irs 5000', today, abroad: true }).pick?.cardId,
+    ).toBe(answer({ query: 'irs 5000', today }).pick?.cardId)
   })
 
   test('Siri says the Uber Cash rule, card and rate, without its fine print', () => {
@@ -1778,6 +1816,7 @@ describe('phase 2: widgets, Siri, Spotlight and reminders', () => {
         { id: 'amex-gold', enrolled: ['dunkin', 'dining', 'uber-cash'] },
         { id: 'amex-platinum', enrolled: ['uber-cash', 'resy'] },
         { id: 'chase-freedom-flex' },
+        { id: 'discover-it-cash-back' },
       ],
     }
     const { reminders: list, mornings } = reminders({
@@ -1799,7 +1838,7 @@ describe('phase 2: widgets, Siri, Spotlight and reminders', () => {
     const mixed = mornings.find((m) => m.on === '2027-03-28')
     expect(mixed).toMatchObject({
       title: '2 things due Wednesday',
-      body: 'Chase Freedom Flex activation and Resy credit',
+      body: 'Discover it Cash Back activation and Resy credit',
     })
     const lone = mornings.find((m) => m.items.length === 1)
     const item = list.find((r) => r.id === lone?.items[0])
@@ -1956,7 +1995,7 @@ describe('phase 2: widgets, Siri, Spotlight and reminders', () => {
       ['Activate bonus: grocery stores, restaurants and 1 more', 'by Dec 14'],
     ])
     expect(rows('2026-12-15')).toEqual([
-      ['Activate bonus: grocery stores and 1 more', null],
+      ['Activate Q1 2027 bonus: grocery stores and 1 more', 'by Mar 14, 2027'],
     ])
     const opens = reminders({ wallet, today: '2026-11-19' }).reminders.find(
       (r) => r.title.startsWith('Activate Q1'),
@@ -5672,10 +5711,10 @@ describe('travel answers count each card’s travel site', () => {
     for (const line of sites) expect(line).toMatch(/^[A-Z][^→]* → \S/)
   })
 
-  test('the Store tab shows the row’s label and searches what the site does', () => {
+  test('the Store tab’s quick picks search what the site does; a kind of purchase opens under its row’s label', () => {
     expect(home().everyday).toContainEqual({
       label: 'Flights & travel',
-      query: 'Flights',
+      query: 'Flights & travel',
     })
     expect(home().quick).toContain('Flights')
   })
@@ -5721,10 +5760,17 @@ describe('travel answers count each card’s travel site', () => {
       }
       const flights = sheet?.rows.find((r) => r.label === 'Flights & travel')
       expect([flights?.query, flights?.cardId]).toEqual([
-        'Flights',
+        'Flights & travel',
         'amex-platinum',
       ])
-      expect(answer({ query: 'Flights', wallet, today }).title).toBe('Flights')
+      for (const row of sheet?.rows ?? [])
+        if (row.query !== null && !/\(/.test(row.label))
+          expect(answer({ query: row.query, wallet, today }).title).toBe(
+            row.label,
+          )
+      expect(
+        answer({ query: 'Flights & travel', wallet, today }).pick?.cardId,
+      ).toBe(answer({ query: 'Flights', wallet, today }).pick?.cardId)
     },
   )
 })

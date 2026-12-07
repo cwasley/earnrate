@@ -316,9 +316,24 @@ describe('the cheat-sheet pass', () => {
   })
 
   test("an open activation with no issuer deadline isn't given one", () => {
+    const noDeadline: Catalog = {
+      ...catalog,
+      cards: catalog.cards.map((card) =>
+        card.id === 'chase-freedom-flex'
+          ? {
+              ...card,
+              rules: card.rules.map((rule) => {
+                if (rule.valid_from !== '2027-01-01') return rule
+                const { activate_by: _, ...rest } = rule
+                return rest
+              }),
+            }
+          : card,
+      ),
+    }
     const front = (date: string) => {
       const { pass } = passContents(
-        catalog,
+        noDeadline,
         {
           memberships: [],
           cards: [
@@ -418,6 +433,25 @@ describe('the cheat-sheet pass', () => {
     )
     const groceries = card.backFields.find((f) => f.key === 'all-groceries')
     expect(groceries?.value).not.toContain('through')
+  })
+
+  test('the Abroad row says what a foreign fee costs in words, as the other rows say their rate, with no minus', () => {
+    const { pass } = passContents(
+      catalog,
+      {
+        memberships: [],
+        cards: [{ id: 'citi-double-cash' }, { id: 'chase-freedom-unlimited' }],
+      },
+      '2026-11-03',
+      IDENTITY,
+      'serial-7',
+    )
+    const card = pass.storeCard as {
+      backFields: { key: string; value: string }[]
+    }
+    const abroad = card.backFields.find((f) => f.key === 'all-abroad')?.value
+    expect(abroad?.split('\n')[0]).toMatch(/^[A-Za-z ]+ costs \d+(\.\d+)?%$/)
+    expect(JSON.stringify(pass)).not.toMatch(/−\d/)
   })
 
   test('the pass says what it was made from', () => {

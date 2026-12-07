@@ -174,6 +174,10 @@ const RecommendationSchema = z.object({
     .nullable(),
   merchant: MerchantResolutionSchema,
   categoryNote: z.string().nullable(),
+  taxNet: z
+    .object({ headline: z.string(), note: z.string() })
+    .nullable()
+    .optional(),
   ranked: z.array(RankedCardSchema),
   excluded: z.array(
     z.object({
@@ -796,6 +800,10 @@ export const ExplorationSchema = z.object({
   merchant: MerchantResolutionSchema,
   // About this kind of purchase; shown before the ranking.
   categoryNote: z.string().nullable(),
+  taxNet: z
+    .object({ headline: z.string(), note: z.string() })
+    .nullable()
+    .optional(),
   // Cards with a credit at this store (a statement credit, or Uber Cash at
   // checkout), shown before the ranking.
   credits: z.array(

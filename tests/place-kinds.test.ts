@@ -15,6 +15,7 @@ describe('kinds of place for an unknown store', () => {
       'Bar',
       'Gas station',
       'Drugstore',
+      'Car rental',
     ])
     for (const k of quick)
       expect(findCategory(catalog, k.label), k.label).toBe(k.category)
@@ -32,6 +33,8 @@ describe('kinds of place for an unknown store', () => {
       .map((k) => k.category)
     expect(new Set(offered).size).toBe(offered.length)
     expect(offered).toContain('travel.hotels')
+    for (const id of ['travel', 'travel.cruise'])
+      expect(more.map((k) => k.key)).toContain(id)
     expect(offered).toContain('convenience_store')
     expect(offered).not.toContain('other')
     expect(offered).not.toContain('housing')

@@ -126,6 +126,43 @@ describe('merchant lookup', () => {
     })
   })
 
+  test('a bill and an insurer resolve by the words people type', () => {
+    for (const [text, category] of [
+      ['electric bill', 'utilities'],
+      ['electricity bill', 'utilities'],
+      ['power bill', 'utilities'],
+      ['water bill', 'utilities'],
+      ['gas bill', 'utilities'],
+      ['utility bill', 'utilities'],
+      ['internet bill', 'tv_internet'],
+      ['cable bill', 'tv_internet'],
+    ] as const)
+      expect(resolvePlace(catalog, text, null).category, text).toBe(category)
+    expect(resolvePlace(catalog, 'geico', null)).toMatchObject({
+      merchantId: 'geico',
+      resolvedName: 'GEICO',
+      category: 'insurance',
+    })
+    expect(resolvePlace(catalog, 'gas', null).category).toBe('gas')
+  })
+
+  test('smaller car rental companies resolve as car rentals', () => {
+    for (const [name, id] of [
+      ['Ace Rent A Car', 'ace-rent-a-car'],
+      ['Ace Rent-A-Car', 'ace-rent-a-car'],
+      ['Rent-A-Wreck', 'rent-a-wreck'],
+      ['Silvercar by Audi', 'silvercar'],
+      ['Toyota Rent a Car', 'toyota-rent-a-car'],
+    ] as const)
+      expect(resolveMerchant(catalog, name, null), name).toMatchObject({
+        merchantId: id,
+        category: 'travel.car_rental',
+      })
+    expect(resolveMerchant(catalog, 'Ace Hardware', null).merchantId).toBe(
+      'ace-hardware',
+    )
+  })
+
   test('falls back to the seed table, then to unknown', () => {
     expect(resolveMerchant(catalog, 'sweetgreen', null).source).toBe('seed')
     const unknown = resolveMerchant(catalog, 'Tiny Bookshop', null)
@@ -310,7 +347,7 @@ describe('cardmember-year caps', () => {
     )
     expect(usedUp.matchedRule).toBeNull()
     expect(usedUp.rate).toBe(3)
-    expect(usedUp.warnings.join(' ')).toMatch(/used up for 2026/)
+    expect(usedUp.warnings.join(' ')).toMatch(/used up this cardmember year/)
     expect(
       testEntry(recommend(catalog, used('2025'), purchase('Marriott'))).rate,
     ).toBe(5)
@@ -702,6 +739,19 @@ describe('gas sold at stores', () => {
     expect(rec.decision?.cardId).toBe('chase-sapphire-preferred')
     expect(rec.warnings.join(' ')).toMatch(
       /If it counts as a supermarket, Amex Blue Cash Preferred wins \(6%\)/,
+    )
+  })
+
+  test('"7-eleven gas" is a gas station that may code as a convenience store', () => {
+    for (const text of ['7-Eleven gas', '7-eleven fuel'])
+      expect(resolveMerchant(catalog, text, null), text).toMatchObject({
+        resolvedName: '7-Eleven gas',
+        category: 'gas',
+        confidence: 'medium',
+        ambiguity: { mayCodeAs: ['convenience_store'] },
+      })
+    expect(resolveMerchant(catalog, '7-Eleven', null).category).toBe(
+      'convenience_store',
     )
   })
 

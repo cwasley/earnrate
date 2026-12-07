@@ -38,6 +38,7 @@ import {
 import {
   countedText,
   feeFigure,
+  otherCardsEarn,
   shareFigures,
 } from '../site/rate/fee-figures.ts'
 import { TODAY } from './golden/fixtures.ts'
@@ -274,7 +275,7 @@ describe("the report's picture", () => {
       const start = reportStart(catalog, given, TODAY, typical)
       const shares = cardShares(catalog, start)
       for (const s of shares) {
-        const figures = shareFigures(s)
+        const figures = shareFigures(s, null)
         expect(figures.map((f) => f.label)).toEqual([
           'Earns',
           'Fee',
@@ -287,6 +288,7 @@ describe("the report's picture", () => {
             ? `Costs ${wholeDollars(-s.net)}`
             : wholeDollars(s.net),
         ])
+        expect(shareFigures(s).map((f) => f.label)).toEqual(['Earns', 'Fee'])
       }
       expect(wholeDollars(shares.reduce((n, s) => n + s.net, 0))).toBe(
         wholeDollars(start.net),
@@ -296,5 +298,43 @@ describe("the report's picture", () => {
     }
     expect(countedText([])).toBe('')
     expect(countedText(['A', 'B', 'C', 'D'])).toBe('Counts 4 credits.')
+  })
+
+  test('with other cards, the third figure is what they would earn of it, and earns less fee less that is the figure beside its tag', () => {
+    const given = input()
+    const start = reportStart(catalog, given, TODAY, typical)
+    const verdicts = reportFeeCards(catalog, given, TODAY, typical)
+    expect(verdicts.length).toBeGreaterThan(0)
+    for (const v of verdicts) {
+      const s = cardShares(catalog, start).find((x) => x.cardId === v.cardId)
+      if (!s) throw new Error(v.cardId)
+      expect(v.alone).toBe(false)
+      const kept = otherCardsEarn(s, v)
+      expect(kept).toBeGreaterThanOrEqual(0)
+      expect(s.earned - s.fee - kept).toBe(Math.round(v.net))
+      const [, , third] = shareFigures(s, v)
+      expect(third).toEqual({
+        label: 'Your other cards would earn',
+        value: kept > 0 ? wholeDollars(kept) : 'None',
+        after: 'of that',
+      })
+      expect(shareFigures(s, v, 'neutral')[2]?.label).toBe(
+        'The other cards would earn',
+      )
+    }
+  })
+
+  test('a card held alone keeps its share as the third figure', () => {
+    const given: ReportInput = {
+      cards: [{ id: 'chase-sapphire-reserve', picks: {} }],
+      memberships: [],
+      valuations: {},
+    }
+    const start = reportStart(catalog, given, TODAY, typical)
+    const [v] = reportFeeCards(catalog, given, TODAY, typical)
+    const [s] = cardShares(catalog, start)
+    if (!v || !s) throw new Error('no verdict')
+    expect(v.alone).toBe(true)
+    expect(shareFigures(s, v)[2]?.label).toBe('Its share')
   })
 })

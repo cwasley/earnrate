@@ -115,7 +115,7 @@ import type {
   Recommendation,
 } from './types.ts'
 import { cardValuation, unpooledNotes, type Valuation } from './valuation.ts'
-import { taxFeeLines } from './tax-payments.ts'
+import { isTaxPayment, taxFeeLines, taxPaidAtHome } from './tax-payments.ts'
 import {
   isTravelSite,
   namedByRule,
@@ -909,7 +909,7 @@ function warningsFor(
     nominal.cap.remaining === 0
   ) {
     warnings.push(
-      `The ${capLabel(nominal)} on ${ruleWhat(catalog, nominal.rule, card)} is used up for ${nominal.cap.period ?? 'this period'}, so it earns ${earnText(catalog, nominal.afterCap ?? nominal.cap.cap.then_rate, valuation.currency)} until it resets.`,
+      `The ${capLabel(nominal)} on ${ruleWhat(catalog, nominal.rule, card)} is used up ${nominal.cap.period === null ? 'for this period' : periodPhrase(nominal.cap.cap.period, nominal.cap.period)}, so it earns ${earnText(catalog, nominal.afterCap ?? nominal.cap.cap.then_rate, valuation.currency)} until it resets.`,
     )
   }
   if (best.rule?.unverified !== undefined) {
@@ -1365,19 +1365,21 @@ export function noteOnlyAssumptions(
 export function recommend(
   catalog: Catalog,
   wallet: Wallet,
-  purchase: Purchase,
+  asked: Purchase,
   merchant: MerchantResolution = resolveMerchant(
     catalog,
-    purchase.merchant,
-    purchase.channel,
+    asked.merchant,
+    asked.channel,
   ),
   options: RecommendOptions = {},
 ): Recommendation {
+  const purchase = taxPaidAtHome(asked, merchant.category)
   if (categoryUnranked(catalog, merchant.category))
     return {
       decision: null,
       merchant,
       categoryNote: categoryNote(catalog, merchant.category),
+      taxNet: null,
       ranked: [],
       excluded: [],
       assumptions: noteOnlyAssumptions(catalog, merchant),
@@ -1529,22 +1531,10 @@ export function recommend(
       warnings.push(
         `Ordering online instead? ${displayName(alt)} works there (${returnWords(alt.rateReturnPct)}).`,
       )
-  } else if (
-    first &&
-    merchant.accepts === null &&
-    // A card's own travel site takes it.
-    first.through === null &&
-    takenFewerPlaces(first.card.network)
-  ) {
-    const backup = entries.find((e) => e.card.network !== first.card.network)
-    if (backup)
-      warnings.push(
-        notEverywhereText(
-          NETWORK_NAMES[first.card.network] ?? first.card.network,
-          backup.effectiveReturnPct > EPSILON ? displayName(backup) : null,
-        ),
-      )
   }
+  // Filled in once the pick is known, which a welcome bonus or a credit can
+  // move off the top earner.
+  const notEverywhereAt = warnings.length
 
   const heldIds = wallet.cards.map((c) => c.id)
   for (const held of wallet.cards) {
@@ -1716,12 +1706,33 @@ export function recommend(
     !leader &&
     !bonus &&
     !creditEntry &&
+    // A bill with a card fee already has its note; one is enough there.
+    billerFee === null &&
+    !isTaxPayment(merchant.category) &&
     isClose(open.entry.effectiveReturnPct, best)
   )
     notes.push(
-      `${displayName(open.entry)} earns ${pct(open.entry.rateReturnPct)} here, ${percentagePoints(gap)} less than ${pct(best)}, and would help its welcome bonus (${toGo}). You're on pace, so this uses the higher rate.`,
+      `${displayName(open.entry)} earns ${pct(open.entry.rateReturnPct)} here, ${percentagePoints(gap)} less than ${pct(best)}, and would help its welcome bonus (${toGo}). You're not behind pace, so this uses the higher rate.`,
     )
   const chosen = leader ?? bonus?.entry ?? creditEntry ?? winner
+  if (
+    chosen &&
+    merchant.accepts === null &&
+    // A card's own travel site takes it.
+    chosen.through === null &&
+    takenFewerPlaces(chosen.card.network)
+  ) {
+    const backup = entries.find((e) => e.card.network !== chosen.card.network)
+    if (backup)
+      warnings.splice(
+        notEverywhereAt,
+        0,
+        notEverywhereText(
+          NETWORK_NAMES[chosen.card.network] ?? chosen.card.network,
+          backup.effectiveReturnPct > EPSILON ? displayName(backup) : null,
+        ),
+      )
+  }
   if (passedAbroad && heldWouldTake && passedAbroad.entry !== chosen) {
     const e = passedAbroad.entry
     const said = welcomeFeeAbroadText(
@@ -2052,7 +2063,8 @@ export function recommend(
           }
         : null,
     merchant,
-    categoryNote: taxFee?.note ?? note,
+    categoryNote: taxFee?.net.note ?? note,
+    taxNet: taxFee?.net ?? null,
     ranked,
     excluded,
     assumptions: [

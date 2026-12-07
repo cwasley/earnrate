@@ -11,9 +11,9 @@ import {
 } from '../../src/engine/checklist.ts'
 import {
   longDate,
-  pct,
   possessive,
   quarterName,
+  returnWords,
   shortDate,
 } from '../../src/engine/text.ts'
 import { cardText } from '../../src/format/card-text.ts'
@@ -130,7 +130,7 @@ export function passContents(
           {
             label,
             card: passName(row.cardId),
-            rate: pct(row.effectiveReturnPct),
+            rate: returnWords(row.effectiveReturnPct),
           },
         ]
   })
@@ -196,7 +196,7 @@ export function passContents(
       value: [
         row.cardId === null || row.effectiveReturnPct === null
           ? 'None of these cards'
-          : `${text.shortName(row.cardId)} ${pct(row.effectiveReturnPct)}`,
+          : `${text.shortName(row.cardId)} ${returnWords(row.effectiveReturnPct)}`,
         ...noteLines(row),
       ]
         .filter((t) => t !== null && t !== '')

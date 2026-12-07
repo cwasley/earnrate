@@ -63,6 +63,7 @@ export function idsLine(groups: readonly IdGroup[]): string | null {
     : `ids: ${shown.map(([label, ids]) => `${label} ${ids.join(', ')}`).join('; ')}`
 }
 export const capitalize = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
+export const lowerFirst = (t: string) => t.charAt(0).toLowerCase() + t.slice(1)
 
 // "usbank.com" from "https://www.usbank.com/credit-cards/...".
 export function hostname(url: string): string {
@@ -514,7 +515,8 @@ export function billerFeeText(catalog: Catalog, id: string): string | null {
 // processor charges it. `fee` is dollars on this payment, or null with no
 // amount, when `net` is in percent. `minimum`: the fee is the processor's
 // dollar minimum, not its percent. A pick already made for its welcome
-// bonus (`forBonus`) isn't told a bonus can make it worthwhile.
+// bonus (`forBonus`) isn't told a bonus can make it worthwhile. Under a
+// headline that says the net (`taxNetText`), `figure: false` leaves it out.
 export function taxFeeText(p: {
   card: string
   business: boolean
@@ -523,6 +525,7 @@ export function taxFeeText(p: {
   minimum: boolean
   net: number
   forBonus: boolean
+  figure?: boolean
 }): string {
   const charged =
     p.fee === null
@@ -533,16 +536,29 @@ export function taxFeeText(p: {
   const size =
     p.fee === null ? pct(Math.abs(p.net)) : dollarsAndCents(Math.abs(p.net))
   const ahead = p.net >= HALF_CENT
+  const about = p.figure === false ? '' : `about ${size} `
   const outcome = ahead
-    ? `comes out about ${size} ahead`
+    ? `comes out ${about}ahead`
     : p.net <= -HALF_CENT
-      ? `costs about ${size} more than it earns`
+      ? `costs ${about}more than it earns`
       : 'about breaks even'
   const welcome =
     ahead || p.forBonus
       ? ''
       : ' It can still make sense when it gets you to a welcome bonus.'
   return `After the lowest IRS ${p.business ? 'fee for business cards' : 'card fee'}, ${charged}, ${p.card} ${outcome}.${welcome}`
+}
+
+// A tax payment's headline in the pick's place: what the card nets after
+// the lowest IRS card fee, in dollars on a payment or in percent without
+// one. Never a minus.
+export function taxNetText(net: number, inDollars: boolean): string {
+  const size = inDollars ? dollarsAndCents(Math.abs(net)) : pct(Math.abs(net))
+  return net >= HALF_CENT
+    ? `Nets about ${size} after the IRS fee`
+    : net <= -HALF_CENT
+      ? `Costs about ${size} after the IRS fee`
+      : 'About breaks even after the IRS fee'
 }
 
 export const taxFeeAssumption = (processor: string) =>
