@@ -75,7 +75,6 @@ type WalletName = 'empty' | 'one' | 'nine' | 'smoke'
 // the welcome a fresh install shows.
 export const SCREENS: Screen[] = [
   { name: 'welcome', open: null, wallet: 'empty' },
-  { name: 'wallet', open: 'wallet' },
   { name: 'wallet-sheet', open: 'wallet:sheet' },
   { name: 'wallet-deck', open: 'wallet:deck', wait: 10 },
   { name: 'settings', open: 'settings' },
@@ -498,17 +497,18 @@ export type Opened = { pid: number | null; error: string | null }
 
 // Launches the app fresh on `open` (null: no debug screen), after putting
 // the wallet in place when one is given.
+// The launch itself stops the app if it's running: one simctl call, not two.
 export async function open(
   udid: string,
   screen: string | null,
   w?: Wallet | null,
 ): Promise<Opened> {
-  await terminate(udid)
   if (w !== undefined) await putWallet(udid, w)
   try {
     const out = await simctl(
       [
         'launch',
+        '--terminate-running-process',
         udid,
         BUNDLE,
         ...(screen === null ? [] : ['-EarnrateOpen', screen]),
