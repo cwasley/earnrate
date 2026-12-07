@@ -101,6 +101,7 @@ import {
   cheatSheet,
   EVERYDAY_PURCHASES,
   quickPickText,
+  travelSources,
 } from '../../src/engine/cheat-sheet.ts'
 import {
   activationNotOpen,
@@ -325,6 +326,7 @@ import { optionName, pickName } from '../../src/engine/rule-text.ts'
 import {
   siteCreditLines,
   siteCredits,
+  siteReminder,
   travelSiteOf,
 } from '../../src/engine/travel-sites.ts'
 import {
@@ -410,6 +412,7 @@ import {
   withArticle,
   shopperAssumptions,
   shortCardName,
+  onlyNetworksText,
   shortDate,
   SOMETHING_ELSE,
   twoYearText,
@@ -3065,6 +3068,9 @@ export type WalletHome = {
       // The shared cheat sheet's note: "Visa only in-store." at a store
       // that turns a saved card away, a travel site's reminder, or a cap.
       note: string | null
+      // The note's condition on the rate alone ("Visa only in-store.", the
+      // travel site's reminder), for the share picture.
+      condition: string | null
       // The travel site the rate needs ("Chase Travel"); the note says so in full.
       via: string | null
       art: CardArt | null
@@ -3169,6 +3175,39 @@ const DECK_SHOWN = 6
 const cardCount = (n: number) => `${String(n)} card${n === 1 ? '' : 's'}`
 
 // The cheat sheet's rows, as My wallet and a sent sheet show them.
+// The part of a row's note that's a condition on its rate (the cards a
+// store takes, the travel site to book through), without the wallet's own
+// reminders: the share picture says it as the sheet does.
+function rowCondition(
+  c: Catalog,
+  item: (typeof EVERYDAY_PURCHASES)[number],
+  row: ReturnType<typeof cheatSheet>['rows'][number],
+): string | null {
+  if (row.note === null) return null
+  const m =
+    'merchant' in item ? resolveMerchantById(c, item.merchant, null) : null
+  const sites =
+    'category' in item && item.travel !== undefined && row.via !== undefined
+      ? travelSources(c, item.travel, null).flatMap((s) =>
+          s.kind === 'site' && s.site.site === row.via
+            ? [siteReminder(s.site, null)]
+            : [],
+        )
+      : []
+  const conditions = [
+    ...(m?.accepts ? [`${onlyNetworksText(m.accepts, m.channel)}.`] : []),
+    ...sites,
+  ]
+  let rest = row.note
+  const said: string[] = []
+  for (const text of conditions)
+    if (rest.startsWith(text)) {
+      said.push(text)
+      rest = rest.slice(text.length).trimStart()
+    }
+  return said.length === 0 ? null : said.join(' ')
+}
+
 function sheetRows(
   c: Catalog,
   sheet: ReturnType<typeof cheatSheet>,
@@ -3192,6 +3231,7 @@ function sheetRows(
           ? ''
           : returnFigure(row.effectiveReturnPct),
       note: item ? row.note : null,
+      condition: item ? rowCondition(c, item, row) : null,
       fee: fee === null || fee === 0 ? null : travelFee(fee).fee,
       travel: item === undefined,
       via: row.via ?? null,

@@ -2162,6 +2162,26 @@ describe('the answer options and the wallet extras', () => {
     expect(sheet?.pass.note).toMatch(/no amounts/)
   })
 
+  test("the share picture's rows keep their conditions, never the wallet's own reminders", () => {
+    const rows =
+      walletHome({
+        wallet: walletWith([
+          'capital-one-quicksilverone',
+          'chase-ink-business-preferred',
+          'bilt-palladium',
+        ]),
+        today,
+      }).sheet?.rows ?? []
+    const row = (label: string) => rows.find((r) => r.label === label)
+    expect(row('Costco')?.condition).toBe('Visa only in-store.')
+    expect(row('Hotels')?.condition).toBe(
+      'Only for hotels booked through Capital One Travel.',
+    )
+    expect(row('Flights & travel')?.note).toMatch(/anniversary/)
+    expect(row('Flights & travel')?.condition).toBeNull()
+    expect(row('Groceries')?.condition).toBeNull()
+  })
+
   test('point values that change a row are said, once, to be left off the pass', () => {
     const cards = [
       { id: 'amex-gold' },

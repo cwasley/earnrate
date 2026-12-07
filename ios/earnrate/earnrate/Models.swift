@@ -846,6 +846,7 @@ struct WalletHome: Decodable {
             let narrowName: String?
             let rate: String
             let note: String?
+            let condition: String?
             let art: CardArt?
             let fee: String?
             let travel: Bool
