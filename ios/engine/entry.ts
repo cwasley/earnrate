@@ -360,6 +360,7 @@ import {
   categoryScope,
   categorySingular,
   categoryTitle,
+  categoryTitleMid,
   callerCategoryWarning,
   CREDIT_GROUP,
   CREDIT_PERIODS,
@@ -7392,9 +7393,7 @@ export function brief(request: {
   const a = answer({ ...request, all: false })
   const m = resolvePlace(c, splitPurchaseText(request.query).merchant, null)
   const place =
-    m.source === 'category'
-      ? `for ${a.title.charAt(0).toLowerCase()}${a.title.slice(1)}`
-      : `at ${a.title}`
+    m.source === 'category' ? `for ${categoryTitleMid(c, m)}` : `at ${a.title}`
   const pick = a.pick
   const spoken = (): string => {
     if (pick === null)

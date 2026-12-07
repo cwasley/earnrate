@@ -1448,6 +1448,18 @@ describe('phase 2: widgets, Siri, Spotlight and reminders', () => {
     expect(unknown.note).toMatch(/Tap the kind of place/)
   })
 
+  test('a search for the IRS is titled the way the engine writes it, on screen and in Siri', () => {
+    const wallet = walletWith(['chase-sapphire-preferred', 'citi-double-cash'])
+    for (const query of ['irs 5000', 'IRS 5000', 'Irs'])
+      expect(answer({ query, wallet, today }).title, query).toBe('IRS')
+    expect(brief({ query: 'irs 5000', today }).spoken).toMatch(
+      /^The best card for IRS is /,
+    )
+    expect(brief({ query: 'Taxes', today }).spoken).toMatch(
+      /^The best card for taxes is /,
+    )
+  })
+
   test('Siri says the Uber Cash rule, card and rate, without its fine print', () => {
     const wallet = walletWith(['amex-platinum', 'amex-gold'])
     const said = (query: string) =>
