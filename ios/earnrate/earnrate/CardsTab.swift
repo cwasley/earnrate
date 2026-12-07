@@ -49,7 +49,9 @@ private struct CardsList: View {
                             }
                         }
                     } header: {
-                        Text(group.title).foregroundStyle(Color.inkSecondary)
+                        if !group.title.isEmpty {
+                            Text(group.title).foregroundStyle(Color.inkSecondary)
+                        }
                     }
                     .surfaceRows()
                     .sectionIndexLabel(query.isEmpty && !group.index.isEmpty ? group.index : nil)

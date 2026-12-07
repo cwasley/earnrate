@@ -62,7 +62,6 @@ import {
 } from '../../src/engine/bonus-rules.ts'
 import {
   CARDS_INDEX,
-  cardIndexName,
   cardNames,
   cardSearchWords,
   cardsIndexLead,
@@ -7155,26 +7154,44 @@ export type CardIndex = {
   groups: { id: string; title: string; index: string; cards: CardRow[] }[]
 }
 
-// The site's /cards/ list: every card by issuer, narrowed the way its box
-// narrows it, every typed word in a card's names or its issuer's. Business
-// cards follow in their own issuer groups, as in Add cards; with a search,
-// the closest names come first.
+// Every card by issuer, with the names Add cards uses, business cards in
+// their own issuer groups after. A search of two letters or more finds and
+// orders cards as Add cards' does (the common cards first); a single
+// letter narrows the list the way the site's /cards/ box does.
 export function cardIndex(request: {
   wallet?: unknown
   query?: string
+  today?: string
 }): CardIndex {
   const c = loaded()
-  const held = heldIds(walletOf(request.wallet))
+  const wallet = walletOf(request.wallet)
+  const held = heldIds(wallet)
   const { shortName, issuerName } = names()
   const query = request.query?.trim() ?? ''
+  const screen = {
+    title: 'Cards',
+    searchPrompt: CARDS_INDEX.filterLabel,
+    lead: `${cardsIndexLead(c.cards.length)}.`,
+    art: CARDS_INDEX.art,
+    none: CARDS_INDEX.none,
+    rules: { title: BONUS_RULES_SHORT, text: BONUS_RULES_TITLE },
+  }
+  if (query.length >= 2) {
+    const found = cards({
+      wallet: request.wallet,
+      query,
+      ...(request.today === undefined ? {} : { today: request.today }),
+    })
+    return {
+      ...screen,
+      groups: found.groups.map((g) => ({ ...g, title: '', index: '' })),
+    }
+  }
   type Ranked = { row: CardRow; closeness: number }
   const byIssuer = new Map<string, Ranked[]>()
   for (const card of c.cards) {
     if (!matchesTyped(cardSearchWords(c, card, shortName), query)) continue
-    const row = {
-      ...cardRow(card.id, held),
-      shortName: cardIndexName(card, shortName),
-    }
+    const row = cardRow(card.id, held)
     const { spoken, abbreviated } = cardNames(card, shortName)
     const closeness =
       query === ''
@@ -7216,15 +7233,7 @@ export function cardIndex(request: {
     if (seen.has(g.index)) g.index = ''
     else seen.add(g.index)
   }
-  return {
-    title: 'Cards',
-    searchPrompt: CARDS_INDEX.filterLabel,
-    lead: `${cardsIndexLead(c.cards.length)}.`,
-    art: CARDS_INDEX.art,
-    none: CARDS_INDEX.none,
-    rules: { title: BONUS_RULES_SHORT, text: BONUS_RULES_TITLE },
-    groups,
-  }
+  return { ...screen, groups }
 }
 
 export type BonusRulesScreen = {

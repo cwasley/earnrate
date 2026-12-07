@@ -1192,20 +1192,25 @@ describe('Next card and Cards in the app', () => {
     ).toBe(true)
   })
 
-  test("the card list narrows on every typed word, as the site's box does", () => {
+  test('the card list searches as Add cards does, common cards first, with the same names', () => {
     const all = cardIndex({})
     expect(all.groups.flatMap((g) => g.cards)).toHaveLength(
       catalog.cards.length,
     )
     expect(all.groups[0]?.title).toBe('Alliant Credit Union')
-    const plat = cardIndex({ query: 'amex plat' })
-    const ids = plat.groups.flatMap((g) => g.cards.map((c) => c.id))
-    expect(ids).toContain('amex-platinum')
-    expect(ids.every((id) => id.startsWith('amex-'))).toBe(true)
-    expect(cardIndex({ query: 'bofa' }).groups.map((g) => g.id)).toEqual([
-      'bank-of-america',
-      'business:bank-of-america',
-    ])
+    for (const query of ['chase', 'amex plat', 'bofa', 'amex gold']) {
+      const shown = cardIndex({ query, today }).groups.flatMap((g) => g.cards)
+      const added = cards({ query, today }).groups.flatMap((g) => g.cards)
+      expect(shown, query).toEqual(added)
+    }
+    const chase = cardIndex({ query: 'chase', today }).groups[0]?.cards ?? []
+    expect(chase[0]?.id).toBe('chase-sapphire-preferred')
+    expect(chase.map((c) => c.shortName)).toContain('Chase Air Canada Aeroplan')
+    const named = new Map(
+      cards({}).groups.flatMap((g) => g.cards.map((c) => [c.id, c.shortName])),
+    )
+    for (const card of all.groups.flatMap((g) => g.cards))
+      expect(card.shortName).toBe(named.get(card.id))
     expect(cardIndex({ query: 'zzzz' }).groups).toEqual([])
   })
 
@@ -1227,9 +1232,9 @@ describe('Next card and Cards in the app', () => {
     }
     const gold = cardIndex({ query: 'amex gold' })
     expect(gold.groups[0]?.cards[0]?.id).toBe('amex-gold')
-    expect(
-      gold.groups.find((g) => g.id === 'business:amex')?.cards.map((c) => c.id),
-    ).toContain('amex-business-gold')
+    expect(gold.groups[0]?.cards.map((c) => c.id)).toContain(
+      'amex-business-gold',
+    )
   })
 
   test('bonus rules match the site, with what they mean for cards held or had', () => {
