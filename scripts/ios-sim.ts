@@ -1,0 +1,948 @@
+import { execFile, execFileSync } from 'node:child_process'
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs'
+import { homedir } from 'node:os'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { promisify } from 'node:util'
+import { loadWallet } from '../src/data/load.ts'
+import { WalletSchema, type Wallet } from '../src/schema/wallet.ts'
+
+// Drives the iPhone app in the Simulator: one Debug build reused by every
+// step, the app's containers backed up and put back, appearance and text
+// size, a debug screen opened with `-EarnrateOpen`, screenshots, and the
+// launch-every-screen smoke run. `node scripts/ios-sim.ts help` lists it.
+
+const ROOT = fileURLToPath(new URL('..', import.meta.url))
+const PROJECT = path.join(ROOT, 'ios', 'earnrate', 'earnrate.xcodeproj')
+const DERIVED = path.join(ROOT, 'ios', 'earnrate', 'DerivedData')
+const APP = path.join(
+  DERIVED,
+  'Build/Products/Debug-iphonesimulator/earnrate.app',
+)
+// Written after each successful build: xcodebuild leaves files it didn't
+// need to rebuild with their old times.
+const STAMP = path.join(DERIVED, 'built-at')
+const BUNDLE = 'dev.earnrate.app'
+const GROUP = 'group.dev.earnrate.app'
+const REPORTS = path.join(homedir(), 'Library/Logs/DiagnosticReports')
+const REVIEW = path.join(homedir(), 'Desktop/earnrate_review/ios')
+
+const run = promisify(execFile)
+
+// Short names for the phones the smoke run uses; any simulator name or
+// UDID works too.
+const PHONES: Record<string, string> = {
+  '17e': 'iPhone 17e',
+  '18pm': 'iPhone 18 Pro Max',
+}
+
+const SIZES: Record<string, string> = {
+  xs: 'extra-small',
+  s: 'small',
+  m: 'medium',
+  default: 'large',
+  xl: 'extra-large',
+  xxl: 'extra-extra-large',
+  xxxl: 'extra-extra-extra-large',
+  ax1: 'accessibility-medium',
+  ax2: 'accessibility-large',
+  ax3: 'accessibility-extra-large',
+  ax4: 'accessibility-extra-extra-large',
+  ax5: 'accessibility-extra-extra-extra-large',
+}
+
+export type Screen = {
+  name: string
+  open: string | null
+  wallet?: WalletName
+  // Seconds to wait before the screenshot, for a screen that animates.
+  wait?: number
+}
+
+type WalletName = 'empty' | 'one' | 'nine' | 'smoke'
+
+// Every screen `-EarnrateOpen` reaches (AppModel.openForScreenshot), with
+// the welcome a fresh install shows.
+export const SCREENS: Screen[] = [
+  { name: 'welcome', open: null, wallet: 'empty' },
+  { name: 'wallet-sheet', open: 'wallet:sheet' },
+  { name: 'wallet-deck', open: 'wallet:deck', wait: 10 },
+  { name: 'settings', open: 'settings' },
+  { name: 'purchases', open: 'purchases' },
+  {
+    name: 'card-marriott-business',
+    open: 'card:amex-marriott-bonvoy-business',
+  },
+  { name: 'card-sapphire-preferred', open: 'card:chase-sapphire-preferred' },
+  { name: 'card-platinum', open: 'card:amex-platinum' },
+  {
+    name: 'compare-marriott-delta',
+    open: 'compare:amex-marriott-bonvoy-business,amex-delta-skymiles-platinum',
+  },
+  {
+    name: 'compare-sapphire-gold',
+    open: 'compare:chase-sapphire-preferred,amex-gold',
+  },
+  { name: 'answer-hertz-300', open: 'answer:Hertz 300' },
+  { name: 'answer-restaurants', open: 'answer:Restaurants' },
+  { name: 'answer-taxes-5000', open: 'answer:taxes 5000' },
+  { name: 'answer-whole-foods', open: 'answer:Whole Foods' },
+  { name: 'brief-whole-foods', open: 'brief:Whole Foods' },
+  { name: 'next', open: 'next' },
+  { name: 'big', open: 'big' },
+  { name: 'travel', open: 'travel' },
+  { name: 'protection-phone', open: 'protection:phone' },
+  { name: 'protection-rental', open: 'protection:rental' },
+  { name: 'bills', open: 'bills' },
+  { name: 'cards', open: 'cards' },
+  { name: 'store', open: 'store' },
+  { name: 'here', open: 'here' },
+  { name: 'widgets-lock', open: 'widgets:lock' },
+  { name: 'widgets-home', open: 'widgets:home' },
+  { name: 'widgets-bonus', open: 'widgets:bonus' },
+  { name: 'widgets-bonus-home', open: 'widgets:bonus-home' },
+]
+
+// --- simctl ---------------------------------------------------------------
+
+async function simctl(args: string[], timeout = 60_000): Promise<string> {
+  const { stdout } = await run('xcrun', ['simctl', ...args], {
+    timeout,
+    maxBuffer: 64 * 1024 * 1024,
+  })
+  return stdout
+}
+
+async function attempt(
+  args: string[],
+  timeout = 30_000,
+): Promise<string | null> {
+  try {
+    return await simctl(args, timeout)
+  } catch {
+    return null
+  }
+}
+
+type Device = {
+  udid: string
+  name: string
+  state: string
+  isAvailable: boolean
+}
+
+export async function device(given: string): Promise<Device> {
+  const name = PHONES[given] ?? given
+  const list = JSON.parse(await simctl(['list', 'devices', '-j'])) as {
+    devices: Record<string, Device[]>
+  }
+  const all = Object.entries(list.devices)
+    .sort(([a], [b]) => b.localeCompare(a, 'en', { numeric: true }))
+    .flatMap(([, ds]) => ds)
+    .filter((d) => d.isAvailable)
+  const found =
+    all.find((d) => d.udid === given) ?? all.find((d) => d.name === name)
+  if (!found)
+    throw new Error(`No available simulator named or numbered "${given}".`)
+  return found
+}
+
+async function state(udid: string): Promise<string> {
+  const list = JSON.parse(await simctl(['list', 'devices', '-j'])) as {
+    devices: Record<string, Device[]>
+  }
+  return (
+    Object.values(list.devices)
+      .flat()
+      .find((d) => d.udid === udid)?.state ?? 'Unknown'
+  )
+}
+
+export async function boot(udid: string): Promise<boolean> {
+  const was = await state(udid)
+  if (was !== 'Booted') await attempt(['boot', udid], 120_000)
+  await simctl(['bootstatus', udid, '-b'], 240_000)
+  return was === 'Booted'
+}
+
+export async function shutdown(udid: string): Promise<void> {
+  if ((await state(udid)) !== 'Shutdown')
+    await attempt(['shutdown', udid], 120_000)
+}
+
+async function container(udid: string, kind: string): Promise<string | null> {
+  return (
+    (await attempt(['get_app_container', udid, BUNDLE, kind]))?.trim() || null
+  )
+}
+
+async function terminate(udid: string): Promise<void> {
+  await attempt(['terminate', udid, BUNDLE])
+}
+
+// --- build and install ----------------------------------------------------
+
+function newest(dir: string, skip: (p: string) => boolean): number {
+  let latest = 0
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const p = path.join(dir, entry.name)
+    if (skip(p)) continue
+    latest = Math.max(
+      latest,
+      entry.isDirectory() ? newest(p, skip) : statSync(p).mtimeMs,
+    )
+  }
+  return latest
+}
+
+// The app is rebuilt when anything under ios/ or the engine's sources is
+// newer than it; `force` rebuilds anyway.
+export function stale(): boolean {
+  if (!existsSync(APP) || !existsSync(STAMP)) return true
+  const built = statSync(STAMP).mtimeMs
+  const skip = (p: string) =>
+    p.startsWith(DERIVED) ||
+    p.includes('xcuserdata') ||
+    p.endsWith('.DS_Store') ||
+    p.startsWith(path.join(ROOT, 'ios', 'earnrate', 'earnrate', 'Engine'))
+  return [
+    path.join(ROOT, 'ios'),
+    path.join(ROOT, 'src'),
+    path.join(ROOT, 'data'),
+  ].some((dir) => newest(dir, skip) > built)
+}
+
+// Signed as plain xcodebuild signs for the simulator (ad hoc, with the
+// entitlements); never CODE_SIGNING_ALLOWED=NO, or WidgetKit stops the
+// unsigned widget extension (ios/CLAUDE.md).
+export function build(force = false): void {
+  if (!force && !stale()) {
+    console.log(`Build is current: ${APP}`)
+    return
+  }
+  console.log('Building the engine and the Debug app…')
+  execFileSync('node', [path.join(ROOT, 'scripts', 'build-ios-engine.ts')], {
+    stdio: ['ignore', 'ignore', 'inherit'],
+  })
+  const began = new Date()
+  const log = path.join(DERIVED, 'build.log')
+  mkdirSync(DERIVED, { recursive: true })
+  try {
+    const out = execFileSync(
+      'xcodebuild',
+      [
+        '-project',
+        PROJECT,
+        '-scheme',
+        'earnrate',
+        '-configuration',
+        'Debug',
+        '-destination',
+        'generic/platform=iOS Simulator',
+        '-derivedDataPath',
+        DERIVED,
+        'build',
+      ],
+      { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, timeout: 20 * 60_000 },
+    )
+    writeFileSync(log, out)
+  } catch (e) {
+    const out = (e as { stdout?: string }).stdout ?? ''
+    writeFileSync(log, out)
+    const errors = out.split('\n').filter((l) => / error: /.test(l))
+    throw new Error(
+      `xcodebuild failed (log: ${log})\n${errors.slice(0, 20).join('\n')}`,
+      { cause: e },
+    )
+  }
+  writeFileSync(STAMP, `${began.toISOString()}\n`)
+  utimesSync(STAMP, began, began)
+  console.log(`Built ${APP}`)
+}
+
+export async function install(udid: string): Promise<void> {
+  if (!existsSync(APP))
+    throw new Error('No build yet: run `node scripts/ios-sim.ts build`.')
+  await terminate(udid)
+  dataPaths.delete(udid)
+  await simctl(['install', udid, APP], 180_000)
+}
+
+// --- app state --------------------------------------------------------------
+
+const LOCATION_CLIENT = 'idev.earnrate.app:'
+
+// Location access lives outside the app's containers, in locationd's
+// clients.plist: 4 is Always, 2 While Using, 1 denied.
+function locationLevel(udid: string): number | null {
+  const file = path.join(
+    homedir(),
+    'Library/Developer/CoreSimulator/Devices',
+    udid,
+    'data/Library/Caches/locationd/clients.plist',
+  )
+  if (!existsSync(file)) return null
+  try {
+    const json = execFileSync('plutil', ['-convert', 'json', '-o', '-', file], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    })
+    const client = (
+      JSON.parse(json) as Record<string, { Authorization?: number }>
+    )[LOCATION_CLIENT]
+    return client?.Authorization ?? null
+  } catch {
+    return null
+  }
+}
+
+async function setLocationLevel(
+  udid: string,
+  level: number | null,
+): Promise<void> {
+  if (level === 4)
+    await attempt(['privacy', udid, 'grant', 'location-always', BUNDLE])
+  else if (level === 2)
+    await attempt(['privacy', udid, 'grant', 'location', BUNDLE])
+  else if (level === 1)
+    await attempt(['privacy', udid, 'revoke', 'location', BUNDLE])
+  else await attempt(['privacy', udid, 'reset', 'location', BUNDLE])
+}
+
+type Saved = {
+  appearance: string | null
+  size: string | null
+  location: number | null
+  installed: boolean
+}
+
+async function current(
+  udid: string,
+  what: 'appearance' | 'content_size',
+): Promise<string | null> {
+  const out = (await attempt(['ui', udid, what]))?.trim()
+  return out && !out.includes(' ') ? out : null
+}
+
+// Copies the app's data and app-group containers, and the settings this
+// script changes, to `dir`.
+export async function backup(udid: string, dir: string): Promise<void> {
+  await boot(udid)
+  await terminate(udid)
+  rmSync(dir, { recursive: true, force: true })
+  mkdirSync(dir, { recursive: true })
+  const data = await container(udid, 'data')
+  const group = await container(udid, GROUP)
+  if (data) cpSync(data, path.join(dir, 'data'), { recursive: true })
+  if (group) cpSync(group, path.join(dir, 'group'), { recursive: true })
+  const saved: Saved = {
+    appearance: await current(udid, 'appearance'),
+    size: await current(udid, 'content_size'),
+    location: locationLevel(udid),
+    installed: data !== null,
+  }
+  writeFileSync(
+    path.join(dir, 'saved.json'),
+    JSON.stringify(saved, null, 2) + '\n',
+  )
+  console.log(`Backed up ${udid} to ${dir}`)
+}
+
+const METADATA = '.com.apple.mobile_container_manager.metadata.plist'
+
+function replaceContents(from: string, to: string): void {
+  for (const entry of readdirSync(to)) {
+    if (entry !== METADATA)
+      rmSync(path.join(to, entry), { recursive: true, force: true })
+  }
+  for (const entry of readdirSync(from)) {
+    if (entry !== METADATA)
+      cpSync(path.join(from, entry), path.join(to, entry), { recursive: true })
+  }
+}
+
+// Puts back what `backup` saved. The app's preferences are cached by the
+// simulator's cfprefsd, so it's restarted after the files are back.
+export async function restore(udid: string, dir: string): Promise<void> {
+  const saved = JSON.parse(
+    readFileSync(path.join(dir, 'saved.json'), 'utf8'),
+  ) as Saved
+  await boot(udid)
+  await terminate(udid)
+  if (!saved.installed) {
+    await attempt(['uninstall', udid, BUNDLE], 120_000)
+  } else {
+    if (!(await container(udid, 'data'))) await install(udid)
+    const data = await container(udid, 'data')
+    const group = await container(udid, GROUP)
+    if (data && existsSync(path.join(dir, 'data')))
+      replaceContents(path.join(dir, 'data'), data)
+    if (group && existsSync(path.join(dir, 'group')))
+      replaceContents(path.join(dir, 'group'), group)
+    await attempt(['spawn', udid, 'killall', 'cfprefsd'])
+  }
+  if (saved.appearance)
+    await attempt(['ui', udid, 'appearance', saved.appearance])
+  if (saved.size) await attempt(['ui', udid, 'content_size', saved.size])
+  if (saved.installed) await setLocationLevel(udid, saved.location)
+  await attempt(['location', udid, 'clear'])
+  console.log(`Restored ${udid} from ${dir}`)
+}
+
+// A fresh install: new, empty containers, location allowed while using the
+// app (so Card for here shows places, not a prompt), at a fixed spot.
+export async function reset(udid: string): Promise<void> {
+  await boot(udid)
+  await terminate(udid)
+  await attempt(['uninstall', udid, BUNDLE], 120_000)
+  await install(udid)
+  await simctl(['privacy', udid, 'grant', 'location', BUNDLE])
+  await attempt(['location', udid, 'set', '37.7880,-122.4075'])
+}
+
+export async function look(
+  udid: string,
+  options: { appearance?: string | undefined; size?: string | undefined },
+): Promise<void> {
+  if (options.appearance) {
+    if (!['light', 'dark'].includes(options.appearance))
+      throw new Error(
+        `Appearance is light or dark, not "${options.appearance}".`,
+      )
+    await simctl(['ui', udid, 'appearance', options.appearance])
+  }
+  if (options.size) {
+    const size = SIZES[options.size] ?? options.size
+    if (!Object.values(SIZES).includes(size))
+      throw new Error(
+        `Unknown text size "${options.size}": ${Object.keys(SIZES).join(', ')}.`,
+      )
+    await simctl(['ui', udid, 'content_size', size])
+  }
+}
+
+// --- wallets ----------------------------------------------------------------
+
+function quarter(day: Date): string {
+  return `${String(day.getFullYear())}-Q${String(Math.floor(day.getMonth() / 3) + 1)}`
+}
+
+function daysAgo(n: number): string {
+  return new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10)
+}
+
+// `nine` is wallet.example.yaml; `smoke` adds cards whose screens differ (a
+// tracked welcome bonus, a hotel card's free night, a $695-fee card). Any
+// other name is a wallet JSON file.
+export async function wallet(name: string): Promise<Wallet | null> {
+  if (name === 'empty') return null
+  if (name === 'one')
+    return WalletSchema.parse({ cards: [{ id: 'amex-gold' }] })
+  if (name !== 'nine' && name !== 'smoke')
+    return WalletSchema.parse(JSON.parse(readFileSync(name, 'utf8')))
+  const nine = await loadWallet(path.join(ROOT, 'wallet.example.yaml'))
+  const cards = nine.cards.map((c) =>
+    c.chosen
+      ? { ...c, chosen: { ...c.chosen, period: quarter(new Date()) } }
+      : c,
+  )
+  if (name === 'nine') return WalletSchema.parse({ ...nine, cards })
+  return WalletSchema.parse({
+    ...nine,
+    cards: [
+      ...cards.map((c) =>
+        c.id === 'chase-sapphire-preferred'
+          ? { ...c, bonus: { opened: daysAgo(20) } }
+          : c,
+      ),
+      { id: 'amex-marriott-bonvoy-business' },
+      { id: 'chase-southwest-performance-business' },
+      { id: 'citi-costco-anywhere-visa' },
+      { id: 'amex-platinum' },
+    ],
+  })
+}
+
+// The data container's path, asked once per install: the smoke run writes
+// the wallet before every launch.
+const dataPaths = new Map<string, string>()
+
+async function putWallet(udid: string, w: Wallet | null): Promise<void> {
+  const data = dataPaths.get(udid) ?? (await container(udid, 'data'))
+  if (!data) throw new Error('earnrate is not installed on this simulator.')
+  dataPaths.set(udid, data)
+  const support = path.join(data, 'Library/Application Support')
+  const file = path.join(support, 'wallet.json')
+  if (w === null) {
+    rmSync(file, { force: true })
+    return
+  }
+  mkdirSync(support, { recursive: true })
+  writeFileSync(file, JSON.stringify(w))
+}
+
+// --- screens ----------------------------------------------------------------
+
+export type Opened = { pid: number | null; error: string | null }
+
+// Launches the app fresh on `open` (null: no debug screen), after putting
+// the wallet in place when one is given.
+// The launch itself stops the app if it's running: one simctl call, not two.
+export async function open(
+  udid: string,
+  screen: string | null,
+  w?: Wallet | null,
+): Promise<Opened> {
+  if (w !== undefined) await putWallet(udid, w)
+  try {
+    const out = await simctl(
+      [
+        'launch',
+        '--terminate-running-process',
+        udid,
+        BUNDLE,
+        ...(screen === null ? [] : ['-EarnrateOpen', screen]),
+      ],
+      60_000,
+    )
+    const pid = Number(/:\s*(\d+)/.exec(out)?.[1])
+    return { pid: Number.isFinite(pid) ? pid : null, error: null }
+  } catch (e) {
+    return {
+      pid: null,
+      error: (e as Error).message.split('\n')[0] ?? 'launch failed',
+    }
+  }
+}
+
+function alive(pid: number | null): boolean {
+  if (pid === null) return false
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch {
+    return false
+  }
+}
+
+export async function shot(udid: string, file: string): Promise<void> {
+  mkdirSync(path.dirname(file), { recursive: true })
+  await simctl(['io', udid, 'screenshot', file], 30_000)
+}
+
+const pause = (seconds: number) =>
+  new Promise((resolve) => setTimeout(resolve, seconds * 1000))
+
+// --- crash reports ------------------------------------------------------------
+
+function reports(): Map<string, number> {
+  const found = new Map<string, number>()
+  const walk = (dir: string) => {
+    if (!existsSync(dir)) return
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const p = path.join(dir, entry.name)
+      if (entry.isDirectory()) walk(p)
+      else if (
+        /^earnrate/.test(entry.name) &&
+        /\.(ips|crash)$/.test(entry.name)
+      )
+        found.set(p, statSync(p).mtimeMs)
+    }
+  }
+  walk(REPORTS)
+  return found
+}
+
+type Crash = {
+  file: string
+  mine: boolean
+  summary: string
+  udid: string | null
+  at: number
+}
+
+function newCrashes(before: Map<string, number>, udids: string[]): Crash[] {
+  const crashes: Crash[] = []
+  for (const [file, at] of reports()) {
+    if (before.get(file) === at) continue
+    const text = readFileSync(file, 'utf8')
+    const udid = udids.find((u) => text.includes(u)) ?? null
+    const mine = udid !== null
+    const exception = /"exception"\s*:\s*\{[^}]*\}/.exec(text)?.[0] ?? ''
+    crashes.push({
+      file,
+      mine,
+      summary: exception.replace(/\s+/g, ' ').slice(0, 200),
+      udid,
+      at,
+    })
+  }
+  return crashes
+}
+
+// The screen launched last on the crash's phone before its report was
+// written.
+function launchedBefore(crash: Crash, results: Result[]): string {
+  const last = results
+    .filter((r) => r.udid === crash.udid && r.at <= crash.at)
+    .reduce<Result | null>((a, r) => (a === null || r.at > a.at ? r : a), null)
+  return last ? `${last.phone} ${last.size} ${last.screen}` : 'unknown screen'
+}
+
+// --- the smoke run ------------------------------------------------------------
+
+type Result = {
+  phone: string
+  udid: string
+  size: string
+  screen: string
+  ok: boolean
+  note: string
+  at: number
+}
+
+// Ctrl-C stops after the screen in hand, so the phones still get their
+// state back.
+let stopping = false
+
+async function smokePhone(
+  phone: string,
+  udid: string,
+  sizes: string[],
+  appearance: string,
+  screens: Screen[],
+  out: string,
+  results: Result[],
+): Promise<void> {
+  const wallets = new Map<string, Wallet | null>()
+  for (const s of screens) {
+    const name = s.wallet ?? 'smoke'
+    if (!wallets.has(name)) wallets.set(name, await wallet(name))
+  }
+  await look(udid, { appearance })
+  for (const size of sizes) {
+    await look(udid, { size })
+    for (const s of screens) {
+      if (stopping) return
+      const at = Date.now()
+      const opened = await open(
+        udid,
+        s.open,
+        wallets.get(s.wallet ?? 'smoke') ?? null,
+      )
+      let ok = opened.error === null
+      let note = opened.error ?? ''
+      if (ok) {
+        await pause(s.wait ?? 4)
+        ok = alive(opened.pid)
+        if (!ok) note = 'the app was gone before the screenshot'
+      }
+      const file = path.join(out, phone, size, `${s.name}.png`)
+      if (ok) await shot(udid, file).catch(() => undefined)
+      results.push({ phone, udid, size, screen: s.name, ok, note, at })
+      console.log(
+        `${ok ? 'ok  ' : 'FAIL'} ${phone} ${size} ${s.name}${note ? `: ${note}` : ''}`,
+      )
+    }
+  }
+  await terminate(udid)
+}
+
+export async function smoke(options: {
+  phones: string[]
+  sizes: string[]
+  screens: Screen[]
+  out: string
+  build: boolean
+  keepBooted: boolean
+}): Promise<boolean> {
+  const started = Date.now()
+  process.on('SIGINT', () => {
+    stopping = true
+    console.log('Stopping after this screen; putting the phones back…')
+  })
+  if (options.build) build()
+  const devices = await Promise.all(options.phones.map((p) => device(p)))
+  mkdirSync(options.out, { recursive: true })
+  console.log(
+    `Smoke run: ${String(options.screens.length)} screens × ${options.sizes.join(', ')} on ${options.phones.join(', ')}`,
+  )
+  console.log(`Screenshots and the backup go to ${options.out}`)
+  const before = reports()
+  const results: Result[] = []
+  const wasBooted = new Map<string, boolean>()
+  await Promise.all(
+    devices.map(async (d, i) => {
+      const phone = options.phones[i] ?? d.name
+      wasBooted.set(d.udid, await boot(d.udid))
+      await backup(d.udid, path.join(options.out, 'backup', phone))
+      try {
+        await reset(d.udid)
+        // One phone light, the other dark: both appearances in one run.
+        const appearance = i % 2 === 0 ? 'light' : 'dark'
+        await smokePhone(
+          phone,
+          d.udid,
+          options.sizes,
+          appearance,
+          options.screens,
+          options.out,
+          results,
+        )
+      } finally {
+        await restore(d.udid, path.join(options.out, 'backup', phone))
+        if (!wasBooted.get(d.udid) && !options.keepBooted)
+          await shutdown(d.udid)
+      }
+    }),
+  )
+  await pause(3)
+  const crashes = newCrashes(
+    before,
+    devices.map((d) => d.udid),
+  )
+  const failed = results.filter((r) => !r.ok)
+  const mine = crashes.filter((c) => c.mine)
+  const minutes = ((Date.now() - started) / 60_000).toFixed(1)
+  const lines = [
+    `Smoke run ${new Date().toISOString()}, ${minutes} minutes`,
+    `${String(results.length)} launches, ${String(failed.length)} failed; ${String(mine.length)} new earnrate crash reports from these phones`,
+    ...failed.map((r) => `FAIL ${r.phone} ${r.size} ${r.screen}: ${r.note}`),
+    ...mine.map(
+      (c) => `CRASH ${launchedBefore(c, results)}: ${c.file} ${c.summary}`,
+    ),
+    ...crashes
+      .filter((c) => !c.mine)
+      .map((c) => `(another simulator's report, not counted) ${c.file}`),
+  ]
+  writeFileSync(path.join(options.out, 'summary.txt'), lines.join('\n') + '\n')
+  writeFileSync(
+    path.join(options.out, 'results.json'),
+    JSON.stringify(results, null, 2) + '\n',
+  )
+  console.log(lines.join('\n'))
+  console.log(`Screenshots: ${options.out}`)
+  return failed.length === 0 && mine.length === 0
+}
+
+// --- command line -------------------------------------------------------------
+
+function flags(args: string[]): {
+  rest: string[]
+  get: (name: string) => string | undefined
+  has: (name: string) => boolean
+} {
+  const rest: string[] = []
+  const values = new Map<string, string>()
+  const set = new Set<string>()
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i] ?? ''
+    if (!a.startsWith('--')) {
+      rest.push(a)
+      continue
+    }
+    const [key, inline] = a.slice(2).split('=', 2) as [
+      string,
+      string | undefined,
+    ]
+    const next = args[i + 1]
+    if (inline !== undefined) values.set(key, inline)
+    else if (next !== undefined && !next.startsWith('--') && VALUED.has(key)) {
+      values.set(key, next)
+      i++
+    } else set.add(key)
+  }
+  return {
+    rest,
+    get: (n) => values.get(n),
+    has: (n) => set.has(n) || values.has(n),
+  }
+}
+
+const VALUED = new Set([
+  'out',
+  'size',
+  'sizes',
+  'appearance',
+  'wallet',
+  'phones',
+  'screens',
+  'wait',
+])
+
+function stamp(): string {
+  const d = new Date()
+  const two = (n: number) => String(n).padStart(2, '0')
+  return `${String(d.getFullYear())}-${two(d.getMonth() + 1)}-${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}`
+}
+
+const HELP = `Usage: node scripts/ios-sim.ts <command> …   (<phone>: 17e, 18pm, a simulator name or UDID)
+
+  build [--force]                 yarn ios:engine + Debug build into ios/earnrate/DerivedData (skipped when current)
+  boot <phone>                    boot and wait until it's ready
+  install <phone>                 install the build
+  reset <phone>                   fresh install (empty containers), location allowed, a fixed spot
+  backup <phone> <dir>            copy the app's data and app-group containers, appearance, text size, location access
+  restore <phone> <dir>           put them back
+  look <phone> [--appearance light|dark] [--size default|xxxl|ax1…ax5]
+  open <phone> [<screen>] [--wallet empty|one|nine|smoke|<file.json>]
+                                  relaunch on a debug screen (-EarnrateOpen); no screen opens the app as it is
+  shot <phone> <file.png>         screenshot
+  shutdown <phone>
+  screens                         list the smoke run's screens
+  shoot <phone> <screen…> --out <dir> [--size …] [--appearance …] [--wallet …] [--wait 4]
+                                  all of it: build if stale, back up, reset, open each screen, screenshot, restore
+  smoke [--out <dir>] [--phones 17e,18pm] [--sizes default,xxxl,ax5] [--screens a,b] [--no-build] [--keep-booted]
+                                  launch every screen at each size on each phone; exits 1 on a launch that
+                                  dies or a new earnrate crash report from these phones`
+
+async function main(): Promise<number> {
+  const [command = 'help', ...args] = process.argv.slice(2)
+  const f = flags(args)
+  const phone = async () => {
+    const given = f.rest[0]
+    if (!given)
+      throw new Error('Name a phone: 17e, 18pm, a simulator name or a UDID.')
+    return (await device(given)).udid
+  }
+  switch (command) {
+    case 'build':
+      build(f.has('force'))
+      return 0
+    case 'boot':
+      await boot(await phone())
+      return 0
+    case 'install': {
+      const udid = await phone()
+      await boot(udid)
+      await install(udid)
+      return 0
+    }
+    case 'reset':
+      await reset(await phone())
+      return 0
+    case 'backup':
+    case 'restore': {
+      const dir = f.rest[1]
+      if (!dir) throw new Error(`${command} needs a folder.`)
+      await (command === 'backup' ? backup : restore)(
+        await phone(),
+        path.resolve(dir),
+      )
+      return 0
+    }
+    case 'look': {
+      const udid = await phone()
+      await boot(udid)
+      await look(udid, { appearance: f.get('appearance'), size: f.get('size') })
+      return 0
+    }
+    case 'open': {
+      const udid = await phone()
+      await boot(udid)
+      const given = f.get('wallet')
+      const opened = await open(
+        udid,
+        f.rest[1] ?? null,
+        given ? await wallet(given) : undefined,
+      )
+      if (opened.error) throw new Error(opened.error)
+      return 0
+    }
+    case 'shot': {
+      const file = f.rest[1]
+      if (!file) throw new Error('shot needs a file name.')
+      await shot(await phone(), path.resolve(file))
+      return 0
+    }
+    case 'shutdown':
+      await shutdown(await phone())
+      return 0
+    case 'screens':
+      for (const s of SCREENS)
+        console.log(
+          `${s.name.padEnd(26)} ${s.open ?? '(no screen)'}${s.wallet ? `  wallet: ${s.wallet}` : ''}`,
+        )
+      return 0
+    case 'shoot': {
+      const udid = await phone()
+      const out = f.get('out')
+      if (!out) throw new Error('shoot needs --out <dir>.')
+      build()
+      const wasBooted = await boot(udid)
+      const saved = path.resolve(out, '.backup')
+      await backup(udid, saved)
+      try {
+        await reset(udid)
+        await look(udid, {
+          appearance: f.get('appearance'),
+          size: f.get('size'),
+        })
+        const w = await wallet(f.get('wallet') ?? 'smoke')
+        for (const screen of f.rest.slice(1)) {
+          const known = SCREENS.find(
+            (s) => s.name === screen || s.open === screen,
+          )
+          const opened = await open(
+            udid,
+            known ? known.open : screen,
+            known?.wallet ? await wallet(known.wallet) : w,
+          )
+          if (opened.error) throw new Error(opened.error)
+          await pause(Number(f.get('wait') ?? known?.wait ?? 4))
+          const file = path.resolve(
+            out,
+            `${known?.name ?? screen.replace(/[^\w-]+/g, '_')}.png`,
+          )
+          await shot(udid, file)
+          console.log(file)
+        }
+      } finally {
+        await restore(udid, saved)
+        rmSync(saved, { recursive: true, force: true })
+        if (!wasBooted) await shutdown(udid)
+      }
+      return 0
+    }
+    case 'smoke': {
+      const pick = f.get('screens')?.split(',')
+      const screens = pick
+        ? SCREENS.filter((s) => pick.includes(s.name))
+        : SCREENS
+      const ok = await smoke({
+        phones: (f.get('phones') ?? '17e,18pm').split(','),
+        sizes: (f.get('sizes') ?? 'default,xxxl,ax5')
+          .split(',')
+          .map((s) => SIZES[s] ?? s),
+        screens,
+        out: path.resolve(f.get('out') ?? path.join(REVIEW, 'smoke', stamp())),
+        build: !f.has('no-build'),
+        keepBooted: f.has('keep-booted'),
+      })
+      return ok ? 0 : 1
+    }
+    default:
+      console.log(HELP)
+      return command === 'help' ? 0 : 2
+  }
+}
+
+if (import.meta.url === `file://${process.argv[1] ?? ''}`) {
+  main().then(
+    (code) => process.exit(code),
+    (e: unknown) => {
+      console.error(e instanceof Error ? e.message : e)
+      process.exit(1)
+    },
+  )
+}
