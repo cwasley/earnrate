@@ -490,6 +490,7 @@ import {
   heldProtections,
   protectionFor,
   type ProtectionNote,
+  rentalCompany,
   UNSAID_COVERAGE,
 } from '../../src/engine/protections.ts'
 import {
@@ -1103,10 +1104,6 @@ const withoutTiedRate = (note: string): string[] => {
   if (tie === null) return [note]
   return tie[1] === undefined ? [] : [tie[1]]
 }
-
-// Rental car coverage only where a car is rented (carCounter).
-const atCounter = (notes: ProtectionNote[], merchant: string) =>
-  carCounter(merchant) ? notes : notes.filter((p) => p.kind !== 'car_rental')
 
 function protectionRows(
   notes: ProtectionNote[],
@@ -1855,7 +1852,7 @@ export function answer(request: {
           : null),
       perks: rec.perks.map((p) => p.text),
       protections: protectionRows(
-        atCounter(rec.protections, asked.merchant),
+        rec.protections,
         rec.ranked,
         decided?.cardId ?? null,
       ),
@@ -1978,7 +1975,7 @@ export function answer(request: {
         : null,
     lead: null,
     perks: [],
-    protections: protectionRows(atCounter(r.protections, asked.merchant)),
+    protections: protectionRows(r.protections),
     bill: billFor(c, r.merchant),
     enroll: [],
     callouts: [
@@ -8600,15 +8597,7 @@ function arrivalAt(
   const rental =
     byRates.refused || cover === null
       ? null
-      : counterArrival(
-          c,
-          rec,
-          merchant,
-          resolved,
-          title,
-          cover,
-          country !== 'US',
-        )
+      : counterArrival(c, rec, resolved, title, cover, country !== 'US')
   const rates = rental ?? byRates
   const held =
     country === 'US'
@@ -8660,102 +8649,6 @@ function arrivalAt(
   }
 }
 
-// Cards' rental car coverage is for cars rented from a rental company: a
-// place renting anything else (motorcycles, moving trucks, RVs, boats,
-// tools, exotic cars) or a car-sharing or peer-to-peer service, by its name
-// or Apple Maps' kind of place, isn't taken for a car rental counter,
-// whatever category it resolves to, and nothing is said there about
-// coverage. Van, truck and moto are also street and place names ("Van
-// Nuys") and sit in car rental names ("Car & Truck Rental"), so they rule a
-// place out only when its name doesn't also say it rents cars.
-const NOT_CARS = new RegExp(
-  `\\b(?:${[
-    'motor ?cycles?',
-    'motor ?bikes?',
-    'scooters?',
-    'mopeds?',
-    'vespas?',
-    'e-?bikes?',
-    'bikes?',
-    'bicycles?',
-    'cycles?',
-    'harleys?(?:-davidsons?)?',
-    'moving',
-    'u-?hauls?',
-    'penskes?',
-    'trailers?',
-    'rvs?',
-    'campers?',
-    'camper ?vans?',
-    'motor ?homes?',
-    'boats?',
-    'boating',
-    'jet ?skis?',
-    'kayaks?',
-    'canoes?',
-    'paddle ?boards?',
-    'yachts?',
-    'pontoons?',
-    'equipments?',
-    'tools?',
-    'atvs?',
-    'utvs?',
-    'snowmobiles?',
-    'golf carts?',
-    'segways?',
-    'exotics?',
-    'supercars?',
-    'lamborghinis?',
-    'ferraris?',
-    'mclarens?',
-    'cruise america',
-    'eaglerider',
-    'outdoorsy',
-    'rvshare',
-    'communauto',
-    'car2go',
-    'turo',
-    'getaround',
-    'zipcars?',
-    'revel',
-    'wheelz',
-    'free2move',
-    'hyrecar',
-    'share',
-    'car ?shares?',
-    'car ?sharing',
-    'car-shar(?:e|es|ing)',
-    'peer-to-peer',
-    'peer to peer',
-  ].join('|')})\\b`,
-  'i',
-)
-const MAYBE_NOT_CARS = /\b(?:trucks?|vans?|motos?)\b/i
-const RENTS_CARS =
-  /\bcars?\b|\b(?:hertz|avis|enterprise|budget|national|alamo|sixt|dollar|thrifty)\b(?!\s+(?:trucks?|vans?\s+rentals?)\b)/i
-const NOT_CAR_KINDS = new Set([
-  'MKPOICategoryRVPark',
-  'MKPOICategoryCampground',
-  'MKPOICategoryMarina',
-  'MKPOICategoryKayaking',
-  'MKPOICategorySurfing',
-  'MKPOICategorySkiing',
-  'MKPOICategoryGoKart',
-  'MKPOICategoryGolf',
-  'MKPOICategoryAutomotiveRepair',
-])
-
-export function carCounter(
-  name: string,
-  appleKind: string | null = null,
-): boolean {
-  return (
-    !NOT_CARS.test(name) &&
-    (!MAYBE_NOT_CARS.test(name) || RENTS_CARS.test(name)) &&
-    (appleKind === null || !NOT_CAR_KINDS.has(appleKind))
-  )
-}
-
 // At a rental counter, the card whose primary rental car coverage holds in
 // `cover`, with what it needs and what it trades against the pick. Only
 // primary coverage nudges or puts rental counters on the watch list:
@@ -8763,14 +8656,13 @@ export function carCounter(
 function counterArrival(
   c: Catalog,
   rec: ReturnType<typeof recommend>,
-  merchant: string,
   resolved: MerchantResolution,
   title: string,
   cover: string,
   abroad: boolean,
 ): { arrival: Arrival; refused: false; quiet: null; pct: number } | null {
   if (protectionFor(resolved.category) !== 'car_rental') return null
-  if (!carCounter(merchant)) return null
+  if (!rentalCompany(c, resolved)) return null
   const named = rec.ranked.map((r) => ({
     cardId: r.cardId,
     name: narrowName(c, r.cardId),
@@ -9325,7 +9217,7 @@ export function nudgeWatch(request: {
     // A kind's nudge at a rental counter is about its coverage.
     if (
       protectionFor(resolved.category) === 'car_rental' &&
-      !carCounter(name, place.appleKind)
+      !rentalCompany(c, resolved)
     )
       continue
     const nudges: (Arrival | null)[] =
