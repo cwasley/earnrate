@@ -274,6 +274,9 @@ struct DollarField: View {
     let label: String
     let value: Double?
     var placeholder = "0"
+    // The ForEach row it sits in, if any: a List scrolls to such a row only
+    // by the ForEach's id, never to an .id() inside it.
+    var row: String? = nil
     let onSave: (Double?) -> Void
 
     @State private var text = ""
@@ -339,7 +342,7 @@ struct DollarField: View {
                 text = Self.plain(text)
                 Task {
                     try? await Task.sleep(for: .milliseconds(350))
-                    reveal(fieldId)
+                    reveal(row ?? fieldId)
                 }
             } else {
                 save()

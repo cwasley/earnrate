@@ -279,12 +279,12 @@ private struct CreditsSection: View {
                             .font(.footnote)
                             .foregroundStyle(Color.inkSecondary)
                         if let used = detail.used {
-                            DollarField(label: used.label, value: used.value) { dollars in
+                            DollarField(label: used.label, value: used.value, row: detail.id) { dollars in
                                 save(["creditUsed": ["id": detail.id, "dollars": dollars ?? 0]])
                             }
                         }
                         if let night = detail.night {
-                            DollarField(label: night.label, value: night.value, placeholder: night.placeholder) { dollars in
+                            DollarField(label: night.label, value: night.value, placeholder: night.placeholder, row: detail.id) { dollars in
                                 save(["nightValue": ["id": detail.id, "dollars": orNull(dollars)]])
                             }
                         }
