@@ -40,6 +40,7 @@ const DEC_14 = '2026-12-14'
 const DEC_15 = '2026-12-15'
 const DEC_31 = '2026-12-31'
 const JAN_1 = '2027-01-01'
+const MAR_14 = '2027-03-14'
 
 const cardOf = (id: string): Card => {
   const card = catalog.cards.find((c) => c.id === id)
@@ -188,7 +189,7 @@ describe('Chase Freedom Flex: Q4 2026 to Q1 2027', () => {
       (r) => r.cardId === flex.id,
     )
     expect(kroger?.warnings.join(' ')).toMatch(
-      /^Activate this bonus with Chase \(it's free\) to earn 5% cash back here through Mar 31, 2027\./,
+      /^Activate this bonus with Chase \(it's free\) by Mar 14, 2027 to earn 5% cash back here through Mar 31, 2027\./,
     )
     expect(rateOf(both, 'Kroger', JAN_1, flex.id)).toBe(5)
     expect(rateOf(both, 'Netflix', JAN_1, flex.id)).toBe(5)
@@ -218,7 +219,7 @@ describe('Chase Freedom Flex: Q4 2026 to Q1 2027', () => {
         .filter((i) => i.kind === 'activate')
         .map((i) => i.due)
     expect(due(DEC_14)).toEqual([DEC_14, DEC_15])
-    expect(due(DEC_15)).toEqual([JAN_1])
+    expect(due(DEC_15)).toEqual([MAR_14])
     const kroger = answer(none, 'Kroger', DEC_15).ranked.find(
       (r) => r.cardId === flex.id,
     )
@@ -235,7 +236,7 @@ describe('Chase Freedom Flex: Q4 2026 to Q1 2027', () => {
     expect(before?.due).toBe(DEC_15)
     expect(before?.row.when).toBe('from Dec 15')
     expect(before?.text).toBe(
-      "Chase Freedom Flex's Q1 2027 bonus at grocery stores and on select streaming services opens for activation Dec 15, 2026.",
+      "Chase Freedom Flex's Q1 2027 bonus at grocery stores and on select streaming services opens for activation Dec 15, 2026; activate it by Mar 14, 2027.",
     )
     const [opened] = rows(DEC_15)
     expect(opened?.row.button).toBe('Activate')
@@ -272,7 +273,7 @@ describe('Chase Freedom Flex: Q4 2026 to Q1 2027', () => {
     })
     expect(sheet(DEC_14).notes.join(' ')).toMatch(/opens for activation Dec 15/)
     expect(sheet(DEC_15).notes.join(' ')).toMatch(
-      /Activate Chase Freedom Flex's bonus at grocery stores and on select streaming services \(it starts Jan 1, 2027\)\./,
+      /Activate Chase Freedom Flex's bonus at grocery stores and on select streaming services by Mar 14, 2027 \(it starts Jan 1, 2027\)\./,
     )
   })
 })

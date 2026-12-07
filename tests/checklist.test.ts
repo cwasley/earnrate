@@ -99,7 +99,7 @@ describe('checklist', () => {
       (i) => i.kind === 'activate',
     )
     expect(next?.text).toBe(
-      "Chase Freedom Flex's Q1 2027 bonus at grocery stores and on select streaming services opens for activation Dec 15, 2026.",
+      "Chase Freedom Flex's Q1 2027 bonus at grocery stores and on select streaming services opens for activation Dec 15, 2026; activate it by Mar 14, 2027.",
     )
     expect(next?.due).toBe('2026-12-15')
     const open = checklist(catalog, flex, '2026-12-16').find(

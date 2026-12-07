@@ -36,7 +36,7 @@ test('every bonus rate is listed, and an activated quarter says so', () => {
   )
   expect(rates).not.toMatch(/once activated/)
   expect(flex?.toActivate).toEqual([
-    'grocery stores and select streaming services (Jan 1, 2027 to Mar 31, 2027, activate from Dec 15, 2026)',
+    'grocery stores and select streaming services (Jan 1, 2027 to Mar 31, 2027, activate from Dec 15, 2026, activate by Mar 14, 2027)',
   ])
 })
 

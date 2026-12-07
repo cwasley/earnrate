@@ -13,6 +13,7 @@ source_urls:
   - https://www.chase.com/personal/credit-cards/rewards-category-faq
   - https://www.chase.com/personal/credit-cards/freedom/flex-learnmore
   - https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC60938.html
+  - https://www.chase.com/personal/credit-cards/education/rewards-benefits/guide-to-chase-freedom-flex-rotating-bonus-categories
 base_rate: 1
 annual_fee: 0
 foreign_transaction_fee: 0
@@ -95,6 +96,7 @@ rules:
     valid_from: 2027-01-01
     valid_to: 2027-03-31
     activate_from: 2026-12-15
+    activate_by: 2027-03-14
     note: Grocery stores excluding Walmart and Target.
     named:
       not_earning: [walmart, target]
@@ -127,6 +129,7 @@ rules:
     valid_from: 2027-01-01
     valid_to: 2027-03-31
     activate_from: 2026-12-15
+    activate_by: 2027-03-14
     note: Only the "top streaming services" Chase lists at chase.com/RewardsCategoryFAQs.
 # Listed, never applied to a purchase: earnrate can't tell a
 # non-restaurant DoorDash order from a restaurant one.
@@ -199,6 +202,9 @@ evidence:
   - rule: q1-2027-grocery
     url: https://www.chase.com/personal/credit-cards/freedom/flex-learnmore
     quote: "You can activate the next quarter's categories starting December 15, 2026"
+  - rule: q1-2027-grocery
+    url: https://www.chase.com/personal/credit-cards/education/rewards-benefits/guide-to-chase-freedom-flex-rotating-bonus-categories
+    quote: 'Cardmembers can activate these bonus categories until the 14th day of the third month in the quarter'
   - rule: q1-2027-grocery.not_earning
     url: https://creditcards.chase.com/cash-back-credit-cards/freedom/flex
     quote: 'NEXT QUARTER Grocery Stores (excluding Walmart® and Target®)'
@@ -208,6 +214,9 @@ evidence:
   - rule: q1-2027-streaming
     url: https://www.chase.com/personal/credit-cards/freedom/flex-learnmore
     quote: "You can activate the next quarter's categories starting December 15, 2026"
+  - rule: q1-2027-streaming
+    url: https://www.chase.com/personal/credit-cards/education/rewards-benefits/guide-to-chase-freedom-flex-rotating-bonus-categories
+    quote: 'Cardmembers can activate these bonus categories until the 14th day of the third month in the quarter'
   - rule: q1-2027-streaming
     url: https://www.chase.com/personal/credit-cards/rewards-category-faq
     quote: 'Only subscriptions paid for, or purchases made with the following select merchants will qualify'
