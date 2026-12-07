@@ -923,7 +923,8 @@ const fold = (s: string) =>
 
 // Stores and kinds of places that match what's typed so far, as the site's
 // search box suggests them: names first, then a word in a name, then an
-// alias, then anywhere in the name.
+// alias, then a word in an alias. Never inside a word ("irs" isn't First
+// Watch).
 export function suggest(request: { query: string; limit?: number }): {
   suggestions: Suggestion[]
 } {
@@ -950,12 +951,13 @@ export function suggest(request: { query: string; limit?: number }): {
       terms: [m.name, ...m.aliases],
     })),
   ]
+  const atWord = (t: string) => t.startsWith(asked) || t.includes(` ${asked}`)
   const score = (terms: string[]): number | null => {
     const [name = '', ...aliases] = terms.map(fold)
     if (name.startsWith(asked)) return 0
-    if (name.split(' ').some((w) => w.startsWith(asked))) return 1
+    if (atWord(name)) return 1
     if (aliases.some((a) => a.startsWith(asked))) return 2
-    if (name.includes(asked) || aliases.some((a) => a.includes(asked))) return 3
+    if (aliases.some(atWord)) return 3
     return null
   }
   const seen = new Set<string>()

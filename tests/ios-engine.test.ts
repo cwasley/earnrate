@@ -169,6 +169,18 @@ describe('the iPhone app bridge', () => {
     expect(suggest({ query: 'e', limit: 3 }).suggestions).toHaveLength(3)
   })
 
+  test('suggestions match the start of a word, never inside one', () => {
+    const texts = (query: string) =>
+      suggest({ query }).suggestions.map((s) => s.text)
+    expect(texts('IRS')).toEqual(['Taxes'])
+    expect(texts('star')).toContain('Starbucks')
+    expect(texts('whole')[0]).toBe('Whole Foods Market')
+    expect(texts('mc')).toContain("McDonald's")
+    expect(texts('7-ele')).toContain('7-Eleven')
+    expect(texts('eleven')).toContain('7-Eleven')
+    expect(texts('foods mar')).toContain('Whole Foods Market')
+  })
+
   test('text that matches nothing still gets a row, which asks it as typed', () => {
     expect(suggest({ query: ' zzyzx hardware ' }).suggestions).toEqual([
       {
