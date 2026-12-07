@@ -5625,7 +5625,7 @@ export type OfferRow = {
   per: string // "/2 yrs"
   totalLabel: string // the same, for VoiceOver
   years: string[] // "$850 year one", "$200 year two", or one "a year"
-  offer: string // its terms, when it ends, and the day it was read
+  offer: string // when it ends and the day it was read: offerShort has the terms
   offerShort: string // the terms in a row's one line
   fee: string // "$95/yr", "No annual fee"
   asOf: string // "Offer as of Nov 1, 2026"
@@ -5690,7 +5690,7 @@ function offerRow(o: OfferSummary, rank: number, held: Set<string>): OfferRow {
     per: plan ? TWO_YEARS_PER : '',
     totalLabel: plan ? capitalize(twoYearText(plan)) : signedDollars(twoYears),
     years: plan ? yearTexts(plan.yearOne, plan.yearTwo) : [],
-    offer: `${offerTerms(o, currencyName(c, o.currency))}. ${offerAsOfText(o)}`,
+    offer: offerAsOfText(o),
     offerShort: offerShortTerms(o, currencyName(c, o.currency)),
     fee: shortFeeText(cardOf(o.cardId)),
     asOf: offerAsOfShortText(o),

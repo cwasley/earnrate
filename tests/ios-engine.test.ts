@@ -1100,6 +1100,8 @@ describe('Next card and Cards in the app', () => {
     expect(first?.per).toBe('/2 yrs')
     expect(first?.years).toHaveLength(2)
     expect(first?.offer).toMatch(/Public offer as of \w{3} \d+, \d{4}\.$/)
+    for (const r of n.rows)
+      expect(r.offer, r.card.id).not.toMatch(/ after \$| with no spending/)
     expect(n.moreLabel).toMatch(/^Show \d+ more$/)
     expect(nextCard({ wallet, today, all: true }).rows.length).toBe(
       offers.length,
@@ -1318,7 +1320,7 @@ describe('phase 1d: lighter next cards, card pages, card data updates', () => {
     const n = nextCard({ today })
     const first = n.rows[0]
     expect(first?.offerShort).toMatch(/ after \$[\d,]+ in \d+ months?$/)
-    expect(first?.offerShort.length).toBeLessThan(first?.offer.length ?? 0)
+    expect(first?.offer).toMatch(/^(Offer ends [^.]+\. )?Public offer as of /)
     expect(first?.asOf).toMatch(/^Offer as of \w{3} \d+, \d{4}/)
     expect(first?.flag).toBeNull()
     const had = ok(
