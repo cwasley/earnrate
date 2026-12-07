@@ -1119,6 +1119,9 @@ describe('Next card and Cards in the app', () => {
       offers.length,
     )
     expect(nextCard({ today }).lead).toMatch(/would earn/)
+    expect(n.mayDiffer).toBe(
+      `${OFFERS_MAY_DIFFER} Applying can affect your credit score, and approval is up to the issuer.`,
+    )
     const fees = new Map(
       nextCard({ today, all: true }).rows.map((r) => [r.card.id, r.fee]),
     )
@@ -1451,6 +1454,7 @@ describe('phase 1d: lighter next cards, card pages, card data updates', () => {
         'https://github.com/cwasley/earnrate',
       ])
       expect(a.privacy).toMatch(/sends nothing else/)
+      expect(a.lead).toMatch(/ It's information, not financial advice\.$/)
       expect(a.data.refused).toBeNull()
       expect(
         about({ appVersion: '1.0 (1)', downloaded: true, refused: '2099.1.1' })
@@ -2183,6 +2187,7 @@ describe('the answer options and the wallet extras', () => {
     expect(used).toMatchObject({
       ok: true,
       recorded: true,
+      short: 'Recorded $80 on Amex Gold.',
       message:
         'Recorded $80 on Amex Gold toward its supermarkets cap: $0 → $80 of $25,000 for 2026, $24,920 left. Saved in My wallet.',
     })
@@ -2197,7 +2202,7 @@ describe('the answer options and the wallet extras', () => {
       amount: 80,
       today,
     })
-    expect(nothing).toMatchObject({ ok: true, recorded: false })
+    expect(nothing).toMatchObject({ ok: true, recorded: false, short: null })
     if (nothing.ok)
       expect(nothing.message).toMatch(/^Nothing to track: Citi Double Cash/)
     expect(
@@ -5535,6 +5540,19 @@ describe('bills', () => {
     ).toBeNull()
   })
 
+  test('a bill on another card says how much more than the everyday card', () => {
+    const s = bills({
+      wallet: walletWith(['amex-blue-cash-preferred', 'citi-double-cash']),
+      picked: [
+        { key: 'verizon', monthly: null },
+        { key: 'netflix', monthly: 18 },
+      ],
+      today,
+    })
+    expect(s.rows[0]?.versus).toBe('Your everyday card')
+    expect(s.rows[1]?.versus).toMatch(/^\+\$\d+ vs\. Double Cash$/)
+  })
+
   test('a phone bill shows phone protection', () => {
     const s = bills({
       wallet: walletWith(['capital-one-venture-x', 'citi-double-cash']),
@@ -5816,13 +5834,16 @@ describe('the app says it in figures, with the sentences a tap away', () => {
       `comes out ahead up to about ${cash.tiles[1]?.replace('Up to ', '') ?? ''}`,
     )
 
-    const everywhere = tiles('amex-delta-skymiles-reserve')
-    expect(everywhere.lead).toBe(
-      'Spending where it beats a no-fee card, after its $650 fee',
+    const never = tiles('amex-delta-skymiles-reserve')
+    expect(never.lead).toBe(
+      "On earning alone, the Delta SkyMiles Reserve American Express doesn't earn more than the best no-fee card, the U.S. Bank Smartly, after its $650 fee, at any amount up to $5,000 a month of spending.",
     )
-    expect(everywhere.labels[0]).toBe('On miles alone')
-    expect(everywhere.tiles).toEqual(['Never', 'Never'])
-    expect(everywhere.more).toContain("it doesn't come out ahead within")
+    expect(never.tiles).toEqual([])
+    expect(never.more).not.toContain(never.lead ?? '')
+    expect(never.more).toContain("it doesn't come out ahead within")
+    expect(tiles('amex-marriott-bonvoy-bevy').lead).toMatch(
+      /^On earning alone, .* doesn't earn more than .* of spending on supermarkets and restaurants\.$/,
+    )
 
     expect(tiles('amex-marriott-bonvoy-business').labels[1]).toMatch(
       /^If you use its \$[\d,]+ free night$/,

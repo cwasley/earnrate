@@ -434,7 +434,7 @@ private struct BillRowView: View {
                     .foregroundStyle(Color.inkSecondary)
             }
         }
-        .fixedSize()
+        .fixedSize(horizontal: beside, vertical: true)
     }
 
     private var details: some View {

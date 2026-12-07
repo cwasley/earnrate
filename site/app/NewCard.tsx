@@ -54,6 +54,10 @@ import { costMark } from './return-text.ts'
 import { skippedIssuersOp, type LocalOp } from './sync.ts'
 import { track } from './track.ts'
 
+// As the iPhone's Next card and /welcome-offers say it.
+const APPLYING =
+  'Applying can affect your credit score, and approval is up to the issuer.'
+
 // Rows shown before "N more".
 const SHOWN = 3
 const MORE = 10
@@ -495,7 +499,9 @@ export function NewCard({
               <ol class="result-list">{offerRow(p, offerRank(p))}</ol>
             </Fragment>
           ))}
-          <p class="muted small">{OFFERS_MAY_DIFFER}</p>
+          <p class="muted small">
+            {OFFERS_MAY_DIFFER} {APPLYING}
+          </p>
           <details class="filters whatif-more">
             <summary>{HOW_RANKED}</summary>
             {offers.notes.map((n) => (

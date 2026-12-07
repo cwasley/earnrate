@@ -336,6 +336,9 @@ describe('the built static pages', () => {
   test('the welcome-offer hub and each life-event page are built, indexed and linked: the hub from the footer, card pages and bonus rules, each event from the hub', () => {
     const sitemap = readFileSync(path.join(out, 'sitemap.xml'), 'utf8')
     const hub = readFileSync(path.join(out, 'welcome-offers.html'), 'utf8')
+    expect(hub).toContain(
+      'Applying can affect your credit score, and approval is up to the issuer.',
+    )
     const events = LIFE_EVENTS.map((e) => ({
       path: eventPath(e),
       html: readFileSync(
