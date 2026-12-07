@@ -25,8 +25,7 @@ struct OutsideAppView: View {
                     HStack(alignment: .top, spacing: 14) {
                         Preview(name: text.widgets.bonus) {
                             WidgetTile(ratio: 1) {
-                                BonusWidgetView(title: bonuses?.title ?? text.widgets.bonus, bonuses: tracked.isEmpty ? [.sample] : tracked, empty: bonuses?.empty, family: .systemSmall)
-                                    .redacted(reason: tracked.isEmpty ? .placeholder : [])
+                                BonusWidgetView(title: bonuses?.title ?? text.widgets.bonus, bonuses: tracked, empty: bonuses?.empty, family: .systemSmall)
                             }
                         }
                         Preview(name: text.widgets.purchase) {
@@ -80,7 +79,7 @@ struct OutsideAppView: View {
             .surfaceRows()
         }
         .canvasList()
-        .navigationTitle(text.title)
+        .navigationTitle(text.row)
         .navigationBarTitleDisplayMode(.inline)
     }
 

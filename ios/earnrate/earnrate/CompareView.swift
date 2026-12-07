@@ -378,18 +378,20 @@ private struct RateRowView: View {
         }
     }
 
+    // The chevron is part of the text, joined to the last word by a
+    // no-break space, so a label that wraps carries it on its last line.
     private func label(hasNotes: Bool) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 4) {
-            Text(row.label)
-                .font(.subheadline)
-                .foregroundStyle(Color.primary)
-                .fixedSize(horizontal: false, vertical: true)
-            if hasNotes {
-                Image(systemName: expanded ? "chevron.up" : "chevron.down")
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(Color.inkSecondary)
-            }
+        var text = Text(row.label)
+            .font(.subheadline)
+            .foregroundStyle(Color.primary)
+        if hasNotes {
+            text = text
+                + Text("\u{00A0}")
+                + Text(Image(systemName: expanded ? "chevron.up" : "chevron.down"))
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(Color.inkSecondary)
         }
+        return text.fixedSize(horizontal: false, vertical: true)
     }
 
     private func stacked(_ card: CardRow, _ cell: CompareScreen.Cell, _ wins: Bool) -> some View {
