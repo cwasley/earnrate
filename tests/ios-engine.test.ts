@@ -4321,6 +4321,36 @@ describe('rental counters', () => {
   })
 })
 
+describe('abroad with a welcome bonus open', () => {
+  const said =
+    'Chase Freedom Unlimited still needs $500 for its welcome bonus, but it charges a 3% foreign transaction fee here.'
+  const wallet = {
+    version: 1,
+    memberships: [],
+    valuations: {},
+    cards: [
+      { id: 'chase-freedom-unlimited', bonus: { opened: '2026-11-16' } },
+      { id: 'capital-one-savor' },
+    ],
+  }
+
+  test('a fee card held back for its bonus says why once, as a note, and the pick stays the fee-free card', () => {
+    const a = answer({
+      query: 'Restaurants',
+      abroad: true,
+      wallet,
+      today: '2026-12-06',
+    })
+    expect(a.pick?.cardId).toBe('capital-one-savor')
+    expect(a.pick?.label).toBe('Use')
+    expect(a.callouts).toEqual([said])
+    expect(JSON.stringify(a).split(said)).toHaveLength(2)
+    const home = answer({ query: 'Restaurants', wallet, today: '2026-12-06' })
+    expect(home.pick?.cardId).toBe('chase-freedom-unlimited')
+    expect(JSON.stringify(home)).not.toContain(said)
+  })
+})
+
 describe('card vs card', () => {
   const pair = { a: 'amex-gold', b: 'chase-sapphire-preferred', today }
 
