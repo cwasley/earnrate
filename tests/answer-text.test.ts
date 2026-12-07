@@ -719,6 +719,33 @@ describe('answers', () => {
     )
   })
 
+  test('simulate_spending names the saved point values it counted, from the saved wallet and every card', async () => {
+    const client = await local(
+      'valuations:\n  sofi-rewards: { redemption: sofi-account }\n  MR: 1.7\ncards:\n  - id: amex-gold\n  - id: sofi-unlimited-2\n',
+    )
+    const own = await call(client, 'simulate_spending', {
+      compareToWallet: true,
+    })
+    expect(own).toMatch(
+      /\n\nPoint values: SoFi Member Rewards at 1¢ and Amex Membership Rewards \(MR\) at 1\.7¢ \(your saved values\)\.\n$/,
+    )
+    const every = await call(client, 'simulate_spending', {
+      spending: [{ category: 'dining', monthly: 3000 }],
+    })
+    expect(every).toContain('1. American Express Gold Card')
+    expect(every).toMatch(
+      /\n\nPoint values: Amex Membership Rewards \(MR\) at 1\.7¢ \(your saved value\)\.\n$/,
+    )
+    const flat = await call(client, 'simulate_spending', {
+      spending: [{ category: 'dining', monthly: 3000 }],
+      valuation: 'flat',
+    })
+    expect(flat).not.toContain('Point values')
+    expect(await call(client, 'compare_welcome_offers', {})).toMatch(
+      /\n\nPoint values: [^\n]*Amex Membership Rewards \(MR\) at 1\.7¢[^\n]* \(your saved values?\)\.\n$/,
+    )
+  })
+
   test('a cheat sheet row says when its rate needs a membership', async () => {
     const wallet =
       'memberships: [bofa-rewards-preferred-plus]\ncards:\n  - id: bank-of-america-customized-cash-rewards\n  - id: citi-double-cash\n'

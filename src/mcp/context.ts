@@ -283,15 +283,13 @@ export function makeContext(deps: ServerDeps) {
   }
 
   // For an answer that gives no point values of its own (welcome offers,
-  // cards to add), the saved ones it counted for cards named in the
-  // conversation, as its last line: the currencies of the cards it shows.
-  async function savedValuesLine(
-    named: unknown[] | undefined,
+  // cards to add, simulations), the saved ones it counted, as its last line:
+  // the currencies of the cards it shows.
+  async function countedValuesLine(
     given: Given,
     leaned: Leaned,
   ): Promise<string> {
-    if (named === undefined || named.length === 0) return ''
-    const { values } = await savedStated(named, given)
+    const { values } = await savedStated(undefined, given)
     const used = values.filter((id) => leaned.currencies.includes(id))
     if (used.length === 0) return ''
     const { valuations } = await saved()
@@ -331,7 +329,7 @@ export function makeContext(deps: ServerDeps) {
   return {
     walletName,
     fromCards,
-    savedValuesLine,
+    countedValuesLine,
     savedStated,
     leanedOn,
     walletUse,
