@@ -254,14 +254,18 @@ private struct CreditsSection: View {
 
     var body: some View {
         Section {
-            let columns = size >= .xxxLarge
+            let oneColumn = size >= .xxxLarge
+            let columns = oneColumn
                 ? [GridItem(.flexible())]
                 : [GridItem(.adaptive(minimum: 140), spacing: 10)]
+            // A new grid when the columns change: the same grid, changed while
+            // open, left tiles where the old columns put them.
             LazyVGrid(columns: columns, spacing: 10) {
                 ForEach(credits.tiles) { tile in
                     CreditTile(tile: tile, heights: heights) { tap(tile) }
                 }
             }
+            .id(oneColumn)
             .onPreferenceChange(CreditTile.TitleHeight.self) { heights.title = $0 }
             .onPreferenceChange(CreditTile.FooterHeight.self) { heights.footer = $0 }
             .padding(.vertical, 6)

@@ -582,14 +582,29 @@ extension TodoRow {
         }
     }
 
-    // "Amex Gold · $10 left · by Nov 30", the date in amber and kept on one
-    // line. Each dot stays with the words before it, so a wrapped line never
-    // starts with one.
-    fileprivate var meta: Text {
-        let detail = Text(item.detail.replacingOccurrences(of: " · ", with: "\u{00A0}· ")).foregroundStyle(Color.inkSecondary)
-        guard let when = item.when else { return detail }
-        let date = Text(when.replacingOccurrences(of: " ", with: "\u{00A0}")).foregroundStyle(Color.caution)
-        return Text("\(detail)\u{00A0}· \(date)")
+    // "Amex Gold · $10 left · by Nov 30", the date in amber. A dot only joins
+    // parts on one line: where they don't fit, the date and then every part
+    // take a line of their own, wrapping between words (the engine's
+    // no-break spaces were cut off there at large sizes).
+    fileprivate var meta: some View {
+        let detail = Text(item.detail).foregroundStyle(Color.inkSecondary)
+        let date = item.when.map { Text($0.replacingOccurrences(of: " ", with: "\u{00A0}")).foregroundStyle(Color.caution) }
+        let parts = item.detail.components(separatedBy: "·")
+            .map { $0.replacingOccurrences(of: "\u{00A0}", with: " ").trimmingCharacters(in: .whitespaces) }
+        return ViewThatFits(in: .horizontal) {
+            if let date { Text("\(detail) · \(date)") } else { detail }
+            VStack(alignment: .leading, spacing: 0) {
+                detail
+                if let date { date }
+            }
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(Array(parts.enumerated()), id: \.offset) { _, part in
+                    Text(part).foregroundStyle(Color.inkSecondary)
+                }
+                if let when = item.when { Text(when).foregroundStyle(Color.caution) }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        }
     }
 }
 
