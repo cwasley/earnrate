@@ -20,6 +20,7 @@ struct AnswerScreen: View {
     // "guess" (from the name).
     @State private var kindFrom: String?
     @State private var all = false
+    @State private var placed = false
 
     init(query: String, kind: String? = nil, kindFrom: String? = nil, whole: Bool = false, at: Spot? = nil) {
         self.query = query
@@ -82,7 +83,10 @@ struct AnswerScreen: View {
         }
         // Blank until the answer names it: the typed text ("whole foods",
         // "groceries") isn't always the title, and a title that changes flashes.
-        .navigationTitle(answer?.title ?? (failure == nil ? "" : query))
+        // An answer that lands before iOS has put the screen up (a search just
+        // closed) loses its title, so it's shown only once the screen is placed.
+        .navigationTitle(placed ? answer?.title ?? (failure == nil ? "" : query) : "")
+        .background(WhenPlaced { placed = true })
         // A large title is cut at the accessibility sizes ("Whole Foo…").
         .navigationBarTitleDisplayMode(size.isAccessibilitySize ? .inline : .large)
         .task(id: Key(scope: scope, kind: kind, kindFrom: kindFrom, all: all, payment: payment, abroad: abroad, amount: amount, revision: model.revision, attempt: attempt)) {
@@ -130,6 +134,34 @@ struct AnswerScreen: View {
         guard let at else { return }
         kindFrom = next == nil ? nil : "picked"
         PlaceKinds.shared.set(next, for: at)
+    }
+}
+
+// Calls back once the screen is in the window, so its navigation bar is up.
+private struct WhenPlaced: UIViewRepresentable {
+    let action: () -> Void
+
+    func makeUIView(context: Context) -> Probe { Probe(action: action) }
+
+    func updateUIView(_ probe: Probe, context: Context) {}
+
+    final class Probe: UIView {
+        let action: () -> Void
+
+        init(action: @escaping () -> Void) {
+            self.action = action
+            super.init(frame: .zero)
+            isUserInteractionEnabled = false
+        }
+
+        required init?(coder: NSCoder) { nil }
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            guard window != nil else { return }
+            let action = action
+            DispatchQueue.main.async { action() }
+        }
     }
 }
 
