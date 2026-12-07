@@ -190,8 +190,11 @@ struct EngineGate<Content: View>: View {
 // the two ways in.
 struct WelcomeView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var size
     let welcome: Home.Welcome
 
+    // At the accessibility sizes the buttons scroll with the words: pinned
+    // under them, they leave the words too little room and cut the lead.
     var body: some View {
         VStack(spacing: 0) {
             ScrollView {
@@ -219,33 +222,38 @@ struct WelcomeView: View {
                 .padding(.horizontal, 32)
                 .padding(.bottom, 24)
                 .frame(maxWidth: .infinity)
+                if size.isAccessibilitySize { choices }
             }
             .defaultScrollAnchor(.center, for: .alignment)
-            VStack(spacing: 12) {
-                Button {
-                    model.finishWelcome(addCards: true)
-                } label: {
-                    Text(welcome.add)
-                        .font(.headline)
-                        .foregroundStyle(Color.onAccent)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 6)
-                }
-                .buttonStyle(.glassProminent)
-                Button {
-                    model.finishWelcome(addCards: false)
-                } label: {
-                    Text(welcome.skip)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 6)
-                }
-                .buttonStyle(.glass)
-            }
-            .padding(.horizontal, 24)
-            .padding(.bottom, 16)
+            if !size.isAccessibilitySize { choices }
         }
         .background { CardBackdrop(arts: welcome.art) }
         .sensoryFeedback(.selection, trigger: model.showingWelcome)
+    }
+
+    private var choices: some View {
+        VStack(spacing: 12) {
+            Button {
+                model.finishWelcome(addCards: true)
+            } label: {
+                Text(welcome.add)
+                    .font(.headline)
+                    .foregroundStyle(Color.onAccent)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 6)
+            }
+            .buttonStyle(.glassProminent)
+            Button {
+                model.finishWelcome(addCards: false)
+            } label: {
+                Text(welcome.skip)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 6)
+            }
+            .buttonStyle(.glass)
+        }
+        .padding(.horizontal, 24)
+        .padding(.bottom, 16)
     }
 }
 
