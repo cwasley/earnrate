@@ -5738,6 +5738,52 @@ describe('#50 the card to fall back on when the pick may be declined', () => {
   goldenTest('#50c with no card on another network, nothing is said', () => {
     expect(declined(['amex-gold', 'amex-platinum'], 'FR')).toEqual([])
   })
+
+  const forBonus = (bonusCard: string, other: string, store: string) =>
+    recommend(
+      catalog,
+      withProfile(
+        WalletSchema.parse({
+          cards: [
+            { id: other },
+            { id: bonusCard, bonus: { opened: '2026-10-01', spent: 500 } },
+          ],
+        }),
+        'flat',
+      ),
+      purchase(store, { amount: 100, date: '2026-12-05' }),
+      resolvePlace(catalog, store, null),
+    )
+
+  goldenTest(
+    '#50d a Visa picked for its welcome bonus over a top-earning Amex gets no Amex line',
+    () => {
+      const rec = forBonus(
+        'chase-sapphire-preferred',
+        'amex-gold',
+        'restaurants',
+      )
+      expect(rec.ranked[0]?.cardId).toBe('amex-gold')
+      expect(rec.bonus?.cardId).toBe('chase-sapphire-preferred')
+      expect(rec.decision?.cardId).toBe('chase-sapphire-preferred')
+      expect(
+        rec.warnings.filter((w) => w.startsWith('Not every business')),
+      ).toEqual([])
+    },
+  )
+
+  goldenTest(
+    '#50e an Amex picked for its welcome bonus names the top earner on another network as the fallback',
+    () => {
+      const rec = forBonus('amex-gold', 'citi-double-cash', 'gas')
+      expect(rec.decision?.cardId).toBe('amex-gold')
+      expect(
+        rec.warnings.filter((w) => w.startsWith('Not every business')),
+      ).toEqual([
+        "Not every business takes American Express. If it's declined, Citi Double Cash is your best card on another network.",
+      ])
+    },
+  )
 })
 
 describe('#51 billers that may charge a fee to pay by card', () => {
