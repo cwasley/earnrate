@@ -179,6 +179,24 @@ describe('welcome bonus pace', () => {
     )
   })
 
+  test('nothing is said about pace before any spending, or a few days short of a steady pace', () => {
+    const fresh = wallet({
+      cards: [{ id: 'amex-gold', bonus: { opened: '2026-11-13', spent: 0 } }],
+    })
+    for (const w of [fresh, tracked(2000)]) {
+      const pace = cardSettings({ wallet: w, id: 'amex-gold', today }).bonus
+        ?.pace
+      expect(pace?.behind).toBe(false)
+      expect(pace?.text).toMatch(
+        /^\$[\d,]+ to go by \w+ \d+, 2027, about \$[\d,]+ a month\.$/,
+      )
+      const row = walletHome({ wallet: w, today }).todo.find(
+        (t) => t.cardId === 'amex-gold' && t.focus === 'bonus',
+      )
+      expect(row?.pace?.text).toMatch(/^About \$[\d,]+ a month$/)
+    }
+  })
+
   test('settings and the to-do say when spending is behind pace', () => {
     const w = tracked(200)
     const pace = cardSettings({ wallet: w, id: 'amex-gold', today }).bonus?.pace

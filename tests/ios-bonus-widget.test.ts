@@ -61,6 +61,18 @@ describe('the welcome-bonus widget', () => {
     )
   })
 
+  test('says nothing about pace before any spending', () => {
+    const fresh = {
+      id: 'amex-gold',
+      bonus: { opened: '2026-11-13', spent: 0, spend: 3000, by: '2027-02-13' },
+    }
+    const pace = bonusWidget({ wallet: { cards: [fresh] }, today }).days[0]
+      ?.bonuses[0]?.pace
+    expect(pace?.behind).toBe(false)
+    expect(pace?.short).toMatch(/^About \$[\d,]+ a month$/)
+    expect(pace?.verdict).toBe(pace?.short)
+  })
+
   test('works out each morning ahead, counting the days down', () => {
     const { days } = bonusWidget({ wallet: { cards: [behind] }, today })
     expect(days).toHaveLength(31)

@@ -1708,7 +1708,7 @@ export function recommend(
     isClose(open.entry.effectiveReturnPct, best)
   )
     notes.push(
-      `${displayName(open.entry)} earns ${pct(open.entry.rateReturnPct)} here, ${percentagePoints(gap)} less than ${pct(best)}, and would help its welcome bonus (${toGo}). You're on pace, so this uses the higher rate.`,
+      `${displayName(open.entry)} earns ${pct(open.entry.rateReturnPct)} here, ${percentagePoints(gap)} less than ${pct(best)}, and would help its welcome bonus (${toGo}). You're not behind pace, so this uses the higher rate.`,
     )
   const chosen = leader ?? bonus?.entry ?? creditEntry ?? winner
   if (
