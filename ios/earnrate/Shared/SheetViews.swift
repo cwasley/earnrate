@@ -83,10 +83,15 @@ private struct SheetHeading: View {
                 } else {
                     Text(sheet.title)
                         .font(.subheadline.bold())
-                    Text("\(sheet.quarter) · \(sheet.scope)")
-                        .font(.caption2)
-                        .foregroundStyle(Color.inkSecondary)
-                        .lineLimit(1)
+                    // The scope gives way whole, never cut inside a word.
+                    ViewThatFits(in: .horizontal) {
+                        Text("\(sheet.quarter) · \(sheet.scope)")
+                            .fixedSize(horizontal: true, vertical: false)
+                        Text(sheet.quarter)
+                            .lineLimit(1)
+                    }
+                    .font(.caption2)
+                    .foregroundStyle(Color.inkSecondary)
                 }
                 Spacer(minLength: 4)
                 Text("earnrate")
@@ -129,23 +134,14 @@ private struct SheetRow: View {
                     CardDrawing(art: art)
                         .frame(width: 16)
                 }
-                // One name rule and one size for every row: no
-                // ViewThatFits or scaling here. The travel site stays whole;
-                // the name gives way to it.
-                HStack(spacing: 0) {
-                    Text(row.short ?? row.name)
-                        .lineLimit(1)
-                    if let via = row.via {
-                        Text(" · \(via)")
-                            .lineLimit(1)
-                            .fixedSize()
-                            .layoutPriority(1)
-                    }
-                }
-                .font(.caption2)
-                .foregroundStyle(Color.inkSecondary)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(row.via.map { "\(row.name), through \($0)" } ?? row.name)
+                // One name rule and one size for every row: no scaling
+                // here. The travel site stays whole; the name gives way to
+                // it a word at a time.
+                WordFitName([row.short ?? row.name], via: row.via)
+                    .font(.caption2)
+                    .foregroundStyle(Color.inkSecondary)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(row.via.map { "\(row.name), through \($0)" } ?? row.name)
             }
         }
         .accessibilityElement(children: .combine)
@@ -172,17 +168,7 @@ private struct CardName: View {
             Text(named(row.short ?? row.name))
                 .lineLimit(1)
                 .fixedSize(horizontal: true, vertical: false)
-            HStack(spacing: 0) {
-                Text(row.short ?? row.name)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.75)
-                if let via = row.via {
-                    Text(" · \(via)")
-                        .lineLimit(1)
-                        .fixedSize()
-                        .layoutPriority(1)
-                }
-            }
+            WordFitName([row.short ?? row.name], via: row.via)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(row.via.map { "\(row.name), through \($0)" } ?? row.name)
@@ -190,6 +176,51 @@ private struct CardName: View {
 
     private func named(_ name: String) -> String {
         row.via.map { "\(name) · \($0)" } ?? name
+    }
+}
+
+// A card name on one line: the first of `names` that fits whole, else the
+// last one given way a word at a time ("Marriott Bonvoy…"), never cut
+// inside a word. A travel site after it stays whole.
+struct WordFitName: View {
+    let names: [String]
+    var via: String?
+
+    init(_ names: [String], via: String? = nil) {
+        self.names = names
+        self.via = via
+    }
+
+    private var candidates: [String] {
+        let last = names.last ?? ""
+        let words = last.split(separator: " ").map(String.init)
+        let shorter = (1..<max(words.count, 1)).reversed().map { words.prefix($0).joined(separator: " ") + "…" }
+        return names + shorter
+    }
+
+    var body: some View {
+        let all = candidates
+        ViewThatFits(in: .horizontal) {
+            ForEach(all, id: \.self) { name in
+                line(name)
+                    .fixedSize(horizontal: true, vertical: false)
+            }
+            line(all.last ?? "")
+                .minimumScaleFactor(0.5)
+        }
+    }
+
+    private func line(_ name: String) -> some View {
+        HStack(spacing: 0) {
+            Text(name)
+                .lineLimit(1)
+            if let via {
+                Text(" · \(via)")
+                    .lineLimit(1)
+                    .fixedSize()
+                    .layoutPriority(1)
+            }
+        }
     }
 }
 

@@ -81,10 +81,9 @@ struct SheetPicture: View {
                         .foregroundStyle(muted)
                         .lineLimit(1)
                         .frame(width: 100, alignment: .leading)
-                    Text(row.name)
+                    WordFitName([row.name, row.narrowName ?? row.name])
                         .font(.system(size: 11.3, weight: .semibold))
                         .foregroundStyle(ink)
-                        .lineLimit(1)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     if !row.rate.isEmpty {
                         Text(row.rate)
