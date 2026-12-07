@@ -4595,6 +4595,23 @@ describe('rental counters', () => {
     expect(nudged(query)).not.toMatch(/coverage|collision/)
   })
 
+  test.each([
+    'Free2move',
+    'Free2Move',
+    'HyreCar',
+    'Sixt share',
+    'GIG Car Share',
+  ])('%s, a car-share service, gets no rental car coverage nudge', (query) => {
+    expect(nudged(query)).not.toMatch(/coverage|collision/)
+  })
+
+  test.each(['Shared Car Rental', 'Shareholder Car Rental', 'Kyte'])(
+    '%s keeps the rental car coverage nudge: share counts only as a whole word, and Kyte delivers rental cars',
+    (query) => {
+      expect(nudged(query)).toContain('rental car coverage')
+    },
+  )
+
   test("Apple Maps' kind of place can say it isn't a car rental counter", () => {
     const wallet = walletWith(['amex-gold', 'chase-sapphire-preferred'])
     const targets = nudgeTargets({ wallet, today })
