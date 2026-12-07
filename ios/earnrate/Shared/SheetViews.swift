@@ -176,9 +176,12 @@ private struct SheetRow: View {
         .accessibilityElement(children: .combine)
     }
 
+    // A row of the medium widget is a Link, which tints a word left in the
+    // default color.
     private var label: some View {
         Text(row.label)
             .font(.caption.weight(.semibold))
+            .foregroundStyle(Color.primary)
             .lineLimit(1)
     }
 }
