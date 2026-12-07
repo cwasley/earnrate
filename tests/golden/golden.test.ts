@@ -4697,6 +4697,8 @@ describe('#46 cell phone and rental car protections', () => {
           ],
           trade: { cardId: 'amex-platinum', less: 0.9 },
           text: 'Paying with Amex Platinum instead earns $0.90 less and comes with cell phone protection, up to $800 a claim with a $50 deductible. Pay the monthly bill with it.',
+          lead: 'Paying with Amex Platinum instead earns $0.90 less and comes with cell phone protection, up to $800 a claim with a $50 deductible.',
+          how: 'Pay the monthly bill with it.',
         },
       ])
       expect(plain.protections).toEqual([])
@@ -6146,6 +6148,33 @@ describe('#53 a protection says the trade in dollars, and settles an exact tie',
       expect(secondary.protections[0]?.text).toBe(
         `Paying with Amex Gold instead earns $3.00 less and comes with secondary rental car coverage. It pays after your own car insurance. ${RENTAL_NEEDS} Not for rentals in Australia, Italy or New Zealand.`,
       )
+    },
+  )
+
+  goldenTest(
+    '#53q a page gets the line in parts: the trade in one sentence, then what the cover means and needs, the text unchanged',
+    () => {
+      const [rental] = ask(PREMIUM, 'Hertz', { amount: 300 }).protections
+      expect(rental).toMatchObject({
+        lead: 'Paying with Chase Sapphire Reserve instead earns $3.00 less and comes with primary rental car coverage, up to $75,000.',
+        how: `It pays before your own car insurance. ${RENTAL_NEEDS}`,
+      })
+      expect(rental?.text).toBe(
+        `${rental?.lead ?? ''} ${rental?.how ?? ''} For New York residents it's secondary inside the U.S.`,
+      )
+      const [own] = ask(
+        ['wells-fargo-autograph', 'chase-sapphire-preferred'],
+        'Hertz',
+        {
+          amount: 300,
+        },
+      ).protections
+      expect(own?.text).toBe(
+        `Wells Fargo Autograph's own rental car coverage is secondary. ${own?.lead ?? ''} ${own?.how ?? ''} For New York residents it's secondary inside the U.S.`,
+      )
+      const [phone] = ask(PREMIUM, 'Verizon', { amount: 90 }).protections
+      expect(phone?.text).toBe(`${phone?.lead ?? ''} ${phone?.how ?? ''}`)
+      expect(phone?.how).toBe('Pay the monthly bill with it.')
     },
   )
 

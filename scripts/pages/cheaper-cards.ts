@@ -27,7 +27,7 @@ import {
 import type { Card } from '../../src/schema/card.ts'
 import type { Catalog } from '../../src/schema/catalog.ts'
 import type { PageContext } from './context.ts'
-import { esc, yearFigure } from './site.ts'
+import { esc, yearFigureHtml } from './site.ts'
 
 export type CheaperRow = {
   cardId: string
@@ -154,7 +154,7 @@ function creditsText(c: CheaperCards): string {
 
 export function cheaperCardsTable(ctx: PageContext, c: CheaperCards): string {
   const cell = (r: CheaperRow) => {
-    if (c.cents === null || r.transferNet === null) return yearFigure(r.net)
+    if (c.cents === null || r.transferNet === null) return yearFigureHtml(r.net)
     const t = r.transferNet
     const costs = whole(r.net) < 0
     const second =
@@ -163,11 +163,11 @@ export function cheaperCardsTable(ctx: PageContext, c: CheaperCards): string {
         : whole(t) < 0
           ? `costs ${wholeDollars(-t)}`
           : `nets ${wholeDollars(t)}`
-    return `${yearFigure(r.net)}, or ${second} at ${num(c.cents)}¢`
+    return `${yearFigureHtml(r.net)}, or ${esc(second)} at ${esc(num(c.cents))}¢`
   }
   const fee = (r: CheaperRow) => (r.fee === 0 ? 'None' : wholeDollars(r.fee))
   const row = (r: CheaperRow, own: boolean) =>
-    `<tr><td>${own ? `<strong>${esc(ctx.shortName(r.cardId))}</strong>` : `<a href="/cards/${r.cardId}">${esc(ctx.shortName(r.cardId))}</a>`}</td><td>${esc(fee(r))}</td><td>${esc(cell(r))}</td></tr>`
+    `<tr><td>${own ? `<strong>${esc(ctx.shortName(r.cardId))}</strong>` : `<a href="/cards/${r.cardId}">${esc(ctx.shortName(r.cardId))}</a>`}</td><td>${esc(fee(r))}</td><td>${cell(r)}</td></tr>`
   return `<table class="numbers"><thead><tr><th>Card</th><th>Annual fee</th><th>Nets a year</th></tr></thead><tbody>${row(c.own, true)}${c.rows.map((r) => row(r, false)).join('')}</tbody></table>`
 }
 

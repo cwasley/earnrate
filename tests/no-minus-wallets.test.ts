@@ -7,9 +7,20 @@ import {
   keepOrReplace,
   keepOrReplaceText,
 } from '../src/engine/keep-or-replace.ts'
-import { typicalSpendLines } from '../src/engine/simulate.ts'
+import type { Spending } from '../src/engine/renewal.ts'
 import {
+  resolveSpendLines,
+  spendLineFor,
+  typicalSpendLines,
+} from '../src/engine/simulate.ts'
+import {
+  breakdownText,
   cardShares,
+  feeCardCreditsShort,
+  feeCardKeepShort,
+  gapText,
+  nextText,
+  shareCreditsShort,
   walletReport,
   walletReportText,
 } from '../src/engine/wallet-report.ts'
@@ -19,6 +30,7 @@ import { feeFigure, shareFigures } from '../site/rate/fee-figures.ts'
 import { ratePictureText, rateHeadline } from '../site/rate/picture-text.ts'
 import { closeClients, connect, walletCopy } from './mcp-helpers.ts'
 import {
+  EVERY_CARD,
   scan,
   sweptCards,
   SWEEP_TIMEOUT,
@@ -167,6 +179,47 @@ describe('no wallet answer shows a negative figure', () => {
     SWEEP_TIMEOUT,
   )
 
+  test(
+    "simulate --all for one issuer at tiny spending, where fee cards' credits don't cover their fees",
+    async () => {
+      const from = found.length
+      const wallet = await walletCopy('cards: []\n')
+      const issuers = EVERY_CARD
+        ? [
+            ...new Set(
+              listed
+                .filter((c) => (c.annual_fee ?? 0) > 0)
+                .map((c) => c.issuer),
+            ),
+          ]
+        : ['amex', 'citi']
+      let costs = 0
+      for (const issuer of issuers)
+        for (const business of EVERY_CARD ? [false, true] : [false]) {
+          const argv = [
+            'simulate',
+            'dining=10',
+            '--all',
+            '--issuer',
+            issuer,
+            ...(business ? ['--business'] : []),
+          ]
+          let out = ''
+          await run(argv, {
+            env: { EARNRATE_MISSED_MERCHANTS: 'off', [WALLET_ENV_VAR]: wallet },
+            today: TODAY,
+            stdout: (t) => (out += t),
+            stderr: (t) => (out += t),
+          })
+          if (/ · costs \$[\d,]+ if you'd use/.test(out)) costs++
+          scan(`earnrate ${argv.join(' ')}`, out, found)
+        }
+      check(from)
+      expect(costs).toBeGreaterThan(0)
+    },
+    SWEEP_TIMEOUT,
+  )
+
   // One test per card: each card's fee worth and report take a few hundred
   // milliseconds, too slow to sweep in one test on a CI runner.
   test.for(feeCards)('keep or replace and fee worth, for %s', (id) => {
@@ -185,31 +238,86 @@ describe('no wallet answer shows a negative figure', () => {
     check(from)
   })
 
-  test.for(feeCards)('the wallet report and /rate, for %s alone', (id) => {
-    const from = found.length
-    const spending = { lines: typicalSpendLines(catalog), typical: true }
-    const name = (cardId: string) =>
-      catalog.cards.find((c) => c.id === cardId)?.name ?? cardId
-    const r = walletReport(
-      catalog,
-      { cards: [{ id, picks: {} }], memberships: [], valuations: {} },
-      TODAY,
-      spending,
-      '2026.12.06',
-    )
-    scan(`report ${id}`, walletReportText(catalog, r), found)
-    scan(`/rate ${id}`, rateHeadline(r), found)
-    for (const voice of ['I', 'neutral'] as const)
-      scan(
-        `/rate picture ${id}`,
-        ratePictureText(r, r.best, name, TODAY, voice),
-        found,
-      )
-    for (const s of cardShares(catalog, r))
-      scan(`/rate share ${id}`, shareFigures(s), found)
-    for (const v of r.feeCards) scan(`/rate fee ${id}`, feeFigure(v.net), found)
-    check(from)
-  })
+  test.for(feeCards)(
+    'the wallet report and /rate, for %s alone and beside a no-fee card, at typical and tiny spending',
+    (id) => {
+      const from = found.length
+      const typical = { lines: typicalSpendLines(catalog), typical: true }
+      const tiny = {
+        lines: resolveSpendLines(catalog, [
+          spendLineFor(catalog, 'Dining', 10),
+          spendLineFor(catalog, 'Groceries', 5),
+        ]),
+        typical: false,
+      }
+      const setups: [string[], Spending][] = [
+        [[], typical],
+        [[], tiny],
+        [['citi-double-cash'], typical],
+        ...(EVERY_CARD
+          ? ([
+              [['citi-double-cash'], tiny],
+              [['amex-gold'], tiny],
+            ] as [string[], Spending][])
+          : []),
+      ]
+      const name = (cardId: string) =>
+        catalog.cards.find((c) => c.id === cardId)?.name ?? cardId
+      for (const [others, spending] of setups) {
+        if (others.includes(id)) continue
+        const where = `${id} [${others.join(', ')}] ${spending.typical ? 'typical' : 'tiny'}`
+        const r = walletReport(
+          catalog,
+          {
+            cards: [id, ...others].map((cardId) => ({ id: cardId, picks: {} })),
+            memberships: [],
+            valuations: {},
+          },
+          TODAY,
+          spending,
+          '2026.12.06',
+        )
+        scan(`report ${where}`, walletReportText(catalog, r), found)
+        scan(`/rate ${where}`, rateHeadline(r), found)
+        scan(`/rate ${where}`, nextText(catalog, r.next), found)
+        for (const voice of ['I', 'neutral'] as const)
+          scan(
+            `/rate picture ${where}`,
+            ratePictureText(r, r.best, name, TODAY, voice),
+            found,
+          )
+        const shares = cardShares(catalog, r)
+        for (const s of shares) {
+          scan(`/rate share ${where}`, shareFigures(s), found)
+          scan(
+            `/rate share ${where}`,
+            shareCreditsShort(
+              s,
+              r.credits.find((c) => c.cardId === s.cardId),
+            ),
+            found,
+          )
+        }
+        for (const voice of ['you', 'neutral'] as const) {
+          scan(`/rate ${where}`, breakdownText(catalog, r, voice), found)
+          for (const g of r.gaps)
+            scan(`/rate gap ${where}`, gapText(catalog, g, voice), found)
+          for (const v of r.feeCards) {
+            scan(`/rate fee ${where}`, feeFigure(v.net), found)
+            scan(`/rate fee ${where}`, feeCardCreditsShort(v, voice), found)
+            const s = shares.find((x) => x.cardId === v.cardId)
+            if (s)
+              scan(
+                `/rate fee ${where}`,
+                feeCardKeepShort(catalog, s, v, voice),
+                found,
+              )
+          }
+        }
+      }
+      check(from)
+    },
+  )
 
   test('every allowance still matches something', () => {
     expect(unused(found, ALLOWED)).toEqual([])

@@ -3,7 +3,13 @@ import { loadCatalog } from '../src/data/load.ts'
 import { creditWhere } from '../src/engine/rule-text.ts'
 import { cardInfo } from '../src/engine/setup.ts'
 import { formatCardInfo } from '../src/format/cards.ts'
-import { creditTerms, pairCreditsUsedText } from '../src/engine/text.ts'
+import {
+  creditTerms,
+  ifCreditsShort,
+  ifCreditsUsedText,
+  pairCreditsUsedText,
+  yearlyText,
+} from '../src/engine/text.ts'
 
 const catalog = await loadCatalog()
 const card = (id: string) => {
@@ -213,5 +219,84 @@ describe('credit limits and pairs', () => {
     ).toBe(
       "If you'd use all the statement credits on Amex Gold and Sapphire Reserve ($724 a year), the pair nets $1,310 a year.",
     )
+  })
+})
+
+describe('what credits would add, below zero and at zero', () => {
+  const delta = {
+    yearly: 560,
+    names: ['Resy', 'Uber', 'Delta Stays'],
+  }
+  const night = {
+    yearly: 450,
+    names: ['Resy', 'free night'],
+    nights: 150,
+    nightIds: ['marriott-night'],
+  }
+
+  test('a card beside yours that still costs after its credits says so', () => {
+    expect(ifCreditsUsedText(delta, -90, 'adds')).toBe(
+      "If you'd use all its statement credits ($560 a year: Resy, Uber and Delta Stays), it still costs $90 a year.",
+    )
+    expect(ifCreditsUsedText(delta, -89.6)).toBe(
+      "If you'd use all its statement credits ($560 a year: Resy, Uber and Delta Stays), it still costs $90 a year.",
+    )
+    expect(ifCreditsUsedText(night, -40)).toBe(
+      "If you'd use all its statement credits and free night (up to $450 a year: Resy and free night), it still costs at least $40 a year.",
+    )
+  })
+
+  test('credits that bring a card to zero say it comes out even, never "costs $0"', () => {
+    for (const n of [0, -0.4, 0.4])
+      expect(ifCreditsUsedText(delta, n, 'adds')).toBe(
+        "If you'd use all its statement credits ($560 a year: Resy, Uber and Delta Stays), it comes out about even.",
+      )
+    expect(ifCreditsUsedText(night, -0.2)).toBe(
+      "If you'd use all its statement credits and free night (up to $450 a year: Resy and free night), it comes out about even at best.",
+    )
+  })
+
+  test('credits that put a card ahead read as before', () => {
+    expect(ifCreditsUsedText(delta, 210, 'adds')).toBe(
+      "If you'd use all its statement credits ($560 a year: Resy, Uber and Delta Stays), it adds $210 a year.",
+    )
+    expect(ifCreditsUsedText(night, 75, 'nets', "the Bonvoy's")).toBe(
+      "If you'd use all the Bonvoy's statement credits and free night (up to $450 a year: Resy and free night), it nets up to $75 a year.",
+    )
+  })
+
+  test('a pair that still costs after its credits says so', () => {
+    expect(pairCreditsUsedText(['Delta Reserve', 'Aeroplan'], 660, -120)).toBe(
+      "If you'd use all the statement credits on Delta Reserve and Aeroplan ($660 a year), the pair still costs $120 a year.",
+    )
+    expect(
+      pairCreditsUsedText(['Delta Reserve', 'Bonvoy'], 660, -120, true),
+    ).toBe(
+      "If you'd use all the statement credits and free nights on Delta Reserve and Bonvoy (up to $660 a year), the pair still costs at least $120 a year.",
+    )
+    expect(pairCreditsUsedText(['Delta Reserve', 'Aeroplan'], 660, -0.3)).toBe(
+      "If you'd use all the statement credits on Delta Reserve and Aeroplan ($660 a year), the pair comes out about even.",
+    )
+  })
+
+  test("a ranked line's credits figure below zero reads as a cost, at zero as $0", () => {
+    expect(ifCreditsShort(delta, -90, '+')).toBe(
+      " · costs $90 if you'd use all its credits ($560 a year)",
+    )
+    expect(ifCreditsShort(night, -40, '', 'their')).toBe(
+      " · costs at least $40 if you'd use all their credits and free night (up to $450 a year)",
+    )
+    expect(ifCreditsShort(delta, -0.4, '+')).toBe(
+      " · $0 if you'd use all its credits ($560 a year)",
+    )
+    expect(ifCreditsShort(delta, 424, '+')).toBe(
+      " · +$424 if you'd use all its credits ($560 a year)",
+    )
+  })
+
+  test('a yearly figure mid-sentence reads as a cost below zero', () => {
+    expect(yearlyText(40.4)).toBe('$40 a year')
+    expect(yearlyText(-0.4)).toBe('$0 a year')
+    expect(yearlyText(-40)).toBe('costs $40 a year')
   })
 })

@@ -85,6 +85,14 @@ export { slugify }
 export const yearFigure = (n: number) =>
   Math.round(n) < 0 ? `Costs ${wholeDollars(-n)}` : wholeDollars(n)
 
+// A cost figure's HTML, marked `data-cost`: pages.css shows every one muted,
+// never in the reward color. `html` must already be escaped.
+export const costHtml = (html: string, cost: boolean) =>
+  cost ? `<span data-cost>${html}</span>` : html
+
+export const yearFigureHtml = (n: number) =>
+  costHtml(esc(yearFigure(n)), Math.round(n) < 0)
+
 // One link home, saying what the site is, for a visitor who lands here
 // from a search. The home page has the app's tabs themselves.
 export const HOME_LINK = 'Which card to use, free'

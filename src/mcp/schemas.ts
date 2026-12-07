@@ -155,6 +155,11 @@ const ProtectionsSchema = z.array(
       .nullable()
       .optional(),
     text: z.string(),
+    // An answer's `text` in parts a page places apart: the sentence naming
+    // the covered card, any trade and its cap; what the coverage means and
+    // needs.
+    lead: z.string().optional(),
+    how: z.string().optional(),
   }),
 )
 

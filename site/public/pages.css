@@ -82,8 +82,10 @@ h2 {
 
 a {
   color: var(--accent);
-  /* Long source addresses wrap instead of widening the page on a phone. */
-  overflow-wrap: anywhere;
+  /* Long source addresses wrap instead of widening the page on a phone.
+     Not `anywhere`: that lets a column squeeze a card's name until it
+     breaks inside a word. */
+  overflow-wrap: break-word;
 }
 
 .updated,
@@ -232,6 +234,12 @@ ol.cards ul {
 .rate {
   color: var(--accent);
   font-weight: 700;
+}
+
+/* A cost, wherever a page prints one (`costHtml` in scripts/pages/site.ts),
+   is muted, never in the reward color. */
+[data-cost] {
+  color: var(--muted);
 }
 
 /* The rule or card, with its rate on the right; on a phone a card page's
@@ -594,6 +602,23 @@ ol.cards > li > .card-art {
   margin-top: 1px;
 }
 
+/* A name's longest word ("QuicksilverOne") and its figure fit side by side
+   on the narrowest phones. */
+@media (max-width: 340px) {
+  ol.cards > li {
+    column-gap: 7px;
+  }
+
+  ol.cards .row-head {
+    column-gap: 8px;
+  }
+
+  ol.cards > li > .card-art svg {
+    width: 30px;
+    height: 19px;
+  }
+}
+
 .card-head {
   display: flex;
   align-items: center;
@@ -713,8 +738,7 @@ table.compare tbody th {
   font-weight: 600;
 }
 
-/* /abroad's fee table: card names wrap between words on a phone, and
-   "Costs 1.5%" stays on one line. */
+/* /abroad's fee table: "Costs 1.5%" stays on one line. */
 table.fees-abroad thead th {
   width: 22%;
 }
@@ -723,9 +747,6 @@ table.fees-abroad thead th:first-child {
 }
 table.fees-abroad thead th:last-child {
   width: 34%;
-}
-table.fees-abroad tbody th a {
-  overflow-wrap: normal;
 }
 table.fees-abroad td:last-child {
   white-space: nowrap;

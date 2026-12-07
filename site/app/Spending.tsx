@@ -40,6 +40,7 @@ import {
   costsFigure,
   pairCreditsUsedText,
   withArticle,
+  yearlyText,
 } from '../../src/engine/text.ts'
 import {
   BONUS_OUT_OF_REACH,
@@ -447,7 +448,7 @@ export function Spending({
           byNet,
         ).map((s) => ({
           membership: s.membership,
-          text: `${shortName(s.cards[0]?.cardId ?? '')}, ${wholeDollars(s.net)} a year`,
+          text: `${shortName(s.cards[0]?.cardId ?? '')}, ${yearlyText(s.net)}`,
         })),
       )
     : []

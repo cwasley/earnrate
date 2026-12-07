@@ -39,6 +39,7 @@ import {
   words,
   listed,
   leftOutLines,
+  yearlyText,
 } from '../engine/text.ts'
 import { pickName } from '../engine/rule-text.ts'
 import type { Catalog } from '../schema/catalog.ts'
@@ -170,7 +171,7 @@ export function formatCatalogSimulation(
     catalog,
     placedAmong(r.membersOnly, r.singles, top, byNet).map((s) => ({
       membership: s.membership,
-      text: `${name(s.cards[0]?.cardId ?? '')}, ${wholeDollars(s.net)} a year`,
+      text: `${name(s.cards[0]?.cardId ?? '')}, ${yearlyText(s.net)}`,
     })),
   )
   const first = r.singles[0]

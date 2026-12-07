@@ -32,12 +32,15 @@ export function sweptCards<
     : cards.filter((c) => (c.annual_fee ?? 0) >= 395 || SAMPLE.includes(c.id))
 }
 
-// Finds a negative figure in text shown to a person: a minus sign (U+2212)
-// before a digit or "$", or an ASCII hyphen before one that doesn't follow
-// a letter or digit. Dates (2026-12-06), card ids (chase-5), phone numbers,
-// slugs and ranges ("Oct 27 – Oct 30", en dash) never match: their hyphen
-// follows a letter or digit, or isn't a hyphen.
-const NEGATIVE = /−\s?[$\d]|\$[−-]\d|(?<![\p{L}\p{N}])-\$?\d/u
+// Finds a negative figure in text shown to a person: a minus sign (U+2212,
+// or the small and fullwidth hyphen-minus) before a digit or "$", any dash
+// right after "$", or an ASCII hyphen, figure dash, en dash or em dash right
+// before one where it doesn't follow a letter, digit or "%". Dates
+// (2026-12-06), card ids (chase-5), phone numbers, slugs and ranges ("Oct 27
+// – Oct 30", "$95–$695", "1%–2%") never match: their dash follows a letter,
+// digit or "%", or has a space after it.
+const NEGATIVE =
+  /[−﹣－]\s?[$\d]|\$[−﹣－\-‒–—]\d|(?<![\p{L}\p{N}%])[-‒–—]\$?\d/u
 
 export type Finding = { where: string; text: string }
 

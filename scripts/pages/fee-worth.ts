@@ -34,7 +34,7 @@ import {
   type CheaperCards,
 } from './cheaper-cards.ts'
 import type { PageContext } from './context.ts'
-import { esc, yearFigure } from './site.ts'
+import { esc, yearFigureHtml } from './site.ts'
 
 const SHOWN_AMOUNTS = [500, 1000, 2000, 4000]
 
@@ -95,7 +95,7 @@ export function feeWorthSection(
   const rows = SHOWN_AMOUNTS.map((m) => {
     const r = w.at(m)
     const best = r.best.cards[0]?.cardId ?? ''
-    return `<tr><td>${esc(wholeDollars(m))}</td><td>${esc(yearFigure(r.card.net))}</td><td>${esc(wholeDollars(r.best.net))} <span class="muted">(<a href="/cards/${best}">${esc(ctx.shortName(best))}</a>)</span></td></tr>`
+    return `<tr><td>${esc(wholeDollars(m))}</td><td>${yearFigureHtml(r.card.net)}</td><td>${esc(wholeDollars(r.best.net))} <span class="muted">(<a href="/cards/${best}">${esc(ctx.shortName(best))}</a>)</span></td></tr>`
   }).join('')
   const credits = feeWorthCredits(ctx.catalog, w, HTML)
   const creditsLine = credits === '' ? '' : ` ${credits}`

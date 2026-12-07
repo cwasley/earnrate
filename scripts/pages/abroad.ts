@@ -14,6 +14,7 @@ import { ruleWhat } from '../../src/engine/rule-text.ts'
 import {
   bareRate,
   capitalize,
+  costsBelowZero,
   listed,
   NETWORK_SHORT,
   pct,
@@ -23,7 +24,7 @@ import {
 import type { Card, Rule } from '../../src/schema/card.ts'
 import { ABROAD_LABEL } from '../../site/app/purchase-options.ts'
 import type { GeneratedPage, PageContext } from './context.ts'
-import { esc, fitDescription, fitTitle, SITE } from './site.ts'
+import { costHtml, esc, fitDescription, fitTitle, SITE } from './site.ts'
 
 export const ABROAD_PATH = '/abroad'
 export const ABROAD_NAME = 'Cards for spending abroad'
@@ -193,7 +194,7 @@ export function abroadPage(ctx: PageContext, lastmod: string): GeneratedPage {
           <tbody>${charging
             .map(
               (e) =>
-                `<tr><th scope="row"><a href="/cards/${e.cardId}">${esc(shortName(e.cardId))}</a></th><td>${esc(feeCell(e))}</td><td>${esc(capitalize(returnWords(e.effectiveReturnPct)))}</td></tr>`,
+                `<tr><th scope="row"><a href="/cards/${e.cardId}">${esc(shortName(e.cardId))}</a></th><td>${esc(feeCell(e))}</td><td>${costHtml(esc(capitalize(returnWords(e.effectiveReturnPct))), costsBelowZero(e.effectiveReturnPct))}</td></tr>`,
             )
             .join('')}</tbody>
         </table></div>`

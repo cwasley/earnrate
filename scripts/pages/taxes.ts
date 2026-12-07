@@ -25,7 +25,7 @@ import {
 import type { TaxPayments } from '../../src/schema/tax-payments.ts'
 import type { PageContext } from './context.ts'
 import { quoteText } from './rules.ts'
-import { esc, finePrint } from './site.ts'
+import { costHtml, esc, finePrint } from './site.ts'
 import type { OfferCost, OfferKind, Offers } from './welcome-offers.ts'
 
 const CARD: Record<OfferKind, CardKind> = {
@@ -117,7 +117,9 @@ export function taxAnswer(
         )
   }${tile(
     'Past the minimum',
-    esc(costsBelowZero(gap) ? capitalize(returnWords(gap)) : `+${pct(gap)}`),
+    costsBelowZero(gap)
+      ? costHtml(esc(capitalize(returnWords(gap))), true)
+      : esc(`+${pct(gap)}`),
     `${esc(wholeDollars(Math.abs((gap / 100) * EXAMPLE_PAYMENT)))} ${gap >= 0 ? 'more' : 'less'} than the fee on ${esc(wholeDollars(EXAMPLE_PAYMENT))}, earning ${esc(pct(best.pct))}`,
   )}</div>`
   return `${tiles}${finePrint(`<p class="answer">Paying federal taxes by credit card costs ${fees}${minimum}, the processors the IRS approves.${offer} Past the minimum, ${best.html} on taxes, ${pastMinimum(tax, best.pct)}.</p>`, 'How it adds up')}`

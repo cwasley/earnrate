@@ -1,0 +1,85 @@
+import { beforeAll, expect, test } from 'vitest'
+import { loadCatalog } from '../src/data/load.ts'
+import { heldProtections } from '../src/engine/protections.ts'
+import { cardText } from '../src/format/card-text.ts'
+import type { Catalog } from '../src/schema/catalog.ts'
+import { protectionShown } from '../site/protection-text.ts'
+
+let catalog: Catalog
+let shortName: (id: string) => string
+beforeAll(async () => {
+  catalog = await loadCatalog()
+  shortName = cardText(catalog).shortName
+})
+
+const shown = (
+  category: string,
+  cards: [string, number][],
+  amount: number | null,
+) => {
+  const [note] = heldProtections(
+    catalog,
+    category,
+    cards.map(([cardId, pct]) => ({ cardId, name: shortName(cardId), pct })),
+    { pick: cards[0]?.[0] ?? null, amount },
+  )
+  if (!note) throw new Error('no note')
+  return { note, ...protectionShown(catalog, note, shortName) }
+}
+
+test("a trade shows its one sentence above the line, and behind the tap what the cover means and needs and the issuer's condition, each once", () => {
+  const s = shown(
+    'travel.car_rental',
+    [
+      ['citi-double-cash', 2],
+      ['chase-sapphire-reserve', 1],
+    ],
+    300,
+  )
+  expect(s.above).toBe(
+    'Paying with Chase Sapphire Reserve instead earns $3.00 less and comes with primary rental car coverage, up to $75,000.',
+  )
+  expect(s.line).toBe('Chase Sapphire Reserve')
+  expect(s.how).toBe(
+    "It pays before your own car insurance. Pay for the whole rental with it and decline the counter's collision waiver. For New York residents it's secondary inside the U.S.",
+  )
+  expect(s.items).toEqual([])
+  const all = [s.above, s.line, s.how, ...s.items.map((i) => i.text)].join(' ')
+  expect(all.match(/\$75,000/g)).toHaveLength(1)
+  expect(all.match(/New York/g)).toHaveLength(1)
+  expect(all.match(/collision waiver/g)).toHaveLength(1)
+})
+
+test('a phone trade says its cap above and only the claims limit behind the tap', () => {
+  const s = shown(
+    'phone',
+    [
+      ['citi-double-cash', 2],
+      ['amex-platinum', 1],
+    ],
+    115,
+  )
+  expect(s.above).toBe(
+    'Paying with Amex Platinum instead earns $1.15 less and comes with cell phone protection, up to $800 a claim with a $50 deductible.',
+  )
+  expect(s.how).toBe('Pay the monthly bill with it.')
+  expect(s.items.map((i) => i.text)).toEqual([
+    'Amex Platinum · 2 claims in 12 months',
+  ])
+})
+
+test("in a mix of coverage, a card whose type isn't on file says so in its own line, never that it has none", () => {
+  const s = shown(
+    'travel.car_rental',
+    [
+      ['citi-costco-anywhere-visa', 3],
+      ['amex-gold', 1],
+    ],
+    300,
+  )
+  expect(s.line).toBe('Costco Anywhere Visa by Citi')
+  expect(s.items.map((i) => i.text)).toEqual([
+    "Costco Anywhere Visa by Citi has it, but its terms on file don't say primary or secondary",
+    'Amex Gold · secondary. Not for rentals in Australia, Italy or New Zealand.',
+  ])
+})

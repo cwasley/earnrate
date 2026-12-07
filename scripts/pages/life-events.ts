@@ -325,10 +325,12 @@ export function lifeEventPage(
               heading: 'Which welcome offers a tax payment unlocks',
               lead: `Tap about how much tax will go on a new card, and over how many months. Each offer is ranked after the fee on its minimum. ${OFFERS_MAY_DIFFER}`,
               cost: taxCost(tax),
+              fromOpening: false,
             }
           : {
               heading: 'Which welcome offers your budget unlocks',
               lead: `Tap about how much will go on a new card, and over how many months. ${OFFERS_MAY_DIFFER}`,
+              fromOpening: false,
             },
       )}
       ${businessLink}

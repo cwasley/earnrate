@@ -41,6 +41,7 @@ import {
 } from '../scripts/pages/year-end.ts'
 import { creditWhere } from '../src/engine/rule-text.ts'
 import { offerCheckedOn } from '../src/engine/offers.ts'
+import { FROM_OPENING } from '../src/engine/welcome-offers.ts'
 import {
   OFFER_HISTORY_CAVEAT,
   offerHistoryText,
@@ -392,6 +393,40 @@ describe('the built static pages', () => {
         /<td>−\$|class="(?:rate|tile-num)">−|a year to the [^.<]*−\$/,
       )
     }
+  })
+
+  test('every "Costs …" figure is marked data-cost, so pages.css shows it muted', () => {
+    let costs = 0
+    for (const { file, html } of pages) {
+      const body = html.replace(/<script[^]*?<\/script>/g, '')
+      for (const m of body.matchAll(/>(Costs [$\d][^<]*)</g)) {
+        costs++
+        const before = body.slice(0, m.index + 1)
+        expect(
+          before.endsWith('<span data-cost>'),
+          `${file}: ${m[1] ?? ''}`,
+        ).toBe(true)
+      }
+    }
+    expect(costs).toBeGreaterThan(50)
+    const css = readFileSync(path.join(ROOT, 'site/public/pages.css'), 'utf8')
+    expect(css).toMatch(/\n\[data-cost\] \{\n {2}color: var\(--muted\);\n\}/)
+  })
+
+  test("each welcome-offer page says once when an offer's window starts, the event pages under Before you pay", () => {
+    let checked = 0
+    for (const { file, html } of pages) {
+      if (!file.includes('welcome-offers')) continue
+      checked++
+      expect(html.split(FROM_OPENING).length - 1, file).toBe(1)
+      if (file.includes(`welcome-offers${path.sep}`))
+        expect(html, file).toMatch(
+          new RegExp(
+            `<h2 id="before">Before you pay</h2>\\s*<ul class="change-notes">(?:<li>[^<]*</li>)*<li>${FROM_OPENING.replace(/[.,]/g, '\\$&')}</li>`,
+          ),
+        )
+    }
+    expect(checked).toBeGreaterThan(5)
   })
 
   test('no page shows a negative figure in its words, its labels, its description or its structured data', () => {
@@ -1164,7 +1199,7 @@ describe('the built static pages', () => {
       ].map((m) => m[1] ?? '')
       const tiles = [
         ...html.matchAll(
-          /<div( class="ahead")?><span class="tile-name">([^<]+)<\/span><span class="tile-num">([^<]+)<small>/g,
+          /<div( class="ahead")?><span class="tile-name">([^<]+)<\/span><span class="tile-num">(?:<span data-cost>)?([^<]+)(?:<\/span>)?<small>/g,
         ),
       ].map((m) => ({
         ahead: m[1] !== undefined,
@@ -1978,7 +2013,9 @@ describe('cheaper cards in the annual-fee section', () => {
     const c = answer('amex-platinum')
     expect(c.own.net).toBeLessThan(0)
     const html = unescape(cheaperCardsTable(ctx, c) + cheaperCardsText(ctx, c))
-    expect(html).toContain(`<td>Costs ${wholeDollars(-c.own.net)}, or `)
+    expect(html).toContain(
+      `<td><span data-cost>Costs ${wholeDollars(-c.own.net)}</span>, or `,
+    )
     expect(html).toContain('a cheaper card nets more')
     const withCredits = c.own.net + c.k.unsaid.yearly
     expect(html).toContain(
