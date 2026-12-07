@@ -1590,6 +1590,21 @@ describe('phase 2: widgets, Siri, Spotlight and reminders', () => {
     )
   })
 
+  test('a tax payment in abroad mode picks as at home, with no foreign fee', () => {
+    const wallet = walletWith(['chase-freedom-unlimited', 'capital-one-savor'])
+    const home = answer({ query: 'irs 5000', wallet, today })
+    const away = answer({ query: 'irs 5000', wallet, today, abroad: true })
+    expect(away.pick?.cardId).toBe(home.pick?.cardId)
+    expect(away.taxFee).toBe(home.taxFee)
+    expect(JSON.stringify(away)).not.toMatch(/foreign transaction fee/)
+    expect(brief({ query: 'irs 5000', wallet, today }).spoken).toContain(
+      away.pick?.name ?? '-',
+    )
+    expect(
+      answer({ query: 'irs 5000', today, abroad: true }).pick?.cardId,
+    ).toBe(answer({ query: 'irs 5000', today }).pick?.cardId)
+  })
+
   test('Siri says the Uber Cash rule, card and rate, without its fine print', () => {
     const wallet = walletWith(['amex-platinum', 'amex-gold'])
     const said = (query: string) =>

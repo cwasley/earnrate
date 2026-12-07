@@ -115,7 +115,7 @@ import type {
   Recommendation,
 } from './types.ts'
 import { cardValuation, unpooledNotes, type Valuation } from './valuation.ts'
-import { taxFeeLines } from './tax-payments.ts'
+import { taxFeeLines, taxPaidAtHome } from './tax-payments.ts'
 import {
   isTravelSite,
   namedByRule,
@@ -1365,14 +1365,15 @@ export function noteOnlyAssumptions(
 export function recommend(
   catalog: Catalog,
   wallet: Wallet,
-  purchase: Purchase,
+  asked: Purchase,
   merchant: MerchantResolution = resolveMerchant(
     catalog,
-    purchase.merchant,
-    purchase.channel,
+    asked.merchant,
+    asked.channel,
   ),
   options: RecommendOptions = {},
 ): Recommendation {
+  const purchase = taxPaidAtHome(asked, merchant.category)
   if (categoryUnranked(catalog, merchant.category))
     return {
       decision: null,

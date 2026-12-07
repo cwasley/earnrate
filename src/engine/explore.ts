@@ -80,7 +80,7 @@ import { byAcceptance, EPSILON } from './compare.ts'
 import { namedBy } from './named.ts'
 import { siteCreditLines, travelSiteOf } from './travel-sites.ts'
 import { supportingQuote } from './quotes.ts'
-import { taxFeeLines } from './tax-payments.ts'
+import { taxFeeLines, taxPaidAtHome } from './tax-payments.ts'
 
 export type CardFilters = {
   kind: 'any' | 'cash' | 'points'
@@ -435,14 +435,17 @@ export function exploreCards(
     (query.merchant !== null
       ? resolvePlace(catalog, query.merchant, query.channel)
       : categoryResolution(catalog, query.category ?? 'other', query.channel))
-  const purchase: Purchase = {
-    merchant: merchant.input,
-    amount: query.amount,
-    channel: query.channel,
-    date: query.date,
-    country: query.country ?? 'US',
-    payment: query.payment ?? null,
-  }
+  const purchase: Purchase = taxPaidAtHome(
+    {
+      merchant: merchant.input,
+      amount: query.amount,
+      channel: query.channel,
+      date: query.date,
+      country: query.country ?? 'US',
+      payment: query.payment ?? null,
+    },
+    merchant.category,
+  )
   if (categoryUnranked(catalog, merchant.category))
     return {
       merchant,

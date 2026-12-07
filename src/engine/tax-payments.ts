@@ -50,6 +50,16 @@ const TAXES = 'government.taxes'
 export const isTaxPayment = (category: string) =>
   category === TAXES || category.startsWith(`${TAXES}.`)
 
+// The IRS processors are in the U.S., so a tax payment made from abroad
+// charges no foreign transaction fee.
+export const taxPaidAtHome = <P extends { country: string }>(
+  purchase: P,
+  category: string,
+): P =>
+  isTaxPayment(category) && purchase.country !== 'US'
+    ? { ...purchase, country: 'US' }
+    : purchase
+
 // For a tax payment: the line that says what the answer's card nets after
 // the lowest fee an IRS processor charges it, and the assumption behind it.
 // A business card is counted at the commercial card fee, as the taxes page
