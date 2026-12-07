@@ -343,6 +343,7 @@ import {
   setupNotes,
 } from '../../src/engine/setup.ts'
 import { QUICK_CARDS } from '../../src/engine/quick-cards.ts'
+import { isTaxPayment } from '../../src/engine/tax-payments.ts'
 import {
   BEST_CARD,
   cantUseLines,
@@ -1200,6 +1201,9 @@ export type Answer = {
   } | null
   // "None of your cards work here.", in the pick's place.
   verdict: string | null
+  // On a tax payment, what the pick nets after the IRS card fee, as the
+  // callouts say it; Siri shows it in place of the category's scope.
+  taxFee: string | null
   // The whole answer when a held card leads on its credit (no amount
   // given) or Uber Cash pays some of it, for Siri; the pick shows it in
   // parts.
@@ -1823,6 +1827,10 @@ export function answer(request: {
             }
           : null,
       verdict: none ? NONE_OF_YOURS : null,
+      taxFee:
+        decided && isTaxPayment(rec.merchant.category)
+          ? rec.categoryNote
+          : null,
       lead:
         lead?.text ??
         (balance && decided
@@ -1945,6 +1953,10 @@ export function answer(request: {
             beatsEveryday: false,
           },
     verdict: null,
+    taxFee:
+      first !== undefined && isTaxPayment(r.merchant.category)
+        ? r.categoryNote
+        : null,
     lead: null,
     perks: [],
     protections: protectionRows(atCounter(r.protections, asked.merchant)),
@@ -7515,6 +7527,7 @@ export function brief(request: {
         : `It earns ${pick.detail}, ${pick.reason}.`,
       ...direct,
       ...(pick.ends === null ? [] : [`${pick.ends}.`]),
+      ...(a.taxFee === null ? [] : [a.taxFee]),
       ...a.perks,
       ...a.accepts,
     ].join(' ')
@@ -7527,7 +7540,10 @@ export function brief(request: {
   return {
     query: request.query.trim(),
     title: a.title,
-    subtitle: a.subtitle,
+    subtitle:
+      a.taxFee === null
+        ? a.subtitle
+        : [a.amount, a.taxFee].filter((x) => x !== null).join(' · '),
     label: pick?.label ?? null,
     name: pick?.name ?? null,
     detail: pick?.detail ?? null,

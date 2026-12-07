@@ -1515,6 +1515,44 @@ describe('phase 2: widgets, Siri, Spotlight and reminders', () => {
     )
   })
 
+  test("Siri's tax answer carries the in-app fee sentence in place of the category's scope", () => {
+    for (const ids of [
+      ['citi-double-cash', 'amex-gold'],
+      ['chase-freedom-unlimited', 'capital-one-savor'],
+    ]) {
+      const wallet = walletWith(ids)
+      const shown = answer({ query: 'irs 5000', wallet, today })
+      const said = brief({ query: 'irs 5000', wallet, today })
+      expect(shown.taxFee, ids[0]).toMatch(/^After the lowest IRS card fee, /)
+      expect(shown.callouts).toContain(shown.taxFee)
+      expect(said.subtitle).toBe(`$5,000 · ${shown.taxFee ?? ''}`)
+      expect(said.spoken).toContain(shown.taxFee)
+      expect(`${said.subtitle ?? ''} ${said.spoken}`).not.toMatch(
+        /Ranks purchases|[-−]\$?\d/,
+      )
+    }
+    expect(
+      brief({
+        query: 'irs 5000',
+        wallet: walletWith(['citi-double-cash']),
+        today,
+      }).spoken,
+    ).toMatch(/comes out about \$\d+\.\d\d ahead\./)
+    expect(
+      brief({
+        query: 'irs 5000',
+        wallet: walletWith(['chase-freedom-unlimited']),
+        today,
+      }).spoken,
+    ).toMatch(/costs about \$\d+\.\d\d more than it earns\./)
+    expect(brief({ query: 'irs', today }).subtitle).toMatch(
+      /^After the lowest IRS card fee, [\d.]+%, /,
+    )
+    expect(brief({ query: 'groceries', today }).subtitle).toMatch(
+      /^Ranks purchases at supermarkets/,
+    )
+  })
+
   test('Siri says the Uber Cash rule, card and rate, without its fine print', () => {
     const wallet = walletWith(['amex-platinum', 'amex-gold'])
     const said = (query: string) =>
