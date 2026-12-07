@@ -5134,10 +5134,58 @@ describe('travel answers count each card’s travel site', () => {
   test('the Store tab shows the row’s label and searches what the site does', () => {
     expect(home().everyday).toContainEqual({
       label: 'Flights & travel',
-      query: 'Travel',
+      query: 'Flights',
     })
-    expect(home().quick).toContain('Travel')
+    expect(home().quick).toContain('Flights')
   })
+
+  const NINE = [
+    'amex-gold',
+    'amex-blue-cash-preferred',
+    'amex-platinum',
+    'chase-sapphire-preferred',
+    'chase-freedom-unlimited',
+    'chase-prime-visa',
+    'usbank-cash-plus',
+    'citi-my-best-buy-visa',
+    'sofi-unlimited-2',
+  ]
+
+  test.for([
+    ['default point values', {}],
+    ['Amex points at 1.7¢', { MR: 1.7 }],
+  ] as const)(
+    'every cheat-sheet row, its widget and Siri open an answer that names the row’s card, %s',
+    ([, valuations]) => {
+      const wallet = { ...(walletWith(NINE) as object), valuations }
+      const sheet = walletHome({ wallet, today }).sheet
+      const widget = widgets({ wallet, today }).sheets[0]
+      expect(sheet?.rows.map((r) => r.label)).toEqual(
+        widget?.rows.map((r) => r.label),
+      )
+      for (const [i, row] of (sheet?.rows ?? []).entries()) {
+        const shown = widget?.rows[i]
+        expect(shown?.query, row.label).toBe(row.query)
+        expect(shown?.name, row.label).toBe(row.name)
+        if (row.query === null) {
+          expect(travel({ wallet, today }).best?.card.id).toBe(row.cardId)
+          continue
+        }
+        const opened = answer({ query: row.query, wallet, today })
+        expect(opened.pick?.cardId, row.label).toBe(row.cardId)
+        expect(opened.pick?.site !== null, row.label).toBe(row.via !== null)
+        expect(brief({ query: row.query, wallet, today }).name, row.label).toBe(
+          opened.pick?.name,
+        )
+      }
+      const flights = sheet?.rows.find((r) => r.label === 'Flights & travel')
+      expect([flights?.query, flights?.cardId]).toEqual([
+        'Flights',
+        'amex-platinum',
+      ])
+      expect(answer({ query: 'Flights', wallet, today }).title).toBe('Flights')
+    },
+  )
 })
 
 describe('the app says it in figures, with the sentences a tap away', () => {

@@ -63,7 +63,7 @@ struct Home: Decodable {
 
     struct Everyday: Decodable, Hashable {
         let label: String // "Flights & travel"
-        let query: String // "Travel"
+        let query: String // "Flights"
     }
 
     let quick: [String]
