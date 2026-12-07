@@ -3,7 +3,7 @@ import path from 'node:path'
 import { expect, test } from 'vitest'
 import { ROOT } from './helpers.ts'
 
-test('the bonus pill under the front card keeps to one line until the accessibility sizes', async () => {
+test('the bonus pill under the front card keeps to one line up to the extra large text size and wraps from XXL up', async () => {
   const source = await readFile(
     path.join(ROOT, 'ios/earnrate/earnrate/WalletTab.swift'),
     'utf8',
@@ -13,8 +13,8 @@ test('the bonus pill under the front card keeps to one line until the accessibil
     controls.indexOf('if let note = held.note'),
     controls.indexOf('} else if held.ask'),
   )
-  expect(note).toContain('.lineLimit(size.isAccessibilitySize ? nil : 1)')
+  expect(note).toContain('.lineLimit(size >= .xxLarge ? nil : 1)')
   expect(note).toMatch(
-    /\.minimumScaleFactor\(size\.isAccessibilitySize \? 1 : 0\.\d+\)/,
+    /\.minimumScaleFactor\(size >= \.xxLarge \? 1 : 0\.\d+\)/,
   )
 })

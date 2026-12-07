@@ -384,8 +384,8 @@ private struct FrontControls: View {
             // fit, until the accessibility sizes, where it wraps instead.
             Button(action: open) {
                 Text(note)
-                    .lineLimit(size.isAccessibilitySize ? nil : 1)
-                    .minimumScaleFactor(size.isAccessibilitySize ? 1 : 0.5)
+                    .lineLimit(size >= .xxLarge ? nil : 1)
+                    .minimumScaleFactor(size >= .xxLarge ? 1 : 0.5)
             }
             .buttonStyle(AccentButtonStyle())
         } else if held.ask {
