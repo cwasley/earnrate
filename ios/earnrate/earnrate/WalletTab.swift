@@ -555,13 +555,14 @@ extension TodoRow {
         }
     }
 
-    // "Amex Gold · $10 left · by Nov 30", the date in amber, kept on one
-    // line with its dot so a wrap never leaves the dot hanging.
+    // "Amex Gold · $10 left · by Nov 30", the date in amber and kept on one
+    // line. Each dot stays with the words before it, so a wrapped line never
+    // starts with one.
     fileprivate var meta: Text {
-        let detail = Text(item.detail).foregroundStyle(Color.inkSecondary)
+        let detail = Text(item.detail.replacingOccurrences(of: " · ", with: "\u{00A0}· ")).foregroundStyle(Color.inkSecondary)
         guard let when = item.when else { return detail }
         let date = Text(when.replacingOccurrences(of: " ", with: "\u{00A0}")).foregroundStyle(Color.caution)
-        return Text("\(detail) ·\u{00A0}\(date)")
+        return Text("\(detail)\u{00A0}· \(date)")
     }
 }
 
