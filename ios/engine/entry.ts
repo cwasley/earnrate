@@ -350,6 +350,7 @@ import {
   askedScope,
   bareRate,
   costsBelowZero,
+  costsFigure,
   dollarsAndCents,
   earnsWords,
   returnWords,
@@ -4814,8 +4815,8 @@ export function compareCards(request: {
     const first = card.first_year_fee
     if (fee === 0) return 'None'
     return !held.has(card.id) && first !== undefined && first !== fee
-      ? `${wholeDollars(-fee)} (${first === 0 ? '$0' : wholeDollars(first)} the first year)`
-      : wholeDollars(-fee)
+      ? `${wholeDollars(fee)} (${first === 0 ? '$0' : wholeDollars(first)} the first year)`
+      : wholeDollars(fee)
   }
   const creditText = (s: 'a' | 'b') => {
     const sim = sims[s]
@@ -4853,11 +4854,11 @@ export function compareCards(request: {
             label: 'Membership it needs',
             a:
               sims.a.membershipFees > 0
-                ? wholeDollars(-sims.a.membershipFees)
+                ? wholeDollars(sims.a.membershipFees)
                 : 'None',
             b:
               sims.b.membershipFees > 0
-                ? wholeDollars(-sims.b.membershipFees)
+                ? wholeDollars(sims.b.membershipFees)
                 : 'None',
             winner: null,
             total: false,
@@ -4879,8 +4880,8 @@ export function compareCards(request: {
     {
       id: 'net',
       label: 'Net a year',
-      a: wholeDollars(sims.a.net),
-      b: wholeDollars(sims.b.net),
+      a: costsFigure(sims.a.net),
+      b: costsFigure(sims.b.net),
       winner: winnerOf(sims.a.net, sims.b.net),
       total: true,
     },
@@ -8276,7 +8277,9 @@ const coverageIn = (
 
 // "4% back, 4x at supermarkets", or "3% back at gas stations" for cash.
 function arrivalRate(c: Catalog, r: RankedCard, today: string): string {
-  const back = `${pct(r.effectiveReturnPct)} back`
+  const n = r.effectiveReturnPct
+  const back =
+    n >= -EPSILON ? `${pct(Math.max(n, 0))} back` : returnFigure(n, true)
   const card = cardOf(r.cardId)
   const rule = card.rules.find((x) => x.id === r.matchedRule)
   const where =

@@ -4331,6 +4331,27 @@ describe('card vs card', () => {
     expect(net(valued, 'b')).toBe(net(plain, 'b'))
   })
 
+  test('fees are amounts, and a year that nets a loss says what it costs', () => {
+    const year = compareCards({
+      a: 'amex-marriott-bonvoy-business',
+      b: 'amex-delta-skymiles-reserve',
+      today,
+    }).year.rows
+    const row = (id: string) => {
+      const r = year.find((x) => x.id === id)
+      return [r?.a, r?.b]
+    }
+    expect(row('fee')).toEqual(['$125', '$650'])
+    expect(row('net')).toEqual(['$176', 'Costs $411'])
+    expect(
+      compareCards({
+        a: 'amex-blue-cash-preferred',
+        b: 'citi-double-cash',
+        today,
+      }).year.rows.find((x) => x.id === 'fee')?.a,
+    ).toBe('$95 ($0 the first year)')
+  })
+
   test('a card the store refuses says so in its row', () => {
     const c = compareCards(pair)
     const costco = c.wins.rows.find((r) => r.label === 'Costco')
