@@ -1209,11 +1209,20 @@ enum AppTab: Hashable {
         try await request("whatChanged", [:], wallet: true)
     }
 
-    // Once a day, the widgets' sheet and the reminders move forward even
-    // when nothing in the wallet changed.
+    // Once a day, My wallet, the widgets' sheet and the reminders move
+    // forward even when nothing in the wallet changed. The day is marked
+    // before the await so a second wake starts nothing; refreshWallet ends
+    // in updateElsewhere, so don't call it again after a refresh that worked.
     func refreshElsewhereIfNewDay() {
         guard isReady, elsewhereDay != Day.text(.now) else { return }
-        updateElsewhere()
+        elsewhereDay = Day.text(.now)
+        Task {
+            do {
+                try await refreshWallet()
+            } catch {
+                updateElsewhere()
+            }
+        }
     }
 
     // The widgets' cheat sheet, reminders and Spotlight, worked out on the
