@@ -180,10 +180,11 @@ export async function shutdown(udid: string): Promise<void> {
     await attempt(['shutdown', udid], 120_000)
 }
 
+// simctl can name a data container that is no longer on disk after a reset.
 async function container(udid: string, kind: string): Promise<string | null> {
-  return (
+  const dir =
     (await attempt(['get_app_container', udid, BUNDLE, kind]))?.trim() || null
-  )
+  return dir !== null && existsSync(dir) ? dir : null
 }
 
 async function terminate(udid: string): Promise<void> {
