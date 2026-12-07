@@ -191,22 +191,29 @@ struct WordFitName: View {
         self.via = via
     }
 
+    // Longest first, never empty.
     private var candidates: [String] {
         let last = names.last ?? ""
         let words = last.split(separator: " ").map(String.init)
         let shorter = (1..<max(words.count, 1)).reversed().map { words.prefix($0).joined(separator: " ") + "…" }
-        return names + shorter
+        let all = names + shorter
+        return all.isEmpty ? [""] : all
     }
 
+    // ViewThatFits takes a fixed list of single views: a ForEach or an `if`
+    // among its children trips a SwiftUI precondition once a stack asks it
+    // for an alignment, which crashes the app. So the alternatives sit in
+    // fixed slots, the longest names first, and the shortest always last.
     var body: some View {
         let all = candidates
+        let slot = { (i: Int) in all[min(i, all.count - 1)] }
         ViewThatFits(in: .horizontal) {
-            ForEach(all, id: \.self) { name in
-                line(name)
-                    .fixedSize(horizontal: true, vertical: false)
-            }
-            line(all.last ?? "")
-                .minimumScaleFactor(0.5)
+            line(slot(0)).fixedSize(horizontal: true, vertical: false)
+            line(slot(1)).fixedSize(horizontal: true, vertical: false)
+            line(slot(2)).fixedSize(horizontal: true, vertical: false)
+            line(slot(3)).fixedSize(horizontal: true, vertical: false)
+            line(slot(4)).fixedSize(horizontal: true, vertical: false)
+            line(all[all.count - 1]).minimumScaleFactor(0.5)
         }
     }
 
@@ -255,13 +262,14 @@ struct PurchaseView: View {
             if let row {
                 switch family {
                 case .accessoryInline:
+                    // Fixed children only (see WordFitName): without a
+                    // travel site the first two say what the next two do.
+                    let via = row.via.map { " · \($0)" } ?? ""
                     ViewThatFits(in: .horizontal) {
-                        if let via = row.via {
-                            Text("\(row.line) · \(via)")
-                                .fixedSize(horizontal: true, vertical: false)
-                            Text("\(row.shortLine ?? row.line) · \(via)")
-                                .fixedSize(horizontal: true, vertical: false)
-                        }
+                        Text("\(row.line)\(via)")
+                            .fixedSize(horizontal: true, vertical: false)
+                        Text("\(row.shortLine ?? row.line)\(via)")
+                            .fixedSize(horizontal: true, vertical: false)
                         Text(row.line)
                             .fixedSize(horizontal: true, vertical: false)
                         Text(row.shortLine ?? row.line)
