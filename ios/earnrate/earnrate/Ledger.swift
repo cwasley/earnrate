@@ -113,6 +113,8 @@ private struct PocketRow: View {
                         Text(note)
                             .font(.caption)
                             .foregroundStyle(Color.caution)
+                            .lineLimit(nil)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
             }
