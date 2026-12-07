@@ -138,7 +138,9 @@ describe('checklist', () => {
       ),
     ])
     const late = checklist(catalog, w, '2026-12-20').map((i) => i.text)
-    expect(late.join(' ')).not.toMatch(/next quarter/)
+    expect(late[0]).toMatch(
+      /categories for next quarter at U\.S\. Bank by Dec 31, 2026\. Then pick them here on Jan 1, 2027\./,
+    )
   })
 
   test('a cardmember-year cap resets on the anniversary', () => {

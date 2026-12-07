@@ -597,11 +597,12 @@ describe('category picks across the new year', () => {
     )
   })
 
-  test('the to-do asks for picks on Jan 1, for this quarter, and not before', () => {
+  test('the to-do asks for picks on Jan 1, for this quarter, and before then only to choose them at U.S. Bank', () => {
     const picks = (date: string) =>
-      checklist(catalog, wallet, date).filter((i) => i.kind === 'pick')
-    expect(picks('2026-12-17')).toEqual([])
-    expect(picks(DEC_31)).toEqual([])
+      checklistRows(catalog, wallet, date).filter((i) => i.kind === 'pick')
+    expect(picks('2026-12-16')).toEqual([])
+    expect(picks('2026-12-17').map((i) => i.row.button)).toEqual([null])
+    expect(picks(DEC_31).map((i) => i.row.button)).toEqual([null])
     expect(picks(JAN_1)[0]?.text).toBe(
       "Pick U.S. Bank Cash+ Visa Signature Card's 5% and 2% categories for this quarter; until then they earn the base rate.",
     )
@@ -820,10 +821,21 @@ describe("next quarter's category picks, made when the to-do asks", () => {
     ],
   })
 
-  test("the to-do doesn't ask for next quarter's picks before it starts, and picks saved on Dec 20 are Q4's", () => {
+  test("on Dec 20 the to-do says to choose next quarter's picks at U.S. Bank, with no button, and picks saved then are Q4's", () => {
     const asks = (date: string) =>
       checklistRows(catalog, wallet, date).filter((i) => i.kind === 'pick')
-    expect(asks('2026-12-20')).toEqual([])
+    expect(asks('2026-12-16')).toEqual([])
+    const [ask, ...more] = asks('2026-12-20')
+    expect(more).toEqual([])
+    expect(ask?.text).toBe(
+      "Choose U.S. Bank Cash+ Visa Signature Card's categories for next quarter at U.S. Bank by Dec 31, 2026. Then pick them here on Jan 1, 2027.",
+    )
+    expect(ask?.row).toMatchObject({
+      title: "Choose next quarter's categories at U.S. Bank",
+      when: 'by Dec 31',
+      button: null,
+    })
+    expect(ask?.due).toBe(DEC_31)
     expect(asks('2027-01-01')[0]?.row.when).toBe('this quarter')
     const change = updateInWallet(
       catalog,
@@ -838,6 +850,52 @@ describe("next quarter's category picks, made when the to-do asks", () => {
     const next = change.wallet
     expect(next.cards[0]?.chosen?.period).toBe('2026-Q4')
     expect(rateOf(next, 'Verizon', '2026-12-20', 'usbank-cash-plus')).toBe(5)
+  })
+
+  test("the iPhone's row for it doesn't open Settings at the picks", () => {
+    const picked = {
+      cards: [
+        {
+          id: 'usbank-cash-plus',
+          chosen: {
+            period: '2026-Q4',
+            picks: {
+              'five-percent': ['fast-food', 'ground-transportation'],
+              'two-percent': ['grocery-stores'],
+            },
+          },
+        },
+      ],
+    }
+    const home = walletHome({
+      wallet: picked,
+      today: '2026-12-20',
+    }) as unknown as {
+      todo: { title: string; button: string | null; focus: string | null }[]
+    }
+    const row = home.todo.find(
+      (t) => t.title === "Choose next quarter's categories at U.S. Bank",
+    )
+    expect(row).toMatchObject({ button: null, focus: null })
+  })
+
+  test('a card the issuer picks for itself gets no row before the period starts', () => {
+    const automatic = WalletSchema.parse({
+      cards: [
+        {
+          id: 'citi-custom-cash',
+          chosen: {
+            period: '2026-12',
+            picks: { 'top-category': ['restaurants'] },
+          },
+        },
+      ],
+    })
+    expect(
+      checklistRows(catalog, automatic, '2026-12-20').filter(
+        (i) => i.kind === 'pick',
+      ),
+    ).toEqual([])
   })
 })
 

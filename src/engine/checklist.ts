@@ -12,7 +12,7 @@ import {
   holderFixesText,
   holderNews,
 } from './changes.ts'
-import { addDays, currentPeriodEnd } from './periods.ts'
+import { addDays, currentPeriodEnd, daysBetween } from './periods.ts'
 import {
   activationOpensText,
   CAP_PERIODS,
@@ -229,6 +229,33 @@ export function checklistRows(
           `this ${first.period.replace('_', ' ')}`,
         ),
       })
+    } else {
+      // Picks made at the issuer: near the period's end, a reminder to make
+      // next period's there. No button, since a pick saved in earnrate now
+      // would replace this period's.
+      const ending = card.choices.find(
+        (c) =>
+          c.period !== 'until_changed' && !c.default && !c.automatic && current,
+      )
+      const end =
+        ending === undefined || ending.period === 'until_changed'
+          ? null
+          : currentPeriodEnd(ending.period, today, null)
+      if (ending && end !== null && daysBetween(today, end) <= 14) {
+        const period = ending.period.replace('_', ' ')
+        const at = issuerOf(catalog, card.issuer)
+        items.push({
+          kind: 'pick',
+          cardId: card.id,
+          text: `Choose ${possessive(name)} categories for next ${period} at ${at} by ${shortDate(end)}. Then pick them here on ${shortDate(addDays(end, 1))}.`,
+          due: end,
+          row: row(
+            `Choose next ${period}'s categories at ${at}`,
+            null,
+            `by ${near(end)}`,
+          ),
+        })
+      }
     }
 
     // A pick earnrate assumes because none was saved: worth confirming.
