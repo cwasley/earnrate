@@ -931,7 +931,7 @@ function warningsFor(
   const age = daysBetween(checked, purchase.date)
   if (age > STALE_AFTER_DAYS) {
     warnings.push(
-      `Card data last checked ${shortDate(checked)} (${String(age)} days ago). Check the issuer's terms before relying on it.`,
+      `Card data last verified ${shortDate(checked)} (${String(age)} days ago). Check the issuer's terms before relying on it.`,
     )
   }
   if (evaluation.staleChoice !== null) {
