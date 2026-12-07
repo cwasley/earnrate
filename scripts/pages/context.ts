@@ -11,6 +11,7 @@ import { longDate, quarterYear, shortDate } from '../../src/engine/text.ts'
 import { cardText, issuerName } from '../../src/format/card-text.ts'
 import type { Card } from '../../src/schema/card.ts'
 import type { Catalog } from '../../src/schema/catalog.ts'
+import type { CheckMode } from '../../src/schema/checks.ts'
 import type { OgImage } from './og.ts'
 import { ruleKit } from './rules.ts'
 import { esc, pageKit } from './site.ts'
@@ -81,11 +82,19 @@ export function checkKit(catalog: Catalog) {
         .sort()
       return days.at(-1) ?? null
     },
-    updatedHtml: (lastmod: string, cardIds: readonly string[]): string => {
+    // `offers`: the cards' offer checks, for a page about their offers.
+    updatedHtml: (
+      lastmod: string,
+      cardIds: readonly string[],
+      mode: CheckMode = 'full',
+    ): string => {
       const dates = [...new Set(cardIds)]
         .map((id) => byId.get(id))
         .filter((c) => c !== undefined)
-        .map((c) => ({ card: c, ...checked(c) }))
+        .map((c) => ({
+          card: c,
+          ...(mode === 'offers' ? offerChecked(c, catalog) : checked(c)),
+        }))
       if (!dates.some((d) => d.by !== 'review'))
         return `<p class="updated">Updated ${esc(shortDate(lastmod))}</p>`
       const day = dates.reduce((a, d) => (d.day > a ? d.day : a), '')

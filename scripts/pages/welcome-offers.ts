@@ -312,6 +312,7 @@ export function welcomeOffersHub(
       ${ctx.updatedHtml(
         lastmod,
         [...personal, ...business].map((o) => o.cardId),
+        'offers',
       )}
       ${tiles}
       <p>Ranked on what each bonus is worth, less the first year's fee. ${esc(OFFERS_MAY_DIFFER)} ${esc(APPLYING_AFFECTS_CREDIT)}</p>

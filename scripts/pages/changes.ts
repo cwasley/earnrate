@@ -250,11 +250,12 @@ export function recentChangesSection(
 }
 
 // What the weekly source check found, as of the build: how many cards had
-// every quote found in the last week, from Catalog.checks.
+// every quote found in the last week, from Catalog.checks. Hand checks
+// aren't the script's finds.
 export function checkedSentence(catalog: Catalog): string {
   const days = catalog.cards
     .map((c) => cardChecked(c, catalog))
-    .filter((c) => c.by !== 'review')
+    .filter((c) => c.by === 'automatic' || c.by === 'browser')
     .map((c) => c.day)
   const latest = days.sort().at(-1)
   if (latest === undefined)

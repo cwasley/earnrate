@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { datesSummary } from '../scripts/check-dates.ts'
+import { checkedSentence } from '../scripts/pages/changes.ts'
 import { checkKit } from '../scripts/pages/context.ts'
 import { shortDate } from '../src/engine/text.ts'
 import { cardText } from '../src/format/card-text.ts'
@@ -159,6 +160,31 @@ describe('the checked date', () => {
     )
     expect(kit.lastReviewed([card.id, other.id])).toBe('2099-01-04')
     expect(checkKit(catalog).lastReviewed([card.id])).toBeNull()
+  })
+
+  test("a page about offers gives the cards' offer checks", () => {
+    expect(
+      checkKit({ ...catalog, checks }).updatedHtml(
+        '2026-11-20',
+        [card.id],
+        'offers',
+      ),
+    ).toBe(
+      '<p class="updated">Checked Jan 7, 2099 · Last changed Nov 20, 2026</p>',
+    )
+  })
+
+  test('the weekly source check is credited only with its own finds, not hand checks', () => {
+    expect(checkedSentence({ ...catalog, checks })).toContain(
+      `found every quoted term of 1 of ${String(catalog.cards.length)} cards`,
+    )
+    const handOnly: SourceStatus = {
+      version: 1,
+      cards: { [other.id]: { full: pass(other, '2099-01-01', 'hand') } },
+    }
+    expect(checkedSentence({ ...catalog, checks: handOnly })).toBe(
+      checkedSentence(catalog),
+    )
   })
 })
 
