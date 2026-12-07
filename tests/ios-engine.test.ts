@@ -5367,7 +5367,7 @@ describe('Next card situations', () => {
     expect(t.allCharge).not.toBeNull()
     expect(t.yours.every((r) => r.charges)).toBe(true)
     expect(t.picks.length).toBe(5)
-    expect(t.picks.every((r) => r.fee === 'No fee' && !r.charges)).toBe(true)
+    expect(t.picks.every((r) => r.fee === 'No foreign fee' && !r.charges)).toBe(true)
     expect(t.picks.every((r) => !r.why.includes('..'))).toBe(true)
     expect(t.how.join(' ')).toMatch(/foreign transaction fee/)
 

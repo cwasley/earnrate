@@ -6024,7 +6024,7 @@ const TRAVEL = {
   allCharge: 'All of your cards charge a foreign fee',
   yoursTitle: 'Your other cards abroad',
   picksTitle: 'No foreign fee · every card',
-  noFee: 'No fee',
+  noFee: 'No foreign fee',
   unknownFee: 'Fee not on file',
   howTitle: 'How this is ranked',
   how: [
