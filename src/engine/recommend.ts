@@ -115,7 +115,7 @@ import type {
   Recommendation,
 } from './types.ts'
 import { cardValuation, unpooledNotes, type Valuation } from './valuation.ts'
-import { taxFeeLines, taxPaidAtHome } from './tax-payments.ts'
+import { isTaxPayment, taxFeeLines, taxPaidAtHome } from './tax-payments.ts'
 import {
   isTravelSite,
   namedByRule,
@@ -1705,6 +1705,9 @@ export function recommend(
     !leader &&
     !bonus &&
     !creditEntry &&
+    // A bill with a card fee already has its note; one is enough there.
+    billerFee === null &&
+    !isTaxPayment(merchant.category) &&
     isClose(open.entry.effectiveReturnPct, best)
   )
     notes.push(
