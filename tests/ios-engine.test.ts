@@ -3153,6 +3153,42 @@ describe('places earnrate doesn’t know by name', () => {
     expect(opened.kind).toBe('toy_store')
   })
 
+  test('a word naming another kind of place, picked or guessed as a kind, answers as that kind and says so', () => {
+    const wallet = walletWith(['amex-gold', 'citi-double-cash'])
+    const opened = (kindFrom: 'picked' | 'guess') =>
+      answer({
+        query: 'Cafe',
+        kind: 'grocery.supermarket',
+        kindFrom,
+        whole: true,
+        wallet,
+        today,
+      })
+    const picked = opened('picked')
+    expect(picked.title).toBe('Cafe')
+    expect(picked.scopeChip?.category).toBe('grocery.supermarket')
+    expect(picked.pick?.cardId).toBe('amex-gold')
+    expect(picked.kinds).toMatchObject({
+      lead: 'You said this is a supermarket.',
+      confirm: null,
+    })
+    const guessed = opened('guess')
+    expect(guessed.kinds).toMatchObject({
+      lead: 'Guessed from the name: a supermarket.',
+      confirm: 'That’s right',
+    })
+    expect(guessed.callouts[0]).toMatch(/^A guess/)
+    const same = answer({
+      query: 'Cafe',
+      kind: 'dining.fast_food|Coffee shop',
+      kindFrom: 'picked',
+      whole: true,
+      wallet,
+      today,
+    })
+    expect(same.kinds).toBeNull()
+  })
+
   test('a pick comes before Apple’s kind and a guess, never before a store’s name', () => {
     const [market, pizza, costco] = nearby({
       places: [

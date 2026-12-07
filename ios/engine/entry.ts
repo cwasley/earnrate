@@ -1591,12 +1591,13 @@ export function answer(request: {
       ? null
       : ([...kinds.quick, ...kinds.more].find((k) => k.key === kindKey)
           ?.category ?? null)
-  const asKind = withCallerCategory(
-    resolvePlace(c, asked.merchant, null),
-    kindCategory,
-  )
+  const byName = resolvePlace(c, asked.merchant, null)
+  const asKind = withCallerCategory(byName, kindCategory, c)
+  // The kind took the place of how the name reads: an unknown name, or a
+  // word for another kind of place ("Cafe" picked as a supermarket).
+  const kindApplied = asKind !== byName
   const kindFrom = kindKey === null ? null : (request.kindFrom ?? null)
-  const guess = kindFrom === 'guess' && asKind.source === 'caller'
+  const guess = kindFrom === 'guess' && kindApplied
   const resolved: MerchantResolution = guess
     ? { ...asKind, confidence: 'low' }
     : asKind
@@ -1648,12 +1649,11 @@ export function answer(request: {
   }
   // On a phone the kinds of places are right there to tap, so the engine's
   // "give its category" warning gives way to one that says to tap.
-  const asksKind = (m: MerchantResolution) =>
-    m.source === 'none' || m.source === 'caller'
+  const asksKind = (m: MerchantResolution) => m.source === 'none' || kindApplied
   const kindLead = (m: MerchantResolution) =>
     m.source === 'none'
       ? unknownStoreTapText(m.input)
-      : kindKey === null || m.source !== 'caller'
+      : kindKey === null || !kindApplied
         ? null
         : kindFrom === 'picked'
           ? `${pickedText(c, kindKey)}.`
@@ -2023,6 +2023,7 @@ function recordInto(request: {
   const merchant = withCallerCategory(
     resolvePlace(c, asked.merchant, null),
     kindCategory,
+    c,
   )
   if (merchant.source === 'none')
     return {
@@ -7785,6 +7786,7 @@ function matchedPlaces(
     const asKind = withCallerCategory(
       byName,
       kind === null ? mapped : kindCategoryOf(kind),
+      c,
     )
     out.push({
       name,
@@ -8250,6 +8252,7 @@ function arrivalFor(
   const resolved = withCallerCategory(
     resolvePlace(c, merchant, null),
     kindCategory,
+    c,
   )
   return arrivalAt(
     c,
