@@ -331,12 +331,14 @@ struct DollarField: View {
         .id(fieldId)
         .onChange(of: focused) {
             if focused {
+                text = Self.plain(text)
                 Task {
                     try? await Task.sleep(for: .milliseconds(350))
                     reveal(fieldId)
                 }
             } else {
                 save()
+                if let typed = Double(Self.plain(text)) { text = Self.format(typed) }
             }
         }
     }
@@ -344,16 +346,25 @@ struct DollarField: View {
     private func save() {
         guard edited else { return }
         edited = false
-        let cleaned = text.replacingOccurrences(of: "$", with: "").replacingOccurrences(of: ",", with: "")
-            .trimmingCharacters(in: .whitespaces)
+        let cleaned = Self.plain(text)
         let next = cleaned.isEmpty ? nil : Double(cleaned)
         if !cleaned.isEmpty && next == nil { return }
-        if next != value { onSave(next) }
+        // Focusing the field drops its commas, which counts as an edit;
+        // the same figure to the cent isn't saved again.
+        let same = next.map { n in value.map { abs($0 - n) < 0.005 } ?? false } ?? (value == nil)
+        if !same { onSave(next) }
     }
 
+    // "2,634.20" while it's only shown; typing sees "2634.20".
     private static func format(_ value: Double?) -> String {
         guard let value, value > 0 else { return "" }
-        return value.rounded() == value ? String(Int(value)) : String(format: "%.2f", value)
+        let cents = value.rounded() == value ? 0 : 2
+        return value.formatted(.number.locale(Locale(identifier: "en_US")).precision(.fractionLength(cents)))
+    }
+
+    private static func plain(_ text: String) -> String {
+        text.replacingOccurrences(of: "$", with: "").replacingOccurrences(of: ",", with: "")
+            .trimmingCharacters(in: .whitespaces)
     }
 }
 
