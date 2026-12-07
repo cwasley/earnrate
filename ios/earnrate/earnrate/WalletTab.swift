@@ -88,6 +88,7 @@ private struct WalletList: View {
     @State private var picking: WalletHome.Todo?
     @State private var allCards = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var size
     @State private var worth: WalletWorth?
 
     private var frontCard: WalletHome.Held? {
@@ -212,14 +213,26 @@ private struct WalletList: View {
 
             if let worth, !home.cards.isEmpty {
                 Section {
-                    NumberTiles(tiles: [NumberTile(label: worth.label, value: worth.value)], onWash: true)
-                        .overlay(alignment: .topTrailing) {
-                            InfoButton(title: worth.title, lines: worth.assumes, label: worth.title)
-                                .padding(16)
+                    let tile = NumberTiles(tiles: [NumberTile(label: worth.label, value: worth.value)], onWash: true)
+                    let info = InfoButton(title: worth.title, lines: worth.assumes, label: worth.title)
+                    Group {
+                        // At accessibility sizes the figure reaches the tile's
+                        // trailing edge, so an (i) in the corner covers its last digit.
+                        if size.isAccessibilitySize {
+                            VStack(alignment: .trailing, spacing: 0) {
+                                tile
+                                info.padding([.horizontal, .bottom], 16)
+                            }
+                            .background(Color.surface, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                        } else {
+                            tile.overlay(alignment: .topTrailing) {
+                                info.padding(16)
+                            }
                         }
-                        .listRowBackground(Color.clear)
-                        .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
-                        .listRowSeparator(.hidden)
+                    }
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                    .listRowSeparator(.hidden)
                 }
             }
 
