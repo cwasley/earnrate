@@ -1007,14 +1007,22 @@ export function feeCardKeepShort(
 }
 
 // A card's credits and free nights not answered yet, under its figures:
-// "With Uber, Grubhub and Resy used, it would net $410." Empty with none.
+// "With Uber, Grubhub and Resy used, it would net $410", or "would still
+// cost $90". Empty with none.
 export function shareCreditsShort(
   share: CardShare,
   unsaid: CreditsYear | undefined,
 ): string {
   if (share.upTo === null || !unsaid || unsaid.yearly <= 0) return ''
-  const upTo = unsaid.nights > 0 ? 'up to ' : ''
-  return `With ${fewCredits(unsaid, true)} used, it would net ${upTo}${wholeDollars(share.upTo)}.`
+  const nights = unsaid.nights > 0
+  const n = whole(share.upTo)
+  const result =
+    n > 0
+      ? `net ${nights ? 'up to ' : ''}${money(n)}`
+      : n < 0
+        ? `still cost ${nights ? 'at least ' : ''}${money(-n)}`
+        : `come out about even${nights ? ' at best' : ''}`
+  return `With ${fewCredits(unsaid, true)} used, it would ${result}.`
 }
 
 // Its credits not marked either way, as one short line: what the card
@@ -1054,11 +1062,13 @@ export function creditsText(catalog: Catalog, r: ReportStart): string {
   const on = listed(r.credits.map((c) => `the ${nameOf(catalog, c.cardId)}`))
   const subject = r.cards.length === 1 ? 'it' : 'these cards'
   const yearly = `${upTo}${wholeDollars(total.yearly)} a year`
-  const withAll = `${upTo}about ${wholeDollars(r.net + total.yearly)} a year`
+  const all = whole(r.net + total.yearly)
+  const atBest = upTo === '' ? '' : ' at best'
+  const cost = `${upTo === '' ? '' : 'at least '}about ${money(-all)} a year`
   const sentence =
     r.counted.length === 0
-      ? `This figure leaves out the ${perksNoun(total, true, true)} on ${on}. If you'd use ${one ? 'it' : 'every one'} (${yearly}), ${subject} would net ${withAll}.`
-      : `This figure counts the credits marked as used. The other ${perksNoun(total, true, true)} on ${on} (${yearly}) would make it ${withAll} if you'd use ${one ? 'it' : 'every one'}.`
+      ? `This figure leaves out the ${perksNoun(total, true, true)} on ${on}. If you'd use ${one ? 'it' : 'every one'} (${yearly}), ${subject} would ${all > 0 ? `net ${upTo}about ${money(all)} a year` : all < 0 ? `still cost ${cost}` : `come out about even${atBest}`}.`
+      : `This figure counts the credits marked as used. The other ${perksNoun(total, true, true)} on ${on} (${yearly}) would ${all > 0 ? `make it ${upTo}about ${money(all)} a year` : all < 0 ? `still leave a cost of ${cost}` : `bring it to about even${atBest}`} if you'd use ${one ? 'it' : 'every one'}.`
   return `${sentence} ${creditsOnlyIf(total)}`.trim()
 }
 

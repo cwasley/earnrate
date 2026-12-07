@@ -317,7 +317,7 @@ async function server() {
     check(
       'answer abroad nets out foreign fees',
       !abroad.isError &&
-        /foreign transaction fee here, so it nets/.test(abroad.text),
+        /foreign transaction fee here, so it (?:nets|costs)/.test(abroad.text),
       abroad.text.slice(0, 80),
     )
 

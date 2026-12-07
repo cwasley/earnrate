@@ -40,7 +40,7 @@ import {
   fitDescription,
   fitTitle,
   SITE,
-  yearFigure,
+  yearFigureHtml,
 } from './site.ts'
 
 export const HUB_PATH = '/welcome-offers'
@@ -74,7 +74,7 @@ export function offerRow(ctx: PageContext, o: RankedOffer, rank: number) {
     esc(ctx.feeLabel(o.cardId)),
     `<a href="/bonus-rules">${esc(BONUS_RULES_COLUMN)}</a> ${esc(repeat)}`,
   ]
-  return `<li data-anchor="${esc(o.cardId)}"><span class="rank">${String(rank)}</span>${ctx.art(o.cardId)}<div><span class="row-head"><a class="row-link" href="/cards/${esc(o.cardId)}">${esc(ctx.shortName(o.cardId))}</a> <span class="rate">${esc(yearFigure(o.firstYearValue))}</span></span><span class="muted row-note">${esc(publicTerms(ctx, o))} · checked ${esc(shortDate(o.lastVerified))}</span><ul>${lines.map((l) => `<li>${l}</li>`).join('')}</ul>${
+  return `<li data-anchor="${esc(o.cardId)}"><span class="rank">${String(rank)}</span>${ctx.art(o.cardId)}<div><span class="row-head"><a class="row-link" href="/cards/${esc(o.cardId)}">${esc(ctx.shortName(o.cardId))}</a> <span class="rate">${yearFigureHtml(o.firstYearValue)}</span></span><span class="muted row-note">${esc(publicTerms(ctx, o))} · checked ${esc(shortDate(o.lastVerified))}</span><ul>${lines.map((l) => `<li>${l}</li>`).join('')}</ul>${
     details.length === 0
       ? ''
       : `<details class="fine"><summary>About this offer</summary>${details.map((d) => `<p>${esc(d)}</p>`).join('')}</details>`
@@ -126,7 +126,7 @@ function pickRow(
 ): string {
   const after = cost?.(o, kind)
   const value = after?.net ?? o.firstYearValue
-  return `<li data-kind="${kind}" data-unlocks="${unlockedAt(o).join(' ')}" hidden><div><span class="row-head"><a class="row-link" href="/cards/${esc(o.cardId)}">${esc(ctx.shortName(o.cardId))}</a> <span class="rate">${esc(yearFigure(value))}</span></span><span class="muted row-note">${esc(publicTerms(ctx, o))}. ${esc(worthAfterFee(o))}.${after ? ` ${esc(after.text)}` : ''}</span></div></li>`
+  return `<li data-kind="${kind}" data-unlocks="${unlockedAt(o).join(' ')}" hidden><div><span class="row-head"><a class="row-link" href="/cards/${esc(o.cardId)}">${esc(ctx.shortName(o.cardId))}</a> <span class="rate">${yearFigureHtml(value)}</span></span><span class="muted row-note">${esc(publicTerms(ctx, o))}. ${esc(worthAfterFee(o))}.${after ? ` ${esc(after.text)}` : ''}</span></div></li>`
 }
 
 const byValue = (kind: OfferKind, offers: RankedOffer[], cost?: OfferCost) =>
@@ -137,10 +137,17 @@ const byValue = (kind: OfferKind, offers: RankedOffer[], cost?: OfferCost) =>
         .sort((a, b) => b.net - a.net)
         .map((x) => x.o)
 
+// `fromOpening: false` leaves out when an offer's window starts, for a page
+// that says it under "Before you pay".
 export function offerPicker(
   ctx: PageContext,
   offers: Offers,
-  { heading, lead, cost }: { heading: string; lead: string; cost?: OfferCost },
+  {
+    heading,
+    lead,
+    cost,
+    fromOpening = true,
+  }: { heading: string; lead: string; cost?: OfferCost; fromOpening?: boolean },
 ): string {
   const months = usualMonths(offers.personal)
   const rows = (['personal', 'business'] as const).flatMap((kind) =>
@@ -172,7 +179,7 @@ export function offerPicker(
         ],
         'personal',
       )}
-      <p class="muted">${esc(EVEN_SPENDING)} ${esc(FROM_OPENING)}</p>
+      <p class="muted">${esc(EVEN_SPENDING)}${fromOpening ? ` ${esc(FROM_OPENING)}` : ''}</p>
       <p data-picker-none>${PICKER_TEXT.none}</p>
       <p data-picker-count hidden></p>
       <p data-picker-empty hidden>${PICKER_TEXT.empty}</p>
@@ -294,7 +301,7 @@ export function welcomeOffersHub(
       <p class="updated">Updated ${esc(ctx.dayWords(lastmod))}</p>
       ${tiles}
       <p>Ranked on what each bonus is worth, less the first year's fee. ${esc(OFFERS_MAY_DIFFER)}</p>
-      <details class="fine"><summary>How it's ranked</summary>${answer}<p>Each offer is ranked on what its bonus is worth at earnrate's default point values, less the first year's annual fee.</p><p>${esc(FROM_OPENING)} Statement credits and what a card earns after the bonus aren't counted here; each card's page has them. Each row gives the point value it uses, and Amex and Chase points also at what transferring them to airlines and hotels can be worth.</p></details>
+      <details class="fine"><summary>How it's ranked</summary>${answer}<p>Each offer is ranked on what its bonus is worth at earnrate's default point values, less the first year's annual fee.</p><p>Statement credits and what a card earns after the bonus aren't counted here; each card's page has them. Each row gives the point value it uses, and Amex and Chase points also at what transferring them to airlines and hotels can be worth.</p></details>
       ${offerPicker(ctx, offers, {
         heading: 'What a big purchase unlocks',
         lead: 'Tap about how much you plan to put on a new card, and over how many months.',

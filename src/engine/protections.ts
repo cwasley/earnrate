@@ -43,6 +43,12 @@ export type ProtectionNote = {
   // purchase (negative when more, null with no amount).
   trade: { cardId: string; less: number | null } | null
   text: string
+  // An answer's line in the pieces a page places apart: the sentence that
+  // names the covered card, any trade and the cap, then what the coverage
+  // means and needs. `text` adds the pick's own coverage before them and
+  // the issuer's note after.
+  lead?: string
+  how?: string
 }
 
 // `pct`: what the card earns on this purchase, when the answer ranked it.
@@ -113,6 +119,11 @@ function termsText(kind: ProtectionKind, e: Entry): string {
   return parts.length === 0 ? '' : `: ${parts.join(', ')}`
 }
 
+// A rental coverage whose type the issuer's terms leave out: said this way,
+// never as no coverage.
+export const UNSAID_COVERAGE =
+  "its terms on file don't say primary or secondary"
+
 const PAYS: Record<Coverage, string> = {
   primary: 'it pays before your own car insurance',
   secondary: 'it pays after your own car insurance',
@@ -170,11 +181,14 @@ const coverName = (kind: ProtectionKind, e: Entry): string =>
     ? 'cell phone protection'
     : `${e.coverage === undefined ? '' : `${e.coverage} `}rental car coverage`
 
-// The cover and its cap, then what primary or secondary means and what the
-// cover needs, each a short sentence: "cell phone protection, up to $800 a
-// claim with a $50 deductible. Pay the monthly bill with it." The claims
-// limit stays in the note's `cards`, for whoever wants the fine print.
-function coverWords(kind: ProtectionKind, e: Entry): string {
+// The cover and its cap, "cell phone protection, up to $800 a claim with a
+// $50 deductible.", and apart from it what primary or secondary means and
+// what the cover needs, each a short sentence: "Pay the monthly bill with
+// it." The claims limit stays in the note's `cards`, for the fine print.
+function coverWords(
+  kind: ProtectionKind,
+  e: Entry,
+): { lead: string; how: string } {
   const deductible =
     e.deductible === undefined
       ? ''
@@ -193,17 +207,22 @@ function coverWords(kind: ProtectionKind, e: Entry): string {
         }`
   const pays =
     kind === 'car_rental' && e.coverage !== undefined
-      ? ` It pays ${e.coverage === 'primary' ? 'before' : 'after'} your own car insurance.`
+      ? `It pays ${e.coverage === 'primary' ? 'before' : 'after'} your own car insurance. `
       : ''
-  return `${coverName(kind, e)}${cap}.${pays} ${NEEDS[kind]}`
+  return {
+    lead: `${coverName(kind, e)}${cap}.`,
+    how: `${pays}${NEEDS[kind]}`,
+  }
 }
 
 // What paying with the covered card instead of the pick gives up: dollars
-// on this purchase, or the two rates with no amount.
+// on this purchase (on a bill, `per` its period: " a year"), or the two
+// rates with no amount.
 function tradeWords(
   pick: Named,
   best: Named,
   amount: number | null,
+  per: string,
 ): { less: number | null; words: string } {
   if (pick.pct === undefined || best.pct === undefined)
     return { less: null, words: '' }
@@ -228,7 +247,7 @@ function tradeWords(
     words:
       Math.abs(less) < HALF_CENT
         ? 'earns the same and '
-        : `earns ${dollarsAndCents(Math.abs(less))} ${less > 0 ? 'less' : 'more'} and `,
+        : `earns ${dollarsAndCents(Math.abs(less))} ${less > 0 ? 'less' : 'more'}${per} and `,
   }
 }
 
@@ -239,7 +258,8 @@ function tradeWords(
 // earns the most), the facts that decide it and what it needs. With `pick`,
 // the answer's pick, a line about another card says what using it instead
 // gives up (`trade`). `cards` lists every covered card, the named one
-// first, each with its own terms.
+// first, each with its own terms. With `yearly`, `amount` is a year of a
+// bill, and the trade says so.
 export function heldProtections(
   catalog: Catalog,
   category: string,
@@ -248,7 +268,13 @@ export function heldProtections(
     country = 'US',
     pick = null,
     amount = null,
-  }: { country?: string; pick?: string | null; amount?: number | null } = {},
+    yearly = false,
+  }: {
+    country?: string
+    pick?: string | null
+    amount?: number | null
+    yearly?: boolean
+  } = {},
 ): ProtectionNote[] {
   const kind = protectionFor(category)
   if (kind === null) return []
@@ -278,17 +304,18 @@ export function heldProtections(
     )
       ? own
       : best
-  const covers = `comes with ${coverWords(kind, named.e)}${noteFor(named.e, country)}`
+  const cover = coverWords(kind, named.e)
   const other = picked !== undefined && picked.cardId !== named.cardId
   const { less, words } = other
-    ? tradeWords(picked, named, amount)
+    ? tradeWords(picked, named, amount, yearly ? ' a year' : '')
     : { less: null, words: '' }
   const ownLine =
     !other || own === undefined
       ? ''
       : own.e.coverage === 'secondary'
         ? `${possessive(own.name)} own rental car coverage is secondary. `
-        : `${own.name} has rental car coverage of its own, but its terms on file don't say primary or secondary. `
+        : `${own.name} has rental car coverage of its own, but ${UNSAID_COVERAGE}. `
+  const lead = `${other ? `Paying with ${named.name} instead ${words}` : `${named.name} `}comes with ${cover.lead}`
   return [
     {
       kind,
@@ -297,9 +324,9 @@ export function heldProtections(
         cardTerms(h.e),
       ),
       trade: other ? { cardId: named.cardId, less } : null,
-      text: other
-        ? `${ownLine}Paying with ${named.name} instead ${words}${covers}`
-        : `${named.name} ${covers}`,
+      text: `${ownLine}${lead} ${cover.how}${noteFor(named.e, country)}`,
+      lead,
+      how: cover.how,
     },
   ]
 }

@@ -1,7 +1,13 @@
 // The site's short form of cell phone protection and rental car coverage:
-// a label and the terms as a compact line, the engine's full sentence one
-// tap away. The CLI and MCP answers keep the sentence (src/engine/protections.ts).
-import type { Coverage, ProtectionKind } from '../src/engine/protections.ts'
+// a label and the terms as a compact line, the details one tap away. The
+// CLI and MCP answers keep the engine's whole sentence
+// (src/engine/protections.ts).
+import {
+  UNSAID_COVERAGE,
+  type Coverage,
+  type ProtectionKind,
+  type ProtectionNote,
+} from '../src/engine/protections.ts'
 import { money } from '../src/engine/text.ts'
 import type { Catalog } from '../src/schema/catalog.ts'
 
@@ -67,4 +73,94 @@ export function protectionNote(
   return (
     catalog.protections?.car_rental.find((e) => e.card === cardId)?.note ?? null
   )
+}
+
+const SHOWN = 2
+
+// What an answer shows of one note: the trade sentence above the line
+// (`above`, when the covered card isn't the pick), the line beside the
+// label, and behind its tap each fact once: what the cover means and needs
+// (`how`), then each card's terms and the issuer's condition, less what the
+// line or the sentence above already said. A wallet's cards can mix primary
+// and secondary coverage: then the line names only the strongest, the one
+// the label describes.
+export function protectionShown(
+  catalog: Catalog,
+  p: ProtectionNote,
+  shortName: (id: string) => string,
+): {
+  above: string | null
+  line: string
+  how: string | null
+  items: { cardId: string; text: string }[]
+} {
+  const coverageOf = (cardId: string) =>
+    protectionCoverage(catalog, p.kind, cardId)
+  const mixed = p.cards.some((c) => coverageOf(c.cardId) !== p.coverage)
+  const [first] = p.cards
+  const said = p.trade !== null
+  const names = `${p.cards
+    .slice(0, SHOWN)
+    .map((c) => shortName(c.cardId))
+    .join(
+      ', ',
+    )}${p.cards.length > SHOWN ? ` +${String(p.cards.length - SHOWN)}` : ''}`
+  const termsInLine = !said && (p.cards.length === 1 || mixed)
+  const line = said
+    ? mixed && first
+      ? shortName(first.cardId)
+      : names
+    : termsInLine && first
+      ? [shortName(first.cardId), protectionTerms(p.kind, first)]
+          .filter((x) => x !== '')
+          .join(', ')
+      : names
+  // The trade sentence gives the first card's cap and deductible; the line,
+  // with one card or a mix, all its terms.
+  const unsaid = (c: Terms, i: number): Terms =>
+    i > 0
+      ? c
+      : termsInLine
+        ? { max: null, deductible: null, claims: null }
+        : said
+          ? { ...c, max: null, deductible: null }
+          : c
+  const rows = p.cards.map((c, i) => {
+    const coverage = mixed ? coverageOf(c.cardId) : null
+    // In a mix, a card whose type isn't on file says so, never implying it
+    // has no coverage; the label already names the first card's type.
+    const name =
+      mixed && coverage === null
+        ? `${shortName(c.cardId)} has it, but ${UNSAID_COVERAGE}`
+        : shortName(c.cardId)
+    return {
+      cardId: c.cardId,
+      name,
+      note: protectionNote(catalog, p.kind, c.cardId),
+      parts: [
+        ...(coverage === null || i === 0 ? [] : [coverage]),
+        protectionTerms(p.kind, unsaid(c, i)),
+      ].filter((x) => x !== ''),
+    }
+  })
+  // The first card's condition, when nothing else of it is left to say,
+  // follows what its cover needs rather than repeat its name in a list.
+  const [head] = rows
+  const folded =
+    head !== undefined &&
+    head.parts.length === 0 &&
+    head.name === shortName(head.cardId)
+  const items = rows.slice(folded ? 1 : 0).map((r) => ({
+    cardId: r.cardId,
+    text: `${[r.name, ...r.parts].join(' · ')}${r.note === null ? '' : `. ${r.note}`}`,
+  }))
+  const how = [p.how ?? (said ? '' : p.text), (folded && head.note) || '']
+    .filter((x) => x !== '')
+    .join(' ')
+  return {
+    above: said ? (p.lead ?? p.text) : null,
+    line,
+    how: how === '' ? null : how,
+    items,
+  }
 }

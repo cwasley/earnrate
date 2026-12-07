@@ -934,7 +934,11 @@ export function billsAudit(
                   }
                 }),
             ],
-            { pick: card.id, amount: r.monthly },
+            {
+              pick: card.id,
+              amount: r.monthly === null ? null : roundCents(r.monthly * 12),
+              yearly: true,
+            },
           )
         : catalogProtections(
             catalog,

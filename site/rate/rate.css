@@ -203,9 +203,11 @@
   }
 }
 
+/* Not `anywhere`: that lets a column squeeze a card's name until it breaks
+   inside a word. */
 .rate-label {
   font-size: 15px;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .rate-amount {

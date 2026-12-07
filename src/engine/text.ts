@@ -1907,7 +1907,8 @@ export const perksTotal = (list: CreditsTotal[]): CreditsTotal => ({
   ownNightIds: list.flatMap((c) => c.ownNightIds ?? []),
 })
 
-// " · $X if you'd use all its credits ($424 a year)", for a ranked line.
+// " · $X if you'd use all its credits ($424 a year)", for a ranked line, or
+// " · costs $X if …" when they don't cover its fee.
 export function ifCreditsShort(
   c: CreditsTotal,
   net: number,
@@ -1917,7 +1918,14 @@ export function ifCreditsShort(
   if (c.yearly <= 0) return ''
   const noun = nightCount(c) > 0 ? perksNoun(c, false) : 'credits'
   const all = nightCount(c) > 0 && c.names.length === 1 ? '' : 'all '
-  return ` · ${sign}${upTo(c)}${wholeDollars(net)} if you'd use ${all}${its} ${noun} (${upTo(c)}${wholeDollars(c.yearly)} a year)`
+  const r = Math.round(net)
+  const figure =
+    r < 0
+      ? `costs ${upTo(c) === '' ? '' : 'at least '}${money(-r)}`
+      : r === 0
+        ? money(0)
+        : `${sign}${upTo(c)}${money(r)}`
+  return ` · ${figure} if you'd use ${all}${its} ${noun} (${upTo(c)}${wholeDollars(c.yearly)} a year)`
 }
 
 // The planner's credits and free nights, kept apart from its figures: "its
@@ -1935,6 +1943,24 @@ export const offerPerksText = (credits: number, freeNights: number) => [
     : []),
 ]
 
+// What a card or pair comes to with every credit used, never with a minus:
+// "nets $X a year", "still costs $X a year" when its credits don't cover
+// its fee, or "comes out about even". With a free night at its cap, the
+// figure is the most it could come to: "up to", "at least", "at best".
+function withCreditsResult(
+  subject: string,
+  verb: string,
+  dollars: number,
+  nights: boolean,
+): string {
+  const r = Math.round(dollars)
+  if (r > 0)
+    return `${subject} ${verb} ${nights ? 'up to ' : ''}${money(r)} a year`
+  if (r < 0)
+    return `${subject} still costs ${nights ? 'at least ' : ''}${money(-r)} a year`
+  return `${subject} comes out about even${nights ? ' at best' : ''}`
+}
+
 // "If you'd use all the statement credits on Amex Gold and Sapphire Reserve
 // ($724 a year), the pair nets $X a year."
 export const pairCreditsUsedText = (
@@ -1943,7 +1969,7 @@ export const pairCreditsUsedText = (
   dollars: number,
   nights = false, // the total includes a free night, so it's "up to"
 ) =>
-  `If you'd use all the statement credits${nights ? ' and free nights' : ''} on ${listed(cards)} (${nights ? 'up to ' : ''}${wholeDollars(yearly)} a year), the pair nets ${nights ? 'up to ' : ''}${wholeDollars(dollars)} a year.`
+  `If you'd use all the statement credits${nights ? ' and free nights' : ''} on ${listed(cards)} (${nights ? 'up to ' : ''}${wholeDollars(yearly)} a year), ${withCreditsResult('the pair', 'nets', dollars, nights)}.`
 
 // "If you'd use all its statement credits ($424 a year: …), it nets $X a
 // year." `adds` for a card beside the ones already held.
@@ -1954,9 +1980,9 @@ export function ifCreditsUsedText(
   owner = 'its', // "the Amex Gold's" beside another card
 ): string {
   if (nightCount(c) === 0)
-    return `If you'd use all ${owner} statement credits (${creditsYearText(c)}), it ${verb} ${wholeDollars(dollars)} a year.`
+    return `If you'd use all ${owner} statement credits (${creditsYearText(c)}), ${withCreditsResult('it', verb, dollars, false)}.`
   const all = c.names.length > 1 ? 'all ' : ''
-  return `If you'd use ${all}${owner} ${perksNoun(c)} (${creditsYearText(c)}), it ${verb} ${upTo(c)}${wholeDollars(dollars)} a year.`
+  return `If you'd use ${all}${owner} ${perksNoun(c)} (${creditsYearText(c)}), ${withCreditsResult('it', verb, dollars, upTo(c) !== '')}.`
 }
 
 // What a fee card earns beside the others: "it earns about $80 a year more
@@ -2086,6 +2112,13 @@ export function renewalText(
 export function costsFigure(n: number): string {
   const r = Math.round(n)
   return r < 0 ? `Costs ${money(-r)}` : money(r)
+}
+
+// A yearly figure mid-sentence, never with a minus: "$40 a year", or "costs
+// $40 a year".
+export function yearlyText(n: number): string {
+  const r = Math.round(n)
+  return r < 0 ? `costs ${money(-r)} a year` : `${money(r)} a year`
 }
 
 // What a wallet nets after its fees: "$420 after fees", or "it costs $599

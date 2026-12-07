@@ -428,7 +428,7 @@ describe('bills from every card', () => {
     expect(own.bills[1]?.protections).toEqual([])
   })
 
-  test("a phone bill on a card without protection offers another card's as a trade for the rate", () => {
+  test("a phone bill on a card without protection offers another card's as a trade for the rate, a year of it as the row counts", () => {
     const own = billsAudit(
       catalog,
       wallet([{ id: 'citi-double-cash' }, { id: 'amex-platinum' }]),
@@ -437,9 +437,11 @@ describe('bills from every card', () => {
     )
     expect(own.bills[0]?.cardId).toBe('citi-double-cash')
     expect(own.bills[0]?.protections[0]).toMatchObject({
-      trade: { cardId: 'amex-platinum', less: 1.15 },
-      text: 'Paying with Amex Platinum instead earns $1.15 less and comes with cell phone protection, up to $800 a claim with a $50 deductible. Pay the monthly bill with it.',
+      trade: { cardId: 'amex-platinum', less: 13.8 },
+      text: 'Paying with Amex Platinum instead earns $13.80 less a year and comes with cell phone protection, up to $800 a claim with a $50 deductible. Pay the monthly bill with it.',
+      lead: 'Paying with Amex Platinum instead earns $13.80 less a year and comes with cell phone protection, up to $800 a claim with a $50 deductible.',
     })
+    expect(own.bills[0]?.yearly).toBeCloseTo(27.6)
   })
 })
 
