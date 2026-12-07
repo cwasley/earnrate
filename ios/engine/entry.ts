@@ -1085,6 +1085,15 @@ function protectionTrade(
   )
 }
 
+// "Active Cash also earns 2% here." says again what the tied card's own
+// row under the pick says; why the pick wins the tie stays.
+const TIED_RATE = /^.+ also (?:earns?|costs?) \S+ here\.(?: (.+))?$/
+const withoutTiedRate = (note: string): string[] => {
+  const tie = TIED_RATE.exec(note)
+  if (tie === null) return [note]
+  return tie[1] === undefined ? [] : [tie[1]]
+}
+
 // Rental car coverage only where a car is rented (carCounter).
 const atCounter = (notes: ProtectionNote[], merchant: string) =>
   carCounter(merchant) ? notes : notes.filter((p) => p.kind !== 'car_rental')
@@ -1843,12 +1852,14 @@ export function answer(request: {
         ...tapInstead(rec.merchant, rec.warnings).filter(
           (w) => !none || w !== noCardText(rec.merchant.resolvedName),
         ),
-        ...rec.notes.filter(
-          (n) =>
-            n !== because &&
-            (decided === null || !isSiteLine(n)) &&
-            !creditSaid.has(n),
-        ),
+        ...rec.notes
+          .filter(
+            (n) =>
+              n !== because &&
+              (decided === null || !isSiteLine(n)) &&
+              !creditSaid.has(n),
+          )
+          .flatMap(withoutTiedRate),
       ],
       accepts: cantUse,
       acceptsWhy: reasonsOf(rec.excluded),

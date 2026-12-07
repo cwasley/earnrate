@@ -4861,8 +4861,16 @@ describe('answers say what every other surface says', () => {
     expect(verizon.pick?.cardId).toBe('wells-fargo-active-cash')
     expect(verizon.protections[0]?.trade).toBeNull()
     expect(verizon.callouts).toContain(
-      'Citi Double Cash also earns 2% here. Wells Fargo Active Cash wins the tie because it comes with cell phone protection.',
+      'Wells Fargo Active Cash wins the tie because it comes with cell phone protection.',
     )
+    expect(verizon.rows.map((r) => r.card.id)).toContain('citi-double-cash')
+    const tuition = answer({ query: 'Tuition 2000', wallet, today })
+    expect(JSON.stringify(tuition.callouts)).not.toMatch(/also earns/)
+    expect(tuition.rows.map((r) => r.card.id)).toEqual([
+      tuition.pick?.cardId === 'citi-double-cash'
+        ? 'wells-fargo-active-cash'
+        : 'citi-double-cash',
+    ])
     const hertz = answer({ query: 'Hertz', wallet, today })
     expect(hertz.pick?.cardId).toBe('wells-fargo-active-cash')
     expect(JSON.stringify(hertz)).not.toMatch(
