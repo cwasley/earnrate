@@ -80,7 +80,7 @@ struct OutsideAppView: View {
             .surfaceRows()
         }
         .canvasList()
-        .navigationTitle(text.title)
+        .navigationTitle(text.row)
         .navigationBarTitleDisplayMode(.inline)
     }
 
