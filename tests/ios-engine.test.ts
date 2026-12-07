@@ -4488,6 +4488,24 @@ describe('rental counters', () => {
     expect(rows[1]?.nudges[0]?.body).toContain('rental car coverage')
   })
 
+  test("a protection's card list doesn't repeat the note its text ends with", () => {
+    const wallet = walletWith([
+      'chase-ink-business-preferred',
+      'amex-marriott-bonvoy-business',
+      'bilt-palladium',
+    ])
+    const [row] = answer({ query: 'Hertz', wallet, today }).protections
+    expect(row?.text).toMatch(/That's when you rent for business\.$/)
+    expect(row?.cards[0]).toBe(
+      'Ink Business Preferred · primary · up to $60,000',
+    )
+    expect(
+      [row?.text, ...(row?.cards ?? [])]
+        .join(' ')
+        .split("That's when you rent for business.").length,
+    ).toBe(2)
+  })
+
   test('rental companies still get the coverage nudge and protection row', () => {
     const wallet = walletWith(['amex-gold', 'chase-sapphire-preferred'])
     const companies = [

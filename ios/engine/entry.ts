@@ -1129,8 +1129,11 @@ function protectionRows(
       text: p.text,
       cards:
         p.cards.length > 1
-          ? p.cards.map((x) => {
-              const note = protectionNote(c, p.kind, x.cardId)
+          ? p.cards.map((x, i) => {
+              // The first card's note already ends the text above the list.
+              const own = protectionNote(c, p.kind, x.cardId)
+              const note =
+                i === 0 && own !== null && p.text.includes(own) ? null : own
               // In a mix, a card whose coverage type isn't on file says
               // so, never reading as one with no coverage.
               const parts = [
