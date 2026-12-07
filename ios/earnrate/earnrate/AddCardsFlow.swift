@@ -21,9 +21,11 @@ struct AddCardsFlow: View {
                 .navigationTitle(model.walletHome.addCards.isEmpty ? "Add cards" : model.walletHome.addCards)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
+                    // Cards are added as they're tapped, so closing keeps
+                    // them, without the details step.
                     ToolbarItem(placement: .cancellationAction) {
-                        if added.isEmpty {
-                            Button("Close", systemImage: "xmark") { dismiss() }
+                        Button("Close", systemImage: "xmark") {
+                            if added.isEmpty { dismiss() } else { done() }
                         }
                     }
                     ToolbarItem(placement: .confirmationAction) {
