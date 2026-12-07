@@ -6502,7 +6502,7 @@ export type BillRowScreen = {
   rate: string | null // "5%"
   credit: string | null // "plus $120 a year in credits"
   yearly: string | null // "$69", null without an amount
-  versus: string | null // "+$41", or "Your everyday card"
+  versus: string | null // "+$41 vs. Double Cash", or "Your everyday card"
   none: string | null // no card earns on it, or none of the person's
   payers: CardRow[] // a bill no card is ranked for (rent): the cards its note names
   protections: ProtectionRow[]
@@ -6543,7 +6543,7 @@ function billRow(
           ? BILLS.everyday
           : null
         : gained
-          ? `+${wholeDollars(bill.gain ?? 0)}`
+          ? `+${wholeDollars(bill.gain ?? 0)} vs. ${narrowName(c, everyday.cardId)}`
           : null
   const against =
     everyday === null || bill.cardId === everyday.cardId || bill.yearly === null

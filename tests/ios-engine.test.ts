@@ -5536,6 +5536,19 @@ describe('bills', () => {
     ).toBeNull()
   })
 
+  test('a bill on another card says how much more than the everyday card', () => {
+    const s = bills({
+      wallet: walletWith(['amex-blue-cash-preferred', 'citi-double-cash']),
+      picked: [
+        { key: 'verizon', monthly: null },
+        { key: 'netflix', monthly: 18 },
+      ],
+      today,
+    })
+    expect(s.rows[0]?.versus).toBe('Your everyday card')
+    expect(s.rows[1]?.versus).toMatch(/^\+\$\d+ vs\. Double Cash$/)
+  })
+
   test('a phone bill shows phone protection', () => {
     const s = bills({
       wallet: walletWith(['capital-one-venture-x', 'citi-double-cash']),
