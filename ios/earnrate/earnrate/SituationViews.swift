@@ -477,7 +477,7 @@ private struct ProtectionRowView: View {
                                 rate
                             }
                         }
-                        HStack(spacing: 6) {
+                        FlowLayout(spacing: 6) {
                             if let coverage = row.coverage {
                                 CoverageTag(text: coverage, strong: row.coverage == "Primary")
                             }
