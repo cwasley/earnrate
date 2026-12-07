@@ -64,7 +64,7 @@ export const siteFooter = (before = '') =>
       `<div><p class="footer-head">${head}</p><ul>${links.map(([href, label]) => `<li>${footerLink(href, label)}</li>`).join('')}</ul></div>`,
   ).join(
     '',
-  )}</nav><p>Free, no affiliate links, made by Collin Wasley. Code MIT; card data CC BY-NC 4.0, free for personal use and <a href="mailto:licensing@earnrate.dev">licensed</a> for commercial use.</p></footer>`
+  )}</nav><p>Free, no affiliate links, made by Collin Wasley. Code MIT; card data CC BY-NC 4.0, free for personal use and <a href="/companies">licensed</a> for commercial use.</p></footer>`
 
 // Search results cut titles and descriptions past about these lengths;
 // tests/pages.test.ts holds every page to them.
