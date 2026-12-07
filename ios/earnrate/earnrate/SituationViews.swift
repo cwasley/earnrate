@@ -297,6 +297,7 @@ private struct TravelDetails: View {
             }
             NavigationLink(value: Route.card(row.card.id)) {
                 Label(row.card.shortName, systemImage: "creditcard")
+                    .labelStyle(.titleAndIcon)
                     .font(.footnote.weight(.semibold))
             }
             .buttonStyle(.borderless)
@@ -508,6 +509,7 @@ private struct ProtectionRowView: View {
                     }
                     NavigationLink(value: Route.card(row.card.id)) {
                         Label(row.card.shortName, systemImage: "creditcard")
+                            .labelStyle(.titleAndIcon)
                             .font(.footnote.weight(.semibold))
                     }
                     .buttonStyle(.borderless)

@@ -92,9 +92,12 @@ extension View {
         padding(.bottom, last ? 20 : 0)
     }
 
-    // Rows on the backdrop sit on earnrate's warm surface.
+    // Rows on the backdrop sit on earnrate's warm surface, a row's icon
+    // above its words at the accessibility sizes. A button's label in a row
+    // keeps its icon beside its words (.titleAndIcon), or a capsule cuts it.
     func surfaceRows() -> some View {
         listRowBackground(Color.surface)
+            .labelStyle(RowLabelStyle())
     }
 
     // A destructive button's words: the system red is too light on the
@@ -161,7 +164,9 @@ struct SectionTitle: View {
 struct PlateButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
+            .labelStyle(.titleAndIcon)
             .font(.subheadline.weight(.semibold))
+            .fixedSize(horizontal: false, vertical: true)
             .foregroundStyle(.tint)
             .padding(.horizontal, 16)
             .padding(.vertical, 9)
@@ -174,7 +179,9 @@ struct PlateButtonStyle: ButtonStyle {
 struct AccentButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
+            .labelStyle(.titleAndIcon)
             .font(.subheadline.weight(.semibold))
+            .fixedSize(horizontal: false, vertical: true)
             .foregroundStyle(Color.onAccent)
             .padding(.horizontal, 16)
             .padding(.vertical, 9)

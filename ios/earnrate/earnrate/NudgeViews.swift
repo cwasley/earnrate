@@ -145,6 +145,7 @@ struct NudgeButton: View {
                     }
                 }
             }
+            .labelStyle(.titleAndIcon)
             .buttonStyle(.bordered)
             .buttonBorderShape(.capsule)
             .sensoryFeedback(.success, trigger: nudges.places.count) { old, new in new > old }

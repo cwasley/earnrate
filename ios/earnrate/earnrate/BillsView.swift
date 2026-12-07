@@ -356,6 +356,7 @@ private struct BillRowView: View {
             }
             if row.card == nil && !row.why.isEmpty && !expanded {
                 Button(row.whyTitle, systemImage: "info.circle", action: toggle)
+                    .labelStyle(.titleAndIcon)
                     .font(.footnote.weight(.semibold))
                     .buttonStyle(.borderless)
             }
@@ -448,6 +449,7 @@ private struct BillRowView: View {
             if let card = row.card {
                 NavigationLink(value: Route.card(card.id)) {
                     Label(card.shortName, systemImage: "creditcard")
+                        .labelStyle(.titleAndIcon)
                         .font(.footnote.weight(.semibold))
                 }
                 .buttonStyle(.borderless)

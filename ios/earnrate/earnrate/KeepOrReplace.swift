@@ -86,6 +86,7 @@ struct KeepOrReplaceSection: View {
             if k.unsaid != nil {
                 NavigationLink(value: Route.settings(id, .credits)) {
                     Label(k.unsaidButton, systemImage: "checklist")
+                        .labelStyle(.titleAndIcon)
                         .font(.subheadline.weight(.semibold))
                 }
                 .buttonStyle(.borderless)
@@ -150,6 +151,7 @@ private struct ReplacementRow: View {
                     ForEach(row.extras, id: \.self) { Text($0) }
                     NavigationLink(value: Route.card(row.card.id)) {
                         Label(cardPage, systemImage: "creditcard")
+                            .labelStyle(.titleAndIcon)
                             .font(.footnote.weight(.semibold))
                             .foregroundStyle(.tint)
                     }

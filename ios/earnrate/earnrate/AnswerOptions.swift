@@ -148,6 +148,7 @@ struct UsedButton: View {
             Label(label, systemImage: "checkmark.circle")
                 .font(.subheadline.weight(.semibold))
         }
+        .labelStyle(.titleAndIcon)
         .buttonStyle(.bordered)
         .buttonBorderShape(.capsule)
         .accessibilityLabel("\(label): \(name)")

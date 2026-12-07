@@ -171,6 +171,7 @@ private struct WalletList: View {
                                 withAnimation(reduceMotion ? nil : .spring(response: 0.5, dampingFraction: 0.8)) { allCards.toggle() }
                             } label: {
                                 Label(allCards ? home.deckFewer : more, systemImage: allCards ? "chevron.up" : "chevron.down")
+                                    .labelStyle(.titleAndIcon)
                                     .font(.footnote.weight(.semibold))
                             }
                             .buttonStyle(.borderless)

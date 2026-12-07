@@ -404,6 +404,7 @@ private struct KindsAsk: View {
             KindChips(kinds: kinds, kind: $kind)
             if let right = kinds.confirm {
                 Button(right, systemImage: "checkmark", action: confirm)
+                    .labelStyle(.titleAndIcon)
                     .font(.subheadline.weight(.semibold))
                     .buttonStyle(.bordered)
                     .buttonBorderShape(.capsule)
@@ -746,6 +747,7 @@ private struct RankRow: View {
             if let usedLabel {
                 Button(action: used) {
                     Label(usedLabel, systemImage: "checkmark.circle")
+                        .labelStyle(.titleAndIcon)
                         .font(.footnote.weight(.semibold))
                 }
                 .buttonStyle(.borderless)
@@ -754,6 +756,7 @@ private struct RankRow: View {
             }
             NavigationLink(value: Route.card(row.card.id)) {
                 Label(labels.cardPage, systemImage: "creditcard")
+                    .labelStyle(.titleAndIcon)
                     .font(.footnote.weight(.semibold))
             }
             .buttonStyle(.borderless)
@@ -781,6 +784,7 @@ private struct EnrollLine: View {
             .font(.subheadline)
             Button(action: mark) {
                 Label(button, systemImage: "checkmark.circle")
+                    .labelStyle(.titleAndIcon)
                     .font(.subheadline.weight(.semibold))
             }
             .buttonStyle(.bordered)
