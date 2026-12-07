@@ -43,7 +43,7 @@ import {
   shortDate,
   possessive,
 } from './text.ts'
-import type { MerchantResolution, RankedCard } from './types.ts'
+import type { MerchantResolution, RankedCard, Recommendation } from './types.ts'
 
 // `merchant` is a merchant id.
 // `phrase` is the label mid-sentence, when lowercasing a category's label or
@@ -253,6 +253,23 @@ export type CheatSheet = {
   assumptions: string[]
 }
 
+// A row's card: the one that earns the most, even when a welcome bonus
+// would take the pick for one purchase (the sheet is for the whole quarter),
+// unless the card the answer picks for its bonus earns exactly as much.
+function rowPick(rec: Recommendation): RankedCard | undefined {
+  if (!rec.decision) return undefined
+  const [first] = rec.ranked
+  const bonus =
+    rec.bonus?.cardId === rec.decision.cardId
+      ? rec.ranked.find((r) => r.cardId === rec.decision?.cardId)
+      : undefined
+  return first &&
+    bonus &&
+    first.effectiveReturnPct - bonus.effectiveReturnPct < EPSILON
+    ? bonus
+    : first
+}
+
 // The best card in the wallet for each everyday kind of purchase on `date`,
 // with caps, picks and activations as the wallet has them. Memberships the
 // caller states itself (`stated`) aren't repeated; point values it names are
@@ -269,7 +286,11 @@ export function cheatSheet(
     wallet.memberships,
     wallet.cards.map((c) => c.id),
   )
-  const ranked: { phrase: string; cards: RankedCard[] }[] = []
+  const ranked: {
+    phrase: string
+    cards: RankedCard[]
+    listed: string | undefined
+  }[] = []
   const rank = (merchant: MerchantResolution) => {
     const rec = recommend(
       catalog,
@@ -284,9 +305,7 @@ export function cheatSheet(
       merchant,
       { credits: false },
     )
-    // The card that earns the most, even when a welcome bonus would take the
-    // pick for one purchase: the sheet is for the whole quarter.
-    return { cards: rec.ranked, top: rec.decision ? rec.ranked[0] : undefined }
+    return { cards: rec.ranked, top: rowPick(rec) }
   }
   const rows = items.map((item): CheatSheetRow => {
     const sources: RowSource[] =
@@ -309,7 +328,11 @@ export function cheatSheet(
       best?.source,
       wallet.cards.map((c) => c.id),
     )
-    ranked.push({ phrase: midSentence(item), cards: best?.cards ?? [] })
+    ranked.push({
+      phrase: midSentence(item),
+      cards: best?.cards ?? [],
+      listed: top?.cardId,
+    })
     return {
       label: item.label,
       cardId: top?.cardId ?? null,
@@ -334,18 +357,21 @@ export function cheatSheet(
     const status = bonusStatus(catalog, wallet, held, date)
     if (status?.state !== 'open') return []
     const name = heldName(catalog, held)
-    // Rows where the bonus card matches the row's card, or is close to it
-    // (as single answers mention it).
+    // Rows that name the bonus card, where it matches the row's card, or
+    // where it's close to it (as single answers mention it).
+    const named: string[] = []
     const matches: string[] = []
     const near: string[] = []
-    for (const { phrase, cards } of ranked) {
+    for (const { phrase, cards, listed: rowCard } of ranked) {
       const best = cards[0]?.effectiveReturnPct
       const own = cards.find((c) => c.cardId === held.id)?.effectiveReturnPct
       if (best === undefined || own === undefined) continue
-      if (best - own < EPSILON) matches.push(phrase)
+      if (rowCard === held.id) named.push(phrase)
+      else if (best - own < EPSILON) matches.push(phrase)
       else if (isClose(own, best)) near.push(phrase)
     }
     const where = [
+      ...(named.length > 0 ? [`is the listed card on ${listed(named)}`] : []),
       ...(matches.length > 0
         ? [`matches the listed card on ${listed(matches)}`]
         : []),
@@ -356,7 +382,7 @@ export function cheatSheet(
     return [
       `Working on ${possessive(name)} welcome bonus: ${money(status.remaining ?? 0)} more by ${shortDate(status.deadline ?? date)}. ${
         where.length > 0
-          ? `It ${where.join(' and ')}, so ${matches.length + near.length === 1 ? "that's the place" : 'those are the places'} to use it.`
+          ? `It ${where.join(' and ')}, so ${named.length + matches.length + near.length === 1 ? "that's the place" : 'those are the places'} to use it.`
           : 'It trails the listed cards everywhere, so use it on everyday spending only as needed to reach the bonus.'
       }`,
     ]
@@ -452,7 +478,7 @@ function abroadRow(
     merchant,
     { credits: false },
   )
-  const top = rec.decision ? rec.ranked[0] : undefined
+  const top = rowPick(rec)
   const knownFee = (id: string) =>
     catalog.cards.find((c) => c.id === id)?.foreign_transaction_fee ?? 0
   const allCharge =

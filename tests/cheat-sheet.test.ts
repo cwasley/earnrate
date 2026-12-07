@@ -155,3 +155,45 @@ describe('cheat sheet', () => {
     )
   })
 })
+
+describe('a row where a card working on its welcome bonus earns exactly as much', () => {
+  const seven = WalletSchema.parse({
+    cards: [
+      { id: 'citi-aadvantage-platinum-select' },
+      { id: 'amex-marriott-bonvoy-business' },
+      {
+        id: 'chase-southwest-performance-business',
+        bonus: { opened: '2026-11-10', spent: 1200 },
+      },
+      { id: 'capital-one-quicksilverone' },
+      { id: 'amex-delta-skymiles-platinum' },
+      { id: 'chase-ink-business-preferred' },
+      { id: 'bilt-palladium' },
+    ],
+  })
+
+  test('names the bonus card, as the answer its tap opens does', () => {
+    const sheet = cheatSheet(catalog, seven, '2026-12-06')
+    const card = (label: string) =>
+      sheet.rows.find((r) => r.label === label)?.cardId
+    for (const label of ['Dining', 'Gas', 'Costco'])
+      expect(card(label), label).toBe('chase-southwest-performance-business')
+    expect(card('Groceries')).toBe('bilt-palladium')
+    expect(sheet.notes[0]).toContain(
+      'It is the listed card on dining, gas and Costco, so those are the places to use it.',
+    )
+  })
+
+  test('keeps the best earner where the bonus card earns less', () => {
+    const wallet = WalletSchema.parse({
+      cards: [
+        { id: 'chase-sapphire-preferred', bonus: { opened: '2026-11-16' } },
+        { id: 'chase-freedom-unlimited' },
+      ],
+    })
+    const sheet = cheatSheet(catalog, wallet, '2026-12-06')
+    const row = (label: string) => sheet.rows.find((r) => r.label === label)
+    expect(row('Groceries')?.cardId).toBe('chase-freedom-unlimited')
+    expect(row('Dining')?.cardId).toBe('chase-sapphire-preferred')
+  })
+})
