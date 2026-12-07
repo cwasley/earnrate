@@ -5816,13 +5816,16 @@ describe('the app says it in figures, with the sentences a tap away', () => {
       `comes out ahead up to about ${cash.tiles[1]?.replace('Up to ', '') ?? ''}`,
     )
 
-    const everywhere = tiles('amex-delta-skymiles-reserve')
-    expect(everywhere.lead).toBe(
-      'Spending where it beats a no-fee card, after its $650 fee',
+    const never = tiles('amex-delta-skymiles-reserve')
+    expect(never.lead).toBe(
+      "On earning alone, the Delta SkyMiles Reserve American Express doesn't earn more than the best no-fee card, the U.S. Bank Smartly, after its $650 fee, at any amount up to $5,000 a month of spending.",
     )
-    expect(everywhere.labels[0]).toBe('On miles alone')
-    expect(everywhere.tiles).toEqual(['Never', 'Never'])
-    expect(everywhere.more).toContain("it doesn't come out ahead within")
+    expect(never.tiles).toEqual([])
+    expect(never.more).not.toContain(never.lead ?? '')
+    expect(never.more).toContain("it doesn't come out ahead within")
+    expect(tiles('amex-marriott-bonvoy-bevy').lead).toMatch(
+      /^On earning alone, .* doesn't earn more than .* of spending on supermarkets and restaurants\.$/,
+    )
 
     expect(tiles('amex-marriott-bonvoy-business').labels[1]).toMatch(
       /^If you use its \$[\d,]+ free night$/,

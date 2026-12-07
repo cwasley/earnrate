@@ -86,6 +86,7 @@ import {
   feeWorthAnswer,
   feeWorthCredits,
   feeWorthKit,
+  feeWorthSites,
   feeWorthTransfer,
   feeWorthVerdict,
   fromAmount,
@@ -5383,11 +5384,52 @@ export function cardFeeWorth(request: {
     ? 'spending'
     : `spending on ${inOrder(w.lines.map(lineWords))}`
   const spentOn = w.everywhere
-    ? ''
+    ? ' on everything'
     : w.lines.length > LEAD_LINES
       ? ' in its bonus categories'
       : ` on ${inOrder(w.lines.map(lineWords))}`
   const rewards = rewardsWord(c, card.currency)
+  const tiles: FeeTile[] = [
+    {
+      label: `On ${rewards} alone`,
+      ...feeTileAmount(w.breakEven, w.stopsAt),
+      tone: feeTileTone(w.breakEven, w.high, w.high?.typical ?? null),
+    },
+    ...(transfer === null
+      ? []
+      : [
+          {
+            label: `With ${rewards} at ${num(transfer.cents)}¢`,
+            ...feeTileAmount(
+              transfer.worth?.breakEven ?? null,
+              transfer.worth?.stopsAt ?? null,
+            ),
+            tone: feeTileTone(
+              transfer.worth?.breakEven ?? null,
+              transfer.worth?.high ?? null,
+              w.high?.typical ?? null,
+            ),
+          },
+        ]),
+    ...(w.credits === null
+      ? []
+      : [
+          {
+            label: creditsTileLabel(w.credits),
+            ...feeTileCredits(w.creditsBreakEven, w.creditsStopAt),
+            tone: creditsTone(w),
+          },
+        ]),
+  ]
+  const verdict = feeWorthVerdict(w, shortCardName(card.name), undefined, false)
+  // Every tile would say "Never": the verdict says it in words instead.
+  const never =
+    w.breakEven === null &&
+    (transfer?.worth?.breakEven ?? null) === null &&
+    (w.credits === null || w.creditsBreakEven === null)
+  const sites = feeWorthSites(w)
+  const verdictAlone =
+    sites === '' ? verdict : verdict.slice(0, -(sites.length + 1))
   return {
     text,
     // The site card page's line over the same amounts (scripts/pages/fee-worth.ts).
@@ -5417,46 +5459,17 @@ export function cardFeeWorth(request: {
     why: why === '' ? null : why,
     // The engine's text without its why, a sentence group to a paragraph.
     more: [
-      feeWorthVerdict(w, shortCardName(card.name), undefined, false),
+      never ? sites : verdict,
       transfer === null ? '' : feeWorthTransfer(c, card, transfer),
       credits,
       EARNING_ONLY,
       text.slice(text.indexOf(ASSUMES)),
     ].filter((t) => t !== ''),
     moreTitle: HOW_WORKED_OUT,
-    tilesLead: `Spending${spentOn} where it beats a no-fee card, after its ${wholeDollars(card.annual_fee ?? 0)} fee`,
-    tiles: [
-      {
-        label: `On ${rewards} alone`,
-        ...feeTileAmount(w.breakEven, w.stopsAt),
-        tone: feeTileTone(w.breakEven, w.high, w.high?.typical ?? null),
-      },
-      ...(transfer === null
-        ? []
-        : [
-            {
-              label: `With ${rewards} at ${num(transfer.cents)}¢`,
-              ...feeTileAmount(
-                transfer.worth?.breakEven ?? null,
-                transfer.worth?.stopsAt ?? null,
-              ),
-              tone: feeTileTone(
-                transfer.worth?.breakEven ?? null,
-                transfer.worth?.high ?? null,
-                w.high?.typical ?? null,
-              ),
-            },
-          ]),
-      ...(w.credits === null
-        ? []
-        : [
-            {
-              label: creditsTileLabel(w.credits),
-              ...feeTileCredits(w.creditsBreakEven, w.creditsStopAt),
-              tone: creditsTone(w),
-            },
-          ]),
-    ],
+    tilesLead: never
+      ? verdictAlone
+      : `Spending${spentOn} where it beats a no-fee card, after its ${wholeDollars(card.annual_fee ?? 0)} fee`,
+    tiles: never ? [] : tiles,
     typical:
       w.high === null
         ? null
