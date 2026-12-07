@@ -207,7 +207,12 @@ struct EarnrateShortcuts: AppShortcutsProvider {
 // the rule behind it, every word of it the engine's.
 struct BriefSnippet: View {
     let brief: Brief
-    @Environment(\.dynamicTypeSize) private var size
+    @Environment(\.dynamicTypeSize) private var asked
+
+    // Siri gives a snippet a set height: past this size the whole answer
+    // doesn't fit on an iPhone 17e and Siri cuts it.
+    private static let largest = DynamicTypeSize.accessibility1
+    private var size: DynamicTypeSize { min(asked, Self.largest) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -260,19 +265,17 @@ struct BriefSnippet: View {
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.surface, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .dynamicTypeSize(...Self.largest)
         .accessibilityElement(children: .combine)
     }
 
     // The card and its rate on one line where both fit whole; else the
     // rate under the name, beside the card; at the accessibility sizes, the
-    // card above them. Fixed alternatives only: a ForEach or an `if` among a
-    // ViewThatFits' children crashes the app.
+    // name and rate alone. Fixed alternatives only: a ForEach or an `if`
+    // among a ViewThatFits' children crashes the app.
     @ViewBuilder private func pick(_ name: String) -> some View {
         if size.isAccessibilitySize {
-            VStack(alignment: .leading, spacing: 6) {
-                art
-                named(name)
-            }
+            named(name)
         } else {
             beside(name)
         }
@@ -306,6 +309,8 @@ struct BriefSnippet: View {
                     .foregroundStyle(Color.primary)
             }
         }
+        // Else the stack can hand the rate one line's height and cut it.
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     @ViewBuilder private var art: some View {
