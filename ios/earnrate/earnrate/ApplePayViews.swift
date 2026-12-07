@@ -139,6 +139,7 @@ struct PurchaseLogView: View {
     @Environment(AppModel.self) private var model
     @State private var refusal: String?
     @State private var busy = false
+    @State private var named: [String: String] = [:]
 
     var body: some View {
         let log = ApplePayLog.shared
@@ -151,6 +152,10 @@ struct PurchaseLogView: View {
         .canvasList()
         .navigationBarTitleDisplayMode(.inline)
         .task { await log.process() }
+        .task(id: log.entries.compactMap(\.cardId) + log.names.values) {
+            let ids = Set(log.entries.compactMap(\.cardId) + log.names.values.filter { !$0.isEmpty })
+            named = (try? await model.cardNames(Array(ids))) ?? named
+        }
         .refusalAlert($refusal)
         .sensoryFeedback(.success, trigger: log.entries.filter { $0.state == .recorded }.count)
     }
@@ -302,8 +307,10 @@ struct PurchaseLogView: View {
         }
     }
 
+    // A card no longer saved is named from the catalog; one not in it at all
+    // is left unnamed rather than shown by its id.
     private func cardName(_ id: String) -> String {
-        model.walletCards.first { $0.id == id }?.shortName ?? id
+        model.walletCards.first { $0.id == id }?.shortName ?? named[id] ?? ""
     }
 
     private func run(_ work: () async -> Void) async {
@@ -328,7 +335,7 @@ private struct PurchaseRow<Actions: View>: View {
                 Text(ApplePayLog.money(entry.amount))
                     .monospacedDigit()
             }
-            Text("\(entry.cardId.map(cardName) ?? entry.walletCard) · \(entry.date, format: .dateTime.month(.abbreviated).day().hour().minute())")
+            Text([entry.cardId.map(cardName) ?? entry.walletCard, entry.date.formatted(.dateTime.month(.abbreviated).day().hour().minute())].filter { !$0.isEmpty }.joined(separator: " · "))
                 .font(.subheadline)
                 .foregroundStyle(Color.inkSecondary)
             if let line = detail {

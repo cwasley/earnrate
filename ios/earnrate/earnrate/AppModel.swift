@@ -603,6 +603,11 @@ enum AppTab: Hashable {
         try await refreshWallet()
     }
 
+    // The short names of cards the catalog has, saved or not.
+    func cardNames(_ ids: [String]) async throws -> [String: String] {
+        try await request("shortNames", ["ids": ids])
+    }
+
     // Which saved card a card's name in Apple Wallet is, if only one fits.
     func matchCard(_ name: String) async throws -> CardNameMatch {
         try await request("matchCard", ["name": name], wallet: true)

@@ -60,6 +60,7 @@ import {
   removal,
   removeCard,
   setup,
+  shortNames,
   SIRI_STORE_IDS,
   suggest,
   travel,
@@ -2570,6 +2571,12 @@ describe('Apple Pay setup', () => {
 
   test('with a shortcut link, iOS 26 still gets only the steps by hand', () => {
     expect(applePayText(26, link)).toEqual(applePayText(26, ''))
+  })
+
+  test('a purchase logged on a card no longer saved names it by its short name, and an id the catalog lacks not at all', () => {
+    expect(
+      shortNames({ ids: ['chase-freedom-flex', 'retired-card-xyz'] }),
+    ).toEqual({ 'chase-freedom-flex': 'Chase Freedom Flex' })
   })
 })
 

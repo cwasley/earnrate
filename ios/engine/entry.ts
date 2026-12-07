@@ -2696,6 +2696,15 @@ export function walletCards(request: { wallet?: unknown }): {
   }
 }
 
+// The short names of cards that may no longer be in My wallet, like one an
+// Apple Pay purchase was logged on; an id not in the catalog is left out.
+export function shortNames(request: { ids: string[] }): Record<string, string> {
+  const { cards, shortName } = names()
+  return Object.fromEntries(
+    request.ids.filter((id) => cards.has(id)).map((id) => [id, shortName(id)]),
+  )
+}
+
 export type Change =
   | { ok: true; wallet: Wallet | null; notes: string[] }
   | { ok: false; error: string }
@@ -10210,6 +10219,7 @@ const engine = {
   walletPass: call(walletPass),
   cards: call(cards),
   walletCards: call(walletCards),
+  shortNames: call(shortNames),
   addCard: call(addCard),
   removeCard: call(removeCard),
   removal: call(removal),
