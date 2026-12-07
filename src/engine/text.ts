@@ -40,12 +40,13 @@ export const earnsWords = (n: number) =>
   costsBelowZero(n) ? returnWords(n) : `earns ${pct(n)}`
 
 // How far a place is, as U.S. maps say it: "150 ft" up close (to the
-// nearest 10), "0.3 mi" past a tenth of a mile.
+// nearest 10), "0.3 mi" past a tenth of a mile. A no-break space keeps the
+// number with its unit when a line wraps.
 export function distanceText(meters: number): string {
   const feet = meters / 0.3048
   if (feet < 528)
-    return `${String(Math.max(10, Math.round(feet / 10) * 10))} ft`
-  return `${(feet / 5280).toFixed(1)} mi`
+    return `${String(Math.max(10, Math.round(feet / 10) * 10))}\u00a0ft`
+  return `${(feet / 5280).toFixed(1)}\u00a0mi`
 }
 // Ids for a message: "amex-gold, citi-double-cash".
 export const idList = (ids: string[]) => ids.join(', ')

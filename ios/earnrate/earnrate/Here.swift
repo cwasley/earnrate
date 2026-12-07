@@ -266,8 +266,9 @@ private struct HereRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
-            // "Costco · 130 ft": the distance quieter, on the name's line.
-            Text("\(Text(row.title).font(.body.weight(.semibold))) \(Text("· \(row.distance)").font(.subheadline).foregroundStyle(Color.inkSecondary))")
+            // "Costco · 130 ft": the distance quieter, on the name's line. The
+            // dot stays with the name, so a wrapped line starts with the distance.
+            Text("\(Text(row.title).font(.body.weight(.semibold)))\u{00A0}\(Text("· \(row.distance)").font(.subheadline).foregroundStyle(Color.inkSecondary))")
             if let subtitle = row.subtitle {
                 Text(subtitle)
                     .font(.footnote)

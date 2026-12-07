@@ -2562,7 +2562,7 @@ describe('Card for here', () => {
     ])
     expect(rows[0]).toMatchObject({
       subtitle: 'Pick what kind of place',
-      distance: '100 ft',
+      distance: '100\u00a0ft',
       query: 'Little Shop',
       kind: null,
       card: null,
@@ -2574,7 +2574,7 @@ describe('Card for here', () => {
     })
     expect(rows[2]).toMatchObject({
       subtitle: null,
-      distance: '390 ft',
+      distance: '390\u00a0ft',
       query: 'Whole Foods Market',
       kind: null,
     })
@@ -2628,7 +2628,7 @@ describe('Card for here', () => {
       ],
       today,
     }).rows
-    expect(gas?.distance).toBe('0.6 mi')
+    expect(gas?.distance).toBe('0.6\u00a0mi')
     expect(gas?.subtitle).toBeNull()
     expect(
       answer({ query: gas?.query ?? '', today }).footer.join(' '),
@@ -2662,8 +2662,8 @@ describe('Card for here', () => {
       today,
     }).rows
     expect(rows.map((r) => [r.title, r.subtitle, r.distance])).toEqual([
-      ['Whole Foods Market', null, '130 ft'],
-      ['Costco', null, '330 ft'],
+      ['Whole Foods Market', null, '130\u00a0ft'],
+      ['Costco', null, '330\u00a0ft'],
     ])
     expect(rows.every((r) => r.kind === null)).toBe(true)
   })
@@ -2750,8 +2750,8 @@ describe('Card for here', () => {
       today,
     }).rows
     expect(rows.map((r) => [r.title, r.distance])).toEqual([
-      ['Costco', '130 ft'],
-      ['Costco Gas', '0.1 mi'],
+      ['Costco', '130\u00a0ft'],
+      ['Costco Gas', '0.1\u00a0mi'],
     ])
     expect(
       answer({ query: rows[1]?.query ?? '', today }).footer.join(' '),
