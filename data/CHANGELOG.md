@@ -2,6 +2,16 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.07
+
+**Chase Freedom Flex** (`chase-freedom-flex`): the first-quarter 2027 bonus (grocery stores and select streaming services) has its activation deadline on file, March 14, 2027. Answers and the to-do now say "by Mar 14, 2027" until it's activated, as they did for this quarter's Dec 14. No rates changed.
+
+| Card               | Field                 | Old → new                        | Source                                                                                                                                                                                                                                                                    |
+| ------------------ | --------------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| chase-freedom-flex | q1-2027-*.activate_by | none → `activate_by: 2027-03-14` | [Chase's rotating categories guide](https://www.chase.com/personal/credit-cards/education/rewards-benefits/guide-to-chase-freedom-flex-rotating-bonus-categories): "Cardmembers can activate these bonus categories until the 14th day of the third month in the quarter" |
+
+The 2026.12.04.2 entry in `changes.yaml` no longer names a data file, since the /changes page shows its summary to people.
+
 ## 2026.12.06
 
 "IRS", "IRS payment", "IRS tax payment", "federal tax", "federal taxes" and "federal tax payment" are names for **Taxes** (`government.taxes`), so typing them gets the tax answer and what the card nets after the processor fee. No rates changed.

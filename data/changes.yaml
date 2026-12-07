@@ -3,6 +3,26 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.07'
+  date: 2026-12-07
+  changes:
+    - cause: addition
+      card: chase-freedom-flex
+      field: rules.q1-2027-grocery.activate_by
+      now: '2027-03-14'
+      summary: The Q1 2027 activation deadline, March 14, 2027, from Chase's guide to the rotating categories.
+      source: https://www.chase.com/personal/credit-cards/education/rewards-benefits/guide-to-chase-freedom-flex-rotating-bonus-categories
+    - cause: addition
+      card: chase-freedom-flex
+      field: rules.q1-2027-streaming.activate_by
+      now: '2027-03-14'
+      summary: The Q1 2027 activation deadline, March 14, 2027, from Chase's guide to the rotating categories.
+      source: https://www.chase.com/personal/credit-cards/education/rewards-benefits/guide-to-chase-freedom-flex-rotating-bonus-categories
+    - cause: quote
+      card: chase-freedom-flex
+      field: evidence
+      summary: Chase's guide to the rotating categories joins the card's sources, quoted for when activation closes ("until the 14th day of the third month in the quarter").
+
 - version: '2026.12.06'
   date: 2026-12-06
   changes:
