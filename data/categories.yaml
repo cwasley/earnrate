@@ -165,7 +165,7 @@
   mccs: [4411]
 - id: travel.campgrounds
   name: Campgrounds and RV parks
-  aliases: [campground, camping, campsite, rv park, trailer park]
+  aliases: [campground, camping, campsite, RV park, trailer park]
   mccs: [7033]
 
 - id: streaming
@@ -250,7 +250,7 @@
 - id: government
   preposition: on
   name: Government services
-  aliases: [government, government services, government fees, dmv, court fees]
+  aliases: [government, government services, government fees, DMV, court fees]
   mccs: [9399, 9222, 9211]
 # Under government: U.S. Bank Smartly leaves out tax but not other
 # government services.

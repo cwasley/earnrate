@@ -29,6 +29,10 @@
     - cause: addition
       merchants: [geico]
       summary: GEICO is known by name, as insurance.
+    - cause: wording
+      categories: [government, travel.campgrounds]
+      field: aliases
+      summary: '"DMV" and "RV park" are written with their capitals, so answers to them are titled that way.'
 
 - version: '2026.12.06'
   date: 2026-12-06
