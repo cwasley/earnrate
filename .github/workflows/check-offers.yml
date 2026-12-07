@@ -83,7 +83,8 @@ jobs:
       # read when they're built.
       - name: Record checked dates
         if: hashFiles('results.json') != ''
-        run: sh scripts/push-source-checks.sh results.json "Offers check: ${{ matrix.part }}, ${{ github.run_id }}"
+        run: |
+          sh scripts/push-source-checks.sh results.json "Offers check: ${{ matrix.part }}, ${{ github.run_id }}"
       # Green only when every card it checked passed: a card that keeps an
       # old date fails the run, after its issue comment and dates are saved.
       - name: Every card checked
