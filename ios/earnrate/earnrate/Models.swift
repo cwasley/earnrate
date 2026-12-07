@@ -843,6 +843,7 @@ struct WalletHome: Decodable {
             let query: String?
             let cardId: String?
             let name: String
+            let narrowName: String?
             let rate: String
             let note: String?
             let art: CardArt?

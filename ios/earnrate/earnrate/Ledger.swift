@@ -73,12 +73,8 @@ private struct PocketRow: View {
             lines
             // Kept, invisible, on a row that opens nothing, so the rates
             // stay in one column.
-            Image(systemName: "chevron.right")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(Color.inkSecondary)
-                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+            RowChevron()
                 .opacity(opens ? 1 : 0)
-                .accessibilityHidden(true)
         }
         .padding(.vertical, 6)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -107,8 +103,7 @@ private struct PocketRow: View {
                 }
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text(row.name)
-                            .font(.footnote)
+                        FittedName(short: row.name, narrow: row.narrowName ?? row.name, style: .footnote)
                             .foregroundStyle(Color.inkSecondary)
                         if let fee = row.fee {
                             FeeBadge(text: fee)

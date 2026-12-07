@@ -3055,6 +3055,7 @@ export type WalletHome = {
       query: string | null // the search a row opens; null for Abroad
       cardId: string | null
       name: string
+      narrowName: string // where name can't fit on one line
       rate: string
       // The shared cheat sheet's note: "Visa only in-store." at a store
       // that turns a saved card away, a travel site's reminder, or a cap.
@@ -3172,6 +3173,8 @@ function sheetRows(
       query: item ? quickPickText(item) : null,
       cardId: row.cardId,
       name: row.cardId === null ? NO_CARD_OF_YOURS : shortName(row.cardId),
+      narrowName:
+        row.cardId === null ? NO_CARD_OF_YOURS : narrowName(c, row.cardId),
       rate:
         row.effectiveReturnPct === null
           ? ''
@@ -9843,6 +9846,7 @@ export function sentSheet(request: {
       query: null,
       travel: false,
       name: r.cardId === null ? 'None of these cards' : r.name,
+      narrowName: r.cardId === null ? 'None of these cards' : r.narrowName,
     })),
     cards: link.wallet.cards.map((h) => cardRow(h.id, held)),
     add:

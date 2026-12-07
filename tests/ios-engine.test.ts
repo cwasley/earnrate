@@ -1420,6 +1420,18 @@ describe('phase 2: widgets, Siri, Spotlight and reminders', () => {
     expect(sheets[0]?.rows.find((r) => r.label === 'Abroad')?.query).toBeNull()
   })
 
+  test('cheat sheet rows carry the narrow name a long card name falls back to', () => {
+    const rows =
+      walletHome({
+        wallet: walletWith(['amex-marriott-bonvoy-business']),
+        today,
+      }).sheet?.rows ?? []
+    expect(rows[0]).toMatchObject({
+      name: 'Marriott Bonvoy Business American Express',
+      narrowName: 'Marriott Bonvoy Business',
+    })
+  })
+
   test('a wallet with a problem falls back to every card, counting the memberships its cards imply, as its taps do', () => {
     const wallet = {
       version: 1,
