@@ -58,6 +58,16 @@ function lookup(index: Map<string, Merchant>, query: string): Found | null {
   return null
 }
 
+// Merchants known by an everyday word that, alone, means them: "Budget" is
+// the car rental company, "Budget Inn" isn't. Not aliases in data/merchants:
+// an alias also matches the start of a longer name, in installed iPhone
+// apps too.
+const WHOLE_NAMES: Record<string, string> = {
+  budget: 'budget',
+  dollar: 'dollar-car-rental',
+  national: 'national-car-rental',
+}
+
 // Gas stations run by stores code differently from regular gas stations, and
 // issuers treat them differently, so "kroger gas" must not resolve to Kroger.
 const STORE_GAS_WORDS = /^(gas|fuel|gas station|fuel center|fuel station)$/
@@ -100,6 +110,11 @@ export function resolveMerchant(
   const query = normalizeMerchantName(input)
   const override = lookup(buildIndex(catalog.merchants.overrides), query)
   const match = override ?? lookup(buildIndex(catalog.merchants.seed), query)
+  const whole =
+    match === null && Object.hasOwn(WHOLE_NAMES, query)
+      ? findMerchant(catalog, WHOLE_NAMES[query] ?? '')
+      : undefined
+  if (whole) return fromMerchant(catalog, whole, 'seed', input, channel, false)
   const found = match?.merchant
 
   if (!found) {

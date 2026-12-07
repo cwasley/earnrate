@@ -28,7 +28,12 @@ import {
 import { daysBetween } from './periods.ts'
 import { counts, creditAt, creditDollars, type CreditState } from './credits.ts'
 import { perkOpen, perksAt } from './checkout.ts'
-import { coverRanks, coverReason, heldProtections } from './protections.ts'
+import {
+  coverRanks,
+  coverReason,
+  heldProtections,
+  protectionCategory,
+} from './protections.ts'
 import { pickName, rulePreposition, ruleWhat } from './rule-text.ts'
 import { heldRotationGap } from './rotation.ts'
 import { leftOutBy, namedBy, namesAsItsCategory } from './named.ts'
@@ -391,7 +396,11 @@ function rankEntries(
     options.credits === false
       ? []
       : balancesAt(catalog, wallet, { ...merchant, category }, purchase.date)
-  const covers = coverRanks(catalog, category, purchase.country)
+  const covers = coverRanks(
+    catalog,
+    protectionCategory(catalog, { ...merchant, category }),
+    purchase.country,
+  )
 
   for (const held of wallet.cards) {
     const card = catalog.cards.find((c) => c.id === held.id)
@@ -1812,7 +1821,7 @@ export function recommend(
           winner
             ? coverReason(
                 catalog,
-                merchant.category,
+                protectionCategory(catalog, merchant),
                 winner.card.id,
                 tiedIds,
                 purchase.country,
@@ -2037,7 +2046,7 @@ export function recommend(
   const perks = perkLines(catalog, entries, chosen, merchant, purchase)
   const protections = heldProtections(
     catalog,
-    merchant.category,
+    protectionCategory(catalog, merchant),
     [...(chosen ? [chosen] : []), ...order.filter((e) => e !== chosen)].map(
       (e) => ({
         cardId: e.card.id,

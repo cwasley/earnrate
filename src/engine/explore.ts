@@ -8,7 +8,11 @@ import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
 import { creditCovers, creditPerYear, liveCredits } from './credits.ts'
 import { creditKind, perkOpen, perksAt } from './checkout.ts'
-import { catalogProtections, type ProtectionNote } from './protections.ts'
+import {
+  catalogProtections,
+  protectionCategory,
+  type ProtectionNote,
+} from './protections.ts'
 import {
   amountUpgrade,
   evaluateCard,
@@ -618,7 +622,7 @@ export function exploreCards(
     perks: storePerks(catalog, merchant, open, query.date),
     protections: catalogProtections(
       catalog,
-      merchant.category,
+      protectionCategory(catalog, merchant),
       open.map((e) => ({ cardId: e.cardId, name: shortCardName(e.cardName) })),
       purchase.country,
     ),
