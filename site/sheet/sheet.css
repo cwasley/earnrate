@@ -88,9 +88,10 @@
   font-variant-numeric: tabular-nums;
 }
 
-.sent-sheet .sheet-rate[data-cost] {
-  font-size: 16px;
-  white-space: nowrap;
+/* Under the card's name, past its art (`data-stack`, figure-stack.ts). */
+.sent-sheet .sheet-rows li[data-stack] > .sheet-rate {
+  grid-area: 3 / 1 / 4 / -1;
+  padding-left: 46px;
 }
 
 .sent-sheet .wallet-pass {
@@ -114,6 +115,10 @@
 
   .sent-sheet .sheet-label {
     font-size: 17px;
+  }
+
+  .sent-sheet .sheet-rows li[data-stack] > .sheet-rate {
+    grid-area: 2 / 2 / 3 / 3;
   }
 
   .sent-sheet .wallet-pass {

@@ -370,8 +370,9 @@ describe('the built static pages', () => {
     expect(siteFooter()).toContain('href="/welcome-offers"')
     expect(siteFooter()).toContain('href="/bonus-rules"')
     expect(siteFooter()).toContain(
-      '<p>Free, no affiliate links, made by Collin Wasley.',
+      '<p>Free, no affiliate links, made by Collin Wasley. Information, not financial advice.',
     )
+    expect(siteFooter()).toContain('href="/terms"')
     const taxes = events.find((e) => e.path === '/welcome-offers/taxes')?.html
     expect(taxes).toContain('<h2 id="fees">')
     expect(taxes).toContain('Pay1040')

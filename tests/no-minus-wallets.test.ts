@@ -306,12 +306,14 @@ describe('no wallet answer shows a negative figure', () => {
             scan(`/rate fee ${where}`, feeFigure(v.net), found)
             scan(`/rate fee ${where}`, feeCardCreditsShort(v, voice), found)
             const s = shares.find((x) => x.cardId === v.cardId)
-            if (s)
+            if (s) {
               scan(
                 `/rate fee ${where}`,
                 feeCardKeepShort(catalog, s, v, voice),
                 found,
               )
+              scan(`/rate fee ${where}`, shareFigures(s, v, voice), found)
+            }
           }
         }
       }

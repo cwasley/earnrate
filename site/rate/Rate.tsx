@@ -22,6 +22,7 @@ import {
   feeCardKeepShort,
   flatNote,
   gapText,
+  insteadShort,
   lineName,
   nextText,
   pairBeats,
@@ -504,8 +505,9 @@ function FeeCards({
   )
 }
 
-// Behind a tap: earns, less its fee, its share; then keep or swap in a
-// sentence, the credits counted, and what the ones not answered would add.
+// Behind a tap: earns, less its fee, less what the other cards would earn;
+// then a cheaper card that does better, the credits counted, and what the
+// ones not answered would add.
 function FeeLines({
   share,
   start,
@@ -522,24 +524,34 @@ function FeeLines({
     countedText(counted?.names ?? []),
     v ? feeCardCreditsShort(v, voice) : '',
   ].filter((t) => t !== '')
+  // With other cards, the figures already say what the other cards would
+  // earn and the tag's figure what it adds, so only a better card is named.
+  const keep = !v
+    ? ''
+    : v.alone
+      ? feeCardKeepShort(catalog, share, v, voice)
+      : v.outcome === 'ahead'
+        ? insteadShort(catalog, v)
+        : ''
   return (
     <details class="rate-fee-more">
       <summary>How it adds up</summary>
       <dl class="rate-fee-figures">
-        {shareFigures(share).map((f) => (
+        {shareFigures(share, v, voice).map((f) => (
           <div key={f.label}>
             <dt>{f.label}</dt>
             <dd>
               <Words text={f.value} />
+              {f.after ? <span class="rate-fee-after"> {f.after}</span> : null}
             </dd>
           </div>
         ))}
       </dl>
       {v === undefined ? (
         <Lines n={2} />
-      ) : v === null ? null : (
+      ) : keep === '' ? null : (
         <p>
-          <Words text={feeCardKeepShort(catalog, share, v, voice)} />
+          <Words text={keep} />
         </p>
       )}
       {notes.length === 0 ? null : (

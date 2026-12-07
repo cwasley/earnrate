@@ -435,6 +435,25 @@ describe('the cheat-sheet pass', () => {
     expect(groceries?.value).not.toContain('through')
   })
 
+  test('the Abroad row says what a foreign fee costs in words, as the other rows say their rate, with no minus', () => {
+    const { pass } = passContents(
+      catalog,
+      {
+        memberships: [],
+        cards: [{ id: 'citi-double-cash' }, { id: 'chase-freedom-unlimited' }],
+      },
+      '2026-11-03',
+      IDENTITY,
+      'serial-7',
+    )
+    const card = pass.storeCard as {
+      backFields: { key: string; value: string }[]
+    }
+    const abroad = card.backFields.find((f) => f.key === 'all-abroad')?.value
+    expect(abroad?.split('\n')[0]).toMatch(/^[A-Za-z ]+ costs \d+(\.\d+)?%$/)
+    expect(JSON.stringify(pass)).not.toMatch(/−\d/)
+  })
+
   test('the pass says what it was made from', () => {
     const { pass } = passContents(
       catalog,
