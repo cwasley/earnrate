@@ -7303,7 +7303,9 @@ export function widgets(request: { wallet?: unknown; today?: string }): {
       ? cheatSheet(c, wallet, from)
       : catalogCheatSheet(c, from, {
           filters: ALL_PERSONAL_CARDS,
-          memberships: effectiveMemberships(c, raw.memberships, []),
+          memberships: effectiveMemberships(c, raw.memberships, [
+            ...heldIds(raw),
+          ]),
           valuations: raw.valuations,
         })
     return {

@@ -1420,6 +1420,26 @@ describe('phase 2: widgets, Siri, Spotlight and reminders', () => {
     expect(sheets[0]?.rows.find((r) => r.label === 'Abroad')?.query).toBeNull()
   })
 
+  test('a wallet with a problem falls back to every card, counting the memberships its cards imply, as its taps do', () => {
+    const wallet = {
+      version: 1,
+      memberships: [],
+      valuations: {},
+      cards: [{ id: 'citi-costco-anywhere-visa' }, { id: 'no-such-card' }],
+    }
+    const [sheet] = widgets({ wallet, today }).sheets
+    expect(sheet?.scope).toBe('Every card')
+    for (const row of sheet?.rows ?? []) {
+      if (row.query === null) continue
+      const opened = answer({ query: row.query, wallet, today })
+      expect(opened.scope).toBe('every')
+      expect(opened.pick?.name, row.label).toBe(row.name)
+    }
+    expect(sheet?.rows.find((r) => r.label === 'Gas')?.name).toBe(
+      'Costco Anywhere Visa by Citi',
+    )
+  })
+
   test('with no cards saved, the widget asks for them instead of a sheet', () => {
     const emptied = ok(
       removeCard({ wallet: walletWith(['amex-gold']), id: 'amex-gold' }),
