@@ -4598,7 +4598,7 @@ describe('rental counters', () => {
       'National',
       'Alamo',
       'Sixt',
-      'Dollar',
+      'Dollar Rent A Car',
       'Thrifty',
     ]
     for (const query of companies) {
@@ -4650,7 +4650,7 @@ describe('rental counters', () => {
     'National',
     'Alamo',
     'Sixt',
-    'Dollar',
+    'Dollar Rent A Car',
     'Thrifty',
   ])('%s keeps the rental car coverage nudge', (query) => {
     expect(nudged(query)).toContain('rental car coverage')
