@@ -233,7 +233,8 @@ enum AppTab: Hashable {
     // `-EarnrateOpen next`, `big` (A big purchase coming up), `travel` (International travel), `protection:phone` or `protection:rental`, `store`, `here` (Card for here), `purchases` (Apple Pay purchases), `answer:Whole Foods`, `card:amex-gold`,
     // `compare:amex-gold,chase-sapphire-preferred` (from the first card's page),
     // `wallet:sheet` (scrolled to the cheat sheet) or `wallet:deck` (each
-    // card brought forward in turn), `settings` (the wallet's settings) or
+    // card brought forward in turn), `settings` (the wallet's settings),
+    // `card-settings:amex-gold#credits` (a saved card's settings, at a part) or
     // `brief:Whole Foods` (Siri's snippet for it), for screenshots and
     // recordings from the command line.
     var screenshotDetail: String?
@@ -276,6 +277,10 @@ enum AppTab: Hashable {
         case "card" where parts.count == 2:
             tab = .wallet
             walletPath = [.card(parts[1])]
+        case "card-settings" where parts.count == 2:
+            let id = parts[1].split(separator: "#", maxSplits: 1).map(String.init)
+            tab = .wallet
+            walletPath = [.settings(id[0], id.count == 2 ? SettingsFocus(rawValue: id[1]) : nil)]
         case "compare" where parts.count == 2:
             let ids = parts[1].split(separator: ",").map(String.init)
             if ids.count == 2 {
