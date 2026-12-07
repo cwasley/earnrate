@@ -4192,6 +4192,17 @@ describe('rental counters', () => {
     )
   })
 
+  test('abroad, a rate the fee outweighs is said as a cost', () => {
+    expect(
+      at(['chase-ink-business-cash', 'citi-double-cash'], 'Hertz', {
+        abroad: true,
+        country: 'FR',
+      })?.body,
+    ).toBe(
+      `Use Ink Business Cash for its primary rental car coverage: ${needs} That's when you rent for business. It costs 2% here, Double Cash costs 1%. 3% foreign transaction fee.`,
+    )
+  })
+
   test('secondary coverage alone, no nudge and no rental counters watched', () => {
     const secondary = ['amex-gold', 'citi-double-cash']
     expect(at(secondary)).toBeNull()
@@ -4535,7 +4546,10 @@ describe('answers say what every other surface says', () => {
     expect(rental?.kind).toBe('car_rental')
     expect(rental?.label).toBe('Primary rental car coverage')
     expect(rental?.line).toBe('Chase Sapphire Preferred, up to $60,000')
-    expect(rental?.text).toMatch(/primary \(it pays before your own car/)
+    expect(rental?.text).toBe(
+      "Chase Sapphire Preferred comes with primary rental car coverage, up to $60,000. It pays before your own car insurance. Pay for the whole rental with it and decline the counter's collision waiver. For New York residents it's secondary inside the U.S.",
+    )
+    expect(rental?.trade).toBeNull()
     expect(rental?.cards).toEqual([
       expect.stringMatching(/^Chase Sapphire Preferred · primary · /),
       expect.stringMatching(/^Amex Gold · secondary/),
@@ -4572,6 +4586,72 @@ describe('answers say what every other surface says', () => {
       }),
     ])
     expect(cardPage({ id: 'citi-double-cash', today }).protections).toEqual([])
+  })
+
+  test('a covered card that isn’t the pick says what it trades, in dollars with an amount', () => {
+    const wallet = walletWith(['citi-double-cash', 'chase-sapphire-reserve'])
+    const priced = answer({ query: 'Hertz 300', wallet, today })
+    expect(priced.pick?.cardId).toBe('citi-double-cash')
+    expect(priced.protections).toEqual([
+      {
+        kind: 'car_rental',
+        label: 'Primary rental car coverage',
+        line: 'Chase Sapphire Reserve',
+        trade: 'Earns $3.00 less here',
+        text: "Paying with Chase Sapphire Reserve instead earns $3.00 less and comes with primary rental car coverage, up to $75,000. It pays before your own car insurance. Pay for the whole rental with it and decline the counter's collision waiver. For New York residents it's secondary inside the U.S.",
+        cards: [],
+      },
+    ])
+    const unpriced = answer({ query: 'Hertz', wallet, today })
+    expect(unpriced.protections[0]?.trade).toBe('Earns 1% here, not 2%')
+  })
+
+  test('a pick with rental coverage of its own is named with it, and traded only for primary', () => {
+    const costco = answer({
+      query: 'Hertz 300',
+      wallet: walletWith(['citi-costco-anywhere-visa', 'amex-gold']),
+      today,
+    })
+    expect(costco.pick?.cardId).toBe('citi-costco-anywhere-visa')
+    expect(costco.protections[0]).toMatchObject({
+      label: 'Rental car coverage',
+      line: 'Costco Anywhere Visa by Citi',
+      trade: null,
+    })
+    expect(costco.protections[0]?.text).toMatch(
+      /^Costco Anywhere Visa by Citi comes with rental car coverage\./,
+    )
+  })
+
+  test('a covered card wins an exact tie, and the tie reason says only what’s on file', () => {
+    const wallet = walletWith(['citi-double-cash', 'wells-fargo-active-cash'])
+    const verizon = answer({ query: 'Verizon', wallet, today })
+    expect(verizon.pick?.cardId).toBe('wells-fargo-active-cash')
+    expect(verizon.protections[0]?.trade).toBeNull()
+    expect(verizon.callouts).toContain(
+      'Citi Double Cash also earns 2% here. Wells Fargo Active Cash wins the tie because it comes with cell phone protection.',
+    )
+    const hertz = answer({ query: 'Hertz', wallet, today })
+    expect(hertz.pick?.cardId).toBe('wells-fargo-active-cash')
+    expect(JSON.stringify(hertz)).not.toMatch(
+      /doesn't have|has no|without (any )?coverage/,
+    )
+  })
+
+  test('card pages say their protections in the answers’ short sentences', () => {
+    expect(
+      cardPage({ id: 'chase-sapphire-preferred', today }).protections[0]?.text,
+    ).toBe(
+      "Chase Sapphire Preferred comes with primary rental car coverage, up to $60,000. It pays before your own car insurance. Pay for the whole rental with it and decline the counter's collision waiver. For New York residents it's secondary inside the U.S.",
+    )
+    expect(
+      cardPage({ id: 'wells-fargo-active-cash', today }).protections.map(
+        (p) => p.text,
+      ),
+    ).toEqual([
+      'Wells Fargo Active Cash comes with cell phone protection, up to $600 a claim with a $25 deductible. Pay the monthly bill with it.',
+      "Wells Fargo Active Cash comes with secondary rental car coverage. It pays after your own car insurance. Pay for the whole rental with it and decline the counter's collision waiver.",
+    ])
   })
 })
 
@@ -4760,6 +4840,14 @@ describe('Next card situations', () => {
     expect(p.everyOpen).toBe(false)
     expect(p.conditions.join(' ')).toMatch(/collision waiver/)
     expect(p.answer.query).toBe('Car rental')
+    const traded = protection({
+      id: 'rental',
+      wallet: walletWith(['citi-double-cash', 'chase-sapphire-reserve']),
+      today,
+    })
+    expect(traded.conditions).toEqual([
+      "Chase Sapphire Reserve comes with primary rental car coverage, up to $75,000. It pays before your own car insurance. Pay for the whole rental with it and decline the counter's collision waiver. For New York residents it's secondary inside the U.S.",
+    ])
     expect(
       answer({ query: p.answer.query, today }).protections.length,
     ).toBeGreaterThan(0)

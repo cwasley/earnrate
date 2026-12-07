@@ -349,7 +349,10 @@ import {
   categoryCards,
   askedScope,
   bareRate,
+  costsBelowZero,
   dollarsAndCents,
+  earnsWords,
+  returnWords,
   roundCents,
   categoryAs,
   categoryPhrase,
@@ -476,6 +479,7 @@ import {
   cardProtections,
   counterCoverage,
   coversIn,
+  heldProtections,
   protectionFor,
   type ProtectionNote,
 } from '../../src/engine/protections.ts'
@@ -1035,37 +1039,74 @@ function enrolledButton(c: Catalog, cardId: string, creditId: string): string {
 // Cell phone protection or rental car coverage under an answer, as the
 // site's Protections shows it: the kind and its cards in one line, the
 // engine's sentence and each card's terms one tap away.
+// When the row names a card other than the pick, the line is that card
+// alone and `trade` what paying with it gives up; its cap is in the text.
 export type ProtectionRow = {
   kind: ProtectionNote['kind']
   label: string // "Primary rental car coverage"
   line: string // "Chase Sapphire Preferred, up to $60,000", or "Gold, Platinum +3"
+  trade: string | null // "Earns $3.00 less here", "Earns 1% here, not 2%"
   text: string
   cards: string[] // "Amex Gold · secondary · up to $50,000", with more than one
 }
 
 const PROTECTIONS_SHOWN = 2
 
-function protectionRows(notes: ProtectionNote[]): ProtectionRow[] {
+// What paying with the covered card instead of the pick gives up, as a
+// figure: dollars with an amount, else the two rates.
+function protectionTrade(
+  p: ProtectionNote,
+  ranked: RankedCard[],
+  pickId: string | null,
+): string | null {
+  if (p.trade === null) return null
+  const { less } = p.trade
+  if (less !== null)
+    return Math.abs(less) < HALF_CENT
+      ? 'Earns the same here'
+      : `Earns ${dollarsAndCents(Math.abs(less))} ${less > 0 ? 'less' : 'more'} here`
+  const covered = ranked.find((r) => r.cardId === p.trade?.cardId)
+  const pick = ranked.find((r) => r.cardId === pickId)
+  if (covered === undefined || pick === undefined) return null
+  const a = covered.effectiveReturnPct
+  const b = pick.effectiveReturnPct
+  if (Math.abs(a - b) <= EPSILON) return 'Earns the same here'
+  return capitalize(
+    costsBelowZero(a) === costsBelowZero(b)
+      ? `${earnsWords(a)} here, not ${returnWords(b).replace(/^costs /, '')}`
+      : `${earnsWords(a)} here, ${names().shortName(pick.cardId)} ${earnsWords(b)}`,
+  )
+}
+
+function protectionRows(
+  notes: ProtectionNote[],
+  ranked: RankedCard[] = [],
+  pickId: string | null = null,
+): ProtectionRow[] {
   const c = loaded()
   const { shortName } = names()
   return notes.map((p) => {
     const mixed = p.cards.some((x) => x.coverage !== p.coverage)
     const [first] = p.cards
+    const trade = protectionTrade(p, ranked, pickId)
     const line =
-      (p.cards.length === 1 || mixed) && first
-        ? [shortName(first.cardId), protectionTerms(p.kind, first)]
-            .filter((x) => x !== '')
-            .join(', ')
-        : `${p.cards
-            .slice(0, PROTECTIONS_SHOWN)
-            .map((x) => shortName(x.cardId))
-            .join(
-              ', ',
-            )}${p.cards.length > PROTECTIONS_SHOWN ? ` +${String(p.cards.length - PROTECTIONS_SHOWN)}` : ''}`
+      p.trade !== null && first
+        ? shortName(first.cardId)
+        : (p.cards.length === 1 || mixed) && first
+          ? [shortName(first.cardId), protectionTerms(p.kind, first)]
+              .filter((x) => x !== '')
+              .join(', ')
+          : `${p.cards
+              .slice(0, PROTECTIONS_SHOWN)
+              .map((x) => shortName(x.cardId))
+              .join(
+                ', ',
+              )}${p.cards.length > PROTECTIONS_SHOWN ? ` +${String(p.cards.length - PROTECTIONS_SHOWN)}` : ''}`
     return {
       kind: p.kind,
       label: protectionLabel(p.kind, p.coverage),
       line,
+      trade,
       text: p.text,
       cards:
         p.cards.length > 1
@@ -1766,7 +1807,11 @@ export function answer(request: {
           ? `${USE_CARD} ${shortName(decided.cardId)}. ${balance}`
           : null),
       perks: rec.perks.map((p) => p.text),
-      protections: protectionRows(rec.protections),
+      protections: protectionRows(
+        rec.protections,
+        rec.ranked,
+        decided?.cardId ?? null,
+      ),
       bill: billFor(c, rec.merchant),
       enroll: rec.ifEnrolled.map((e) => ({
         cardId: e.cardId,
@@ -4240,11 +4285,17 @@ export function cardPage(request: {
           ? []
           : [coverage === null ? capitalize(terms) : terms]),
       ].join(' · ')
+      const [said] = heldProtections(
+        c,
+        PROTECTION_CATEGORY[p.kind === 'cell_phone' ? 'phone' : 'rental'],
+        [{ cardId: card.id, name: row.shortName }],
+      )
       return {
         kind: p.kind,
         label: protectionLabel(p.kind, null),
         line: value === '' ? 'Included' : value,
-        text: p.text,
+        trade: null,
+        text: said?.text ?? p.text,
         cards: [],
       }
     }),
@@ -6019,10 +6070,17 @@ function heldProtection(
 ): Protected {
   const { merchant, purchase } = protectionAt(c, id, today)
   const rec = recommend(c, wallet, purchase, merchant, { credits: false })
-  return {
-    covered: coveredCards(rec.protections, rec.ranked),
-    notes: rec.protections,
-  }
+  // No purchase is being paid here, so nothing is traded against a pick.
+  const notes = heldProtections(
+    c,
+    merchant.category,
+    rec.ranked.map((r) => ({
+      cardId: r.cardId,
+      name: shortCardName(r.cardName),
+      pct: r.effectiveReturnPct,
+    })),
+  )
+  return { covered: coveredCards(notes, rec.ranked), notes }
 }
 
 // Every card that carries it, personal cards before business ones, and
@@ -8397,9 +8455,16 @@ function counterArrival(
     ),
   )
   const pick = named.find((r) => r.cardId === rec.decision?.cardId) ?? null
-  const found = counterCoverage(c, primary, cover, pick)
+  const found = counterCoverage(c, primary, cover, null)
   const card = named.find((r) => r.cardId === found?.cardId)
   if (found === null || card === undefined) return null
+  // A rate a foreign fee outweighs is said as a cost, never with a minus.
+  const trade =
+    pick !== null &&
+    pick.cardId !== card.cardId &&
+    pick.pct > card.pct + EPSILON
+      ? ` It ${earnsWords(card.pct)} here, ${pick.name} ${returnWords(pick.pct)}.`
+      : ''
   const fee = abroad
     ? ` ${foreignFeeText(cardOf(card.cardId).foreign_transaction_fee ?? null)}.`
     : ''
@@ -8413,7 +8478,7 @@ function counterArrival(
       ? found.text.replace(` ${entry.note}`, '')
       : found.text
   return {
-    arrival: { title, body: `${text}${fee}`, card: card.name },
+    arrival: { title, body: `${text}${trade}${fee}`, card: card.name },
     refused: false,
     quiet: null,
     pct: card.pct,

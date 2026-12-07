@@ -425,6 +425,7 @@ struct ProtectionRow: Decodable, Identifiable, Hashable {
     let kind: String // "cell_phone" or "car_rental"
     let label: String
     let line: String
+    let trade: String? // what paying with a card other than the pick gives up
     let text: String
     let cards: [String]
     var id: String { label + line }

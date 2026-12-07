@@ -445,8 +445,9 @@ private struct KindChips: View {
     }
 }
 
-// "Primary rental car coverage · Chase Sapphire Preferred, up to $60,000":
-// a tap opens what the card needs and each card's terms.
+// "Primary rental car coverage · Chase Sapphire Preferred, up to $60,000",
+// and what paying with it gives up when it isn't the pick: a tap opens what
+// the card needs and each card's terms.
 struct ProtectionDisclosure: View {
     let row: ProtectionRow
     @State private var open = false
@@ -469,6 +470,11 @@ struct ProtectionDisclosure: View {
                     Text(row.line)
                         .font(.footnote)
                         .foregroundStyle(Color.inkSecondary)
+                    if let trade = row.trade {
+                        Text(trade)
+                            .font(.footnote)
+                            .foregroundStyle(Color.inkSecondary)
+                    }
                 }
             } icon: {
                 Image(systemName: row.kind == "cell_phone" ? "iphone.gen3" : "car.side")
