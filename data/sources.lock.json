@@ -909,7 +909,7 @@
       ]
     },
     "https://www.chase.com/personal/credit-cards/rewards-category-faq": {
-      "checked": "2026-12-05",
+      "checked": "2026-12-07",
       "lines": []
     },
     "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65070.html": {
@@ -933,14 +933,14 @@
       ]
     },
     "https://www.chase.com/personal/credit-cards/education/rewards-benefits/how-to-combine-chase-credit-card-points-in-household": {
-      "checked": "2026-12-04",
+      "checked": "2026-12-07",
       "lines": [
         "143c532e0f7f1e5a",
         "4d1bf77c451033bf"
       ]
     },
     "https://www.chase.com/personal/credit-cards/freedom/flex-learnmore": {
-      "checked": "2026-12-04",
+      "checked": "2026-12-07",
       "lines": [
         "171083c20b5bc170",
         "2c28b6aed108a5f2",
@@ -2340,7 +2340,7 @@
       ]
     },
     "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC60938.html": {
-      "checked": "2026-12-04",
+      "checked": "2026-12-07",
       "lines": [
         "33839a64c41979a9",
         "339bc9d21b3bd0a8",
@@ -2363,6 +2363,25 @@
         "ef7cd2917ebb6263",
         "f2afa98153de8339",
         "f69d719988eae40e"
+      ]
+    },
+    "https://www.chase.com/personal/credit-cards/education/rewards-benefits/guide-to-chase-freedom-flex-rotating-bonus-categories": {
+      "checked": "2026-12-07",
+      "lines": [
+        "143c532e0f7f1e5a",
+        "1a7ad52558a39513",
+        "20c684ef80268f74",
+        "4a9e87614040bc21",
+        "4d1bf77c451033bf",
+        "5175cd929e884a93",
+        "699e28a99f808f98",
+        "754642416c200b0e",
+        "7608158cb0ce839e",
+        "764c8bbdd2e0aaca",
+        "a78e7f61ce1431a2",
+        "d832ec20c3d078a4",
+        "ee88b175eddd9daa",
+        "eff882228b8c5e36"
       ]
     }
   }

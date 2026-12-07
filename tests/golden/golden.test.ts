@@ -686,7 +686,7 @@ describe('#21 Freedom Flex activation', () => {
       expect(flex.matchedRule).toBeNull()
       expectSome(
         flex.warnings,
-        /^Activation opens Dec 15, 2026: activate this bonus with Chase \(it's free\) to earn 5x Chase Ultimate Rewards here through Mar 31, 2027\.$/,
+        /^Activation opens Dec 15, 2026: activate this bonus with Chase \(it's free\) by Mar 14, 2027 to earn 5x Chase Ultimate Rewards here through Mar 31, 2027\.$/,
       )
       const open = recommend(
         catalog,
@@ -714,7 +714,7 @@ describe('#21g to-do: next quarter opens for activation', () => {
         .map((i) => i.text)
       expect(texts).toEqual([
         "Activate Freedom Flex's bonus at grocery stores, restaurants and American Red Cross by Dec 14, 2026.",
-        "Freedom Flex's Q1 2027 bonus at grocery stores and on select streaming services opens for activation Dec 15, 2026.",
+        "Freedom Flex's Q1 2027 bonus at grocery stores and on select streaming services opens for activation Dec 15, 2026; activate it by Mar 14, 2027.",
       ])
     },
   )

@@ -219,7 +219,7 @@ describe('tools', () => {
       arguments: { merchant: 'Safeway', amount: 100, date: '2027-01-15' },
     })
     expect(text(result)).toMatch(
-      /Activation opens Dec 15, 2026: activate this bonus with Chase \(it's free\) to earn 5x Chase Ultimate Rewards here through Mar 31, 2027\./,
+      /Activation opens Dec 15, 2026: activate this bonus with Chase \(it's free\) by Mar 14, 2027 to earn 5x Chase Ultimate Rewards here through Mar 31, 2027\./,
     )
   })
 

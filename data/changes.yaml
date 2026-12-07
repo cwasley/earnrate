@@ -250,7 +250,7 @@
           chase-united-club,
           chase-united-explorer,
         ]
-      summary: The rental car coverage note that New York residents get secondary coverage inside the U.S. is marked as holding only in the U.S. (`note_geography` in data/protections.yaml), so answers for a rental abroad no longer say it. Card pages still show it.
+      summary: The rental car coverage note that New York residents get secondary coverage inside the U.S. is marked as holding only in the U.S., so answers for a rental abroad no longer say it. Card pages still show it.
 
 - version: '2026.12.04.1'
   date: 2026-12-04

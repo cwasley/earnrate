@@ -1956,7 +1956,7 @@ describe('phase 2: widgets, Siri, Spotlight and reminders', () => {
       ['Activate bonus: grocery stores, restaurants and 1 more', 'by Dec 14'],
     ])
     expect(rows('2026-12-15')).toEqual([
-      ['Activate Q1 2027 bonus: grocery stores and 1 more', null],
+      ['Activate Q1 2027 bonus: grocery stores and 1 more', 'by Mar 14, 2027'],
     ])
     const opens = reminders({ wallet, today: '2026-11-19' }).reminders.find(
       (r) => r.title.startsWith('Activate Q1'),
