@@ -253,8 +253,7 @@ import {
   TWO_YEARS_PER,
   welcomeOfferText,
   withMembershipText,
-  yearOneText,
-  yearTwoText,
+  yearTexts,
 } from '../../src/engine/next-card-text.ts'
 import {
   compareOffers,
@@ -5564,7 +5563,7 @@ export type OfferRow = {
   total: string // "+$1,050"
   per: string // "/2 yrs"
   totalLabel: string // the same, for VoiceOver
-  years: string[] // "$850 year one", "$200 year two"
+  years: string[] // "$850 year one", "$200 year two", or one "a year"
   offer: string // its terms, when it ends, and the day it was read
   offerShort: string // the terms in a row's one line
   fee: string // "$95/yr", "No annual fee"
@@ -5629,7 +5628,7 @@ function offerRow(o: OfferSummary, rank: number, held: Set<string>): OfferRow {
     total: signedDollars(twoYears),
     per: plan ? TWO_YEARS_PER : '',
     totalLabel: plan ? capitalize(twoYearText(plan)) : signedDollars(twoYears),
-    years: plan ? [yearOneText(plan.yearOne), yearTwoText(plan.yearTwo)] : [],
+    years: plan ? yearTexts(plan.yearOne, plan.yearTwo) : [],
     offer: `${offerTerms(o, currencyName(c, o.currency))}. ${offerAsOfText(o)}`,
     offerShort: offerShortTerms(o, currencyName(c, o.currency)),
     fee: shortFeeText(cardOf(o.cardId)),
