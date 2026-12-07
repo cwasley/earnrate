@@ -214,7 +214,7 @@ private struct TravelRowView: View {
                                 rate
                             }
                         } else {
-                            BesideName(alignment: .firstTextBaseline, spacing: 8, below: 2) {
+                            BesideName(alignment: .firstTextBaseline, spacing: 8, below: 2, words: NameFit.longestWord(row.card.shortName, size)) {
                                 name
                             } lead: {
                                 name
@@ -469,7 +469,7 @@ private struct ProtectionRowView: View {
                                 rate
                             }
                         } else {
-                            BesideName(alignment: .firstTextBaseline, spacing: 8, below: 2) {
+                            BesideName(alignment: .firstTextBaseline, spacing: 8, below: 2, words: NameFit.longestWord(row.card.shortName, size)) {
                                 name
                             } lead: {
                                 name

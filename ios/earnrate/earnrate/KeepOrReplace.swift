@@ -172,7 +172,7 @@ private struct ReplacementRow: View {
                     .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 4 }
             }
             VStack(alignment: .leading, spacing: 3) {
-                LedgerLine(wholeName: true) {
+                LedgerLine(wholeName: NameFit.longestWord(row.card.shortName, size)) {
                     WholeWords(row.card.shortName, narrow: row.card.narrowName)
                         .font(.body.weight(.semibold))
                 } figure: {

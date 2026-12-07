@@ -367,7 +367,7 @@ private struct OfferRowView: View {
                         total
                     }
                 } else {
-                    BesideName(alignment: .firstTextBaseline, spacing: 12, below: 2) {
+                    BesideName(alignment: .firstTextBaseline, spacing: 12, below: 2, words: NameFit.longestWord(row.card.shortName, size)) {
                         name
                     } lead: {
                         name

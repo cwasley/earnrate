@@ -55,27 +55,44 @@ struct FlowLayout: Layout {
 // trailing part goes under the name, which then takes the row's width and
 // wraps between words, never inside one. The probe is the row's lead with
 // the name on one line, only measured; the lead marks its name's column.
+// With `words`, the width of the name's longest word, the trailing part
+// stays beside a name that wraps while that word fits there.
 struct BesideName<Probe: View, Lead: View, Trail: View>: View {
     var alignment: VerticalAlignment = .center
     var spacing: CGFloat = 12
     var below: CGFloat = 6
+    var words: CGFloat? = nil
     @ViewBuilder let probe: Probe
     @ViewBuilder let lead: Lead
     @ViewBuilder let trail: (_ beside: Bool) -> Trail
 
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(alignment: alignment, spacing: spacing) {
-                ZStack(alignment: .leading) {
-                    probe.fixedSize().hidden()
-                    lead.frame(idealWidth: 0, maxWidth: .infinity, alignment: .leading)
+        if let words {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: alignment, spacing: spacing) {
+                    lead.frame(idealWidth: words, maxWidth: .infinity, alignment: .leading)
+                    trail(true).fixedSize()
                 }
-                trail(true).fixedSize()
+                stacked
             }
-            VStack(alignment: .nameColumn, spacing: below) {
-                lead
-                trail(false)
+        } else {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: alignment, spacing: spacing) {
+                    ZStack(alignment: .leading) {
+                        probe.fixedSize().hidden()
+                        lead.frame(idealWidth: 0, maxWidth: .infinity, alignment: .leading)
+                    }
+                    trail(true).fixedSize()
+                }
+                stacked
             }
+        }
+    }
+
+    private var stacked: some View {
+        VStack(alignment: .nameColumn, spacing: below) {
+            lead
+            trail(false)
         }
     }
 }
@@ -727,6 +744,15 @@ enum NameFit {
     // largest sizes, so a word measured to just fit broke onto two lines
     // ("QuicksilverOn / e"): the room measured against is a few percent less.
     static func room(_ width: CGFloat) -> CGFloat { width * 0.96 - 1 }
+
+    // The width a name needs to wrap only between words: its longest word's.
+    static func longestWord(_ text: String, _ size: DynamicTypeSize, _ style: Font.TextStyle = .body, _ weight: UIFont.Weight = .semibold) -> CGFloat {
+        let font = font(style, weight, size)
+        let widest = text.split(separator: " ")
+            .map { (String($0) as NSString).size(withAttributes: [.font: font]).width }
+            .max() ?? 0
+        return (widest + 1) / 0.96
+    }
 
     // Fits in `lines` lines of `width`, wrapping only between words.
     static func fits(_ text: String, font: UIFont, width: CGFloat, lines: Int) -> Bool {

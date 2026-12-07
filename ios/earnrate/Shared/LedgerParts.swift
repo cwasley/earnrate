@@ -40,10 +40,11 @@ struct TearLine: View {
 
 // "Groceries ········ 4%": a name, the dots, and a figure. At the
 // accessibility text sizes the figure goes under the name and the dots go.
-// A card's name (`wholeName`) does the same whenever it doesn't fit on one
-// line beside the figure, so it wraps between words, never inside one.
+// A card's name (`wholeName`, the width of its longest word) wraps between
+// words beside the figure while that word fits there; else the figure goes
+// under it too, so no word breaks inside itself.
 struct LedgerLine<Name: View, Figure: View>: View {
-    var wholeName = false
+    var wholeName: CGFloat? = nil
     @ViewBuilder let name: () -> Name
     @ViewBuilder let figure: () -> Figure
     @Environment(\.dynamicTypeSize) private var size
@@ -51,11 +52,13 @@ struct LedgerLine<Name: View, Figure: View>: View {
     var body: some View {
         if size.isAccessibilitySize {
             stacked
-        } else if wholeName {
+        } else if let wholeName {
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .lastTextBaseline, spacing: 6) {
                     name()
-                        .fixedSize()
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(idealWidth: wholeName, alignment: .leading)
+                        .layoutPriority(1)
                     Leader()
                     figure()
                         .fixedSize()
@@ -76,6 +79,7 @@ struct LedgerLine<Name: View, Figure: View>: View {
     private var stacked: some View {
         VStack(alignment: .leading, spacing: 2) {
             name()
+                .fixedSize(horizontal: false, vertical: true)
             figure()
         }
     }

@@ -677,7 +677,7 @@ private struct RankRow: View {
                     .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 3 }
             }
             VStack(alignment: .leading, spacing: 3) {
-                LedgerLine(wholeName: true) {
+                LedgerLine(wholeName: NameFit.longestWord(row.card.shortName, size)) {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         WholeWords(row.card.shortName, narrow: row.card.narrowName)
                             .font(.body.weight(.semibold))
