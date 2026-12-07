@@ -10,26 +10,30 @@ struct KeepOrReplaceSection: View {
     let id: String
     let keep: CardPage.Keep
 
-    @State private var asked = false
+    @State private var asked: Bool
     @State private var answer: KeepAnswer?
     @State private var done = false
     @State private var failure: String?
     @State private var attempt = 0
     @State private var open: String?
 
+    init(id: String, keep: CardPage.Keep, asked: Bool = false) {
+        self.id = id
+        self.keep = keep
+        _asked = State(initialValue: asked)
+    }
+
     var body: some View {
         Section {
             if !asked {
-                VStack(alignment: .leading, spacing: 10) {
-                    Text(keep.lead)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                HStack(spacing: 10) {
                     Button(keep.button) {
                         asked = true
                     }
                     .font(.subheadline.weight(.semibold))
                     .buttonStyle(.bordered)
                     .buttonBorderShape(.capsule)
+                    InfoButton(lines: [keep.lead], label: keep.title)
                 }
                 .padding(.vertical, 4)
             } else if let answer {
@@ -40,7 +44,7 @@ struct KeepOrReplaceSection: View {
                         .font(.subheadline.weight(.semibold))
                     Text(failure)
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.inkSecondary)
                     Button(model.home?.failed.retry ?? "") {
                         self.failure = nil
                         attempt += 1
@@ -73,51 +77,55 @@ struct KeepOrReplaceSection: View {
 
     @ViewBuilder
     private func content(_ k: KeepAnswer) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(k.lead)
-                .font(.subheadline.weight(.semibold))
-            if let saved = k.saved {
-                Text(saved)
-                    .font(.subheadline)
-            }
-        }
-        .padding(.vertical, 2)
-        if let unsaid = k.unsaid {
-            VStack(alignment: .leading, spacing: 6) {
-                Text(unsaid)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 10) {
+            Text(k.verdict)
+                .font(.headline)
+            ValueBars(bars: k.bars.map { bar in
+                ValueBar(label: bar.label, value: bar.value, amount: bar.amount, kind: Self.kind(bar.kind))
+            })
+            if k.unsaid != nil {
                 NavigationLink(value: Route.settings(id, .credits)) {
-                    Text(k.unsaidButton)
-                        .font(.footnote.weight(.semibold))
+                    Label(k.unsaidButton, systemImage: "checklist")
+                        .labelStyle(.titleAndIcon)
+                        .font(.subheadline.weight(.semibold))
                 }
                 .buttonStyle(.borderless)
             }
         }
+        .padding(.vertical, 4)
         ForEach(k.replacements) { r in
             ReplacementRow(row: r, cardPage: k.cardPage, expanded: open == r.id) {
                 withAnimation(.snappy) { open = open == r.id ? nil : r.id }
             }
         }
-        ForEach(k.notes, id: \.self) { note in
-            Text(note)
-                .font(.footnote)
+        DisclosureGroup(k.whyTitle) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(k.lead)
+                    .foregroundStyle(.primary)
+                ForEach([k.saved, k.unsaid].compactMap { $0 } + k.notes + k.members + [k.math, k.perks], id: \.self) {
+                    Text($0)
+                }
+            }
+            .font(.footnote)
+            .foregroundStyle(Color.inkSecondary)
         }
-        VStack(alignment: .leading, spacing: 6) {
-            ForEach(k.members, id: \.self) { Text($0) }
-            Text(k.math)
-            Text(k.perks)
-        }
-        .font(.footnote)
-        .foregroundStyle(.secondary)
+        .font(.subheadline)
         DisclosureGroup(k.assumesTitle) {
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(k.assumes, id: \.self) { Text($0) }
             }
             .font(.footnote)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Color.inkSecondary)
         }
         .font(.subheadline)
+    }
+
+    private static func kind(_ kind: String) -> ValueBar.Kind {
+        switch kind {
+        case "cost": .cost
+        case "maybe": .maybe
+        default: .gain
+        }
     }
 }
 
@@ -143,13 +151,14 @@ private struct ReplacementRow: View {
                     ForEach(row.extras, id: \.self) { Text($0) }
                     NavigationLink(value: Route.card(row.card.id)) {
                         Label(cardPage, systemImage: "creditcard")
+                            .labelStyle(.titleAndIcon)
                             .font(.footnote.weight(.semibold))
                             .foregroundStyle(.tint)
                     }
                     .buttonStyle(.borderless)
                 }
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.inkSecondary)
                 .padding(.leading, size.isAccessibilitySize ? 0 : 42)
                 .transition(.opacity)
             }
@@ -163,8 +172,8 @@ private struct ReplacementRow: View {
                     .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 4 }
             }
             VStack(alignment: .leading, spacing: 3) {
-                LedgerLine {
-                    Text(row.card.shortName)
+                LedgerLine(wholeName: NameFit.longestWord(row.card.shortName, size)) {
+                    WholeWords(row.card.shortName, narrow: row.card.narrowName)
                         .font(.body.weight(.semibold))
                 } figure: {
                     HStack(alignment: .lastTextBaseline, spacing: 1) {
@@ -172,7 +181,7 @@ private struct ReplacementRow: View {
                             .font(.figure(.title3, weight: .semibold))
                         Text(row.per)
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.inkSecondary)
                     }
                 }
                 Text(row.short)

@@ -18,7 +18,7 @@ struct WebPageView: View {
                     ContentUnavailableView {
                         Label("Couldn't open this page", systemImage: "exclamationmark.triangle")
                     } description: {
-                        Text(failure)
+                        Text(failure).foregroundStyle(Color.inkSecondary)
                     } actions: {
                         Button("Try again") {
                             self.failure = nil

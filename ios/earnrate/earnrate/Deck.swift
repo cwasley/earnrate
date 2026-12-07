@@ -92,9 +92,34 @@ extension View {
         padding(.bottom, last ? 20 : 0)
     }
 
-    // Rows on the backdrop sit on earnrate's warm surface.
+    // Rows on the backdrop sit on earnrate's warm surface, a row's icon
+    // above its words at the accessibility sizes. A button's label in a row
+    // keeps its icon beside its words (.titleAndIcon), or a capsule cuts it.
     func surfaceRows() -> some View {
         listRowBackground(Color.surface)
+            .labelStyle(RowLabelStyle())
+    }
+
+    // A destructive button's words: the system red is too light on the
+    // warm surface.
+    func destructiveText() -> some View {
+        foregroundStyle(Color.destructive)
+            .tint(Color.destructive)
+    }
+
+    // iOS leaves 17.5pt above a header after a section with no footer, and
+    // after a footer before a section with no header. On a 3x screen that
+    // sets the rows below on a half pixel, and UIKit rounds each row's frame
+    // on its own, so two can end a pixel apart and the canvas shows through.
+    func gapOnPixel(headed: Bool, _ applies: Bool = true) -> some View {
+        modifier(GapOnPixel(headed: headed, applies: applies))
+    }
+
+    // A list with no cards to wash it: the plain canvas. Its sections each
+    // take surfaceRows(); on the list itself it never reaches the rows.
+    func canvasList() -> some View {
+        scrollContentBackground(.hidden)
+            .background(Color.canvas)
     }
 
     // Text laid over the wash: a near-opaque piece of the surface behind it.
@@ -102,6 +127,18 @@ extension View {
         padding(.horizontal, 14)
             .padding(.vertical, 10)
             .background(Color.surface.opacity(0.9), in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+    }
+}
+
+private struct GapOnPixel: ViewModifier {
+    let headed: Bool
+    let applies: Bool
+    @Environment(\.displayScale) private var scale
+
+    func body(content: Content) -> some View {
+        let gap = 17.5 * scale
+        let top = (headed ? 0 : 17.5) + (gap.rounded(.up) - gap) / scale
+        content.listSectionMargins(.top, applies ? top : nil)
     }
 }
 
@@ -127,7 +164,9 @@ struct SectionTitle: View {
 struct PlateButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
+            .labelStyle(.titleAndIcon)
             .font(.subheadline.weight(.semibold))
+            .fixedSize(horizontal: false, vertical: true)
             .foregroundStyle(.tint)
             .padding(.horizontal, 16)
             .padding(.vertical, 9)
@@ -140,7 +179,9 @@ struct PlateButtonStyle: ButtonStyle {
 struct AccentButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
+            .labelStyle(.titleAndIcon)
             .font(.subheadline.weight(.semibold))
+            .fixedSize(horizontal: false, vertical: true)
             .foregroundStyle(Color.onAccent)
             .padding(.horizontal, 16)
             .padding(.vertical, 9)
@@ -155,6 +196,8 @@ struct AccentButtonStyle: ButtonStyle {
 struct CardFace: View {
     let art: CardArt
     let name: String
+    // Said instead of name where name can't fit, so no word is cut.
+    var narrow: String?
     var trailing: String?
     var footer: String?
     let width: CGFloat
@@ -172,10 +215,18 @@ struct CardFace: View {
             )
             .overlay(alignment: .topLeading) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(name)
+                    if let narrow, narrow != name {
+                        ViewThatFits(in: .horizontal) {
+                            Text(name).lineLimit(1)
+                            Text(narrow).lineLimit(1).minimumScaleFactor(0.75)
+                        }
                         .font(.subheadline.weight(.semibold))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.75)
+                    } else {
+                        Text(name)
+                            .font(.subheadline.weight(.semibold))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                    }
                     Spacer(minLength: 4)
                     if let trailing {
                         Text(trailing)
@@ -267,6 +318,8 @@ struct CardFan: View {
 // brought forward first.
 struct WalletDeck: View {
     let cards: [WalletHome.Held]
+    // At most this many stacked: the front card and the next ones.
+    var limit: Int?
     let open: (WalletHome.Held) -> Void
     let page: (CardRow) -> Void
     let remove: (CardRow) -> Void
@@ -283,14 +336,16 @@ struct WalletDeck: View {
 
     // Back to front: the others in the wallet's order, then the front card.
     private var order: [WalletHome.Held] {
-        cards.filter { $0.id != frontId } + cards.filter { $0.id == frontId }
+        let others = cards.filter { $0.id != frontId }
+        let shown = limit.map { Array(others.prefix(max($0 - 1, 0))) } ?? others
+        return shown + cards.filter { $0.id == frontId }
     }
 
     var body: some View {
         let cardWidth = min(width - 40, 320)
         let cardHeight = (cardWidth * 54 / 86).rounded()
-        let band = min(scaledBand, cardHeight * 0.22, cards.count > 6 ? 30 : .infinity)
         let stack = order
+        let band = min(scaledBand, cardHeight * 0.22, stack.count > 6 ? 30 : .infinity)
         Color.clear
             .frame(height: band * CGFloat(max(stack.count - 1, 0)) + cardHeight)
             .measuredWidth($width)
@@ -309,6 +364,7 @@ struct WalletDeck: View {
                             CardFace(
                                 art: held.card.art,
                                 name: held.card.shortName,
+                                narrow: held.card.narrowName,
                                 footer: isFront ? held.card.fee : nil,
                                 width: cardWidth,
                                 shine: isFront,
@@ -329,7 +385,7 @@ struct WalletDeck: View {
                         .offset(y: CGFloat(position) * band)
                         .zIndex(Double(position))
                         .accessibilityLabel(held.card.shortName)
-                        .accessibilityValue([held.card.fee, held.note].compactMap { $0 }.joined(separator: ". "))
+                        .accessibilityValue([held.card.fee, held.note, held.renewal].compactMap { $0 }.joined(separator: ". "))
                         .accessibilityHint(isFront ? "Opens its settings" : "Brings it to the front")
                         .accessibilityAction(named: "Settings") { open(held) }
                         .accessibilityAction(named: "Card page") { page(held.card) }
@@ -374,18 +430,18 @@ struct AnswerHero: View {
                     ForEach(Array(behind.enumerated()), id: \.element.id) { index, row in
                         let depth = index + 1
                         NavigationLink(value: Route.card(row.card.id)) {
-                            CardFace(art: row.card.art, name: row.card.shortName, trailing: row.rate, width: cardWidth)
+                            CardFace(art: row.card.art, name: row.card.shortName, narrow: row.card.narrowName, trailing: row.tag ?? row.rate, width: cardWidth)
                         }
                         .buttonStyle(.plain)
                         .scaleEffect(1 - CGFloat(depth) * 0.05, anchor: .top)
                         .offset(y: CGFloat(count - depth) * band)
                         .zIndex(Double(-depth))
                         .accessibilityLabel(row.card.shortName)
-                        .accessibilityValue(row.rate)
+                        .accessibilityValue(row.tag ?? row.rate)
                         .accessibilitySortPriority(Double(-depth))
                     }
                     NavigationLink(value: Route.card(pick.cardId)) {
-                        CardFace(art: pick.art, name: pick.name, width: cardWidth, shine: true, sparkle: true, lifted: true)
+                        CardFace(art: pick.art, name: pick.name, narrow: pick.narrowName, width: cardWidth, shine: true, sparkle: true, lifted: true)
                             .modifier(CardTilt())
                     }
                     .buttonStyle(.plain)

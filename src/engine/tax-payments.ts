@@ -47,6 +47,9 @@ export function offerAfterTaxFee(
 
 const TAXES = 'government.taxes'
 
+export const isTaxPayment = (category: string) =>
+  category === TAXES || category.startsWith(`${TAXES}.`)
+
 // For a tax payment: the line that says what the answer's card nets after
 // the lowest fee an IRS processor charges it, and the assumption behind it.
 // A business card is counted at the commercial card fee, as the taxes page
@@ -62,8 +65,7 @@ export function taxFeeLines(
   forBonus = false,
 ): { note: string; assumption: string } | null {
   const tax = catalog.taxPayments
-  if (!tax || (category !== TAXES && !category.startsWith(`${TAXES}.`)))
-    return null
+  if (!tax || !isTaxPayment(category)) return null
   const kind: CardKind = card.business ? 'commercial_card' : 'credit_card'
   const paid =
     amount === null || gain === null ? null : cheapestFee(tax, amount, kind)

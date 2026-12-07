@@ -50,6 +50,61 @@ struct FlowLayout: Layout {
     }
 }
 
+// A card's row with something trailing it (a figure, a button): side by
+// side while the card's name fits on one line beside it; otherwise the
+// trailing part goes under the name, which then takes the row's width and
+// wraps between words, never inside one. The probe is the row's lead with
+// the name on one line, only measured; the lead marks its name's column.
+// With `words`, the width of the name's longest word, the trailing part
+// stays beside a name that wraps while that word fits there.
+struct BesideName<Probe: View, Lead: View, Trail: View>: View {
+    var alignment: VerticalAlignment = .center
+    var spacing: CGFloat = 12
+    var below: CGFloat = 6
+    var words: CGFloat? = nil
+    @ViewBuilder let probe: Probe
+    @ViewBuilder let lead: Lead
+    @ViewBuilder let trail: (_ beside: Bool) -> Trail
+
+    var body: some View {
+        if let words {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: alignment, spacing: spacing) {
+                    lead.frame(idealWidth: words, maxWidth: .infinity, alignment: .leading)
+                    trail(true).fixedSize()
+                }
+                stacked
+            }
+        } else {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: alignment, spacing: spacing) {
+                    ZStack(alignment: .leading) {
+                        probe.fixedSize().hidden()
+                        lead.frame(idealWidth: 0, maxWidth: .infinity, alignment: .leading)
+                    }
+                    trail(true).fixedSize()
+                }
+                stacked
+            }
+        }
+    }
+
+    private var stacked: some View {
+        VStack(alignment: .nameColumn, spacing: below) {
+            lead
+            trail(false)
+        }
+    }
+}
+
+extension HorizontalAlignment {
+    private enum NameColumn: AlignmentID {
+        static func defaultValue(in d: ViewDimensions) -> CGFloat { d[.leading] }
+    }
+
+    static let nameColumn = HorizontalAlignment(NameColumn.self)
+}
+
 // A tappable choice, on or off.
 struct Chip: View {
     let label: String
@@ -207,6 +262,9 @@ struct RevealField {
 
 extension EnvironmentValues {
     @Entry var revealField = RevealField()
+    // Counts the changes a screen's alert refused, so its dollar fields
+    // show the saved amount again in place of the refused one.
+    @Entry var refusedChanges = 0
 }
 
 // A dollar amount typed into a settings row. The decimal pad has no Return
@@ -216,25 +274,45 @@ struct DollarField: View {
     let label: String
     let value: Double?
     var placeholder = "0"
+    // The ForEach row it sits in, if any: a List scrolls to such a row only
+    // by the ForEach's id, never to an .id() inside it.
+    var row: String? = nil
     let onSave: (Double?) -> Void
 
     @State private var text = ""
     @State private var edited = false
     @FocusState private var focused: Bool
     @Environment(\.revealField) private var reveal
+    @Environment(\.refusedChanges) private var refused
 
     private var fieldId: String { "dollars-\(label)" }
 
     var body: some View {
-        LabeledContent {
-            TextField(placeholder, text: $text)
-                .keyboardType(.decimalPad)
-                .multilineTextAlignment(.trailing)
-                .focused($focused)
-                .frame(maxWidth: 120)
-                .onSubmit(save)
-        } label: {
+        // Not LabeledContent: in a Form it holds its label to one line.
+        HStack {
             Text(label)
+                .accessibilityHidden(true)
+            Spacer(minLength: 8)
+            // "$" beside the figure, typed or not; a tap anywhere here
+            // types in it.
+            HStack(spacing: 1) {
+                Text("$")
+                    .foregroundStyle(text.isEmpty ? Color.inkSecondary.opacity(0.75) : Color.primary)
+                    .accessibilityHidden(true)
+                // Faded so it reads as empty; no lighter, or it falls under 4.5:1 on white.
+                TextField("", text: $text, prompt: Text(placeholder).foregroundStyle(Color.inkSecondary.opacity(0.75)))
+                    .keyboardType(.decimalPad)
+                    .multilineTextAlignment(.trailing)
+                    .focused($focused)
+                    .fixedSize()
+                    .onSubmit(save)
+                    // Named for VoiceOver and Voice Control, which would
+                    // otherwise call it by its placeholder ("0").
+                    .accessibilityLabel(label)
+            }
+            .frame(minWidth: 120, alignment: .trailing)
+            .contentShape(Rectangle())
+            .onTapGesture { focused = true }
         }
         .toolbar {
             // Every field on a screen adds to the one keyboard bar, so only
@@ -257,15 +335,18 @@ struct DollarField: View {
         .onDisappear(perform: save)
         .onChange(of: text) { if focused { edited = true } }
         .onChange(of: value) { if !focused { text = Self.format(value) } }
+        .onChange(of: refused) { if !focused { text = Self.format(value) } }
         .id(fieldId)
         .onChange(of: focused) {
             if focused {
+                text = Self.plain(text)
                 Task {
                     try? await Task.sleep(for: .milliseconds(350))
-                    reveal(fieldId)
+                    reveal(row ?? fieldId)
                 }
             } else {
                 save()
+                if let typed = Double(Self.plain(text)) { text = Self.format(typed) }
             }
         }
     }
@@ -273,16 +354,25 @@ struct DollarField: View {
     private func save() {
         guard edited else { return }
         edited = false
-        let cleaned = text.replacingOccurrences(of: "$", with: "").replacingOccurrences(of: ",", with: "")
-            .trimmingCharacters(in: .whitespaces)
+        let cleaned = Self.plain(text)
         let next = cleaned.isEmpty ? nil : Double(cleaned)
         if !cleaned.isEmpty && next == nil { return }
-        if next != value { onSave(next) }
+        // Focusing the field drops its commas, which counts as an edit;
+        // the same figure to the cent isn't saved again.
+        let same = next.map { n in value.map { abs($0 - n) < 0.005 } ?? false } ?? (value == nil)
+        if !same { onSave(next) }
     }
 
+    // "2,634.20" while it's only shown; typing sees "2634.20".
     private static func format(_ value: Double?) -> String {
         guard let value, value > 0 else { return "" }
-        return value.rounded() == value ? String(Int(value)) : String(format: "%.2f", value)
+        let cents = value.rounded() == value ? 0 : 2
+        return value.formatted(.number.locale(Locale(identifier: "en_US")).precision(.fractionLength(cents)))
+    }
+
+    private static func plain(_ text: String) -> String {
+        text.replacingOccurrences(of: "$", with: "").replacingOccurrences(of: ",", with: "")
+            .trimmingCharacters(in: .whitespaces)
     }
 }
 
@@ -318,7 +408,7 @@ struct LoadFailed: View {
         ContentUnavailableView {
             Label(title, systemImage: "exclamationmark.triangle")
         } description: {
-            Text(message)
+            Text(message).foregroundStyle(Color.inkSecondary)
         } actions: {
             Button(model.home?.failed.retry ?? "", action: retry)
                 .buttonStyle(AccentButtonStyle())
@@ -329,3 +419,546 @@ struct LoadFailed: View {
 
 // An optional value as JSON wants it: null when it's missing.
 func orNull(_ value: Any?) -> Any { value ?? NSNull() }
+
+// A short label in a capsule with an (i); a tap shows the rest in a
+// popover. The app's one way to keep a sentence a tap away.
+struct InfoChip: View {
+    let label: String
+    var symbol: String? = nil
+    var title: String? = nil
+    let lines: [String]
+    // Sized like ChipLabel, to sit in a row of chips.
+    var large = false
+    @State private var open = false
+    @Environment(\.dynamicTypeSize) private var size
+
+    var body: some View {
+        Button {
+            open = true
+        } label: {
+            HStack(spacing: 5) {
+                if let symbol, !size.isAccessibilitySize {
+                    Image(systemName: symbol)
+                        .foregroundStyle(.tint)
+                }
+                Text(label)
+                    .multilineTextAlignment(.leading)
+                if !lines.isEmpty {
+                    Image(systemName: "info.circle")
+                        .accessibilityHidden(true)
+                }
+            }
+            .font(large ? .subheadline.weight(.medium) : .footnote.weight(.medium))
+            .foregroundStyle(Color.inkSecondary)
+            .padding(.horizontal, large ? 12 : 10)
+            .padding(.vertical, large ? 7 : 5)
+            .pill(Color.surface.opacity(0.9), padding: large ? 7 : 5)
+        }
+        .buttonStyle(.plain)
+        .allowsHitTesting(!lines.isEmpty)
+        .accessibilityHint(lines.isEmpty ? "" : "Shows more")
+        .infoPopover(isPresented: $open, title: title, lines: lines)
+        .sensoryFeedback(.selection, trigger: open)
+    }
+}
+
+// An (i) alone, beside a row's label or a footer line.
+struct InfoButton: View {
+    var title: String? = nil
+    let lines: [String]
+    var label = "More"
+    @State private var open = false
+
+    var body: some View {
+        Button {
+            open = true
+        } label: {
+            Image(systemName: "info.circle")
+                .foregroundStyle(.tint)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+        .accessibilityLabel(label)
+        .infoPopover(isPresented: $open, title: title, lines: lines)
+    }
+}
+
+extension View {
+    func infoPopover(isPresented: Binding<Bool>, title: String?, lines: [String]) -> some View {
+        popover(isPresented: isPresented) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 6) {
+                    if let title {
+                        Text(title)
+                            .font(.subheadline.weight(.semibold))
+                    }
+                    ForEach(lines, id: \.self) {
+                        Text($0)
+                            .font(.footnote)
+                            .foregroundStyle(title == nil ? AnyShapeStyle(.primary) : AnyShapeStyle(Color.inkSecondary))
+                    }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding()
+            }
+            .frame(idealWidth: 320, maxHeight: 420)
+            .presentationCompactAdaptation(.popover)
+        }
+    }
+}
+
+// Figures side by side, each over a two- or three-word label: what a
+// sentence of amounts says, at a glance. Stacked at the largest text sizes.
+struct NumberTile: Identifiable {
+    enum Tone { case good, weak, plain }
+    let label: String
+    let value: String
+    var per: String? = nil
+    var tone: Tone = .plain
+    var id: String { label }
+}
+
+struct NumberTiles: View {
+    let tiles: [NumberTile]
+    // On the wash rather than in a row: the warm surface and corners of the
+    // cards around it.
+    var onWash = false
+    @Environment(\.dynamicTypeSize) private var size
+
+    var body: some View {
+        let layout = size.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 8))
+        layout {
+            ForEach(tiles) { tile in
+                VStack(alignment: .leading, spacing: 2) {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(alignment: .lastTextBaseline, spacing: 4) {
+                            figure(tile, lines: 1)
+                        }
+                        VStack(alignment: .leading, spacing: 0) {
+                            figure(tile, lines: 1)
+                        }
+                        VStack(alignment: .leading, spacing: 0) {
+                            figure(tile, lines: 2)
+                        }
+                    }
+                    Text(tile.label)
+                        .font(.caption)
+                        .foregroundStyle(Color.inkSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(onWash ? 16 : 10)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .background(onWash ? AnyShapeStyle(Color.surface) : AnyShapeStyle(.fill.quaternary), in: RoundedRectangle(cornerRadius: onWash ? 24 : 12, style: .continuous))
+                .accessibilityElement(children: .combine)
+            }
+        }
+        // The row as tall as its tallest tile, and every tile that tall.
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.vertical, 2)
+    }
+
+    // The value and what it's per ("a month"): side by side when they fit,
+    // else the value over it, wrapped between words ("Up to" over "$2,850")
+    // only when it doesn't fit on one line.
+    @ViewBuilder private func figure(_ tile: NumberTile, lines: Int) -> some View {
+        Text(tile.value)
+            .font(.figure(.title3))
+            .foregroundStyle(color(tile.tone))
+            .lineLimit(lines)
+            .minimumScaleFactor(0.7)
+        if let per = tile.per {
+            Text(per)
+                .font(.caption2)
+                .foregroundStyle(Color.inkSecondary)
+                .lineLimit(1)
+        }
+    }
+
+    private func color(_ tone: NumberTile.Tone) -> AnyShapeStyle {
+        switch tone {
+        case .good: AnyShapeStyle(Color.accentColor)
+        case .weak: AnyShapeStyle(Color.inkSecondary)
+        case .plain: AnyShapeStyle(.primary)
+        }
+    }
+}
+
+// Amounts as bars on one scale: what a card adds against its fee.
+struct ValueBar: Identifiable {
+    enum Kind { case gain, cost, maybe }
+    let label: String
+    let value: String
+    let amount: Double // dollars, for the bar's length
+    let kind: Kind
+    var id: String { label }
+}
+
+struct ValueBars: View {
+    let bars: [ValueBar]
+    @Environment(\.dynamicTypeSize) private var size
+
+    var body: some View {
+        let top = max(bars.map(\.amount).max() ?? 1, 1)
+        VStack(alignment: .leading, spacing: 10) {
+            ForEach(bars) { bar in
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(bar.label)
+                            .font(.footnote)
+                            .foregroundStyle(Color.inkSecondary)
+                        Spacer(minLength: 8)
+                        Text(bar.value)
+                            .font(.figure(.subheadline, weight: .semibold))
+                            .foregroundStyle(.primary)
+                    }
+                    GeometryReader { g in
+                        let fraction = max(min(bar.amount / top, 1), 0)
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(.fill.tertiary)
+                            Capsule()
+                                .fill(fill(bar.kind))
+                                .frame(width: max(g.size.width * fraction, bar.amount > 0 ? 6 : 0))
+                        }
+                    }
+                    .frame(height: 8)
+                    .accessibilityHidden(true)
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .padding(.vertical, 4)
+    }
+
+    private func fill(_ kind: ValueBar.Kind) -> AnyShapeStyle {
+        switch kind {
+        case .gain: AnyShapeStyle(Color.accentColor)
+        case .cost: AnyShapeStyle(Color.primary.opacity(0.45))
+        case .maybe: AnyShapeStyle(Color.accentColor.opacity(0.4))
+        }
+    }
+}
+
+// A kind of purchase's icon, by its category id or the nearest parent's.
+enum CategorySymbol {
+    private static let symbols: [String: String] = [
+        "dining": "fork.knife", "dining.bars": "wineglass", "caterers": "fork.knife",
+        "grocery": "cart", "superstore": "cart", "warehouse_club": "shippingbox",
+        "convenience_store": "basket", "meal_kit": "takeoutbag.and.cup.and.straw",
+        "bakery": "birthday.cake", "liquor_store": "wineglass",
+        "gas": "fuelpump", "ev_charging": "bolt.car",
+        "transit": "tram", "transit.rideshare": "car", "transit.parking": "parkingsign",
+        "transit.tolls": "road.lanes",
+        "travel": "airplane", "travel.hotels": "bed.double", "travel.car_rental": "car.side",
+        "travel.cruise": "ferry", "travel.campgrounds": "tent",
+        "streaming": "play.tv", "tv_internet": "wifi", "phone": "iphone",
+        "utilities": "lightbulb", "housing": "house", "insurance": "shield",
+        "education": "graduationcap", "government": "building.columns", "medical": "cross.case",
+        "membership_orgs": "person.2", "drugstore": "pills", "movie_theaters": "film",
+        "entertainment": "ticket", "fitness": "figure.run", "golf": "figure.golf",
+        "salons": "scissors", "department_store": "bag", "clothing": "tshirt",
+        "electronics": "desktopcomputer", "software": "app.badge", "sporting_goods": "sportscourt",
+        "toy_store": "teddybear", "pet_store": "pawprint", "cosmetics": "sparkles",
+        "home_improvement": "hammer", "furniture": "sofa", "online_retail": "shippingbox",
+        "office_supply": "paperclip", "shipping": "shippingbox", "online_advertising": "megaphone",
+    ]
+
+    static func of(_ id: String) -> String {
+        var key = id
+        while true {
+            if let symbol = symbols[key] { return symbol }
+            guard let dot = key.lastIndex(of: ".") else { return "tag" }
+            key = String(key[..<dot])
+        }
+    }
+}
+
+// "Costco membership": who a card is for, small, with a person icon.
+struct MembershipTag: View {
+    let text: String
+
+    var body: some View {
+        Label(text, systemImage: "person.crop.circle.badge.checkmark")
+            .font(.caption.weight(.medium))
+            .foregroundStyle(Color.inkSecondary)
+            .labelStyle(TagLabelStyle())
+            .padding(.horizontal, 7)
+            .padding(.vertical, 2)
+            .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+    }
+}
+
+// At the accessibility sizes a label's icon goes above its words, so they
+// get the whole width: beside the icon a word like "Settings" broke in two,
+// and a long title wrapped under the icon at an odd indent.
+struct RowLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        RowLabel(configuration: configuration)
+    }
+
+    private struct RowLabel: View {
+        let configuration: LabelStyleConfiguration
+        @Environment(\.dynamicTypeSize) private var size
+
+        var body: some View {
+            if size.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 6) {
+                    configuration.icon
+                    configuration.title
+                }
+            } else {
+                Label(configuration)
+            }
+        }
+    }
+}
+
+struct TagLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 4) {
+            configuration.icon
+            configuration.title
+        }
+    }
+}
+
+// What an answer assumes, folded: the matched rule and rate stay on each
+// row, and these are a tap away.
+struct AssumesDisclosure: View {
+    let title: String
+    let lines: [String]
+    @State private var open = false
+
+    var body: some View {
+        DisclosureGroup(isExpanded: $open) {
+            VStack(alignment: .leading, spacing: 6) {
+                ForEach(lines, id: \.self) { Text($0) }
+            }
+            .font(.footnote)
+            .foregroundStyle(Color.inkSecondary)
+            .padding(.top, 2)
+        } label: {
+            Label(title, systemImage: "list.bullet.clipboard")
+                .font(.subheadline)
+                .foregroundStyle(Color.primary)
+        }
+        .sensoryFeedback(.selection, trigger: open)
+    }
+}
+
+// A card's name is never cut inside a word or truncated. SwiftUI does both
+// without saying so, so where a name has a set width or a line limit the
+// fit is measured with UIKit's text layout at the current text size, and
+// the narrow name the widgets use stands in for a short name that can't fit.
+enum NameFit {
+    static func font(_ style: Font.TextStyle, _ weight: UIFont.Weight, _ size: DynamicTypeSize) -> UIFont {
+        let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(size))
+        let base = UIFont.preferredFont(forTextStyle: style.uiKit, compatibleWith: traits)
+        return UIFont.systemFont(ofSize: base.pointSize, weight: weight)
+    }
+
+    // UIKit measures a word a little narrower than SwiftUI draws it at the
+    // largest sizes, so a word measured to just fit broke onto two lines
+    // ("QuicksilverOn / e"): the room measured against is a few percent less.
+    static func room(_ width: CGFloat) -> CGFloat { width * 0.96 - 1 }
+
+    // The width a name needs to wrap only between words: its longest word's.
+    static func longestWord(_ text: String, _ size: DynamicTypeSize, _ style: Font.TextStyle = .body, _ weight: UIFont.Weight = .semibold) -> CGFloat {
+        let font = font(style, weight, size)
+        let widest = text.split(separator: " ")
+            .map { (String($0) as NSString).size(withAttributes: [.font: font]).width }
+            .max() ?? 0
+        return (widest + 1) / 0.96
+    }
+
+    // Fits in `lines` lines of `width`, wrapping only between words.
+    static func fits(_ text: String, font: UIFont, width: CGFloat, lines: Int) -> Bool {
+        let attributes: [NSAttributedString.Key: Any] = [.font: font]
+        let room = room(width)
+        for word in text.split(separator: " ") where (String(word) as NSString).size(withAttributes: attributes).width > room {
+            return false
+        }
+        let height = (text as NSString).boundingRect(
+            with: CGSize(width: room, height: .greatestFiniteMagnitude),
+            options: [.usesLineFragmentOrigin, .usesFontLeading],
+            attributes: attributes,
+            context: nil
+        ).height
+        return height <= font.lineHeight * CGFloat(lines) + 1
+    }
+
+    // The first of `titles` that fits a navigation bar on one line beside
+    // a button on each side, else nil.
+    static func barTitle(_ titles: [String], barWidth: CGFloat) -> String? {
+        let font = UIFont.preferredFont(forTextStyle: .headline)
+        return titles.first { ($0 as NSString).size(withAttributes: [.font: font]).width <= barWidth - 96 }
+    }
+}
+
+// A navigation bar title naming cards: the first of `titles` that fits on
+// one line, else the last on two smaller lines, else shrunk onto one.
+struct BarTitle: View {
+    let titles: [String]
+    let barWidth: CGFloat
+    @Environment(\.dynamicTypeSize) private var size
+
+    var body: some View {
+        Group {
+            if let one = NameFit.barTitle(titles, barWidth: barWidth) {
+                Text(one)
+                    .font(.headline)
+                    .lineLimit(1)
+            } else if let last = titles.last, NameFit.fits(last, font: NameFit.font(.footnote, .semibold, size), width: barWidth - 96, lines: 2) {
+                Text(last)
+                    .font(.footnote.weight(.semibold))
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                Text(titles.last ?? "")
+                    .font(.headline)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+            }
+        }
+        .accessibilityLabel(titles.first ?? "")
+        .accessibilityAddTraits(.isHeader)
+    }
+}
+
+// A card's name in `lines` lines at most: the short name where it fits,
+// else the narrow name; one that fits neither wraps onto more lines, a
+// little smaller if its longest word is wider than the room. Takes the
+// width it's offered unless given one.
+struct FittedName: View {
+    let short: String
+    let narrow: String
+    var style: Font.TextStyle = .body
+    var weight: UIFont.Weight = .regular
+    var lines = 1
+    var width: CGFloat?
+    var alignment: TextAlignment = .leading
+    @Environment(\.dynamicTypeSize) private var size
+    @State private var measured: CGFloat?
+
+    init(_ card: CardRow, style: Font.TextStyle = .body, weight: UIFont.Weight = .regular, lines: Int = 1, width: CGFloat? = nil, alignment: TextAlignment = .leading) {
+        self.init(short: card.shortName, narrow: card.narrowName, style: style, weight: weight, lines: lines, width: width, alignment: alignment)
+    }
+
+    init(short: String, narrow: String, style: Font.TextStyle = .body, weight: UIFont.Weight = .regular, lines: Int = 1, width: CGFloat? = nil, alignment: TextAlignment = .leading) {
+        self.short = short
+        self.narrow = narrow
+        self.style = style
+        self.weight = weight
+        self.lines = lines
+        self.width = width
+        self.alignment = alignment
+    }
+
+    private var choice: (text: String, font: Font) {
+        let standard = Font.system(style, weight: Font.Weight(weight))
+        guard let room = width ?? measured else { return (short, standard) }
+        let font = NameFit.font(style, weight, size)
+        for name in [short, narrow] where NameFit.fits(name, font: font, width: room, lines: lines) {
+            return (name, standard)
+        }
+        let widest = narrow.split(separator: " ")
+            .map { (String($0) as NSString).size(withAttributes: [.font: font]).width }
+            .max() ?? room
+        guard widest > NameFit.room(room) else { return (narrow, standard) }
+        return (narrow, .system(size: font.pointSize * NameFit.room(room) / widest, weight: Font.Weight(weight)))
+    }
+
+    var body: some View {
+        let choice = choice
+        let text = Text(choice.text)
+            .font(choice.font)
+            .multilineTextAlignment(alignment)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityLabel(short)
+        if width == nil {
+            text
+                .frame(maxWidth: .infinity, alignment: alignment.frame)
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { measured = $0 }
+        } else {
+            text
+        }
+    }
+}
+
+private extension Font.TextStyle {
+    var uiKit: UIFont.TextStyle {
+        switch self {
+        case .largeTitle: .largeTitle
+        case .title: .title1
+        case .title2: .title2
+        case .title3: .title3
+        case .headline: .headline
+        case .subheadline: .subheadline
+        case .callout: .callout
+        case .footnote: .footnote
+        case .caption: .caption1
+        case .caption2: .caption2
+        default: .body
+        }
+    }
+}
+
+private extension Font.Weight {
+    init(_ weight: UIFont.Weight) {
+        switch weight {
+        case .medium: self = .medium
+        case .semibold: self = .semibold
+        case .bold: self = .bold
+        default: self = .regular
+        }
+    }
+}
+
+private extension TextAlignment {
+    var frame: Alignment {
+        switch self {
+        case .center: .center
+        case .trailing: .trailing
+        default: .leading
+        }
+    }
+}
+
+// The chevron the system draws on a row that opens a screen, for rows
+// that open something else.
+struct RowChevron: View {
+    var body: some View {
+        Image(systemName: "chevron.forward")
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(.tertiary)
+            .padding(.trailing, 2)
+            .accessibilityHidden(true)
+    }
+}
+
+// A fold-out row with the chevron of the rows beside it, turned down while
+// open. The content follows the label rather than sitting inside it, so a
+// list still gives each of its views a row of its own.
+struct RowDisclosureStyle: DisclosureGroupStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Button {
+            withAnimation(.snappy) { configuration.isExpanded.toggle() }
+        } label: {
+            HStack {
+                configuration.label
+                Spacer(minLength: 4)
+                RowChevron()
+                    .rotationEffect(.degrees(configuration.isExpanded ? 90 : 0))
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityValue(configuration.isExpanded ? "Expanded" : "Collapsed")
+        if configuration.isExpanded {
+            configuration.content
+        }
+    }
+}

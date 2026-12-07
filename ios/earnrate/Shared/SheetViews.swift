@@ -11,15 +11,23 @@ struct CheatSheetView: View {
     let family: WidgetFamily
     @Environment(\.dynamicTypeSize) private var size
 
+    // A Home Screen widget can't grow, and at the accessibility sizes its
+    // labels and names were cut to a letter or two: they stop at the
+    // largest standard size.
+    private var shown: DynamicTypeSize { min(size, .xxxLarge) }
+
     var body: some View {
-        if let sheet {
-            switch family {
-            case .systemMedium: medium(sheet)
-            default: small(sheet)
+        Group {
+            if let sheet {
+                switch family {
+                case .systemMedium: medium(sheet)
+                default: small(sheet)
+                }
+            } else {
+                WaitingView(text: empty?.text)
             }
-        } else {
-            WaitingView(text: empty?.text)
         }
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 
     // A purchase none of the cards earn on ("Costco: None of your cards")
@@ -32,7 +40,7 @@ struct CheatSheetView: View {
     private func small(_ sheet: WidgetSnapshot.Sheet) -> some View {
         VStack(alignment: .leading, spacing: 5) {
             SheetHeading(sheet: sheet, compact: true)
-            ForEach(earning(sheet).prefix(size.isAccessibilitySize ? 1 : size >= .xLarge ? 2 : 3)) { row in
+            ForEach(earning(sheet).prefix(shown.isAccessibilitySize ? 1 : shown >= .xLarge ? 2 : 3)) { row in
                 SheetRow(row: row, compact: true)
             }
             Spacer(minLength: 0)
@@ -43,8 +51,8 @@ struct CheatSheetView: View {
 
     // The pocket card: six purchases in two columns, each opening its answer.
     private func medium(_ sheet: WidgetSnapshot.Sheet) -> some View {
-        let columns = size.isAccessibilitySize ? 1 : 2
-        let perColumn = size >= .xLarge ? 2 : 3
+        let columns = shown.isAccessibilitySize ? 1 : 2
+        let perColumn = shown >= .xLarge ? 2 : 3
         let rows = Array(earning(sheet).prefix(columns * perColumn))
         return VStack(alignment: .leading, spacing: 6) {
             SheetHeading(sheet: sheet, compact: false)
@@ -75,28 +83,60 @@ private struct SheetHeading: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                if compact {
-                    Text(sheet.quarter)
-                        .font(.caption2.weight(.bold))
-                        .foregroundStyle(Color("AccentColor"))
-                } else {
-                    Text(sheet.title)
-                        .font(.subheadline.bold())
-                    Text("\(sheet.quarter) · \(sheet.scope)")
-                        .font(.caption2)
-                        .foregroundStyle(Color.inkSecondary)
-                        .lineLimit(1)
+            if compact {
+                // The wordmark gives way whole to the quarter where both
+                // don't fit. Fixed alternatives only (see WordFitName).
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        quarter.fixedSize()
+                        Spacer(minLength: 4)
+                        wordmark.fixedSize()
+                    }
+                    quarter.fixedSize()
                 }
-                Spacer(minLength: 4)
-                Text("earnrate")
-                    .font(.system(.caption2, design: .rounded, weight: .bold))
-                    .foregroundStyle(Color("AccentColor"))
-                    .accessibilityHidden(true)
+            } else {
+                full
             }
             TearLine()
         }
     }
+
+    private var quarter: some View {
+        Text(sheet.quarter)
+            .font(.caption2.weight(.bold))
+            .foregroundStyle(Color("AccentColor"))
+    }
+
+    private var wordmark: some View {
+        Text("earnrate")
+            .font(.system(.caption2, design: .rounded, weight: .bold))
+            .foregroundStyle(Color("AccentColor"))
+            .accessibilityHidden(true)
+    }
+
+    private var full: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Text(sheet.title)
+                .font(.subheadline.bold())
+            // The scope gives way whole, never cut inside a word.
+            ViewThatFits(in: .horizontal) {
+                Text("\(sheet.quarter) · \(sheet.scope)")
+                    .fixedSize(horizontal: true, vertical: false)
+                Text(sheet.quarter)
+                    .lineLimit(1)
+            }
+            .font(.caption2)
+            .foregroundStyle(Color.inkSecondary)
+            Spacer(minLength: 4)
+            wordmark
+        }
+    }
+}
+
+extension String {
+    // The engine's figure for a card whose foreign fee outweighs what it
+    // earns ("Costs 1%"): shown in the warning color, never a rate's accent.
+    var isCost: Bool { hasPrefix("Costs ") }
 }
 
 // "Groceries ···· 4%" with the card under it, as on the pocket card. A row
@@ -115,7 +155,7 @@ private struct SheetRow: View {
                 } figure: {
                     Text(row.rate)
                         .font(.figure(.subheadline, weight: .semibold))
-                        .foregroundStyle(Color("AccentColor"))
+                        .foregroundStyle(row.rate.isCost ? Color.caution : Color("AccentColor"))
                 }
             }
             HStack(spacing: 5) {
@@ -123,31 +163,25 @@ private struct SheetRow: View {
                     CardDrawing(art: art)
                         .frame(width: 16)
                 }
-                // One name rule and one size for every row: no
-                // ViewThatFits or scaling here. The travel site stays whole;
-                // the name gives way to it.
-                HStack(spacing: 0) {
-                    Text(row.short ?? row.name)
-                        .lineLimit(1)
-                    if let via = row.via {
-                        Text(" · \(via)")
-                            .lineLimit(1)
-                            .fixedSize()
-                            .layoutPriority(1)
-                    }
-                }
-                .font(.caption2)
-                .foregroundStyle(Color.inkSecondary)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(row.via.map { "\(row.name), through \($0)" } ?? row.name)
+                // One name rule and one size for every row: no scaling
+                // here. The travel site stays whole; the name gives way to
+                // it a word at a time.
+                WordFitName([row.short ?? row.name], via: row.via)
+                    .font(.caption2)
+                    .foregroundStyle(Color.inkSecondary)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(row.via.map { "\(row.name), through \($0)" } ?? row.name)
             }
         }
         .accessibilityElement(children: .combine)
     }
 
+    // A row of the medium widget is a Link, which tints a word left in the
+    // default color.
     private var label: some View {
         Text(row.label)
             .font(.caption.weight(.semibold))
+            .foregroundStyle(Color.primary)
             .lineLimit(1)
     }
 }
@@ -166,16 +200,7 @@ private struct CardName: View {
             Text(named(row.short ?? row.name))
                 .lineLimit(1)
                 .fixedSize(horizontal: true, vertical: false)
-            HStack(spacing: 0) {
-                Text(row.short ?? row.name)
-                    .lineLimit(1)
-                if let via = row.via {
-                    Text(" · \(via)")
-                        .lineLimit(1)
-                        .fixedSize()
-                        .layoutPriority(1)
-                }
-            }
+            WordFitName([row.short ?? row.name], via: row.via)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(row.via.map { "\(row.name), through \($0)" } ?? row.name)
@@ -183,6 +208,58 @@ private struct CardName: View {
 
     private func named(_ name: String) -> String {
         row.via.map { "\(name) · \($0)" } ?? name
+    }
+}
+
+// A card name on one line: the first of `names` that fits whole, else the
+// last one given way a word at a time ("Marriott Bonvoy…"), never cut
+// inside a word. A travel site after it stays whole.
+struct WordFitName: View {
+    let names: [String]
+    var via: String?
+
+    init(_ names: [String], via: String? = nil) {
+        self.names = names
+        self.via = via
+    }
+
+    // Longest first, never empty.
+    private var candidates: [String] {
+        let last = names.last ?? ""
+        let words = last.split(separator: " ").map(String.init)
+        let shorter = (1..<max(words.count, 1)).reversed().map { words.prefix($0).joined(separator: " ") + "…" }
+        let all = names + shorter
+        return all.isEmpty ? [""] : all
+    }
+
+    // ViewThatFits takes a fixed list of single views: a ForEach or an `if`
+    // among its children trips a SwiftUI precondition once a stack asks it
+    // for an alignment, which crashes the app. So the alternatives sit in
+    // fixed slots, the longest names first, and the shortest always last.
+    var body: some View {
+        let all = candidates
+        let slot = { (i: Int) in all[min(i, all.count - 1)] }
+        ViewThatFits(in: .horizontal) {
+            line(slot(0)).fixedSize(horizontal: true, vertical: false)
+            line(slot(1)).fixedSize(horizontal: true, vertical: false)
+            line(slot(2)).fixedSize(horizontal: true, vertical: false)
+            line(slot(3)).fixedSize(horizontal: true, vertical: false)
+            line(slot(4)).fixedSize(horizontal: true, vertical: false)
+            line(all[all.count - 1]).minimumScaleFactor(0.5)
+        }
+    }
+
+    private func line(_ name: String) -> some View {
+        HStack(spacing: 0) {
+            Text(name)
+                .lineLimit(1)
+            if let via {
+                Text(" · \(via)")
+                    .lineLimit(1)
+                    .fixedSize()
+                    .layoutPriority(1)
+            }
+        }
     }
 }
 
@@ -217,13 +294,14 @@ struct PurchaseView: View {
             if let row {
                 switch family {
                 case .accessoryInline:
+                    // Fixed children only (see WordFitName): without a
+                    // travel site the first two say what the next two do.
+                    let via = row.via.map { " · \($0)" } ?? ""
                     ViewThatFits(in: .horizontal) {
-                        if let via = row.via {
-                            Text("\(row.line) · \(via)")
-                                .fixedSize(horizontal: true, vertical: false)
-                            Text("\(row.shortLine ?? row.line) · \(via)")
-                                .fixedSize(horizontal: true, vertical: false)
-                        }
+                        Text("\(row.line)\(via)")
+                            .fixedSize(horizontal: true, vertical: false)
+                        Text("\(row.shortLine ?? row.line)\(via)")
+                            .fixedSize(horizontal: true, vertical: false)
                         Text(row.line)
                             .fixedSize(horizontal: true, vertical: false)
                         Text(row.shortLine ?? row.line)

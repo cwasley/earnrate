@@ -21,9 +21,11 @@ struct AddCardsFlow: View {
                 .navigationTitle(model.walletHome.addCards.isEmpty ? "Add cards" : model.walletHome.addCards)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
+                    // Cards are added as they're tapped, so closing keeps
+                    // them, without the details step.
                     ToolbarItem(placement: .cancellationAction) {
-                        if added.isEmpty {
-                            Button("Close", systemImage: "xmark") { dismiss() }
+                        Button("Close", systemImage: "xmark") {
+                            if added.isEmpty { dismiss() } else { done() }
                         }
                     }
                     ToolbarItem(placement: .confirmationAction) {
@@ -37,7 +39,9 @@ struct AddCardsFlow: View {
                     SetupView(ids: added) { done() }
                 }
         }
+        .presentationBackground(Color.canvas)
         .onAppear { before = Set(model.walletCards.map(\.id)) }
+        .onDisappear { model.addingCardsInPlace = false }
         .task(id: added) {
             setup = added.isEmpty ? nil : try? await model.setup(for: added)
         }
@@ -50,7 +54,7 @@ struct AddCardsFlow: View {
 
     private func done() {
         finished += 1
-        model.tab = .wallet
+        if !model.addingCardsInPlace { model.tab = .wallet }
         dismiss()
     }
 }
@@ -73,8 +77,9 @@ private struct CardPicker: View {
                     QuickGrid(cards: found.quick, held: held, before: before, toggle: toggle)
                         .listRowInsets(EdgeInsets(top: 12, leading: 12, bottom: 12, trailing: 12))
                 } header: {
-                    Text(found.quickTitle)
+                    Text(found.quickTitle).foregroundStyle(Color.inkSecondary)
                 }
+                .surfaceRows()
             }
             ForEach(found?.groups ?? []) { group in
                 Section {
@@ -84,11 +89,14 @@ private struct CardPicker: View {
                         }
                     }
                 } header: {
-                    if !group.title.isEmpty { Text(group.title) }
+                    if !group.title.isEmpty { Text(group.title).foregroundStyle(Color.inkSecondary) }
                 }
+                .surfaceRows()
+                .gapOnPixel(headed: true, !group.title.isEmpty && !(found?.quick.isEmpty ?? true && group.id == found?.groups.first?.id))
                 .sectionIndexLabel(group.index.isEmpty ? nil : group.index)
             }
         }
+        .canvasList()
         .listSectionIndexVisibility(query.isEmpty ? .visible : .hidden)
         .overlay {
             if let found, found.groups.isEmpty && !query.isEmpty {
@@ -159,11 +167,7 @@ private struct QuickTile: View {
                             .transition(.scale.combined(with: .opacity))
                     }
                 }
-                Text(card.shortName)
-                    .font(.footnote.weight(on ? .semibold : .regular))
-                    .multilineTextAlignment(.center)
-                    .lineLimit(3)
-                    .fixedSize(horizontal: false, vertical: true)
+                FittedName(card, style: .footnote, weight: on ? .semibold : .regular, lines: 3, alignment: .center)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .padding(.vertical, 10)
@@ -179,11 +183,22 @@ private struct QuickTile: View {
             .contentShape(RoundedRectangle(cornerRadius: 14))
             .animation(.snappy, value: on)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(KeptTileStyle())
         .disabled(kept)
         .accessibilityLabel(card.shortName)
         .accessibilityValue(on ? (kept ? "In your wallet" : "Added") : "")
         .accessibilityAddTraits(on ? .isSelected : [])
+    }
+}
+
+// A card already in the wallet stays readable (4.5:1 or better): the plain
+// style's disabled look halves it, and the tick already says it's added.
+private struct KeptTileStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .opacity(isEnabled ? (configuration.isPressed ? 0.6 : 1) : 0.75)
     }
 }
 
@@ -200,7 +215,7 @@ private struct CardPickRow: View {
                 Spacer()
                 Image(systemName: on ? "checkmark.circle.fill" : "plus.circle")
                     .font(.title3)
-                    .foregroundStyle(on ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+                    .foregroundStyle(on ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.inkSecondary))
             }
             .contentShape(Rectangle())
         }
@@ -224,17 +239,19 @@ struct SetupView: View {
     var body: some View {
         Form {
             if let setup {
-                Section {
-                } footer: {
-                    Text(setup.lead)
-                        .font(.subheadline)
+                if let lead = setup.lead {
+                    Section {
+                    } footer: {
+                        Text(lead).foregroundStyle(Color.inkSecondary)
+                            .font(.subheadline)
+                    }
                 }
                 ForEach(setup.cards) { card in
                     Section {
                         ForEach(card.notes, id: \.self) { note in
                             Text(note)
                                 .font(.footnote)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Color.inkSecondary)
                         }
                         ForEach(card.picks) { group in
                             PickChips(group: group) { option in
@@ -246,23 +263,53 @@ struct SetupView: View {
                                 Task { refusal = await model.edit(card.card.id, ["activate": ["rule": rule, "on": on]]) }
                             }
                         }
+                        if let renewal = card.renewal {
+                            let label = HStack(spacing: 6) {
+                                Text(renewal.label)
+                                    .font(.subheadline.weight(.semibold))
+                                InfoButton(lines: [renewal.why], label: renewal.label)
+                            }
+                            .fixedSize()
+                            let picker = AnniversaryPicker(anniversary: renewal, months: model.home?.months ?? []) { month, day in
+                                Task { refusal = await model.edit(card.card.id, ["anniversary": ["month": month, "day": day]]) }
+                            }
+                            .fixedSize()
+                            ViewThatFits(in: .horizontal) {
+                                HStack(spacing: 6) {
+                                    label
+                                    Spacer(minLength: 4)
+                                    picker
+                                }
+                                VStack(alignment: .leading, spacing: 4) {
+                                    label
+                                    picker
+                                }
+                            }
+                        }
                     } header: {
                         HStack(spacing: 10) {
                             CardArtView(art: card.card.art, width: 36)
-                            Text(card.card.shortName)
+                            WholeWords(card.card.shortName, narrow: card.card.narrowName)
                                 .font(.headline)
                                 .foregroundStyle(Color.primary)
                                 .textCase(nil)
                         }
                     }
+                    .surfaceRows()
+                    .gapOnPixel(headed: true, card.id != setup.cards.first?.id)
                 }
                 if let memberships = setup.memberships {
-                    Section(memberships.title) {
+                    Section {
                         MembershipControls(toggles: memberships.toggles, menus: memberships.menus, refusal: $refusal)
+                    } header: {
+                        Text(memberships.title).foregroundStyle(Color.inkSecondary)
                     }
+                    .surfaceRows()
+                    .gapOnPixel(headed: true, !setup.cards.isEmpty)
                 }
             }
         }
+        .canvasList()
         .navigationTitle(setup?.title ?? "")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -295,7 +342,7 @@ struct PickChips: View {
                 Spacer()
                 Text(group.count)
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.inkSecondary)
             }
             FlowLayout(spacing: 8) {
                 ForEach(group.options) { option in
@@ -309,7 +356,7 @@ struct PickChips: View {
                 DisclosureGroup(info.question) {
                     Text(info.answer)
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.inkSecondary)
                 }
                 .font(.footnote)
             }
@@ -335,7 +382,7 @@ struct ActivationToggles: View {
                     if let opens = row.opens {
                         Text(opens)
                             .font(.footnote)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.inkSecondary)
                     }
                 }
             }

@@ -24,6 +24,7 @@ struct PastCardsView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
+        .canvasList()
         .navigationTitle(past?.title ?? "")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -48,6 +49,7 @@ struct PastCardsView: View {
                     adding = false
                     save(["add": id])
                 }
+                .presentationBackground(Color.canvas)
             }
         }
         .refusalAlert($refusal)
@@ -61,14 +63,15 @@ struct PastCardsView: View {
         List {
             Section {
             } footer: {
-                Text(past.lead)
+                Text(past.lead).foregroundStyle(Color.inkSecondary)
                     .font(.subheadline)
             }
+            .surfaceRows()
             ForEach(past.rows) { row in
                 Section {
                     HStack(spacing: 12) {
                         CardArtView(art: row.card.art, width: 44)
-                        Text(row.card.shortName)
+                        WholeWords(row.card.shortName, narrow: row.card.narrowName)
                             .font(.headline)
                     }
                     .swipeActions {
@@ -91,7 +94,7 @@ struct PastCardsView: View {
                     if let text = row.text {
                         Text(text)
                             .font(.footnote)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.inkSecondary)
                     }
                     if let ask = row.ask {
                         LabeledContent(ask.label) {
@@ -106,10 +109,10 @@ struct PastCardsView: View {
                         save(["remove": row.index])
                     }
                     .font(.subheadline)
+                    .destructiveText()
                 }
-            }
-            Section {
-                Button(past.addTitle, systemImage: "plus.circle") { adding = true }
+                .surfaceRows()
+                .gapOnPixel(headed: false, row.index == past.rows.first?.index)
             }
         }
     }
@@ -141,7 +144,7 @@ private struct AddPastCard: View {
         NavigationStack {
             List {
                 ForEach(shown) { group in
-                    Section(group.issuer) {
+                    Section {
                         ForEach(group.cards) { card in
                             Button {
                                 add(card.id)
@@ -150,10 +153,15 @@ private struct AddPastCard: View {
                             }
                             .foregroundStyle(.primary)
                         }
+                    } header: {
+                        Text(group.issuer).foregroundStyle(Color.inkSecondary)
                     }
+                    .surfaceRows()
+                    .gapOnPixel(headed: true, group.id != shown.first?.id)
                     .sectionIndexLabel(query.isEmpty ? indexLabel(group) : nil)
                 }
             }
+            .canvasList()
             .listSectionIndexVisibility(query.isEmpty ? .visible : .hidden)
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always))
             .autocorrectionDisabled()

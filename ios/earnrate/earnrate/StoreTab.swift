@@ -24,11 +24,10 @@ private struct StoreSearch: View {
     @State private var pending: String?
 
     var body: some View {
-        StartList(open: open)
+        // The matches are the list's own rows, not searchSuggestions, whose
+        // list iOS draws on its plain white background.
+        StartList(suggestions: query.isEmpty ? nil : suggestions, open: open)
             .searchable(text: $query, isPresented: $searching, placement: .navigationBarDrawer(displayMode: .always), prompt: model.home?.searchPrompt ?? "")
-            .searchSuggestions {
-                SuggestionRows(suggestions: suggestions, open: open)
-            }
             .autocorrectionDisabled()
             .onSubmit(of: .search) { submit() }
             .task(id: query) {
@@ -71,15 +70,18 @@ struct SuggestionRows: View {
     let suggestions: [Suggestion]
     let open: (String) -> Void
 
+    private static let symbols: [Suggestion.Kind: String] = [.store: "storefront", .place: "tag", .search: "magnifyingglass"]
+    private static let hints: [Suggestion.Kind: String] = [.store: "Store", .place: "Kind of place"]
+
     var body: some View {
         ForEach(suggestions, id: \.self) { suggestion in
             Button {
-                open(suggestion.text)
+                open(suggestion.query)
             } label: {
-                SearchRow(text: suggestion.text, symbol: suggestion.kind == .store ? "storefront" : "tag")
+                SearchRow(text: suggestion.label, symbol: Self.symbols[suggestion.kind] ?? "tag")
             }
             .foregroundStyle(.primary)
-            .accessibilityHint(suggestion.kind == .store ? "Store" : "Kind of place")
+            .accessibilityHint(Self.hints[suggestion.kind] ?? "")
         }
     }
 }
@@ -88,81 +90,112 @@ struct SuggestionRows: View {
 // recent searches and the everyday purchases.
 private struct StartList: View {
     @Environment(AppModel.self) private var model
+    // While something is typed: its matches, in place of the start list.
+    let suggestions: [Suggestion]?
     let open: (String) -> Void
 
     var body: some View {
         List {
-            if let here = model.home?.here {
+            if let suggestions {
                 Section {
-                    NavigationLink(value: Route.here) {
-                        Label {
-                            Text(here.button)
-                                .fontWeight(.semibold)
-                        } icon: {
-                            Image(systemName: "location.fill")
-                                .foregroundStyle(.tint)
-                        }
-                    }
+                    SuggestionRows(suggestions: suggestions, open: open)
                 }
                 .surfaceRows()
+            } else {
+                start
             }
-            if model.showsNudge, let nudge = model.home?.nudge {
-                Section {
-                    NudgeCard(nudge: nudge)
-                }
-                .surfaceRows()
-            }
-            if !model.recents.isEmpty {
-                Section {
-                    ForEach(model.recents, id: \.self) { recent in
-                        Button {
-                            open(recent)
-                        } label: {
-                            SearchRow(text: recent, symbol: "clock.arrow.circlepath")
-                        }
-                        .foregroundStyle(.primary)
-                        .swipeActions {
-                            Button("Remove", systemImage: "trash", role: .destructive) {
-                                model.forget(recent)
-                            }
-                        }
-                    }
-                } header: {
-                    HStack {
-                        Text("Recent")
-                            .foregroundStyle(Color.inkSecondary)
-                        Spacer()
-                        Button("Clear") { model.forgetRecents() }
-                            .font(.subheadline)
-                            .textCase(nil)
-                            .buttonStyle(PlateButtonStyle())
-                    }
-                }
-                .surfaceRows()
-            }
+        }
+        .cardBackdrop([])
+        .animation(.default, value: model.showsNudge)
+    }
+
+    private var recentTitle: some View {
+        Text("Recent")
+            .foregroundStyle(Color.inkSecondary)
+            .fixedSize()
+    }
+
+    private var clearRecents: some View {
+        Button("Clear") { model.forgetRecents() }
+            .font(.subheadline)
+            .textCase(nil)
+            .buttonStyle(PlateButtonStyle())
+            .fixedSize()
+    }
+
+    @ViewBuilder
+    private var start: some View {
+        if let here = model.home?.here {
             Section {
-                ForEach(model.home?.quick ?? [], id: \.self) { item in
-                    Button {
-                        open(item)
-                    } label: {
-                        SearchRow(text: item, symbol: "magnifyingglass")
+                NavigationLink(value: Route.here) {
+                    Label {
+                        Text(here.button)
+                            .fontWeight(.semibold)
+                    } icon: {
+                        Image(systemName: "location.fill")
+                            .foregroundStyle(.tint)
                     }
-                    .foregroundStyle(.primary)
-                }
-            } header: {
-                Text("Everyday")
-                    .foregroundStyle(Color.inkSecondary)
-            } footer: {
-                if let note = model.home?.startNote {
-                    Text(model.hasCards ? note.yours : note.every)
-                        .foregroundStyle(Color.inkSecondary)
-                        .endsList()
                 }
             }
             .surfaceRows()
         }
-        .cardBackdrop([])
-        .animation(.default, value: model.showsNudge)
+        if model.showsNudge, let nudge = model.home?.nudge {
+            Section {
+                NudgeCard(nudge: nudge)
+            }
+            .surfaceRows()
+        }
+        if !model.recents.isEmpty {
+            Section {
+                ForEach(model.recents, id: \.self) { recent in
+                    Button {
+                        open(recent)
+                    } label: {
+                        SearchRow(text: recent, symbol: "clock.arrow.circlepath")
+                    }
+                    .foregroundStyle(.primary)
+                    .swipeActions {
+                        Button("Remove", systemImage: "trash", role: .destructive) {
+                            model.forget(recent)
+                        }
+                    }
+                }
+            } header: {
+                // Side by side while both fit whole, else Clear under it.
+                ViewThatFits(in: .horizontal) {
+                    HStack {
+                        recentTitle
+                        Spacer()
+                        clearRecents
+                    }
+                    VStack(alignment: .leading, spacing: 6) {
+                        recentTitle
+                        clearRecents
+                    }
+                }
+            }
+            .surfaceRows()
+        }
+        Section {
+            ForEach(model.home?.everyday ?? [], id: \.self) { item in
+                Button {
+                    open(item.query)
+                } label: {
+                    SearchRow(text: item.label, symbol: "magnifyingglass")
+                }
+                .foregroundStyle(.primary)
+            }
+        } header: {
+            Text("Everyday")
+                .foregroundStyle(Color.inkSecondary)
+        } footer: {
+            if let note = model.home?.startNote, model.walletLoaded, !model.hasCards, !model.showsNudge {
+                Text(note.every)
+                    .foregroundStyle(Color.inkSecondary)
+                    .endsList()
+            }
+        }
+        .surfaceRows()
     }
 }
 
@@ -192,7 +225,7 @@ private struct NudgeCard: View {
             } label: {
                 Image(systemName: "xmark")
                     .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.inkSecondary)
                     .frame(width: 28, height: 28)
                     .contentShape(Rectangle())
             }
@@ -211,7 +244,7 @@ struct SearchRow: View {
         Label {
             Text(text)
         } icon: {
-            Image(systemName: symbol).foregroundStyle(.secondary)
+            Image(systemName: symbol).foregroundStyle(Color.inkSecondary)
         }
     }
 }

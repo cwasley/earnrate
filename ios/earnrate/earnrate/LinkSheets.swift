@@ -40,7 +40,7 @@ private struct MoveSheet: View {
                                         Spacer(minLength: 4)
                                         Text(offer.held ?? "")
                                             .font(.caption.weight(.semibold))
-                                            .foregroundStyle(.secondary)
+                                            .foregroundStyle(Color.inkSecondary)
                                     }
                                 }
                                 .accessibilityElement(children: .combine)
@@ -53,7 +53,7 @@ private struct MoveSheet: View {
                                 .textCase(nil)
                                 .padding(.bottom, 4)
                         } footer: {
-                            if let unknown = offer.unknown { Text(unknown) }
+                            if let unknown = offer.unknown { Text(unknown).foregroundStyle(Color.inkSecondary) }
                         }
                     }
                     .scrollContentBackground(.hidden)
@@ -115,6 +115,7 @@ private struct MoveSheet: View {
                         .padding(.vertical, 6)
                 }
                 .buttonStyle(.glass)
+                .destructiveText()
                 // On the button, so the question points at it.
                 .confirmationDialog(offer.confirmReplace?.title ?? "", isPresented: $replacing, titleVisibility: .visible) {
                     if let ask = offer.confirmReplace {
@@ -255,7 +256,7 @@ private struct Refused: View {
         ContentUnavailableView {
             Label(title, systemImage: "link")
         } description: {
-            if let message { Text(message) }
+            if let message { Text(message).foregroundStyle(Color.inkSecondary) }
         } actions: {
             Button(close ?? "OK", action: done)
                 .buttonStyle(.glass)

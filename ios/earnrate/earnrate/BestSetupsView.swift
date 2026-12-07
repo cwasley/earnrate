@@ -80,32 +80,33 @@ struct BestSetupsView: View {
                 }
             } header: {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text(s.basis)
-                        .font(.subheadline)
-                        .foregroundStyle(Color.inkSecondary)
+                    InfoChip(label: s.about, lines: [s.basis])
                         .textCase(nil)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .plate()
-                        .padding(.horizontal, -14)
+                        .padding(.horizontal, -6)
                     SectionTitle(s.singlesTitle)
-                }
-            } footer: {
-                if !s.members.isEmpty {
-                    VStack(alignment: .leading, spacing: 6) {
-                        ForEach(s.members, id: \.self) { Text($0) }
-                    }
-                    .font(.caption)
-                    .foregroundStyle(Color.inkSecondary)
                 }
             }
             .surfaceRows()
+
+            if !s.memberRows.isEmpty {
+                Section {
+                    ForEach(s.memberRows) { row in
+                        NavigationLink(value: Route.card(row.card.id)) {
+                            MemberSetupRow(row: row)
+                        }
+                    }
+                } header: {
+                    SectionTitle(s.membersTitle)
+                }
+                .surfaceRows()
+            }
 
             if s.pairsNote != nil || !s.pairs.isEmpty {
                 Section {
                     if let note = s.pairsNote {
                         Text(note)
                             .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.inkSecondary)
                     }
                     ForEach(s.pairs) { row in
                         SetupRowView(row: row, held: s.held, expanded: open.contains(row.key), toggle: { toggle(row.key) }, refusal: $refusal)
@@ -121,7 +122,7 @@ struct BestSetupsView: View {
                     ForEach(s.how, id: \.self) {
                         Text($0)
                             .font(.footnote)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.inkSecondary)
                     }
                 }
             }
@@ -167,7 +168,12 @@ private struct SetupRowView: View {
             if let split = row.split {
                 Text(split)
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.inkSecondary)
+            }
+            if let sites = row.sites {
+                Label(sites, systemImage: "airplane")
+                    .font(.footnote)
+                    .foregroundStyle(Color.inkSecondary)
             }
             if expanded { details }
         }
@@ -200,7 +206,7 @@ private struct SetupRowView: View {
                 }
                 Text(row.fee)
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.inkSecondary)
             }
             if !size.isAccessibilitySize { Spacer(minLength: 8) }
             VStack(alignment: .trailing, spacing: 0) {
@@ -209,12 +215,12 @@ private struct SetupRowView: View {
                         .font(.title3.weight(.semibold).monospacedDigit())
                     Text(row.per)
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.inkSecondary)
                 }
                 if let first = row.first {
                     Text(first)
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.inkSecondary)
                 }
             }
             .fixedSize()
@@ -228,7 +234,7 @@ private struct SetupRowView: View {
             ForEach(row.lines, id: \.self) {
                 Text($0)
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.inkSecondary)
             }
             if let note = row.eligibility {
                 Text(note)
@@ -241,11 +247,42 @@ private struct SetupRowView: View {
             ForEach(row.cards) { card in
                 NavigationLink(value: Route.card(card.id)) {
                     Label(card.shortName, systemImage: "creditcard")
+                        .labelStyle(.titleAndIcon)
                         .font(.footnote.weight(.semibold))
                 }
                 .buttonStyle(.borderless)
             }
         }
         .transition(.opacity)
+    }
+}
+
+// A card that needs a membership, where it would place: its art and name,
+// the membership as a tag, and what it nets a year.
+private struct MemberSetupRow: View {
+    let row: BestSetups.MemberRow
+    @Environment(\.dynamicTypeSize) private var size
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 12) {
+            if !size.isAccessibilitySize {
+                CardArtView(art: row.card.art, width: 44)
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                WholeWords(row.card.shortName, narrow: row.card.narrowName)
+                    .font(.body.weight(.semibold))
+                MembershipTag(text: row.membership)
+            }
+            Spacer(minLength: 6)
+            HStack(alignment: .lastTextBaseline, spacing: 1) {
+                Text(row.net)
+                    .font(.figure(.title3))
+                Text(row.per)
+                    .font(.caption)
+                    .foregroundStyle(Color.inkSecondary)
+            }
+            .fixedSize()
+        }
+        .accessibilityElement(children: .combine)
     }
 }

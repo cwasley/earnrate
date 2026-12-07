@@ -3,7 +3,8 @@ import SwiftUI
 // A big purchase coming up: tap what it's for, or just how much and over
 // how many months, and see which welcome offers it unlocks, as the site's
 // /welcome-offers picker ranks them. Offers the person likely can't get
-// are left out with a line; an event also says where its purchases code.
+// are left out, and a row under the count says which; an event also says
+// where its purchases code.
 // Nothing tapped here is saved.
 struct BigPurchaseView: View {
     @Environment(AppModel.self) private var model
@@ -59,7 +60,7 @@ struct BigPurchaseView: View {
             Section {
                 Text(s.lead)
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.inkSecondary)
                 choices(s.eventsLabel) {
                     ForEach(s.events) { e in
                         Chip(label: e.label, on: e.on) {
@@ -98,7 +99,7 @@ struct BigPurchaseView: View {
             Section {
                 if let prompt = s.prompt {
                     Text(prompt)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.inkSecondary)
                 }
                 if let empty = s.empty {
                     Text(empty)
@@ -107,27 +108,31 @@ struct BigPurchaseView: View {
                     Text(count)
                         .font(.subheadline.weight(.semibold))
                 }
+                if let title = s.leftOutTitle, let leftOut = s.leftOut {
+                    DisclosureGroup(title) {
+                        Text(leftOut)
+                            .font(.footnote)
+                            .foregroundStyle(Color.inkSecondary)
+                    }
+                    .font(.subheadline)
+                }
                 ForEach(s.rows) { row in
                     BigPurchaseRowView(row: row, refusal: $refusal)
                 }
                 if let more = s.moreLabel {
                     Button(more) { pick.all = true }
                 }
-            } footer: {
-                VStack(alignment: .leading, spacing: 6) {
-                    if let leftOut = s.leftOut { Text(leftOut) }
-                    if s.prompt == nil {
-                        Text(s.assumes)
-                        Text(s.mayDiffer)
-                    }
-                }
-                .font(.caption)
-                .foregroundStyle(Color.inkSecondary)
-                .padding(.top, 4)
             }
             .surfaceRows()
             .opacity(working ? 0.5 : 1)
             .animation(.default, value: working)
+
+            if s.prompt == nil {
+                Section {
+                    AssumesDisclosure(title: s.assumesTitle, lines: [s.assumes, s.mayDiffer])
+                }
+                .surfaceRows()
+            }
 
             if let event = s.event {
                 Section {
@@ -137,7 +142,7 @@ struct BigPurchaseView: View {
                         CodingRowView(row: row)
                     }
                 } header: {
-                    Text(event.codesTitle)
+                    Text(event.codesTitle).foregroundStyle(Color.inkSecondary)
                 } footer: {
                     VStack(alignment: .leading, spacing: 6) {
                         ForEach(event.notes, id: \.self) { Text($0) }
@@ -150,6 +155,7 @@ struct BigPurchaseView: View {
             }
         }
         .listSectionSpacing(.compact)
+        .cardBackdrop([])
     }
 
     private func choices<Content: View>(_ label: String, @ViewBuilder content: () -> Content) -> some View {
@@ -221,7 +227,7 @@ private struct BigPurchaseRowView: View {
                 .padding(.top, 2)
             VStack(alignment: .leading, spacing: 3) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(row.card.shortName)
+                    WholeWords(row.card.shortName, narrow: row.card.narrowName)
                         .font(.body.weight(.semibold))
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 4)
@@ -234,7 +240,7 @@ private struct BigPurchaseRowView: View {
                     .font(.subheadline)
                 Text(row.worth)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.inkSecondary)
                 if let membership = row.membership {
                     Text(membership)
                         .font(.caption)
@@ -259,7 +265,7 @@ private struct CodingRowView: View {
                 .filter { !$0.isEmpty }
                 .joined(separator: " · "))
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.inkSecondary)
         }
         .accessibilityElement(children: .combine)
     }

@@ -11,10 +11,13 @@ import WidgetKit
         WindowGroup {
             RootView()
                 .environment(model)
+                .disclosureGroupStyle(RowDisclosureStyle())
                 .task { await model.start() }
                 .onOpenURL { url in
                     if let link = AppLink(url) {
                         model.go(.link(link))
+                    } else if let id = BonusLink.card(url) {
+                        model.go(.settings(id, .bonus))
                     } else if url.scheme == "https" {
                         model.go(.web(url))
                     }
@@ -37,12 +40,17 @@ enum Route: Hashable {
     case here
     case place(String, kind: String?, from: String? = nil, at: Spot? = nil) // a place Card for here found, or a watched one
     case card(String)
+    case keep(String) // a saved card's page at Keep or replace
     case compare(String, String)
     case settings(String, SettingsFocus?)
+    case credit(String, String) // a credit's "Mark used": the card's settings, open at that credit
     case pastCards
     case bestSetups
     case bonusRules
     case bigPurchase
+    case travel
+    case protection(String) // "phone" or "rental"
+    case bills(String?) // a bill to add, from an answer's "Pay this every month?"
     case purchases
     case changes
 }
@@ -72,6 +80,7 @@ struct RootView: View {
         .onChange(of: scenePhase) {
             CardLight.shared.setActive(scenePhase == .active)
             if scenePhase == .active {
+                AbroadMode.shared.expire()
                 model.noteOpened()
                 model.refreshElsewhereIfNewDay()
                 Task {
@@ -108,6 +117,12 @@ struct RootView: View {
             if model.screenshotDetail == "lock" || model.screenshotDetail == "home", let snapshot = SharedSheet.read() {
                 WidgetsMock(snapshot: snapshot, lock: model.screenshotDetail == "lock")
             }
+            if model.screenshotDetail == "bonus", let bonuses = SharedBonuses.read() {
+                BonusLockMock(snapshot: bonuses)
+            }
+            if model.screenshotDetail == "bonus-home", let bonuses = SharedBonuses.read() {
+                BonusHomeMock(snapshot: bonuses)
+            }
         }
         .overlay(alignment: .top) {
             if let brief = model.screenshotBrief {
@@ -134,12 +149,17 @@ extension View {
             case .here: HereScreen()
             case .place(let name, let kind, let from, let at): AnswerScreen(query: name, kind: kind, kindFrom: from, whole: true, at: at).id("\(name)|\(kind ?? "")")
             case .card(let id): CardPageView(id: id).id(id)
+            case .keep(let id): CardPageView(id: id, keepFirst: true).id("keep|\(id)")
             case .compare(let a, let b): CompareView(a: a, b: b).id("\(a)|\(b)")
             case .settings(let id, let focus): CardSettingsView(id: id, focus: focus).id(id)
+            case .credit(let id, let credit): CardSettingsView(id: id, focus: .credits, credit: credit).id(id)
             case .pastCards: PastCardsView()
             case .bestSetups: BestSetupsView()
             case .bonusRules: BonusRulesView()
             case .bigPurchase: BigPurchaseView()
+            case .travel: TravelView()
+            case .protection(let id): ProtectionView(id: id).id(id)
+            case .bills(let add): BillsView(add: add)
             case .purchases: PurchaseLogView()
             case .changes: WhatChangedView()
             }
@@ -159,7 +179,7 @@ struct EngineGate<Content: View>: View {
             ProgressView()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .failed(let message):
-            ContentUnavailableView("Couldn't load cards", systemImage: "exclamationmark.triangle", description: Text(message))
+            ContentUnavailableView("Couldn't load cards", systemImage: "exclamationmark.triangle", description: Text(message).foregroundStyle(Color.inkSecondary))
         case .ready:
             content()
         }
@@ -278,6 +298,67 @@ private struct WidgetsMock: View {
                 }
                 .padding(.top, 90)
             }
+        }
+    }
+}
+
+// `-EarnrateOpen widgets:bonus`: the welcome-bonus widget's Lock Screen
+// sizes the same way, with today's bonuses over the no-bonus state.
+private struct BonusLockMock: View {
+    let snapshot: BonusSnapshot
+
+    var body: some View {
+        let bonuses = snapshot.bonuses(on: Day.text(.now))
+        ZStack {
+            LinearGradient(colors: [Color(hex: "#1c1a33"), Color(hex: "#3a3f6b")], startPoint: .top, endPoint: .bottom)
+                .ignoresSafeArea()
+            VStack(spacing: 10) {
+                BonusWidgetView(title: snapshot.title, bonuses: bonuses, empty: snapshot.empty, family: .accessoryInline)
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(1)
+                Text(Date.now, format: .dateTime.hour().minute())
+                    .font(.system(size: 92, weight: .semibold, design: .rounded))
+                HStack(spacing: 12) {
+                    BonusWidgetView(title: snapshot.title, bonuses: bonuses, empty: snapshot.empty, family: .accessoryRectangular)
+                        .frame(width: 160, height: 72)
+                    BonusWidgetView(title: snapshot.title, bonuses: [], empty: snapshot.empty, family: .accessoryRectangular)
+                        .frame(width: 160, height: 72)
+                }
+                BonusWidgetView(title: snapshot.title, bonuses: [], empty: snapshot.empty, family: .accessoryInline)
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(1)
+                Spacer()
+            }
+            .foregroundStyle(.white.opacity(0.92))
+            .padding(.top, 70)
+        }
+    }
+}
+
+// `-EarnrateOpen widgets:bonus-home`: the Home Screen sizes, the medium
+// one with only the first bonus and then with all of them.
+private struct BonusHomeMock: View {
+    let snapshot: BonusSnapshot
+
+    var body: some View {
+        let bonuses = snapshot.bonuses(on: Day.text(.now))
+        ZStack {
+            LinearGradient(colors: [Color(hex: "#1c1a33"), Color(hex: "#3a3f6b")], startPoint: .top, endPoint: .bottom)
+                .ignoresSafeArea()
+            VStack(spacing: 20) {
+                BonusWidgetView(title: snapshot.title, bonuses: Array(bonuses.prefix(1)), empty: snapshot.empty, family: .systemSmall)
+                    .padding(16)
+                    .frame(width: 170, height: 170)
+                    .background(Color.surface, in: RoundedRectangle(cornerRadius: 22))
+                ForEach(Array([1, bonuses.count].enumerated()), id: \.offset) { _, n in
+                    BonusWidgetView(title: snapshot.title, bonuses: Array(bonuses.prefix(n)), empty: snapshot.empty, family: .systemMedium)
+                        .padding(16)
+                        .frame(width: 364, height: 170)
+                        .background(Color.surface, in: RoundedRectangle(cornerRadius: 22))
+                }
+                Spacer()
+            }
+            .padding(.top, 70)
         }
     }
 }

@@ -16,11 +16,20 @@ struct CompareView: View {
     @State private var open: Set<String> = []
     @State private var refusal: String?
     @State private var width: CGFloat = 400
+    @State private var barWidth: CGFloat = 390
+    @State private var rowWidth: CGFloat = 0
+    @ScaledMetric(relativeTo: .subheadline) private var column: CGFloat = 96
     @Environment(\.dynamicTypeSize) private var size
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var title: String {
         guard let screen else { return "" }
         return flipped ? screen.titleSwapped : screen.title
+    }
+
+    private var titles: [String] {
+        guard let screen else { return [] }
+        return [title, flipped ? screen.narrowTitleSwapped : screen.narrowTitle]
     }
 
     var body: some View {
@@ -40,15 +49,11 @@ struct CompareView: View {
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            // Two long names shrink to fit rather than lose the second one.
             ToolbarItem(placement: .principal) {
-                Text(title)
-                    .font(.headline)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                    .accessibilityAddTraits(.isHeader)
+                BarTitle(titles: titles, barWidth: barWidth)
             }
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { barWidth = $0 }
         .task(id: "\(model.revision)|\(attempt)") {
             if let ready = model.cachedCompare(a, b) {
                 screen = ready
@@ -66,8 +71,20 @@ struct CompareView: View {
         .refusalAlert($refusal)
     }
 
+    // The tables' labels over the cards' values wherever a label's word
+    // can't fit beside the two columns.
+    private func stacked(_ s: CompareScreen) -> Bool {
+        if size.isAccessibilitySize { return true }
+        guard rowWidth > 0 else { return false }
+        let room = rowWidth - column * 2 - 8 * 2 - 16
+        let font = NameFit.font(.subheadline, .semibold, size)
+        let labels = (s.wins.rows + (s.wins.more?.rows ?? [])).map(\.label) + (s.year.rows + s.small.rows).map(\.label)
+        return labels.contains { !NameFit.fits($0, font: font, width: room, lines: .max) }
+    }
+
     private func content(_ s: CompareScreen) -> some View {
         let sides = Sides(screen: s, flipped: flipped)
+        let stacked = stacked(s)
         return List {
             Section {
             } header: {
@@ -90,20 +107,22 @@ struct CompareView: View {
                                 .foregroundStyle(Color.inkSecondary)
                         }
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { rowWidth = $0 }
                     .padding(.vertical, 4)
                 }
 
                 Section {
-                    if !size.isAccessibilitySize {
+                    if !stacked {
                         ColumnHeads(sides: sides)
                     }
                     ForEach(s.wins.rows) { row in
-                        rateRow(row, sides)
+                        rateRow(row, sides, stacked: stacked)
                     }
                     if let more = s.wins.more {
                         DisclosureGroup(more.label) {
                             ForEach(more.rows) { row in
-                                rateRow(row, sides)
+                                rateRow(row, sides, stacked: stacked)
                             }
                         }
                         .font(.subheadline.weight(.semibold))
@@ -115,11 +134,11 @@ struct CompareView: View {
                 }
 
                 Section {
-                    if !size.isAccessibilitySize {
+                    if !stacked {
                         ColumnHeads(sides: sides)
                     }
                     ForEach(s.year.rows) { line in
-                        LineRow(line: line, sides: sides, emphasis: line.total)
+                        LineRow(line: line, sides: sides, emphasis: line.total, stacked: stacked)
                     }
                 } header: {
                     SectionTitle(s.year.title)
@@ -153,11 +172,11 @@ struct CompareView: View {
                 }
 
                 Section {
-                    if !size.isAccessibilitySize {
+                    if !stacked {
                         ColumnHeads(sides: sides)
                     }
                     ForEach(s.small.rows) { line in
-                        LineRow(line: line, sides: sides, emphasis: false, small: true)
+                        LineRow(line: line, sides: sides, emphasis: false, small: true, stacked: stacked)
                     }
                 } header: {
                     SectionTitle(s.small.title)
@@ -177,7 +196,7 @@ struct CompareView: View {
         .listSectionSpacing(.compact)
         .cardBackdrop([sides.left.art, sides.right.art])
         .washedBar([sides.left.art])
-        .animation(.snappy, value: flipped)
+        .animation(reduceMotion ? nil : .snappy, value: flipped)
     }
 
     // The two cards at the top, side by side with the swap between them;
@@ -210,8 +229,8 @@ struct CompareView: View {
     }
 
     @ViewBuilder
-    private func rateRow(_ row: CompareScreen.RateRow, _ sides: Sides) -> some View {
-        RateRowView(row: row, sides: sides, expanded: open.contains(row.id)) {
+    private func rateRow(_ row: CompareScreen.RateRow, _ sides: Sides, stacked: Bool) -> some View {
+        RateRowView(row: row, sides: sides, stacked: stacked, expanded: open.contains(row.id)) {
             withAnimation(.snappy) {
                 if open.contains(row.id) { open.remove(row.id) } else { open.insert(row.id) }
             }
@@ -260,11 +279,8 @@ private struct CardSide: View {
         VStack(alignment: stacked ? .leading : .center, spacing: 8) {
             CardArtView(art: card.art, width: width, shine: true, scales: false)
                 .shadow(color: .black.opacity(0.15), radius: 6, y: 3)
-            Text(card.shortName)
-                .font(.subheadline.weight(.semibold))
+            FittedName(card, style: .subheadline, weight: .semibold, lines: 3, width: stacked ? nil : width, alignment: stacked ? .leading : .center)
                 .foregroundStyle(Color.primary)
-                .multilineTextAlignment(stacked ? .leading : .center)
-                .fixedSize(horizontal: false, vertical: true)
             Text(card.fee)
                 .font(.caption)
                 .foregroundStyle(Color.inkSecondary)
@@ -291,11 +307,8 @@ private struct ColumnHeads: View {
     }
 
     private func head(_ card: CardRow) -> some View {
-        Text(card.shortName)
-            .font(.caption.weight(.semibold))
+        FittedName(card, style: .caption, weight: .semibold, lines: 3, width: column, alignment: .trailing)
             .foregroundStyle(Color.inkSecondary)
-            .multilineTextAlignment(.trailing)
-            .lineLimit(3)
             .frame(width: column, alignment: .trailing)
     }
 }
@@ -305,9 +318,9 @@ private struct ColumnHeads: View {
 private struct RateRowView: View {
     let row: CompareScreen.RateRow
     let sides: Sides
+    let stacked: Bool
     let expanded: Bool
     let toggle: () -> Void
-    @Environment(\.dynamicTypeSize) private var size
     @ScaledMetric(relativeTo: .subheadline) private var column: CGFloat = 96
 
     var body: some View {
@@ -332,7 +345,7 @@ private struct RateRowView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     ForEach(notes, id: \.card.id) { item in
                         VStack(alignment: .leading, spacing: 1) {
-                            Text(item.card.shortName)
+                            WholeWords(item.card.shortName, narrow: item.card.narrowName)
                                 .font(.caption.weight(.semibold))
                             Text(item.note)
                                 .font(.footnote)
@@ -347,7 +360,7 @@ private struct RateRowView: View {
 
     @ViewBuilder
     private func line(hasNotes: Bool) -> some View {
-        if size.isAccessibilitySize {
+        if stacked {
             VStack(alignment: .leading, spacing: 6) {
                 label(hasNotes: hasNotes)
                 stacked(sides.left, sides.left(row), sides.leftWins(row.winner))
@@ -381,7 +394,7 @@ private struct RateRowView: View {
 
     private func stacked(_ card: CardRow, _ cell: CompareScreen.Cell, _ wins: Bool) -> some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(card.shortName)
+            WholeWords(card.narrowName)
                 .font(.footnote)
                 .foregroundStyle(Color.inkSecondary)
             RateText(cell: cell, wins: wins)
@@ -415,12 +428,12 @@ private struct LineRow: View {
     let sides: Sides
     let emphasis: Bool
     var small = false
-    @Environment(\.dynamicTypeSize) private var size
+    let stacked: Bool
     @ScaledMetric(relativeTo: .subheadline) private var column: CGFloat = 96
 
     var body: some View {
         Group {
-            if size.isAccessibilitySize {
+            if stacked {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(line.label)
                         .font(.subheadline.weight(.semibold))
@@ -452,7 +465,7 @@ private struct LineRow: View {
 
     private func stacked(_ card: CardRow, _ text: String, _ wins: Bool) -> some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(card.shortName)
+            WholeWords(card.narrowName)
                 .font(.footnote)
                 .foregroundStyle(Color.inkSecondary)
             value(text, wins: wins)
@@ -472,7 +485,7 @@ private struct OfferBlock: View {
                 if !size.isAccessibilitySize {
                     CardArtView(art: offer.card.art, width: 32)
                 }
-                Text(offer.card.shortName)
+                WholeWords(offer.card.shortName, narrow: offer.card.narrowName)
                     .font(.headline)
             }
             Text(offer.terms)
@@ -542,6 +555,7 @@ struct ComparePickerSheet: View {
                 ComparePickerList(first: chosen) { finish(chosen, $0) }
             }
         }
+        .presentationBackground(Color.canvas)
     }
 
     private func finish(_ a: String, _ b: String) {
@@ -557,6 +571,7 @@ private struct ComparePickerList: View {
     let pick: (String) -> Void
 
     @State private var query = ""
+    @State private var barWidth: CGFloat = 390
     @State private var picker: ComparePicker?
     @State private var failure: String?
     @State private var attempt = 0
@@ -600,15 +615,21 @@ private struct ComparePickerList: View {
                 } header: {
                     Text(group.title).foregroundStyle(Color.inkSecondary)
                 }
+                .surfaceRows()
             }
         }
+        .canvasList()
         .navigationTitle(picker?.title ?? "")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
                 Button(role: .cancel) { dismiss() }
             }
+            ToolbarItem(placement: .principal) {
+                BarTitle(titles: picker.map { [$0.title, $0.narrowTitle] } ?? [], barWidth: barWidth)
+            }
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { barWidth = $0 }
         .overlay {
             if let failure {
                 LoadFailed(title: model.home?.failed.cards ?? "", message: failure) {

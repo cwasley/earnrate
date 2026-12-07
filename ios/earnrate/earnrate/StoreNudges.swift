@@ -81,11 +81,12 @@ nonisolated struct NudgeTargets: Decodable, Equatable {
 
     let kinds: [String]
     let search: String?
+    let credits: [String]? // stores with a credit running out, searched by name
     let watching: String?
     let periods: [Period]
     let picks: [String]? // kinds the person picked for places, that nudge
 
-    var empty: Bool { kinds.isEmpty && search == nil && (picks ?? []).isEmpty }
+    var empty: Bool { kinds.isEmpty && search == nil && (credits ?? []).isEmpty && (picks ?? []).isEmpty }
 
     static func read(_ json: String?) -> NudgeTargets? {
         json.flatMap { try? JSONDecoder().decode(NudgeTargets.self, from: Data($0.utf8)) }
@@ -151,6 +152,9 @@ nonisolated struct NudgeWatchRows: Decodable {
     @ObservationIgnored private var watching: Task<Void, Never>?
     @ObservationIgnored private var moves: MoveWatcher?
     @ObservationIgnored private var accessWatcher: AccessWatcher?
+    // Kept for the app's life: iOS takes a location prompt down when the
+    // manager that asked goes away.
+    @ObservationIgnored private let locationAsk = LocationAsk()
     @ObservationIgnored private var looking = false
     // Arrivals are decided one at a time: circles and a stop at one
     // building or lot can come together, and the log only knows of the
@@ -168,6 +172,9 @@ nonisolated struct NudgeWatchRows: Decodable {
     // An arrival delivered this late (the phone was off, or locked before
     // its first unlock) is let go.
     static let late: TimeInterval = 30 * 60
+    // A fix less sure than this (meters) says too little about where the
+    // phone is to change abroad mode.
+    private static let roughest: CLLocationAccuracy = 5000
     // How long circles entered together are gathered before deciding.
     private static let gather: TimeInterval = 2
     static let category = "storeNudge"
@@ -215,13 +222,14 @@ nonisolated struct NudgeWatchRows: Decodable {
 
     // MARK: Turning on and off
 
-    // The explainer's button: Always location, then notifications. Nudges
+    // The explainer's button: notifications, then location, one prompt at a
+    // time. Location comes second because its Always prompt is the one iOS
+    // doesn't report the end of, so nothing may be asked after it. Nudges
     // are on either way, automatic unless the person chose only their own
     // stores; the setting says what's missing until it's given.
     func turnOn(mode: Mode? = nil) async {
-        _ = await LocationAsk().always()
-        access = Self.access(CLLocationManager().authorizationStatus)
         notificationsDenied = !(await ReminderSchedule.allow())
+        access = await locationAsk.always()
         if let mode {
             self.mode = mode
             UserDefaults.standard.set(mode.rawValue, forKey: Self.modeKey)
@@ -276,7 +284,7 @@ nonisolated struct NudgeWatchRows: Decodable {
     // The setting's button when nudges are on but location was never asked
     // (or was reset in the Settings app): the same questions as turning on.
     func askLocation() async {
-        _ = await LocationAsk().always()
+        _ = await locationAsk.always()
         await refreshAccess()
     }
 
@@ -349,7 +357,7 @@ nonisolated struct NudgeWatchRows: Decodable {
     func useTargets(_ json: String) {
         let next = NudgeTargets.read(json)
         state.targets = json
-        if next?.kinds != targets?.kinds || next?.search != targets?.search || next?.picks != targets?.picks {
+        if next?.kinds != targets?.kinds || next?.search != targets?.search || next?.credits != targets?.credits || next?.picks != targets?.picks {
             state.looked = nil
             state.lookedAt = nil
             looked = nil
@@ -404,9 +412,19 @@ nonisolated struct NudgeWatchRows: Decodable {
     // more. A look, if it's far enough from the last one.
     private func moved(to location: CLLocation) async {
         #if DEBUG
-        print("store nudges: moved to \(location.coordinate.latitude),\(location.coordinate.longitude) ±\(Int(location.horizontalAccuracy)) m")
+        print("store nudges: moved to \(location.coordinate.latitude),\(location.coordinate.longitude) ±\(Int(location.horizontalAccuracy)) m, \(Int(Date.now.timeIntervalSince(location.timestamp))) s old")
         #endif
-        await look(near: location)
+        await look(near: location, fresh: Self.usable(location))
+    }
+
+    // iOS hands over the last place it knew when the service starts, which
+    // after a flight is the country the phone left. A look from such a fix
+    // still finds stores, but only a recent, close enough fix may turn
+    // abroad mode on or off.
+    static func usable(_ location: CLLocation, now: Date = .now) -> Bool {
+        location.horizontalAccuracy >= 0
+            && location.horizontalAccuracy <= roughest
+            && now.timeIntervalSince(location.timestamp) < late
     }
 
     // A stop (iOS's visits): the phone has stayed somewhere a few minutes.
@@ -429,14 +447,17 @@ nonisolated struct NudgeWatchRows: Decodable {
     }
 
     // The stores near the phone to watch: one Apple Maps search for the
-    // kinds of place the wallet needs, and one by name for a store that
-    // turns a saved card away, if any; then the engine picks the nearest
+    // kinds of place the wallet needs, one by name for a store that turns a
+    // saved card away, if any, and one by name for each of a few stores
+    // where a credit runs out this month; then the engine picks the nearest
     // that would nudge, and as many as fit beside the picked stores replace
     // the last look's.
-    func look(near location: CLLocation, now: Bool = false, stop: Bool = false) async {
+    func look(near location: CLLocation, now: Bool = false, stop: Bool = false, fresh: Bool = true) async {
         guard lookingAllowed || now, on, mode == .auto, stateRead, !looking,
-              let targets, !targets.empty, let json = state.targets
+              let first = targets, !first.empty, let firstJSON = state.targets
         else { return }
+        var targets = first
+        var json = firstJSON
         let text = AppModel.shared.home?.nudges
         if !now, let last = state.looked {
             let every = text.map { TimeInterval($0.auto.every) } ?? Self.lookEvery
@@ -455,7 +476,20 @@ nonisolated struct NudgeWatchRows: Decodable {
         save()
         let radius = text.map { CLLocationDistance($0.auto.radius) } ?? Self.lookRadius
         // Offline, the last look's places stay.
-        guard let searched = await Self.find(near: location, radius: radius, kinds: targets.kinds, search: targets.search) else { return }
+        let names = ([targets.search].compactMap { $0 } + (targets.credits ?? []))
+        guard var searched = await Self.find(near: location, radius: radius, kinds: targets.kinds, names: names) else { return }
+        // In or back from another country: what to look for changes (cards
+        // compare after foreign fees), so it's worked out again and looked
+        // for once more here before choosing.
+        if fresh, AbroadMode.shared.saw(searched) {
+            await AppModel.shared.workOutNudgesNow()
+            guard let next = self.targets, let nextJSON = state.targets, !next.empty else { return }
+            targets = next
+            json = nextJSON
+            let names = ([targets.search].compactMap { $0 } + (targets.credits ?? []))
+            guard let again = await Self.find(near: location, radius: radius, kinds: targets.kinds, names: names) else { return }
+            searched = again
+        }
         let found = searched + Self.picked(near: location, radius: radius, kinds: targets.picks ?? [], besides: searched)
         guard let parsed = try? JSONSerialization.jsonObject(with: Data(json.utf8)),
               let data = try? await AppModel.shared.raw("nudgeWatch", ["places": found.map(\.engine), "targets": parsed], wallet: false),
@@ -483,14 +517,14 @@ nonisolated struct NudgeWatchRows: Decodable {
     }
 
     // Nil when every search failed (offline); none found is an empty list.
-    private static func find(near location: CLLocation, radius: CLLocationDistance, kinds: [String], search: String?) async -> [FoundPlace]? {
+    private static func find(near location: CLLocation, radius: CLLocationDistance, kinds: [String], names: [String]) async -> [FoundPlace]? {
         var requests: [MKLocalSearch] = []
         if !kinds.isEmpty {
             let request = MKLocalPointsOfInterestRequest(center: location.coordinate, radius: radius)
             request.pointOfInterestFilter = MKPointOfInterestFilter(including: kinds.map { MKPointOfInterestCategory(rawValue: $0) })
             requests.append(MKLocalSearch(request: request))
         }
-        if let search {
+        for search in names {
             let request = MKLocalSearch.Request()
             request.naturalLanguageQuery = search
             request.resultTypes = .pointOfInterest
@@ -516,7 +550,7 @@ nonisolated struct NudgeWatchRows: Decodable {
             guard let name = item.name else { return nil }
             let meters = item.location.distance(from: location)
             guard meters <= radius else { return nil }
-            return FoundPlace(name: name, category: item.pointOfInterestCategory?.rawValue, meters: meters, coordinate: item.location.coordinate, mapID: item.identifier?.rawValue)
+            return FoundPlace(name: name, category: item.pointOfInterestCategory?.rawValue, meters: meters, coordinate: item.location.coordinate, mapID: item.identifier?.rawValue, region: item.addressRepresentations?.region?.identifier)
         }
     }
 
@@ -743,7 +777,8 @@ nonisolated struct NudgeWatchRows: Decodable {
     // What a watched place's nudge says today, for the setting's list.
     func today(_ id: String) -> Arrival? {
         _ = nudgesWorkedOut
-        return nudge(for: id, on: Day.text(.now))
+        let day = Day.text(.now)
+        return nudge(for: id, on: day)?.on(day)
     }
 
     // Why a watched place has no nudge today, when the engine says why.
@@ -771,7 +806,8 @@ nonisolated struct NudgeWatchRows: Decodable {
         return nudges[i]
     }
 
-    // A plain banner: no sound, not Time Sensitive.
+    // A plain banner: no sound, not Time Sensitive. Past the day's limit on
+    // notifications it's dropped: it's about where the phone is now.
     private func post(title: String, body: String, for place: String, after delay: TimeInterval?) async {
         let content = UNMutableNotificationContent()
         content.title = title
@@ -781,6 +817,7 @@ nonisolated struct NudgeWatchRows: Decodable {
         content.categoryIdentifier = Self.category
         content.threadIdentifier = Self.category
         content.userInfo = ["nudge": place]
+        guard await Notices.ask(.nudge) == .now else { return }
         let trigger = delay.map { UNTimeIntervalNotificationTrigger(timeInterval: $0, repeats: false) }
         let request = UNNotificationRequest(identifier: "nudge.\(place)", content: content, trigger: trigger)
         try? await UNUserNotificationCenter.current().add(request)
@@ -928,36 +965,19 @@ private final class LocationAsk {
 
     func always() async -> StoreNudges.Access {
         if manager.authorizationStatus == .notDetermined {
-            await ask { manager.requestWhenInUseAuthorization() }
-            // The prompt doesn't always make the app inactive, and any answer
-            // changes this, so wait for it (up to two minutes) before Always.
+            manager.requestWhenInUseAuthorization()
+            // Any answer changes this, so wait for it (up to two minutes)
+            // before Always.
             for _ in 0..<1200 where manager.authorizationStatus == .notDetermined {
                 try? await Task.sleep(for: .milliseconds(100))
             }
         }
+        // Not waited for: Keep Only While Using changes nothing, and the
+        // prompt doesn't reliably make the app inactive, so there's no
+        // telling when it has gone. AccessWatcher reports Always if given.
         if manager.authorizationStatus == .authorizedWhenInUse {
-            await ask { manager.requestAlwaysAuthorization() }
+            manager.requestAlwaysAuthorization()
         }
         return StoreNudges.access(manager.authorizationStatus)
-    }
-
-    // A prompt makes the app inactive while it shows, often a second after
-    // the request; one iOS won't show again (Always asked before) never
-    // does, and nothing changes.
-    private func ask(_ request: () -> Void) async {
-        let before = manager.authorizationStatus
-        request()
-        for _ in 0..<30 {
-            if manager.authorizationStatus != before { return }
-            if UIApplication.shared.applicationState != .active { break }
-            try? await Task.sleep(for: .milliseconds(100))
-        }
-        if UIApplication.shared.applicationState == .active { return }
-        for await _ in NotificationCenter.default.notifications(named: UIApplication.didBecomeActiveNotification) {
-            break
-        }
-        for _ in 0..<10 where manager.authorizationStatus == before {
-            try? await Task.sleep(for: .milliseconds(100))
-        }
     }
 }

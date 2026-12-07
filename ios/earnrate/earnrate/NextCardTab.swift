@@ -2,8 +2,9 @@ import SwiftUI
 
 // Next card: every card ranked by what it adds over its first two years with
 // its welcome offer (to the saved cards, or on its own with none), as the
-// site's "A new card" and compare_welcome_offers rank them. Best setups and
-// the bonus rules are a tap away.
+// site's "A new card" and compare_welcome_offers rank them, with the reward
+// kinds as chips over them. Then Best setups and Compare, and Situations: a
+// big purchase, travel abroad, bills, phone protection, rental car coverage.
 struct NextCardTab: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var size
@@ -33,7 +34,6 @@ private struct NextCardList: View {
     @State private var focused: String?
     @State private var carouselWidth: CGFloat = 400
     @State private var comparing = false
-    @Environment(\.dynamicTypeSize) private var size
 
     private struct Key: Equatable {
         let filters: NextFilters
@@ -68,7 +68,7 @@ private struct NextCardList: View {
         .toolbar {
             if let menu = next?.filters {
                 ToolbarItem(placement: .primaryAction) {
-                    FiltersMenu(menu: menu, refusal: $refusal)
+                    FiltersMenu(menu: menu, refusal: $refusal, chipsShown: true)
                 }
             }
         }
@@ -101,8 +101,8 @@ private struct NextCardList: View {
         let rest = Array(next.rows.dropFirst(Self.carousel))
         let shown = next.rows.first { $0.id == focused } ?? next.rows.first
         return List {
-            if !top.isEmpty {
-                Section {
+            Section {
+                if !top.isEmpty {
                     ScrollView(.horizontal) {
                         HStack(alignment: .top, spacing: 12) {
                             ForEach(top) { row in
@@ -123,35 +123,32 @@ private struct NextCardList: View {
                     .measuredWidth($carouselWidth)
                     .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 12, trailing: 0))
                     .listRowBackground(Color.clear)
-                } header: {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(next.lead)
-                            .font(.headline)
-                            .foregroundStyle(Color.primary)
-                        if !size.isAccessibilitySize {
-                            Text(next.basis)
-                                .font(.subheadline)
-                                .foregroundStyle(Color.inkSecondary)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .plate()
+                }
+            } header: {
+                NextChips(next: next)
                     .textCase(nil)
                     .padding(.horizontal, -16)
                     .padding(.bottom, 4)
-                }
             }
 
-            // At the largest text sizes the basis and Best setups wait at
-            // the bottom, so the first card shows on the first screen.
-            if !size.isAccessibilitySize {
-                Section {
-                    bigPurchaseLink(next)
-                    bestSetupsLink(next)
-                    compareLink(next)
-                }
-                .surfaceRows()
+            Section {
+                bestSetupsLink(next)
+                compareLink(next)
             }
+            .surfaceRows()
+
+            Section {
+                ForEach(next.situations) { row in
+                    if let route = Self.route(row.id) {
+                        NavigationLink(value: route) {
+                            SituationRow(row: row)
+                        }
+                    }
+                }
+            } header: {
+                SectionTitle(next.situationsTitle)
+            }
+            .surfaceRows()
 
             Section {
                 if let empty = next.empty {
@@ -163,6 +160,8 @@ private struct NextCardList: View {
                 if let more = next.moreLabel {
                     Button(more) { all = true }
                 }
+            } header: {
+                if !rest.isEmpty { SectionTitle(next.moreTitle) }
             } footer: {
                 VStack(alignment: .leading, spacing: 6) {
                     ForEach(next.members, id: \.self) { Text($0) }
@@ -178,16 +177,11 @@ private struct NextCardList: View {
 
             Section {
                 DisclosureGroup(next.howTitle) {
-                    ForEach(size.isAccessibilitySize ? [next.basis] + next.how : next.how, id: \.self) {
+                    ForEach([next.lead, next.basis] + next.how, id: \.self) {
                         Text($0)
                             .font(.footnote)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.inkSecondary)
                     }
-                }
-                if size.isAccessibilitySize {
-                    bigPurchaseLink(next)
-                    bestSetupsLink(next)
-                    compareLink(next)
                 }
                 NavigationLink(value: Route.bonusRules) {
                     LinkRow(title: next.rules.title, text: next.rules.text, symbol: "arrow.trianglehead.2.clockwise")
@@ -199,15 +193,20 @@ private struct NextCardList: View {
         .cardBackdrop(shown.map { [$0.card.art] } ?? [])
     }
 
+    // Each situation's screen; one this app doesn't have yet shows no row.
+    private static func route(_ id: String) -> Route? {
+        switch id {
+        case "bigPurchase": .bigPurchase
+        case "abroad": .travel
+        case "bills": .bills(nil)
+        case "phone", "rental": .protection(id)
+        default: nil
+        }
+    }
+
     private static let carousel = 5
 
     private var tileWidth: CGFloat { max(240, min(carouselWidth - 40, 360)) }
-
-    private func bigPurchaseLink(_ next: NextCard) -> some View {
-        NavigationLink(value: Route.bigPurchase) {
-            LinkRow(title: next.bigPurchase.title, text: next.bigPurchase.text, symbol: "cart.badge.plus")
-        }
-    }
 
     private func bestSetupsLink(_ next: NextCard) -> some View {
         NavigationLink(value: Route.bestSetups) {
@@ -224,9 +223,7 @@ private struct NextCardList: View {
             HStack {
                 LinkRow(title: next.compare.title, text: next.compare.text, symbol: "rectangle.on.rectangle")
                 Spacer(minLength: 4)
-                Image(systemName: "chevron.forward")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.tertiary)
+                RowChevron()
             }
             .contentShape(Rectangle())
         }
@@ -251,15 +248,21 @@ private struct OfferTile: View {
     var body: some View {
         Button(action: open) {
             VStack(alignment: .leading, spacing: 8) {
-                CardFace(art: row.card.art, name: row.card.shortName, width: width - 28, shine: focused, lifted: focused)
+                CardFace(art: row.card.art, name: row.card.shortName, narrow: row.card.narrowName, width: width - 28, shine: focused, lifted: focused)
                     .padding(.bottom, 4)
-                HStack(alignment: .firstTextBaseline, spacing: 2) {
-                    Text(row.total)
-                        .font(.figure(.title))
-                        .foregroundStyle(row.ineligible == nil ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.inkSecondary))
-                    Text(row.per)
-                        .font(.subheadline)
-                        .foregroundStyle(Color.inkSecondary)
+                // "+$710 /2 yrs" on a line where it fits, else the period
+                // under the figure; the figure never breaks.
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline, spacing: 2) {
+                        total.fixedSize()
+                        per.fixedSize()
+                    }
+                    VStack(alignment: .leading, spacing: 0) {
+                        total
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.5)
+                        per
+                    }
                 }
                 Text(row.offerShort)
                     .font(.subheadline)
@@ -286,6 +289,18 @@ private struct OfferTile: View {
         .accessibilityValue([row.totalLabel, row.flag, row.offerShort, row.fee, row.asOf].compactMap { $0 }.joined(separator: ". "))
         .accessibilityAddTraits(.isButton)
     }
+
+    private var total: some View {
+        Text(row.total)
+            .font(.figure(.title))
+            .foregroundStyle(row.ineligible == nil ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.inkSecondary))
+    }
+
+    private var per: some View {
+        Text(row.per)
+            .font(.subheadline)
+            .foregroundStyle(Color.inkSecondary)
+    }
 }
 
 // A row that opens another screen: a title, a line under it, an icon.
@@ -301,7 +316,7 @@ struct LinkRow: View {
                     .font(.body.weight(.semibold))
                 Text(text)
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.inkSecondary)
             }
         } icon: {
             Image(systemName: symbol)
@@ -346,40 +361,54 @@ private struct OfferRowView: View {
             CardArtView(art: row.card.art, width: 44)
                 .padding(.top, 2)
             VStack(alignment: .leading, spacing: 3) {
-                let head = size.isAccessibilitySize
-                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
-                    : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
-                head {
-                    Text(row.card.shortName)
-                        .font(.body.weight(.semibold))
-                        .fixedSize(horizontal: false, vertical: true)
-                    if !size.isAccessibilitySize { Spacer(minLength: 4) }
-                    HStack(alignment: .firstTextBaseline, spacing: 1) {
-                        Text(row.total)
-                            .font(.body.weight(.semibold).monospacedDigit())
-                            .foregroundStyle(row.ineligible == nil ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
-                        Text(row.per)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                if size.isAccessibilitySize {
+                    VStack(alignment: .leading, spacing: 2) {
+                        name
+                        total
                     }
-                    .fixedSize()
+                } else {
+                    BesideName(alignment: .firstTextBaseline, spacing: 12, below: 2, words: NameFit.longestWord(row.card.shortName, size)) {
+                        name
+                    } lead: {
+                        name
+                    } trail: { _ in
+                        total
+                    }
                 }
                 Text(row.offerShort)
                     .font(.subheadline)
-                    .lineLimit(size.isAccessibilitySize ? nil : 2)
+                    .fixedSize(horizontal: false, vertical: true)
                 if let flag = row.flag {
-                    Text("\(Text("\(row.fee) · \(row.asOf)").foregroundStyle(.secondary)) · \(Text("\(Image(systemName: "exclamationmark.triangle.fill")) \(flag)").foregroundStyle(Color.caution))")
+                    Text("\(Text("\(row.fee) · \(row.asOf)").foregroundStyle(Color.inkSecondary)) · \(Text("\(Image(systemName: "exclamationmark.triangle.fill")) \(flag)").foregroundStyle(Color.caution))")
                         .font(.caption)
                 } else {
                     Text("\(row.fee) · \(row.asOf)")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.inkSecondary)
                 }
             }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(row.card.shortName)
         .accessibilityValue([row.totalLabel, row.flag, row.offerShort, row.fee, row.asOf].compactMap { $0 }.joined(separator: ". "))
+    }
+
+    private var name: some View {
+        WholeWords(row.card.shortName, narrow: row.card.narrowName)
+            .font(.body.weight(.semibold))
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var total: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 1) {
+            Text(row.total)
+                .font(.body.weight(.semibold).monospacedDigit())
+                .foregroundStyle(row.ineligible == nil ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.inkSecondary))
+            Text(row.per)
+                .font(.caption)
+                .foregroundStyle(Color.inkSecondary)
+        }
+        .fixedSize()
     }
 
     private var details: some View {
@@ -404,19 +433,20 @@ private struct OfferRowView: View {
             }
             Text(row.offer)
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.inkSecondary)
             if let minimum = row.minimum, minimum.reachable {
                 Text(minimum.text)
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.inkSecondary)
             }
             if let history = row.history {
                 Text(history)
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.inkSecondary)
             }
             NavigationLink(value: Route.card(row.card.id)) {
                 Label(row.card.shortName, systemImage: "creditcard")
+                    .labelStyle(.titleAndIcon)
                     .font(.footnote.weight(.semibold))
             }
             .buttonStyle(.borderless)
@@ -465,18 +495,24 @@ struct FiltersMenu: View {
     @Environment(AppModel.self) private var model
     let menu: FilterMenu
     @Binding var refusal: String?
+    // Next card shows the reward kinds and No annual fee as chips.
+    var chipsShown = false
 
     var body: some View {
         @Bindable var model = model
         Menu {
-            Picker(menu.kindLabel, selection: $model.filters.kind) {
-                ForEach(menu.kinds) { kind in
-                    Text(kind.label).tag(kind.id)
+            if !chipsShown {
+                Picker(menu.kindLabel, selection: $model.filters.kind) {
+                    ForEach(menu.kinds) { kind in
+                        Text(kind.label).tag(kind.id)
+                    }
                 }
+                .pickerStyle(.inline)
             }
-            .pickerStyle(.inline)
             Section {
-                Toggle(menu.noFee.label, isOn: $model.filters.noAnnualFee)
+                if !chipsShown {
+                    Toggle(menu.noFee.label, isOn: $model.filters.noAnnualFee)
+                }
                 Toggle(menu.business.label, isOn: $model.filters.business)
             }
             if let issuers = menu.issuers {
@@ -490,11 +526,96 @@ struct FiltersMenu: View {
                 }
             }
         } label: {
-            Label(menu.title, systemImage: menu.active > 0
+            Label(menu.title, systemImage: menuActive > 0
                 ? "line.3.horizontal.decrease.circle.fill"
                 : "line.3.horizontal.decrease.circle")
         }
-        .accessibilityValue(menu.active > 0 ? String(menu.active) : "")
+        .accessibilityValue(menuActive > 0 ? String(menuActive) : "")
         .sensoryFeedback(.selection, trigger: model.filters)
+    }
+
+    // What the menu itself has turned on, not counting the chips.
+    private var menuActive: Int {
+        guard chipsShown else { return menu.active }
+        return menu.active - (model.filters.kind == "any" ? 0 : 1) - (model.filters.noAnnualFee ? 1 : 0)
+    }
+}
+
+// Over the offers: the reward kinds and No fee as chips, and one chip for
+// what the figures are, with the rest a tap away.
+private struct NextChips: View {
+    @Environment(AppModel.self) private var model
+    let next: NextCard
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ScrollView(.horizontal) {
+                HStack(spacing: 8) {
+                    ForEach(next.chips.kinds) { kind in
+                        Chip(label: kind.label, on: model.filters.kind == kind.id) {
+                            model.filters.kind = kind.id
+                        }
+                    }
+                    Chip(label: next.chips.noFee, on: model.filters.noAnnualFee) {
+                        model.filters.noAnnualFee.toggle()
+                    }
+                }
+                .padding(.horizontal, 16)
+            }
+            .scrollIndicators(.hidden)
+            .scrollClipDisabled()
+            InfoChip(label: next.about, title: next.lead, lines: [next.basis])
+                .padding(.horizontal, 16)
+        }
+    }
+}
+
+// A situation: its icon and name, and the person's own answer at a glance.
+private struct SituationRow: View {
+    let row: NextCard.Situation
+    @Environment(\.dynamicTypeSize) private var size
+
+    private var symbol: String {
+        switch row.id {
+        case "bigPurchase": "cart.badge.plus"
+        case "abroad": "globe"
+        case "bills": "calendar"
+        case "phone": "iphone"
+        case "rental": "car"
+        default: "circle"
+        }
+    }
+
+    // At the largest text sizes the icon and card art give their room to
+    // the words.
+    var body: some View {
+        if size.isAccessibilitySize {
+            lines
+        } else {
+            Label {
+                lines
+            } icon: {
+                Image(systemName: symbol)
+                    .foregroundStyle(.tint)
+            }
+        }
+    }
+
+    private var lines: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(row.title)
+                .font(.body.weight(.semibold))
+            if let value = row.value {
+                HStack(spacing: 6) {
+                    if let art = row.art, !size.isAccessibilitySize {
+                        CardArtView(art: art, width: 22)
+                    }
+                    Text(value)
+                        .font(.subheadline)
+                        .foregroundStyle(Color.inkSecondary)
+                }
+            }
+        }
+        .accessibilityElement(children: .combine)
     }
 }

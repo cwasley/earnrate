@@ -222,6 +222,19 @@ describe('credit limits and pairs', () => {
   })
 })
 
+describe('renewalNoticeText', () => {
+  test('takes "an" before a fee that starts with an eight', async () => {
+    const { renewalNoticeText } = await import('../src/engine/text.ts')
+    const due = '2027-01-10'
+    expect(
+      renewalNoticeText('Amex Platinum', { due, fee: 895, firstYearFee: null }),
+    ).toBe('Amex Platinum renews around Jan 10 with an $895 fee.')
+    expect(
+      renewalNoticeText('Amex Gold', { due, fee: 325, firstYearFee: null }),
+    ).toBe('Amex Gold renews around Jan 10 with a $325 fee.')
+  })
+})
+
 describe('what credits would add, below zero and at zero', () => {
   const delta = {
     yearly: 560,

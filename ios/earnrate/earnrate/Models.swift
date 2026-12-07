@@ -7,6 +7,7 @@ struct CardRow: Decodable, Hashable, Identifiable {
     let id: String
     let name: String
     let shortName: String
+    let narrowName: String // where shortName can't fit without cutting a word
     let issuer: String
     let fee: String
     let art: CardArt
@@ -60,7 +61,13 @@ struct Home: Decodable {
         let also: [String]
     }
 
+    struct Everyday: Decodable, Hashable {
+        let label: String // "Flights & travel"
+        let query: String // "Flights"
+    }
+
     let quick: [String]
+    let everyday: [Everyday]
     let siriStores: [SiriStore]
     let months: [String]
     let welcome: Welcome
@@ -74,6 +81,52 @@ struct Home: Decodable {
     let here: Here
     let nudges: NudgeText
     let applePay: ApplePayText
+    let abroad: AbroadText
+    let outside: OutsideText
+}
+
+// Settings → Widgets, Control Center and Siri (OutsideAppView).
+struct OutsideText: Decodable {
+    struct Widgets: Decodable {
+        let title: String
+        let sheet: String
+        let bonus: String
+        let purchase: String
+        let lock: String
+        let how: String
+    }
+
+    struct Control: Decodable {
+        let title: String
+        let name: String
+        let how: String
+    }
+
+    struct Siri: Decodable {
+        let title: String
+        let phrases: [String]
+        let how: String
+    }
+
+    let row: String
+    let title: String
+    let widgets: Widgets
+    let control: Control
+    let siri: Siri
+}
+
+// The banner while answers rank for paying abroad (AbroadBanner).
+struct AbroadText: Decodable {
+    let named: String // {country} is the country's name
+    let plain: String
+    struct Until: Decodable {
+        let today: String // "Until {time}"
+        let tomorrow: String // "Until {time} tomorrow"
+    }
+
+    let until: Until // under `plain`, while it was turned on by hand
+    let back: String
+    let open: String
 }
 
 struct ApplePayText: Decodable {
@@ -111,9 +164,18 @@ struct ApplePayText: Decodable {
     let title: String
     let lead: String
     let privacy: String
+    struct Shortcut: Decodable {
+        let link: String
+        let add: String
+        let steps: [String]
+        let twice: String
+        let byHand: String
+    }
+
     let stepsTitle: String
     let steps: [String]
     let open: String
+    let shortcut: Shortcut?
     let limitsTitle: String
     let limits: [String]
     let status: Status
@@ -172,6 +234,8 @@ struct NudgeText: Decodable {
         let unasked: String
         let ask: String
         let notifications: String
+        let notificationsOff: String
+        let bothOff: String
         let open: String
     }
 
@@ -179,6 +243,7 @@ struct NudgeText: Decodable {
         let title: String
         let lead: String
         let quiet: String
+        let quietMore: String
         let privacy: String
         let pickedPrivacy: String
         let always: String
@@ -222,6 +287,7 @@ struct NudgeText: Decodable {
     let toggle: String
     let footer: String
     let autoFooter: String
+    let privacy: String
     let modes: Modes
     let picked: String
     let nearNow: String
@@ -266,15 +332,46 @@ struct NudgeStores: Decodable {
 
 // What a watched place's arrival says, worked out ahead for a quarter.
 nonisolated struct Arrival: Codable, Hashable {
+    // A saved card's credit it leads with: said once a period (the engine's
+    // log keeps which), and what's said once it has been.
+    struct Credit: Codable, Hashable {
+        struct Without: Codable, Hashable {
+            let body: String
+            let card: String?
+        }
+
+        let key: String
+        let until: String
+        let also: String
+        let without: Without?
+    }
+
     let title: String
     let body: String
     // The card it says to use; missing before build 41.
     let card: String?
+    // Missing before 1.4.
+    var credit: Credit? = nil
 
     var engine: [String: Any] {
         var fields: [String: Any] = ["title": title, "body": body]
         if let card { fields["card"] = card }
+        if let credit {
+            var c: [String: Any] = ["key": credit.key, "until": credit.until, "also": credit.also, "without": NSNull()]
+            if let without = credit.without {
+                var w: [String: Any] = ["body": without.body]
+                if let card = without.card { w["card"] = card }
+                c["without"] = w
+            }
+            fields["credit"] = c
+        }
         return fields
+    }
+
+    // What it says on `day`: past its credit's period, what it says without.
+    func on(_ day: String) -> Arrival? {
+        guard let credit, day > credit.until else { return self }
+        return credit.without.map { Arrival(title: title, body: $0.body, card: $0.card) }
     }
 }
 
@@ -294,10 +391,13 @@ nonisolated struct Suggestion: Decodable, Hashable {
     enum Kind: String, Decodable {
         case store
         case place
+        case search // matches nothing: asks it as typed
     }
 
     let text: String
     let kind: Kind
+    let query: String // with a typed amount: "Hertz $200"
+    let label: String // "Hertz · $200"
 }
 
 struct Suggestions: Decodable {
@@ -319,25 +419,54 @@ struct PlaceKind: Decodable, Hashable, Identifiable {
     var id: String { key }
 }
 
+// Cell phone protection or rental car coverage: the kind and its cards in
+// one line, the engine's sentence and each card's terms one tap away.
+struct ProtectionRow: Decodable, Identifiable, Hashable {
+    let kind: String // "cell_phone" or "car_rental"
+    let label: String
+    let line: String
+    let trade: String? // what paying with a card other than the pick gives up
+    let text: String
+    let cards: [String]
+    var id: String { label + line }
+}
+
 struct Answer: Decodable {
     struct Pick: Decodable {
         let cardId: String
         let label: String
         let name: String
+        let narrowName: String
         let detail: String
         let reason: String
         let ends: String?
+        // "Only for hotels booked through Capital One Travel.": the rate
+        // holds only there.
+        let site: String?
+        // The card booked direct, or a named hotel's travel-site option.
+        let siteLines: [String]
+        let siteCredit: SiteCredit?
         let because: String?
         let warnings: [String]
         let art: CardArt
         let beatsEveryday: Bool
     }
 
+    // "$300 Capital One Travel credit": a tap says what it pays and how
+    // the rate counts it.
+    struct SiteCredit: Decodable {
+        let label: String
+        let lines: [String]
+    }
+
     struct Row: Decodable, Identifiable {
         let rank: Int
         let card: CardRow
         let rate: String
+        let earned: String? // "$8.00", with an amount
+        let tag: String? // "$75 credit left": why it ranks above a higher rate
         let reason: String
+        let site: String? // the travel site its rate needs
         let lines: [String]
         let warnings: [String]
         let why: [String]
@@ -346,9 +475,21 @@ struct Answer: Decodable {
 
     struct Credit: Decodable, Identifiable {
         let card: CardRow
+        let credit: String
         let amount: String
         let text: String
+        let enroll: String? // "I've enrolled", on a held card not set up
         var id: String { card.id + text }
+    }
+
+    // "Or Amex Platinum, if you've enrolled its Lululemon credit", and the
+    // tap that marks it enrolled.
+    struct Enroll: Decodable, Identifiable {
+        let cardId: String
+        let credit: String
+        let text: String
+        let button: String
+        var id: String { cardId + credit }
     }
 
     struct Kinds: Decodable {
@@ -369,13 +510,41 @@ struct Answer: Decodable {
         let held: String
     }
 
+    struct ScopeChip: Decodable {
+        let category: String
+        let label: String
+        let info: String?
+    }
+
+    struct MemberRow: Decodable, Identifiable {
+        let membership: String
+        let card: CardRow
+        let rate: String
+        var id: String { card.id }
+    }
+
+    struct AmountAsk: Decodable {
+        let label: String
+        let title: String
+        let done: String
+        let clear: String
+    }
+
     let title: String
     let subtitle: String?
+    let amount: String?
+    let amountAsk: AmountAsk
+    let scopeChip: ScopeChip?
     let scope: Scope
     let canChooseScope: Bool
     let scopeNote: String?
+    let scopeAdd: String? // the part of the note a tap opens adding cards from
     let pick: Pick?
     let verdict: String?
+    let protections: [ProtectionRow]
+    // "Pay this every month?" on a bill, opening Bills with it picked.
+    let bill: BillLink?
+    let enroll: [Enroll]
     let callouts: [String]
     let creditsTitle: String
     let credits: [Credit]
@@ -384,6 +553,11 @@ struct Answer: Decodable {
     let more: Int
     let moreLabel: String?
     let footer: [String]
+    let memberRows: [MemberRow]
+    let membersTitle: String
+    let perkLines: [String]
+    let assumes: [String]
+    let assumesTitle: String
     let kinds: Kinds?
     let kind: String?
     let purchase: PurchaseOptions
@@ -454,6 +628,7 @@ struct CardGroups: Decodable {
 struct WalletCards: Decodable {
     let cards: [CardRow]
     let problems: [String]
+    let kind: String // Next card's reward chip until one is tapped
 }
 
 struct Removal: Decodable {
@@ -585,6 +760,7 @@ struct Setup: Decodable {
         let activations: [ActivationRow]
         let activationsTitle: String
         let notes: [String]
+        let renewal: CardSettings.Anniversary?
         var id: String { card.id }
     }
 
@@ -595,16 +771,17 @@ struct Setup: Decodable {
     }
 
     let title: String
-    let lead: String
+    let lead: String?
     let cards: [Card]
     let memberships: Memberships?
     struct Asked: Codable {
         let picks: [String]
         let activations: [String]
         let memberships: [String]
+        let renewals: [String]?
 
         var json: [String: Any] {
-            ["picks": picks, "activations": activations, "memberships": memberships]
+            ["picks": picks, "activations": activations, "memberships": memberships, "renewals": renewals ?? []]
         }
     }
 
@@ -623,6 +800,14 @@ nonisolated enum SettingsFocus: String, Decodable, Hashable {
     case anniversary
 }
 
+// What the cards net a year at typical spending, and what that assumes.
+struct WalletWorth: Decodable, Equatable {
+    let value: String
+    let label: String
+    let title: String
+    let assumes: [String]
+}
+
 struct WalletHome: Decodable {
     struct Todo: Decodable, Identifiable {
         let id: String
@@ -635,6 +820,15 @@ struct WalletHome: Decodable {
         let url: String?
         let focus: SettingsFocus?
         let pace: Pace?
+        let opens: Reminders.Opens
+        // The same thing on several cards, to pick one on a tap.
+        let cards: [Card]
+
+        struct Card: Decodable, Hashable {
+            let cardId: String
+            let name: String
+            let art: CardArt
+        }
     }
 
     struct Note: Decodable, Hashable {
@@ -649,10 +843,13 @@ struct WalletHome: Decodable {
             let query: String?
             let cardId: String?
             let name: String
+            let narrowName: String?
             let rate: String
             let note: String?
-            let accepts: String?
+            let condition: String?
             let art: CardArt?
+            let fee: String?
+            let travel: Bool
             var id: String { label }
         }
 
@@ -671,6 +868,7 @@ struct WalletHome: Decodable {
             let label: String
             let note: String
             let failed: String
+            let values: String?
         }
 
         let title: String
@@ -684,7 +882,7 @@ struct WalletHome: Decodable {
         let card: CardRow
         let note: String?
         let ask: Bool
-        let quiet: Bool
+        let renewal: String?
         let action: String
         var id: String { card.id }
     }
@@ -695,7 +893,6 @@ struct WalletHome: Decodable {
         let shown: Bool
     }
 
-    let searchPrompt: String
     let todoTitle: String
     let todoShown: Int
     let todoMore: String?
@@ -707,6 +904,10 @@ struct WalletHome: Decodable {
     let cards: [Held]
     let cardPage: String
     let addCards: String
+    let deckShown: Int
+    let deckMore: String?
+    let deckFewer: String
+    let bills: String
     let past: Past
     let settings: String
     let problems: [String]
@@ -725,8 +926,8 @@ struct WalletHome: Decodable {
     }
 
     static let empty = WalletHome(
-        searchPrompt: "", todoTitle: "", todoShown: 3, todoMore: nil, todoFewer: "", todo: [], notes: [], sheet: nil, cardsTitle: "",
-        cards: [], cardPage: "", addCards: "", past: Past(title: "", count: "", shown: false), settings: "", problems: [], reminderOffer: nil, changes: nil
+        todoTitle: "", todoShown: 3, todoMore: nil, todoFewer: "", todo: [], notes: [], sheet: nil, cardsTitle: "",
+        cards: [], cardPage: "", addCards: "", deckShown: 6, deckMore: nil, deckFewer: "", bills: "", past: Past(title: "", count: "", shown: false), settings: "", problems: [], reminderOffer: nil, changes: nil
     )
 }
 
@@ -771,8 +972,10 @@ struct CardSettings: Decodable {
 
     struct Anniversary: Decodable {
         let label: String
+        let why: String
         let month: Int
         let day: Int
+        let clearable: Bool
     }
 
     struct Intro: Decodable {
@@ -789,6 +992,7 @@ struct CardSettings: Decodable {
         let tracking: Bool
         let openedLabel: String
         let opened: String?
+        let needsDate: String
         let spentLabel: String
         let spent: Double
         let pace: Pace?
@@ -849,12 +1053,16 @@ struct WalletSettings: Decodable {
     struct CardChangesSetting: Decodable {
         let title: String
         let label: String
+        let short: String
+        let privacy: String
         let footer: String
     }
 
     struct ReminderSetting: Decodable {
         let title: String
         let label: String
+        let short: String
+        let privacy: String
         let footer: String
         let denied: String
         let openSettings: String
@@ -923,6 +1131,7 @@ struct CardPage: Decodable {
     let id: String
     let name: String
     let shortName: String
+    let narrowName: String // where shortName can't fit on one line
     let issuer: String
     let network: String
     let fee: String
@@ -937,6 +1146,7 @@ struct CardPage: Decodable {
     let offerHistory: String?
     let credits: [String]
     let perks: [String]
+    let protections: [ProtectionRow]
     let feeWorth: String?
     let feeWorthLater: Bool
     let changes: [String]
@@ -973,6 +1183,16 @@ struct KeepAnswer: Decodable {
         var id: String { card.id }
     }
 
+    struct Bar: Decodable {
+        let label: String
+        let value: String
+        let amount: Double
+        let kind: String
+    }
+
+    let verdict: String
+    let bars: [Bar]
+    let whyTitle: String
     let lead: String
     let saved: String?
     let unsaid: String?
@@ -996,6 +1216,7 @@ struct ComparePicker: Decodable {
     }
 
     let title: String
+    let narrowTitle: String
     let lead: String?
     let prompt: String
     let none: String
@@ -1081,6 +1302,8 @@ struct CompareScreen: Decodable {
 
     let title: String
     let titleSwapped: String
+    let narrowTitle: String
+    let narrowTitleSwapped: String
     let a: CardRow
     let b: CardRow
     let swap: String
@@ -1200,11 +1423,193 @@ struct NextCard: Decodable {
     let rules: Link
     let compare: Link
     let bigPurchase: Link
+    let chips: Chips
+    let about: String
+    let situationsTitle: String
+    let situations: [Situation]
+    let moreTitle: String
 
     struct NoMatch: Decodable {
         let title: String
         let clear: String
     }
+
+    struct Chips: Decodable {
+        let kinds: [FilterMenu.Kind]
+        let noFee: String
+    }
+
+    struct Situation: Decodable, Identifiable {
+        let id: String // "bigPurchase", "abroad", "phone", "rental"
+        let title: String
+        let value: String?
+        let art: CardArt?
+    }
+}
+
+struct Travel: Decodable {
+    struct Row: Decodable, Identifiable {
+        let card: CardRow
+        let rate: String
+        let fee: String
+        let charges: Bool
+        let kinds: [String]
+        let why: String
+        let conditions: [String]
+        var id: String { card.id }
+    }
+
+    let title: String
+    let modeLabel: String
+    let bestTitle: String
+    let best: Row?
+    let allCharge: String?
+    let yoursTitle: String
+    let yours: [Row]
+    let picksTitle: String
+    let picks: [Row]
+    let more: [Row]
+    let moreLabel: String?
+    let howTitle: String
+    let how: [String]
+}
+
+struct BillLink: Decodable, Hashable {
+    let key: String
+    let label: String
+}
+
+// The Bills screen: the bills to tap, in groups, and the card for each.
+struct BillsScreen: Decodable {
+    struct Group: Decodable, Identifiable {
+        let name: String
+        let count: String?
+        let items: [Chip]
+        var id: String { name }
+    }
+
+    struct Chip: Decodable, Identifiable {
+        let key: String
+        let label: String
+        let on: Bool
+        var id: String { key }
+    }
+
+    struct Labels: Decodable {
+        let yours: String
+        let every: String
+        let perYear: String
+        let toGet: String
+        let remove: String
+        let payers: String
+        let pickAmount: String
+    }
+
+    struct Single: Decodable {
+        let title: String
+        let card: CardRow
+        let yearly: String
+        let afterFee: String?
+    }
+
+    struct Total: Decodable {
+        let yearly: String
+        let per: String
+        let versus: String?
+        let fees: String?
+    }
+
+    struct Amount: Decodable {
+        let label: String
+        let given: Double?
+        let ask: Bool
+        let reset: String
+    }
+
+    struct ToGet: Decodable {
+        let card: CardRow
+        let rate: String
+        let gain: String?
+        let fee: String?
+    }
+
+    struct Row: Decodable, Identifiable {
+        let key: String
+        let name: String
+        let amount: Amount?
+        let card: CardRow?
+        let rate: String?
+        let credit: String?
+        let yearly: String?
+        let versus: String?
+        let none: String?
+        let payers: [CardRow]
+        let protections: [ProtectionRow]
+        let whyTitle: String
+        let why: [String]
+        let toGet: ToGet?
+        var id: String { key }
+    }
+
+    struct Choice: Decodable, Identifiable {
+        let value: Double
+        let label: String
+        var id: Double { value }
+    }
+
+    let title: String
+    let lead: String
+    let privacy: String
+    let pickTitle: String
+    let groups: [Group]
+    let picked: [BillPick]
+    let scope: Scope
+    let canChooseScope: Bool
+    let labels: Labels
+    let single: Single?
+    let listTitle: String?
+    let total: Total?
+    let rows: [Row]
+    let uncounted: String?
+    let assumesTitle: String
+    let assumes: [String]
+    let amounts: [Choice]
+}
+
+// A bill tapped on Bills and its amount, kept on this phone only.
+struct BillPick: Codable, Hashable {
+    let key: String
+    var monthly: Double?
+}
+
+struct ProtectionScreen: Decodable {
+    struct Card: Decodable, Identifiable {
+        let card: CardRow
+        let coverage: String?
+        let terms: String
+        let rate: String?
+        let business: Bool
+        let note: String?
+        var id: String { card.id }
+    }
+
+    struct Answer: Decodable {
+        let title: String
+        let query: String
+    }
+
+    let title: String
+    let yoursTitle: String
+    let yours: [Card]
+    let none: String?
+    let everyTitle: String
+    let every: [Card]
+    let everyOpen: Bool
+    let conditionsTitle: String
+    let conditions: [String]
+    let answer: Answer
+    let rateLabel: String
+    let businessLabel: String
 }
 
 struct BestSetups: Decodable {
@@ -1218,6 +1623,7 @@ struct BestSetups: Decodable {
         let per: String
         let first: String?
         let split: String?
+        let sites: String? // "Flights and hotels → Capital One Travel"
         let lines: [String]
         let warnings: [String]
         let eligibility: String?
@@ -1233,6 +1639,16 @@ struct BestSetups: Decodable {
     let pairsNote: String?
     let pairs: [Row]
     let members: [String]
+    struct MemberRow: Decodable, Identifiable {
+        let membership: String
+        let card: CardRow
+        let net: String
+        let per: String
+        var id: String { card.id }
+    }
+    let memberRows: [MemberRow]
+    let membersTitle: String
+    let about: String
     let howTitle: String
     let how: [String]
     let filters: FilterMenu
@@ -1293,6 +1709,17 @@ struct FeeWorth: Decodable {
     let why: String?
     let more: [String]
     let moreTitle: String
+
+    struct Tile: Decodable, Hashable {
+        let label: String
+        let value: String
+        let per: String?
+        let tone: String
+    }
+
+    let tilesLead: String?
+    let tiles: [Tile]
+    let typical: String?
 }
 
 struct About: Decodable {
@@ -1329,6 +1756,7 @@ nonisolated struct Brief: Decodable {
     let name: String?
     let detail: String?
     let reason: String?
+    let site: String? // "Only for hotels booked through Capital One Travel."
     let art: CardArt?
     let accepts: String?
     let note: String?
@@ -1356,9 +1784,32 @@ nonisolated struct Reminders: Decodable {
         let body: String
         let due: String
         let remindOn: String
+        let opens: Opens
+    }
+
+    // One morning's notification: a lone reminder, or several as one.
+    struct Morning: Decodable {
+        let id: String
+        let on: String
+        let items: [String]
+        let title: String
+        let card: String?
+        let body: String
+        let cardId: String?
+        let focus: SettingsFocus?
+        let opens: Opens
+    }
+
+    // What a tapped reminder opens: the card's settings, Keep or replace,
+    // or for several at once the to-do.
+    nonisolated enum Opens: String, Decodable {
+        case settings
+        case keep
+        case todo
     }
 
     let reminders: [Item]
+    let mornings: [Morning]
 }
 
 // A welcome bonus's spending still to do, and whether it's on pace.
@@ -1426,8 +1877,10 @@ struct BigPurchase: Decodable {
     let empty: String?
     let rows: [Row]
     let moreLabel: String?
+    let leftOutTitle: String? // "4 offers left out", opening leftOut
     let leftOut: String?
     let assumes: String
+    let assumesTitle: String
     let mayDiffer: String
 }
 

@@ -7,18 +7,18 @@ import SwiftUI
 struct CardSettingsView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var size
     let id: String
     let focus: SettingsFocus?
+    var credit: String? = nil
 
     @State private var settings: CardSettings?
     @State private var failure: String?
     @State private var refusal: String?
+    @State private var refused = 0
     @State private var removal: Removal?
     @State private var scrolled = false
-    // Tracking turned on before there's an account date to save it with,
-    // and spending typed meanwhile: nothing is saved until the date is.
-    @State private var trackingDraft = false
-    @State private var unsaved: Double?
+    @State private var barWidth: CGFloat = 390
 
     var body: some View {
         Group {
@@ -33,19 +33,29 @@ struct CardSettingsView: View {
                             scrolled = true
                             Task {
                                 try? await Task.sleep(for: .milliseconds(350))
-                                withAnimation { proxy.scrollTo(focus, anchor: .center) }
+                                withAnimation {
+                                    if let credit {
+                                        // Its Credit details row, by the ForEach's id: a List
+                                        // ignores an .id() set on a ForEach row.
+                                        proxy.scrollTo(credit, anchor: .bottom)
+                                    } else {
+                                        proxy.scrollTo(focus, anchor: .center)
+                                    }
+                                }
                             }
                         }
                 }
             } else if let failure {
-                ContentUnavailableView(model.home?.failed.notHeld ?? "", systemImage: "wallet.pass", description: Text(failure))
+                ContentUnavailableView(model.home?.failed.notHeld ?? "", systemImage: "wallet.pass", description: Text(failure).foregroundStyle(Color.inkSecondary))
             } else {
                 ProgressView()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .navigationTitle(settings?.card.shortName ?? "")
+        .canvasList()
+        .navigationTitle(settings.map { NameFit.barTitle([$0.card.shortName], barWidth: barWidth) ?? $0.card.narrowName } ?? "")
         .navigationBarTitleDisplayMode(.inline)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { barWidth = $0 }
         .task(id: model.revision) {
             do {
                 settings = try await model.cardSettings(id)
@@ -55,6 +65,24 @@ struct CardSettingsView: View {
             }
         }
         .refusalAlert($refusal)
+        .environment(\.refusedChanges, refused)
+        .onChange(of: refusal) { old, new in if old != nil && new == nil { refused += 1 } }
+    }
+
+    private func anniversaryLabel(_ anniversary: CardSettings.Anniversary) -> some View {
+        HStack(spacing: 6) {
+            Text(anniversary.label)
+            InfoButton(lines: [anniversary.why], label: anniversary.label)
+        }
+        .fixedSize()
+    }
+
+    private func anniversaryPicker(_ anniversary: CardSettings.Anniversary) -> some View {
+        AnniversaryPicker(anniversary: anniversary, months: model.home?.months ?? []) { month, day in
+            save(["anniversary": ["month": month, "day": day]])
+        }
+        // A long month's name would wrap inside its menu button.
+        .fixedSize()
     }
 
     private func save(_ edit: [String: Any]) {
@@ -72,14 +100,17 @@ struct CardSettingsView: View {
         Form {
             Section {
                 NavigationLink(value: Route.card(s.card.id)) {
-                    HStack(spacing: 14) {
+                    let layout = size.isAccessibilitySize
+                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                        : AnyLayout(HStackLayout(spacing: 14))
+                    layout {
                         CardArtView(art: s.card.art, width: 64)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(s.card.name)
+                            WholeWords(s.card.name, narrow: s.card.narrowName)
                                 .font(.headline)
                             Text(s.card.fee)
                                 .font(.subheadline)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Color.inkSecondary)
                             if let note = s.note {
                                 Text(note)
                                     .font(.footnote)
@@ -91,6 +122,7 @@ struct CardSettingsView: View {
                     .accessibilityHint(s.cardPage)
                 }
             }
+            .surfaceRows()
 
             if !s.picks.isEmpty {
                 Section {
@@ -100,6 +132,7 @@ struct CardSettingsView: View {
                         }
                     }
                 }
+                .surfaceRows()
                 .id(SettingsFocus.picks)
             }
 
@@ -109,60 +142,74 @@ struct CardSettingsView: View {
                         save(["activate": ["rule": rule, "on": on]])
                     }
                 }
+                .surfaceRows()
                 .id(SettingsFocus.activations)
             }
 
             if let credits = s.credits {
-                CreditsSection(credits: credits, save: save)
+                CreditsSection(credits: credits, opened: credit != nil, save: save)
                     .id(SettingsFocus.credits)
+                    .surfaceRows()
+                    .gapOnPixel(headed: true)
             }
 
             if let anniversary = s.anniversary {
                 Section {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(anniversary.label)
-                            .font(.subheadline)
-                        AnniversaryPicker(anniversary: anniversary, months: model.home?.months ?? []) { month, day in
-                            save(["anniversary": ["month": month, "day": day]])
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 6) {
+                            anniversaryLabel(anniversary)
+                            Spacer(minLength: 4)
+                            anniversaryPicker(anniversary)
+                        }
+                        VStack(alignment: .leading, spacing: 4) {
+                            anniversaryLabel(anniversary)
+                            anniversaryPicker(anniversary)
                         }
                     }
                 }
+                .surfaceRows()
                 .id(SettingsFocus.anniversary)
             }
 
             if let intro = s.intro {
-                Section(intro.title) {
+                Section {
                     ForEach(intro.lines, id: \.self) {
                         Text($0)
                             .font(.footnote)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.inkSecondary)
                     }
                     OpenedPicker(label: intro.label, opened: intro.opened) { date in
-                        save(["opened": [
-                            "date": date,
-                            "tracking": (s.bonus?.tracking ?? false) || trackingDraft,
-                            "unsaved": orNull(unsaved),
-                        ]])
+                        save(["opened": ["date": date, "tracking": s.bonus?.tracking ?? false]])
                     }
+                } header: {
+                    Text(intro.title).foregroundStyle(Color.inkSecondary)
                 }
+                .surfaceRows()
+                .gapOnPixel(headed: true)
             }
 
             if let bonus = s.bonus {
-                BonusSection(bonus: bonus, hasIntro: s.intro != nil, draft: $trackingDraft, unsaved: $unsaved, save: save)
+                BonusSection(bonus: bonus, hasIntro: s.intro != nil, save: save)
                     .id(SettingsFocus.bonus)
+                    .surfaceRows()
+                    .gapOnPixel(headed: true)
             }
 
             if let milestone = s.milestone {
-                Section(milestone.title) {
+                Section {
                     ForEach(milestone.lines, id: \.self) {
                         Text($0)
                             .font(.footnote)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.inkSecondary)
                     }
                     DollarField(label: milestone.label, value: milestone.spent) { dollars in
                         if let dollars { save(["milestoneSpent": dollars]) }
                     }
+                } header: {
+                    Text(milestone.title).foregroundStyle(Color.inkSecondary)
                 }
+                .surfaceRows()
+                .gapOnPixel(headed: true)
             }
 
             Section {
@@ -175,6 +222,7 @@ struct CardSettingsView: View {
                         }
                     }
                 }
+                .destructiveText()
                 // On the button, so the question points at it.
                 .confirmationDialog(removal?.title ?? "", isPresented: Binding(get: { removal != nil }, set: { if !$0 { removal = nil } }), titleVisibility: .visible) {
                     if let removal {
@@ -185,6 +233,7 @@ struct CardSettingsView: View {
                     }
                 }
             }
+            .surfaceRows()
         }
     }
 }
@@ -194,9 +243,11 @@ struct CardSettingsView: View {
 // each pays and how much of it is used this period.
 private struct CreditsSection: View {
     let credits: CardSettings.Credits
+    var opened = false
     let save: ([String: Any]) -> Void
     // What each tile was before this screen marked it used.
     @State private var before: [String: String?] = [:]
+    @State private var expanded: Bool?
     @State private var tapped = 0
     @State private var heights = CreditTile.Heights()
     @Environment(\.dynamicTypeSize) private var size
@@ -217,23 +268,23 @@ private struct CreditsSection: View {
             if let enroll = credits.enroll {
                 Label(enroll, systemImage: "info.circle")
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.inkSecondary)
             }
-            DisclosureGroup(credits.detailsTitle) {
+            DisclosureGroup(credits.detailsTitle, isExpanded: Binding(get: { expanded ?? opened }, set: { expanded = $0 })) {
                 ForEach(credits.details) { detail in
                     VStack(alignment: .leading, spacing: 6) {
                         Text(detail.name)
                             .font(.subheadline.weight(.semibold))
                         Text(detail.text)
                             .font(.footnote)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.inkSecondary)
                         if let used = detail.used {
-                            DollarField(label: used.label, value: used.value) { dollars in
+                            DollarField(label: used.label, value: used.value, row: detail.id) { dollars in
                                 save(["creditUsed": ["id": detail.id, "dollars": dollars ?? 0]])
                             }
                         }
                         if let night = detail.night {
-                            DollarField(label: night.label, value: night.value, placeholder: night.placeholder) { dollars in
+                            DollarField(label: night.label, value: night.value, placeholder: night.placeholder, row: detail.id) { dollars in
                                 save(["nightValue": ["id": detail.id, "dollars": orNull(dollars)]])
                             }
                         }
@@ -243,7 +294,7 @@ private struct CreditsSection: View {
             }
         } header: {
             HStack {
-                Text(credits.title)
+                Text(credits.title).foregroundStyle(Color.inkSecondary)
                 Spacer()
                 Button(credits.all) {
                     tapped += 1
@@ -316,12 +367,12 @@ private struct CreditTile: View {
                         if let worth = tile.worth {
                             Text(worth)
                                 .font(.footnote)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Color.inkSecondary)
                         }
                         if skipped {
                             Text(tile.state)
                                 .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Color.inkSecondary)
                         }
                     }
                     .fixedSize(horizontal: false, vertical: true)
@@ -330,7 +381,7 @@ private struct CreditTile: View {
                 }
                 Spacer(minLength: 0)
                 Image(systemName: used ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(used ? AnyShapeStyle(.tint) : AnyShapeStyle(.tertiary))
+                    .foregroundStyle(used ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.inkSecondary))
                     .font(.title3)
             }
             .padding(.horizontal, 12)
@@ -363,50 +414,45 @@ private extension View {
     }
 }
 
-// The account anniversary as a month and a day; saved once both are set.
-private struct AnniversaryPicker: View {
+// The fee date or anniversary as a month and a day, always showing what's
+// saved. Picking a month saves it at once, on the 1st until a day is picked;
+// taking the month away takes the date away. There's no day without a month.
+struct AnniversaryPicker: View {
     let anniversary: CardSettings.Anniversary
     let months: [String]
     let save: (Int, Int) -> Void
-    @State private var month = 0
-    @State private var day = 0
 
     private static let days = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
 
     var body: some View {
+        let month = anniversary.month
+        let day = anniversary.day
         HStack {
-            Picker("Month", selection: $month) {
-                Text("Month").tag(0)
+            Picker("Month", selection: Binding(get: { month }, set: pick)) {
+                if month == 0 || anniversary.clearable { Text("Month").tag(0) }
                 ForEach(Array(months.enumerated()), id: \.offset) { i, name in
                     Text(name).tag(i + 1)
                 }
             }
-            Picker("Day", selection: $day) {
-                Text("Day").tag(0)
-                ForEach(1...(month > 0 ? Self.days[month - 1] : 31), id: \.self) { d in
-                    Text(String(d)).tag(d)
+            Picker("Day", selection: Binding(get: { day }, set: { if $0 != day { save(month, $0) } })) {
+                if day == 0 { Text("Day").tag(0) }
+                if month > 0 {
+                    ForEach(1...Self.days[month - 1], id: \.self) { d in
+                        Text(String(d)).tag(d)
+                    }
                 }
             }
+            .disabled(month == 0)
         }
         .pickerStyle(.menu)
         .labelsHidden()
         .accessibilityElement(children: .contain)
         .accessibilityLabel(anniversary.label)
-        .onAppear {
-            month = anniversary.month
-            day = anniversary.day
-        }
-        .onChange(of: month) {
-            if month > 0 && day > Self.days[month - 1] { day = Self.days[month - 1] }
-            send()
-        }
-        .onChange(of: day) { send() }
     }
 
-    private func send() {
-        if month > 0 && day > 0 && (month != anniversary.month || day != anniversary.day) {
-            save(month, day)
-        }
+    private func pick(_ month: Int) {
+        guard month != anniversary.month else { return }
+        save(month, month == 0 ? 0 : min(max(anniversary.day, 1), Self.days[month - 1]))
     }
 }
 
@@ -431,6 +477,7 @@ private struct OpenedPicker: View {
                     save(Day.text(date))
                 }
                 .presentationDetents([.medium, .large])
+                .presentationBackground(Color.canvas)
             }
         }
     }
@@ -440,16 +487,25 @@ private struct OpenedPicker: View {
 private struct DaySheet: View {
     @Environment(\.dismiss) private var dismiss
     let label: String
+    var note: String? = nil
     let save: (Date) -> Void
     @State private var date = Date.now
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                DatePicker(label, selection: $date, in: ...Date.now, displayedComponents: .date)
-                    .datePickerStyle(.graphical)
-                    .padding(.horizontal)
+            Form {
+                Section {
+                    if let note {
+                        Text(note)
+                            .font(.subheadline)
+                            .foregroundStyle(Color.inkSecondary)
+                    }
+                    DatePicker(label, selection: $date, in: ...Date.now, displayedComponents: .date)
+                        .datePickerStyle(.graphical)
+                }
+                .surfaceRows()
             }
+            .canvasList()
             .navigationTitle(label)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -464,65 +520,58 @@ private struct DaySheet: View {
     }
 }
 
-// Turning tracking on saves it only with the account's date: the one saved
-// already, or the one the person picks next. Spending typed before then
-// waits for that date, as on the site.
+// Tracking is on only once it's saved, which takes the account's date: the
+// one saved already, or the one the calendar asks for when it's turned on.
+// Canceled, the switch stays off.
 private struct BonusSection: View {
     let bonus: CardSettings.Bonus
     let hasIntro: Bool
-    @Binding var draft: Bool
-    @Binding var unsaved: Double?
     let save: ([String: Any]) -> Void
-
-    private var tracking: Bool { bonus.tracking || draft }
+    @State private var asking = false
 
     var body: some View {
         Section {
             if !bonus.offer.isEmpty {
                 Text(bonus.offer)
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.inkSecondary)
             }
-            SwiftUI.Toggle(bonus.label, isOn: Binding(get: { tracking }, set: turn))
-            if tracking {
+            SwiftUI.Toggle(bonus.label, isOn: Binding(get: { bonus.tracking }, set: turn))
+                .sheet(isPresented: $asking) {
+                    DaySheet(label: bonus.openedLabel, note: bonus.needsDate) { date in
+                        asking = false
+                        save(["opened": ["date": Day.text(date), "tracking": true]])
+                    }
+                    .presentationDetents([.large])
+                    .presentationBackground(Color.canvas)
+                }
+            if bonus.tracking {
                 if !hasIntro {
                     OpenedPicker(label: bonus.openedLabel, opened: bonus.opened) { date in
-                        save(["opened": ["date": date, "tracking": true, "unsaved": orNull(unsaved)]])
+                        save(["opened": ["date": date, "tracking": true]])
                     }
                 }
-                DollarField(label: bonus.spentLabel, value: bonus.tracking ? bonus.spent : unsaved) { dollars in
-                    if bonus.tracking {
-                        save(["spent": ["dollars": dollars ?? 0, "opened": orNull(bonus.opened)]])
-                    } else {
-                        unsaved = dollars
-                    }
+                DollarField(label: bonus.spentLabel, value: bonus.spent) { dollars in
+                    save(["spent": ["dollars": dollars ?? 0, "opened": orNull(bonus.opened)]])
                 }
-                if bonus.tracking, let pace = bonus.pace {
+                if let pace = bonus.pace {
                     Text(pace.text)
                         .font(.subheadline)
-                        .foregroundStyle(pace.behind ? AnyShapeStyle(Color.caution) : AnyShapeStyle(.secondary))
+                        .foregroundStyle(pace.behind ? AnyShapeStyle(Color.caution) : AnyShapeStyle(Color.inkSecondary))
                 }
             }
         } header: {
-            Text(bonus.title)
-        }
-        .onChange(of: bonus.tracking) {
-            if bonus.tracking {
-                draft = false
-                unsaved = nil
-            }
+            Text(bonus.title).foregroundStyle(Color.inkSecondary)
         }
     }
 
     private func turn(_ on: Bool) {
-        if on, let opened = bonus.opened {
-            save(["tracking": ["on": true, "opened": opened, "unsaved": orNull(unsaved)]])
-        } else if on {
-            draft = true
-        } else {
-            draft = false
-            unsaved = nil
+        if !on {
             if bonus.tracking { save(["tracking": ["on": false, "opened": NSNull()]]) }
+        } else if let opened = bonus.opened {
+            save(["tracking": ["on": true, "opened": opened]])
+        } else {
+            asking = true
         }
     }
 }

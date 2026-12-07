@@ -5,6 +5,8 @@ import SwiftUI
 struct CardPageView: View {
     @Environment(AppModel.self) private var model
     let id: String
+    // Opened from a fee reminder: scrolled to Keep or replace, already asked.
+    var keepFirst = false
 
     @State private var page: CardPage?
     @State private var worth: FeeWorth?
@@ -16,8 +18,11 @@ struct CardPageView: View {
     @State private var removal: Removal?
     @State private var comparing = false
     @State private var width: CGFloat = 400
+    @State private var barWidth: CGFloat = 390
     @State private var watching = false
     @State private var watchRefused = false
+    @State private var scrolled = false
+    private static let keepAnchor = "keep"
     @Environment(\.openURL) private var openURL
 
     private var held: Bool { model.walletCards.contains { $0.id == id } }
@@ -25,16 +30,28 @@ struct CardPageView: View {
     var body: some View {
         Group {
             if let page {
-                content(page)
+                ScrollViewReader { proxy in
+                    content(page)
+                        .onAppear {
+                            guard keepFirst, page.keep != nil, !scrolled else { return }
+                            scrolled = true
+                            Task {
+                                try? await Task.sleep(for: .milliseconds(350))
+                                withAnimation { proxy.scrollTo(Self.keepAnchor, anchor: .top) }
+                            }
+                        }
+                }
             } else if let failure {
-                ContentUnavailableView("Couldn't open this card", systemImage: "exclamationmark.triangle", description: Text(failure))
+                ContentUnavailableView("Couldn't open this card", systemImage: "exclamationmark.triangle", description: Text(failure).foregroundStyle(Color.inkSecondary))
             } else {
                 ProgressView()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(Color.canvas.ignoresSafeArea())
             }
         }
-        .navigationTitle(page?.shortName ?? "")
+        .navigationTitle(page.map(title) ?? "")
         .navigationBarTitleDisplayMode(.inline)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { barWidth = $0 }
         .task(id: model.revision) {
             watching = OfferWatch.isWatching(id)
             do {
@@ -61,17 +78,39 @@ struct CardPageView: View {
         }
     }
 
+    private func title(_ page: CardPage) -> String {
+        NameFit.barTitle([page.shortName], barWidth: barWidth) ?? page.narrowName
+    }
+
+    @ViewBuilder
+    private func actions(_ page: CardPage) -> some View {
+        if !held {
+            Button {
+                Task { refusal = await model.add(id) }
+            } label: {
+                Label("Add to My wallet", systemImage: "plus.circle")
+            }
+            .buttonStyle(AccentButtonStyle())
+        }
+        Button {
+            comparing = true
+        } label: {
+            Label(page.compare, systemImage: "rectangle.on.rectangle")
+        }
+        .buttonStyle(PlateButtonStyle())
+    }
+
     private func content(_ page: CardPage) -> some View {
         List {
             Section {
             } header: {
                 VStack(spacing: 14) {
-                    CardFace(art: page.art, name: page.shortName, width: heroWidth, shine: true, lifted: true)
+                    CardFace(art: page.art, name: page.shortName, narrow: page.narrowName, width: heroWidth, shine: true, lifted: true)
                         .modifier(CardTilt())
                         .padding(.top, 8)
                         .accessibilityHidden(true)
                     VStack(spacing: 4) {
-                        Text(page.name)
+                        WholeWords(page.name, narrow: page.narrowName)
                             .font(.title2.bold())
                             .foregroundStyle(Color.primary)
                             .accessibilityAddTraits(.isHeader)
@@ -80,21 +119,11 @@ struct CardPageView: View {
                             .foregroundStyle(Color.inkSecondary)
                     }
                     .multilineTextAlignment(.center)
-                    HStack(spacing: 10) {
-                        if !held {
-                            Button {
-                                Task { refusal = await model.add(id) }
-                            } label: {
-                                Label("Add to My wallet", systemImage: "plus.circle")
-                            }
-                            .buttonStyle(AccentButtonStyle())
-                        }
-                        Button {
-                            comparing = true
-                        } label: {
-                            Label(page.compare, systemImage: "rectangle.on.rectangle")
-                        }
-                        .buttonStyle(PlateButtonStyle())
+                    // Side by side while both fit on one line, else one over
+                    // the other: a button's word never breaks.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 10) { actions(page) }
+                        VStack(spacing: 10) { actions(page) }
                     }
                 }
                 .frame(maxWidth: .infinity)
@@ -137,7 +166,7 @@ struct CardPageView: View {
                 Section {
                     Text(page.fee)
                     Text(page.foreignFee)
-                    LabeledContent("Network", value: page.network)
+                    LabeledContent("Network") { Text(page.network).foregroundStyle(Color.inkSecondary) }
                 } header: {
                     SectionTitle("Fees")
                 }
@@ -148,7 +177,7 @@ struct CardPageView: View {
                             ForEach(page.changes, id: \.self) {
                                 Text($0)
                                     .font(.subheadline)
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(Color.inkSecondary)
                             }
                         }
                     }
@@ -181,7 +210,7 @@ struct CardPageView: View {
                                 }
                             }
                         }
-                        .tint(.red)
+                        .destructiveText()
                         // On the button, so the question points at it.
                         .confirmationDialog(removal?.title ?? "", isPresented: Binding(get: { removal != nil }, set: { if !$0 { removal = nil } }), titleVisibility: .visible) {
                             if let removal {
@@ -217,13 +246,13 @@ struct CardPageView: View {
                     Text(offer.terms)
                     Text(offer.asOf)
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.inkSecondary)
                 }
                 LabeledContent {
                     EmptyView()
                 } label: {
                     Text("Can you get it again?").font(.subheadline.weight(.semibold))
-                    Text(offer.again)
+                    Text(offer.again).foregroundStyle(Color.inkSecondary)
                 }
                 if let note = offer.note {
                     DisclosureGroup("Who can get it") {
@@ -235,7 +264,7 @@ struct CardPageView: View {
                         EmptyView()
                     } label: {
                         Text("Offer history").font(.subheadline.weight(.semibold))
-                        Text(history)
+                        Text(history).foregroundStyle(Color.inkSecondary)
                     }
                 }
                 if let watch = page.watch {
@@ -268,7 +297,7 @@ struct CardPageView: View {
             }))
             Text(watch.note)
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.inkSecondary)
             if watchRefused && model.notificationsDenied {
                 Text(watch.denied)
                     .font(.footnote)
@@ -300,6 +329,14 @@ struct CardPageView: View {
             }
         }
 
+        if !page.protections.isEmpty {
+            Section {
+                ForEach(page.protections) { ProtectionDisclosure(row: $0) }
+            } header: {
+                SectionTitle("Protections")
+            }
+        }
+
         // Worked out after the page shows; gone if the card has none.
         if page.feeWorthLater && !worthFailed && (worth == nil || worth?.text != nil) {
             Section {
@@ -315,50 +352,53 @@ struct CardPageView: View {
         }
 
         if let keep = page.keep {
-            KeepOrReplaceSection(id: id, keep: keep)
+            KeepOrReplaceSection(id: id, keep: keep, asked: keepFirst)
+                .id(Self.keepAnchor)
         }
     }
 
 }
 
-// Whether the fee is worth it, as the site's card page lays it out: the
-// verdict, the monthly spending it comes out ahead from, and the rest of the
-// engine's sentences one tap away.
+// Whether the fee is worth it: the monthly spending it comes out ahead
+// from as tiles, toned against typical spending, and the engine's sentences
+// one tap away.
 private struct FeeWorthRows: View {
     let worth: FeeWorth
     let lead: String
     @State private var more = false
 
     var body: some View {
-        Text(lead)
-            .font(.subheadline)
-        ForEach(worth.facts, id: \.self) { fact in
-            LabeledContent {
-                EmptyView()
-            } label: {
-                Text(fact.label)
+        VStack(alignment: .leading, spacing: 8) {
+            Text(worth.tilesLead ?? lead)
+                .font(.subheadline.weight(.semibold))
+            NumberTiles(tiles: worth.tiles.map { tile in
+                NumberTile(label: tile.label, value: tile.value, per: tile.per, tone: Self.tone(tile.tone))
+            })
+            if let typical = worth.typical {
+                Label(typical, systemImage: "person.fill")
                     .font(.footnote)
                     .foregroundStyle(Color.inkSecondary)
-                Text(fact.value)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Color.primary)
             }
-            .accessibilityElement(children: .combine)
         }
-        if let why = worth.why {
-            Text(why)
-                .font(.footnote)
-                .foregroundStyle(Color.inkSecondary)
-        }
-        if !worth.more.isEmpty {
+        .padding(.vertical, 4)
+        let lines = [worth.why].compactMap { $0 } + worth.more
+        if !lines.isEmpty {
             DisclosureGroup(worth.moreTitle, isExpanded: $more) {
-                ForEach(worth.more, id: \.self) {
+                ForEach(lines, id: \.self) {
                     Text($0)
                         .font(.footnote)
                         .foregroundStyle(Color.inkSecondary)
                 }
             }
             .font(.subheadline)
+        }
+    }
+
+    private static func tone(_ tone: String) -> NumberTile.Tone {
+        switch tone {
+        case "good": .good
+        case "weak": .weak
+        default: .plain
         }
     }
 }

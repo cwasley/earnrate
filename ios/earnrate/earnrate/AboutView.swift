@@ -14,14 +14,15 @@ struct AboutView: View {
                 Section {
                     Text(about.lead)
                 } footer: {
-                    Text(about.privacy)
+                    Text(about.privacy).foregroundStyle(Color.inkSecondary)
                 }
+                .surfaceRows()
                 Section {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(about.data.label)
                         Text(about.data.detail)
                             .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.inkSecondary)
                         if let refused = about.data.refused {
                             Text(refused)
                                 .font(.subheadline)
@@ -32,6 +33,8 @@ struct AboutView: View {
                     .accessibilityElement(children: .combine)
                     Text(about.app)
                 }
+                .surfaceRows()
+                .gapOnPixel(headed: false)
                 Section {
                     ForEach(about.links) { link in
                         if let url = URL(string: link.url) {
@@ -43,13 +46,13 @@ struct AboutView: View {
                                         if let detail = link.detail {
                                             Text(detail)
                                                 .font(.subheadline)
-                                                .foregroundStyle(Color.secondary)
+                                                .foregroundStyle(Color.inkSecondary)
                                         }
                                     }
                                     Spacer()
                                     Image(systemName: "arrow.up.forward")
                                         .font(.footnote.weight(.semibold))
-                                        .foregroundStyle(Color.secondary)
+                                        .foregroundStyle(Color.inkSecondary)
                                         .accessibilityHidden(true)
                                 }
                             }
@@ -57,11 +60,13 @@ struct AboutView: View {
                     }
                 } footer: {
                     VStack(alignment: .leading, spacing: 6) {
-                        ForEach(about.notes, id: \.self) { Text($0) }
+                        ForEach(about.notes, id: \.self) { Text($0).foregroundStyle(Color.inkSecondary) }
                     }
                 }
+                .surfaceRows()
             }
         }
+        .canvasList()
         .overlay {
             if let failure {
                 LoadFailed(title: model.home?.failed.about ?? "", message: failure) {

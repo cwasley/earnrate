@@ -49,7 +49,9 @@ private struct CardsList: View {
                             }
                         }
                     } header: {
-                        Text(group.title).foregroundStyle(Color.inkSecondary)
+                        if !group.title.isEmpty {
+                            Text(group.title).foregroundStyle(Color.inkSecondary)
+                        }
                     }
                     .surfaceRows()
                     .sectionIndexLabel(query.isEmpty && !group.index.isEmpty ? group.index : nil)
@@ -201,7 +203,7 @@ private struct RuleRow: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 10) {
                 CardArtView(art: row.card.art, width: 36)
-                Text(row.card.shortName)
+                WholeWords(row.card.shortName, narrow: row.card.narrowName)
                     .font(.body.weight(.semibold))
             }
             Text("\(Text(row.label).fontWeight(.semibold)). \(row.detail)")
@@ -210,7 +212,7 @@ private struct RuleRow: View {
                 Text("“\(quote)”")
                     .font(.footnote)
                     .italic()
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.inkSecondary)
             }
             if let yours = row.yours {
                 Text(yours)

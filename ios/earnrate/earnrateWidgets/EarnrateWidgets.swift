@@ -9,6 +9,8 @@ import WidgetKit
     var body: some Widget {
         CheatSheetWidget()
         PurchaseWidget()
+        BonusWidget()
+        CardForHereControl()
     }
 }
 

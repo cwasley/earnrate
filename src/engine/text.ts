@@ -40,12 +40,13 @@ export const earnsWords = (n: number) =>
   costsBelowZero(n) ? returnWords(n) : `earns ${pct(n)}`
 
 // How far a place is, as U.S. maps say it: "150 ft" up close (to the
-// nearest 10), "0.3 mi" past a tenth of a mile.
+// nearest 10), "0.3 mi" past a tenth of a mile. A no-break space keeps the
+// number with its unit when a line wraps.
 export function distanceText(meters: number): string {
   const feet = meters / 0.3048
   if (feet < 528)
-    return `${String(Math.max(10, Math.round(feet / 10) * 10))} ft`
-  return `${(feet / 5280).toFixed(1)} mi`
+    return `${String(Math.max(10, Math.round(feet / 10) * 10))}\u00a0ft`
+  return `${(feet / 5280).toFixed(1)}\u00a0mi`
 }
 // Ids for a message: "amex-gold, citi-double-cash".
 export const idList = (ids: string[]) => ids.join(', ')
@@ -1568,6 +1569,16 @@ export const ifEnrolledText = (
     : `Or ${card}, if you've ${DONE[s.verb]} ${s.with} with it: its ${creditCalled(c)} has ${creditLeft(left, c.period)}.`
 }
 
+// A credit named after another store's nudge at the same stop: "Dunkin',
+// where Amex Gold's Dunkin' credit has $7 left this month".
+export const creditAlsoHereText = (
+  store: string,
+  card: string,
+  c: Pick<CreditWords, 'name' | 'period' | 'called'>,
+  left: number,
+) =>
+  `${store}, where ${possessive(card)} ${creditCalled(c)} has ${creditLeft(left, c.period)}`
+
 // The welcome bonus a credit's pick passes over can catch up elsewhere.
 export const welcomeCatchUpText = (
   card: string,
@@ -2033,6 +2044,28 @@ export function feeCardExtrasText(
   return extras.length > 0 ? `, plus ${listed(extras)}` : ''
 }
 
+// "$325 fee", "$795 fee, up from $0 the first year"; with its article, "an $895 fee".
+function renewalFeeWords(
+  r: { fee: number; firstYearFee: number | null },
+  article = false,
+) {
+  const fee = article ? aMoney(r.fee) : money(r.fee)
+  return r.firstYearFee === null
+    ? `${fee} fee`
+    : `${fee} fee, up from ${money(r.firstYearFee)} the first year`
+}
+
+// The fee coming and when, without whether it's worth paying: the iPhone
+// app's reminder, whose tap opens Keep or replace for that. It's read
+// within a month of the date, so the date has no year.
+export function renewalNoticeText(
+  name: string,
+  r: { due: string; fee: number; firstYearFee: number | null },
+): string {
+  const day = dateWords(r.due, { month: 'short', day: 'numeric' })
+  return `${name} renews around ${day} with ${renewalFeeWords(r, true)}.`
+}
+
 // The renewal check on the to-do list. A card well ahead gets one short
 // line; one that's close or behind gets the parts of the math.
 export function renewalText(
@@ -2054,11 +2087,7 @@ export function renewalText(
     typical: boolean
   },
 ): string {
-  const fee =
-    r.firstYearFee === null
-      ? `${money(r.fee)} fee`
-      : `${money(r.fee)} fee, up from ${money(r.firstYearFee)} the first year`
-  const when = `${name} renews around ${shortDate(r.due)} (${fee})`
+  const when = `${name} renews around ${shortDate(r.due)} (${renewalFeeWords(r)})`
   // The free night is what puts it ahead: give the math and name it.
   const tipped = r.freeNights > 0 && r.net >= 0 && r.net < r.freeNights
   if (r.net >= r.fee && !tipped)

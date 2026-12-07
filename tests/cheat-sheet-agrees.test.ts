@@ -128,14 +128,6 @@ const EVERY_CARD = [
 const keys = (surfaces: string[], wallet: string, rows: string[]) =>
   surfaces.flatMap((s) => rows.map((r) => `${s} · ${wallet} · ${r}`))
 
-const NINE_CASES = [
-  'nine cards',
-  'nine cards, points-heavy',
-  'nine cards, flat',
-  'nine cards, memberships',
-  'nine cards, Q1 2027',
-]
-
 // Disagreements waiting on a decision or a merge, by surface · wallet · row.
 const KNOWN: { name: string; why: string; keys: string[] }[] = [
   {
@@ -168,45 +160,6 @@ const KNOWN: { name: string; why: string; keys: string[] }[] = [
         ['search'],
         'Blue Cash Preferred with a welcome bonus open, and Double Cash',
         ['Abroad'],
-      ),
-    ],
-  },
-  {
-    name: 'iPhone answers travel booked direct',
-    why: "ios/engine/entry.ts here doesn't pass travelSites to recommend, so a travel row's tap ranks booked direct (ios-1.4-next passes it).",
-    keys: [
-      ...NINE_CASES.flatMap((w) => keys(['iPhone'], w, ['Hotels'])),
-      ...keys(['iPhone'], 'wallet.example.yaml', [
-        'Flights & travel',
-        'Hotels',
-      ]),
-      ...keys(['iPhone'], 'Freedom Flex and Discover it, Q1 2027', [
-        'Flights & travel',
-        'Hotels',
-      ]),
-      ...keys(
-        ['iPhone'],
-        'Amex Platinum, Sapphire Reserve, Costco Visa, Double Cash, MR 1.7',
-        ['Hotels'],
-      ),
-      ...keys(['iPhone'], 'Freedom Unlimited and Savor', [
-        'Flights & travel',
-        'Hotels',
-      ]),
-      ...keys(
-        ['iPhone'],
-        'Freedom Unlimited with a welcome bonus open, and Savor',
-        ['Flights & travel'],
-      ),
-      ...keys(
-        ['iPhone'],
-        'Seven cards, Southwest Performance Business working on its bonus',
-        ['Hotels'],
-      ),
-      ...keys(
-        ['iPhone'],
-        'Sapphire Preferred with a welcome bonus open, and Freedom Unlimited',
-        ['Flights & travel', 'Hotels'],
       ),
     ],
   },

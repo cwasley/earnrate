@@ -32,7 +32,7 @@ struct NudgeExplainer: View {
                         .font(.title3)
                         .multilineTextAlignment(.center)
                     VStack(alignment: .leading, spacing: 18) {
-                        Point(symbol: "creditcard", text: explainer.quiet)
+                        Point(symbol: "creditcard", text: explainer.quiet, more: explainer.quietMore)
                         Point(symbol: "lock.iphone", text: picked ? explainer.pickedPrivacy : explainer.privacy)
                         Point(symbol: "location.fill", text: explainer.always)
                     }
@@ -82,11 +82,17 @@ struct NudgeExplainer: View {
     private struct Point: View {
         let symbol: String
         let text: String
+        var more: String? = nil
 
         var body: some View {
             Label {
-                Text(text)
-                    .foregroundStyle(Color.primary)
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(text)
+                        .foregroundStyle(Color.primary)
+                    if let more {
+                        InfoButton(lines: [more])
+                    }
+                }
             } icon: {
                 Image(systemName: symbol)
                     .foregroundStyle(.tint)
@@ -139,6 +145,7 @@ struct NudgeButton: View {
                     }
                 }
             }
+            .labelStyle(.titleAndIcon)
             .buttonStyle(.bordered)
             .buttonBorderShape(.capsule)
             .sensoryFeedback(.success, trigger: nudges.places.count) { old, new in new > old }
@@ -167,6 +174,22 @@ struct StoreNudgesSection: View {
     // down when the form redraws, which turning nudges on makes it do.
     @Binding var explaining: Bool
 
+    private var blocked: Bool {
+        StoreNudges.shared.access != .always || StoreNudges.shared.notificationsDenied
+    }
+
+    // What stops nudges, once location has been asked: one line, one button.
+    private var offText: String? {
+        let nudges = StoreNudges.shared
+        let location = nudges.access != .always
+        switch (location, nudges.notificationsDenied) {
+        case (true, true): return text.denied.bothOff
+        case (true, false): return nudges.access == .whileUsing ? text.denied.whileUsing : text.denied.location
+        case (false, true): return text.denied.notificationsOff
+        case (false, false): return nil
+        }
+    }
+
     var body: some View {
         let nudges = StoreNudges.shared
         let auto = nudges.mode == .auto
@@ -188,7 +211,7 @@ struct StoreNudgesSection: View {
                     Text(text.modes.auto).tag(StoreNudges.Mode.auto)
                     Text(text.modes.picked).tag(StoreNudges.Mode.picked)
                 }
-                if auto, let targets = nudges.targets {
+                if auto, !blocked, let targets = nudges.targets {
                     Text(targets.watching ?? text.nothing)
                         .font(.subheadline)
                         .foregroundStyle(Color.inkSecondary)
@@ -197,23 +220,20 @@ struct StoreNudgesSection: View {
                     Problem(text: text.denied.unasked, button: text.denied.ask) {
                         Task { await nudges.askLocation() }
                     }
-                } else if nudges.access != .always {
-                    Problem(text: nudges.access == .whileUsing ? text.denied.whileUsing : text.denied.location, button: text.denied.open) {
-                        if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
-                    }
-                }
-                if nudges.notificationsDenied {
-                    Problem(text: text.denied.notifications, button: text.denied.open) {
-                        if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
+                } else if let off = offText {
+                    // The app's own page in Settings holds both switches.
+                    Problem(text: off, button: text.denied.open) {
+                        let page = nudges.access == .always ? UIApplication.openNotificationSettingsURLString : UIApplication.openSettingsURLString
+                        if let url = URL(string: page) { openURL(url) }
                     }
                 }
             }
         } header: {
-            Text(text.title)
+            Text(text.title).foregroundStyle(Color.inkSecondary)
         }
         if nudges.on {
-            if auto, let targets = nudges.targets, !targets.empty {
-                Section(text.nearNow) {
+            if auto, !blocked, let targets = nudges.targets, !targets.empty {
+                Section {
                     if nudges.nearby.isEmpty {
                         Text(nudges.looked == nil ? text.notYet : text.near.empty.title)
                             .font(.subheadline)
@@ -222,6 +242,8 @@ struct StoreNudgesSection: View {
                     ForEach(nudges.nearby) { place in
                         PlaceRow(place: place, text: text, removable: false)
                     }
+                } header: {
+                    Text(text.nearNow).foregroundStyle(Color.inkSecondary)
                 }
             }
             Section {
@@ -245,9 +267,9 @@ struct StoreNudgesSection: View {
                     }
                 }
             } header: {
-                Text(text.picked)
+                Text(text.picked).foregroundStyle(Color.inkSecondary)
             } footer: {
-                Text(auto ? text.autoFooter : text.footer)
+                SettingFooter(privacy: text.privacy, more: auto ? text.autoFooter : text.footer)
             }
         }
     }
@@ -340,6 +362,7 @@ struct AddStoresView: View {
 
     var body: some View {
         content
+            .canvasList()
             .navigationTitle(text.near.title)
             .task(id: attempt) { await find() }
             .onChange(of: scenePhase) {
@@ -355,7 +378,7 @@ struct AddStoresView: View {
         let near = text.near
         switch phase {
         case .finding:
-            ProgressView(near.finding)
+            ProgressView { Text(near.finding).foregroundStyle(Color.inkSecondary) }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .denied:
             Notice(notice: near.denied, symbol: "location.slash") {
@@ -368,21 +391,26 @@ struct AddStoresView: View {
         case .rows(let stores, let found):
             List {
                 if !stores.everyday.isEmpty {
-                    Section(near.everyday) {
+                    Section {
                         ForEach(stores.everyday) { row in StoreRow(row: row, found: found, text: text, full: $full) }
+                    } header: {
+                        Text(near.everyday).foregroundStyle(Color.inkSecondary)
                     }
+                    .surfaceRows()
                 }
                 if !stores.other.isEmpty {
                     Section {
                         ForEach(stores.other) { row in StoreRow(row: row, found: found, text: text, full: $full) }
                     } header: {
-                        Text(near.other)
+                        Text(near.other).foregroundStyle(Color.inkSecondary)
                     } footer: {
-                        Text(near.footer)
+                        Text(near.footer).foregroundStyle(Color.inkSecondary)
                     }
+                    .surfaceRows()
+                    .gapOnPixel(headed: true, !stores.everyday.isEmpty)
                 }
                 if stores.other.isEmpty {
-                    Section {} footer: { Text(near.footer) }
+                    Section {} footer: { Text(near.footer).foregroundStyle(Color.inkSecondary) }
                 }
             }
             .refreshable { await find() }

@@ -4,22 +4,23 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 // The cheat sheet as a picture to share, drawn like the site's
-// (site/app/sheet-image.ts): the quarter, each purchase with the card and
-// rate, and the date. Nothing else about the person: no notes, amounts,
-// stores asked about or checkout names. 1080 × 1350 pixels.
+// (site/app/sheet-image.ts): the quarter, each purchase with the card, rate
+// and any condition on the rate, and the date. Nothing else about the
+// person: no reminders, amounts, stores asked about or checkout names.
+// Always light, whatever the phone's appearance, since it's shared.
+// 1080 × 1350 pixels.
 struct SheetPicture: View {
     let sheet: WalletHome.Sheet
-    let dark: Bool
 
     static let size = CGSize(width: 360, height: 450)
 
-    // The site picture's colors (site/app/picture.ts), so a shared sheet
-    // looks the same from either.
-    private var paper: Color { Color(hex: dark ? "#1c1a18" : "#ffffff") }
-    private var ink: Color { Color(hex: dark ? "#eeebe6" : "#1d1b19") }
-    private var muted: Color { Color(hex: dark ? "#a8a29c" : "#625d58") }
-    private var line: Color { Color(hex: dark ? "#2e2a27" : "#e8e1d9") }
-    private var accent: Color { Color(hex: dark ? "#e8a877" : "#9a5020") }
+    // The site picture's light colors (site/app/picture.ts), so a shared
+    // sheet looks the same from either.
+    private let paper = Color(hex: "#ffffff")
+    private let ink = Color(hex: "#1d1b19")
+    private let muted = Color(hex: "#625d58")
+    private let line = Color(hex: "#e8e1d9")
+    private let accent = Color(hex: "#9a5020")
 
     private let pad: CGFloat = 24
 
@@ -36,7 +37,7 @@ struct SheetPicture: View {
         }
         .frame(width: Self.size.width, height: Self.size.height)
         .background(paper)
-        .environment(\.colorScheme, dark ? .dark : .light)
+        .environment(\.colorScheme, .light)
         .dynamicTypeSize(.large)
     }
 
@@ -70,9 +71,13 @@ struct SheetPicture: View {
         .background(accent)
     }
 
+    // A row with a condition under its card is taller by this much.
+    private static let conditioned: CGFloat = 1.8
+
     private var rows: some View {
         let shown = sheet.rows
-        let height = min(34.7, (Self.size.height - 93 - 14 - 63 - 8) / CGFloat(max(shown.count, 1)))
+        let units = shown.reduce(CGFloat(0)) { $0 + ($1.condition == nil ? 1 : Self.conditioned) }
+        let unit = min(34.7, (Self.size.height - 93 - 14 - 63 - 8) / max(units, 1))
         return VStack(spacing: 0) {
             ForEach(Array(shown.enumerated()), id: \.offset) { index, row in
                 HStack(spacing: 0) {
@@ -81,11 +86,19 @@ struct SheetPicture: View {
                         .foregroundStyle(muted)
                         .lineLimit(1)
                         .frame(width: 100, alignment: .leading)
-                    Text(row.name)
-                        .font(.system(size: 11.3, weight: .semibold))
-                        .foregroundStyle(ink)
-                        .lineLimit(1)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    VStack(alignment: .leading, spacing: 1) {
+                        WordFitName([row.name, row.narrowName ?? row.name])
+                            .font(.system(size: 11.3, weight: .semibold))
+                            .foregroundStyle(ink)
+                        if let condition = row.condition {
+                            Text(condition)
+                                .font(.system(size: 8.3, weight: .medium))
+                                .foregroundStyle(muted)
+                                .lineLimit(2)
+                                .minimumScaleFactor(0.8)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     if !row.rate.isEmpty {
                         Text(row.rate)
                             .font(.system(size: 13.3, weight: .bold))
@@ -93,7 +106,7 @@ struct SheetPicture: View {
                             .padding(.leading, 8)
                     }
                 }
-                .frame(height: height)
+                .frame(height: row.condition == nil ? unit : unit * Self.conditioned)
                 .overlay(alignment: .bottom) {
                     if index < shown.count - 1 {
                         Rectangle().fill(line).frame(height: 0.67)
@@ -119,8 +132,8 @@ struct SheetPicture: View {
 
     // A PNG of the picture at three times its size.
     @MainActor
-    static func png(_ sheet: WalletHome.Sheet, dark: Bool) -> Data? {
-        let renderer = ImageRenderer(content: SheetPicture(sheet: sheet, dark: dark))
+    static func png(_ sheet: WalletHome.Sheet) -> Data? {
+        let renderer = ImageRenderer(content: SheetPicture(sheet: sheet))
         renderer.scale = 3
         renderer.proposedSize = ProposedViewSize(size)
         return renderer.uiImage?.pngData()
@@ -184,7 +197,7 @@ struct SheetActions: View {
                 if PKAddPassesViewController.canAddPasses() {
                     ZStack {
                         AddPassButton(dark: scheme == .dark) { Task { await addPass() } }
-                            .frame(width: 150, height: 44)
+                            .frame(width: 136, height: 44)
                             .opacity(making ? 0.4 : 1)
                             .disabled(making)
                             .accessibilityLabel(sheet.pass.label)
@@ -200,18 +213,18 @@ struct SheetActions: View {
                     .accessibilityLabel(sheet.share.accessibility)
                 }
             }
-            if PKAddPassesViewController.canAddPasses() {
-                Text(sheet.pass.note)
-                    .font(.caption)
+            if PKAddPassesViewController.canAddPasses(), let values = sheet.pass.values {
+                Text(values)
+                    .font(.footnote)
                     .foregroundStyle(Color.inkSecondary)
                     .multilineTextAlignment(.center)
-                    .frame(maxWidth: 340)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .frame(maxWidth: .infinity)
         .padding(.horizontal, 16)
-        .task(id: "\(sheet.subtitle)|\(sheet.rows.map { $0.name + $0.rate }.joined())|\(scheme == .dark)") {
-            if let png = SheetPicture.png(sheet, dark: scheme == .dark) {
+        .task(id: "\(sheet.subtitle)|\(sheet.rows.map { $0.name + $0.rate + ($0.condition ?? "") }.joined())") {
+            if let png = SheetPicture.png(sheet) {
                 picture = SheetPictureFile(png: png, filename: sheet.share.filename)
                 #if DEBUG
                 // Debug builds leave the picture in the app's temporary

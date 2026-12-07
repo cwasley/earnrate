@@ -23,24 +23,28 @@ struct ApplePaySetupView: View {
                 .font(.subheadline)
                 .foregroundStyle(Color.inkSecondary)
             }
+            .surfaceRows()
             Section {
-                ForEach(Array(text.steps.enumerated()), id: \.offset) { i, step in
-                    Label {
-                        Text(step)
-                    } icon: {
-                        Text("\(i + 1)")
-                            .font(.footnote.weight(.bold))
-                            .foregroundStyle(Color.onAccent)
-                            .frame(width: 24, height: 24)
-                            .background(Color.accentColor, in: Circle())
+                if let shortcut = text.shortcut, let link = URL(string: shortcut.link) {
+                    Button(shortcut.add, systemImage: "plus.square.on.square") { openURL(link) }
+                        .fontWeight(.semibold)
+                    numbered(shortcut.steps)
+                    Text(shortcut.twice)
+                        .font(.subheadline)
+                        .foregroundStyle(Color.inkSecondary)
+                    DisclosureGroup(shortcut.byHand) {
+                        numbered(text.steps)
+                        openShortcuts
                     }
-                }
-                Button(text.open, systemImage: "arrow.up.forward.app") {
-                    if let url = URL(string: "shortcuts://") { openURL(url) }
+                } else {
+                    numbered(text.steps)
+                    openShortcuts
                 }
             } header: {
-                Text(text.stepsTitle)
+                Text(text.stepsTitle).foregroundStyle(Color.inkSecondary)
             }
+            .surfaceRows()
+            .gapOnPixel(headed: true)
             Section {
                 if let last = log.lastLogged {
                     Label {
@@ -60,6 +64,7 @@ struct ApplePaySetupView: View {
                 }
                 NavigationLink(text.list.title) { PurchaseLogView() }
             }
+            .surfaceRows()
             Section {
                 SwiftUI.Toggle(text.better.toggle, isOn: Binding(get: { log.betterNotes }, set: { on in
                     log.betterNotes = on
@@ -80,21 +85,49 @@ struct ApplePaySetupView: View {
                     }
                 }
             } footer: {
-                Text(text.better.footer)
+                Text(text.better.footer).foregroundStyle(Color.inkSecondary)
             }
-            Section(text.limitsTitle) {
-                ForEach(text.limits, id: \.self) { line in
-                    Text(line)
-                        .font(.subheadline)
+            .surfaceRows()
+            Section {
+                DisclosureGroup(text.limitsTitle) {
+                    ForEach(text.limits, id: \.self) { line in
+                        Text(line)
+                            .font(.footnote)
+                            .foregroundStyle(Color.inkSecondary)
+                    }
                 }
             }
+            .surfaceRows()
+            .gapOnPixel(headed: false)
         }
+        .canvasList()
         .navigationTitle(text.title)
         .navigationBarTitleDisplayMode(.inline)
         .task(id: scenePhase) {
             guard scenePhase == .active else { return }
             await log.process()
             await model.checkNotifications()
+        }
+    }
+
+    private func numbered(_ steps: [String]) -> some View {
+        ForEach(Array(steps.enumerated()), id: \.offset) { i, step in
+            Label {
+                Text(step)
+                    .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
+            } icon: {
+                Text("\(i + 1)")
+                    .font(.footnote.weight(.bold))
+                    .foregroundStyle(Color.onAccent)
+                    .frame(width: 24, height: 24)
+                    .background(Color.accentColor, in: Circle())
+            }
+        }
+    }
+
+    private var openShortcuts: some View {
+        Button(text.open, systemImage: "arrow.up.forward.app") {
+            if let url = URL(string: "shortcuts://") { openURL(url) }
         }
     }
 }
@@ -106,6 +139,7 @@ struct PurchaseLogView: View {
     @Environment(AppModel.self) private var model
     @State private var refusal: String?
     @State private var busy = false
+    @State private var named: [String: String] = [:]
 
     var body: some View {
         let log = ApplePayLog.shared
@@ -115,8 +149,13 @@ struct PurchaseLogView: View {
                     .navigationTitle(text.list.title)
             }
         }
+        .canvasList()
         .navigationBarTitleDisplayMode(.inline)
         .task { await log.process() }
+        .task(id: log.entries.compactMap(\.cardId) + log.names.values) {
+            let ids = Set(log.entries.compactMap(\.cardId) + log.names.values.filter { !$0.isEmpty })
+            named = (try? await model.cardNames(Array(ids))) ?? named
+        }
         .refusalAlert($refusal)
         .sensoryFeedback(.success, trigger: log.entries.filter { $0.state == .recorded }.count)
     }
@@ -127,7 +166,7 @@ struct PurchaseLogView: View {
         let rest = log.entries.filter { !$0.needsTap }
         List {
             if !cards.isEmpty {
-                Section(text.needsCard) {
+                Section {
                     ForEach(cards) { entry in
                         PurchaseRow(entry: entry, text: text, cardName: cardName) {
                             cardMenu(entry, text: text, label: entry.ask ?? text.pick, first: entry.candidates, notMine: { log.notMine(entry) }) { id in
@@ -135,19 +174,26 @@ struct PurchaseLogView: View {
                             }
                         }
                     }
+                } header: {
+                    Text(text.needsCard).foregroundStyle(Color.inkSecondary)
                 }
+                .surfaceRows()
             }
             if !kinds.isEmpty {
-                Section(text.needsKind) {
+                Section {
                     ForEach(kinds) { entry in
                         PurchaseRow(entry: entry, text: text, cardName: cardName) {
                             kindMenu(entry, label: entry.message)
                         }
                     }
+                } header: {
+                    Text(text.needsKind).foregroundStyle(Color.inkSecondary)
                 }
+                .surfaceRows()
+                .gapOnPixel(headed: true, !cards.isEmpty)
             }
             if !rest.isEmpty {
-                Section(text.logged) {
+                Section {
                     ForEach(rest) { entry in
                         PurchaseRow(entry: entry, text: text, cardName: cardName) {
                             switch entry.state {
@@ -190,22 +236,28 @@ struct PurchaseLogView: View {
                             }
                         }
                     }
+                } header: {
+                    Text(text.logged).foregroundStyle(Color.inkSecondary)
                 }
+                .surfaceRows()
+                .gapOnPixel(headed: true, !cards.isEmpty || !kinds.isEmpty)
             }
             if !log.names.isEmpty {
                 Section {
                     ForEach(log.names.keys.sorted(), id: \.self) { name in
                         let id = log.names[name] ?? ""
-                        LabeledContent(name, value: id.isEmpty ? text.notCounted : cardName(id))
+                        LabeledContent(name) { Text(id.isEmpty ? text.notCounted : cardName(id)).foregroundStyle(Color.inkSecondary) }
                             .swipeActions {
                                 Button(text.forget, role: .destructive) { log.forget(name) }
                             }
                     }
                 } header: {
-                    Text(text.names)
+                    Text(text.names).foregroundStyle(Color.inkSecondary)
                 } footer: {
-                    Text(text.namesFooter)
+                    Text(text.namesFooter).foregroundStyle(Color.inkSecondary)
                 }
+                .surfaceRows()
+                .gapOnPixel(headed: true, !cards.isEmpty || !kinds.isEmpty || !rest.isEmpty)
             }
         }
         .overlay {
@@ -255,8 +307,10 @@ struct PurchaseLogView: View {
         }
     }
 
+    // A card no longer saved is named from the catalog; one not in it at all
+    // is left unnamed rather than shown by its id.
     private func cardName(_ id: String) -> String {
-        model.walletCards.first { $0.id == id }?.shortName ?? id
+        model.walletCards.first { $0.id == id }?.shortName ?? named[id] ?? ""
     }
 
     private func run(_ work: () async -> Void) async {
@@ -281,7 +335,7 @@ private struct PurchaseRow<Actions: View>: View {
                 Text(ApplePayLog.money(entry.amount))
                     .monospacedDigit()
             }
-            Text("\(entry.cardId.map(cardName) ?? entry.walletCard) · \(entry.date, format: .dateTime.month(.abbreviated).day().hour().minute())")
+            Text([entry.cardId.map(cardName) ?? entry.walletCard, entry.date.formatted(.dateTime.month(.abbreviated).day().hour().minute())].filter { !$0.isEmpty }.joined(separator: " · "))
                 .font(.subheadline)
                 .foregroundStyle(Color.inkSecondary)
             if let line = detail {

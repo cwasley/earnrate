@@ -29,26 +29,30 @@ struct WalletSettingsSheet: View {
                             }
                         }
                     } header: {
-                        Text(settings.reminders.title)
+                        Text(settings.reminders.title).foregroundStyle(Color.inkSecondary)
                     } footer: {
-                        Text(settings.reminders.footer)
+                        SettingFooter(line: settings.reminders.short, privacy: settings.reminders.privacy, more: settings.reminders.footer)
                     }
+                    .surfaceRows()
                     Section {
                         SwiftUI.Toggle(settings.cardChanges.label, isOn: Binding(get: { model.cardChangesOn && model.notificationsAllowed }, set: { on in
                             Task { await model.setCardChanges(on) }
                         }))
                     } header: {
-                        Text(settings.cardChanges.title)
+                        Text(settings.cardChanges.title).foregroundStyle(Color.inkSecondary)
                     } footer: {
-                        Text(settings.cardChanges.footer)
+                        SettingFooter(line: settings.cardChanges.short, privacy: settings.cardChanges.privacy, more: settings.cardChanges.footer)
                     }
+                    .surfaceRows()
                     if let nudges = model.home?.nudges {
                         StoreNudgesSection(text: nudges, explaining: $explainingNudges)
+                            .surfaceRows()
                     }
                     if let applePay = model.home?.applePay {
                         Section {
                             NavigationLink(applePay.title) { ApplePaySetupView(text: applePay) }
                         }
+                        .surfaceRows()
                     }
                     Section {
                         MembershipControls(toggles: settings.toggles, menus: settings.menus, refusal: $refusal)
@@ -58,10 +62,11 @@ struct WalletSettingsSheet: View {
                             }
                         }
                     } header: {
-                        Text(settings.membershipsTitle)
+                        Text(settings.membershipsTitle).foregroundStyle(Color.inkSecondary)
                     } footer: {
-                        Text(settings.membershipsLead)
+                        Text(settings.membershipsLead).foregroundStyle(Color.inkSecondary)
                     }
+                    .surfaceRows()
                     if let points = settings.points {
                         Section {
                             if let transfer = points.transfer {
@@ -75,10 +80,11 @@ struct WalletSettingsSheet: View {
                                 }
                             }
                         } header: {
-                            Text(points.title)
+                            Text(points.title).foregroundStyle(Color.inkSecondary)
                         } footer: {
-                            Text(points.range)
+                            Text(points.range).foregroundStyle(Color.inkSecondary)
                         }
+                        .surfaceRows()
                     }
                 } else if let failure {
                     Section {
@@ -87,15 +93,22 @@ struct WalletSettingsSheet: View {
                             attempt += 1
                         }
                     } header: {
-                        Label(model.home?.failed.settings ?? "", systemImage: "exclamationmark.triangle")
+                        Label(model.home?.failed.settings ?? "", systemImage: "exclamationmark.triangle").foregroundStyle(Color.inkSecondary)
                     } footer: {
-                        Text(failure)
+                        Text(failure).foregroundStyle(Color.inkSecondary)
                     }
+                    .surfaceRows()
                 }
                 Section {
+                    if let outside = model.home?.outside {
+                        NavigationLink(outside.row) { OutsideAppView(text: outside) }
+                    }
                     NavigationLink("About earnrate") { AboutView() }
                 }
+                .surfaceRows()
             }
+            .listSectionSpacing(24)
+            .canvasList()
             .navigationTitle(model.walletHome.settings)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -122,6 +135,8 @@ struct WalletSettingsSheet: View {
             }
         }
         .presentationDetents([.medium, .large])
+        // Solid at every height: over the deck, glass let card colors show through the footnotes.
+        .presentationBackground(Color.canvas)
     }
 }
 
@@ -138,7 +153,8 @@ private struct PointValueRow: View {
                     Spacer()
                     Text(value.text)
                         .monospacedDigit()
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.inkSecondary)
+                        .accessibilityHidden(true)
                 }
             }
             .accessibilityValue(value.text)
@@ -146,6 +162,30 @@ private struct PointValueRow: View {
                 Button(value.reset) { save(nil) }
                     .font(.footnote)
                     .buttonStyle(.borderless)
+            }
+        }
+    }
+}
+
+// A setting's footer: what it does in a line, then where it's worked out,
+// led by an (i) when there's more to say.
+struct SettingFooter: View {
+    var line: String? = nil
+    let privacy: String
+    var more: String? = nil
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if let line {
+                Text(line).foregroundStyle(Color.inkSecondary)
+            }
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                if let more {
+                    InfoButton(lines: [more], label: privacy)
+                        .font(.footnote)
+                }
+                Text(privacy)
+                    .foregroundStyle(Color.inkSecondary)
             }
         }
     }

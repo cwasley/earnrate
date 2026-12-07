@@ -25,7 +25,10 @@ actor Engine {
 
     // An engine on the card data in `catalog` (the stored form: the parsed
     // catalog with its version), or with none yet, to check a download.
-    init(catalog: String? = nil) throws {
+    // `bundle` is the app's own catalog, named whenever `catalog` isn't it:
+    // a download never has perks, protections, travel sites or tax payment
+    // fees, which the engine takes from the bundle's.
+    init(catalog: String? = nil, bundle: String? = nil, checks: String? = nil) throws {
         guard let context = JSContext() else { throw Failure.script("No JavaScript context.") }
         context.name = "earnrate"
         context.evaluateScript(try Self.resource("engine", "js"))
@@ -36,10 +39,21 @@ actor Engine {
         self.context = context
         self.earnrate = earnrate
         if let catalog {
-            let count = earnrate.invokeMethod("load", withArguments: [catalog])
+            let count = earnrate.invokeMethod("load", withArguments: [catalog] + (bundle.map { [$0] } ?? []))
             try Self.check(context)
             cardCount = Int(count?.toInt32() ?? 0)
         }
+        if let checks {
+            earnrate.invokeMethod("useChecks", withArguments: [checks])
+            try Self.check(context)
+        }
+    }
+
+    // The days earnrate.dev last checked each card's issuer pages, as
+    // CardData stored them.
+    func useChecks(_ checks: String) throws {
+        earnrate.invokeMethod("useChecks", withArguments: [checks])
+        try Self.check(context)
     }
 
     // One engine function: a JSON request in, its JSON answer out.
@@ -58,11 +72,12 @@ actor Engine {
     }
 
     // Checks a catalog file downloaded from earnrate.dev with this engine's
-    // own schemas and integrity rules, and runs on it from then on. Throws
-    // if the file can't be read or isn't newer than the data loaded; returns
-    // the catalog in the form the app stores.
-    func adopt(_ downloaded: String) throws -> String {
-        let result = earnrate.invokeMethod("checkCatalog", withArguments: [downloaded])
+    // own schemas and integrity rules, and runs on it from then on, with
+    // the perks, protections, travel sites and tax payment fees of `bundle`,
+    // the app's own catalog. Throws if the file can't be read or isn't newer than the
+    // data loaded; returns the catalog in the form the app stores.
+    func adopt(_ downloaded: String, bundle: String) throws -> String {
+        let result = earnrate.invokeMethod("checkCatalog", withArguments: [downloaded, bundle])
         try Self.check(context)
         guard let stored = result?.toString() else { throw Failure.script("The card data didn't check out.") }
         return stored

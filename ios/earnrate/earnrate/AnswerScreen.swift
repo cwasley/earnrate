@@ -3,6 +3,7 @@ import SwiftUI
 // One store or category's answer: the pick, then the rest of the ranking.
 struct AnswerScreen: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var size
     let query: String
     // A place found nearby: its name as Apple Maps gives it, and the kind
     // of place it is when earnrate knows it only by that.
@@ -19,6 +20,7 @@ struct AnswerScreen: View {
     // "guess" (from the name).
     @State private var kindFrom: String?
     @State private var all = false
+    @State private var placed = false
 
     init(query: String, kind: String? = nil, kindFrom: String? = nil, whole: Bool = false, at: Spot? = nil) {
         self.query = query
@@ -29,7 +31,14 @@ struct AnswerScreen: View {
     }
     // How this purchase is paid, for this answer only: never saved.
     @State private var payment: String?
-    @State private var abroad = false
+    // Paying abroad is remembered, and follows the phone's country
+    // (AbroadMode).
+    private var abroad: Bool { AbroadMode.shared.on }
+    private var abroadBinding: Binding<Bool> {
+        Binding(get: { AbroadMode.shared.on }, set: { AbroadMode.shared.set($0) })
+    }
+    // The amount chip's, for this answer only; nil until it's used.
+    @State private var amount: Double?
     @State private var recording: RecordTarget?
     // "I used it" on a pick that beats the everyday card, still recorded.
     @State private var recordedOverEveryday = false
@@ -41,6 +50,7 @@ struct AnswerScreen: View {
         let all: Bool
         let payment: String?
         let abroad: Bool
+        let amount: Double?
         let revision: Int
         let attempt: Int
     }
@@ -54,7 +64,8 @@ struct AnswerScreen: View {
                     kind: kindBinding,
                     all: $all,
                     payment: $payment,
-                    abroad: $abroad,
+                    abroad: abroadBinding,
+                    amount: $amount,
                     used: { recording = $0 },
                     confirm: { pick(kind) },
                     // A guess from the name never makes a nudge.
@@ -72,11 +83,15 @@ struct AnswerScreen: View {
         }
         // Blank until the answer names it: the typed text ("whole foods",
         // "groceries") isn't always the title, and a title that changes flashes.
-        .navigationTitle(answer?.title ?? (failure == nil ? "" : query))
-        .navigationBarTitleDisplayMode(.large)
-        .task(id: Key(scope: scope, kind: kind, kindFrom: kindFrom, all: all, payment: payment, abroad: abroad, revision: model.revision, attempt: attempt)) {
+        // An answer that lands before iOS has put the screen up (a search just
+        // closed) loses its title, so it's shown only once the screen is placed.
+        .navigationTitle(placed ? answer?.title ?? (failure == nil ? "" : query) : "")
+        .background(WhenPlaced { placed = true })
+        // A large title is cut at the accessibility sizes ("Whole Foo…").
+        .navigationBarTitleDisplayMode(size.isAccessibilitySize ? .inline : .large)
+        .task(id: Key(scope: scope, kind: kind, kindFrom: kindFrom, all: all, payment: payment, abroad: abroad, amount: amount, revision: model.revision, attempt: attempt)) {
             do {
-                answer = try await model.answer(query, scope: scope, kind: kind, kindFrom: kindFrom, all: all, payment: payment, abroad: abroad, whole: whole)
+                answer = try await model.answer(query, scope: scope, kind: kind, kindFrom: kindFrom, all: all, payment: payment, abroad: abroad, whole: whole, amount: amount)
                 failure = nil
             } catch {
                 failure = error.localizedDescription
@@ -122,6 +137,34 @@ struct AnswerScreen: View {
     }
 }
 
+// Calls back once the screen is in the window, so its navigation bar is up.
+private struct WhenPlaced: UIViewRepresentable {
+    let action: () -> Void
+
+    func makeUIView(context: Context) -> Probe { Probe(action: action) }
+
+    func updateUIView(_ probe: Probe, context: Context) {}
+
+    final class Probe: UIView {
+        let action: () -> Void
+
+        init(action: @escaping () -> Void) {
+            self.action = action
+            super.init(frame: .zero)
+            isUserInteractionEnabled = false
+        }
+
+        required init?(coder: NSCoder) { nil }
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            guard window != nil else { return }
+            let action = action
+            DispatchQueue.main.async { action() }
+        }
+    }
+}
+
 private struct AnswerList: View {
     let answer: Answer
     @Binding var scope: Scope
@@ -129,11 +172,14 @@ private struct AnswerList: View {
     @Binding var all: Bool
     @Binding var payment: String?
     @Binding var abroad: Bool
+    @Binding var amount: Double?
     let used: (RecordTarget) -> Void
     let confirm: () -> Void
     // A place from Card for here, and its query: offers store nudges.
     let watch: (Spot, String)?
+    @Environment(AppModel.self) private var model
     @State private var open: Set<String> = []
+    @State private var refusal: String?
 
     private var arts: [CardArt] {
         [answer.pick?.art, answer.rows.first?.card.art].compactMap { $0 }
@@ -141,6 +187,15 @@ private struct AnswerList: View {
 
     private func canRecord(_ id: String) -> Bool {
         answer.record?.cards.contains(id) == true
+    }
+
+    private func linked(_ note: String, _ part: String) -> AttributedString {
+        var text = AttributedString(note)
+        if let range = text.range(of: part) {
+            text[range].foregroundColor = Color.accentColor
+            text[range].font = .footnote.weight(.semibold)
+        }
+        return text
     }
 
     var body: some View {
@@ -157,15 +212,13 @@ private struct AnswerList: View {
                 }
             } header: {
                 VStack(alignment: .center, spacing: 16) {
+                    if abroad {
+                        AbroadBanner()
+                    }
                     FlowLayout(spacing: 8) {
-                        if let subtitle = answer.subtitle {
-                            // Sized like ChipLabel so it lines up with the menu beside it.
-                            Text(subtitle)
-                                .font(.subheadline.weight(.medium))
-                                .foregroundStyle(Color.inkSecondary)
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 7)
-                                .pill(Color.surface.opacity(0.9), padding: 7)
+                        AmountChip(shown: answer.amount, ask: answer.amountAsk, amount: $amount)
+                        if let chip = answer.scopeChip {
+                            InfoChip(label: chip.label, symbol: CategorySymbol.of(chip.category), lines: chip.info.map { [$0] } ?? [], large: true)
                         }
                         PurchaseMenu(options: answer.purchase, payment: $payment, abroad: $abroad)
                     }
@@ -194,8 +247,53 @@ private struct AnswerList: View {
                 .padding(.bottom, 8)
             } footer: {
                 if let note = answer.scopeNote {
-                    Text(note).foregroundStyle(Color.inkSecondary)
+                    if let add = answer.scopeAdd {
+                        // The whole sentence is the link, as on the site.
+                        Button {
+                            model.addingCardsInPlace = true
+                            model.addingCards = true
+                        } label: {
+                            Text(linked(note, add)).foregroundStyle(Color.inkSecondary)
+                        }
+                        .buttonStyle(.plain)
+                    } else {
+                        Text(note).foregroundStyle(Color.inkSecondary)
+                    }
                 }
+            }
+
+            if let credit = answer.pick?.siteCredit {
+                Section {
+                    SiteCreditDisclosure(credit: credit)
+                }
+                .surfaceRows()
+            }
+
+            if !answer.protections.isEmpty {
+                Section {
+                    ForEach(answer.protections) { ProtectionDisclosure(row: $0) }
+                }
+                .surfaceRows()
+            }
+
+            if let bill = answer.bill {
+                Section {
+                    NavigationLink(value: Route.bills(bill.key)) {
+                        Label(bill.label, systemImage: "calendar")
+                    }
+                }
+                .surfaceRows()
+            }
+
+            if !answer.enroll.isEmpty {
+                Section {
+                    ForEach(answer.enroll) { line in
+                        EnrollLine(text: line.text, button: line.button) {
+                            markEnrolled(line.cardId, line.credit)
+                        }
+                    }
+                }
+                .surfaceRows()
             }
 
             if !answer.purchase.hints.isEmpty {
@@ -230,7 +328,16 @@ private struct AnswerList: View {
                 Section {
                     ForEach(answer.credits) { credit in
                         NavigationLink(value: Route.card(credit.card.id)) {
-                            CreditRowView(credit: credit)
+                            CreditRowView(credit: credit, held: answer.labels.held)
+                        }
+                        if let enroll = credit.enroll {
+                            Button {
+                                markEnrolled(credit.card.id, credit.credit)
+                            } label: {
+                                Label(enroll, systemImage: "checkmark.circle")
+                                    .font(.subheadline.weight(.semibold))
+                            }
+                            .accessibilityLabel("\(enroll): \(credit.card.shortName)")
                         }
                     }
                 } header: {
@@ -257,21 +364,48 @@ private struct AnswerList: View {
                     }
                 } header: {
                     if let title = answer.rankingTitle { SectionTitle(title) }
-                } footer: {
-                    Footer(lines: answer.footer)
                 }
                 .surfaceRows()
-            } else if !answer.footer.isEmpty {
+            }
+
+            if !answer.memberRows.isEmpty {
                 Section {
-                } footer: {
-                    Footer(lines: answer.footer)
+                    ForEach(answer.memberRows) { MemberRowView(row: $0, cardPage: answer.labels.cardPage) }
+                } header: {
+                    SectionTitle(answer.membersTitle)
                 }
+                .surfaceRows()
+            }
+
+            if !answer.perkLines.isEmpty {
+                Section {
+                    ForEach(answer.perkLines, id: \.self) { line in
+                        Label(line, systemImage: "gift")
+                            .font(.footnote)
+                            .foregroundStyle(Color.inkSecondary)
+                    }
+                }
+                .surfaceRows()
+            }
+
+            if !answer.assumes.isEmpty {
+                Section {
+                    AssumesDisclosure(title: answer.assumesTitle, lines: answer.assumes)
+                }
+                .surfaceRows()
             }
         }
         .listSectionSpacing(.compact)
         .cardBackdrop(arts)
         .washedBar(arts)
         .sensoryFeedback(.selection, trigger: open)
+        .refusalAlert($refusal)
+    }
+
+    private func markEnrolled(_ cardId: String, _ credit: String) {
+        Task {
+            refusal = await model.edit(cardId, ["credit": ["tap": credit, "before": NSNull()]])
+        }
     }
 
     private func toggle(_ id: String) {
@@ -302,6 +436,7 @@ private struct KindsAsk: View {
             KindChips(kinds: kinds, kind: $kind)
             if let right = kinds.confirm {
                 Button(right, systemImage: "checkmark", action: confirm)
+                    .labelStyle(.titleAndIcon)
                     .font(.subheadline.weight(.semibold))
                     .buttonStyle(.bordered)
                     .buttonBorderShape(.capsule)
@@ -345,23 +480,111 @@ private struct KindChips: View {
     }
 }
 
-private struct Footer: View {
-    let lines: [String]
+// "Primary rental car coverage · Chase Sapphire Preferred, up to $60,000",
+// and what paying with it gives up when it isn't the pick: a tap opens what
+// the card needs and each card's terms.
+struct ProtectionDisclosure: View {
+    let row: ProtectionRow
+    @State private var open = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            ForEach(lines, id: \.self) { Text($0) }
+        DisclosureGroup(isExpanded: $open) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(row.text)
+                ForEach(row.cards, id: \.self) { Text($0) }
+            }
+            .font(.footnote)
+            .foregroundStyle(Color.inkSecondary)
+            .padding(.top, 2)
+        } label: {
+            Label {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(row.label)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Color.primary)
+                    Text(row.line)
+                        .font(.footnote)
+                        .foregroundStyle(Color.inkSecondary)
+                    if let trade = row.trade {
+                        Text(trade)
+                            .font(.footnote)
+                            .foregroundStyle(Color.inkSecondary)
+                    }
+                }
+            } icon: {
+                Image(systemName: row.kind == "cell_phone" ? "iphone.gen3" : "car.side")
+                    .foregroundStyle(.tint)
+            }
+            .accessibilityElement(children: .combine)
         }
-        .font(.caption)
-        .foregroundStyle(Color.inkSecondary)
-        .padding(.top, 6)
-        .endsList()
+        .sensoryFeedback(.selection, trigger: open)
     }
 }
+
+// "$300 Capital One Travel credit": a tap says what the credit pays and
+// that the rate is counted on the whole booking.
+private struct SiteCreditDisclosure: View {
+    let credit: Answer.SiteCredit
+    @State private var open = false
+
+    var body: some View {
+        DisclosureGroup(isExpanded: $open) {
+            VStack(alignment: .leading, spacing: 6) {
+                ForEach(credit.lines, id: \.self) { Text($0) }
+            }
+            .font(.footnote)
+            .foregroundStyle(Color.inkSecondary)
+            .padding(.top, 2)
+        } label: {
+            Label(credit.label, systemImage: "gift")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Color.primary)
+        }
+        .sensoryFeedback(.selection, trigger: open)
+    }
+}
+
+// A card that needs a membership: the card and its rate, tagged with the
+// membership, opening its page.
+private struct MemberRowView: View {
+    let row: Answer.MemberRow
+    let cardPage: String
+    @Environment(\.dynamicTypeSize) private var size
+
+    var body: some View {
+        NavigationLink(value: Route.card(row.card.id)) {
+            HStack(alignment: .center, spacing: 10) {
+                if !size.isAccessibilitySize {
+                    CardArtView(art: row.card.art, width: 28)
+                }
+                VStack(alignment: .leading, spacing: 3) {
+                    WholeWords(row.card.shortName, narrow: row.card.narrowName)
+                        .font(.subheadline.weight(.semibold))
+                    MembershipTag(text: row.membership)
+                }
+                Spacer(minLength: 6)
+                Text(row.rate)
+                    .font(.figure(.body, weight: .semibold))
+                    .foregroundStyle(row.rate.isCost ? Color.caution : Color.primary)
+            }
+            .accessibilityElement(children: .combine)
+        }
+    }
+}
+
 
 // The words under the pick: what to use, the rate big, and why.
 private struct PickText: View {
     let pick: Answer.Pick
+
+    // Under a headline that says what the card costs, the shared line's
+    // "so it nets −1%" only repeats it; the fee's size stays.
+    private var warnings: [String] {
+        guard pick.detail.isCost else { return pick.warnings }
+        return pick.warnings.map {
+            $0.replacingOccurrences(of: #", so it nets [^,]+%\.$"#, with: ".", options: .regularExpression)
+        }
+    }
 
     var body: some View {
         VStack(spacing: 4) {
@@ -370,15 +593,25 @@ private struct PickText: View {
                 .textCase(.uppercase)
                 .tracking(1.2)
                 .foregroundStyle(.tint)
-            Text(pick.name)
+            WholeWords(pick.name, narrow: pick.narrowName)
                 .font(.title3.weight(.semibold))
                 .foregroundStyle(Color.primary)
-            Text(pick.detail)
+            WholeWords(pick.detail)
                 .font(.figure(.largeTitle))
-                .foregroundStyle(Color.primary)
+                .foregroundStyle(pick.detail.isCost ? Color.caution : Color.primary)
             Text(pick.reason)
                 .font(.subheadline)
                 .foregroundStyle(Color.inkSecondary)
+            if let site = pick.site {
+                Text(site)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Color.primary)
+            }
+            ForEach(pick.siteLines, id: \.self) { line in
+                Text(line)
+                    .font(.footnote)
+                    .foregroundStyle(Color.inkSecondary)
+            }
             if let ends = pick.ends {
                 Text(ends)
                     .font(.footnote)
@@ -394,7 +627,7 @@ private struct PickText: View {
                     .background(Color.accentColor.opacity(0.1), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .padding(.top, 6)
             }
-            ForEach(pick.warnings, id: \.self) { warning in
+            ForEach(warnings, id: \.self) { warning in
                 Label(warning, systemImage: "exclamationmark.triangle.fill")
                     .font(.footnote)
                     .foregroundStyle(Color.caution)
@@ -476,15 +709,16 @@ private struct RankRow: View {
                     .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 3 }
             }
             VStack(alignment: .leading, spacing: 3) {
-                LedgerLine {
+                LedgerLine(wholeName: NameFit.longestWord(row.card.shortName, size)) {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text(row.card.shortName)
+                        WholeWords(row.card.shortName, narrow: row.card.narrowName)
                             .font(.body.weight(.semibold))
                         if markHeld && row.card.held {
                             Text(labels.held)
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(.tint)
                         }
+
                     }
                 } figure: {
                     HStack(alignment: .lastTextBaseline, spacing: 5) {
@@ -496,11 +730,26 @@ private struct RankRow: View {
                         }
                         Text(row.rate)
                             .font(.figure(.title3, weight: .semibold))
+                            .foregroundStyle(row.rate.isCost ? Color.caution : Color.primary)
+                        if let earned = row.earned {
+                            Text("· \(earned)")
+                                .font(.figure(.subheadline, weight: .medium))
+                                .foregroundStyle(Color.inkSecondary)
+                        }
                     }
+                }
+                if let tag = row.tag {
+                    Label(tag, systemImage: "gift")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.tint)
                 }
                 Text(row.reason)
                     .font(.subheadline)
                     .foregroundStyle(Color.inkSecondary)
+                if let site = row.site {
+                    Text(site)
+                        .font(.footnote.weight(.semibold))
+                }
             }
         }
         .padding(.vertical, 2)
@@ -517,7 +766,7 @@ private struct RankRow: View {
             ForEach(row.lines, id: \.self) { line in
                 Text(line)
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.inkSecondary)
             }
             Text(labels.why)
                 .font(.footnote.weight(.semibold))
@@ -525,11 +774,12 @@ private struct RankRow: View {
             ForEach(row.why, id: \.self) { line in
                 Text(line)
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.inkSecondary)
             }
             if let usedLabel {
                 Button(action: used) {
                     Label(usedLabel, systemImage: "checkmark.circle")
+                        .labelStyle(.titleAndIcon)
                         .font(.footnote.weight(.semibold))
                 }
                 .buttonStyle(.borderless)
@@ -538,6 +788,7 @@ private struct RankRow: View {
             }
             NavigationLink(value: Route.card(row.card.id)) {
                 Label(labels.cardPage, systemImage: "creditcard")
+                    .labelStyle(.titleAndIcon)
                     .font(.footnote.weight(.semibold))
             }
             .buttonStyle(.borderless)
@@ -548,8 +799,37 @@ private struct RankRow: View {
     }
 }
 
+// "Or Amex Platinum, if you've enrolled its Lululemon credit: $75 left
+// this quarter." and one tap to say so.
+private struct EnrollLine: View {
+    let text: String
+    let button: String
+    let mark: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label {
+                Text(text)
+            } icon: {
+                Image(systemName: "gift").foregroundStyle(.tint)
+            }
+            .font(.subheadline)
+            Button(action: mark) {
+                Label(button, systemImage: "checkmark.circle")
+                    .labelStyle(.titleAndIcon)
+                    .font(.subheadline.weight(.semibold))
+            }
+            .buttonStyle(.bordered)
+            .buttonBorderShape(.capsule)
+            .padding(.leading, 32)
+        }
+        .padding(.vertical, 2)
+    }
+}
+
 private struct CreditRowView: View {
     let credit: Answer.Credit
+    let held: String
     @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
@@ -560,11 +840,16 @@ private struct CreditRowView: View {
             CardArtView(art: credit.card.art, width: 44)
                 .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 8 }
             VStack(alignment: .leading, spacing: 3) {
-                Text(credit.card.shortName)
+                WholeWords(credit.card.shortName, narrow: credit.card.narrowName)
                     .font(.body.weight(.semibold))
+                if credit.card.held {
+                    Text(held)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.tint)
+                }
                 Text(credit.text)
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.inkSecondary)
             }
             Spacer(minLength: 8)
             Text(credit.amount)

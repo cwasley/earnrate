@@ -30,11 +30,14 @@ enum AppTab: Hashable {
     enum Destination: Equatable {
         case link(AppLink)
         case card(String)
+        case keep(String) // a fee reminder: the saved card's Keep or replace
+        case here // Card for here, from Siri, the Action button or the control
         case settings(String, SettingsFocus?)
         case web(URL) // an earnrate.dev link (Universal Links)
         case watched(String) // a store nudge, by its place's id
         case purchases // the Apple Pay purchases logged
         case changes // What changed on the saved cards
+        case todo // several reminders at once: My wallet's to-do
     }
 
     private(set) var phase: Phase = .loading
@@ -46,6 +49,11 @@ enum AppTab: Hashable {
     private(set) var walletHome = WalletHome.empty
     // Goes up with every saved change, so open screens reload.
     private(set) var revision = 0
+    // Goes up each time Card for here is asked for from outside the app,
+    // so a Card for here already open looks again.
+    private(set) var hereRequests = 0
+    // Goes up each time a reminder asks for the to-do, so My wallet shows it.
+    private(set) var todoRequests = 0
     private(set) var recents: [String] = []
     // The card data the engine runs on, and whether it was downloaded.
     private(set) var dataVersion = ""
@@ -56,15 +64,24 @@ enum AppTab: Hashable {
     var walletPath: [Route] = []
     var nextPath: [Route] = []
     var cardsPath: [Route] = []
-    // Next card's and Best setups' filters, kept on this phone.
+    // Next card's and Best setups' filters, kept on this phone. Until the
+    // reward kind is tapped, it follows the saved cards (WalletCards.kind).
     var filters: NextFilters {
         didSet {
+            if filters.kind != oldValue.kind && !defaultingKind && !kindChosen {
+                kindChosen = true
+                UserDefaults.standard.set(true, forKey: Self.kindChosenKey)
+            }
             Self.save(filters, Self.filtersKey)
             warmUp()
         }
     }
+    @ObservationIgnored private var kindChosen = UserDefaults.standard.bool(forKey: AppModel.kindChosenKey)
+    @ObservationIgnored private var defaultingKind = false
     var showingWelcome = false
     var addingCards = false
+    // Opened from an answer: Done goes back to it, not to My wallet.
+    var addingCardsInPlace = false
     var showingSettings = false
     // A sent cheat sheet or moved cards, shown before anything is added.
     var incoming: IncomingLink?
@@ -92,6 +109,7 @@ enum AppTab: Hashable {
     @ObservationIgnored private var working: [String: Task<Data, Error>] = [:]
     @ObservationIgnored private var warming: Task<Void, Never>?
     @ObservationIgnored private var checkingData = false
+    @ObservationIgnored private var checksInUse = CardData.checks() ?? "{}"
     @ObservationIgnored private var pending: Destination?
     // Taps wait in `pending` until the wallet is read and the first screen
     // picked; routed sooner, start() would overwrite them.
@@ -106,6 +124,8 @@ enum AppTab: Hashable {
     private static let welcomedKey = "welcomed"
     private static let nudgeKey = "addCardsNudgeDismissed"
     private static let filtersKey = "nextCardFilters"
+    private static let kindChosenKey = "nextCardKindChosen"
+    private static let billPicksKey = "bills"
     nonisolated private static let dataCheckedKey = "cardDataChecked"
     private static let remindersKey = "remindersOn"
     private static let reminderOfferKey = "reminderOfferAnswered"
@@ -134,6 +154,13 @@ enum AppTab: Hashable {
         reminderOfferAnswered = UserDefaults.standard.bool(forKey: Self.reminderOfferKey)
         filters = UserDefaults.standard.data(forKey: Self.filtersKey)
             .flatMap { try? JSONDecoder().decode(NextFilters.self, from: $0) } ?? NextFilters()
+        // Versions before 1.4 kept no word on whether the reward kind was
+        // picked. One saved that isn't the default was, so an update keeps
+        // it instead of following the saved cards.
+        if UserDefaults.standard.object(forKey: Self.kindChosenKey) == nil {
+            kindChosen = filters.kind != NextFilters().kind
+            UserDefaults.standard.set(kindChosen, forKey: Self.kindChosenKey)
+        }
     }
 
     private static func save(_ value: some Encodable, _ key: String) {
@@ -162,7 +189,7 @@ enum AppTab: Hashable {
             dataVersion = try await engine.info().version
             dataDownloaded = source.downloaded
             phase = .ready(engine)
-            home = try await request("home", [:])
+            home = try await request("home", Self.homeFields)
             if let home { StoreNudges.shared.useText(home.nudges) }
             try await refreshWallet()
             walletLoaded = true
@@ -197,8 +224,13 @@ enum AppTab: Hashable {
         await checkForData()
     }
 
+    // Shortcuts' screens differ by iOS version, and so do the steps for them.
+    private static var homeFields: [String: Any] {
+        ["ios": ProcessInfo.processInfo.operatingSystemVersion.majorVersion]
+    }
+
     #if DEBUG
-    // `-EarnrateOpen next`, `big` (A big purchase coming up), `store`, `here` (Card for here), `purchases` (Apple Pay purchases), `answer:Whole Foods`, `card:amex-gold`,
+    // `-EarnrateOpen next`, `big` (A big purchase coming up), `travel` (International travel), `protection:phone` or `protection:rental`, `store`, `here` (Card for here), `purchases` (Apple Pay purchases), `answer:Whole Foods`, `card:amex-gold`,
     // `compare:amex-gold,chase-sapphire-preferred` (from the first card's page),
     // `wallet:sheet` (scrolled to the cheat sheet) or `wallet:deck` (each
     // card brought forward in turn), `settings` (the wallet's settings) or
@@ -215,6 +247,15 @@ enum AppTab: Hashable {
         case "big":
             tab = .next
             nextPath = [.bigPurchase]
+        case "travel":
+            tab = .next
+            nextPath = [.travel]
+        case "protection" where parts.count == 2:
+            tab = .next
+            nextPath = [.protection(parts[1])]
+        case "bills":
+            tab = .next
+            nextPath = [.bills(parts.count == 2 ? parts[1] : nil)]
         case "cards": tab = .cards
         case "store": tab = .store
         case "here":
@@ -252,11 +293,11 @@ enum AppTab: Hashable {
     // is deleted, and the app's own data used.
     nonisolated static func open() async throws -> (Engine, CardData.Source) {
         if let downloaded = CardData.downloaded() {
-            if let engine = try? Engine(catalog: downloaded.catalog) { return (engine, downloaded) }
+            if let engine = try? downloaded.engine() { return (engine, downloaded) }
             CardData.discard()
         }
         let bundled = try CardData.bundled()
-        return (try Engine(catalog: bundled.catalog), bundled)
+        return (try bundled.engine(), bundled)
     }
 
     // MARK: Card data updates
@@ -272,17 +313,33 @@ enum AppTab: Hashable {
         checkingData = true
         defer { checkingData = false }
         let before = dataVersion
-        guard let (fresh, stored, version) = await Self.downloadNewer(engine) else { return }
+        guard let (fresh, stored, version) = await Self.downloadNewer(engine) else {
+            await useChecks()
+            return
+        }
         guard case .ready = phase else { return }
         source = CardData.Source(catalog: stored, downloaded: true)
         worker = nil
         phase = .ready(fresh)
+        await useChecks(fresh: true)
         dataVersion = version.version
         dataDownloaded = true
-        home = try? await request("home", [:])
+        home = try? await request("home", Self.homeFields)
         try? await refreshWallet()
         await OfferWatch.check(fresh)
         await CardChanges.check(fresh, after: before, version: version.version)
+    }
+
+    // The check days stored with the last version file, on the engines
+    // already running (`fresh` ones started without them); a screen worked
+    // out before them shows them next time.
+    private func useChecks(fresh: Bool = false) async {
+        let checks = CardData.checks() ?? "{}"
+        guard fresh || checks != checksInUse else { return }
+        checksInUse = checks
+        if case .ready(let engine) = phase { try? await engine.useChecks(checks) }
+        if let worker, let engine = try? await worker.value { try? await engine.useChecks(checks) }
+        done = done.filter { !$0.key.hasPrefix("compare|") }
     }
 
     // The background refresh. In a process iOS launched just for it, the
@@ -318,7 +375,8 @@ enum AppTab: Hashable {
             let fetcher = CardDataFetcher(base: base)
             let latest = try await fetcher.latest(etag: defaults.string(forKey: CardData.etagKey))
             defaults.set(Date.now, forKey: dataCheckedKey)
-            guard case .version(let release, let etag) = latest else { return nil }
+            guard case .version(let release, let etag, let checks) = latest else { return nil }
+            CardData.saveChecks(checks)
             // The ETag is kept once this release is dealt with, so a check
             // that fails partway is tried again. A release this engine
             // refused once isn't downloaded again.
@@ -336,7 +394,7 @@ enum AppTab: Hashable {
             #endif
             let checked = await Task.detached(priority: .utility) { () async throws -> (Engine, String, CatalogVersion) in
                 let fresh = try Engine()
-                let stored = try await fresh.adopt(file)
+                let stored = try await fresh.adopt(file, bundle: CardData.bundled().catalog)
                 let version = try await fresh.info()
                 guard version.isNewer(than: current.version) else {
                     throw Engine.Failure.script("Card data \(version.version) isn't newer.")
@@ -469,7 +527,7 @@ enum AppTab: Hashable {
     // The places Apple Maps found near the phone, matched to stores and
     // kinds of place, with the saved cards' pick for each.
     func nearby(_ places: [[String: Any]]) async throws -> [NearbyRow] {
-        let found: NearbyRows = try await request("nearby", ["places": places], wallet: true)
+        let found: NearbyRows = try await request("nearby", ["places": places, "abroad": AbroadMode.shared.on], wallet: true)
         return found.rows
     }
 
@@ -482,8 +540,10 @@ enum AppTab: Hashable {
     // site's This purchase asks; neither is saved. `whole` reads the query
     // as a place's name, never for an amount.
     // `kindFrom` says where `kind` came from, for a place Card for here found.
-    func answer(_ query: String, scope: Scope?, kind: String?, kindFrom: String? = nil, all: Bool, payment: String? = nil, abroad: Bool = false, whole: Bool = false) async throws -> Answer {
+    // `amount`: the amount chip's, in place of one typed with the store (0 for none).
+    func answer(_ query: String, scope: Scope?, kind: String?, kindFrom: String? = nil, all: Bool, payment: String? = nil, abroad: Bool = false, whole: Bool = false, amount: Double? = nil) async throws -> Answer {
         var fields: [String: Any] = ["query": query, "all": all, "abroad": abroad, "whole": whole]
+        if let amount { fields["amount"] = amount }
         if let scope { fields["scope"] = scope.rawValue }
         if let kind { fields["kind"] = kind }
         if let kindFrom { fields["kindFrom"] = kindFrom }
@@ -541,6 +601,11 @@ enum AppTab: Hashable {
         else { return }
         try wallet.save(JSONSerialization.data(withJSONObject: next, options: [.sortedKeys]))
         try await refreshWallet()
+    }
+
+    // The short names of cards the catalog has, saved or not.
+    func cardNames(_ ids: [String]) async throws -> [String: String] {
+        try await request("shortNames", ["ids": ids])
     }
 
     // Which saved card a card's name in Apple Wallet is, if only one fits.
@@ -650,6 +715,11 @@ enum AppTab: Hashable {
         try JSONDecoder().decode(BestSetups.self, from: try await slow(setupsKey, "bestSetups", ["filters": filters.json]))
     }
 
+    // My wallet's number tile; nil with no cards.
+    func walletWorth() async throws -> WalletWorth? {
+        try JSONDecoder().decode(WalletWorth?.self, from: try await slow("worth", "walletWorth", [:]))
+    }
+
     // A big purchase's offers: every offer is ranked once, on the second
     // engine, so each tap after the first is quick.
     func cachedBigPurchase(_ pick: BigPurchasePick) -> BigPurchase? {
@@ -658,6 +728,52 @@ enum AppTab: Hashable {
 
     func bigPurchase(_ pick: BigPurchasePick) async throws -> BigPurchase {
         try JSONDecoder().decode(BigPurchase.self, from: try await slow(pick.key, "bigPurchase", pick.fields))
+    }
+
+    // International travel and the protection screens: every card is
+    // ranked, so they're worked out on the second engine.
+    func cachedTravel() -> Travel? {
+        done["travel"].flatMap { try? JSONDecoder().decode(Travel.self, from: $0) }
+    }
+
+    func travel() async throws -> Travel {
+        try JSONDecoder().decode(Travel.self, from: try await slow("travel", "travel", [:]))
+    }
+
+    func protection(_ id: String) async throws -> ProtectionScreen {
+        try JSONDecoder().decode(ProtectionScreen.self, from: try await slow("protection|\(id)", "protection", ["id": id]))
+    }
+
+    // Bills: the bills tapped and their amounts are kept in this app's own
+    // storage and only ever go to the engine on this phone. Every card is
+    // ranked for each bill, so it's worked out on the second engine.
+    private(set) var billPicks: [BillPick] = AppModel.loadBillPicks()
+
+    func setBillPicks(_ picks: [BillPick]) {
+        guard picks != billPicks else { return }
+        billPicks = picks
+        Self.save(picks, Self.billPicksKey)
+    }
+
+    func cachedBills(_ scope: Scope?) -> BillsScreen? {
+        done[billsKey(scope)].flatMap { try? JSONDecoder().decode(BillsScreen.self, from: $0) }
+    }
+
+    func bills(_ scope: Scope?) async throws -> BillsScreen {
+        var fields: [String: Any] = [
+            "picked": billPicks.map { ["key": $0.key, "monthly": $0.monthly.map { $0 as Any } ?? NSNull()] },
+        ]
+        if let scope { fields["scope"] = scope.rawValue }
+        return try JSONDecoder().decode(BillsScreen.self, from: try await slow(billsKey(scope), "bills", fields))
+    }
+
+    private func billsKey(_ scope: Scope?) -> String {
+        "bills|\(scope?.rawValue ?? "")|" + billPicks.map { "\($0.key)=\($0.monthly.map { String($0) } ?? "")" }.joined(separator: ",")
+    }
+
+    private static func loadBillPicks() -> [BillPick] {
+        UserDefaults.standard.data(forKey: billPicksKey)
+            .flatMap { try? JSONDecoder().decode([BillPick].self, from: $0) } ?? []
     }
 
     // Next card's empty state: the filters back to none, and any issuers
@@ -710,8 +826,8 @@ enum AppTab: Hashable {
 
     private func workerEngine() async throws -> Engine {
         if let worker { return try await worker.value }
-        guard let catalog = source?.catalog else { throw Engine.Failure.script("The engine isn't loaded yet.") }
-        let task = Task.detached(priority: .utility) { try Engine(catalog: catalog) }
+        guard let source else { throw Engine.Failure.script("The engine isn't loaded yet.") }
+        let task = Task.detached(priority: .utility) { try source.engine() }
         worker = task
         return try await task.value
     }
@@ -776,6 +892,11 @@ enum AppTab: Hashable {
 
     private func refreshWallet() async throws {
         let listed: WalletCards = try await request("walletCards", [:], wallet: true)
+        if !kindChosen && filters.kind != listed.kind {
+            defaultingKind = true
+            filters.kind = listed.kind
+            defaultingKind = false
+        }
         walletCards = listed.cards
         walletProblems = listed.problems
         walletHome = try await request("walletHome", [:], wallet: true)
@@ -882,6 +1003,13 @@ enum AppTab: Hashable {
                 tab = .cards
                 cardsPath = [.card(id)]
             }
+        case .here:
+            tab = .store
+            storePath = [.here]
+            hereRequests += 1
+        case .keep(let id):
+            tab = .wallet
+            walletPath = walletCards.contains { $0.id == id } ? [.keep(id)] : []
         case .settings(let id, let focus):
             tab = .wallet
             walletPath = walletCards.contains { $0.id == id } ? [.settings(id, focus)] : []
@@ -894,6 +1022,10 @@ enum AppTab: Hashable {
         case .changes:
             tab = .wallet
             walletPath = [.changes]
+        case .todo:
+            tab = .wallet
+            walletPath = []
+            todoRequests += 1
         case .watched(let id):
             guard let place = StoreNudges.shared.places.first(where: { $0.id == id }) else { return }
             let picked = place.kind != nil && PlaceKinds.shared.kind(name: place.name, mapID: nil, at: place.location) == place.kind
@@ -978,7 +1110,7 @@ enum AppTab: Hashable {
     // Siri to offer and to match by name.
     func suggestedStores() async -> [StoreEntity] {
         var loaded = home
-        if loaded == nil { loaded = try? await request("home", [:]) }
+        if loaded == nil { loaded = try? await request("home", Self.homeFields) }
         let named = (loaded?.quick ?? []) + recents
         let stores = named.map { StoreEntity(id: $0) }
             + (loaded?.siriStores ?? []).map { StoreEntity(id: $0.name, synonyms: $0.also) }
@@ -1111,14 +1243,27 @@ enum AppTab: Hashable {
     // with the places so an arrival needs neither the wallet nor the engine,
     // and what automatic nudges look for, kept so a look near the phone
     // needs no wallet either.
+    // Right away, for a look that just found the phone in or back from
+    // another country.
+    func workOutNudgesNow() async {
+        nudging?.cancel()
+        let task = Task<Void, Never> { [weak self] in await self?.workOutNudges() }
+        nudging = task
+        await task.value
+    }
+
     private func workOutNudges() async {
         let nudges = StoreNudges.shared
         guard nudges.on else { return }
-        if let data = try? await raw("nudgeTargets", ["picked": PlaceKinds.shared.kinds], wallet: true, worker: true), !Task.isCancelled {
+        let abroad = AbroadMode.shared.on
+        // Rental counters' coverage differs by country: abroad, the engine
+        // names a card's only for the country found.
+        let country: Any = abroad ? (AbroadMode.shared.country ?? NSNull()) : NSNull()
+        if let data = try? await raw("nudgeTargets", ["picked": PlaceKinds.shared.kinds, "abroad": abroad, "country": country], wallet: true, worker: true), !Task.isCancelled {
             nudges.useTargets(String(decoding: data, as: UTF8.self))
         }
         let places: [[String: Any]] = nudges.places.map { ["id": $0.id, "query": $0.query, "kind": orNull($0.kind)] }
-        guard let data = try? await raw("arrivals", ["places": places], wallet: true, worker: true),
+        guard let data = try? await raw("arrivals", ["places": places, "abroad": abroad, "country": country], wallet: true, worker: true),
               let found = try? JSONDecoder().decode(ArrivalPeriods.self, from: data),
               !Task.isCancelled
         else { return }
@@ -1171,16 +1316,20 @@ enum AppTab: Hashable {
     private func writeWidgets() async {
         guard let data = try? await raw("widgets", [:], wallet: true, worker: true) else { return }
         guard !Task.isCancelled, (try? SharedSheet.write(data)) != nil else { return }
+        if let bonuses = try? await raw("bonusWidget", [:], wallet: true, worker: true), !Task.isCancelled {
+            try? SharedBonuses.write(bonuses)
+        }
         WidgetCenter.shared.reloadAllTimelines()
     }
 
     private func scheduleReminders() async {
-        guard remindersOn,
-              let data = try? await raw("reminders", [:], wallet: true, worker: true),
+        guard remindersOn else { return }
+        let sent = await ReminderSchedule.arrived()
+        guard let data = try? await raw("reminders", ["sent": sent], wallet: true, worker: true),
               let list = try? JSONDecoder().decode(Reminders.self, from: data),
               !Task.isCancelled
         else { return }
-        await ReminderSchedule.replace(with: list.reminders)
+        await ReminderSchedule.replace(with: list.mornings)
     }
 
     // Every store once per card data release; the saved cards each time,

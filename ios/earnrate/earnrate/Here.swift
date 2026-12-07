@@ -12,6 +12,9 @@ struct FoundPlace {
     let meters: Double
     let coordinate: CLLocationCoordinate2D
     var mapID: String? = nil // Apple Maps' identifier for the place
+    // The place's country, as Apple Maps gives it (ISO code), for abroad
+    // mode; never sent to the engine.
+    var region: String? = nil
 
     var location: CLLocation { CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude) }
 
@@ -41,6 +44,8 @@ enum HereFinder {
     private static let goodEnough: CLLocationAccuracy = 65
     // How long to wait for a better fix once updates are coming.
     private static let patience: Duration = .seconds(8)
+    // A fix older than this (seconds) may be from before a flight.
+    private static let oldest: TimeInterval = 2 * 60
 
     static var denied: Bool {
         let status = CLLocationManager().authorizationStatus
@@ -93,6 +98,7 @@ enum HereFinder {
                 let now = ContinuousClock.now
                 if since == nil { since = now }
                 if let location = update.location, location.horizontalAccuracy >= 0,
+                   Date.now.timeIntervalSince(location.timestamp) <= oldest,
                    location.horizontalAccuracy < best?.horizontalAccuracy ?? .infinity {
                     best = location
                 }
@@ -116,7 +122,8 @@ enum HereFinder {
                 category: item.pointOfInterestCategory?.rawValue,
                 meters: item.location.distance(from: location),
                 coordinate: item.location.coordinate,
-                mapID: item.identifier?.rawValue
+                mapID: item.identifier?.rawValue,
+                region: item.addressRepresentations?.region?.identifier
             )
         }
     }
@@ -158,6 +165,10 @@ struct HereScreen: View {
         .onChange(of: PlaceKinds.shared.revision) {
             Task { await relist() }
         }
+        .onChange(of: model.hereRequests) { attempt += 1 }
+        .onChange(of: AbroadMode.shared.on) {
+            Task { await relist() }
+        }
         .onChange(of: scenePhase) {
             // Back from Settings with location turned on.
             if scenePhase == .active, state == .denied, !HereFinder.denied { attempt += 1 }
@@ -168,7 +179,7 @@ struct HereScreen: View {
     private func content(_ here: Here) -> some View {
         switch state {
         case .finding:
-            ProgressView(here.finding)
+            ProgressView { Text(here.finding).foregroundStyle(Color.inkSecondary) }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .denied:
             Notice(notice: here.denied, symbol: "location.slash") {
@@ -185,6 +196,14 @@ struct HereScreen: View {
                         NavigationLink(value: Route.place(row.query, kind: row.kind, from: row.kindFrom, at: Spot(row.title, place: row.place, in: found))) {
                             HereRow(row: row)
                         }
+                    }
+                } header: {
+                    // A header, not a row: a row's link gets List's own
+                    // chevron next to the banner's.
+                    if AbroadMode.shared.on {
+                        AbroadBanner()
+                            .textCase(nil)
+                            .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 8, trailing: 0))
                     }
                 } footer: {
                     Text(here.footer)
@@ -212,6 +231,7 @@ struct HereScreen: View {
         case .denied: state = .denied
         case .failed: state = .failed
         case .places(let places):
+            AbroadMode.shared.saw(places)
             if let rows = try? await model.nearby(places.map(\.engine)) {
                 state = .rows(rows, places)
             } else {
@@ -230,7 +250,7 @@ struct Notice: View {
         ContentUnavailableView {
             Label(notice.title, systemImage: symbol)
         } description: {
-            Text(notice.text)
+            Text(notice.text).foregroundStyle(Color.inkSecondary)
         } actions: {
             if let button = notice.button, let action {
                 Button(button, action: action)
@@ -246,8 +266,9 @@ private struct HereRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
-            // "Costco · 130 ft": the distance quieter, on the name's line.
-            Text("\(Text(row.title).font(.body.weight(.semibold))) \(Text("· \(row.distance)").font(.subheadline).foregroundStyle(Color.inkSecondary))")
+            // "Costco · 130 ft": the distance quieter, on the name's line. The
+            // dot stays with the name, so a wrapped line starts with the distance.
+            Text("\(Text(row.title).font(.body.weight(.semibold)))\u{00A0}\(Text("· \(row.distance)").font(.subheadline).foregroundStyle(Color.inkSecondary))")
             if let subtitle = row.subtitle {
                 Text(subtitle)
                     .font(.footnote)
@@ -256,7 +277,8 @@ private struct HereRow: View {
             if let card = row.card {
                 HStack(spacing: 8) {
                     CardArtView(art: card.art, width: 26)
-                    Text("\(card.name) · \(card.rate)")
+                    // The rate keeps to the name's last word on a new line.
+                    WholeWords("\(card.name)\u{00A0}·\u{00A0}\(card.rate)")
                         .font(.subheadline.weight(.medium))
                 }
                 .padding(.top, 3)

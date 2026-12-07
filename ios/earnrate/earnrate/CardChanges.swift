@@ -78,8 +78,7 @@ enum CardChanges {
         content.interruptionLevel = .active
         content.threadIdentifier = category
         content.userInfo = ["changes": version]
-        let request = UNNotificationRequest(identifier: "\(category).\(version)", content: content, trigger: nil)
-        try? await UNUserNotificationCenter.current().add(request)
+        await Notices.post(.change, id: "\(category).\(version)", content: content, engine: engine)
     }
 
     // Only when the phone already lets earnrate notify: allowing is asked

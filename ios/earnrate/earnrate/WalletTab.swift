@@ -1,7 +1,7 @@
 import SwiftUI
 
-// My wallet, the home for someone with cards: a store search, the cheat
-// sheet, the to-do, the cards, and the cards they've had.
+// My wallet, the home for someone with cards: the cards, the cheat sheet,
+// the to-do, and the cards they've had. Looking up a store is At a store's.
 struct WalletTab: View {
     @Environment(AppModel.self) private var model
 
@@ -65,7 +65,7 @@ private struct EmptyWallet: View {
             if model.walletHome.past.shown {
                 Section {
                     NavigationLink(value: Route.pastCards) {
-                        LabeledContent(model.walletHome.past.title, value: model.walletHome.past.count)
+                        LabeledContent(model.walletHome.past.title) { Text(model.walletHome.past.count).foregroundStyle(Color.inkSecondary) }
                     }
                 }
                 .surfaceRows()
@@ -78,10 +78,6 @@ private struct EmptyWallet: View {
 private struct WalletList: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openURL) private var openURL
-    @State private var query = ""
-    @State private var searching = false
-    @State private var pending: String?
-    @State private var suggestions: [Suggestion] = []
     @State private var removing: CardRow?
     @State private var removal: Removal?
     @State private var refusal: String?
@@ -89,6 +85,10 @@ private struct WalletList: View {
     @State private var allTodo = false
     @State private var front: String?
     @State private var explainingNudges = false
+    @State private var picking: WalletHome.Todo?
+    @State private var allCards = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var worth: WalletWorth?
 
     private var frontCard: WalletHome.Held? {
         home.cards.first { $0.id == front } ?? home.cards.first
@@ -102,24 +102,15 @@ private struct WalletList: View {
             #if DEBUG
                 .task { await screenshotDemo(proxy) }
             #endif
-        }
-        .searchable(text: $query, isPresented: $searching, placement: .navigationBarDrawer(displayMode: .always), prompt: home.searchPrompt)
-        .searchSuggestions {
-            SuggestionRows(suggestions: suggestions, open: openAnswer)
-        }
-        .autocorrectionDisabled()
-        .onSubmit(of: .search) { submit() }
-        .task(id: query) {
-            suggestions = await model.suggest(query)
-        }
-        .onChange(of: searching) {
-            guard !searching, let asked = pending else { return }
-            pending = nil
-            query = ""
-            Task {
-                try? await Task.sleep(for: .milliseconds(600))
-                model.walletPath.append(.answer(asked))
-            }
+                .task(id: model.revision) {
+                    worth = try? await model.walletWorth()
+                }
+                .task(id: model.todoRequests) {
+                    guard model.todoRequests > 0, !home.todo.isEmpty else { return }
+                    try? await Task.sleep(for: .milliseconds(400))
+                    allTodo = true
+                    withAnimation { proxy.scrollTo(Self.todoId, anchor: .top) }
+                }
         }
         .confirmationDialog(removal?.title ?? "", isPresented: Binding(get: { removal != nil }, set: { if !$0 { removal = nil } }), titleVisibility: .visible) {
             if let removal, let card = removing {
@@ -129,6 +120,15 @@ private struct WalletList: View {
                 if let keep = removal.keep {
                     Button(keep) {
                         Task { await remove(card, keep: true) }
+                    }
+                }
+            }
+        }
+        .confirmationDialog(picking?.title ?? "", isPresented: Binding(get: { picking != nil }, set: { if !$0 { picking = nil } }), titleVisibility: .visible) {
+            if let item = picking {
+                ForEach(item.cards, id: \.cardId) { card in
+                    Button(card.name) {
+                        model.walletPath.append(settings(item, card.cardId))
                     }
                 }
             }
@@ -160,13 +160,30 @@ private struct WalletList: View {
                     VStack(spacing: 6) {
                         WalletDeck(
                             cards: home.cards,
+                            limit: allCards ? nil : home.deckShown,
                             open: { model.walletPath.append(.settings($0.card.id, nil)) },
                             page: { model.walletPath.append(.card($0.id)) },
                             remove: { card in Task { await askRemove(card) } },
                             front: $front
                         )
+                        if let more = home.deckMore {
+                            Button {
+                                withAnimation(reduceMotion ? nil : .spring(response: 0.5, dampingFraction: 0.8)) { allCards.toggle() }
+                            } label: {
+                                Label(allCards ? home.deckFewer : more, systemImage: allCards ? "chevron.up" : "chevron.down")
+                                    .labelStyle(.titleAndIcon)
+                                    .font(.footnote.weight(.semibold))
+                            }
+                            .buttonStyle(.borderless)
+                            .tint(Color.primary)
+                        }
                         if let held = frontCard {
-                            FrontControls(held: held, open: { model.walletPath.append(.settings(held.card.id, nil)) }, page: { model.walletPath.append(.card(held.card.id)) })
+                            FrontControls(
+                                held: held,
+                                open: { model.walletPath.append(.settings(held.card.id, nil)) },
+                                renewal: { model.walletPath.append(.settings(held.card.id, .anniversary)) },
+                                page: { model.walletPath.append(.card(held.card.id)) }
+                            )
                                 .padding(.vertical, 2)
                         }
                     }
@@ -193,9 +210,22 @@ private struct WalletList: View {
                 .surfaceRows()
             }
 
+            if let worth, !home.cards.isEmpty {
+                Section {
+                    NumberTiles(tiles: [NumberTile(label: worth.label, value: worth.value)], onWash: true)
+                        .overlay(alignment: .topTrailing) {
+                            InfoButton(title: worth.title, lines: worth.assumes, label: worth.title)
+                                .padding(16)
+                        }
+                        .listRowBackground(Color.clear)
+                        .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                        .listRowSeparator(.hidden)
+                }
+            }
+
             if let sheet = home.sheet {
                 Section {
-                    PocketCard(sheet: sheet) { model.walletPath.append(.answer($0)) }
+                    PocketCard(sheet: sheet, open: { model.walletPath.append(.answer($0)) }, travel: { model.walletPath.append(.travel) })
                         .listRowBackground(Color.clear)
                         .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
                         .listRowSeparator(.hidden)
@@ -211,6 +241,7 @@ private struct WalletList: View {
                 Section {
                     ForEach(allTodo ? home.todo : Array(home.todo.prefix(home.todoShown))) { item in
                         TodoRow(item: item, open: open)
+                            .id(item.id == home.todo.first?.id ? Self.todoId : item.id)
                     }
                     if let more = home.todoMore {
                         Button(allTodo ? home.todoFewer : more) {
@@ -221,7 +252,7 @@ private struct WalletList: View {
                     ForEach(home.notes, id: \.self) { note in
                         Text(note.text)
                             .font(.footnote)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.inkSecondary)
                     }
                     if model.showsReminderOffer, let offer = home.reminderOffer {
                         ReminderOfferRow(offer: offer)
@@ -237,17 +268,20 @@ private struct WalletList: View {
 
             Section {
                 Button(home.addCards, systemImage: "plus.circle") { model.addingCards = true }
+                NavigationLink(value: Route.bills(nil)) {
+                    Label(home.bills, systemImage: "calendar")
+                }
                 if let text = model.home?.applePay, !ApplePayLog.shared.entries.isEmpty {
                     NavigationLink(text.list.title, value: Route.purchases)
                 }
                 if let changes = home.changes {
                     NavigationLink(value: Route.changes) {
-                        LabeledContent(changes.title, value: changes.count)
+                        LabeledContent(changes.title) { Text(changes.count).foregroundStyle(Color.inkSecondary) }
                     }
                 }
                 if home.past.shown {
                     NavigationLink(value: Route.pastCards) {
-                        LabeledContent(home.past.title, value: home.past.count)
+                        LabeledContent(home.past.title) { Text(home.past.count).foregroundStyle(Color.inkSecondary) }
                     }
                 }
             }
@@ -258,6 +292,7 @@ private struct WalletList: View {
     }
 
     private static let sheetId = "sheet"
+    private static let todoId = "todo"
 
     #if DEBUG
     private func screenshotDemo(_ proxy: ScrollViewProxy) async {
@@ -281,34 +316,23 @@ private struct WalletList: View {
     }
     #endif
 
-    // Closing the search after a suggestion's tap also submits the typed
-    // text, so a submit counts only while the search is still open.
-    private func submit() {
-        guard searching, pending == nil else { return }
-        openAnswer(query)
-    }
-
-    // The answer opens here, in My wallet; the search closes first, since an
-    // answer pushed from an open search kept a blank title.
-    private func openAnswer(_ asked: String) {
-        let trimmed = asked.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
-        model.remember(trimmed)
-        if searching {
-            pending = trimmed
-            searching = false
-        } else {
-            query = ""
-            model.walletPath.append(.answer(trimmed))
-        }
-    }
-
     private func open(_ item: WalletHome.Todo) {
-        if let url = item.url.flatMap(URL.init(string:)) {
+        if item.cards.count > 1 {
+            picking = item
+        } else if let url = item.url.flatMap(URL.init(string:)) {
             openURL(url)
+        } else if item.opens == .keep {
+            model.walletPath.append(.keep(item.cardId))
         } else {
-            model.walletPath.append(.settings(item.cardId, item.focus))
+            model.walletPath.append(settings(item, item.cardId))
         }
+    }
+
+    // The engine names a credit's to-do "credit-<card>-<credit>".
+    private func settings(_ item: WalletHome.Todo, _ cardId: String) -> Route {
+        let prefix = "credit-\(item.cardId)-"
+        guard item.id.hasPrefix(prefix) else { return .settings(cardId, item.focus) }
+        return .credit(cardId, String(item.id.dropFirst(prefix.count)))
     }
 
     private func askRemove(_ card: CardRow) async {
@@ -329,32 +353,45 @@ private struct WalletList: View {
     }
 }
 
-// Under the deck: what the front card is waiting for, and its page. (A
-// tap on the card itself opens its settings.)
+// Under the deck: what the front card is waiting for, the ask for its
+// renewal date, and its page. (A tap on the card itself opens its settings.)
+// Bonus progress is a long line, so with the renewal ask it takes its own
+// row and the two short buttons share the next.
 private struct FrontControls: View {
     @Environment(AppModel.self) private var model
     let held: WalletHome.Held
     let open: () -> Void
+    let renewal: () -> Void
     let page: () -> Void
 
+    private var split: Bool { held.note != nil && held.renewal != nil }
+
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 8) { buttons }
-            VStack(spacing: 8) { buttons }
+        VStack(spacing: 8) {
+            if split { main }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { rest }
+                VStack(spacing: 8) { rest }
+            }
         }
         .frame(maxWidth: .infinity)
     }
 
-    @ViewBuilder private var buttons: some View {
-        if let note = held.note, held.quiet {
-            Button(note, action: open)
-                .buttonStyle(PlateButtonStyle())
-        } else if let note = held.note {
+    @ViewBuilder private var main: some View {
+        if let note = held.note {
             Button(note, action: open)
                 .buttonStyle(AccentButtonStyle())
         } else if held.ask {
             Button(held.action, action: open)
                 .buttonStyle(AccentButtonStyle())
+        }
+    }
+
+    @ViewBuilder private var rest: some View {
+        if !split { main }
+        if let ask = held.renewal {
+            Button(ask, action: renewal)
+                .buttonStyle(PlateButtonStyle())
         }
         Button(model.walletHome.cardPage, action: page)
             .buttonStyle(PlateButtonStyle())
@@ -370,32 +407,29 @@ private struct TodoRow: View {
         Button {
             open(item)
         } label: {
-            let layout = size.isAccessibilitySize
-                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
-                : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
-            layout {
-                CardArtView(art: item.art, width: 32)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(item.title)
-                        .font(.subheadline.weight(.semibold))
-                    meta
-                        .font(.footnote)
-                    if let pace = item.pace {
-                        Text(pace.text)
-                            .font(.footnote)
-                            .foregroundStyle(pace.behind ? AnyShapeStyle(Color.caution) : AnyShapeStyle(.secondary))
+            Group {
+                if size.isAccessibilitySize {
+                    VStack(alignment: .leading, spacing: 6) {
+                        art
+                        column
+                        button
                     }
-                }
-                if !size.isAccessibilitySize { Spacer(minLength: 8) }
-                if let button = item.button {
-                    HStack(spacing: 2) {
-                        Text(button)
-                        Image(systemName: item.url == nil ? "chevron.right" : "arrow.up.right")
-                            .font(.caption2.weight(.bold))
+                } else {
+                    BesideName(spacing: 8) {
+                        HStack(spacing: 12) {
+                            art
+                            Text(cardName)
+                                .font(.footnote)
+                        }
+                    } lead: {
+                        HStack(spacing: 12) {
+                            art
+                            column
+                                .alignmentGuide(.nameColumn) { $0[.leading] }
+                        }
+                    } trail: { _ in
+                        button
                     }
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.tint)
-                    .fixedSize()
                 }
             }
             .contentShape(Rectangle())
@@ -425,7 +459,7 @@ private struct NudgeOffer: View {
                     .font(.subheadline.weight(.semibold))
                 Text(text.offer.text)
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.inkSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                 Button(text.offer.button, action: open)
                     .buttonStyle(AccentButtonStyle())
@@ -437,7 +471,7 @@ private struct NudgeOffer: View {
             } label: {
                 Image(systemName: "xmark")
                     .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.inkSecondary)
                     .frame(width: 28, height: 28)
                     .contentShape(Rectangle())
             }
@@ -480,13 +514,62 @@ private struct ReminderOfferRow: View {
 }
 
 extension TodoRow {
-    // "Amex Gold · $10 left · by Nov 30", the date in amber, kept on one
-    // line with its dot so a wrap never leaves the dot hanging.
+    // The card's name, which starts the detail line ("Amex Gold · $10 left").
+    fileprivate var cardName: String {
+        item.detail.components(separatedBy: " · ").first ?? item.detail
+    }
+
+    fileprivate var column: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(item.title)
+                .font(.subheadline.weight(.semibold))
+            meta
+                .font(.footnote)
+            if let pace = item.pace {
+                Text(pace.text)
+                    .font(.footnote)
+                    .foregroundStyle(pace.behind ? AnyShapeStyle(Color.caution) : AnyShapeStyle(Color.inkSecondary))
+            }
+        }
+    }
+
+    @ViewBuilder fileprivate var button: some View {
+        if let button = item.button {
+            HStack(spacing: 2) {
+                Text(button)
+                Image(systemName: item.url == nil ? "chevron.right" : "arrow.up.right")
+                    .font(.caption2.weight(.bold))
+                    .accessibilityHidden(true)
+            }
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(.tint)
+            .fixedSize()
+        }
+    }
+
+    // Several cards' row: their art fanned, the first in front.
+    @ViewBuilder fileprivate var art: some View {
+        if item.cards.count > 1 {
+            ZStack(alignment: .topLeading) {
+                ForEach(Array(item.cards.prefix(3).enumerated().reversed()), id: \.offset) { i, card in
+                    CardArtView(art: card.art, width: 28)
+                        .offset(x: CGFloat(i) * 2, y: CGFloat(i) * 2)
+                }
+            }
+            .frame(width: 32, alignment: .leading)
+        } else {
+            CardArtView(art: item.art, width: 32)
+        }
+    }
+
+    // "Amex Gold · $10 left · by Nov 30", the date in amber and kept on one
+    // line. Each dot stays with the words before it, so a wrapped line never
+    // starts with one.
     fileprivate var meta: Text {
-        let detail = Text(item.detail).foregroundStyle(.secondary)
+        let detail = Text(item.detail.replacingOccurrences(of: " · ", with: "\u{00A0}· ")).foregroundStyle(Color.inkSecondary)
         guard let when = item.when else { return detail }
         let date = Text(when.replacingOccurrences(of: " ", with: "\u{00A0}")).foregroundStyle(Color.caution)
-        return Text("\(detail)\u{00A0}·\u{00A0}\(date)")
+        return Text("\(detail)\u{00A0}· \(date)")
     }
 }
 
@@ -501,10 +584,10 @@ struct CardListRow: View {
         layout {
             CardArtView(art: card.art, width: 48)
             VStack(alignment: .leading, spacing: 2) {
-                Text(card.shortName)
+                WholeWords(card.shortName, narrow: card.narrowName)
                 Text(card.fee)
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.inkSecondary)
             }
         }
         .accessibilityElement(children: .combine)

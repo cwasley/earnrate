@@ -111,7 +111,7 @@ nonisolated private struct SystemAppearance: ViewModifier {
 // a build whose intent metadata says "Apple" (tests/ios-intents.test.ts).
 struct LogPurchaseIntent: AppIntent {
     static let title: LocalizedStringResource = "Log a Purchase"
-    static let description = IntentDescription("Logs a purchase toward the card's bonus limits, welcome bonus and credits in earnrate. Add it to a Transaction automation in Shortcuts and set each field from Shortcut Input.")
+    static let description = IntentDescription("Logs a purchase toward the card's bonus limits, welcome bonus and credits in earnrate. Add it to a Wallet automation in Shortcuts (Transaction before iOS 27) and set each field from the transaction.")
     static let supportedModes: IntentModes = .background
     // Runs while the phone is locked; the purchase waits there until it's
     // unlocked, when the wallet can be read (ApplePayLog).
@@ -160,6 +160,13 @@ struct OpenCardIntent: OpenIntent {
     }
 }
 
+// Card for here, for CardForHereIntent (Shared/), however it was run.
+enum HereOpener {
+    static func open() {
+        AppModel.shared.go(.here)
+    }
+}
+
 struct EarnrateShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(
@@ -182,6 +189,15 @@ struct EarnrateShortcuts: AppShortcutsProvider {
             shortTitle: "Which Card",
             systemImageName: "creditcard"
         )
+        AppShortcut(
+            intent: CardForHereIntent(),
+            phrases: [
+                "Which card here in \(.applicationName)",
+                "Card for here in \(.applicationName)",
+            ],
+            shortTitle: "Card for Here",
+            systemImageName: "location.fill"
+        )
     }
 
     static let shortcutTileColor: ShortcutTileColor = .orange
@@ -191,17 +207,23 @@ struct EarnrateShortcuts: AppShortcutsProvider {
 // the rule behind it, every word of it the engine's.
 struct BriefSnippet: View {
     let brief: Brief
-    @Environment(\.dynamicTypeSize) private var size
+    @Environment(\.dynamicTypeSize) private var asked
+
+    // Siri gives a snippet a set height: past this size the whole answer
+    // doesn't fit on an iPhone 17e and Siri cuts it.
+    private static let largest = DynamicTypeSize.accessibility1
+    private var size: DynamicTypeSize { min(asked, Self.largest) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
-                Text(brief.title)
+                WholeWords(brief.title)
                     .font(.headline)
                 Spacer(minLength: 8)
                 Text("earnrate")
                     .font(.system(.footnote, design: .rounded, weight: .bold))
                     .foregroundStyle(Color("AccentColor"))
+                    .fixedSize()
                     .accessibilityHidden(true)
             }
             if let subtitle = brief.subtitle {
@@ -218,14 +240,15 @@ struct BriefSnippet: View {
                         .tracking(1)
                         .foregroundStyle(Color("AccentColor"))
                 }
-                let layout = size.isAccessibilitySize
-                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
-                    : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
-                layout { pick(name) }
+                pick(name)
                 if let reason = brief.reason {
                     Text(reason)
                         .font(.subheadline)
                         .foregroundStyle(Color.inkSecondary)
+                }
+                if let site = brief.site {
+                    Text(site)
+                        .font(.subheadline.weight(.semibold))
                 }
             }
             if let accepts = brief.accepts {
@@ -242,23 +265,66 @@ struct BriefSnippet: View {
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.surface, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .dynamicTypeSize(...Self.largest)
         .accessibilityElement(children: .combine)
     }
 
+    // The card and its rate on one line where both fit whole; else the
+    // rate under the name, beside the card; at the accessibility sizes, the
+    // name and rate alone. Fixed alternatives only: a ForEach or an `if`
+    // among a ViewThatFits' children crashes the app.
     @ViewBuilder private func pick(_ name: String) -> some View {
+        if size.isAccessibilitySize {
+            named(name)
+        } else {
+            beside(name)
+        }
+    }
+
+    private func beside(_ name: String) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .center, spacing: 12) {
+                art
+                Text(name)
+                    .font(.title3.weight(.semibold))
+                    .fixedSize()
+                Spacer(minLength: 8)
+                detail
+                    .fixedSize()
+            }
+            HStack(alignment: .center, spacing: 12) {
+                art
+                named(name)
+            }
+        }
+    }
+
+    private func named(_ name: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            WholeWords(name)
+                .font(.title3.weight(.semibold))
+            if let detail = brief.detail {
+                WholeWords(detail)
+                    .font(.figure(.title2))
+                    .foregroundStyle(Color.primary)
+            }
+        }
+        // Else the stack can hand the rate one line's height and cut it.
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    @ViewBuilder private var art: some View {
         if let art = brief.art {
             CardDrawing(art: art)
-                .frame(width: 56)
+                .frame(width: 56, height: 35)
         }
-        Text(name)
-            .font(.title3.weight(.semibold))
-            .layoutPriority(1)
-        if !size.isAccessibilitySize { Spacer(minLength: 8) }
+    }
+
+    @ViewBuilder private var detail: some View {
         if let detail = brief.detail {
             Text(detail)
                 .font(.figure(.title2))
                 .foregroundStyle(Color.primary)
-                .fixedSize()
         }
     }
 }
@@ -309,6 +375,7 @@ enum Spotlight {
         name: "Amex Gold",
         detail: "4% back",
         reason: "4x Amex Membership Rewards at supermarkets",
+        site: nil,
         art: CardArt(color: "#d4af6a", chip: "#d9c08a", light: true),
         accepts: nil,
         note: nil,

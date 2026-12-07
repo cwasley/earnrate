@@ -55,6 +55,26 @@ export function renewalDue(held: WalletCard, today: string): string | null {
   return null
 }
 
+// The yearly fee that posts at `due`, and the first year's lower one when
+// this is the first renewal at the full fee.
+export function renewalFee(
+  card: Card,
+  held: WalletCard | null,
+  due: string,
+): { fee: number; firstYearFee: number | null } {
+  const fee = card.annual_fee ?? 0
+  const opened = held ? openedOf(held) : null
+  return {
+    fee,
+    firstYearFee:
+      opened !== null &&
+      daysBetween(opened, due) < 400 &&
+      (card.first_year_fee ?? fee) < fee
+        ? (card.first_year_fee ?? 0)
+        : null,
+  }
+}
+
 export type Spending = {
   lines: ResolvedLine[]
   typical: boolean // rough U.S. amounts, not the person's own
@@ -145,18 +165,12 @@ export function renewalCheck(
     (n) => !n.confirmed && !n.skipped && n.worth !== null,
   )
   const rewardsAdded = roundCents(withCard.rewards - (without?.rewards ?? 0))
-  const fee = card.annual_fee ?? 0
-  const opened = held ? openedOf(held) : null
+  const { fee, firstYearFee } = renewalFee(card, held ?? null, due)
   return {
     cardId: card.id,
     due,
     fee,
-    firstYearFee:
-      opened !== null &&
-      daysBetween(opened, due) < 400 &&
-      (card.first_year_fee ?? fee) < fee
-        ? (card.first_year_fee ?? 0)
-        : null,
+    firstYearFee,
     rewardsAdded,
     credits,
     freeNights: used?.nights ?? 0,

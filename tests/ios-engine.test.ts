@@ -11,6 +11,9 @@ import { simulateCatalog, typicalSpendLines } from '../src/engine/simulate.ts'
 import { ALL_PERSONAL_CARDS } from '../src/engine/explore.ts'
 import { cardText } from '../src/format/card-text.ts'
 import { catalogFile } from '../src/data/load.ts'
+import { reportStart } from '../src/engine/wallet-report.ts'
+import { wholeDollars } from '../src/engine/text.ts'
+import { walletReportInput } from '../site/rate/own-report.ts'
 import {
   about,
   addCard,
@@ -18,11 +21,15 @@ import {
   arrival,
   arrivals,
   bestSetups,
+  bills,
   bonusRulesScreen,
   brief,
   cardFeeWorth,
+  feeTileAmount,
+  feeTileCredits,
   cardIndex,
   cardPage,
+  applePayText,
   cards,
   catalogInfo,
   compareCards,
@@ -37,7 +44,11 @@ import {
   moveOffer,
   nearby,
   nextCard,
+  notice,
+  noticeMornings,
+  NOTICES_A_DAY,
   nudgeStop,
+  protection,
   nudgeStores,
   nudgeTargets,
   nudgeWatch,
@@ -49,24 +60,29 @@ import {
   removal,
   removeCard,
   setup,
+  shortNames,
   SIRI_STORE_IDS,
   suggest,
+  travel,
   useApplePoi,
   useCatalog,
   usePlaceWords,
   walletCards,
   walletHome,
+  walletWorth,
   walletPass,
   walletSettings,
   widgets,
   type Arrival,
   type Change,
   type NudgeLog,
+  type NoticeLog,
 } from '../ios/engine/entry.ts'
 import { ratingDue } from '../ios/engine/rating.ts'
 import { passForm } from '../site/app/pass-request.ts'
 import { keepOrReplace as weigh } from '../src/engine/keep-or-replace.ts'
 import { ABROAD } from '../src/engine/recommend.ts'
+import { billsAudit } from '../src/engine/bills.ts'
 
 const today = '2026-11-19'
 const held = {
@@ -140,13 +156,61 @@ describe('the iPhone app bridge', () => {
 
   test('suggestions name stores and kinds of places, names first', () => {
     const found = suggest({ query: 'whole' }).suggestions
-    expect(found[0]).toEqual({ text: 'Whole Foods Market', kind: 'store' })
-    expect(suggest({ query: 'gas' }).suggestions).toContainEqual({
-      text: 'Gas stations',
-      kind: 'place',
+    expect(found[0]).toEqual({
+      text: 'Whole Foods Market',
+      kind: 'store',
+      query: 'Whole Foods Market',
+      label: 'Whole Foods Market',
     })
+    expect(suggest({ query: 'gas' }).suggestions).toContainEqual(
+      expect.objectContaining({ text: 'Gas stations', kind: 'place' }),
+    )
     expect(suggest({ query: '  ' }).suggestions).toEqual([])
     expect(suggest({ query: 'e', limit: 3 }).suggestions).toHaveLength(3)
+  })
+
+  test('text that matches nothing still gets a row, which asks it as typed', () => {
+    expect(suggest({ query: ' zzyzx hardware ' }).suggestions).toEqual([
+      {
+        text: 'zzyzx hardware',
+        kind: 'search',
+        query: 'zzyzx hardware',
+        label: 'Search for “zzyzx hardware”',
+      },
+    ])
+    const asked = answer({ query: 'zzyzx hardware', today })
+    expect(asked.kinds).not.toBeNull()
+  })
+
+  test('a typed amount keeps the suggestions coming, and rides along on a tap', () => {
+    const [hertz] = suggest({ query: 'Hertz 200' }).suggestions
+    expect(hertz).toEqual({
+      text: 'Hertz',
+      kind: 'store',
+      query: 'Hertz $200',
+      label: 'Hertz\u00a0·\u00a0$200',
+    })
+    expect(suggest({ query: '$45 at whole' }).suggestions[0]?.query).toBe(
+      'Whole Foods Market $45',
+    )
+    const asked = answer({ query: hertz?.query ?? '', today })
+    expect([asked.title, asked.amount]).toEqual(['Hertz', '$200'])
+  })
+
+  test("This purchase's amount takes the place of one typed, and 0 clears it", () => {
+    const chip = (query: string, amount?: number) =>
+      answer({
+        query,
+        today,
+        wallet: held,
+        ...(amount === undefined ? {} : { amount }),
+      })
+    expect(chip('Hertz').amount).toBeNull()
+    expect(chip('Hertz').amountAsk.label).toBe('Amount')
+    expect(chip('Hertz', 80).amount).toBe('$80')
+    expect(chip('Hertz 200', 80.5).amount).toBe('$80.50')
+    expect(chip('Hertz 200', 0).amount).toBeNull()
+    expect(chip('Hertz', 80).record?.amount).toBe(80)
   })
 
   test('with no cards saved, an answer ranks every card and says so', () => {
@@ -154,6 +218,8 @@ describe('the iPhone app bridge', () => {
     expect(a.scope).toBe('every')
     expect(a.canChooseScope).toBe(false)
     expect(a.scopeNote).toMatch(/every personal card/)
+    expect(a.scopeAdd).toBe('Add yours in My wallet')
+    expect(a.scopeNote).toContain(a.scopeAdd)
     expect(a.title).toBe('Whole Foods Market')
     expect(a.subtitle).toBeNull()
     expect(
@@ -238,6 +304,7 @@ describe('the iPhone app bridge', () => {
     })
     expect(a.scope).toBe('every')
     expect(a.canChooseScope).toBe(true)
+    expect(a.scopeAdd).toBeNull()
     expect(
       answer({
         query: 'Whole Foods',
@@ -342,6 +409,16 @@ describe('the iPhone app bridge', () => {
       'chase-sapphire-preferred',
     )
     expect(cards({ query: 'zzzz nothing' }).groups).toEqual([])
+    expect(
+      cards({ query: 'chase' })
+        .groups[0]?.cards.slice(0, 4)
+        .map((c) => c.id),
+    ).toEqual([
+      'chase-sapphire-preferred',
+      'chase-freedom-unlimited',
+      'chase-freedom-flex',
+      'chase-prime-visa',
+    ])
   })
 
   test("a card's drawing uses its color and says when it's light", () => {
@@ -366,7 +443,11 @@ describe('the iPhone app bridge', () => {
     expect(addCard({ wallet: null, id: 'no-such-card', today }).ok).toBe(false)
     const removed = removeCard({ wallet: added.wallet, id: 'amex-gold' })
     expect(removed).toEqual({ ok: true, wallet: null, notes: [] })
-    expect(walletCards({ wallet: null })).toEqual({ cards: [], problems: [] })
+    expect(walletCards({ wallet: null })).toEqual({
+      cards: [],
+      problems: [],
+      kind: 'any',
+    })
   })
 
   test("a card's page has its rates, offer, credits and fees", () => {
@@ -386,6 +467,45 @@ describe('the iPhone app bridge', () => {
     expect(() => cardPage({ id: 'no-such-card', today })).toThrow(
       "Unknown card 'no-such-card'.",
     )
+  })
+
+  test("a card's page has a narrow name for a title its short name can't fill", () => {
+    const page = cardPage({ id: 'amex-marriott-bonvoy-business', today })
+    expect(page.shortName).toBe('Marriott Bonvoy Business American Express')
+    expect(page.narrowName).toBe('Marriott Bonvoy Business')
+    expect(cardPage({ id: 'amex-gold', today }).narrowName).toBe('Amex Gold')
+  })
+
+  test('every card row, compare title and pick carries the narrow name too', () => {
+    const marriott = 'amex-marriott-bonvoy-business'
+    const pair = compareCards({
+      a: marriott,
+      b: 'citi-aadvantage-platinum-select',
+      today,
+    })
+    expect(pair.a.narrowName).toBe('Marriott Bonvoy Business')
+    expect(pair.b.shortName).toBe(
+      'Citi / AAdvantage Platinum Select World Elite Mastercard',
+    )
+    expect(pair.b.narrowName).toBe('AAdvantage Platinum')
+    expect(pair.narrowTitle).toBe(
+      'Marriott Bonvoy Business vs AAdvantage Platinum',
+    )
+    expect(pair.narrowTitleSwapped).toBe(
+      'AAdvantage Platinum vs Marriott Bonvoy Business',
+    )
+    const picker = comparePicker({ id: marriott })
+    expect(picker.title).toBe(
+      'Compare Marriott Bonvoy Business American Express with',
+    )
+    expect(picker.narrowTitle).toBe('Compare Marriott Bonvoy Business with')
+    expect(comparePicker({}).narrowTitle).toBe(comparePicker({}).title)
+    const pick = answer({
+      query: 'Dining',
+      wallet: walletWith([marriott]),
+      today,
+    }).pick
+    expect(pick?.narrowName).toBe('Marriott Bonvoy Business')
   })
   test('after adding cards, setup asks only for picks, memberships and activations', () => {
     const ids = [
@@ -430,6 +550,42 @@ describe('the iPhone app bridge', () => {
     })
   })
 
+  test('a card added with an annual fee is asked its fee date, and it can be skipped', () => {
+    const ids = ['amex-gold', 'citi-double-cash']
+    const wallet = walletWith(ids)
+    const s = setup({ wallet, ids, today })
+    const gold = s.cards.find((c) => c.card.id === 'amex-gold')
+    expect(gold?.renewal).toMatchObject({ label: 'Fee date', month: 0, day: 0 })
+    expect(gold?.renewal?.why).toMatch(/^When its annual fee posts/)
+    expect(s.cards.some((c) => c.card.id === 'citi-double-cash')).toBe(false)
+    expect(s.skip).toBe('Skip')
+    expect(s.lead, 'a fee date alone changes no pick').toBeNull()
+    expect(
+      setup({
+        wallet: walletWith(['chase-freedom-flex']),
+        ids: ['chase-freedom-flex'],
+        today,
+      }).lead,
+    ).toMatch(/^These change which card earns the most/)
+    const dated = ok(
+      editCard({
+        wallet,
+        id: 'amex-gold',
+        edit: { anniversary: { month: 3, day: 14 } },
+        today,
+      }),
+    )
+    const again = setup({ wallet: dated, ids, asked: s.asked, today })
+    expect(
+      again.cards.find((c) => c.card.id === 'amex-gold')?.renewal,
+    ).toMatchObject({ month: 3, day: 14, clearable: true })
+    expect(
+      setup({ wallet: dated, ids, today }).cards.find(
+        (c) => c.card.id === 'amex-gold',
+      )?.renewal ?? null,
+    ).toBeNull()
+  })
+
   test('My wallet has the to-do, the cheat sheet and each card', () => {
     const wallet = walletWith([
       'amex-gold',
@@ -450,7 +606,7 @@ describe('the iPhone app bridge', () => {
     ).toBe('Netflix')
     expect(w.todoShown).toBe(2)
     expect(w.cards).toHaveLength(4)
-    expect(w.cards.find((c) => c.card.id === 'amex-gold')?.note).toBe(
+    expect(w.cards.find((c) => c.card.id === 'amex-gold')?.renewal).toBe(
       'Add renewal date',
     )
     expect(walletHome({ wallet: null, today })).toMatchObject({
@@ -458,6 +614,141 @@ describe('the iPhone app bridge', () => {
       sheet: null,
       cards: [],
     })
+  })
+
+  test("My wallet's worth tile is /rate's figure at typical spending", () => {
+    const ids = ['amex-gold', 'chase-sapphire-preferred', 'citi-double-cash']
+    const wallet = walletWith(ids)
+    const worth = walletWorth({ wallet, today })
+    const site = reportStart(
+      catalog,
+      walletReportInput(catalog, WalletSchema.parse(wallet)),
+      today,
+      {
+        lines: typicalSpendLines(catalog).filter(
+          (l) => l.merchant.source !== 'none',
+        ),
+        typical: true,
+      },
+    )
+    expect(site.range).not.toBeNull()
+    expect(worth?.value).toBe(wholeDollars(site.net))
+    expect(worth?.assumes[0]).toMatch(/^On typical U\.S\. spending/)
+    expect(worth?.assumes[1]).toMatch(
+      /^\$[\d,]+ in rewards, less \$420 in fees\.$/,
+    )
+    expect(worth?.assumes[2]).toBe(
+      `Up to ${wholeDollars(site.range?.high ?? 0)} if you use every credit.`,
+    )
+    expect(worth?.assumes.some((a) => a.startsWith('Points count at'))).toBe(
+      true,
+    )
+    expect(walletWorth({ wallet: walletWith([]), today })).toBeNull()
+    expect(walletWorth({ wallet: null, today })).toBeNull()
+  })
+
+  test('the worth tile counts only credits marked as used, with no “up to” once every one is answered', () => {
+    const gold = catalog.cards.find((k) => k.id === 'amex-gold')
+    const ids = [
+      ...(gold?.credits ?? []).map((x) => x.id),
+      ...(gold?.free_nights ?? []).map((x) => x.id),
+    ]
+    const [used, ...rest] = ids
+    const wallet = walletWith(['amex-gold', 'citi-double-cash']) as {
+      cards: { id: string }[]
+    }
+    const marked = {
+      ...wallet,
+      cards: wallet.cards.map((h) =>
+        h.id === 'amex-gold'
+          ? { ...h, enrolled: [used], skipped_credits: rest }
+          : h,
+      ),
+    }
+    const unmarked = walletWorth({ wallet, today })
+    const worth = walletWorth({ wallet: marked, today })
+    expect(worth?.value).not.toBe(unmarked?.value)
+    expect(worth?.value).toMatch(/^\$[\d,]+$/)
+    expect(worth?.assumes[1]).toMatch(
+      / in credits you use, less \$325 in fees\.$/,
+    )
+    expect(worth?.assumes.some((a) => a.startsWith('Up to'))).toBe(false)
+  })
+
+  test('a worth tile whose cards cost more than they earn leads with the figure with credits used, and its (i) adds up to it', () => {
+    const dollars = (text: string) =>
+      [...text.matchAll(/\$([\d,]+)/g)].map((m) =>
+        Number((m[1] ?? '').replaceAll(',', '')),
+      )
+    const platinum = catalog.cards.find((k) => k.id === 'amex-platinum')
+    const plain = walletWith(['amex-platinum', 'citi-double-cash']) as {
+      cards: { id: string }[]
+    }
+    const marked = {
+      ...plain,
+      cards: plain.cards.map((h) =>
+        h.id === 'amex-platinum'
+          ? { ...h, enrolled: [platinum?.credits[0]?.id ?? ''] }
+          : h,
+      ),
+    }
+    const wallets = [
+      walletWith([
+        'amex-platinum',
+        'amex-gold',
+        'chase-sapphire-preferred',
+        'citi-double-cash',
+        'chase-freedom-unlimited',
+      ]),
+      walletWith(['amex-platinum']),
+      marked,
+    ]
+    for (const wallet of wallets) {
+      const worth = walletWorth({ wallet, today })
+      expect(worth?.value).toMatch(/^Up to \$[\d,]+$/)
+      expect(worth?.label).toBe("A year if you use your cards' credits")
+      expect(worth?.assumes[1]).toMatch(
+        /^\$[\d,]+ in rewards(?: and \$[\d,]+ in credits you use)?, less \$[\d,]+ in fees\.$/,
+      )
+      expect(worth?.assumes[2]).toMatch(
+        /^Plus \$[\d,]+ in (?:your other )?credits if you use every one: \$[\d,]+\.$/,
+      )
+      expect(worth?.assumes.join(' ')).not.toContain('−')
+      const [headline] = dollars(worth?.value ?? '')
+      const before = dollars(worth?.assumes[1] ?? '')
+      const fees = before.pop() ?? 0
+      const [plus = 0, total] = dollars(worth?.assumes[2] ?? '')
+      expect(total).toBe(headline)
+      expect(before.reduce((a, b) => a + b, 0) - fees + plus).toBe(headline)
+      expect(worth?.assumes[3]).toBe(
+        'Mark the credits you use on each card to see your own number.',
+      )
+    }
+    expect(walletWorth({ wallet: marked, today })?.assumes[2]).toContain(
+      'your other credits',
+    )
+  })
+
+  test('a worth tile with fees above rewards and no credits left to count shows the rewards, with the fees named', () => {
+    const platinum = catalog.cards.find((k) => k.id === 'amex-platinum')
+    const wallet = walletWith(['amex-platinum']) as { cards: { id: string }[] }
+    const skipped = {
+      ...wallet,
+      cards: wallet.cards.map((h) => ({
+        ...h,
+        skipped_credits: [
+          ...(platinum?.credits ?? []).map((x) => x.id),
+          ...(platinum?.free_nights ?? []).map((x) => x.id),
+        ],
+      })),
+    }
+    const worth = walletWorth({ wallet: skipped, today })
+    expect(worth?.value).toMatch(/^\$[\d,]+$/)
+    expect(worth?.label).toMatch(/^A year in rewards, before \$[\d,]+ in fees$/)
+    expect(worth?.assumes.some((a) => a.startsWith('Up to'))).toBe(false)
+    expect(worth?.assumes.some((a) => a.startsWith('Mark the credits'))).toBe(
+      false,
+    )
   })
 
   test("a card's settings change through the wallet's update rules", () => {
@@ -551,6 +842,107 @@ describe('the iPhone app bridge', () => {
     )
   })
 
+  test('a fee date saved on the 1st reads as around that day, and can be taken away', () => {
+    const id = 'amex-gold'
+    const day = '2026-12-05'
+    const wallet = walletWith([id, 'citi-double-cash'])
+    const dated = ok(
+      editCard({
+        wallet,
+        id,
+        edit: { anniversary: { month: 1, day: 1 } },
+        today: day,
+      }),
+    )
+    expect(
+      cardSettings({ wallet: dated, id, today: day }).anniversary,
+    ).toMatchObject({ label: 'Fee date', month: 1, day: 1, clearable: true })
+    expect(
+      reminders({ wallet: dated, today: day }).reminders.find(
+        (r) => r.cardId === id && r.opens === 'keep',
+      ),
+    ).toMatchObject({
+      body: 'Amex Gold renews around Jan 1 with a $325 fee.',
+      due: '2027-01-01',
+    })
+    expect(
+      walletHome({ wallet: dated, today: day }).todo.find(
+        (t) => t.cardId === id && t.opens === 'keep',
+      ),
+    ).toMatchObject({ when: 'around Jan 1, 2027' })
+    expect(
+      keepOrReplace({ id, wallet: dated, today: day }).answer?.math,
+    ).toMatch(/^For the year after it renews around Jan 1, 2027 /)
+
+    const cleared = ok(
+      editCard({
+        wallet: dated,
+        id,
+        edit: { anniversary: { month: 0, day: 0 } },
+        today: day,
+      }),
+    )
+    expect(
+      cardSettings({ wallet: cleared, id, today: day }).anniversary,
+    ).toMatchObject({ month: 0, day: 0, clearable: false })
+    expect(
+      reminders({ wallet: cleared, today: day }).reminders.some(
+        (r) => r.cardId === id && r.opens === 'keep',
+      ),
+    ).toBe(false)
+    expect(cleared).toEqual(wallet)
+  })
+
+  test('a refused amount names the credit or spend bonus as card settings show it, never its id', () => {
+    const wallet = {
+      version: 1,
+      memberships: [],
+      valuations: {},
+      cards: [
+        { id: 'amex-gold', enrolled: ['dunkin'] },
+        { id: 'bank-of-america-atmos-rewards-summit' },
+      ],
+    }
+    const name = cardSettings({
+      wallet,
+      id: 'amex-gold',
+      today,
+    }).credits?.details.find((d) => d.id === 'dunkin')?.name
+    expect(
+      editCard({
+        wallet,
+        id: 'amex-gold',
+        edit: { creditUsed: { id: 'dunkin', dollars: 1234.5 } },
+        today,
+      }),
+    ).toEqual({
+      ok: false,
+      error: `The ${name ?? ''} credit is $7 each month, so what's used must be $0 to $7.`,
+    })
+    const summit = editCard({
+      wallet,
+      id: 'bank-of-america-atmos-rewards-summit',
+      edit: { milestoneSpent: 500 },
+      today,
+    })
+    expect(summit.ok ? '' : summit.error).toMatch(/^The spend bonus resets/)
+    expect(JSON.stringify(summit)).not.toMatch(/'[a-z0-9-]+'/)
+  })
+
+  test('a month with no day saves nothing', () => {
+    const wallet = walletWith(['amex-gold'])
+    expect(
+      ok(
+        editCard({
+          wallet,
+          id: 'amex-gold',
+          edit: { anniversary: { month: 3, day: 0 } },
+          today,
+        }),
+      ),
+    ).toEqual(wallet)
+  })
+
   test('tracking a welcome bonus waits for the account date', () => {
     const wallet = walletWith(['chase-sapphire-preferred'])
     const id = 'chase-sapphire-preferred'
@@ -558,26 +950,41 @@ describe('the iPhone app bridge', () => {
       editCard({
         wallet,
         id,
-        edit: { tracking: { on: true, opened: null, unsaved: 500 } },
+        edit: { tracking: { on: true, opened: null } },
         today,
       }),
     )
     expect(cardSettings({ wallet: waiting, id, today }).bonus).toMatchObject({
       tracking: false,
       opened: null,
+      needsDate:
+        'The bonus deadline counts from the day you opened the account. Nothing is tracked until you save that day.',
+    })
+    const turnedOn = ok(
+      editCard({
+        wallet,
+        id,
+        edit: { opened: { date: '2026-09-15', tracking: true } },
+        today,
+      }),
+    )
+    expect(cardSettings({ wallet: turnedOn, id, today }).bonus).toMatchObject({
+      tracking: true,
+      opened: '2026-09-15',
+      spent: 0,
     })
     const dated = ok(
       editCard({
         wallet: waiting,
         id,
-        edit: { opened: { date: '2026-09-15', tracking: true, unsaved: 500 } },
+        edit: { opened: { date: '2026-09-15', tracking: true } },
         today,
       }),
     )
     expect(cardSettings({ wallet: dated, id, today }).bonus).toMatchObject({
       tracking: true,
       opened: '2026-09-15',
-      spent: 500,
+      spent: 0,
     })
   })
 
@@ -585,7 +992,7 @@ describe('the iPhone app bridge', () => {
     let wallet = walletWith(['chase-sapphire-preferred'])
     const s = walletSettings({ wallet })
     expect(s.toggles).toEqual([])
-    expect(s.othersTitle).toBe('Memberships')
+    expect(s.othersTitle).toBe('All memberships')
     expect(s.otherToggles.map((t) => t.id)).toContain('amazon-prime')
     expect(s.points?.values.map((v) => v.id)).toEqual(['UR'])
     wallet = ok(
@@ -830,20 +1237,25 @@ describe('Next card and Cards in the app', () => {
     ).toBe(true)
   })
 
-  test("the card list narrows on every typed word, as the site's box does", () => {
+  test('the card list searches as Add cards does, common cards first, with the same names', () => {
     const all = cardIndex({})
     expect(all.groups.flatMap((g) => g.cards)).toHaveLength(
       catalog.cards.length,
     )
     expect(all.groups[0]?.title).toBe('Alliant Credit Union')
-    const plat = cardIndex({ query: 'amex plat' })
-    const ids = plat.groups.flatMap((g) => g.cards.map((c) => c.id))
-    expect(ids).toContain('amex-platinum')
-    expect(ids.every((id) => id.startsWith('amex-'))).toBe(true)
-    expect(cardIndex({ query: 'bofa' }).groups.map((g) => g.id)).toEqual([
-      'bank-of-america',
-      'business:bank-of-america',
-    ])
+    for (const query of ['chase', 'amex plat', 'bofa', 'amex gold']) {
+      const shown = cardIndex({ query, today }).groups.flatMap((g) => g.cards)
+      const added = cards({ query, today }).groups.flatMap((g) => g.cards)
+      expect(shown, query).toEqual(added)
+    }
+    const chase = cardIndex({ query: 'chase', today }).groups[0]?.cards ?? []
+    expect(chase[0]?.id).toBe('chase-sapphire-preferred')
+    expect(chase.map((c) => c.shortName)).toContain('Chase Air Canada Aeroplan')
+    const named = new Map(
+      cards({}).groups.flatMap((g) => g.cards.map((c) => [c.id, c.shortName])),
+    )
+    for (const card of all.groups.flatMap((g) => g.cards))
+      expect(card.shortName).toBe(named.get(card.id))
     expect(cardIndex({ query: 'zzzz' }).groups).toEqual([])
   })
 
@@ -865,9 +1277,9 @@ describe('Next card and Cards in the app', () => {
     }
     const gold = cardIndex({ query: 'amex gold' })
     expect(gold.groups[0]?.cards[0]?.id).toBe('amex-gold')
-    expect(
-      gold.groups.find((g) => g.id === 'business:amex')?.cards.map((c) => c.id),
-    ).toContain('amex-business-gold')
+    expect(gold.groups[0]?.cards.map((c) => c.id)).toContain(
+      'amex-business-gold',
+    )
   })
 
   test('bonus rules match the site, with what they mean for cards held or had', () => {
@@ -993,7 +1405,7 @@ describe('phase 1d: lighter next cards, card pages, card data updates', () => {
     })
   })
 
-  test('a downloaded catalog is used only when it reads and is newer, and keeps the bundled perks, protections and travel sites but not yet the tax processors', async () => {
+  test('a downloaded catalog is used only when it reads and is newer, and keeps the bundled perks, protections, travel sites and tax processors', async () => {
     const file = await catalogFile()
     try {
       useCatalog(catalog, '2026.01.01')
@@ -1007,9 +1419,8 @@ describe('phase 1d: lighter next cards, card pages, card data updates', () => {
         catalog: Catalog
       }
       expect(stored.version).toBe(file.version)
-      const { taxPayments, ...carried } = catalog
-      expect(taxPayments?.processors.length).toBeGreaterThan(0)
-      expect(stored.catalog).toEqual(carried)
+      expect(catalog.taxPayments?.processors.length).toBeGreaterThan(0)
+      expect(stored.catalog).toEqual(catalog)
       expect(catalogInfo().version).toBe(file.version)
       expect(() => checkCatalog(JSON.stringify(file))).toThrow(/not newer/)
       const a = about({ appVersion: '1.0 (1)', downloaded: true })
@@ -1059,6 +1470,38 @@ describe('phase 2: widgets, Siri, Spotlight and reminders', () => {
     expect(sheets[0]?.rows.find((r) => r.label === 'Abroad')?.query).toBeNull()
   })
 
+  test('cheat sheet rows carry the narrow name a long card name falls back to', () => {
+    const rows =
+      walletHome({
+        wallet: walletWith(['amex-marriott-bonvoy-business']),
+        today,
+      }).sheet?.rows ?? []
+    expect(rows[0]).toMatchObject({
+      name: 'Marriott Bonvoy Business American Express',
+      narrowName: 'Marriott Bonvoy Business',
+    })
+  })
+
+  test('a wallet with a problem falls back to every card, counting the memberships its cards imply, as its taps do', () => {
+    const wallet = {
+      version: 1,
+      memberships: [],
+      valuations: {},
+      cards: [{ id: 'citi-costco-anywhere-visa' }, { id: 'no-such-card' }],
+    }
+    const [sheet] = widgets({ wallet, today }).sheets
+    expect(sheet?.scope).toBe('Every card')
+    for (const row of sheet?.rows ?? []) {
+      if (row.query === null) continue
+      const opened = answer({ query: row.query, wallet, today })
+      expect(opened.scope).toBe('every')
+      expect(opened.pick?.name, row.label).toBe(row.name)
+    }
+    expect(sheet?.rows.find((r) => r.label === 'Gas')?.name).toBe(
+      'Costco Anywhere Visa by Citi',
+    )
+  })
+
   test('with no cards saved, the widget asks for them instead of a sheet', () => {
     const emptied = ok(
       removeCard({ wallet: walletWith(['amex-gold']), id: 'amex-gold' }),
@@ -1095,6 +1538,56 @@ describe('phase 2: widgets, Siri, Spotlight and reminders', () => {
     const unknown = brief({ query: 'Joes Bait Shop', today })
     expect(unknown.spoken).toMatch(/only base rates apply/)
     expect(unknown.note).toMatch(/Tap the kind of place/)
+  })
+
+  test('a search for the IRS is titled the way the engine writes it, on screen and in Siri', () => {
+    const wallet = walletWith(['chase-sapphire-preferred', 'citi-double-cash'])
+    for (const query of ['irs 5000', 'IRS 5000', 'Irs'])
+      expect(answer({ query, wallet, today }).title, query).toBe('IRS')
+    expect(brief({ query: 'irs 5000', today }).spoken).toMatch(
+      /^The best card for IRS is /,
+    )
+    expect(brief({ query: 'Taxes', today }).spoken).toMatch(
+      /^The best card for taxes is /,
+    )
+  })
+
+  test("Siri's tax answer carries the in-app fee sentence in place of the category's scope", () => {
+    for (const ids of [
+      ['citi-double-cash', 'amex-gold'],
+      ['chase-freedom-unlimited', 'capital-one-savor'],
+    ]) {
+      const wallet = walletWith(ids)
+      const shown = answer({ query: 'irs 5000', wallet, today })
+      const said = brief({ query: 'irs 5000', wallet, today })
+      expect(shown.taxFee, ids[0]).toMatch(/^After the lowest IRS card fee, /)
+      expect(shown.callouts).toContain(shown.taxFee)
+      expect(said.subtitle).toBe(`$5,000 · ${shown.taxFee ?? ''}`)
+      expect(said.spoken).toContain(shown.taxFee)
+      expect(`${said.subtitle ?? ''} ${said.spoken}`).not.toMatch(
+        /Ranks purchases|[-−]\$?\d/,
+      )
+    }
+    expect(
+      brief({
+        query: 'irs 5000',
+        wallet: walletWith(['citi-double-cash']),
+        today,
+      }).spoken,
+    ).toMatch(/comes out about \$\d+\.\d\d ahead\./)
+    expect(
+      brief({
+        query: 'irs 5000',
+        wallet: walletWith(['chase-freedom-unlimited']),
+        today,
+      }).spoken,
+    ).toMatch(/costs about \$\d+\.\d\d more than it earns\./)
+    expect(brief({ query: 'irs', today }).subtitle).toMatch(
+      /^After the lowest IRS card fee, [\d.]+%, /,
+    )
+    expect(brief({ query: 'groceries', today }).subtitle).toMatch(
+      /^Ranks purchases at supermarkets/,
+    )
   })
 
   test('Siri says the Uber Cash rule, card and rate, without its fine print', () => {
@@ -1206,7 +1699,7 @@ describe('phase 2: widgets, Siri, Spotlight and reminders', () => {
     })
     expect(lulu.pick?.cardId).toBe('citi-double-cash')
     expect(lulu.lead).toBeNull()
-    expect(lulu.callouts[0]).toBe(
+    expect(lulu.enroll[0]?.text).toBe(
       "Or Amex Platinum, if you've enrolled its Lululemon credit: $75 left this quarter.",
     )
     expect(lulu.rows[0]?.card.id).toBe('amex-platinum')
@@ -1276,6 +1769,178 @@ describe('phase 2: widgets, Siri, Spotlight and reminders', () => {
     )
     expect(new Set(list.map((r) => r.id)).size).toBe(list.length)
     expect(reminders({ wallet: null, today: day }).reminders).toEqual([])
+  })
+
+  test('reminders due the same morning arrive as one, opening the to-do', () => {
+    const wallet = {
+      version: 1,
+      cards: [
+        { id: 'amex-gold', enrolled: ['dunkin', 'dining', 'uber-cash'] },
+        { id: 'amex-platinum', enrolled: ['uber-cash', 'resy'] },
+        { id: 'chase-freedom-flex' },
+      ],
+    }
+    const { reminders: list, mornings } = reminders({
+      wallet,
+      today: '2026-11-20',
+    })
+    expect(new Set(mornings.map((m) => m.on)).size).toBe(mornings.length)
+    expect(mornings.flatMap((m) => m.items).sort()).toEqual(
+      list.map((r) => r.id).sort(),
+    )
+    expect(mornings[0]).toMatchObject({
+      id: 'day-2026-11-27',
+      title: '3 credits run out Monday',
+      body: "Dining, Dunkin' and Uber Cash",
+      card: null,
+      opens: 'todo',
+    })
+    expect(mornings[0]?.items).toHaveLength(4)
+    const mixed = mornings.find((m) => m.on === '2027-03-28')
+    expect(mixed).toMatchObject({
+      title: '2 things due Wednesday',
+      body: 'Chase Freedom Flex activation and Resy credit',
+    })
+    const lone = mornings.find((m) => m.items.length === 1)
+    const item = list.find((r) => r.id === lone?.items[0])
+    expect(lone).toMatchObject({
+      title: item?.title,
+      card: item?.card,
+      body: item?.body,
+      cardId: item?.cardId,
+      opens: item?.opens,
+    })
+  })
+
+  test('a reminder that already arrived is left out of later mornings', () => {
+    const wallet = {
+      version: 1,
+      cards: [{ id: 'amex-gold', enrolled: ['dunkin', 'uber-cash'] }],
+    }
+    const first = reminders({ wallet, today: '2026-11-28' })
+    const sent = first.mornings[0]?.items ?? []
+    expect(first.mornings[0]?.on).toBe('2026-11-28')
+    const again = reminders({ wallet, today: '2026-11-29', sent })
+    expect(again.reminders.some((r) => sent.includes(r.id))).toBe(false)
+    expect(again.mornings[0]?.on).not.toBe('2026-11-29')
+  })
+
+  test('a fee card is reminded a month before it renews, fee and date only', () => {
+    const wallet = {
+      version: 1,
+      cards: [
+        { id: 'amex-gold', anniversary: '01-14', opened: '2024-01-14' },
+        { id: 'amex-blue-cash-preferred', opened: '2026-02-20' },
+        { id: 'chase-sapphire-reserve' },
+        { id: 'citi-double-cash', opened: '2024-01-10' },
+      ],
+    }
+    const list = reminders({ wallet, today: '2026-12-04' }).reminders
+    const renewals = list.filter((r) => r.id.startsWith('renewal-'))
+    expect(renewals.map((r) => [r.cardId, r.remindOn])).toEqual([
+      ['amex-gold', '2026-12-15'],
+      ['amex-blue-cash-preferred', '2027-01-21'],
+    ])
+    expect(renewals.slice(0, 1)).toEqual([
+      {
+        id: 'renewal-amex-gold-Renews with a $325 fee-2027-01-14',
+        cardId: 'amex-gold',
+        focus: 'anniversary',
+        title: 'Renews with a $325 fee',
+        card: 'Amex Gold',
+        body: 'Amex Gold renews around Jan 14 with a $325 fee.',
+        due: '2027-01-14',
+        remindOn: '2026-12-15',
+        opens: 'keep',
+      },
+    ])
+    expect(
+      list.filter((r) => r.id.startsWith('renewal-')).map((r) => r.cardId),
+    ).not.toContain('chase-sapphire-reserve')
+    expect(list.filter((r) => r.opens === 'keep')).toEqual(renewals)
+
+    const later = reminders({ wallet, today: '2027-01-25' }).reminders.find(
+      (r) => r.cardId === 'amex-blue-cash-preferred',
+    )
+    expect(later).toMatchObject({
+      body: 'Amex Blue Cash Preferred renews around Feb 20 with a $95 fee, up from $0 the first year.',
+      remindOn: '2027-01-25',
+      opens: 'keep',
+    })
+    expect(
+      reminders({ wallet, today: '2027-01-15' }).reminders.some(
+        (r) => r.cardId === 'amex-gold',
+      ),
+    ).toBe(false)
+    expect(
+      walletHome({ wallet: walletWith(['amex-gold']), today }).reminderOffer,
+    ).toBeNull()
+    expect(walletHome({ wallet, today: '2026-12-20' }).reminderOffer).not.toBe(
+      null,
+    )
+  })
+
+  test('the same thing to do on several cards is one row, with the cards to pick', () => {
+    const wallet = walletWith([
+      'chase-freedom-flex',
+      'chase-freedom-unlimited',
+      'chase-sapphire-preferred',
+    ])
+    const todo = walletHome({ wallet, today: '2026-12-05' }).todo
+    const doordash = todo.filter((r) => r.title.includes('DoorDash'))
+    expect(doordash).toHaveLength(1)
+    expect(doordash[0]).toMatchObject({
+      detail: '3 cards',
+      cardId: 'chase-freedom-flex',
+    })
+    expect(doordash[0]?.cards.map((c) => [c.cardId, c.name])).toEqual([
+      ['chase-freedom-flex', 'Chase Freedom Flex'],
+      ['chase-freedom-unlimited', 'Chase Freedom Unlimited'],
+      ['chase-sapphire-preferred', 'Chase Sapphire Preferred'],
+    ])
+    expect(new Set(todo.map((r) => r.id)).size).toBe(todo.length)
+    expect(
+      todo.filter((r) => r !== doordash[0]).every((r) => r.cards.length === 0),
+    ).toBe(true)
+  })
+
+  test('the deck stacks six cards, the rest behind "N more cards"', () => {
+    const ten = walletWith([
+      'chase-freedom-unlimited',
+      'amex-blue-cash-everyday',
+      'citi-double-cash',
+      'chase-sapphire-preferred',
+      'chase-freedom-flex',
+      'chase-prime-visa',
+      'amex-gold',
+      'amex-platinum',
+      'capital-one-venture-x',
+      'citi-costco-anywhere-visa',
+    ])
+    const home = walletHome({ wallet: ten, today })
+    expect([home.deckShown, home.deckMore]).toEqual([6, '4 more cards'])
+    expect(walletHome({ wallet: held, today }).deckMore).toBeNull()
+  })
+
+  test("the to-do's renewal row opens Keep or replace", () => {
+    const wallet = {
+      version: 1,
+      cards: [
+        { id: 'amex-gold', anniversary: '01-14', opened: '2024-01-14' },
+        { id: 'chase-freedom-flex' },
+      ],
+    }
+    const todo = walletHome({ wallet, today: '2026-12-20' }).todo
+    const renewal = todo.find((r) => r.id.startsWith('renewal-'))
+    expect(renewal).toMatchObject({
+      cardId: 'amex-gold',
+      button: 'Review',
+      url: null,
+      opens: 'keep',
+    })
+    expect(
+      todo.filter((r) => r !== renewal).every((r) => r.opens === 'settings'),
+    ).toBe(true)
   })
 
   test('an activation not open yet joins the to-do the day it opens', () => {
@@ -1409,6 +2074,44 @@ describe('the answer options and the wallet extras', () => {
     const every = answer({ query: 'Dining', today, abroad: true })
     expect(every.footer.join(' ')).toMatch(/foreign transaction fee/)
     expect(JSON.stringify(every)).not.toContain(ABROAD)
+  })
+
+  test('a card whose foreign fee outweighs what it earns says what it costs, with no minus', () => {
+    const wallet = walletWith(['citi-double-cash', 'amex-blue-cash-everyday'])
+    const situation = nextCard({ wallet, today }).situations.find(
+      (s) => s.id === 'abroad',
+    )
+    expect(situation?.value).toBe('Double Cash · costs 1% abroad')
+    const t = travel({ wallet, today })
+    expect(t.best?.rate).toBe('Costs 1%')
+    const away = answer({ query: 'Lunch $40', wallet, today, abroad: true })
+    expect(away.pick?.detail).toBe('Costs 1%, about $0.40')
+    expect(away.rows.map((r) => r.rate)).toContain('Costs 1.7%')
+    expect(away.rows.map((r) => r.earned)).toContain('$0.68')
+    const sheet = walletHome({ wallet, today }).sheet?.rows ?? []
+    expect(sheet.find((r) => r.travel)?.rate).toBe('Costs 1%')
+    const shared = widgets({ wallet, today }).sheets.flatMap((x) => x.rows)
+    const abroadRow = shared.find((r) => r.rate.startsWith('Costs'))
+    expect(abroadRow?.line).toBe('Abroad · Citi Double Cash costs 1%')
+    const [here] = nearby({
+      places: [
+        { name: 'Café Lumière', category: 'MKPOICategoryCafe', meters: 30 },
+      ],
+      wallet,
+      today,
+      abroad: true,
+    }).rows
+    expect(here?.card?.rate).toBe('costs 1%')
+    const figures = [
+      situation?.value,
+      t.best?.rate,
+      ...t.yours.map((r) => r.rate),
+      away.pick?.detail,
+      ...away.rows.flatMap((r) => [r.rate, r.earned]),
+      ...sheet.map((r) => r.rate),
+      ...shared.map((r) => r.rate),
+    ]
+    for (const f of figures) expect(f ?? '').not.toMatch(/[−-]\d|[−-]\$/)
   })
 
   test('"I used it" is offered only on saved cards at a store it can tell', () => {
@@ -1547,6 +2250,47 @@ describe('the answer options and the wallet extras', () => {
     expect(sheet?.pass.note).toMatch(/no amounts/)
   })
 
+  test("the share picture's rows keep their conditions, never the wallet's own reminders", () => {
+    const rows =
+      walletHome({
+        wallet: walletWith([
+          'capital-one-quicksilverone',
+          'chase-ink-business-preferred',
+          'bilt-palladium',
+        ]),
+        today,
+      }).sheet?.rows ?? []
+    const row = (label: string) => rows.find((r) => r.label === label)
+    expect(row('Costco')?.condition).toBe('Visa only in-store.')
+    expect(row('Hotels')?.condition).toBe(
+      'Only for hotels booked through Capital One Travel.',
+    )
+    expect(row('Flights & travel')?.note).toMatch(/anniversary/)
+    expect(row('Flights & travel')?.condition).toBeNull()
+    expect(row('Groceries')?.condition).toBeNull()
+  })
+
+  test('point values that change a row are said, once, to be left off the pass', () => {
+    const cards = [
+      { id: 'amex-gold' },
+      { id: 'amex-platinum' },
+      { id: 'chase-freedom-flex' },
+      { id: 'chase-sapphire-reserve' },
+    ]
+    const at = (valuations: Record<string, number>) =>
+      walletHome({ wallet: { version: 1, valuations, cards }, today }).sheet
+        ?.pass.values
+    expect(at({ MR: 1.7 })).toBe(
+      "The pass counts points at earnrate's usual values, not this sheet's, so some rows may differ.",
+    )
+    expect(at({})).toBeNull()
+    expect(at({ MR: 1 })).toBeNull()
+    const wallet = { version: 1, valuations: { MR: 1.7 }, cards }
+    expect(JSON.stringify(walletPass({ wallet, today })?.fields)).not.toMatch(
+      /valuations|1\.7/,
+    )
+  })
+
   test("Add to Apple Wallet sends exactly the site form's fields", () => {
     const wallet = walletWith(['amex-gold', 'chase-freedom-flex'])
     const pass = walletPass({ wallet, today })
@@ -1654,17 +2398,17 @@ describe('answers say why where the pick is', () => {
     )
     expect(brief({ query: 'Whole Foods', wallet, today }).accepts).toBeNull()
     const rows = walletHome({ wallet, today }).sheet?.rows ?? []
-    expect(rows.find((r) => r.label === 'Costco')?.accepts).toBe(
-      'Visa only in-store',
+    const costco = rows.find((r) => r.label === 'Costco')
+    expect(costco?.note).toBe('Visa only in-store.')
+    expect(costco).not.toHaveProperty('accepts')
+    expect(rows.find((r) => r.label === 'Groceries')?.note ?? '').not.toMatch(
+      /only in-store/,
     )
-    expect(rows.find((r) => r.label === 'Groceries')?.accepts).toBeNull()
     const visa = walletHome({
       wallet: walletWith(['chase-sapphire-preferred']),
       today,
     })
-    expect(
-      visa.sheet?.rows.find((r) => r.label === 'Costco')?.accepts,
-    ).toBeNull()
+    expect(visa.sheet?.rows.find((r) => r.label === 'Costco')?.note).toBeNull()
   })
 
   test('widget names drop the issuer unless one word would be left', () => {
@@ -1694,14 +2438,145 @@ describe('answers say why where the pick is', () => {
     )
   })
 
-  test('a renewal date is asked quietly under the front card', () => {
+  test('a renewal date is asked under the front card until the card has one', () => {
     const home = walletHome({ wallet: walletWith(['amex-gold']), today })
     expect(home.cards[0]).toMatchObject({
-      note: 'Add renewal date',
-      quiet: true,
+      note: null,
+      ask: false,
+      renewal: 'Add renewal date',
     })
     const none = walletHome({ wallet: walletWith(['citi-double-cash']), today })
-    expect(none.cards[0]).toMatchObject({ note: null, quiet: false })
+    expect(none.cards[0]).toMatchObject({ note: null, renewal: null })
+
+    const id = 'amex-hilton-honors-surpass'
+    const spending = ok(
+      editCard({
+        wallet: walletWith([id]),
+        id,
+        edit: { milestoneSpent: 2000 },
+        today,
+      }),
+    )
+    expect(walletHome({ wallet: spending, today }).cards[0]).toMatchObject({
+      note: 'Spend bonus: $2,000 of $15,000',
+      renewal: 'Add renewal date',
+    })
+    const dated = ok(
+      editCard({
+        wallet: spending,
+        id,
+        edit: { anniversary: { month: 6, day: 1 } },
+        today,
+      }),
+    )
+    expect(walletHome({ wallet: dated, today }).cards[0]).toMatchObject({
+      note: 'Spend bonus: $2,000 of $15,000',
+      renewal: null,
+    })
+  })
+
+  test("a tracked welcome bonus's account date is the fee date, so none is asked for", () => {
+    const id = 'amex-gold'
+    const tracked = ok(
+      editCard({
+        wallet: walletWith([id]),
+        id,
+        edit: { opened: { date: '2026-11-01', tracking: true } },
+        today,
+      }),
+    )
+    expect(walletHome({ wallet: tracked, today }).cards[0]).toMatchObject({
+      note: 'Welcome bonus: $0 of $8,000 · 163 days left',
+      renewal: null,
+    })
+    expect(
+      cardSettings({ wallet: tracked, id, today }).anniversary,
+    ).toMatchObject({ label: 'Fee date', month: 11, day: 1, clearable: false })
+  })
+
+  test('a fee date set by hand over the account date clears back to it', () => {
+    const id = 'chase-sapphire-preferred'
+    const opened = ok(
+      editCard({
+        wallet: walletWith([id]),
+        id,
+        edit: { opened: { date: '2026-11-01', tracking: true } },
+        today,
+      }),
+    )
+    const set = ok(
+      editCard({
+        wallet: opened,
+        id,
+        edit: { anniversary: { month: 3, day: 14 } },
+        today,
+      }),
+    )
+    expect(cardSettings({ wallet: set, id, today }).anniversary).toMatchObject({
+      month: 3,
+      day: 14,
+      clearable: true,
+    })
+    const cleared = ok(
+      editCard({
+        wallet: set,
+        id,
+        edit: { anniversary: { month: 0, day: 0 } },
+        today,
+      }),
+    )
+    expect(
+      cardSettings({ wallet: cleared, id, today }).anniversary,
+    ).toMatchObject({ month: 11, day: 1, clearable: false })
+  })
+})
+
+describe('Apple Pay setup', () => {
+  const link = 'https://www.icloud.com/shortcuts/abc123'
+
+  test('with no shortcut link, only the steps by hand', () => {
+    for (const ios of [26, 27]) {
+      const text = applePayText(ios, '')
+      expect(text.shortcut).toBeNull()
+      expect(text.steps).toEqual(home({ ios }).applePay.steps)
+    }
+  })
+
+  test("the app's own link is to the shortcut on iCloud, offered from iOS 27", () => {
+    expect(home({ ios: 26 }).applePay.shortcut).toBeNull()
+    expect(home({ ios: 27 }).applePay.shortcut?.link).toMatch(
+      /^https:\/\/www\.icloud\.com\/shortcuts\/[0-9a-f]{32}$/,
+    )
+    expect(home({ ios: 27 }).applePay).toEqual(
+      applePayText(27, home({ ios: 27 }).applePay.shortcut?.link),
+    )
+  })
+
+  test('with a shortcut link, iOS 27 gets the button, what is left after it and the steps by hand under them', () => {
+    const text = applePayText(27, link)
+    expect(text.shortcut).toEqual({
+      link,
+      add: 'Add the shortcut',
+      steps: [
+        'Tap Add Shortcut.',
+        'Go back to Library and tap Automation.',
+        'Turn on “When I tap a Wallet pass or payment card”.',
+      ],
+      twice:
+        'Set this up by hand before? Delete that automation first, or each purchase is logged twice.',
+      byHand: 'Or set it up by hand',
+    })
+    expect({ ...text, shortcut: null }).toEqual(applePayText(27, ''))
+  })
+
+  test('with a shortcut link, iOS 26 still gets only the steps by hand', () => {
+    expect(applePayText(26, link)).toEqual(applePayText(26, ''))
+  })
+
+  test('a purchase logged on a card no longer saved names it by its short name, and an id the catalog lacks not at all', () => {
+    expect(
+      shortNames({ ids: ['chase-freedom-flex', 'retired-card-xyz'] }),
+    ).toEqual({ 'chase-freedom-flex': 'Chase Freedom Flex' })
   })
 })
 
@@ -1730,22 +2605,59 @@ describe('Card for here', () => {
     ])
     expect(rows[0]).toMatchObject({
       subtitle: 'Pick what kind of place',
-      distance: '100 ft',
+      distance: '100\u00a0ft',
       query: 'Little Shop',
       kind: null,
       card: null,
     })
     expect(rows[1]).toMatchObject({
-      subtitle: 'Supermarket',
+      subtitle: 'Probably a supermarket',
       query: "Rosa's Corner Market",
       kind: 'grocery.supermarket',
     })
     expect(rows[2]).toMatchObject({
       subtitle: null,
-      distance: '390 ft',
+      distance: '390\u00a0ft',
       query: 'Whole Foods Market',
       kind: null,
     })
+  })
+
+  test("Apple's food markets are probably supermarkets, and a chip says convenience store", () => {
+    const rows = nearby({
+      places: [
+        {
+          name: 'Lakeside Stop',
+          category: 'MKPOICategoryFoodMarket',
+          meters: 40,
+        },
+        {
+          name: 'Lakeside Stop',
+          category: 'MKPOICategoryFoodMarket',
+          meters: 40,
+          picked: 'convenience_store',
+        },
+      ],
+      today,
+    }).rows
+    expect(rows.map((r) => [r.subtitle, r.kind, r.kindFrom])).toEqual([
+      ['Probably a supermarket', 'grocery.supermarket', 'apple'],
+      ['You said this is a convenience store', 'convenience_store', 'picked'],
+    ])
+    const kinds = answer({
+      query: 'Lakeside Stop',
+      kind: 'grocery.supermarket',
+    }).kinds
+    const quick = kinds?.quick.map((k) => k.label) ?? []
+    expect(quick.slice(0, 2)).toEqual(['Supermarket', 'Convenience store'])
+    expect(kinds?.more.map((k) => k.key)).not.toContain('convenience_store')
+    expect(
+      answer({
+        query: 'Lakeside Stop',
+        kind: 'convenience_store',
+        kindFrom: 'picked',
+      }).kinds?.lead,
+    ).toBe('You said this is a convenience store.')
   })
 
   test('a place Apple puts under another kind is that part of the store', () => {
@@ -1759,7 +2671,7 @@ describe('Card for here', () => {
       ],
       today,
     }).rows
-    expect(gas?.distance).toBe('0.6 mi')
+    expect(gas?.distance).toBe('0.6\u00a0mi')
     expect(gas?.subtitle).toBeNull()
     expect(
       answer({ query: gas?.query ?? '', today }).footer.join(' '),
@@ -1793,8 +2705,8 @@ describe('Card for here', () => {
       today,
     }).rows
     expect(rows.map((r) => [r.title, r.subtitle, r.distance])).toEqual([
-      ['Whole Foods Market', null, '130 ft'],
-      ['Costco', null, '330 ft'],
+      ['Whole Foods Market', null, '130\u00a0ft'],
+      ['Costco', null, '330\u00a0ft'],
     ])
     expect(rows.every((r) => r.kind === null)).toBe(true)
   })
@@ -1881,8 +2793,8 @@ describe('Card for here', () => {
       today,
     }).rows
     expect(rows.map((r) => [r.title, r.distance])).toEqual([
-      ['Costco', '130 ft'],
-      ['Costco Gas', '0.1 mi'],
+      ['Costco', '130\u00a0ft'],
+      ['Costco Gas', '0.1\u00a0mi'],
     ])
     expect(
       answer({ query: rows[1]?.query ?? '', today }).footer.join(' '),
@@ -2129,13 +3041,26 @@ describe('store nudges', () => {
     })
     expect(nudges.autoFooter).toContain('stopped somewhere')
     expect(nudges.footer).toContain('no searches in the background')
-    for (const words of [nudges.footer, nudges.autoFooter]) {
+    for (const words of [nudges.footer, nudges.autoFooter])
       expect(words).toContain('Apple Maps')
-      expect(words).toMatch(/never (to earnrate|gets it)/)
-    }
     expect(nudges.explainer.quiet).toContain('3 times a day')
     expect(nudges.explainer.pickedPrivacy).toContain('no searches')
     expect(nudges.explainer.pickedPrivacy).not.toContain('Apple Maps finds')
+  })
+
+  test('nudges that a refused permission stops say they are not watching, in one line', () => {
+    const { denied } = home().nudges
+    for (const line of [
+      denied.location,
+      denied.whileUsing,
+      denied.notificationsOff,
+      denied.bothOff,
+    ]) {
+      expect(line).toMatch(/^Not watching: /)
+      expect(line.split('. ')).toHaveLength(1)
+    }
+    expect(denied.unasked).toMatch(/^Not watching yet: /)
+    expect(denied.open).toBe('Open Settings')
   })
 })
 
@@ -2255,6 +3180,7 @@ describe('automatic store nudges', () => {
     expect(targetsFor(['wells-fargo-active-cash'])).toEqual({
       kinds: [],
       search: null,
+      credits: [],
       watching: null,
       periods: [],
       picks: [],
@@ -2334,21 +3260,12 @@ describe('automatic store nudges', () => {
       ['Whole Foods Market', 0, null],
       ['Costco', 1, null],
       ['Whole Foods Market', 6, null],
-      ["Rosa's Corner Market", 2, 'grocery.supermarket'],
-      ['Zzyx Fresh Market', 8, 'grocery.supermarket'],
     ])
-    expect(rows[4]?.nudges).toEqual([
-      {
-        title: "Rosa's Corner Market",
-        body: 'Use Amex Gold: 4% back, 4x at supermarkets.',
-        card: 'Amex Gold',
-      },
-      {
-        title: "Rosa's Corner Market",
-        body: 'Use Amex Gold: 4% back, 4x at supermarkets.',
-        card: 'Amex Gold',
-      },
-    ])
+    expect(rows[1]?.nudges[0]).toEqual({
+      title: 'Whole Foods Market',
+      body: 'Use Amex Gold: 4% back, 4x at supermarkets.',
+      card: 'Amex Gold',
+    })
     expect(rows[2]?.nudges[0]?.body).toBe(
       'Use Sapphire Preferred. Costco takes only Visa in-store.',
     )
@@ -2423,6 +3340,42 @@ describe('places earnrate doesn’t know by name', () => {
       prompt: 'What kind of place is “RWT Collective”?',
     })
     expect(opened.kind).toBe('toy_store')
+  })
+
+  test('a word naming another kind of place, picked or guessed as a kind, answers as that kind and says so', () => {
+    const wallet = walletWith(['amex-gold', 'citi-double-cash'])
+    const opened = (kindFrom: 'picked' | 'guess') =>
+      answer({
+        query: 'Cafe',
+        kind: 'grocery.supermarket',
+        kindFrom,
+        whole: true,
+        wallet,
+        today,
+      })
+    const picked = opened('picked')
+    expect(picked.title).toBe('Cafe')
+    expect(picked.scopeChip?.category).toBe('grocery.supermarket')
+    expect(picked.pick?.cardId).toBe('amex-gold')
+    expect(picked.kinds).toMatchObject({
+      lead: 'You said this is a supermarket.',
+      confirm: null,
+    })
+    const guessed = opened('guess')
+    expect(guessed.kinds).toMatchObject({
+      lead: 'Guessed from the name: a supermarket.',
+      confirm: 'That’s right',
+    })
+    expect(guessed.callouts[0]).toMatch(/^A guess/)
+    const same = answer({
+      query: 'Cafe',
+      kind: 'dining.fast_food|Coffee shop',
+      kindFrom: 'picked',
+      whole: true,
+      wallet,
+      today,
+    })
+    expect(same.kinds).toBeNull()
   })
 
   test('a pick comes before Apple’s kind and a guess, never before a store’s name', () => {
@@ -2616,22 +3569,35 @@ describe('places earnrate doesn’t know by name', () => {
     ).toMatchObject({ kind: 'drugstore', subtitle: 'Drugstore' })
   })
 
-  test('a food market whose name says otherwise isn’t watched as a supermarket', () => {
+  test('a food market known only by Apple’s kind is never watched', () => {
     const wallet = walletWith(['amex-gold', 'citi-double-cash'])
     const targets = nudgeTargets({ wallet, today })
-    const market = (name: string, meters: number) => ({
+    const market = (name: string, meters: number, picked?: string) => ({
       name,
       category: 'MKPOICategoryFoodMarket',
       meters,
+      ...(picked === undefined ? {} : { picked }),
     })
-    const { rows } = nudgeWatch({
-      targets,
-      places: [
-        market('Val De Cole Wines & Spirits', 10),
-        market('Corner Market', 20),
-      ],
+    const places = [
+      market('Val De Cole Wines & Spirits', 10),
+      market('Corner Market', 20),
+      market('Zzyx Fresh Market', 30, 'grocery.supermarket'),
+      market('Safeway', 40),
+    ]
+    const { rows } = nudgeWatch({ targets, places })
+    expect(rows.map((r) => [r.title, r.kind])).toEqual([
+      ['Zzyx Fresh Market', 'grocery.supermarket'],
+      ['Safeway', null],
+    ])
+    const corner = nearby({ places, wallet, today }).rows.find(
+      (r) => r.title === 'Corner Market',
+    )
+    expect(corner).toMatchObject({
+      subtitle: 'Probably a supermarket',
+      kind: 'grocery.supermarket',
+      kindFrom: 'apple',
     })
-    expect(rows.map((r) => r.title)).toEqual(['Corner Market'])
+    expect(corner?.card?.name).toBe('Amex Gold')
   })
 
   test('a picked kind Apple Maps has no kind for is watched too', () => {
@@ -3108,6 +4074,699 @@ function ok(change: Change): unknown {
   return change.wallet
 }
 
+describe('a credit to use', () => {
+  const day = '2026-12-04'
+  const gold = (extra: object = {}) => ({
+    version: 1,
+    cards: [
+      { id: 'amex-gold', enrolled: ['dunkin', 'dining'], ...extra },
+      { id: 'citi-double-cash' },
+    ],
+  })
+  const dunkin =
+    "Use Amex Gold: its Dunkin' credit is worth up to $7 this month."
+
+  test('a nudge leads with a credit that pays there, in the answer’s words', () => {
+    expect(arrival({ query: "Dunkin'", wallet: gold(), today: day })).toEqual({
+      title: "Dunkin'",
+      body: dunkin,
+      card: 'Amex Gold',
+      credit: {
+        key: 'amex-gold|dunkin|2026-12',
+        until: '2026-12-31',
+        also: "Dunkin', where Amex Gold's Dunkin' credit has $7 left this month",
+        without: {
+          body: 'Use Amex Gold: 4% back, 4x at restaurants.',
+          card: 'Amex Gold',
+        },
+      },
+    })
+    const plain = arrival({
+      query: "Dunkin'",
+      wallet: gold({ enrolled: [] }),
+      today: day,
+    })
+    expect(plain?.credit).toBeUndefined()
+    for (const extra of [
+      { credit_usage: { dunkin: { period: '2026-12', used: 7 } } },
+      { skipped_credits: ['dunkin'] },
+    ])
+      expect(
+        arrival({ query: "Dunkin'", wallet: gold(extra), today: day }),
+      ).toEqual(plain)
+    expect(
+      arrival({
+        query: "Dunkin'",
+        wallet: gold({
+          credit_usage: { dunkin: { period: '2026-12', used: 4 } },
+        }),
+        today: day,
+      })?.body,
+    ).toBe("Use Amex Gold: its Dunkin' credit is worth up to $3 this month.")
+  })
+
+  test('a credit speaks up even where the usual card earns the most', () => {
+    const wallet = {
+      version: 1,
+      cards: [{ id: 'amex-gold', enrolled: ['dunkin'] }],
+    }
+    expect(
+      arrival({ query: "Dunkin'", wallet, today: day })?.credit?.without,
+    ).toBeNull()
+    expect(arrival({ query: "Dunkin'", wallet, today: day })?.body).toBe(dunkin)
+  })
+
+  test('a credit on one card and a better rate on another: both, in one line', () => {
+    const wallet = {
+      version: 1,
+      cards: [
+        { id: 'amex-marriott-bonvoy-brilliant' },
+        { id: 'amex-gold' },
+        { id: 'citi-double-cash' },
+      ],
+    }
+    const n = arrival({ query: "Dunkin'", wallet, today: day })
+    expect(n?.body).toBe(
+      "Use Bonvoy Brilliant: its restaurants credit is worth up to $25 this month. Once it's used up, Amex Gold earns 4%.",
+    )
+    expect(n?.credit?.without).toEqual({
+      body: 'Use Amex Gold: 4% back, 4x at restaurants.',
+      card: 'Amex Gold',
+    })
+    expect(
+      nudgeTargets({ wallet, today: day }).credits,
+      'a credit for a kind of place takes no place to watch',
+    ).toEqual([])
+  })
+
+  test('a credit store takes a place to watch only in the month the credit runs out', () => {
+    const platinum = {
+      version: 1,
+      cards: [
+        { id: 'amex-platinum', enrolled: ['lululemon'] },
+        { id: 'citi-double-cash' },
+      ],
+    }
+    expect(
+      nudgeTargets({ wallet: platinum, today: '2026-11-19' }).credits,
+    ).toEqual([])
+    const december = nudgeTargets({ wallet: platinum, today: day })
+    expect(december.credits).toEqual(['Lululemon'])
+    expect(december.watching).toContain('Lululemon')
+    expect(december.periods[0]?.stores.lululemon?.credit?.until).toBe(
+      '2026-12-31',
+    )
+
+    expect(nudgeTargets({ wallet: gold(), today: day }).credits).toEqual([
+      'Buffalo Wild Wings',
+      "Dunkin'",
+      'Five Guys',
+      'Grubhub',
+    ])
+    expect(
+      nudgeTargets({ wallet: gold({ enrolled: [] }), today: day }).credits,
+    ).toEqual([])
+  })
+
+  test('a credit store is watched though its kind isn’t, and only with the credit', () => {
+    const places = [
+      { name: "Dunkin'", category: 'MKPOICategoryCafe', meters: 120 },
+    ]
+    const targets = nudgeTargets({ wallet: gold(), today: day })
+    const { rows } = nudgeWatch({ places, targets })
+    expect(rows.map((r) => r.title)).toEqual(["Dunkin'"])
+    expect(rows[0]?.nudges[0]?.body).toBe(dunkin)
+    const without = nudgeTargets({
+      wallet: gold({ enrolled: [] }),
+      today: day,
+    })
+    expect(nudgeWatch({ places, targets: without }).rows).toEqual([])
+  })
+
+  test('a credit at the same stop folds into the main store’s nudge, once a period', () => {
+    const now = Date.UTC(2026, 11, 4, 17)
+    const spot = { latitude: 37.7907, longitude: -122.4241 }
+    const at = (id: string, query: string, meters: number, today = day) => ({
+      id,
+      query,
+      kind: null,
+      meters,
+      at: spot,
+      nudge: arrival({ query, wallet: gold(), today }),
+    })
+    const first = nudgeStop({
+      places: [at('dunkin', "Dunkin'", 10), at('wf', 'Whole Foods', 60)],
+      now,
+      day,
+    })
+    expect(first).toMatchObject({ show: true, id: 'wf' })
+    expect(first.nudge).toEqual({
+      title: 'Whole Foods Market',
+      body: "Use Amex Gold: 4% back, 4x at supermarkets.\nAlso here: Dunkin', where Amex Gold's Dunkin' credit has $7 left this month.",
+    })
+    expect(first.log.credits).toEqual({
+      'amex-gold|dunkin|2026-12': '2026-12-31',
+    })
+
+    const later = nudgeStop({
+      places: [at('dunkin2', "Dunkin'", 10)],
+      log: first.log,
+      now: now + 5 * 60 * 60 * 1000,
+      day,
+    })
+    expect(later.nudge).toEqual({
+      title: "Dunkin'",
+      body: 'Use Amex Gold: 4% back, 4x at restaurants.',
+    })
+
+    const january = nudgeStop({
+      places: [at('dunkin3', "Dunkin'", 10)],
+      log: first.log,
+      now: Date.UTC(2027, 0, 5, 17),
+      day: '2027-01-05',
+    })
+    expect(january.nudge?.body).toBe(
+      'Use Amex Gold: 4% back, 4x at restaurants.',
+    )
+    expect(january.log.credits).toBeUndefined()
+  })
+
+  test('a credit alone at a stop leads it', () => {
+    const stop = nudgeStop({
+      places: [
+        {
+          id: 'd',
+          query: "Dunkin'",
+          kind: null,
+          nudge: arrival({ query: "Dunkin'", wallet: gold(), today: day }),
+        },
+      ],
+      now: Date.UTC(2026, 11, 4, 17),
+      day,
+    })
+    expect(stop.nudge).toEqual({ title: "Dunkin'", body: dunkin })
+  })
+})
+
+describe('abroad', () => {
+  const day = '2026-12-04'
+  const wallet = {
+    version: 1,
+    cards: [
+      { id: 'amex-gold', enrolled: ['dunkin'] },
+      { id: 'citi-double-cash' },
+      { id: 'chase-freedom-flex' },
+    ],
+  }
+
+  test('a nudge abroad compares cards after their foreign fees, against the best card abroad', () => {
+    expect(
+      arrival({
+        query: 'Tesco',
+        kind: 'grocery.supermarket',
+        wallet,
+        today: day,
+      })?.body,
+    ).toBe('Use Amex Gold: 4% back, 4x at supermarkets.')
+    expect(
+      arrival({
+        query: 'Tesco',
+        kind: 'grocery.supermarket',
+        wallet,
+        today: day,
+        abroad: true,
+      }),
+      "Amex Gold's 4x is for U.S. supermarkets, and it's the best card abroad",
+    ).toBeNull()
+    expect(
+      arrival({
+        query: 'Boots',
+        kind: 'drugstore',
+        wallet,
+        today: day,
+        abroad: true,
+      })?.body,
+    ).toBe(
+      'Use Freedom Flex: 3% back at drugstores and pharmacies. No foreign transaction fee.',
+    )
+  })
+
+  test('a U.S. credit never leads a nudge abroad', () => {
+    expect(
+      arrival({ query: "Dunkin'", wallet, today: day, abroad: true })?.credit,
+    ).toBeUndefined()
+  })
+
+  test('automatic nudges abroad watch by foreign-fee math, with no U.S. stores or credits', () => {
+    const home = nudgeTargets({ wallet, today: day })
+    const away = nudgeTargets({ wallet, today: day, abroad: true })
+    expect(home.kinds).toContain('MKPOICategoryFoodMarket')
+    expect(away.kinds).not.toContain('MKPOICategoryFoodMarket')
+    expect(home.search).toBe('Costco')
+    expect(away.search).toBeNull()
+    expect(away.credits).toEqual([])
+    expect(away.periods[0]?.kinds.drugstore).toContain(
+      'No foreign transaction fee.',
+    )
+  })
+
+  test('Card for here abroad ranks after foreign fees', () => {
+    const places = [
+      {
+        name: 'Tesco Express',
+        category: 'MKPOICategoryFoodMarket',
+        meters: 90,
+      },
+    ]
+    const rate = (abroad: boolean) =>
+      nearby({ wallet, today: day, abroad, places }).rows[0]?.card?.rate
+    expect(rate(false)).toBe('4%')
+    expect(rate(true)).toBe('1%')
+  })
+
+  test('the app says it assumes abroad, with a way back', () => {
+    expect(home().abroad.named).toBe('In {country} · ranked after foreign fees')
+    expect(home().abroad.plain).toMatch(/^[A-Z]/)
+    expect(home().abroad.until).toEqual({
+      today: 'Until {time}',
+      tomorrow: 'Until {time} tomorrow',
+    })
+    expect(home().abroad.back).toBe("I'm in the U.S.")
+    expect(home().abroad.open).toBe('International travel')
+  })
+})
+
+describe('rental counters', () => {
+  const needs =
+    "Pay for the whole rental with it and decline the counter's collision waiver."
+  const at = (ids: string[], query = 'Hertz', more = {}) =>
+    arrival({ query, wallet: walletWith(ids), today, ...more })
+
+  test('names the card with primary coverage over secondary, and what it needs', () => {
+    expect(at(['amex-gold', 'chase-sapphire-preferred'])).toEqual({
+      title: 'Hertz',
+      body: `Use Sapphire Preferred for its primary rental car coverage. ${needs}`,
+      card: 'Sapphire Preferred',
+    })
+    expect(
+      at(['amex-gold', 'chase-sapphire-preferred'], 'Enterprise')?.card,
+    ).toBe('Sapphire Preferred')
+  })
+
+  test('says what the coverage card trades when another card earns more there', () => {
+    expect(
+      at(['chase-sapphire-preferred', 'wells-fargo-autograph'])?.body,
+    ).toBe(
+      `Use Sapphire Preferred for its primary rental car coverage. ${needs} It earns 2% here, Wells Fargo Autograph 3%.`,
+    )
+  })
+
+  test('abroad, a rate the fee outweighs is said as a cost', () => {
+    expect(
+      at(['chase-ink-business-cash', 'citi-double-cash'], 'Hertz', {
+        abroad: true,
+        country: 'FR',
+      })?.body,
+    ).toBe(
+      `Use Ink Business Cash for its primary rental car coverage. ${needs} That's when you rent for business. It costs 2% here, Double Cash costs 1%. 3% foreign transaction fee.`,
+    )
+  })
+
+  test('secondary coverage alone, no nudge and no rental counters watched', () => {
+    const secondary = ['amex-gold', 'citi-double-cash']
+    expect(at(secondary)).toBeNull()
+    expect(
+      nudgeTargets({ wallet: walletWith(secondary), today }).kinds,
+    ).not.toContain('MKPOICategoryCarRental')
+  })
+
+  test("keeps the issuer's condition, but not where it covers or an exception for some U.S. residents", () => {
+    expect(at(['chase-ink-business-cash', 'citi-double-cash'])?.body).toContain(
+      "That's when you rent for business.",
+    )
+    expect(at(['chase-sapphire-preferred'])?.body).not.toContain('Australia')
+    expect(at(['chase-sapphire-preferred'])?.body).not.toContain('New York')
+    expect(
+      answer({
+        query: 'Hertz',
+        wallet: walletWith(['chase-sapphire-preferred']),
+        today,
+      }),
+    ).toSatisfy((a: object) => JSON.stringify(a).includes('New York'))
+  })
+
+  test('no card with rental car coverage, no nudge and no rental counters watched', () => {
+    expect(at(['citi-double-cash'])).toBeNull()
+    expect(
+      nudgeTargets({ wallet: walletWith(['citi-double-cash']), today }).kinds,
+    ).not.toContain('MKPOICategoryCarRental')
+  })
+
+  test('a card with rental car coverage puts rental counters on the watch list', () => {
+    const t = nudgeTargets({
+      wallet: walletWith(['amex-gold', 'chase-sapphire-preferred']),
+      today,
+    })
+    expect(t.kinds).toContain('MKPOICategoryCarRental')
+    expect(t.watching).toContain('car rentals')
+    expect(t.periods[0]?.kinds['travel.car_rental']).toBe(
+      at(['amex-gold', 'chase-sapphire-preferred'])?.body,
+    )
+    expect(t.periods[0]?.cards?.['travel.car_rental']).toBe(
+      'Sapphire Preferred',
+    )
+    for (const id of ['hertz', 'avis', 'budget', 'national-car-rental'])
+      expect(t.periods[0]?.stores[id]?.card).toBe('Sapphire Preferred')
+  })
+
+  test('abroad, coverage only for the country found, and none without one', () => {
+    const csp = ['chase-sapphire-preferred', 'citi-double-cash']
+    expect(at(csp, 'Hertz', { abroad: true })?.body ?? '').not.toContain(
+      'coverage',
+    )
+    expect(at(csp, 'Hertz', { abroad: true, country: 'FR' })?.body).toBe(
+      `Use Sapphire Preferred for its primary rental car coverage. ${needs} No foreign transaction fee.`,
+    )
+    expect(
+      at(['chase-sapphire-preferred'], 'Hertz', { abroad: true, country: 'IT' })
+        ?.body,
+    ).not.toContain('New York')
+    expect(
+      at(['chase-freedom-flex'], 'Hertz', { abroad: true, country: 'FR' }),
+      'its coverage is stated only for the U.S.',
+    ).toBeNull()
+    expect(
+      nudgeTargets({
+        wallet: walletWith(['amex-gold', 'citi-double-cash']),
+        today,
+        abroad: true,
+        country: 'IT',
+      }).kinds,
+    ).not.toContain('MKPOICategoryCarRental')
+  })
+
+  const notCars = [
+    'Odyssey Motorcycle Rentals',
+    'EagleRider Motorcycle Rental',
+    'Bay City Scooter Rentals',
+    'Moped Rentals of Key West',
+    'Blazing Saddles Bike Rentals',
+    'U-Haul Moving & Storage',
+    'Penske Truck Rental',
+    'Budget Truck Rental',
+    'Enterprise Truck Rental',
+    'Cargo Van Rentals',
+    'Cruise America RV Rental',
+    'Escape Camper Vans',
+    'Harbor Boat Rentals',
+    'Jet Ski Rentals Miami',
+    'Home Depot Tool Rental',
+    'Sunbelt Equipment Rentals',
+    'Exotic Car Rentals LA',
+    'Elite Exotics Car Rental',
+    'Miami Exotics',
+    'Harleys of Daytona Rentals',
+    'Valley U-Hauls',
+    'Bay Area Scooters',
+    'Golf Carts Rental',
+    'Turo',
+    'Getaround',
+    'Zipcar',
+    'Zipcars on 5th',
+    'Revel',
+    'Wheelz',
+    'Downtown Car Share',
+    'City Carshare',
+    'Car Sharing Hub',
+    'Car-Sharing Station',
+    'Peer-to-Peer Car Rental',
+  ]
+
+  test('a place renting motorcycles, trucks, RVs, boats or tools gets no coverage nudge', () => {
+    const wallet = walletWith(['amex-gold', 'chase-sapphire-preferred'])
+    for (const query of notCars)
+      expect(
+        arrival({ query, kind: 'travel.car_rental', wallet, today })?.body ??
+          '',
+        query,
+      ).not.toMatch(/coverage|collision/)
+    const targets = nudgeTargets({ wallet, today })
+    const rows = nudgeWatch({
+      places: [
+        ...notCars.map((name) => ({
+          name,
+          category: 'MKPOICategoryCarRental',
+          meters: 10,
+        })),
+        { name: 'Sixt', category: 'MKPOICategoryCarRental', meters: 20 },
+        {
+          name: 'Joe Car Rental',
+          category: 'MKPOICategoryCarRental',
+          meters: 30,
+        },
+      ],
+      targets,
+    }).rows
+    expect(rows.map((r) => r.title)).toEqual(['Sixt', 'Joe Car Rental'])
+    expect(rows[1]?.nudges[0]?.body).toContain('rental car coverage')
+  })
+
+  test("a protection's card list doesn't repeat the note its text ends with", () => {
+    const wallet = walletWith([
+      'chase-ink-business-preferred',
+      'amex-marriott-bonvoy-business',
+      'bilt-palladium',
+    ])
+    const [row] = answer({ query: 'Hertz', wallet, today }).protections
+    expect(row?.text).toMatch(/That's when you rent for business\.$/)
+    expect(row?.cards[0]).toBe(
+      'Ink Business Preferred · primary · up to $60,000',
+    )
+    expect(
+      [row?.text, ...(row?.cards ?? [])]
+        .join(' ')
+        .split("That's when you rent for business.").length,
+    ).toBe(2)
+  })
+
+  test('rental companies still get the coverage nudge and protection row', () => {
+    const wallet = walletWith(['amex-gold', 'chase-sapphire-preferred'])
+    const companies = [
+      'Hertz',
+      'Avis',
+      'Enterprise',
+      'Budget',
+      'National',
+      'Alamo',
+      'Sixt',
+      'Dollar',
+      'Thrifty',
+    ]
+    for (const query of companies) {
+      expect(
+        arrival({ query, kind: 'travel.car_rental', wallet, today })?.body,
+        query,
+      ).toContain('rental car coverage')
+      expect(
+        answer({
+          query,
+          kind: 'travel.car_rental',
+          whole: true,
+          wallet,
+          today,
+        }).protections.map((p) => p.kind),
+        query,
+      ).toEqual(['car_rental'])
+    }
+    const targets = nudgeTargets({ wallet, today })
+    for (const name of companies) {
+      const rows = nudgeWatch({
+        places: [{ name, category: 'MKPOICategoryCarRental', meters: 10 }],
+        targets,
+      }).rows
+      expect(rows[0]?.nudges[0]?.body, name).toContain('rental car coverage')
+    }
+  })
+
+  const nudged = (query: string) =>
+    arrival({
+      query,
+      kind: 'travel.car_rental',
+      wallet: walletWith(['amex-gold', 'chase-sapphire-preferred']),
+      today,
+    })?.body ?? ''
+
+  test.each([
+    'Hertz Van Nuys',
+    'Avis Car Rental - Van Nuys',
+    'Enterprise Rent-A-Car Van Ness',
+    'Car Rental at Van Buren',
+    'Avis Car & Truck Rental',
+    'Budget Car and Truck Rental',
+    'Enterprise Rent-A-Car & Truck',
+    'Thrifty Car & Van Rental',
+    'Hertz Car Rental - Moto Plaza',
+    'Hertz',
+    'Avis',
+    'Enterprise',
+    'Budget',
+    'National',
+    'Alamo',
+    'Sixt',
+    'Dollar',
+    'Thrifty',
+  ])('%s keeps the rental car coverage nudge', (query) => {
+    expect(nudged(query)).toContain('rental car coverage')
+  })
+
+  test.each([
+    'Budget Truck Rental',
+    'Enterprise Truck Rental',
+    'Penske Truck Rental',
+    'U-Haul Moving & Storage',
+    "Joe's Van Rental",
+    'Cargo Van Rentals',
+    'Odyssey Motorcycle Rentals',
+    'Elite Exotics Car Rental',
+    'Bay Area Scooters',
+    'Turo',
+    'Zipcar',
+    'Getaround',
+    'Revel',
+    'Wheelz',
+  ])('%s gets no rental car coverage nudge', (query) => {
+    expect(nudged(query)).not.toMatch(/coverage|collision/)
+  })
+
+  test.each([
+    'Free2move',
+    'Free2Move',
+    'HyreCar',
+    'Sixt share',
+    'GIG Car Share',
+  ])('%s, a car-share service, gets no rental car coverage nudge', (query) => {
+    expect(nudged(query)).not.toMatch(/coverage|collision/)
+  })
+
+  test.each([
+    'Cruise America',
+    'Cruise America RV Rental & Sales',
+    'EagleRider',
+    'EagleRider Motorcycle Rentals and Tours',
+    'Outdoorsy',
+    'RVshare',
+    'Communauto',
+    'Car2Go',
+    'Lamborghini Rental Miami',
+    'Ferrari Rental Las Vegas',
+    'Vegas Supercars',
+  ])(
+    '%s, which rents something card coverage leaves out, gets no rental car coverage nudge',
+    (query) => {
+      expect(nudged(query)).not.toMatch(/coverage|collision/)
+    },
+  )
+
+  test.each(['Shared Car Rental', 'Shareholder Car Rental', 'Kyte'])(
+    '%s keeps the rental car coverage nudge: share counts only as a whole word, and Kyte delivers rental cars',
+    (query) => {
+      expect(nudged(query)).toContain('rental car coverage')
+    },
+  )
+
+  test("Apple Maps' kind of place can say it isn't a car rental counter", () => {
+    const wallet = walletWith(['amex-gold', 'chase-sapphire-preferred'])
+    const targets = nudgeTargets({ wallet, today })
+    const at = (category: string) =>
+      nudgeWatch({
+        places: [
+          {
+            name: 'Shoreline Rentals',
+            category,
+            meters: 10,
+            picked: 'travel.car_rental',
+          },
+        ],
+        targets,
+      }).rows
+    expect(at('MKPOICategoryCarRental')).toHaveLength(1)
+    expect(at('MKPOICategoryRVPark')).toEqual([])
+    expect(at('MKPOICategoryMarina')).toEqual([])
+  })
+
+  test('the answer at a place renting something other than cars has no rental car coverage', () => {
+    const wallet = walletWith(['chase-sapphire-preferred'])
+    for (const query of [
+      'Odyssey Motorcycle Rentals',
+      'Penske Truck Rental',
+      'Elite Exotics Car Rental',
+      'Revel',
+      'Wheelz',
+      'Turo',
+    ])
+      expect(
+        answer({ query, kind: 'travel.car_rental', whole: true, wallet, today })
+          .protections,
+        query,
+      ).toEqual([])
+    expect(
+      answer({ query: 'Hertz', wallet, today }).protections.map((p) => p.kind),
+    ).toEqual(['car_rental'])
+  })
+
+  test('a rental nudge keeps the store nudge limits', () => {
+    const nudge = at(['amex-gold', 'chase-sapphire-preferred'])
+    const now = Date.UTC(2026, 10, 19, 17)
+    const stop = (log: NudgeLog | null) =>
+      nudgeStop({
+        places: [{ id: 'hertz', nudge }],
+        log,
+        now,
+        day: today,
+      })
+    expect(stop(null).show).toBe(true)
+    expect(stop({ places: {}, day: today, shown: 3 }).quiet).toBe('daily')
+    const text = `Hertz\n${nudge?.body ?? ''}`
+    expect(
+      stop({
+        places: { hertz: { text, times: 2, at: now - 5 * 60 * 60 * 1000 } },
+        day: today,
+        shown: 0,
+      }).quiet,
+    ).toBe('known')
+  })
+})
+
+describe('abroad with a welcome bonus open', () => {
+  const said =
+    'Chase Freedom Unlimited still needs $500 for its welcome bonus, but it charges a 3% foreign transaction fee here.'
+  const wallet = {
+    version: 1,
+    memberships: [],
+    valuations: {},
+    cards: [
+      { id: 'chase-freedom-unlimited', bonus: { opened: '2026-11-16' } },
+      { id: 'capital-one-savor' },
+    ],
+  }
+
+  test('a fee card held back for its bonus says why once, as a note, and the pick stays the fee-free card', () => {
+    const a = answer({
+      query: 'Restaurants',
+      abroad: true,
+      wallet,
+      today: '2026-12-06',
+    })
+    expect(a.pick?.cardId).toBe('capital-one-savor')
+    expect(a.pick?.label).toBe('Use')
+    expect(a.callouts).toEqual([said])
+    expect(JSON.stringify(a).split(said)).toHaveLength(2)
+    const home = answer({ query: 'Restaurants', wallet, today: '2026-12-06' })
+    expect(home.pick?.cardId).toBe('chase-freedom-unlimited')
+    expect(JSON.stringify(home)).not.toContain(said)
+  })
+})
+
 describe('card vs card', () => {
   const pair = { a: 'amex-gold', b: 'chase-sapphire-preferred', today }
 
@@ -3138,6 +4797,27 @@ describe('card vs card', () => {
       s.year.rows.find((r) => r.id === 'net')?.[side]
     expect(net(valued, 'a')).not.toBe(net(plain, 'a'))
     expect(net(valued, 'b')).toBe(net(plain, 'b'))
+  })
+
+  test('fees are amounts, and a year that nets a loss says what it costs', () => {
+    const year = compareCards({
+      a: 'amex-marriott-bonvoy-business',
+      b: 'amex-delta-skymiles-reserve',
+      today,
+    }).year.rows
+    const row = (id: string) => {
+      const r = year.find((x) => x.id === id)
+      return [r?.a, r?.b]
+    }
+    expect(row('fee')).toEqual(['$125', '$650'])
+    expect(row('net')).toEqual(['$176', 'Costs $411'])
+    expect(
+      compareCards({
+        a: 'amex-blue-cash-preferred',
+        b: 'citi-double-cash',
+        today,
+      }).year.rows.find((x) => x.id === 'fee')?.a,
+    ).toBe('$95 ($0 the first year)')
   })
 
   test('a card the store refuses says so in its row', () => {
@@ -3224,6 +4904,15 @@ describe('card vs card', () => {
       /Chase Ultimate Rewards after \$[\d,]+ in purchases/,
     )
     expect(c.offers.mayDiffer).toBe(OFFERS_MAY_DIFFER)
+
+    const citi = compareCards({
+      a: 'citi-aadvantage-platinum-select',
+      b: 'chase-sapphire-preferred',
+      wallet: walletWith(['citi-aadvantage-platinum-select']),
+      today,
+    }).offers.cards[0]
+    expect(citi?.yours).toMatch(/^Citi counts 48 months/)
+    expect(citi?.again).toBeNull()
 
     const had = compareCards({
       ...pair,
@@ -3341,5 +5030,976 @@ describe('when the app may ask for a rating', () => {
     const table = (globalThis as { earnrate?: Record<string, unknown> })
       .earnrate
     expect(table?.ratingMoment).toBeTypeOf('function')
+  })
+})
+
+describe('answers say what every other surface says', () => {
+  test('a rental names the strongest coverage in a line, each card a tap away', () => {
+    const yours = answer({
+      query: 'Hertz 200',
+      wallet: walletWith(['chase-sapphire-preferred', 'amex-gold']),
+      today,
+    })
+    const [rental] = yours.protections
+    expect(rental?.kind).toBe('car_rental')
+    expect(rental?.label).toBe('Primary rental car coverage')
+    expect(rental?.line).toBe('Chase Sapphire Preferred, up to $60,000')
+    expect(rental?.text).toBe(
+      "Chase Sapphire Preferred comes with primary rental car coverage, up to $60,000. It pays before your own car insurance. Pay for the whole rental with it and decline the counter's collision waiver. For New York residents it's secondary inside the U.S.",
+    )
+    expect(rental?.trade).toBeNull()
+    expect(rental?.cards).toEqual([
+      expect.stringMatching(/^Chase Sapphire Preferred · primary · /),
+      expect.stringMatching(/^Amex Gold · secondary/),
+    ])
+    const every = answer({ query: 'Hertz 200', scope: 'every', today })
+    expect(every.protections.map((p) => p.label)).toEqual([
+      'Primary rental car coverage',
+      'Secondary rental car coverage',
+    ])
+    expect(every.protections[0]?.line).toMatch(/ \+\d+$/)
+    expect(answer({ query: 'Whole Foods', today }).protections).toEqual([])
+  })
+
+  test('a phone bill names the cell phone protection, and card pages list theirs', () => {
+    const verizon = answer({
+      query: 'Verizon',
+      wallet: walletWith(['amex-platinum']),
+      today,
+    })
+    expect(verizon.protections).toEqual([
+      expect.objectContaining({
+        kind: 'cell_phone',
+        label: 'Cell phone protection',
+        line: 'Amex Platinum, up to $800 a claim · $50 deductible · 2 claims in 12 months',
+        cards: [],
+      }),
+    ])
+    expect(
+      cardPage({ id: 'chase-sapphire-preferred', today }).protections,
+    ).toEqual([
+      expect.objectContaining({
+        label: 'Rental car coverage',
+        line: 'Primary · up to $60,000',
+      }),
+    ])
+    expect(cardPage({ id: 'citi-double-cash', today }).protections).toEqual([])
+  })
+
+  test('a covered card that isn’t the pick says what it trades, in dollars with an amount', () => {
+    const wallet = walletWith(['citi-double-cash', 'chase-sapphire-reserve'])
+    const priced = answer({ query: 'Hertz 300', wallet, today })
+    expect(priced.pick?.cardId).toBe('citi-double-cash')
+    expect(priced.protections).toEqual([
+      {
+        kind: 'car_rental',
+        label: 'Primary rental car coverage',
+        line: 'Chase Sapphire Reserve',
+        trade: 'Earns $3.00 less here',
+        text: "Paying with Chase Sapphire Reserve instead earns $3.00 less and comes with primary rental car coverage, up to $75,000. It pays before your own car insurance. Pay for the whole rental with it and decline the counter's collision waiver. For New York residents it's secondary inside the U.S.",
+        cards: [],
+      },
+    ])
+    const unpriced = answer({ query: 'Hertz', wallet, today })
+    expect(unpriced.protections[0]?.trade).toBe('Earns 1% here, not 2%')
+  })
+
+  test('a pick with rental coverage of its own is named with it, and traded only for primary', () => {
+    const costco = answer({
+      query: 'Hertz 300',
+      wallet: walletWith(['citi-costco-anywhere-visa', 'amex-gold']),
+      today,
+    })
+    expect(costco.pick?.cardId).toBe('citi-costco-anywhere-visa')
+    expect(costco.protections[0]).toMatchObject({
+      label: 'Rental car coverage',
+      line: 'Costco Anywhere Visa by Citi',
+      trade: null,
+    })
+    expect(costco.protections[0]?.text).toMatch(
+      /^Costco Anywhere Visa by Citi comes with rental car coverage\./,
+    )
+    expect(costco.protections[0]?.cards).toEqual([
+      "Costco Anywhere Visa by Citi has it, but its terms on file don't say primary or secondary",
+      'Amex Gold · secondary. Not for rentals in Australia, Italy or New Zealand.',
+    ])
+  })
+
+  test('a covered card wins an exact tie, and the tie reason says only what’s on file', () => {
+    const wallet = walletWith(['citi-double-cash', 'wells-fargo-active-cash'])
+    const verizon = answer({ query: 'Verizon', wallet, today })
+    expect(verizon.pick?.cardId).toBe('wells-fargo-active-cash')
+    expect(verizon.protections[0]?.trade).toBeNull()
+    expect(verizon.callouts).toContain(
+      'Wells Fargo Active Cash wins the tie because it comes with cell phone protection.',
+    )
+    expect(verizon.rows.map((r) => r.card.id)).toContain('citi-double-cash')
+    const tuition = answer({ query: 'Tuition 2000', wallet, today })
+    expect(JSON.stringify(tuition.callouts)).not.toMatch(/also earns/)
+    expect(tuition.rows.map((r) => r.card.id)).toEqual([
+      tuition.pick?.cardId === 'citi-double-cash'
+        ? 'wells-fargo-active-cash'
+        : 'citi-double-cash',
+    ])
+    const hertz = answer({ query: 'Hertz', wallet, today })
+    expect(hertz.pick?.cardId).toBe('wells-fargo-active-cash')
+    expect(JSON.stringify(hertz)).not.toMatch(
+      /doesn't have|has no|without (any )?coverage/,
+    )
+  })
+
+  test('card pages say their protections in the answers’ short sentences', () => {
+    expect(
+      cardPage({ id: 'chase-sapphire-preferred', today }).protections[0]?.text,
+    ).toBe(
+      "Chase Sapphire Preferred comes with primary rental car coverage, up to $60,000. It pays before your own car insurance. Pay for the whole rental with it and decline the counter's collision waiver. For New York residents it's secondary inside the U.S.",
+    )
+    expect(
+      cardPage({ id: 'wells-fargo-active-cash', today }).protections.map(
+        (p) => p.text,
+      ),
+    ).toEqual([
+      'Wells Fargo Active Cash comes with cell phone protection, up to $600 a claim with a $25 deductible. Pay the monthly bill with it.',
+      "Wells Fargo Active Cash comes with secondary rental car coverage. It pays after your own car insurance. Pay for the whole rental with it and decline the counter's collision waiver.",
+    ])
+  })
+})
+
+describe('every-card answers give dollars when an amount is given', () => {
+  test('the pick and each row say what the purchase earns', () => {
+    const every = answer({ query: 'Hertz 200', scope: 'every', today })
+    expect(every.pick?.detail).toMatch(/^\d+(\.\d+)?% back, about \$\d+\.\d\d$/)
+    expect(every.rows[0]?.earned).toMatch(/^\$\d+\.\d\d$/)
+    const yours = answer({
+      query: 'Hertz 200',
+      wallet: walletWith(['chase-sapphire-preferred', 'amex-gold']),
+      today,
+    })
+    expect(yours.pick?.detail).toBe('2% back, about $4.00')
+    expect(yours.rows[0]?.earned).toBe('$2.00')
+    const none = answer({ query: 'Hertz', scope: 'every', today })
+    expect(none.pick?.detail).toMatch(/^\d+(\.\d+)?% back$/)
+    expect(none.rows[0]?.earned).toBeNull()
+  })
+})
+
+describe('Best setups with a card already held', () => {
+  test('a held card shows what it earns, never a first-year bonus', () => {
+    const fresh = bestSetups({ today }).singles.find(
+      (s) => s.key === 'citi-double-cash',
+    )
+    expect(fresh?.first).toMatch(/first year$/)
+    const held = bestSetups({
+      wallet: walletWith(['citi-double-cash']),
+      today,
+    }).singles.find((s) => s.key === 'citi-double-cash')
+    expect(held?.cards[0]?.held).toBe(true)
+    expect(held?.first).toBeNull()
+    expect(held?.eligibility).toBeNull()
+    expect(held?.lines.join(' ')).not.toMatch(/Welcome offer/)
+  })
+})
+
+describe('a credit that pays once enrolled', () => {
+  test('its line taps to mark it enrolled, and its row says why it ranks high', () => {
+    const wallet = walletWith(['amex-platinum', 'citi-double-cash'])
+    const before = answer({ query: 'Lululemon', wallet, today })
+    expect(before.pick?.cardId).toBe('citi-double-cash')
+    expect(before.enroll).toEqual([
+      {
+        cardId: 'amex-platinum',
+        credit: 'lululemon',
+        text: "Or Amex Platinum, if you've enrolled its Lululemon credit: $75 left this quarter.",
+        button: "I've enrolled",
+      },
+    ])
+    expect(before.callouts.join(' ')).not.toMatch(/if you've enrolled/)
+    expect(before.rows.map((r) => [r.card.id, r.tag])).toEqual([
+      ['amex-platinum', '$75 credit left'],
+    ])
+    const [line] = before.enroll
+    const marked = ok(
+      editCard({
+        wallet,
+        id: line?.cardId ?? '',
+        edit: { credit: { tap: line?.credit ?? '', before: null } },
+        today,
+      }),
+    )
+    const after = answer({ query: 'Lululemon', wallet: marked, today })
+    expect(after.pick?.cardId).toBe('amex-platinum')
+    expect(after.enroll).toEqual([])
+  })
+
+  test('every card marks a held card whose credit is not set up', () => {
+    const wallet = walletWith(['amex-platinum', 'citi-double-cash'])
+    const every = answer({ query: 'Lululemon', wallet, scope: 'every', today })
+    const platinum = every.credits.find((x) => x.card.id === 'amex-platinum')
+    expect(platinum?.card.held).toBe(true)
+    expect(platinum?.credit).toBe('lululemon')
+    expect(platinum?.enroll).toBe("I've enrolled")
+    expect(
+      answer({ query: 'Lululemon', scope: 'every', today }).credits.every(
+        (x) => x.enroll === null,
+      ),
+    ).toBe(true)
+  })
+})
+
+test('every card stops saying enroll first once a held credit is marked', () => {
+  const wallet = ok(
+    editCard({
+      wallet: walletWith(['amex-platinum']),
+      id: 'amex-platinum',
+      edit: { credit: { tap: 'lululemon', before: null } },
+      today,
+    }),
+  )
+  const platinum = answer({
+    query: 'Lululemon',
+    wallet,
+    scope: 'every',
+    today,
+  }).credits.find((x) => x.card.id === 'amex-platinum')
+  expect(platinum?.enroll).toBeNull()
+  expect(platinum?.text).not.toMatch(/Enroll first/)
+})
+
+describe('Next card situations', () => {
+  const casual = () =>
+    walletWith([
+      'chase-freedom-unlimited',
+      'amex-blue-cash-everyday',
+      'citi-double-cash',
+    ])
+
+  test('the reward chip starts on cash back when every saved card earns cash back', () => {
+    expect(walletCards({ wallet: casual() }).kind).toBe('cash')
+    expect(
+      walletCards({ wallet: walletWith(['citi-double-cash', 'amex-gold']) })
+        .kind,
+    ).toBe('any')
+    expect(walletCards({}).kind).toBe('any')
+  })
+
+  test('reward kinds are chips, and the figures are one chip', () => {
+    const n = nextCard({ today })
+    expect(n.chips.kinds.map((k) => k.label)).toEqual([
+      'All',
+      'Cash back',
+      'Points',
+    ])
+    expect(n.chips.noFee).toBe('No fee')
+    expect(n.about).toMatch(/2-year value/)
+  })
+
+  test('situations open big purchases, travel abroad and protections', () => {
+    const rows = nextCard({ wallet: casual(), today }).situations
+    expect(rows.map((r) => r.id)).toEqual([
+      'bigPurchase',
+      'abroad',
+      'bills',
+      'phone',
+      'rental',
+    ])
+    expect(rows.find((r) => r.id === 'abroad')?.value).toBe(
+      'Double Cash · costs 1% abroad',
+    )
+    expect(rows.find((r) => r.id === 'phone')?.value).toBe('None of yours')
+    const every = nextCard({ today }).situations
+    expect(every.find((r) => r.id === 'phone')?.value).toMatch(/^\d+ cards$/)
+  })
+
+  test('international travel: the best card abroad, the fees, every no-fee card', () => {
+    const t = travel({ wallet: casual(), today })
+    expect(t.best?.card.id).toBe('citi-double-cash')
+    expect(t.best?.fee).toBe('3% fee')
+    expect(t.allCharge).not.toBeNull()
+    expect(t.yours.every((r) => r.charges)).toBe(true)
+    expect(t.picks.length).toBe(5)
+    expect(t.picks.every((r) => r.fee === 'No fee' && !r.charges)).toBe(true)
+    expect(t.picks.every((r) => !r.why.includes('..'))).toBe(true)
+    expect(t.how.join(' ')).toMatch(/foreign transaction fee/)
+
+    const power = travel({
+      wallet: walletWith(['chase-sapphire-preferred', 'citi-double-cash']),
+      today,
+    })
+    expect(power.best?.card.id).toBe('chase-sapphire-preferred')
+    expect(power.allCharge).toBeNull()
+    expect(power.best?.kinds.some((k) => k.startsWith('Dining'))).toBe(true)
+    expect(travel({ today }).best).toBeNull()
+  })
+
+  test('a kind of purchase that nets nothing abroad is no chip', () => {
+    const t = travel({ wallet: casual(), today })
+    expect([t.best, ...t.yours].flatMap((r) => r?.kinds ?? [])).not.toContain(
+      'Dining 0%',
+    )
+  })
+
+  test('rental coverage: which saved card and how, conditions apart', () => {
+    const p = protection({
+      id: 'rental',
+      wallet: walletWith(['amex-gold', 'chase-sapphire-preferred']),
+      today,
+    })
+    expect(p.yours[0]?.card.id).toBe('chase-sapphire-preferred')
+    expect(p.yours[0]?.coverage).toBe('Primary')
+    expect(p.yours[0]?.terms).toMatch(/\$60,000/)
+    expect(p.everyOpen).toBe(false)
+    expect(p.conditions.join(' ')).toMatch(/collision waiver/)
+    expect(p.answer.query).toBe('Car rental')
+    const traded = protection({
+      id: 'rental',
+      wallet: walletWith(['citi-double-cash', 'chase-sapphire-reserve']),
+      today,
+    })
+    expect(traded.conditions).toEqual([
+      "Chase Sapphire Reserve comes with primary rental car coverage, up to $75,000. It pays before your own car insurance. Pay for the whole rental with it and decline the counter's collision waiver. For New York residents it's secondary inside the U.S.",
+    ])
+    expect(
+      answer({ query: p.answer.query, today }).protections.length,
+    ).toBeGreaterThan(0)
+  })
+
+  test('phone protection: every card when none of theirs has it', () => {
+    const p = protection({ id: 'phone', wallet: casual(), today })
+    expect(p.yours).toEqual([])
+    expect(p.none).not.toBeNull()
+    expect(p.everyOpen).toBe(true)
+    expect(p.every.length).toBeGreaterThan(0)
+    expect(p.every.every((x) => x.terms !== '' || x.coverage !== null)).toBe(
+      true,
+    )
+    expect(p.every.some((x) => x.business)).toBe(true)
+    expect(answer({ query: p.answer.query, today }).title).toMatch(/phone/i)
+    expect(protection({ id: 'phone', today }).none).toBeNull()
+  })
+
+  test('the cheat sheet abroad row opens travel with a fee badge, not a paragraph', () => {
+    const home = walletHome({ wallet: casual(), today })
+    const abroad = home.sheet?.rows.at(-1)
+    expect(abroad?.travel).toBe(true)
+    expect(abroad?.fee).toBe('3% fee')
+    expect(abroad?.note).toBeNull()
+    expect(home.sheet?.rows.slice(0, -1).every((r) => !r.travel)).toBe(true)
+  })
+})
+
+describe('bills', () => {
+  const casual = () =>
+    walletWith([
+      'chase-freedom-unlimited',
+      'amex-blue-cash-everyday',
+      'citi-double-cash',
+    ])
+  const picked = [
+    { key: 'verizon', monthly: null },
+    { key: 'comcast', monthly: null },
+    { key: 'netflix', monthly: null },
+  ]
+
+  test('the picker is the site’s groups, as taps', () => {
+    const s = bills({ picked: [{ key: 'verizon', monthly: null }], today })
+    const phone = s.groups.find((g) => g.items.some((i) => i.key === 'verizon'))
+    expect(phone?.count).toBe('1 picked')
+    expect(phone?.items.find((i) => i.key === 'verizon')?.on).toBe(true)
+    expect(phone?.items.at(-1)?.label).toBe('Something else')
+    expect(s.rows).toHaveLength(1)
+    expect(bills({ today }).rows).toEqual([])
+  })
+
+  test('picks the picker no longer offers drop out, once each', () => {
+    const s = bills({
+      picked: [
+        { key: 'verizon', monthly: 80 },
+        { key: 'verizon', monthly: null },
+        { key: 'no-such-bill', monthly: null },
+        'junk',
+      ],
+      today,
+    })
+    expect(s.picked).toEqual([{ key: 'verizon', monthly: 80 }])
+  })
+
+  test('each bill on a saved card, as billsAudit puts it, with the card to get', () => {
+    const wallet = casual()
+    const s = bills({ wallet, picked, today })
+    expect(s.scope).toBe('yours')
+    expect(s.canChooseScope).toBe(true)
+    expect(s.single).toBeNull()
+    const audit = billsAudit(
+      catalog,
+      WalletSchema.parse(wallet),
+      picked.map((p) => ({ merchant: p.key, category: null, monthly: null })),
+      { date: today },
+    )
+    expect(s.rows.map((r) => r.card?.id)).toEqual(
+      audit.bills.map((b) => b.cardId),
+    )
+    const verizon = s.rows[0]
+    expect(verizon?.amount?.label).toMatch(/^Typical, \$/)
+    expect(verizon?.yearly).toMatch(/^\$\d+$/)
+    expect(verizon?.toGet?.card.held).toBe(false)
+    expect(verizon?.toGet?.gain).toMatch(/^\+\$\d+ a year$/)
+    const netflix = s.rows[2]
+    expect(netflix?.amount).toMatchObject({ label: 'Amount?', ask: true })
+    expect(netflix?.yearly).toBeNull()
+    expect(s.uncounted).toBe('One bill has no amount, so it isn’t counted.')
+    expect(s.assumes.join(' ')).toMatch(/need an amount each/)
+  })
+
+  test('an amount given counts, and the menu can take it back', () => {
+    const s = bills({
+      wallet: casual(),
+      picked: [{ key: 'netflix', monthly: 18 }],
+      today,
+    })
+    expect(s.rows[0]?.amount).toMatchObject({
+      label: '$18 a month',
+      given: 18,
+      ask: false,
+      reset: 'Amount?',
+    })
+    expect(s.rows[0]?.yearly).not.toBeNull()
+    expect(s.uncounted).toBeNull()
+  })
+
+  test('every card: one card for all of them, and no card to get', () => {
+    const s = bills({ wallet: casual(), picked, scope: 'every', today })
+    expect(s.scope).toBe('every')
+    expect(s.single?.title).toBe('One card for all of them')
+    expect(s.listTitle).toBe('Or a card for each bill')
+    expect(s.rows.every((r) => r.toGet === null)).toBe(true)
+    expect(bills({ picked, today }).canChooseScope).toBe(false)
+  })
+
+  test("every card: a card for each bill says the annual fees its total doesn't count", () => {
+    const netflix = [{ key: 'netflix', monthly: 18 }]
+    const s = bills({ picked: netflix, scope: 'every', today })
+    const card = s.rows[0]?.card
+    expect(card?.id).toBe('amex-blue-cash-preferred')
+    expect(s.total?.fees).toBe(
+      "Before the Amex Blue Cash Preferred's $95 annual fee.",
+    )
+    expect(
+      bills({
+        wallet: walletWith(['amex-blue-cash-preferred']),
+        picked: netflix,
+        scope: 'every',
+        today,
+      }).total?.fees,
+    ).toBeNull()
+    expect(
+      bills({ wallet: casual(), picked: netflix, today }).total?.fees,
+    ).toBeNull()
+  })
+
+  test('a phone bill shows phone protection', () => {
+    const s = bills({
+      wallet: walletWith(['capital-one-venture-x', 'citi-double-cash']),
+      picked: [{ key: 'verizon', monthly: 100 }],
+      today,
+    })
+    expect(s.rows[0]?.protections[0]?.kind).toBe('cell_phone')
+  })
+
+  test('rent names the cards that pay it, behind no ranking', () => {
+    const s = bills({
+      picked: [{ key: 'category:housing', monthly: null }],
+      today,
+    })
+    expect(s.rows[0]?.card).toBeNull()
+    expect(s.rows[0]?.amount).toBeNull()
+    expect(s.rows[0]?.payers.length).toBeGreaterThan(0)
+  })
+
+  test('a bill’s answer opens Bills; a store that isn’t a bill doesn’t', () => {
+    expect(answer({ query: 'Verizon', today }).bill?.key).toBe('verizon')
+    expect(
+      answer({ query: 'Verizon', wallet: casual(), today }).bill?.key,
+    ).toBe('verizon')
+    expect(answer({ query: 'Costco', today }).bill).toBeNull()
+    expect(walletHome({ today }).bills).toBe('Which card for each bill')
+  })
+})
+
+describe('travel answers count each card’s travel site', () => {
+  const trip = () =>
+    walletWith([
+      'capital-one-venture-x',
+      'amex-platinum',
+      'chase-sapphire-preferred',
+    ])
+
+  test('hotels: the pick says its site, the card booked direct, and its credit behind a tap', () => {
+    const a = answer({ query: 'hotels', wallet: trip(), today })
+    expect(a.pick?.cardId).toBe('capital-one-venture-x')
+    expect(a.pick?.detail).toBe('10% back')
+    expect(a.pick?.reason).toBe('10x Capital One miles on hotels')
+    expect(a.pick?.site).toBe(
+      'Only for hotels booked through Capital One Travel.',
+    )
+    expect(a.pick?.siteLines).toEqual([
+      'Booked direct or at the hotel: Chase Sapphire Preferred, 2%.',
+    ])
+    expect(a.pick?.siteCredit?.label).toBe('$300 Capital One Travel credit')
+    expect(a.pick?.siteCredit?.lines).toHaveLength(2)
+    expect(a.callouts.join(' ')).not.toMatch(/also gives|Booked direct/)
+    expect(a.footer.join(' ')).not.toMatch(/on the whole booking/)
+    expect(a.rows.map((r) => r.site)).toEqual([
+      'Only for prepaid hotels booked through Chase Travel.',
+      'Only for prepaid hotels booked through Amex Travel.',
+    ])
+    for (const r of a.rows) expect(r.why).not.toContain(r.site)
+  })
+
+  test('flights: booking direct wins a tie, and the site cards keep their reminders', () => {
+    const a = answer({ query: 'flights', wallet: trip(), today })
+    expect(a.pick?.cardId).toBe('amex-platinum')
+    expect(a.pick?.site).toBeNull()
+    expect(a.pick?.siteLines).toEqual([])
+    expect(a.rows.every((r) => r.site?.startsWith('Only for'))).toBe(true)
+  })
+
+  test('every card: hotels go to the best site rate', () => {
+    const a = answer({ query: 'hotels', today })
+    expect(a.pick?.cardId).toBe('citi-strata-elite')
+    expect(a.pick?.site).toBe('Only for hotels booked through Citi Travel.')
+    expect(a.pick?.siteLines[0]).toMatch(/^Booked direct or at the hotel: /)
+  })
+
+  test('a named hotel stays booked direct, with the site that would earn more', () => {
+    const a = answer({ query: 'Marriott', wallet: trip(), today })
+    expect(a.pick?.cardId).toBe('chase-sapphire-preferred')
+    expect(a.pick?.site).toBeNull()
+    expect(a.pick?.siteLines).toEqual([
+      'Booked through Capital One Travel instead, Capital One Venture X Rewards earns 10%.',
+    ])
+  })
+
+  test('Card for here, a tapped kind and abroad stay booked direct', () => {
+    const wallet = trip()
+    const here = answer({ query: 'Hilton', wallet, today, whole: true })
+    const kind = answer({
+      query: 'Sunny Inn',
+      wallet,
+      today,
+      kind: 'travel.hotels',
+      kindFrom: 'picked',
+    })
+    const abroad = answer({ query: 'hotels', wallet, today, abroad: true })
+    for (const a of [here, kind, abroad]) {
+      expect(a.pick?.site).toBeNull()
+      expect(a.pick?.siteLines).toEqual([])
+      expect(a.rows.every((r) => r.site === null)).toBe(true)
+    }
+  })
+
+  test('Siri says the site and the card for the desk', () => {
+    expect(brief({ query: 'hotels', wallet: trip(), today }).spoken).toBe(
+      'Use Capital One Venture X Rewards for hotels. It earns 10% back, only for hotels booked through Capital One Travel. At the hotel, Chase Sapphire Preferred, 2%.',
+    )
+    expect(
+      brief({ query: 'car rental', wallet: trip(), today }).spoken,
+    ).toMatch(
+      /only for car rentals booked through Capital One Travel\. Booked direct, Chase Sapphire Preferred, 2%\.$/,
+    )
+    expect(brief({ query: 'hotels', wallet: trip(), today }).site).toBe(
+      'Only for hotels booked through Capital One Travel.',
+    )
+  })
+
+  test('Best setups name the lines a card counts through its site', () => {
+    const s = bestSetups({ today })
+    const sites = [...s.singles, ...s.pairs].flatMap((r) =>
+      r.sites ? [r.sites] : [],
+    )
+    expect(sites.length).toBeGreaterThan(0)
+    for (const line of sites) expect(line).toMatch(/^[A-Z][^→]* → \S/)
+  })
+
+  test('the Store tab shows the row’s label and searches what the site does', () => {
+    expect(home().everyday).toContainEqual({
+      label: 'Flights & travel',
+      query: 'Flights',
+    })
+    expect(home().quick).toContain('Flights')
+  })
+
+  const NINE = [
+    'amex-gold',
+    'amex-blue-cash-preferred',
+    'amex-platinum',
+    'chase-sapphire-preferred',
+    'chase-freedom-unlimited',
+    'chase-prime-visa',
+    'usbank-cash-plus',
+    'citi-my-best-buy-visa',
+    'sofi-unlimited-2',
+  ]
+
+  test.for([
+    ['default point values', {}],
+    ['Amex points at 1.7¢', { MR: 1.7 }],
+  ] as const)(
+    'every cheat-sheet row, its widget and Siri open an answer that names the row’s card, %s',
+    ([, valuations]) => {
+      const wallet = { ...(walletWith(NINE) as object), valuations }
+      const sheet = walletHome({ wallet, today }).sheet
+      const widget = widgets({ wallet, today }).sheets[0]
+      expect(sheet?.rows.map((r) => r.label)).toEqual(
+        widget?.rows.map((r) => r.label),
+      )
+      for (const [i, row] of (sheet?.rows ?? []).entries()) {
+        const shown = widget?.rows[i]
+        expect(shown?.query, row.label).toBe(row.query)
+        expect(shown?.name, row.label).toBe(row.name)
+        if (row.query === null) {
+          expect(travel({ wallet, today }).best?.card.id).toBe(row.cardId)
+          continue
+        }
+        const opened = answer({ query: row.query, wallet, today })
+        expect(opened.pick?.cardId, row.label).toBe(row.cardId)
+        expect(opened.pick?.site !== null, row.label).toBe(row.via !== null)
+        expect(brief({ query: row.query, wallet, today }).name, row.label).toBe(
+          opened.pick?.name,
+        )
+      }
+      const flights = sheet?.rows.find((r) => r.label === 'Flights & travel')
+      expect([flights?.query, flights?.cardId]).toEqual([
+        'Flights',
+        'amex-platinum',
+      ])
+      expect(answer({ query: 'Flights', wallet, today }).title).toBe('Flights')
+    },
+  )
+})
+
+describe('the app says it in figures, with the sentences a tap away', () => {
+  test('Keep or replace leads with a verdict and bars of what the card adds against its fee', () => {
+    const wallet = walletWith([
+      'amex-platinum',
+      'chase-sapphire-preferred',
+      'citi-double-cash',
+    ])
+    const k = keepOrReplace({ id: 'amex-platinum', wallet, today }).answer
+    expect(k?.verdict).not.toMatch(/[.:]$/)
+    expect(k?.bars.map((b) => b.label).slice(0, 2)).toEqual([
+      'What it adds',
+      'Its fee',
+    ])
+    expect(k?.bars[1]).toMatchObject({
+      value: '$895/yr',
+      amount: 895,
+      kind: 'cost',
+    })
+    expect(k?.whyTitle).toBe('Why')
+    expect(k?.lead).toMatch(/\.$/)
+  })
+
+  test('whether the fee is worth it comes as tiles, toned against typical spending', () => {
+    const worth = cardFeeWorth({ id: 'amex-gold', today })
+    expect(worth.tilesLead).toBe(
+      'Spending on supermarkets, restaurants, flights and hotels where it beats a no-fee card, after its $325 fee',
+    )
+    expect(worth.tiles.map((t) => t.label)).toEqual([
+      'On points alone',
+      'With points at 1.7¢',
+      expect.stringMatching(/^If you use its \$[\d,]+ of credits$/),
+    ])
+    expect(worth.tiles[2]).toMatchObject({
+      value: 'From $0',
+      per: null,
+      tone: 'good',
+    })
+    expect(worth.typical === null || worth.tiles[0]?.tone === 'weak').toBe(true)
+    expect(worth.typical).toMatch(
+      /^Typical spending on these: about \$[\d,]+ a month$/,
+    )
+  })
+
+  test('the fee tiles read the same way in every state, and agree with how it is worked out', () => {
+    const tiles = (id: string, wallet?: unknown) => {
+      const w = cardFeeWorth({ id, today, wallet })
+      return {
+        lead: w.tilesLead,
+        tiles: w.tiles.map((t) =>
+          [t.value, t.per].filter((x) => x !== null).join(' '),
+        ),
+        labels: w.tiles.map((t) => t.label),
+        more: w.more.join(' '),
+      }
+    }
+    const platinum = tiles('amex-platinum')
+    expect(platinum.lead).toBe(
+      'Spending on flights and hotels where it beats a no-fee card, after its $895 fee',
+    )
+    expect(platinum.labels).toEqual([
+      'On points alone',
+      'With points at 1.7¢',
+      expect.stringMatching(/^If you use its \$[\d,]+ of credits$/),
+    ])
+    expect(platinum.tiles[0]).toBe('Never')
+    expect(platinum.tiles[1]).toMatch(/^\$[\d,]+ a month$/)
+    expect(platinum.tiles[2]).toBe('From $0')
+    expect(platinum.more).toContain(
+      `it comes out ahead from about ${platinum.tiles[1] ?? ''}`,
+    )
+    expect(platinum.more).toContain('so it comes out ahead at any amount')
+
+    // A saved point value takes the transfer tile away.
+    expect(
+      tiles('amex-platinum', {
+        version: 1,
+        valuations: { MR: 2 },
+        cards: [{ id: 'amex-platinum' }],
+      }).labels,
+    ).toEqual([
+      'On points alone',
+      expect.stringMatching(/^If you use its \$[\d,]+ of credits$/),
+    ])
+
+    const cash = tiles('amex-blue-cash-preferred')
+    expect(cash.labels[0]).toBe('On rewards alone')
+    expect(cash.tiles[0]).toMatch(/^\$[\d,]+ to \$[\d,]+ a month$/)
+    expect(cash.more).toContain('(past that, a spending cap ends its lead)')
+    expect(cash.tiles[1]).toMatch(/^Up to \$[\d,]+ a month$/)
+    expect(cash.more).toContain(
+      `comes out ahead up to about ${cash.tiles[1]?.replace('Up to ', '') ?? ''}`,
+    )
+
+    const everywhere = tiles('amex-delta-skymiles-reserve')
+    expect(everywhere.lead).toBe(
+      'Spending where it beats a no-fee card, after its $650 fee',
+    )
+    expect(everywhere.labels[0]).toBe('On miles alone')
+    expect(everywhere.tiles).toEqual(['Never', 'Never'])
+    expect(everywhere.more).toContain("it doesn't come out ahead within")
+
+    expect(tiles('amex-marriott-bonvoy-business').labels[1]).toMatch(
+      /^If you use its \$[\d,]+ free night$/,
+    )
+    expect(tiles('chase-ink-business-preferred').lead).toBe(
+      'Spending in its bonus categories where it beats a no-fee card, after its $95 fee',
+    )
+    for (const t of Object.values(tiles('capital-one-spark-cash')))
+      expect(JSON.stringify(t)).not.toMatch(/[-−–]\$|\$-/)
+  })
+
+  test('fee tile amounts cover the states no card is in today', () => {
+    expect(feeTileAmount(null, null)).toEqual({ value: 'Never', per: null })
+    expect(feeTileAmount(1200, null)).toEqual({
+      value: '$1,200',
+      per: 'a month',
+    })
+    expect(feeTileAmount(350, 1800)).toEqual({
+      value: '$350 to $1,800',
+      per: 'a month',
+    })
+    expect(feeTileCredits(0, null)).toEqual({ value: 'From $0', per: null })
+    expect(feeTileCredits(0, 0)).toEqual({ value: 'Under $50', per: 'a month' })
+    expect(feeTileCredits(0, 700)).toEqual({
+      value: 'Up to $700',
+      per: 'a month',
+    })
+    expect(feeTileCredits(400, null)).toEqual({
+      value: '$400',
+      per: 'a month',
+    })
+    expect(feeTileCredits(400, 900)).toEqual({
+      value: '$400 to $900',
+      per: 'a month',
+    })
+    expect(feeTileCredits(null, null)).toEqual({ value: 'Never', per: null })
+  })
+
+  test("a kind of purchase shows its category as a chip, with what doesn't count a tap away", () => {
+    const a = answer({ query: 'Groceries $80', today })
+    expect(a.amount).toBe('$80')
+    expect(a.scopeChip).toEqual({
+      category: 'grocery.supermarket',
+      label: 'Supermarkets',
+      info: "Ranks purchases at supermarkets; superstores and warehouse clubs don't count.",
+    })
+    expect(answer({ query: 'Whole Foods', today }).scopeChip).toBeNull()
+  })
+
+  test('cards that need a membership are rows, and the rest of the footer folds away', () => {
+    const a = answer({ query: 'Groceries', scope: 'every', today })
+    expect(a.memberRows.length).toBeGreaterThan(0)
+    for (const m of a.memberRows) {
+      expect(m.membership).not.toMatch(/^If you have/)
+      expect(m.rate).toMatch(/%$/)
+    }
+    expect(a.assumesTitle).toBe('What this assumes')
+    expect(a.footer).toEqual(expect.arrayContaining(a.assumes))
+    expect(a.assumes.some((x) => x.startsWith('If you have'))).toBe(false)
+  })
+
+  test('Best setups says its basis in a chip and lists membership cards as rows', () => {
+    const s = bestSetups({ today })
+    expect(s.about).toMatch(/^A year · about \$[\d,]+\/mo typical$/)
+    expect(s.memberRows.length).toBeGreaterThanOrEqual(s.members.length)
+    for (const m of s.memberRows) expect(m.net).toMatch(/^\$/)
+  })
+
+  test("settings footers are one line and where it's worked out, with only what they don't say a tap away", () => {
+    const s = walletSettings({})
+    for (const x of [s.reminders, s.cardChanges])
+      expect(x.short.split(' ').length).toBeLessThanOrEqual(10)
+    for (const x of [s.reminders, s.cardChanges])
+      expect(x.footer.length).toBeGreaterThan(x.short.length)
+    const nudges = home().nudges
+    expect(nudges.privacy).toBe('earnrate never gets your location')
+    for (const more of [
+      s.reminders.footer,
+      s.cardChanges.footer,
+      nudges.footer,
+      nudges.autoFooter,
+    ])
+      expect(more).not.toMatch(/never gets|nothing is sent|never to earnrate/)
+  })
+
+  test('a fee card asks for its fee date by name, with why a tap away', () => {
+    const a = cardSettings({
+      wallet: walletWith(['amex-gold']),
+      id: 'amex-gold',
+      today,
+    }).anniversary
+    expect(a?.label).toBe('Fee date')
+    expect(a?.why).toMatch(/^When its annual fee posts/)
+  })
+})
+
+describe('at most four notifications a day', () => {
+  const day = '2026-12-07'
+  const send = (
+    log: NoticeLog | undefined,
+    kind: Parameters<typeof notice>[0]['kind'],
+    id?: string,
+    today = day,
+  ) => notice({ log, today, kind, ...(id === undefined ? {} : { id }) })
+  const fill = (n: number, kind: 'nudge' | 'change' = 'nudge') => {
+    let log: NoticeLog | undefined
+    for (let i = 0; i < n; i++) {
+      const sent = send(log, kind, `changes.${String(i)}`)
+      expect(sent.send).toBe('now')
+      log = sent.log
+    }
+    return log
+  }
+
+  test('four go at once, and a fifth nudge or better-card note is dropped', () => {
+    expect(NOTICES_A_DAY).toBe(4)
+    const full = fill(4)
+    expect(send(full, 'nudge')).toMatchObject({ send: 'drop', log: full })
+    expect(send(full, 'note').send).toBe('drop')
+  })
+
+  test('a card change or offer past the limit waits for the next day', () => {
+    const full = fill(4)
+    const waits = send(full, 'change', 'changes.2026.12.07.1')
+    expect(waits).toMatchObject({ send: 'wait', on: '2026-12-08' })
+    const offer = send(waits.log, 'offer', 'offer.amex-gold')
+    expect(offer).toMatchObject({ send: 'wait', on: '2026-12-08' })
+    // The waiting ones count on their day.
+    const next = send(offer.log, 'nudge', undefined, '2026-12-08')
+    expect(next.send).toBe('now')
+    expect(send(next.log, 'nudge', undefined, '2026-12-08').send).toBe('now')
+    const fourth = send(next.log, 'nudge', undefined, '2026-12-08')
+    expect(send(fourth.log, 'nudge', undefined, '2026-12-08').send).toBe('drop')
+  })
+
+  test('a waiting day keeps room for its reminders; the next waits a day more', () => {
+    let log = fill(4)
+    const days: (string | null)[] = []
+    for (const id of ['a', 'b', 'c', 'd']) {
+      const r = send(log, 'offer', `offer.${id}`)
+      days.push(r.on)
+      log = r.log
+    }
+    expect(days).toEqual([
+      '2026-12-08',
+      '2026-12-08',
+      '2026-12-08',
+      '2026-12-09',
+    ])
+    const booked = noticeMornings({
+      log,
+      today: day,
+      mornings: [{ id: 'reminder.day-2026-12-08', day: '2026-12-08' }],
+    }).log
+    expect(booked.booked.filter((b) => b.day === '2026-12-08')).toHaveLength(4)
+  })
+
+  test('the same offer told again replaces its wait', () => {
+    const full = fill(4)
+    const once = send(full, 'offer', 'offer.amex-gold').log
+    const twice = send(once, 'offer', 'offer.amex-gold').log
+    expect(twice.booked.filter((b) => b.id === 'offer.amex-gold')).toHaveLength(
+      1,
+    )
+    const nextDay = send(twice, 'offer', 'offer.amex-gold', '2026-12-08')
+    expect(nextDay.send).toBe('now')
+    expect(nextDay.log.booked).toEqual([])
+  })
+
+  test('an Apple Pay question about a purchase always goes, and counts', () => {
+    const full = fill(4)
+    const asked = send(full, 'question')
+    expect(asked.send).toBe('now')
+    expect(asked.log.sent).toBe(5)
+    const early = send(fill(3), 'question').log
+    expect(send(early, 'change', 'changes.x')).toMatchObject({
+      send: 'wait',
+      on: '2026-12-08',
+    })
+  })
+
+  test('the count starts over each day, and past days are forgotten', () => {
+    const full = fill(4)
+    const waited = send(full, 'change', 'changes.y').log
+    const tomorrow = send(waited, 'nudge', undefined, '2026-12-08')
+    expect(tomorrow.send).toBe('now')
+    expect(tomorrow.log).toMatchObject({ day: '2026-12-08', sent: 1 })
+    const later = send(tomorrow.log, 'nudge', undefined, '2026-12-09')
+    expect(later.log).toEqual({ day: '2026-12-09', sent: 1, booked: [] })
+    expect(send(undefined, 'nudge').log).toEqual({
+      day,
+      sent: 1,
+      booked: [],
+    })
+    expect(send({ junk: true } as never, 'nudge').send).toBe('now')
+  })
+
+  test("a morning's reminders hold a place, and today's stays once set", () => {
+    const set = noticeMornings({
+      log: undefined,
+      today: day,
+      mornings: [
+        { id: 'reminder.day-2026-12-07', day },
+        { id: 'reminder.day-2026-12-10', day: '2026-12-10' },
+      ],
+    }).log
+    let log = set
+    for (let i = 0; i < 3; i++) log = send(log, 'nudge').log
+    expect(send(log, 'nudge').send).toBe('drop')
+    // Worked out again later today, after this morning's arrived: today's
+    // stays, Dec 10's moves to Dec 11.
+    const again = noticeMornings({
+      log,
+      today: day,
+      mornings: [{ id: 'reminder.day-2026-12-11', day: '2026-12-11' }],
+    }).log
+    expect(again.booked.map((b) => b.day)).toEqual(['2026-12-07', '2026-12-11'])
+    expect(send(again, 'nudge').send).toBe('drop')
+    const twice = noticeMornings({
+      log: again,
+      today: day,
+      mornings: [{ id: 'reminder.day-2026-12-07', day }],
+    }).log
+    expect(twice.booked.filter((b) => b.day === day)).toHaveLength(1)
   })
 })

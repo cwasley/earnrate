@@ -27,6 +27,12 @@ nonisolated enum CardData {
     struct Source {
         let catalog: String
         let downloaded: Bool
+
+        // An engine on this data. A download is loaded with the app's own
+        // catalog beside it, for the facts a download never has.
+        func engine() throws -> Engine {
+            try Engine(catalog: catalog, bundle: downloaded ? CardData.bundled().catalog : nil, checks: CardData.checks())
+        }
     }
 
     private static var folder: URL { URL.applicationSupportDirectory.appending(path: "card-data") }
@@ -73,6 +79,33 @@ nonisolated enum CardData {
         try? FileManager.default.removeItem(at: folder)
         UserDefaults.standard.removeObject(forKey: etagKey)
     }
+
+    // The `checks` of the last catalog-version.json earnrate.dev sent (the
+    // day it last checked each card's issuer pages), kept apart from a
+    // downloaded release so they apply to the app's own data too. The
+    // engine decides what to use; a file without them removes them.
+    private static var storedChecks: URL { URL.applicationSupportDirectory.appending(path: "card-checks.json") }
+
+    static func checks() -> String? {
+        try? String(contentsOf: storedChecks, encoding: .utf8)
+    }
+
+    static func saveChecks(_ checks: Data?) {
+        if let checks {
+            try? checks.write(to: storedChecks, options: .atomic)
+        } else {
+            try? FileManager.default.removeItem(at: storedChecks)
+        }
+    }
+
+    // The `checks` object of a catalog-version.json as it came, if it has
+    // one; never a reason to refuse the file.
+    static func checks(in versionFile: Data) -> Data? {
+        guard let object = try? JSONSerialization.jsonObject(with: versionFile) as? [String: Any],
+              let checks = object["checks"] as? [String: Any]
+        else { return nil }
+        return try? JSONSerialization.data(withJSONObject: checks, options: [.sortedKeys])
+    }
 }
 
 // Fetches card data from earnrate.dev: the small version file, sent with
@@ -85,7 +118,7 @@ nonisolated struct CardDataFetcher {
 
     enum Latest {
         case unchanged
-        case version(CatalogVersion, etag: String?)
+        case version(CatalogVersion, etag: String?, checks: Data?)
     }
 
     let base: URL
@@ -110,7 +143,7 @@ nonisolated struct CardDataFetcher {
         if http.statusCode == 304 { return .unchanged }
         guard http.statusCode == 200 else { throw URLError(.badServerResponse) }
         let version = try JSONDecoder().decode(CatalogVersion.self, from: data)
-        return .version(version, etag: http.value(forHTTPHeaderField: "ETag"))
+        return .version(version, etag: http.value(forHTTPHeaderField: "ETag"), checks: CardData.checks(in: data))
     }
 
     func catalog(_ version: String) async throws -> String {

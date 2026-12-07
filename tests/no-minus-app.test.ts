@@ -30,30 +30,7 @@ import {
 
 const TODAY = '2026-12-06'
 
-// The iPhone app's screens format these rates in ios/engine/entry.ts itself
-// (`pct`), not through a shared helper; the iPhone branch changes them.
-const ALLOWED: Allowed[] = [
-  {
-    where: /^app answer .*\.rows\[\d+\]\.rate$/,
-    match: /^−[\d.]+%$/,
-    why: 'app answer rows abroad: "−1%" (proposed "Costs 1%", as on earnrate.dev)',
-  },
-  {
-    where: /^app (widgets|wallet) .*\.rows\[\d+\]\.rate$/,
-    match: /^−[\d.]+%$/,
-    why: 'app cheat sheet and widget Abroad row: "−1%" (proposed "Costs 1%")',
-  },
-  {
-    where: /^app widgets .*\.rows\[\d+\]\.(line|shortLine)$/,
-    match: / −[\d.]+%$/,
-    why: 'app widget Abroad line: "Abroad · Citi Double Cash −1%" (proposed "Abroad · Citi Double Cash costs 1%")',
-  },
-  {
-    where: /^app compare .*\.year\.rows\[\d+\]\.[ab]$/,
-    match: /^−\$[\d,]+( \(\$[\d,]+ the first year\))?$/,
-    why: 'app comparison Annual fee row: "−$95 ($0 the first year)" (proposed "$95 ($0 the first year)")',
-  },
-]
+const ALLOWED: Allowed[] = []
 
 let catalog: Catalog
 const found: Finding[] = []

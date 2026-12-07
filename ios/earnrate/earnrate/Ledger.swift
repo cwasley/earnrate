@@ -7,18 +7,22 @@ struct PocketCard: View {
     let subtitle: String
     let rows: [WalletHome.Sheet.Row]
     let open: (String) -> Void
+    var travel: (() -> Void)? = nil
+    // In a list, a row clips its shadow to a square band under the corners.
+    var lifted = true
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline) {
-                Text(title)
+                WholeWords(title)
                     .font(.title2.bold())
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 8)
                 Text("earnrate")
                     .font(.system(.footnote, design: .rounded, weight: .bold))
                     .foregroundStyle(.tint)
+                    .fixedSize()
                     .accessibilityHidden(true)
             }
             Text(subtitle)
@@ -29,10 +33,8 @@ struct PocketCard: View {
                 .padding(.top, 12)
                 .padding(.bottom, 4)
             ForEach(rows) { row in
-                if let query = row.query {
-                    Button {
-                        open(query)
-                    } label: {
+                if let action = action(row) {
+                    Button(action: action) {
                         PocketRow(row: row, opens: true)
                     }
                     .buttonStyle(.plain)
@@ -46,13 +48,20 @@ struct PocketCard: View {
         .padding(.top, 18)
         .padding(.bottom, 10)
         .background(Color.surface, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .shadow(color: .black.opacity(scheme == .dark ? 0.4 : 0.08), radius: 14, y: 6)
+        .shadow(color: .black.opacity(lifted ? (scheme == .dark ? 0.4 : 0.08) : 0), radius: 14, y: 6)
     }
 }
 
 extension PocketCard {
-    init(sheet: WalletHome.Sheet, open: @escaping (String) -> Void) {
-        self.init(title: sheet.title, subtitle: sheet.subtitle, rows: sheet.rows, open: open)
+    init(sheet: WalletHome.Sheet, open: @escaping (String) -> Void, travel: @escaping () -> Void) {
+        self.init(title: sheet.title, subtitle: sheet.subtitle, rows: sheet.rows, open: open, travel: travel, lifted: false)
+    }
+
+    // A purchase opens its answer; Abroad opens International travel.
+    fileprivate func action(_ row: WalletHome.Sheet.Row) -> (() -> Void)? {
+        if row.travel { return travel }
+        guard let query = row.query else { return nil }
+        return { open(query) }
     }
 }
 
@@ -65,12 +74,8 @@ private struct PocketRow: View {
             lines
             // Kept, invisible, on a row that opens nothing, so the rates
             // stay in one column.
-            Image(systemName: "chevron.right")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(Color.inkSecondary)
-                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+            RowChevron()
                 .opacity(opens ? 1 : 0)
-                .accessibilityHidden(true)
         }
         .padding(.vertical, 6)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -89,7 +94,7 @@ private struct PocketRow: View {
                 } figure: {
                     Text(row.rate)
                         .font(.figure(.title3, weight: .semibold))
-                        .foregroundStyle(.tint)
+                        .foregroundStyle(row.rate.isCost ? AnyShapeStyle(Color.caution) : AnyShapeStyle(.tint))
                 }
             }
             HStack(alignment: .firstTextBaseline, spacing: 7) {
@@ -98,27 +103,44 @@ private struct PocketRow: View {
                         .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 2 }
                 }
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(row.name)
-                        .font(.footnote)
-                        .foregroundStyle(Color.inkSecondary)
-                    if let accepts = row.accepts {
-                        Text(accepts)
-                            .font(.caption)
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        FittedName(short: row.name, narrow: row.narrowName ?? row.name, style: .footnote)
                             .foregroundStyle(Color.inkSecondary)
+                        if let fee = row.fee {
+                            FeeBadge(text: fee)
+                        }
                     }
                     if let note = row.note {
-                        Text(note)
+                        WholeWords(note)
                             .font(.caption)
                             .foregroundStyle(Color.caution)
                     }
                 }
             }
         }
+        // A list row's button can offer less height than its lines need,
+        // which cuts them short; every line of a row wraps whole instead.
+        .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var label: some View {
         Text(row.label)
             .font(.body.weight(.medium))
+    }
+}
+
+// "3% fee": a foreign transaction fee, small and in amber.
+struct FeeBadge: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(.caption2.weight(.semibold))
+            .foregroundStyle(Color.caution)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(Color.caution.opacity(0.14), in: Capsule())
+            .fixedSize()
     }
 }
