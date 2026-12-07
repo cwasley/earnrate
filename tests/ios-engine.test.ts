@@ -4849,6 +4849,10 @@ describe('answers say what every other surface says', () => {
     expect(costco.protections[0]?.text).toMatch(
       /^Costco Anywhere Visa by Citi comes with rental car coverage\./,
     )
+    expect(costco.protections[0]?.cards).toEqual([
+      "Costco Anywhere Visa by Citi has it, but its terms on file don't say primary or secondary",
+      'Amex Gold · secondary. Not for rentals in Australia, Italy or New Zealand.',
+    ])
   })
 
   test('a covered card wins an exact tie, and the tie reason says only what’s on file', () => {

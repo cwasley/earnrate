@@ -488,6 +488,7 @@ import {
   heldProtections,
   protectionFor,
   type ProtectionNote,
+  UNSAID_COVERAGE,
 } from '../../src/engine/protections.ts'
 import {
   billChoices,
@@ -1122,8 +1123,12 @@ function protectionRows(
         p.cards.length > 1
           ? p.cards.map((x) => {
               const note = protectionNote(c, p.kind, x.cardId)
+              // In a mix, a card whose coverage type isn't on file says
+              // so, never reading as one with no coverage.
               const parts = [
-                shortName(x.cardId),
+                mixed && x.coverage === null
+                  ? `${shortName(x.cardId)} has it, but ${UNSAID_COVERAGE}`
+                  : shortName(x.cardId),
                 ...(mixed && x.coverage !== null ? [x.coverage] : []),
                 protectionTerms(p.kind, x),
               ].filter((y) => y !== '')
