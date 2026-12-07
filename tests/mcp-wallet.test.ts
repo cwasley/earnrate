@@ -43,6 +43,29 @@ describe('wallet setup', () => {
     expect(first).toContain('never pays')
   })
 
+  test('the server says earnrate gives information, not financial advice', async () => {
+    const client = await connect(await walletCopy())
+    expect(client.getInstructions()).toContain(
+      'earnrate gives information, not financial advice.',
+    )
+  })
+
+  test('welcome offer notes say once that applying can affect a credit score', async () => {
+    const client = await connect(await missingWallet())
+    const result = await client.callTool({
+      name: 'compare_welcome_offers',
+      arguments: {},
+    })
+    const notes = (result.structuredContent as { notes: string[] }).notes
+    expect(
+      notes.filter((n) =>
+        n.includes(
+          'Applying can affect your credit score, and approval is up to the issuer.',
+        ),
+      ),
+    ).toHaveLength(1)
+  })
+
   test('the every-card cheat sheet takes catalog filters', async () => {
     const client = await connect(await missingWallet())
     const sheet = await client.callTool({
