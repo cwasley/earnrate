@@ -13,6 +13,7 @@ struct CardSettingsView: View {
     @State private var settings: CardSettings?
     @State private var failure: String?
     @State private var refusal: String?
+    @State private var refused = 0
     @State private var removal: Removal?
     @State private var scrolled = false
     @State private var barWidth: CGFloat = 390
@@ -54,6 +55,8 @@ struct CardSettingsView: View {
             }
         }
         .refusalAlert($refusal)
+        .environment(\.refusedChanges, refused)
+        .onChange(of: refusal) { old, new in if old != nil && new == nil { refused += 1 } }
     }
 
     private func anniversaryLabel(_ anniversary: CardSettings.Anniversary) -> some View {

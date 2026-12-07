@@ -3874,9 +3874,43 @@ export function editCard(request: {
     return { ok: false, error: `${request.id} isn't in the wallet.` }
   if ('anniversary' in request.edit && request.edit.anniversary.month === 0)
     return { ok: true, wallet: withoutAnniversary(wallet, h.id), notes: [] }
-  const input = cardInputFor(c, wallet, cardOf(h.id), h, request.edit, today)
+  const card = cardOf(h.id)
+  const input = cardInputFor(c, wallet, card, h, request.edit, today)
   if (input === null) return { ok: true, wallet, notes: [] }
-  return changed(updateInWallet(c, wallet, { id: h.id, ...input }, today))
+  const result = changed(
+    updateInWallet(c, wallet, { id: h.id, ...input }, today),
+  )
+  return result.ok
+    ? result
+    : { ok: false, error: namedRefusal(c, card, h, today, result.error) }
+}
+
+// The wallet's rules name a credit or spend bonus by its id, which MCP
+// callers need; card settings say the credit's name instead, as they show
+// it, and "the spend bonus".
+function namedRefusal(
+  c: Catalog,
+  card: Card,
+  h: WalletCard,
+  today: string,
+  error: string,
+): string {
+  const named: [string, string][] = [
+    ...creditStates(c, card, h, today).map((x): [string, string] => [
+      `'${x.credit.id}' credit`,
+      `${capitalize(x.name)} credit`,
+    ]),
+    ...card.milestones.map((m): [string, string] => [
+      `'${m.id}' spend bonus`,
+      'spend bonus',
+    ]),
+  ]
+  const lines = error
+    .split('\n')
+    .map((line) =>
+      named.reduce((text, [id, name]) => text.split(id).join(name), line),
+    )
+  return [...new Set(lines)].join('\n')
 }
 
 // ---------------------------------------------------------------------------

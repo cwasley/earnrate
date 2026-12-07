@@ -262,6 +262,9 @@ struct RevealField {
 
 extension EnvironmentValues {
     @Entry var revealField = RevealField()
+    // Counts the changes a screen's alert refused, so its dollar fields
+    // show the saved amount again in place of the refused one.
+    @Entry var refusedChanges = 0
 }
 
 // A dollar amount typed into a settings row. The decimal pad has no Return
@@ -277,6 +280,7 @@ struct DollarField: View {
     @State private var edited = false
     @FocusState private var focused: Bool
     @Environment(\.revealField) private var reveal
+    @Environment(\.refusedChanges) private var refused
 
     private var fieldId: String { "dollars-\(label)" }
 
@@ -328,6 +332,7 @@ struct DollarField: View {
         .onDisappear(perform: save)
         .onChange(of: text) { if focused { edited = true } }
         .onChange(of: value) { if !focused { text = Self.format(value) } }
+        .onChange(of: refused) { if !focused { text = Self.format(value) } }
         .id(fieldId)
         .onChange(of: focused) {
             if focused {

@@ -892,6 +892,42 @@ describe('the iPhone app bridge', () => {
     expect(cleared).toEqual(wallet)
   })
 
+  test('a refused amount names the credit or spend bonus as card settings show it, never its id', () => {
+    const wallet = {
+      version: 1,
+      memberships: [],
+      valuations: {},
+      cards: [
+        { id: 'amex-gold', enrolled: ['dunkin'] },
+        { id: 'bank-of-america-atmos-rewards-summit' },
+      ],
+    }
+    const name = cardSettings({
+      wallet,
+      id: 'amex-gold',
+      today,
+    }).credits?.details.find((d) => d.id === 'dunkin')?.name
+    expect(
+      editCard({
+        wallet,
+        id: 'amex-gold',
+        edit: { creditUsed: { id: 'dunkin', dollars: 1234.5 } },
+        today,
+      }),
+    ).toEqual({
+      ok: false,
+      error: `The ${name ?? ''} credit is $7 each month, so what's used must be $0 to $7.`,
+    })
+    const summit = editCard({
+      wallet,
+      id: 'bank-of-america-atmos-rewards-summit',
+      edit: { milestoneSpent: 500 },
+      today,
+    })
+    expect(summit.ok ? '' : summit.error).toMatch(/^The spend bonus resets/)
+    expect(JSON.stringify(summit)).not.toMatch(/'[a-z0-9-]+'/)
+  })
+
   test('a month with no day saves nothing', () => {
     const wallet = walletWith(['amex-gold'])
     expect(
