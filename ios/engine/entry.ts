@@ -3747,6 +3747,12 @@ export function cardSettings(request: {
             spentLabel: 'Spent toward it so far',
             spent: h.bonus?.spent ?? 0,
             pace: (() => {
+              const status = bonusStatus(c, wallet, h, today)
+              if (status?.state === 'met' && status.spend !== null)
+                return {
+                  text: `You've spent the ${money(status.spend)} this bonus needs.`,
+                  behind: false,
+                }
               const pace = paceOf(c, wallet, card.id, today)
               return pace ? { text: pace.text, behind: pace.behind } : null
             })(),

@@ -217,15 +217,20 @@ describe('welcome bonus pace', () => {
     expect(r?.body).toMatch(/about \$[\d,]+ a week\. You're behind pace\.$/)
   })
 
-  test('a met bonus has no pace', () => {
+  test('a met bonus says the spending is done instead of a pace', () => {
     const met = wallet({
       cards: [
         { id: 'amex-gold', bonus: { opened: '2026-10-01', spent: 9000 } },
       ],
     })
+    const spend = catalog.cards.find((c) => c.id === 'amex-gold')?.welcome_offer
+      ?.spend
     expect(
       cardSettings({ wallet: met, id: 'amex-gold', today }).bonus?.pace,
-    ).toBeNull()
+    ).toEqual({
+      text: `You've spent the $${spend?.toLocaleString('en-US') ?? ''} this bonus needs.`,
+      behind: false,
+    })
   })
 })
 
