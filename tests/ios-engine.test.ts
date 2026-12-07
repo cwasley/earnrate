@@ -4648,6 +4648,25 @@ describe('rental counters', () => {
     expect(nudged(query)).not.toMatch(/coverage|collision/)
   })
 
+  test.each([
+    'Cruise America',
+    'Cruise America RV Rental & Sales',
+    'EagleRider',
+    'EagleRider Motorcycle Rentals and Tours',
+    'Outdoorsy',
+    'RVshare',
+    'Communauto',
+    'Car2Go',
+    'Lamborghini Rental Miami',
+    'Ferrari Rental Las Vegas',
+    'Vegas Supercars',
+  ])(
+    '%s, which rents something card coverage leaves out, gets no rental car coverage nudge',
+    (query) => {
+      expect(nudged(query)).not.toMatch(/coverage|collision/)
+    },
+  )
+
   test.each(['Shared Car Rental', 'Shareholder Car Rental', 'Kyte'])(
     '%s keeps the rental car coverage nudge: share counts only as a whole word, and Kyte delivers rental cars',
     (query) => {
