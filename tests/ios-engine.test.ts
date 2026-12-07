@@ -5699,6 +5699,23 @@ describe('the app says it in figures, with the sentences a tap away', () => {
     expect(k?.lead).toMatch(/\.$/)
   })
 
+  test('Keep or replace: the every-credit bar is what the card adds with its credits, so it sits above the credits tile by what it adds', () => {
+    const wallet = walletWith([
+      'amex-platinum',
+      'chase-sapphire-preferred',
+      'citi-double-cash',
+    ])
+    const k = keepOrReplace({ id: 'amex-platinum', wallet, today }).answer
+    const credits = cardFeeWorth({ id: 'amex-platinum', today, wallet })
+      .tiles.map((t) => /^If you use its \$([\d,]+) of credits$/.exec(t.label))
+      .find((m) => m !== null)
+    const [adds, , every] = k?.bars ?? []
+    expect(every?.label).toBe('What it adds with every credit used')
+    expect(every?.amount).toBe(
+      (adds?.amount ?? 0) + Number(credits?.[1]?.replaceAll(',', '')),
+    )
+  })
+
   test('whether the fee is worth it comes as tiles, toned against typical spending', () => {
     const worth = cardFeeWorth({ id: 'amex-gold', today })
     expect(worth.tilesLead).toBe(
