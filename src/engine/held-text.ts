@@ -3,7 +3,7 @@
 import type { Card } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
-import { behindPace, bonusStatus, type BonusStatus } from './bonus.ts'
+import { behindPace, bonusStatus, onPace, type BonusStatus } from './bonus.ts'
 import type { CreditChoice, CreditState, NightState } from './credits.ts'
 import { activationGroup } from './evaluate.ts'
 import { milestoneSummaries } from './milestones.ts'
@@ -130,17 +130,27 @@ export function bonusPace(
   )
     return null
   const behind = behindPace(status, today)
-  const verdict = behind ? 'behind pace' : 'on pace'
+  const verdict = behind
+    ? 'behind pace'
+    : onPace(status, today)
+      ? 'on pace'
+      : null
   const per =
     daysLeft >= DAYS_A_MONTH
       ? `${wholeDollars(remaining / (daysLeft / DAYS_A_MONTH))} a month`
       : daysLeft >= 7
         ? `${wholeDollars(remaining / (daysLeft / 7))} a week`
         : null
+  const toGo = `${money(remaining)} to go`
   return {
     behind,
-    text: `${money(remaining)} to go by ${shortDate(deadline)}${per === null ? '' : `, about ${per}`}. You're ${verdict}.`,
-    short: per === null ? capitalize(verdict) : `About ${per}, ${verdict}`,
+    text: `${toGo} by ${shortDate(deadline)}${per === null ? '' : `, about ${per}`}.${verdict === null ? '' : ` You're ${verdict}.`}`,
+    short:
+      per === null
+        ? verdict === null
+          ? toGo
+          : capitalize(verdict)
+        : `About ${per}${verdict === null ? '' : `, ${verdict}`}`,
   }
 }
 

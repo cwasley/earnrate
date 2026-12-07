@@ -101,6 +101,7 @@ import {
   EVERYDAY_PURCHASES,
   quickPickText,
   travelSources,
+  type CheatSheetItem,
 } from '../../src/engine/cheat-sheet.ts'
 import {
   activationNotOpen,
@@ -348,6 +349,7 @@ import {
   BEST_CARD,
   cantUseLines,
   capitalize,
+  lowerFirst,
   categoryCards,
   askedScope,
   bareRate,
@@ -848,6 +850,12 @@ function siriStores(): SiriStore[] {
   })
 }
 
+// A row for a kind of purchase opens under its own label ("Flights &
+// travel"), so the answer's title matches the row; a store row searches
+// the store.
+const rowQuery = (item: CheatSheetItem) =>
+  'category' in item ? item.label : quickPickText(item)
+
 // What the store tab shows before anything is typed: the everyday purchases
 // as quick picks; and the first-launch welcome.
 // `ios` is the phone's iOS version (its first number), for words that
@@ -857,7 +865,7 @@ export function home(request: { ios?: number } = {}): Home {
     quick: EVERYDAY_PURCHASES.map(quickPickText),
     everyday: EVERYDAY_PURCHASES.map((item) => ({
       label: item.label,
-      query: quickPickText(item),
+      query: rowQuery(item),
     })),
     siriStores: siriStores(),
     months: MONTH_NAMES,
@@ -915,7 +923,8 @@ const fold = (s: string) =>
 
 // Stores and kinds of places that match what's typed so far, as the site's
 // search box suggests them: names first, then a word in a name, then an
-// alias, then anywhere in the name.
+// alias, then a word in an alias. Never inside a word ("irs" isn't First
+// Watch).
 export function suggest(request: { query: string; limit?: number }): {
   suggestions: Suggestion[]
 } {
@@ -942,12 +951,13 @@ export function suggest(request: { query: string; limit?: number }): {
       terms: [m.name, ...m.aliases],
     })),
   ]
+  const atWord = (t: string) => t.startsWith(asked) || t.includes(` ${asked}`)
   const score = (terms: string[]): number | null => {
     const [name = '', ...aliases] = terms.map(fold)
     if (name.startsWith(asked)) return 0
-    if (name.split(' ').some((w) => w.startsWith(asked))) return 1
+    if (atWord(name)) return 1
     if (aliases.some((a) => a.startsWith(asked))) return 2
-    if (name.includes(asked) || aliases.some((a) => a.includes(asked))) return 3
+    if (aliases.some(atWord)) return 3
     return null
   }
   const seen = new Set<string>()
@@ -1810,11 +1820,12 @@ export function answer(request: {
                   ? creditLeftFigure(lead.left, top.credit.called)
                   : top.charged === 0 && top.credit?.dollars
                     ? `${creditPlus(top.credit, top.credit.dollars)} covers all of it`
-                    : answerDetail(
+                    : (rec.taxNet?.headline ??
+                      answerDetail(
                         decided.effectiveReturnPct,
                         top.earned,
                         top.credit ?? null,
-                      ),
+                      )),
               reason:
                 lead && top.credit
                   ? creditLeadLine(top.credit)
@@ -1944,7 +1955,9 @@ export function answer(request: {
             label: BEST_CARD,
             name: shortName(first.cardId),
             narrowName: narrowName(c, first.cardId),
-            detail: answerDetail(first.effectiveReturnPct, first.earned, null),
+            detail:
+              r.taxNet?.headline ??
+              answerDetail(first.effectiveReturnPct, first.earned, null),
             reason: shortReason(first, today),
             ends: endsLine(first.cardId, first.matchedRule),
             site: first.reminder ?? null,
@@ -1958,7 +1971,7 @@ export function answer(request: {
     verdict: null,
     taxFee:
       first !== undefined && isTaxPayment(r.merchant.category)
-        ? r.categoryNote
+        ? (r.taxNet?.note ?? r.categoryNote)
         : null,
     lead: null,
     perks: [],
@@ -1970,7 +1983,11 @@ export function answer(request: {
         (p) => `The wallet saved on this phone has a problem: ${p}`,
       ),
       ...leftOut,
-      ...(r.categoryNote ? [r.categoryNote] : []),
+      ...(first !== undefined && r.taxNet
+        ? [r.taxNet.note]
+        : r.categoryNote
+          ? [r.categoryNote]
+          : []),
       ...tapInstead(r.merchant, r.warnings),
       ...notes.filter(
         (n) => (first === undefined || !isSiteLine(n)) && !creditSaid.has(n),
@@ -3269,7 +3286,7 @@ function sheetRows(
         : (cardOf(row.cardId).foreign_transaction_fee ?? null)
     return {
       label: row.label,
-      query: item ? quickPickText(item) : null,
+      query: item ? rowQuery(item) : null,
       cardId: row.cardId,
       name: row.cardId === null ? NO_CARD_OF_YOURS : shortName(row.cardId),
       narrowName:
@@ -5625,7 +5642,7 @@ export type OfferRow = {
   per: string // "/2 yrs"
   totalLabel: string // the same, for VoiceOver
   years: string[] // "$850 year one", "$200 year two", or one "a year"
-  offer: string // its terms, when it ends, and the day it was read
+  offer: string // when it ends and the day it was read: offerShort has the terms
   offerShort: string // the terms in a row's one line
   fee: string // "$95/yr", "No annual fee"
   asOf: string // "Offer as of Nov 1, 2026"
@@ -5690,7 +5707,7 @@ function offerRow(o: OfferSummary, rank: number, held: Set<string>): OfferRow {
     per: plan ? TWO_YEARS_PER : '',
     totalLabel: plan ? capitalize(twoYearText(plan)) : signedDollars(twoYears),
     years: plan ? yearTexts(plan.yearOne, plan.yearTwo) : [],
-    offer: `${offerTerms(o, currencyName(c, o.currency))}. ${offerAsOfText(o)}`,
+    offer: offerAsOfText(o),
     offerShort: offerShortTerms(o, currencyName(c, o.currency)),
     fee: shortFeeText(cardOf(o.cardId)),
     asOf: offerAsOfShortText(o),
@@ -7484,7 +7501,7 @@ export function widgets(request: { wallet?: unknown; today?: string }): {
               ]
         return {
           label: row.label,
-          query: item ? quickPickText(item) : null,
+          query: item ? rowQuery(item) : null,
           name,
           rate,
           line: `${row.label} · ${said === '' ? name : `${name} ${said}`}`,
@@ -7573,7 +7590,9 @@ export function brief(request: {
     const earns = [
       pick.site
         ? `It earns ${pick.detail}, ${pick.site.charAt(0).toLowerCase()}${pick.site.slice(1)}`
-        : `It earns ${pick.detail}, ${pick.reason}.`,
+        : a.taxFee === null
+          ? `It earns ${pick.detail}, ${pick.reason}.`
+          : `It ${lowerFirst(pick.detail)}, earning ${pick.reason}.`,
       ...direct,
       ...(pick.ends === null ? [] : [`${pick.ends}.`]),
       ...(a.taxFee === null ? [] : [a.taxFee]),

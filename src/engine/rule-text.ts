@@ -98,6 +98,7 @@ export function ruleParts(
   const categories = (m.categories ?? []).map((c) => categoryPhrase(catalog, c))
   const merchantParts =
     (everyStore ? null : shortenedMerchants(catalog, merchants)) ??
+    oneSite(catalog, merchants) ??
     merchants.map((id) => merchantName(catalog, id))
   // A rule naming both matches a purchase that is both.
   if (merchants.length > 0 && categories.length > 0)
@@ -112,6 +113,20 @@ export function ruleParts(
   return m.mccs?.length
     ? [`purchases coded MCC ${m.mccs.map(String).join(', ')}`]
     : [words(rule.id)]
+}
+
+// Bookings all through one travel site name it once: "hotels and car
+// rentals through Capital One Travel". Null otherwise.
+function oneSite(catalog: Catalog, merchants: string[]): string[] | null {
+  if (merchants.length < 2) return null
+  const names = merchants.map((id) =>
+    findMerchant(catalog, id)?.kind === 'booking'
+      ? merchantName(catalog, id)
+      : '',
+  )
+  const site = / through .+$/.exec(names[0] ?? '')?.[0]
+  if (site === undefined || !names.every((n) => n.endsWith(site))) return null
+  return [`${listed(names.map((n) => n.slice(0, -site.length)))}${site}`]
 }
 
 // A long list of mostly one kind of store reads as "select streaming

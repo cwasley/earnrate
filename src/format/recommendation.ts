@@ -1,6 +1,7 @@
 import {
   askedScope,
   capitalize,
+  lowerFirst,
   categoryTitle,
   creditLeadText,
   creditPlus,
@@ -162,8 +163,13 @@ export function formatRecommendation(
       top.charged === 0 && top.credit?.dollars
         ? `${capitalize(creditPlus(top.credit, top.credit.dollars))} covers all of it`
         : null
+    const figure =
+      covered ??
+      (rec.taxNet
+        ? lowerFirst(rec.taxNet.headline)
+        : `${costsBelowZero(top.effectiveReturnPct) ? returnWords(top.effectiveReturnPct) : `${pct(top.effectiveReturnPct)} back`}${earned}${milestone}${credit}`)
     lines.push(
-      `${style('bold', `Use ${label(top)}${why}: ${covered ?? `${costsBelowZero(top.effectiveReturnPct) ? returnWords(top.effectiveReturnPct) : `${pct(top.effectiveReturnPct)} back`}${earned}${milestone}${credit}`}.`)} ${capitalize(confidence)} confidence.`,
+      `${style('bold', `Use ${label(top)}${why}: ${figure}.`)} ${capitalize(confidence)} confidence.`,
     )
     if (rec.bonus && rec.notes[0]) lines.push(rec.notes[0])
   } else {

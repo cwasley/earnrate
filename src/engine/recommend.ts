@@ -115,7 +115,7 @@ import type {
   Recommendation,
 } from './types.ts'
 import { cardValuation, unpooledNotes, type Valuation } from './valuation.ts'
-import { taxFeeLines } from './tax-payments.ts'
+import { isTaxPayment, taxFeeLines, taxPaidAtHome } from './tax-payments.ts'
 import {
   isTravelSite,
   namedByRule,
@@ -1365,19 +1365,21 @@ export function noteOnlyAssumptions(
 export function recommend(
   catalog: Catalog,
   wallet: Wallet,
-  purchase: Purchase,
+  asked: Purchase,
   merchant: MerchantResolution = resolveMerchant(
     catalog,
-    purchase.merchant,
-    purchase.channel,
+    asked.merchant,
+    asked.channel,
   ),
   options: RecommendOptions = {},
 ): Recommendation {
+  const purchase = taxPaidAtHome(asked, merchant.category)
   if (categoryUnranked(catalog, merchant.category))
     return {
       decision: null,
       merchant,
       categoryNote: categoryNote(catalog, merchant.category),
+      taxNet: null,
       ranked: [],
       excluded: [],
       assumptions: noteOnlyAssumptions(catalog, merchant),
@@ -1704,10 +1706,13 @@ export function recommend(
     !leader &&
     !bonus &&
     !creditEntry &&
+    // A bill with a card fee already has its note; one is enough there.
+    billerFee === null &&
+    !isTaxPayment(merchant.category) &&
     isClose(open.entry.effectiveReturnPct, best)
   )
     notes.push(
-      `${displayName(open.entry)} earns ${pct(open.entry.rateReturnPct)} here, ${percentagePoints(gap)} less than ${pct(best)}, and would help its welcome bonus (${toGo}). You're on pace, so this uses the higher rate.`,
+      `${displayName(open.entry)} earns ${pct(open.entry.rateReturnPct)} here, ${percentagePoints(gap)} less than ${pct(best)}, and would help its welcome bonus (${toGo}). You're not behind pace, so this uses the higher rate.`,
     )
   const chosen = leader ?? bonus?.entry ?? creditEntry ?? winner
   if (
@@ -2058,7 +2063,8 @@ export function recommend(
           }
         : null,
     merchant,
-    categoryNote: taxFee?.note ?? note,
+    categoryNote: taxFee?.net.note ?? note,
+    taxNet: taxFee?.net ?? null,
     ranked,
     excluded,
     assumptions: [

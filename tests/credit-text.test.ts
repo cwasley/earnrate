@@ -203,6 +203,17 @@ describe('rule wording', () => {
       /Netflix/,
     )
   })
+
+  test('bookings through one travel site name the site once', async () => {
+    const { ruleWhat } = await import('../src/engine/rule-text.ts')
+    const qs1 = card('capital-one-quicksilverone')
+    const travel = qs1.rules.find((r) => r.id.startsWith('capital-one-travel'))
+    if (!travel) throw new Error('travel')
+    for (const everyStore of [false, true])
+      expect(ruleWhat(catalog, travel, qs1, { everyStore })).toBe(
+        'hotels, vacation rentals, car rentals and activities through Capital One Travel',
+      )
+  })
 })
 
 describe('credit limits and pairs', () => {

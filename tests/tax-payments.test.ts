@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'vitest'
 import { loadCatalog, loadTaxPayments } from '../src/data/load.ts'
+import { ALL_PERSONAL_CARDS, exploreCards } from '../src/engine/explore.ts'
 import { localToday } from '../src/engine/periods.ts'
+import { ABROAD } from '../src/engine/recommend.ts'
 import {
   cheapestFee,
   lowestPercent,
@@ -140,6 +142,28 @@ describe('fees', () => {
     expect(
       offerAfterTaxFee(two, { spend: 0, firstYearValue: 100 }, 'credit_card'),
     ).toEqual({ fee: 0, net: 100 })
+  })
+
+  test('every card ranks a tax payment from abroad as at home, with no foreign fee', () => {
+    const ranks = (country: string) =>
+      exploreCards(
+        catalog,
+        {
+          merchant: 'irs',
+          category: null,
+          amount: 5000,
+          channel: null,
+          date: today,
+          country,
+        },
+        { filters: ALL_PERSONAL_CARDS, memberships: [], valuations: {} },
+      )
+    const home = ranks('US')
+    const away = ranks(ABROAD)
+    expect(away.ranked.map((e) => [e.cardId, e.effectiveReturnPct])).toEqual(
+      home.ranked.map((e) => [e.cardId, e.effectiveReturnPct]),
+    )
+    expect(away.assumptions).toEqual(home.assumptions)
   })
 })
 

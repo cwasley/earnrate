@@ -11,6 +11,7 @@ import {
   creditPlus,
   creditShort,
   FOR_WELCOME_BONUS,
+  lowerFirst,
   money,
   NONE_OF_YOURS,
   shopperAssumptions,
@@ -198,13 +199,15 @@ export function WalletAnswer({
             <CardLink id={held.id} />
           </strong>
           {rec.bonus ? ` ${FOR_WELCOME_BONUS}` : ''}
-          {cost === null
-            ? `: ${verdictDetail(
-                decided.effectiveReturnPct,
-                top?.earned ?? null,
-                top?.credit ?? null,
-              )}.`
-            : `. ${cost}.`}
+          {rec.taxNet
+            ? `: ${lowerFirst(rec.taxNet.headline)}.`
+            : cost === null
+              ? `: ${verdictDetail(
+                  decided.effectiveReturnPct,
+                  top?.earned ?? null,
+                  top?.credit ?? null,
+                )}.`
+              : `. ${cost}.`}
         </p>
       ) : (
         <p class="verdict">{NONE_OF_YOURS}</p>
