@@ -7,9 +7,17 @@ on:
     - cron: '0 11 * * 4' # Thursdays 11:00 UTC
   workflow_dispatch:
 
+# contents: write only to push checks/sources.json to the source-checks
+# branch (scripts/push-source-checks.sh); never main.
 permissions:
-  contents: read
+  contents: write
   issues: write
+
+# One writer of the source-checks branch at a time, across both checks and
+# hand checks; the push script also re-merges if a push races.
+concurrency:
+  group: source-checks
+  cancel-in-progress: false
 
 jobs:
   check:
@@ -39,8 +47,16 @@ jobs:
       - id: check
         run: |
           set +e
-          yarn -s check-sources --offers ${{ matrix.args }} --report report.md
+          # Pages the first read can't read get a second read in full
+          # Chromium, in a window xvfb provides, in this same run.
+          EARNRATE_HEADED=1 xvfb-run -a yarn -s check-sources --offers ${{ matrix.args }} --report report.md --results results.json
           code=$?
+          if [ -f results.json ]; then
+            unchecked=$(node scripts/check-dates.ts results.json --fail-unchecked > dates.txt 2>/dev/null && echo 0 || echo 1)
+          else
+            unchecked=1
+          fi
+          echo "unchecked=$unchecked" >> "$GITHUB_OUTPUT"
           echo "code=$code" >> "$GITHUB_OUTPUT"
           if [ -f report.md ]; then
             printf '### %s\n\n' "${{ matrix.part }}" | cat - report.md > body.md
@@ -48,10 +64,10 @@ jobs:
           fi
           # 0 nothing changed, 2 only pages or quotes to check by hand, 3 changes; anything else is a crash.
           [ "$code" = 0 ] || [ "$code" = 2 ] || [ "$code" = 3 ]
-      # Only a changed offer goes to the issue: pages it couldn't read stay in
-      # the run summary, and Monday's full check lists them in the issue.
+      # A changed offer goes to the issue, and so does any card whose offer
+      # couldn't be checked even in the full browser, for a check by hand.
       - name: Open or update the issue
-        if: steps.check.outputs.code == '3'
+        if: steps.check.outputs.code == '3' || steps.check.outputs.unchecked == '1'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -62,3 +78,15 @@ jobs:
           else
             gh issue create --title "Card source changes" --label card-sources --assignee "${{ github.repository_owner }}" --body-file body.md
           fi
+      # The day each card passed, merged into checks/sources.json on the
+      # source-checks branch, which the site, static pages and hosted server
+      # read when they're built.
+      - name: Record checked dates
+        if: hashFiles('results.json') != ''
+        run: sh scripts/push-source-checks.sh results.json "Offers check: ${{ matrix.part }}, ${{ github.run_id }}"
+      # Green only when every card it checked passed: a card that keeps an
+      # old date fails the run, after its issue comment and dates are saved.
+      - name: Every card checked
+        run: |
+          [ -f dates.txt ] && cat dates.txt
+          [ "${{ steps.check.outputs.unchecked }}" = 0 ]

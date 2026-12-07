@@ -17,10 +17,18 @@ export type CheckMode = 'offers' | 'full'
 
 const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
 
+// How the quotes were found: by the scheduled check's first read, by its
+// second read in a full browser (a page that refused or couldn't be read
+// the first time), or by a person re-reading the pages in Chrome
+// (`yarn check-sources --hand`).
+export const CHECKED_BY = ['automatic', 'browser', 'hand'] as const
+export type CheckedBy = (typeof CHECKED_BY)[number]
+
 const PassSchema = z.strictObject({
   passed: Day,
   // quotesHash of the quotes that passed: a card edited since doesn't match.
   hash: z.string().regex(/^[0-9a-f]{16}$/),
+  by: z.enum(CHECKED_BY),
   // The last pass on which a stored offer showed on only some loads.
   varied: Day.optional(),
 })
@@ -80,14 +88,20 @@ export function quotesHash(card: Quoted, mode: CheckMode): string {
   )
 }
 
-// The day the card last passed, or null when it never has or its quotes
-// changed after that check.
-export function passedOn(
+// The card's last pass, or null when it never passed or its quotes changed
+// after that check.
+export function validPass(
   status: SourceStatus | undefined,
   card: Quoted & Pick<Card, 'id'>,
   mode: CheckMode,
-): string | null {
+): CheckPass | null {
   const pass = status?.cards[card.id]?.[mode]
   if (!pass || checkedQuotes(card, mode).length === 0) return null
-  return pass.hash === quotesHash(card, mode) ? pass.passed : null
+  return pass.hash === quotesHash(card, mode) ? pass : null
 }
+
+export const passedOn = (
+  status: SourceStatus | undefined,
+  card: Quoted & Pick<Card, 'id'>,
+  mode: CheckMode,
+): string | null => validPass(status, card, mode)?.passed ?? null

@@ -1,0 +1,47 @@
+#!/bin/sh
+# Merges a source-check run's results into checks/sources.json on the
+# source-checks branch, which only the workflows write (Collin's call,
+# 2026-12-05): never main, so a check is never a commit there or a data
+# release. A push that races another run's fetches the newer file and merges
+# again; merging keeps the later date per card, so no order loses one.
+#   sh scripts/push-source-checks.sh <results.json> <commit message>
+set -eu
+results=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
+message=$2
+branch=source-checks
+dir=.source-checks
+
+git config user.name 'github-actions[bot]'
+git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+
+attempt=1
+while :; do
+  rm -rf "$dir"
+  git worktree prune
+  if git fetch --depth=1 origin "$branch" 2>/dev/null; then
+    git worktree add --detach "$dir" FETCH_HEAD
+  else
+    # The first run creates the branch with nothing on it but the file.
+    git worktree add --detach "$dir"
+    (cd "$dir" && git checkout --orphan "$branch" && git rm -rfq .)
+  fi
+  yarn -s check-sources --apply "$results" --record "$dir/checks/sources.json"
+  (
+    cd "$dir"
+    git add checks/sources.json
+    if git diff --cached --quiet; then
+      echo 'No checked date moved.'
+      exit 0
+    fi
+    git commit -qm "$message"
+    git push origin "HEAD:refs/heads/$branch"
+  ) && break
+  if [ "$attempt" -ge 5 ]; then
+    echo "Couldn't push to $branch after $attempt tries." >&2
+    exit 1
+  fi
+  attempt=$((attempt + 1))
+  sleep $((attempt * 10))
+done
+rm -rf "$dir"
+git worktree prune

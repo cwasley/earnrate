@@ -26,12 +26,24 @@ import {
 import {
   compareOfferSources,
   compareSources,
+  pagesForBrowser,
+  withBrowserReads,
   withLoads,
   withPerkEvidence,
   type PageSnapshot,
   type SourcesLock,
 } from '../src/sources/check.ts'
-import { formatStatus, recordStatus } from '../src/sources/status.ts'
+import {
+  applyResults,
+  cardResults,
+  formatResults,
+  formatStatus,
+  handResults,
+  recordStatus,
+  RunResultsSchema,
+  unchecked,
+} from '../src/sources/status.ts'
+import { honestUserAgent } from '../src/sources/fetch.ts'
 
 const realCatalog = await loadCatalog()
 const sofi = realCatalog.cards.find((c) => c.id === 'sofi-unlimited-2')
@@ -124,8 +136,16 @@ const earlier: SourceStatus = {
   version: 1,
   cards: {
     alpha: {
-      offers: { passed: '2026-11-27', hash: quotesHash(alpha, 'offers') },
-      full: { passed: '2026-11-24', hash: quotesHash(alpha, 'full') },
+      offers: {
+        passed: '2026-11-27',
+        hash: quotesHash(alpha, 'offers'),
+        by: 'automatic',
+      },
+      full: {
+        passed: '2026-11-24',
+        hash: quotesHash(alpha, 'full'),
+        by: 'automatic',
+      },
     },
   },
 }
@@ -134,7 +154,13 @@ describe('recordStatus', () => {
   test('a card whose offer quotes are all found on readable pages passes the offers check', () => {
     const status = recordStatus(catalog, offers(), 'offers', TODAY)
     expect(status.cards).toEqual({
-      alpha: { offers: { passed: TODAY, hash: quotesHash(alpha, 'offers') } },
+      alpha: {
+        offers: {
+          passed: TODAY,
+          hash: quotesHash(alpha, 'offers'),
+          by: 'automatic',
+        },
+      },
     })
   })
 
@@ -142,10 +168,24 @@ describe('recordStatus', () => {
     const status = recordStatus(catalog, full(), 'full', TODAY)
     expect(status.cards).toEqual({
       alpha: {
-        offers: { passed: TODAY, hash: quotesHash(alpha, 'offers') },
-        full: { passed: TODAY, hash: quotesHash(alpha, 'full') },
+        offers: {
+          passed: TODAY,
+          hash: quotesHash(alpha, 'offers'),
+          by: 'automatic',
+        },
+        full: {
+          passed: TODAY,
+          hash: quotesHash(alpha, 'full'),
+          by: 'automatic',
+        },
       },
-      beta: { full: { passed: TODAY, hash: quotesHash(beta, 'full') } },
+      beta: {
+        full: {
+          passed: TODAY,
+          hash: quotesHash(beta, 'full'),
+          by: 'automatic',
+        },
+      },
     })
   })
 
@@ -176,12 +216,16 @@ describe('recordStatus', () => {
       recordStatus(catalog, full({ [TERMS]: null }), 'full', TODAY, earlier)
         .cards.alpha,
     ).toEqual({
-      offers: { passed: TODAY, hash: quotesHash(alpha, 'offers') },
+      offers: {
+        passed: TODAY,
+        hash: quotesHash(alpha, 'offers'),
+        by: 'automatic',
+      },
       full: earlier.cards.alpha?.full,
     })
   })
 
-  test('the full check needs every page of the card readable, quoted or not', () => {
+  test("an unreadable page with none of the card's quotes does not hold its date back", () => {
     const status = recordStatus(
       catalog,
       full({ [FINE]: null }),
@@ -189,7 +233,7 @@ describe('recordStatus', () => {
       TODAY,
       earlier,
     )
-    expect(status.cards.alpha?.full).toEqual(earlier.cards.alpha?.full)
+    expect(status.cards.alpha?.full?.passed).toBe(TODAY)
     expect(status.cards.alpha?.offers?.passed).toBe(TODAY)
   })
 
@@ -207,28 +251,105 @@ describe('recordStatus', () => {
     expect(status.cards.alpha?.offers?.passed).toBe(TODAY)
   })
 
-  test('new earning lines on its pages fail the full check, not the offers one', () => {
+  test('new earning lines and first-read pages are flagged, and the quotes still pass', () => {
     const report = full({
       [FINE]: 'Fine print. Earn 5% cash back at gas stations through 12/31/27.',
     })
     expect(report.newLines).toHaveLength(1)
     const status = recordStatus(catalog, report, 'full', TODAY, earlier)
-    expect(status.cards.alpha?.full).toEqual(earlier.cards.alpha?.full)
-    expect(status.cards.alpha?.offers?.passed).toBe(TODAY)
-    expect(status.cards.beta?.full?.passed).toBe(TODAY)
-  })
-
-  test('a page the check reads for the first time has no earlier lines to compare, so fails the full check', () => {
-    const report = compareSources(
+    expect(status.cards.alpha?.full?.passed).toBe(TODAY)
+    const first = compareSources(
       catalog,
       pages(),
       { version: 1, pages: {} },
       TODAY,
     ).report
-    expect(report.newPages.length).toBeGreaterThan(0)
-    const status = recordStatus(catalog, report, 'full', TODAY)
-    expect(status.cards.alpha?.full).toBeUndefined()
-    expect(status.cards.alpha?.offers?.passed).toBe(TODAY)
+    expect(first.newPages.length).toBeGreaterThan(0)
+    expect(
+      recordStatus(catalog, first, 'full', TODAY).cards.alpha?.full?.passed,
+    ).toBe(TODAY)
+  })
+
+  test('a quote found only in a plain HTML read is not confirmed, so the card keeps its date', () => {
+    const plainPages = pages()
+    const t = PAGES[TERMS] ?? ''
+    plainPages.set(TERMS, {
+      url: TERMS,
+      ok: true,
+      plain: true,
+      loads: [{ innerText: t, fullText: t, pageData: '' }],
+    })
+    const report = compareSources(catalog, plainPages, lock, TODAY).report
+    const results = cardResults(catalog, report, 'full', TODAY)
+    const a = results.cards.find((c) => c.id === 'alpha')
+    expect(a?.full?.passed).toBe(false)
+    expect(a?.full?.problems).toEqual([
+      { rule: 'base', url: TERMS, result: 'plain-html' },
+    ])
+    expect(a?.offers?.passed).toBe(true)
+    expect(pagesForBrowser(report)).toEqual([TERMS])
+  })
+
+  test('a page read in the full browser after the first read failed passes its cards as `browser`', () => {
+    const first = pages({ [OFFER]: null })
+    const firstReport = compareSources(catalog, first, lock, TODAY).report
+    expect(pagesForBrowser(firstReport)).toEqual([OFFER])
+    const browser = new Map([
+      [OFFER, snap(OFFER, PAGES[OFFER] ?? '', PAGES[OFFER] ?? '')],
+    ])
+    const report = compareSources(
+      catalog,
+      withBrowserReads(first, browser),
+      lock,
+      TODAY,
+    ).report
+    const status = recordStatus(
+      catalog,
+      report,
+      'full',
+      TODAY,
+      undefined,
+      new Set([OFFER]),
+    )
+    expect(status.cards.alpha?.full?.by).toBe('browser')
+    expect(status.cards.alpha?.offers?.by).toBe('browser')
+    expect(status.cards.beta?.full?.by).toBe('automatic')
+  })
+
+  test('a page the full browser could not read either stays unreadable, with both reasons', () => {
+    const first = pages({ [OFFER]: null })
+    const merged = withBrowserReads(
+      first,
+      new Map([
+        [OFFER, { url: OFFER, ok: false as const, reason: 'HTTP 403' }],
+      ]),
+    )
+    const s = merged.get(OFFER)
+    expect(s?.ok).toBe(false)
+    expect(s?.ok === false && s.reason).toBe(
+      'HTTP 503; in a full browser too: HTTP 403',
+    )
+    const results = cardResults(
+      catalog,
+      compareSources(catalog, merged, lock, TODAY).report,
+      'full',
+      TODAY,
+    )
+    expect(unchecked(results).map((c) => c.id)).toEqual(['alpha'])
+    expect(
+      results.cards.find((c) => c.id === 'alpha')?.offers?.problems,
+    ).toEqual([
+      {
+        rule: 'welcome_offer',
+        url: OFFER,
+        result: 'unreachable',
+        reason: 'HTTP 503; in a full browser too: HTTP 403',
+      },
+    ])
+    const text = formatResults(results)
+    expect(text).toContain('1 of 2 cards passed')
+    expect(text).toContain('### Cards not checked this run (1)')
+    expect(text).toContain('**alpha**')
   })
 
   test('an "up to" offer passes when it showed on any load, the third included', () => {
@@ -259,6 +380,7 @@ describe('recordStatus', () => {
     expect(status.cards.alpha?.offers).toEqual({
       passed: '2026-12-03',
       hash: quotesHash(alpha, 'offers'),
+      by: 'automatic',
       varied: '2026-12-03',
     })
     const steady = recordStatus(
@@ -271,6 +393,7 @@ describe('recordStatus', () => {
     expect(steady.cards.alpha?.offers).toEqual({
       passed: '2026-12-07',
       hash: quotesHash(alpha, 'offers'),
+      by: 'automatic',
       varied: '2026-12-03',
     })
     expect(
@@ -294,6 +417,7 @@ describe('recordStatus', () => {
           offers: {
             passed: '2026-11-27',
             hash: quotesHash(alpha, 'offers'),
+            by: 'automatic',
             varied: '2026-11-27',
           },
         },
@@ -302,7 +426,11 @@ describe('recordStatus', () => {
     expect(
       recordStatus(cat, offers({}, cat), 'offers', TODAY, before).cards.alpha
         ?.offers,
-    ).toEqual({ passed: TODAY, hash: quotesHash(edited, 'offers') })
+    ).toEqual({
+      passed: TODAY,
+      hash: quotesHash(edited, 'offers'),
+      by: 'automatic',
+    })
   })
 
   test('cards the run did not check, or that have nothing it can read, never get a date from it', () => {
@@ -349,9 +477,19 @@ describe('recordStatus', () => {
       cards: {
         ...earlier.cards,
         alpha: {
-          offers: { passed: '2026-12-10', hash: quotesHash(alpha, 'offers') },
+          offers: {
+            passed: '2026-12-10',
+            hash: quotesHash(alpha, 'offers'),
+            by: 'automatic',
+          },
         },
-        gone: { offers: { passed: '2026-11-01', hash: '0123456789abcdef' } },
+        gone: {
+          offers: {
+            passed: '2026-11-01',
+            hash: '0123456789abcdef',
+            by: 'automatic',
+          },
+        },
       },
     }
     const status = recordStatus(catalog, offers(), 'offers', TODAY, later)
@@ -362,6 +500,52 @@ describe('recordStatus', () => {
   test('the report lists the cards each run checked', () => {
     expect(full().checked).toEqual(['alpha', 'beta'])
     expect(offers({}, catalog, new Set(['alpha'])).checked).toEqual(['alpha'])
+  })
+})
+
+describe('hand checks and merging', () => {
+  test('a hand check passes every quote of the named cards, as `hand`', () => {
+    const results = handResults(catalog, ['alpha', 'beta'], TODAY)
+    expect(RunResultsSchema.parse(results)).toEqual(results)
+    const status = applyResults(earlier, results)
+    expect(status.cards.alpha).toEqual({
+      offers: { passed: TODAY, hash: quotesHash(alpha, 'offers'), by: 'hand' },
+      full: { passed: TODAY, hash: quotesHash(alpha, 'full'), by: 'hand' },
+    })
+    expect(status.cards.beta?.offers).toBeUndefined()
+    expect(() => handResults(catalog, ['nope'], TODAY)).toThrow(/nope/)
+  })
+
+  test('results merged into a newer status file keep the later dates', () => {
+    const results = cardResults(catalog, full(), 'full', '2026-12-01')
+    const newer = applyResults(earlier, handResults(catalog, ['alpha'], TODAY))
+    const status = applyResults(newer, results)
+    expect(status.cards.alpha?.full?.passed).toBe(TODAY)
+    expect(status.cards.alpha?.full?.by).toBe('hand')
+    expect(status.cards.beta?.full?.passed).toBe('2026-12-01')
+  })
+
+  test('the results file holds no issuer text', () => {
+    const text = JSON.stringify(
+      cardResults(
+        catalog,
+        full({ [TERMS]: 'Nothing here at all.' }),
+        'full',
+        TODAY,
+      ),
+    )
+    expect(text).not.toContain(rate)
+    expect(text).not.toContain(offer)
+  })
+
+  test('the checker names itself in the browser user agent', () => {
+    expect(
+      honestUserAgent(
+        'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/140.0.0.0 Safari/537.36',
+      ),
+    ).toBe(
+      'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 earnrate-source-check (+https://earnrate.dev)',
+    )
   })
 })
 
@@ -428,7 +612,13 @@ describe('reading a pass', () => {
     const stale: SourceStatus = {
       version: 1,
       cards: {
-        alpha: { offers: { passed: '2026-12-04', hash: '0123456789abcdef' } },
+        alpha: {
+          offers: {
+            passed: '2026-12-04',
+            hash: '0123456789abcdef',
+            by: 'automatic',
+          },
+        },
       },
     }
     expect(offerLastChecked(alpha, stale)).toBe('2026-11-04')

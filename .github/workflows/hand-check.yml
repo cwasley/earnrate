@@ -1,0 +1,38 @@
+name: Record a hand check
+
+# After Collin or Claude re-reads a card's pages in Chrome and finds every
+# quote (a card the scheduled check can't read, like Wells Fargo's), this
+# records that day as a hand check on the source-checks branch, with no data
+# release: gh workflow run hand-check.yml -f cards=wells-fargo-active-cash
+on:
+  workflow_dispatch:
+    inputs:
+      cards:
+        description: Card ids re-read in Chrome, comma-separated
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: source-checks
+  cancel-in-progress: false
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: yarn
+      - run: yarn install --frozen-lockfile
+      - name: Record the hand check
+        env:
+          CARDS: ${{ inputs.cards }}
+        run: |
+          yarn -s check-sources --hand "$CARDS" --results results.json
+          sh scripts/push-source-checks.sh results.json "Hand check: $CARDS"

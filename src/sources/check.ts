@@ -505,6 +505,41 @@ export function withLoads(
   return merged
 }
 
+// Pages to read again in a full browser before the run ends: every page
+// the first read couldn't read, read only as plain HTML (which can't
+// confirm a quote is shown), or read once with a quote missing and no
+// second load to confirm it. Each is re-checked in the same run, so a page
+// that refused the checker never waits for a person to notice.
+export function pagesForBrowser(report: SourcesReport): string[] {
+  return [
+    ...new Set([
+      ...report.unreachable.map((u) => u.url),
+      ...report.plainReadQuotes.map((q) => pageKey(q.url)),
+      ...report.oneLoad.missingEvidence.map((m) => pageKey(m.url)),
+    ]),
+  ]
+}
+
+// The full browser's reads in place of the first ones, where it could read
+// the page; a page it couldn't read keeps what the first read had.
+export function withBrowserReads(
+  snapshots: Map<string, PageSnapshot>,
+  browser: Map<string, PageSnapshot>,
+): Map<string, PageSnapshot> {
+  const merged = new Map(snapshots)
+  for (const [url, read] of browser) {
+    const before = merged.get(url)
+    if (read.ok) merged.set(url, read)
+    else if (!before?.ok)
+      merged.set(url, {
+        url,
+        ok: false,
+        reason: `${before?.reason ?? 'not fetched'}; in a full browser too: ${read.reason}`,
+      })
+  }
+  return merged
+}
+
 // Removed lines alone don't count: a rule that loses its backing text is
 // already caught by its evidence, and the rest is mostly rotating copy.
 export function hasChanges(report: SourcesReport): boolean {

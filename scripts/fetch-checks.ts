@@ -1,0 +1,37 @@
+// Before a build: checks/sources.json from origin's source-checks branch,
+// which only the source-check workflows write, so a stale checkout can never
+// show older checked dates than the last run's. With no such branch yet the
+// file is removed and pages show review dates, as before. EARNRATE_CHECKS
+// set (a file, or empty for none) skips this.
+import { execFile } from 'node:child_process'
+import { mkdir, rm, writeFile } from 'node:fs/promises'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { promisify } from 'node:util'
+import { SourceStatusSchema } from '../src/schema/checks.ts'
+
+const run = promisify(execFile)
+const ROOT = fileURLToPath(new URL('..', import.meta.url))
+const FILE = path.join(ROOT, 'checks', 'sources.json')
+const BRANCH = 'source-checks'
+const REF = `refs/remotes/origin/${BRANCH}`
+
+if (process.env.EARNRATE_CHECKS !== undefined) {
+  console.log('EARNRATE_CHECKS is set: using it for checked dates.')
+} else {
+  const git = (...args: string[]) => run('git', args, { cwd: ROOT })
+  const { stdout: heads } = await git('ls-remote', '--heads', 'origin', BRANCH)
+  if (heads.trim() === '') {
+    await rm(FILE, { force: true })
+    console.log(`No ${BRANCH} branch on origin yet: pages show review dates.`)
+  } else {
+    await git('fetch', '--quiet', 'origin', `+${BRANCH}:${REF}`)
+    const { stdout } = await git('show', `${REF}:checks/sources.json`)
+    const status = SourceStatusSchema.parse(JSON.parse(stdout))
+    await mkdir(path.dirname(FILE), { recursive: true })
+    await writeFile(FILE, stdout)
+    console.log(
+      `Checked dates for ${String(Object.keys(status.cards).length)} cards from origin/${BRANCH}.`,
+    )
+  }
+}
