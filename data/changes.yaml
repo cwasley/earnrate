@@ -3,6 +3,14 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.07.1'
+  date: 2026-12-07
+  changes:
+    - cause: addition
+      merchants: [uber-one]
+      summary: Uber One's monthly price, $9.99 from Uber's own page, is what Bills assumes for it when no amount is given. What it earns hasn't changed.
+      source: https://www.uber.com/us/en/u/uber-one/
+
 - version: '2026.12.07'
   date: 2026-12-07
   changes:

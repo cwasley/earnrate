@@ -2,6 +2,16 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.07.1
+
+**Uber One** (`uber-one`): its monthly price, $9.99, is on file, and Bills uses it when no amount is given. No rates changed.
+
+| Merchant | Field   | Old → new    | Source                                                                              |
+| -------- | ------- | ------------ | ----------------------------------------------------------------------------------- |
+| uber-one | monthly | none → $9.99 | [Uber One](https://www.uber.com/us/en/u/uber-one/): "Sign up for just $9.99/month." |
+
+Answers changed with this release too, with no data behind it. A membership billed on its own (Uber One, Walmart+, Peloton) no longer takes the typical month's "Everything else" amount ($525) as its bill: it's its own price where one is on file, otherwise Bills asks for an amount. Bills for phone and TV and internet service keep their typical amounts.
+
 ## 2026.12.07
 
 **Chase Freedom Flex** (`chase-freedom-flex`): the first-quarter 2027 bonus (grocery stores and select streaming services) has its activation deadline on file, March 14, 2027. Answers and the to-do now say "by Mar 14, 2027" until it's activated, as they did for this quarter's Dec 14. No rates changed.
