@@ -429,6 +429,11 @@
         "passed": "2026-12-08",
         "hash": "e15618d3606a240c",
         "by": "automatic"
+      },
+      "full": {
+        "passed": "2026-12-08",
+        "hash": "e936c8150af7e068",
+        "by": "automatic"
       }
     },
     "capital-one-savor": {
@@ -531,6 +536,11 @@
       "offers": {
         "passed": "2026-12-08",
         "hash": "8f0b37dbf2e0ac99",
+        "by": "automatic"
+      },
+      "full": {
+        "passed": "2026-12-08",
+        "hash": "934d7e223f0dcb2a",
         "by": "automatic"
       }
     },
@@ -661,6 +671,11 @@
         "passed": "2026-12-08",
         "hash": "19155a34d3fb6cb2",
         "by": "automatic"
+      },
+      "full": {
+        "passed": "2026-12-08",
+        "hash": "f336d537e6719818",
+        "by": "browser"
       }
     },
     "chase-sapphire-preferred": {
@@ -671,7 +686,7 @@
       },
       "full": {
         "passed": "2026-12-08",
-        "hash": "5c671c20b228ea94",
+        "hash": "85bef90fe3aa5e00",
         "by": "automatic"
       }
     },
@@ -683,7 +698,7 @@
       },
       "full": {
         "passed": "2026-12-08",
-        "hash": "58d7ac50ea8385a1",
+        "hash": "ef18ba517af738ad",
         "by": "automatic"
       }
     },
@@ -767,7 +782,7 @@
       },
       "full": {
         "passed": "2026-12-08",
-        "hash": "135b62bcf8b400fe",
+        "hash": "5123995efc2dbc36",
         "by": "automatic"
       }
     },
@@ -791,7 +806,7 @@
       },
       "full": {
         "passed": "2026-12-08",
-        "hash": "56a1feeecbec48b0",
+        "hash": "4e68fc0b8ea695cb",
         "by": "automatic"
       }
     },
@@ -882,14 +897,14 @@
     "citi-costco-anywhere-visa": {
       "full": {
         "passed": "2026-12-08",
-        "hash": "392219ef81f58106",
+        "hash": "c8abb9c69c7246a2",
         "by": "automatic"
       }
     },
     "citi-costco-anywhere-visa-business": {
       "full": {
         "passed": "2026-12-08",
-        "hash": "282d7ec404134dd1",
+        "hash": "fa3ff716e45eca32",
         "by": "automatic"
       }
     },
@@ -981,6 +996,13 @@
         "by": "automatic"
       }
     },
+    "fidelity-rewards-visa-signature": {
+      "full": {
+        "passed": "2026-12-08",
+        "hash": "197c46d0270dc650",
+        "by": "browser"
+      }
+    },
     "navy-federal-cash-rewards": {
       "offers": {
         "passed": "2026-12-08",
@@ -1028,19 +1050,19 @@
       "offers": {
         "passed": "2026-12-08",
         "hash": "32bca09aea55466e",
-        "by": "hand"
+        "by": "browser"
       },
       "full": {
         "passed": "2026-12-08",
         "hash": "fa553e3748229940",
-        "by": "hand"
+        "by": "browser"
       }
     },
     "pnc-cash-rewards-visa": {
       "offers": {
         "passed": "2026-12-08",
         "hash": "302caddad678cabb",
-        "by": "hand"
+        "by": "browser"
       },
       "full": {
         "passed": "2026-12-08",
@@ -1069,11 +1091,35 @@
         "by": "automatic"
       }
     },
+    "td-bank-nordstrom-credit-card": {
+      "offers": {
+        "passed": "2026-12-08",
+        "hash": "05e90df78f86e320",
+        "by": "automatic"
+      },
+      "full": {
+        "passed": "2026-12-08",
+        "hash": "6e91192cd566c415",
+        "by": "browser"
+      }
+    },
+    "td-bank-nordstrom-visa": {
+      "offers": {
+        "passed": "2026-12-08",
+        "hash": "05e90df78f86e320",
+        "by": "automatic"
+      },
+      "full": {
+        "passed": "2026-12-08",
+        "hash": "ce2b0400ada6de08",
+        "by": "browser"
+      }
+    },
     "td-bank-target-circle-card": {
       "offers": {
         "passed": "2026-12-08",
         "hash": "60451b0909ee8bb8",
-        "by": "hand"
+        "by": "automatic"
       },
       "full": {
         "passed": "2026-12-08",
@@ -1128,7 +1174,7 @@
       "full": {
         "passed": "2026-12-08",
         "hash": "b1e28b55085a4d16",
-        "by": "hand"
+        "by": "browser"
       }
     },
     "verizon-visa-card": {
