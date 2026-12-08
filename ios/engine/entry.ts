@@ -4385,7 +4385,10 @@ export function cardPage(request: {
   const info = cardInfo(c, card, wallet, today)
   const later = request.feeWorth === false
   const [details] =
-    cardDetails(c, [card.id], wallet, today, { feeWorth: !later }) ?? []
+    cardDetails(c, [card.id], wallet, today, {
+      feeWorth: !later,
+      sourceAddresses: false,
+    }) ?? []
   const earning = details?.earning ?? []
   const o = card.welcome_offer
   const offer =
@@ -6539,8 +6542,8 @@ export function bills(request: {
               everyday === null
                 ? null
                 : audit.total.gain >= BILL_GAIN
-                  ? `+${wholeDollars(audit.total.gain)} vs. all on ${everyday.cardName} (${pct(everyday.effectiveReturnPct)})`
-                  : `About the same as all on ${everyday.cardName}`,
+                  ? `+${wholeDollars(audit.total.gain)} vs. all on ${narrowName(c, everyday.cardId)} (${pct(everyday.effectiveReturnPct)})`
+                  : `About the same as all on ${narrowName(c, everyday.cardId)}`,
             fees: billsFeesText(c, audit, [...held]),
           },
     rows:

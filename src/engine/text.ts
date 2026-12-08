@@ -597,7 +597,9 @@ export function taxNetText(net: number, inDollars: boolean): string {
 // Never a minus: "$17 ahead", "Costs about $105".
 export function feeYearFigure(net: number): string {
   const r = Math.round(net)
-  return r >= 0 ? `${wholeDollars(r)} ahead` : `Costs about ${wholeDollars(-r)}`
+  return r >= 0
+    ? `${wholeDollars(r)} ahead`
+    : `Costs about ${wholeDollars(-net)}`
 }
 
 // The same as one of a few results side by side, where `even` is the
@@ -608,7 +610,7 @@ export function feeYearResult(net: number, even: boolean): string {
   const r = Math.round(net)
   return r >= 0
     ? `About ${wholeDollars(r)} ahead`
-    : `Costs about ${wholeDollars(-r)}`
+    : `Costs about ${wholeDollars(-net)}`
 }
 
 export const taxFeeAssumption = (processor: string) =>
@@ -667,6 +669,22 @@ export function onlineAssumption(
   return merchant.source === 'category'
     ? 'Assumes an online purchase.'
     : `Assumes an online purchase, ${sellsOnline(merchant.resolvedName)}.`
+}
+
+// What an answer took from where it's paid: "abroad" sets it outside the
+// U.S.; other trailing words ("in paris", "in december") aren't read, and
+// it's ranked at home until the person says otherwise.
+// Null when a country came with the question.
+export function placeAssumption(
+  merchant: MerchantResolution,
+  foreign: boolean,
+): string | null {
+  const place = merchant.place
+  if (place === undefined) return null
+  if (place.abroad) return `Took "${place.words}" to mean outside the U.S.`
+  return foreign
+    ? null
+    : `Didn't use "${place.words}": ranked this as a U.S. purchase. If you're paying outside the U.S., say so and foreign fees are counted.`
 }
 
 // The reason an online store's purchases count as online ones, for answers
@@ -845,38 +863,38 @@ export function pointValuesText(
   for (const e of shown)
     if (e.currency !== 'cash') values.set(e.currency, e.centsPerUnit)
   if (values.size === 0) return null
-  const byCents = (ids: [string, number][]) => {
-    const groups = new Map<number, string[]>()
-    for (const [id, cents] of ids)
-      groups.set(cents, [
-        ...(groups.get(cents) ?? []),
-        currencyName(catalog, id),
-      ])
-    return [...groups].map(
-      ([cents, names]) => `at ${num(cents)}¢ for ${listed(names)}`,
-    )
-  }
   const own = [...values].filter(([id]) => saved.includes(id))
   const rest = [...values].filter(([id]) => !saved.includes(id))
-  const ownCents = new Set(own.map(([, cents]) => cents))
-  const [shared] = ownCents
-  if (
-    ownCents.size === 1 &&
-    shared !== undefined &&
-    rest.some(([, cents]) => cents === shared)
-  ) {
-    const ownNames = `${own.map(([id]) => currencyName(catalog, id)).join(', ')} (${YOUR_SAVED_VALUE}${own.length === 1 ? '' : 's'})`
-    const same = rest.filter(([, cents]) => cents === shared)
-    const others = rest.filter(([, cents]) => cents !== shared)
-    return `Points count ${[`at ${num(shared)}¢ for ${listed([ownNames, ...same.map(([id]) => currencyName(catalog, id))])}`, ...byCents(others)].join('; ')}.`
+  const names = (ids: [string, number][], cents: number) =>
+    ids.filter(([, c]) => c === cents).map(([id]) => currencyName(catalog, id))
+  const byCents = (ids: [string, number][]) =>
+    [...new Set(ids.map(([, c]) => c))].map(
+      (cents) => `at ${num(cents)}¢ for ${listed(names(ids, cents))}`,
+    )
+  if (!own.some(([, c]) => rest.some(([, r]) => r === c))) {
+    const ownPart =
+      own.length === 0
+        ? []
+        : [
+            `${byCents(own).join('; ')} (${YOUR_SAVED_VALUE}${own.length === 1 ? '' : 's'})`,
+          ]
+    return `Points count ${[...ownPart, ...byCents(rest)].join('; ')}.`
   }
-  const ownPart =
-    own.length === 0
-      ? []
-      : [
-          `${byCents(own).join('; ')} (${YOUR_SAVED_VALUE}${own.length === 1 ? '' : 's'})`,
-        ]
-  return `Points count ${[...ownPart, ...byCents(rest)].join('; ')}.`
+  // A value shared by a saved and a default currency is one clause.
+  const clauses = [...new Set([...own, ...rest].map(([, c]) => c))].map(
+    (cents) => {
+      const mine = names(own, cents)
+      const others = names(rest, cents)
+      const marked =
+        mine.length === 0
+          ? []
+          : [
+              `${others.length === 0 ? listed(mine) : mine.join(', ')} (${YOUR_SAVED_VALUE}${mine.length === 1 ? '' : 's'})`,
+            ]
+      return `at ${num(cents)}¢ for ${listed([...marked, ...others])}`
+    },
+  )
+  return `Points count ${clauses.join('; ')}.`
 }
 
 export const NETWORK_NAMES: Record<string, string> = {

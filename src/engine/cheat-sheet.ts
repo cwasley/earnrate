@@ -18,6 +18,7 @@ import {
   ifMemberLines,
   membershipsAssumed,
   membershipsThatCount,
+  membershipUpgradeText,
   rowMembership,
 } from './memberships.ts'
 import { namedStore, onlyNetworksText } from './text.ts'
@@ -553,6 +554,9 @@ export function catalogCheatSheet(
     if (best) beaten.push({ phrase: midSentence(item), r: best.r })
     const top = best?.top
     const fee = top ? `${capitalize(feeText(top))}.` : null
+    const upgrade = top
+      ? membershipUpgradeText(catalog, top.withMembership)
+      : null
     return {
       label: item.label,
       cardId: top?.cardId ?? null,
@@ -561,7 +565,13 @@ export function catalogCheatSheet(
       matchedRule: top?.matchedRule ?? null,
       membership: top?.requirements.membership ?? null,
       note: top
-        ? [takes, site?.reminder ?? null, fee, ...top.conditions]
+        ? [
+            upgrade === null ? null : `${upgrade}.`,
+            takes,
+            site?.reminder ?? null,
+            fee,
+            ...top.conditions,
+          ]
             .filter((n) => n !== null)
             .join(' ')
         : null,

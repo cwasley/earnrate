@@ -222,7 +222,12 @@ export function introWhat(
 // Bookings through a travel site the credit also names go without saying:
 // "Capital One Travel", not each kind of booking through it.
 export function creditName(catalog: Catalog, credit: Credit): string {
-  if (credit.listed) return credit.listed.name
+  return credit.listed
+    ? credit.listed.name
+    : listed(creditPlaces(catalog, credit))
+}
+
+function creditPlaces(catalog: Catalog, credit: Credit): string[] {
   const ids = credit.match?.merchants ?? []
   const portals = ids
     .map((m) => findMerchant(catalog, m))
@@ -235,10 +240,10 @@ export function creditName(catalog: Catalog, credit: Credit): string {
       portals.some((p) => merchant.name.endsWith(p))
     )
   })
-  return listed([
+  return [
     ...merchants.map((m) => merchantName(catalog, m)),
     ...(credit.match?.categories ?? []).map((c) => categoryPhrase(catalog, c)),
-  ])
+  ]
 }
 
 // A short name for a list of credits: the first store a credit names
@@ -248,6 +253,22 @@ export function creditLabel(catalog: Catalog, credit: Credit): string {
   return first === undefined || more.length === 0
     ? creditName(catalog, credit)
     : merchantName(catalog, first)
+}
+
+// A credit's tile on a card page, alone with its dollars: the bank's own
+// name for it ("Uber Cash"), else where it pays, the first and a count past
+// two ("Grubhub and 4 more").
+export function creditTileLabel(
+  catalog: Catalog,
+  credit: Credit,
+  called: string | null,
+): string {
+  if (called !== null) return called
+  if (credit.listed) return credit.listed.name
+  const [first, ...more] = creditPlaces(catalog, credit)
+  return first === undefined || more.length < 2
+    ? creditName(catalog, credit)
+    : `${first} and ${String(more.length)} more`
 }
 
 // "at Lululemon", "at restaurants", "on travel", "on Walmart+ membership":

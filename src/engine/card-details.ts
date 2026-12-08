@@ -73,7 +73,12 @@ function welcomeOfferText(catalog: Catalog, card: Card, today: string) {
   return `${offerTerms(o, currencyName(catalog, card.currency))}${o.valid_to === undefined ? '' : `; the offer ends ${shortDate(o.valid_to)}`}.${o.note === undefined ? '' : ` ${o.note}`}${noteStatesWait(card) ? '' : ` ${repeatRuleSentence(catalog, card)}`}`
 }
 
-function recentChanges(catalog: Catalog, card: Card, today: string) {
+function recentChanges(
+  catalog: Catalog,
+  card: Card,
+  today: string,
+  addresses: boolean,
+) {
   const id = card.id
   const issuer =
     catalog.issuers.find((i) => i.id === card.issuer)?.name ?? card.issuer
@@ -90,7 +95,7 @@ function recentChanges(catalog: Catalog, card: Card, today: string) {
     .map((d) =>
       d.change.cause === 'correction'
         ? `${shortDate(d.date)}, earnrate corrected its own data (${issuer} didn't change anything): ${d.change.summary ?? ''}`
-        : `${shortDate(changeSeen(d))}, ${issuer} changed it: ${changeHeadline(catalog, d.change)}${d.change.source === undefined ? '' : ` (${d.change.source})`}`,
+        : `${shortDate(changeSeen(d))}, ${issuer} changed it: ${changeHeadline(catalog, d.change)}${!addresses ? '.' : d.change.source === undefined ? '' : ` (${d.change.source})`}`,
     )
 }
 
@@ -105,7 +110,12 @@ export function cardDetails(
   ids: string[],
   saved: Wallet | null,
   today: string,
-  options: { feeWorth?: boolean; valued?: boolean } = {},
+  // `sourceAddresses: false` for a screen with no room for a bare address.
+  options: {
+    feeWorth?: boolean
+    valued?: boolean
+    sourceAddresses?: boolean
+  } = {},
 ): CardDetails[] | null {
   if (ids.length > DETAILED_UP_TO) return null
   const valuations = saved?.valuations ?? {}
@@ -168,7 +178,12 @@ export function cardDetails(
               ).sentence,
               transfer,
             ),
-      changes: recentChanges(catalog, card, today),
+      changes: recentChanges(
+        catalog,
+        card,
+        today,
+        options.sourceAddresses ?? true,
+      ),
       welcomeOffer: welcomeOfferText(catalog, card, today),
       offerHigh: offerHigh(catalog, card, today),
       pointValue:

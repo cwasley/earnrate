@@ -5,7 +5,7 @@ import type { Wallet, WalletCard } from '../schema/wallet.ts'
 import { creditKind, type CreditKind } from './checkout.ts'
 import { categoryMatches, usableAt } from './evaluate.ts'
 import { inEffect, periodEnd, periodKey } from './periods.ts'
-import { creditLabel, creditName } from './rule-text.ts'
+import { creditLabel, creditName, creditTileLabel } from './rule-text.ts'
 import {
   capitalize,
   FREE_NIGHT_NAME,
@@ -453,7 +453,9 @@ export const creditTiles = (catalog: Catalog, card: Card, date: string) =>
   liveCredits(card, date)
     .map((c) => ({
       id: c.id,
-      name: capitalize(creditLabel(catalog, c)),
+      name: capitalize(
+        creditTileLabel(catalog, c, creditKind(catalog, card, c).called),
+      ),
       yearly: roundCents(yearDollars(c, date)),
     }))
     .sort((a, b) => b.yearly - a.yearly)

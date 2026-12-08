@@ -186,7 +186,7 @@ export function savedLines(
 const history = (summary: WalletSummary) =>
   summary.pastCards.length > 0
     ? [
-        `Cards you've had, for issuers' repeat-bonus rules:\n${formatPastCards(summary.pastCards)}`,
+        `Cards you've had, for banks' repeat-bonus rules:\n${formatPastCards(summary.pastCards)}`,
       ]
     : []
 

@@ -757,7 +757,7 @@ export function withSkippedIssuers(
   const unknown = issuers.filter((i) => !known.includes(i))
   if (unknown.length > 0)
     return failed(
-      `No card earnrate knows is from ${unknown.map((i) => `'${i}'`).join(', ')}. Issuers: ${idList(known)}.`,
+      `No card earnrate knows is from ${unknown.map((i) => `'${i}'`).join(', ')}. Banks: ${idList(known)}.`,
     )
   const { skipped_issuers: _, ...rest } = wallet
   const list = [...new Set(issuers)]
