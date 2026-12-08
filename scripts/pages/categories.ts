@@ -304,7 +304,7 @@ export function categoryPages(
     ])
     const body = `
       <h1>What counts as ${esc(label)}</h1>
-      <p class="updated">${String(issuers.length)} issuers · Updated ${esc(ctx.dayWords(date))}</p>
+      <p class="updated">${String(issuers.length)} banks · Updated ${esc(ctx.dayWords(date))}</p>
       <p>Each bank decides what its ${esc(label)} bonus covers, mostly by how the store's charge is coded.${ranking ? ` For which card earns the most, see the <a href="/best/${ranking}">${esc(label)} ranking</a>.` : ''}</p>${sites.length > 0 ? `<p class="muted">Rankings for flights, hotels, car rentals and cruises also count each card's own travel site where it earns more than booking direct: ${esc(listed(sites))}.</p>` : ''}
       <div class="issuers">${issuers
         .map(
@@ -374,8 +374,8 @@ export function categoryPages(
       body: `
       <h1>What each category covers</h1>
       <p class="updated">Updated ${esc(ctx.dayWords(indexDate))}</p>
-      <p>The same word means different things to different issuers. Each page puts their definitions and exclusions side by side, from the cards' terms.</p>
-      <ul>${built.map((b) => `<li><a href="/categories/${b.page.path.split('/').at(-1) ?? ''}">${esc(capitalize(b.label))}</a>: what ${String(b.issuers)} issuers count</li>`).join('')}</ul>`,
+      <p>The same word means different things to different banks. Each page puts their definitions and exclusions side by side, from the cards' terms.</p>
+      <ul>${built.map((b) => `<li><a href="/categories/${b.page.path.split('/').at(-1) ?? ''}">${esc(capitalize(b.label))}</a>: what ${String(b.issuers)} banks count</li>`).join('')}</ul>`,
       jsonLd: {
         '@context': 'https://schema.org',
         '@type': 'CollectionPage',

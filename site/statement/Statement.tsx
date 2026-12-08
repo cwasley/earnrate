@@ -395,7 +395,7 @@ function WhereToFind() {
           </a>
           . Choose Download on a monthly or yearly statement, pick CSV, and tick
           “Include all additional transaction details”. That box adds the
-          category earnrate reads; the merchant addresses that come with it are
+          category earnrate reads; the store addresses that come with it are
           ignored.
         </li>
         <li>

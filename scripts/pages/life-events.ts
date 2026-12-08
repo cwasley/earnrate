@@ -337,7 +337,7 @@ export function lifeEventPage(
       <h2 id="before">Before you pay</h2>
       <ul class="change-notes">${event.taxes ? '' : `<li>${esc(CARD_SURCHARGE_NOTE)}</li>`}<li>${esc(FROM_OPENING)}</li></ul>
       ${finePrint(`<p>${esc(OPEN_FIRST_LEAD)}</p>${openFirstList(ctx, pairs)}`, 'Which card to open first')}
-      <h2>Other big expenses</h2>
+      <h2>Other big purchases</h2>
       <ul class="chip-links">${others2.map((e) => `<li><a href="${eventPath(e)}">${esc(e.name)}</a></li>`).join('')}<li><a href="${HUB_PATH}">Every welcome offer</a></li></ul>`
   return {
     file: `welcome-offers/${event.slug}.html`,

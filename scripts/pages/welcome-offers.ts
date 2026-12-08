@@ -334,7 +334,7 @@ export function welcomeOffersHub(
         heading: 'What a big purchase unlocks',
         lead: 'Tap about how much you plan to put on a new card, and over how many months.',
       })}
-      <h2 id="big-expense">Cards for a big expense</h2>
+      <h2 id="big-expense">Cards for a big purchase</h2>
       <ul class="chip-links">${events.map((e) => `<li><a href="${e.path}">${esc(e.name)}</a></li>`).join('')}</ul>
       <h2 id="personal">Personal cards</h2>
       ${offerList(ctx, personal)}

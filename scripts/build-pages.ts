@@ -1015,7 +1015,7 @@ function renderPage(page: Page, all: Page[], r: Exploration): string {
           when: ['none'],
           html: button(
             appLink,
-            `Add your cards to see which to use ${page.merchant === null ? 'for these' : 'here'}`,
+            `Add my cards to see which to use ${page.merchant === null ? 'for these' : 'here'}`,
           ),
         },
         {
@@ -2812,7 +2812,7 @@ function renderCompareIndex(pairs: ComparePair[]): string {
     body: `
       <h1>Credit cards compared</h1>
       <p class="updated">Updated ${esc(dayWords(dataDate))}</p>
-      <p>${String(pairs.length)} side-by-side comparisons from the banks' own terms. A comparison pairs two of one issuer's cards that earn the same rewards, or two cards from different issuers that people often weigh against each other. Business cards are compared only with business cards.</p>
+      <p>${String(pairs.length)} side-by-side comparisons from the banks' own terms. A comparison pairs two of one bank's cards that earn the same rewards, or two cards from different banks that people often weigh against each other. Business cards are compared only with business cards.</p>
       ${sections}`,
     jsonLd: {
       '@context': 'https://schema.org',

@@ -130,7 +130,7 @@ function SkipIssuers({
         </p>
       ) : null}
       <details class="filters whatif-more skip-issuers">
-        <summary>Can't get cards from some issuers? Leave them out</summary>
+        <summary>Can't get cards from some banks? Leave them out</summary>
         <fieldset class="lock" disabled={locked}>
           <legend class="visually-hidden">{SKIP_ISSUERS}</legend>
           <div class="issuer-checks">
