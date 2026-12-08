@@ -8,9 +8,10 @@ import {
   creditLeftFigure,
   dollarsAndCents,
   money,
-  costsBelowZero,
   pct,
   returnWords,
+  confidenceText,
+  backWords,
 } from '../engine/text.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type {
@@ -43,7 +44,7 @@ function header(
   const m = rec.merchant
   const parts = [
     m.source === 'none'
-      ? `"${m.resolvedName}" (not recognized)`
+      ? `"${m.resolvedName}"`
       : m.source === 'caller'
         ? `${m.resolvedName} (category given)`
         : m.source === 'category'
@@ -141,7 +142,7 @@ export function formatRecommendation(
             : creditLeadText(label(top), detail, null),
         ),
         ...(after === null ? [] : [after]),
-        `${capitalize(rec.decision.confidence)} confidence.`,
+        confidenceText(rec.decision.confidence, rec.merchant),
       ].join(' '),
     )
   } else if (rec.decision && top) {
@@ -167,9 +168,9 @@ export function formatRecommendation(
       covered ??
       (rec.taxNet
         ? lowerFirst(rec.taxNet.headline)
-        : `${costsBelowZero(top.effectiveReturnPct) ? returnWords(top.effectiveReturnPct) : `${pct(top.effectiveReturnPct)} back`}${earned}${milestone}${credit}`)
+        : `${backWords(top.effectiveReturnPct)}${pct(top.effectiveReturnPct) === '0%' ? '' : earned}${milestone}${credit}`)
     lines.push(
-      `${style('bold', `Use ${label(top)}${why}: ${figure}.`)} ${capitalize(confidence)} confidence.`,
+      `${style('bold', `Use ${label(top)}${why}: ${figure}.`)} ${confidenceText(confidence, rec.merchant)}`,
     )
     if (rec.bonus && rec.notes[0]) lines.push(rec.notes[0])
   } else {
@@ -207,9 +208,11 @@ export function formatRecommendation(
   if (warnings.length > 0) {
     lines.push('', ...warnings.map((w) => style('yellow', `! ${w}`)))
   }
-  if (rec.sensitivity) lines.push('', rec.sensitivity)
-  if (assumptions.length > 0) {
-    lines.push('', ...assumptions.map((a) => style('dim', a)))
+  const assumes = rec.sensitivity
+    ? [rec.sensitivity, ...assumptions]
+    : assumptions
+  if (assumes.length > 0) {
+    lines.push('', ...assumes.map((a) => style('dim', a)))
   }
   return `${lines.join('\n')}\n`
 }

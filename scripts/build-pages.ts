@@ -497,12 +497,16 @@ function answer(page: Page, r: Exploration, shown: ExploreEntry[]): string {
   const codes =
     page.merchant === null || r.merchant.source === 'none'
       ? ''
-      : `${esc(page.label)} usually counts ${esc(categoryAs(catalog, r.merchant.category))}${r.merchant.likelyMcc === null ? '' : ` (MCC ${String(r.merchant.likelyMcc)})`}.${onlineAssumption(catalog, r.merchant, null) === null ? '' : ` These rates are for buying online, ${esc(sellsOnline(page.label))}.`}`
+      : `${esc(page.label)} usually counts ${esc(categoryAs(catalog, r.merchant.category))}.${onlineAssumption(catalog, r.merchant, null) === null ? '' : ` These rates are for buying online, ${esc(sellsOnline(page.label))}.`}`
   const credit = r.credits[0]
   const own = ownCardLine(page, r, shown)
   const parts: string[] = []
   if (tied.length > 1)
     parts.push(tieText(tied, `${where}${credit ? ' by rate' : ''}`))
+  else if (page.merchant !== null)
+    parts.push(
+      `<strong>${esc(shortName(top.cardId))}</strong> earns the most ${where}${credit ? ' by rate' : ''}: ${pct(top.effectiveReturnPct)}${esc(viaSite(top))}.`,
+    )
   if (codes !== '') parts.push(codes)
   if (own) parts.push(own.html)
   const noFee = shown.find(
@@ -596,7 +600,7 @@ function sources(shown: ExploreEntry[]): string {
     .join('')
   return items === ''
     ? ''
-    : `<details class="fine section-fine"><summary>From the issuers' terms</summary><ul class="quotes">${items}</ul></details>`
+    : `<details class="fine section-fine"><summary>From the banks' terms</summary><ul class="quotes">${items}</ul></details>`
 }
 
 // A category page lists every store that usually counts as it, so it can
@@ -779,7 +783,7 @@ function creditGroup(r: Exploration): string {
 const ranked = (r: Exploration) =>
   r.ranked.filter((e) => !isUnverified(e)).slice(0, TOP)
 
-// "If you have a Verizon wireless or Fios account: Verizon Visa, 4%." for
+// "With a Verizon wireless or Fios account, Verizon Visa earns 4%." for
 // the cards that need one and would have placed in the table.
 function membersOnly(r: Exploration): string {
   const lines = membersOnlyLines(catalog, membersShown(r), (e) =>
@@ -979,7 +983,7 @@ function renderPage(page: Page, all: Page[], r: Exploration): string {
                 `With no annual fee, ${shortName(noFee.cardId)} earns ${pct(noFee.effectiveReturnPct)}${viaSite(noFee)}.`,
               ]
             : [],
-          ["Each rate is quoted from the issuer's terms."],
+          ["Each rate is quoted from the bank's terms."],
         ],
       )
   const description =
@@ -1028,13 +1032,13 @@ function renderPage(page: Page, all: Page[], r: Exploration): string {
       ${r.protections.map((p) => `<p>${esc(p.text)}</p>`).join('')}
       ${businessLine(lead)}
       ${brandsLine(page)}
-      ${hidden.length > 0 ? `<p class="muted">Not ranked: ${hidden.map((e) => esc(shortName(e.cardId))).join(', ')}, whose rate here isn't confirmed against the issuer's terms yet.</p>` : ''}
+      ${hidden.length > 0 ? `<p class="muted">Not ranked: ${hidden.map((e) => esc(shortName(e.cardId))).join(', ')}, whose rate here isn't confirmed against the bank's terms yet.</p>` : ''}
       ${gotchas(r, page.merchant)}
       ${page.merchant ? howItCodes(ctx, page.merchant, categoryPageFor, r.categoryNote === null && r.merchant.source !== 'none' && shown.length > 0) : ''}
       ${sources(shown)}
       <p class="muted"><a href="/best/#how-ranked">How these are ranked</a></p>
       ${related(page, all)}
-      ${definitions ? `<p>What counts as ${esc(definitions)} for each issuer: <a href="/categories/${definitions}">their definitions, side by side</a>.</p>` : ''}`
+      ${definitions ? `<p>What counts as ${esc(definitions)} for each bank: <a href="/categories/${definitions}">their definitions, side by side</a>.</p>` : ''}`
   const jsonLd = {
     '@context': 'https://schema.org',
     '@type': 'WebPage',
@@ -1136,7 +1140,7 @@ function renderIndex(all: Page[]): string {
   const body = `
       <h1>Best credit card for every store and category</h1>
       <p class="updated">Updated ${esc(dayWords(dataDate))}</p>
-      <p>Which of ${String(catalog.cards.length)} U.S. credit cards earns the most, store by store, from each issuer's own terms.</p>
+      <p>Which of ${String(catalog.cards.length)} U.S. credit cards earns the most, store by store, from each bank's own terms.</p>
       ${everydayChips()}
       ${filterBox('Find a store or category', 'Costco, gas, Netflix…')}
       <p id="no-match" class="next" hidden>No page for that yet. <a href="/#best" data-ask>Ask earnrate.dev</a>, which also knows stores without a page.</p>
@@ -1311,7 +1315,7 @@ function creditsText(card: Card): string {
   const counting =
     unmatched.length === card.credits.length
       ? "Dollars back on these purchases. earnrate can't tell which purchases they pay on, so it never counts them toward one. With your cards saved, it counts the ones you use against the annual fee; say in your wallet which you use and which you don't."
-      : `Dollars back for spending at these stores or on these purchases, on top of what the purchase earns. With your cards saved, earnrate counts one toward a purchase until it's used up for the period, once you mark it enrolled where the issuer asks for that, and counts the ones you use against the annual fee. You can mark any you don't use.${
+      : `Dollars back for spending at these stores or on these purchases, on top of what the purchase earns. With your cards saved, earnrate counts one toward a purchase until it's used up for the period, once you mark it enrolled where the bank asks for that, and counts the ones you use against the annual fee. You can mark any you don't use.${
           unmatched.length === 0
             ? ''
             : ` earnrate can't tell which purchases the ${names} ${unmatched.length === 1 ? 'credit pays on, so it never counts it toward one; say in your wallet whether you use it.' : 'credits pay on, so it never counts them toward one; say in your wallet which you use.'}`
@@ -1435,7 +1439,7 @@ function foreignFeeSection(card: Card): string {
       : `Its ${usOnly.length === 1 ? 'rate' : 'rates'} on ${listed(usOnly)} ${usOnly.length === 1 ? 'counts' : 'count'} only in the U.S.; elsewhere those purchases earn its other rates.`
   const using =
     fee === null
-      ? "The issuer's pages earnrate reads don't state it; check before using the card abroad."
+      ? "The bank's pages earnrate reads don't state it; check before using the card abroad."
       : fee === 0
         ? rates
         : `Abroad, earnrate subtracts the ${pct(fee)} from what each purchase earns before ranking it.`
@@ -1468,7 +1472,7 @@ function offerText(card: Card): string {
   const tip = notifyTip(
     "Safari's Notify Me (in the page menu) can tell you when this offer changes.",
   )
-  const again = `<p><b>Can you get it again?</b> ${esc(repeatRuleText(catalog, card))} <a href="/bonus-rules">Every card's rule</a></p>${o.repeat ? finePrint([evidenceFor(card, 'repeat')], "The issuer's words") : ''}<p><a href="${WELCOME_OFFERS}">Every card's welcome offer, ranked</a></p>`
+  const again = `<p><b>Can you get it again?</b> ${esc(repeatRuleText(catalog, card))} <a href="/bonus-rules">Every card's rule</a></p>${o.repeat ? finePrint([evidenceFor(card, 'repeat')], "The bank's words") : ''}<p><a href="${WELCOME_OFFERS}">Every card's welcome offer, ranked</a></p>`
   return `<h2>Public welcome offer</h2><p>${offer} ${esc(OFFERS_MAY_DIFFER)}</p>${tip}${again}${o.note ? finePrint([`<p>${esc(o.note)}</p>`], 'Who can get it') : ''}${history}`
 }
 
@@ -2174,7 +2178,7 @@ function renderCardIndex(): string {
     .join('')
   return layout({
     title: fitTitle(['Credit card rewards rates, from issuer terms']),
-    description: `Earning rates, caps and annual fees for ${String(catalog.cards.length)} U.S. credit cards, each quoted from the issuer's own terms. No affiliate links.`,
+    description: `Earning rates, caps and annual fees for ${String(catalog.cards.length)} U.S. credit cards, each quoted from the bank's own terms. No affiliate links.`,
     path: '/cards/',
     crumbs: [{ name: 'Cards', path: '/cards/' }],
     body: `
@@ -2430,7 +2434,7 @@ function compareBasis(c: Comparison): string {
       .filter((l) => countsTravelSites(catalog, l))
       .map((l) => l.label),
   )
-  return `<details class="fine section-fine"><summary>How this is calculated</summary><p>${compareVerdict(c)}${transferText(
+  return `<details class="fine section-fine"><summary>How this is worked out</summary><p>${compareVerdict(c)}${transferText(
     catalog,
     c,
     {
@@ -2621,7 +2625,7 @@ function compareOffers(c: Comparison): string {
     const o = card.welcome_offer
     const name = `<strong>${esc(shortName(card.id))}:</strong>`
     if (!o || !inEffect(o, today))
-      return `<li>${name} no public welcome offer on its issuer's page as of ${esc(shortDate(ctx.offerSeenDay(card)))}.</li>`
+      return `<li>${name} no public welcome offer on its bank's page as of ${esc(shortDate(ctx.offerSeenDay(card)))}.</li>`
     return `<li>${name} ${esc(offerTerms(o, currencyName(catalog, card.currency)))}${o.valid_to ? `, through ${esc(shortDate(o.valid_to))}` : ''}, ${esc(ctx.offerSeen(card))}.</li>`
   })
   return `<h2>Public welcome offers</h2><ul>${items.join('')}</ul><p class="muted">${esc(OFFERS_MAY_DIFFER)}</p>`
@@ -2654,7 +2658,7 @@ function compareQuotes(c: Comparison): string {
       )
       .join('')}</ul>`
   }
-  return `<details class="fine section-fine"><summary>From the issuers' terms</summary><div class="issuer-quotes">${block('a')}${block('b')}</div></details>`
+  return `<details class="fine section-fine"><summary>From the banks' terms</summary><div class="issuer-quotes">${block('a')}${block('b')}</div></details>`
 }
 
 function renderCompare(c: Comparison): string {
@@ -2698,8 +2702,8 @@ function renderCompare(c: Comparison): string {
     ],
     [
       [
-        "Rates by purchase, fees and welcome offers come from the issuers' terms.",
-        "Every rate is quoted from the issuers' terms.",
+        "Rates by purchase, fees and welcome offers come from the banks' terms.",
+        "Every rate is quoted from the banks' terms.",
       ],
     ],
   )
@@ -2800,15 +2804,15 @@ function renderCompareIndex(pairs: ComparePair[]): string {
   return layout({
     title: fitTitle(['Credit card comparisons, from issuer terms']),
     description: fitDescription([
-      `${String(pairs.length)} side-by-side credit card comparisons: rates by purchase, fees, welcome offers and which earns more at typical spending, from the issuers' terms. No affiliate links.`,
-      `${String(pairs.length)} side-by-side credit card comparisons: rates, fees, welcome offers and which earns more, from the issuers' terms.`,
+      `${String(pairs.length)} side-by-side credit card comparisons: rates by purchase, fees, welcome offers and which earns more at typical spending, from the banks' terms. No affiliate links.`,
+      `${String(pairs.length)} side-by-side credit card comparisons: rates, fees, welcome offers and which earns more, from the banks' terms.`,
     ]),
     path: '/compare/',
     crumbs: [{ name: 'Comparisons', path: '/compare/' }],
     body: `
       <h1>Credit cards compared</h1>
       <p class="updated">Updated ${esc(dayWords(dataDate))}</p>
-      <p>${String(pairs.length)} side-by-side comparisons from the issuers' own terms. A comparison pairs two of one issuer's cards that earn the same rewards, or two cards from different issuers that people often weigh against each other. Business cards are compared only with business cards.</p>
+      <p>${String(pairs.length)} side-by-side comparisons from the banks' own terms. A comparison pairs two of one issuer's cards that earn the same rewards, or two cards from different issuers that people often weigh against each other. Business cards are compared only with business cards.</p>
       ${sections}`,
     jsonLd: {
       '@context': 'https://schema.org',

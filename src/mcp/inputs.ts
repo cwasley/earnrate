@@ -101,13 +101,13 @@ const NamedCard = strictShape('A card in cards', {
     .array(z.string())
     .optional()
     .describe(
-      'Bonuses the user has activated with the issuer, as rule ids from search_cards.',
+      'Bonuses the user has activated with the bank, as rule ids from search_cards.',
     ),
   enrolled: z
     .array(z.string())
     .optional()
     .describe(
-      "Statement credits the user has enrolled in with the issuer, and free nights they use, as ids from search_cards. A credit that needs enrolling counts only when it's here. Ask; never assume.",
+      "Statement credits the user has enrolled in with the bank, and free nights they use, as ids from search_cards. A credit that needs enrolling counts only when it's here. Ask; never assume.",
     ),
   skippedCredits: z
     .array(z.string())
@@ -155,7 +155,7 @@ const cardFields = {
     .array(z.string())
     .optional()
     .describe(
-      'Rule ids the user has activated with the issuer, such as rotating categories. Replaces the current list.',
+      'Rule ids the user has activated with the bank, such as rotating categories. Replaces the current list.',
     ),
   capSpent: z
     .record(z.string(), z.number().nonnegative())
@@ -173,7 +173,7 @@ const cardFields = {
     .array(z.string())
     .optional()
     .describe(
-      'Statement credit ids the user has enrolled in with the issuer, or, for a credit that needs no enrolling, says they use, and free night ids they say they use (search_cards and list_wallet list each card\'s credits and free nights, e.g. "lululemon" on Amex Platinum, "anniversary-night" on IHG Premier). A credit that needs enrolling counts in answers only once it\'s here, and any credit or free night counts against the annual fee only once it\'s here (or, for a credit, has been used). Replaces the current list. Ask; never assume.',
+      'Statement credit ids the user has enrolled in with the bank, or, for a credit that needs no enrolling, says they use, and free night ids they say they use (search_cards and list_wallet list each card\'s credits and free nights, e.g. "lululemon" on Amex Platinum, "anniversary-night" on IHG Premier). A credit that needs enrolling counts in answers only once it\'s here, and any credit or free night counts against the annual fee only once it\'s here (or, for a credit, has been used). Replaces the current list. Ask; never assume.',
     ),
   creditUsed: z
     .record(z.string(), z.number().nonnegative())
@@ -327,7 +327,7 @@ export function makeInputs(catalog: Catalog) {
   )
   const CatalogFilters = {
     ...OfferFilters,
-    issuer: z.enum(issuers).optional().describe("Only this issuer's cards."),
+    issuer: z.enum(issuers).optional().describe("Only this bank's cards."),
     memberships: Memberships.optional().describe(
       "Memberships the user has, such as amazon-prime or costco. Cards and rates that need one they don't have are listed separately: a card that needs one (Verizon Visa, Costco Anywhere) is named after the ranking, not in it.",
     ),

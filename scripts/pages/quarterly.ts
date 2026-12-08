@@ -500,7 +500,7 @@ function renderQuarter(
       ${topSection(ctx, q, links)}
       ${hub ? nextSection(ctx, q, all) : ''}
       ${nav}
-      <p class="muted">Rates from each card's file, checked against the issuer.${hub ? ` A link that stays on ${esc(q.label)}: <a href="/quarterly/${q.slug}">/quarterly/${q.slug}</a>.` : ''}</p>`
+      <p class="muted">Rates from each card's file, checked against the bank.${hub ? ` A link that stays on ${esc(q.label)}: <a href="/quarterly/${q.slug}">/quarterly/${q.slug}</a>.` : ''}</p>`
   return { title, description, body }
 }
 

@@ -75,7 +75,7 @@ export function offerRow(ctx: PageContext, o: RankedOffer, rank: number) {
     : 'Not stated'
   const details = [
     o.varies
-      ? 'Offers vary by person, and this is the most the issuer shows.'
+      ? 'Offers vary by person, and this is the most the bank shows.'
       : null,
     o.offerHigh?.text ?? null,
     o.note,
@@ -137,7 +137,7 @@ function pickRow(
 ): string {
   const after = cost?.(o, kind)
   const value = after?.net ?? o.firstYearValue
-  return `<li data-kind="${kind}" data-unlocks="${unlockedAt(o).join(' ')}" hidden><div><span class="row-head"><a class="row-link" href="/cards/${esc(o.cardId)}">${esc(ctx.shortName(o.cardId))}</a> <span class="rate">${yearFigureHtml(value)}</span></span><span class="muted row-note">${esc(publicTerms(ctx, o))}. ${esc(worthAfterFee(o))}.${after ? ` ${esc(after.text)}` : ''}</span></div></li>`
+  return `<li data-kind="${kind}" data-card="${esc(o.cardId)}" data-unlocks="${unlockedAt(o).join(' ')}" hidden><div><span class="row-head"><a class="row-link" href="/cards/${esc(o.cardId)}">${esc(ctx.shortName(o.cardId))}</a> <span class="rate">${yearFigureHtml(value)}</span></span><span class="muted row-note">${esc(publicTerms(ctx, o))}. ${esc(worthAfterFee(o))}.${after ? ` ${esc(after.text)}` : ''}</span></div></li>`
 }
 
 const byValue = (kind: OfferKind, offers: RankedOffer[], cost?: OfferCost) =>
@@ -199,8 +199,9 @@ export function offerPicker(
     </section><script>${PICKER_SCRIPT}</script>`
 }
 
-// Shows the offers unlocked at the amount and months picked. Runs only in
-// the page; a page restored from the back-forward cache keeps its taps.
+// Shows the offers unlocked at the amount and months picked, less cards
+// the saved wallet holds (read only). Runs only in the page; a page
+// restored from the back-forward cache keeps its taps.
 const PICKER_SHOWN = 10
 
 export const PICKER_SCRIPT = `(() => {
@@ -219,7 +220,16 @@ export const PICKER_SCRIPT = `(() => {
     show()
   })
   const picked = (name) => box.querySelector('input[name="' + name + '"]:checked')?.value
+  const heldIds = () => {
+    try {
+      const w = JSON.parse(localStorage.getItem('earnrate:wallet'))
+      if (w && Array.isArray(w.cards))
+        return w.cards.map((c) => c && c.id).filter((id) => typeof id === 'string')
+    } catch {}
+    return []
+  }
   const show = () => {
+    const held = heldIds()
     const amount = picked('offer-amount')
     const months = picked('offer-months')
     const kind = picked('offer-kind') ?? 'personal'
@@ -228,7 +238,7 @@ export const PICKER_SCRIPT = `(() => {
     let shown = 0
     let all = 0
     for (const row of rows) {
-      const mine = row.dataset.kind === kind
+      const mine = row.dataset.kind === kind && !held.includes(row.dataset.card)
       if (mine) all++
       const on = ready && mine && row.dataset.unlocks.split(' ').includes(key)
       row.hidden = !on || (!open && shown >= ${String(PICKER_SHOWN)})
@@ -246,6 +256,9 @@ export const PICKER_SCRIPT = `(() => {
     show()
   })
   addEventListener('pageshow', show)
+  addEventListener('storage', (e) => {
+    if (e.key === null || e.key === 'earnrate:wallet') show()
+  })
   show()
 })()`
 
@@ -262,7 +275,7 @@ export function openFirstList(ctx: PageContext, pairs: OpenFirst[]): string {
 }
 
 export const OPEN_FIRST_LEAD =
-  "Some issuers' terms say a card's bonus may not be available to someone who has or has had another card, while that other card's offer doesn't say the same back. Opening the first card first keeps both bonuses possible under the rules the issuers publish."
+  "Some issuers' terms say a card's bonus may not be available to someone who has or has had another card, while that other card's offer doesn't say the same back. Opening the first card first keeps both bonuses possible under the rules the banks publish."
 
 export type LifeEventLink = { path: string; name: string }
 
@@ -316,7 +329,7 @@ export function welcomeOffersHub(
       )}
       ${tiles}
       <p>Ranked on what each bonus is worth, less the first year's fee. ${esc(OFFERS_MAY_DIFFER)} ${esc(APPLYING_AFFECTS_CREDIT)}</p>
-      <details class="fine"><summary>How it's ranked</summary>${answer}<p>Each offer is ranked on what its bonus is worth at earnrate's default point values, less the first year's annual fee.</p><p>Statement credits and what a card earns after the bonus aren't counted here; each card's page has them. Each row gives the point value it uses, and Amex and Chase points also at what transferring them to airlines and hotels can be worth.</p></details>
+      <details class="fine"><summary>How this is worked out</summary>${answer}<p>Each offer is ranked on what its bonus is worth at earnrate's default point values, less the first year's annual fee.</p><p>Statement credits and what a card earns after the bonus aren't counted here; each card's page has them. Each row gives the point value it uses, and Amex and Chase points also at what transferring them to airlines and hotels can be worth.</p></details>
       ${offerPicker(ctx, offers, {
         heading: 'What a big purchase unlocks',
         lead: 'Tap about how much you plan to put on a new card, and over how many months.',
@@ -329,7 +342,7 @@ export function welcomeOffersHub(
       <p>These need a business to apply for. Ranked the same way.</p>
       ${offerList(ctx, business)}
       <h2 id="open-first">Which card to open first</h2>
-      <p>Opening one card before another can keep both bonuses possible under the issuers' published rules.</p>
+      <p>Opening one card before another can keep both bonuses possible under the banks' published rules.</p>
       ${finePrint(`<p>${esc(OPEN_FIRST_LEAD)}</p>${openFirstList(ctx, pairs)}`, `The ${String(pairs.length)} cards to open first`)}
       <p>Every card's rule for earning its bonus again: <a href="/bonus-rules">bonus rules</a>.</p>`
   return {

@@ -100,7 +100,10 @@ describe('what a planned amount unlocks', () => {
   })
 
   test("the page's script sends, saves and addresses nothing, and marks rows with data-*", () => {
-    expect(PICKER_SCRIPT).not.toMatch(
+    expect(PICKER_SCRIPT).toContain("localStorage.getItem('earnrate:wallet')")
+    expect(
+      PICKER_SCRIPT.replaceAll("localStorage.getItem('earnrate:wallet')", ''),
+    ).not.toMatch(
       /fetch|sendBeacon|XMLHttpRequest|Storage|cookie|history|location|classList|className|\.id\s*=/,
     )
   })

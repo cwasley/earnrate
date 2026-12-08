@@ -15,7 +15,7 @@ import { findCategory, onlineCategory } from '../merchants/resolve.ts'
 import { HALF_CENT } from './compare.ts'
 import { singleMcc } from './evaluate.ts'
 import { currentPeriodEnd, periodKey } from './periods.ts'
-import type { Channel, MerchantResolution } from './types.ts'
+import type { Channel, Confidence, MerchantResolution } from './types.ts'
 
 // The site's and the iPhone app's card settings name this date, which
 // people pick there: no answer asks for it in a typed format.
@@ -35,6 +35,14 @@ export const roundCents = (n: number) => Math.round(n * 100) / 100
 export const costsBelowZero = (n: number) => pct(n).startsWith('−')
 export const returnWords = (n: number) =>
   costsBelowZero(n) ? `costs ${pct(-n)}` : pct(n)
+// A headline's figure: "2% back", "nothing back after fees" when a foreign
+// fee takes it all, or "costs 1%" past that.
+export const backWords = (n: number) =>
+  costsBelowZero(n)
+    ? returnWords(n)
+    : pct(n) === '0%'
+      ? 'nothing back after fees'
+      : `${pct(n)} back`
 // "earns 2%", or "costs 1%" once a foreign fee outweighs the rate.
 export const earnsWords = (n: number) =>
   costsBelowZero(n) ? returnWords(n) : `earns ${pct(n)}`
@@ -278,6 +286,21 @@ export const bookedAsText = (
 // booked through Capital One Travel."
 export const siteLineText = (line: string, card: string, reminder: string) =>
   `${line}: counts ${possessive(card)} rate ${reminder.charAt(0).toLowerCase()}${reminder.slice(1)}`
+const SITE_LINE = /^([^:]+): counts .+ rate /
+
+// Notes from several simulations, with the travel-site lines after the
+// rest and grouped by spending line.
+export function groupedNotes(notes: Iterable<string>): string[] {
+  const all = [...new Set(notes)]
+  const line = (n: string) => SITE_LINE.exec(n)?.[1] ?? null
+  const labels = [
+    ...new Set(all.map(line).filter((l): l is string => l !== null)),
+  ]
+  return [
+    ...all.filter((n) => line(n) === null),
+    ...labels.flatMap((l) => all.filter((n) => line(n) === l)),
+  ]
+}
 
 // Spending a yearly figure counts at a card's rate through its own travel
 // site: "Counts flights and hotels booked through Capital One Travel, where
@@ -664,7 +687,7 @@ export function codesAs(
   return `Assumes ${merchant.resolvedName} counts ${categoryAs(catalog, merchant.category)}${named}.`
 }
 
-export const MERCHANT_CODE_LEAD = 'Usually codes as'
+export const MERCHANT_CODE_LEAD = 'Category code:'
 
 // Assumptions minus the merchant code, which says nothing to a shopper:
 // what earnrate.dev and the iPhone app show under an answer.
@@ -684,10 +707,10 @@ export function verdictDetail(
   credit: (CreditDollarWords & { dollars: number | null }) | null,
 ): string {
   return [
-    costsBelowZero(effectiveReturnPct)
-      ? returnWords(effectiveReturnPct)
-      : `${pct(effectiveReturnPct)} back`,
-    ...(earned === null ? [] : [`about ${dollarsAndCents(Math.abs(earned))}`]),
+    backWords(effectiveReturnPct),
+    ...(earned === null || pct(effectiveReturnPct) === '0%'
+      ? []
+      : [`about ${dollarsAndCents(Math.abs(earned))}`]),
     ...(credit?.dollars ? [`plus ${creditPlus(credit, credit.dollars)}`] : []),
   ].join(', ')
 }
@@ -723,18 +746,30 @@ export const EVERY_CARD_NOTE =
 export const EVERY_CARD_TOO =
   'From every personal card earnrate knows. Yours are marked.'
 
-// A store earnrate can't place, as the engine's answers say it, and as a
-// screen with kinds of places to tap says it instead.
+// A store earnrate can't place, said once: as the engine's answers say it,
+// and as a screen with kinds of places to tap says it instead.
 export const unknownStoreWarning = (input: string) =>
-  `Couldn't identify "${input}", so only base rates apply. If you know what kind of business it is, give its category (like dining or grocery) to find bonus rates.`
+  `earnrate doesn't know "${input}" yet, so these are each card's everyday rates. Say what kind of place it is for bonus rates.`
 // A store earnrate doesn't know, answered for the kind of place the asker
 // gave.
 export const callerCategoryWarning = (input: string, as: string) =>
   `earnrate doesn't know "${input}", so it's treated ${as} here; your statement shows how it really counts.`
-export const unknownStoreExploreWarning = (input: string) =>
-  `earnrate doesn't know "${input}" yet, so only base rates apply. Try a category, or the name of a larger chain.`
+export const unknownStoreExploreWarning = unknownStoreWarning
 export const unknownStoreTapText = (name: string) =>
-  `earnrate doesn't know “${name}” yet, so only base rates apply. Tap the kind of place it is to see bonus rates.`
+  `earnrate doesn't know “${name}” yet, so these are each card's everyday rates. Tap the kind of place it is for bonus rates.`
+
+// How sure an answer is, said as a sentence rather than a label.
+export function confidenceText(
+  confidence: Confidence,
+  merchant: Pick<MerchantResolution, 'source' | 'resolvedName'>,
+): string {
+  if (confidence === 'low')
+    return "This is a guess: earnrate doesn't know this store."
+  if (confidence === 'medium') return 'This is a likely answer, not a sure one.'
+  return merchant.source === 'category'
+    ? 'This is a sure answer.'
+    : `earnrate knows ${merchant.resolvedName}, so this is a sure answer.`
+}
 
 // The question under that notice, with kinds of places to pick from.
 export const placeKindAsk = (name: string) => `What kind of place is “${name}”?`
@@ -756,7 +791,7 @@ export function merchantCodeText(
   )
     return null
   const mcc = merchant.likelyMcc ?? singleMcc(catalog, merchant.category)
-  return mcc === null ? null : `${MERCHANT_CODE_LEAD} MCC ${String(mcc)}.`
+  return mcc === null ? null : `${MERCHANT_CODE_LEAD} usually ${String(mcc)}.`
 }
 
 // Cards ranked at their own currency's value, though the person saved a
@@ -789,11 +824,10 @@ export const pooledText = (
 
 export const YOUR_SAVED_VALUE = 'your saved value'
 
-// "Point values: Membership Rewards (MR) at 1.7¢ (your saved value); Citi
-// ThankYou points (TYP) at 1¢." for the currencies an answer ranks, the ones
-// `saved` says are the person's own first, or null when every card shown
-// earns cash: "UR at 1.5¢ and SoFi Member Rewards at 1¢ (your saved values);
-// MR at 1¢."
+// "Points count at 1.7¢ for Amex Membership Rewards (your saved value); at
+// 1¢ for Citi ThankYou points." for the currencies an answer ranks, the
+// ones `saved` says are the person's own first, or null when every card
+// shown earns cash.
 export function pointValuesText(
   catalog: Catalog,
   shown: { currency: string; centsPerUnit: number }[],
@@ -803,12 +837,26 @@ export function pointValuesText(
   for (const e of shown)
     if (e.currency !== 'cash') values.set(e.currency, e.centsPerUnit)
   if (values.size === 0) return null
-  const at = ([id, cents]: [string, number]) =>
-    `${currencyLabel(catalog, id)} at ${num(cents)}¢`
+  const byCents = (ids: [string, number][]) => {
+    const groups = new Map<number, string[]>()
+    for (const [id, cents] of ids)
+      groups.set(cents, [
+        ...(groups.get(cents) ?? []),
+        currencyName(catalog, id),
+      ])
+    return [...groups].map(
+      ([cents, names]) => `at ${num(cents)}¢ for ${listed(names)}`,
+    )
+  }
   const own = [...values].filter(([id]) => saved.includes(id))
   const rest = [...values].filter(([id]) => !saved.includes(id))
-  if (own.length === 0) return `Point values: ${listed(rest.map(at))}.`
-  return `Point values: ${listed(own.map(at))} (${YOUR_SAVED_VALUE}${own.length === 1 ? '' : 's'})${rest.length === 0 ? '' : `; ${listed(rest.map(at))}`}.`
+  const ownPart =
+    own.length === 0
+      ? []
+      : [
+          `${byCents(own).join('; ')} (${YOUR_SAVED_VALUE}${own.length === 1 ? '' : 's'})`,
+        ]
+  return `Points count ${[...ownPart, ...byCents(rest)].join('; ')}.`
 }
 
 export const NETWORK_NAMES: Record<string, string> = {
@@ -1267,7 +1315,7 @@ const verbOn = (verb: CreditVerb) =>
 // The issuer's step before marking a credit enrolled in the wallet: "enroll
 // with American Express", "activate DashPass with the card", "opt in with
 // Chase each year".
-const setUpStep = (s: CreditSetup = ENROLLED, issuer = 'the issuer') =>
+const setUpStep = (s: CreditSetup = ENROLLED, issuer = 'the bank') =>
   s.with === null
     ? `${s.verb} with ${issuer}${eachYear(s)}`
     : `${s.verb} ${s.with} with the card`
@@ -1417,7 +1465,7 @@ export const creditLeft = (left: number, period: Credit['period']) =>
 
 export type CreditWords = {
   name: string // "lululemon"
-  called?: string | null // the issuer's name for it: "Uber Cash"
+  called?: string | null // the bank's name for it: "Uber Cash"
   checkout?: boolean // taken off at checkout: the card is charged the rest
   // A balance every card on a network spends (Uber Cash), with what each
   // held card adds to it this period.
@@ -1430,7 +1478,7 @@ export type CreditWords = {
   left: number | null // this period, before the purchase
   until: string | null // the period's last day
   minAmount?: number | null // it pays only on a purchase this large
-  setup?: CreditSetup // how the issuer has it set up; enrolled in if not given
+  setup?: CreditSetup // how the bank has it set up; enrolled in if not given
 }
 
 export type CreditSource = { cardId: string; label: string; left: number }
@@ -1726,7 +1774,7 @@ export const enrollCreditText = (
   card: string,
   names: string[],
   s: CreditSetup = ENROLLED,
-  issuer = 'the issuer',
+  issuer = 'the bank',
 ) => {
   const credits =
     names.length === 1 ? `${names[0] ?? ''} credit` : `${listed(names)} credits`
@@ -2161,6 +2209,10 @@ export function yearlyText(n: number): string {
   const r = Math.round(n)
   return r < 0 ? `costs ${money(-r)} a year` : `${money(r)} a year`
 }
+
+// "earns $563 a year", or "costs $40 a year".
+export const earnsYearlyText = (n: number) =>
+  Math.round(n) < 0 ? yearlyText(n) : `earns ${yearlyText(n)}`
 
 // What a wallet nets after its fees: "$420 after fees", or "it costs $599
 // after fees".

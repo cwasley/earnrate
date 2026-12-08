@@ -16,6 +16,7 @@ import {
   pct,
   SOMETHING_ELSE,
   wholeDollars,
+  confidenceText,
 } from '../../src/engine/text.ts'
 import { WalletSchema, type Wallet } from '../../src/schema/wallet.ts'
 import { CardArt } from '../app/CardArt.tsx'
@@ -574,7 +575,7 @@ function BillRow({
                 <li key={w}>{w}</li>
               ))}
               {bill.cardId === null ? null : (
-                <li>Confidence: {bill.confidence}.</li>
+                <li>{confidenceText(bill.confidence, bill.merchant)}</li>
               )}
             </ul>
           </details>

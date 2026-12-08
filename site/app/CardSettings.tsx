@@ -10,6 +10,7 @@ import { activationGroup } from '../../src/engine/evaluate.ts'
 import {
   activationLabel,
   anniversaryLabel,
+  RENEWAL_DATE,
   creditDetailText,
   nightDetailText,
   offerLine,
@@ -74,11 +75,11 @@ const two = (n: number) => String(n).padStart(2, '0')
 
 // The account anniversary as a month and a day, saved once both are set.
 function Anniversary({
-  label,
+  hint,
   value,
   onSave,
 }: {
-  label: string
+  hint: string
   value: string | null // MM-DD
   onSave: (mmdd: string) => void
 }) {
@@ -96,7 +97,8 @@ function Anniversary({
   }
   return (
     <fieldset class="anniversary">
-      <legend>{label}</legend>
+      <legend>{RENEWAL_DATE}</legend>
+      <p class="muted small">{hint}.</p>
       <div class="anniversary-row">
         <select
           aria-label="Month"
@@ -445,7 +447,7 @@ export function CardSettings({
       ) : null}
       {info.needsAnniversary || fee ? (
         <Anniversary
-          label={anniversaryText}
+          hint={anniversaryText}
           value={anniversaryOf(held)}
           onSave={(anniversary) => change({ anniversary })}
         />

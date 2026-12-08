@@ -32,7 +32,7 @@ Options:
                          not, in place of the filters above.
   --cards <ids>          Cards you have, instead of your wallet, comma separated.
   --member <name>        A membership you have, in place of the saved ones.
-  --skip-issuer <id>     Leave out an issuer's cards (chase), in place of the
+  --skip-issuer <id>     Leave out a bank's cards (chase), in place of the
                          saved list. Repeat for more.
   --valuation <profile>  flat or points-heavy, instead of your wallet's values.
   --all                  List every offer, not just the top 10.

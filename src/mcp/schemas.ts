@@ -555,7 +555,7 @@ export const OfferComparisonSchema = z.object({
       spend: z.number(),
       months: z.number(),
       validTo: z.string().nullable(),
-      varies: z.boolean(), // the amount is the most the issuer shows
+      varies: z.boolean(), // the amount is the most the bank shows
       note: z.string().nullable(),
       annualFee: z.number().nullable(),
       firstYearFee: z.number().nullable(),
@@ -853,7 +853,7 @@ export const ExplorationSchema = z.object({
   ranked: z.array(ExploreEntrySchema),
   // Cards that need a membership the user hasn't given, for a member, that
   // would have placed in the ranking shown: name them after it, one line per
-  // membership ("If you have a Verizon wireless or Fios account: ...").
+  // membership ("With a Verizon wireless or Fios account, ...").
   membersOnly: z.array(ExploreEntrySchema),
   excluded: z.array(ExcludedCardSchema),
   assumptions: z.array(z.string()),

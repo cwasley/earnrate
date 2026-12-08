@@ -2,6 +2,7 @@ import { Fragment, type ComponentChildren } from 'preact'
 import { useState } from 'preact/hooks'
 import { catalog } from 'virtual:catalog'
 import { localToday } from '../../src/engine/periods.ts'
+import { shortReason } from '../../src/engine/short-reason.ts'
 import { ABROAD, noteOnly, recommend } from '../../src/engine/recommend.ts'
 import {
   askedScope,
@@ -37,6 +38,7 @@ import {
 } from './format.ts'
 import { PayingHints } from './PayingWith.tsx'
 import { kindCategory } from './place-kinds.ts'
+import { tapKindNotice } from './PlaceKinds.tsx'
 import { Protections } from './Protections.tsx'
 
 // A lower-ranked card still shows when it has a credit to use here.
@@ -238,7 +240,7 @@ export function WalletAnswer({
           of place it is gets asked right under that. */}
       {rec.warnings.map((w, i) => (
         <Fragment key={w}>
-          <p class="callout">{w}</p>
+          <p class="callout">{tapKindNotice(w, rec.merchant)}</p>
           {i === 0 ? kinds : null}
         </Fragment>
       ))}
@@ -275,7 +277,18 @@ export function WalletAnswer({
                   <strong>{shortName(r.cardId)}</strong>
                   {r.cardId === rec.bonus?.cardId ? (
                     <span class="muted">The pick, for its welcome bonus</span>
-                  ) : null}
+                  ) : (
+                    <span class="muted">
+                      {(() => {
+                        const card = catalog.cards.find(
+                          (c) => c.id === r.cardId,
+                        )
+                        return card
+                          ? shortReason(catalog, card, r, localToday())
+                          : null
+                      })()}
+                    </span>
+                  )}
                 </div>
                 {r.leadsOnCredit && r.credit?.left != null ? (
                   <span class="rate">
@@ -335,11 +348,13 @@ export function WalletAnswer({
           )
         })}
       </ol>
-      {rec.sensitivity ? <p class="muted">{rec.sensitivity}</p> : null}
       <Assumes
-        lines={rec.assumptions.filter(
-          (a) => a !== askedScope(catalog, rec.merchant),
-        )}
+        lines={[
+          ...(rec.sensitivity ? [rec.sensitivity] : []),
+          ...rec.assumptions.filter(
+            (a) => a !== askedScope(catalog, rec.merchant),
+          ),
+        ]}
       />
     </div>
   )

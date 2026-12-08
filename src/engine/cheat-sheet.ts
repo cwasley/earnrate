@@ -247,8 +247,8 @@ export type CheatSheet = {
   rows: CheatSheetRow[]
   notes: string[] // what the wallet still needs: picks, activations, missing quarters
   // From every card: cards that need a membership the person hasn't given,
-  // where they'd beat a row's card. "If you have a Sam's Club membership:
-  // Sam's Club Mastercard, 5% for gas."
+  // where they'd beat a row's card. "With a Sam's Club membership,
+  // Sam's Club Mastercard earns 5% for gas."
   membersOnly: string[]
   assumptions: string[]
 }
@@ -653,7 +653,7 @@ function membersOnlyRows(
     catalog,
     [...byCard].map(([card, { membership, parts }]) => ({
       membership,
-      text: `${card}, ${listed(parts)}`,
+      text: `${card} earns ${listed(parts)}`,
     })),
   )
 }
