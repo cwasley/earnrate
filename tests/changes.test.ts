@@ -226,7 +226,9 @@ test('field paths find list items by id', () => {
 describe('headlines', () => {
   test('an issuer change reads as one line from its values', () => {
     const prime = issuerChanges(releases).find(
-      (d) => d.change.cards?.[0] === 'chase-prime-visa',
+      (d) =>
+        d.change.cards?.[0] === 'chase-prime-visa' &&
+        d.change.field === 'welcome_offer',
     )
     expect(prime && changeHeadline(catalog, prime.change)).toBe(
       "Prime Visa's welcome offer: $150 → $200 with no spending required",

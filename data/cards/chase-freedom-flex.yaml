@@ -148,9 +148,11 @@ evidence:
   - rule: doordash-non-restaurant
     url: https://creditcards.chase.com/cash-back-credit-cards/freedom/flex
     quote: 'you will receive a $10 off discount each calendar quarter at checkout on one qualifying non-restaurant order'
+    in_popup: true
   - rule: doordash-non-restaurant
     url: https://creditcards.chase.com/cash-back-credit-cards/freedom/flex
     quote: 'up to $10 off quarterly on non-restaurant DoorDash orders through Dec 31, 2029'
+    in_popup: true
   - rule: base_rate
     url: https://creditcards.chase.com/cash-back-credit-cards/freedom/flex
     quote: 'Earn 1% on all other purchases'
@@ -166,6 +168,7 @@ evidence:
   - rule: lyft
     url: https://creditcards.chase.com/cash-back-credit-cards/freedom/flex
     quote: 'Earn 2% total cash back on Lyft rides with your Freedom Flex card through September 30, 2027'
+    in_popup: true
   - rule: q4-2026-grocery
     url: https://creditcards.chase.com/cash-back-credit-cards/freedom/flex
     quote: 'Activate each quarter to earn 5% cash back on up to $1,500 in combined purchases'

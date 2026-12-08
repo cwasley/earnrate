@@ -3,6 +3,69 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.07.2'
+  date: 2026-12-07
+  changes:
+    - cause: addition
+      card: chase-prime-visa
+      field: rules.prime-video
+      was: null
+      now:
+        {
+          match: { merchants: [amazon-prime-video] },
+          rate: 5,
+          requires: { membership: amazon-prime },
+        }
+      summary: Prime Video earns 5% with an eligible Prime membership, as Chase's card page now says ("5% back at Amazon.com, Prime Video, Whole Foods Market"). Neither page says whether it earns 3% without Prime, so that isn't counted.
+    - cause: quote
+      card: chase-prime-visa
+      field: evidence
+      summary: Chase's page now names Prime Video where it named Audible.com, so Audible's 5% with Prime is quoted from Amazon's Prime Visa benefits page instead ("Earn unlimited 5% back on your Amazon.com and Audible.com purchase"), read in Chrome. Audible still earns 5% with Prime and 3% without.
+    - cause: quote
+      card: chase-freedom-flex
+      field: evidence
+      summary: The DoorDash and Lyft quotes are marked as shown only once the page's "Perks and offers" tab or the DoorDash offer details are opened. Their wording hasn't changed.
+    - cause: quote
+      card: capital-one-rei-co-op-mastercard
+      field: evidence
+      summary: The members-only quote reads as Capital One's page now prints it, without the registered marks ("Choose outside every day with the REI Co-op Mastercard—just for REI Co-op members.").
+    - cause: quote
+      card: fidelity-rewards-visa-signature
+      field: evidence
+      summary: The 2% quote comes from the page's own sentence, "You can earn unlimited 2% cash back when you invest your rewards for your future", in place of the heading whose footnote mark the source check reads differently.
+    - cause: quote
+      cards: [td-bank-nordstrom-credit-card, td-bank-nordstrom-visa]
+      field: evidence
+      summary: 'The banner line "Get $60 off your next purchase as a new credit cardmember." is gone, so the offer''s one-card limit is quoted from its terms, shown under "Terms Apply": "Current and previous Nordstrom credit cardmembers and Nordstrom employees are not eligible for this offer."'
+    - cause: quote
+      cards:
+        [
+          chase-sapphire-preferred,
+          chase-sapphire-reserve,
+          chase-united-club,
+          chase-united-explorer,
+        ]
+      summary: 'The rental car coverage note for New York residents is quoted with the words that name them ("Specific limitations apply to New York residents: Auto Rental Coverage"), beside the quote that says it''s secondary inside the United States.'
+    - cause: quote
+      card: chase-sapphire-reserve
+      summary: The rental car coverage is quoted saying where it holds ("for most rental vehicles in the U.S. and abroad").
+    - cause: quote
+      cards: [citi-costco-anywhere-visa, citi-costco-anywhere-visa-business]
+      summary: The rental car coverage is quoted by its name on Citi's card pages, "Worldwide Car Rental Insurance", which says where it holds.
+    - cause: addition
+      merchants: [budget]
+      field: aliases
+      summary: '"Budget Car and Truck Rental", the name on some Budget locations, finds Budget Car Rental.'
+    - cause: addition
+      merchants: [sixt-share, enterprise-carshare, enterprise-rideshare]
+      summary: Sixt share, Enterprise CarShare and Enterprise Rideshare are known by name as car sharing and a commuter vanpool, so they're no longer taken for Sixt or Enterprise Rent-A-Car and don't get rental car coverage advice. They earn base rates, and answers say what wins if one codes as a car rental (or, for the vanpool, as transit).
+    - cause: addition
+      merchants: [enterprise-car-sales, hertz-car-sales]
+      summary: Enterprise Car Sales and Hertz Car Sales are known by name as used car dealers, so they're no longer taken for the rental companies.
+    - cause: wording
+      issuers: [amex]
+      summary: Earlier entries write American Express' possessive the way answers do ("American Express' repeat-bonus rule"), not "American Express's".
+
 - version: '2026.12.07.1'
   date: 2026-12-07
   changes:
@@ -1479,35 +1542,35 @@
       field: welcome_offer.repeat
       was: null
       now: { may: true }
-      summary: "American Express's repeat-bonus rule: you may not get it if you have or have had this card."
+      summary: "American Express' repeat-bonus rule: you may not get it if you have or have had this card."
       source: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/bluebusinessplus-credit-card/45094-9-0
     - cause: addition
       card: amex-blue-cash-everyday
       field: welcome_offer.repeat
       was: null
       now: { also: [amex-blue-cash-preferred], may: true }
-      summary: "American Express's repeat-bonus rule: you may not get it if you have or have had this card or Amex Blue Cash Preferred."
+      summary: "American Express' repeat-bonus rule: you may not get it if you have or have had this card or Amex Blue Cash Preferred."
       source: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/blue-cash-everyday-credit-card/25330-10-0
     - cause: addition
       card: amex-blue-cash-preferred
       field: welcome_offer.repeat
       was: null
       now: { may: true }
-      summary: "American Express's repeat-bonus rule: you may not get it if you have or have had this card."
+      summary: "American Express' repeat-bonus rule: you may not get it if you have or have had this card."
       source: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/blue-cash-preferred-credit-card/25330-10-0
     - cause: addition
       card: amex-business-gold
       field: welcome_offer.repeat
       was: null
       now: { may: true }
-      summary: "American Express's repeat-bonus rule: you may not get it if you have or have had this card."
+      summary: "American Express' repeat-bonus rule: you may not get it if you have or have had this card."
       source: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/businessgold-card/64573-9-0
     - cause: addition
       card: amex-business-platinum
       field: welcome_offer.repeat
       was: null
       now: { may: true }
-      summary: "American Express's repeat-bonus rule: you may not get it if you have or have had this card."
+      summary: "American Express' repeat-bonus rule: you may not get it if you have or have had this card."
       source: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/business-platinum-charge-card/64281-9-0
     - cause: addition
       card: amex-delta-skymiles-blue
@@ -1523,7 +1586,7 @@
             ],
           may: true,
         }
-      summary: "American Express's repeat-bonus rule: you may not get it if you have or have had this card or Delta SkyMiles Gold American Express, Delta SkyMiles Platinum American Express or Delta SkyMiles Reserve American Express."
+      summary: "American Express' repeat-bonus rule: you may not get it if you have or have had this card or Delta SkyMiles Gold American Express, Delta SkyMiles Platinum American Express or Delta SkyMiles Reserve American Express."
       source: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/delta-skymiles-blue-american-express-card/25330-10-0
     - cause: addition
       card: amex-delta-skymiles-gold
@@ -1534,84 +1597,84 @@
           also: [amex-delta-skymiles-platinum, amex-delta-skymiles-reserve],
           may: true,
         }
-      summary: "American Express's repeat-bonus rule: you may not get it if you have or have had this card or Delta SkyMiles Platinum American Express or Delta SkyMiles Reserve American Express."
+      summary: "American Express' repeat-bonus rule: you may not get it if you have or have had this card or Delta SkyMiles Platinum American Express or Delta SkyMiles Reserve American Express."
       source: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/delta-skymiles-gold-american-express-card/25330-10-0
     - cause: addition
       card: amex-delta-skymiles-platinum
       field: welcome_offer.repeat
       was: null
       now: { also: [amex-delta-skymiles-reserve], may: true }
-      summary: "American Express's repeat-bonus rule: you may not get it if you have or have had this card or Delta SkyMiles Reserve American Express."
+      summary: "American Express' repeat-bonus rule: you may not get it if you have or have had this card or Delta SkyMiles Reserve American Express."
       source: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/delta-skymiles-platinum-american-express-card/25330-10-0
     - cause: addition
       card: amex-delta-skymiles-reserve
       field: welcome_offer.repeat
       was: null
       now: { may: true }
-      summary: "American Express's repeat-bonus rule: you may not get it if you have or have had this card."
+      summary: "American Express' repeat-bonus rule: you may not get it if you have or have had this card."
       source: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/delta-skymiles-reserve-american-express-card/25330-10-0
     - cause: addition
       card: amex-gold
       field: welcome_offer.repeat
       was: null
       now: { also: [amex-platinum], may: true }
-      summary: "American Express's repeat-bonus rule: you may not get it if you have or have had this card or Amex Platinum."
+      summary: "American Express' repeat-bonus rule: you may not get it if you have or have had this card or Amex Platinum."
       source: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/gold-card/25330-10-0
     - cause: addition
       card: amex-hilton-honors
       field: welcome_offer.repeat
       was: null
       now: { may: true }
-      summary: "American Express's repeat-bonus rule: you may not get it if you have or have had this card."
+      summary: "American Express' repeat-bonus rule: you may not get it if you have or have had this card."
       source: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/hilton-honors-credit-card/25330-10-0
     - cause: addition
       card: amex-hilton-honors-aspire
       field: welcome_offer.repeat
       was: null
       now: { may: true }
-      summary: "American Express's repeat-bonus rule: you may not get it if you have or have had this card."
+      summary: "American Express' repeat-bonus rule: you may not get it if you have or have had this card."
       source: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/hilton-honors-aspire-credit-card/25330-10-0
     - cause: addition
       card: amex-hilton-honors-business
       field: welcome_offer.repeat
       was: null
       now: { may: true }
-      summary: "American Express's repeat-bonus rule: you may not get it if you have or have had this card."
+      summary: "American Express' repeat-bonus rule: you may not get it if you have or have had this card."
       source: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/hilton-honors-american-express-business-credit-card/45094-9-0
     - cause: addition
       card: amex-hilton-honors-surpass
       field: welcome_offer.repeat
       was: null
       now: { may: true }
-      summary: "American Express's repeat-bonus rule: you may not get it if you have or have had this card."
+      summary: "American Express' repeat-bonus rule: you may not get it if you have or have had this card."
       source: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/hilton-honors-surpass-credit-card/25330-10-0
     - cause: addition
       card: amex-marriott-bonvoy-bevy
       field: welcome_offer.repeat
       was: null
       now: { also: [amex-marriott-bonvoy-brilliant], may: true }
-      summary: "American Express's repeat-bonus rule: you may not get it if you have or have had this card or Marriott Bonvoy Brilliant American Express."
+      summary: "American Express' repeat-bonus rule: you may not get it if you have or have had this card or Marriott Bonvoy Brilliant American Express."
       source: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/marriott-bonvoy-bevy-card/25330-10-0
     - cause: addition
       card: amex-marriott-bonvoy-brilliant
       field: welcome_offer.repeat
       was: null
       now: { may: true }
-      summary: "American Express's repeat-bonus rule: you may not get it if you have or have had this card."
+      summary: "American Express' repeat-bonus rule: you may not get it if you have or have had this card."
       source: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/marriott-bonvoy-brilliant-card/25330-10-0
     - cause: addition
       card: amex-marriott-bonvoy-business
       field: welcome_offer.repeat
       was: null
       now: { may: true }
-      summary: "American Express's repeat-bonus rule: you may not get it if you have or have had this card."
+      summary: "American Express' repeat-bonus rule: you may not get it if you have or have had this card."
       source: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/marriott-bonvoy-business-american-express-card/45094-9-0
     - cause: addition
       card: amex-platinum
       field: welcome_offer.repeat
       was: null
       now: { may: true }
-      summary: "American Express's repeat-bonus rule: you may not get it if you have or have had this card."
+      summary: "American Express' repeat-bonus rule: you may not get it if you have or have had this card."
       source: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/platinum-card/25330-10-0
     - cause: addition
       card: barclays-jetblue-plus
@@ -2017,7 +2080,7 @@
           amex-platinum,
         ]
       field: welcome_offer.note
-      summary: The notes say the welcome offer "may not" be available to anyone who has had the card, as American Express's terms do, instead of "not available".
+      summary: The notes say the welcome offer "may not" be available to anyone who has had the card, as American Express' terms do, instead of "not available".
 
 - version: '2026.11.17.1'
   date: 2026-11-17
@@ -5964,7 +6027,12 @@
     - cause: correction
       card: chase-prime-visa
       field: rules.audible
-      now: { rate: 5 }
+      now:
+        {
+          match: { merchants: [audible] },
+          rate: 5,
+          requires: { membership: amazon-prime },
+        }
       summary: 5% at Audible.com with Prime.
     - cause: addition
       merchants: [audible, pacific-kitchen-home]

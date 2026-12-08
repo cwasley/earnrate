@@ -966,6 +966,41 @@
   category: other
   note: Truck and cargo van rentals, which issuers don't count as car rental or travel. For cars, ask about Enterprise Rent-A-Car.
 
+# Car sharing, vanpools and used-car sales from rental companies, so their
+# names don't resolve to the rental company and get its car rental rates and
+# rental car coverage. No issuer page says how car sharing codes.
+- id: sixt-share
+  name: Sixt share
+  aliases: [sixtshare, sixt car sharing]
+  category: other
+  ambiguity:
+    may_code_as: [travel.car_rental]
+    note: It's car sharing, billed by the minute or the hour.
+- id: enterprise-carshare
+  name: Enterprise CarShare
+  aliases: [enterprise car share, enterprise car sharing]
+  category: other
+  ambiguity:
+    may_code_as: [travel.car_rental]
+    note: It's car sharing, billed by the hour or the day.
+- id: enterprise-rideshare
+  name: Enterprise Rideshare
+  aliases: [enterprise vanpool, commute with enterprise]
+  category: other
+  ambiguity:
+    may_code_as: [transit]
+    note: It's a commuter vanpool, not a car rental.
+- id: enterprise-car-sales
+  name: Enterprise Car Sales
+  aliases: [enterprise used cars]
+  category: other
+  note: Used car sales, not car rentals. For a rental, ask about Enterprise Rent-A-Car.
+- id: hertz-car-sales
+  name: Hertz Car Sales
+  aliases: [hertz used cars]
+  category: other
+  note: Used car sales, not car rentals. For a rental, ask about Hertz.
+
 # AT&T bills wireless and home internet separately.
 - id: att
   name: AT&T

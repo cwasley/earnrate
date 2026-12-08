@@ -2,6 +2,30 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.07.2
+
+**Prime Visa** (`chase-prime-visa`): Prime Video earns 5% with an eligible Prime membership, as Chase's card page now says ("5% back at Amazon.com, Prime Video, Whole Foods Market"). That page no longer names Audible.com, so Audible's 5% (3% without Prime) is now quoted from Amazon's Prime Visa benefits page, which still lists it ("Earn unlimited 5% back on your Amazon.com and Audible.com purchase", read in Chrome; it blocks automated reading). Neither page says whether Prime Video earns 3% without Prime, so it isn't counted.
+
+| Card             | Field             | Old → new                           | Source                                                                                                                                            |
+| ---------------- | ----------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| chase-prime-visa | rules.prime-video | none → 5% at Prime Video with Prime | [Prime Visa](https://creditcards.chase.com/cash-back-credit-cards/amazon-prime-rewards): "5% back at Amazon.com, Prime Video, Whole Foods Market" |
+
+Quotes re-read after the weekly source check, with no rate changed: Freedom Flex's DoorDash and Lyft lines are now behind its "Perks and offers" tab, so they're marked as shown in a popup (wording unchanged); the REI Co-op Mastercard's members-only line lost its registered marks; Fidelity Rewards' 2% is quoted from the page's sentence "You can earn unlimited 2% cash back when you invest your rewards for your future"; and the Nordstrom cards' one-card limit is quoted from the offer terms under "Terms Apply" ("Current and previous Nordstrom credit cardmembers and Nordstrom employees are not eligible for this offer"), since the banner line it used is gone.
+
+Rental car coverage quotes, re-read on each card's page. No coverage terms changed.
+
+| Card                                                                                       | Quote added                                                              | Source                                                                                                                                                                            |
+| ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| chase-sapphire-preferred, chase-sapphire-reserve, chase-united-club, chase-united-explorer | "Specific limitations apply to New York residents: Auto Rental Coverage" | each card's page, beside "inside the United States coverage is secondary to your personal automobile insurance"                                                                   |
+| chase-sapphire-reserve                                                                     | "for most rental vehicles in the U.S. and abroad."                       | [Sapphire Reserve](https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve)                                                                                           |
+| citi-costco-anywhere-visa, citi-costco-anywhere-visa-business                              | "Worldwide Car Rental Insurance"                                         | [Costco Anywhere Visa](https://www.citi.com/credit-cards/citi-costco-anywhere-visa-credit-card), [business](https://www.citi.com/credit-cards/costco-anywhere-visa-business-card) |
+
+"Budget Car and Truck Rental", the name on some Budget locations, is a name for **Budget Car Rental** (`budget`).
+
+Car sharing, vanpools and used car sales from rental companies are known by name, so they're no longer taken for the rental company, with its car rental rates and rental car coverage advice: **Sixt share** (`sixt-share`) and **Enterprise CarShare** (`enterprise-carshare`), car sharing; **Enterprise Rideshare** (`enterprise-rideshare`), commuter vanpools; **Enterprise Car Sales** (`enterprise-car-sales`) and **Hertz Car Sales** (`hertz-car-sales`), used cars. They earn base rates. No issuer page says how car sharing or vanpools code, so answers for the first three say which card wins if one codes as a car rental (or, for the vanpool, as transit).
+
+Earlier `changes.yaml` summaries write American Express' possessive as answers do, "American Express' repeat-bonus rule", not "American Express's".
+
 ## 2026.12.07.1
 
 **Uber One** (`uber-one`): its monthly price, $9.99, is on file, and Bills uses it when no amount is given. No rates changed.
