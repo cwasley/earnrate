@@ -2,6 +2,10 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.08.1
+
+Wording only; no rates, categories or offers changed. The Nov 7 correction to how Citi Custom Cash and Business Gold pick their bonus categories is split into one entry per card, so each card's Recent changes names only its own bank ("American Express applies the bonus to the categories with the most spending each billing period" on Business Gold, "Citi applies the bonus to the category with the most spending" on Custom Cash).
+
 ## 2026.12.08
 
 **Prime Visa** (`chase-prime-visa`): Shopbop, Amazon Music and Kindle Unlimited are counted, from Amazon's Prime Visa benefits page. Shopbop (a new store, online only) earns 5% with an eligible Prime membership and 3% without, since the rewards terms pay that at "the participating Amazon stores and sites listed at Amazon.com/primevisa/benefits"; Shopbop gift cards bought online don't count. Amazon Music and Kindle Unlimited earn 5% with Prime as Amazon.com purchases; neither page says by name whether they earn 3% without Prime, so that isn't counted (as with Prime Video).

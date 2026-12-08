@@ -798,7 +798,7 @@ describe('merchant credits', () => {
       enroll: true,
       listed: true,
       checkout: false,
-      text: "$200 back each calendar year on incidental fees charged by the one airline you select: enroll first; earnrate can't tell which purchases it pays on, so purchase answers never count it",
+      text: "$200 back each calendar year on incidental fees charged by the one airline you select: enroll first; earnrate can't tell which purchases it covers, so it only counts against the annual fee",
     })
   })
 })

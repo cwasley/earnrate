@@ -680,6 +680,15 @@ describe('tools', () => {
         const channel = await client.callTool({ name, arguments: { merchant } })
         expect(text(channel)).not.toMatch(/For you, not the user|Didn't use/)
       }
+      const state = await client.callTool({
+        name,
+        arguments: { merchant: 'restaurants in new york' },
+      })
+      expect(text(state)).not.toMatch(/For you, not the user/)
+      expect(text(state)).toContain(
+        'Didn\'t use "in new york": ranked this as a U.S. purchase.',
+      )
+      expect(text(state)).not.toMatch(/say so and foreign fees are counted/)
     }
   })
 

@@ -291,11 +291,14 @@ export function headlineRates(
   }
   const rated = [...lines].map(([key, rules]) => {
     const [rate = '', limit = '', activate = '', paid = ''] = key.split('|')
-    return withBack(
-      `${earnText(catalog, Number(rate), currency)} ${wherePhrase(catalog, card, rules)}${paid}`,
-      Number(rate),
-      [limit, activate],
-    )
+    return {
+      rate: Number(rate),
+      line: withBack(
+        `${earnText(catalog, Number(rate), currency)} ${wherePhrase(catalog, card, rules)}${paid}`,
+        Number(rate),
+        [limit, activate],
+      ),
+    }
   })
   return [
     ...rated,
@@ -309,14 +312,19 @@ export function headlineRates(
     )
       ? []
       : [
-          withBack(
-            `${earnText(catalog, card.base_rate, currency)} on everything${rated.length > 0 ? ' else' : ''}`,
-            card.base_rate,
-            [],
-          ),
+          {
+            rate: card.base_rate,
+            line: withBack(
+              `${earnText(catalog, card.base_rate, currency)} on everything${rated.length > 0 ? ' else' : ''}`,
+              card.base_rate,
+              [],
+            ),
+          },
         ]),
     ...unlockedBy(catalog, card, has, currency, today, back),
   ]
+    .sort((a, b) => b.rate - a.rate)
+    .map((r) => r.line)
 }
 
 // What a membership the person hasn't given would add: "2x Nordy Club
@@ -329,7 +337,7 @@ function unlockedBy(
   currency: string,
   today: string,
   back: (rate: number) => string[],
-): string[] {
+): { rate: number; line: string }[] {
   const byMembership = new Map<string, Rule[]>()
   for (const r of card.rules) {
     const m = r.requires?.membership
@@ -361,7 +369,10 @@ function unlockedBy(
       ]
         .filter((l) => l !== '')
         .join('; ')
-      return `${earnText(catalog, rate, currency)} ${wherePhrase(catalog, card, same)} with ${membershipName(catalog, id)}${limit === '' ? '' : ` (${limit})`}`
+      return {
+        rate,
+        line: `${earnText(catalog, rate, currency)} ${wherePhrase(catalog, card, same)} with ${membershipName(catalog, id)}${limit === '' ? '' : ` (${limit})`}`,
+      }
     })
   })
 }

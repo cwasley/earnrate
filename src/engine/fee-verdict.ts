@@ -122,6 +122,8 @@ export function feeVerdict(
   const all = w.credits?.yearly ?? 0
   const needed = base < 0 ? -base : 0
   const allNet = base + all
+  const noCreditsFeeIsGap = (net: number, close: boolean) =>
+    !close && all <= 0 && net < 0 && wholeDollars(-net) === fee
 
   const spentOn = w.everywhere
     ? 'on everything'
@@ -173,7 +175,9 @@ export function feeVerdict(
       counted,
       sentence: feeIsGap
         ? `${lead} the ${name} earns about the same as ${versus} so its ${fee} fee isn't covered until you mark the credits you use.`
-        : `${lead} the ${name} ${netWords(net, close)} ${versus} after its ${fee} fee.`,
+        : noCreditsFeeIsGap(net, close)
+          ? `${lead} the ${name} earns about the same as ${versus} so its ${fee} fee isn't covered.`
+          : `${lead} the ${name} ${netWords(net, close)} ${versus} after its ${fee} fee.`,
       net,
       creditsNeeded: all > 0 && needed > 0 ? needed : null,
     }
@@ -253,7 +257,9 @@ export function feeVerdict(
     rows: [],
     typical,
     counted,
-    sentence: `At typical spending the ${name} ${netWords(base, close)} ${versus} after its ${fee} fee${all <= 0 ? '' : kind === 'not' ? `, still about ${wholeDollars(-allNet)} short if you use ${lone}` : base >= 0 ? `, before ${lone}` : ''}.`,
+    sentence: noCreditsFeeIsGap(base, close)
+      ? `At typical spending the ${name} earns about the same as ${versus} so its ${fee} fee isn't covered.`
+      : `At typical spending the ${name} ${netWords(base, close)} ${versus} after its ${fee} fee${all <= 0 ? '' : kind === 'not' ? `, still about ${wholeDollars(-allNet)} short if you use ${lone}` : base >= 0 ? `, before ${lone}` : ''}.`,
     net: base,
     creditsNeeded: null,
   }

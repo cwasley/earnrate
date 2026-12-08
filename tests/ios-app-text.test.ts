@@ -95,11 +95,6 @@ const ALLOWED: Allowed[] = [
     match: /\{(country|time)\}/,
     why: "abroad mode's {country} and {time}, filled in by the app",
   },
-  {
-    where: /\.leftOut\b/,
-    match: /"issuers?" in: Leaves out/,
-    why: '`leftOutText` in src/engine/welcome-offers.ts, shared with the CLI, MCP server and site',
-  },
 ]
 
 // Text that never belongs in front of a person: a date format, a field

@@ -1,10 +1,10 @@
 # earnrate for Claude
 
-Which credit card should I use? Ask before you pay. earnrate checks each card against the issuer's own terms and explains its answer. With nothing set up it compares every card it knows; name your cards and it picks the best of yours; save them and it remembers the caps you've already spent and the bonus categories you've picked.
+Which credit card should I use? Ask before you pay. earnrate checks each card against the bank's own terms and explains its answer. With nothing set up it compares every card it knows; name your cards and it picks the best of yours; save them and it remembers the caps you've already spent and the bonus categories you've picked.
 
-earnrate lists cards by product, like `amex-gold`, and never asks for card numbers, expiry dates, security codes or bank logins. There are no affiliate links: rankings depend only on the issuers' terms and your own cards.
+earnrate lists cards by product, like `amex-gold`, and never asks for card numbers, expiry dates, security codes or bank logins. There are no affiliate links: rankings depend only on the banks' terms and your own cards.
 
-earnrate's answers are information about card terms, not financial, credit or other professional advice. Issuers change their terms, and every answer names the rule it used, so check the card's issuer page before you apply for a card or make a big purchase.
+earnrate's answers are information about card terms, not financial, credit or other professional advice. Banks change their terms, and every answer names the rule it used, so check the bank's page for the card before you apply for a card or make a big purchase.
 
 ## Install
 
@@ -37,7 +37,7 @@ Nothing on your computer. It connects Claude to earnrate's hosted MCP server at 
 
 - **Reads and writes** nothing on your computer.
 - **Sends** each question Claude asks earnrate to `mcp.earnrate.dev`: the store or kind of purchase, and anything else you gave for it, like an amount, a country, your spending or the cards you named. The server answers without keeping the question; request logging is off.
-- **Stores** an anonymous wallet, made when you connect. It holds your cards by product ID, if you save any, with the day you added each, and what you've told earnrate about them (checkout names, picks, activations, opening and anniversary dates, welcome bonus progress and terms, the months bonuses posted, cap and yearly spending totals, credits and free nights used and the ones you don't use, what a free night is worth to you, memberships, point values with any redemption notes, issuers you've left out of next-card answers, and the cards you've had, with their opened, closed and bonus months), encrypted with a key only your recovery code or your connected apps can unlock. It's deleted when you ask, after 13 months unused (any question counts as use), or a week after it's started if it's never used.
+- **Stores** an anonymous wallet, made when you connect. It holds your cards by product ID, if you save any, with the day you added each, and what you've told earnrate about them (checkout names, picks, activations, opening and anniversary dates, welcome bonus progress and terms, the months bonuses posted, cap and yearly spending totals, credits and free nights used and the ones you don't use, what a free night is worth to you, memberships, point values with any redemption notes, banks you've left out of next-card answers, and the cards you've had, with their opened, closed and bonus months), encrypted with a key only your recovery code or your connected apps can unlock. It's deleted when you ask, after 13 months unused (any question counts as use), or a week after it's started if it's never used.
 - **Fetches** nothing else.
 
 ## Privacy Policy
