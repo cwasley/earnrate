@@ -2035,6 +2035,13 @@ describe('year-end pages', () => {
     })
   })
 
+  test("a card page's link to a spend reward names the reward, not a bonus", () => {
+    const link =
+      yearEndLinks(ctx).get('chase-marriott-bonvoy-boundless')?.html ?? ''
+    expect(link).toContain(`for Gold Elite status</a>`)
+    expect(link).not.toContain('for its bonus')
+  })
+
   test('in January the hub is the new year, and last year keeps an address', () => {
     const january = pageContext(catalog, {
       today: `${String(year + 1)}-01-05`,
