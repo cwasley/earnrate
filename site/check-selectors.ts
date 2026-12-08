@@ -4,6 +4,7 @@
 // class path of the element behind the slowest interaction and the biggest
 // layout shift, so those must say nothing about the visitor. Ids every
 // visitor gets, like a public page's anchor for each card, are page content.
+// It also checks each dropdown on those pages draws the shared arrow.
 //
 //   yarn site:check-selectors
 import { readFile, stat } from 'node:fs/promises'
@@ -98,6 +99,19 @@ const marks = (page: Page): Promise<string[]> =>
     [...document.querySelectorAll('[id], [class]')].map(
       (el) => `id="${el.id}" class="${el.getAttribute('class') ?? ''}"`,
     ),
+  )
+
+// Each dropdown's arrow as drawn: app.css's shared select rule puts it 10px
+// in from the right edge, past 30px of padding the text stops at.
+const ARROW_OK = 'none, 30px, right 10px, svg'
+const arrows = (page: Page): Promise<string[]> =>
+  page.evaluate(() =>
+    [...document.querySelectorAll('select')].map((el) => {
+      const s = getComputedStyle(el)
+      const x = s.backgroundPositionX.replace('calc(100% - 10px)', 'right 10px')
+      const svg = s.backgroundImage.startsWith('url("data:image/svg+xml')
+      return `${el.getAttribute('aria-label') ?? el.closest('label')?.firstChild?.textContent?.trim() ?? 'select'}: ${s.appearance}, ${s.paddingRight}, ${x}, ${svg ? 'svg' : s.backgroundImage.slice(0, 12)}`
+    }),
   )
 
 async function wallet(browser: Browser) {
@@ -294,6 +308,7 @@ for (const [name, type] of [
     await browser.newContext({ viewport: { width: 390, height: 844 } })
   ).newPage()
   const saved = await (await wallet(browser)).newPage()
+  const dropdowns: string[] = []
   for (const step of STEPS) {
     await plain.goto(`${BASE}${step.url}`)
     await plain.waitForSelector('main')
@@ -301,6 +316,7 @@ for (const [name, type] of [
     await saved.goto(`${BASE}${step.url}`)
     await saved.waitForSelector(step.ready)
     await step.act?.(saved)
+    dropdowns.push(...(await arrows(saved)).map((a) => `${step.name}: ${a}`))
     const found = [
       ...new Set(
         (await marks(saved)).filter(
@@ -312,6 +328,13 @@ for (const [name, type] of [
     ]
     check(`${name}: ${step.name}`, found.length === 0, found.join(' '))
   }
+
+  const misplaced = dropdowns.filter((d) => !d.endsWith(ARROW_OK))
+  check(
+    `${name}: every dropdown's arrow sits 10px in from its edge, clear of its text (${String(dropdowns.length)})`,
+    dropdowns.length > 0 && misplaced.length === 0,
+    misplaced.join('; '),
+  )
 
   // Rate my wallet with no saved wallet: cards tapped in, then rated, with
   // the share box showing. Nothing here should name a card in an id or class.
