@@ -1184,12 +1184,14 @@ export function MyWallet({
   }
 
   // What the cards need is said once, at Done, under Your cards.
+  // Counted as the grid's before the save: a synced wallet shows the card
+  // while its save is on the way, and the heading mustn't change meanwhile.
   const addFromGrid = async (cardId: string): Promise<boolean> => {
     setBuilding(true)
+    setGridAdded((ids) => (ids.includes(cardId) ? ids : [...ids, cardId]))
     const result = await perform(addOp(cardId))
     setMessage(result.ok ? null : { text: result.error, error: true })
-    if (result.ok)
-      setGridAdded((ids) => (ids.includes(cardId) ? ids : [...ids, cardId]))
+    if (!result.ok) setGridAdded((ids) => ids.filter((id) => id !== cardId))
     return result.ok
   }
   const removeFromGrid = async (cardId: string) => {

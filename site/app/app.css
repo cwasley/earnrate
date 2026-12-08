@@ -1206,11 +1206,6 @@ p[data-tone='site'] {
   width: 100%;
 }
 
-/* 16px: iOS zooms into a smaller select when it's tapped. */
-.field select {
-  font-size: 16px;
-}
-
 .row-buttons {
   display: flex;
   flex-wrap: wrap;
@@ -1444,6 +1439,12 @@ p[data-tone='site'] {
   font-size: 15px;
   text-align: left;
   cursor: pointer;
+}
+
+/* Above the next card's All and None, whose tap areas reach up into it. */
+.app .credit-picks-line {
+  position: relative;
+  z-index: 1;
 }
 
 .credit-picks-sum {
@@ -1742,40 +1743,42 @@ button:disabled:active {
   transform: none;
 }
 
-/* Small controls tapped on a phone: an invisible box makes each at least
-   44px tall and wide without moving anything. A later sibling that overlaps
-   the box still takes its own taps. */
-:is(
-  .filters > summary,
-  .result details > summary,
-  .how > summary,
-  .rate-fee-more > summary,
-  .stepper button,
-  .remove,
-  .sheet-icon,
-  .todo-go,
-  .app .credit-pill,
-  .credit-picks .credit-more
-) {
-  position: relative;
-}
+/* Small controls on a touch screen: an invisible box makes each at least
+   44px tall and wide without moving anything. A positioned control drawn
+   after it still takes its own taps. */
+@media (pointer: coarse) {
+  :is(
+    .filters > summary,
+    .result details > summary,
+    .how > summary,
+    .rate-fee-more > summary,
+    .stepper button,
+    .remove,
+    .sheet-icon,
+    .todo-go,
+    .app .credit-pill,
+    .credit-picks .credit-more
+  ) {
+    position: relative;
+  }
 
-:is(
-  .filters > summary,
-  .result details > summary,
-  .how > summary,
-  .rate-fee-more > summary,
-  .stepper button,
-  .remove,
-  .sheet-icon,
-  .search-box .clear,
-  .todo-go,
-  .app .credit-pill,
-  .credit-picks .credit-more
-)::after {
-  content: '';
-  position: absolute;
-  inset: min(0px, calc((100% - 44px) / 2));
+  :is(
+    .filters > summary,
+    .result details > summary,
+    .how > summary,
+    .rate-fee-more > summary,
+    .stepper button,
+    .remove,
+    .sheet-icon,
+    .search-box .clear,
+    .todo-go,
+    .app .credit-pill,
+    .credit-picks .credit-more
+  )::after {
+    content: '';
+    position: absolute;
+    inset: min(0px, calc((100% - 44px) / 2));
+  }
 }
 
 .settled
@@ -2540,7 +2543,7 @@ p.callout .link,
 /* 16px: iOS zooms into a smaller select when it's tapped. */
 .place-kinds select.chip {
   max-width: 100%;
-  padding: 9px 10px;
+  padding: 5px 10px;
   font-size: 16px;
   color: var(--text);
 }

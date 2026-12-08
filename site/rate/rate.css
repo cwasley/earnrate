@@ -466,6 +466,8 @@ svg.rate-bar {
 .rate-picks select {
   min-width: 0;
   max-width: 100%;
+  /* 16px: iOS zooms into a smaller select when it's tapped. */
+  font-size: 16px;
 }
 
 .rate-save {
