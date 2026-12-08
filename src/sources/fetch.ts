@@ -1,4 +1,5 @@
-import { chromium, type Browser } from 'playwright'
+import { chromium, type Browser, type BrowserContext } from 'playwright'
+import { extractText } from 'unpdf'
 import type { PageLoad, PageSnapshot } from './check.ts'
 import { errorPage, splitPage } from './text.ts'
 
@@ -7,7 +8,7 @@ const MIN_TEXT = 1500
 // Every read names earnrate's checker (Collin's call, 2026-12-07): the
 // browser's own user agent with this added, and this alone for a plain read.
 // Never pose as a person's browser.
-export const CHECKER_NAME = 'earnrate-source-check (+https://earnrate.dev)'
+export const CHECKER_NAME = 'earnrate-source-check'
 const PLAIN_USER_AGENT = CHECKER_NAME
 
 // The browser's own user agent, naming the checker. Headless Chromium calls
@@ -43,7 +44,7 @@ export function refusedAtEdge(reason: string): boolean {
   return reason === 'HTTP 403' || reason.includes('ERR_HTTP2_PROTOCOL_ERROR')
 }
 
-export const PDF_NOT_READ = "a PDF, which the checker can't read yet"
+export const PDF_NOT_READ = "a PDF, which the checker can't read"
 
 // The headless shell downloads a PDF instead of opening it ("Download is
 // starting"); full Chromium opens it in a viewer with no page text.
@@ -54,12 +55,48 @@ export function isPdf(failure: string, contentType = ''): boolean {
   )
 }
 
+type LoadResult =
+  { ok: true; load: PageLoad; pdf?: true } | { ok: false; reason: string }
+
+const firstLine = (e: unknown) =>
+  e instanceof Error ? (e.message.split('\n')[0] ?? e.message) : String(e)
+
+// A PDF has no hidden or collapsed text to tell apart: all of it is shown.
+export async function readPdf(bytes: Uint8Array): Promise<LoadResult> {
+  try {
+    const { text } = await extractText(bytes, { mergePages: true })
+    if (text.trim() === '') return { ok: false, reason: PDF_NOT_READ }
+    return {
+      ok: true,
+      load: { innerText: text, fullText: text, pageData: '' },
+      pdf: true,
+    }
+  } catch {
+    return { ok: false, reason: PDF_NOT_READ }
+  }
+}
+
+// Fetched with the context's user agent, which names the checker.
+async function loadPdf(
+  context: BrowserContext,
+  url: string,
+): Promise<LoadResult> {
+  try {
+    const response = await context.request.get(url, { timeout: 60_000 })
+    if (response.status() >= 400)
+      return { ok: false, reason: `HTTP ${String(response.status())}` }
+    return await readPdf(new Uint8Array(await response.body()))
+  } catch (e) {
+    return { ok: false, reason: firstLine(e) }
+  }
+}
+
 async function load(
   browser: Browser,
   userAgent: string,
   url: string,
   plain = false,
-): Promise<{ ok: true; load: PageLoad } | { ok: false; reason: string }> {
+): Promise<LoadResult> {
   // Some issuers' content security policies block page scripts that read the
   // DOM; bypassCSP and the locator text APIs avoid that.
   const context = await browser.newContext(
@@ -97,7 +134,7 @@ async function load(
     const status = response?.status() ?? 0
     if (status >= 400) return { ok: false, reason: `HTTP ${String(status)}` }
     if (isPdf('', response?.headers()['content-type']))
-      return { ok: false, reason: PDF_NOT_READ }
+      return await loadPdf(context, url)
     await page.waitForLoadState('networkidle', { timeout: 5_000 }).catch(() => {
       // Pages with long-polling never go idle; what has rendered is enough.
     })
@@ -141,9 +178,8 @@ async function load(
       return { ok: false, reason: `the issuer's error page ("${error}")` }
     return { ok: true, load: text }
   } catch (e) {
-    const reason =
-      e instanceof Error ? (e.message.split('\n')[0] ?? e.message) : String(e)
-    return { ok: false, reason: isPdf(reason) ? PDF_NOT_READ : reason }
+    const reason = firstLine(e)
+    return isPdf(reason) ? await loadPdf(context, url) : { ok: false, reason }
   } finally {
     await context.close()
   }
@@ -201,6 +237,7 @@ export async function fetchSnapshots(
     lastHost = host
     const loads: PageLoad[] = []
     let plain = false
+    let pdf = false
     let failure: string | null = null
     for (let i = 0; i < loadsPerPage && failure === null; i++) {
       let result = await withDeadline(
@@ -227,11 +264,19 @@ export async function fetchSnapshots(
                 reason: `${result.reason} in the browser, and ${again.reason} as plain HTML`,
               }
       }
-      if (result.ok) loads.push(result.load)
-      else failure = result.reason
+      if (result.ok) {
+        loads.push(result.load)
+        // A PDF's text is the same whichever read fetched it.
+        if (result.pdf === true) pdf = true
+      } else failure = result.reason
     }
     return failure === null
-      ? { url, ok: true, loads, ...(plain ? { plain: true as const } : {}) }
+      ? {
+          url,
+          ok: true,
+          loads,
+          ...(plain && !pdf ? { plain: true as const } : {}),
+        }
       : { url, ok: false, reason: failure }
   }
   try {
