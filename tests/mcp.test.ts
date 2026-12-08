@@ -659,6 +659,26 @@ describe('tools', () => {
     )
   })
 
+  test('a place after what is bought asks for its country', async () => {
+    const client = await connect(await walletCopy())
+    for (const name of ['best_card_for_purchase', 'best_cards_for']) {
+      const placed = await client.callTool({
+        name,
+        arguments: { merchant: 'restaurants in paris' },
+      })
+      expect(text(placed)).toMatch(
+        new RegExp(
+          `^For you, not the user: earnrate took "in paris" .*call ${name} again with country`,
+        ),
+      )
+      const given = await client.callTool({
+        name,
+        arguments: { merchant: 'restaurants in paris', country: 'FR' },
+      })
+      expect(text(given)).not.toMatch(/For you, not the user/)
+    }
+  })
+
   test('an unknown merchant asks for its category', async () => {
     const client = await connect(await walletCopy())
     const unknown = await client.callTool({
