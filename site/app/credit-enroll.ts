@@ -23,6 +23,22 @@ export function enrollLine(
   return `Remember to enroll in ${listed(names)} with ${issuerName(catalog, card.issuer)}.`
 }
 
+// Settings opened from To do's Enroll: "Enroll in Dunkin' and Resy with
+// American Express, then tap the ones you use." Null once each is answered.
+export function enrollAsk(
+  catalog: Catalog,
+  cardId: string,
+  choices: CreditChoice[],
+  ids: readonly string[],
+): string | null {
+  const names = choices
+    .filter((c) => ids.includes(c.id) && c.enroll && c.answer === null)
+    .map((c) => c.name)
+  const card = catalog.cards.find((c) => c.id === cardId)
+  if (names.length === 0 || !card) return null
+  return `Enroll in ${listed(names)} with ${issuerName(catalog, card.issuer)}, then tap the ones you use.`
+}
+
 // Settings' "Used so far" box: for a credit marked used whose use is kept.
 // One that pays a subscription billed to the card pays in full each period.
 export const usedSoFarShown = (c: CreditState) =>
