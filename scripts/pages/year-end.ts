@@ -404,13 +404,14 @@ function headline(one: YearEnd): { lead: string[]; line: string } {
   if (lead === 'spend' && spend) {
     if (spends.length === 1) {
       const amount = wholeDollars(spend.spend)
+      const pays = shortPays(spend) ?? 'its bonus'
       return {
         lead: [
-          `spend ${amount} by ${end} for its bonus`,
-          `spend ${amount} by ${day} for its bonus`,
+          `spend ${amount} by ${end} for ${pays}`,
+          `spend ${amount} by ${day} for ${pays}`,
           `${amount} spend bonus closes ${day}`,
         ],
-        line: `Spend ${amount} on it by ${day} for ${shortPays(spend) ?? 'its bonus'}`,
+        line: `Spend ${amount} on it by ${day} for ${pays}`,
       }
     }
     const what = `${String(spends.length)} spend bonuses`

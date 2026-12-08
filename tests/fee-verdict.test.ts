@@ -98,6 +98,17 @@ describe('fee verdict', () => {
     expect(v?.sentence.match(/\$895/g)).toHaveLength(1)
   })
 
+  test('a card with no credits that earns the same as the best no-fee card names its fee once, held or not', () => {
+    for (const enrolled of [null, []]) {
+      const v = verdictOf('bank-of-america-atmos-rewards-business', enrolled)
+      expect(v?.kind).toBe('not')
+      expect(v?.sentence).toMatch(
+        /^At typical spending the Atmos Rewards Visa Signature Business earns about the same as the best no-fee card, the .+, so its \$195 fee isn't covered\.$/,
+      )
+      expect(v?.sentence.match(/\$195/g)).toHaveLength(1)
+    }
+  })
+
   test('a held card with credits marked used still says what it costs after its fee', () => {
     const v = verdictOf('amex-platinum', ['resy', 'uber-one'])
     expect(v?.sentence).toMatch(

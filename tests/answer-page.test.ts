@@ -8,6 +8,7 @@ import { WalletSchema } from '../src/schema/wallet.ts'
 import {
   ABROAD_ROW,
   answerPage,
+  answeredAbroad,
   foldedAssumptions,
   rowReminder,
   underHeading,
@@ -159,6 +160,30 @@ describe('a place named in the search', () => {
     const catalog = await loadCatalog()
     const answer = await every('restaurants in paris', true)
     expect(underHeading(catalog, answer)).toEqual([])
+  })
+
+  test.each([
+    'restaurants abroad',
+    'restaurants overseas',
+    'restaurants internationally',
+    'restaurants outside the US',
+  ])(
+    '"%s" with the toggle off shows the abroad note and leads to /abroad, as the answer was ranked',
+    async (search) => {
+      const answer = await every(search)
+      expect(answeredAbroad(answer, false)).toBe(true)
+      expect(
+        answerPage(answer.merchant.category, answeredAbroad(answer, false))
+          ?.href,
+      ).toBe('/abroad')
+      expect(answeredAbroad(await yours(search), false)).toBe(true)
+    },
+  )
+
+  test('a place that is only words stays at home unless the toggle is on', async () => {
+    const answer = await every('restaurants in paris')
+    expect(answeredAbroad(answer, false)).toBe(false)
+    expect(answeredAbroad(answer, true)).toBe(true)
   })
 
   test('a search with no place adds nothing under the heading', async () => {

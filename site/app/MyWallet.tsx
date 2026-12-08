@@ -54,6 +54,7 @@ import { highestTier, oneTierEach } from './tiers.ts'
 import { tierGroups } from '../../src/engine/memberships.ts'
 import { SheetDownload, useSheetSend, WalletPass } from './CheatSheetParts.tsx'
 import { savedSpending } from './saved-spending.ts'
+import { sheetMembershipNotes } from './sheet-notes.ts'
 import {
   cardCount,
   cards,
@@ -119,6 +120,10 @@ function CheatSheet({ wallet }: { wallet: Wallet }) {
     () => cheatSheet(catalog, wallet, localToday()),
     [wallet],
   )
+  const memberNotes = useMemo(
+    () => sheetMembershipNotes(catalog, wallet, localToday()),
+    [wallet],
+  )
   const send = useSheetSend(wallet)
   useEffect(() => {
     track('cheat-sheet')
@@ -171,6 +176,9 @@ function CheatSheet({ wallet }: { wallet: Wallet }) {
           )
         })}
       </ol>
+      {memberNotes.length > 0 ? (
+        <p class="muted sheet-notes">{memberNotes.join(' ')}</p>
+      ) : null}
       <WalletPass wallet={wallet} />
     </section>
   )

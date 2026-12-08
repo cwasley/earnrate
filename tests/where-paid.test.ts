@@ -32,6 +32,9 @@ const ask = (text: string, country = 'US') =>
 const atHome = (words: string) =>
   `Didn't use "${words}": ranked this as a U.S. purchase. If you're paying outside the U.S., say so and foreign fees are counted.`
 
+const inState = (words: string) =>
+  `Didn't use "${words}": ranked this as a U.S. purchase.`
+
 const CASES: [
   text: string,
   category: string,
@@ -50,7 +53,24 @@ const CASES: [
   ['hotel in tokyo', 'travel.hotels', false, atHome('in tokyo')],
   ['groceries in london', 'grocery.supermarket', false, atHome('in london')],
   ['gas in mexico', 'gas', false, atHome('in mexico')],
-  ['restaurants in new york', 'dining', false, atHome('in new york')],
+  ['restaurants in new york', 'dining', false, inState('in new york')],
+  ['gas in texas', 'gas', false, inState('in texas')],
+  [
+    'hotel in washington dc',
+    'travel.hotels',
+    false,
+    inState('in washington dc'),
+  ],
+  ['restaurants in d.c.', 'dining', false, inState('in d.c.')],
+  [
+    'groceries in district of columbia',
+    'grocery.supermarket',
+    false,
+    inState('in district of columbia'),
+  ],
+  ['restaurants in georgia', 'dining', false, atHome('in georgia')],
+  ['restaurants in new york city', 'dining', false, atHome('in new york city')],
+  ['restaurants in brooklyn', 'dining', false, atHome('in brooklyn')],
   ['restaurants near me', 'dining', false, null],
   ['starbucks in paris', 'dining.fast_food', false, atHome('in paris')],
   ['paris', 'other', false, null],
@@ -98,6 +118,14 @@ describe('where a purchase is paid, typed after what is bought', () => {
       ),
     ).toBe(false)
     expect(r.assumptions).toContain(FOREIGN_ASSUMPTION)
+  })
+
+  test('a U.S. state is never read as abroad or as a country', () => {
+    const r = ask('restaurants in new york')
+    expect(r.assumptions).not.toContain(FOREIGN_ASSUMPTION)
+    expect(
+      resolvePlace(catalog, 'restaurants in new york', null).place,
+    ).toEqual({ words: 'in new york', abroad: false })
   })
 
   test('every-card answers count "abroad" too', () => {

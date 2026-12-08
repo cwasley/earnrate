@@ -11,7 +11,11 @@ import type { Catalog } from '../schema/catalog.ts'
 import type { TravelSite } from '../schema/travel-sites.ts'
 import { Network } from '../schema/common.ts'
 import type { WalletCard } from '../schema/wallet.ts'
-import { findCategory, onlineCategory } from '../merchants/resolve.ts'
+import {
+  findCategory,
+  namesUsState,
+  onlineCategory,
+} from '../merchants/resolve.ts'
 import { HALF_CENT } from './compare.ts'
 import { singleMcc } from './evaluate.ts'
 import { currentPeriodEnd, periodKey } from './periods.ts'
@@ -682,8 +686,9 @@ export function placeAssumption(
   const place = merchant.place
   if (place === undefined) return null
   if (place.abroad) return `Took "${place.words}" to mean outside the U.S.`
-  return foreign
-    ? null
+  if (foreign) return null
+  return namesUsState(place.words)
+    ? `Didn't use "${place.words}": ranked this as a U.S. purchase.`
     : `Didn't use "${place.words}": ranked this as a U.S. purchase. If you're paying outside the U.S., say so and foreign fees are counted.`
 }
 
@@ -1367,9 +1372,9 @@ export const CREDIT_SKIPPED = "marked as one you don't use, so it isn't counted"
 // A listed credit (`listed` on a card's credit): shown and counted against
 // the fee like any other, never toward a purchase.
 export const LISTED_CREDIT =
-  "earnrate can't tell which purchases it pays on, so purchase answers never count it"
+  "earnrate can't tell which purchases it covers, so it only counts against the annual fee"
 export const LISTED_CREDIT_USED =
-  "earnrate can't tell which purchases it pays on, so mark what you've used"
+  "earnrate can't tell which purchases it covers, so mark what you've used"
 
 // A credit that pays a subscription billed to the card, in list_wallet:
 // nothing to track once it's marked used.

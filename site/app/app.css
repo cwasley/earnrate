@@ -1086,6 +1086,12 @@ p[data-tone='site'] {
   font-size: 14px;
 }
 
+.sheet-notes {
+  margin: 0;
+  padding: 4px 20px 8px;
+  font-size: 14px;
+}
+
 .wallet-pass {
   margin: 0;
   padding: 4px 20px 18px;

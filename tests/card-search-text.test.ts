@@ -49,6 +49,17 @@ test("search shows a card's recent issuer changes and earnrate's corrections", (
   )
 })
 
+test('a rate that needs a membership sorts by its rate, with its membership named', () => {
+  const earns = /\n {4}earns: ([^\n]*)\n/.exec(search('chase-prime-visa'))?.[1]
+  expect(earns?.split('; ').map((l) => /^\S+/.exec(l)?.[0])).toEqual([
+    '5%',
+    '3%',
+    '2%',
+    '1%',
+  ])
+  expect(earns).toMatch(/^5% cash back at Amazon, .+ with Amazon Prime; 3% /)
+})
+
 test('a cap named by a phrase reads after "its cap on"', () => {
   const booking = {
     cardId: 'citi-custom-cash',

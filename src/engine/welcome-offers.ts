@@ -230,7 +230,7 @@ export function unlockedOffers(
 }
 
 // "Leaves out 3 offers you likely can't get now: you have the Amex Gold,
-// and the issuers' bonus rules rule out the Sapphire Preferred and
+// and the banks' bonus rules rule out the Sapphire Preferred and
 // Sapphire Reserve."
 export function leftOutText(
   catalog: Catalog,
@@ -251,7 +251,7 @@ export function leftOutText(
       : `you have the ${listed(left.held.map(short))}`,
     left.ruledOut.length === 0
       ? null
-      : `the ${issuers.size === 1 ? "issuer's" : "issuers'"} bonus rules rule out the ${listed(left.ruledOut.map(short))}`,
+      : `the ${issuers.size === 1 ? "bank's" : "banks'"} bonus rules rule out the ${listed(left.ruledOut.map(short))}`,
   ].filter((p) => p !== null)
   return `Leaves out ${n === 1 ? 'an offer' : `${String(n)} offers`} you likely can't get now: ${parts.join(', and ')}.`
 }
