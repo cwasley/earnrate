@@ -24,6 +24,7 @@ struct CardPageView: View {
     @State private var scrolled = false
     private static let keepAnchor = "keep"
     private static let feeAnchor = "fee"
+    private static let creditsAnchor = "credits"
     @Environment(\.openURL) private var openURL
 
     private var held: Bool { model.walletCards.contains { $0.id == id } }
@@ -42,6 +43,11 @@ struct CardPageView: View {
                             }
                         }
                         #if DEBUG
+                        .task {
+                            guard model.screenshotDetail == "\(id)#credits" else { return }
+                            try? await Task.sleep(for: .milliseconds(350))
+                            proxy.scrollTo(Self.creditsAnchor, anchor: .top)
+                        }
                         .onChange(of: worth?.verdict) {
                             guard worth != nil, model.screenshotDetail == "\(id)#fee" else { return }
                             Task {
@@ -323,6 +329,7 @@ struct CardPageView: View {
             } header: {
                 SectionTitle("Statement credits")
             }
+            .id(Self.creditsAnchor)
         }
 
         if !page.perks.isEmpty {
@@ -524,23 +531,34 @@ private struct CreditTiles: View {
     @ScaledMetric(relativeTo: .footnote) private var tileWidth: CGFloat = 96
     private let spacing: CGFloat = 8
 
-    // Fewer to a row when a label's longest word wouldn't fit a tile's line.
+    // Fewer to a row when a label's longest word wouldn't fit a tile's line,
+    // and no more than there are credits, so one or two fill the row.
     private var perRow: Int {
-        var n = max(1, min(3, Int((width + spacing) / (tileWidth + spacing))))
-        while n > 1 && (width - spacing * CGFloat(n - 1)) / CGFloat(n) - CreditTile.inset * 2 < longestWord {
+        var n = max(1, min(3, credits.count, Int((width + spacing) / (tileWidth + spacing))))
+        while n > 1 && columnWidth(n) - CreditTile.inset * 2 < longestWord {
             n -= 1
         }
         return n
     }
 
+    private func columnWidth(_ n: Int) -> CGFloat {
+        (width - spacing * CGFloat(n - 1)) / CGFloat(n)
+    }
+
     var body: some View {
         let perRow = perRow
+        // Each cell gets its column's width: measured at any other width, a
+        // label that wraps further makes its row taller than the list row
+        // was sized for, and the tiles run over the section's edges.
+        let cell: CGFloat? = width > 0 ? max(columnWidth(perRow), 0) : nil
         Grid(horizontalSpacing: spacing, verticalSpacing: spacing) {
             ForEach(Array(stride(from: 0, to: credits.count, by: perRow)), id: \.self) { start in
                 GridRow {
-                    ForEach(credits[start..<min(start + perRow, credits.count)]) { CreditTile(credit: $0) }
+                    ForEach(credits[start..<min(start + perRow, credits.count)]) {
+                        CreditTile(credit: $0).frame(width: cell)
+                    }
                     ForEach(0..<max(0, start + perRow - credits.count), id: \.self) { _ in
-                        Color.clear.gridCellUnsizedAxes(.vertical)
+                        Color.clear.frame(width: cell).gridCellUnsizedAxes(.vertical)
                     }
                 }
             }

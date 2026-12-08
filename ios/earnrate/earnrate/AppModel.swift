@@ -293,7 +293,8 @@ enum AppTab: Hashable {
             tab = .wallet
             walletPath = [.answer(parts[1])]
         case "card" where parts.count == 2:
-            // `card:amex-gold#fee` is scrolled to whether the fee is worth it.
+            // `card:amex-gold#fee` is scrolled to whether the fee is worth it,
+            // `#credits` to its statement credits.
             tab = .wallet
             walletPath = [.card(String(parts[1].split(separator: "#")[0]))]
         case "card-settings" where parts.count == 2:

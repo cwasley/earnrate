@@ -58,3 +58,14 @@ test('the fold-out rows in answers and card pages have no icon at their left', a
   ])
     expect(part).not.toMatch(ICON)
 })
+
+test("a card page's credit tiles fill a row they don't share and are sized at their column's width", async () => {
+  const page = await readFile(path.join(SWIFT, 'CardPageView.swift'), 'utf8')
+  const tiles = page.slice(
+    page.indexOf('private struct CreditTiles: View'),
+    page.indexOf('private struct CreditTile: View'),
+  )
+  expect(tiles).toMatch(/min\(3, credits\.count, /)
+  expect(tiles).toContain('CreditTile(credit: $0).frame(width: cell)')
+  expect(tiles).toContain('Color.clear.frame(width: cell)')
+})
