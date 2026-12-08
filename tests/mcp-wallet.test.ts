@@ -1119,7 +1119,7 @@ describe('wallet setup', () => {
       arguments: { query: 'hilton aspire' },
     })
     expect(text(search)).toMatch(
-      /\(\$1,319 a year: flights, CLEAR, Hilton Resorts and anniversary free night worth \$500 to you\)/,
+      /is the fee worth it\? With the credits you've marked used \(\$500 a year\), at typical spending the .*Aspire /,
     )
     expect(await readFile(file, 'utf8')).toBe(
       "cards:\n  - id: amex-hilton-honors-aspire # mine\n    anniversary: '11-15'\n    enrolled: [anniversary-night]\n    night_values:\n      anniversary-night: 500\n",
