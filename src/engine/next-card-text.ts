@@ -62,13 +62,15 @@ export const beforeFeeText = (extra: number) =>
     : `${wholeDollars(extra)} more back a year before its fee.`
 export const yearOneText = (n: number) => yearFigure(n, 'year one')
 export const yearTwoText = (n: number) => yearFigure(n, 'year two')
-// Both years under a row, or one figure when they round the same: "costs
-// $866 a year".
+// Both years under a row, one figure when they round the same ("costs
+// $866 a year"), or year one alone when year two adds nothing.
 export const yearTexts = (yearOne: number, yearTwo: number): string[] =>
   Math.round(yearOne) === Math.round(yearTwo)
     ? [yearFigure(yearTwo, 'a year')]
-    : [yearOneText(yearOne), yearTwoText(yearTwo)]
-export const HOW_RANKED = 'How this is ranked'
+    : Math.round(yearTwo) === 0
+      ? [yearOneText(yearOne)]
+      : [yearOneText(yearOne), yearTwoText(yearTwo)]
+export const HOW_RANKED = 'How this is worked out'
 
 type OfferDates = {
   validTo: string | null
@@ -90,7 +92,7 @@ const seenOn = (o: OfferDates): string | null =>
 // check "… Public offer seen on the issuer's page Dec 4, 2026."
 export const offerAsOfText = (o: OfferDates) => {
   const seen = seenOn(o)
-  return `${o.validTo ? `Offer ends ${shortDate(o.validTo)}. ` : ''}${seen === null ? `Public offer as of ${shortDate(o.lastVerified)}` : `Public offer seen on the issuer's page ${shortDate(seen)}`}.`
+  return `${o.validTo ? `Offer ends ${shortDate(o.validTo)}. ` : ''}${seen === null ? `Public offer as of ${shortDate(o.lastVerified)}` : `Public offer seen on the bank's page ${shortDate(seen)}`}.`
 }
 
 // The same, short, under a row's offer: "Offer as of Nov 18, 2026, ends
@@ -122,7 +124,7 @@ export const BEST_SETUPS_LEAD =
 export const SINGLE_CARD = 'Single card'
 export const TWO_CARDS = 'Two cards'
 export const PER_YEAR = '/yr'
-export const HOW_CALCULATED = 'How this is calculated'
+export const HOW_CALCULATED = 'How this is worked out'
 export const BONUS_UNLIKELY = 'bonus unlikely'
 export const BONUS_OUT_OF_REACH = 'bonus out of reach'
 export const BONUS_UNSURE = 'bonus may not apply'

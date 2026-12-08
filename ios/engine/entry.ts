@@ -81,21 +81,13 @@ import {
   type CompareCell,
   type CompareRow,
 } from '../../src/engine/card-vs-card.ts'
+import { feeWorthAnswer, feeWorthKit } from '../../src/engine/fee-worth.ts'
 import {
-  EARNING_ONLY,
-  feeWorthAnswer,
-  feeWorthCredits,
-  feeWorthKit,
-  feeWorthSites,
-  feeWorthTransfer,
-  feeWorthVerdict,
-  fromAmount,
-  highText,
-  lineWords,
-  STEP as FEE_STEP,
-  TRANSFER_VALUES,
-  withCreditsAmount,
-} from '../../src/engine/fee-worth.ts'
+  BREAK_EVEN,
+  FEE_VERDICT_TITLE,
+  feeVerdict,
+  WHATS_COUNTED,
+} from '../../src/engine/fee-verdict.ts'
 import {
   catalogCheatSheet,
   cheatSheet,
@@ -126,7 +118,6 @@ import {
   nightStates,
   unsaidCreditsYear,
   walletCreditsAt,
-  type CreditsYear,
 } from '../../src/engine/credits.ts'
 import { bonusStatus } from '../../src/engine/bonus.ts'
 import { activationGroup } from '../../src/engine/evaluate.ts'
@@ -141,6 +132,7 @@ import {
 import {
   activationLabel,
   anniversaryLabel,
+  RENEWAL_DATE,
   bonusLine,
   bonusPace,
   cents,
@@ -328,7 +320,6 @@ import {
   siteCreditLines,
   siteCredits,
   siteReminder,
-  travelSiteOf,
 } from '../../src/engine/travel-sites.ts'
 import {
   byNet,
@@ -391,7 +382,6 @@ import {
   foreignFeeText,
   FREE_NIGHT_NAME,
   ifCreditsUsedText,
-  inOrder,
   listed,
   leftOutLines,
   minimumSpendText,
@@ -425,6 +415,9 @@ import {
   USE_CARD,
   verdictDetail,
   wholeDollars,
+  earnsYearlyText,
+  groupedNotes,
+  confidenceText,
 } from '../../src/engine/text.ts'
 import type { MerchantResolution, RankedCard } from '../../src/engine/types.ts'
 import { cardValuation, currencyValuation } from '../../src/engine/valuation.ts'
@@ -435,6 +428,7 @@ import {
 import { oneRate, reportStart } from '../../src/engine/wallet-report.ts'
 import { walletReportInput } from '../../site/rate/own-report.ts'
 import { wherePhrase } from '../../src/engine/wallet-summary.ts'
+import { shortReason as shortReasonOf } from '../../src/engine/short-reason.ts'
 import {
   addMoved,
   decodeMove,
@@ -552,13 +546,13 @@ export function cardChecked(
 }
 
 // "Checked on American Express' pages Dec 1, 2026." (possessive(), as
-// earnrate.dev writes it), or the review's "Checked against the issuer's
+// earnrate.dev writes it), or the review's "Checked against the bank's
 // terms Nov 1, 2026."
 function checkedText(card: Card, today: string): string {
   const { day, pages } = cardChecked(card, today)
   return pages
     ? `Checked on ${possessive(names().issuerName(card.issuer))} pages ${shortDate(day)}.`
-    : `Checked against the issuer's terms ${shortDate(day)}.`
+    : `Checked against the bank's terms ${shortDate(day)}.`
 }
 
 function loaded(): Catalog {
@@ -1402,25 +1396,8 @@ function titleOf(c: Catalog, m: MerchantResolution): string {
   return m.source === 'none' ? `“${m.input}”` : m.resolvedName
 }
 
-// The rule that earned the rate, in a few words: "4x Amex Membership Rewards
-// at supermarkets", or "2% cash back on everything".
-function shortReason(r: RankedCard, today: string): string {
-  const c = loaded()
-  const card = cardOf(r.cardId)
-  const rule = card.rules.find((x) => x.id === r.matchedRule)
-  // Through a travel site the rule names every booking the site pays on;
-  // the one asked about is enough, and the reminder under it names the site.
-  if (rule !== undefined && r.through) {
-    const what = travelSiteOf(c, r.through.merchantId)?.what
-    return `${earnText(c, rule.rate, r.currency)} ${what ? `on ${what}` : `at ${r.through.site}`}`
-  }
-  if (rule !== undefined)
-    return `${earnText(c, rule.rate, r.currency)} ${wherePhrase(c, card, [rule])}`
-  const base = earnText(c, card.base_rate, r.currency)
-  return oneRate(c, card, today)
-    ? `${base} on everything`
-    : `${base} on everything else`
-}
+const shortReason = (r: RankedCard, today: string): string =>
+  shortReasonOf(loaded(), cardOf(r.cardId), r, today)
 
 // A rotating or promotional rate says when it ends, as the site does.
 function rateEnds(cardId: string, ruleId: string | null): string | null {
@@ -2824,7 +2801,7 @@ export type ActivationRow = {
   rule: string
   label: string
   on: boolean
-  opens: string | null // "Opens Dec 15", when the issuer hasn't opened it
+  opens: string | null // "Opens Dec 15", when the bank hasn't opened it
 }
 
 function pickGroups(c: Catalog, card: Card, held: WalletCard, today: string) {
@@ -2921,7 +2898,7 @@ export type SetupCard = {
   picks: PickGroup[]
   activations: ActivationRow[]
   activationsTitle: string
-  notes: string[] // a quarter the issuer hasn't posted
+  notes: string[] // a quarter the bank hasn't posted
   // A card with an annual fee and no date for it yet: when the fee posts,
   // for the heads-up a month before. Optional, like the rest.
   renewal: {
@@ -3008,7 +2985,7 @@ export function setup(request: {
     const date = anniversaryOf(h)
     const renewal = (asked.renewals ?? []).includes(h.id)
       ? {
-          label: 'Fee date',
+          label: RENEWAL_DATE,
           why: `${anniversaryLabel(false, true)}.`,
           month: Number(date?.slice(0, 2) ?? 0),
           day: Number(date?.slice(3, 5) ?? 0),
@@ -3072,7 +3049,7 @@ export type TodoRow = {
   detail: string // "Amex Gold · $7 left"
   when: string | null
   button: string | null
-  url: string | null // the issuer's page, or one of earnrate.dev's
+  url: string | null // the bank's page, or one of earnrate.dev's
   focus: 'picks' | 'activations' | 'credits' | 'bonus' | 'anniversary' | null
   // A welcome bonus's spending to finish it, and whether it's on pace.
   pace: { text: string; behind: boolean } | null
@@ -3729,7 +3706,7 @@ export function cardSettings(request: {
     anniversary:
       info.needsAnniversary || fee
         ? {
-            label: info.needsAnniversary ? 'Anniversary' : 'Fee date',
+            label: RENEWAL_DATE,
             why: `${anniversaryLabel(info.needsAnniversary, fee)}.`,
             month: Number(anniversary?.slice(0, 2) ?? 0),
             day: Number(anniversary?.slice(3, 5) ?? 0),
@@ -4412,7 +4389,7 @@ export function cardPage(request: {
     o && inEffect(o, today)
       ? {
           terms: `${offerTerms(o, currencyName(c, card.currency))}${o.valid_to ? `, through ${shortDate(o.valid_to)}` : ''}.`,
-          asOf: `Per the issuer's page as of ${shortDate(offerCheckedOn(card))}.`,
+          asOf: `Per the bank's page as of ${shortDate(offerCheckedOn(card))}.`,
           again: repeatRuleText(c, card),
           note: o.note ?? null,
           mayDiffer: OFFERS_MAY_DIFFER,
@@ -4548,7 +4525,7 @@ const WHAT_CHANGED = {
 const CARD_CHANGES_SETTING = {
   title: 'Card changes',
   label: 'Tell me when my cards change',
-  short: 'When an issuer changes a rate, fee or credit.',
+  short: 'When a bank changes a rate, fee or credit.',
   privacy: 'Worked out on this phone',
   footer:
     "earnrate checks each time it gets new card data, and tells you only about changes to cards you've saved, made since you saved them.",
@@ -4638,10 +4615,9 @@ const KEEP_VERDICT: Record<KeepOrReplaceOutcome, string> = {
 }
 
 // What the card adds a year before its fee (its rewards beyond the other
-// cards' plus the credits used), the fee, and the same with every credit
-// it has that the person hasn't marked, or with points transferred.
+// cards' plus the credits used) and the fee. With every credit used, or
+// with points transferred, is the fee section's question, answered there.
 function keepBars(k: KeepOrReplace): KeepBar[] {
-  const gross = (added: number) => Math.max(added + k.fee, 0)
   const bar = (
     label: string,
     amount: number,
@@ -4652,28 +4628,13 @@ function keepBars(k: KeepOrReplace): KeepBar[] {
     amount: Math.round(amount),
     kind,
   })
-  const gain = k.alone ? 'What it earns' : 'What it adds'
   return [
-    bar(gain, gross(k.added), 'gain'),
+    bar(
+      k.alone ? 'What it earns' : 'What it adds',
+      Math.max(k.added + k.fee, 0),
+      'gain',
+    ),
     bar('Its fee', k.fee, 'cost'),
-    ...(k.unsaid.yearly > 0
-      ? [
-          bar(
-            `${gain} with every credit used`,
-            gross(k.added + k.unsaid.yearly),
-            'maybe',
-          ),
-        ]
-      : []),
-    ...(k.transfer === null
-      ? []
-      : [
-          bar(
-            `Transferring points at ${num(k.transfer.cents)}¢`,
-            gross(k.transfer.result.added),
-            'maybe',
-          ),
-        ]),
   ]
 }
 
@@ -4750,7 +4711,7 @@ const COMPARE = {
   earnsMore: 'Earns more',
   together: 'Together',
   offers: 'Welcome offers',
-  small: 'Small print',
+  small: 'Fine print',
 }
 
 export type ComparePicker = {
@@ -4854,7 +4815,7 @@ export type CompareOffer = {
   terms: string
   asOf: string | null
   firstYear: string | null
-  again: string | null // the issuer's repeat-bonus rule
+  again: string | null // the bank's repeat-bonus rule
   yours: string | null // what the rule means for this person
   warn: boolean // they likely can't get it
   ask: Ask
@@ -5147,8 +5108,8 @@ export function compareCards(request: {
       card: cardRow(card.id, held),
       terms: live
         ? `${offerTerms(live, currencyName(c, card.currency))}${live.valid_to ? `, through ${shortDate(live.valid_to)}` : ''}.`
-        : `No public welcome offer on its issuer's page as of ${checked}.`,
-      asOf: live ? `Per the issuer's page as of ${checked}.` : null,
+        : `No public welcome offer on its bank's page as of ${checked}.`,
+      asOf: live ? `Per the bank's page as of ${checked}.` : null,
       firstYear:
         fee !== undefined && first !== undefined && first !== fee
           ? `Annual fee ${first === 0 ? 'waived' : wholeDollars(first)} the first year, then ${wholeDollars(fee)}.`
@@ -5202,7 +5163,7 @@ export function compareCards(request: {
           ),
         ]
       : []),
-    line('checked', 'Checked against the issuer', (k) =>
+    line('checked', 'Checked against the bank', (k) =>
       shortDate(cardChecked(k, today).day),
     ),
   ]
@@ -5263,101 +5224,30 @@ export function compareCards(request: {
 
 export type FeeWorthParts = {
   text: string | null // the engine's sentences, as search_cards says them
-  // The same, laid out as the site's card page does: what the amounts
-  // are, the amounts it comes out ahead at, and the engine's sentences,
-  // verdict first, one tap away.
-  lead: string | null
-  facts: { label: string; value: string }[]
-  why: string | null
-  more: string[]
-  moreTitle: string
-  // The amounts as tiles under a lead that names the spending and the fee:
-  // the monthly spending it beats a no-fee card at on earning alone, with
-  // transferred points and with its credits; `typical` when that's far
-  // below them.
-  tilesLead: string | null
-  tiles: FeeTile[]
-  typical: string | null
-}
-
-export type FeeTile = {
-  label: string
-  value: string // "$2,140", "$350 to $1,800", "Never", "From $0"
-  per: string | null // "a month"
+  title: string
+  // feeVerdict's answer, laid out as the site's card page does: the
+  // verdict, one yearly figure and its meter, a row for using none, some or
+  // all of the credits, and what's counted a tap away.
+  verdict: string | null
   tone: 'good' | 'weak' | 'plain'
+  figure: string | null
+  figureNote: string | null
+  meter: {
+    max: number
+    mark: number
+    fill: number
+    lowLabel: string
+    markLabel: string
+    maxLabel: string
+  } | null
+  rows: { label: string; value: string; tone: 'good' | 'weak' | 'plain' }[]
+  typical: string | null
+  countedTitle: string
+  counted: string[]
 }
 
-const A_MONTH = 'a month'
-
-// "$2,140 a month", "$350 to $1,800 a month", or "Never" up to the most
-// tried.
-export function feeTileAmount(
-  breakEven: number | null,
-  stopsAt: number | null,
-): { value: string; per: string | null } {
-  if (breakEven === null) return { value: 'Never', per: null }
-  return stopsAt === null
-    ? { value: wholeDollars(breakEven), per: A_MONTH }
-    : {
-        value: `${wholeDollars(breakEven)} to ${wholeDollars(stopsAt)}`,
-        per: A_MONTH,
-      }
-}
-
-export function feeTileCredits(
-  creditsBreakEven: number | null,
-  creditsStopAt: number | null,
-): { value: string; per: string | null } {
-  if (creditsBreakEven !== 0)
-    return feeTileAmount(creditsBreakEven, creditsStopAt)
-  if (creditsStopAt === null) return { value: 'From $0', per: null }
-  return creditsStopAt === 0
-    ? { value: `Under ${wholeDollars(FEE_STEP)}`, per: A_MONTH }
-    : { value: `Up to ${wholeDollars(creditsStopAt)}`, per: A_MONTH }
-}
-
-// What a card's rewards are, for the tiles: "points", "miles", or
-// "rewards" for cash back.
-const rewardsWord = (c: Catalog, currency: string) =>
-  currency === 'cash'
-    ? 'rewards'
-    : /miles$/i.test(currencyName(c, currency))
-      ? 'miles'
-      : 'points'
-
-// More bonus lines than this are named only in how it's worked out.
-const LEAD_LINES = 4
-
-// Good where the amount is within typical spending on these lines: a
-// break-even past it comes with `high`, and none at all is weak.
-function feeTileTone(
-  breakEven: number | null,
-  high: { typical: number } | null,
-  typical: number | null,
-): FeeTile['tone'] {
-  if (breakEven === null) return 'weak'
-  if (typical !== null) return breakEven <= typical ? 'good' : 'weak'
-  return high === null ? 'good' : 'weak'
-}
-
-// With its credits: good at no spending at all, else against typical
-// spending where that's known, or the break-even on earning alone.
-function creditsTone(w: {
-  creditsBreakEven: number | null
-  breakEven: number | null
-  high: { typical: number } | null
-}): FeeTile['tone'] {
-  if (w.creditsBreakEven === 0) return 'good'
-  if (w.creditsBreakEven === null) return 'weak'
-  const against = w.high?.typical ?? w.breakEven
-  return against === null
-    ? 'plain'
-    : feeTileTone(w.creditsBreakEven, null, against)
-}
-
-// Whether a card's annual fee is worth it, the slow part of its page. The
-// math is cardDetails' (with the same transfer-value rerun), kept here so
-// the parts the sentences are made of can be laid out.
+// Whether a card's annual fee is worth it, the slow part of its page: a
+// held card's with the credits marked used in the wallet.
 export function cardFeeWorth(request: {
   id: string
   wallet?: unknown
@@ -5373,138 +5263,48 @@ export function cardFeeWorth(request: {
   if (w === null)
     return {
       text: null,
-      lead: null,
-      facts: [],
-      why: null,
-      more: [],
-      moreTitle: HOW_WORKED_OUT,
-      tilesLead: null,
-      tiles: [],
+      title: FEE_VERDICT_TITLE,
+      verdict: null,
+      tone: 'plain',
+      figure: null,
+      figureNote: null,
+      meter: null,
+      rows: [],
       typical: null,
+      countedTitle: WHATS_COUNTED,
+      counted: [],
     }
-  const cents = TRANSFER_VALUES[card.currency]
-  const transfer =
-    cents === undefined || valuations[card.currency] !== undefined
-      ? null
-      : {
-          worth: feeWorthKit(
-            c,
-            today,
-            { ...valuations, ...TRANSFER_VALUES },
-            heldCards,
-          ).feeWorth(card),
-          cents,
-        }
-  const { text } = feeWorthAnswer(c, w, valuations, transfer)
-  const why = highText(w)
-  const credits = feeWorthCredits(c, w)
-  const where = w.everywhere
-    ? 'spending'
-    : `spending on ${inOrder(w.lines.map(lineWords))}`
-  const spentOn = w.everywhere
-    ? ' on everything'
-    : w.lines.length > LEAD_LINES
-      ? ' in its bonus categories'
-      : ` on ${inOrder(w.lines.map(lineWords))}`
-  const rewards = rewardsWord(c, card.currency)
-  const tiles: FeeTile[] = [
-    {
-      label: `On ${rewards} alone`,
-      ...feeTileAmount(w.breakEven, w.stopsAt),
-      tone: feeTileTone(w.breakEven, w.high, w.high?.typical ?? null),
-    },
-    ...(transfer === null
-      ? []
-      : [
-          {
-            label: `With ${rewards} at ${num(transfer.cents)}¢`,
-            ...feeTileAmount(
-              transfer.worth?.breakEven ?? null,
-              transfer.worth?.stopsAt ?? null,
-            ),
-            tone: feeTileTone(
-              transfer.worth?.breakEven ?? null,
-              transfer.worth?.high ?? null,
-              w.high?.typical ?? null,
-            ),
-          },
-        ]),
-    ...(w.credits === null
-      ? []
-      : [
-          {
-            label: creditsTileLabel(w.credits),
-            ...feeTileCredits(w.creditsBreakEven, w.creditsStopAt),
-            tone: creditsTone(w),
-          },
-        ]),
-  ]
-  const verdict = feeWorthVerdict(w, shortCardName(card.name), undefined, false)
-  // Every tile would say "Never": the verdict says it in words instead.
-  const never =
-    w.breakEven === null &&
-    (transfer?.worth?.breakEven ?? null) === null &&
-    (w.credits === null || w.creditsBreakEven === null)
-  const sites = feeWorthSites(w)
-  const verdictAlone =
-    sites === '' ? verdict : verdict.slice(0, -(sites.length + 1))
+  const v = feeVerdict(
+    c,
+    w,
+    today,
+    valuations,
+    heldCards.find((h) => h.id === card.id) ?? null,
+  )
   return {
-    text,
-    // The site card page's line over the same amounts (scripts/pages/fee-worth.ts).
-    lead: `It earns more than the best no-fee card, after its ${wholeDollars(card.annual_fee ?? 0)} fee, at this much a month of ${where}:`,
-    facts: [
-      { label: 'On earning alone', value: fromAmount(w.breakEven, w.stopsAt) },
-      ...(transfer === null
-        ? []
-        : [
-            {
-              label: `If you transfer points (${num(transfer.cents)}¢)`,
-              value: fromAmount(
-                transfer.worth?.breakEven ?? null,
-                transfer.worth?.stopsAt ?? null,
-              ),
-            },
-          ]),
-      ...(w.credits === null
-        ? []
-        : [
-            {
-              label: `If you use its ${perksNoun(w.credits, true, true)} (${wholeDollars(w.credits.yearly)} a year)`,
-              value: withCreditsAmount(w.creditsBreakEven, w.creditsStopAt),
-            },
-          ]),
-    ],
-    why: why === '' ? null : why,
-    // The engine's text without its why, a sentence group to a paragraph.
-    more: [
-      never ? sites : verdict,
-      transfer === null ? '' : feeWorthTransfer(c, card, transfer),
-      credits,
-      EARNING_ONLY,
-      text.slice(text.indexOf(ASSUMES)),
-    ].filter((t) => t !== ''),
-    moreTitle: HOW_WORKED_OUT,
-    tilesLead: never
-      ? verdictAlone
-      : `Spending${spentOn} where it beats a no-fee card, after its ${wholeDollars(card.annual_fee ?? 0)} fee`,
-    tiles: never ? [] : tiles,
-    typical:
-      w.high === null
+    text: feeWorthAnswer(c, w, valuations, v.sentence).text,
+    title: FEE_VERDICT_TITLE,
+    verdict: v.verdict,
+    tone: v.tone,
+    figure: v.figure,
+    figureNote: v.figureNote,
+    meter:
+      v.meter === null
         ? null
-        : `Typical spending on these: about ${wholeDollars(w.high.typical)} ${A_MONTH}`,
+        : {
+            max: v.meter.max,
+            mark: v.meter.mark,
+            fill: v.meter.fill,
+            lowLabel: wholeDollars(0),
+            markLabel: BREAK_EVEN,
+            maxLabel: v.meter.maxLabel,
+          },
+    rows: v.rows.map(({ label, value, tone }) => ({ label, value, tone })),
+    typical: v.typical,
+    countedTitle: WHATS_COUNTED,
+    counted: v.counted,
   }
 }
-
-// "If you use its $2,994 of credits", "If you use its $725 of credits and
-// free night", "If you use its $175 free night"
-function creditsTileLabel(credits: CreditsYear): string {
-  const statement = credits.names.length - credits.nightIds.length
-  const what = perksNoun(credits, false)
-  return `If you use its ${wholeDollars(credits.yearly)}${statement === 0 ? '' : ' of'} ${what}`
-}
-
-const HOW_WORKED_OUT = 'How this is worked out'
-const ASSUMES = 'Assumes typical'
 
 // ---------------------------------------------------------------------------
 // About, and the card data the app runs on.
@@ -5533,7 +5333,7 @@ export function about(request: {
   const refused = request.refused ?? null
   return {
     title: 'About earnrate',
-    lead: "earnrate picks the card that earns the most at a store, from each issuer's own terms, and says why. It's information, not financial advice.",
+    lead: "earnrate picks the card that earns the most at a store, from each bank's own terms, and says why. It's information, not financial advice.",
     data: {
       label: `Card data ${dataVersion}`,
       detail: `${shortDate(versionDay(dataVersion))} · ${request.downloaded ? 'Updated from earnrate.dev' : 'Came with the app'}`,
@@ -5549,7 +5349,7 @@ export function about(request: {
       {
         id: 'wrong-rate',
         title: 'Wrong rate?',
-        detail: "Tell us the card, the store and the issuer's page.",
+        detail: "Tell us the card, the store and the bank's page.",
         url: `${SITE}/support#wrong-rate`,
       },
       { id: 'support', title: 'Support', detail: null, url: `${SITE}/support` },
@@ -6076,7 +5876,7 @@ const TRAVEL = {
   picksTitle: 'No foreign fee · every card',
   noFee: 'No foreign fee',
   unknownFee: 'Fee not on file',
-  howTitle: 'How this is ranked',
+  howTitle: HOW_CALCULATED,
   how: [
     "On a purchase outside the U.S. that isn't in a bonus category, after each card's foreign transaction fee.",
     'Each card shows its network; earnrate has no data on where each network is taken abroad.',
@@ -6182,7 +5982,7 @@ export type ProtectionCard = {
   terms: string // "Up to $800 a claim · $50 deductible · 2 claims in 12 months"
   rate: string | null // what it earns on the bill or the rental
   business: boolean
-  note: string | null // the issuer's own condition
+  note: string | null // the bank's own condition
 }
 
 export type ProtectionScreen = {
@@ -6566,7 +6366,9 @@ function billRow(
     ...bill.notes.slice(bill.cardId === null && payers.length === 0 ? 1 : 0),
     ...bill.warnings,
     ...bill.assumptions,
-    ...(bill.cardId === null ? [] : [`Confidence: ${bill.confidence}.`]),
+    ...(bill.cardId === null
+      ? []
+      : [confidenceText(bill.confidence, bill.merchant)]),
   ]
   return {
     key,
@@ -6820,7 +6622,7 @@ const BIG_PURCHASE = {
   text: 'Which welcome offers it unlocks',
   lead: "Tap what it's for, or just how much will go on a new card and over how many months.",
   eventsLabel: "What it's for",
-  codesTitle: 'Where each purchase codes',
+  codesTitle: 'What each purchase counts as',
 }
 
 const BIG_PURCHASE_SHOWN = 10
@@ -7225,12 +7027,10 @@ export function bestSetups(request: {
   const singles = result.singles
     .slice(0, SETUPS_SHOWN)
     .flatMap((s, i) => singleRow(s, i + 1) ?? [])
-  const notes = [
-    ...new Set([
-      ...result.singles.slice(0, 3).flatMap((s) => s.notes),
-      ...result.pairs.slice(0, 3).flatMap((s) => s.notes),
-    ]),
-  ]
+  const notes = groupedNotes([
+    ...result.singles.slice(0, 3).flatMap((s) => s.notes),
+    ...result.pairs.slice(0, 3).flatMap((s) => s.notes),
+  ])
   const placedMembers = placedAmong(
     result.membersOnly,
     result.singles,
@@ -7251,7 +7051,7 @@ export function bestSetups(request: {
       c,
       placedMembers.map((s) => ({
         membership: s.membership,
-        text: `${shortName(s.cards[0]?.cardId ?? '')}, ${wholeDollars(s.net)} a year`,
+        text: `${shortName(s.cards[0]?.cardId ?? '')} ${earnsYearlyText(s.net)}`,
       })),
     ),
     memberRows: placedMembers.map((s) => ({
@@ -7611,7 +7411,7 @@ export function brief(request: {
     if (pick === null)
       return [a.verdict ?? NONE_OF_YOURS, ...a.callouts.slice(0, 1)].join(' ')
     if (m.source === 'none')
-      return `earnrate doesn't know “${m.input}” yet, so only base rates apply. ${pick.name} earns the most on those, ${pick.detail}.`
+      return `earnrate doesn't know “${m.input}” yet, so these are everyday rates. ${pick.name} earns the most on those, ${pick.detail}.`
     if (a.lead !== null) return [toSay(c, a.lead), ...a.accepts].join(' ')
     // A rate through a travel site is said with the site, then the card
     // for booking direct: "At the hotel, Chase Sapphire Preferred, 2%."
@@ -10114,7 +9914,8 @@ export function catalogInfo(): { version: string; format: number } {
 }
 
 // A downloaded file never has data/perks.yaml's, data/protections.yaml's,
-// data/travel-sites.yaml's or data/tax-payments.yaml's facts (an app that
+// data/travel-sites.yaml's, data/tax-payments.yaml's or
+// data/bill-prices.yaml's facts (an app that
 // didn't know them would refuse it), so the bundle's, when named, always
 // win over a stored copy's own. With no bundle named, the catalog's own
 // stay, then the loaded data's.
@@ -10128,12 +9929,14 @@ function withBundleFacts(next: Catalog, bundle?: string): Catalog {
     from?.travelSites ?? next.travelSites ?? catalog?.travelSites
   const taxPayments =
     from?.taxPayments ?? next.taxPayments ?? catalog?.taxPayments
+  const billPrices = from?.billPrices ?? next.billPrices ?? catalog?.billPrices
   return {
     ...next,
     ...(perks === undefined ? {} : { perks }),
     ...(protections === undefined ? {} : { protections }),
     ...(travelSites === undefined ? {} : { travelSites }),
     ...(taxPayments === undefined ? {} : { taxPayments }),
+    ...(billPrices === undefined ? {} : { billPrices }),
   }
 }
 

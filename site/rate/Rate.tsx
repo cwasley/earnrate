@@ -843,7 +843,7 @@ function SpendingEditor({
       <div class="panel">
         <p class="muted small">
           Roughly what you spend each month. Changes here stay on this page;
-          Best setups keeps its own amounts.
+          Next card keeps its own amounts.
         </p>
         <ul class="spend">
           {rows.map((r, i) => (

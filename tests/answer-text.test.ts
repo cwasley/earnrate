@@ -233,7 +233,7 @@ describe('answers', () => {
     const out = await call(client, 'cheat_sheet')
     expect(out).toContain('\nAssumes these memberships: Amazon Prime.\n')
     expect(out).toMatch(
-      /\nPoint values: Amex Membership Rewards \(MR\) at 1\.7¢[^\n]*\.\n/,
+      /\nPoints count at 1\.7¢ for Amex Membership Rewards[^\n]*\.\n/,
     )
     const bofa = walletFromCards(
       catalog,
@@ -249,7 +249,7 @@ describe('answers', () => {
     )
     const printed = await cli(['cheatsheet'])
     expect(printed).toContain('Assumes these memberships: Amazon Prime.')
-    expect(printed).toMatch(/Point values: [^\n]*Amex Membership Rewards/)
+    expect(printed).toMatch(/Points count [^\n]*Amex Membership Rewards/)
   })
 
   test("a store's network limit says which way of buying it applies to", async () => {
@@ -290,8 +290,8 @@ describe('answers', () => {
     const out = await call(client, 'best_card_for_purchase', {
       merchant: 'pay my taxes',
     })
-    expect(out).toMatch(/High confidence\./)
-    expect(out).not.toMatch(/Low confidence/)
+    expect(out).toMatch(/This is a sure answer\./)
+    expect(out).not.toMatch(/This is a guess/)
   })
 
   test('a card at its base rate says when its bonus leaves this purchase out', async () => {
@@ -304,16 +304,18 @@ describe('answers', () => {
       ],
     })
     expect(caterer).toContain(
-      "1x Chase Ultimate Rewards, its base rate. Chase's 3x at restaurants doesn't count caterers.",
+      "1x Chase Ultimate Rewards, its everyday rate, 1% back at 1¢ a point. Chase's 3x at restaurants doesn't count caterers.",
     )
-    expect(caterer).toContain('2% cash back, its base rate (no bonus here).')
+    expect(caterer).toContain(
+      '2% cash back, its everyday rate (no bonus here).',
+    )
     const walmart = await call(client, 'best_card_for_purchase', {
       merchant: 'walmart',
       cards: [{ cardId: 'verizon-visa-card' }],
       memberships: ['verizon-account'],
     })
     expect(walmart).toMatch(
-      /its base rate\. Synchrony's \d+% [^.]* doesn't count Walmart\./,
+      /its everyday rate\. Synchrony's \d+% [^.]* doesn't count Walmart\./,
     )
   })
 
@@ -324,7 +326,7 @@ describe('answers', () => {
     })
     expect(costco).not.toContain("doesn't count Costco")
     expect(costco).toContain(
-      '1x Chase Ultimate Rewards, its base rate (no bonus here).',
+      '1x Chase Ultimate Rewards, its everyday rate (no bonus here), 1% back at 1¢ a point.',
     )
     const online = await call(await local(), 'best_card_for_purchase', {
       merchant: 'costco',
@@ -341,7 +343,7 @@ describe('answers', () => {
       { merchant: 'costco' },
     )
     expect(picked).toContain(
-      "1% cash back, its base rate. U.S. Bank's 5% on department stores doesn't count Costco.",
+      "1% cash back, its everyday rate. U.S. Bank's 5% on department stores doesn't count Costco.",
     )
     const everyCard = await call(await local('cards: []\n'), 'best_cards_for', {
       merchant: 'costco',
@@ -356,7 +358,7 @@ describe('answers', () => {
     })
     expect(out).not.toContain('Peloton')
     expect(out).toContain(
-      '1x Chase Ultimate Rewards, its base rate (no bonus here).',
+      '1x Chase Ultimate Rewards, its everyday rate (no bonus here), 1% back at 1¢ a point.',
     )
   })
 
@@ -386,7 +388,7 @@ describe('answers', () => {
     )
     const none = await call(await local(), 'compare_welcome_offers', {})
     expect(none).toContain(
-      "\nEach offer is the public one on the issuer's page on the date shown; earnrate checks them twice a week. Its history line is the highest public offer earnrate has recorded for the card. That misses offers that came and went between checks, and offers sent to people directly. ",
+      "\nEach offer is the public one on the bank's page on the date shown; earnrate checks them twice a week. Its history line is the highest public offer earnrate has recorded for the card. That misses offers that came and went between checks, and offers sent to people directly. ",
     )
     expect(none).toMatch(
       /\n\d+ matching cards have no published offer on file\.\n/,
@@ -455,7 +457,7 @@ describe('answers', () => {
         cards: [{ cardId: 'citi-my-best-buy-visa' }],
       })
       expect(out, merchant).toContain(
-        '1x My Best Buy rewards on restaurants, including bars, and grocery stores.\n',
+        '1x My Best Buy rewards on restaurants, including bars, and grocery stores, 2% back at 2¢ a point.\n',
       )
       expect(out, merchant).not.toContain('Bars count')
     }
@@ -483,7 +485,7 @@ describe('answers', () => {
       ],
     })
     expect(pooled).not.toContain('to combine')
-    expect(pooled).toContain('Chase Ultimate Rewards (UR) at 1.5¢')
+    expect(pooled).toContain('at 1.5¢ for Chase Ultimate Rewards')
   })
 
   test('every card ranks a card that combines through a held one as it would in the wallet', async () => {
@@ -612,8 +614,8 @@ describe('answers', () => {
       { merchant: 'doordash' },
     )
     expect(out).toMatch(/\n10\. PNC Cash Rewards Visa Credit Card +3%/)
-    expect(out).not.toContain('If you have a Robinhood Gold membership')
-    expect(out).not.toContain("If you have a Sam's Club membership")
+    expect(out).not.toContain('With a Robinhood Gold membership')
+    expect(out).not.toContain("With a Sam's Club membership")
     expect(out).toContain(
       'Assumes DoorDash counts as a restaurant; for Venmo Credit Card, Synchrony names it as one.\n',
     )
@@ -624,16 +626,16 @@ describe('answers', () => {
     })
     expect(costco).toMatch(/\n10\. [^\n]* +1\.5%/)
     expect(costco).toContain(
-      'If you have a Robinhood Gold membership: Robinhood Gold Card, 3%.',
+      'With a Robinhood Gold membership, Robinhood Gold Card earns 3%.',
     )
-    expect(costco).not.toMatch(/If you have [^\n]*1\.5%/)
+    expect(costco).not.toMatch(/With a [^\n]*1\.5%/)
   })
 
   test('a store code reads as how it usually codes', async () => {
     const out = await call(await local(), 'best_card_for_purchase', {
       merchant: 'costco',
     })
-    expect(out).toContain('\nUsually codes as MCC 5300.')
+    expect(out).toContain('\nCategory code: usually 5300.')
     expect(out).not.toMatch(/merchant/i)
   })
 
@@ -648,9 +650,9 @@ describe('answers', () => {
     })
     expect(uber).toMatch(/^For the cards named in this conversation\.\n/)
     expect(uber).toContain(
-      '\nPoint values: Amex Membership Rewards (MR) at 1.7¢ (your saved value).',
+      '\nPoints count at 1.7¢ for Amex Membership Rewards (your saved value).',
     )
-    expect(uber.match(/\(MR\) at 1\.7¢/g)).toHaveLength(1)
+    expect(uber.match(/at 1\.7¢ for Amex/g)).toHaveLength(1)
     expect(uber).not.toMatch(/SoFi|Hilton|BofA|Amazon Prime/)
     const bofa = [
       { cardId: 'amex-gold' },
@@ -661,9 +663,9 @@ describe('answers', () => {
       /^For the cards named in this conversation\. Using your saved memberships \(BofA Rewards Preferred Plus\)\.\n/,
     )
     expect(sheet).toContain(
-      'Amex Membership Rewards (MR) at 1.7¢ (your saved value)',
+      'at 1.7¢ for Amex Membership Rewards (your saved value)',
     )
-    expect(sheet.match(/1\.7¢ \(your saved value\)/g)).toHaveLength(1)
+    expect(sheet.match(/Rewards \(your saved value\)/g)).toHaveLength(1)
     expect(sheet).not.toMatch(/Assumes these memberships|Amazon Prime/)
     for (const [name, args] of [
       ['simulate_spending', { cards: gold }],
@@ -672,7 +674,7 @@ describe('answers', () => {
       const out = await call(client, name, args)
       expect(out, name).toMatch(/^For the cards named in this conversation\./m)
       expect(out, name).toContain(
-        '\nPoint values: Amex Membership Rewards (MR) at 1.7¢ (your saved value).\n',
+        '\nPoints count at 1.7¢ for Amex Membership Rewards (your saved value).\n',
       )
       expect(out, name).not.toMatch(
         /SoFi Member Rewards at|Hilton Honors points at/,
@@ -684,7 +686,7 @@ describe('answers', () => {
     })
     expect(own).toMatch(/^For the cards named in this conversation\.\n/)
     expect(own).toContain(
-      'Amex Membership Rewards (MR) at 1.7¢ (your saved value)',
+      'at 1.7¢ for Amex Membership Rewards (your saved value)',
     )
     expect(own).toContain(
       'Assumes these memberships: BofA Rewards Preferred Plus.',
@@ -700,22 +702,20 @@ describe('answers', () => {
     })
     expect(own).toMatch(/^From the wallet file/)
     expect(own).toContain(
-      '\nPoint values: Amex Membership Rewards (MR) at 1.7¢ and SoFi Member Rewards at 1¢ (your saved values).',
+      '\nPoints count at 1.7¢ for Amex Membership Rewards; at 1¢ for SoFi Member Rewards (your saved values).',
     )
     const every = await call(client, 'best_cards_for', {
       merchant: 'whole foods',
     })
     expect(every).toContain(
-      'Amex Membership Rewards (MR) at 1.7¢ (your saved value)',
+      'at 1.7¢ for Amex Membership Rewards (your saved value)',
     )
     const flat = await call(client, 'best_card_for_purchase', {
       merchant: 'whole foods',
       valuation: 'flat',
     })
-    expect(flat).toContain('Amex Membership Rewards (MR) at 1¢')
-    expect(flat).not.toContain('(MR) at 1¢ (your saved value)')
     expect(flat).toMatch(
-      /\nPoint values: SoFi Member Rewards at 1¢ \(your saved value\); [^\n]*Amex Membership Rewards \(MR\) at 1¢/,
+      /\nPoints count at 1¢ for SoFi Member Rewards \(your saved value\); at 1¢ for [^\n]*Amex Membership Rewards/,
     )
   })
 
@@ -727,22 +727,22 @@ describe('answers', () => {
       compareToWallet: true,
     })
     expect(own).toMatch(
-      /\n\nPoint values: SoFi Member Rewards at 1¢ and Amex Membership Rewards \(MR\) at 1\.7¢ \(your saved values\)\.\n$/,
+      /\n\nPoints count at 1¢ for SoFi Member Rewards; at 1\.7¢ for Amex Membership Rewards \(your saved values\)\.\n$/,
     )
     const every = await call(client, 'simulate_spending', {
       spending: [{ category: 'dining', monthly: 3000 }],
     })
     expect(every).toContain('1. American Express Gold Card')
     expect(every).toMatch(
-      /\n\nPoint values: Amex Membership Rewards \(MR\) at 1\.7¢ \(your saved value\)\.\n$/,
+      /\n\nPoints count at 1\.7¢ for Amex Membership Rewards \(your saved value\)\.\n$/,
     )
     const flat = await call(client, 'simulate_spending', {
       spending: [{ category: 'dining', monthly: 3000 }],
       valuation: 'flat',
     })
-    expect(flat).not.toContain('Point values')
+    expect(flat).not.toContain('Points count')
     expect(await call(client, 'compare_welcome_offers', {})).toMatch(
-      /\n\nPoint values: [^\n]*Amex Membership Rewards \(MR\) at 1\.7¢[^\n]* \(your saved values?\)\.\n$/,
+      /\n\nPoints count [^\n]*at 1\.7¢ for [^\n]*Amex Membership Rewards[^\n]* \(your saved values?\)\.\n$/,
     )
   })
 

@@ -39,7 +39,8 @@ import {
   words,
   listed,
   leftOutLines,
-  yearlyText,
+  earnsYearlyText,
+  groupedNotes,
 } from '../engine/text.ts'
 import { pickName } from '../engine/rule-text.ts'
 import type { Catalog } from '../schema/catalog.ts'
@@ -63,7 +64,7 @@ export function formatExploration(
     m.source === 'category'
       ? categoryTitleMid(catalog, m)
       : m.source === 'none'
-        ? `"${m.input}" (not recognized)`
+        ? `"${m.input}"`
         : m.resolvedName
   // The title and what it ranks lead, then a category's note, as a single
   // answer's do.
@@ -171,7 +172,7 @@ export function formatCatalogSimulation(
     catalog,
     placedAmong(r.membersOnly, r.singles, top, byNet).map((s) => ({
       membership: s.membership,
-      text: `${name(s.cards[0]?.cardId ?? '')}, ${yearlyText(s.net)}`,
+      text: `${name(s.cards[0]?.cardId ?? '')} ${earnsYearlyText(s.net)}`,
     })),
   )
   const first = r.singles[0]
@@ -209,11 +210,11 @@ export function formatCatalogSimulation(
       )
   }
   if (members.length > 0) lines.push('', ...members)
-  const notes = new Set([
+  const notes = groupedNotes([
     ...r.singles.slice(0, top).flatMap((s) => s.notes),
     ...pairs.flatMap((s) => s.notes),
   ])
-  if (notes.size > 0) lines.push('', ...notes)
+  if (notes.length > 0) lines.push('', ...notes)
   lines.push(
     '',
     `Assumes each card's best picks, activations done each quarter, and no welcome bonuses. ${CREDITS_APART}`,
@@ -252,7 +253,7 @@ export function formatAdditions(
       gainOrder,
     ).map((a) => ({
       membership: a.membership,
-      text: `${name(a.cardId)}, +${wholeDollars(a.gain)} a year`,
+      text: `${name(a.cardId)} adds ${wholeDollars(a.gain)} a year`,
     })),
   )
   if (members.length > 0) lines.push('', ...members)

@@ -2402,6 +2402,15 @@
     "https://www.amazon.com/primevisa/benefits": {
       "checked": "2026-12-07",
       "lines": []
+    },
+    "https://www.uber.com/us/en/u/uber-one/": {
+      "checked": "2026-12-07",
+      "lines": [
+        "0ebd63aff90deae6",
+        "185d6927c4637856",
+        "8c0851fc23f75dd2",
+        "c393f33ff1acdda5"
+      ]
     }
   }
 }

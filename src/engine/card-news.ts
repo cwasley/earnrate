@@ -23,7 +23,7 @@ export type CardChange = {
   cardId: string
   card: string // "Amex Gold"
   what: string // "Annual fee: $70 → $195"
-  date: string // "Jan 1, 2027": when it took effect if the issuer said, else when earnrate recorded it
+  date: string // "Jan 1, 2027": when it took effect if the bank said, else when earnrate recorded it
   source: { url: string; label: string } | null
 }
 

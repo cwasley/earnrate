@@ -1,3 +1,4 @@
+import type { BillPrices } from './bill-prices.ts'
 import type { Card } from './card.ts'
 import type { OfferRecord, Release } from './changes.ts'
 import type { Category } from './category.ts'
@@ -35,6 +36,9 @@ export type Catalog = {
   // The IRS's card processors and their fees, from data/tax-payments.yaml,
   // kept out of the app's catalog file the same way.
   taxPayments?: TaxPayments
+  // Subscriptions' monthly prices from data/bill-prices.yaml, Bills' default
+  // amounts, kept out of the app's catalog file the same way.
+  billPrices?: BillPrices
   // When each card last passed the source check, from checks/sources.json
   // (outside data/, so a check is never a data release).
   checks?: SourceStatus

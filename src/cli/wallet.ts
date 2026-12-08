@@ -34,12 +34,12 @@ const CARD_OPTIONS = `Options:
   --pick <choice>=<options>  Bonus categories you picked for this period, e.g.
                              --pick five-percent=fast-food,movie-theaters.
                              Repeat for each choice.
-  --anniversary <MM-DD>      Account anniversary, for caps that reset on it
+  --anniversary <MM-DD>      Renewal date, for caps that reset on it
                              and a fee card's renewal check.
   --opened <date>            Optional: the day the account opened (YYYY-MM-DD),
                              for cards with a first-year rate. Without it the
                              card is ranked at its standard rates.
-  --activated <rules>        Rules you've activated with the issuer, comma
+  --activated <rules>        Rules you've activated with the bank, comma
                              separated. Replaces the current list.
   --enrolled <credits>       Statement credits you've enrolled in with the
                              issuer, or use if they need no enrolling, and
@@ -117,11 +117,11 @@ Options:
 `,
   history: `Usage: ${CLI_NAME} history [<card-id> [options]] [--remove <card-id>] [--none]
 
-Cards you used to have. ${CLI_NAME} offers checks each issuer's published
+Cards you used to have. ${CLI_NAME} offers checks each bank's published
 repeat-bonus rule against them ("Chase says you may not get this bonus
 again", "Not before March 2027"). With no arguments, shows the list. With a
 card id, adds it, or sets the months given on its latest entry and keeps
-the rest. Months are YYYY-MM and optional; give the ones the issuer's rule
+the rest. Months are YYYY-MM and optional; give the ones the bank's rule
 counts from.
 
 Examples:
@@ -145,7 +145,7 @@ names, replaces the list. --none clears it. No cards need to be saved first.
 
 Issuers you can't or won't get a new card from (for example chase, if
 you're over its 5/24 rule). ${CLI_NAME} offers and the cards that would add
-the most leave them out. With no arguments, shows the list and the issuers
+the most leave them out. With no arguments, shows the list and the banks
 earnrate knows. With issuers, replaces the list. --none clears it.
 `,
   values: `Usage: ${CLI_NAME} values [<currency>=<cents>...] [--profile <name>]
@@ -437,7 +437,7 @@ export async function runWalletCommand(
       await store.setSkippedIssuers(list),
       list.length > 0
         ? `Next-card answers now leave out ${issuerList(list)} (${where}).`
-        : `Next-card answers include every issuer again (${where}).`,
+        : `Next-card answers include every bank again (${where}).`,
       null,
       io,
     )

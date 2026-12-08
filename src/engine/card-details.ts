@@ -8,6 +8,7 @@ import {
   TRANSFER_VALUES,
   type FeeWorthAnswer,
 } from './fee-worth.ts'
+import { feeVerdict } from './fee-verdict.ts'
 import {
   changeHeadline,
   changeSeen,
@@ -154,7 +155,19 @@ export function cardDetails(
       feeWorth:
         worth === null
           ? null
-          : feeWorthAnswer(catalog, worth, valuations, transfer),
+          : feeWorthAnswer(
+              catalog,
+              worth,
+              valuations,
+              feeVerdict(
+                catalog,
+                worth,
+                today,
+                valuations,
+                saved?.cards.find((c) => c.id === id) ?? null,
+              ).sentence,
+              transfer,
+            ),
       changes: recentChanges(catalog, card, today),
       welcomeOffer: welcomeOfferText(catalog, card, today),
       offerHigh: offerHigh(catalog, card, today),

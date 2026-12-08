@@ -1,10 +1,21 @@
 import { catalog } from 'virtual:catalog'
-import { placeKindAsk, SOMETHING_ELSE } from '../../src/engine/text.ts'
+import {
+  placeKindAsk,
+  SOMETHING_ELSE,
+  unknownStoreTapText,
+  unknownStoreWarning,
+} from '../../src/engine/text.ts'
 import type { MerchantResolution } from '../../src/engine/types.ts'
 import { placeKinds } from './place-kinds.ts'
 import { track } from './track.ts'
 
 const KINDS = placeKinds(catalog)
+
+// The unknown-store notice above the kinds says to tap one.
+export const tapKindNotice = (w: string, merchant: MerchantResolution) =>
+  merchant.source === 'none' && w === unknownStoreWarning(merchant.input)
+    ? unknownStoreTapText(merchant.input)
+    : w
 
 // Asked under the notice for a store earnrate doesn't know, and kept once
 // a kind is picked so it can be changed. The pick lives only in the page:

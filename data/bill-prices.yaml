@@ -1,0 +1,17 @@
+# What a subscription bill costs a month, from the company's own page:
+# Bills' default amount for it when no amount is given. Only services whose
+# page states one price; one with several plans and no single price
+# (Peloton) stays out, and its bill asks for an amount.
+# Schema: src/schema/bill-prices.ts.
+
+last_verified: 2026-12-07
+verified_by: claude
+source_urls:
+  - https://www.uber.com/us/en/u/uber-one/
+prices:
+  - merchant: uber-one
+    monthly: 9.99
+evidence:
+  - rule: uber-one
+    url: https://www.uber.com/us/en/u/uber-one/
+    quote: 'Sign up for just $9.99/month.'

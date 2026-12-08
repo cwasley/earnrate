@@ -36,6 +36,6 @@ export function heldRotationGap(
 export const rotationGapText = (
   name: string,
   gap: string,
-  issuer = 'the issuer',
+  issuer = 'the bank',
 ) =>
   `${possessive(name)} rotating categories for ${periodKeyWords(gap)} aren't in earnrate's data yet. An earnrate update adds them once ${issuer} announces them.`

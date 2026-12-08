@@ -196,7 +196,7 @@ function bookedDirect(ctx: PageContext, resolved: ResolvedLine[]): string {
   return `<h2 id="booked-direct">Booked direct</h2>
       <p>With the airline, hotel or rental company itself, or paid at the desk:</p>
       <div class="table-box"><table class="compare"><thead><tr><th scope="col">Purchase</th><th scope="col">Best card</th><th scope="col">Earns</th></tr></thead><tbody>${table}</tbody></table></div>
-      ${finePrint(quotes, "The issuers' words")}`
+      ${finePrint(quotes, "The banks' words")}`
 }
 
 // How each purchase codes, with the store's own note where it has one.
@@ -308,7 +308,7 @@ export function lifeEventPage(
       <h1>${esc(event.h1)}</h1>
       <p class="updated">Updated ${esc(ctx.dayWords(date))}</p>
       ${answer}
-      <h2 id="codes">Where each purchase codes</h2>
+      <h2 id="codes">What each purchase counts as</h2>
       ${codingTable(ctx, resolved, groups, links)}
       ${terms.map((t) => t.html).join('')}
       ${event.taxes ? taxFeeSection(ctx, tax) : ''}

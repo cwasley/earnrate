@@ -75,11 +75,11 @@ export const CARDS_INDEX = {
   filterLabel: 'Find a card',
   placeholder: 'Sapphire, Amex Gold, Southwest…',
   none: 'No cards match.',
-  art: "The card pictures are earnrate's drawings in each card's color, not the issuers' designs.",
+  art: "The card pictures are earnrate's drawings in each card's color, not the banks' designs.",
 }
 
 export const cardsIndexLead = (count: number) =>
-  `Every earning rule for ${String(count)} U.S. cards, quoted from the issuer's own terms`
+  `Every earning rule for ${String(count)} U.S. cards, quoted from the bank's own terms`
 
 // A card's name in the list: the issuer's own short name when it has one.
 export const cardIndexName = (

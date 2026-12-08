@@ -1,4 +1,5 @@
 import {
+  byAmount,
   categoryResolution,
   resolveMerchantById,
   resolvePlace,
@@ -93,7 +94,7 @@ export type CardFilters = {
   // Only cards whose foreign transaction fee is on file as none.
   noForeignFee?: boolean
   issuer: string | null
-  includeClosed: boolean // cards the issuer no longer takes applications for
+  includeClosed: boolean // cards the bank no longer takes applications for
 }
 
 export const ALL_PERSONAL_CARDS: CardFilters = {
@@ -188,14 +189,14 @@ export type CreditPick = {
   firstYearFee: number | null
   creditId: string
   name: string // what the credit is for: "Lululemon"
-  called: string | null // the issuer's name for it: "Uber Cash"
+  called: string | null // the bank's name for it: "Uber Cash"
   checkout: boolean // taken off at checkout, not paid back later
   // Spent with any card on this network, not just this one (Uber Cash).
   anyCard: string | null
   amount: number // dollars each period
   period: Credit['period']
   enroll: boolean // the cardholder must enroll first
-  setup: CreditSetup // in the issuer's word: enroll, or activate
+  setup: CreditSetup // in the bank's word: enroll, or activate
   note: string | null
   back: string // "$75 back each quarter"
   terms: string // " with a purchase of $500 or more", or ""
@@ -438,11 +439,18 @@ export function exploreCards(
   options: ExploreOptions,
   resolved?: MerchantResolution,
 ): Exploration {
-  const merchant =
+  const merchant = byAmount(
+    catalog,
     resolved ??
-    (query.merchant !== null
-      ? resolvePlace(catalog, query.merchant, query.channel)
-      : categoryResolution(catalog, query.category ?? 'other', query.channel))
+      (query.merchant !== null
+        ? resolvePlace(catalog, query.merchant, query.channel)
+        : categoryResolution(
+            catalog,
+            query.category ?? 'other',
+            query.channel,
+          )),
+    query.amount,
+  )
   const purchase: Purchase = taxPaidAtHome(
     {
       merchant: merchant.input,
@@ -776,7 +784,7 @@ export function topOf(r: Exploration, n: number, beats = false): Exploration {
   }
 }
 
-// "If you have a Verizon wireless or Fios account: Verizon Visa Card, 4%."
+// "With a Verizon wireless or Fios account, Verizon Visa Card earns 4%."
 export function membersOnlyLines(
   catalog: Catalog,
   entries: ExploreEntry[],
@@ -786,7 +794,7 @@ export function membersOnlyLines(
     catalog,
     entries.map((e) => ({
       membership: e.needsMembership ?? '',
-      text: `${name(e)}, ${pct(e.effectiveReturnPct)}`,
+      text: `${name(e)} earns ${pct(e.effectiveReturnPct)}`,
     })),
   )
 }
@@ -959,7 +967,7 @@ function exploreAssumptions(
   const online = onlineAssumption(catalog, merchant, purchase.channel)
   if (online !== null) assumptions.push(online)
   assumptions.push(
-    'Assumes each card is ready for this: its bonus category picked, any activation done and its spending cap not used up. A card you hold may differ.',
+    'Each card is counted at its best: bonus picked, activated, limit not used up. Yours may be set up differently.',
   )
   assumptions.push(membershipsAssumed(catalog, options.memberships))
   const values = pointValuesText(

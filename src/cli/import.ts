@@ -40,7 +40,7 @@ const IMPORT_HELP = `Usage: ${CLI_NAME} import <statement.csv> --card <card-id> 
 
 Reads card statements (Amex and Chase activity CSVs) and reports:
   - what the same purchases would have earned on earnrate's picks
-  - where the issuer coded a store differently than earnrate assumes
+  - where the bank coded a store differently than earnrate assumes
   - the cap usage, welcome-bonus and spend-bonus spending, and statement
     credits used that it would record for the current period
 
@@ -159,7 +159,7 @@ function formatAnalysis(
   if (a.coding.length > 0) {
     out.push(
       '',
-      'Where the issuer coded a store differently than earnrate assumes:',
+      'Where the bank coded a store differently than earnrate assumes:',
     )
     for (const c of a.coding) {
       out.push(

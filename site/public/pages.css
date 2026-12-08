@@ -6,6 +6,8 @@
   --line: #e8e1d9;
   --accent: #9a5020;
   --accent-soft: #f5e9df;
+  --good: #2f7d32;
+  --weak: #a14a00;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -17,6 +19,8 @@
     --line: #2e2a27;
     --accent: #e8a877;
     --accent-soft: #31251c;
+    --good: #5fc46a;
+    --weak: #f0a050;
   }
 }
 
@@ -129,6 +133,101 @@ a {
 .facts dd {
   margin: 0;
   font-weight: 600;
+}
+
+/* A card page's "Is the annual fee worth it?": a verdict, one figure, a
+   meter to the break-even mark and, when credits decide it, three rows. */
+.worth {
+  margin: 16px 0;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.worth p {
+  margin: 0;
+}
+
+.worth-verdict {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.worth-figure {
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.worth-meter {
+  margin: 12px 0 4px;
+}
+
+.worth-track {
+  position: relative;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--line);
+}
+
+.worth-fill {
+  height: 100%;
+  border-radius: 4px;
+  background: var(--good);
+}
+
+.worth-mark {
+  position: absolute;
+  top: -5px;
+  width: 2px;
+  height: 18px;
+  margin-left: -1px;
+  background: var(--text);
+}
+
+.worth-scale {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  margin-top: 4px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.worth-scale .worth-even {
+  position: absolute;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.worth .worth-rows {
+  margin: 12px 0;
+  border: 0;
+  background: none;
+}
+
+.worth .worth-rows > div {
+  padding: 10px 0;
+}
+
+.worth-rows dt {
+  color: var(--text);
+}
+
+.worth-typical {
+  font-size: 14px;
+}
+
+.worth .good {
+  color: var(--good);
+}
+
+.worth .weak {
+  color: var(--weak);
 }
 
 /* A page's next step: one button and, beside it, a plain link. */

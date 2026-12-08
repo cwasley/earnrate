@@ -326,6 +326,30 @@ export function findCategory(catalog: Catalog, text: string): string | null {
   return null
 }
 
+// "phone" alone is the phone bill, but at an amount no phone bill comes
+// to it's a phone bought, counted as an electronics store purchase.
+const PHONE_BOUGHT_FROM = 400
+const PHONE_WORDS = /^(?:cell ?|smart ?|i)?phones?$/i
+
+export function byAmount(
+  catalog: Catalog,
+  merchant: MerchantResolution,
+  amount: number | null,
+): MerchantResolution {
+  if (
+    amount === null ||
+    amount < PHONE_BOUGHT_FROM ||
+    merchant.source !== 'category' ||
+    merchant.category !== 'phone' ||
+    !PHONE_WORDS.test(merchant.input.trim())
+  )
+    return merchant
+  return {
+    ...categoryResolution(catalog, 'electronics', merchant.channel),
+    input: merchant.input,
+  }
+}
+
 export function categoryResolution(
   catalog: Catalog,
   category: string,
