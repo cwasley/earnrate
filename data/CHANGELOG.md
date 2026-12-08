@@ -2,6 +2,10 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.07.4
+
+Wording only; no rates, categories or offers changed. Two earlier `changes.yaml` summaries bent by the last release's word swap read as meant again: Capital One's Oct 30 entry says its "bank id" is spelled the same on every card, and the Capital One, Citi, Wells Fargo and Bilt points entry says each is at "its program's own floor value" (Bilt isn't a bank).
+
 ## 2026.12.07.3
 
 Wording only; no rates, categories or offers changed. Store notes say "bank" and "category code" where they said "issuer" and "MCC" ("Fast-casual chains can post as fast food (category code 5814) or as a restaurant (5812)"). Earlier `changes.yaml` summaries do the same and write dates as answers do ("5x on Peloton through Dec 31, 2027"), and Citi Custom Cash's and Business Gold's Nov 7 correction names Citi and American Express instead of "the issuer".

@@ -3,6 +3,16 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.07.4'
+  date: 2026-12-07
+  changes:
+    - cause: wording
+      cards: [capital-one-savor, capital-one-venture, capital-one-venture-x]
+      summary: An earlier summary in this record says Capital One's "bank id" is spelled the same on every card again, after the last release's wording swap. No rates changed.
+    - cause: wording
+      currencies: [BILT, C1, TYP, WFR]
+      summary: An earlier summary in this record says each of these points is at "its program's own floor value" (Bilt isn't a bank). No rates changed.
+
 - version: '2026.12.07.3'
   date: 2026-12-07
   changes:
@@ -5697,7 +5707,7 @@
     - cause: wording
       cards: [capital-one-savor, capital-one-venture, capital-one-venture-x]
       field: issuer
-      summary: Capital One's id is spelled the same on every card.
+      summary: Capital One's bank id is spelled the same on every card.
 
 - version: '2026.10.28.2'
   date: 2026-10-28
@@ -6039,7 +6049,7 @@
       summary: Sixteen popular cards, each drafted from the bank's own pages.
     - cause: addition
       currencies: [BILT, C1, TYP, WFR]
-      summary: Capital One, Citi, Wells Fargo and Bilt points, each at the bank's own floor value.
+      summary: Capital One, Citi, Wells Fargo and Bilt points, each at its program's own floor value.
     - cause: addition
       categories: [office_supply, online_advertising, online_retail, shipping]
       summary: Categories from Amex's and Chase's terms.
