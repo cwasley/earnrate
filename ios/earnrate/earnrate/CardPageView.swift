@@ -253,6 +253,7 @@ struct CardPageView: View {
         Task {
             refusal = await model.remove(id, keep: keep)
             removal = nil
+            if refusal == nil { model.showWalletAfterRemoving() }
         }
     }
 

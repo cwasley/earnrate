@@ -667,6 +667,13 @@ enum AppTab: Hashable {
         try await request("comparePicker", ["id": orNull(first), "query": query], wallet: true)
     }
 
+    // After a card is removed from its page or its settings: My wallet's
+    // first screen, not the page of a card no longer held.
+    func showWalletAfterRemoving() {
+        tab = .wallet
+        walletPath = []
+    }
+
     // Opens a screen on top of the tab that's showing.
     func push(_ route: Route) {
         switch tab {
@@ -1105,7 +1112,11 @@ enum AppTab: Hashable {
         }
         switch route.kind {
         case "answer":
-            if let query = route.query { go(.link(.answer(query))) }
+            // On At a store, as answers searched in the app are; a widget's
+            // answer goes to My wallet, beside the sheet it comes from.
+            guard let query = route.query else { return }
+            tab = .store
+            storePath = [.answer(query)]
         case "card":
             if let id = route.id { go(.card(id)) }
         case "cards":

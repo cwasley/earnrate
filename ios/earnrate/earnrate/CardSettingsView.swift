@@ -6,7 +6,6 @@ import SwiftUI
 // part it's about.
 struct CardSettingsView: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var size
     let id: String
     let focus: SettingsFocus?
@@ -92,7 +91,7 @@ struct CardSettingsView: View {
     private func remove(keep: Bool) {
         Task {
             refusal = await model.remove(id, keep: keep)
-            if refusal == nil { dismiss() }
+            if refusal == nil { model.showWalletAfterRemoving() }
         }
     }
 
