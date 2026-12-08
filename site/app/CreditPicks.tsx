@@ -175,7 +175,10 @@ function CardCredits({
                   onSet(tapChange(c, was))
                 }}
               >
-                <span class="credit-name">{c.name}</span>
+                {/* A non-breaking hyphen: "non-restaurant" never splits. */}
+                <span class="credit-name">
+                  {c.name.replace(/-/g, '\u2011')}
+                </span>
                 {value === null ? null : (
                   <span class="credit-value">{value}</span>
                 )}
