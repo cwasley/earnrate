@@ -55,6 +55,7 @@ import {
   ratingMoment,
   recordPurchase,
   reminders,
+  REMINDER_TITLE_ROOM,
   removal,
   removeCard,
   setup,
@@ -1865,6 +1866,61 @@ describe('phase 2: widgets, Siri, Spotlight and reminders', () => {
     expect(again.mornings[0]?.on).not.toBe('2026-11-29')
   })
 
+  test("an activation reminder's title says what to do, the to-do keeps the categories", () => {
+    const wallet = { version: 1, cards: [{ id: 'chase-freedom-flex' }] }
+    const today = '2026-12-08'
+    const [morning] = reminders({ wallet, today }).mornings
+    expect(morning).toMatchObject({
+      title: 'Activate your bonus',
+      card: 'Chase Freedom Flex',
+      body: "Activate Chase Freedom Flex's bonus at grocery stores, restaurants and American Red Cross by Dec 14, 2026.",
+    })
+    expect(
+      walletHome({ wallet, today }).todo.map((row) => row.title),
+    ).toContain('Activate bonus: grocery stores, restaurants and 1 more')
+  })
+
+  test('a credit reminder named for several stores is titled without them', () => {
+    const wallet = {
+      version: 1,
+      cards: [{ id: 'amex-delta-skymiles-gold', enrolled: ['rideshare'] }],
+    }
+    const list = reminders({ wallet, today: '2026-12-08' }).reminders.filter(
+      (r) => r.id.startsWith('credit-'),
+    )
+    expect(list.length).toBeGreaterThan(0)
+    expect(list.map((r) => r.title)).toEqual(list.map(() => 'Use your credit'))
+    expect(list[0]?.body).toMatch(/Uber, Lyft, Curb and Alto/)
+  })
+
+  test("every card's lone reminder title fits the smallest phone, with no list in it", () => {
+    const days = ['2026-12-08', '2027-02-20', '2027-03-25', '2027-06-25']
+    const titles = new Set<string>()
+    for (const card of catalog.cards) {
+      const wallet = {
+        version: 1,
+        cards: [
+          {
+            id: card.id,
+            enrolled: card.credits.map((x) => x.id),
+            bonus: { opened: '2026-11-01', spent: 100 },
+            opened: '2025-01-20',
+            anniversary: '01-20',
+          },
+        ],
+      }
+      for (const today of days)
+        for (const m of reminders({ wallet, today }).mornings)
+          if (m.items.length === 1) titles.add(m.title)
+    }
+    expect(titles.size).toBeGreaterThan(20)
+    expect(
+      [...titles].filter(
+        (t) => t.length > REMINDER_TITLE_ROOM || /,| \d+ more\b|: /.test(t),
+      ),
+    ).toEqual([])
+  }, 60_000)
+
   test('a fee card is reminded a month before it renews, fee and date only', () => {
     const wallet = {
       version: 1,
@@ -1999,7 +2055,7 @@ describe('phase 2: widgets, Siri, Spotlight and reminders', () => {
       ['Activate Q1 2027 bonus: grocery stores and 1 more', 'by Mar 14, 2027'],
     ])
     const opens = reminders({ wallet, today: '2026-11-19' }).reminders.find(
-      (r) => r.title.startsWith('Activate Q1'),
+      (r) => r.title === 'Activate your Q1 2027 bonus',
     )
     expect(opens).toMatchObject({ due: '2026-12-15', remindOn: '2026-12-15' })
     expect(

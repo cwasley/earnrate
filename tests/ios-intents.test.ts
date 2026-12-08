@@ -1,7 +1,13 @@
 import { readdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
-import { expect, test } from 'vitest'
+import { beforeAll, expect, test } from 'vitest'
+import { home, useCatalog } from '../ios/engine/entry.ts'
+import { loadCatalog } from '../src/data/load.ts'
 import { ROOT } from './helpers.ts'
+
+beforeAll(async () => {
+  useCatalog(await loadCatalog())
+})
 
 const APP = path.join(ROOT, 'ios', 'earnrate')
 
@@ -90,4 +96,57 @@ test('the scan reaches Card for here: its intent, shortcut and control', async (
 test('no intent metadata says Apple, which App Store processing refuses', async () => {
   const offending = (await intentStrings()).filter((s) => /apple/i.test(s.text))
   expect(offending).toEqual([])
+})
+
+// The App Shortcut phrases that take a store: Siri learns every store name
+// and synonym the app suggests once for each.
+async function storePhrases(): Promise<string[]> {
+  const source = stripComments(
+    await readFile(path.join(APP, 'earnrate', 'Intents.swift'), 'utf8'),
+  )
+  return [...source.matchAll(/phrases:\s*\[([^\]]*)\]/g)]
+    .flatMap((m) => [...(m[1] ?? '').matchAll(/"((?:[^"\\]|\\.)*)"/g)])
+    .map((m) => m[1] ?? '')
+    .filter((p) => p.includes('\\(\\.$store)'))
+}
+
+// What `suggestedStores` in AppModel.swift hands Siri: the quick picks, the
+// recent searches and the stores with their synonyms.
+async function suggestedNames(): Promise<number> {
+  const model = await readFile(
+    path.join(APP, 'earnrate', 'AppModel.swift'),
+    'utf8',
+  )
+  const recents = Number(/recentsKept = (\d+)/.exec(model)?.[1])
+  const { quick, siriStores } = home()
+  const stores = siriStores.flatMap((s) => [s.name, ...s.also])
+  return quick.length + recents + stores.length
+}
+
+test("what Siri learns of stores stays under Apple's cap of about 1,000", async () => {
+  const phrases = await storePhrases()
+  expect(phrases).toContain(
+    'Which card at \\(\\.$store) using \\(.applicationName)',
+  )
+  const names = await suggestedNames()
+  expect(names).toBeGreaterThan(40)
+  expect(names * phrases.length).toBeLessThan(1000)
+})
+
+test("Siri also hears a store's name without its punctuation", () => {
+  const stores = home().siriStores
+  expect(stores).toContainEqual({ name: "Sam's Club", also: ['Sams Club'] })
+  expect(stores).toContainEqual({
+    name: 'Chick-fil-A',
+    also: ['Chick fil A'],
+  })
+  const said = stores.flatMap((s) => [s.name, ...s.also])
+  expect(said.filter((s) => /['’.-]/.test(s))).toEqual(
+    stores.map((s) => s.name).filter((n) => /['’.-]/.test(n)),
+  )
+})
+
+test('no store name or synonym Siri learns says apple', () => {
+  const said = home().siriStores.flatMap((s) => [s.name, ...s.also])
+  expect(said.filter((s) => /apple/i.test(s))).toEqual([])
 })
