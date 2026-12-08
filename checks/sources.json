@@ -1017,11 +1017,35 @@
         "by": "automatic"
       }
     },
+    "paypal-cashback-mastercard": {
+      "full": {
+        "passed": "2026-12-08",
+        "hash": "4b7365bef69308dc",
+        "by": "hand"
+      }
+    },
+    "penfed-power-cash-rewards": {
+      "offers": {
+        "passed": "2026-12-08",
+        "hash": "32bca09aea55466e",
+        "by": "hand"
+      },
+      "full": {
+        "passed": "2026-12-08",
+        "hash": "fa553e3748229940",
+        "by": "hand"
+      }
+    },
     "pnc-cash-rewards-visa": {
       "offers": {
         "passed": "2026-12-08",
         "hash": "302caddad678cabb",
-        "by": "browser"
+        "by": "hand"
+      },
+      "full": {
+        "passed": "2026-12-08",
+        "hash": "f87f2a0894320610",
+        "by": "hand"
       }
     },
     "robinhood-gold-card": {
@@ -1049,7 +1073,12 @@
       "offers": {
         "passed": "2026-12-08",
         "hash": "60451b0909ee8bb8",
-        "by": "automatic"
+        "by": "hand"
+      },
+      "full": {
+        "passed": "2026-12-08",
+        "hash": "29b299a98d9311bb",
+        "by": "hand"
       }
     },
     "usbank-altitude-connect": {
@@ -1093,6 +1122,13 @@
         "passed": "2026-12-08",
         "hash": "e9ed87df11def37a",
         "by": "automatic"
+      }
+    },
+    "venmo-credit-card": {
+      "full": {
+        "passed": "2026-12-08",
+        "hash": "b1e28b55085a4d16",
+        "by": "hand"
       }
     },
     "verizon-visa-card": {
