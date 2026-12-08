@@ -30,6 +30,30 @@ test('the change record matches the data, the changelog and data/VERSION', async
   )
 })
 
+const summaries = releases.flatMap((r) =>
+  r.changes.flatMap((c) => (c.summary === undefined ? [] : [c.summary])),
+)
+
+test('no change summary writes a date as YYYY-MM-DD', () => {
+  expect(summaries.filter((s) => /\b\d{4}-\d{2}-\d{2}\b/.test(s))).toEqual([])
+})
+
+test('change summaries say bank and category code, not issuer or MCC', () => {
+  expect(
+    summaries.filter((s) =>
+      /\bissuers?\b|\bMCCs?\b/i.test(s.replace('data/issuers.yaml', '')),
+    ),
+  ).toEqual([])
+})
+
+test('store notes say bank and category code, not issuer or MCC', () => {
+  const { seed, overrides } = catalog.merchants
+  const notes = [...seed, ...overrides].flatMap((m) =>
+    [m.note, m.ambiguity?.note].filter((n) => n !== undefined),
+  )
+  expect(notes.filter((n) => /\bissuers?\b|\bMCCs?\b/i.test(n))).toEqual([])
+})
+
 describe('change schema', () => {
   const issuer = {
     cause: 'issuer',

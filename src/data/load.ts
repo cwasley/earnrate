@@ -244,6 +244,61 @@ export function walletPath(env: NodeJS.ProcessEnv = process.env): string {
   return path.resolve(expanded)
 }
 
-export function loadWallet(file = walletPath()): Promise<Wallet> {
-  return readYaml(file, WalletSchema)
+// An empty file (or one with only comments) is a wallet with nothing in it.
+// What's wrong with one that can't be read is said in plain words.
+export async function loadWallet(file = walletPath()): Promise<Wallet> {
+  return parseWalletText(await readFile(file, 'utf8'))
+}
+
+export const unreadableWalletText = (where: string, e: unknown) =>
+  `The wallet file at ${where} can't be read: ${e instanceof Error ? e.message : String(e)}. Fix it in a text editor, or move it aside to start a new one.`
+
+export function parseWalletText(text: string): Wallet {
+  let raw: unknown
+  try {
+    raw = parse(text)
+  } catch (e) {
+    const line = e instanceof Error ? /at line (\d+)/.exec(e.message) : null
+    throw new Error(
+      `it isn't valid YAML${line ? ` (line ${line[1] ?? ''})` : ''}`,
+      { cause: e },
+    )
+  }
+  const result = WalletSchema.safeParse(raw ?? {})
+  if (!result.success)
+    throw new Error(result.error.issues.map(walletIssueText).join('; '))
+  return result.data
+}
+
+const EXPECTED_WORDS: Record<string, string> = {
+  string: 'text',
+  number: 'a number',
+  boolean: 'true or false',
+  array: 'a list',
+  object: 'a set of fields',
+}
+
+// "card 2's "id" is missing", "card 1 has "card_number", which a wallet
+// doesn't hold"
+function walletIssueText(issue: z.core.$ZodIssue): string {
+  const where =
+    issue.path.length === 0
+      ? 'the file'
+      : issue.path
+          .map((p, i) =>
+            typeof p === 'number'
+              ? `${issue.path[i - 1] === 'cards' ? 'card' : 'item'} ${String(p + 1)}`
+              : `"${String(p)}"`,
+          )
+          .filter(
+            (p, i) => !(p === '"cards"' && issue.path[i + 1] !== undefined),
+          )
+          .join("'s ")
+  if (issue.code === 'unrecognized_keys')
+    return `${where} has ${issue.keys.map((k) => `"${k}"`).join(', ')}, which a wallet doesn't hold`
+  if (issue.code === 'invalid_type')
+    return issue.message.endsWith('received undefined')
+      ? `${where} is missing`
+      : `${where} should be ${EXPECTED_WORDS[issue.expected] ?? issue.expected}`
+  return `${where} isn't valid`
 }

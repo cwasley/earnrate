@@ -184,8 +184,9 @@ export function feeVerdict(
       : 'its credits'
   if (kind === 'if-credits') {
     const some = middle(choices, needed)
+    const none = row('Use none', base)
     const rows: FeeVerdictRow[] = [
-      row('Use none', base),
+      { ...none, value: `${none.value} vs. the best no-fee card` },
       ...(some === null
         ? []
         : [
@@ -197,6 +198,12 @@ export function feeVerdict(
       row(choices.length === 1 ? 'Use it' : 'Use them all', allNet),
     ]
     const covers = needed <= all
+    const such =
+      some === null ? '' : `, such as ${creditsNamed(some.map((c) => c.name))}`
+    const sentence =
+      wholeDollars(needed) === fee
+        ? `At typical spending the ${name} earns about the same as ${versus} so its ${fee} fee ${covers ? `is covered only if you use that much of its ${wholeDollars(all)} in credits a year${such}` : `comes out about even only if you use all ${wholeDollars(all)} of its credits a year`}.`
+        : `At typical spending the ${name} costs about ${wholeDollars(needed)} a year more than ${versus} after its ${fee} fee, ${covers ? `unless you use about ${wholeDollars(needed)} of its ${wholeDollars(all)} in credits a year${such}` : `and comes out about even if you use all ${wholeDollars(all)} of its credits a year`}.`
     return {
       kind,
       held: false,
@@ -210,7 +217,7 @@ export function feeVerdict(
       rows,
       typical,
       counted,
-      sentence: `At typical spending the ${name} costs about ${wholeDollars(needed)} a year more than ${versus} after its ${fee} fee, ${covers ? `unless you use about ${wholeDollars(needed)} of its ${wholeDollars(all)} in credits a year${some === null ? '' : `, such as ${creditsNamed(some.map((c) => c.name))}`}` : `and comes out about even if you use all ${wholeDollars(all)} of its credits a year`}.`,
+      sentence,
       net: base,
       creditsNeeded: needed,
     }

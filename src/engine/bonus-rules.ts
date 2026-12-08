@@ -14,7 +14,7 @@ export const bonusRulesLead = (offered: number, stated: number, once: number) =>
   `Each bank's terms say who can earn a card's welcome bonus. Of the ${String(offered)} cards here with a public offer, ${String(stated)} have a stated rule, and ${String(once)} of those pay it once per card. Each rule below is quoted from the bank's own page.`
 
 export const BONUS_RULES_UNPUBLISHED =
-  "Issuers can also turn down a bonus for reasons they don't spell out, like how many cards you've opened lately. Rules they don't publish aren't here."
+  "Banks can also turn down a bonus for reasons they don't spell out, like how many cards you've opened lately. Rules they don't publish aren't here."
 
 // "Add cards you've had under My wallet, and next-card answers say…", the
 // first words a link to them.

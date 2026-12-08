@@ -41,6 +41,7 @@ import {
   channelOf,
   dateProblem,
   membershipProblem,
+  optionErrorText,
   parseCliArgs,
   paymentOf,
   splitAmount,
@@ -58,7 +59,7 @@ import {
 
 const FILTER_OPTIONS = `  --cash, --points        Cash back cards only, or points and miles cards only.
   --no-fee                Cards with no annual fee.
-  --issuer <id>           One issuer's cards, e.g. chase or amex.
+  --issuer <id>           One bank's cards, e.g. chase or amex.
   --business              Business cards instead of personal ones.
   --closed                Include cards the bank no longer takes applications for.
   --member <name>         A membership you have, e.g. amazon-prime or costco. Repeatable.
@@ -152,7 +153,7 @@ function settingsFrom(
   if (problem !== null) return problem
   const issuers = [...new Set(catalog.cards.map((c) => c.issuer))].sort()
   if (values.issuer !== undefined && !issuers.includes(values.issuer))
-    return `Unknown issuer "${values.issuer}". Use one of: ${issuers.join(', ')}.`
+    return `Unknown bank "${values.issuer}". Use one of: ${issuers.join(', ')}.`
   return {
     filters: {
       ...ALL_PERSONAL_CARDS,
@@ -194,6 +195,14 @@ export function storeNamedLikeCommand(
     )
 }
 
+// `best` ranks every card; the cards named for an answer go to the main
+// command.
+function bestOptionError(e: unknown, argv: string[]): string {
+  return argv.some((a) => a === '--cards' || a.startsWith('--cards='))
+    ? `${CLI_NAME} best ranks every card. For only the cards you name, leave out "best": ${CLI_NAME} <store> --cards <ids>.`
+    : optionErrorText(e, 'best')
+}
+
 export async function runBest(argv: string[], io: Io): Promise<number> {
   let parsed
   try {
@@ -220,7 +229,7 @@ export async function runBest(argv: string[], io: Io): Promise<number> {
       )
     )
       return runStore(['best', ...argv], io)
-    io.stderr(`${e instanceof Error ? e.message : String(e)}\n${BEST_HELP}`)
+    io.stderr(`${bestOptionError(e, argv)}\n${BEST_HELP}`)
     return USAGE_ERROR
   }
   const { values, positionals } = parsed
@@ -323,7 +332,7 @@ export async function runSimulate(argv: string[], io: Io): Promise<number> {
       },
     })
   } catch (e) {
-    io.stderr(`${e instanceof Error ? e.message : String(e)}\n${SIMULATE_HELP}`)
+    io.stderr(`${optionErrorText(e, 'simulate')}\n${SIMULATE_HELP}`)
     return USAGE_ERROR
   }
   const { values, positionals } = parsed

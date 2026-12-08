@@ -14,7 +14,7 @@ Use Cash+: 5% back. earnrate knows Comcast Xfinity, so this is a sure answer.
   + 6 more cards (--all lists them)
 
 Assumes Comcast Xfinity counts as TV and internet service; for Cash+, U.S. Bank names it as one.
-Points count at 1¢ for SoFi Member Rewards (your saved value); at 1¢ for Chase Ultimate Rewards and Amex Membership Rewards.
+Points count at 1¢ for SoFi Member Rewards (your saved value), Chase Ultimate Rewards and Amex Membership Rewards.
 Category code: usually 4899.
 "
 `;
@@ -58,7 +58,7 @@ Use Savor: 3% back, about $1.20. This is a likely answer, not a sure one.
 ! If it counts as a restaurant, Freedom Flex wins (3%).
 
 Assumes Dodger Stadium counts as live entertainment.
-Points count at 1¢ for SoFi Member Rewards (your saved value); at 1¢ for Chase Ultimate Rewards and Amex Membership Rewards.
+Points count at 1¢ for SoFi Member Rewards (your saved value), Chase Ultimate Rewards and Amex Membership Rewards.
 "
 `;
 
@@ -81,7 +81,7 @@ Double Cash and SoFi also earn 2% here. Sapphire Preferred wins the tie because 
 
 If Amex Membership Rewards points are worth more than 2¢ to you, Amex Gold earns more here. This answer counts them at 1¢.
 Assumes Hertz counts as a car rental agency.
-Points count at 1¢ for SoFi Member Rewards (your saved value); at 1¢ for Chase Ultimate Rewards and Amex Membership Rewards.
+Points count at 1¢ for SoFi Member Rewards (your saved value), Chase Ultimate Rewards and Amex Membership Rewards.
 Category code: usually 7512.
 "
 `;
@@ -114,14 +114,14 @@ Use Sapphire Preferred: 3% back. earnrate knows Shell, so this is a sure answer.
 Blue Cash Preferred also earns 3% here. Sapphire Preferred wins the tie because its points can be worth more.
 
 Assumes Shell counts as a gas station; for Cash+, U.S. Bank names it as one.
-Points count at 1¢ for SoFi Member Rewards (your saved value); at 1¢ for Chase Ultimate Rewards and Amex Membership Rewards.
+Points count at 1¢ for SoFi Member Rewards (your saved value), Chase Ultimate Rewards and Amex Membership Rewards.
 "
 `;
 
 exports[`output > unknown merchant 1`] = `
 ""Joe's Hardware Santa Monica" · $25
 
-Use Double Cash: 2% back, about $0.50. This is a guess: earnrate doesn't know this store.
+Use Double Cash: 2% back, about $0.50. This is a guess.
 
   1. Double Cash   2%  $0.50
      2% cash back, its everyday rate (no bonus here).
@@ -137,7 +137,7 @@ SoFi also earns 2% here.
 ! earnrate doesn't know "Joe's Hardware Santa Monica" yet, so these are each card's everyday rates. Say what kind of place it is for bonus rates.
 
 If Chase Ultimate Rewards points are worth more than 2¢ to you, Freedom Flex earns more here. This answer counts them at 1¢.
-Points count at 1¢ for SoFi Member Rewards (your saved value); at 1¢ for Chase Ultimate Rewards and Amex Membership Rewards.
+Points count at 1¢ for SoFi Member Rewards (your saved value), Chase Ultimate Rewards and Amex Membership Rewards.
 "
 `;
 

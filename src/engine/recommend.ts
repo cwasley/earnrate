@@ -77,6 +77,7 @@ import {
   ENROLLED,
   ifEnrolledText,
   introRateText,
+  activateWhen,
   introUnknownText,
   listed,
   merchantCodeText,
@@ -954,14 +955,7 @@ function warningsFor(
       rule.activate_from !== undefined && rule.activate_from > today
         ? rule.activate_from
         : undefined
-    const when =
-      later === undefined
-        ? rule.activate_by === undefined
-          ? ''
-          : ` by ${shortDate(rule.activate_by)}`
-        : rule.activate_by === undefined
-          ? ` from ${shortDate(later)}`
-          : ` between ${shortDate(later)} and ${shortDate(rule.activate_by)}`
+    const when = activateWhen(later ?? null, rule.activate_by ?? null)
     warnings.push(
       `Activate this bonus with ${issuerName(catalog, card)} (it's free)${when} to earn ${rate} here${rule.valid_to === undefined ? '' : ` through ${shortDate(rule.valid_to)}`}.`,
     )

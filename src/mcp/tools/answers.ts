@@ -214,7 +214,7 @@ export function registerAnswerTools(
       )
       const retry =
         resolved.merchant.source === 'none'
-          ? `earnrate doesn't recognize "${merchant}", so this answer uses only everyday rates and may miss the best card. If you can tell what kind of business it is (a restaurant, a grocery store, a gas station), call best_card_for_purchase again with category; otherwise ask the user.\n\n`
+          ? `For you, not the user: earnrate doesn't recognize "${merchant}". If you can tell what kind of business it is (a restaurant, a grocery store, a gas station), call best_card_for_purchase again with category; otherwise ask the user.\n\n`
           : ''
       if (wallet === null) {
         const explored = exploreCards(
@@ -319,7 +319,7 @@ export function registerAnswerTools(
       )
       const m = resolved.merchant
       const text = [
-        `${m.resolvedName}: ${categoryPhrase(catalog, m.category)}${m.likelyMcc === null ? '' : ` (MCC ${String(m.likelyMcc)})`}, ${m.confidence} confidence, ${SOURCES[m.source]}.`,
+        `${m.resolvedName}: ${categoryPhrase(catalog, m.category)}${m.likelyMcc === null ? '' : ` (category code ${String(m.likelyMcc)})`}, ${m.confidence} confidence, ${SOURCES[m.source]}.`,
         m.accepts === null
           ? m.source === 'none'
             ? 'Which card networks it takes is unknown.'

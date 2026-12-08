@@ -4,6 +4,7 @@ import { CLI_NAME, MISSED_ENV_VAR } from '../brand.ts'
 import { loadCatalog } from '../data/load.ts'
 import { categoryPhrase, shortDate } from '../engine/text.ts'
 import { missedPath, readMissed } from '../merchants/missed.ts'
+import { optionErrorText } from './args.ts'
 import { displayPath, USAGE_ERROR, type Io } from './run.ts'
 
 const MISSED_HELP = `Usage: ${CLI_NAME} missed [--clear]
@@ -32,7 +33,7 @@ export async function runMissed(argv: string[], io: Io): Promise<number> {
       },
     })
   } catch (e) {
-    io.stderr(`${e instanceof Error ? e.message : String(e)}\n${MISSED_HELP}`)
+    io.stderr(`${optionErrorText(e, 'missed')}\n${MISSED_HELP}`)
     return USAGE_ERROR
   }
   if (parsed.values.help) {

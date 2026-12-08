@@ -26,7 +26,7 @@ export const fail = (text: string) => ({
 })
 
 export const ALL_CARDS_NOTE =
-  "No cards are saved or named, so this covers every card earnrate knows. That's a complete answer. To rank only your own cards, name them; saving them is optional."
+  'No cards are saved or named, so this covers every card earnrate knows. To rank only your own cards, name them; saving them is optional.'
 
 export type Context = ReturnType<typeof makeContext>
 

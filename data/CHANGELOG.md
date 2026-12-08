@@ -2,6 +2,10 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.07.3
+
+Wording only; no rates, categories or offers changed. Store notes say "bank" and "category code" where they said "issuer" and "MCC" ("Fast-casual chains can post as fast food (category code 5814) or as a restaurant (5812)"). Earlier `changes.yaml` summaries do the same and write dates as answers do ("5x on Peloton through Dec 31, 2027"), and Citi Custom Cash's and Business Gold's Nov 7 correction names Citi and American Express instead of "the issuer".
+
 ## 2026.12.07.2
 
 **Prime Visa** (`chase-prime-visa`): Prime Video earns 5% with an eligible Prime membership, as Chase's card page now says ("5% back at Amazon.com, Prime Video, Whole Foods Market"). That page no longer names Audible.com, so Audible's 5% (3% without Prime) is now quoted from Amazon's Prime Visa benefits page, which still lists it ("Earn unlimited 5% back on your Amazon.com and Audible.com purchase", read in Chrome; it blocks automated reading). Neither page says whether Prime Video earns 3% without Prime, so it isn't counted.

@@ -114,9 +114,7 @@ describe('answer wording', () => {
     expect(confidenceText('high', named)).toBe(
       'earnrate knows Starbucks, so this is a sure answer.',
     )
-    expect(confidenceText('low', named)).toBe(
-      "This is a guess: earnrate doesn't know this store.",
-    )
+    expect(confidenceText('low', named)).toBe('This is a guess.')
   })
 
   test('point values group by value, saved ones first', () => {
@@ -132,6 +130,22 @@ describe('answer wording', () => {
       ),
     ).toBe(
       'Points count at 1.5¢ for Chase Ultimate Rewards (your saved value); at 1¢ for Amex Membership Rewards and Wells Fargo Rewards.',
+    )
+  })
+
+  test('a saved value equal to the defaults is listed with them', () => {
+    expect(
+      pointValuesText(
+        catalog,
+        [
+          { currency: 'MR', centsPerUnit: 1 },
+          { currency: 'UR', centsPerUnit: 1 },
+          { currency: 'WFR', centsPerUnit: 1.5 },
+        ],
+        ['UR'],
+      ),
+    ).toBe(
+      'Points count at 1¢ for Chase Ultimate Rewards (your saved value) and Amex Membership Rewards; at 1.5¢ for Wells Fargo Rewards.',
     )
   })
 

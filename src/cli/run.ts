@@ -12,7 +12,12 @@ import {
   WALLET_ENV_VAR,
 } from '../brand.ts'
 import { walletProblems } from '../data/integrity.ts'
-import { loadCatalog, loadWallet, walletPath } from '../data/load.ts'
+import {
+  loadCatalog,
+  loadWallet,
+  unreadableWalletText,
+  walletPath,
+} from '../data/load.ts'
 import { ALL_PERSONAL_CARDS, exploreCards } from '../engine/explore.ts'
 import { effectiveMemberships } from '../engine/memberships.ts'
 import {
@@ -79,7 +84,7 @@ Save your cards (optional):
   ${CLI_NAME} remove <card-id>                     Remove a card.
   ${CLI_NAME} memberships [names...]               Show or set memberships (amazon-prime, costco).
   ${CLI_NAME} values [UR=1.5 ...]                  Show or set what your points are worth.
-  ${CLI_NAME} skip-issuers [chase ...]             Issuers to leave out of next-card answers.
+  ${CLI_NAME} skip-issuers [chase ...]             Banks to leave out of next-card answers.
   ${CLI_NAME} history [card-id]                    Cards you used to have, for repeat-bonus rules.
 
 Other commands:
@@ -251,9 +256,7 @@ export async function readWallet(file: string, io: Io): Promise<Wallet | null> {
         `No wallet at ${displayPath(file)} yet. Add the cards you hold:\n  ${CLI_NAME} cards sapphire          find a card's id\n  ${CLI_NAME} add chase-sapphire-preferred\nOr start from the example: mkdir -p ${displayPath(path.dirname(file))} && cp ${displayPath(EXAMPLE_WALLET)} ${displayPath(file)}\nOr set ${WALLET_ENV_VAR} to your wallet's path.\n`,
       )
     } else {
-      io.stderr(
-        `Couldn't read your wallet:\n${e instanceof Error ? e.message : String(e)}\n`,
-      )
+      io.stderr(`${unreadableWalletText(displayPath(file), e)}\n`)
     }
     return null
   }

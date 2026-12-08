@@ -55,6 +55,7 @@ import {
   periodPhrase,
   shortCardName,
   shortDate,
+  activateWhen,
   wholeDollars,
   words,
   NETWORK_SHORT,
@@ -476,14 +477,11 @@ function toActivate(
   today: string,
 ): string[] {
   return activationsDue(catalog, card, held, today).map((a) => {
-    const deadline = [
-      a.activateFrom !== null && a.activateFrom > today
-        ? `activate from ${shortDate(a.activateFrom)}`
-        : '',
-      a.activateBy === null ? '' : `activate by ${shortDate(a.activateBy)}`,
-    ]
-      .filter((x) => x !== '')
-      .join(', ')
+    const window = activateWhen(
+      a.activateFrom !== null && a.activateFrom > today ? a.activateFrom : null,
+      a.activateBy,
+    )
+    const deadline = window === '' ? '' : `activate${window}`
     const dates =
       a.from !== null && a.to !== null
         ? `${shortDate(a.from)} to ${shortDate(a.to)}`

@@ -6,11 +6,12 @@ import {
 } from '../engine/card-details.ts'
 import { membershipName } from '../engine/memberships.ts'
 import { issuerName } from './card-text.ts'
-import { pickName } from '../engine/rule-text.ts'
+import { merchantName, pickName } from '../engine/rule-text.ts'
 import {
   choiceName,
   foreignFeeText,
   idsLine,
+  listed,
   money,
   NETWORK_NAMES,
   optionList,
@@ -82,7 +83,14 @@ export function formatCardInfo(
     ...card.yearlyPoints.map(
       (y) => `yearly points: ${y.text}, with nothing to enroll in`,
     ),
-    ...(card.onlyAt ? [`works only at ${card.onlyAt.join(', ')}`] : []),
+    ...(card.onlyAt
+      ? [
+          `works only at ${listed(
+            card.onlyAt.map((m) => merchantName(catalog, m)),
+            'or',
+          )}`,
+        ]
+      : []),
     foreignFeeText(card.foreignTransactionFee).toLowerCase(),
     ...(details
       ? [
