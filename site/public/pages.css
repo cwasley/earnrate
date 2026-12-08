@@ -1647,8 +1647,8 @@ ul.ye-items p,
   padding: 6px 10px;
 }
 
-/* The app's tabs in the header, beside the wordmark. On a phone too narrow
-   for both, they move under it as one row. */
+/* The call to action in the header, beside the wordmark. On a phone too
+   narrow for both, it moves under it. */
 header {
   display: flex;
   flex-wrap: wrap;
@@ -1664,21 +1664,40 @@ header > .lede {
 
 .app-nav {
   display: flex;
-  gap: 12px;
-  font-size: 14px;
-  font-weight: 600;
   white-space: nowrap;
 }
 
-.app-nav a {
-  padding: 8px 0;
-  color: var(--muted);
+/* The home page's call to action (index.html), a line tighter so the
+   header keeps its height: the iPhone app on a phone, AI apps wider. */
+.header-cta {
+  flex: none;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--accent);
+  color: var(--accent);
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.4;
   text-decoration: none;
-  transition: color var(--fade) ease;
 }
 
-.app-nav a:hover {
-  color: var(--accent);
+.header-cta:hover {
+  background: var(--accent);
+  color: var(--surface);
+}
+
+.cta-wide {
+  display: none;
+}
+
+@media (min-width: 640px) {
+  .cta-phone {
+    display: none;
+  }
+
+  .cta-wide {
+    display: inline-block;
+  }
 }
 
 /* The welcome-offer pages' picker: taps for an amount and months, then the

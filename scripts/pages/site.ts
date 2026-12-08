@@ -93,10 +93,12 @@ export const costHtml = (html: string, cost: boolean) =>
 export const yearFigureHtml = (n: number) =>
   costHtml(esc(yearFigure(n)), Math.round(n) < 0)
 
-// One link home, saying what the site is, for a visitor who lands here
-// from a search. The home page has the app's tabs themselves.
-export const HOME_LINK = 'Which card to use, free'
-const APP_NAV = `<nav class="app-nav" aria-label="earnrate.dev"><a href="/">${HOME_LINK}</a></nav>`
+// The home page's call to action, beside the wordmark (which links home):
+// the iPhone app on a phone-width screen, AI apps on a wider one. pages.css
+// picks one by width alone.
+export const PHONE_CTA = 'Get the iPhone app'
+export const WIDE_CTA = 'Use it in AI apps'
+const APP_NAV = `<nav class="app-nav" aria-label="earnrate apps"><a class="header-cta cta-phone" href="${APP_STORE_URL}">${PHONE_CTA}</a><a class="header-cta cta-wide" href="/#claude">${WIDE_CTA}</a></nav>`
 
 // The stylesheet link, after the page-to-page fade's opt-in. Chromium can
 // decide on the fade at a page's first inline script, before /pages.css has

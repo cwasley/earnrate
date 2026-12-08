@@ -77,10 +77,11 @@ import { ChangesFileSchema } from '../src/schema/changes.ts'
 import {
   DESCRIPTION_MAX,
   esc,
-  HOME_LINK,
   NOTIFY_SCRIPT,
+  PHONE_CTA,
   safariOnApple,
   TITLE_MAX,
+  WIDE_CTA,
 } from '../scripts/pages/site.ts'
 import { quoteText } from '../scripts/pages/rules.ts'
 import { ROOT } from './helpers.ts'
@@ -1571,8 +1572,8 @@ describe('the built static pages', () => {
     )
   })
 
-  test("every built page's header links home saying what earnrate is, and the home page has only the tabs", () => {
-    const nav = `<a href="/">${HOME_LINK}</a>`
+  test("every built page's header offers the iPhone app on a phone and AI apps wider, and the home page has only the tabs", () => {
+    const nav = `<a class="header-cta cta-phone" href="${APP_STORE_URL}">${PHONE_CTA}</a><a class="header-cta cta-wide" href="/#claude">${WIDE_CTA}</a>`
     for (const { file, html } of pages) {
       if (file.startsWith(out)) expect(html, file).toContain(nav)
       if (file === path.join(ROOT, 'site', 'index.html'))
