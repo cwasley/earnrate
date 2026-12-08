@@ -4385,7 +4385,10 @@ export function cardPage(request: {
   const info = cardInfo(c, card, wallet, today)
   const later = request.feeWorth === false
   const [details] =
-    cardDetails(c, [card.id], wallet, today, { feeWorth: !later }) ?? []
+    cardDetails(c, [card.id], wallet, today, {
+      feeWorth: !later,
+      sourceAddresses: false,
+    }) ?? []
   const earning = details?.earning ?? []
   const o = card.welcome_offer
   const offer =
