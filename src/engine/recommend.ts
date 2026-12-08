@@ -5,7 +5,7 @@ import {
   resolveMerchant,
   resolveMerchantById,
 } from '../merchants/resolve.ts'
-import type { Card, Rule } from '../schema/card.ts'
+import type { Card, Choice, Rule } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
 import { behindPace, bonusStatus, type BonusStatus } from './bonus.ts'
@@ -16,6 +16,7 @@ import {
   categoryMatches,
   evaluateCard,
   paymentUpgrade,
+  unpickedUpgrade,
   purchaseContext,
   usableAt,
   type CardEvaluation,
@@ -79,6 +80,8 @@ import {
   ifEnrolledText,
   introRateText,
   activateWhen,
+  choicePhrase,
+  words,
   introUnknownText,
   listed,
   merchantCodeText,
@@ -216,6 +219,14 @@ type Entry = {
   // activated: what the purchase would earn once it is.
   ifActivated: {
     rule: Rule
+    returnPct: number
+    rateReturnPct: number
+  } | null
+  // A choice with nothing picked for this period (and no default): the
+  // option that would earn the most here, and what the purchase would earn.
+  ifPicked: {
+    choice: Choice
+    option: string
     returnPct: number
     rateReturnPct: number
   } | null
@@ -535,6 +546,7 @@ function rankEntries(
             },
             used,
           ).best
+    const picked = unpickedUpgrade(card, held, used, evaluation.best.rate)
     const paid = paymentUpgrade(card, held, used, evaluation.best.rate)
     const larger = amountUpgrade(card, held, used, evaluation.best.rate)
     const creditPct =
@@ -605,6 +617,15 @@ function rankEntries(
               rateReturnPct: activated.rate * valuation.centsPerUnit - fee,
             }
           : null,
+      ifPicked: picked && {
+        choice: picked.choice,
+        option: picked.option,
+        returnPct:
+          (picked.rate * valuation.centsPerUnit - fee) * share +
+          (perDollar - evaluation.best.rate) * valuation.centsPerUnit +
+          creditPct,
+        rateReturnPct: picked.rate * valuation.centsPerUnit - fee,
+      },
       through,
       reminder: through
         ? siteReminder(through.site, kindPhrase(catalog, category))
@@ -1228,6 +1249,38 @@ function activateFirstLine(
     cardId: best.card.id,
     ruleId: upgrade.rule.id,
     text: `Activate ${possessive(displayName(best))} bonus with ${issuerName(catalog, best.card)} (it's free)${when} and it ${earnsWords(upgrade.rateReturnPct)} here, more than ${possessive(displayName(pick))} ${pct(pick.rateReturnPct)}.`,
+  }
+}
+
+// The other card whose category choice, with nothing picked, would earn
+// more than the pick here once the option that covers it is picked.
+function pickFirstLine(
+  catalog: Catalog,
+  entries: Entry[],
+  pick: Entry,
+): NonNullable<Recommendation['pickFirst']> | null {
+  const best = entries
+    .filter(
+      (e) =>
+        e !== pick &&
+        e.ifPicked !== null &&
+        e.ifPicked.returnPct > pick.effectiveReturnPct + EPSILON,
+    )
+    .sort(
+      (a, b) => (b.ifPicked?.returnPct ?? 0) - (a.ifPicked?.returnPct ?? 0),
+    )[0]
+  const upgrade = best?.ifPicked
+  if (!best || !upgrade) return null
+  const { choice, option } = upgrade
+  const tell =
+    choice.pick === 1
+      ? `the category you ${choice.automatic ? 'expect' : 'pick'}`
+      : `your ${choice.automatic ? 'expected categories' : 'picks'}`
+  return {
+    cardId: best.card.id,
+    choiceId: choice.id,
+    option,
+    text: `${displayName(best)} ${earnsWords(upgrade.rateReturnPct)} here if ${choicePhrase(choice, true)} is ${choice.names?.[option] ?? words(option)}, more than ${possessive(displayName(pick))} ${pct(pick.rateReturnPct)}; tell earnrate ${tell}.`,
   }
 }
 
@@ -1970,7 +2023,12 @@ export function recommend(
   const activateFirst = chosen
     ? activateFirstLine(catalog, entries, chosen)
     : null
-  if (activateFirst) notes.splice(bonusResult ? 1 : 0, 0, activateFirst.text)
+  const pickFirst = chosen ? pickFirstLine(catalog, entries, chosen) : null
+  notes.splice(
+    bonusResult ? 1 : 0,
+    0,
+    ...[activateFirst, pickFirst].flatMap((l) => (l ? [l.text] : [])),
+  )
 
   const note = categoryNote(catalog, merchant.category)
   const taxFee =
@@ -2210,6 +2268,7 @@ export function recommend(
     })),
     ...(options.travelSites && bookedAs.length > 0 ? { bookedAs } : {}),
     ...(activateFirst ? { activateFirst } : {}),
+    ...(pickFirst ? { pickFirst } : {}),
   }
 }
 

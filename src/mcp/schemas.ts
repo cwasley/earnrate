@@ -275,6 +275,16 @@ const RecommendationSchema = z.object({
       text: z.string(),
     })
     .optional(),
+  // A card whose category choice has nothing picked, when the option that
+  // covers this purchase would beat the pick; `text` is in `notes` too.
+  pickFirst: z
+    .object({
+      cardId: z.string(),
+      choiceId: z.string(),
+      option: z.string(),
+      text: z.string(),
+    })
+    .optional(),
 })
 
 // The month that would settle a repeat-bonus note: a held card's

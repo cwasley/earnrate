@@ -129,3 +129,43 @@ describe('an activation that would beat the pick', () => {
     expect(lines[headline + 1]).toBe(out.activateFirst?.text)
   })
 })
+
+describe('a category choice with nothing picked that would beat the pick', () => {
+  test('Custom Cash with no top category is said under the headline at a restaurant', () => {
+    const r = ask(
+      wallet(['amex-gold', 'citi-custom-cash']),
+      'restaurants',
+      '2026-12-08',
+    )
+    expect(r.decision?.cardId).toBe('amex-gold')
+    expect(r.pickFirst).toEqual({
+      cardId: 'citi-custom-cash',
+      choiceId: 'top-category',
+      option: 'restaurants',
+      text: "Citi Custom Cash earns 5% here if the category you spend the most in each month is restaurants, more than Amex Gold's 4%; tell earnrate the category you expect.",
+    })
+    expect(r.notes[0]).toBe(r.pickFirst?.text)
+  })
+
+  test('Cash+ with no picks names one of its picks', () => {
+    const r = ask(
+      wallet(['amex-gold', 'usbank-cash-plus']),
+      'best buy',
+      '2026-12-08',
+    )
+    expect(r.pickFirst?.text).toBe(
+      "U.S. Bank Cash+ earns 5% here if one of the 2 categories you pick each quarter is electronics stores, more than Amex Gold's 1%; tell earnrate your picks.",
+    )
+  })
+
+  test('is not said once a category is set', () => {
+    const w = wallet(['amex-gold', 'citi-custom-cash'])
+    const custom = w.cards[1]
+    if (custom)
+      custom.chosen = {
+        period: '2026-12',
+        picks: { 'top-category': ['gas-stations'] },
+      }
+    expect(ask(w, 'restaurants', '2026-12-08').pickFirst).toBeUndefined()
+  })
+})

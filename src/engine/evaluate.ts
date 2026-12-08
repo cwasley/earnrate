@@ -1,4 +1,4 @@
-import type { Cap, Card, PaymentMethod, Rule } from '../schema/card.ts'
+import type { Cap, Card, Choice, PaymentMethod, Rule } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
 import { merchantFamily, settledChannel } from '../merchants/resolve.ts'
@@ -439,6 +439,44 @@ export function paymentUpgrade(
     }).best
     if (paid.rate > (best?.rate ?? rate) + EPSILON)
       best = { payment, rate: paid.rate, nominalRate: paid.nominalRate }
+  }
+  return best
+}
+
+// For a choice with nothing picked this period and no default, the option
+// that would earn the most on this purchase once picked, when that beats
+// `rate`.
+export function unpickedUpgrade(
+  card: Card,
+  held: WalletCard,
+  ctx: PurchaseContext,
+  rate: number,
+): { choice: Choice; option: string; rate: number } | null {
+  const { picked } = pickedCategories(card, held, ctx.date)
+  let best: { choice: Choice; option: string; rate: number } | null = null
+  for (const choice of card.choices) {
+    if (picked.has(choice.id)) continue
+    const period =
+      choice.period === 'until_changed'
+        ? (held.chosen?.period ?? null)
+        : periodKey(choice.period, ctx.date, null)
+    const kept =
+      held.chosen && held.chosen.period === period ? held.chosen.picks : {}
+    for (const option of Object.keys(choice.options)) {
+      const there = evaluateCard(
+        card,
+        {
+          ...held,
+          chosen: {
+            period: period ?? '',
+            picks: { ...kept, [choice.id]: [option] },
+          },
+        },
+        ctx,
+      ).best
+      if (there.rate > (best?.rate ?? rate) + EPSILON)
+        best = { choice, option, rate: there.rate }
+    }
   }
   return best
 }

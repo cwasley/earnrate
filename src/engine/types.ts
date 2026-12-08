@@ -232,6 +232,14 @@ export type Recommendation = {
     ruleId: string
     text: string
   }
+  // The same for a ranked card's category choice with nothing picked: the
+  // option that covers this purchase would earn more than the pick.
+  pickFirst?: {
+    cardId: string
+    choiceId: string
+    option: string
+    text: string
+  }
 }
 
 export type RecordedPurchase = {
