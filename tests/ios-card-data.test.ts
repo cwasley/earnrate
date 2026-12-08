@@ -317,25 +317,28 @@ describe("a card's checked day", () => {
     })
   })
 
-  test('a check that is missing, malformed, in the future or before the review is left out', () => {
-    const before = `Checked against the issuer's terms ${review()}.`
-    for (const checks of [
-      '{}',
-      JSON.stringify({ 'chase-sapphire-preferred': '2026-12-01' }),
-      JSON.stringify({ 'amex-platinum': '2026-12-6' }),
-      JSON.stringify({ 'amex-platinum': '2026-02-30' }),
-      JSON.stringify({ 'amex-platinum': 'Dec 1, 2026' }),
-      JSON.stringify({ 'amex-platinum': 20261201 }),
-      JSON.stringify({ 'amex-platinum': null }),
-      JSON.stringify({ 'amex-platinum': '2026-12-06' }),
-      JSON.stringify({ 'amex-platinum': '2026-10-31' }),
-      JSON.stringify(['amex-platinum', '2026-12-01']),
-      'null',
-      '"2026-12-01"',
-      'not json',
-    ])
-      expect(checked(loadedWith(checks)), checks).toBe(before)
-  })
+  test.each([
+    '{}',
+    JSON.stringify({ 'chase-sapphire-preferred': '2026-12-01' }),
+    JSON.stringify({ 'amex-platinum': '2026-12-6' }),
+    JSON.stringify({ 'amex-platinum': '2026-02-30' }),
+    JSON.stringify({ 'amex-platinum': 'Dec 1, 2026' }),
+    JSON.stringify({ 'amex-platinum': 20261201 }),
+    JSON.stringify({ 'amex-platinum': null }),
+    JSON.stringify({ 'amex-platinum': '2026-12-06' }),
+    JSON.stringify({ 'amex-platinum': '2026-10-31' }),
+    JSON.stringify(['amex-platinum', '2026-12-01']),
+    'null',
+    '"2026-12-01"',
+    'not json',
+  ])(
+    'a check that is missing, malformed, in the future or before the review is left out: %s',
+    (checks) => {
+      expect(checked(loadedWith(checks))).toBe(
+        `Checked against the issuer's terms ${review()}.`,
+      )
+    },
+  )
 
   test("the offer keeps its own day, and checks don't follow a newer release", () => {
     const engine = loadedWith(JSON.stringify({ 'amex-platinum': '2026-12-01' }))
