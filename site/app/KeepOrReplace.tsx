@@ -25,7 +25,7 @@ import { feeLabel, shortName, wholeDollars } from './format.ts'
 import { costMark } from './return-text.ts'
 
 // Where the spending amounts are entered, for "add them as their own lines".
-const SPENDING_TAB = ' in Best setups'
+const SPENDING_TAB = ' in Next card'
 
 // A read of the wallet: nothing here changes it or leaves the browser.
 export function KeepOrReplace({

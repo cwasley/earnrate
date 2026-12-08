@@ -70,7 +70,9 @@ describe("Keep or replace's headline", () => {
         outcome: 'not-needed',
         added: -base.fee,
       }),
-    ).toBe('Your other cards earn what it does.')
+    ).toBe(
+      `Your other cards earn what it does, so it falls ${wholeDollars(base.fee)} short of its fee.`,
+    )
   })
 
   test('a card the others cover that still earns something says how far short of its fee it falls', () => {
@@ -96,7 +98,7 @@ describe("Keep or replace's headline", () => {
     )
     expect(k.outcome).toBe('not-needed')
     expect(keepOrReplaceHeadline(catalog, k)).toBe(
-      'Your other cards earn what it does.',
+      `Your other cards earn what it does, so it falls ${wholeDollars(k.fee)} short of its fee.`,
     )
   })
 

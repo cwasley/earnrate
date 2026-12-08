@@ -23,6 +23,7 @@ struct CardPageView: View {
     @State private var watchRefused = false
     @State private var scrolled = false
     private static let keepAnchor = "keep"
+    private static let feeAnchor = "fee"
     @Environment(\.openURL) private var openURL
 
     private var held: Bool { model.walletCards.contains { $0.id == id } }
@@ -40,6 +41,15 @@ struct CardPageView: View {
                                 withAnimation { proxy.scrollTo(Self.keepAnchor, anchor: .top) }
                             }
                         }
+                        #if DEBUG
+                        .onChange(of: worth?.verdict) {
+                            guard worth != nil, model.screenshotDetail == "\(id)#fee" else { return }
+                            Task {
+                                try? await Task.sleep(for: .milliseconds(350))
+                                proxy.scrollTo(Self.feeAnchor, anchor: .top)
+                            }
+                        }
+                        #endif
                 }
             } else if let failure {
                 ContentUnavailableView("Couldn't open this card", systemImage: "exclamationmark.triangle", description: Text(failure).foregroundStyle(Color.inkSecondary))
@@ -341,8 +351,8 @@ struct CardPageView: View {
         // Worked out after the page shows; gone if the card has none.
         if page.feeWorthLater && !worthFailed && (worth == nil || worth?.text != nil) {
             Section {
-                if let worth, let lead = worth.lead {
-                    FeeWorthRows(worth: worth, lead: lead)
+                if let worth, worth.verdict != nil {
+                    FeeWorthRows(worth: worth)
                 } else {
                     ProgressView()
                         .frame(maxWidth: .infinity)
@@ -350,6 +360,7 @@ struct CardPageView: View {
             } header: {
                 SectionTitle("Is the fee worth it?")
             }
+            .id(Self.feeAnchor)
         }
 
         if let keep = page.keep {
@@ -360,32 +371,61 @@ struct CardPageView: View {
 
 }
 
-// Whether the fee is worth it: the monthly spending it comes out ahead
-// from as tiles, toned against typical spending, and the engine's sentences
-// one tap away.
+// Whether the fee is worth it: a verdict and one yearly figure, a meter to
+// where the credits break even, a row each for using none, some or all of
+// them, and what's counted one tap away.
 private struct FeeWorthRows: View {
     let worth: FeeWorth
-    let lead: String
-    @State private var more = false
+    @State private var counted = false
+    @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(worth.tilesLead ?? lead)
-                .font(.subheadline.weight(.semibold))
-            NumberTiles(tiles: worth.tiles.map { tile in
-                NumberTile(label: tile.label, value: tile.value, per: tile.per, tone: Self.tone(tile.tone))
-            })
-            if let typical = worth.typical {
-                Label(typical, systemImage: "person.fill")
-                    .font(.footnote)
+        VStack(alignment: .leading, spacing: 4) {
+            if let verdict = worth.verdict {
+                Text(verdict)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Self.color(worth.tone))
+            }
+            if let figure = worth.figure {
+                Text(figure)
+                    .font(.figure(.title))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if let note = worth.figureNote {
+                Text(note)
+                    .font(.subheadline)
                     .foregroundStyle(Color.inkSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if let meter = worth.meter {
+                FeeMeter(meter: meter)
+                    .padding(.top, 8)
             }
         }
         .padding(.vertical, 4)
-        let lines = [worth.why].compactMap { $0 } + worth.more
-        if !lines.isEmpty {
-            DisclosureGroup(worth.moreTitle, isExpanded: $more) {
-                ForEach(lines, id: \.self) {
+        .accessibilityElement(children: .combine)
+        ForEach(worth.rows, id: \.self) { row in
+            let layout = size.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+                : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
+            layout {
+                Text(row.label)
+                if !size.isAccessibilitySize { Spacer(minLength: 0) }
+                Text(row.value)
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(Self.color(row.tone))
+                    .multilineTextAlignment(size.isAccessibilitySize ? .leading : .trailing)
+            }
+            .accessibilityElement(children: .combine)
+        }
+        if let typical = worth.typical {
+            Text(typical)
+                .font(.footnote)
+                .foregroundStyle(Color.inkSecondary)
+        }
+        if !worth.counted.isEmpty {
+            DisclosureGroup(worth.countedTitle, isExpanded: $counted) {
+                ForEach(worth.counted, id: \.self) {
                     Text($0)
                         .font(.footnote)
                         .foregroundStyle(Color.inkSecondary)
@@ -395,11 +435,88 @@ private struct FeeWorthRows: View {
         }
     }
 
-    private static func tone(_ tone: String) -> NumberTile.Tone {
+    private static func color(_ tone: String) -> AnyShapeStyle {
         switch tone {
-        case "good": .good
-        case "weak": .weak
-        default: .plain
+        case "good": AnyShapeStyle(Color.accentColor)
+        case "weak": AnyShapeStyle(Color.inkSecondary)
+        default: AnyShapeStyle(.primary)
+        }
+    }
+}
+
+// Credits a year on a bar from $0 to all of them, filled to those used and
+// marked where they make up the fee.
+private struct FeeMeter: View {
+    let meter: FeeWorth.Meter
+
+    var body: some View {
+        let top = max(meter.max, 1)
+        let mark = min(max(meter.mark / top, 0), 1)
+        VStack(spacing: 4) {
+            GeometryReader { g in
+                let w = g.size.width
+                ZStack(alignment: .leading) {
+                    Capsule().fill(.fill.tertiary)
+                        .frame(height: 8)
+                    if meter.fill > 0 {
+                        Capsule().fill(Color.accentColor)
+                            .frame(width: max(w * min(meter.fill / top, 1), 8), height: 8)
+                    }
+                    Rectangle().fill(.primary)
+                        .frame(width: 2, height: 18)
+                        .offset(x: min(max(w * mark - 1, 0), w - 2))
+                }
+                .frame(height: 18)
+            }
+            .frame(height: 18)
+            MeterScale(fraction: mark) {
+                Text(meter.lowLabel)
+                Text(meter.maxLabel)
+                Text(meter.markLabel)
+            }
+            .font(.caption)
+            .foregroundStyle(Color.inkSecondary)
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+// The low and high labels at the ends and the third centered at `fraction`
+// of the width, kept clear of both; on a line of its own under them when
+// there's no room between.
+private struct MeterScale: Layout {
+    let fraction: Double
+
+    private func between(_ width: CGFloat, _ subviews: Subviews) -> Bool {
+        let total = subviews.map { $0.sizeThatFits(.unspecified).width }.reduce(0, +)
+        return total + 16 <= width
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? 0
+        let heights = subviews.map { $0.sizeThatFits(.unspecified).height }
+        let line = heights.max() ?? 0
+        let wraps = subviews.count > 2 && !between(width, subviews)
+        return CGSize(width: width, height: wraps ? line + (heights.last ?? 0) + 2 : line)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard subviews.count >= 2 else { return }
+        let low = subviews[0].sizeThatFits(.unspecified)
+        let high = subviews[1].sizeThatFits(.unspecified)
+        subviews[0].place(at: CGPoint(x: bounds.minX, y: bounds.minY), proposal: .unspecified)
+        subviews[1].place(at: CGPoint(x: bounds.maxX - high.width, y: bounds.minY), proposal: .unspecified)
+        guard subviews.count > 2 else { return }
+        let mid = subviews[2].sizeThatFits(.unspecified)
+        let x = bounds.minX + bounds.width * fraction - mid.width / 2
+        if between(bounds.width, subviews) {
+            let lo = bounds.minX + low.width + 8
+            let hi = bounds.maxX - high.width - 8 - mid.width
+            subviews[2].place(at: CGPoint(x: min(max(x, lo), hi), y: bounds.minY), proposal: .unspecified)
+        } else {
+            let y = bounds.minY + max(low.height, high.height) + 2
+            let clamped = min(max(x, bounds.minX), max(bounds.maxX - mid.width, bounds.minX))
+            subviews[2].place(at: CGPoint(x: clamped, y: y), proposal: ProposedViewSize(width: bounds.width, height: nil))
         }
     }
 }

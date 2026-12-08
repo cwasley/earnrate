@@ -128,7 +128,7 @@ export function changesPage(
     'Credit card term changes',
   ])
   const description = fitDescription([
-    `${count} issuers made to card rates, fees and welcome offers since ${shortDate(facts.since)}, each with the old and new terms and the issuer's page.`,
+    `${count} issuers made to card rates, fees and welcome offers since ${shortDate(facts.since)}, each with the old and new terms and the bank's page.`,
     `Changes issuers made to card rates, fees and welcome offers, with the old and new terms.`,
   ])
   const groups = releases.map((r) => releaseGroup(ctx, r)).filter(Boolean)
@@ -136,13 +136,13 @@ export function changesPage(
   const body = `
       <h1>Credit card term changes</h1>
       <p class="updated">${esc(count)} by issuers since ${esc(shortDate(facts.since))} · Card data ${esc(facts.latestVersion)}, ${esc(shortDate(facts.latestRelease))}</p>
-      <p>Every issuer change to a card's rates, fee, welcome offer or credits, old and new side by side. Follow along with the <a href="/changes.xml">RSS feed</a>.</p>
-      ${finePrint("<p>When an issuer changes a card's earning rate, fee, welcome offer or statement credit, earnrate records the old and new terms, the date and the issuer page they came from. Every Monday a script looks for every rule's quote on the issuer's pages. A page it can't read gets a second try in a full browser the same day, and a card whose pages still can't be read is re-read by hand. Each card page gives the day its quotes were last all found. The RSS feed works in any feed reader app.</p>", 'How changes are tracked')}
+      <p>Every bank change to a card's rates, fee, welcome offer or credits, old and new side by side. Follow along with the <a href="/changes.xml">RSS feed</a>.</p>
+      ${finePrint("<p>When a bank changes a card's earning rate, fee, welcome offer or statement credit, earnrate records the old and new terms, the date and the bank page they came from. Every Monday a script looks for every rule's quote on the bank's pages. A page it can't read gets a second try in a full browser the same day, and a card whose pages still can't be read is re-read by hand. Each card page gives the day its quotes were last all found. The RSS feed works in any feed reader app.</p>", 'How changes are tracked')}
       ${notifyTip("Safari's Notify Me (in the page menu) can tell you when something new is added here.")}
       <h2>Changes issuers made</h2>
       ${issuer.length === 0 ? '<p>None recorded yet.</p>' : `<ul class="compare-list change-list">${issuer.map((d) => issuerItem(ctx, d)).join('')}</ul>`}
       <h2>earnrate's own changes</h2>
-      <p>Corrections, new cards and rules, wording, quote updates and reviews. None of these is a change an issuer made, so none of them is listed above.</p>
+      <p>Corrections, new cards and rules, wording, quote updates and reviews. None of these is a change a bank made, so none of them is listed above.</p>
       <div class="groups">${groups.slice(0, SHOWN_RELEASES).join('')}</div>
       ${rest.length > 0 ? `<details class="more-groups"><summary>${String(rest.length)} earlier releases</summary><div class="groups">${rest.join('')}</div></details>` : ''}
       <p class="muted">Each release is also in the <a href="https://github.com/cwasley/earnrate/blob/main/data/CHANGELOG.md" rel="noopener">data changelog</a>; the structured record is <a href="https://github.com/cwasley/earnrate/blob/main/data/changes.yaml" rel="noopener">data/changes.yaml</a>.</p>`
@@ -259,10 +259,10 @@ export function checkedSentence(catalog: Catalog): string {
     .map((c) => c.day)
   const latest = days.sort().at(-1)
   if (latest === undefined)
-    return "A weekly script looks for every rule's quote on the issuer's pages; a card it can't read is re-read by hand."
+    return "A weekly script looks for every rule's quote on the bank's pages; a card it can't read is re-read by hand."
   const since = addDays(latest, -7)
   const recent = days.filter((d) => d > since).length
-  return `In the week to ${longDate(latest)}, the weekly source check found every quoted term of ${String(recent)} of ${String(catalog.cards.length)} cards on the issuer's pages; the rest are listed for a re-read by hand.`
+  return `In the week to ${longDate(latest)}, the weekly source check found every quoted term of ${String(recent)} of ${String(catalog.cards.length)} cards on the bank's pages; the rest are listed for a re-read by hand.`
 }
 
 // The companies page's <!--earnrate:freshness--> and <!--earnrate:recent_changes-->.

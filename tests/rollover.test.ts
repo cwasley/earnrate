@@ -605,7 +605,7 @@ describe('category picks across the new year', () => {
     expect(picks('2026-12-17').map((i) => i.row.button)).toEqual([null])
     expect(picks(DEC_31).map((i) => i.row.button)).toEqual([null])
     expect(picks(JAN_1)[0]?.text).toBe(
-      "Pick U.S. Bank Cash+ Visa Signature Card's 5% and 2% categories for this quarter; until then they earn the base rate.",
+      "Pick U.S. Bank Cash+ Visa Signature Card's 5% and 2% categories for this quarter; until then they earn the everyday rate.",
     )
     expect(picks(JAN_1)[0]?.due).toBe('2027-03-31')
   })

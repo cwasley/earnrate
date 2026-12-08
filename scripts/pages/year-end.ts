@@ -817,7 +817,7 @@ function endingSection(v: View): string {
     )
   })
   return `<h2 id="ending">Rates and offers that end by ${esc(shortDate(y.end))}</h2>
-      <p class="muted">${esc(`Each has its own end date in the issuer's terms, and what takes over on ${shortDate(y.next)} where the terms say.`)}</p>
+      <p class="muted">${esc(`Each has its own end date in the bank's terms, and what takes over on ${shortDate(y.next)} where the terms say.`)}</p>
       <div class="ye-cards" data-ye-list>${blocks.join('')}</div>`
 }
 
@@ -877,7 +877,7 @@ function picksPart(ctx: PageContext, card: Card, y: YearEnd): string {
   const unpicked = card.choices.some(
     (c) => c.period === 'quarter' && !c.default,
   )
-    ? ` Until you pick, they earn its base rate of ${earnText(ctx.catalog, card.base_rate, card.currency)}.`
+    ? ` Until you pick, they earn its everyday rate of ${earnText(ctx.catalog, card.base_rate, card.currency)}.`
     : ''
   const last = y.lastQuarter
   const next = y.nextQuarter
@@ -911,7 +911,7 @@ function rotationSection(v: View): string {
   ])
   const intro = v.one
     ? `Its bonus categories change each quarter; these are the ones for ${quartersNamed}, as ${ctx.issuerName(v.one.issuer)} has posted them.`
-    : `The cards whose bonus categories change each quarter, for ${quartersNamed} as each issuer has posted them. A quarter an issuer hasn't posted yet isn't listed.`
+    : `The cards whose bonus categories change each quarter, for ${quartersNamed} as each bank has posted them. A quarter a bank hasn't posted yet isn't listed.`
   return `<h2 id="rotating">Rotating categories</h2>
       <p class="muted">${esc(intro)}</p>
       <div class="ye-cards" data-ye-list>${blocks.join('')}</div>`
@@ -1259,7 +1259,7 @@ function scopeHtml(ctx: PageContext, card: Card | null): string {
   )
 }
 
-const SOURCE_LINE = `<p class="muted">Every amount, date, cap and quote here is from the card's file in earnrate, checked against the issuer's pages on the date each card page shows. Check the issuer's terms before you rely on them.</p>`
+const SOURCE_LINE = `<p class="muted">Every amount, date, cap and quote here is from the card's file in earnrate, checked against the bank's pages on the date each card page shows. Check the bank's terms before you rely on them.</p>`
 
 function renderYear(
   ctx: PageContext,

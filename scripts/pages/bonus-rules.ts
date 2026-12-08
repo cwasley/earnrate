@@ -72,8 +72,8 @@ export function bonusRulesPage(
     'Can you get a sign-up bonus again?',
   ])
   const description = fitDescription([
-    `Each card's rule for earning its welcome bonus a second time, quoted from the issuer: once per card, or not within 24, 48 or more months.`,
-    `Each card's rule for earning its welcome bonus again, from the issuer's terms.`,
+    `Each card's rule for earning its welcome bonus a second time, quoted from the bank: once per card, or not within 24, 48 or more months.`,
+    `Each card's rule for earning its welcome bonus again, from the bank's terms.`,
   ])
   const path = '/bonus-rules'
   const body = `

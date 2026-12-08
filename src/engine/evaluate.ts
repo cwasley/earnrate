@@ -122,6 +122,8 @@ export type CardEvaluation = {
   // The highest-rate matching rule ignoring caps: spend is booked against its cap.
   nominal: Earning
   needsActivation: Rule[] // would beat `best` if activated
+  // Rules that start later, would apply here and can be activated now.
+  activateNext: Rule[]
   staleChoice: string | null // the chosen-category period on file, when it isn't current
 }
 
@@ -393,6 +395,18 @@ export function evaluateCard(
     best,
     nominal,
     needsActivation: blocked.filter((r) => rateOf(r) > best.rate),
+    activateNext: card.rules.filter(
+      (r) =>
+        r.requires?.activation === true &&
+        r.valid_from !== undefined &&
+        r.valid_from > ctx.date &&
+        r.activate_from !== undefined &&
+        r.activate_from <= ctx.date &&
+        (r.activate_by === undefined || r.activate_by >= ctx.date) &&
+        r.rate > best.rate &&
+        applicability(card, r, { ...ctx, date: r.valid_from }, held, picked) ===
+          'needs-activation',
+    ),
     staleChoice,
   }
 }

@@ -493,7 +493,7 @@ describe('comparing every card', () => {
 
   test('best states the merchant code it assumes, like a recommendation', async () => {
     expect((await cli(['best', 'expedia'], noWallet)).stdout).toMatch(
-      /Assumes Expedia counts as travel; for [^]*Bank of America names it as one\.\n[^]*Usually codes as MCC 4722\./,
+      /Assumes Expedia counts as travel; for [^]*Bank of America names it as one\.\n[^]*Category code: usually 4722\./,
     )
   })
 
@@ -525,7 +525,7 @@ describe('comparing every card', () => {
       /^Best cards for Best Buy\n/,
     )
     expect((await cli(['best', 'zzzshop'], noWallet)).stdout).toMatch(
-      /^Best cards for "zzzshop" \(not recognized\)/,
+      /^Best cards for "zzzshop"\n/,
     )
   })
 
@@ -776,7 +776,7 @@ describe('named cards with credits and opening dates', () => {
       'amex-platinum,citi-double-cash',
     ])
     expect(enroll.stdout).toMatch(
-      /2% back\. High confidence\.\nOr Amex Platinum, if you've enrolled its Lululemon credit: \$75 left this quarter\./,
+      /2% back\. earnrate knows Lululemon, so this is a sure answer\.\nOr Amex Platinum, if you've enrolled its Lululemon credit: \$75 left this quarter\./,
     )
   })
 

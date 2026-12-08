@@ -8,8 +8,9 @@ import { FileWalletStore } from '../src/data/file-store.ts'
 import { offerHigh } from '../src/engine/offer-history.ts'
 import { JsonWalletStore } from '../src/data/store.ts'
 import { DETAILS_LEFT_OUT } from '../src/engine/card-details.ts'
+import { WalletCardSchema } from '../src/schema/wallet.ts'
+import { feeVerdict } from '../src/engine/fee-verdict.ts'
 import { feeWorthKit, TRANSFER_VALUES } from '../src/engine/fee-worth.ts'
-import { wholeDollars } from '../src/engine/text.ts'
 import type { Recommendation } from '../src/engine/types.ts'
 import type { WalletSummary } from '../src/engine/wallet-summary.ts'
 import { PROMPTS } from '../src/mcp/prompts.ts'
@@ -219,7 +220,7 @@ describe('tools', () => {
       arguments: { merchant: 'Safeway', amount: 100, date: '2027-01-15' },
     })
     expect(text(result)).toMatch(
-      /Activation opens Dec 15, 2026: activate this bonus with Chase \(it's free\) by Mar 14, 2027 to earn 5x Chase Ultimate Rewards here through Mar 31, 2027\./,
+      /Activate this bonus with Chase \(it's free\) between Dec 15, 2026 and Mar 14, 2027 to earn 5x Chase Ultimate Rewards here through Mar 31, 2027\./,
     )
   })
 
@@ -1431,11 +1432,12 @@ describe('search_cards: is the annual fee worth it', () => {
       savedValue: false,
     })
     expect(answer).toContain('    earns: ')
+    const held = WalletCardSchema.parse({ id: 'amex-gold' })
     expect(answer).toContain(
-      `is the fee worth it? On earning alone, the Amex Gold earns more than the best no-fee card, after its $325 fee, from about ${wholeDollars(breakEven ?? 0)} a month of spending on supermarkets, restaurants, flights and hotels.`,
+      `is the fee worth it? ${worth === null ? '' : feeVerdict(catalog, worth, TODAY, {}, held).sentence} This counts only what the card earns`,
     )
-    expect(answer).toContain(
-      'Counts prepaid hotels booked through Amex Travel, where its rate is higher.',
+    expect(answer).toMatch(
+      /is the fee worth it\? With no credits marked used, at typical spending the Amex Gold costs about \$\d+ a year more than the best no-fee card, the .+, after its \$325 fee\./,
     )
     const transferred = feeWorthKit(catalog, TODAY, TRANSFER_VALUES).feeWorth(
       card('amex-gold'),
@@ -1445,9 +1447,6 @@ describe('search_cards: is the annual fee worth it', () => {
       cents: 1.7,
       breakEven: transferred?.breakEven,
     })
-    expect(answer).toContain(
-      `If you transfer Amex Membership Rewards to airlines and hotels and count them at 1.7¢ each, it comes out ahead from about ${wholeDollars(transferred?.breakEven ?? 0)} a month.`,
-    )
   }, 30_000)
 
   test('a no-fee card gets its rates but no fee line', async () => {

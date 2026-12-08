@@ -16,7 +16,7 @@ export const NO_CARD_OF_YOURS = 'None of your cards'
 export const sheetPictureVia = (site: string) => `via ${site}`
 
 export const sheetPictureFooter = (date: string) => [
-  `Rates from each issuer's own terms, as of ${longDate(date)}.`,
+  `Rates from each bank's own terms, as of ${longDate(date)}.`,
   'No affiliate links.',
 ]
 

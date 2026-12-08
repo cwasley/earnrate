@@ -443,7 +443,7 @@ export type CreditChoice = {
   name: string // "Uber", "Airline fee", "Anniversary free night"
   yearly: number | null
   night: boolean
-  enroll: boolean // the issuer needs enrolling before it pays
+  enroll: boolean // the bank needs enrolling before it pays
   answer: 'used' | 'skipped' | null
 }
 

@@ -110,12 +110,12 @@
           <!--earnrate:cards-->
           U.S. credit cards from
           <!--earnrate:issuer_count-->
-          issuers, read from each issuer's own pages. Every rule quotes the page
+          issuers, read from each bank's own pages. Every rule quotes the page
           it came from, and every card records when it was last checked
           (<code>last_verified</code>), who checked it
           (<code>verified_by</code>) and the pages it was checked against
           (<code>source_urls</code>). A welcome offer re-read since then carries
-          its own date (<code>offer_checked</code>). Claude checks every issuer
+          its own date (<code>offer_checked</code>). Claude checks every bank
           page, fine print included, and Collin reviews anything ambiguous.
         </p>
         <p>
@@ -124,10 +124,10 @@
           <a
             href="https://github.com/cwasley/earnrate/blob/main/data/changes.yaml"
             ><code>data/changes.yaml</code></a
-          >: the card and field, the old and new value, the issuer page behind
-          it, and the cause. A change an issuer made is kept apart from
-          earnrate's own corrections, additions and wording fixes, so a typo fix
-          never reads as a rate cut. The same releases are told in prose in the
+          >: the card and field, the old and new value, the bank page behind it,
+          and the cause. A change a bank made is kept apart from earnrate's own
+          corrections, additions and wording fixes, so a typo fix never reads as
+          a rate cut. The same releases are told in prose in the
           <a
             href="https://github.com/cwasley/earnrate/blob/main/data/CHANGELOG.md"
             >change log</a
@@ -166,21 +166,21 @@
           </li>
           <li>
             <b>The update stream.</b> On each data release: the version, the
-            cards that changed, the old and new values with the issuer page
-            behind each, whether the issuer or earnrate made the change, and the
-            weekly source check's result.
+            cards that changed, the old and new values with the bank page behind
+            each, whether the bank or earnrate made the change, and the weekly
+            source check's result.
           </li>
           <li>
             <b>Updates from the weekly source check.</b> Every Monday, a script
-            loads each issuer page the cards cite, more than once, and checks
-            that every rule's quoted text is still there. It also flags new
-            lines on a page that state an earning rate, and welcome offers that
-            show on some visits but not others. A flagged card is re-read
-            against the issuer's pages before its data changes. A page the
-            script can't read gets a second read in a full browser the same day;
-            a card whose pages still can't be read is re-read by hand, and keeps
-            its earlier date until then. Each card shows the day every one of
-            its quotes was last found. Its
+            loads each bank page the cards cite, more than once, and checks that
+            every rule's quoted text is still there. It also flags new lines on
+            a page that state an earning rate, and welcome offers that show on
+            some visits but not others. A flagged card is re-read against the
+            bank's pages before its data changes. A page the script can't read
+            gets a second read in a full browser the same day; a card whose
+            pages still can't be read is re-read by hand, and keeps its earlier
+            date until then. Each card shows the day every one of its quotes was
+            last found. Its
             <a
               href="https://github.com/cwasley/earnrate/actions/workflows/check-sources.yml"
               >run history</a
@@ -216,14 +216,13 @@
       <section>
         <h2>Sources and rankings</h2>
         <p>
-          Card rules come only from the issuer's own pages, never from
-          third-party datasets, review sites or blogs. Every rule carries a
-          short quote from the page it came from, and the tests fail if one is
-          missing.
+          Card rules come only from the bank's own pages, never from third-party
+          datasets, review sites or blogs. Every rule carries a short quote from
+          the page it came from, and the tests fail if one is missing.
         </p>
         <p>
           There are no affiliate links, apply links or sponsored placements, and
-          there never will be. A ranking depends only on the issuer's terms and
+          there never will be. A ranking depends only on the bank's terms and
           the user's own cards and settings. A license doesn't change that:
           nobody can pay to move a card up.
         </p>

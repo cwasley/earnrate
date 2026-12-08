@@ -48,7 +48,7 @@ export type CardChoiceInfo = {
   id: string
   pick: number // how many options the cardholder picks
   period: Card['choices'][number]['period']
-  automatic: boolean // the issuer applies it to the most-spent options
+  automatic: boolean // the bank applies it to the most-spent options
   options: string[]
   default: string[] | null
 }
@@ -71,7 +71,7 @@ export type CardInfo = {
   // A paid membership the card itself needs (Costco Anywhere).
   requiresMembership: { id: string; name: string; annualFee: number } | null
   activation: string[] // rules that need activating, current or starting soon
-  activationOpens: Record<string, string> // of those, ones the issuer opens later
+  activationOpens: Record<string, string> // of those, ones the bank opens later
   needsAnniversary: boolean
   // Spend milestones: "$15,000 calendar-year spend for 10,000 bonus points".
   milestones: {
@@ -571,8 +571,8 @@ export function setupNotes(
         choice.default && picked.has(choice.id)
           ? `${possessive(name)} ${which} is assumed to be ${named(choice.default)}, the default. Set it if ${choice.automatic ? 'you expect a different one to have the most spending' : 'a different one was picked'} (${String(choice.pick)} of: ${options}).`
           : choice.automatic
-            ? `${name} applies its bonus to ${choicePhrase(choice)}; set its ${which} to the one you expect (${String(choice.pick)} of: ${options}). Until then those categories earn the base rate.`
-            : `${name} needs its ${which} for this period (${String(choice.pick)} of: ${options}). Until then those categories earn the base rate.`,
+            ? `${name} applies its bonus to ${choicePhrase(choice)}; set its ${which} to the one you expect (${String(choice.pick)} of: ${options}). Until then those categories earn the everyday rate.`
+            : `${name} needs its ${which} for this period (${String(choice.pick)} of: ${options}). Until then those categories earn the everyday rate.`,
     })
   }
 
@@ -607,7 +607,7 @@ export function setupNotes(
     notes.push({
       kind: 'activation',
       ids: [['activations', toActivate]],
-      text: `${name} has rates that apply only once activated with the issuer: ${activationList(catalog, card, toActivate)}. Mark the ones already activated.`,
+      text: `${name} has rates that apply only once activated with the bank: ${activationList(catalog, card, toActivate)}. Mark the ones already activated.`,
     })
   }
 
