@@ -8,7 +8,6 @@ import SwiftUI
 // typical month, and it says so.
 struct KeepOrReplaceSection: View {
     @Environment(AppModel.self) private var model
-    let id: String
     let keep: CardPage.Keep
     let answer: KeepAnswer?
     let failure: String?
@@ -22,8 +21,7 @@ struct KeepOrReplaceSection: View {
     @State private var asked: Bool
     @State private var open: String?
 
-    init(id: String, keep: CardPage.Keep, answer: KeepAnswer?, failure: String?, working: Bool, asked: Bool = false, ask: @escaping () -> Void, retry: @escaping () -> Void) {
-        self.id = id
+    init(keep: CardPage.Keep, answer: KeepAnswer?, failure: String?, working: Bool, asked: Bool = false, ask: @escaping () -> Void, retry: @escaping () -> Void) {
         self.keep = keep
         self.answer = answer
         self.failure = failure
@@ -70,19 +68,6 @@ struct KeepOrReplaceSection: View {
             ValueBars(bars: k.bars.map { bar in
                 ValueBar(label: bar.label, value: bar.value, amount: bar.amount, kind: Self.kind(bar.kind))
             })
-            if k.unsaid != nil {
-                NavigationLink(value: Route.settings(id, .credits)) {
-                    HStack(spacing: 8) {
-                        Text(k.unsaidButton)
-                            .font(.subheadline.weight(.semibold))
-                        Spacer(minLength: 0)
-                        RowChevron()
-                    }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.borderless)
-                .navigationLinkIndicatorVisibility(.hidden)
-            }
         }
         .padding(.vertical, 4)
         if !asked {

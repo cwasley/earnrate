@@ -934,15 +934,26 @@ struct WalletHome: Decodable {
     )
 }
 
+// A held card's credits as tiles to mark used, in card settings and the
+// card page's fee section.
+struct CreditMarks: Decodable {
+    struct Tile: Decodable, Identifiable {
+        let id: String
+        let name: String
+        let worth: String?
+        let answer: String?
+        let state: String
+    }
+
+    let title: String
+    let summary: String
+    let tiles: [Tile]
+    let enroll: String?
+}
+
 struct CardSettings: Decodable {
     struct Credits: Decodable {
-        struct Tile: Decodable, Identifiable {
-            let id: String
-            let name: String
-            let worth: String?
-            let answer: String?
-            let state: String
-        }
+        typealias Tile = CreditMarks.Tile
 
         struct Detail: Decodable, Identifiable {
             struct Used: Decodable {
@@ -965,6 +976,7 @@ struct CardSettings: Decodable {
         }
 
         let title: String
+        let summary: String
         let all: String
         let none: String
         let tiles: [Tile]
@@ -1152,6 +1164,7 @@ struct CardPage: Decodable {
     let protections: [ProtectionRow]
     let feeWorth: String?
     let feeWorthLater: Bool
+    let creditUse: CreditMarks?
     let changes: [String]
     let checked: String
     let sources: [String]
@@ -1208,7 +1221,6 @@ struct KeepAnswer: Decodable {
     let lead: String
     let saved: String?
     let unsaid: String?
-    let unsaidButton: String
     let replacements: [Replacement]
     let notes: [String]
     let members: [String]

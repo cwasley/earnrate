@@ -244,11 +244,10 @@ private struct CreditsSection: View {
     let credits: CardSettings.Credits
     var opened = false
     let save: ([String: Any]) -> Void
-    // What each tile was before this screen marked it used.
-    @State private var before: [String: String?] = [:]
+    @State private var taps = CreditMarkTaps()
     @State private var expanded: Bool?
     @State private var tapped = 0
-    @State private var heights = CreditTile.Heights()
+    @State private var heights = CreditMarkTile.Heights()
     @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
@@ -261,12 +260,12 @@ private struct CreditsSection: View {
             // open, left tiles where the old columns put them.
             LazyVGrid(columns: columns, spacing: 10) {
                 ForEach(credits.tiles) { tile in
-                    CreditTile(tile: tile, heights: heights) { tap(tile) }
+                    CreditMarkTile(tile: tile, heights: heights) { tap(tile) }
                 }
             }
             .id(oneColumn)
-            .onPreferenceChange(CreditTile.TitleHeight.self) { heights.title = $0 }
-            .onPreferenceChange(CreditTile.FooterHeight.self) { heights.footer = $0 }
+            .onPreferenceChange(CreditMarkTile.TitleHeight.self) { heights.title = $0 }
+            .onPreferenceChange(CreditMarkTile.FooterHeight.self) { heights.footer = $0 }
             .padding(.vertical, 6)
             if let enroll = credits.enroll {
                 Label(enroll, systemImage: "info.circle")
@@ -321,13 +320,13 @@ private struct CreditsSection: View {
     @ViewBuilder private var allOrNone: some View {
         Button(credits.all) {
             tapped += 1
-            for tile in credits.tiles where tile.answer != "used" { before[tile.id] = tile.answer }
+            taps.all(credits.tiles)
             save(["credits": "all"])
         }
         .accessibilityLabel("\(credits.title): \(credits.all)")
         Button(credits.none) {
             tapped += 1
-            before = [:]
+            taps.none()
             save(["credits": "none"])
         }
         .accessibilityLabel("\(credits.title): \(credits.none)")
@@ -335,16 +334,85 @@ private struct CreditsSection: View {
 
     private func tap(_ tile: CardSettings.Credits.Tile) {
         tapped += 1
+        save(taps.tap(tile))
+    }
+}
+
+// A tap marks a credit used; another puts it back as it was before this
+// screen marked it (not used, or unanswered), by the engine's tap rule.
+struct CreditMarkTaps {
+    private var before: [String: String?] = [:]
+
+    mutating func tap(_ tile: CreditMarks.Tile) -> [String: Any] {
         let was = before[tile.id] ?? nil
         if tile.answer == "used" { before[tile.id] = nil } else { before[tile.id] = tile.answer }
-        save(["credit": ["tap": tile.id, "before": orNull(was)]])
+        return ["credit": ["tap": tile.id, "before": orNull(was)]]
+    }
+
+    mutating func all(_ tiles: [CreditMarks.Tile]) {
+        for tile in tiles where tile.answer != "used" { before[tile.id] = tile.answer }
+    }
+
+    mutating func none() { before = [:] }
+}
+
+// "Credits you use" in a held card's fee section, folded away: the same
+// tiles as card settings, saved the same way, laid out by the card page's
+// credit grid. Its summary says what's marked ("2 of 4 · $240/yr").
+struct CreditUseDisclosure: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var size
+    let id: String
+    let marks: CreditMarks
+    @Binding var expanded: Bool
+    @State private var taps = CreditMarkTaps()
+    @State private var heights = CreditMarkTile.Heights()
+    @State private var tapped = 0
+    @State private var refusal: String?
+    @ScaledMetric(relativeTo: .subheadline) private var labelWidth: CGFloat = 96
+    @ScaledMetric(relativeTo: .title3) private var markWidth: CGFloat = 24
+
+    var body: some View {
+        let beside = size.isAccessibilitySize ? 0 : markWidth + 8
+        DisclosureGroup(isExpanded: $expanded) {
+            CreditGrid(items: marks.tiles, words: marks.tiles.map(\.name), font: .subheadline.weight(.semibold), tileWidth: labelWidth + beside + CreditMarkTile.inset * 2, reserve: beside + CreditMarkTile.inset * 2) { tile in
+                CreditMarkTile(tile: tile, heights: heights) {
+                    tapped += 1
+                    let edit = taps.tap(tile)
+                    Task { refusal = await model.edit(id, edit) }
+                }
+            }
+            .onPreferenceChange(CreditMarkTile.TitleHeight.self) { heights.title = $0 }
+            .onPreferenceChange(CreditMarkTile.FooterHeight.self) { heights.footer = $0 }
+            if let enroll = marks.enroll {
+                Label(enroll, systemImage: "info.circle")
+                    .font(.footnote)
+                    .foregroundStyle(Color.inkSecondary)
+            }
+        } label: {
+            let layout = size.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+                : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
+            layout {
+                Text(marks.title)
+                if !size.isAccessibilitySize { Spacer(minLength: 0) }
+                Text(marks.summary)
+                    .foregroundStyle(Color.inkSecondary)
+                    .multilineTextAlignment(size.isAccessibilitySize ? .leading : .trailing)
+            }
+            .accessibilityElement(children: .combine)
+        }
+        .font(.subheadline)
+        .refusalAlert($refusal)
+        .sensoryFeedback(.selection, trigger: tapped)
     }
 }
 
 // Every tile takes the tallest title and the tallest amount line in the grid,
 // measured at their natural height, so titles, amounts and circles line up
 // across tiles whatever wraps (two-line titles, larger Dynamic Type).
-private struct CreditTile: View {
+struct CreditMarkTile: View {
+    static let inset: CGFloat = 12
     struct Heights: Equatable {
         var title: CGFloat = 0
         var footer: CGFloat = 0
@@ -397,8 +465,7 @@ private struct CreditTile: View {
                     }
                 }
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 12)
+            .padding(Self.inset)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(
                 RoundedRectangle(cornerRadius: 12, style: .continuous)

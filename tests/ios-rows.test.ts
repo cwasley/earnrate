@@ -61,11 +61,38 @@ test('the fold-out rows in answers and card pages have no icon at their left', a
 
 test("a card page's credit tiles fill a row they don't share and are sized at their column's width", async () => {
   const page = await readFile(path.join(SWIFT, 'CardPageView.swift'), 'utf8')
-  const tiles = page.slice(
-    page.indexOf('private struct CreditTiles: View'),
+  const grid = page.slice(
+    page.indexOf('struct CreditGrid<'),
     page.indexOf('private struct CreditTile: View'),
   )
-  expect(tiles).toMatch(/min\(3, credits\.count, /)
-  expect(tiles).toContain('CreditTile(credit: $0).frame(width: cell)')
-  expect(tiles).toContain('Color.clear.frame(width: cell)')
+  expect(grid).toMatch(/min\(3, items\.count, /)
+  expect(grid).toContain('tile($0).frame(width: cell)')
+  expect(grid).toContain('Color.clear.frame(width: cell)')
+  expect(page).toMatch(/CreditGrid\(items: credits,/)
+})
+
+test('"Credits you use" in the fee section reuses card settings\' tiles and taps on the card page\'s grid, with no icon in its row', async () => {
+  const settings = await readFile(
+    path.join(SWIFT, 'CardSettingsView.swift'),
+    'utf8',
+  )
+  const start = settings.indexOf('struct CreditUseDisclosure: View')
+  const fold = settings.slice(start, settings.indexOf('\n}\n', start))
+  expect(fold).toContain('CreditGrid(items: marks.tiles')
+  expect(fold).toContain('CreditMarkTile(tile: tile')
+  expect(fold).toContain('taps.tap(tile)')
+  expect(fold).toContain('model.edit(id, edit)')
+  expect(fold.slice(fold.indexOf('} label: {'))).not.toMatch(ICON)
+  const section = settings.slice(
+    settings.indexOf('private struct CreditsSection'),
+    settings.indexOf('struct CreditMarkTaps'),
+  )
+  expect(section).toContain('taps.tap(tile)')
+  expect(section).toContain('CreditMarkTile(tile: tile')
+})
+
+test('Keep or replace no longer sends you to settings to say which credits you use', async () => {
+  const keep = await readFile(path.join(SWIFT, 'KeepOrReplace.swift'), 'utf8')
+  expect(keep).not.toContain('Route.settings')
+  expect(keep).not.toContain('unsaidButton')
 })
