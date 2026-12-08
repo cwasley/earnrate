@@ -275,7 +275,7 @@ export function openFirstList(ctx: PageContext, pairs: OpenFirst[]): string {
 }
 
 export const OPEN_FIRST_LEAD =
-  "Some issuers' terms say a card's bonus may not be available to someone who has or has had another card, while that other card's offer doesn't say the same back. Opening the first card first keeps both bonuses possible under the rules the banks publish."
+  "Some banks' terms say a card's bonus may not be available to someone who has or has had another card, while that other card's offer doesn't say the same back. Opening the first card first keeps both bonuses possible under the rules the banks publish."
 
 export type LifeEventLink = { path: string; name: string }
 
