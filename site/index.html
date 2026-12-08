@@ -149,6 +149,18 @@
       .copyable .terminal {
         padding-right: 76px;
       }
+      /* Under 360px Copy sits below the text, so the server address isn't
+         split inside a word. */
+      @media (max-width: 359px) {
+        .copyable .terminal {
+          padding-right: 14px;
+          padding-bottom: 48px;
+        }
+        .copyable .copy {
+          top: auto;
+          bottom: 8px;
+        }
+      }
       /* Long commands wrap at spaces on a phone rather than scroll under the
          Copy button. */
       .where .terminal {

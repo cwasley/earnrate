@@ -380,6 +380,22 @@ input::-webkit-list-button {
   overflow-wrap: anywhere;
 }
 
+/* On the narrowest phones the button goes under the text, so a title like
+   "Activate bonus: grocery stores, restaurants and 1 more" isn't cut. */
+@media (max-width: 359px) {
+  .todo-row {
+    flex-wrap: wrap;
+  }
+
+  .todo-text {
+    flex-basis: calc(100% - 44px);
+  }
+
+  .todo-row > .todo-go {
+    margin-left: 44px;
+  }
+}
+
 .todo-meta {
   display: flex;
   flex-wrap: wrap;
@@ -1530,6 +1546,26 @@ p[data-tone='site'] {
   overflow-wrap: break-word;
 }
 
+/* Two tiles to a row on a phone: the check moves down beside the value, so
+   the name has the tile's whole width ("non-restaurant" on one line at
+   320px), and a name may take a third line. */
+@media (max-width: 639px) {
+  .app .credit-use {
+    padding-right: 12px;
+  }
+
+  .credit-use .quick-check {
+    top: auto;
+    bottom: 8px;
+  }
+
+  .credit-name {
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    font-size: clamp(12px, 100cqi / 7.5, 14px);
+  }
+}
+
 .credit-value {
   color: var(--muted);
   font-size: 13.5px;
@@ -1699,6 +1735,42 @@ a.todo-go,
 
 button:disabled:active {
   transform: none;
+}
+
+/* Small controls tapped on a phone: an invisible box makes each at least
+   44px tall and wide without moving anything. A later sibling that overlaps
+   the box still takes its own taps. */
+:is(
+  .filters > summary,
+  .result details > summary,
+  .how > summary,
+  .rate-fee-more > summary,
+  .stepper button,
+  .remove,
+  .sheet-icon,
+  .todo-go,
+  .app .credit-pill,
+  .credit-picks .credit-more
+) {
+  position: relative;
+}
+
+:is(
+  .filters > summary,
+  .result details > summary,
+  .how > summary,
+  .rate-fee-more > summary,
+  .stepper button,
+  .remove,
+  .sheet-icon,
+  .search-box .clear,
+  .todo-go,
+  .app .credit-pill,
+  .credit-picks .credit-more
+)::after {
+  content: '';
+  position: absolute;
+  inset: min(0px, calc((100% - 44px) / 2));
 }
 
 .settled
@@ -2074,7 +2146,7 @@ p.callout .link,
   align-items: center;
   flex: 1 1 auto;
   justify-content: center;
-  min-height: 36px;
+  min-height: 38px;
   padding: 0 8px;
   border-radius: 8px;
   font-size: 14.5px;
@@ -2101,6 +2173,15 @@ p.callout .link,
 .app .segments label:has(input:focus-visible) {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
+}
+
+/* "Paying with" has four choices; under 360px they don't fit on one line,
+   so they sit two by two. */
+@media (max-width: 359px) {
+  .app fieldset.paying .segments {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
 }
 
 .app .whatif-view {
@@ -2454,7 +2535,7 @@ p.callout .link,
 /* 16px: iOS zooms into a smaller select when it's tapped. */
 .place-kinds select.chip {
   max-width: 100%;
-  padding: 5px 10px;
+  padding: 9px 10px;
   font-size: 16px;
   color: var(--text);
 }
@@ -3070,7 +3151,7 @@ main[data-tab='wallet'] .app-frame [data-frame-tab='wallet'] {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 36px;
+  min-height: 38px;
   border-radius: 8px;
 }
 

@@ -1561,8 +1561,15 @@ header > .lede {
   scrollbar-width: none;
 }
 .picker .seg label {
+  padding-block: 10px;
   padding-inline: clamp(7px, 2.4vw, 14px);
   white-space: nowrap;
+}
+/* All six amounts fit at 320px, "$25k" included. */
+@media (max-width: 359px) {
+  .picker .seg label {
+    padding-inline: 5px;
+  }
 }
 ol.cards.picks > li {
   grid-template-columns: 1fr;
@@ -1669,6 +1676,12 @@ ol.cards .rate-chips {
 }
 .ranks > .seg {
   margin-top: 4px;
+}
+/* Both choices on one line down to 320px; wrapped, the pill breaks. */
+@media (max-width: 359px) {
+  .ranks > .seg label {
+    padding-inline: 9px;
+  }
 }
 
 /* A pick-your-own card: the rate and how many to pick, then the choices. */

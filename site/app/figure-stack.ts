@@ -75,10 +75,23 @@ function stacks(row: HTMLElement): boolean {
   )
 }
 
-function fit(row: HTMLElement) {
-  const stack = stacks(row)
+function set(row: HTMLElement, stack: boolean) {
   if (stack !== row.hasAttribute('data-stack'))
     row.toggleAttribute('data-stack', stack)
+}
+
+// Next card's rows all carry a wide figure ("+$701/2 yrs"), so they move it
+// together: one row with it under the name puts it under in every row, and
+// the list reads evenly.
+function fit(row: HTMLElement) {
+  const group = row.closest('.new-card')
+  if (!group) {
+    set(row, stacks(row))
+    return
+  }
+  const rows = [...group.querySelectorAll<HTMLElement>('.result-top')]
+  const stack = rows.some(stacks)
+  for (const r of rows) set(r, stack)
 }
 
 // Watches every row on the page, now and as the app renders more.

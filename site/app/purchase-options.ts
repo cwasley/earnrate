@@ -19,13 +19,14 @@ export const PAYING_CHOICES: { value: PaymentMethod | null; label: string }[] =
   ]
 
 export const payingNote = (payment: PaymentMethod | null) =>
-  payment === null ? '' : ` · ${PAYMENT_PHRASES[payment]}`
+  payment === null ? '' : ` ·\u00a0${PAYMENT_PHRASES[payment]}`
 
 // The engine tells only the U.S. from everywhere else, so the page asks just
 // that and never names a country.
 export const ABROAD_LABEL = 'Paying outside the U.S.'
 export const ABROAD_WORDS = 'outside the U.S.'
-export const ABROAD_NOTE = ` · ${ABROAD_WORDS}`
+// A no-break space after the dot keeps it off the end of a line.
+export const ABROAD_NOTE = ` ·\u00a0${ABROAD_WORDS}`
 
 // "With Apple Pay? Amex Gold earns 4x here."
 export const payingHintText = (
