@@ -5,7 +5,6 @@ import { localToday } from '../../src/engine/periods.ts'
 import { shortReason } from '../../src/engine/short-reason.ts'
 import { ABROAD, noteOnly, recommend } from '../../src/engine/recommend.ts'
 import {
-  askedScope,
   cantUseLines,
   CREDIT_LEFT,
   creditLeadLine,
@@ -27,7 +26,11 @@ import {
 } from '../../src/merchants/resolve.ts'
 import type { PaymentMethod } from '../../src/schema/card.ts'
 import type { Wallet } from '../../src/schema/wallet.ts'
-import { rowReminder, verdictReminder } from './answer-page.ts'
+import {
+  foldedAssumptions,
+  rowReminder,
+  verdictReminder,
+} from './answer-page.ts'
 import { CardArt } from './CardArt.tsx'
 import {
   costVerdict,
@@ -351,9 +354,7 @@ export function WalletAnswer({
       <Assumes
         lines={[
           ...(rec.sensitivity ? [rec.sensitivity] : []),
-          ...rec.assumptions.filter(
-            (a) => a !== askedScope(catalog, rec.merchant),
-          ),
+          ...foldedAssumptions(catalog, rec),
         ]}
       />
     </div>
