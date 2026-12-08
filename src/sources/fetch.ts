@@ -43,6 +43,17 @@ export function refusedAtEdge(reason: string): boolean {
   return reason === 'HTTP 403' || reason.includes('ERR_HTTP2_PROTOCOL_ERROR')
 }
 
+export const PDF_NOT_READ = "a PDF, which the checker can't read yet"
+
+// The headless shell downloads a PDF instead of opening it ("Download is
+// starting"); full Chromium opens it in a viewer with no page text.
+export function isPdf(failure: string, contentType = ''): boolean {
+  return (
+    failure.includes('Download is starting') ||
+    contentType.split(';')[0]?.trim().toLowerCase() === 'application/pdf'
+  )
+}
+
 async function load(
   browser: Browser,
   userAgent: string,
@@ -85,6 +96,8 @@ async function load(
     })
     const status = response?.status() ?? 0
     if (status >= 400) return { ok: false, reason: `HTTP ${String(status)}` }
+    if (isPdf('', response?.headers()['content-type']))
+      return { ok: false, reason: PDF_NOT_READ }
     await page.waitForLoadState('networkidle', { timeout: 5_000 }).catch(() => {
       // Pages with long-polling never go idle; what has rendered is enough.
     })
@@ -128,13 +141,9 @@ async function load(
       return { ok: false, reason: `the issuer's error page ("${error}")` }
     return { ok: true, load: text }
   } catch (e) {
-    return {
-      ok: false,
-      reason:
-        e instanceof Error
-          ? (e.message.split('\n')[0] ?? e.message)
-          : String(e),
-    }
+    const reason =
+      e instanceof Error ? (e.message.split('\n')[0] ?? e.message) : String(e)
+    return { ok: false, reason: isPdf(reason) ? PDF_NOT_READ : reason }
   } finally {
     await context.close()
   }
@@ -210,12 +219,13 @@ export async function fetchSnapshots(
           load(browser, userAgent, url, true),
           PAGE_DEADLINE_MS,
         )
-        result = again.ok
-          ? again
-          : {
-              ok: false,
-              reason: `${result.reason} in the browser, and ${again.reason} as plain HTML`,
-            }
+        result =
+          again.ok || again.reason === PDF_NOT_READ
+            ? again
+            : {
+                ok: false,
+                reason: `${result.reason} in the browser, and ${again.reason} as plain HTML`,
+              }
       }
       if (result.ok) loads.push(result.load)
       else failure = result.reason

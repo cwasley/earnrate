@@ -27,7 +27,7 @@ import {
   normalizeText,
   splitPage,
 } from '../src/sources/text.ts'
-import { refusedAtEdge } from '../src/sources/fetch.ts'
+import { isPdf, refusedAtEdge } from '../src/sources/fetch.ts'
 
 const realCatalog = await loadCatalog()
 const sofi = realCatalog.cards.find((c) => c.id === 'sofi-unlimited-2')
@@ -1087,5 +1087,17 @@ describe('fetching', () => {
     expect(refusedAtEdge('only 455 characters of text (likely blocked)')).toBe(
       false,
     )
+  })
+
+  test('a PDF is named as one, not as a blocked page', () => {
+    expect(
+      isPdf(
+        'page.goto: Download is starting\nCall log: navigating to "https://www.pnc.com/x.pdf"',
+      ),
+    ).toBe(true)
+    expect(isPdf('', 'application/pdf')).toBe(true)
+    expect(isPdf('', 'Application/PDF; charset=binary')).toBe(true)
+    expect(isPdf('', 'text/html; charset=utf-8')).toBe(false)
+    expect(isPdf('only 10 characters of text (likely blocked)')).toBe(false)
   })
 })
