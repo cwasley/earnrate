@@ -99,7 +99,7 @@ struct CardSettingsView: View {
     private func form(_ s: CardSettings) -> some View {
         Form {
             Section {
-                NavigationLink(value: Route.card(s.card.id)) {
+                RowLink(value: Route.card(s.card.id)) {
                     let layout = size.isAccessibilitySize
                         ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
                         : AnyLayout(HStackLayout(spacing: 14))
@@ -518,6 +518,7 @@ private struct OpenedPicker: View {
             LabeledContent(label) {
                 Button("Add") { asking = true }
             }
+            .closedFromOutside($asking)
             .sheet(isPresented: $asking) {
                 DaySheet(label: label) { date in
                     asking = false
@@ -584,6 +585,7 @@ private struct BonusSection: View {
                     .foregroundStyle(Color.inkSecondary)
             }
             SwiftUI.Toggle(bonus.label, isOn: Binding(get: { bonus.tracking }, set: turn))
+                .closedFromOutside($asking)
                 .sheet(isPresented: $asking) {
                     DaySheet(label: bonus.openedLabel, note: bonus.needsDate) { date in
                         asking = false

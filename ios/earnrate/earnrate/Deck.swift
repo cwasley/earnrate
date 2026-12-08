@@ -230,7 +230,7 @@ struct CardFace: View {
                     Spacer(minLength: 4)
                     if let trailing {
                         Text(trailing)
-                            .font(.system(.headline, design: .rounded).monospacedDigit())
+                            .font(.system(.headline, design: .rounded))
                     }
                 }
                 .padding(.horizontal, width * 0.055)

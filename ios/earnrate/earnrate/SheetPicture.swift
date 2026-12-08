@@ -257,6 +257,7 @@ struct SheetActions: View {
                 #endif
             }
         }
+        .closedFromOutside($pass)
         .sheet(isPresented: Binding(get: { pass != nil }, set: { if !$0 { pass = nil } })) {
             if let pass {
                 AddPassSheet(pass: pass) { self.pass = nil }

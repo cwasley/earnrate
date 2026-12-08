@@ -149,6 +149,7 @@ struct NudgeButton: View {
             .buttonStyle(.bordered)
             .buttonBorderShape(.capsule)
             .sensoryFeedback(.success, trigger: nudges.places.count) { old, new in new > old }
+            .closedFromOutside($explaining)
             .sheet(isPresented: $explaining) {
                 NudgeExplainer(text: text) { add(text) }
             }
@@ -263,8 +264,13 @@ struct StoreNudgesSection: View {
                     NavigationLink {
                         AddStoresView(text: text)
                     } label: {
-                        Label(text.add, systemImage: "location.magnifyingglass")
+                        HStack(spacing: 8) {
+                            Label(text.add, systemImage: "location.magnifyingglass")
+                            Spacer(minLength: 0)
+                            RowChevron()
+                        }
                     }
+                    .navigationLinkIndicatorVisibility(.hidden)
                 }
             } header: {
                 Text(text.picked).foregroundStyle(Color.inkSecondary)

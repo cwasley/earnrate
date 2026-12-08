@@ -68,6 +68,7 @@ struct AmountChip: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(shown.map { "\(ask.label): \($0)" } ?? ask.label)
+        .closedFromOutside($editing)
         .sheet(isPresented: $editing) {
             AmountSheet(ask: ask, start: shown) { amount = $0 }
         }

@@ -203,7 +203,7 @@ private struct BigPurchaseRowView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            NavigationLink(value: Route.card(row.card.id)) {
+            RowLink(value: Route.card(row.card.id)) {
                 line
             }
             if let note = row.note {
@@ -232,7 +232,7 @@ private struct BigPurchaseRowView: View {
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 4)
                     Text(row.value)
-                        .font(.body.weight(.semibold).monospacedDigit())
+                        .font(.body.weight(.semibold))
                         .foregroundStyle(.tint)
                         .fixedSize()
                 }

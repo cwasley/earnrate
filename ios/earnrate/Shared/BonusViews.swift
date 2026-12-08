@@ -103,6 +103,7 @@ struct BonusWidgetView: View {
                 EmptyView()
             }
             .gaugeStyle(.linearCapacity)
+            .tint(.primary)
             .accessibilityHidden(true)
             if let days = bonus.days {
                 ViewThatFits {

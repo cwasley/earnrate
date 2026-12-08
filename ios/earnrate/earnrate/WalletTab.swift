@@ -64,7 +64,7 @@ private struct EmptyWallet: View {
             .listRowBackground(Color.clear)
             if model.walletHome.past.shown {
                 Section {
-                    NavigationLink(value: Route.pastCards) {
+                    RowLink(value: Route.pastCards) {
                         LabeledContent(model.walletHome.past.title) { Text(model.walletHome.past.count).foregroundStyle(Color.inkSecondary) }
                     }
                 }
@@ -136,6 +136,7 @@ private struct WalletList: View {
         }
         .refusalAlert($refusal)
         .sensoryFeedback(.success, trigger: removed)
+        .closedFromOutside($explainingNudges)
         .sheet(isPresented: $explainingNudges) {
             if let text = model.home?.nudges {
                 NudgeExplainer(text: text, mode: .auto) {}
@@ -197,7 +198,7 @@ private struct WalletList: View {
             if let text = model.home?.applePay, ApplePayLog.shared.attention > 0 {
                 let count = ApplePayLog.shared.attention
                 Section {
-                    NavigationLink(value: Route.purchases) {
+                    RowLink(value: Route.purchases) {
                         Label(count == 1 ? text.list.attentionOne : "\(count) \(text.list.attention)", systemImage: "wallet.pass")
                     }
                 }
@@ -281,19 +282,19 @@ private struct WalletList: View {
 
             Section {
                 Button(home.addCards, systemImage: "plus.circle") { model.addingCards = true }
-                NavigationLink(value: Route.bills(nil)) {
+                RowLink(value: Route.bills(nil)) {
                     Label(home.bills, systemImage: "calendar")
                 }
                 if let text = model.home?.applePay, !ApplePayLog.shared.entries.isEmpty {
-                    NavigationLink(text.list.title, value: Route.purchases)
+                    RowLink(value: Route.purchases) { Text(text.list.title) }
                 }
                 if let changes = home.changes {
-                    NavigationLink(value: Route.changes) {
+                    RowLink(value: Route.changes) {
                         LabeledContent(changes.title) { Text(changes.count).foregroundStyle(Color.inkSecondary) }
                     }
                 }
                 if home.past.shown {
-                    NavigationLink(value: Route.pastCards) {
+                    RowLink(value: Route.pastCards) {
                         LabeledContent(home.past.title) { Text(home.past.count).foregroundStyle(Color.inkSecondary) }
                     }
                 }

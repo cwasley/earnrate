@@ -21,6 +21,9 @@ private struct CardsList: View {
     @Environment(AppModel.self) private var model
     @State private var query = ""
     @State private var index: CardIndex?
+    // The text `index` was found for: until it catches up with the field,
+    // the old rows take no taps.
+    @State private var indexFor = ""
     @State private var failure: String?
     @State private var attempt = 0
 
@@ -35,7 +38,7 @@ private struct CardsList: View {
             if let index {
                 if query.isEmpty {
                     Section {
-                        NavigationLink(value: Route.bonusRules) {
+                        RowLink(value: Route.bonusRules) {
                             LinkRow(title: index.rules.title, text: index.rules.text, symbol: "arrow.trianglehead.2.clockwise")
                         }
                     }
@@ -44,7 +47,7 @@ private struct CardsList: View {
                 ForEach(index.groups) { group in
                     Section {
                         ForEach(group.cards) { card in
-                            NavigationLink(value: Route.card(card.id)) {
+                            RowLink(value: Route.card(card.id)) {
                                 IndexRow(card: card, held: model.home?.held ?? "")
                             }
                         }
@@ -55,6 +58,7 @@ private struct CardsList: View {
                     }
                     .surfaceRows()
                     .sectionIndexLabel(query.isEmpty && !group.index.isEmpty ? group.index : nil)
+                    .allowsHitTesting(indexFor == query)
                 }
                 if query.isEmpty {
                     Section {
@@ -82,12 +86,14 @@ private struct CardsList: View {
                 ContentUnavailableView(index.none, systemImage: "magnifyingglass")
             }
         }
+        .searchHintColor(index?.searchPrompt ?? "")
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: index?.searchPrompt ?? "")
         .autocorrectionDisabled()
         .textInputAutocapitalization(.never)
         .task(id: Key(query: query, revision: model.revision, attempt: attempt)) {
             do {
                 index = try await model.cardIndex(matching: query)
+                indexFor = query
                 failure = nil
             } catch {
                 guard !Task.isCancelled else { return }
@@ -137,7 +143,7 @@ struct BonusRulesView: View {
             if let rules {
                 if query.isEmpty {
                     Section {
-                        NavigationLink(value: Route.pastCards) {
+                        RowLink(value: Route.pastCards) {
                             Text(rules.had.link + rules.had.rest)
                                 .font(.subheadline)
                         }
@@ -152,7 +158,7 @@ struct BonusRulesView: View {
                 ForEach(rules.groups) { group in
                     Section {
                         ForEach(group.rows) { row in
-                            NavigationLink(value: Route.card(row.card.id)) {
+                            RowLink(value: Route.card(row.card.id)) {
                                 RuleRow(row: row)
                             }
                             if let ask = row.ask {
@@ -179,6 +185,7 @@ struct BonusRulesView: View {
         }
         .navigationTitle(rules?.title ?? "")
         .navigationBarTitleDisplayMode(.large)
+        .searchHintColor(rules?.searchPrompt ?? "")
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .automatic), prompt: rules?.searchPrompt ?? "")
         .autocorrectionDisabled()
         .textInputAutocapitalization(.never)

@@ -82,6 +82,7 @@ struct CardPageView: View {
             }
         }
         .refusalAlert($refusal)
+        .closedFromOutside($comparing)
         .sheet(isPresented: $comparing) {
             ComparePickerSheet(first: id)
                 .tint(Color("AccentColor"))
@@ -145,7 +146,7 @@ struct CardPageView: View {
             Group {
                 if held {
                     Section {
-                        NavigationLink(value: Route.settings(id, nil)) {
+                        RowLink(value: Route.settings(id, nil)) {
                             Label("Settings", systemImage: "slider.horizontal.3")
                         }
                     }

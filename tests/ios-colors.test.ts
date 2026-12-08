@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises'
+import { readdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { expect, test } from 'vitest'
 import { ROOT } from './helpers.ts'
@@ -52,4 +52,44 @@ test('the destructive red reads at 4.5:1 on the surface and canvas, light and da
     expect(contrast(red.light, back.light)).toBeGreaterThanOrEqual(4.5)
     expect(contrast(red.dark, back.dark)).toBeGreaterThanOrEqual(4.5)
   }
+})
+
+test('the row chevron gray reads at 4.5:1 on the surface and canvas, light and dark', async () => {
+  const gray = await colorSet('InkTertiary')
+  for (const name of ['Surface', 'Canvas']) {
+    const back = await colorSet(name)
+    expect(contrast(gray.light, back.light)).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(gray.dark, back.dark)).toBeGreaterThanOrEqual(4.5)
+  }
+})
+
+// The search field's fill over the tab backdrops, read from iOS 27.2
+// simulator screenshots: the darkest light fill and the lightest dark one.
+const FIELD = {
+  light: [218, 197, 183].map((v) => v / 255),
+  dark: [108, 75, 52].map((v) => v / 255),
+}
+
+test('the search hint reads at 4.5:1 on the search field, light and dark', async () => {
+  const hint = await colorSet('SearchHint')
+  expect(contrast(hint.light, FIELD.light)).toBeGreaterThanOrEqual(4.5)
+  expect(contrast(hint.dark, FIELD.dark)).toBeGreaterThanOrEqual(4.5)
+})
+
+test('every search field draws its hint in that color', async () => {
+  const swift = path.join(ROOT, 'ios', 'earnrate', 'earnrate')
+  const bare: string[] = []
+  for (const file of (await readdir(swift)).filter((f) =>
+    f.endsWith('.swift'),
+  )) {
+    const lines = (await readFile(path.join(swift, file), 'utf8')).split('\n')
+    lines.forEach((line, i) => {
+      if (
+        line.trim().startsWith('.searchable(') &&
+        !(lines[i - 1] ?? '').includes('.searchHintColor(')
+      )
+        bare.push(`${file}:${String(i + 1)}`)
+    })
+  }
+  expect(bare).toEqual([])
 })

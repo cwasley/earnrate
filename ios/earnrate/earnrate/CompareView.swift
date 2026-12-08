@@ -184,7 +184,7 @@ struct CompareView: View {
 
                 Section {
                     ForEach([sides.left, sides.right]) { card in
-                        NavigationLink(value: Route.card(card.id)) {
+                        RowLink(value: Route.card(card.id)) {
                             CardListRow(card: card)
                         }
                         .accessibilityHint(s.cardPage)
@@ -385,11 +385,10 @@ private struct RateRowView: View {
             .font(.subheadline)
             .foregroundStyle(Color.primary)
         if hasNotes {
-            text = text
-                + Text("\u{00A0}")
-                + Text(Image(systemName: expanded ? "chevron.up" : "chevron.down"))
+            let chevron = Text(Image(systemName: expanded ? "chevron.up" : "chevron.down"))
                 .font(.caption2.weight(.semibold))
                 .foregroundStyle(Color.inkSecondary)
+            text = Text("\(text)\u{00A0}\(chevron)")
         }
         return text.fixedSize(horizontal: false, vertical: true)
     }
@@ -642,6 +641,7 @@ private struct ComparePickerList: View {
                 ContentUnavailableView(picker.none, systemImage: "magnifyingglass")
             }
         }
+        .searchHintColor(picker?.prompt ?? "")
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: picker?.prompt ?? "")
         .autocorrectionDisabled()
         .textInputAutocapitalization(.never)

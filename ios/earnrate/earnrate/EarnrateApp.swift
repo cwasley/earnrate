@@ -175,17 +175,17 @@ struct EngineGate<Content: View>: View {
 
     var body: some View {
         switch model.phase {
-        // Until the wallet's read, the first launch hasn't decided on the
-        // welcome yet: a tab shown sooner takes a tap the welcome then covers.
-        case .loading, .ready where !model.walletLoaded:
-            ProgressView()
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .failed(let message):
             ContentUnavailableView("Couldn't load cards", systemImage: "exclamationmark.triangle", description: Text(message).foregroundStyle(Color.inkSecondary))
-        case .ready:
+        case .ready where model.walletLoaded:
             // The welcome takes a moment to slide up over it.
             content()
                 .allowsHitTesting(!model.showingWelcome)
+        // Until the wallet's read, the first launch hasn't decided on the
+        // welcome yet: a tab shown sooner takes a tap the welcome then covers.
+        default:
+            ProgressView()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 }

@@ -21,17 +21,24 @@ private struct StoreSearch: View {
     @State private var query = ""
     @State private var searching = false
     @State private var suggestions: [Suggestion] = []
+    // The text `suggestions` are for. Until they catch up with the field,
+    // the old rows stay drawn but take no taps.
+    @State private var suggestedFor = ""
     @State private var pending: String?
 
     var body: some View {
         // The matches are the list's own rows, not searchSuggestions, whose
         // list iOS draws on its plain white background.
-        StartList(suggestions: query.isEmpty ? nil : suggestions, open: open)
+        StartList(suggestions: query.isEmpty ? nil : suggestions, current: suggestedFor == query, open: open)
+            .searchHintColor(model.home?.searchPrompt ?? "")
             .searchable(text: $query, isPresented: $searching, placement: .navigationBarDrawer(displayMode: .always), prompt: model.home?.searchPrompt ?? "")
             .autocorrectionDisabled()
             .onSubmit(of: .search) { submit() }
             .task(id: query) {
-                suggestions = await model.suggest(query)
+                let found = await model.suggest(query)
+                guard !Task.isCancelled else { return }
+                suggestions = found
+                suggestedFor = query
             }
             .onChange(of: searching) {
                 guard !searching, let asked = pending else { return }
@@ -97,6 +104,7 @@ private struct StartList: View {
     @Environment(AppModel.self) private var model
     // While something is typed: its matches, in place of the start list.
     let suggestions: [Suggestion]?
+    let current: Bool
     let open: (String) -> Void
 
     var body: some View {
@@ -104,6 +112,7 @@ private struct StartList: View {
             if let suggestions {
                 Section {
                     SuggestionRows(suggestions: suggestions, open: open)
+                        .allowsHitTesting(current)
                 }
                 .surfaceRows()
             } else {
@@ -132,7 +141,7 @@ private struct StartList: View {
     private var start: some View {
         if let here = model.home?.here {
             Section {
-                NavigationLink(value: Route.here) {
+                RowLink(value: Route.here) {
                     Label {
                         Text(here.button)
                             .fontWeight(.semibold)

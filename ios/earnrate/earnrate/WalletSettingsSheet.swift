@@ -50,7 +50,7 @@ struct WalletSettingsSheet: View {
                     }
                     if let applePay = model.home?.applePay {
                         Section {
-                            NavigationLink(applePay.title) { ApplePaySetupView(text: applePay) }
+                            RowLinkTo(title: applePay.title) { ApplePaySetupView(text: applePay) }
                         }
                         .surfaceRows()
                     }
@@ -101,9 +101,9 @@ struct WalletSettingsSheet: View {
                 }
                 Section {
                     if let outside = model.home?.outside {
-                        NavigationLink(outside.row) { OutsideAppView(text: outside) }
+                        RowLinkTo(title: outside.row) { OutsideAppView(text: outside) }
                     }
-                    NavigationLink("About earnrate") { AboutView() }
+                    RowLinkTo(title: "About earnrate") { AboutView() }
                 }
                 .surfaceRows()
             }
@@ -128,6 +128,7 @@ struct WalletSettingsSheet: View {
                 await StoreNudges.shared.refreshAccess()
             }
             .refusalAlert($refusal)
+            .closedFromOutside($explainingNudges)
             .sheet(isPresented: $explainingNudges) {
                 if let nudges = model.home?.nudges {
                     NudgeExplainer(text: nudges) {}
