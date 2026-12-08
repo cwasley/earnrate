@@ -48,7 +48,7 @@ evidence:
     quote: 'No foreign transaction fees Avoid additional charges or fees while abroad or with foreign currency.'
   - rule: requires_membership
     url: https://www.capitalone.com/credit-cards/rei/
-    quote: 'Choose outside every day with the REI Co-op® Mastercard®—just for REI Co-op members.'
+    quote: 'Choose outside every day with the REI Co-op Mastercard—just for REI Co-op members.'
   - rule: welcome_offer
     url: https://www.capitalone.com/credit-cards/rei/
     quote: 'Earn a $100 REI gift card after your first non-REI purchase outside of REI within 60 days from account opening.'

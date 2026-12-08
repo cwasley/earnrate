@@ -177,7 +177,7 @@ describe('downloaded card data keeps what only the app has', () => {
 
     const release = {
       ...file,
-      version: `${file.version}.9`,
+      version: `${file.version.split('.').slice(0, 3).join('.')}.9`,
     }
     const updated = fresh()
     updated.load(stored, bundle)

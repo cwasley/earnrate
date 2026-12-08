@@ -776,7 +776,7 @@
       ]
     },
     "https://www.capitalone.com/credit-cards/rei/": {
-      "checked": "2026-11-17",
+      "checked": "2026-12-07",
       "lines": [
         "0a0ca955982259a8",
         "12e1bb7baf852590",
@@ -923,8 +923,9 @@
       ]
     },
     "https://creditcards.chase.com/cash-back-credit-cards/freedom/flex": {
-      "checked": "2026-12-04",
+      "checked": "2026-12-07",
       "lines": [
+        "0be1973dd1080ca4",
         "8d5b43ecfae20c4f",
         "c4aa062a6cebb860",
         "c8d1771b5db67c2a",
@@ -1189,18 +1190,19 @@
       ]
     },
     "https://creditcards.chase.com/cash-back-credit-cards/amazon-prime-rewards": {
-      "checked": "2026-11-28",
+      "checked": "2026-12-07",
       "lines": [
         "06736d38fa3a3b7c",
+        "109fc8cee3c57477",
+        "2a7a3b33d170db19",
         "75469942f282db3c",
-        "7c4233ceff38818d",
-        "935463eb28014cc1",
+        "7cb3e3bfb6e5ed06",
         "b83fa97f03187c3a",
-        "df7fb129575b8813"
+        "ed410beef04a7977"
       ]
     },
     "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC59329.html": {
-      "checked": "2026-11-28",
+      "checked": "2026-12-07",
       "lines": [
         "1661d1dd310f3cb0",
         "30cc337750a1be66",
@@ -1210,13 +1212,13 @@
       ]
     },
     "https://creditcards.chase.com/rewards-credit-cards/sapphire/preferred": {
-      "checked": "2026-12-05",
+      "checked": "2026-12-07",
       "lines": [
         "f3bb77a579cdd25f"
       ]
     },
     "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65222.html": {
-      "checked": "2026-12-05",
+      "checked": "2026-12-07",
       "lines": [
         "0ab32a7b5346dc8f",
         "1661d1dd310f3cb0",
@@ -1226,14 +1228,14 @@
       ]
     },
     "https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve": {
-      "checked": "2026-12-05",
+      "checked": "2026-12-07",
       "lines": [
         "2b2df50c7248b432",
         "faddb298329961b5"
       ]
     },
     "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC64842.html": {
-      "checked": "2026-12-05",
+      "checked": "2026-12-07",
       "lines": [
         "1661d1dd310f3cb0",
         "444f2a7b16b80787",
@@ -1387,7 +1389,7 @@
       ]
     },
     "https://creditcards.chase.com/travel-credit-cards/united/united-club": {
-      "checked": "2026-11-28",
+      "checked": "2026-12-07",
       "lines": [
         "12d6d7c814ea379b",
         "25232bf961299699",
@@ -1398,7 +1400,7 @@
       ]
     },
     "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC62957.html": {
-      "checked": "2026-11-28",
+      "checked": "2026-12-07",
       "lines": [
         "07e263573004b121",
         "1661d1dd310f3cb0",
@@ -1408,7 +1410,7 @@
       ]
     },
     "https://creditcards.chase.com/travel-credit-cards/united/united-explorer": {
-      "checked": "2026-11-28",
+      "checked": "2026-12-07",
       "lines": [
         "06e43184dedb5443",
         "07b9d3215a046aec",
@@ -1419,7 +1421,7 @@
       ]
     },
     "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC63218.html": {
-      "checked": "2026-11-28",
+      "checked": "2026-12-07",
       "lines": [
         "07e263573004b121",
         "1661d1dd310f3cb0",
@@ -1500,19 +1502,19 @@
       ]
     },
     "https://www.citi.com/credit-cards/costco-anywhere-visa-business-card": {
-      "checked": "2026-11-28",
+      "checked": "2026-12-07",
       "lines": [
         "1518b994489cfccf"
       ]
     },
     "https://www.costco.com/join-costco.html": {
-      "checked": "2026-11-28",
+      "checked": "2026-12-07",
       "lines": [
         "35c0b6f84835e48e"
       ]
     },
     "https://www.citi.com/credit-cards/citi-costco-anywhere-visa-credit-card": {
-      "checked": "2026-11-28",
+      "checked": "2026-12-07",
       "lines": [
         "1518b994489cfccf"
       ]
@@ -1681,7 +1683,7 @@
       ]
     },
     "https://online1.elancard.com/pdap/terms?locationCode=24193&offerId=5W8QWVRP5M&sourceCode=88155&st=y": {
-      "checked": "2026-11-05",
+      "checked": "2026-12-07",
       "lines": [
         "28f3a7958b0f39c6",
         "2edb34d356e8170c",
@@ -1780,35 +1782,33 @@
       ]
     },
     "https://www.nordstrom.com/browse/nordy-club": {
-      "checked": "2026-12-04",
+      "checked": "2026-12-07",
       "lines": [
         "17b073a6a0208338",
         "55c4bd448c2303dd",
         "5d62514e8e7b87fa",
-        "60ccf104a9a65ac3",
         "cdbc8fe65042cb5e"
       ]
     },
     "https://www.nordstrom.com/browse/nordy-club/faq": {
-      "checked": "2026-12-04",
+      "checked": "2026-12-07",
       "lines": [
-        "60ccf104a9a65ac3",
         "a1ff4527e1b2d393"
       ]
     },
     "https://www.nordstrom.com/browse/nordy-club/terms-conditions": {
-      "checked": "2026-12-04",
+      "checked": "2026-12-07",
       "lines": [
         "217e58b59e4c6717",
-        "60ccf104a9a65ac3",
         "6ca0c491bfc1a753",
         "ee44b052dacfebb3"
       ]
     },
     "https://www.nordstrom.com/becomecardmember": {
-      "checked": "2026-12-04",
+      "checked": "2026-12-07",
       "lines": [
         "03a23796e6824ffd",
+        "28364b8d9a8bc550",
         "c1ce20057db5e752",
         "d84912ff159713fd"
       ]
@@ -2383,6 +2383,21 @@
         "ee88b175eddd9daa",
         "eff882228b8c5e36"
       ]
+    },
+    "https://www.fidelity.com/spend-save/visa-signature-card": {
+      "checked": "2026-12-07",
+      "lines": [
+        "38e719c3bb55d46e",
+        "86435778cc37dfb5",
+        "92f67bb98815a230",
+        "a684bce0e54ee8e7",
+        "e325255e59695cca",
+        "f94195e2b92f8c30"
+      ]
+    },
+    "https://www.fidelity.com/spend-save/faqs-rewards-credit-cards": {
+      "checked": "2026-12-07",
+      "lines": []
     }
   }
 }

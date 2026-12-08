@@ -439,6 +439,9 @@ car_rental:
       - url: https://creditcards.chase.com/rewards-credit-cards/sapphire/preferred
         quote: 'inside the United States coverage is secondary to your personal automobile insurance'
         in_popup: true
+      - url: https://creditcards.chase.com/rewards-credit-cards/sapphire/preferred
+        quote: 'Specific limitations apply to New York residents: Auto Rental Coverage'
+        in_popup: true
   - card: chase-sapphire-reserve
     coverage: primary
     max: 75000
@@ -453,6 +456,12 @@ car_rental:
         in_popup: true
       - url: https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve
         quote: 'inside the United States coverage is secondary to your personal automobile insurance'
+        in_popup: true
+      - url: https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve
+        quote: 'Specific limitations apply to New York residents: Auto Rental Coverage'
+        in_popup: true
+      - url: https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve
+        quote: 'for most rental vehicles in the U.S. and abroad.'
         in_popup: true
   - card: chase-united-business
     coverage: primary
@@ -480,6 +489,9 @@ car_rental:
       - url: https://creditcards.chase.com/travel-credit-cards/united/united-club
         quote: 'inside the United States coverage is secondary to your personal automobile insurance'
         in_popup: true
+      - url: https://creditcards.chase.com/travel-credit-cards/united/united-club
+        quote: 'Specific limitations apply to New York residents: Auto Rental Coverage'
+        in_popup: true
   - card: chase-united-club-business
     coverage: primary
     max: 60000
@@ -506,18 +518,25 @@ car_rental:
       - url: https://creditcards.chase.com/travel-credit-cards/united/united-explorer
         quote: 'inside the United States coverage is secondary to your personal automobile insurance'
         in_popup: true
+      - url: https://creditcards.chase.com/travel-credit-cards/united/united-explorer
+        quote: 'Specific limitations apply to New York residents: Auto Rental Coverage'
+        in_popup: true
   - card: citi-costco-anywhere-visa
     evidence:
       - url: https://www.citi.com/credit-cards/citi-costco-anywhere-visa-credit-card
         quote: 'covered against theft or damage to a rental car when you pay for your rental with your Citi card'
       - url: https://www.citi.com/credit-cards/citi-costco-anywhere-visa-credit-card
         quote: 'and decline the rental company’s collision loss/damage insurance.'
+      - url: https://www.citi.com/credit-cards/citi-costco-anywhere-visa-credit-card
+        quote: 'Worldwide Car Rental Insurance'
   - card: citi-costco-anywhere-visa-business
     evidence:
       - url: https://www.citi.com/credit-cards/costco-anywhere-visa-business-card
         quote: 'covered against theft or damage to a rental car when you pay for your rental with your Citi card'
       - url: https://www.citi.com/credit-cards/costco-anywhere-visa-business-card
         quote: 'and decline the rental company’s collision loss/damage insurance.'
+      - url: https://www.citi.com/credit-cards/costco-anywhere-visa-business-card
+        quote: 'Worldwide Car Rental Insurance'
   - card: wells-fargo-active-cash
     coverage: secondary
     evidence:

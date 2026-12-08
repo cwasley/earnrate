@@ -30,7 +30,7 @@ todo:
 evidence:
   - rule: base_rate
     url: https://www.fidelity.com/spend-save/visa-signature-card
-    quote: 'Earn unlimited 2% cash back 1 when deposited into an eligible, Fidelity account'
+    quote: 'You can earn unlimited 2% cash back when you invest your rewards for your future'
   - rule: base_rate
     url: https://www.fidelity.com/spend-save/faqs-rewards-credit-cards
     quote: 'You earn 2 Points for every $1 that you spend on eligible net purchases'
