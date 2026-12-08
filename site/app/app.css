@@ -18,6 +18,34 @@
   color: inherit;
 }
 
+/* Every dropdown draws its own arrow, 10px in from its right edge, with its
+   text kept clear of it: browsers draw theirs at the edge whatever the
+   padding. Important so a class's padding or background shorthand can't
+   undo it (tests/site-selects.test.ts); set --select-arrow to recolor it.
+   The line height stays the native control's, as a font shorthand would
+   otherwise make it taller. */
+select {
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.75 6 6.25l4.5-4.5' fill='none' stroke='%231d1b19' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  appearance: none !important;
+  padding: 9px 10px;
+  padding-right: 30px !important;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background-color: var(--surface);
+  background-image: var(--select-arrow) !important;
+  background-repeat: no-repeat !important;
+  background-position: right 10px center !important;
+  background-size: 12px 8px !important;
+  color: var(--text);
+  line-height: normal !important;
+}
+
+@media (prefers-color-scheme: dark) {
+  select {
+    --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.75 6 6.25l4.5-4.5' fill='none' stroke='%23eeebe6' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  }
+}
+
 .tabs {
   display: grid;
   grid-template-columns: 1fr 1fr 1fr;
@@ -2555,7 +2583,14 @@ p.callout .link,
 }
 
 .place-kinds select.chip.on {
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.75 6 6.25l4.5-4.5' fill='none' stroke='%239a5020' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   color: var(--accent);
+}
+
+@media (prefers-color-scheme: dark) {
+  .place-kinds select.chip.on {
+    --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.75 6 6.25l4.5-4.5' fill='none' stroke='%23e8a877' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  }
 }
 
 /* Where a search scrolls its answer to on a phone. */
