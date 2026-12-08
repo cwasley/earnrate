@@ -167,21 +167,25 @@ extension View {
     }
 }
 
-// Shown in place of a tab's content until the engine is ready, or if it
-// couldn't start.
+// Shown in place of a tab's content until the engine is ready and the
+// wallet read, or if it couldn't start.
 struct EngineGate<Content: View>: View {
     @Environment(AppModel.self) private var model
     @ViewBuilder let content: () -> Content
 
     var body: some View {
         switch model.phase {
-        case .loading:
+        // Until the wallet's read, the first launch hasn't decided on the
+        // welcome yet: a tab shown sooner takes a tap the welcome then covers.
+        case .loading, .ready where !model.walletLoaded:
             ProgressView()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .failed(let message):
             ContentUnavailableView("Couldn't load cards", systemImage: "exclamationmark.triangle", description: Text(message).foregroundStyle(Color.inkSecondary))
         case .ready:
+            // The welcome takes a moment to slide up over it.
             content()
+                .allowsHitTesting(!model.showingWelcome)
         }
     }
 }
@@ -190,8 +194,11 @@ struct EngineGate<Content: View>: View {
 // the two ways in.
 struct WelcomeView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var size
     let welcome: Home.Welcome
 
+    // At the accessibility sizes the buttons scroll with the words: pinned
+    // under them, they leave the words too little room and cut the lead.
     var body: some View {
         VStack(spacing: 0) {
             ScrollView {
@@ -219,33 +226,38 @@ struct WelcomeView: View {
                 .padding(.horizontal, 32)
                 .padding(.bottom, 24)
                 .frame(maxWidth: .infinity)
+                if size.isAccessibilitySize { choices }
             }
             .defaultScrollAnchor(.center, for: .alignment)
-            VStack(spacing: 12) {
-                Button {
-                    model.finishWelcome(addCards: true)
-                } label: {
-                    Text(welcome.add)
-                        .font(.headline)
-                        .foregroundStyle(Color.onAccent)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 6)
-                }
-                .buttonStyle(.glassProminent)
-                Button {
-                    model.finishWelcome(addCards: false)
-                } label: {
-                    Text(welcome.skip)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 6)
-                }
-                .buttonStyle(.glass)
-            }
-            .padding(.horizontal, 24)
-            .padding(.bottom, 16)
+            if !size.isAccessibilitySize { choices }
         }
         .background { CardBackdrop(arts: welcome.art) }
         .sensoryFeedback(.selection, trigger: model.showingWelcome)
+    }
+
+    private var choices: some View {
+        VStack(spacing: 12) {
+            Button {
+                model.finishWelcome(addCards: true)
+            } label: {
+                Text(welcome.add)
+                    .font(.headline)
+                    .foregroundStyle(Color.onAccent)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 6)
+            }
+            .buttonStyle(.glassProminent)
+            Button {
+                model.finishWelcome(addCards: false)
+            } label: {
+                Text(welcome.skip)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 6)
+            }
+            .buttonStyle(.glass)
+        }
+        .padding(.horizontal, 24)
+        .padding(.bottom, 16)
     }
 }
 

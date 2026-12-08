@@ -156,7 +156,10 @@ private struct BestAbroad: View {
                     VStack(alignment: .leading, spacing: 4) {
                         WholeWords(row.card.shortName, narrow: row.card.narrowName)
                             .font(.body.weight(.semibold))
-                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        let figures = size.isAccessibilitySize
+                            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
+                        figures {
                             Text(row.rate)
                                 .font(.figure(.title))
                                 .foregroundStyle(row.charges ? AnyShapeStyle(Color.caution) : AnyShapeStyle(.tint))

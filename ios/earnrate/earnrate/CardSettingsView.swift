@@ -254,14 +254,18 @@ private struct CreditsSection: View {
 
     var body: some View {
         Section {
-            let columns = size >= .xxxLarge
+            let oneColumn = size >= .xxxLarge
+            let columns = oneColumn
                 ? [GridItem(.flexible())]
                 : [GridItem(.adaptive(minimum: 140), spacing: 10)]
+            // A new grid when the columns change: the same grid, changed while
+            // open, left tiles where the old columns put them.
             LazyVGrid(columns: columns, spacing: 10) {
                 ForEach(credits.tiles) { tile in
                     CreditTile(tile: tile, heights: heights) { tap(tile) }
                 }
             }
+            .id(oneColumn)
             .onPreferenceChange(CreditTile.TitleHeight.self) { heights.title = $0 }
             .onPreferenceChange(CreditTile.FooterHeight.self) { heights.footer = $0 }
             .padding(.vertical, 6)
@@ -293,26 +297,41 @@ private struct CreditsSection: View {
                 }
             }
         } header: {
-            HStack {
-                Text(credits.title).foregroundStyle(Color.inkSecondary)
-                Spacer()
-                Button(credits.all) {
-                    tapped += 1
-                    for tile in credits.tiles where tile.answer != "used" { before[tile.id] = tile.answer }
-                    save(["credits": "all"])
+            // At the accessibility sizes All and None go under the title, which
+            // beside them would break inside its words.
+            Group {
+                if size.isAccessibilitySize {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(credits.title).foregroundStyle(Color.inkSecondary)
+                        HStack { allOrNone }
+                    }
+                } else {
+                    HStack {
+                        Text(credits.title).foregroundStyle(Color.inkSecondary)
+                        Spacer()
+                        allOrNone
+                    }
                 }
-                .accessibilityLabel("\(credits.title): \(credits.all)")
-                Button(credits.none) {
-                    tapped += 1
-                    before = [:]
-                    save(["credits": "none"])
-                }
-                .accessibilityLabel("\(credits.title): \(credits.none)")
             }
             .font(.subheadline)
             .buttonStyle(.borderless)
         }
         .sensoryFeedback(.selection, trigger: tapped)
+    }
+
+    @ViewBuilder private var allOrNone: some View {
+        Button(credits.all) {
+            tapped += 1
+            for tile in credits.tiles where tile.answer != "used" { before[tile.id] = tile.answer }
+            save(["credits": "all"])
+        }
+        .accessibilityLabel("\(credits.title): \(credits.all)")
+        Button(credits.none) {
+            tapped += 1
+            before = [:]
+            save(["credits": "none"])
+        }
+        .accessibilityLabel("\(credits.title): \(credits.none)")
     }
 
     private func tap(_ tile: CardSettings.Credits.Tile) {
@@ -349,40 +368,35 @@ private struct CreditTile: View {
     let tile: CardSettings.Credits.Tile
     let heights: Heights
     let action: () -> Void
+    @Environment(\.dynamicTypeSize) private var size
 
     private var used: Bool { tile.answer == "used" }
     private var skipped: Bool { tile.answer == "skipped" }
 
+    // At the accessibility sizes the circle sits beside the amount, so the
+    // title takes the tile's width and wraps between words.
     var body: some View {
         Button(action: action) {
-            HStack(alignment: .top, spacing: 8) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(tile.name)
-                        .font(.subheadline.weight(.semibold))
-                        .multilineTextAlignment(.leading)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .measured(TitleHeight.self)
-                        .frame(minHeight: heights.title, alignment: .topLeading)
-                    VStack(alignment: .leading, spacing: 2) {
-                        if let worth = tile.worth {
-                            Text(worth)
-                                .font(.footnote)
-                                .foregroundStyle(Color.inkSecondary)
-                        }
-                        if skipped {
-                            Text(tile.state)
-                                .font(.caption)
-                                .foregroundStyle(Color.inkSecondary)
+            Group {
+                if size.isAccessibilitySize {
+                    VStack(alignment: .leading, spacing: 4) {
+                        title
+                        HStack(alignment: .top, spacing: 8) {
+                            footer
+                            Spacer(minLength: 0)
+                            mark
                         }
                     }
-                    .fixedSize(horizontal: false, vertical: true)
-                    .measured(FooterHeight.self)
-                    .frame(minHeight: heights.footer, alignment: .topLeading)
+                } else {
+                    HStack(alignment: .top, spacing: 8) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            title
+                            footer
+                        }
+                        Spacer(minLength: 0)
+                        mark
+                    }
                 }
-                Spacer(minLength: 0)
-                Image(systemName: used ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(used ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.inkSecondary))
-                    .font(.title3)
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 12)
@@ -403,6 +417,39 @@ private struct CreditTile: View {
         .accessibilityLabel(tile.name)
         .accessibilityValue([tile.worth, tile.state].compactMap { $0 }.joined(separator: ", "))
         .accessibilityAddTraits(used ? [.isButton, .isSelected] : .isButton)
+    }
+
+    private var title: some View {
+        Text(tile.name)
+            .font(.subheadline.weight(.semibold))
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .measured(TitleHeight.self)
+            .frame(minHeight: heights.title, alignment: .topLeading)
+    }
+
+    private var footer: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            if let worth = tile.worth {
+                Text(worth)
+                    .font(.footnote)
+                    .foregroundStyle(Color.inkSecondary)
+            }
+            if skipped {
+                Text(tile.state)
+                    .font(.caption)
+                    .foregroundStyle(Color.inkSecondary)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .measured(FooterHeight.self)
+        .frame(minHeight: heights.footer, alignment: .topLeading)
+    }
+
+    private var mark: some View {
+        Image(systemName: used ? "checkmark.circle.fill" : "circle")
+            .foregroundStyle(used ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.inkSecondary))
+            .font(.title3)
     }
 }
 

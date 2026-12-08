@@ -21,6 +21,7 @@ struct AnswerScreen: View {
     @State private var kindFrom: String?
     @State private var all = false
     @State private var placed = false
+    @State private var width: CGFloat = 390
 
     init(query: String, kind: String? = nil, kindFrom: String? = nil, whole: Bool = false, at: Spot? = nil) {
         self.query = query
@@ -55,6 +56,11 @@ struct AnswerScreen: View {
         let attempt: Int
     }
 
+    private var largeTitleFits: Bool {
+        let title = answer?.title ?? query
+        return NameFit.fits(title, font: NameFit.font(.largeTitle, .bold, size), width: width - 32, lines: 1)
+    }
+
     var body: some View {
         Group {
             if let answer {
@@ -87,8 +93,10 @@ struct AnswerScreen: View {
         // closed) loses its title, so it's shown only once the screen is placed.
         .navigationTitle(placed ? answer?.title ?? (failure == nil ? "" : query) : "")
         .background(WhenPlaced { placed = true })
-        // A large title is cut at the accessibility sizes ("Whole Foo…").
-        .navigationBarTitleDisplayMode(size.isAccessibilitySize ? .inline : .large)
+        // A large title is cut at the end of its one line ("Whole Foo…"),
+        // so a title too long for it is shown inline.
+        .navigationBarTitleDisplayMode(size.isAccessibilitySize || !largeTitleFits ? .inline : .large)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .task(id: Key(scope: scope, kind: kind, kindFrom: kindFrom, all: all, payment: payment, abroad: abroad, amount: amount, revision: model.revision, attempt: attempt)) {
             do {
                 answer = try await model.answer(query, scope: scope, kind: kind, kindFrom: kindFrom, all: all, payment: payment, abroad: abroad, whole: whole, amount: amount)

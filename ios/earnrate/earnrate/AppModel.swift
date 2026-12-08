@@ -79,6 +79,8 @@ enum AppTab: Hashable {
     @ObservationIgnored private var kindChosen = UserDefaults.standard.bool(forKey: AppModel.kindChosenKey)
     @ObservationIgnored private var defaultingKind = false
     var showingWelcome = false
+    // The welcome's "Check a store": At a store's search takes the cursor.
+    var searchingStore = false
     var addingCards = false
     // Opened from an answer: Done goes back to it, not to My wallet.
     var addingCardsInPlace = false
@@ -233,7 +235,8 @@ enum AppTab: Hashable {
     // `-EarnrateOpen next`, `big` (A big purchase coming up), `travel` (International travel), `protection:phone` or `protection:rental`, `store`, `here` (Card for here), `purchases` (Apple Pay purchases), `answer:Whole Foods`, `card:amex-gold`,
     // `compare:amex-gold,chase-sapphire-preferred` (from the first card's page),
     // `wallet:sheet` (scrolled to the cheat sheet) or `wallet:deck` (each
-    // card brought forward in turn), `settings` (the wallet's settings) or
+    // card brought forward in turn), `settings` (the wallet's settings),
+    // `card-settings:amex-gold#credits` (a saved card's settings, at a part) or
     // `brief:Whole Foods` (Siri's snippet for it), for screenshots and
     // recordings from the command line.
     var screenshotDetail: String?
@@ -276,6 +279,10 @@ enum AppTab: Hashable {
         case "card" where parts.count == 2:
             tab = .wallet
             walletPath = [.card(parts[1])]
+        case "card-settings" where parts.count == 2:
+            let id = parts[1].split(separator: "#", maxSplits: 1).map(String.init)
+            tab = .wallet
+            walletPath = [.settings(id[0], id.count == 2 ? SettingsFocus(rawValue: id[1]) : nil)]
         case "compare" where parts.count == 2:
             let ids = parts[1].split(separator: ",").map(String.init)
             if ids.count == 2 {
@@ -479,7 +486,7 @@ enum AppTab: Hashable {
     func finishWelcome(addCards: Bool) {
         UserDefaults.standard.set(true, forKey: Self.welcomedKey)
         showingWelcome = false
-        if addCards { addingCards = true }
+        if addCards { addingCards = true } else { searchingStore = true }
     }
 
     // The days the app is opened on, kept only on this phone, for when it
@@ -1008,6 +1015,15 @@ enum AppTab: Hashable {
             tab = .store
             storePath = [.here]
             hereRequests += 1
+            // The control can be tapped over a sheet, which would hide Card
+            // for here. The sheet closes on the next turn: closed in the
+            // same update, the tab change is dropped or the screen is blank.
+            if showingSettings || addingCards {
+                Task {
+                    showingSettings = false
+                    addingCards = false
+                }
+            }
         case .keep(let id):
             tab = .wallet
             walletPath = walletCards.contains { $0.id == id } ? [.keep(id)] : []
@@ -1210,11 +1226,20 @@ enum AppTab: Hashable {
         try await request("whatChanged", [:], wallet: true)
     }
 
-    // Once a day, the widgets' sheet and the reminders move forward even
-    // when nothing in the wallet changed.
+    // Once a day, My wallet, the widgets' sheet and the reminders move
+    // forward even when nothing in the wallet changed. The day is marked
+    // before the await so a second wake starts nothing; refreshWallet ends
+    // in updateElsewhere, so don't call it again after a refresh that worked.
     func refreshElsewhereIfNewDay() {
         guard isReady, elsewhereDay != Day.text(.now) else { return }
-        updateElsewhere()
+        elsewhereDay = Day.text(.now)
+        Task {
+            do {
+                try await refreshWallet()
+            } catch {
+                updateElsewhere()
+            }
+        }
     }
 
     // The widgets' cheat sheet, reminders and Spotlight, worked out on the

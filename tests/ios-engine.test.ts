@@ -4824,6 +4824,56 @@ describe('abroad with a welcome bonus open', () => {
 describe('card vs card', () => {
   const pair = { a: 'amex-gold', b: 'chase-sapphire-preferred', today }
 
+  test('Earns names what the card page says, and the points answers count it as where the wallet pools it', () => {
+    const earns = (a: string, b: string, wallet?: unknown) => {
+      const line = compareCards({ a, b, wallet, today }).small.rows.find(
+        (r) => r.id === 'earns',
+      )
+      return [line?.a, line?.b]
+    }
+    const pairs = [
+      ['chase-freedom-flex', 'chase-freedom-unlimited'],
+      ['citi-custom-cash', 'citi-double-cash'],
+      ['amex-gold', 'citi-double-cash'],
+    ] as const
+    expect(pairs.map(([a, b]) => earns(a, b))).toEqual([
+      ['Cash back', 'Cash back'],
+      ['Cash back', 'Cash back'],
+      ['Amex Membership Rewards', 'Cash back'],
+    ])
+    const pooled = walletWith([
+      'chase-sapphire-preferred',
+      'citi-strata-premier',
+      'chase-freedom-flex',
+    ])
+    expect(pairs.map(([a, b]) => earns(a, b, pooled))).toEqual([
+      [
+        'Cash back that pools into Chase Ultimate Rewards',
+        'Cash back that pools into Chase Ultimate Rewards',
+      ],
+      [
+        'Cash back that pools into Citi ThankYou points',
+        'Cash back that pools into Citi ThankYou points',
+      ],
+      [
+        'Amex Membership Rewards',
+        'Cash back that pools into Citi ThankYou points',
+      ],
+    ])
+    expect(
+      JSON.stringify(answer({ query: 'Gas', wallet: pooled, today })),
+    ).toContain('Chase Ultimate Rewards at gas stations')
+    for (const id of ['chase-freedom-flex', 'amex-gold']) {
+      const page = cardPage({ id, wallet: pooled, today, feeWorth: false })
+      expect(page.earningCurrency).not.toBeNull()
+      expect(
+        earns(id, 'citi-double-cash', pooled)[0]
+          ?.toLowerCase()
+          .startsWith(page.earningCurrency?.toLowerCase() ?? '-'),
+      ).toBe(true)
+    }
+  })
+
   test('the verdict is for you with a wallet, and typical without one', () => {
     const plain = compareCards(pair)
     expect(plain.title).toBe('Amex Gold vs Chase Sapphire Preferred')
@@ -5371,7 +5421,9 @@ describe('Next card situations', () => {
     expect(t.allCharge).not.toBeNull()
     expect(t.yours.every((r) => r.charges)).toBe(true)
     expect(t.picks.length).toBe(5)
-    expect(t.picks.every((r) => r.fee === 'No fee' && !r.charges)).toBe(true)
+    expect(t.picks.every((r) => r.fee === 'No foreign fee' && !r.charges)).toBe(
+      true,
+    )
     expect(t.picks.every((r) => !r.why.includes('..'))).toBe(true)
     expect(t.how.join(' ')).toMatch(/foreign transaction fee/)
 
@@ -5771,6 +5823,23 @@ describe('the app says it in figures, with the sentences a tap away', () => {
     })
     expect(k?.whyTitle).toBe('Why')
     expect(k?.lead).toMatch(/\.$/)
+  })
+
+  test('Keep or replace: the every-credit bar is what the card adds with its credits, so it sits above the credits tile by what it adds', () => {
+    const wallet = walletWith([
+      'amex-platinum',
+      'chase-sapphire-preferred',
+      'citi-double-cash',
+    ])
+    const k = keepOrReplace({ id: 'amex-platinum', wallet, today }).answer
+    const credits = cardFeeWorth({ id: 'amex-platinum', today, wallet })
+      .tiles.map((t) => /^If you use its \$([\d,]+) of credits$/.exec(t.label))
+      .find((m) => m !== null)
+    const [adds, , every] = k?.bars ?? []
+    expect(every?.label).toBe('What it adds with every credit used')
+    expect(every?.amount).toBe(
+      (adds?.amount ?? 0) + Number(credits?.[1]?.replaceAll(',', '')),
+    )
   })
 
   test('whether the fee is worth it comes as tiles, toned against typical spending', () => {

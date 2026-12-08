@@ -4652,13 +4652,14 @@ function keepBars(k: KeepOrReplace): KeepBar[] {
     amount: Math.round(amount),
     kind,
   })
+  const gain = k.alone ? 'What it earns' : 'What it adds'
   return [
-    bar(k.alone ? 'What it earns' : 'What it adds', gross(k.added), 'gain'),
+    bar(gain, gross(k.added), 'gain'),
     bar('Its fee', k.fee, 'cost'),
     ...(k.unsaid.yearly > 0
       ? [
           bar(
-            'With every credit used',
+            `${gain} with every credit used`,
             gross(k.added + k.unsaid.yearly),
             'maybe',
           ),
@@ -5184,7 +5185,13 @@ export function compareCards(request: {
     line('fee', 'Annual fee', (k) => feeLabel(k.id, { membership: false })),
     line('fx', 'Foreign transaction fee', fx),
     line('network', 'Network', (k) => NETWORK_NAMES[k.network] ?? k.network),
-    line('earns', 'Earns', (k) => capitalize(earnUnit(c, k.currency))),
+    line('earns', 'Earns', (k) => {
+      const own = capitalize(earnUnit(c, k.currency))
+      const pool = wallet ? cardValuation(c, wallet, k) : null
+      return pool?.pooledFrom
+        ? `${own} that pools into ${currencyName(c, pool.currency)}`
+        : own
+    }),
     ...(a.requires_membership !== undefined ||
     b.requires_membership !== undefined
       ? [
@@ -6067,7 +6074,7 @@ const TRAVEL = {
   allCharge: 'All of your cards charge a foreign fee',
   yoursTitle: 'Your other cards abroad',
   picksTitle: 'No foreign fee · every card',
-  noFee: 'No fee',
+  noFee: 'No foreign fee',
   unknownFee: 'Fee not on file',
   howTitle: 'How this is ranked',
   how: [

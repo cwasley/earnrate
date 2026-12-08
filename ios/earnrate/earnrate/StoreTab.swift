@@ -42,6 +42,11 @@ private struct StoreSearch: View {
                     model.storePath.append(.answer(asked))
                 }
             }
+            .onChange(of: model.searchingStore) {
+                guard model.searchingStore else { return }
+                model.searchingStore = false
+                searching = true
+            }
     }
 
     // Closing the search after a suggestion's tap also submits the typed

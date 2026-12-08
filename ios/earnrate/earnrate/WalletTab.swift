@@ -88,6 +88,7 @@ private struct WalletList: View {
     @State private var picking: WalletHome.Todo?
     @State private var allCards = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var size
     @State private var worth: WalletWorth?
 
     private var frontCard: WalletHome.Held? {
@@ -212,14 +213,26 @@ private struct WalletList: View {
 
             if let worth, !home.cards.isEmpty {
                 Section {
-                    NumberTiles(tiles: [NumberTile(label: worth.label, value: worth.value)], onWash: true)
-                        .overlay(alignment: .topTrailing) {
-                            InfoButton(title: worth.title, lines: worth.assumes, label: worth.title)
-                                .padding(16)
+                    let tile = NumberTiles(tiles: [NumberTile(label: worth.label, value: worth.value)], onWash: true)
+                    let info = InfoButton(title: worth.title, lines: worth.assumes, label: worth.title)
+                    Group {
+                        // At accessibility sizes the figure reaches the tile's
+                        // trailing edge, so an (i) in the corner covers its last digit.
+                        if size.isAccessibilitySize {
+                            VStack(alignment: .trailing, spacing: 0) {
+                                tile
+                                info.padding([.horizontal, .bottom], 16)
+                            }
+                            .background(Color.surface, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                        } else {
+                            tile.overlay(alignment: .topTrailing) {
+                                info.padding(16)
+                            }
                         }
-                        .listRowBackground(Color.clear)
-                        .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
-                        .listRowSeparator(.hidden)
+                    }
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                    .listRowSeparator(.hidden)
                 }
             }
 
@@ -359,6 +372,7 @@ private struct WalletList: View {
 // row and the two short buttons share the next.
 private struct FrontControls: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var size
     let held: WalletHome.Held
     let open: () -> Void
     let renewal: () -> Void
@@ -379,8 +393,14 @@ private struct FrontControls: View {
 
     @ViewBuilder private var main: some View {
         if let note = held.note {
-            Button(note, action: open)
-                .buttonStyle(AccentButtonStyle())
+            // The bonus line is wider than the deck: one line, shrunk to
+            // fit, up to XL; from XXL it wraps instead.
+            Button(action: open) {
+                Text(note)
+                    .lineLimit(size >= .xxLarge ? nil : 1)
+                    .minimumScaleFactor(size >= .xxLarge ? 1 : 0.5)
+            }
+            .buttonStyle(AccentButtonStyle())
         } else if held.ask {
             Button(held.action, action: open)
                 .buttonStyle(AccentButtonStyle())
@@ -562,14 +582,29 @@ extension TodoRow {
         }
     }
 
-    // "Amex Gold · $10 left · by Nov 30", the date in amber and kept on one
-    // line. Each dot stays with the words before it, so a wrapped line never
-    // starts with one.
-    fileprivate var meta: Text {
-        let detail = Text(item.detail.replacingOccurrences(of: " · ", with: "\u{00A0}· ")).foregroundStyle(Color.inkSecondary)
-        guard let when = item.when else { return detail }
-        let date = Text(when.replacingOccurrences(of: " ", with: "\u{00A0}")).foregroundStyle(Color.caution)
-        return Text("\(detail)\u{00A0}· \(date)")
+    // "Amex Gold · $10 left · by Nov 30", the date in amber. A dot only joins
+    // parts on one line: where they don't fit, the date and then every part
+    // take a line of their own, wrapping between words (the engine's
+    // no-break spaces were cut off there at large sizes).
+    fileprivate var meta: some View {
+        let detail = Text(item.detail).foregroundStyle(Color.inkSecondary)
+        let date = item.when.map { Text($0.replacingOccurrences(of: " ", with: "\u{00A0}")).foregroundStyle(Color.caution) }
+        let parts = item.detail.components(separatedBy: "·")
+            .map { $0.replacingOccurrences(of: "\u{00A0}", with: " ").trimmingCharacters(in: .whitespaces) }
+        return ViewThatFits(in: .horizontal) {
+            if let date { Text("\(detail) · \(date)") } else { detail }
+            VStack(alignment: .leading, spacing: 0) {
+                detail
+                if let date { date }
+            }
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(Array(parts.enumerated()), id: \.offset) { _, part in
+                    Text(part).foregroundStyle(Color.inkSecondary)
+                }
+                if let when = item.when { Text(when).foregroundStyle(Color.caution) }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        }
     }
 }
 
