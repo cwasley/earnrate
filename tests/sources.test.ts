@@ -27,7 +27,12 @@ import {
   normalizeText,
   splitPage,
 } from '../src/sources/text.ts'
-import { refusedAtEdge } from '../src/sources/fetch.ts'
+import {
+  isPdf,
+  PDF_NOT_READ,
+  readPdf,
+  refusedAtEdge,
+} from '../src/sources/fetch.ts'
 
 const realCatalog = await loadCatalog()
 const sofi = realCatalog.cards.find((c) => c.id === 'sofi-unlimited-2')
@@ -1088,4 +1093,72 @@ describe('fetching', () => {
       false,
     )
   })
+
+  test('a PDF is named as one, not as a blocked page', () => {
+    expect(
+      isPdf(
+        'page.goto: Download is starting\nCall log: navigating to "https://www.pnc.com/x.pdf"',
+      ),
+    ).toBe(true)
+    expect(isPdf('', 'application/pdf')).toBe(true)
+    expect(isPdf('', 'Application/PDF; charset=binary')).toBe(true)
+    expect(isPdf('', 'text/html; charset=utf-8')).toBe(false)
+    expect(isPdf('only 10 characters of text (likely blocked)')).toBe(false)
+  })
+
+  test("a PDF's text is read like a page's, on every line", async () => {
+    const result = await readPdf(
+      tinyPdf([
+        'Cash Rewards Visa',
+        'Earn 4% cash back on gas (up to $8,000 a year).',
+        'Earn 1% cash back on all other eligible purchases.',
+      ]),
+    )
+    if (!result.ok) throw new Error(result.reason)
+    expect(result.pdf).toBe(true)
+    expect(
+      containsQuote(
+        [result.load.innerText],
+        'Earn 4% cash back on gas (up to $8,000 a year).',
+      ),
+    ).toBe(true)
+    expect(result.load.fullText).toBe(result.load.innerText)
+    expect(earningLines(result.load.innerText)).toEqual([
+      'Earn 4% cash back on gas (up to $8,000 a year).',
+      'Earn 1% cash back on all other eligible purchases.',
+    ])
+  })
+
+  test("a PDF that doesn't parse, or has no text, is named as unread", async () => {
+    expect(
+      await readPdf(new TextEncoder().encode('<html>not a pdf</html>')),
+    ).toEqual({ ok: false, reason: PDF_NOT_READ })
+    expect(await readPdf(tinyPdf([]))).toEqual({
+      ok: false,
+      reason: PDF_NOT_READ,
+    })
+  })
 })
+
+function tinyPdf(lines: string[]): Uint8Array {
+  const escape = (s: string) => s.replace(/[\\()]/g, (c) => `\\${c}`)
+  const content = `BT /F1 12 Tf 16 TL 72 720 Td ${lines.map((l) => `(${escape(l)}) Tj T*`).join(' ')} ET`
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
+    `<< /Length ${String(content.length)} >>\nstream\n${content}\nendstream`,
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+  ]
+  let pdf = '%PDF-1.4\n'
+  const offsets = objects.map((body, i) => {
+    const at = pdf.length
+    pdf += `${String(i + 1)} 0 obj\n${body}\nendobj\n`
+    return at
+  })
+  const xref = pdf.length
+  pdf += `xref\n0 ${String(objects.length + 1)}\n0000000000 65535 f \n`
+  for (const at of offsets) pdf += `${String(at).padStart(10, '0')} 00000 n \n`
+  pdf += `trailer\n<< /Size ${String(objects.length + 1)} /Root 1 0 R >>\nstartxref\n${String(xref)}\n%%EOF\n`
+  return new TextEncoder().encode(pdf)
+}
