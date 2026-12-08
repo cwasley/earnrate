@@ -111,7 +111,13 @@ describe('where a purchase is paid, typed after what is bought', () => {
     }
   })
 
-  test('"at" a store earnrate knows is not read as a place', () => {
+  test('"at" a place follows only a store\'s name', () => {
     expect(resolvePlace(catalog, 'gas at costco', null).place).toBeUndefined()
+    expect(resolvePlace(catalog, 'Car Rental at Van Buren', null).source).toBe(
+      'none',
+    )
+    expect(
+      resolvePlace(catalog, 'starbucks at the airport', null).place,
+    ).toEqual({ words: 'at the airport', abroad: false })
   })
 })

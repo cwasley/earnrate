@@ -398,11 +398,16 @@ export function resolvePlace(
   const [, head = '', words = ''] =
     abroad ?? PLACE_AT_END.exec(text.trim()) ?? []
   if (head === '') return asGiven
-  // "gas at costco" names a store, not a place.
-  const at = /^at\s+(.*)$/i.exec(words)?.[1]
-  if (!abroad && at && resolveWords(catalog, at, channel).source !== 'none')
-    return asGiven
   const found = resolveWords(catalog, head, channel)
+  // "at" follows a store's name only: "Car Rental at Van Buren" is a
+  // business's name, and "gas at costco" names a store, not a place.
+  const at = /^at\s+(.*)$/i.exec(words)?.[1]
+  if (
+    at !== undefined &&
+    (found.source === 'category' ||
+      resolveWords(catalog, at, channel).source !== 'none')
+  )
+    return asGiven
   // A store whose own name has "in" or "at" in it (Jack in the Box).
   if (
     found.source === 'none' ||
