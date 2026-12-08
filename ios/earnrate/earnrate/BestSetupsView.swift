@@ -246,11 +246,16 @@ private struct SetupRowView: View {
             }
             ForEach(row.cards) { card in
                 NavigationLink(value: Route.card(card.id)) {
-                    Label(card.shortName, systemImage: "creditcard")
-                        .labelStyle(.titleAndIcon)
-                        .font(.footnote.weight(.semibold))
+                    HStack(spacing: 8) {
+                        Label(card.shortName, systemImage: "creditcard")
+                            .labelStyle(.titleAndIcon)
+                            .font(.footnote.weight(.semibold))
+                        Spacer(minLength: 0)
+                        RowChevron()
+                    }
                 }
                 .buttonStyle(.borderless)
+                .navigationLinkIndicatorVisibility(.hidden)
             }
         }
         .transition(.opacity)

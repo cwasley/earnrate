@@ -299,11 +299,16 @@ private struct TravelDetails: View {
                     .foregroundStyle(Color.caution)
             }
             NavigationLink(value: Route.card(row.card.id)) {
-                Label(row.card.shortName, systemImage: "creditcard")
-                    .labelStyle(.titleAndIcon)
-                    .font(.footnote.weight(.semibold))
+                HStack(spacing: 8) {
+                    Label(row.card.shortName, systemImage: "creditcard")
+                        .labelStyle(.titleAndIcon)
+                        .font(.footnote.weight(.semibold))
+                    Spacer(minLength: 0)
+                    RowChevron()
+                }
             }
             .buttonStyle(.borderless)
+            .navigationLinkIndicatorVisibility(.hidden)
         }
         .transition(.opacity)
     }
@@ -510,11 +515,16 @@ private struct ProtectionRowView: View {
                             .foregroundStyle(Color.caution)
                     }
                     NavigationLink(value: Route.card(row.card.id)) {
-                        Label(row.card.shortName, systemImage: "creditcard")
-                            .labelStyle(.titleAndIcon)
-                            .font(.footnote.weight(.semibold))
+                        HStack(spacing: 8) {
+                            Label(row.card.shortName, systemImage: "creditcard")
+                                .labelStyle(.titleAndIcon)
+                                .font(.footnote.weight(.semibold))
+                            Spacer(minLength: 0)
+                            RowChevron()
+                        }
                     }
                     .buttonStyle(.borderless)
+                    .navigationLinkIndicatorVisibility(.hidden)
                 }
                 .padding(.leading, size.isAccessibilitySize ? 0 : 56)
                 .transition(.opacity)
