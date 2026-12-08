@@ -274,7 +274,7 @@ private struct OfferTile: View {
                         .font(.caption)
                         .foregroundStyle(Color.caution)
                 }
-                Text("\(row.fee) · \(row.asOf)")
+                Text("\(row.fee) · \(row.asOfWhole)")
                     .font(.caption)
                     .foregroundStyle(Color.inkSecondary)
             }
@@ -304,7 +304,14 @@ private struct OfferTile: View {
     }
 }
 
-// A row that opens another screen: a title, a line under it, an icon.
+// "Offer as of Dec 5, 2026" moves to the next line as a whole, never split
+// inside the date.
+private extension NextCard.Row {
+    var asOfWhole: String { asOf.replacingOccurrences(of: " ", with: "\u{00A0}") }
+}
+
+// A row that opens another screen: a title, a line under it and, on a
+// screen's main choices, an icon.
 struct LinkRow: View {
     let title: String
     let text: String
@@ -388,10 +395,10 @@ private struct OfferRowView: View {
                     .font(.subheadline)
                     .fixedSize(horizontal: false, vertical: true)
                 if let flag = row.flag {
-                    Text("\(Text("\(row.fee) · \(row.asOf)").foregroundStyle(Color.inkSecondary)) · \(Text("\(Image(systemName: "exclamationmark.triangle.fill")) \(flag)").foregroundStyle(Color.caution))")
+                    Text("\(Text("\(row.fee) · \(row.asOfWhole)").foregroundStyle(Color.inkSecondary)) · \(Text("\(Image(systemName: "exclamationmark.triangle.fill")) \(flag)").foregroundStyle(Color.caution))")
                         .font(.caption)
                 } else {
-                    Text("\(row.fee) · \(row.asOf)")
+                    Text("\(row.fee) · \(row.asOfWhole)")
                         .font(.caption)
                         .foregroundStyle(Color.inkSecondary)
                 }

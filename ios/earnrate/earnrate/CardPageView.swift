@@ -449,6 +449,7 @@ private struct FeeWorthRows: View {
 // marked where they make up the fee.
 private struct FeeMeter: View {
     let meter: FeeWorth.Meter
+    @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
         let top = max(meter.max, 1)
@@ -470,7 +471,7 @@ private struct FeeMeter: View {
                 .frame(height: 18)
             }
             .frame(height: 18)
-            MeterScale(fraction: mark) {
+            MeterScale(fraction: mark, stacked: size.isAccessibilitySize) {
                 Text(meter.lowLabel)
                 Text(meter.maxLabel)
                 Text(meter.markLabel)
@@ -484,9 +485,11 @@ private struct FeeMeter: View {
 
 // The low and high labels at the ends and the third centered at `fraction`
 // of the width, kept clear of both; on a line of its own under them when
-// there's no room between.
+// there's no room between, or at the accessibility sizes, where three
+// labels on one line read as one ("$0 Break even $1,420").
 private struct MeterScale: Layout {
     let fraction: Double
+    var stacked = false
 
     private func between(_ width: CGFloat, _ subviews: Subviews) -> Bool {
         let total = subviews.map { $0.sizeThatFits(.unspecified).width }.reduce(0, +)
@@ -497,7 +500,7 @@ private struct MeterScale: Layout {
         let width = proposal.width ?? 0
         let heights = subviews.map { $0.sizeThatFits(.unspecified).height }
         let line = heights.max() ?? 0
-        let wraps = subviews.count > 2 && !between(width, subviews)
+        let wraps = subviews.count > 2 && (stacked || !between(width, subviews))
         return CGSize(width: width, height: wraps ? line + (heights.last ?? 0) + 2 : line)
     }
 
@@ -510,7 +513,7 @@ private struct MeterScale: Layout {
         guard subviews.count > 2 else { return }
         let mid = subviews[2].sizeThatFits(.unspecified)
         let x = bounds.minX + bounds.width * fraction - mid.width / 2
-        if between(bounds.width, subviews) {
+        if !stacked && between(bounds.width, subviews) {
             let lo = bounds.minX + low.width + 8
             let hi = bounds.maxX - high.width - 8 - mid.width
             subviews[2].place(at: CGPoint(x: min(max(x, lo), hi), y: bounds.minY), proposal: .unspecified)
