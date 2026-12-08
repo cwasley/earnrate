@@ -121,7 +121,7 @@ function CheatSheet({ wallet }: { wallet: Wallet }) {
     [wallet],
   )
   const memberNotes = useMemo(
-    () => sheetMembershipNotes(catalog, wallet, localToday()),
+    () => sheetMembershipNotes(catalog, wallet),
     [wallet],
   )
   const send = useSheetSend(wallet)
