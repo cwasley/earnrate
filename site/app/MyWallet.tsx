@@ -177,7 +177,11 @@ function CheatSheet({ wallet }: { wallet: Wallet }) {
         })}
       </ol>
       {memberNotes.length > 0 ? (
-        <p class="muted sheet-notes">{memberNotes.join(' ')}</p>
+        <div class="muted sheet-notes">
+          {memberNotes.map((note) => (
+            <p key={note}>{note}</p>
+          ))}
+        </div>
       ) : null}
       <WalletPass wallet={wallet} />
     </section>

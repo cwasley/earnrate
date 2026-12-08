@@ -1,9 +1,12 @@
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
 import { describe, expect, test } from 'vitest'
 import { loadCatalog } from '../src/data/load.ts'
 import { cheatSheet } from '../src/engine/cheat-sheet.ts'
 import { WalletSchema } from '../src/schema/wallet.ts'
 import { sheetMembershipNotes } from '../site/app/sheet-notes.ts'
 import { TODAY } from './golden/fixtures.ts'
+import { ROOT } from './helpers.ts'
 
 const catalog = await loadCatalog()
 const wallet = (memberships: string[]) =>
@@ -72,5 +75,15 @@ describe("My wallet's cheat sheet membership line", () => {
         n.includes('counted without'),
       ),
     ).toEqual([])
+  })
+
+  test('each note is its own paragraph, a few pixels from the next', () => {
+    const tsx = readFileSync(path.join(ROOT, 'site/app/MyWallet.tsx'), 'utf8')
+    expect(tsx).not.toContain('memberNotes.join(')
+    expect(tsx).toMatch(
+      /<div class="muted sheet-notes">\s*\{memberNotes\.map\(\(note\) => \(\s*<p key=\{note\}>\{note\}<\/p>/,
+    )
+    const css = readFileSync(path.join(ROOT, 'site/app/app.css'), 'utf8')
+    expect(css).toMatch(/^\.sheet-notes p \+ p \{\s*margin-top: [1-8]px;\s*\}/m)
   })
 })
