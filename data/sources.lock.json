@@ -909,7 +909,7 @@
       ]
     },
     "https://www.chase.com/personal/credit-cards/rewards-category-faq": {
-      "checked": "2026-12-07",
+      "checked": "2026-12-08",
       "lines": []
     },
     "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65070.html": {
@@ -1190,11 +1190,10 @@
       ]
     },
     "https://creditcards.chase.com/cash-back-credit-cards/amazon-prime-rewards": {
-      "checked": "2026-12-07",
+      "checked": "2026-12-08",
       "lines": [
         "06736d38fa3a3b7c",
         "109fc8cee3c57477",
-        "2a7a3b33d170db19",
         "75469942f282db3c",
         "7cb3e3bfb6e5ed06",
         "b83fa97f03187c3a",
@@ -1202,7 +1201,7 @@
       ]
     },
     "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC59329.html": {
-      "checked": "2026-12-07",
+      "checked": "2026-12-08",
       "lines": [
         "1661d1dd310f3cb0",
         "30cc337750a1be66",
@@ -2400,8 +2399,20 @@
       "lines": []
     },
     "https://www.amazon.com/primevisa/benefits": {
-      "checked": "2026-12-07",
-      "lines": []
+      "checked": "2026-12-08",
+      "lines": [
+        "0bde1b12c7cfbedb",
+        "133fe83413747c80",
+        "209b6e0a8a3a921e",
+        "2ea5750919c13f9a",
+        "578587fa19f55797",
+        "715ec12a52efb1e0",
+        "806a882bcaa23e58",
+        "86c2348b53a8a94d",
+        "aaf6944c3a1492c2",
+        "d3f67108d2b95045",
+        "f5ccf0d9dcc1472f"
+      ]
     },
     "https://www.uber.com/us/en/u/uber-one/": {
       "checked": "2026-12-07",

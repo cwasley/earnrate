@@ -39,6 +39,15 @@ rules:
     match: { merchants: [amazon-prime-video] }
     rate: 5
     requires: { membership: amazon-prime }
+  - id: amazon-music-kindle
+    match: { merchants: [amazon-music, kindle-unlimited] }
+    rate: 5
+    requires: { membership: amazon-prime }
+  - id: shopbop
+    match: { merchants: [shopbop] }
+    rate: 5
+    requires: { membership: amazon-prime }
+    note: On Shopbop.com and the Shopbop app. Not on Shopbop gift cards bought online.
   - id: whole-foods
     match: { merchants: [whole-foods] }
     rate: 5
@@ -48,7 +57,7 @@ rules:
     named:
       not_earning: [instacart]
   - id: amazon-without-prime
-    match: { merchants: [amazon, amazon-fresh, audible] }
+    match: { merchants: [amazon, amazon-fresh, audible, shopbop] }
     rate: 3
     note: Without an eligible Prime membership these earn 3% instead of 5%.
   - id: whole-foods-without-prime
@@ -78,8 +87,8 @@ rules:
 todo:
   - 6% on Amazon.com orders with "select delivery methods" (stated on amazon.com/dp/BT00LN946S, not on Chase's page) isn't modeled. It depends on the shipping option picked at checkout.
   - Prime Card Bonus (10%+ on rotating Amazon items) isn't modeled. It's per item and limited-time.
-  - "Neither Chase's page nor Amazon's says whether Prime Video earns 3% without Prime, so that isn't modeled."
-  - "Amazon's benefits page (amazon.com/primevisa/benefits, read by Collin in Chrome 2026-12-07; it blocks automated reading) also gives 5% (3% without Prime) at Shopbop, Amazon Pharmacy, One Medical, PillPack, and Twitch and Woot through Amazon Pay. Those aren't modeled; Zappos, Ring, Blink, eero, AbeBooks and Buy with Prime are excluded."
+  - "Prime Video, Amazon Music and Kindle Unlimited earn 5% with Prime as Amazon.com purchases (Amazon's benefits page). The rewards terms give 3% without Prime on Amazon.com purchases, but neither page says so for these subscriptions by name, so 3% isn't modeled for them."
+  - "Amazon's benefits page (amazon.com/primevisa/benefits) also counts Amazon Pharmacy, One Medical, PillPack, and Twitch and Woot through Amazon Pay as Amazon.com purchases. earnrate has no stores for those, so they aren't modeled; Zappos, Ring, Blink, eero, AbeBooks, Amazon Games, Wondery and Buy with Prime are excluded."
 # Issuer text backing each rule; `yarn check-sources` checks it weekly.
 evidence:
   - rule: base_rate
@@ -112,6 +121,21 @@ evidence:
   - rule: prime-video
     url: https://creditcards.chase.com/cash-back-credit-cards/amazon-prime-rewards
     quote: '5% back at Amazon.com, Prime Video, Whole Foods Market'
+  - rule: amazon-music-kindle
+    url: https://www.amazon.com/primevisa/benefits
+    quote: 'Earn unlimited 5% back on your Amazon.com and Audible.com purchase with an eligible Prime membership'
+  - rule: amazon-music-kindle
+    url: https://www.amazon.com/primevisa/benefits
+    quote: 'Kindle Unlimited purchases, Amazon Pharmacy, One Medical and PillPack, Amazon Music'
+  - rule: shopbop
+    url: https://www.amazon.com/primevisa/benefits
+    quote: 'Earn unlimited 5% back on your purchases at Shopbop.com, in the Shopbop App'
+  - rule: shopbop
+    url: https://www.amazon.com/primevisa/benefits
+    quote: 'This excludes online purchases of gift cards on Shopbop.com'
+  - rule: amazon-without-prime
+    url: https://www.amazon.com/primevisa/benefits
+    quote: 'the participating Amazon stores and sites listed at Amazon.com/primevisa/benefits'
   - rule: amazon-without-prime
     url: https://creditcards.chase.com/cash-back-credit-cards/amazon-prime-rewards
     quote: '3% back without an eligible Prime membership for each $1 of eligible purchases'
