@@ -25,9 +25,9 @@ import {
 } from './WalletAnswer.tsx'
 import {
   resolvePlace,
-  splitPurchaseText,
   withCallerCategory,
 } from '../../src/merchants/resolve.ts'
+import { askedPurchase } from './typed-amount.ts'
 import { ABROAD, noteOnly } from '../../src/engine/recommend.ts'
 import {
   capitalize,
@@ -497,7 +497,7 @@ export function BestFor({
     () => (wallet ? walletProblems(wallet, catalog) : []),
     [wallet],
   )
-  const asked = useMemo(() => splitPurchaseText(query), [query])
+  const asked = useMemo(() => askedPurchase(query), [query])
   const amount = asked.amount
   const empty = query.trim() === ''
   const result = useMemo(
@@ -597,7 +597,12 @@ export function BestFor({
       ? result.ranked
       : result.ranked.slice(0, TOP)
     : []
-  const notes = answer ? underHeading(catalog, answer) : []
+  const notes = answer
+    ? [
+        ...(asked.problem === null ? [] : [asked.problem]),
+        ...underHeading(catalog, answer),
+      ]
+    : []
   const placedAbroad = answer ? answeredAbroad(answer, abroad) : abroad
   const headingText = answer
     ? noteOnly(answer)
