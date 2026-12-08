@@ -115,6 +115,7 @@ import {
   creditChoices,
   creditConfirmed,
   creditStates,
+  creditTiles,
   nightStates,
   unsaidCreditsYear,
   walletCreditsAt,
@@ -4316,7 +4317,9 @@ export type CardPage = {
     mayDiffer: string
   } | null
   offerHistory: string | null
-  credits: string[]
+  // Tiles, "$300/yr" over "Lululemon", with what each pays and how a tap
+  // away.
+  credits: { id: string; name: string; worth: string | null; text: string }[]
   perks: string[] // free nights, yearly points, spend bonuses, intro rates
   // As the static card pages show them: "Cell phone protection", "Up to
   // $800 a claim · $50 deductible"; the engine's sentence one tap away.
@@ -4411,7 +4414,12 @@ export function cardPage(request: {
     ratesNote: info.ratesNote,
     offer,
     offerHistory: offerHistoryText(c, card, today)?.lead ?? null,
-    credits: info.credits.map((k) => capitalize(k.text)),
+    credits: creditTiles(c, card, today).map((t) => ({
+      id: t.id,
+      name: t.name,
+      worth: creditWorth({ yearly: t.yearly, night: false }),
+      text: capitalize(info.credits.find((k) => k.id === t.id)?.text ?? ''),
+    })),
     perks: [
       ...info.perks.map((p) => capitalize(p.text)),
       ...info.freeNights.map((n) => capitalize(n.text)),

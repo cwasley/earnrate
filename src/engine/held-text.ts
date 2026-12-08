@@ -208,7 +208,7 @@ export function nightDetailText(
 }
 
 // A credit tile's worth: "$120/yr", or "up to $250" for a free night.
-export const creditWorth = (c: CreditChoice) =>
+export const creditWorth = (c: Pick<CreditChoice, 'yearly' | 'night'>) =>
   c.yearly === null
     ? null
     : c.night
