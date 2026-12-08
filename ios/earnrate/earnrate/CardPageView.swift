@@ -567,6 +567,8 @@ private struct CreditTiles: View {
                 }
             }
         }
+        // Its whole height, so the list row never clips the last tile.
+        .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .background(alignment: .topLeading) {
