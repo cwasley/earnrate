@@ -183,7 +183,7 @@
   category: gas.superstore
   in_store:
     accepts: [visa]
-  note: Issuers usually exclude warehouse-club gas from gas bonuses.
+  note: Banks usually exclude warehouse-club gas from gas bonuses.
 - id: sams-club
   name: Sam's Club
   aliases: [sams club]
@@ -193,13 +193,13 @@
   name: Sam's Club Gas
   aliases: [sams club gas]
   category: gas.superstore
-  note: Issuers usually exclude warehouse-club gas from gas bonuses.
+  note: Banks usually exclude warehouse-club gas from gas bonuses.
 - id: walmart
   name: Walmart
   aliases: [walmart supercenter]
   domains: [walmart.com]
   category: superstore
-  note: Supercenters can carry a supermarket MCC, but Amex and Chase exclude Walmart from grocery bonuses by name.
+  note: Supercenters can carry a supermarket category code, but Amex and Chase exclude Walmart from grocery bonuses by name.
 - id: target
   name: Target
   aliases: [super target, supertarget]
@@ -287,14 +287,14 @@
   category: dining
   ambiguity:
     may_code_as: [dining.fast_food]
-    note: Fast-casual chains can post as fast food (MCC 5814) instead of a restaurant (5812); a statement shows which.
+    note: Fast-casual chains can post as fast food (category code 5814) instead of a restaurant (5812); a statement shows which.
 - id: smashburger
   name: Smashburger
   domains: [smashburger.com]
   category: dining
   ambiguity:
     may_code_as: [dining.fast_food]
-    note: U.S. Bank lists Smashburger under restaurants, but counter-service chains can post as fast food (MCC 5814); a statement shows which.
+    note: U.S. Bank lists Smashburger under restaurants, but counter-service chains can post as fast food (category code 5814); a statement shows which.
 
 - id: comcast
   name: Comcast Xfinity
@@ -477,22 +477,22 @@
   name: "BJ's Gas"
   aliases: [bjs gas, bjs gas station]
   category: gas.superstore
-  note: Issuers usually exclude warehouse-club gas from gas bonuses.
+  note: Banks usually exclude warehouse-club gas from gas bonuses.
 - id: dollar-general
   name: Dollar General
   domains: [dollargeneral.com]
   category: other
-  note: Sells groceries but codes as a discount store, which issuers leave out of grocery bonuses.
+  note: Sells groceries but codes as a discount store, which banks leave out of grocery bonuses.
 - id: dollar-tree
   name: Dollar Tree
   domains: [dollartree.com]
   category: other
-  note: Sells groceries but codes as a discount store, which issuers leave out of grocery bonuses.
+  note: Sells groceries but codes as a discount store, which banks leave out of grocery bonuses.
 - id: family-dollar
   name: Family Dollar
   domains: [familydollar.com]
   category: other
-  note: Sells groceries but codes as a discount store, which issuers leave out of grocery bonuses.
+  note: Sells groceries but codes as a discount store, which banks leave out of grocery bonuses.
 # Supercenters that sell a full grocery line. U.S. Bank calls both grocery
 # stores (cashplus.usbank.com/cash-plus/samplemerchants), but Amex leaves
 # superstores out of U.S. supermarkets.
@@ -709,20 +709,20 @@
   category: dining.fast_food
   ambiguity:
     may_code_as: [dining]
-    note: Fast-casual chains can post as fast food (MCC 5814) or as a restaurant (5812); a statement shows which.
+    note: Fast-casual chains can post as fast food (category code 5814) or as a restaurant (5812); a statement shows which.
 - id: shake-shack
   name: Shake Shack
   category: dining.fast_food
   ambiguity:
     may_code_as: [dining]
-    note: Fast-casual chains can post as fast food (MCC 5814) or as a restaurant (5812); a statement shows which.
+    note: Fast-casual chains can post as fast food (category code 5814) or as a restaurant (5812); a statement shows which.
 - id: tropical-smoothie-cafe
   name: Tropical Smoothie Cafe
   aliases: [tropical smoothie]
   category: dining.fast_food
   ambiguity:
     may_code_as: [dining]
-    note: Fast-casual chains can post as fast food (MCC 5814) or as a restaurant (5812); a statement shows which.
+    note: Fast-casual chains can post as fast food (category code 5814) or as a restaurant (5812); a statement shows which.
 - id: panera-bread
   name: Panera Bread
   aliases: [panera]
@@ -730,7 +730,7 @@
   category: dining.fast_food
   ambiguity:
     may_code_as: [dining]
-    note: Fast-casual chains can post as fast food (MCC 5814) or as a restaurant (5812); a statement shows which.
+    note: Fast-casual chains can post as fast food (category code 5814) or as a restaurant (5812); a statement shows which.
 - id: cava
   name: CAVA
   aliases: [cava grill]
@@ -738,7 +738,7 @@
   category: dining.fast_food
   ambiguity:
     may_code_as: [dining]
-    note: Fast-casual chains can post as fast food (MCC 5814) or as a restaurant (5812); a statement shows which.
+    note: Fast-casual chains can post as fast food (category code 5814) or as a restaurant (5812); a statement shows which.
 - id: noodles-and-company
   name: Noodles & Company
   aliases: [noodles and company, noodles and co]
@@ -746,21 +746,21 @@
   category: dining.fast_food
   ambiguity:
     may_code_as: [dining]
-    note: Fast-casual chains can post as fast food (MCC 5814) or as a restaurant (5812); a statement shows which.
+    note: Fast-casual chains can post as fast food (category code 5814) or as a restaurant (5812); a statement shows which.
 - id: mod-pizza
   name: MOD Pizza
   domains: [modpizza.com]
   category: dining.fast_food
   ambiguity:
     may_code_as: [dining]
-    note: Fast-casual chains can post as fast food (MCC 5814) or as a restaurant (5812); a statement shows which.
+    note: Fast-casual chains can post as fast food (category code 5814) or as a restaurant (5812); a statement shows which.
 - id: blaze-pizza
   name: Blaze Pizza
   domains: [blazepizza.com]
   category: dining.fast_food
   ambiguity:
     may_code_as: [dining]
-    note: Fast-casual chains can post as fast food (MCC 5814) or as a restaurant (5812); a statement shows which.
+    note: Fast-casual chains can post as fast food (category code 5814) or as a restaurant (5812); a statement shows which.
 - id: moes
   name: "Moe's Southwest Grill"
   aliases: [moes, moes southwest grill]
@@ -768,7 +768,7 @@
   category: dining.fast_food
   ambiguity:
     may_code_as: [dining]
-    note: Fast-casual chains can post as fast food (MCC 5814) or as a restaurant (5812); a statement shows which.
+    note: Fast-casual chains can post as fast food (category code 5814) or as a restaurant (5812); a statement shows which.
 - id: potbelly
   name: Potbelly
   aliases: [potbelly sandwich shop]
@@ -776,7 +776,7 @@
   category: dining.fast_food
   ambiguity:
     may_code_as: [dining]
-    note: Fast-casual chains can post as fast food (MCC 5814) or as a restaurant (5812); a statement shows which.
+    note: Fast-casual chains can post as fast food (category code 5814) or as a restaurant (5812); a statement shows which.
 - id: mcalisters
   name: "McAlister's Deli"
   aliases: [mcalisters, mcalisters deli]
@@ -784,7 +784,7 @@
   category: dining.fast_food
   ambiguity:
     may_code_as: [dining]
-    note: Fast-casual chains can post as fast food (MCC 5814) or as a restaurant (5812); a statement shows which.
+    note: Fast-casual chains can post as fast food (category code 5814) or as a restaurant (5812); a statement shows which.
 - id: jasons-deli
   name: "Jason's Deli"
   aliases: [jasons deli]
@@ -792,7 +792,7 @@
   category: dining.fast_food
   ambiguity:
     may_code_as: [dining]
-    note: Fast-casual chains can post as fast food (MCC 5814) or as a restaurant (5812); a statement shows which.
+    note: Fast-casual chains can post as fast food (category code 5814) or as a restaurant (5812); a statement shows which.
 - id: freddys
   name: "Freddy's Frozen Custard & Steakburgers"
   aliases: [freddys, freddys frozen custard]
@@ -800,7 +800,7 @@
   category: dining.fast_food
   ambiguity:
     may_code_as: [dining]
-    note: Fast-casual chains can post as fast food (MCC 5814) or as a restaurant (5812); a statement shows which.
+    note: Fast-casual chains can post as fast food (category code 5814) or as a restaurant (5812); a statement shows which.
 - id: portillos
   name: "Portillo's"
   aliases: [portillos]
@@ -808,14 +808,14 @@
   category: dining.fast_food
   ambiguity:
     may_code_as: [dining]
-    note: Fast-casual chains can post as fast food (MCC 5814) or as a restaurant (5812); a statement shows which.
+    note: Fast-casual chains can post as fast food (category code 5814) or as a restaurant (5812); a statement shows which.
 - id: smoothie-king
   name: Smoothie King
   domains: [smoothieking.com]
   category: dining.fast_food
   ambiguity:
     may_code_as: [dining]
-    note: Fast-casual chains can post as fast food (MCC 5814) or as a restaurant (5812); a statement shows which.
+    note: Fast-casual chains can post as fast food (category code 5814) or as a restaurant (5812); a statement shows which.
 
 # Delivery apps. U.S. Bank lists them under Restaurants and Chase's dining
 # category counts them, but Chase's "dining purchased directly from a
@@ -825,23 +825,23 @@
   aliases: [grub hub, seamless]
   domains: [grubhub.com, seamless.com]
   category: dining
-  note: A delivery app that codes as a restaurant for most issuers. Bonuses limited to buying directly from a restaurant don't count it.
+  note: A delivery app that codes as a restaurant for most banks. Bonuses limited to buying directly from a restaurant don't count it.
 - id: postmates
   name: Postmates
   domains: [postmates.com]
   category: dining
-  note: A delivery app that codes as a restaurant for most issuers. Bonuses limited to buying directly from a restaurant don't count it.
+  note: A delivery app that codes as a restaurant for most banks. Bonuses limited to buying directly from a restaurant don't count it.
 - id: caviar
   name: Caviar
   domains: [trycaviar.com]
   category: dining
-  note: A delivery app that codes as a restaurant for most issuers. Bonuses limited to buying directly from a restaurant don't count it.
+  note: A delivery app that codes as a restaurant for most banks. Bonuses limited to buying directly from a restaurant don't count it.
 - id: delivery-com
   name: Delivery.com
   aliases: [delivery com]
   domains: [delivery.com]
   category: dining
-  note: A delivery app that codes as a restaurant for most issuers. Bonuses limited to buying directly from a restaurant don't count it.
+  note: A delivery app that codes as a restaurant for most banks. Bonuses limited to buying directly from a restaurant don't count it.
 
 # A dinner theater: food ordered at your seat may land on the same check.
 - id: alamo-drafthouse
@@ -877,56 +877,56 @@
   aliases: [park mobile]
   domains: [parkmobile.io]
   category: transit.parking
-  note: Parking codes as MCC 7523. Amex and Chase count parking as transit; U.S. Bank's ground transportation doesn't.
+  note: Parking's category code is 7523. Amex and Chase count parking as transit; U.S. Bank's ground transportation doesn't.
 - id: spothero
   name: SpotHero
   aliases: [spot hero]
   domains: [spothero.com]
   category: transit.parking
-  note: Parking codes as MCC 7523. Amex and Chase count parking as transit; U.S. Bank's ground transportation doesn't.
+  note: Parking's category code is 7523. Amex and Chase count parking as transit; U.S. Bank's ground transportation doesn't.
 - id: paybyphone
   name: PayByPhone
   aliases: [pay by phone]
   domains: [paybyphone.com]
   category: transit.parking
-  note: "Parking codes as MCC 7523. Amex and Chase count parking as transit; U.S. Bank's ground transportation doesn't."
+  note: "Parking's category code is 7523. Amex and Chase count parking as transit; U.S. Bank's ground transportation doesn't."
 - id: parkwhiz
   name: ParkWhiz
   aliases: [park whiz]
   domains: [parkwhiz.com]
   category: transit.parking
-  note: "Parking codes as MCC 7523. Amex and Chase count parking as transit; U.S. Bank's ground transportation doesn't."
+  note: "Parking's category code is 7523. Amex and Chase count parking as transit; U.S. Bank's ground transportation doesn't."
 - id: laz-parking
   name: LAZ Parking
   aliases: [laz]
   domains: [lazparking.com]
   category: transit.parking
-  note: "Parking codes as MCC 7523. Amex and Chase count parking as transit; U.S. Bank's ground transportation doesn't."
+  note: "Parking's category code is 7523. Amex and Chase count parking as transit; U.S. Bank's ground transportation doesn't."
 # Toll transponder accounts. Chase's transit category names "toll bridges
 # and highways".
 - id: e-zpass
   name: E-ZPass
   aliases: [ezpass, e z pass]
   category: transit.tolls
-  note: "Tolls code as MCC 4784. Amex and Chase count tolls as transit; U.S. Bank's ground transportation leaves out toll stations."
+  note: "Tolls' category code is 4784. Amex and Chase count tolls as transit; U.S. Bank's ground transportation leaves out toll stations."
 - id: sunpass
   name: SunPass
   aliases: [sun pass]
   domains: [sunpass.com]
   category: transit.tolls
-  note: "Tolls code as MCC 4784. Amex and Chase count tolls as transit; U.S. Bank's ground transportation leaves out toll stations."
+  note: "Tolls' category code is 4784. Amex and Chase count tolls as transit; U.S. Bank's ground transportation leaves out toll stations."
 - id: fastrak
   name: FasTrak
   aliases: [fas trak, bay area fastrak]
   domains: [bayareafastrak.org]
   category: transit.tolls
-  note: "Tolls code as MCC 4784. Amex and Chase count tolls as transit; U.S. Bank's ground transportation leaves out toll stations."
+  note: "Tolls' category code is 4784. Amex and Chase count tolls as transit; U.S. Bank's ground transportation leaves out toll stations."
 - id: txtag
   name: TxTag
   aliases: [tx tag]
   domains: [txtag.org]
   category: transit.tolls
-  note: "Tolls code as MCC 4784. Amex and Chase count tolls as transit; U.S. Bank's ground transportation leaves out toll stations."
+  note: "Tolls' category code is 4784. Amex and Chase count tolls as transit; U.S. Bank's ground transportation leaves out toll stations."
 
 # Booking.com charges prepaid stays itself, but "pay at the property" stays are
 # charged by the hotel.
@@ -947,24 +947,24 @@
   aliases: [uhaul, u haul]
   domains: [uhaul.com]
   category: other
-  note: Moving truck and trailer rentals, which issuers don't count as car rental or travel.
+  note: Moving truck and trailer rentals, which banks don't count as car rental or travel.
 - id: penske-truck-rental
   name: Penske Truck Rental
   aliases: [penske truck, penske]
   domains: [pensketruckrental.com]
   category: other
-  note: Moving truck rentals, which issuers don't count as car rental or travel.
+  note: Moving truck rentals, which banks don't count as car rental or travel.
 - id: budget-truck-rental
   name: Budget Truck Rental
   aliases: [budget truck]
   domains: [budgettruck.com]
   category: other
-  note: Moving truck rentals, which issuers don't count as car rental or travel. For cars, ask about Budget Car Rental.
+  note: Moving truck rentals, which banks don't count as car rental or travel. For cars, ask about Budget Car Rental.
 - id: enterprise-truck-rental
   name: Enterprise Truck Rental
   aliases: [enterprise truck, enterprise trucks]
   category: other
-  note: Truck and cargo van rentals, which issuers don't count as car rental or travel. For cars, ask about Enterprise Rent-A-Car.
+  note: Truck and cargo van rentals, which banks don't count as car rental or travel. For cars, ask about Enterprise Rent-A-Car.
 
 # Car sharing, vanpools and used-car sales from rental companies, so their
 # names don't resolve to the rental company and get its car rental rates and
@@ -1023,7 +1023,7 @@
   category: online_retail
   ambiguity:
     may_code_as: [furniture]
-    note: Wayfair sells online, but some issuers code its purchases as a furniture store (MCC 5712). A statement shows which.
+    note: Wayfair sells online, but some banks code its purchases as a furniture store (category code 5712). A statement shows which.
 - id: zappos
   name: Zappos
   domains: [zappos.com]
@@ -1172,16 +1172,16 @@
   name: Amazon Prime Video
   aliases: [prime video]
   category: streaming
-  note: On Amex's Select U.S. Streaming Subscriptions list. Charged by Amazon, so other issuers may code it as Amazon.
+  note: On Amex's Select U.S. Streaming Subscriptions list. Charged by Amazon, so other banks may code it as Amazon.
 - id: amazon-music
   name: Amazon Music Unlimited
   aliases: [amazon music]
   category: streaming
-  note: On Amex's Select U.S. Streaming Subscriptions list. Charged by Amazon, so other issuers may code it as Amazon.
+  note: On Amex's Select U.S. Streaming Subscriptions list. Charged by Amazon, so other banks may code it as Amazon.
 - id: kindle-unlimited
   name: Kindle Unlimited
   category: streaming
-  note: On Amex's Select U.S. Streaming Subscriptions list. Charged by Amazon, so other issuers may code it as Amazon.
+  note: On Amex's Select U.S. Streaming Subscriptions list. Charged by Amazon, so other banks may code it as Amazon.
 
 # Fast casual
 - id: habit-burger
@@ -1191,7 +1191,7 @@
   category: dining.fast_food
   ambiguity:
     may_code_as: [dining]
-    note: 'Fast-casual chains can post as fast food (MCC 5814) or as a restaurant (5812); a statement shows which.'
+    note: 'Fast-casual chains can post as fast food (category code 5814) or as a restaurant (5812); a statement shows which.'
 - id: wayback-burgers
   name: Wayback Burgers
   aliases: [wayback]
@@ -1199,7 +1199,7 @@
   category: dining.fast_food
   ambiguity:
     may_code_as: [dining]
-    note: 'Fast-casual chains can post as fast food (MCC 5814) or as a restaurant (5812); a statement shows which.'
+    note: 'Fast-casual chains can post as fast food (category code 5814) or as a restaurant (5812); a statement shows which.'
 - id: burgerfi
   name: BurgerFi
   aliases: [burger fi]
@@ -1207,7 +1207,7 @@
   category: dining.fast_food
   ambiguity:
     may_code_as: [dining]
-    note: 'Fast-casual chains can post as fast food (MCC 5814) or as a restaurant (5812); a statement shows which.'
+    note: 'Fast-casual chains can post as fast food (category code 5814) or as a restaurant (5812); a statement shows which.'
 - id: pei-wei
   name: Pei Wei
   aliases: [pei wei asian kitchen]
@@ -1215,14 +1215,14 @@
   category: dining.fast_food
   ambiguity:
     may_code_as: [dining]
-    note: 'Fast-casual chains can post as fast food (MCC 5814) or as a restaurant (5812); a statement shows which.'
+    note: 'Fast-casual chains can post as fast food (category code 5814) or as a restaurant (5812); a statement shows which.'
 - id: chicken-salad-chick
   name: Chicken Salad Chick
   domains: [chickensaladchick.com]
   category: dining.fast_food
   ambiguity:
     may_code_as: [dining]
-    note: 'Fast-casual chains can post as fast food (MCC 5814) or as a restaurant (5812); a statement shows which.'
+    note: 'Fast-casual chains can post as fast food (category code 5814) or as a restaurant (5812); a statement shows which.'
 - id: cafe-rio
   name: Cafe Rio Mexican Grill
   aliases: [cafe rio]
@@ -1230,7 +1230,7 @@
   category: dining.fast_food
   ambiguity:
     may_code_as: [dining]
-    note: 'Fast-casual chains can post as fast food (MCC 5814) or as a restaurant (5812); a statement shows which.'
+    note: 'Fast-casual chains can post as fast food (category code 5814) or as a restaurant (5812); a statement shows which.'
 - id: cafe-zupas
   name: Café Zupas
   aliases: [cafe zupas, zupas]
@@ -1238,7 +1238,7 @@
   category: dining.fast_food
   ambiguity:
     may_code_as: [dining]
-    note: 'Fast-casual chains can post as fast food (MCC 5814) or as a restaurant (5812); a statement shows which.'
+    note: 'Fast-casual chains can post as fast food (category code 5814) or as a restaurant (5812); a statement shows which.'
 - id: torchys-tacos
   name: "Torchy's Tacos"
   aliases: [torchys, torchys tacos]
@@ -1246,7 +1246,7 @@
   category: dining.fast_food
   ambiguity:
     may_code_as: [dining]
-    note: 'Fast-casual chains can post as fast food (MCC 5814) or as a restaurant (5812); a statement shows which.'
+    note: 'Fast-casual chains can post as fast food (category code 5814) or as a restaurant (5812); a statement shows which.'
 - id: fuzzys-taco-shop
   name: "Fuzzy's Taco Shop"
   aliases: [fuzzys, fuzzys taco shop]
@@ -1254,14 +1254,14 @@
   category: dining.fast_food
   ambiguity:
     may_code_as: [dining]
-    note: 'Fast-casual chains can post as fast food (MCC 5814) or as a restaurant (5812); a statement shows which.'
+    note: 'Fast-casual chains can post as fast food (category code 5814) or as a restaurant (5812); a statement shows which.'
 - id: mendocino-farms
   name: Mendocino Farms
   domains: [mendocinofarms.com]
   category: dining.fast_food
   ambiguity:
     may_code_as: [dining]
-    note: 'Fast-casual chains can post as fast food (MCC 5814) or as a restaurant (5812); a statement shows which.'
+    note: 'Fast-casual chains can post as fast food (category code 5814) or as a restaurant (5812); a statement shows which.'
 - id: dickeys
   name: "Dickey's Barbecue Pit"
   aliases: [dickeys, dickeys bbq]
@@ -1269,7 +1269,7 @@
   category: dining.fast_food
   ambiguity:
     may_code_as: [dining]
-    note: 'Fast-casual chains can post as fast food (MCC 5814) or as a restaurant (5812); a statement shows which.'
+    note: 'Fast-casual chains can post as fast food (category code 5814) or as a restaurant (5812); a statement shows which.'
 - id: jamba
   name: Jamba
   aliases: [jamba juice]
@@ -1277,7 +1277,7 @@
   category: dining.fast_food
   ambiguity:
     may_code_as: [dining]
-    note: 'Fast-casual chains can post as fast food (MCC 5814) or as a restaurant (5812); a statement shows which.'
+    note: 'Fast-casual chains can post as fast food (category code 5814) or as a restaurant (5812); a statement shows which.'
 
 # Gas stations with convenience stores
 - id: mapco
@@ -1374,25 +1374,25 @@
   aliases: [parking spot]
   domains: [theparkingspot.com]
   category: transit.parking
-  note: "Parking codes as MCC 7523. Amex and Chase count parking as transit; U.S. Bank's ground transportation doesn't."
+  note: "Parking's category code is 7523. Amex and Chase count parking as transit; U.S. Bank's ground transportation doesn't."
 - id: park-n-fly
   name: "Park 'N Fly"
   aliases: [park n fly, parknfly]
   domains: [pnf.com]
   category: transit.parking
-  note: "Parking codes as MCC 7523. Amex and Chase count parking as transit; U.S. Bank's ground transportation doesn't."
+  note: "Parking's category code is 7523. Amex and Chase count parking as transit; U.S. Bank's ground transportation doesn't."
 - id: fast-park-and-relax
   name: FastPark & Relax
   aliases: [fastpark, fast park, fast park and relax]
   domains: [thefastpark.com]
   category: transit.parking
-  note: "Parking codes as MCC 7523. Amex and Chase count parking as transit; U.S. Bank's ground transportation doesn't."
+  note: "Parking's category code is 7523. Amex and Chase count parking as transit; U.S. Bank's ground transportation doesn't."
 - id: sp-plus
   name: SP+ Parking
   aliases: [sp plus, sp+]
   domains: [spplus.com]
   category: transit.parking
-  note: "Parking codes as MCC 7523. Amex and Chase count parking as transit; U.S. Bank's ground transportation doesn't."
+  note: "Parking's category code is 7523. Amex and Chase count parking as transit; U.S. Bank's ground transportation doesn't."
 
 # Tolls
 - id: i-pass
@@ -1400,36 +1400,36 @@
   aliases: [ipass, illinois tollway]
   domains: [getipass.com]
   category: transit.tolls
-  note: "Tolls code as MCC 4784. Amex and Chase count tolls as transit; U.S. Bank's ground transportation leaves out toll stations."
+  note: "Tolls' category code is 4784. Amex and Chase count tolls as transit; U.S. Bank's ground transportation leaves out toll stations."
 - id: peach-pass
   name: Peach Pass
   domains: [peachpass.com]
   category: transit.tolls
-  note: "Tolls code as MCC 4784. Amex and Chase count tolls as transit; U.S. Bank's ground transportation leaves out toll stations."
+  note: "Tolls' category code is 4784. Amex and Chase count tolls as transit; U.S. Bank's ground transportation leaves out toll stations."
 - id: nc-quick-pass
   name: NC Quick Pass
   aliases: [quick pass]
   domains: [ncquickpass.com]
   category: transit.tolls
-  note: "Tolls code as MCC 4784. Amex and Chase count tolls as transit; U.S. Bank's ground transportation leaves out toll stations."
+  note: "Tolls' category code is 4784. Amex and Chase count tolls as transit; U.S. Bank's ground transportation leaves out toll stations."
 - id: ez-tag
   name: EZ TAG
   aliases: [eztag, hctra]
   domains: [hctra.org]
   category: transit.tolls
-  note: "Tolls code as MCC 4784. Amex and Chase count tolls as transit; U.S. Bank's ground transportation leaves out toll stations."
+  note: "Tolls' category code is 4784. Amex and Chase count tolls as transit; U.S. Bank's ground transportation leaves out toll stations."
 - id: tolltag
   name: TollTag
   aliases: [ntta, ntta tolltag]
   domains: [ntta.org]
   category: transit.tolls
-  note: "Tolls code as MCC 4784. Amex and Chase count tolls as transit; U.S. Bank's ground transportation leaves out toll stations."
+  note: "Tolls' category code is 4784. Amex and Chase count tolls as transit; U.S. Bank's ground transportation leaves out toll stations."
 - id: e-pass
   name: E-PASS
   aliases: [epass, central florida expressway]
   domains: [cfxway.com]
   category: transit.tolls
-  note: "Tolls code as MCC 4784. Amex and Chase count tolls as transit; U.S. Bank's ground transportation leaves out toll stations."
+  note: "Tolls' category code is 4784. Amex and Chase count tolls as transit; U.S. Bank's ground transportation leaves out toll stations."
 
 # Specialty stores
 - id: books-a-million
@@ -1543,17 +1543,17 @@
   aliases: [job lot, osjl]
   domains: [oceanstatejoblot.com]
   category: other
-  note: 'Codes as a discount store, which issuers leave out of grocery bonuses.'
+  note: 'Codes as a discount store, which banks leave out of grocery bonuses.'
 - id: bargain-hunt
   name: Bargain Hunt
   category: other
-  note: 'Codes as a discount store, which issuers leave out of grocery bonuses.'
+  note: 'Codes as a discount store, which banks leave out of grocery bonuses.'
 - id: daiso
   name: Daiso
   aliases: [daiso japan]
   domains: [daisous.com]
   category: other
-  note: 'Codes as a discount store, which issuers leave out of grocery bonuses.'
+  note: 'Codes as a discount store, which banks leave out of grocery bonuses.'
 
 # Off-price stores. TJX and Ross file as family clothing stores (SIC 5651),
 # Burlington as a department store (5311), but filings don't set a store's
