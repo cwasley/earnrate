@@ -128,6 +128,15 @@ describe('fee verdict', () => {
     expect(feeYearFigure(17.4)).toBe('$17 ahead')
     expect(feeYearFigure(-105)).toBe('Costs about $105')
     expect(feeYearResult(-220.6, false)).toBe('Costs about $221')
+    expect(feeYearResult(-246.5, false)).toBe('Costs about $247')
+    expect(feeYearFigure(-246.5)).toBe('Costs about $247')
+    for (const id of catalog.cards.map((c) => c.id)) {
+      const v = verdictOf(id)
+      if (v?.kind !== 'if-credits' || !v.sentence.includes('costs about '))
+        continue
+      const figure = /^Costs about (\$[\d,]+) /.exec(v.rows[0]?.value ?? '')
+      expect(v.sentence, id).toContain(`costs about ${figure?.[1] ?? '?'} a`)
+    }
     expect(feeYearResult(19, true)).toBe('About even')
     expect(feeYearResult(203.4, false)).toBe('About $203 ahead')
   })

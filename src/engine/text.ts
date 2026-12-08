@@ -597,7 +597,9 @@ export function taxNetText(net: number, inDollars: boolean): string {
 // Never a minus: "$17 ahead", "Costs about $105".
 export function feeYearFigure(net: number): string {
   const r = Math.round(net)
-  return r >= 0 ? `${wholeDollars(r)} ahead` : `Costs about ${wholeDollars(-r)}`
+  return r >= 0
+    ? `${wholeDollars(r)} ahead`
+    : `Costs about ${wholeDollars(-net)}`
 }
 
 // The same as one of a few results side by side, where `even` is the
@@ -608,7 +610,7 @@ export function feeYearResult(net: number, even: boolean): string {
   const r = Math.round(net)
   return r >= 0
     ? `About ${wholeDollars(r)} ahead`
-    : `Costs about ${wholeDollars(-r)}`
+    : `Costs about ${wholeDollars(-net)}`
 }
 
 export const taxFeeAssumption = (processor: string) =>
