@@ -92,6 +92,7 @@ struct KeepOrReplaceSection: View {
                         Spacer(minLength: 0)
                         RowChevron()
                     }
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.borderless)
                 .navigationLinkIndicatorVisibility(.hidden)
@@ -163,6 +164,7 @@ private struct ReplacementRow: View {
                             Spacer(minLength: 0)
                             RowChevron()
                         }
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.borderless)
                     .navigationLinkIndicatorVisibility(.hidden)

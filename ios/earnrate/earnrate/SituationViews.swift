@@ -306,6 +306,7 @@ private struct TravelDetails: View {
                     Spacer(minLength: 0)
                     RowChevron()
                 }
+                .contentShape(Rectangle())
             }
             .buttonStyle(.borderless)
             .navigationLinkIndicatorVisibility(.hidden)
@@ -522,6 +523,7 @@ private struct ProtectionRowView: View {
                             Spacer(minLength: 0)
                             RowChevron()
                         }
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.borderless)
                     .navigationLinkIndicatorVisibility(.hidden)

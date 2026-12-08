@@ -453,6 +453,7 @@ private struct OfferRowView: View {
                     Spacer(minLength: 0)
                     RowChevron()
                 }
+                .contentShape(Rectangle())
             }
             .buttonStyle(.borderless)
             .navigationLinkIndicatorVisibility(.hidden)
