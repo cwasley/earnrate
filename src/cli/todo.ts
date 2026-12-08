@@ -4,7 +4,7 @@ import { CLI_NAME } from '../brand.ts'
 import { loadCatalog, walletPath } from '../data/load.ts'
 import { checklist, checklistCalendar } from '../engine/checklist.ts'
 import { cardText } from '../format/card-text.ts'
-import { dateProblem } from './args.ts'
+import { dateProblem, optionErrorText } from './args.ts'
 import {
   displayPath,
   readWallet,
@@ -41,7 +41,7 @@ export async function runTodo(argv: string[], io: Io): Promise<number> {
       },
     })
   } catch (e) {
-    io.stderr(`${e instanceof Error ? e.message : String(e)}\n${TODO_HELP}`)
+    io.stderr(`${optionErrorText(e, 'todo')}\n${TODO_HELP}`)
     return USAGE_ERROR
   }
   const { values } = parsed

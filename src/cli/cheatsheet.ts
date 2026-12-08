@@ -10,7 +10,12 @@ import {
   withValuationProfile,
 } from '../engine/profiles.ts'
 import { formatCheatSheet } from '../format/cheat-sheet.ts'
-import { cardList, dateProblem, valuationProblem } from './args.ts'
+import {
+  cardList,
+  dateProblem,
+  optionErrorText,
+  valuationProblem,
+} from './args.ts'
 import {
   cardsToUse,
   type Io,
@@ -52,9 +57,7 @@ export async function runCheatSheet(argv: string[], io: Io): Promise<number> {
       },
     })
   } catch (e) {
-    io.stderr(
-      `${e instanceof Error ? e.message : String(e)}\n${CHEATSHEET_HELP}`,
-    )
+    io.stderr(`${optionErrorText(e, 'cheatsheet')}\n${CHEATSHEET_HELP}`)
     return USAGE_ERROR
   }
   const { values } = parsed

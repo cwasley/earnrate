@@ -135,6 +135,29 @@ describe('arguments', () => {
     expect(argError([])).toMatch(/Name a store/)
   })
 
+  test("option errors are one plain line, not the parser's text", async () => {
+    expect(argError(['starbucks', '-5'])).toBe(
+      "An amount can't be negative (-5).",
+    )
+    expect(argError(['costco', '--fast'])).toBe("earnrate doesn't take --fast.")
+    expect(argError(['costco', '--date'])).toBe('--date needs a value.')
+    const best = await cli([
+      'best',
+      'restaurants',
+      '--cards',
+      'amex-gold,citi-double-cash',
+    ])
+    expect(best.code).toBe(2)
+    expect(best.stderr.split('\n')[0]).toBe(
+      'earnrate best ranks every card. For only the cards you name, leave out "best": earnrate <store> --cards <ids>.',
+    )
+    const offers = await cli(['offers', '--bogus'])
+    expect(offers.stderr.split('\n')[0]).toBe(
+      "earnrate offers doesn't take --bogus.",
+    )
+    expect(offers.stderr).not.toMatch(/positional argument/)
+  })
+
   test('--category fills in for an unknown merchant only', async () => {
     const unknown = await cli([
       "Lucky's Market",
@@ -197,8 +220,35 @@ describe('wallet errors', () => {
     )
     const { code, stderr } = await cli(['costco'], file)
     expect(code).toBe(1)
-    expect(stderr).toMatch(/Couldn't read your wallet/)
-    expect(stderr).toMatch(/card_number/)
+    expect(stderr).toBe(
+      `The wallet file at ${file} can't be read: card 1 has "card_number", which a wallet doesn't hold. Fix it in a text editor, or move it aside to start a new one.\n`,
+    )
+  })
+
+  test('a wallet missing a card id, or not YAML, is said in plain words', async () => {
+    const noId = await cli(
+      ['costco'],
+      await walletFile('cards:\n  - name: x\n'),
+    )
+    expect(noId.stderr).toMatch(/: card 1's "id" is missing; /)
+    expect(noId.stderr).not.toMatch(/Invalid input|"message"/)
+    const broken = await cli(['costco'], await walletFile('cards: [\n'))
+    expect(broken.stderr).toMatch(/can't be read: it isn't valid YAML/)
+    const add = await cli(
+      ['add', 'amex-gold'],
+      await walletFile('cards:\n  - name: x\n'),
+    )
+    expect(add.stderr).toMatch(/can't be read: card 1's "id" is missing/)
+  })
+
+  test('an empty wallet file answers like no wallet, and add starts it', async () => {
+    const file = await walletFile('')
+    const { code, stdout } = await cli(['costco'], file)
+    expect(code).toBe(0)
+    expect(stdout).toMatch(/^Best cards for Costco/)
+    const add = await cli(['add', 'amex-gold'], file)
+    expect(add.code).toBe(0)
+    expect(await readFile(file, 'utf8')).toMatch(/- id: amex-gold/)
   })
 })
 
@@ -233,6 +283,12 @@ describe('wallet setup commands', () => {
     expect(stdout).toMatch(/5%: pick 2 of/)
     expect(stdout).toMatch(/^ {4}ids: five-percent options /m)
     expect(stdout).toMatch(/\[in wallet\]/)
+  })
+
+  test('a store card names the stores it works at', async () => {
+    const { stdout } = await cli(['cards', 'nordstrom'])
+    expect(stdout).toMatch(/works only at Nordstrom or Nordstrom Rack/)
+    expect(stdout).not.toMatch(/nordstrom-rack/)
   })
 
   test('add and update take an opening date for first-year rates', async () => {
@@ -482,7 +538,7 @@ describe('comparing every card', () => {
     ).toBe(2)
     expect(
       (await cli(['best', 'gas', '--issuer', 'nope'], noWallet)).stderr,
-    ).toMatch(/Unknown issuer "nope"/)
+    ).toMatch(/Unknown bank "nope"/)
     expect((await cli(['simulate', 'groceries'], noWallet)).stderr).toMatch(
       /isn't <what>=<dollars a month>/,
     )

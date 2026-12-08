@@ -18,6 +18,7 @@ import {
   type StatementAnalysis,
 } from '../import/analyze.ts'
 import { parseStatement } from '../import/statement.ts'
+import { optionErrorText } from './args.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet } from '../schema/wallet.ts'
 import {
@@ -153,7 +154,7 @@ function formatAnalysis(
       out.push(`  …and ${String(a.missed.length - 10)} more stores`)
     if (shown.some((m) => m.categoryFromStatement))
       out.push(
-        "  * earnrate doesn't know this store, so it used the statement's category. Another issuer may code it differently.",
+        "  * earnrate doesn't know this store, so it used the statement's category. Another bank may code it differently.",
       )
   }
   if (a.coding.length > 0) {
@@ -229,7 +230,7 @@ export async function runImport(argv: string[], io: Io): Promise<number> {
       },
     })
   } catch (e) {
-    io.stderr(`${e instanceof Error ? e.message : String(e)}\n${IMPORT_HELP}`)
+    io.stderr(`${optionErrorText(e, 'import')}\n${IMPORT_HELP}`)
     return USAGE_ERROR
   }
   const { values, positionals } = parsed

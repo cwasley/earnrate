@@ -6,7 +6,7 @@ import { isValuationProfile, withValuationProfile } from '../engine/profiles.ts'
 import { findCatalogCard } from '../engine/wallet-change.ts'
 import { currencyName } from '../engine/text.ts'
 import { formatOffers } from '../format/offers.ts'
-import { cardList, valuationProblem } from './args.ts'
+import { cardList, optionErrorText, valuationProblem } from './args.ts'
 import {
   cardsToUse,
   RUNTIME_ERROR,
@@ -20,7 +20,7 @@ const OFFERS_HELP = `Usage: ${CLI_NAME} offers [--cash | --points] [--no-fee] [-
 Which card to get next: ranks cards you don't have by their first two years
 together. That's what each adds to your cards at typical spending, plus its
 welcome bonus in year one if the minimum spend fits in the window, less each
-year's annual fee. Each also shows the bonus alone. Issuers saved with ${CLI_NAME} skip-issuers are left out.
+year's annual fee. Each also shows the bonus alone. Banks saved with ${CLI_NAME} skip-issuers are left out.
 
 Options:
   --cash                 Cash back cards only.
@@ -62,7 +62,7 @@ export async function runOffers(argv: string[], io: Io): Promise<number> {
       },
     })
   } catch (e) {
-    io.stderr(`${e instanceof Error ? e.message : String(e)}\n${OFFERS_HELP}`)
+    io.stderr(`${optionErrorText(e, 'offers')}\n${OFFERS_HELP}`)
     return USAGE_ERROR
   }
   const { values } = parsed
@@ -110,7 +110,7 @@ export async function runOffers(argv: string[], io: Io): Promise<number> {
   const unknown = (skips ?? []).filter((i) => !issuers.has(i))
   if (unknown.length > 0) {
     io.stderr(
-      `No card earnrate knows is from ${unknown.map((i) => `'${i}'`).join(', ')}. Issuers: ${[...issuers].sort().join(', ')}.\n`,
+      `No card earnrate knows is from ${unknown.map((i) => `'${i}'`).join(', ')}. Banks: ${[...issuers].sort().join(', ')}.\n`,
     )
     return USAGE_ERROR
   }

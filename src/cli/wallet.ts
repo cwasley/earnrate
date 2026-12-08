@@ -27,6 +27,7 @@ import { walletSummary } from '../engine/wallet-summary.ts'
 import { formatPastCards } from '../format/wallet.ts'
 import { formatCardInfo, formatNotes } from '../format/cards.ts'
 import type { Wallet } from '../schema/wallet.ts'
+import { optionErrorText } from './args.ts'
 import { displayPath, RUNTIME_ERROR, USAGE_ERROR, type Io } from './run.ts'
 
 const CARD_OPTIONS = `Options:
@@ -42,7 +43,7 @@ const CARD_OPTIONS = `Options:
   --activated <rules>        Rules you've activated with the bank, comma
                              separated. Replaces the current list.
   --enrolled <credits>       Statement credits you've enrolled in with the
-                             issuer, or use if they need no enrolling, and
+                             bank, or use if they need no enrolling, and
                              free nights you use, comma separated, e.g.
                              --enrolled lululemon. They count against the
                              annual fee. Replaces the current list.
@@ -74,14 +75,14 @@ const CARD_OPTIONS = `Options:
   --bonus-by <date>          The deadline, if your offer differs.
   --no-bonus                 Stop tracking the welcome bonus.
   --bonus-received <month>   The month the welcome bonus posted (YYYY-MM), or
-                             none if it never paid one. Issuers count
+                             none if it never paid one. Banks count
                              repeat-bonus waits from it.
   -h, --help                 Show this help.`
 
 export const WALLET_HELP = {
   cards: `Usage: ${CLI_NAME} cards [search words]
 
-Finds cards in earnrate's catalog by name or issuer, with the id to add them
+Finds cards in earnrate's catalog by name or bank, with the id to add them
 by and anything they need set up. With no words, lists every card.
 
 Examples:
@@ -141,12 +142,12 @@ Options:
 With no arguments, shows your memberships and the ones earnrate knows. With
 names, replaces the list. --none clears it. No cards need to be saved first.
 `,
-  'skip-issuers': `Usage: ${CLI_NAME} skip-issuers [<issuer>...] [--none]
+  'skip-issuers': `Usage: ${CLI_NAME} skip-issuers [<bank>...] [--none]
 
-Issuers you can't or won't get a new card from (for example chase, if
+Banks you can't or won't get a new card from (for example chase, if
 you're over its 5/24 rule). ${CLI_NAME} offers and the cards that would add
 the most leave them out. With no arguments, shows the list and the banks
-earnrate knows. With issuers, replaces the list. --none clears it.
+earnrate knows. With banks, replaces the list. --none clears it.
 `,
   values: `Usage: ${CLI_NAME} values [<currency>=<cents>...] [--profile <name>]
 
@@ -282,7 +283,7 @@ export async function runWalletCommand(
     })
   } catch (e) {
     io.stderr(
-      `${e instanceof Error ? e.message : String(e)}\nRun ${CLI_NAME} ${command} --help for usage.\n`,
+      `${optionErrorText(e, command)}\nRun ${CLI_NAME} ${command} --help for usage.\n`,
     )
     return USAGE_ERROR
   }
@@ -430,7 +431,7 @@ export async function runWalletCommand(
       return 0
     }
     if (positionals.length > 0 && values.none) {
-      return usage('Give issuers or --none, not both.')
+      return usage('Give banks or --none, not both.')
     }
     const list = values.none ? [] : positionals
     return report(

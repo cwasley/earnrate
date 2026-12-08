@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { writeFileAtomic } from './atomic-write.ts'
+import { parseWalletText, unreadableWalletText } from './load.ts'
 import { isDeepStrictEqual } from 'node:util'
 import { isMap, isSeq, parseDocument, stringify, type Node } from 'yaml'
 import {
@@ -661,11 +662,13 @@ async function readText(file: string): Promise<string | null> {
 export async function readWalletText(
   file: string,
 ): Promise<{ text: string | null; wallet: Wallet | null }> {
-  const text = await readText(file)
-  return {
-    text,
-    wallet:
-      text === null ? null : WalletSchema.parse(parseDocument(text).toJS()),
+  const read = await readText(file)
+  const text = read === null || read.trim() === '' ? null : read
+  if (text === null) return { text, wallet: null }
+  try {
+    return { text, wallet: parseWalletText(text) }
+  } catch (e) {
+    throw new Error(unreadableWalletText(file, e), { cause: e })
   }
 }
 
