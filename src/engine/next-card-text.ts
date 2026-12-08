@@ -22,7 +22,7 @@ export const REWARD_KINDS: { id: CardFilters['kind']; label: string }[] = [
 ]
 export const NO_FEE_FILTER = 'No annual fee'
 export const BUSINESS_FILTER = 'Business cards instead'
-export const SKIP_ISSUERS = 'Issuers to leave out'
+export const SKIP_ISSUERS = 'Banks to leave out'
 
 export const spendingBasisText = (typical: boolean, monthly: number) =>
   typical

@@ -1202,7 +1202,7 @@ describe('Next card and Cards in the app', () => {
     const rows = next.filters.issuers?.rows ?? []
     expect(rows.filter((r) => r.on).map((r) => r.id)).toEqual(['chase', 'citi'])
     expect(rows.find((r) => r.id === 'chase')?.label).toBe('Chase')
-    expect(next.filters.issuers?.title).toBe('Issuers to leave out')
+    expect(next.filters.issuers?.title).toBe('Banks to leave out')
     expect(next.filters.active).toBe(2)
     expect(bestSetups({ wallet, today }).filters.issuers).toBeNull()
     const cleared = ok(editSettings({ wallet, edit: { skippedIssuers: [] } }))

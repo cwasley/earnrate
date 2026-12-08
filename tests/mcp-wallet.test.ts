@@ -97,6 +97,7 @@ describe('wallet setup', () => {
       /aren't counted: this ranks each card by what it earns however you pay\.$/,
     )
     expect(notes[1]).toMatch(/covers every card earnrate knows/)
+    expect(text(sheet)).not.toMatch(/complete answer/)
     for (const note of notes) expect(text(sheet)).toContain(note)
   })
 

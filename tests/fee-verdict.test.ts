@@ -46,7 +46,9 @@ describe('fee verdict', () => {
       ['Use Uber and Grubhub', 'plain'],
       ['Use them all', 'good'],
     ])
-    expect(v?.rows[0]?.value).toBe(`Costs about $${String(needed)}`)
+    expect(v?.rows[0]?.value).toBe(
+      `Costs about $${String(needed)} vs. the best no-fee card`,
+    )
     expect(v?.rows[1]?.value).toBe('About even')
     expect(v?.rows[2]?.value).toMatch(/^About \$\d+ ahead$/)
     expect(v?.typical).toMatch(
@@ -61,6 +63,16 @@ describe('fee verdict', () => {
     expect(v?.sentence).toMatch(
       /^At typical spending the Amex Gold costs about \$\d+ a year more than the best no-fee card, the .+, after its \$325 fee, unless you use about \$\d+ of its \$424 in credits a year, such as Uber and Grubhub\.$/,
     )
+  })
+
+  test('a card that earns the same as the best no-fee card names its fee once', () => {
+    const v = verdictOf('amex-platinum')
+    expect(v?.kind).toBe('if-credits')
+    expect(Math.round(v?.creditsNeeded ?? 0)).toBe(895)
+    expect(v?.sentence).toMatch(
+      /^At typical spending the Amex Platinum earns about the same as the best no-fee card, the .+, so its \$895 fee is covered only if you use that much of its \$[\d,]+ in credits a year, such as .+\.$/,
+    )
+    expect(v?.sentence.match(/\$895/g)).toHaveLength(1)
   })
 
   test('Amex Gold held with Uber and Grubhub marked used reads like its middle row', () => {

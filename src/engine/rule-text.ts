@@ -111,7 +111,9 @@ export function ruleParts(
   const parts = [...categories, ...(merchants.length > 0 ? merchantParts : [])]
   if (parts.length > 0) return parts
   return m.mccs?.length
-    ? [`purchases coded MCC ${m.mccs.map(String).join(', ')}`]
+    ? [
+        `purchases with category ${m.mccs.length === 1 ? 'code' : 'codes'} ${m.mccs.map(String).join(', ')}`,
+      ]
     : [words(rule.id)]
 }
 

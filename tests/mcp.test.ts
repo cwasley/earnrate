@@ -666,8 +666,10 @@ describe('tools', () => {
       arguments: { merchant: 'Tacos Por Favor Santa Monica' },
     })
     expect(text(unknown)).toMatch(
-      /^earnrate doesn't recognize "Tacos Por Favor Santa Monica".*call best_card_for_purchase again with category/,
+      /^For you, not the user: earnrate doesn't recognize "Tacos Por Favor Santa Monica".*call best_card_for_purchase again with category/,
     )
+    expect(text(unknown).match(/doesn't know/g)).toHaveLength(1)
+    expect(text(unknown)).toMatch(/This is a guess\./)
     const known = await client.callTool({
       name: 'best_card_for_purchase',
       arguments: {

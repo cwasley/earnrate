@@ -715,7 +715,7 @@ describe('answers', () => {
       valuation: 'flat',
     })
     expect(flat).toMatch(
-      /\nPoints count at 1¢ for SoFi Member Rewards \(your saved value\); at 1¢ for [^\n]*Amex Membership Rewards/,
+      /\nPoints count at 1¢ for SoFi Member Rewards \(your saved value\)[^;\n]* and Amex Membership Rewards\.\n/,
     )
   })
 

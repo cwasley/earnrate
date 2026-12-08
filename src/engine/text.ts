@@ -103,6 +103,15 @@ export const monthYear = (date: string) =>
 export const shortMonth = (month: string) =>
   dateWords(`${month}-01`, { month: 'short', year: 'numeric' })
 
+// When a bonus can be activated: " between Dec 15, 2026 and Mar 14, 2027",
+// " from Dec 15, 2026", " by Mar 14, 2027", or ''.
+export function activateWhen(from: string | null, by: string | null): string {
+  if (from === null) return by === null ? '' : ` by ${shortDate(by)}`
+  return by === null
+    ? ` from ${shortDate(from)}`
+    : ` between ${shortDate(from)} and ${shortDate(by)}`
+}
+
 // A card someone used to have, in months: "opened Jan 2023", "closed Jun
 // 2025", "bonus posted Mar 2023". `bonusReceived` is a month or 'none'.
 export function pastCardMonths(p: {
@@ -763,8 +772,7 @@ export function confidenceText(
   confidence: Confidence,
   merchant: Pick<MerchantResolution, 'source' | 'resolvedName'>,
 ): string {
-  if (confidence === 'low')
-    return "This is a guess: earnrate doesn't know this store."
+  if (confidence === 'low') return 'This is a guess.'
   if (confidence === 'medium') return 'This is a likely answer, not a sure one.'
   return merchant.source === 'category'
     ? 'This is a sure answer.'
@@ -850,6 +858,18 @@ export function pointValuesText(
   }
   const own = [...values].filter(([id]) => saved.includes(id))
   const rest = [...values].filter(([id]) => !saved.includes(id))
+  const ownCents = new Set(own.map(([, cents]) => cents))
+  const [shared] = ownCents
+  if (
+    ownCents.size === 1 &&
+    shared !== undefined &&
+    rest.some(([, cents]) => cents === shared)
+  ) {
+    const ownNames = `${own.map(([id]) => currencyName(catalog, id)).join(', ')} (${YOUR_SAVED_VALUE}${own.length === 1 ? '' : 's'})`
+    const same = rest.filter(([, cents]) => cents === shared)
+    const others = rest.filter(([, cents]) => cents !== shared)
+    return `Points count ${[`at ${num(shared)}¢ for ${listed([ownNames, ...same.map(([id]) => currencyName(catalog, id))])}`, ...byCents(others)].join('; ')}.`
+  }
   const ownPart =
     own.length === 0
       ? []
