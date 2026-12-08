@@ -4396,7 +4396,7 @@ describe('abroad', () => {
       tomorrow: 'Until {time} tomorrow',
     })
     expect(home().abroad.back).toBe("I'm in the U.S.")
-    expect(home().abroad.open).toBe('International travel')
+    expect(home().abroad.open).toBe('Abroad')
   })
 })
 

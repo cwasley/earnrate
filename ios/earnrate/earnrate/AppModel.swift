@@ -99,6 +99,10 @@ enum AppTab: Hashable {
     private(set) var cardChangesOn = CardChanges.on
     // Goes up each time RootView may ask iOS for its rating prompt.
     private(set) var ratingRequests = 0
+    // Goes up when a tap from outside the app closes every sheet, so what
+    // it opens never lands behind one; screens close their own on it.
+    private(set) var sheetCloses = 0
+    @ObservationIgnored private var sheetsClosedAt: ContinuousClock.Instant?
 
     private let wallet = WalletFile()
     // The card data the engines were loaded from, for the second engine.
@@ -232,11 +236,13 @@ enum AppTab: Hashable {
     }
 
     #if DEBUG
-    // `-EarnrateOpen next`, `big` (A big purchase coming up), `travel` (International travel), `protection:phone` or `protection:rental`, `store`, `here` (Card for here), `purchases` (Apple Pay purchases), `answer:Whole Foods`, `card:amex-gold`,
+    // `-EarnrateOpen next`, `big` (Big purchase), `travel` (Abroad), `protection:phone` or `protection:rental`, `store`, `here` (Card for here), `purchases` (Apple Pay purchases), `answer:Whole Foods`, `card:amex-gold`,
     // `compare:amex-gold,chase-sapphire-preferred` (from the first card's page),
     // `wallet:sheet` (scrolled to the cheat sheet) or `wallet:deck` (each
     // card brought forward in turn), `settings` (the wallet's settings),
-    // `card-settings:amex-gold#credits` (a saved card's settings, at a part) or
+    // `card-settings:amex-gold#credits` (a saved card's settings, at a part),
+    // `keep:amex-platinum` (Keep or replace), `outside:Costco` (a widget tap
+    // over the open Settings sheet, 3 seconds in) or
     // `brief:Whole Foods` (Siri's snippet for it), for screenshots and
     // recordings from the command line.
     var screenshotDetail: String?
@@ -270,6 +276,16 @@ enum AppTab: Hashable {
         case "purchases":
             tab = .wallet
             walletPath = [.purchases]
+        case "keep" where parts.count == 2:
+            tab = .wallet
+            walletPath = [.keep(parts[1])]
+        case "outside" where parts.count == 2:
+            tab = .wallet
+            showingSettings = true
+            Task {
+                try? await Task.sleep(for: .seconds(3))
+                go(.link(.answer(parts[1])))
+            }
         case "brief" where parts.count == 2:
             tab = .wallet
             Task { screenshotBrief = try? await brief(parts[1]) }
@@ -986,6 +1002,7 @@ enum AppTab: Hashable {
             pending = destination
             return
         }
+        closeSheets()
         switch destination {
         case .link(.answer(let query)):
             if hasCards {
@@ -1015,15 +1032,6 @@ enum AppTab: Hashable {
             tab = .store
             storePath = [.here]
             hereRequests += 1
-            // The control can be tapped over a sheet, which would hide Card
-            // for here. The sheet closes on the next turn: closed in the
-            // same update, the tab change is dropped or the screen is blank.
-            if showingSettings || addingCards {
-                Task {
-                    showingSettings = false
-                    addingCards = false
-                }
-            }
         case .keep(let id):
             tab = .wallet
             walletPath = walletCards.contains { $0.id == id } ? [.keep(id)] : []
@@ -1057,6 +1065,27 @@ enum AppTab: Hashable {
         }
     }
 
+    // The sheets close on the next turn: closed in the same update as the
+    // tab change, the change is dropped or the screen is blank.
+    private func closeSheets() {
+        sheetsClosedAt = .now
+        Task {
+            showingWelcome = false
+            showingSettings = false
+            addingCards = false
+            incoming = nil
+            webPage = nil
+            sheetCloses += 1
+        }
+    }
+
+    // A sheet a link opens waits for the ones it closed to finish going.
+    private func afterSheetsClose() async {
+        guard let closed = sheetsClosedAt else { return }
+        let left = closed + .milliseconds(600) - .now
+        if left > .zero { try? await Task.sleep(for: left) }
+    }
+
     // MARK: earnrate.dev links
 
     // A store's or card's page opens its screen; a sent sheet or moved
@@ -1067,6 +1096,8 @@ enum AppTab: Hashable {
         let found: WebRoute? = try? await request("openLink", ["url": url.absoluteString])
         guard routes == tap else { return }
         guard let route = found else {
+            await afterSheetsClose()
+            guard routes == tap else { return }
             showWeb(url)
             return
         }
@@ -1087,11 +1118,13 @@ enum AppTab: Hashable {
                 tab = .cards
                 cardsPath = [.compare(a, b)]
             }
-        case "sheet":
-            incoming = .sheet(route.fragment ?? "")
-        case "move":
-            incoming = .move(route.fragment ?? "")
+        case "sheet", "move":
+            await afterSheetsClose()
+            guard routes == tap else { return }
+            incoming = route.kind == "sheet" ? .sheet(route.fragment ?? "") : .move(route.fragment ?? "")
         default:
+            await afterSheetsClose()
+            guard routes == tap else { return }
             showWeb(url)
         }
     }
@@ -1284,7 +1317,7 @@ enum AppTab: Hashable {
         let abroad = AbroadMode.shared.on
         // Rental counters' coverage differs by country: abroad, the engine
         // names a card's only for the country found.
-        let country: Any = abroad ? (AbroadMode.shared.country ?? NSNull()) : NSNull()
+        let country: Any = abroad ? orNull(AbroadMode.shared.country) : NSNull()
         if let data = try? await raw("nudgeTargets", ["picked": PlaceKinds.shared.kinds, "abroad": abroad, "country": country], wallet: true, worker: true), !Task.isCancelled {
             nudges.useTargets(String(decoding: data, as: UTF8.self))
         }

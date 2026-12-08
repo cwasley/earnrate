@@ -196,7 +196,7 @@ private struct TravelRowView: View {
 
     private var rate: some View {
         Text(row.rate)
-            .font(.body.weight(.semibold).monospacedDigit())
+            .font(.body.weight(.semibold))
             .foregroundStyle(row.charges ? AnyShapeStyle(Color.caution) : AnyShapeStyle(.tint))
             .fixedSize()
     }
@@ -389,7 +389,7 @@ struct ProtectionView: View {
             }
 
             Section {
-                NavigationLink(value: Route.answer(p.answer.query)) {
+                RowLink(value: Route.answer(p.answer.query)) {
                     Label(p.answer.title, systemImage: id == "phone" ? "iphone" : "car")
                 }
             }
@@ -450,8 +450,7 @@ private struct ProtectionRowView: View {
 
     @ViewBuilder private var rate: some View {
         if let rate = row.rate {
-            (Text(rate).font(.body.weight(.semibold).monospacedDigit()).foregroundStyle(.tint)
-                + Text(" \(rateLabel)").font(.caption).foregroundStyle(Color.inkSecondary))
+            Text("\(Text(rate).font(.body.weight(.semibold)).foregroundStyle(.tint))\(Text(" \(rateLabel)").font(.caption).foregroundStyle(Color.inkSecondary))")
                 .fixedSize()
         }
     }

@@ -65,6 +65,9 @@ private struct CardPicker: View {
     let before: Set<String>
     @State private var query = ""
     @State private var found: CardGroups?
+    // The text `found` is for: until it catches up with the field, the old
+    // rows take no taps, so a quick tap never adds a card from them.
+    @State private var foundFor = ""
     @State private var refusal: String?
     @State private var tapped = 0
 
@@ -94,6 +97,7 @@ private struct CardPicker: View {
                 .surfaceRows()
                 .gapOnPixel(headed: true, !group.title.isEmpty && !(found?.quick.isEmpty ?? true && group.id == found?.groups.first?.id))
                 .sectionIndexLabel(group.index.isEmpty ? nil : group.index)
+                .allowsHitTesting(foundFor == query)
             }
         }
         .canvasList()
@@ -103,10 +107,14 @@ private struct CardPicker: View {
                 ContentUnavailableView.search(text: query)
             }
         }
+        .searchHintColor(found?.searchPrompt ?? "")
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: found?.searchPrompt ?? "")
         .autocorrectionDisabled()
         .task(id: "\(query)|\(model.revision)") {
-            if let next = try? await model.cards(matching: query) { found = next }
+            if let next = try? await model.cards(matching: query), !Task.isCancelled {
+                found = next
+                foundFor = query
+            }
         }
         .refusalAlert($refusal)
         .sensoryFeedback(.selection, trigger: tapped)

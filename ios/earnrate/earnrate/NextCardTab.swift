@@ -88,6 +88,7 @@ private struct NextCardList: View {
             }
         }
         .onChange(of: model.filters) { all = false }
+        .closedFromOutside($comparing)
         .sheet(isPresented: $comparing) {
             ComparePickerSheet(first: nil)
                 .tint(Color("AccentColor"))
@@ -140,7 +141,7 @@ private struct NextCardList: View {
             Section {
                 ForEach(next.situations) { row in
                     if let route = Self.route(row.id) {
-                        NavigationLink(value: route) {
+                        RowLink(value: route) {
                             SituationRow(row: row)
                         }
                     }
@@ -183,7 +184,7 @@ private struct NextCardList: View {
                             .foregroundStyle(Color.inkSecondary)
                     }
                 }
-                NavigationLink(value: Route.bonusRules) {
+                RowLink(value: Route.bonusRules) {
                     LinkRow(title: next.rules.title, text: next.rules.text, symbol: "arrow.trianglehead.2.clockwise")
                 }
             }
@@ -209,7 +210,7 @@ private struct NextCardList: View {
     private var tileWidth: CGFloat { max(240, min(carouselWidth - 40, 360)) }
 
     private func bestSetupsLink(_ next: NextCard) -> some View {
-        NavigationLink(value: Route.bestSetups) {
+        RowLink(value: Route.bestSetups) {
             LinkRow(title: next.best.title, text: next.best.text, symbol: "square.stack.3d.up")
         }
     }
@@ -402,7 +403,7 @@ private struct OfferRowView: View {
     private var total: some View {
         HStack(alignment: .firstTextBaseline, spacing: 1) {
             Text(row.total)
-                .font(.body.weight(.semibold).monospacedDigit())
+                .font(.body.weight(.semibold))
                 .foregroundStyle(row.ineligible == nil ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.inkSecondary))
             Text(row.per)
                 .font(.caption)
@@ -429,7 +430,7 @@ private struct OfferRowView: View {
             }
             if !row.years.isEmpty {
                 Text(row.years.joined(separator: " · "))
-                    .font(.footnote.monospacedDigit())
+                    .font(.footnote)
             }
             Text(row.offer)
                 .font(.footnote)

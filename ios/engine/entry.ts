@@ -738,7 +738,7 @@ export type AbroadText = {
   open: string
 }
 
-const TRAVEL_TITLE = 'International travel'
+const TRAVEL_TITLE = 'Abroad'
 
 const ABROAD_TEXT: AbroadText = {
   named: 'In {country} · ranked after foreign fees',
@@ -5906,7 +5906,7 @@ const TWO_YEAR_CHIP = '2-year value · typical spending'
 const MORE_OFFERS = 'More offers'
 
 const SITUATIONS = {
-  title: 'Situations',
+  title: 'Times to switch cards',
   abroad: TRAVEL_TITLE,
   phone: 'Phone protection',
   rental: 'Rental car coverage',
@@ -6816,7 +6816,7 @@ export type BigPurchase = {
 }
 
 const BIG_PURCHASE = {
-  title: 'A big purchase coming up',
+  title: 'Big purchase',
   text: 'Which welcome offers it unlocks',
   lead: "Tap what it's for, or just how much will go on a new card and over how many months.",
   eventsLabel: "What it's for",

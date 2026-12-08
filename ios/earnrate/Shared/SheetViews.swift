@@ -158,22 +158,38 @@ private struct SheetRow: View {
                         .foregroundStyle(row.rate.isCost ? Color.caution : Color("AccentColor"))
                 }
             }
-            HStack(spacing: 5) {
-                if !compact, let art = row.art {
-                    CardDrawing(art: art)
-                        .frame(width: 16)
-                }
-                // One name rule and one size for every row: no scaling
-                // here. The travel site stays whole; the name gives way to
-                // it a word at a time.
-                WordFitName([row.short ?? row.name], via: row.via)
-                    .font(.caption2)
-                    .foregroundStyle(Color.inkSecondary)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(row.via.map { "\(row.name), through \($0)" } ?? row.name)
+            // A name with a travel site gives up the card's picture before
+            // a word ("Freedom… · Chase Travel").
+            ViewThatFits(in: .horizontal) {
+                nameLine(art: true, whole: true)
+                nameLine(art: row.via == nil, whole: true)
+                nameLine(art: true, whole: false)
             }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(row.via.map { "\(row.name), through \($0)" } ?? row.name)
         }
         .accessibilityElement(children: .combine)
+    }
+
+    // One name rule and one size for every row: no scaling here. The travel
+    // site stays whole; past `whole`, the name gives way to it a word at a
+    // time.
+    private func nameLine(art: Bool, whole: Bool) -> some View {
+        HStack(spacing: 5) {
+            if art, !compact, let drawing = row.art {
+                CardDrawing(art: drawing)
+                    .frame(width: 16)
+            }
+            if whole {
+                Text(row.via.map { "\(row.short ?? row.name) · \($0)" } ?? row.short ?? row.name)
+                    .lineLimit(1)
+                    .fixedSize()
+            } else {
+                WordFitName([row.short ?? row.name], via: row.via)
+            }
+        }
+        .font(.caption2)
+        .foregroundStyle(Color.inkSecondary)
     }
 
     // A row of the medium widget is a Link, which tints a word left in the
@@ -282,6 +298,27 @@ private struct WaitingView: View {
     }
 }
 
+// The inline widget's line, longest first: with the travel site, without
+// it, the short name, then the short line a word at a time ("Dining ·
+// Gold 4%…"), and last the purchase alone, so iOS never cuts inside a word.
+enum InlineLines {
+    static func of(_ row: WidgetSnapshot.Row) -> [String] {
+        let short = row.shortLine ?? row.line
+        let via = row.via.map { " · \($0)" } ?? ""
+        var lines = [row.line + via, short + via, row.line, short]
+        let words = short.split(separator: " ").map(String.init)
+        let floor = row.label.split(separator: " ").count + 1
+        if words.count > floor + 1 {
+            for n in stride(from: words.count - 1, to: floor, by: -1) {
+                lines.append(words.prefix(n).joined(separator: " ") + "…")
+            }
+        }
+        lines.append(row.label)
+        var seen = Set<String>()
+        return lines.filter { seen.insert($0).inserted }
+    }
+}
+
 // One purchase on the Lock Screen: "Groceries 4%" over the card, or in one
 // line beside the clock.
 struct PurchaseView: View {
@@ -294,17 +331,19 @@ struct PurchaseView: View {
             if let row {
                 switch family {
                 case .accessoryInline:
-                    // Fixed children only (see WordFitName): without a
-                    // travel site the first two say what the next two do.
-                    let via = row.via.map { " · \($0)" } ?? ""
+                    // Fixed children only (see WordFitName).
+                    let lines = InlineLines.of(row)
+                    let slot = { (i: Int) in lines[min(i, lines.count - 1)] }
                     ViewThatFits(in: .horizontal) {
-                        Text("\(row.line)\(via)")
-                            .fixedSize(horizontal: true, vertical: false)
-                        Text("\(row.shortLine ?? row.line)\(via)")
-                            .fixedSize(horizontal: true, vertical: false)
-                        Text(row.line)
-                            .fixedSize(horizontal: true, vertical: false)
-                        Text(row.shortLine ?? row.line)
+                        Text(slot(0)).fixedSize(horizontal: true, vertical: false)
+                        Text(slot(1)).fixedSize(horizontal: true, vertical: false)
+                        Text(slot(2)).fixedSize(horizontal: true, vertical: false)
+                        Text(slot(3)).fixedSize(horizontal: true, vertical: false)
+                        Text(slot(4)).fixedSize(horizontal: true, vertical: false)
+                        Text(slot(5)).fixedSize(horizontal: true, vertical: false)
+                        Text(slot(6)).fixedSize(horizontal: true, vertical: false)
+                        Text(slot(7)).fixedSize(horizontal: true, vertical: false)
+                        Text(lines[lines.count - 1])
                     }
                 default:
                     VStack(alignment: .leading, spacing: 0) {
@@ -317,11 +356,15 @@ struct PurchaseView: View {
                             Text(row.rate)
                                 .font(.figure(.headline))
                                 .widgetAccentable()
+                                .fixedSize()
                         }
                         CardName(row: row)
                             .font(.body)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    // As on the Home Screen: past the largest standard size
+                    // the purchase and rate were cut to a letter ("G… 6…").
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     .accessibilityElement(children: .combine)
                 }
             } else if let empty {

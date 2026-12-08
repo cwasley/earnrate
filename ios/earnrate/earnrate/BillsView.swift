@@ -228,7 +228,7 @@ private struct SingleCard: View {
     @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
-        NavigationLink(value: Route.card(single.card.id)) {
+        RowLink(value: Route.card(single.card.id)) {
             let layout = size.isAccessibilitySize
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
                 : AnyLayout(HStackLayout(alignment: .center, spacing: 14))
@@ -406,7 +406,7 @@ private struct BillRowView: View {
             HStack(spacing: 6) {
                 if let rate = row.rate {
                     Text(rate)
-                        .font(.subheadline.weight(.semibold).monospacedDigit())
+                        .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.tint)
                 }
                 if let credit = row.credit {
@@ -421,8 +421,7 @@ private struct BillRowView: View {
     private func yearly(beside: Bool) -> some View {
         VStack(alignment: beside ? .trailing : .leading, spacing: 2) {
             if let yearly = row.yearly {
-                (Text(yearly).font(.body.weight(.semibold).monospacedDigit())
-                    + Text(" \(screen.labels.perYear)").font(.caption).foregroundStyle(Color.inkSecondary))
+                Text("\(Text(yearly).font(.body.weight(.semibold)))\(Text(" \(screen.labels.perYear)").font(.caption).foregroundStyle(Color.inkSecondary))")
                 if let versus = row.versus {
                     Text(versus)
                         .font(.caption.weight(.semibold))
@@ -497,7 +496,7 @@ private struct ToGetLine: View {
     @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
-        NavigationLink(value: Route.card(toGet.card.id)) {
+        RowLink(value: Route.card(toGet.card.id)) {
             Group {
                 if size.isAccessibilitySize {
                     VStack(alignment: .leading, spacing: 4) {
@@ -531,8 +530,7 @@ private struct ToGetLine: View {
     }
 
     private var nameLine: Text {
-        Text(toGet.card.shortName).font(.subheadline.weight(.medium))
-            + Text("  \(toGet.rate)").font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(.tint)
+        Text("\(Text(toGet.card.shortName).font(.subheadline.weight(.medium)))\(Text("  \(toGet.rate)").font(.subheadline.weight(.semibold)).foregroundStyle(.tint))")
     }
 
     private var name: some View {

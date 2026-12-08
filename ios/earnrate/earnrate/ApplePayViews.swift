@@ -62,7 +62,7 @@ struct ApplePaySetupView: View {
                     Label(text.status.waiting, systemImage: "hourglass")
                         .foregroundStyle(Color.inkSecondary)
                 }
-                NavigationLink(text.list.title) { PurchaseLogView() }
+                RowLinkTo(title: text.list.title) { PurchaseLogView() }
             }
             .surfaceRows()
             Section {

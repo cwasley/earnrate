@@ -109,6 +109,7 @@ struct AnswerScreen: View {
         .sensoryFeedback(.selection, trigger: scope)
         .sensoryFeedback(.selection, trigger: payment)
         .sensoryFeedback(.selection, trigger: abroad)
+        .closedFromOutside($recording)
         .sheet(item: $recording, onDismiss: {
             guard recordedOverEveryday else { return }
             recordedOverEveryday = false
@@ -186,6 +187,7 @@ private struct AnswerList: View {
     // A place from Card for here, and its query: offers store nudges.
     let watch: (Spot, String)?
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var size
     @State private var open: Set<String> = []
     @State private var refusal: String?
 
@@ -237,12 +239,19 @@ private struct AnswerList: View {
                         KindsAsk(kinds: kinds, kind: $kind, confirm: confirm)
                     }
                     if let pick = answer.pick {
-                        AnswerHero(pick: pick, behind: Array(answer.rows.prefix(3)))
+                        // At the accessibility sizes the stack fills the
+                        // screen, so the pick's words come first.
+                        if !size.isAccessibilitySize {
+                            AnswerHero(pick: pick, behind: Array(answer.rows.prefix(3)))
+                        }
                         PickText(pick: pick)
                         if let ask = answer.record, canRecord(pick.cardId) {
                             UsedButton(label: ask.label, name: pick.name) {
                                 used(RecordTarget(cardId: pick.cardId, name: pick.name, art: pick.art, beatsEveryday: pick.beatsEveryday))
                             }
+                        }
+                        if size.isAccessibilitySize {
+                            AnswerHero(pick: pick, behind: Array(answer.rows.prefix(3)))
                         }
                     } else if let verdict = answer.verdict {
                         VerdictText(verdict: verdict)
@@ -286,7 +295,7 @@ private struct AnswerList: View {
 
             if let bill = answer.bill {
                 Section {
-                    NavigationLink(value: Route.bills(bill.key)) {
+                    RowLink(value: Route.bills(bill.key)) {
                         Label(bill.label, systemImage: "calendar")
                     }
                 }
@@ -335,7 +344,7 @@ private struct AnswerList: View {
             if !answer.credits.isEmpty {
                 Section {
                     ForEach(answer.credits) { credit in
-                        NavigationLink(value: Route.card(credit.card.id)) {
+                        RowLink(value: Route.card(credit.card.id)) {
                             CreditRowView(credit: credit, held: answer.labels.held)
                         }
                         if let enroll = credit.enroll {
@@ -560,7 +569,7 @@ private struct MemberRowView: View {
     @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
-        NavigationLink(value: Route.card(row.card.id)) {
+        RowLink(value: Route.card(row.card.id)) {
             HStack(alignment: .center, spacing: 10) {
                 if !size.isAccessibilitySize {
                     CardArtView(art: row.card.art, width: 28)

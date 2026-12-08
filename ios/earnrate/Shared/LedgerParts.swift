@@ -1,9 +1,10 @@
 import SwiftUI
 
 extension Font {
-    // Rates and totals: rounded, with figures that line up.
+    // Rates and totals, rounded. Proportional digits: in tabular ones a 1
+    // sits in a 0's width and reads as "$ 1.60" and "1 % back".
     static func figure(_ style: Font.TextStyle, weight: Font.Weight = .bold) -> Font {
-        .system(style, design: .rounded, weight: weight).monospacedDigit()
+        .system(style, design: .rounded, weight: weight)
     }
 }
 

@@ -43,6 +43,7 @@ struct PastCardsView: View {
                 failure = error.localizedDescription
             }
         }
+        .closedFromOutside($adding)
         .sheet(isPresented: $adding) {
             if let past {
                 AddPastCard(groups: past.add, title: past.addTitle) { id in
@@ -163,6 +164,7 @@ private struct AddPastCard: View {
             }
             .canvasList()
             .listSectionIndexVisibility(query.isEmpty ? .visible : .hidden)
+            .searchHintColor("Search")
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always))
             .autocorrectionDisabled()
             .navigationTitle(title)

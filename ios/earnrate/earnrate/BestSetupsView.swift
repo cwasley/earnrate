@@ -91,7 +91,7 @@ struct BestSetupsView: View {
             if !s.memberRows.isEmpty {
                 Section {
                     ForEach(s.memberRows) { row in
-                        NavigationLink(value: Route.card(row.card.id)) {
+                        RowLink(value: Route.card(row.card.id)) {
                             MemberSetupRow(row: row)
                         }
                     }
@@ -212,7 +212,7 @@ private struct SetupRowView: View {
             VStack(alignment: .trailing, spacing: 0) {
                 HStack(alignment: .firstTextBaseline, spacing: 1) {
                     Text(row.net)
-                        .font(.title3.weight(.semibold).monospacedDigit())
+                        .font(.title3.weight(.semibold))
                     Text(row.per)
                         .font(.caption)
                         .foregroundStyle(Color.inkSecondary)

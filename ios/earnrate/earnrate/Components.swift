@@ -605,14 +605,23 @@ struct ValueBars: View {
         VStack(alignment: .leading, spacing: 10) {
             ForEach(bars) { bar in
                 VStack(alignment: .leading, spacing: 4) {
-                    HStack(alignment: .firstTextBaseline) {
+                    // The figure never wraps ("$2,994/yr" split in two); at
+                    // the accessibility sizes it goes under its label.
+                    let layout = size.isAccessibilitySize
+                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+                        : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
+                    layout {
                         Text(bar.label)
                             .font(.footnote)
                             .foregroundStyle(Color.inkSecondary)
-                        Spacer(minLength: 8)
+                            .fixedSize(horizontal: false, vertical: true)
+                        if !size.isAccessibilitySize {
+                            Spacer(minLength: 8)
+                        }
                         Text(bar.value)
                             .font(.figure(.subheadline, weight: .semibold))
                             .foregroundStyle(.primary)
+                            .fixedSize()
                     }
                     GeometryReader { g in
                         let fraction = max(min(bar.amount / top, 1), 0)
@@ -927,13 +936,13 @@ private extension TextAlignment {
     }
 }
 
-// The chevron the system draws on a row that opens a screen, for rows
-// that open something else.
+// A row's chevron, darker than the system's: on rows that open a screen
+// (RowLink) and rows that open something else.
 struct RowChevron: View {
     var body: some View {
         Image(systemName: "chevron.forward")
             .font(.footnote.weight(.semibold))
-            .foregroundStyle(.tertiary)
+            .foregroundStyle(Color.inkTertiary)
             .padding(.trailing, 2)
             .accessibilityHidden(true)
     }
@@ -960,5 +969,123 @@ struct RowDisclosureStyle: DisclosureGroupStyle {
         if configuration.isExpanded {
             configuration.content
         }
+    }
+}
+
+// A sheet a tap from outside the app closes (a widget, a link, Siri), so
+// what the tap opens never lands behind it.
+extension View {
+    func closedFromOutside(_ shown: Binding<Bool>) -> some View {
+        modifier(ClosedFromOutside { shown.wrappedValue = false })
+    }
+
+    func closedFromOutside<Item>(_ item: Binding<Item?>) -> some View {
+        modifier(ClosedFromOutside { item.wrappedValue = nil })
+    }
+}
+
+private struct ClosedFromOutside: ViewModifier {
+    @Environment(AppModel.self) private var model
+    let close: () -> Void
+
+    func body(content: Content) -> some View {
+        content.onChange(of: model.sheetCloses) { close() }
+    }
+}
+
+// A row that opens a screen, with RowChevron in place of the system's
+// chevron, which draws at 1.7:1 in light mode.
+struct RowLink<Label: View>: View {
+    let value: Route
+    @ViewBuilder let label: Label
+
+    var body: some View {
+        NavigationLink(value: value) {
+            HStack(spacing: 8) {
+                label
+                Spacer(minLength: 0)
+                RowChevron()
+            }
+        }
+        .navigationLinkIndicatorVisibility(.hidden)
+    }
+}
+
+// The same for a row whose screen is built in place.
+struct RowLinkTo<Destination: View>: View {
+    let title: String
+    @ViewBuilder let destination: Destination
+
+    var body: some View {
+        NavigationLink {
+            destination
+        } label: {
+            HStack(spacing: 8) {
+                Text(title)
+                Spacer(minLength: 0)
+                RowChevron()
+            }
+        }
+        .navigationLinkIndicatorVisibility(.hidden)
+    }
+}
+
+// The search field's hint in the darker gray: iOS draws it at 2.9:1 in
+// light mode and ignores a color given to `.searchable`'s prompt.
+struct SearchHintColor: UIViewRepresentable {
+    let prompt: String
+
+    func makeUIView(context: Context) -> Probe { Probe() }
+
+    func updateUIView(_ probe: Probe, context: Context) {
+        probe.prompt = prompt
+        probe.apply()
+    }
+
+    final class Probe: UIView {
+        var prompt = ""
+
+        override init(frame: CGRect) {
+            super.init(frame: frame)
+            isUserInteractionEnabled = false
+        }
+
+        required init?(coder: NSCoder) { nil }
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            apply()
+        }
+
+        // On the next turn, after SwiftUI has set the prompt.
+        func apply() {
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.window != nil, !self.prompt.isEmpty,
+                      let field = self.searchField() else { return }
+                field.attributedPlaceholder = NSAttributedString(
+                    string: self.prompt,
+                    attributes: [.foregroundColor: UIColor(named: "SearchHint") ?? .secondaryLabel]
+                )
+            }
+        }
+
+        private func searchField() -> UISearchTextField? {
+            var responder: UIResponder? = self
+            while let next = responder?.next {
+                var controller = next as? UIViewController
+                while let c = controller {
+                    if let field = c.navigationItem.searchController?.searchBar.searchTextField { return field }
+                    controller = c.parent
+                }
+                responder = next
+            }
+            return nil
+        }
+    }
+}
+
+extension View {
+    func searchHintColor(_ prompt: String) -> some View {
+        background(SearchHintColor(prompt: prompt).frame(width: 0, height: 0))
     }
 }
