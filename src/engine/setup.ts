@@ -7,6 +7,7 @@ import {
   membership,
   membershipName,
   sameGroup,
+  tierGroups,
 } from './memberships.ts'
 import { milestoneStarts, milestoneWhat } from './milestones.ts'
 import { daysBetween } from './periods.ts'
@@ -39,7 +40,9 @@ import {
   possessive,
   quarterName,
   roundCents,
+  shortCardName,
   shortDate,
+  withArticle,
 } from './text.ts'
 import { QUICK_CARDS } from './quick-cards.ts'
 import { yearlyPointsLine } from './yearly-points.ts'
@@ -630,4 +633,49 @@ export function setupNotes(
     })
   }
   return notes
+}
+
+// The cheat sheet's membership lines, one per membership (a group of tiers
+// counts as one) with every card that needs it: the site and the Apple
+// Wallet pass show these instead of a line per card.
+export function membershipNotes(catalog: Catalog, wallet: Wallet): string[] {
+  const has = effectiveMemberships(
+    catalog,
+    wallet.memberships,
+    wallet.cards.map((c) => c.id),
+  )
+  const groups = tierGroups(catalog)
+  const needs = new Map<
+    string,
+    { what: string; one: boolean; cards: Set<string> }
+  >()
+  for (const held of wallet.cards) {
+    const card = catalog.cards.find((c) => c.id === held.id)
+    if (!card) continue
+    const missing = membershipsUsed(card).filter(
+      (m) => !has.some((h) => h === m || sameGroup(catalog, h, m)),
+    )
+    if (missing.length === 0) continue
+    const group = groups.find((g) =>
+      missing.every((m) => membership(catalog, m)?.group === g.group),
+    )
+    const need =
+      missing.length > 1 && group !== undefined
+        ? { key: group.group, what: withArticle(group.label), one: true }
+        : {
+            key: missing.join(' '),
+            what: listed(
+              missing.map((m) => membershipName(catalog, m)),
+              'or',
+            ),
+            one: missing.length > 1,
+          }
+    const entry = needs.get(need.key) ?? { ...need, cards: new Set<string>() }
+    entry.cards.add(shortCardName(card.name))
+    needs.set(need.key, entry)
+  }
+  return [...needs.values()].map(
+    ({ what, one, cards }) =>
+      `Some of ${listed([...cards].map(possessive))} rates need ${what}; they're counted without ${one ? 'one' : 'it'}.`,
+  )
 }

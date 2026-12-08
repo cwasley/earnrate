@@ -30,7 +30,7 @@ import { periodKey } from './periods.ts'
 import { ABROAD, recommend } from './recommend.ts'
 import { currencyValuation } from './valuation.ts'
 import { checklist } from './checklist.ts'
-import { setupNotes } from './setup.ts'
+import { membershipNotes, setupNotes } from './setup.ts'
 import {
   capitalize,
   CREDITS_LEFT_OUT,
@@ -396,9 +396,15 @@ export function cheatSheet(
     ...new Set([
       ...bonuses,
       ...todo.map((i) => i.text),
+      ...membershipNotes(catalog, wallet),
       ...wallet.cards.flatMap((held) =>
         setupNotes(catalog, wallet, held, date)
-          .filter((n) => n.kind !== 'pick' && n.kind !== 'activation')
+          .filter(
+            (n) =>
+              n.kind !== 'pick' &&
+              n.kind !== 'activation' &&
+              n.kind !== 'membership',
+          )
           .map((n) => n.text),
       ),
     ]),
