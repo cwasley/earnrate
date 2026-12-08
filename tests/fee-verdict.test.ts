@@ -89,6 +89,22 @@ describe('fee verdict', () => {
     )
   })
 
+  test('a held card that earns the same as the best no-fee card, nothing marked, names its fee once', () => {
+    const v = verdictOf('amex-platinum', [])
+    expect(v?.held).toBe(true)
+    expect(v?.sentence).toMatch(
+      /^With no credits marked used, at typical spending the Amex Platinum earns about the same as the best no-fee card, the .+, so its \$895 fee isn't covered until you mark the credits you use\.$/,
+    )
+    expect(v?.sentence.match(/\$895/g)).toHaveLength(1)
+  })
+
+  test('a held card with credits marked used still says what it costs after its fee', () => {
+    const v = verdictOf('amex-platinum', ['resy', 'uber-one'])
+    expect(v?.sentence).toMatch(
+      /^With the credits you've marked used \(\$[\d,]+ a year\), at typical spending the Amex Platinum costs about \$[\d,]+ a year more than the best no-fee card, the .+, after its \$895 fee\.$/,
+    )
+  })
+
   test('Amex Gold held with nothing marked counts no credits', () => {
     const v = verdictOf('amex-gold', [])
     expect(v?.verdict).toBe('Not worth it for you')
