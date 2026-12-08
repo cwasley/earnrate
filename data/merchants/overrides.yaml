@@ -1028,6 +1028,10 @@
   name: Zappos
   domains: [zappos.com]
   category: online_retail
+- id: shopbop
+  name: Shopbop
+  domains: [shopbop.com]
+  category: online_retail
 - id: petco
   name: Petco
   domains: [petco.com]

@@ -2,6 +2,18 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.08
+
+**Prime Visa** (`chase-prime-visa`): Shopbop, Amazon Music and Kindle Unlimited are counted, from Amazon's Prime Visa benefits page. Shopbop (a new store, online only) earns 5% with an eligible Prime membership and 3% without, since the rewards terms pay that at "the participating Amazon stores and sites listed at Amazon.com/primevisa/benefits"; Shopbop gift cards bought online don't count. Amazon Music and Kindle Unlimited earn 5% with Prime as Amazon.com purchases; neither page says by name whether they earn 3% without Prime, so that isn't counted (as with Prime Video).
+
+| Card             | Field                            | Old → new                                                 | Source                                                                                                                                                  |
+| ---------------- | -------------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| chase-prime-visa | rules.shopbop                    | none → 5% at Shopbop with Prime                           | [Prime Visa benefits](https://www.amazon.com/primevisa/benefits): "Earn unlimited 5% back on your purchases at Shopbop.com, in the Shopbop App"         |
+| chase-prime-visa | rules.amazon-without-prime.match | Amazon, Amazon Fresh, Audible → adds Shopbop              | [Prime Visa benefits](https://www.amazon.com/primevisa/benefits): "the participating Amazon stores and sites listed at Amazon.com/primevisa/benefits"   |
+| chase-prime-visa | rules.amazon-music-kindle        | none → 5% at Amazon Music and Kindle Unlimited with Prime | [Prime Visa benefits](https://www.amazon.com/primevisa/benefits): "Kindle Unlimited purchases, Amazon Pharmacy, One Medical and PillPack, Amazon Music" |
+
+Re-read after the weekly source check, with nothing changed: the Venmo card's new lines restate its 3% with Venmo checkout and the extra 1% on split purchases, which earnrate can't count yet; Cash+'s new line is a customer review on U.S. Bank's page, not a term; the lines gone from Freedom Flex and Active Cash are rewordings of rates still stated there; and the line gone from the Nordstrom offer page is the old "$60 off" banner, whose quote the last release replaced.
+
 ## 2026.12.07.4
 
 Wording only; no rates, categories or offers changed. Two earlier `changes.yaml` summaries bent by the last release's word swap read as meant again: Capital One's Oct 30 entry says its "bank id" is spelled the same on every card, and the Capital One, Citi, Wells Fargo and Bilt points entry says each is at "its program's own floor value" (Bilt isn't a bank).

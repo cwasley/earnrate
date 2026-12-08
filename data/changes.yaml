@@ -3,6 +3,44 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.08'
+  date: 2026-12-08
+  changes:
+    - cause: addition
+      merchants: [shopbop]
+      summary: Shopbop is known by name as an online clothing store, so Prime Visa's rate there can be shown.
+    - cause: addition
+      card: chase-prime-visa
+      field: rules.shopbop
+      was: null
+      now:
+        {
+          match: { merchants: [shopbop] },
+          rate: 5,
+          requires: { membership: amazon-prime },
+        }
+      summary: Shopbop earns 5% with an eligible Prime membership, as Amazon's Prime Visa benefits page says ("Earn unlimited 5% back on your purchases at Shopbop.com, in the Shopbop App"). Shopbop gift cards bought online don't count.
+      source: https://www.amazon.com/primevisa/benefits
+    - cause: addition
+      card: chase-prime-visa
+      field: rules.amazon-without-prime.match
+      was: { merchants: [amazon, amazon-fresh, audible] }
+      now: { merchants: [amazon, amazon-fresh, audible, shopbop] }
+      summary: Without Prime, Shopbop earns 3%, like Amazon.com. The rewards terms on Amazon's benefits page pay 5% or 3% at "the participating Amazon stores and sites listed at Amazon.com/primevisa/benefits", and Shopbop is listed there.
+      source: https://www.amazon.com/primevisa/benefits
+    - cause: addition
+      card: chase-prime-visa
+      field: rules.amazon-music-kindle
+      was: null
+      now:
+        {
+          match: { merchants: [amazon-music, kindle-unlimited] },
+          rate: 5,
+          requires: { membership: amazon-prime },
+        }
+      summary: Amazon Music and Kindle Unlimited earn 5% with an eligible Prime membership, as Amazon.com purchases on Amazon's benefits page ("Kindle Unlimited purchases, Amazon Pharmacy, One Medical and PillPack, Amazon Music"). Neither page says by name whether they earn 3% without Prime, so that isn't counted.
+      source: https://www.amazon.com/primevisa/benefits
+
 - version: '2026.12.07.4'
   date: 2026-12-07
   changes:
