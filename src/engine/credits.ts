@@ -447,6 +447,17 @@ export type CreditChoice = {
   answer: 'used' | 'skipped' | null
 }
 
+// The card's live credits as card pages tile them: the short name and the
+// dollars over the next 12 months, the most first.
+export const creditTiles = (catalog: Catalog, card: Card, date: string) =>
+  liveCredits(card, date)
+    .map((c) => ({
+      id: c.id,
+      name: capitalize(creditLabel(catalog, c)),
+      yearly: roundCents(yearDollars(c, date)),
+    }))
+    .sort((a, b) => b.yearly - a.yearly)
+
 // The card's live credits, then its free nights, the most dollars first.
 export function creditChoices(
   catalog: Catalog,

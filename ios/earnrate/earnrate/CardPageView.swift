@@ -174,8 +174,8 @@ struct CardPageView: View {
                     whatItGives(page)
                 }
 
+                // The yearly fee is under the card's name already.
                 Section {
-                    Text(page.fee)
                     Text(page.foreignFee)
                     LabeledContent("Network") { Text(page.network).foregroundStyle(Color.inkSecondary) }
                 } header: {
@@ -259,23 +259,16 @@ struct CardPageView: View {
                         .font(.footnote)
                         .foregroundStyle(Color.inkSecondary)
                 }
-                LabeledContent {
-                    EmptyView()
-                } label: {
-                    Text("Can you get it again?").font(.subheadline.weight(.semibold))
-                    Text(offer.again).foregroundStyle(Color.inkSecondary)
-                }
-                if let note = offer.note {
-                    DisclosureGroup("Who can get it") {
-                        Text(note).font(.subheadline)
+                DisclosureGroup("Who can get it") {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(offer.again)
+                        if let note = offer.note { Text(note) }
                     }
+                    .font(.subheadline)
                 }
                 if let history = page.offerHistory {
-                    LabeledContent {
-                        EmptyView()
-                    } label: {
-                        Text("Offer history").font(.subheadline.weight(.semibold))
-                        Text(history).foregroundStyle(Color.inkSecondary)
+                    DisclosureGroup("Offer history") {
+                        Text(history).font(.subheadline)
                     }
                 }
                 if let watch = page.watch {
@@ -326,7 +319,7 @@ struct CardPageView: View {
     @ViewBuilder private func whatItGives(_ page: CardPage) -> some View {
         if !page.credits.isEmpty {
             Section {
-                ForEach(page.credits, id: \.self) { Text($0) }
+                CreditTiles(credits: page.credits)
             } header: {
                 SectionTitle("Statement credits")
             }
@@ -518,6 +511,69 @@ private struct MeterScale: Layout {
             let clamped = min(max(x, bounds.minX), max(bounds.maxX - mid.width, bounds.minX))
             subviews[2].place(at: CGPoint(x: clamped, y: y), proposal: ProposedViewSize(width: bounds.width, height: nil))
         }
+    }
+}
+
+// Credits as tiles, as many to a row as fit (one at the largest text
+// sizes), each one's sentence a tap away. A tile is as tall as the tallest
+// in its row.
+private struct CreditTiles: View {
+    let credits: [CardPage.Credit]
+    @State private var width: CGFloat = 0
+    @ScaledMetric(relativeTo: .footnote) private var tileWidth: CGFloat = 96
+    private let spacing: CGFloat = 8
+
+    var body: some View {
+        let perRow = max(1, min(3, Int((width + spacing) / (tileWidth + spacing))))
+        Grid(horizontalSpacing: spacing, verticalSpacing: spacing) {
+            ForEach(Array(stride(from: 0, to: credits.count, by: perRow)), id: \.self) { start in
+                GridRow {
+                    ForEach(credits[start..<min(start + perRow, credits.count)]) { CreditTile(credit: $0) }
+                    ForEach(0..<max(0, start + perRow - credits.count), id: \.self) { _ in
+                        Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .padding(.vertical, 6)
+    }
+}
+
+private struct CreditTile: View {
+    let credit: CardPage.Credit
+    @State private var open = false
+
+    var body: some View {
+        Button { open = true } label: {
+            VStack(alignment: .leading, spacing: 2) {
+                if let worth = credit.worth {
+                    Text(worth)
+                        .font(.figure(.headline))
+                        .foregroundStyle(.tint)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Text(credit.name)
+                    .font(.footnote)
+                    .foregroundStyle(Color.primary)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(10)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(.fill.quaternary, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(credit.name)
+        .accessibilityValue(credit.worth ?? "")
+        .accessibilityAddTraits(.isButton)
+        .infoPopover(isPresented: $open, title: nil, lines: [credit.text])
+        .sensoryFeedback(.selection, trigger: open)
     }
 }
 

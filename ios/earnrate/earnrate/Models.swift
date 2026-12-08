@@ -1147,7 +1147,7 @@ struct CardPage: Decodable {
     let ratesNote: String?
     let offer: Offer?
     let offerHistory: String?
-    let credits: [String]
+    let credits: [Credit]
     let perks: [String]
     let protections: [ProtectionRow]
     let feeWorth: String?
@@ -1163,6 +1163,14 @@ struct CardPage: Decodable {
         let title: String
         let lead: String
         let button: String
+    }
+
+    // "$300/yr" over "Lululemon"; what it pays and how, a tap away.
+    struct Credit: Decodable, Identifiable {
+        let id: String
+        let name: String
+        let worth: String?
+        let text: String
     }
 
     struct Watch: Decodable {
