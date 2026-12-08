@@ -671,7 +671,12 @@ export function membershipNotes(catalog: Catalog, wallet: Wallet): string[] {
             one: missing.length > 1,
           }
     const entry = needs.get(need.key) ?? { ...need, cards: new Set<string>() }
-    entry.cards.add(shortCardName(card.name))
+    const short = shortCardName(card.name)
+    entry.cards.add(
+      held.checkout_label ??
+        card.short_name ??
+        (short.includes(' ') ? short : card.name),
+    )
     needs.set(need.key, entry)
   }
   return [...needs.values()].map(

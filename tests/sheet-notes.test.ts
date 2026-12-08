@@ -45,7 +45,7 @@ describe("My wallet's cheat sheet membership line", () => {
     const notes = sheetMembershipNotes(catalog, w)
     expect(notes).toEqual([
       "Some of Prime Visa's rates need Amazon Prime; they're counted without it.",
-      "Some of Bank of America Customized Cash Rewards' and Bank of America Unlimited Cash Rewards' rates need a BofA Rewards tier; they're counted without one.",
+      "Some of BofA Customized Cash's and BofA Unlimited Cash's rates need a BofA Rewards tier; they're counted without one.",
       "Some of Sam's Club Mastercard's rates need Sam's Club Plus membership; they're counted without it.",
     ])
     const sheet = cheatSheet(catalog, w, TODAY).notes
