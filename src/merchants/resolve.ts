@@ -384,6 +384,12 @@ const TRAILING = /\s+(?:near me|nearby|around here|close by)$/i
 const ABROAD_AT_END =
   /^(.+?)\s+(abroad|overseas|internationally|outside (?:of )?the u\.?s\.?)$/i
 const PLACE_AT_END = /^(.+?)\s+((?:in|at)\s+\S.*)$/i
+// One of the 50 states or D.C., named alone: still a U.S. purchase. Georgia
+// is left out because it's also a country.
+const US_STATE =
+  /^(?:in|at)\s+(?:alabama|alaska|arizona|arkansas|california|colorado|connecticut|delaware|florida|hawaii|idaho|illinois|indiana|iowa|kansas|kentucky|louisiana|maine|maryland|massachusetts|michigan|minnesota|mississippi|missouri|montana|nebraska|nevada|new hampshire|new jersey|new mexico|new york|north carolina|north dakota|ohio|oklahoma|oregon|pennsylvania|rhode island|south carolina|south dakota|tennessee|texas|utah|vermont|virginia|washington|west virginia|wisconsin|wyoming|d\.?c\.?|district of columbia|washington,? d\.?c\.?)$/i
+export const namesUsState = (words: string): boolean =>
+  US_STATE.test(words.trim().replace(/\s+/g, ' '))
 // How it's bought, not where: these answer as the whole text does.
 const CHANNEL_WORDS =
   /^(?:in store|in-store|in stores|in person|in app|in the app)$/i

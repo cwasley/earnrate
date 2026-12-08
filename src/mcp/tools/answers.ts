@@ -46,6 +46,7 @@ import { formatOffers } from '../../format/offers.ts'
 import { formatRecommendation } from '../../format/recommendation.ts'
 import {
   findMerchant,
+  namesUsState,
   resolvePlace,
   withCallerCategory,
 } from '../../merchants/resolve.ts'
@@ -124,7 +125,10 @@ const TOP = 10
 
 // earnrate never reads a country from a place name; the model can.
 const placeRetry = (m: MerchantResolution, country: string, tool: string) =>
-  m.place === undefined || m.place.abroad || country !== 'US'
+  m.place === undefined ||
+  m.place.abroad ||
+  country !== 'US' ||
+  namesUsState(m.place.words)
     ? ''
     : `For you, not the user: earnrate didn't use "${m.place.words}" and ranked this as a U.S. purchase. Only if those words name a place outside the U.S., call ${tool} again with country (its two-letter code) so foreign fees are counted.\n\n`
 
