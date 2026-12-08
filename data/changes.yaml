@@ -6,20 +6,7 @@
 - version: '2026.12.07.2'
   date: 2026-12-07
   changes:
-    - cause: issuer
-      card: chase-prime-visa
-      field: rules.audible
-      was:
-        {
-          match: { merchants: [audible] },
-          rate: 5,
-          requires: { membership: amazon-prime },
-        }
-      now: null
-      summary: Chase's card page now lists the 5% stores as "Amazon.com, Prime Video, Whole Foods Market" where it named Audible.com, and its terms leave the other participating Amazon stores to Amazon's benefits page, which earnrate can't read automatically. Audible no longer counts at 5% with Prime, or at 3% without it.
-      source: https://creditcards.chase.com/cash-back-credit-cards/amazon-prime-rewards
-      detected: 2026-12-07
-    - cause: issuer
+    - cause: addition
       card: chase-prime-visa
       field: rules.prime-video
       was: null
@@ -29,13 +16,11 @@
           rate: 5,
           requires: { membership: amazon-prime },
         }
-      summary: Prime Video earns 5% with an eligible Prime membership, as Chase's card page now says ("5% back at Amazon.com, Prime Video, Whole Foods Market"). The page doesn't say whether it earns 3% without Prime, so that isn't counted.
-      source: https://creditcards.chase.com/cash-back-credit-cards/amazon-prime-rewards
-      detected: 2026-12-07
+      summary: Prime Video earns 5% with an eligible Prime membership, as Chase's card page now says ("5% back at Amazon.com, Prime Video, Whole Foods Market"). Neither page says whether it earns 3% without Prime, so that isn't counted.
     - cause: quote
       card: chase-prime-visa
       field: evidence
-      summary: The 5% stores are quoted as Chase's page now lists them, "5% back at Amazon.com, Prime Video, Whole Foods Market", where it used to name Audible.com.
+      summary: Chase's page now names Prime Video where it named Audible.com, so Audible's 5% with Prime is quoted from Amazon's Prime Visa benefits page instead ("Earn unlimited 5% back on your Amazon.com and Audible.com purchase"), read in Chrome. Audible still earns 5% with Prime and 3% without.
     - cause: quote
       card: chase-freedom-flex
       field: evidence

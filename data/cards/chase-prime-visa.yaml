@@ -11,6 +11,7 @@ source_urls:
   - https://creditcards.chase.com/cash-back-credit-cards/amazon-prime-rewards
   - https://www.chase.com/personal/credit-cards/rewards-category-faq
   - https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC59329.html
+  - https://www.amazon.com/primevisa/benefits
 base_rate: 1
 annual_fee: 0
 foreign_transaction_fee: 0
@@ -30,6 +31,10 @@ rules:
     rate: 5
     requires: { membership: amazon-prime }
     note: Amazon Fresh's physical stores closed or became Whole Foods in 2026, so this is mostly online orders.
+  - id: audible
+    match: { merchants: [audible] }
+    rate: 5
+    requires: { membership: amazon-prime }
   - id: prime-video
     match: { merchants: [amazon-prime-video] }
     rate: 5
@@ -43,7 +48,7 @@ rules:
     named:
       not_earning: [instacart]
   - id: amazon-without-prime
-    match: { merchants: [amazon, amazon-fresh] }
+    match: { merchants: [amazon, amazon-fresh, audible] }
     rate: 3
     note: Without an eligible Prime membership these earn 3% instead of 5%.
   - id: whole-foods-without-prime
@@ -73,8 +78,8 @@ rules:
 todo:
   - 6% on Amazon.com orders with "select delivery methods" (stated on amazon.com/dp/BT00LN946S, not on Chase's page) isn't modeled. It depends on the shipping option picked at checkout.
   - Prime Card Bonus (10%+ on rotating Amazon items) isn't modeled. It's per item and limited-time.
-  - "Chase's page named Audible.com among the 5% stores until about Dec 7, 2026, and now names Prime Video in its place. Its terms point to Amazon's benefits page for the other participating Amazon stores, which blocks automated reading, so Audible isn't modeled until a readable page names it. The page doesn't say whether Prime Video earns 3% without Prime, so that isn't modeled either."
-  - "Amazon's benefits page (amazon.com/primevisa/benefits, read 2026-11-01; it blocks automated reading) also gives 5% (3% without Prime) at Shopbop, Amazon Pharmacy, One Medical, PillPack, and Twitch and Woot through Amazon Pay. Those aren't modeled; Zappos, Ring, Blink, eero, AbeBooks and Buy with Prime are excluded."
+  - "Neither Chase's page nor Amazon's says whether Prime Video earns 3% without Prime, so that isn't modeled."
+  - "Amazon's benefits page (amazon.com/primevisa/benefits, read by Collin in Chrome 2026-12-07; it blocks automated reading) also gives 5% (3% without Prime) at Shopbop, Amazon Pharmacy, One Medical, PillPack, and Twitch and Woot through Amazon Pay. Those aren't modeled; Zappos, Ring, Blink, eero, AbeBooks and Buy with Prime are excluded."
 # Issuer text backing each rule; `yarn check-sources` checks it weekly.
 evidence:
   - rule: base_rate
@@ -101,6 +106,9 @@ evidence:
   - rule: whole-foods
     url: https://creditcards.chase.com/cash-back-credit-cards/amazon-prime-rewards
     quote: 'including any physical Whole Foods Market locations in the United States'
+  - rule: audible
+    url: https://www.amazon.com/primevisa/benefits
+    quote: 'Earn unlimited 5% back on your Amazon.com and Audible.com purchase'
   - rule: prime-video
     url: https://creditcards.chase.com/cash-back-credit-cards/amazon-prime-rewards
     quote: '5% back at Amazon.com, Prime Video, Whole Foods Market'
