@@ -520,23 +520,40 @@ private struct MeterScale: Layout {
 private struct CreditTiles: View {
     let credits: [CardPage.Credit]
     @State private var width: CGFloat = 0
+    @State private var longestWord: CGFloat = 0
     @ScaledMetric(relativeTo: .footnote) private var tileWidth: CGFloat = 96
     private let spacing: CGFloat = 8
 
+    // Fewer to a row when a label's longest word wouldn't fit a tile's line.
+    private var perRow: Int {
+        var n = max(1, min(3, Int((width + spacing) / (tileWidth + spacing))))
+        while n > 1 && (width - spacing * CGFloat(n - 1)) / CGFloat(n) - CreditTile.inset * 2 < longestWord {
+            n -= 1
+        }
+        return n
+    }
+
     var body: some View {
-        let perRow = max(1, min(3, Int((width + spacing) / (tileWidth + spacing))))
+        let perRow = perRow
         Grid(horizontalSpacing: spacing, verticalSpacing: spacing) {
             ForEach(Array(stride(from: 0, to: credits.count, by: perRow)), id: \.self) { start in
                 GridRow {
                     ForEach(credits[start..<min(start + perRow, credits.count)]) { CreditTile(credit: $0) }
                     ForEach(0..<max(0, start + perRow - credits.count), id: \.self) { _ in
-                        Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
+                        Color.clear.gridCellUnsizedAxes(.vertical)
                     }
                 }
             }
         }
         .frame(maxWidth: .infinity)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .background(alignment: .topLeading) {
+            Text(credits.flatMap { CreditTile.label($0.name).split(separator: " ") }.joined(separator: "\n"))
+                .font(.footnote)
+                .fixedSize()
+                .hidden()
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { longestWord = $0 }
+        }
         .padding(.vertical, 6)
     }
 }
@@ -544,6 +561,12 @@ private struct CreditTiles: View {
 private struct CreditTile: View {
     let credit: CardPage.Credit
     @State private var open = false
+    static let inset: CGFloat = 10
+
+    // "DoorDash non-restaurant" breaks between words only.
+    static func label(_ name: String) -> String {
+        name.replacingOccurrences(of: "-", with: "\u{2011}")
+    }
 
     var body: some View {
         Button { open = true } label: {
@@ -556,13 +579,13 @@ private struct CreditTile: View {
                         .minimumScaleFactor(0.8)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                Text(credit.name)
+                WholeWords(Self.label(credit.name))
                     .font(.footnote)
                     .foregroundStyle(Color.primary)
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            .padding(10)
+            .padding(Self.inset)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .background(.fill.quaternary, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
