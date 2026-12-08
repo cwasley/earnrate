@@ -203,7 +203,7 @@ struct CardPageView: View {
                         }
                     }
                 } header: {
-                    SectionTitle("Issuer's pages")
+                    SectionTitle("Bank's pages")
                 } footer: {
                     Text(page.checked)
                         .foregroundStyle(Color.inkSecondary)
