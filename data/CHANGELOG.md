@@ -2,6 +2,10 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.08.2
+
+Wording only; no rates, categories or offers changed. Marriott Bonvoy Business's $60,000 calendar-year spend bonus pays "a Free Night Award (up to 35,000 points)", worded like Bevy's, so the year-end pages read "spend $60,000 by Dec 31, 2026 for a Free Night Award (up to 35,000 points)".
+
 ## 2026.12.08.1
 
 Wording only; no rates, categories or offers changed. The Nov 7 correction to how Citi Custom Cash and Business Gold pick their bonus categories is split into one entry per card, so each card's Recent changes names only its own bank ("American Express applies the bonus to the categories with the most spending each billing period" on Business Gold, "Citi applies the bonus to the category with the most spending" on Custom Cash).

@@ -49,7 +49,7 @@ milestones:
     spend: 60000
     period: calendar_year
     rewards:
-      - Marriott Bonvoy Free Night Award (up to 35,000 points)
+      - a Free Night Award (up to 35,000 points)
     note: Basic Card Member only, though Additional Card purchases count. Deposited 8-12 weeks after you reach $60,000; expires a year after it's issued.
 # One a year after the account anniversary, valued at its point cap.
 free_nights:

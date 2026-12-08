@@ -3,6 +3,16 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.08.2'
+  date: 2026-12-08
+  changes:
+    - cause: wording
+      card: amex-marriott-bonvoy-business
+      field: milestones.free-night-60k.rewards
+      was: ['Marriott Bonvoy Free Night Award (up to 35,000 points)']
+      now: ['a Free Night Award (up to 35,000 points)']
+      summary: The $60,000 spend bonus's reward reads "a Free Night Award (up to 35,000 points)", as Bevy's does, so the year-end pages say "spend $60,000 for a Free Night Award". No rates changed.
+
 - version: '2026.12.08.1'
   date: 2026-12-08
   changes:
