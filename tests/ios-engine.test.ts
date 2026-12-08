@@ -5518,6 +5518,11 @@ describe('bills', () => {
     expect(bills({ today }).rows).toEqual([])
   })
 
+  test('the total names the everyday card as the rows do', () => {
+    const s = bills({ wallet: casual(), picked, today })
+    expect(s.total?.versus).toMatch(/all on Double Cash\b/)
+  })
+
   test('picks the picker no longer offers drop out, once each', () => {
     const s = bills({
       picked: [

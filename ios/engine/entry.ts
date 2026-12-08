@@ -6542,8 +6542,8 @@ export function bills(request: {
               everyday === null
                 ? null
                 : audit.total.gain >= BILL_GAIN
-                  ? `+${wholeDollars(audit.total.gain)} vs. all on ${everyday.cardName} (${pct(everyday.effectiveReturnPct)})`
-                  : `About the same as all on ${everyday.cardName}`,
+                  ? `+${wholeDollars(audit.total.gain)} vs. all on ${narrowName(c, everyday.cardId)} (${pct(everyday.effectiveReturnPct)})`
+                  : `About the same as all on ${narrowName(c, everyday.cardId)}`,
             fees: billsFeesText(c, audit, [...held]),
           },
     rows:
