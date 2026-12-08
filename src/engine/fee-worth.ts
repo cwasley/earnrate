@@ -51,6 +51,7 @@ export const TRANSFER_VALUES: Record<string, number> =
 export type FeeWorth = {
   card: Card
   lines: ResolvedLine[] // the typical mix, scaled to $1 a month in all
+  typical: number // dollars a month typical spending puts in those lines
   everywhere: boolean // no typical line is a bonus category: the whole mix
   // Lines of the mix the card earns its rate on only through its own travel
   // site, at typical spending, by label.
@@ -255,6 +256,7 @@ export function feeWorthKit(
     return {
       card,
       lines,
+      typical: total,
       everywhere,
       sites: sites.filter((t) => chosen.some((l) => l.label === t.line)),
       breakEven,
@@ -405,31 +407,6 @@ export function feeWorthMix(w: FeeWorth): string {
 export const EARNING_ONLY =
   'This counts only what the card earns, not lounge access or other benefits.'
 
-// The card page's answer cells on earnrate.dev and in the iPhone app: the
-// monthly spending from which the card comes out ahead.
-export function fromAmount(
-  breakEven: number | null,
-  stopsAt: number | null,
-): string {
-  if (breakEven === null)
-    return `At no amount up to ${wholeDollars(MAX_MONTHLY)} a month`
-  return stopsAt === null
-    ? `From ${wholeDollars(breakEven)} a month`
-    : `${wholeDollars(breakEven)} to ${wholeDollars(stopsAt)} a month`
-}
-
-// The same with its credits used.
-export function withCreditsAmount(
-  creditsBreakEven: number | null,
-  creditsStopAt: number | null,
-): string {
-  if (creditsBreakEven !== 0) return fromAmount(creditsBreakEven, creditsStopAt)
-  if (creditsStopAt === null) return 'At any amount'
-  return creditsStopAt === 0
-    ? `Under ${wholeDollars(STEP)} a month`
-    : `Up to ${wholeDollars(creditsStopAt)} a month`
-}
-
 export function feeWorthVerdict(
   w: FeeWorth,
   name: string,
@@ -486,20 +463,6 @@ export function highText(w: FeeWorth): string {
 // them at 1.7¢ each": `points` as it should appear, escaped if need be.
 export const transferIfText = (points: string, cents: number) =>
   `If you transfer ${points} to airlines and hotels and count them at ${num(cents)}¢ each`
-
-// The same math with points transferred to airlines and hotels.
-export function feeWorthTransfer(
-  catalog: Catalog,
-  card: Card,
-  transfer: { worth: FeeWorth | null; cents: number },
-  { esc, strong }: Markup = PLAIN,
-): string {
-  const points = currencyName(catalog, card.currency)
-  const breakEven = transfer.worth?.breakEven ?? null
-  return breakEven === null
-    ? `${transferIfText(esc(points), transfer.cents)}, it still doesn't come out ahead within ${esc(wholeDollars(MAX_MONTHLY))} a month.`
-    : `${transferIfText(esc(points), transfer.cents)}, it comes out ahead from about ${strong(`${esc(wholeDollars(breakEven))} a month`)}.`
-}
 
 // A free night with no point cap, which the math leaves out.
 function unvaluedText(w: FeeWorth): string {
@@ -599,11 +562,13 @@ export type FeeWorthAnswer = {
   text: string
 }
 
-// The card page's verdict as plain text, with what it assumes, for answers.
+// The card page's verdict as plain text, with what it assumes, for answers:
+// `sentence` is feeVerdict's.
 export function feeWorthAnswer(
   catalog: Catalog,
   w: FeeWorth,
   valuations: Wallet['valuations'],
+  sentence: string,
   transfer: { worth: FeeWorth | null; cents: number } | null = null,
 ): FeeWorthAnswer {
   const { card } = w
@@ -657,14 +622,6 @@ export function feeWorthAnswer(
             cents: transfer.cents,
             breakEven: transfer.worth?.breakEven ?? null,
           },
-    text: [
-      feeWorthVerdict(w, shortCardName(card.name)),
-      transfer === null ? '' : feeWorthTransfer(catalog, card, transfer),
-      EARNING_ONLY,
-      feeWorthCredits(catalog, w),
-      assumes,
-    ]
-      .filter((s) => s !== '')
-      .join(' '),
+    text: [sentence, EARNING_ONLY, assumes].join(' '),
   }
 }
