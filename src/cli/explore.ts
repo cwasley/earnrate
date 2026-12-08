@@ -60,7 +60,7 @@ const FILTER_OPTIONS = `  --cash, --points        Cash back cards only, or point
   --no-fee                Cards with no annual fee.
   --issuer <id>           One issuer's cards, e.g. chase or amex.
   --business              Business cards instead of personal ones.
-  --closed                Include cards the issuer no longer takes applications for.
+  --closed                Include cards the bank no longer takes applications for.
   --member <name>         A membership you have, e.g. amazon-prime or costco. Repeatable.
   --valuation <profile>   flat (${profileText('flat')}) or points-heavy
                           (${profileText('points-heavy')}), instead of your

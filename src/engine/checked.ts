@@ -99,6 +99,6 @@ export function checkedDetail(c: Checked, issuer: string): string {
 // "per the issuer's page as of Nov 4, 2026" from the review.
 export function offerSeenText(c: Checked, issuer: string): string {
   return c.by === 'review'
-    ? `per the issuer's page as of ${shortDate(c.day)}`
+    ? `per the bank's page as of ${shortDate(c.day)}`
     : `offer seen on ${possessive(issuer)} page ${shortDate(c.day)}`
 }

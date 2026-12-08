@@ -123,7 +123,7 @@ export type KeepOrReplace = {
   outcome: KeepOrReplaceOutcome
   replacements: Replacement[] // the best few, most added first
   // Cards that need a membership the wallet doesn't have, where they'd
-  // have placed: "If you have a Costco membership: …".
+  // have placed: "With a Costco membership, …".
   members: string[]
   // Its credits and free nights the person hasn't said they use or don't.
   unsaid: CreditsYear
@@ -255,7 +255,7 @@ function weigh(
             gainOrder,
           ).map((a) => ({
             membership: a.membership,
-            text: `${nameOf(catalog, a.cardId)}, about ${wholeDollars(a.gain)} a year after its fee`,
+            text: `${nameOf(catalog, a.cardId)} adds about ${wholeDollars(a.gain)} a year after its fee`,
           })),
         )
   const valuation = cardValuation(catalog, wallet, card)
@@ -552,7 +552,7 @@ export function keepOrReplaceHeadline(
 ): string {
   const [best] = k.replacements
   if (k.outcome === 'not-needed' && whole(k.added + k.fee) <= 0)
-    return 'Your other cards earn what it does.'
+    return `Your other cards earn what it does, so it falls ${wholeDollars(k.fee)} short of its fee.`
   if (k.outcome === 'ahead' && best !== undefined)
     return `The ${nameOf(catalog, best.cardId)} adds ${whole(best.net) === whole(k.added) ? 'as much' : 'more'}, for ${money(best.feeSaved)} less.`
   if (whole(k.added) > 0)

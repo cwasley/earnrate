@@ -23,7 +23,7 @@ export function pastCardNote(
   if (again.state === 'eligible') {
     const issuer = catalog.cards.find((c) => c.id === id)?.issuer
     return {
-      text: `You can earn its bonus again, by ${issuer === undefined ? "the issuer's" : possessive(issuerName(catalog, issuer))} rule.`,
+      text: `You can earn its bonus again, by ${issuer === undefined ? "the bank's" : possessive(issuerName(catalog, issuer))} rule.`,
       ask: null,
     }
   }

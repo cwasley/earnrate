@@ -426,7 +426,7 @@ export function walletHandlers(
       .boolean()
       .optional()
       .describe(
-        'Ask the user once whether to keep the card in their card history, so offer answers can say when the issuer lets them earn its welcome bonus again. true keeps it, closed this month, with its opening date and bonus months; false or omitted removes it entirely.',
+        'Ask the user once whether to keep the card in their card history, so offer answers can say when the bank lets them earn its welcome bonus again. true keeps it, closed this month, with its opening date and bonus months; false or omitted removes it entirely.',
       ),
   })
   const removeCard: Handler<typeof RemoveInput> = {
@@ -476,7 +476,7 @@ export function walletHandlers(
         result,
         pastCards.length === 0
           ? `Card history cleared${before.length === 0 ? '; there was none' : `; it had ${listed(before.map(was))}`}.`
-          : `Card history set to ${listed(result.ok ? (result.wallet.past_cards ?? []).map(was) : pastCards.map((p) => ctx.cardName(p.cardId)))}.${replaced} compare_welcome_offers now checks each issuer's repeat-bonus rule against it.${held === null ? '' : `\n${held}`}`,
+          : `Card history set to ${listed(result.ok ? (result.wallet.past_cards ?? []).map(was) : pastCards.map((p) => ctx.cardName(p.cardId)))}.${replaced} compare_welcome_offers now checks each bank's repeat-bonus rule against it.${held === null ? '' : `\n${held}`}`,
         { notes: false },
       )
     },
@@ -499,7 +499,7 @@ export function walletHandlers(
         skipText =
           skippedIssuers.length > 0
             ? `Next-card answers now leave out ${listed(skippedIssuers.map((i) => issuerName(catalog, i)))}.`
-            : 'Next-card answers include every issuer again.'
+            : 'Next-card answers include every bank again.'
         if (memberships === undefined || !skipped.ok)
           return ctx.changed(skipped, skipText, { notes: false })
       }
@@ -615,7 +615,7 @@ export function registerWalletTools(
     'list_wallet',
     {
       title: 'List wallet',
-      description: `Starts with a to-do list for the user's cards right now (bonuses to activate and their deadlines, categories to pick or confirm, caps nearly used up, welcome bonuses to finish and the weekly pace, yearly spend bonuses at least 75% of the way, statement credits to enroll in or use before they reset, whether the user uses a card's credits and yearly free night, and a fee card's renewal check in the month before its anniversary: whether it still pays for itself at typical spending; then, for 60 days, changes an issuer made to the user's cards, with the old and new terms and the issuer's page, and one line per card for earnrate's corrections to its own data about it, which are earnrate's mistakes and not the issuer's); use it when the user asks what to do with their cards this quarter or what they're forgetting. Then lists the user's cards: checkout label, network, rewards currency and its value, spending caps with how much is left this period, chosen bonus categories (and whether they're current), welcome-bonus progress, progress toward yearly spend bonuses, statement credits (enrolled or not, and what's left this period), yearly free nights (used or not, and what one is worth to the user if they said), which stores a store card works at, when each card's data was last verified, the point values the user saved, and (for the hosted wallet) when it was started. ${ctx.walletUse}`,
+      description: `Starts with a to-do list for the user's cards right now (bonuses to activate and their deadlines, categories to pick or confirm, caps nearly used up, welcome bonuses to finish and the weekly pace, yearly spend bonuses at least 75% of the way, statement credits to enroll in or use before they reset, whether the user uses a card's credits and yearly free night, and a fee card's renewal check in the month before its anniversary: whether it still pays for itself at typical spending; then, for 60 days, changes a bank made to the user's cards, with the old and new terms and the bank's page, and one line per card for earnrate's corrections to its own data about it, which are earnrate's mistakes and not the bank's); use it when the user asks what to do with their cards this quarter or what they're forgetting. Then lists the user's cards: checkout label, network, rewards currency and its value, spending caps with how much is left this period, chosen bonus categories (and whether they're current), welcome-bonus progress, progress toward yearly spend bonuses, statement credits (enrolled or not, and what's left this period), yearly free nights (used or not, and what one is worth to the user if they said), which stores a store card works at, when each card's data was last verified, the point values the user saved, and (for the hosted wallet) when it was started. ${ctx.walletUse}`,
       outputSchema: WalletSummarySchema,
       annotations: {
         title: 'List wallet',
@@ -700,7 +700,7 @@ export function registerWalletTools(
     'set_card_history',
     {
       title: 'Set card history',
-      description: `Saves the cards the user used to have and no longer holds, with the months they know (opened, closed, when the welcome bonus posted). compare_welcome_offers then checks each issuer's published repeat-bonus rule against them and the saved cards: "Chase says you may not get this bonus again", or "Not before March 2027". Only the card id is needed; ask for months only when the issuer's rule counts from one. Replaces the whole list, so call list_wallet first and include the ones to keep. Only rules issuers publish are checked; never assume one (5/24 is skippedIssuers on set_memberships). Never suggest closing a card to earn a bonus again. ${ctx.walletUse}`,
+      description: `Saves the cards the user used to have and no longer holds, with the months they know (opened, closed, when the welcome bonus posted). compare_welcome_offers then checks each bank's published repeat-bonus rule against them and the saved cards: "Chase says you may not get this bonus again", or "Not before March 2027". Only the card id is needed; ask for months only when the bank's rule counts from one. Replaces the whole list, so call list_wallet first and include the ones to keep. Only rules issuers publish are checked; never assume one (5/24 is skippedIssuers on set_memberships). Never suggest closing a card to earn a bonus again. ${ctx.walletUse}`,
       inputSchema: strictInput(
         'set_card_history',
         tools.set_card_history.input,
@@ -720,7 +720,7 @@ export function registerWalletTools(
     'set_memberships',
     {
       title: 'Set memberships',
-      description: `Sets the memberships that unlock some cards' rates, such as amazon-prime for Prime Visa's 5% or a Bank of America Preferred Rewards tier, and costco for a Costco membership (so spending answers don't count its cost against Costco Anywhere). Replaces the whole list, so include the ones to keep. It saves them even with no cards saved, and every answer then uses them. With skippedIssuers, it also saves the issuers the user can't or won't get a new card from (Chase over its 5/24 rule), which next-card answers leave out; either can be given alone. ${ctx.walletUse}`,
+      description: `Sets the memberships that unlock some cards' rates, such as amazon-prime for Prime Visa's 5% or a Bank of America Preferred Rewards tier, and costco for a Costco membership (so spending answers don't count its cost against Costco Anywhere). Replaces the whole list, so include the ones to keep. It saves them even with no cards saved, and every answer then uses them. With skippedIssuers, it also saves the banks the user can't or won't get a new card from (Chase over its 5/24 rule), which next-card answers leave out; either can be given alone. ${ctx.walletUse}`,
       inputSchema: strictInput('set_memberships', tools.set_memberships.input),
       outputSchema: WalletChangeSchema,
       annotations: {

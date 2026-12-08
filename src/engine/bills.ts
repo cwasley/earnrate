@@ -224,23 +224,43 @@ function resolveBill(catalog: Catalog, bill: Bill): MerchantResolution {
   return categoryResolution(catalog, bill.category ?? 'other', null)
 }
 
-// earnrate's typical monthly amount for a category, when it has one. A
+const isBillCategory = (category: string) =>
+  BILL_CATEGORIES.some((id) => category === id || category.startsWith(`${id}.`))
+
+// A subscription's own monthly price (data/bill-prices.yaml), else
+// earnrate's typical monthly amount for a bill category, when it has one. A
 // category's amount is all of it, so each bill of that kind gets an even
 // share, whether or not the others were given amounts. A kind whose typical
 // amount is spread over many services (streaming) has no figure for one
-// service, so its bills get none: `whole` holds those kinds' amounts.
+// service, so its bills get none: `whole` holds those kinds' amounts. The
+// typical month's lines for other kinds ("Everything else") are no bill's.
 function typicalAmounts(
   catalog: Catalog,
   bills: { merchant: MerchantResolution; monthly: number | null }[],
-): { amounts: Map<number, number>; whole: Map<string, number> } {
+): {
+  amounts: Map<number, number>
+  whole: Map<string, number>
+  priced: Set<number>
+} {
   const amounts = new Map<number, number>()
   const whole = new Map<string, number>()
+  const priced = new Set<number>()
+  const prices = catalog.billPrices?.prices ?? []
+  bills.forEach((b, i) => {
+    const price = prices.find((p) => p.merchant === b.merchant.merchantId)
+    if (b.monthly !== null || price === undefined) return
+    amounts.set(i, price.monthly)
+    priced.add(i)
+  })
   for (const spend of typicalSpend(catalog)) {
     const [line] = resolveSpendLines(catalog, [spend])
-    if (line === undefined) continue
+    if (line === undefined || !isBillCategory(line.merchant.category)) continue
     const same = bills
       .map((b, i) => ({ ...b, i }))
-      .filter((b) => b.merchant.category === line.merchant.category)
+      .filter(
+        (b) =>
+          !priced.has(b.i) && b.merchant.category === line.merchant.category,
+      )
     if (spend.merchant !== null && spend.label !== undefined) {
       if (same.some((b) => b.monthly === null))
         whole.set(line.merchant.category, line.monthly)
@@ -249,7 +269,7 @@ function typicalAmounts(
     for (const b of same.filter((b) => b.monthly === null))
       amounts.set(b.i, roundCents(line.monthly / same.length))
   }
-  return { amounts, whole }
+  return { amounts, whole, priced }
 }
 
 // One bill charged to one card every month of the year.
@@ -496,7 +516,11 @@ export function billsAudit(
   })
 
   const merchants = bills.map((b) => resolveBill(catalog, b))
-  const { amounts: typicals, whole } = typicalAmounts(
+  const {
+    amounts: typicals,
+    whole,
+    priced,
+  } = typicalAmounts(
     catalog,
     bills.map((b, i) => ({
       merchant: merchants[i] as MerchantResolution,
@@ -957,7 +981,8 @@ export function billsAudit(
   const everydayTotal = roundCents(
     sum(counted.map((a) => a.everyday ?? a.yearly ?? 0)),
   )
-  const assumed = resolved.filter((r) => r.typical)
+  const assumed = resolved.filter((r) => r.typical && !priced.has(r.index))
+  const atPrice = resolved.filter((r) => priced.has(r.index))
   const split = assumed.some(
     (r) =>
       assumed.filter((o) => o.merchant.category === r.merchant.category)
@@ -970,6 +995,9 @@ export function billsAudit(
       : [
           `Amounts you didn't give are earnrate's typical U.S. ones: ${assumed.map((r) => `${r.label} ${money(r.monthly ?? 0)}`).join(', ')} a month.${split ? ' Bills of one kind split its typical amount.' : ''}`,
         ]),
+    ...atPrice.map(
+      (r) => `${r.label} at its monthly price, ${money(r.monthly ?? 0)}.`,
+    ),
     ...[...whole].map(([category, monthly]) => {
       const name =
         catalog.categories.find((c) => c.id === category)?.name ?? category

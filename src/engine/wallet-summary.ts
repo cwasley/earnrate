@@ -77,13 +77,13 @@ export type CapSummary = {
 export type CreditSummary = {
   id: string // what enrolled and credit_usage call it
   name: string // what it's for: "Lululemon"
-  called: string | null // the issuer's name for it: "Uber Cash"
+  called: string | null // the bank's name for it: "Uber Cash"
   checkout: boolean // taken off at checkout, not a statement credit
   amount: number // dollars each period
   periodAmount: number // this period's dollars: a month can pay more
   period: Credit['period']
   enroll: boolean // the cardholder must enroll first
-  setup: CreditSetup // the issuer's word for it: enroll, or activate
+  setup: CreditSetup // the bank's word for it: enroll, or activate
   enrolled: boolean // enrolled, or no enrollment needed
   skipped: boolean // the cardholder doesn't use it: counted nowhere
   confirmed: boolean // said in use, so it counts against the annual fee
@@ -141,7 +141,7 @@ export type CardSummary = {
   chosen: {
     period: string
     periodName: string // "November 2026"
-    automatic: boolean // the issuer applies it; the picks are the expected ones
+    automatic: boolean // the bank applies it; the picks are the expected ones
     current: boolean
     until: string | null // the period's last day, YYYY-MM-DD
     picks: Record<string, string[]>
@@ -372,7 +372,7 @@ export type ActivationDue = {
   where: string
   from: string | null
   to: string | null
-  activateFrom: string | null // when the issuer opens activation
+  activateFrom: string | null // when the bank opens activation
   activateBy: string | null
   ids: string[] // the group's rule ids, for update_card's activated
 }

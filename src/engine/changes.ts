@@ -277,7 +277,7 @@ export function changeWhat(
       return `${creditName(catalog, credit)} credit: ${back(was)} → ${back(now)}`
     }
   }
-  throw new Error(`no headline for an issuer change to ${change.field}`)
+  throw new Error(`no headline for a bank change to ${change.field}`)
 
   function terms(o: unknown) {
     return lower(
@@ -351,7 +351,7 @@ export function holderFixesText(
 // One to-do line for earnrate's recent corrections across several held
 // cards: none of them asks anything of the user, so they share a line.
 export const holderFixesAcrossText = (names: string[]) =>
-  `Answers for ${listed(names.length > 4 ? [...names.slice(0, 3), `${String(names.length - 3)} more of your cards`] : names)} now use corrected terms. earnrate had them wrong; the issuers didn't change anything. To see what changed, ask about a card or open Recent changes on its earnrate.dev page.`
+  `Answers for ${listed(names.length > 4 ? [...names.slice(0, 3), `${String(names.length - 3)} more of your cards`] : names)} now use corrected terms. earnrate had them wrong; the banks didn't change anything. To see what changed, ask about a card or open Recent changes on its earnrate.dev page.`
 
 export type Freshness = {
   issuerChanges: number

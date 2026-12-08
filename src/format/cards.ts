@@ -35,7 +35,7 @@ export function formatCardInfo(
         ? ', no annual fee'
         : `, ${money(card.annualFee)} a year${card.firstYearFee === null ? '' : `, ${card.firstYearFee === 0 ? 'waived' : money(card.firstYearFee)} the first year`}`
   const full = catalog.cards.find((k) => k.id === card.id)
-  const issuer = full ? issuerName(catalog, full.issuer) : 'the issuer'
+  const issuer = full ? issuerName(catalog, full.issuer) : 'the bank'
   const needs = [
     ...(details && details.earning.length > 0
       ? [`earns: ${details.earning.join('; ')}`]

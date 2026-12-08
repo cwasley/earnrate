@@ -60,7 +60,7 @@ describe('wallet setup', () => {
     expect(
       notes.filter((n) =>
         n.includes(
-          'Applying can affect your credit score, and approval is up to the issuer.',
+          'Applying can affect your credit score, and approval is up to the bank.',
         ),
       ),
     ).toHaveLength(1)
@@ -177,7 +177,7 @@ describe('wallet setup', () => {
     })
     expect(ids(casual)).not.toContain('verizon-visa-card')
     expect(text(casual)).toContain(
-      'If you have a Verizon wireless or Fios account: Verizon Visa Card, 4%.',
+      'With a Verizon wireless or Fios account, Verizon Visa Card earns 4%.',
     )
     expect(
       (casual.structuredContent as { membersOnly: Ranked }).membersOnly.map(
@@ -192,7 +192,7 @@ describe('wallet setup', () => {
       },
     })
     expect(ids(member)).toContain('verizon-visa-card')
-    expect(text(member)).not.toMatch(/If you have a Verizon/)
+    expect(text(member)).not.toMatch(/With a Verizon/)
     const sim = await none.callTool({
       name: 'simulate_spending',
       arguments: {},
@@ -202,11 +202,11 @@ describe('wallet setup', () => {
     ).singles.map((s) => s.cards[0]?.cardId)
     expect(singles).not.toContain('verizon-visa-card')
     expect(text(sim)).toMatch(
-      /If you have a Verizon wireless or Fios account: Verizon Visa Card, \$\d+ a year\./,
+      /With a Verizon wireless or Fios account, Verizon Visa Card earns \$\d+ a year\./,
     )
     const sheet = await none.callTool({ name: 'cheat_sheet', arguments: {} })
     expect((sheet.structuredContent as CheatSheet).membersOnly).toContain(
-      "If you have a Sam's Club membership: Sam's Club Mastercard, 5% for gas.",
+      "With a Sam's Club membership, Sam's Club Mastercard earns 5% for gas.",
     )
 
     const holder = await connect(
@@ -1119,7 +1119,7 @@ describe('wallet setup', () => {
       arguments: { query: 'hilton aspire' },
     })
     expect(text(search)).toMatch(
-      /\(\$1,319 a year: flights, CLEAR, Hilton Resorts and anniversary free night worth \$500 to you\)/,
+      /is the fee worth it\? With the credits you've marked used \(\$500 a year\), at typical spending the .*Aspire /,
     )
     expect(await readFile(file, 'utf8')).toBe(
       "cards:\n  - id: amex-hilton-honors-aspire # mine\n    anniversary: '11-15'\n    enrolled: [anniversary-night]\n    night_values:\n      anniversary-night: 500\n",

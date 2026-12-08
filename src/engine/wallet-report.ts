@@ -675,6 +675,23 @@ export function netFigure(r: Pick<ReportStart, 'net' | 'range'>): string {
   return `${wholeDollars(low)} to ${low < 0 && high > 0 ? '+' : ''}${wholeDollars(high)}`
 }
 
+// Rewards in whole dollars beside the credits and fees, nudged so the parts
+// add up to their total as the headline rounds it.
+function shownRewards(
+  rewards: number,
+  counted: { yearly: number; nights?: number },
+  fees: number,
+): number {
+  const nights = counted.nights ?? 0
+  const exact = rewards + counted.yearly - fees
+  const parts =
+    Math.round(rewards) +
+    Math.round(counted.yearly - nights) +
+    Math.round(nights) -
+    Math.round(fees)
+  return Math.round(rewards) + Math.round(exact) - parts
+}
+
 // The headline figure in a sentence, with what makes it up. With a range
 // and no credit used, that's its low end, without credits.
 export function headlineText(catalog: Catalog, r: ReportStart): string {
@@ -700,10 +717,10 @@ export function headlineText(catalog: Catalog, r: ReportStart): string {
         })} on ${listed(r.counted.map((c) => `the ${nameOf(catalog, c.cardId)}`))}`
   const made =
     fees > 0
-      ? `: ${wholeDollars(r.simulation.rewards)} in rewards${extras}, less ${one ? `its ${money(fees)} annual fee` : `${money(fees)} in annual fees`}`
+      ? `: ${wholeDollars(shownRewards(r.simulation.rewards, counted, fees))} in rewards${extras}, less ${one ? `its ${money(fees)} annual fee` : `${money(fees)} in annual fees`}`
       : extras === ''
         ? ` in rewards, with no annual fee${one ? '' : 's'}`
-        : `: ${wholeDollars(r.simulation.rewards)} in rewards${extras}, with no annual fee${one ? '' : 's'}`
+        : `: ${wholeDollars(shownRewards(r.simulation.rewards, counted, fees))} in rewards${extras}, with no annual fee${one ? '' : 's'}`
   const sentence = `${subject} about ${money(Math.abs(net))} a year${made}, ${spendingBasis(r)}.`
   return r.range !== null && r.counted.length === 0
     ? `Without credits, ${sentence.charAt(0).toLowerCase()}${sentence.slice(1)}`
@@ -737,7 +754,7 @@ export function breakdownText(
     fees > 0
       ? `, less ${one ? `its ${money(fees)} annual fee` : `${money(fees)} in annual fees`}`
       : `, with no annual fee${one ? '' : 's'}`
-  const sentence = `${wholeDollars(r.simulation.rewards)} in rewards${extras}${less}.`
+  const sentence = `${wholeDollars(shownRewards(r.simulation.rewards, counted, fees))} in rewards${extras}${less}.`
   return r.range !== null && r.counted.length === 0
     ? `Without credits: ${sentence}`
     : sentence
@@ -1134,7 +1151,7 @@ export function reportNotes(
     ...r.simulation.notes,
     CREDITS_NOT_COUNTED,
     REPORT_PERKS,
-    `Card data ${dataVersion}, from each issuer's own terms.`,
+    `Card data ${dataVersion}, from each bank's own terms.`,
   ].filter((s) => s !== '')
 }
 

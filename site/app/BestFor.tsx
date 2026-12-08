@@ -12,6 +12,7 @@ import {
 } from '../../src/engine/explore.ts'
 import { localToday } from '../../src/engine/periods.ts'
 import { siteCreditLines } from '../../src/engine/travel-sites.ts'
+import { shortReason } from '../../src/engine/short-reason.ts'
 import { walletProblems } from '../../src/data/integrity.ts'
 import type { MerchantResolution } from '../../src/engine/types.ts'
 import type { Wallet } from '../../src/schema/wallet.ts'
@@ -65,7 +66,7 @@ import { SearchInput } from './SearchInput.tsx'
 import { Suggestions } from './Suggestions.tsx'
 import { searchNames, suggestionsFor } from './suggest.ts'
 import { debouncer } from './debounce.ts'
-import { PlaceKinds } from './PlaceKinds.tsx'
+import { PlaceKinds, tapKindNotice } from './PlaceKinds.tsx'
 import { kindCategory } from './place-kinds.ts'
 import { engineOptions, type Saved, type Settings } from './settings.ts'
 import {
@@ -192,6 +193,11 @@ function CardRow({
           )}
         </span>
       </div>
+      {card ? (
+        <p class="muted small">
+          {shortReason(catalog, card, entry, localToday())}
+        </p>
+      ) : null}
       {(() => {
         // A rotating or promotional rate says when it ends, as the static
         // pages do.
@@ -401,7 +407,7 @@ function NextSteps({
               onAdd()
             }}
           >
-            Add your cards
+            Add my cards
           </button>{' '}
           to rank just yours. They stay in this browser.
         </p>
@@ -412,9 +418,9 @@ function NextSteps({
         </p>
       ) : (
         <p>
-          Ask the same thing in Claude or ChatGPT, by name or with your cards:{' '}
+          You can ask this in Claude or ChatGPT too.{' '}
           <a href="#claude" data-count="cta-after-answer">
-            connect earnrate
+            Connect earnrate
           </a>
           .
         </p>
@@ -728,7 +734,7 @@ export function BestFor({
                 ) : null}
                 {result.warnings.map((w) => (
                   <p class="callout" key={w}>
-                    {w}
+                    {tapKindNotice(w, result.merchant)}
                   </p>
                 ))}
                 {kinds}

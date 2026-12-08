@@ -122,6 +122,7 @@ const without = ({
   protections,
   travelSites,
   taxPayments,
+  billPrices,
   ...rest
 }: Catalog) => rest
 
@@ -177,7 +178,7 @@ describe('downloaded card data keeps what only the app has', () => {
 
     const release = {
       ...file,
-      version: `${file.version}.9`,
+      version: `${file.version.split('.').slice(0, 3).join('.')}.99`,
     }
     const updated = fresh()
     updated.load(stored, bundle)
@@ -300,7 +301,7 @@ describe("a card's checked day", () => {
     engine.load(bundle)
     expect(platinum().last_verified <= '2026-12-01').toBe(true)
     expect(checked(engine)).toBe(
-      `Checked against the issuer's terms ${review()}.`,
+      `Checked against the bank's terms ${review()}.`,
     )
   })
 
@@ -310,7 +311,7 @@ describe("a card's checked day", () => {
       "Checked on American Express' pages Dec 1, 2026.",
     )
     expect(checked(engine, 'chase-sapphire-preferred')).toMatch(
-      /^Checked against the issuer's terms /,
+      /^Checked against the bank's terms /,
     )
     const screen = ask(engine.compareCards, {
       a: 'amex-platinum',
@@ -341,7 +342,7 @@ describe("a card's checked day", () => {
     'a check that is missing, malformed, in the future or before the review is left out: %s',
     (checks) => {
       expect(checked(loadedWith(checks))).toBe(
-        `Checked against the issuer's terms ${review()}.`,
+        `Checked against the bank's terms ${review()}.`,
       )
     },
   )
@@ -376,7 +377,7 @@ describe("a card's checked day", () => {
       "Checked on American Express' pages Dec 2, 2026.",
     )
     expect(checked(engine, 'chase-sapphire-preferred')).toMatch(
-      /^Checked against the issuer's terms /,
+      /^Checked against the bank's terms /,
     )
     expect(
       versionFile({ format: file.format, version: file.version }, catalog),
@@ -404,7 +405,7 @@ describe("a card's checked day", () => {
     }
     engine.checkCatalog(JSON.stringify(reviewed), bundle)
     expect(checked(engine)).toBe(
-      "Checked against the issuer's terms Dec 3, 2026.",
+      "Checked against the bank's terms Dec 3, 2026.",
     )
   })
 })

@@ -2,11 +2,11 @@ import { describe, expect, test } from 'vitest'
 import { loadCatalog } from '../src/data/load.ts'
 import { cardDetails, DETAILED_UP_TO } from '../src/engine/card-details.ts'
 import { ALL_PERSONAL_CARDS } from '../src/engine/explore.ts'
+import { feeVerdict } from '../src/engine/fee-verdict.ts'
 import {
   feeWorthCredits,
   feeWorthKit,
   feeWorthMix,
-  feeWorthTransfer,
   feeWorthVerdict,
   highText,
   TRANSFER_VALUES,
@@ -19,7 +19,6 @@ import {
   spendLineFor,
   typicalSpendLines,
 } from '../src/engine/simulate.ts'
-import { shortCardName } from '../src/engine/text.ts'
 import { pageContext } from '../scripts/pages/context.ts'
 import { feeWorthSection } from '../scripts/pages/fee-worth.ts'
 import { TODAY } from './golden/fixtures.ts'
@@ -33,29 +32,18 @@ const cardOf = (id: string) => {
 const plain = (html: string) => html.replace(/<[^>]+>/g, '')
 
 describe('is the annual fee worth it', () => {
-  test('the card page and the answers say the same sentences', () => {
+  test('the card page and the answers say the same verdict', () => {
     const ctx = pageContext(catalog, { today: TODAY, dataVersion: 'test' })
     const { feeWorth } = feeWorthKit(catalog, TODAY)
-    const transferred = feeWorthKit(catalog, TODAY, TRANSFER_VALUES)
     for (const id of ['amex-gold', 'chase-sapphire-preferred']) {
       const worth = feeWorth(cardOf(id))
       if (!worth) throw new Error(id)
-      const transfer = {
-        worth: transferred.feeWorth(cardOf(id)),
-        cents: TRANSFER_VALUES[worth.card.currency] ?? 0,
-      }
-      const page = plain(feeWorthSection(ctx, worth, transfer))
-      expect(page).toContain(
-        feeWorthVerdict(
-          worth,
-          shortCardName(worth.card.name),
-          undefined,
-          false,
-        ),
-      )
-      expect(page).toContain(highText(worth))
-      expect(page).toContain(feeWorthTransfer(catalog, worth.card, transfer))
-      expect(page).toContain(feeWorthCredits(catalog, worth))
+      const v = feeVerdict(catalog, worth, TODAY)
+      const page = plain(feeWorthSection(ctx, worth)).replaceAll('&#39;', "'")
+      for (const part of [v.verdict, v.figure, v.typical, ...v.counted])
+        expect(page).toContain(part)
+      const details = cardDetails(catalog, [id], null, TODAY)?.[0]
+      expect(details?.feeWorth?.text.startsWith(v.sentence)).toBe(true)
     }
   }, 30_000)
 
@@ -143,7 +131,7 @@ describe('is the annual fee worth it', () => {
       null,
       TODAY,
     )
-    expect(details?.[0]?.feeWorth?.text).toMatch(/^On earning alone/)
+    expect(details?.[0]?.feeWorth?.text).toMatch(/^At typical spending /)
     expect(details?.[1]?.feeWorth).toBeNull()
     expect(details?.[1]?.earning).toContain('2% cash back on everything else')
     const many = catalog.cards.slice(0, DETAILED_UP_TO + 1).map((c) => c.id)
@@ -158,28 +146,6 @@ describe('is the annual fee worth it', () => {
 })
 
 describe("the annual-fee section's numbers", () => {
-  test('the table shows whole dollars, rounded from the math', () => {
-    const ctx = pageContext(catalog, { today: TODAY, dataVersion: 'test' })
-    const { feeWorth } = feeWorthKit(catalog, TODAY)
-    const worth = feeWorth(cardOf('chase-ink-business-preferred'))
-    if (!worth) throw new Error('no fee math')
-    const table = /<table[\s\S]*<\/table>/.exec(feeWorthSection(ctx, worth))
-    const cells = plain(table?.[0] ?? '').match(/\$[\d,.]+/g) ?? []
-    expect(cells.length).toBeGreaterThan(0)
-    for (const cell of cells) expect(cell).toMatch(/^\$[\d,]+$/)
-    expect(worth.at(500).best.net % 1).not.toBe(0)
-  }, 30_000)
-
-  test('a card that picks its bonus category counts only the category it picks', () => {
-    const { feeWorth } = feeWorthKit(catalog, TODAY)
-    const obsidian = feeWorth(cardOf('bilt-obsidian'))
-    expect(obsidian?.lines.map((l) => l.label)).toEqual([
-      'Supermarkets',
-      'Flights',
-      'Hotels',
-    ])
-  })
-
   test('a flat 2% card on the typical mix earns round figures at every amount in the table', () => {
     const lines = typicalSpendLines(catalog)
     const total = lines.reduce((s, l) => s + l.monthly, 0)

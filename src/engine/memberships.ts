@@ -190,7 +190,7 @@ export function placedAmong<T, U>(
 }
 
 export const NO_MEMBERSHIPS =
-  'Assumes no memberships (like Amazon Prime). Cards and rates that need one are listed separately.'
+  'No memberships like Amazon Prime. Cards that need one are listed on their own.'
 
 // The memberships an answer counted, as its assumptions say them. From the
 // person's own cards, none needs no note on where the others went.
@@ -200,12 +200,13 @@ export function membershipsAssumed(
   own = false,
 ): string {
   if (ids.length === 0)
-    return own ? 'Assumes no memberships (like Amazon Prime).' : NO_MEMBERSHIPS
+    return own ? 'No memberships like Amazon Prime.' : NO_MEMBERSHIPS
   return `Assumes these memberships: ${listed(ids.map((m) => membershipName(catalog, m)))}.`
 }
 
-// "If you have a Verizon wireless or Fios account: Verizon Visa Card, 4%."
-// One line per membership, in the order first named.
+// "With a Verizon wireless or Fios account, Verizon Visa Card earns 4%."
+// One line per membership, in the order first named; each text is a clause
+// with its verb.
 export function ifMemberLines(
   catalog: Catalog,
   items: { membership: string; text: string }[],
@@ -218,7 +219,7 @@ export function ifMemberLines(
   }
   return [...grouped].map(
     ([id, texts]) =>
-      `If you have ${withArticle(membershipName(catalog, id))}: ${texts.join('; ')}.`,
+      `With ${withArticle(membershipName(catalog, id))}, ${texts.join('; ')}.`,
   )
 }
 

@@ -11,7 +11,7 @@ export const BONUS_RULES_COLUMN = 'Can you get it again?'
 export const BONUS_RULE_NOT_STATED = 'Not stated'
 
 export const bonusRulesLead = (offered: number, stated: number, once: number) =>
-  `Each issuer's terms say who can earn a card's welcome bonus. Of the ${String(offered)} cards here with a public offer, ${String(stated)} have a stated rule, and ${String(once)} of those pay it once per card. Each rule below is quoted from the issuer's own page.`
+  `Each bank's terms say who can earn a card's welcome bonus. Of the ${String(offered)} cards here with a public offer, ${String(stated)} have a stated rule, and ${String(once)} of those pay it once per card. Each rule below is quoted from the bank's own page.`
 
 export const BONUS_RULES_UNPUBLISHED =
   "Issuers can also turn down a bonus for reasons they don't spell out, like how many cards you've opened lately. Rules they don't publish aren't here."
@@ -27,7 +27,7 @@ export type BonusRule = {
   card: Card
   label: string // "Once per card", "Not within 24 months", "Not stated"
   detail: string
-  quote: string | null // the issuer's words, from the card's evidence
+  quote: string | null // the bank's words, from the card's evidence
 }
 
 // Shortest wait first; once per card last, then cards with no stated rule.

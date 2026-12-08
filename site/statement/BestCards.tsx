@@ -49,7 +49,7 @@ export function BestCards({
       a.net > b.net + EPSILON ? -1 : 1,
     ).map((m) => ({
       membership: m.membership,
-      text: `${shortName(m.cardIds[0] ?? '')}, ${dollarsAndCents(m.earned)}`,
+      text: `${shortName(m.cardIds[0] ?? '')} would have earned ${dollarsAndCents(m.earned)}`,
     })),
   )
   // What the replay assumed the cardholder did: the picks it chose and any

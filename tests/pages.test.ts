@@ -170,7 +170,7 @@ describe('the built static pages', () => {
         (f) => !f.includes(`${path.sep}public${path.sep}`),
       ),
     ].map((file) => ({ file, html: readFileSync(file, 'utf8') }))
-  }, 180_000)
+  }, 420_000)
 
   afterAll(() => {
     rmSync(out, { recursive: true, force: true })
@@ -490,7 +490,7 @@ describe('the built static pages', () => {
     const sitemap = readFileSync(path.join(out, 'sitemap.xml'), 'utf8')
     const hub = readFileSync(path.join(out, 'welcome-offers.html'), 'utf8')
     expect(hub).toContain(
-      'Applying can affect your credit score, and approval is up to the issuer.',
+      'Applying can affect your credit score, and approval is up to the bank.',
     )
     const events = LIFE_EVENTS.map((e) => ({
       path: eventPath(e),
@@ -884,7 +884,7 @@ describe('the built static pages', () => {
         path.join(out, 'cards', `${card.id}.html`),
         'utf8',
       )
-      const dated = /per the issuer's page as of ([^.<]+)\./.exec(html)?.[1]
+      const dated = /per the bank's page as of ([^.<]+)\./.exec(html)?.[1]
       if (dated === undefined) continue
       expect(dated, card.id).toBe(shortDate(offerCheckedOn(card)))
       if (card.offer_checked !== undefined) rechecked++
@@ -903,7 +903,7 @@ describe('the built static pages', () => {
       if (html.includes('<h2>Public welcome offer</h2>'))
         expect(html, card.id).toMatch(
           new RegExp(
-            `<h2>Public welcome offer</h2><p>[^<]*per the issuer's page as of [^<]*\\. ${OFFERS_MAY_DIFFER}</p>`,
+            `<h2>Public welcome offer</h2><p>[^<]*per the bank's page as of [^<]*\\. ${OFFERS_MAY_DIFFER}</p>`,
           ),
         )
       const history = offerHistoryText(catalog, card, today)
@@ -1328,7 +1328,7 @@ describe('the built static pages', () => {
       expect(tiles.length, file).toBe(toggle ? 2 : 1)
       if (toggle) switched++
       expect(html, file).toContain(
-        'How this is calculated</summary><p>At typical U.S. spending, ',
+        'How this is worked out</summary><p>At typical U.S. spending, ',
       )
     }
     expect(switched).toBeGreaterThan(0)

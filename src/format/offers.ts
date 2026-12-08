@@ -41,7 +41,7 @@ export function formatOffers(
             offerOrder,
           ).map((o) => ({
             membership: o.membership,
-            text: `${o.cardName}, ${o.plan ? `${aboutDollars(o.plan.twoYears)} over the first two years` : `${aboutDollars(o.firstYearValue)} the first year`}`,
+            text: `${o.cardName} is worth ${o.plan ? `${aboutDollars(o.plan.twoYears)} over the first two years` : `${aboutDollars(o.firstYearValue)} the first year`}`,
           })),
         )
   if (c.offers.length === 0) {

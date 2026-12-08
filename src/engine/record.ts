@@ -237,7 +237,7 @@ export type CreditBooking = {
   cardId: string
   creditId: string
   name: string // what the credit is for, in words
-  called: string | null // the issuer's name for it: "Uber Cash"
+  called: string | null // the bank's name for it: "Uber Cash"
   // Taken off at checkout: the card that paid was charged only the rest.
   checkout: boolean
   label: string // the card it's on, as its rows name it

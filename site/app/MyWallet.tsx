@@ -96,7 +96,7 @@ const TIER_GROUPS = tierGroups(catalog)
 
 const activatesWith = (cardId: string) => {
   const issuer = cards.get(cardId)?.issuer
-  return issuer === undefined ? 'the issuer' : issuerName(issuer)
+  return issuer === undefined ? 'the bank' : issuerName(issuer)
 }
 
 function noteText(note: SetupNote, name: string, cardId: string): string {
@@ -128,7 +128,7 @@ function CheatSheet({ wallet }: { wallet: Wallet }) {
       <div class="sheet-head">
         <div>
           <span class="sheet-brand">earnrate</span>
-          <h3 id="sheet-title">My card cheat sheet</h3>
+          <h3 id="sheet-title">Cheat sheet</h3>
           <p>{sheet.quarter} · the card to use for each purchase</p>
         </div>
         <div class="sheet-tools">

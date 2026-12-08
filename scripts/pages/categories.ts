@@ -305,7 +305,7 @@ export function categoryPages(
     const body = `
       <h1>What counts as ${esc(label)}</h1>
       <p class="updated">${String(issuers.length)} issuers · Updated ${esc(ctx.dayWords(date))}</p>
-      <p>Each issuer decides what its ${esc(label)} bonus covers, mostly by how the store's charge is coded.${ranking ? ` For which card earns the most, see the <a href="/best/${ranking}">${esc(label)} ranking</a>.` : ''}</p>${sites.length > 0 ? `<p class="muted">Rankings for flights, hotels, car rentals and cruises also count each card's own travel site where it earns more than booking direct: ${esc(listed(sites))}.</p>` : ''}
+      <p>Each bank decides what its ${esc(label)} bonus covers, mostly by how the store's charge is coded.${ranking ? ` For which card earns the most, see the <a href="/best/${ranking}">${esc(label)} ranking</a>.` : ''}</p>${sites.length > 0 ? `<p class="muted">Rankings for flights, hotels, car rentals and cruises also count each card's own travel site where it earns more than booking direct: ${esc(listed(sites))}.</p>` : ''}
       <div class="issuers">${issuers
         .map(
           ([id, blocks]) =>
@@ -357,7 +357,7 @@ export function categoryPages(
   ])
   const title = fitTitle([
     'What each card issuer counts as dining, groceries and gas',
-    'What each issuer counts in a bonus category',
+    'What each bank counts in a bonus category',
   ])
   const description = fitDescription([
     `What ${listed(built.map((b) => b.label))} mean to each card issuer, quoted side by side from their terms.`,

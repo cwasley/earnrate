@@ -153,7 +153,7 @@ function SkipIssuers({
           </div>
         </fieldset>
         <p class="muted small">
-          Both views leave out every card from the issuers you check. Saved with
+          Both views leave out every card from the banks you check. Saved with
           your wallet.
         </p>
       </details>

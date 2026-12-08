@@ -40,7 +40,8 @@ import {
   costsFigure,
   pairCreditsUsedText,
   withArticle,
-  yearlyText,
+  earnsYearlyText,
+  groupedNotes,
 } from '../../src/engine/text.ts'
 import {
   BONUS_OUT_OF_REACH,
@@ -448,7 +449,7 @@ export function Spending({
           byNet,
         ).map((s) => ({
           membership: s.membership,
-          text: `${shortName(s.cards[0]?.cardId ?? '')}, ${yearlyText(s.net)}`,
+          text: `${shortName(s.cards[0]?.cardId ?? '')} ${earnsYearlyText(s.net)}`,
         })),
       )
     : []
@@ -481,12 +482,10 @@ export function Spending({
     })
   }, [focus, result])
   const notes = result
-    ? [
-        ...new Set([
-          ...result.singles.slice(0, 3).flatMap((s) => s.notes),
-          ...result.pairs.slice(0, 3).flatMap((s) => s.notes),
-        ]),
-      ]
+    ? groupedNotes([
+        ...result.singles.slice(0, 3).flatMap((s) => s.notes),
+        ...result.pairs.slice(0, 3).flatMap((s) => s.notes),
+      ])
     : []
 
   const singleRow = (s: Simulation, rank: number) => {
@@ -992,6 +991,11 @@ export function Spending({
               ))}
             </ul>
           </details>
+          <p class="muted small">
+            Also: <a href="/abroad">Abroad</a> ·{' '}
+            <a href="/welcome-offers#big-expense">Big purchase</a> ·{' '}
+            <a href="/welcome-offers">Welcome bonuses</a>
+          </p>
         </section>
       ) : null}
     </div>

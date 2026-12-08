@@ -433,7 +433,7 @@ type Piece = {
   quote: Quote
   lead: boolean // names no store on the list
   list: boolean // a run of names, shown as a list
-  names: string[] // the stores it names, in the issuer's spelling
+  names: string[] // the stores it names, in the bank's spelling
 }
 
 // The quotes of a naming that are about this store: the pieces of a long
@@ -793,7 +793,7 @@ function countsAs(ctx: PageContext, rule: Rule): string | null {
 
 // "as a supermarket (MCC 5411)"
 const codesText = (ctx: PageContext, category: string, mcc?: number) =>
-  `${categoryAs(ctx.catalog, category)}${mcc === undefined ? '' : ` (MCC ${String(mcc)})`}`
+  `${categoryAs(ctx.catalog, category)}${mcc === undefined ? '' : ` (category code ${String(mcc)})`}`
 
 // Where a merchant's notes say how it codes.
 export const hasCodingNotes = (m: Merchant) =>
@@ -889,7 +889,7 @@ export function howItCodes(
     : null
   if (!said)
     parts.push(
-      `<p>${esc(merchant.name)} usually counts ${asLink(merchant.category)}${merchant.likely_mcc === undefined ? '' : ` (MCC ${String(merchant.likely_mcc)})`}${also === null ? '' : `, and may count ${also}`}.</p>`,
+      `<p>${esc(merchant.name)} usually counts ${asLink(merchant.category)}${merchant.likely_mcc === undefined ? '' : ` (category code ${String(merchant.likely_mcc)})`}${also === null ? '' : `, and may count ${also}`}.</p>`,
     )
   else if (also !== null)
     parts.push(`<p>${esc(merchant.name)} may also count ${also}.</p>`)
@@ -989,7 +989,7 @@ export function howItCodes(
       `<p>${way === merchant.category ? 'Counted' : 'If it counts'} ${esc(codesText(ctx, way))}, ${String(paying.length)} ${paying.length === 1 ? 'card pays' : 'cards pay'} a category bonus here: ${text}</p>${more}`,
     )
   }
-  return `<h2 id="how-it-codes">How it codes</h2>${parts.join('')}`
+  return `<h2 id="how-it-codes">How it counts</h2>${parts.join('')}`
 }
 
 type Question = {
@@ -1181,7 +1181,7 @@ export function howStoresCodePage(
     'How stores code for credit card bonuses',
   ])
   const description = fitDescription([
-    "Does Costco count as groceries? Is Target a grocery store? Answered card by card from each issuer's terms and how each store codes.",
+    "Does Costco count as groceries? Is Target a grocery store? Answered card by card from each bank's terms and how each store codes.",
     'How stores code for credit card bonus categories, card by card, from issuer terms.',
   ])
   const path = '/how-stores-code'

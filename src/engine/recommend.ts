@@ -1,4 +1,5 @@
 import {
+  byAmount,
   findMerchant,
   merchantFamily,
   resolveMerchant,
@@ -70,7 +71,6 @@ import {
   creditLeadText,
   creditOwnRateText,
   creditThenText,
-  currencyLabel,
   currencyName,
   earnText,
   foreignFeesText,
@@ -719,6 +719,10 @@ function reasoningFor(
     intro ? best.standardRate : best.nominalRate,
     currency,
   )
+  const valued =
+    currency === 'cash'
+      ? ''
+      : `, ${pct(best.rate * valuation.centsPerUnit)} back at ${num(valuation.centsPerUnit)}¢ a point`
   if (best.rule) {
     const rule = best.rule
     const membership =
@@ -757,14 +761,14 @@ function reasoningFor(
           : []
       lines.push(
         [
-          `${standard} on ${listed(picks.map((p) => pickName(catalog, card, choice.id, p)))}, ${choice.automatic ? 'when it has the most spending' : `your ${picks.length > 1 ? 'picks' : 'pick'}`}${membership}.`,
+          `${standard} on ${listed(picks.map((p) => pickName(catalog, card, choice.id, p)))}, ${choice.automatic ? 'when it has the most spending' : `your ${picks.length > 1 ? 'picks' : 'pick'}`}${membership}${valued}.`,
           ...own,
         ].join(' '),
       )
     } else {
       const note = ruleNote ? ` ${ruleNote}` : ''
       lines.push(
-        `${standard} on ${ruleWhat(catalog, rule, card)}${membership}.${note}`,
+        `${standard} on ${ruleWhat(catalog, rule, card)}${membership}${valued}.${note}`,
       )
     }
     if (entry.reminder !== null) lines.push(entry.reminder)
@@ -780,10 +784,10 @@ function reasoningFor(
     const skips = out === null ? excludedBy(catalog, card, merchant) : null
     lines.push(
       out !== null
-        ? `${standard}, its base rate. ${leftOutText(catalog, card, out, merchant)}`
+        ? `${standard}, its everyday rate${valued}. ${leftOutText(catalog, card, out, merchant)}`
         : skips
-          ? `${standard}, its base rate: earnrate leaves ${merchant.resolvedName} out of ${possessive(issuerName(catalog, card))} ${bareRate(skips.rate, card.currency)} ${rulePreposition(catalog, [skips])} ${ruleWhat(catalog, skips, card)}.${skips.note ? ` ${skips.note}` : ''}`
-          : `${standard}, its base rate (no bonus here).`,
+          ? `${standard}, its everyday rate${valued}: earnrate leaves ${merchant.resolvedName} out of ${possessive(issuerName(catalog, card))} ${bareRate(skips.rate, card.currency)} ${rulePreposition(catalog, [skips])} ${ruleWhat(catalog, skips, card)}.${skips.note ? ` ${skips.note}` : ''}`
+          : `${standard}, its everyday rate (no bonus here)${valued}.`,
     )
   }
   if (intro)
@@ -860,13 +864,7 @@ function reasoningFor(
         shortCardName(catalog.cards.find((c) => c.id === h.id)?.name ?? h.id),
     )
     lines.push(
-      `Pools into ${currencyName(catalog, currency)} because you hold ${listed(heldPartners)}.`,
-    )
-  }
-
-  if (currency !== 'cash') {
-    lines.push(
-      `Valued at ${num(valuation.centsPerUnit)}¢ per point: ${pct(entry.evaluation.best.rate * valuation.centsPerUnit)} back.`,
+      `Its points combine with your ${listed(heldPartners.map(possessive))}.`,
     )
   }
   return lines
@@ -887,7 +885,7 @@ function warningsFor(
   const warnings: string[] = []
   if (isForeign(purchase) && card.foreign_transaction_fee === null)
     warnings.push(
-      `Its foreign transaction fee isn't on file, so earnrate assumes the usual ${pct(entry.fee)} and it ${netsWords(entry.rateReturnPct)}. Check the issuer's terms before using it abroad.`,
+      `Its foreign transaction fee isn't on file, so earnrate assumes the usual ${pct(entry.fee)} and it ${netsWords(entry.rateReturnPct)}. Check the bank's terms before using it abroad.`,
     )
   else if (entry.fee > 0)
     warnings.push(
@@ -924,14 +922,14 @@ function warningsFor(
   }
   if (best.rule?.unverified !== undefined) {
     warnings.push(
-      `This rate isn't confirmed against the issuer's terms yet: ${best.rule.unverified}`,
+      `This rate isn't confirmed against the bank's terms yet: ${best.rule.unverified}`,
     )
   }
   const checked = cardChecked(card, catalog).day
   const age = daysBetween(checked, purchase.date)
   if (age > STALE_AFTER_DAYS) {
     warnings.push(
-      `Card data last verified ${shortDate(checked)} (${String(age)} days ago). Check the issuer's terms before relying on it.`,
+      `Card data last verified ${shortDate(checked)} (${String(age)} days ago). Check the bank's terms before relying on it.`,
     )
   }
   if (evaluation.staleChoice !== null) {
@@ -952,12 +950,26 @@ function warningsFor(
       )
       continue
     }
-    const opens =
+    const later =
       rule.activate_from !== undefined && rule.activate_from > today
-        ? `Activation opens ${shortDate(rule.activate_from)}: activate`
-        : 'Activate'
+        ? rule.activate_from
+        : undefined
+    const when =
+      later === undefined
+        ? rule.activate_by === undefined
+          ? ''
+          : ` by ${shortDate(rule.activate_by)}`
+        : rule.activate_by === undefined
+          ? ` from ${shortDate(later)}`
+          : ` between ${shortDate(later)} and ${shortDate(rule.activate_by)}`
     warnings.push(
-      `${opens} this bonus with ${issuerName(catalog, card)} (it's free)${rule.activate_by === undefined ? '' : ` by ${shortDate(rule.activate_by)}`} to earn ${rate} here${rule.valid_to === undefined ? '' : ` through ${shortDate(rule.valid_to)}`}.`,
+      `Activate this bonus with ${issuerName(catalog, card)} (it's free)${when} to earn ${rate} here${rule.valid_to === undefined ? '' : ` through ${shortDate(rule.valid_to)}`}.`,
+    )
+  }
+  for (const rule of evaluation.activateNext) {
+    const rate = earnText(catalog, rule.rate, valuation.currency)
+    warnings.push(
+      `Activate its next bonus here with ${issuerName(catalog, card)} (it's free)${rule.activate_by === undefined ? '' : ` by ${shortDate(rule.activate_by)}`} to earn ${rate} from ${shortDate(rule.valid_from ?? '')}${rule.valid_to === undefined ? '' : ` through ${shortDate(rule.valid_to)}`}.`,
     )
   }
   return warnings
@@ -1130,7 +1142,7 @@ function sensitivity(catalog: Catalog, entries: Entry[]): string | null {
       if (threshold < w.centsPerUnit && threshold >= w.range[0]) {
         consider(
           (w.centsPerUnit - threshold) / w.centsPerUnit,
-          `${displayName(other)} beats ${displayName(winner)} here if ${pointsName(currencyLabel(catalog, w.currency))} are worth less than ${roundDown(threshold)}¢ (valued here at ${num(w.centsPerUnit)}¢).`,
+          `If ${pointsName(currencyName(catalog, w.currency))} are worth less than ${roundDown(threshold)}¢ to you, ${displayName(other)} earns more here. This answer counts them at ${num(w.centsPerUnit)}¢.`,
         )
       }
     }
@@ -1140,7 +1152,7 @@ function sensitivity(catalog: Catalog, entries: Entry[]): string | null {
       if (threshold > o.centsPerUnit && threshold <= o.range[1]) {
         consider(
           (threshold - o.centsPerUnit) / o.centsPerUnit,
-          `${displayName(other)} beats ${displayName(winner)} here if ${pointsName(currencyLabel(catalog, o.currency))} are worth ${worthAbove(threshold)} (valued here at ${num(o.centsPerUnit)}¢).`,
+          `If ${pointsName(currencyName(catalog, o.currency))} are worth ${worthAbove(threshold)} to you, ${displayName(other)} earns more here. This answer counts them at ${num(o.centsPerUnit)}¢.`,
         )
       }
     }
@@ -1185,9 +1197,7 @@ function assumptionsFor(
 ): string[] {
   const assumptions: string[] = []
   if (merchant.source === 'none') {
-    assumptions.push(
-      `Treats "${merchant.input}" as an everyday purchase with no bonus category.`,
-    )
+    // The unknown-store warning already says it.
   } else if (merchant.source === 'category') {
     assumptions.push(categoryScope(catalog, merchant.category))
   } else if (merchant.category === 'other') {
@@ -1227,7 +1237,11 @@ function assumptionsFor(
   if (merchant.inference) {
     assumptions.push(`Claude's reasoning: ${merchant.inference.rationale}`)
   }
-  if (purchase.channel === null && merchant.channel === 'in_store') {
+  if (
+    purchase.channel === null &&
+    merchant.channel === 'in_store' &&
+    merchant.merchantId !== null
+  ) {
     assumptions.push(
       `Assumes an in-store purchase. ${merchant.resolvedName} takes cards differently online.`,
     )
@@ -1377,13 +1391,14 @@ export function recommend(
   catalog: Catalog,
   wallet: Wallet,
   asked: Purchase,
-  merchant: MerchantResolution = resolveMerchant(
+  given: MerchantResolution = resolveMerchant(
     catalog,
     asked.merchant,
     asked.channel,
   ),
   options: RecommendOptions = {},
 ): Recommendation {
+  const merchant = byAmount(catalog, given, asked.amount)
   const purchase = taxPaidAtHome(asked, merchant.category)
   if (categoryUnranked(catalog, merchant.category))
     return {
