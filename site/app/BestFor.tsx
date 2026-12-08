@@ -30,7 +30,6 @@ import {
 } from '../../src/merchants/resolve.ts'
 import { ABROAD, noteOnly } from '../../src/engine/recommend.ts'
 import {
-  askedScope,
   capitalize,
   CATEGORY_CARDS_LEAD,
   categoryCards,
@@ -74,7 +73,12 @@ import {
   quickPickText,
 } from '../../src/engine/cheat-sheet.ts'
 import { Protections } from './Protections.tsx'
-import { answerPage, type AnswerPage } from './answer-page.ts'
+import {
+  answerPage,
+  foldedAssumptions,
+  underHeading,
+  type AnswerPage,
+} from './answer-page.ts'
 
 // A chip reads as the cheat sheet's row, but searches what the resolver
 // knows: "Flights & travel" searches "Flights".
@@ -592,7 +596,7 @@ export function BestFor({
       ? result.ranked
       : result.ranked.slice(0, TOP)
     : []
-  const ranks = answer ? askedScope(catalog, answer.merchant) : null
+  const notes = answer ? underHeading(catalog, answer) : []
   const headingText = answer
     ? noteOnly(answer)
       ? capitalize(title(answer.merchant))
@@ -711,8 +715,8 @@ export function BestFor({
                 <span class="muted">{payingNote(payment)}</span>
               ) : null}
             </h3>
-            {ranks !== null && !noteOnly(answer) ? (
-              <p class="muted small">{ranks}</p>
+            {notes.length > 0 ? (
+              <p class="muted small">{notes.join(' ')}</p>
             ) : null}
             {rec && wallet ? (
               <WalletAnswer
@@ -796,11 +800,7 @@ export function BestFor({
                   </p>
                 ))}
                 <Protections notes={result.protections} />
-                <Assumes
-                  lines={result.assumptions.filter(
-                    (a) => noteOnly(result) || a !== ranks,
-                  )}
-                />
+                <Assumes lines={foldedAssumptions(catalog, result)} />
               </>
             ) : null}
             {noteOnly(answer) ? null : (
