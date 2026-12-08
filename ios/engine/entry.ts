@@ -830,6 +830,11 @@ export type SiriStore = { name: string; also: string[] }
 
 const spokenWord = (w: string) => w.toLowerCase().replace(/[^a-z0-9+&-]/g, '')
 
+// A name as Siri may write down what was said, without the punctuation:
+// "Sams Club" for Sam's Club, "Chick fil A" for Chick-fil-A.
+const plainSpoken = (name: string) =>
+  name.replace(/['’.]/g, '').replace(/-/g, ' ').replace(/\s+/g, ' ').trim()
+
 function siriStores(): SiriStore[] {
   const { seed, overrides } = loaded().merchants
   const byId = new Map([...seed, ...overrides].map((m) => [m.id, m]))
@@ -844,7 +849,13 @@ function siriStores(): SiriStore[] {
         ? [kept.join(' ')]
         : []
     })
-    return [{ name: m.name, also: [...new Set(also)] }]
+    const spoken = [...also, ...[m.name, ...also].map(plainSpoken)]
+    return [
+      {
+        name: m.name,
+        also: [...new Set(spoken)].filter((s) => s !== m.name),
+      },
+    ]
   })
 }
 
@@ -2624,7 +2635,7 @@ export function cards(request: {
   const query = request.query?.trim() ?? ''
   const base = {
     quickTitle: 'Common cards',
-    searchPrompt: 'Card name or issuer',
+    searchPrompt: 'Card name or bank',
   }
   if (query.length >= 2) {
     const found = searchCards(c, query, wallet, request.today ?? localToday())
@@ -4529,7 +4540,7 @@ export function offerNews(request: {
 
 const WHAT_CHANGED = {
   title: 'What changed',
-  lead: `What issuers changed on your cards in the last ${String(HOLDER_NEWS_DAYS)} days, from their own pages.`,
+  lead: `What banks changed on your cards in the last ${String(HOLDER_NEWS_DAYS)} days, from their own pages.`,
   empty: `Nothing in the last ${String(HOLDER_NEWS_DAYS)} days.`,
 }
 
@@ -9457,7 +9468,7 @@ export function reminders(request: {
         id,
         cardId: item.cardId,
         focus: focusOf(item.kind),
-        title: item.row.title,
+        title: reminderTitle(item),
         card: item.row.card,
         body,
         due: item.due,
@@ -9486,6 +9497,25 @@ export type ReminderMorning = {
   cardId: string | null
   focus: TodoRow['focus']
   opens: TodoRow['opens'] | 'todo'
+}
+
+// Past about this many characters a notification's title is cut on the
+// smallest iPhone at the default text size.
+export const REMINDER_TITLE_ROOM = 30
+
+// A lone reminder's title says only what to do: the card is on the line
+// under it and the stores or categories in its body. The to-do keeps its
+// longer line.
+function reminderTitle(item: ChecklistRowItem): string {
+  const title = item.row.title
+  if (item.kind === 'activate')
+    return title.replace(/^Activate (.*?)bonus: .*$/, 'Activate your $1bonus')
+  if (
+    item.kind === 'credit' &&
+    (title.length > REMINDER_TITLE_ROOM || title.includes(','))
+  )
+    return 'Use your credit'
+  return title
 }
 
 // What a digest calls each item: "Uber Cash", "Freedom Flex activation".

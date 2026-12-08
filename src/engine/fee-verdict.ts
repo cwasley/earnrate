@@ -143,6 +143,14 @@ export function feeVerdict(
     const net = base + used
     const close = even(net)
     const kind: FeeVerdictKind = close ? 'even' : net >= 0 ? 'worth' : 'not'
+    const lead =
+      all <= 0
+        ? 'At typical spending'
+        : used > 0
+          ? `With the credits you've marked used (${wholeDollars(used)} a year), at typical spending`
+          : 'With no credits marked used, at typical spending'
+    const feeIsGap =
+      !close && used === 0 && all > 0 && wholeDollars(needed) === fee
     const figureNote =
       used > 0
         ? 'a year, with the credits you use'
@@ -163,7 +171,9 @@ export function feeVerdict(
       rows: [],
       typical,
       counted,
-      sentence: `${all <= 0 ? 'At typical spending' : used > 0 ? `With the credits you've marked used (${wholeDollars(used)} a year), at typical spending` : 'With no credits marked used, at typical spending'} the ${name} ${netWords(net, close)} ${versus} after its ${fee} fee.`,
+      sentence: feeIsGap
+        ? `${lead} the ${name} earns about the same as ${versus} so its ${fee} fee isn't covered until you mark the credits you use.`
+        : `${lead} the ${name} ${netWords(net, close)} ${versus} after its ${fee} fee.`,
       net,
       creditsNeeded: all > 0 && needed > 0 ? needed : null,
     }

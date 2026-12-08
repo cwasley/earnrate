@@ -1,3 +1,4 @@
+import { readdir, readFile } from 'node:fs/promises'
 import { beforeAll, describe, expect, test } from 'vitest'
 import {
   about,
@@ -94,6 +95,11 @@ const ALLOWED: Allowed[] = [
     match: /\{(country|time)\}/,
     why: "abroad mode's {country} and {time}, filled in by the app",
   },
+  {
+    where: /\.leftOut\b/,
+    match: /"issuers?" in: Leaves out/,
+    why: '`leftOutText` in src/engine/welcome-offers.ts, shared with the CLI, MCP server and site',
+  },
 ]
 
 // Text that never belongs in front of a person: a date format, a field
@@ -103,6 +109,8 @@ const PLACEHOLDER =
 const FIELD_NAME = /(?<![\w/.#=:@-])[a-z]+(?:_[a-z]+)+(?![\w/])/
 // A kebab, snake or dotted token not part of a link, address or file name.
 const TOKEN = /(?<![\w/.#=:@-])[a-z0-9]+(?:[-_.][a-z0-9]+)+(?![\w/@-])/g
+// The app says "bank" to a person.
+const ISSUER = /\bissuers?\b/i
 
 function look(where: string, key: string, text: string, out: Finding[]): void {
   if (KEY_FIELD.test(key)) return
@@ -111,7 +119,8 @@ function look(where: string, key: string, text: string, out: Finding[]): void {
     return
   }
   if (/^https?:|^[\w-]+:\/\//.test(text)) return
-  const placeholder = PLACEHOLDER.exec(text) ?? FIELD_NAME.exec(text)
+  const placeholder =
+    PLACEHOLDER.exec(text) ?? FIELD_NAME.exec(text) ?? ISSUER.exec(text)
   if (placeholder) out.push({ where, text: `"${placeholder[0]}" in: ${text}` })
   for (const m of text.matchAll(TOKEN))
     if (IDS.has(m[0])) out.push({ where, text: `raw id ${m[0]} in: ${text}` })
@@ -354,6 +363,7 @@ describe("the iPhone app's text shows no raw id, placeholder or minus sign", () 
     sweep('t', { text: 'Add the MM-DD date' }, found)
     sweep('t', { text: 'Resets each cardmember_year' }, found)
     sweep('t', { text: 'Worth undefined a year' }, found)
+    sweep('t', { lead: 'What issuers changed' }, found)
     sweep(
       't',
       {
@@ -368,6 +378,40 @@ describe("the iPhone app's text shows no raw id, placeholder or minus sign", () 
       '"MM-DD" in: Add the MM-DD date',
       '"cardmember_year" in: Resets each cardmember_year',
       '"undefined" in: Worth undefined a year',
+      '"issuers" in: What issuers changed',
     ])
   })
+})
+
+// Swift string literals, interpolations taken out, on lines that aren't
+// comments: `card.issuer` and `"skippedIssuers"` aren't words a person reads.
+function swiftIssuerLines(source: string): string[] {
+  return source
+    .split('\n')
+    .filter((line) => !/^\s*\/\//.test(line))
+    .flatMap((line) =>
+      [...line.matchAll(/"((?:[^"\\]|\\.)*)"/g)]
+        .map((m) => (m[1] ?? '').replace(/\\\([^)]*\)/g, ''))
+        .filter((text) => ISSUER.test(text)),
+    )
+}
+
+test('no Swift string in the app says issuer to a person', async () => {
+  const root = new URL('../ios/earnrate/', import.meta.url)
+  const files = (await readdir(root, { recursive: true })).filter((f) =>
+    f.endsWith('.swift'),
+  )
+  expect(files.length).toBeGreaterThan(10)
+  const found: string[] = []
+  for (const file of files)
+    for (const text of swiftIssuerLines(
+      await readFile(new URL(file, root), 'utf8'),
+    ))
+      found.push(`${file}: ${text}`)
+  expect(found).toEqual([])
+  expect(
+    swiftIssuerLines(
+      'Text("Pick an issuer")\n// the issuer\nDisplayRepresentation(subtitle: "\\(issuer)")',
+    ),
+  ).toEqual(['Pick an issuer'])
 })
