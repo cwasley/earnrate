@@ -41,7 +41,7 @@ const SHOWN_RELEASES = 8
 const NAMED = 3 // subjects named before "12 cards"
 
 const CAUSE_LABELS: Record<ChangeCause, string> = {
-  issuer: 'Issuer change',
+  issuer: 'Bank change',
   correction: 'Correction',
   addition: 'Addition',
   wording: 'Wording',
@@ -135,11 +135,11 @@ export function changesPage(
   const rest = groups.slice(SHOWN_RELEASES)
   const body = `
       <h1>Credit card term changes</h1>
-      <p class="updated">${esc(count)} by issuers since ${esc(shortDate(facts.since))} · Card data ${esc(facts.latestVersion)}, ${esc(shortDate(facts.latestRelease))}</p>
+      <p class="updated">${esc(count)} by banks since ${esc(shortDate(facts.since))} · Card data ${esc(facts.latestVersion)}, ${esc(shortDate(facts.latestRelease))}</p>
       <p>Every bank change to a card's rates, fee, welcome offer or credits, old and new side by side. Follow along with the <a href="/changes.xml">RSS feed</a>.</p>
       ${finePrint("<p>When a bank changes a card's earning rate, fee, welcome offer or statement credit, earnrate records the old and new terms, the date and the bank page they came from. Every Monday a script looks for every rule's quote on the bank's pages. A page it can't read gets a second try in a full browser the same day, and a card whose pages still can't be read is re-read by hand. Each card page gives the day its quotes were last all found. The RSS feed works in any feed reader app.</p>", 'How changes are tracked')}
       ${notifyTip("Safari's Notify Me (in the page menu) can tell you when something new is added here.")}
-      <h2>Changes issuers made</h2>
+      <h2>Changes banks made</h2>
       ${issuer.length === 0 ? '<p>None recorded yet.</p>' : `<ul class="compare-list change-list">${issuer.map((d) => issuerItem(ctx, d)).join('')}</ul>`}
       <h2>earnrate's own changes</h2>
       <p>Corrections, new cards and rules, wording, quote updates and reviews. None of these is a change a bank made, so none of them is listed above.</p>
@@ -246,7 +246,7 @@ export function recentChangesSection(
           `Data fixes (${String(fixes.length)})`,
         )
   // A card's own changes first; earnrate's fixes to its data last, closed.
-  return `<h2 id="${RECENT_CHANGES_ID}">Recent changes</h2>${issuer}<p><a href="/changes">Every change issuers made to card terms</a></p>${own}`
+  return `<h2 id="${RECENT_CHANGES_ID}">Recent changes</h2>${issuer}<p><a href="/changes">Every change banks made to card terms</a></p>${own}`
 }
 
 // What the weekly source check found, as of the build: how many cards had
@@ -278,7 +278,7 @@ export function companyParts(
       : `between ${longDate(f.reviewedFrom)} and ${longDate(f.reviewedTo)}`
   return {
     freshness: esc(
-      `${String(f.issuerChanges)} issuer ${f.issuerChanges === 1 ? 'change' : 'changes'} recorded since ${longDate(f.since)}. Latest data release: ${longDate(f.latestRelease)} (${f.latestVersion}). Every card had its last full review ${reviews}. ${checkedSentence(catalog)}`,
+      `${String(f.issuerChanges)} bank ${f.issuerChanges === 1 ? 'change' : 'changes'} recorded since ${longDate(f.since)}. Latest data release: ${longDate(f.latestRelease)} (${f.latestVersion}). Every card had its last full review ${reviews}. ${checkedSentence(catalog)}`,
     ),
     recent_changes: `<ul>${recent
       .map(

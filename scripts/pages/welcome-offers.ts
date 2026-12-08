@@ -275,7 +275,7 @@ export function openFirstList(ctx: PageContext, pairs: OpenFirst[]): string {
 }
 
 export const OPEN_FIRST_LEAD =
-  "Some issuers' terms say a card's bonus may not be available to someone who has or has had another card, while that other card's offer doesn't say the same back. Opening the first card first keeps both bonuses possible under the rules the banks publish."
+  "Some banks' terms say a card's bonus may not be available to someone who has or has had another card, while that other card's offer doesn't say the same back. Opening the first card first keeps both bonuses possible under the rules the banks publish."
 
 export type LifeEventLink = { path: string; name: string }
 
@@ -334,7 +334,7 @@ export function welcomeOffersHub(
         heading: 'What a big purchase unlocks',
         lead: 'Tap about how much you plan to put on a new card, and over how many months.',
       })}
-      <h2 id="big-expense">Cards for a big expense</h2>
+      <h2 id="big-expense">Cards for a big purchase</h2>
       <ul class="chip-links">${events.map((e) => `<li><a href="${e.path}">${esc(e.name)}</a></li>`).join('')}</ul>
       <h2 id="personal">Personal cards</h2>
       ${offerList(ctx, personal)}
