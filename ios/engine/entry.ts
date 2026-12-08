@@ -4652,7 +4652,11 @@ function keepBars(k: KeepOrReplace): KeepBar[] {
   })
   return [
     bar(
-      k.alone ? 'What it earns' : 'What it adds',
+      k.alone
+        ? 'What it earns'
+        : k.renewal.credits > 0
+          ? 'What it adds beyond your other cards, with the credits you use'
+          : 'What it adds beyond your other cards',
       Math.max(k.added + k.fee, 0),
       'gain',
     ),
@@ -5268,6 +5272,8 @@ export type FeeWorthParts = {
   counted: string[]
 }
 
+const FEE_WORTH_BELOW = 'What it adds beyond your other cards is just below.'
+
 // Whether a card's annual fee is worth it, the slow part of its page: a
 // held card's with the credits marked used in the wallet.
 export function cardFeeWorth(request: {
@@ -5296,20 +5302,46 @@ export function cardFeeWorth(request: {
       countedTitle: WHATS_COUNTED,
       counted: [],
     }
-  const v = feeVerdict(
-    c,
-    w,
-    today,
-    valuations,
-    heldCards.find((h) => h.id === card.id) ?? null,
+  const held = heldCards.find((h) => h.id === card.id) ?? null
+  const v = feeVerdict(c, w, today, valuations, held)
+  const text = feeWorthAnswer(c, w, valuations, v.sentence).text
+  // Keep or replace, just below on the page, gives the held card's figure
+  // against the rest of the wallet; a second figure here, against a card
+  // not held, would read as a contradiction.
+  if (
+    held !== null &&
+    saved !== null &&
+    heldCards.some(
+      (h) => h.id !== card.id && c.cards.some((x) => x.id === h.id),
+    ) &&
+    walletProblems(saved, c).length === 0
   )
+    return {
+      text,
+      title: FEE_VERDICT_TITLE,
+      verdict: v.verdict,
+      tone: v.tone,
+      figure: null,
+      figureNote: FEE_WORTH_BELOW,
+      meter: null,
+      rows: [],
+      typical: null,
+      countedTitle: WHATS_COUNTED,
+      counted: v.counted,
+    }
+  const leader = c.cards.find(
+    (x) => x.id === w.at(w.typical).best.cards[0]?.cardId,
+  )
+  const versus = `vs. ${leader === undefined ? 'the best no-fee card' : `the ${shortCardName(leader.name)}`}`
   return {
-    text: feeWorthAnswer(c, w, valuations, v.sentence).text,
+    text,
     title: FEE_VERDICT_TITLE,
     verdict: v.verdict,
     tone: v.tone,
     figure: v.figure,
-    figureNote: v.figureNote,
+    figureNote: v.figureNote.startsWith('a year')
+      ? `a year ${versus}${v.figureNote.slice('a year'.length)}`
+      : v.figureNote,
     meter:
       v.meter === null
         ? null
@@ -5321,7 +5353,11 @@ export function cardFeeWorth(request: {
             markLabel: BREAK_EVEN,
             maxLabel: v.meter.maxLabel,
           },
-    rows: v.rows.map(({ label, value, tone }) => ({ label, value, tone })),
+    rows: v.rows.map(({ label, value, tone }) => ({
+      label,
+      value: value.replace('vs. the best no-fee card', versus),
+      tone,
+    })),
     typical: v.typical,
     countedTitle: WHATS_COUNTED,
     counted: v.counted,

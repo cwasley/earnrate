@@ -5876,7 +5876,7 @@ describe('the app says it in figures, with the sentences a tap away', () => {
     const k = keepOrReplace({ id: 'amex-platinum', wallet, today }).answer
     expect(k?.verdict).not.toMatch(/[.:]$/)
     expect(k?.bars.map((b) => b.label).slice(0, 2)).toEqual([
-      'What it adds',
+      'What it adds beyond your other cards',
       'Its fee',
     ])
     expect(k?.bars[1]).toMatchObject({
@@ -5927,7 +5927,9 @@ describe('the app says it in figures, with the sentences a tap away', () => {
       },
     })
     expect(held.verdict).toMatch(/ for you$/)
-    expect(held.figureNote).toBe('a year, with the credits you use')
+    expect(held.figureNote).toMatch(
+      /^a year vs\. the [A-Z][\w ]+, with the credits you use$/,
+    )
     expect(held.rows).toEqual([])
     expect(held.meter?.fill).toBe(240)
 
@@ -5936,6 +5938,59 @@ describe('the app says it in figures, with the sentences a tap away', () => {
       verdict: null,
       rows: [],
     })
+  })
+
+  test('a card held with others shows its fee verdict without a figure, pointing to Keep or replace', () => {
+    const wallet = {
+      version: 1,
+      cards: [
+        { id: 'amex-gold', enrolled: ['uber-cash'] },
+        { id: 'citi-double-cash' },
+      ],
+    }
+    const worth = cardFeeWorth({ id: 'amex-gold', today, wallet })
+    expect(worth.verdict).toMatch(/ for you$/)
+    expect(worth).toMatchObject({
+      figure: null,
+      figureNote: 'What it adds beyond your other cards is just below.',
+      meter: null,
+      rows: [],
+      typical: null,
+    })
+    expect(worth.counted.length).toBeGreaterThan(0)
+    expect(cardPage({ id: 'amex-gold', wallet, today }).keep).not.toBeNull()
+    const k = keepOrReplace({ id: 'amex-gold', wallet, today }).answer
+    expect(k?.bars[0]?.label).toBe(
+      'What it adds beyond your other cards, with the credits you use',
+    )
+  })
+
+  test('a card not held, or held alone, says what its fee figure is against', () => {
+    const alone = cardFeeWorth({
+      id: 'amex-gold',
+      today,
+      wallet: { version: 1, cards: [{ id: 'amex-gold' }] },
+    })
+    const leader = /the best no-fee card, the ([^,]+),/.exec(
+      alone.text ?? '',
+    )?.[1]
+    expect(leader).toBeDefined()
+    expect(alone.figure).not.toBeNull()
+    expect(alone.figureNote).toBe(
+      `a year vs. the ${String(leader)}, with no credits marked used`,
+    )
+    expect(
+      keepOrReplace({
+        id: 'amex-gold',
+        today,
+        wallet: { version: 1, cards: [{ id: 'amex-gold' }] },
+      }).answer?.bars[0]?.label,
+    ).toBe('What it earns')
+    const notHeld = cardFeeWorth({ id: 'amex-gold', today })
+    expect(notHeld.figure).not.toBeNull()
+    expect(notHeld.rows[0]?.value).toMatch(
+      new RegExp(` vs\\. the ${String(leader)}$`),
+    )
   })
 
   test("a kind of purchase shows its category as a chip, with what doesn't count a tap away", () => {
