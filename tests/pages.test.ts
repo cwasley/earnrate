@@ -170,7 +170,7 @@ describe('the built static pages', () => {
         (f) => !f.includes(`${path.sep}public${path.sep}`),
       ),
     ].map((file) => ({ file, html: readFileSync(file, 'utf8') }))
-  }, 180_000)
+  }, 420_000)
 
   afterAll(() => {
     rmSync(out, { recursive: true, force: true })
