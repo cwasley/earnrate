@@ -244,14 +244,14 @@ function Filters({
                 </select>
               </label>
               <label>
-                Issuer
+                Bank
                 <select
                   value={settings.issuer ?? ''}
                   onChange={(e) =>
                     set({ issuer: e.currentTarget.value || null })
                   }
                 >
-                  <option value="">Any issuer</option>
+                  <option value="">Any bank</option>
                   {issuers.map((i) => (
                     <option value={i} key={i}>
                       {issuerName(i)}

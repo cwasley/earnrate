@@ -496,7 +496,7 @@ test('the privacy page names everything a synced change can send', async () => {
     'memberships',
     'point values',
     'redemption notes',
-    "card issuers you've left out of next-card answers",
+    "banks you've left out of next-card answers",
   ]
   const past: Record<keyof Omit<PastCardInput, 'id'>, string> = {
     opened: "the cards you've had, with the months you opened and closed them",

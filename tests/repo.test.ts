@@ -180,11 +180,11 @@ test('the companies page states the catalog’s counts and promises no hosted pl
     parts,
   ).replace(/\s+/g, ' ')
   expect(page).toContain(
-    `Rules for ${String(catalog.cards.length)} U.S. credit cards from ${String(facts.issuers.length)} issuers`,
+    `Rules for ${String(catalog.cards.length)} U.S. credit cards from ${String(facts.issuers.length)} banks`,
   )
   expect(page).toContain(`About ${String(facts.stores)} stores`)
   expect(page).toContain(
-    `${String(issuerChanges(releases).length)} issuer changes recorded since`,
+    `${String(issuerChanges(releases).length)} bank changes recorded since`,
   )
   expect(page).toContain('licensing@earnrate.dev')
   // The recent issuer changes quote offers in dollars; nothing else may.

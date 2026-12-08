@@ -426,7 +426,7 @@ export function walletDifferences(
     parts.push('memberships')
   if (differs(claude.valuations, browser.valuations)) parts.push('point values')
   if (differs(claude.skipped_issuers, browser.skipped_issuers))
-    parts.push('issuers left out of next-card answers')
+    parts.push('banks left out of next-card answers')
   if (differs(claude.past_cards, browser.past_cards))
     parts.push("cards you've had")
   const order = (w: Wallet) => w.cards.map((c) => c.id).join(' ')
