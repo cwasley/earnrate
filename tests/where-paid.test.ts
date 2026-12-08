@@ -30,7 +30,7 @@ const ask = (text: string, country = 'US') =>
   )
 
 const atHome = (words: string) =>
-  `Took "${words}" as where you're paying and ranked it as a U.S. purchase. If it's outside the U.S., say so and foreign fees are counted.`
+  `Didn't use "${words}": ranked this as a U.S. purchase. If you're paying outside the U.S., say so and foreign fees are counted.`
 
 const CASES: [
   text: string,
@@ -54,6 +54,17 @@ const CASES: [
   ['restaurants near me', 'dining', false, null],
   ['starbucks in paris', 'dining.fast_food', false, atHome('in paris')],
   ['paris', 'other', false, null],
+  ['flights in december', 'travel.flights', false, atHome('in december')],
+  ['groceries in bulk', 'grocery.supermarket', false, atHome('in bulk')],
+  ['walmart in store', 'superstore', false, null],
+  ['walmart in-store', 'superstore', false, null],
+  ['target in store', 'superstore', false, null],
+  ['target in stores', 'superstore', false, null],
+  ['restaurants in store', 'other', false, null],
+  ['groceries in store', 'other', false, null],
+  ['starbucks in person', 'dining.fast_food', false, null],
+  ['amazon in app', 'online_retail', false, null],
+  ['uber in the app', 'transit.rideshare', false, null],
   [
     'restaurants overseas',
     'dining',
@@ -73,13 +84,19 @@ describe('where a purchase is paid, typed after what is bought', () => {
     const r = ask(text)
     expect(r.merchant.category).toBe(category)
     expect(r.assumptions.includes(FOREIGN_ASSUMPTION)).toBe(abroad)
-    const took = r.assumptions.filter((a) => a.startsWith('Took '))
+    const took = r.assumptions.filter(
+      (a) => a.startsWith('Took ') || a.startsWith("Didn't use "),
+    )
     expect(took).toEqual(line === null ? [] : [line])
   })
 
   test('a place with a country given says nothing more', () => {
     const r = ask('restaurants in paris', 'FR')
-    expect(r.assumptions.some((a) => a.startsWith('Took '))).toBe(false)
+    expect(
+      r.assumptions.some(
+        (a) => a.startsWith('Took ') || a.startsWith("Didn't use "),
+      ),
+    ).toBe(false)
     expect(r.assumptions).toContain(FOREIGN_ASSUMPTION)
   })
 

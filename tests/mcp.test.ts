@@ -668,7 +668,7 @@ describe('tools', () => {
       })
       expect(text(placed)).toMatch(
         new RegExp(
-          `^For you, not the user: earnrate took "in paris" .*call ${name} again with country`,
+          `^For you, not the user: earnrate didn't use "in paris" .*call ${name} again with country`,
         ),
       )
       const given = await client.callTool({
@@ -676,6 +676,10 @@ describe('tools', () => {
         arguments: { merchant: 'restaurants in paris', country: 'FR' },
       })
       expect(text(given)).not.toMatch(/For you, not the user/)
+      for (const merchant of ['walmart in store', 'amazon in app']) {
+        const channel = await client.callTool({ name, arguments: { merchant } })
+        expect(text(channel)).not.toMatch(/For you, not the user|Didn't use/)
+      }
     }
   })
 

@@ -49,6 +49,7 @@ describe("a card's recent changes", () => {
     expect(changes(true).some((c) => c.includes('(https://'))).toBe(true)
     expect(changes(false).some((c) => c.includes('https://'))).toBe(false)
     expect(changes(false)[0]).toMatch(/^Nov 7, 2026, Chase changed it: /)
+    expect(changes(false).every((c) => /[^.]\.$/.test(c))).toBe(true)
   })
 })
 

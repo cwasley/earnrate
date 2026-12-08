@@ -384,6 +384,9 @@ const TRAILING = /\s+(?:near me|nearby|around here|close by)$/i
 const ABROAD_AT_END =
   /^(.+?)\s+(abroad|overseas|internationally|outside (?:of )?the u\.?s\.?)$/i
 const PLACE_AT_END = /^(.+?)\s+((?:in|at)\s+\S.*)$/i
+// How it's bought, not where: these answer as the whole text does.
+const CHANNEL_WORDS =
+  /^(?:in store|in-store|in stores|in person|in app|in the app)$/i
 
 // What someone typed: a store earnrate knows, else a category word
 // ("restaurants", "gas"), else unrecognized, with where it's paid when the
@@ -397,7 +400,8 @@ export function resolvePlace(
   const abroad = ABROAD_AT_END.exec(text.trim())
   const [, head = '', words = ''] =
     abroad ?? PLACE_AT_END.exec(text.trim()) ?? []
-  if (head === '') return asGiven
+  if (head === '' || CHANNEL_WORDS.test(words.replace(/\s+/g, ' ')))
+    return asGiven
   const found = resolveWords(catalog, head, channel)
   // "at" follows a store's name only: "Car Rental at Van Buren" is a
   // business's name, and "gas at costco" names a store, not a place.

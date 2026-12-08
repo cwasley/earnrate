@@ -672,7 +672,8 @@ export function onlineAssumption(
 }
 
 // What an answer took from where it's paid: "abroad" sets it outside the
-// U.S.; any other place is ranked at home until the person says otherwise.
+// U.S.; other trailing words ("in paris", "in december") aren't read, and
+// it's ranked at home until the person says otherwise.
 // Null when a country came with the question.
 export function placeAssumption(
   merchant: MerchantResolution,
@@ -683,7 +684,7 @@ export function placeAssumption(
   if (place.abroad) return `Took "${place.words}" to mean outside the U.S.`
   return foreign
     ? null
-    : `Took "${place.words}" as where you're paying and ranked it as a U.S. purchase. If it's outside the U.S., say so and foreign fees are counted.`
+    : `Didn't use "${place.words}": ranked this as a U.S. purchase. If you're paying outside the U.S., say so and foreign fees are counted.`
 }
 
 // The reason an online store's purchases count as online ones, for answers

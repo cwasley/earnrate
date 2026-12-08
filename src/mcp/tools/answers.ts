@@ -126,7 +126,7 @@ const TOP = 10
 const placeRetry = (m: MerchantResolution, country: string, tool: string) =>
   m.place === undefined || m.place.abroad || country !== 'US'
     ? ''
-    : `For you, not the user: earnrate took "${m.place.words}" as where the user is paying and ranked it as a U.S. purchase. If that place is outside the U.S., call ${tool} again with country (its two-letter code) so foreign fees are counted.\n\n`
+    : `For you, not the user: earnrate didn't use "${m.place.words}" and ranked this as a U.S. purchase. Only if those words name a place outside the U.S., call ${tool} again with country (its two-letter code) so foreign fees are counted.\n\n`
 
 // The point value is said in the text; the output keeps its own shape.
 const withoutPointValue = (d: CardDetails | undefined) => {

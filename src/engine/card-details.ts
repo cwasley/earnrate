@@ -95,7 +95,7 @@ function recentChanges(
     .map((d) =>
       d.change.cause === 'correction'
         ? `${shortDate(d.date)}, earnrate corrected its own data (${issuer} didn't change anything): ${d.change.summary ?? ''}`
-        : `${shortDate(changeSeen(d))}, ${issuer} changed it: ${changeHeadline(catalog, d.change)}${d.change.source === undefined || !addresses ? '' : ` (${d.change.source})`}`,
+        : `${shortDate(changeSeen(d))}, ${issuer} changed it: ${changeHeadline(catalog, d.change)}${!addresses ? '.' : d.change.source === undefined ? '' : ` (${d.change.source})`}`,
     )
 }
 
