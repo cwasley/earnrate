@@ -448,8 +448,7 @@ private struct BillRowView: View {
             if let card = row.card {
                 NavigationLink(value: Route.card(card.id)) {
                     HStack(spacing: 8) {
-                        Label(card.shortName, systemImage: "creditcard")
-                            .labelStyle(.titleAndIcon)
+                        Text(card.shortName)
                             .font(.footnote.weight(.semibold))
                         Spacer(minLength: 0)
                         RowChevron()

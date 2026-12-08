@@ -185,7 +185,7 @@ private struct NextCardList: View {
                     }
                 }
                 RowLink(value: Route.bonusRules) {
-                    LinkRow(title: next.rules.title, text: next.rules.text, symbol: "arrow.trianglehead.2.clockwise")
+                    LinkRow(title: next.rules.title, text: next.rules.text)
                 }
             }
             .surfaceRows()
@@ -308,20 +308,28 @@ private struct OfferTile: View {
 struct LinkRow: View {
     let title: String
     let text: String
-    let symbol: String
+    var symbol: String?
 
     var body: some View {
-        Label {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .font(.body.weight(.semibold))
-                Text(text)
-                    .font(.subheadline)
-                    .foregroundStyle(Color.inkSecondary)
+        if let symbol {
+            Label {
+                lines
+            } icon: {
+                Image(systemName: symbol)
+                    .foregroundStyle(.tint)
             }
-        } icon: {
-            Image(systemName: symbol)
-                .foregroundStyle(.tint)
+        } else {
+            lines
+        }
+    }
+
+    private var lines: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+                .font(.body.weight(.semibold))
+            Text(text)
+                .font(.subheadline)
+                .foregroundStyle(Color.inkSecondary)
         }
     }
 }
@@ -447,8 +455,7 @@ private struct OfferRowView: View {
             }
             NavigationLink(value: Route.card(row.card.id)) {
                 HStack(spacing: 8) {
-                    Label(row.card.shortName, systemImage: "creditcard")
-                        .labelStyle(.titleAndIcon)
+                    Text(row.card.shortName)
                         .font(.footnote.weight(.semibold))
                     Spacer(minLength: 0)
                     RowChevron()

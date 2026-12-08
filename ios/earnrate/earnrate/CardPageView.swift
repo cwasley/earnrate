@@ -147,7 +147,7 @@ struct CardPageView: View {
                 if held {
                     Section {
                         RowLink(value: Route.settings(id, nil)) {
-                            Label("Settings", systemImage: "slider.horizontal.3")
+                            Text("Settings")
                         }
                     }
                 }

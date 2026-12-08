@@ -749,7 +749,7 @@ struct AssumesDisclosure: View {
             .foregroundStyle(Color.inkSecondary)
             .padding(.top, 2)
         } label: {
-            Label(title, systemImage: "list.bullet.clipboard")
+            Text(title)
                 .font(.subheadline)
                 .foregroundStyle(Color.primary)
         }

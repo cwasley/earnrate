@@ -39,7 +39,7 @@ private struct CardsList: View {
                 if query.isEmpty {
                     Section {
                         RowLink(value: Route.bonusRules) {
-                            LinkRow(title: index.rules.title, text: index.rules.text, symbol: "arrow.trianglehead.2.clockwise")
+                            LinkRow(title: index.rules.title, text: index.rules.text)
                         }
                     }
                     .surfaceRows()

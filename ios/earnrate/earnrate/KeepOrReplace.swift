@@ -86,8 +86,7 @@ struct KeepOrReplaceSection: View {
             if k.unsaid != nil {
                 NavigationLink(value: Route.settings(id, .credits)) {
                     HStack(spacing: 8) {
-                        Label(k.unsaidButton, systemImage: "checklist")
-                            .labelStyle(.titleAndIcon)
+                        Text(k.unsaidButton)
                             .font(.subheadline.weight(.semibold))
                         Spacer(minLength: 0)
                         RowChevron()
@@ -157,8 +156,7 @@ private struct ReplacementRow: View {
                     ForEach(row.extras, id: \.self) { Text($0) }
                     NavigationLink(value: Route.card(row.card.id)) {
                         HStack(spacing: 8) {
-                            Label(cardPage, systemImage: "creditcard")
-                                .labelStyle(.titleAndIcon)
+                            Text(cardPage)
                                 .font(.footnote.weight(.semibold))
                                 .foregroundStyle(.tint)
                             Spacer(minLength: 0)
