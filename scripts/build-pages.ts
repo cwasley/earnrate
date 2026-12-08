@@ -2109,17 +2109,7 @@ function renderCard(
       ${yearEnd.get(card.id)?.credits === false ? (yearEnd.get(card.id)?.html ?? '') : ''}
       ${
         worth
-          ? feeWorthSection(
-              ctx,
-              worth,
-              TRANSFER_VALUES[card.currency] === undefined
-                ? undefined
-                : {
-                    worth: feeWorthTransferred(card),
-                    cents: TRANSFER_VALUES[card.currency],
-                  },
-              cheaperCards(catalog, worth, today),
-            )
+          ? feeWorthSection(ctx, worth, cheaperCards(catalog, worth, today))
           : ''
       }
       ${introRatesText(card)}
@@ -2217,12 +2207,6 @@ const images: OgImage[] = [
   },
 ]
 const { feeWorth } = feeWorthKit(catalog, today)
-// The fee math again with points valued as transfers ("I transfer points").
-const { feeWorth: feeWorthTransferred } = feeWorthKit(
-  catalog,
-  today,
-  TRANSFER_VALUES,
-)
 const quarterly = new Set(quarterlyCardIds(catalog))
 const yearEnd = yearEndLinks(ctx)
 const sideOf = (c: Comparison, side: 'a' | 'b') => ({

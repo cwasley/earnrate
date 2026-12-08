@@ -123,9 +123,6 @@ describe("Claude's card answers name them", () => {
   test("the fee math counts them and says so, beside the card's credit", () => {
     const [details] = cardDetails(catalog, [VX], null, TODAY) ?? []
     expect(details?.feeWorth?.text).toContain(
-      "If you'd use its statement credit ($300 a year at Capital One Travel), it and its 10,000 Capital One miles every year are worth more than its $395 fee, so it comes out ahead at any amount.",
-    )
-    expect(details?.feeWorth?.text).toContain(
       'the regular annual fee; its 10,000 Capital One miles every year; no welcome bonus',
     )
   })

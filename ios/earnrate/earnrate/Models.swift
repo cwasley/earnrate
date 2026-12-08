@@ -1701,28 +1701,32 @@ struct BonusRules: Decodable {
 }
 
 struct FeeWorth: Decodable {
-    struct Fact: Decodable, Hashable {
-        let label: String
-        let value: String
+    struct Meter: Decodable, Hashable {
+        let max: Double
+        let mark: Double
+        let fill: Double
+        let lowLabel: String
+        let markLabel: String
+        let maxLabel: String
     }
 
-    let text: String?
-    let lead: String?
-    let facts: [Fact]
-    let why: String?
-    let more: [String]
-    let moreTitle: String
-
-    struct Tile: Decodable, Hashable {
+    struct Row: Decodable, Hashable {
         let label: String
         let value: String
-        let per: String?
         let tone: String
     }
 
-    let tilesLead: String?
-    let tiles: [Tile]
+    let text: String?
+    let title: String
+    let verdict: String?
+    let tone: String
+    let figure: String?
+    let figureNote: String?
+    let meter: Meter?
+    let rows: [Row]
     let typical: String?
+    let countedTitle: String
+    let counted: [String]
 }
 
 struct About: Decodable {

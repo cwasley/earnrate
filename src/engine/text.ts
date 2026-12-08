@@ -561,6 +561,24 @@ export function taxNetText(net: number, inDollars: boolean): string {
       : 'About breaks even after the IRS fee'
 }
 
+// Whether a fee card pays for itself, against the best no-fee card, a year.
+// Never a minus: "$17 ahead", "Costs about $105".
+export function feeYearFigure(net: number): string {
+  const r = Math.round(net)
+  return r >= 0 ? `${wholeDollars(r)} ahead` : `Costs about ${wholeDollars(-r)}`
+}
+
+// The same as one of a few results side by side, where `even` is the
+// "close to the best card" rule: "About even", "About $203 ahead",
+// "Costs about $221".
+export function feeYearResult(net: number, even: boolean): string {
+  if (even) return 'About even'
+  const r = Math.round(net)
+  return r >= 0
+    ? `About ${wholeDollars(r)} ahead`
+    : `Costs about ${wholeDollars(-r)}`
+}
+
 export const taxFeeAssumption = (processor: string) =>
   `Assumes a federal tax payment through ${processor}, the IRS processor that charges the least for this card. State and local tax offices set their own fees.`
 

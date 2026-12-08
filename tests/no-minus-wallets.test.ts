@@ -1,3 +1,4 @@
+import { feeVerdict } from '../src/engine/fee-verdict.ts'
 import { afterEach, beforeAll, describe, expect, test } from 'vitest'
 import { WALLET_ENV_VAR } from '../src/brand.ts'
 import { run } from '../src/cli/run.ts'
@@ -233,8 +234,11 @@ describe('no wallet answer shows a negative figure', () => {
       scan(`keep ${id}`, k, found)
     }
     const w = feeWorthKit(catalog, TODAY).feeWorth(card)
-    if (w !== null)
-      scan(`fee worth ${id}`, feeWorthAnswer(catalog, w, {}), found)
+    if (w !== null) {
+      const v = feeVerdict(catalog, w, TODAY)
+      scan(`fee worth ${id}`, v, found)
+      scan(`fee worth ${id}`, feeWorthAnswer(catalog, w, {}, v.sentence), found)
+    }
     check(from)
   })
 

@@ -126,13 +126,11 @@ test('rules matched only by store codes are named, not read out as codes', () =>
   )
 })
 
-test("the credits verdict names the no-fee card that overtakes and says why a fee card's lead ends", () => {
-  expect(search('bilt-obsidian')).toMatch(
-    /past that, the Capital One Savor Rewards earns more, since each extra dollar earns less on this card than on that one\./,
-  )
-  expect(search('amex-blue-cash-preferred')).toMatch(
-    /past that, the [A-Z][^,.]+ earns more, since a spending cap ends this card's lead\./,
-  )
+test('whether the fee is worth it names the no-fee card it was compared with', () => {
+  for (const id of ['bilt-obsidian', 'amex-blue-cash-preferred'])
+    expect(search(id)).toMatch(
+      /is the fee worth it\? At typical spending the .+ than the best no-fee card, the [A-Z][^,]+, after its \$\d+ fee/,
+    )
 }, 20_000)
 
 test("the no-fee card that overtakes is named, and the person's own value for its points is in the assumptions", () => {
@@ -147,9 +145,6 @@ test("the no-fee card that overtakes is named, and the person's own value for it
     catalog,
     cardInfo(catalog, card, null, TODAY),
     details,
-  )
-  expect(text).toMatch(
-    /past that, the Amex Blue Business Plus earns more, since each extra dollar earns less on this card than on that one\./,
   )
   expect(text).toMatch(
     /United MileagePlus miles at 1¢ each \(earnrate's default\); Amex Membership Rewards at your 1\.7¢ each;/,
