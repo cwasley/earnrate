@@ -1,5 +1,12 @@
 import { BILL_CATEGORIES } from '../../src/engine/bills.ts'
-import type { RankedCard, Recommendation } from '../../src/engine/types.ts'
+import { noteOnly } from '../../src/engine/recommend.ts'
+import { askedScope, placeAssumption } from '../../src/engine/text.ts'
+import type {
+  MerchantResolution,
+  RankedCard,
+  Recommendation,
+} from '../../src/engine/types.ts'
+import type { Catalog } from '../../src/schema/catalog.ts'
 
 // The cheat sheet's last row, spending outside the U.S.
 export const ABROAD_ROW = 'Abroad'
@@ -18,6 +25,29 @@ export function answerPage(
   if (BILL_CATEGORIES.some((id) => under(category, id)))
     return { href: '/bills', label: 'Which card for each bill' }
   return null
+}
+
+type Answer = Parameters<typeof noteOnly>[0] & {
+  merchant: MerchantResolution
+  assumptions: string[]
+}
+
+// What's said under an answer's heading: what its asked words rank, and
+// where it took the purchase to be paid when the search named a place.
+// An answer that's only a note says none of it there.
+export function underHeading(catalog: Catalog, answer: Answer): string[] {
+  if (noteOnly(answer)) return []
+  const place = placeAssumption(answer.merchant, false)
+  return [
+    askedScope(catalog, answer.merchant),
+    place !== null && answer.assumptions.includes(place) ? place : null,
+  ].filter((line) => line !== null)
+}
+
+// "What this assumes", less what the heading already says.
+export function foldedAssumptions(catalog: Catalog, answer: Answer): string[] {
+  const said = underHeading(catalog, answer)
+  return answer.assumptions.filter((a) => !said.includes(a))
 }
 
 // The pick's travel-site reminder ("Only for prepaid flights booked through
