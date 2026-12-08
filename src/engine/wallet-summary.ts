@@ -289,10 +289,11 @@ export function headlineRates(
     ].join('|')
     lines.set(key, [...(lines.get(key) ?? []), r])
   }
-  const rated = [...lines].map(([key, rules]) => {
+  const rated: RateLine[] = [...lines].map(([key, rules]) => {
     const [rate = '', limit = '', activate = '', paid = ''] = key.split('|')
     return {
       rate: Number(rate),
+      rules,
       line: withBack(
         `${earnText(catalog, Number(rate), currency)} ${wherePhrase(catalog, card, rules)}${paid}`,
         Number(rate),
@@ -300,7 +301,7 @@ export function headlineRates(
       ),
     }
   })
-  return [
+  const own: RateLine[] = [
     ...rated,
     ...(shown.some(
       (r) =>
@@ -314,6 +315,7 @@ export function headlineRates(
       : [
           {
             rate: card.base_rate,
+            rules: [],
             line: withBack(
               `${earnText(catalog, card.base_rate, currency)} on everything${rated.length > 0 ? ' else' : ''}`,
               card.base_rate,
@@ -321,9 +323,67 @@ export function headlineRates(
             ),
           },
         ]),
-    ...unlockedBy(catalog, card, has, currency, today, back),
   ]
-    .sort((a, b) => b.rate - a.rate)
+  return pairUnlocked(
+    own,
+    unlockedBy(catalog, card, has, currency, today, back),
+  )
+}
+
+type RateLine = { rate: number; rules: Rule[]; line: string }
+
+const sameMatch = (a: Rule, b: Rule) =>
+  JSON.stringify(a.match) === JSON.stringify(b.match) &&
+  JSON.stringify(a.exclude) === JSON.stringify(b.exclude) &&
+  a.geography === b.geography
+
+// The card's own line a membership's line improves: the one covering the
+// same purchases, everything else for a rate on everything, else the one
+// whose stores and categories it shares most. -1 when none.
+function improves(own: RateLine[], unlocked: RateLine): number {
+  const same = own.findIndex((o) =>
+    o.rules.some((r) => unlocked.rules.some((u) => sameMatch(r, u))),
+  )
+  if (same !== -1) return same
+  if (
+    unlocked.rules.some(
+      (u) => u.match.any === true && u.geography !== 'foreign_only',
+    )
+  ) {
+    const base = own.findIndex((o) => o.rules.length === 0)
+    if (base !== -1) return base
+  }
+  const keys = new Set(unlocked.rules.flatMap(matchKeys))
+  let best = -1
+  let most = 0
+  own.forEach((o, i) => {
+    const shared = new Set(
+      o.rules.flatMap(matchKeys).filter((k) => keys.has(k)),
+    ).size
+    if (shared > most) [best, most] = [i, shared]
+  })
+  return best
+}
+
+// Each membership line sits right above the card's own line it improves,
+// higher rates first; one that improves none goes where its rate puts it.
+// The card's own lines keep their order.
+function pairUnlocked(own: RateLine[], unlocked: RateLine[]): string[] {
+  const above = own.map((): RateLine[] => [])
+  const alone: RateLine[] = []
+  for (const u of unlocked) {
+    const i = improves(own, u)
+    if (i === -1) alone.push(u)
+    else above[i]?.push(u)
+  }
+  for (const u of alone) {
+    const i = own.findIndex((o) => o.rate < u.rate)
+    if (i === -1) above.push([u])
+    else above[i]?.push(u)
+  }
+  return own
+    .flatMap((o, i) => [...(above[i] ?? []).sort((a, b) => b.rate - a.rate), o])
+    .concat(above.slice(own.length).flat())
     .map((r) => r.line)
 }
 
@@ -337,7 +397,7 @@ function unlockedBy(
   currency: string,
   today: string,
   back: (rate: number) => string[],
-): { rate: number; line: string }[] {
+): RateLine[] {
   const byMembership = new Map<string, Rule[]>()
   for (const r of card.rules) {
     const m = r.requires?.membership
@@ -371,6 +431,7 @@ function unlockedBy(
         .join('; ')
       return {
         rate,
+        rules: same,
         line: `${earnText(catalog, rate, currency)} ${wherePhrase(catalog, card, same)} with ${membershipName(catalog, id)}${limit === '' ? '' : ` (${limit})`}`,
       }
     })
