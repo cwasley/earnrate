@@ -804,11 +804,17 @@ private struct RankRow: View {
                 .padding(.top, 2)
             }
             NavigationLink(value: Route.card(row.card.id)) {
-                Label(labels.cardPage, systemImage: "creditcard")
-                    .labelStyle(.titleAndIcon)
-                    .font(.footnote.weight(.semibold))
+                HStack(spacing: 8) {
+                    Label(labels.cardPage, systemImage: "creditcard")
+                        .labelStyle(.titleAndIcon)
+                        .font(.footnote.weight(.semibold))
+                    Spacer(minLength: 0)
+                    RowChevron()
+                }
+                .contentShape(Rectangle())
             }
             .buttonStyle(.borderless)
+            .navigationLinkIndicatorVisibility(.hidden)
             .padding(.top, 2)
         }
         .padding(.leading, size.isAccessibilitySize ? 0 : 38)
