@@ -993,7 +993,7 @@ describe('wallet setup', () => {
       expect.objectContaining({ id: 'airline-fee', listed: true, left: 140 }),
     )
     expect(text(wallet)).toMatch(
-      /Credit: \$200 back each calendar year on incidental fees charged by the one airline you select: \$140 left this year, through Dec 31, \d{4}; earnrate can't tell which purchases it pays on, so mark what you've used\./,
+      /Credit: \$200 back each calendar year on incidental fees charged by the one airline you select: \$140 left this year, through Dec 31, \d{4}; earnrate can't tell which purchases it covers, so mark what you've used\./,
     )
     expect(text(wallet)).toMatch(/Use your \$200 airline fee credit on/)
   })

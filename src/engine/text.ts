@@ -1367,9 +1367,9 @@ export const CREDIT_SKIPPED = "marked as one you don't use, so it isn't counted"
 // A listed credit (`listed` on a card's credit): shown and counted against
 // the fee like any other, never toward a purchase.
 export const LISTED_CREDIT =
-  "earnrate can't tell which purchases it pays on, so purchase answers never count it"
+  "earnrate can't tell which purchases it covers, so it only counts against the annual fee"
 export const LISTED_CREDIT_USED =
-  "earnrate can't tell which purchases it pays on, so mark what you've used"
+  "earnrate can't tell which purchases it covers, so mark what you've used"
 
 // A credit that pays a subscription billed to the card, in list_wallet:
 // nothing to track once it's marked used.

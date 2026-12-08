@@ -185,7 +185,7 @@ describe('a listed credit', () => {
     ).toMatchObject({
       listed: true,
       left: 150,
-      text: "$200 back each calendar year on incidental fees charged by the one airline you select: $150 left this year, through Dec 31, 2026; earnrate can't tell which purchases it pays on, so mark what you've used.",
+      text: "$200 back each calendar year on incidental fees charged by the one airline you select: $150 left this year, through Dec 31, 2026; earnrate can't tell which purchases it covers, so mark what you've used.",
     })
     expect(
       summary.cards[0]?.credits.find((c) => c.id === 'lululemon')?.listed,
