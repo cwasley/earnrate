@@ -32,6 +32,13 @@ type Answer = Parameters<typeof noteOnly>[0] & {
   assumptions: string[]
 }
 
+// Whether the answer was ranked outside the U.S.: the toggle, or words like
+// "abroad" in the search, which leave the toggle as the person set it.
+export const answeredAbroad = (
+  answer: { merchant: MerchantResolution },
+  toggle: boolean,
+): boolean => toggle || answer.merchant.place?.abroad === true
+
 // What's said under an answer's heading: what its asked words rank, and
 // where it took the purchase to be paid when the search named a place.
 // An answer that's only a note says none of it there.

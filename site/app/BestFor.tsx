@@ -75,6 +75,7 @@ import {
 import { Protections } from './Protections.tsx'
 import {
   answerPage,
+  answeredAbroad,
   foldedAssumptions,
   underHeading,
   type AnswerPage,
@@ -597,6 +598,7 @@ export function BestFor({
       : result.ranked.slice(0, TOP)
     : []
   const notes = answer ? underHeading(catalog, answer) : []
+  const placedAbroad = answer ? answeredAbroad(answer, abroad) : abroad
   const headingText = answer
     ? noteOnly(answer)
       ? capitalize(title(answer.merchant))
@@ -710,7 +712,7 @@ export function BestFor({
                   {money(amount)}
                 </span>
               ) : null}
-              {abroad ? <span class="muted">{ABROAD_NOTE}</span> : null}
+              {placedAbroad ? <span class="muted">{ABROAD_NOTE}</span> : null}
               {payment ? (
                 <span class="muted">{payingNote(payment)}</span>
               ) : null}
@@ -805,7 +807,7 @@ export function BestFor({
             ) : null}
             {noteOnly(answer) ? null : (
               <NextSteps
-                page={answerPage(answer.merchant.category, abroad)}
+                page={answerPage(answer.merchant.category, placedAbroad)}
                 addCards={!hasCards}
                 onAdd={() => {
                   onScope('yours')
