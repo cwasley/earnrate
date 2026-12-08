@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { loadCatalog } from '../src/data/load.ts'
 import { catalogCheatSheet } from '../src/engine/cheat-sheet.ts'
+import { creditTiles } from '../src/engine/credits.ts'
 import { ALL_PERSONAL_CARDS } from '../src/engine/explore.ts'
 
 const catalog = await loadCatalog()
@@ -15,5 +16,22 @@ describe('every-card cheat sheet', () => {
     const amazon = sheet.rows.find((r) => r.label === 'Amazon')
     expect(amazon?.cardId).toBe('chase-prime-visa')
     expect(amazon?.note).toMatch(/^5% with Amazon Prime\. /)
+  })
+})
+
+describe('credit tiles', () => {
+  const tiles = (id: string) => {
+    const card = catalog.cards.find((c) => c.id === id)
+    if (!card) throw new Error(id)
+    return creditTiles(catalog, card, '2026-12-08').map((t) => t.name)
+  }
+
+  test('a credit that pays at several places names the first and a count', () => {
+    expect(tiles('amex-gold')).toContain('Grubhub and 4 more')
+    expect(tiles('amex-platinum')).toContain('Disney+ and 8 more')
+  })
+
+  test('a credit with its own name keeps it', () => {
+    expect(tiles('amex-gold')).toContain('Uber Cash')
   })
 })
