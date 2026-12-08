@@ -176,6 +176,8 @@ export function formatRecommendation(
   } else {
     lines.push(style('bold', noCard))
   }
+  const activateLine = rec.activateFirst?.text ?? null
+  if (activateLine) lines.push(activateLine)
   if (rec.categoryNote !== null) lines.push(rec.categoryNote)
   if (balanceLine) lines.push(balanceLine)
   for (const p of rec.perks) lines.push(p.text)
@@ -199,7 +201,7 @@ export function formatRecommendation(
   }
 
   const notes = (rec.bonus ? rec.notes.slice(1) : rec.notes).filter(
-    (n) => n !== balanceLine,
+    (n) => n !== balanceLine && n !== activateLine,
   )
   const extras = [...notes, ...excludedLines(rec.excluded)]
   if (extras.length > 0) lines.push('', ...extras)

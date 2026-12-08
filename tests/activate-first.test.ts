@@ -1,0 +1,131 @@
+import { afterEach, describe, expect, test } from 'vitest'
+import { loadCatalog } from '../src/data/load.ts'
+import { recommend } from '../src/engine/recommend.ts'
+import { formatRecommendation } from '../src/format/recommendation.ts'
+import { resolvePlace } from '../src/merchants/resolve.ts'
+import type { Wallet } from '../src/schema/wallet.ts'
+import { closeClients, connect, walletCopy } from './mcp-helpers.ts'
+
+const catalog = await loadCatalog()
+
+afterEach(closeClients)
+
+const wallet = (ids: string[], activated: string[] = []): Wallet => ({
+  cards: ids.map((id) => ({ id, cap_usage: {}, activated })),
+  memberships: [],
+  valuations: {},
+})
+
+const ask = (
+  w: Wallet,
+  merchant: string,
+  date: string,
+  today = date,
+  amount: number | null = 60,
+) =>
+  recommend(
+    catalog,
+    w,
+    { merchant, amount, channel: null, date, country: 'US' },
+    resolvePlace(catalog, merchant, null),
+    { today },
+  )
+
+const GOLD_AND_FLEX = ['amex-gold', 'chase-freedom-flex']
+const DINING_LINE =
+  "Activate Chase Freedom Flex's bonus with Chase (it's free) by Dec 14, 2026 and it earns 7% here, more than Amex Gold's 4%."
+
+describe('an activation that would beat the pick', () => {
+  test('is said under the headline at a restaurant, and the pick stays', () => {
+    const r = ask(wallet(GOLD_AND_FLEX), 'restaurants', '2026-12-08')
+    expect(r.decision?.cardId).toBe('amex-gold')
+    expect(r.activateFirst?.text).toBe(DINING_LINE)
+    expect(r.activateFirst?.cardId).toBe('chase-freedom-flex')
+    expect(r.notes[0]).toBe(DINING_LINE)
+    expect(
+      r.ranked.find((c) => c.cardId === 'chase-freedom-flex')?.warnings,
+    ).toContain(
+      "Activate this bonus with Chase (it's free) by Dec 14, 2026 to earn 7% cash back here through Dec 31, 2026.",
+    )
+    const text = formatRecommendation(
+      r,
+      {
+        merchant: 'restaurants',
+        amount: 60,
+        channel: null,
+        date: '2026-12-08',
+        country: 'US',
+      },
+      catalog,
+    ).split('\n')
+    expect(text[2]).toMatch(/^Use American Express Gold Card/)
+    expect(text[3]).toBe(DINING_LINE)
+    expect(text.filter((l) => l === DINING_LINE)).toHaveLength(1)
+  })
+
+  test('is said at a supermarket for the grocery quarter', () => {
+    const r = ask(wallet(GOLD_AND_FLEX), 'whole foods', '2026-12-08')
+    expect(r.activateFirst?.text).toBe(
+      "Activate Chase Freedom Flex's bonus with Chase (it's free) by Dec 14, 2026 and it earns 5% here, more than Amex Gold's 4%.",
+    )
+  })
+
+  test('is not said once the bonus is activated', () => {
+    const r = ask(
+      wallet(GOLD_AND_FLEX, ['q4-2026-dining']),
+      'restaurants',
+      '2026-12-08',
+    )
+    expect(r.decision?.cardId).toBe('chase-freedom-flex')
+    expect(r.activateFirst).toBeUndefined()
+  })
+
+  test("is not said for next quarter's bonus, open for activation but not running", () => {
+    const now = ask(wallet(GOLD_AND_FLEX), 'whole foods', '2026-12-20')
+    expect(now.activateFirst).toBeUndefined()
+    expect(now.notes.some((n) => n.startsWith('Activate'))).toBe(false)
+    const ahead = ask(
+      wallet(GOLD_AND_FLEX),
+      'whole foods',
+      '2027-01-05',
+      '2026-12-08',
+    )
+    expect(ahead.activateFirst).toBeUndefined()
+  })
+
+  test('is not said past the activation deadline', () => {
+    const r = ask(wallet(GOLD_AND_FLEX), 'restaurants', '2026-12-20')
+    expect(r.activateFirst).toBeUndefined()
+  })
+
+  test('best_card_for_purchase says it with named cards, in notes and under the headline', async () => {
+    const client = await connect(await walletCopy('version: 1\ncards: []\n'))
+    const result = await client.callTool({
+      name: 'best_card_for_purchase',
+      arguments: {
+        merchant: 'restaurants',
+        amount: 60,
+        cards: GOLD_AND_FLEX.map((cardId) => ({ cardId })),
+      },
+    })
+    expect(result.isError ?? false, JSON.stringify(result.content)).toBe(false)
+    const out = result.structuredContent as {
+      decision: { cardId: string }
+      notes: string[]
+      activateFirst?: { cardId: string; ruleId: string; text: string }
+    }
+    expect(out.decision.cardId).toBe('amex-gold')
+    expect(out.activateFirst).toEqual({
+      cardId: 'chase-freedom-flex',
+      ruleId: 'q4-2026-dining',
+      text: "Activate Chase Freedom Flex's bonus with Chase (it's free) by Dec 14, 2026 and it earns 7% here, more than Amex Gold's 4%.",
+    })
+    expect(out.notes).toContain(out.activateFirst?.text)
+    const text = (result.content as { text: string }[])[0]?.text ?? ''
+    const lines = text.split('\n')
+    const headline = lines.findIndex((l) =>
+      l.startsWith('Use American Express Gold Card'),
+    )
+    expect(lines[headline + 1]).toBe(out.activateFirst?.text)
+  })
+})

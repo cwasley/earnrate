@@ -224,6 +224,14 @@ export type Recommendation = {
     cardId: string
     effectiveReturnPct: number
   }[]
+  // A ranked card whose bonus here, running and open for activation now,
+  // would earn more than the pick once activated. `text` is also in `notes`;
+  // surfaces show it right under the pick.
+  activateFirst?: {
+    cardId: string
+    ruleId: string
+    text: string
+  }
 }
 
 export type RecordedPurchase = {

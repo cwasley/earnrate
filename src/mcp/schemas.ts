@@ -266,6 +266,15 @@ const RecommendationSchema = z.object({
       }),
     )
     .optional(),
+  // A card whose bonus here, open for activation now, would beat the pick
+  // once activated; `text` is in `notes` too. Say it right after the pick.
+  activateFirst: z
+    .object({
+      cardId: z.string(),
+      ruleId: z.string(),
+      text: z.string(),
+    })
+    .optional(),
 })
 
 // The month that would settle a repeat-bonus note: a held card's
