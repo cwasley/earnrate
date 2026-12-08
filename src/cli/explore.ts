@@ -200,7 +200,7 @@ export function storeNamedLikeCommand(
 function bestOptionError(e: unknown, argv: string[]): string {
   return argv.some((a) => a === '--cards' || a.startsWith('--cards='))
     ? `${CLI_NAME} best ranks every card. For only the cards you name, leave out "best": ${CLI_NAME} <store> --cards <ids>.`
-    : optionErrorText(e, 'best')
+    : optionErrorText(e, 'best', argv)
 }
 
 export async function runBest(argv: string[], io: Io): Promise<number> {

@@ -129,7 +129,11 @@ export function cardList(text: string | undefined): string[] | null {
 
 // Node's parser errors in one plain line: "earnrate best doesn't take
 // --cards.", "An amount can't be negative (-5)."
-export function optionErrorText(e: unknown, command: string | null): string {
+export function optionErrorText(
+  e: unknown,
+  command: string | null,
+  argv: readonly string[] = [],
+): string {
   const message = e instanceof Error ? e.message : String(e)
   const unknown = /^Unknown option '([^']+)'/.exec(message)?.[1]
   const option = /^Option '(?:-\w, )?(-[^' ]+)/.exec(message)?.[1]
@@ -138,7 +142,9 @@ export function optionErrorText(e: unknown, command: string | null): string {
   if (option !== undefined && message.endsWith('does not take an argument'))
     return `${option} doesn't take a value.`
   if (unknown === undefined) return message
-  if (/^-\d/.test(unknown)) return `An amount can't be negative (${unknown}).`
+  // Node names only "-0" of "-0.5".
+  if (/^-\d/.test(unknown))
+    return `An amount can't be negative (${argv.find((a) => a.startsWith(unknown) && /^-[\d.,$]+$/.test(a)) ?? unknown}).`
   return `${CLI_NAME}${command === null ? '' : ` ${command}`} doesn't take ${unknown}.`
 }
 
@@ -169,7 +175,7 @@ export function parseCliArgs(argv: string[]): ParsedArgs {
       },
     })
   } catch (e) {
-    return { kind: 'error', message: optionErrorText(e, null) }
+    return { kind: 'error', message: optionErrorText(e, null, argv) }
   }
   const { values, positionals } = parsed
   if (values.help) return { kind: 'help' }

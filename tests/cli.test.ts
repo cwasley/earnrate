@@ -139,6 +139,9 @@ describe('arguments', () => {
     expect(argError(['starbucks', '-5'])).toBe(
       "An amount can't be negative (-5).",
     )
+    expect(argError(['starbucks', '-0.5'])).toBe(
+      "An amount can't be negative (-0.5).",
+    )
     expect(argError(['costco', '--fast'])).toBe("earnrate doesn't take --fast.")
     expect(argError(['costco', '--date'])).toBe('--date needs a value.')
     const best = await cli([
