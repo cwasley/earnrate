@@ -20,6 +20,7 @@ import { simulateSingles, type ResolvedLine } from '../src/engine/simulate.ts'
 import {
   dateRange,
   earnText,
+  LISTED_CREDIT,
   longDate,
   money,
   quarterYear,
@@ -1438,7 +1439,13 @@ describe('the built static pages', () => {
     }
     const platinum = section('amex-platinum')
     expect(platinum).toContain(
-      "earnrate can't tell which purchases the airline fee and hotel credits pay on, so it never counts them toward one; say in your wallet which you use.",
+      "earnrate can't tell which purchases the airline fee and hotel credits cover, so they only count against the annual fee; say in your wallet which you use.",
+    )
+    expect(section('chase-sapphire-preferred')).toMatch(
+      /earnrate can't tell which purchases the .+ credit covers, so it only counts against the annual fee; say in your wallet whether you use it\./,
+    )
+    expect(section('chase-freedom-flex')).toContain(
+      `Dollars back on these purchases. ${LISTED_CREDIT}. With your cards saved, earnrate counts it if you use it; say in your wallet whether you do.`,
     )
     expect(platinum).toContain(
       '$200 back each calendar year on incidental fees charged by the one airline you select',
@@ -1458,7 +1465,7 @@ describe('the built static pages', () => {
       /^<h2>Statement credits<\/h2><p>\$200 a year in credits, if you use them all\.<\/p>/,
     )
     expect(globe).toContain(
-      "<summary>How earnrate counts them</summary><p>Dollars back on these purchases. earnrate can't tell which purchases they pay on, so it never counts them toward one.",
+      "<summary>How earnrate counts them</summary><p>Dollars back on these purchases. earnrate can't tell which purchases they cover, so they only count against the annual fee. With your cards saved, earnrate counts the ones you use;",
     )
     expect(globe).not.toContain('counts one toward a purchase')
   })

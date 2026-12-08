@@ -50,6 +50,7 @@ import {
   ifCreditsUsedText,
   linesCountSitesText,
   listed,
+  LISTED_CREDIT,
   longDate,
   money,
   num,
@@ -1312,13 +1313,14 @@ function creditsText(card: Card): string {
   const unmatched = card.credits.filter((c) => c.listed)
   const names = listed(unmatched.map((c) => creditName(catalog, c)))
   // The year's total up front; how earnrate counts them one tap away.
+  const one = unmatched.length === 1
   const counting =
     unmatched.length === card.credits.length
-      ? "Dollars back on these purchases. earnrate can't tell which purchases they pay on, so it never counts them toward one. With your cards saved, it counts the ones you use against the annual fee; say in your wallet which you use and which you don't."
+      ? `Dollars back on these purchases. ${one ? LISTED_CREDIT : "earnrate can't tell which purchases they cover, so they only count against the annual fee"}. With your cards saved, earnrate counts ${one ? 'it if you use it; say in your wallet whether you do.' : "the ones you use; say in your wallet which you use and which you don't."}`
       : `Dollars back for spending at these stores or on these purchases, on top of what the purchase earns. With your cards saved, earnrate counts one toward a purchase until it's used up for the period, once you mark it enrolled where the bank asks for that, and counts the ones you use against the annual fee. You can mark any you don't use.${
           unmatched.length === 0
             ? ''
-            : ` earnrate can't tell which purchases the ${names} ${unmatched.length === 1 ? 'credit pays on, so it never counts it toward one; say in your wallet whether you use it.' : 'credits pay on, so it never counts them toward one; say in your wallet which you use.'}`
+            : ` earnrate can't tell which purchases the ${names} ${one ? 'credit covers, so it only counts against the annual fee; say in your wallet whether you use it.' : 'credits cover, so they only count against the annual fee; say in your wallet which you use.'}`
         }`
   return `<h2>${checkout ? 'Credits' : 'Statement credits'}</h2><p>${esc(wholeDollars(year))} a year in credits, if you use them all.</p><ul>${items.join('')}</ul>${finePrint([`<p>${esc(counting)}</p>`], 'How earnrate counts them')}${yearEndLine?.credits ? yearEndLine.html : ''}`
 }
