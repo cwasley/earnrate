@@ -1,13 +1,16 @@
-import { execFileSync } from 'node:child_process'
+import { execFile } from 'node:child_process'
 import {
   existsSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
   rmSync,
+  statSync,
+  writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { promisify } from 'node:util'
 import { runInNewContext } from 'node:vm'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import { loadCatalog } from '../src/data/load.ts'
@@ -40,8 +43,14 @@ import {
   yearEndRedirects,
 } from '../scripts/pages/year-end.ts'
 import { creditWhere } from '../src/engine/rule-text.ts'
-import { offerCheckedOn } from '../src/engine/offers.ts'
+import { offerCheckedOn, offerLastChecked } from '../src/engine/offers.ts'
 import { FROM_OPENING } from '../src/engine/welcome-offers.ts'
+import {
+  checkedEvidence,
+  quotesHash,
+  type SourceStatus,
+} from '../src/schema/checks.ts'
+import { formatStatus } from '../src/sources/status.ts'
 import {
   OFFER_HISTORY_CAVEAT,
   offerHistoryText,
@@ -103,17 +112,58 @@ function htmlFiles(dir: string): string[] {
     .map((f) => path.join(dir, f))
 }
 
+// Passes a day after each card's offer review and full review, except one
+// card whose quotes changed after its check.
+const STALE = 'amex-gold'
+const checks: SourceStatus = {
+  version: 1,
+  cards: Object.fromEntries(
+    catalog.cards.map((c) => [
+      c.id,
+      {
+        offers: {
+          passed: addDays(offerCheckedOn(c), 1),
+          hash: c.id === STALE ? '0123456789abcdef' : quotesHash(c, 'offers'),
+          by: 'automatic' as const,
+        },
+        full: {
+          passed: addDays(c.last_verified, 1),
+          hash:
+            c.id === STALE
+              ? '0123456789abcdef'
+              : quotesHash({ evidence: checkedEvidence(catalog, c) }, 'full'),
+          by: 'automatic' as const,
+        },
+      },
+    ]),
+  ),
+}
+
+const buildPages = (out: string, checksFile: string) =>
+  promisify(execFile)(process.execPath, ['scripts/build-pages.ts'], {
+    cwd: ROOT,
+    env: {
+      ...process.env,
+      EARNRATE_PAGES_OUT: out,
+      EARNRATE_OG: 'off',
+      EARNRATE_CHECKS: checksFile,
+    },
+    maxBuffer: 64 * 1024 * 1024,
+  })
+
 describe('the built static pages', () => {
   let out = ''
+  // The same build with a checks/sources.json.
+  let outChecked = ''
   let pages: { file: string; html: string }[] = []
 
-  beforeAll(() => {
+  beforeAll(async () => {
     out = mkdtempSync(path.join(tmpdir(), 'earnrate-pages-'))
-    execFileSync(process.execPath, ['scripts/build-pages.ts'], {
-      cwd: ROOT,
-      env: { ...process.env, EARNRATE_PAGES_OUT: out, EARNRATE_OG: 'off' },
-      stdio: 'pipe',
-    })
+    outChecked = mkdtempSync(path.join(tmpdir(), 'earnrate-pages-checked-'))
+    const status = path.join(outChecked, 'sources.json')
+    writeFileSync(status, formatStatus(checks))
+    await Promise.all([buildPages(out, ''), buildPages(outChecked, status)])
+    rmSync(status)
     pages = [
       ...htmlFiles(out),
       ...htmlFiles(path.join(ROOT, 'site')).filter(
@@ -124,6 +174,109 @@ describe('the built static pages', () => {
 
   afterAll(() => {
     rmSync(out, { recursive: true, force: true })
+    rmSync(outChecked, { recursive: true, force: true })
+  })
+
+  // The life-event pages' rows carry no date.
+  const offerPages = (dir: string) => [path.join(dir, 'welcome-offers.html')]
+  const rowDates = (html: string) =>
+    new Map(
+      html
+        .split('<li data-anchor="')
+        .slice(1)
+        .map((row) => [
+          row.slice(0, row.indexOf('"')),
+          /· ((?:checked|offer seen on [^<]*? page) [A-Z][a-z]{2} \d+, \d{4})<\/span>/.exec(
+            row,
+          )?.[1],
+        ]),
+    )
+
+  test('welcome-offer rows show the last passed offers check, or the review date without one', () => {
+    let later = 0
+    for (const [plain, checked] of offerPages(out).map((f) => [
+      f,
+      f.replace(out, outChecked),
+    ])) {
+      const before = rowDates(readFileSync(plain ?? '', 'utf8'))
+      const after = rowDates(readFileSync(checked ?? '', 'utf8'))
+      expect(before.size, plain).toBeGreaterThan(0)
+      expect([...after.keys()]).toEqual([...before.keys()])
+      for (const [id, date] of before) {
+        const card = catalog.cards.find((c) => c.id === id)
+        if (!card) throw new Error(`no card ${id}`)
+        expect(date, id).toBe(`checked ${shortDate(offerCheckedOn(card))}`)
+        const shown = offerLastChecked(card, checks)
+        if (shown === offerCheckedOn(card))
+          expect(after.get(id), id).toBe(`checked ${shortDate(shown)}`)
+        else {
+          expect(after.get(id), id).toMatch(
+            new RegExp(` page ${shortDate(shown)}$`),
+          )
+          expect(after.get(id), id).toMatch(/^offer seen on /)
+          later++
+        }
+        if (id === STALE) expect(shown).toBe(offerCheckedOn(card))
+      }
+    }
+    expect(later).toBeGreaterThan(0)
+  })
+
+  test('the status file moves no lastmod, sitemap entry, JSON-LD date or IndexNow input', () => {
+    const files = (dir: string) =>
+      readdirSync(dir, { recursive: true, encoding: 'utf8' })
+        .filter((f) => statSync(path.join(dir, f)).isFile())
+        .sort()
+    const names = files(out)
+    expect(files(outChecked)).toEqual(names)
+    expect(names).toContain('sitemap.xml')
+    let changed = 0
+    for (const name of names) {
+      const a = readFileSync(path.join(out, name), 'utf8')
+      const b = readFileSync(path.join(outChecked, name), 'utf8')
+      if (!name.endsWith('.html')) {
+        expect(b === a, name).toBe(true)
+        continue
+      }
+      expect(b.match(/"dateModified":"[^"]*"/g), name).toEqual(
+        a.match(/"dateModified":"[^"]*"/g),
+      )
+      if (b !== a) changed++
+    }
+    expect(changed).toBeGreaterThan(100)
+  })
+
+  test('card pages give the last check, with the full review behind a tap', () => {
+    const page = (dir: string, id: string) =>
+      readFileSync(path.join(dir, 'cards', `${id}.html`), 'utf8')
+    const card = catalog.cards.find((c) => c.id === 'chase-freedom-unlimited')
+    if (!card) throw new Error('card missing')
+    const day = shortDate(addDays(card.last_verified, 1))
+    expect(page(out, card.id)).toContain(
+      `Checked against Chase's terms ${shortDate(card.last_verified)}</p>`,
+    )
+    const checked = page(outChecked, card.id)
+    expect(checked).toContain(
+      `<details class="updated checked-on"><summary>Chase · Personal card · Checked on Chase's pages ${day}</summary><p>Automatic check: every quoted term is still on Chase's pages. Full review: ${shortDate(card.last_verified)}.</p></details>`,
+    )
+    const stale = page(outChecked, STALE)
+    expect(stale).not.toContain('checked-on')
+  })
+
+  test('pages about many cards say when they were checked and when they last changed', () => {
+    const plain = readFileSync(path.join(out, 'welcome-offers.html'), 'utf8')
+    const checked = readFileSync(
+      path.join(outChecked, 'welcome-offers.html'),
+      'utf8',
+    )
+    const updated = /<p class="updated">Updated ([^<]+)<\/p>/.exec(plain)?.[1]
+    expect(updated).toBeDefined()
+    expect(checked).toMatch(
+      new RegExp(
+        `<p class="updated">Checked [A-Z][a-z]{2} \\d+, \\d{4} · Last changed ${updated ?? ''}</p>`,
+      ),
+    )
+    expect(checked).toContain('<details class="fine checked-older"><summary>')
   })
 
   test('every page that links pages.css opts in to page fades inline first', async () => {

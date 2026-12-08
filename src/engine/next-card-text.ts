@@ -70,20 +70,35 @@ export const yearTexts = (yearOne: number, yearTwo: number): string[] =>
     : [yearOneText(yearOne), yearTwoText(yearTwo)]
 export const HOW_RANKED = 'How this is ranked'
 
-// "Offer ends Dec 31, 2026. Public offer as of Nov 18, 2026."
-export const offerAsOfText = (o: {
+type OfferDates = {
   validTo: string | null
   lastVerified: string
-}) =>
-  `${o.validTo ? `Offer ends ${shortDate(o.validTo)}. ` : ''}Public offer as of ${shortDate(o.lastVerified)}.`
+  checked?: string | undefined
+  checkedBy?: string | undefined
+}
+
+// The day a source check last saw the offer on the issuer's page, when it
+// did after the review (OfferSummary.checked, hosted server and site only).
+const seenOn = (o: OfferDates): string | null =>
+  o.checked !== undefined &&
+  o.checkedBy !== undefined &&
+  o.checkedBy !== 'review'
+    ? o.checked
+    : null
+
+// "Offer ends Dec 31, 2026. Public offer as of Nov 18, 2026.", or after a
+// check "… Public offer seen on the issuer's page Dec 4, 2026."
+export const offerAsOfText = (o: OfferDates) => {
+  const seen = seenOn(o)
+  return `${o.validTo ? `Offer ends ${shortDate(o.validTo)}. ` : ''}${seen === null ? `Public offer as of ${shortDate(o.lastVerified)}` : `Public offer seen on the issuer's page ${shortDate(seen)}`}.`
+}
 
 // The same, short, under a row's offer: "Offer as of Nov 18, 2026, ends
-// Dec 31".
-export const offerAsOfShortText = (o: {
-  validTo: string | null
-  lastVerified: string
-}) =>
-  `Offer as of ${shortDate(o.lastVerified)}${o.validTo ? `, ends ${shortDate(o.validTo)}` : ''}`
+// Dec 31", or "Offer seen Dec 4, 2026, ends Dec 31".
+export const offerAsOfShortText = (o: OfferDates) => {
+  const seen = seenOn(o)
+  return `${seen === null ? `Offer as of ${shortDate(o.lastVerified)}` : `Offer seen ${shortDate(seen)}`}${o.validTo ? `, ends ${shortDate(o.validTo)}` : ''}`
+}
 
 // Cards an issuer counts together for its repeat-bonus rule share one note,
 // under the first of them; the others point to it.

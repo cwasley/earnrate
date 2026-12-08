@@ -14,6 +14,7 @@ import { BONUS_RULES_COLUMN } from '../../src/engine/bonus-rules.ts'
 import {
   currencyName,
   listed,
+  possessive,
   shortDate,
   wholeDollars,
 } from '../../src/engine/text.ts'
@@ -58,6 +59,15 @@ const publicTerms = (ctx: PageContext, o: RankedOffer) =>
 
 // One ranked offer: its first-year value on the right, its terms and fees
 // under the name, and who can get it again one tap away.
+// "checked Nov 4, 2026" (the review), or after a source check saw the offer
+// "offer seen on Chase's page Dec 4, 2026".
+const rowDate = (ctx: PageContext, o: RankedOffer) =>
+  o.checked !== undefined &&
+  o.checkedBy !== undefined &&
+  o.checkedBy !== 'review'
+    ? `offer seen on ${possessive(ctx.issuerName(o.issuer))} page ${shortDate(o.checked)}`
+    : `checked ${shortDate(o.lastVerified)}`
+
 export function offerRow(ctx: PageContext, o: RankedOffer, rank: number) {
   const card = ctx.cards.get(o.cardId)
   const repeat = card
@@ -75,7 +85,7 @@ export function offerRow(ctx: PageContext, o: RankedOffer, rank: number) {
     esc(ctx.feeLabel(o.cardId)),
     `<a href="/bonus-rules">${esc(BONUS_RULES_COLUMN)}</a> ${esc(repeat)}`,
   ]
-  return `<li data-anchor="${esc(o.cardId)}"><span class="rank">${String(rank)}</span>${ctx.art(o.cardId)}<div><span class="row-head"><a class="row-link" href="/cards/${esc(o.cardId)}">${esc(ctx.shortName(o.cardId))}</a> <span class="rate">${yearFigureHtml(o.firstYearValue)}</span></span><span class="muted row-note">${esc(publicTerms(ctx, o))} · checked ${esc(shortDate(o.lastVerified))}</span><ul>${lines.map((l) => `<li>${l}</li>`).join('')}</ul>${
+  return `<li data-anchor="${esc(o.cardId)}"><span class="rank">${String(rank)}</span>${ctx.art(o.cardId)}<div><span class="row-head"><a class="row-link" href="/cards/${esc(o.cardId)}">${esc(ctx.shortName(o.cardId))}</a> <span class="rate">${yearFigureHtml(o.firstYearValue)}</span></span><span class="muted row-note">${esc(publicTerms(ctx, o))} · ${esc(rowDate(ctx, o))}</span><ul>${lines.map((l) => `<li>${l}</li>`).join('')}</ul>${
     details.length === 0
       ? ''
       : `<details class="fine"><summary>About this offer</summary>${details.map((d) => `<p>${esc(d)}</p>`).join('')}</details>`
@@ -299,7 +309,11 @@ export function welcomeOffersHub(
   ])
   const body = `
       <h1>Best credit card welcome offers</h1>
-      <p class="updated">Updated ${esc(ctx.dayWords(lastmod))}</p>
+      ${ctx.updatedHtml(
+        lastmod,
+        [...personal, ...business].map((o) => o.cardId),
+        'offers',
+      )}
       ${tiles}
       <p>Ranked on what each bonus is worth, less the first year's fee. ${esc(OFFERS_MAY_DIFFER)} ${esc(APPLYING_AFFECTS_CREDIT)}</p>
       <details class="fine"><summary>How it's ranked</summary>${answer}<p>Each offer is ranked on what its bonus is worth at earnrate's default point values, less the first year's annual fee.</p><p>Statement credits and what a card earns after the bonus aren't counted here; each card's page has them. Each row gives the point value it uses, and Amex and Chase points also at what transferring them to airlines and hotels can be worth.</p></details>

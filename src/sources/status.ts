@@ -1,0 +1,355 @@
+import { z } from 'zod'
+import type { Card } from '../schema/card.ts'
+import type { Catalog } from '../schema/catalog.ts'
+import {
+  CHECKED_BY,
+  checkedQuotes,
+  quotesHash,
+  type CheckedBy,
+  type CheckMode,
+  type CheckPass,
+  type SourceStatus,
+} from '../schema/checks.ts'
+import { addDays } from '../engine/periods.ts'
+import { shortDate } from '../engine/text.ts'
+import { pageKey } from './text.ts'
+import type { SourcesReport } from './check.ts'
+
+const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
+
+const ProblemSchema = z.strictObject({
+  rule: z.string(),
+  url: z.string(),
+  // The quote's result on its page (QuoteResult, less the found ones).
+  result: z.enum(['missing', 'unreachable', 'plain-html']),
+  // Why the page couldn't be read, for `unreachable`.
+  reason: z.string().optional(),
+})
+export type QuoteProblem = z.infer<typeof ProblemSchema>
+
+const ModeResultSchema = z.strictObject({
+  passed: z.boolean(),
+  by: z.enum(CHECKED_BY),
+  hash: z.string(),
+  varied: z.literal(true).optional(),
+  problems: z.array(ProblemSchema),
+})
+export type ModeResult = z.infer<typeof ModeResultSchema>
+
+// One run's verdict on each card it checked, before it's merged into the
+// status file. It holds card ids, rules, page addresses and hashes, never
+// issuer text, so the workflows can keep it as an artifact and re-merge it
+// into the newest status file when a push races another run's.
+export const RunResultsSchema = z.strictObject({
+  version: z.literal(1),
+  day: Day,
+  run: z.enum(['full', 'offers', 'hand']),
+  cards: z.array(
+    z.strictObject({
+      id: z.string(),
+      offers: ModeResultSchema.optional(),
+      full: ModeResultSchema.optional(),
+    }),
+  ),
+})
+export type RunResults = z.infer<typeof RunResultsSchema>
+export type CardResult = RunResults['cards'][number]
+
+const FOUND = new Set(['shown', 'varies'])
+
+// A card passes a mode when every one of its quotes of that kind was found
+// on what its page shows, in the first read or the full-browser one; then
+// the day it shows moves. A quote missing, on a page that couldn't be read,
+// or found only in a plain HTML read fails it, and the card keeps its
+// earlier date. Earning lines that changed around the quotes don't fail it:
+// the report flags them for a person.
+function modeResult(
+  card: Card,
+  mode: CheckMode,
+  report: SourcesReport,
+  browserPages: ReadonlySet<string>,
+): ModeResult | undefined {
+  const quotes = checkedQuotes(card, mode)
+  if (quotes.length === 0) return undefined
+  const problems: QuoteProblem[] = []
+  let browser = false
+  for (const q of quotes) {
+    const found = report.checkedQuotes.find(
+      (c) =>
+        c.cardId === card.id &&
+        c.rule === q.rule &&
+        c.url === q.url &&
+        c.quote === q.quote,
+    )
+    const result = found?.result ?? 'unreachable'
+    if (FOUND.has(result)) {
+      if (browserPages.has(pageKey(q.url))) browser = true
+      continue
+    }
+    const reason = report.unreachable.find(
+      (u) => u.url === pageKey(q.url),
+    )?.reason
+    problems.push({
+      rule: q.rule,
+      url: q.url,
+      result: result as QuoteProblem['result'],
+      ...(result === 'unreachable' && reason !== undefined ? { reason } : {}),
+    })
+  }
+  const varied =
+    mode === 'offers' && report.varyingOffers.some((v) => v.cardId === card.id)
+  return {
+    passed: problems.length === 0,
+    by: browser ? 'browser' : 'automatic',
+    hash: quotesHash(card, mode),
+    ...(varied ? { varied: true as const } : {}),
+    problems,
+  }
+}
+
+// `catalog` must be the one the run checked (withPerkEvidence). The Monday
+// run checks every quote, so it gives each card both verdicts; the Thursday
+// run only the offers one. `browserPages`: the pages read in a full browser
+// after the first read failed.
+export function cardResults(
+  catalog: Catalog,
+  report: SourcesReport,
+  run: CheckMode,
+  day: string,
+  browserPages: ReadonlySet<string> = new Set(),
+): RunResults {
+  const checked = new Set(report.checked)
+  const cards: CardResult[] = []
+  for (const card of catalog.cards) {
+    if (!checked.has(card.id)) continue
+    const offers = modeResult(card, 'offers', report, browserPages)
+    const full =
+      run === 'full'
+        ? modeResult(card, 'full', report, browserPages)
+        : undefined
+    if (offers || full)
+      cards.push({
+        id: card.id,
+        ...(offers ? { offers } : {}),
+        ...(full ? { full } : {}),
+      })
+  }
+  return { version: 1, day, run, cards }
+}
+
+// A person re-read every page of these cards in Chrome and found every
+// quote (`yarn check-sources --hand`).
+export function handResults(
+  catalog: Catalog,
+  ids: readonly string[],
+  day: string,
+): RunResults {
+  const cards = ids.map((id): CardResult => {
+    const card = catalog.cards.find((c) => c.id === id)
+    if (!card) throw new Error(`Unknown card id: ${id}`)
+    const pass = (mode: CheckMode): ModeResult | undefined =>
+      checkedQuotes(card, mode).length === 0
+        ? undefined
+        : {
+            passed: true,
+            by: 'hand',
+            hash: quotesHash(card, mode),
+            problems: [],
+          }
+    const offers = pass('offers')
+    const full = pass('full')
+    return {
+      id,
+      ...(offers ? { offers } : {}),
+      ...(full ? { full } : {}),
+    }
+  })
+  return { version: 1, day: day, run: 'hand', cards }
+}
+
+function merged(
+  before: CheckPass | undefined,
+  result: ModeResult | undefined,
+  day: string,
+): CheckPass | undefined {
+  if (!result?.passed) return before
+  const same = before?.hash === result.hash
+  // A date never moves backwards: a run merged late, or re-run on an older
+  // commit's quotes, keeps a later pass whatever its hash.
+  if (before && before.passed > day) return before
+  const varied =
+    result.varied === true
+      ? day
+      : same && before.varied !== undefined
+        ? before.varied
+        : undefined
+  return {
+    passed: day,
+    hash: result.hash,
+    by: result.by,
+    ...(varied === undefined ? {} : { varied }),
+  }
+}
+
+// The status file after a run: each card that passed gets the run's day
+// and how it was checked; a card that didn't keeps its earlier date. With
+// `known`, cards no longer in the catalog drop out.
+export function applyResults(
+  previous: SourceStatus,
+  results: RunResults,
+  known?: ReadonlySet<string>,
+): SourceStatus {
+  const cards: SourceStatus['cards'] = {}
+  for (const [id, entry] of Object.entries(previous.cards))
+    if (!known || known.has(id)) cards[id] = entry
+  for (const r of results.cards) {
+    if (known && !known.has(r.id)) continue
+    const before = cards[r.id] ?? {}
+    const offers = merged(before.offers, r.offers, results.day)
+    const full = merged(before.full, r.full, results.day)
+    if (offers || full)
+      cards[r.id] = {
+        ...(offers ? { offers } : {}),
+        ...(full ? { full } : {}),
+      }
+  }
+  return { version: 1, cards }
+}
+
+export function recordStatus(
+  catalog: Catalog,
+  report: SourcesReport,
+  mode: CheckMode,
+  today: string,
+  previous: SourceStatus = { version: 1, cards: {} },
+  browserPages: ReadonlySet<string> = new Set(),
+): SourceStatus {
+  return applyResults(
+    previous,
+    cardResults(catalog, report, mode, today, browserPages),
+    new Set(catalog.cards.map((c) => c.id)),
+  )
+}
+
+// Cards by id and each entry's keys in one order, so a run changes only the
+// lines whose dates moved.
+export function formatStatus(status: SourceStatus): string {
+  const entry = (p: CheckPass): CheckPass => ({
+    passed: p.passed,
+    hash: p.hash,
+    by: p.by,
+    ...(p.varied === undefined ? {} : { varied: p.varied }),
+  })
+  const cards = Object.fromEntries(
+    Object.keys(status.cards)
+      .sort()
+      .map((id) => {
+        const c = status.cards[id] ?? {}
+        return [
+          id,
+          {
+            ...(c.offers ? { offers: entry(c.offers) } : {}),
+            ...(c.full ? { full: entry(c.full) } : {}),
+          },
+        ]
+      }),
+  )
+  return `${JSON.stringify({ version: 1, cards }, null, 2)}\n`
+}
+
+// The verdict the run's own mode decides the date by: the full one on
+// Mondays and for hand checks, the offers one on Thursdays.
+export const runVerdict = (
+  results: RunResults,
+  card: CardResult,
+): ModeResult | undefined =>
+  results.run === 'offers' ? card.offers : (card.full ?? card.offers)
+
+export const unchecked = (results: RunResults): CardResult[] =>
+  results.cards.filter((c) => runVerdict(results, c)?.passed !== true)
+
+export const HAND_CHECK_DAYS = 8
+
+// The day a person re-read this card in Chrome (`--hand`) and found every
+// quote the run checked, when that's at most HAND_CHECK_DAYS before the run;
+// null otherwise. Cards the scheduled reads can't check (PNC, PenFed) then
+// don't turn a run red right after a hand check.
+export function recentHandCheck(
+  results: RunResults,
+  card: CardResult,
+  status: SourceStatus | undefined,
+): string | null {
+  const verdict = runVerdict(results, card)
+  const mode: CheckMode =
+    results.run === 'offers' || card.full === undefined ? 'offers' : 'full'
+  const pass = status?.cards[card.id]?.[mode]
+  if (!verdict || pass?.by !== 'hand' || pass.hash !== verdict.hash) return null
+  return pass.passed >= addDays(results.day, -HAND_CHECK_DAYS)
+    ? pass.passed
+    : null
+}
+
+// The cards that make the run red: not checked, and not re-read by hand lately.
+export const failing = (
+  results: RunResults,
+  status: SourceStatus | undefined,
+): CardResult[] =>
+  unchecked(results).filter((c) => recentHandCheck(results, c, status) === null)
+
+const handNote = (day: string | null) =>
+  day === null ? '' : ` (hand-checked on ${shortDate(day)})`
+
+const PROBLEM: Record<QuoteProblem['result'], string> = {
+  missing: 'not on the page',
+  unreachable: "page couldn't be read",
+  'plain-html': 'only in the plain HTML, not confirmed as shown',
+}
+
+// One line per page and kind of problem: "`base`, `annual_fee`: page
+// couldn't be read (HTTP 403), https://…".
+export function problemLines(problems: readonly QuoteProblem[]): string[] {
+  const groups = new Map<string, QuoteProblem[]>()
+  for (const p of problems) {
+    const key = `${p.url}\n${p.result}\n${p.reason ?? ''}`
+    groups.set(key, [...(groups.get(key) ?? []), p])
+  }
+  return [...groups.values()].map((ps) => {
+    const p = ps[0] as QuoteProblem
+    return `${[...new Set(ps.map((q) => `\`${q.rule}\``))].join(', ')}: ${PROBLEM[p.result]}${p.reason === undefined ? '' : ` (${p.reason})`}, ${p.url}`
+  })
+}
+
+// The report's summary of which cards' dates moved, and the cards that
+// keep an earlier date with each quote that stopped them.
+export function formatResults(
+  results: RunResults,
+  status?: SourceStatus,
+): string {
+  const failed = unchecked(results)
+  const passed = results.cards.length - failed.length
+  const byKind = (kind: CheckedBy) =>
+    results.cards.filter((c) => {
+      const v = runVerdict(results, c)
+      return v?.passed === true && v.by === kind
+    }).length
+  const out = [
+    '## Checked dates',
+    '',
+    `${String(passed)} of ${String(results.cards.length)} cards passed: every quote checked was found, so their checked date moves to ${results.day} (${String(byKind('automatic'))} on the first read, ${String(byKind('browser'))} in a full browser after the first read failed).`,
+  ]
+  if (failed.length > 0) {
+    out.push(
+      '',
+      `### Cards not checked this run (${String(failed.length)})`,
+      '',
+      "Each keeps its earlier checked date. Re-read its pages in Chrome; when every quote is there, record it with `yarn check-sources --hand <ids>` (or the Record a hand check workflow), or fix the card if one isn't.",
+      '',
+    )
+    for (const c of failed) {
+      out.push(`- **${c.id}**${handNote(recentHandCheck(results, c, status))}`)
+      for (const line of problemLines(runVerdict(results, c)?.problems ?? []))
+        out.push(`  - ${line}`)
+    }
+  }
+  return `${out.join('\n')}\n`
+}

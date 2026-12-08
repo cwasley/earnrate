@@ -1,6 +1,7 @@
 import { Fragment, type ComponentChildren } from 'preact'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { catalog } from 'virtual:catalog'
+import { cardChecked, checkedLine } from '../../src/engine/checked.ts'
 import {
   exploreCards,
   membersOnlyLines,
@@ -240,8 +241,8 @@ function CardRow({
         ) : null}
         {card ? (
           <p class="muted">
-            Checked against the issuer's terms {card.last_verified}. Wrong rate?{' '}
-            <a href="/support">Tell us</a>.
+            {checkedLine(cardChecked(card, catalog), issuerName(card.issuer))}.
+            Wrong rate? <a href="/support">Tell us</a>.
           </p>
         ) : null}
       </details>

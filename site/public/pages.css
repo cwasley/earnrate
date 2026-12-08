@@ -309,6 +309,32 @@ details.fine p {
   margin: 4px 0 0;
 }
 
+/* A card page's checked line, with how it was checked behind a tap. */
+details.checked-on {
+  margin: 0 0 10px;
+}
+
+details.checked-on > summary {
+  cursor: pointer;
+  list-style: none;
+}
+
+details.checked-on > summary::-webkit-details-marker {
+  display: none;
+}
+
+details.checked-on > summary::after {
+  content: ' +';
+}
+
+details.checked-on[open] > summary::after {
+  content: ' –';
+}
+
+details.checked-on p {
+  margin: 4px 0 0;
+}
+
 /* A page's own fine print (how it's ranked, the issuers' words): a row
    under the content, closed. */
 details.section-fine {

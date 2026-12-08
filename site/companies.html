@@ -176,7 +176,11 @@
             that every rule's quoted text is still there. It also flags new
             lines on a page that state an earning rate, and welcome offers that
             show on some visits but not others. A flagged card is re-read
-            against the issuer's pages before its data changes. Its
+            against the issuer's pages before its data changes. A page the
+            script can't read gets a second read in a full browser the same day;
+            a card whose pages still can't be read is re-read by hand, and keeps
+            its earlier date until then. Each card shows the day every one of
+            its quotes was last found. Its
             <a
               href="https://github.com/cwasley/earnrate/actions/workflows/check-sources.yml"
               >run history</a

@@ -4,6 +4,12 @@ import { build } from 'esbuild'
 import { beforeAll, describe, expect, test } from 'vitest'
 import { catalogFile, loadCatalog } from '../src/data/load.ts'
 import type { Catalog } from '../src/schema/catalog.ts'
+import {
+  checkedEvidence,
+  quotesHash,
+  type SourceStatus,
+} from '../src/schema/checks.ts'
+import { versionFile } from '../src/data/catalog-file.ts'
 import { ROOT } from './helpers.ts'
 
 // Each engine is the built script in a context of its own, as each Engine
@@ -339,6 +345,43 @@ describe("a card's checked day", () => {
       )
     },
   )
+
+  test("the version file earnrate.dev builds from the source check's status shows on the card page", () => {
+    const card = platinum()
+    const status: SourceStatus = {
+      version: 1,
+      cards: {
+        [card.id]: {
+          full: {
+            passed: '2026-12-02',
+            hash: quotesHash(
+              { evidence: checkedEvidence(catalog, card) },
+              'full',
+            ),
+            by: 'automatic',
+          },
+        },
+        'chase-sapphire-preferred': {
+          full: { passed: '2026-12-02', hash: '0123456789abcdef', by: 'hand' },
+        },
+      },
+    }
+    const built = versionFile(
+      { format: file.format, version: file.version },
+      { ...catalog, checks: status },
+    )
+    expect(built.checks).toEqual({ [card.id]: '2026-12-02' })
+    const engine = loadedWith(JSON.stringify(built.checks))
+    expect(checked(engine)).toBe(
+      "Checked on American Express' pages Dec 2, 2026.",
+    )
+    expect(checked(engine, 'chase-sapphire-preferred')).toMatch(
+      /^Checked against the issuer's terms /,
+    )
+    expect(
+      versionFile({ format: file.format, version: file.version }, catalog),
+    ).toEqual({ format: file.format, version: file.version })
+  })
 
   test("the offer keeps its own day, and checks don't follow a newer release", () => {
     const engine = loadedWith(JSON.stringify({ 'amex-platinum': '2026-12-01' }))

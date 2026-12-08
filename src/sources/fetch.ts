@@ -2,16 +2,37 @@ import { chromium, type Browser } from 'playwright'
 import type { PageLoad, PageSnapshot } from './check.ts'
 import { errorPage, splitPage } from './text.ts'
 
-// Headless Chrome's default user agent is often blocked outright.
-const USER_AGENT =
-  'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36'
 const MIN_TEXT = 1500
+
+// Every read names earnrate's checker (Collin's call, 2026-12-07): the
+// browser's own user agent with this added, and this alone for a plain read.
+// Never pose as a person's browser.
+export const CHECKER_NAME = 'earnrate-source-check (+https://earnrate.dev)'
+const PLAIN_USER_AGENT = CHECKER_NAME
+
+// The browser's own user agent, naming the checker. Headless Chromium calls
+// itself HeadlessChrome, which many issuers refuse outright; it is Chrome,
+// and the name added says it's automated.
+export function honestUserAgent(own: string): string {
+  return `${own.replace('HeadlessChrome/', 'Chrome/')} ${CHECKER_NAME}`
+}
+
+async function userAgentOf(browser: Browser): Promise<string> {
+  const context = await browser.newContext()
+  try {
+    const page = await context.newPage()
+    return honestUserAgent(
+      await page.evaluate(() => globalThis.navigator.userAgent),
+    )
+  } finally {
+    await context.close()
+  }
+}
 
 // Some issuers' firewalls refuse any headless browser from GitHub's runners
 // (a 403 or a reset HTTP/2 stream) but serve a plain request that names
 // itself. Keep this read honest: it names earnrate, runs no scripts and hides
 // nothing about being automated. A site that refuses it too is unreachable.
-const PLAIN_USER_AGENT = 'earnrate-source-check (+https://earnrate.dev)'
 const PLAIN_HEADERS = {
   'user-agent': PLAIN_USER_AGENT,
   accept: 'text/html,text/css,*/*;q=0.8',
@@ -24,6 +45,7 @@ export function refusedAtEdge(reason: string): boolean {
 
 async function load(
   browser: Browser,
+  userAgent: string,
   url: string,
   plain = false,
 ): Promise<{ ok: true; load: PageLoad } | { ok: false; reason: string }> {
@@ -32,7 +54,7 @@ async function load(
   const context = await browser.newContext(
     plain
       ? { userAgent: PLAIN_USER_AGENT, javaScriptEnabled: false }
-      : { userAgent: USER_AGENT, bypassCSP: true },
+      : { userAgent, bypassCSP: true },
   )
   const page = await context.newPage()
   if (plain)
@@ -138,6 +160,18 @@ function withDeadline<T>(
   })
 }
 
+// The second read of pages the first couldn't read: full Chromium rather
+// than the headless shell, in a window where there's a display (the
+// workflows run it under xvfb-run with EARNRATE_HEADED=1), with no plain
+// fallback, since a plain read can't confirm what a page shows.
+const launch = (fullBrowser: boolean) =>
+  fullBrowser
+    ? chromium.launch({
+        channel: 'chromium',
+        headless: process.env.EARNRATE_HEADED !== '1',
+      })
+    : chromium.launch()
+
 // `sameHostPauseMs`: a wait before a page from the same site as the one
 // just read.
 export async function fetchSnapshots(
@@ -145,8 +179,10 @@ export async function fetchSnapshots(
   onPage: (s: PageSnapshot) => void = () => undefined,
   sameHostPauseMs = 0,
   loadsPerPage = LOADS_PER_PAGE,
+  fullBrowser = false,
 ): Promise<Map<string, PageSnapshot>> {
-  const browser = await chromium.launch()
+  const browser = await launch(fullBrowser)
+  const userAgent = await userAgentOf(browser)
   const snapshots = new Map<string, PageSnapshot>()
   let lastHost: string | null = null
   const read = async (url: string): Promise<PageSnapshot> => {
@@ -159,18 +195,19 @@ export async function fetchSnapshots(
     let failure: string | null = null
     for (let i = 0; i < loadsPerPage && failure === null; i++) {
       let result = await withDeadline(
-        load(browser, url, plain),
+        load(browser, userAgent, url, plain),
         PAGE_DEADLINE_MS,
       )
       if (
         !result.ok &&
         !plain &&
+        !fullBrowser &&
         loads.length === 0 &&
         refusedAtEdge(result.reason)
       ) {
         plain = true
         const again = await withDeadline(
-          load(browser, url, true),
+          load(browser, userAgent, url, true),
           PAGE_DEADLINE_MS,
         )
         result = again.ok

@@ -12,6 +12,7 @@ import {
   tracksUse,
   type CreditState,
 } from '../engine/credits.ts'
+import { checkedLine } from '../engine/checked.ts'
 import { pickedCategories } from '../engine/evaluate.ts'
 import { choicePeriod, periodKey } from '../engine/periods.ts'
 import type { MerchantResolution } from '../engine/types.ts'
@@ -78,7 +79,7 @@ export function formatWalletSummary(summary: WalletSummary): string {
       ? `, shown at checkout as "${c.checkoutLabel}"`
       : ''
     const lines = [
-      `- ${c.cardName} (${c.cardId})${label}: ${NETWORK_NAMES[c.network] ?? c.network}, ${c.currencyName} at ${String(c.centsPerUnit)}¢. Data checked ${c.lastVerified}${c.dataIsStale ? ` (old; check with ${c.issuerName})` : ''}.`,
+      `- ${c.cardName} (${c.cardId})${label}: ${NETWORK_NAMES[c.network] ?? c.network}, ${c.currencyName} at ${String(c.centsPerUnit)}¢. ${c.checked !== undefined && c.checkedBy !== undefined && c.checkedBy !== 'review' ? checkedLine({ day: c.checked, by: c.checkedBy, reviewed: c.lastVerified }, c.issuerName) : `Reviewed ${shortDate(c.lastVerified)}`}${c.dataIsStale ? ` (old; check with ${c.issuerName})` : ''}.`,
       `  Earns: ${c.rates.join('; ')}.`,
     ]
     if (c.onlyAt) lines.push(`  Works only at ${c.onlyAt.join(', ')}.`)

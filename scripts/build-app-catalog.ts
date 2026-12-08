@@ -8,12 +8,13 @@ import { fileURLToPath } from 'node:url'
 import {
   CATALOG_VERSION_FILE,
   catalogFilePath,
+  versionFile,
 } from '../src/data/catalog-file.ts'
-import { catalogFile } from '../src/data/load.ts'
+import { catalogFile, loadCatalog } from '../src/data/load.ts'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const OUT = process.env.EARNRATE_PAGES_OUT ?? path.join(ROOT, 'site-dist')
-const file = await catalogFile()
+const [file, catalog] = await Promise.all([catalogFile(), loadCatalog()])
 const write = async (name: string, value: unknown) => {
   const text = JSON.stringify(value)
   await mkdir(path.dirname(path.join(OUT, name)), { recursive: true })
@@ -21,7 +22,4 @@ const write = async (name: string, value: unknown) => {
   console.log(`Wrote ${name} (${String(Buffer.byteLength(text))} bytes).`)
 }
 await write(catalogFilePath(file.version), file)
-await write(CATALOG_VERSION_FILE, {
-  format: file.format,
-  version: file.version,
-})
+await write(CATALOG_VERSION_FILE, versionFile(file, catalog))
