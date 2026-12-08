@@ -2304,12 +2304,13 @@ describe('the answer options and the wallet extras', () => {
     expect(used.message).not.toContain('milestoneSpent')
   })
 
-  test('keep or replace is offered on a saved fee card and worked out on request', () => {
+  test('keep or replace is offered on a saved fee card and worked out as the page opens', () => {
     const wallet = walletWith(['amex-gold', 'citi-double-cash'])
     expect(cardPage({ id: 'amex-gold', wallet, today }).keep).toEqual({
       title: 'Keep or replace?',
       lead: 'What it adds to your wallet after its fee, and which cards with a lower fee would keep the most of that.',
       button: 'Compare with cheaper cards',
+      onOpen: true,
     })
     expect(cardPage({ id: 'amex-gold', today }).keep).toBeNull()
     expect(cardPage({ id: 'citi-double-cash', wallet, today }).keep).toBeNull()
@@ -5940,7 +5941,7 @@ describe('the app says it in figures, with the sentences a tap away', () => {
     })
   })
 
-  test('a card held with others shows its fee verdict without a figure, pointing to Keep or replace', () => {
+  test('a card held with others points its fee verdict to Keep or replace, worked out on opening, and keeps its own figure for when there is none', () => {
     const wallet = {
       version: 1,
       cards: [
@@ -5950,19 +5951,34 @@ describe('the app says it in figures, with the sentences a tap away', () => {
     }
     const worth = cardFeeWorth({ id: 'amex-gold', today, wallet })
     expect(worth.verdict).toMatch(/ for you$/)
-    expect(worth).toMatchObject({
-      figure: null,
-      figureNote: 'What it adds beyond your other cards is just below.',
-      meter: null,
-      rows: [],
-      typical: null,
-    })
+    expect(worth.below).toBe(
+      'What it adds beyond your other cards is just below.',
+    )
+    expect(worth.figure).not.toBeNull()
     expect(worth.counted.length).toBeGreaterThan(0)
-    expect(cardPage({ id: 'amex-gold', wallet, today }).keep).not.toBeNull()
+    expect(cardPage({ id: 'amex-gold', wallet, today }).keep).toMatchObject({
+      onOpen: true,
+    })
     const k = keepOrReplace({ id: 'amex-gold', wallet, today }).answer
     expect(k?.bars[0]?.label).toBe(
       'What it adds beyond your other cards, with the credits you use',
     )
+    expect(k?.bars.map((b) => b.value)).toEqual([
+      expect.stringMatching(/^\$[\d,]+\/yr$/),
+      '$325/yr',
+    ])
+  })
+
+  test('a card held alone, or not held, keeps its fee figure and asks before Keep or replace', () => {
+    const alone = { version: 1, cards: [{ id: 'amex-gold' }] }
+    expect(cardFeeWorth({ id: 'amex-gold', today, wallet: alone }).below).toBe(
+      null,
+    )
+    expect(
+      cardPage({ id: 'amex-gold', wallet: alone, today }).keep,
+    ).toMatchObject({ onOpen: false })
+    expect(cardFeeWorth({ id: 'amex-gold', today }).below).toBeNull()
+    expect(cardPage({ id: 'amex-gold', today }).keep).toBeNull()
   })
 
   test('a card not held, or held alone, says what its fee figure is against', () => {

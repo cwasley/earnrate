@@ -4344,7 +4344,14 @@ export type CardPage = {
   sources: string[]
   // A saved fee card's Keep or replace, asked for before it's worked out
   // (keepOrReplace), as the site's card settings do.
-  keep: { title: string; lead: string; button: string } | null
+  // `onOpen` when it's worked out as the page opens: for a card held with
+  // others, where its bars carry the card's figure (`FeeWorthParts.below`).
+  keep: {
+    title: string
+    lead: string
+    button: string
+    onOpen: boolean
+  } | null
   compare: string // the button that opens the picker for a second card
   // "Tell me when this offer goes up", for a card with a public offer
   // that isn't held; which cards are watched is kept by the app.
@@ -4493,6 +4500,7 @@ export function cardPage(request: {
             title: KEEP_OR_REPLACE,
             lead: KEEP_OR_REPLACE_ASK,
             button: COMPARE_CHEAPER,
+            onOpen: heldWithOthers(c, wallet, card.id),
           }
         : null,
     compare: COMPARE.button,
@@ -5270,9 +5278,17 @@ export type FeeWorthParts = {
   typical: string | null
   countedTitle: string
   counted: string[]
+  // For a card held with others: said in place of the figure, meter, rows
+  // and typical line while Keep or replace, just below, shows the card's
+  // figure against the rest of the wallet. The app keeps the figure when
+  // Keep or replace has none to show.
+  below: string | null
 }
 
 const FEE_WORTH_BELOW = 'What it adds beyond your other cards is just below.'
+
+const heldWithOthers = (c: Catalog, wallet: Wallet, id: string) =>
+  wallet.cards.some((h) => h.id !== id && c.cards.some((x) => x.id === h.id))
 
 // Whether a card's annual fee is worth it, the slow part of its page: a
 // held card's with the credits marked used in the wallet.
@@ -5301,6 +5317,7 @@ export function cardFeeWorth(request: {
       typical: null,
       countedTitle: WHATS_COUNTED,
       counted: [],
+      below: null,
     }
   const held = heldCards.find((h) => h.id === card.id) ?? null
   const v = feeVerdict(c, w, today, valuations, held)
@@ -5308,27 +5325,13 @@ export function cardFeeWorth(request: {
   // Keep or replace, just below on the page, gives the held card's figure
   // against the rest of the wallet; a second figure here, against a card
   // not held, would read as a contradiction.
-  if (
+  const below =
     held !== null &&
     saved !== null &&
-    heldCards.some(
-      (h) => h.id !== card.id && c.cards.some((x) => x.id === h.id),
-    ) &&
+    heldWithOthers(c, saved, card.id) &&
     walletProblems(saved, c).length === 0
-  )
-    return {
-      text,
-      title: FEE_VERDICT_TITLE,
-      verdict: v.verdict,
-      tone: v.tone,
-      figure: null,
-      figureNote: FEE_WORTH_BELOW,
-      meter: null,
-      rows: [],
-      typical: null,
-      countedTitle: WHATS_COUNTED,
-      counted: v.counted,
-    }
+      ? FEE_WORTH_BELOW
+      : null
   const leader = c.cards.find(
     (x) => x.id === w.at(w.typical).best.cards[0]?.cardId,
   )
@@ -5361,6 +5364,7 @@ export function cardFeeWorth(request: {
     typical: v.typical,
     countedTitle: WHATS_COUNTED,
     counted: v.counted,
+    below,
   }
 }
 

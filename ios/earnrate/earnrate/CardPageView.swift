@@ -13,6 +13,15 @@ struct CardPageView: View {
     // Whether the fee is worth it is extra: when it can't be worked out,
     // the section is left out rather than shown loading.
     @State private var worthFailed = false
+    // Keep or replace, worked out on opening for a saved fee card: its bars
+    // carry the card's figure, so the fee section keeps its own only when
+    // there's no answer.
+    @State private var keepAnswer: KeepAnswer?
+    @State private var keepDone = false
+    @State private var keepFailure: String?
+    @State private var keepAttempt = 0
+    // Held alone, Keep or replace waits for its button.
+    @State private var keepAsked = false
     @State private var failure: String?
     @State private var refusal: String?
     @State private var removal: Removal?
@@ -86,6 +95,24 @@ struct CardPageView: View {
                     worthFailed = true
                 }
             }
+        }
+        .task(id: "\(model.revision)|\(keepAttempt)|\(page?.keep?.onOpen ?? false)|\(keepAsked || keepFirst)") {
+            guard let keep = page?.keep, keep.onOpen || keepAsked || keepFirst else { return }
+            #if DEBUG
+            let clock = ContinuousClock()
+            let began = clock.now
+            defer { print("keep or replace for \(id) in \(began.duration(to: clock.now))") }
+            #endif
+            do {
+                keepAnswer = try await model.keepOrReplace(id)
+                keepFailure = nil
+            } catch is CancellationError {
+                return
+            } catch {
+                keepAnswer = nil
+                keepFailure = error.localizedDescription
+            }
+            keepDone = true
         }
         .refusalAlert($refusal)
         .closedFromOutside($comparing)
@@ -353,7 +380,7 @@ struct CardPageView: View {
         if page.feeWorthLater && !worthFailed && (worth == nil || worth?.text != nil) {
             Section {
                 if let worth, worth.verdict != nil {
-                    FeeWorthRows(worth: worth)
+                    FeeWorthRows(worth: worth, below: keepCarriesFigure(page, worth) ? worth.below : nil)
                 } else {
                     ProgressView()
                         .frame(maxWidth: .infinity)
@@ -364,23 +391,68 @@ struct CardPageView: View {
             .id(Self.feeAnchor)
         }
 
-        if let keep = page.keep {
-            KeepOrReplaceSection(id: id, keep: keep, asked: keepFirst)
-                .id(Self.keepAnchor)
+        if let keep = page.keep, !keepDone || keepAnswer != nil || keepFailure != nil {
+            KeepOrReplaceSection(id: id, keep: keep, answer: keepAnswer, failure: keepFailure, working: keep.onOpen || keepAsked || keepFirst, asked: keepFirst) {
+                keepAsked = true
+            } retry: {
+                keepFailure = nil
+                keepDone = false
+                keepAttempt += 1
+            }
+            .id(Self.keepAnchor)
         }
+    }
+
+    // Whether Keep or replace, just below, shows (or is still working out)
+    // the held card's figure, in place of the fee section's own. Without an
+    // answer the fee section keeps its figure: never none, never two.
+    private func keepCarriesFigure(_ page: CardPage, _ worth: FeeWorth) -> Bool {
+        worth.below != nil && page.keep != nil && keepFailure == nil && (keepAnswer != nil || !keepDone)
     }
 
 }
 
 // Whether the fee is worth it: a verdict and one yearly figure, a meter to
 // where the credits break even, a row each for using none, some or all of
-// them, and what's counted one tap away.
+// them, and what's counted one tap away. With `below`, the verdict and that
+// line alone: Keep or replace, just below, has the figure.
 private struct FeeWorthRows: View {
     let worth: FeeWorth
+    let below: String?
     @State private var counted = false
     @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
+        if let below {
+            VStack(alignment: .leading, spacing: 4) {
+                if let verdict = worth.verdict {
+                    Text(verdict)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Self.color(worth.tone))
+                }
+                Text(below)
+                    .font(.subheadline)
+                    .foregroundStyle(Color.inkSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.vertical, 4)
+            .accessibilityElement(children: .combine)
+        } else {
+            own
+        }
+        if !worth.counted.isEmpty {
+            DisclosureGroup(worth.countedTitle, isExpanded: $counted) {
+                ForEach(worth.counted, id: \.self) {
+                    Text($0)
+                        .font(.footnote)
+                        .foregroundStyle(Color.inkSecondary)
+                }
+            }
+            .font(.subheadline)
+        }
+    }
+
+    @ViewBuilder private var own: some View {
         VStack(alignment: .leading, spacing: 4) {
             if let verdict = worth.verdict {
                 Text(verdict)
@@ -423,16 +495,6 @@ private struct FeeWorthRows: View {
             Text(typical)
                 .font(.footnote)
                 .foregroundStyle(Color.inkSecondary)
-        }
-        if !worth.counted.isEmpty {
-            DisclosureGroup(worth.countedTitle, isExpanded: $counted) {
-                ForEach(worth.counted, id: \.self) {
-                    Text($0)
-                        .font(.footnote)
-                        .foregroundStyle(Color.inkSecondary)
-                }
-            }
-            .font(.subheadline)
         }
     }
 

@@ -1163,6 +1163,7 @@ struct CardPage: Decodable {
         let title: String
         let lead: String
         let button: String
+        let onOpen: Bool
     }
 
     // "$300/yr" over "Lululemon"; what it pays and how, a tap away.
@@ -1735,6 +1736,7 @@ struct FeeWorth: Decodable {
     let typical: String?
     let countedTitle: String
     let counted: [String]
+    let below: String?
 }
 
 struct About: Decodable {
