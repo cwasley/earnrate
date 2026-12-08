@@ -25,9 +25,9 @@ import {
 } from './WalletAnswer.tsx'
 import {
   resolvePlace,
-  splitPurchaseText,
   withCallerCategory,
 } from '../../src/merchants/resolve.ts'
+import { askedPurchase } from './typed-amount.ts'
 import { ABROAD, noteOnly } from '../../src/engine/recommend.ts'
 import {
   capitalize,
@@ -75,6 +75,7 @@ import {
 import { Protections } from './Protections.tsx'
 import {
   answerPage,
+  answeredAbroad,
   foldedAssumptions,
   underHeading,
   type AnswerPage,
@@ -496,7 +497,7 @@ export function BestFor({
     () => (wallet ? walletProblems(wallet, catalog) : []),
     [wallet],
   )
-  const asked = useMemo(() => splitPurchaseText(query), [query])
+  const asked = useMemo(() => askedPurchase(query), [query])
   const amount = asked.amount
   const empty = query.trim() === ''
   const result = useMemo(
@@ -596,7 +597,13 @@ export function BestFor({
       ? result.ranked
       : result.ranked.slice(0, TOP)
     : []
-  const notes = answer ? underHeading(catalog, answer) : []
+  const notes = answer
+    ? [
+        ...(asked.problem === null ? [] : [asked.problem]),
+        ...underHeading(catalog, answer),
+      ]
+    : []
+  const placedAbroad = answer ? answeredAbroad(answer, abroad) : abroad
   const headingText = answer
     ? noteOnly(answer)
       ? capitalize(title(answer.merchant))
@@ -710,7 +717,7 @@ export function BestFor({
                   {money(amount)}
                 </span>
               ) : null}
-              {abroad ? <span class="muted">{ABROAD_NOTE}</span> : null}
+              {placedAbroad ? <span class="muted">{ABROAD_NOTE}</span> : null}
               {payment ? (
                 <span class="muted">{payingNote(payment)}</span>
               ) : null}
@@ -805,7 +812,7 @@ export function BestFor({
             ) : null}
             {noteOnly(answer) ? null : (
               <NextSteps
-                page={answerPage(answer.merchant.category, abroad)}
+                page={answerPage(answer.merchant.category, placedAbroad)}
                 addCards={!hasCards}
                 onAdd={() => {
                   onScope('yours')
