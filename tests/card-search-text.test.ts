@@ -49,15 +49,43 @@ test("search shows a card's recent issuer changes and earnrate's corrections", (
   )
 })
 
-test('a rate that needs a membership sorts by its rate, with its membership named', () => {
-  const earns = /\n {4}earns: ([^\n]*)\n/.exec(search('chase-prime-visa'))?.[1]
-  expect(earns?.split('; ').map((l) => /^\S+/.exec(l)?.[0])).toEqual([
-    '5%',
+const earning = (id: string) =>
+  /\n {4}earns: ([^\n]*)\n/
+    .exec(search(id))?.[1]
+    ?.split('; ')
+    .map(
+      (l) =>
+        `${/^\S+/.exec(l)?.[0] ?? ''}${/ with [^(]*?(?= \(|$)/.exec(l)?.[0] ?? ''}`,
+    )
+
+test("a rate that needs a membership sits right above the card's own rate it improves", () => {
+  expect(earning('bank-of-america-customized-cash-rewards')).toEqual([
+    '5.25% with BofA Rewards Premier',
+    '3%',
+    '3.5% with BofA Rewards Premier',
+    '2%',
+    '1.75% with BofA Rewards Premier',
+    '1%',
+  ])
+  expect(earning('chase-prime-visa')).toEqual([
+    '5% with Amazon Prime',
     '3%',
     '2%',
     '1%',
   ])
-  expect(earns).toMatch(/^5% cash back at Amazon, .+ with Amazon Prime; 3% /)
+  expect(earning('bank-of-america-atmos-rewards-ascent')).toEqual([
+    '3.3x with Bank of America checking or savings',
+    '3x',
+    '2.2x with Bank of America checking or savings',
+    '2x',
+    '1.1x with Bank of America checking or savings',
+    '1x',
+  ])
+  expect(earning('usbank-smartly')).toEqual([
+    '6%',
+    '4% with U.S. Bank Smartly Earning Bonus, 100% tier',
+    '2%',
+  ])
 })
 
 test('a cap named by a phrase reads after "its cap on"', () => {
