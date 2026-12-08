@@ -5876,7 +5876,7 @@ const TRAVEL = {
   picksTitle: 'No foreign fee · every card',
   noFee: 'No foreign fee',
   unknownFee: 'Fee not on file',
-  howTitle: HOW_WORKED_OUT,
+  howTitle: HOW_CALCULATED,
   how: [
     "On a purchase outside the U.S. that isn't in a bonus category, after each card's foreign transaction fee.",
     'Each card shows its network; earnrate has no data on where each network is taken abroad.',
