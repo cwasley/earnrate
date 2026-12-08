@@ -282,13 +282,13 @@ export function categoryPages(
     const names = issuers.map(([id]) => ctx.issuerName(id))
     const label = p.slug
     const title = fitTitle([
-      `What counts as ${label}? Each card issuer's terms`,
-      `What counts as ${label}? Issuer definitions`,
+      `What counts as ${label}? Each bank's terms`,
+      `What counts as ${label}? Bank definitions`,
       `What counts as ${label}`,
     ])
     const description = fitDescription([
       `How ${listed(names)} define ${label} for their card bonuses, with what's left out, quoted from each card's terms.`,
-      `How ${String(names.length)} card issuers define ${label} for their bonuses, with what's left out, quoted from each card's terms.`,
+      `How ${String(names.length)} banks define ${label} for their bonuses, with what's left out, quoted from each card's terms.`,
     ])
     const ranking = bestSlug(p.category)
     const path = `/categories/${p.slug}`
@@ -356,11 +356,11 @@ export function categoryPages(
     'data/categories.yaml',
   ])
   const title = fitTitle([
-    'What each card issuer counts as dining, groceries and gas',
+    'What each bank counts as dining, groceries and gas',
     'What each bank counts in a bonus category',
   ])
   const description = fitDescription([
-    `What ${listed(built.map((b) => b.label))} mean to each card issuer, quoted side by side from their terms.`,
+    `What ${listed(built.map((b) => b.label))} mean to each bank, quoted side by side from their terms.`,
   ])
   const index: GeneratedPage = {
     file: 'categories/index.html',

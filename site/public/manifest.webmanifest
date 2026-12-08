@@ -1,7 +1,7 @@
 {
   "name": "earnrate: which credit card should I use?",
   "short_name": "earnrate",
-  "description": "Which credit card earns the most at any store, from each issuer's own terms. Runs on your device, with no sign-up.",
+  "description": "Which credit card earns the most at any store, from each bank's own terms. Runs on your device, with no sign-up.",
   "start_url": "/?source=homescreen#wallet",
   "scope": "/",
   "display": "standalone",
