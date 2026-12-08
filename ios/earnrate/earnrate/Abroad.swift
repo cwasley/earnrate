@@ -179,7 +179,7 @@ struct AbroadBanner: View {
                         .alignmentGuide(.bannerText) { $0[.leading] }
                         Image(systemName: "chevron.forward")
                             .font(.caption.weight(.semibold))
-                            .foregroundStyle(.tertiary)
+                            .foregroundStyle(Color.inkTertiary)
                             .accessibilityHidden(true)
                     }
                     .contentShape(Rectangle())
