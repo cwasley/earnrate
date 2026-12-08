@@ -1,5 +1,7 @@
 import type { Card } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
+import type { CheckedBy, SourceStatus } from '../schema/checks.ts'
+import { offerChecked, offerCheckedOn } from './checked.ts'
 import type { Wallet } from '../schema/wallet.ts'
 import { bonusDollars } from './bonus.ts'
 import { allCreditsYear } from './credits.ts'
@@ -75,6 +77,10 @@ export type OfferSummary = {
   plan: OfferPlan | null
   held: boolean
   lastVerified: string
+  // With the source check's dates (Catalog.checks): the day to show beside
+  // the offer and how it was checked (offerChecked).
+  checked?: string
+  checkedBy?: CheckedBy | 'review'
   verifiedBy: string
   // The highest public offer earnrate has recorded for the card, and how
   // this one compares; null before earnrate has a record of its offers.
@@ -198,12 +204,15 @@ export const APPLYING_AFFECTS_CREDIT =
 export const CARD_SURCHARGE_NOTE =
   "Some vendors add a surcharge for paying by card, or don't take every card, so ask before you pay: a 3% surcharge can cancel much of a bonus."
 
-export const offerCheckedOn = (
-  card: Pick<Card, 'last_verified' | 'offer_checked'>,
+export { offerCheckedOn }
+
+// The day to show beside a card's offer: its review date, or a later
+// offers check that passed on the quotes the card has now.
+export const offerLastChecked = (
+  card: Pick<Card, 'id' | 'evidence' | 'last_verified' | 'offer_checked'>,
+  checks: SourceStatus | undefined,
 ): string =>
-  card.offer_checked !== undefined && card.offer_checked > card.last_verified
-    ? card.offer_checked
-    : card.last_verified
+  offerChecked(card, { cards: [], ...(checks ? { checks } : {}) }).day
 
 type OfferTerms = {
   points?: number | null | undefined
@@ -403,6 +412,11 @@ export function compareOffers(
       plan,
       held: held.has(card.id),
       lastVerified: offerCheckedOn(card),
+      ...(catalog.checks === undefined
+        ? {}
+        : (({ day, by }) => ({ checked: day, checkedBy: by }))(
+            offerChecked(card, catalog),
+          )),
       verifiedBy: card.verified_by,
       offerHigh: offerHigh(catalog, card, today),
     }

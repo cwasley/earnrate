@@ -12,6 +12,7 @@ import {
   issuerChanges,
   RECENT_CHANGES_ID,
 } from '../../src/engine/changes.ts'
+import { cardChecked } from '../../src/engine/checked.ts'
 import { addDays } from '../../src/engine/periods.ts'
 import {
   capitalize,
@@ -136,7 +137,7 @@ export function changesPage(
       <h1>Credit card term changes</h1>
       <p class="updated">${esc(count)} by issuers since ${esc(shortDate(facts.since))} · Card data ${esc(facts.latestVersion)}, ${esc(shortDate(facts.latestRelease))}</p>
       <p>Every issuer change to a card's rates, fee, welcome offer or credits, old and new side by side. Follow along with the <a href="/changes.xml">RSS feed</a>.</p>
-      ${finePrint("<p>When an issuer changes a card's earning rate, fee, welcome offer or statement credit, earnrate records the old and new terms, the date and the issuer page they came from. Every rule's quote is re-checked against the issuer's pages each week. The RSS feed works in any feed reader app.</p>", 'How changes are tracked')}
+      ${finePrint("<p>When an issuer changes a card's earning rate, fee, welcome offer or statement credit, earnrate records the old and new terms, the date and the issuer page they came from. Every Monday a script looks for every rule's quote on the issuer's pages. A page it can't read gets a second try in a full browser the same day, and a card whose pages still can't be read is re-read by hand. Each card page gives the day its quotes were last all found. The RSS feed works in any feed reader app.</p>", 'How changes are tracked')}
       ${notifyTip("Safari's Notify Me (in the page menu) can tell you when something new is added here.")}
       <h2>Changes issuers made</h2>
       ${issuer.length === 0 ? '<p>None recorded yet.</p>' : `<ul class="compare-list change-list">${issuer.map((d) => issuerItem(ctx, d)).join('')}</ul>`}
@@ -248,6 +249,22 @@ export function recentChangesSection(
   return `<h2 id="${RECENT_CHANGES_ID}">Recent changes</h2>${issuer}<p><a href="/changes">Every change issuers made to card terms</a></p>${own}`
 }
 
+// What the weekly source check found, as of the build: how many cards had
+// every quote found in the last week, from Catalog.checks. Hand checks
+// aren't the script's finds.
+export function checkedSentence(catalog: Catalog): string {
+  const days = catalog.cards
+    .map((c) => cardChecked(c, catalog))
+    .filter((c) => c.by === 'automatic' || c.by === 'browser')
+    .map((c) => c.day)
+  const latest = days.sort().at(-1)
+  if (latest === undefined)
+    return "A weekly script looks for every rule's quote on the issuer's pages; a card it can't read is re-read by hand."
+  const since = addDays(latest, -7)
+  const recent = days.filter((d) => d > since).length
+  return `In the week to ${longDate(latest)}, the weekly source check found every quoted term of ${String(recent)} of ${String(catalog.cards.length)} cards on the issuer's pages; the rest are listed for a re-read by hand.`
+}
+
 // The companies page's <!--earnrate:freshness--> and <!--earnrate:recent_changes-->.
 export function companyParts(
   catalog: Catalog,
@@ -261,7 +278,7 @@ export function companyParts(
       : `between ${longDate(f.reviewedFrom)} and ${longDate(f.reviewedTo)}`
   return {
     freshness: esc(
-      `${String(f.issuerChanges)} issuer ${f.issuerChanges === 1 ? 'change' : 'changes'} recorded since ${longDate(f.since)}. Latest data release: ${longDate(f.latestRelease)} (${f.latestVersion}). Every card had its last full review ${reviews}, and every rule's quote is re-checked weekly.`,
+      `${String(f.issuerChanges)} issuer ${f.issuerChanges === 1 ? 'change' : 'changes'} recorded since ${longDate(f.since)}. Latest data release: ${longDate(f.latestRelease)} (${f.latestVersion}). Every card had its last full review ${reviews}. ${checkedSentence(catalog)}`,
     ),
     recent_changes: `<ul>${recent
       .map(

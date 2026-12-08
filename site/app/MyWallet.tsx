@@ -1184,12 +1184,14 @@ export function MyWallet({
   }
 
   // What the cards need is said once, at Done, under Your cards.
+  // Counted as the grid's before the save: a synced wallet shows the card
+  // while its save is on the way, and the heading mustn't change meanwhile.
   const addFromGrid = async (cardId: string): Promise<boolean> => {
     setBuilding(true)
+    setGridAdded((ids) => (ids.includes(cardId) ? ids : [...ids, cardId]))
     const result = await perform(addOp(cardId))
     setMessage(result.ok ? null : { text: result.error, error: true })
-    if (result.ok)
-      setGridAdded((ids) => (ids.includes(cardId) ? ids : [...ids, cardId]))
+    if (!result.ok) setGridAdded((ids) => ids.filter((id) => id !== cardId))
     return result.ok
   }
   const removeFromGrid = async (cardId: string) => {
@@ -1507,6 +1509,9 @@ export function MyWallet({
 
   // Memberships and point values can be saved before any card.
   const count = wallet?.cards.length ?? 0
+  // A first wallet keeps its heading and lead until Done, so the tiles don't
+  // jump up under the finger after the first tap.
+  const first = (wallet?.cards ?? []).every((c) => gridAdded.includes(c.id))
   if (!wallet || count === 0 || building) {
     return (
       <div class="panels">
@@ -1514,9 +1519,9 @@ export function MyWallet({
         {askAdd}
         <section class="panel first" aria-labelledby="quick-title">
           <h3 id="quick-title">
-            {count === 0 ? 'Which cards do you have?' : 'Add a card'}
+            {first ? 'Which cards do you have?' : 'Add a card'}
           </h3>
-          {count === 0 ? (
+          {first ? (
             <p>
               {synced
                 ? "Tap the ones you have, and earnrate tells you which to use anywhere. They're saved in your Claude or ChatGPT wallet too, by name, never by card number."

@@ -2,7 +2,13 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
-import { DATA_DIR, loadCatalog, loadTaxPayments } from '../data/load.ts'
+import {
+  DATA_DIR,
+  loadCatalog,
+  checksFile,
+  loadChecks,
+  loadTaxPayments,
+} from '../data/load.ts'
 import { localToday } from '../engine/periods.ts'
 import {
   compareOfferSources,
@@ -10,8 +16,10 @@ import {
   compareSources,
   formatReport,
   offerSourceUrls,
+  pagesForBrowser,
   pagesToConfirm,
   pagesToLoadAgain,
+  withBrowserReads,
   type PageSnapshot,
   takingTurns,
   withLoads,
@@ -27,6 +35,15 @@ import {
   withPerkEvidence,
 } from './check.ts'
 import { fetchSnapshots } from './fetch.ts'
+import {
+  applyResults,
+  cardResults,
+  formatResults,
+  formatStatus,
+  handResults,
+  RunResultsSchema,
+  type RunResults,
+} from './status.ts'
 import { earningLines } from './text.ts'
 
 // Exit codes: 0 nothing changed, 2 only something to check by hand (see
@@ -46,9 +63,29 @@ const { values } = parseArgs({
     'skip-issuer': { type: 'string' },
     once: { type: 'boolean' },
     pause: { type: 'string' },
+    // The status file (checks/sources.json) to update with the cards that
+    // passed: the day each last passed, never issuer text.
+    record: { type: 'string' },
+    // This run's verdict on each card (status.ts RunResults), for the
+    // workflow to merge into the status file and for scripts/check-dates.ts.
+    results: { type: 'string' },
+    // Merge a results file into --record's status file, reading no pages.
+    apply: { type: 'string' },
+    // Comma-separated card ids a person re-read in Chrome, every quote found:
+    // record a hand check for them, reading no pages.
+    hand: { type: 'string' },
   },
 })
 
+if (
+  (values.hand !== undefined || values.apply !== undefined) &&
+  (values.update === true || values.offers === true)
+) {
+  process.stderr.write(
+    '--hand and --apply read no pages; run them without --update or --offers.\n',
+  )
+  process.exit(1)
+}
 if (values.offers && values.update) {
   process.stderr.write(
     '--offers checks only offer quotes and never updates the lock; run --update without it.\n',
@@ -95,6 +132,44 @@ const unknown = [...(only ?? [])].filter(
 if (unknown.length > 0) {
   process.stderr.write(`Unknown card id: ${unknown.join(', ')}\n`)
   process.exit(1)
+}
+const record = async (results: RunResults) => {
+  if (values.results !== undefined)
+    await writeFile(values.results, `${JSON.stringify(results, null, 2)}\n`)
+  if (values.record === undefined) return
+  const file = path.resolve(values.record)
+  const status = applyResults(
+    (await loadChecks(file)) ?? { version: 1, cards: {} },
+    results,
+    new Set(catalog.cards.map((c) => c.id)),
+  )
+  await mkdir(path.dirname(file), { recursive: true })
+  await writeFile(file, formatStatus(status))
+  process.stderr.write(`Recorded ${path.relative(process.cwd(), file)}\n`)
+}
+if (values.hand !== undefined || values.apply !== undefined) {
+  const results =
+    values.apply !== undefined
+      ? RunResultsSchema.parse(JSON.parse(await readFile(values.apply, 'utf8')))
+      : handResults(catalog, [...(idList(values.hand) ?? [])], today)
+  if (values.hand !== undefined && results.cards.length === 0) {
+    process.stderr.write('--hand takes the ids of the cards re-read\n')
+    process.exit(1)
+  }
+  if (
+    values.hand !== undefined &&
+    values.record === undefined &&
+    values.results === undefined
+  ) {
+    const file = checksFile()
+    if (file !== null) values.record = file
+    process.stderr.write(
+      'This records the hand check on this machine only. To show it on earnrate.dev, record it on the source-checks branch: gh workflow run hand-check.yml -f cards=<ids>\n',
+    )
+  }
+  await record(results)
+  process.stdout.write(formatResults(results))
+  process.exit(0)
 }
 const issuers = idList(values.issuer)
 const skipIssuers = idList(values['skip-issuer'])
@@ -183,8 +258,36 @@ for (const next of [
   loaded = withLoads(loaded, await loadAgain(pages))
   result = compare(loaded)
 }
+// Pages the first read couldn't read, read again in a full browser.
+const browserPages = new Set<string>()
+const second = pagesForBrowser(result.report)
+if (second.length > 0) {
+  const reads = await fetchSnapshots(
+    second,
+    (s) => {
+      process.stderr.write(loadLine(s, 'full browser'))
+    },
+    pauseSeconds !== undefined ? pauseSeconds * 1000 : SAME_HOST_PAUSE_MS,
+    values.once === true ? 1 : undefined,
+    true,
+  )
+  for (const [url, s] of reads) if (s.ok) browserPages.add(url)
+  loaded = withBrowserReads(loaded, reads)
+  result = compare(loaded)
+}
 const { report, nextLock } = result
-const text = formatReport(report, today, previous, offersOnly)
+const results = cardResults(
+  catalog,
+  report,
+  offersOnly ? 'offers' : 'full',
+  today,
+  browserPages,
+)
+const text = `${formatReport(report, today, previous, offersOnly)}\n${formatResults(results, catalog.checks)}${
+  browserPages.size === 0
+    ? ''
+    : `\n## Pages read in a full browser\n\nThe first read couldn't read these, or only as plain HTML; a second read in a full browser could.\n\n${[...browserPages].map((u) => `- ${u}`).join('\n')}\n`
+}`
 process.stdout.write(text)
 if (values.report) await writeFile(values.report, text)
 if (values.update) {
@@ -198,5 +301,6 @@ if (values.update) {
   await writeFile(CACHE, `${JSON.stringify(lines)}\n`)
   process.stderr.write(`Updated ${path.relative(process.cwd(), LOCK)}\n`)
 }
+await record(results)
 
 process.exitCode = hasChanges(report) ? 3 : needsHandCheck(report) ? 2 : 0

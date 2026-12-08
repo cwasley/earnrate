@@ -1,7 +1,9 @@
 import { describe, expect, test } from 'vitest'
 import { loadCatalog } from '../src/data/load.ts'
 import { TRANSFER_VALUES } from '../src/engine/fee-worth.ts'
-import { localToday } from '../src/engine/periods.ts'
+import { offerCheckedOn } from '../src/engine/offers.ts'
+import { addDays, localToday } from '../src/engine/periods.ts'
+import { quotesHash, type SourceStatus } from '../src/schema/checks.ts'
 import { findCategory } from '../src/merchants/resolve.ts'
 import {
   openFirst,
@@ -209,5 +211,43 @@ describe('life events', () => {
     )
     expect(cash?.sentences.join(' ')).toMatch(/insurance/)
     expect(cash?.quotes.join(' ')).toMatch(/insurances/)
+  })
+})
+
+describe('the date beside each offer', () => {
+  test('is its last passed offers check only when the status file is loaded', () => {
+    expect(
+      [...offers.personal, ...offers.business].every((o) => !('checked' in o)),
+    ).toBe(true)
+    const amex = card('amex-business-platinum')
+    const gold = card('amex-gold')
+    if (!amex || !gold) throw new Error('card missing')
+    const passed = addDays(offerCheckedOn(amex), 3)
+    const checks: SourceStatus = {
+      version: 1,
+      cards: {
+        'amex-business-platinum': {
+          offers: { passed, hash: quotesHash(amex, 'offers'), by: 'automatic' },
+        },
+        'amex-gold': {
+          offers: {
+            passed: '2099-01-01',
+            hash: '0123456789abcdef',
+            by: 'automatic',
+          },
+        },
+      },
+    }
+    const dated = rankedOffers({ ...catalog, checks }, today)
+    const all = [...dated.personal, ...dated.business]
+    const offer = (id: string) => all.find((o) => o.cardId === id)
+    expect(offer('amex-business-platinum')?.checked).toBe(passed)
+    expect(offer('amex-business-platinum')?.lastVerified).toBe(
+      offerCheckedOn(amex),
+    )
+    expect(offer('amex-business-platinum')?.checkedBy).toBe('automatic')
+    expect(offer('amex-gold')?.checked).toBe(offerCheckedOn(gold))
+    expect(offer('amex-gold')?.checkedBy).toBe('review')
+    expect(all.every((o) => o.checked !== undefined)).toBe(true)
   })
 })

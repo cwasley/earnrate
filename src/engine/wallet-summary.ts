@@ -1,8 +1,10 @@
 import { bonusEligibility, type BonusEligibility } from './repeat-bonus.ts'
 import type { Card, Cap, Credit, Rule } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
+import type { CheckedBy } from '../schema/checks.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
 import { bonusStatus, type BonusStatus } from './bonus.ts'
+import { cardChecked } from './checked.ts'
 import {
   activationGroup,
   capUsed,
@@ -121,6 +123,10 @@ export type CardSummary = {
   currencyName: string
   centsPerUnit: number
   lastVerified: string
+  // With the source check's dates (Catalog.checks): the day to show and how
+  // it was checked (cardChecked).
+  checked?: string
+  checkedBy?: CheckedBy | 'review'
   verifiedBy: string
   dataIsStale: boolean
   rotationGap: string | null // a rotating card's current period, when its categories aren't in the data
@@ -580,6 +586,7 @@ export function walletSummary(
     const card = catalog.cards.find((c) => c.id === held.id)
     if (!card) continue
     const valuation = cardValuation(catalog, wallet, card)
+    const checked = cardChecked(card, catalog)
     cards.push({
       cardId: card.id,
       cardName: card.name,
@@ -596,8 +603,11 @@ export function walletSummary(
           : currencyLabel(catalog, valuation.currency),
       centsPerUnit: valuation.centsPerUnit,
       lastVerified: card.last_verified,
+      ...(catalog.checks === undefined
+        ? {}
+        : { checked: checked.day, checkedBy: checked.by }),
       verifiedBy: card.verified_by,
-      dataIsStale: daysBetween(card.last_verified, today) > STALE_AFTER_DAYS,
+      dataIsStale: daysBetween(checked.day, today) > STALE_AFTER_DAYS,
       rotationGap: rotationGap(card, today),
       caps: capSummaries(catalog, card, held, valuation.currency, today),
       milestones: milestoneSummaries(card, held, today),

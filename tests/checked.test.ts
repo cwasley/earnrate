@@ -1,0 +1,288 @@
+import { describe, expect, test } from 'vitest'
+import { datesSummary } from '../scripts/check-dates.ts'
+import { checkedSentence } from '../scripts/pages/changes.ts'
+import { checkKit } from '../scripts/pages/context.ts'
+import { shortDate } from '../src/engine/text.ts'
+import { cardText } from '../src/format/card-text.ts'
+import { loadCatalog } from '../src/data/load.ts'
+import {
+  cardChecked,
+  checkedDetail,
+  checkedLine,
+  offerChecked,
+  offerSeenText,
+} from '../src/engine/checked.ts'
+import {
+  offerAsOfShortText,
+  offerAsOfText,
+} from '../src/engine/next-card-text.ts'
+import {
+  checkedEvidence,
+  quotesHash,
+  type SourceStatus,
+} from '../src/schema/checks.ts'
+import type { Wallet } from '../src/schema/wallet.ts'
+import { compareOffers } from '../src/engine/offers.ts'
+import { EMPTY_WALLET } from '../src/engine/transient.ts'
+import { walletSummary } from '../src/engine/wallet-summary.ts'
+import { formatWalletSummary } from '../src/format/wallet.ts'
+import { withPerkEvidence } from '../src/sources/check.ts'
+import {
+  applyResults,
+  handResults,
+  type RunResults,
+} from '../src/sources/status.ts'
+
+const catalog = await loadCatalog()
+const { shortName } = cardText(catalog)
+const card = catalog.cards.find((c) => c.id === 'chase-freedom-unlimited')
+const other = catalog.cards.find((c) => c.id === 'capital-one-savor')
+const gold = catalog.cards.find((c) => c.id === 'amex-gold')
+if (!card || !other || !gold) throw new Error('cards missing')
+
+const pass = (
+  c: typeof card,
+  passed: string,
+  by: 'automatic' | 'browser' | 'hand',
+  hash = quotesHash({ evidence: checkedEvidence(catalog, c) }, 'full'),
+) => ({ passed, hash, by })
+
+const checks: SourceStatus = {
+  version: 1,
+  cards: {
+    [card.id]: {
+      full: pass(card, '2099-01-04', 'automatic'),
+      offers: {
+        passed: '2099-01-07',
+        hash: quotesHash(card, 'offers'),
+        by: 'browser',
+      },
+    },
+    [other.id]: { full: pass(other, '2099-01-01', 'hand') },
+  },
+}
+
+describe('the checked date', () => {
+  test('is the later of the review and a pass on the quotes the card has now', () => {
+    expect(cardChecked(card, catalog)).toEqual({
+      day: card.last_verified,
+      by: 'review',
+      reviewed: card.last_verified,
+    })
+    expect(cardChecked(card, { ...catalog, checks })).toEqual({
+      day: '2099-01-04',
+      by: 'automatic',
+      reviewed: card.last_verified,
+    })
+    expect(offerChecked(card, { ...catalog, checks }).day).toBe('2099-01-07')
+    const edited = {
+      ...card,
+      evidence: [
+        ...card.evidence,
+        { rule: 'base', url: card.source_urls[0] ?? '', quote: 'new words' },
+      ],
+    }
+    expect(cardChecked(edited, { ...catalog, checks }).by).toBe('review')
+    const before = {
+      ...checks,
+      cards: { [card.id]: { full: pass(card, '2000-01-01', 'automatic') } },
+    }
+    expect(cardChecked(card, { ...catalog, checks: before }).by).toBe('review')
+  })
+
+  test("a pass the checker recorded with a card's perk and protection quotes counts where dates are shown", () => {
+    const platinum = catalog.cards.find((c) => c.id === 'amex-platinum')
+    if (!platinum) throw new Error('no amex-platinum')
+    expect(checkedEvidence(catalog, platinum).length).toBeGreaterThan(
+      platinum.evidence.length,
+    )
+    const status = applyResults(
+      { version: 1, cards: {} },
+      handResults(withPerkEvidence(catalog), [platinum.id], '2099-01-02'),
+    )
+    expect(cardChecked(platinum, { ...catalog, checks: status })).toMatchObject(
+      { day: '2099-01-02', by: 'hand' },
+    )
+  })
+
+  test('says how it was checked', () => {
+    const day = (by: 'automatic' | 'browser' | 'hand' | 'review') => ({
+      day: '2026-12-01',
+      by,
+      reviewed: '2026-11-04',
+    })
+    expect(checkedLine(day('automatic'), 'Chase')).toBe(
+      "Checked on Chase's pages Dec 1, 2026",
+    )
+    expect(checkedLine(day('browser'), 'Chase')).toBe(
+      "Checked on Chase's pages Dec 1, 2026",
+    )
+    expect(checkedLine(day('hand'), 'Wells Fargo')).toBe(
+      "Checked by hand against Wells Fargo's pages Dec 1, 2026",
+    )
+    expect(checkedLine(day('review'), 'Chase')).toBe(
+      "Checked against Chase's terms Dec 1, 2026",
+    )
+    expect(checkedDetail(day('automatic'), 'Chase')).toBe(
+      "Automatic check: every quoted term is still on Chase's pages. Full review: Nov 4, 2026.",
+    )
+    expect(offerSeenText(day('automatic'), 'Chase')).toBe(
+      "offer seen on Chase's page Dec 1, 2026",
+    )
+    expect(offerSeenText(day('review'), 'Chase')).toBe(
+      "per the issuer's page as of Dec 1, 2026",
+    )
+  })
+
+  test('offer lines say a check saw the offer, and read as before without one', () => {
+    const o = { validTo: null, lastVerified: '2026-11-04' }
+    expect(offerAsOfText(o)).toBe('Public offer as of Nov 4, 2026.')
+    expect(
+      offerAsOfText({ ...o, checked: '2026-12-04', checkedBy: 'automatic' }),
+    ).toBe("Public offer seen on the issuer's page Dec 4, 2026.")
+    expect(
+      offerAsOfText({ ...o, checked: '2026-11-04', checkedBy: 'review' }),
+    ).toBe('Public offer as of Nov 4, 2026.')
+    expect(
+      offerAsOfShortText({ ...o, checked: '2026-12-04', checkedBy: 'hand' }),
+    ).toBe('Offer seen Dec 4, 2026')
+  })
+
+  test('a page about many cards gives its latest check and its last change, and names cards checked earlier', () => {
+    const kit = checkKit({ ...catalog, checks })
+    expect(
+      kit.updatedHtml('2026-11-20', [card.id, other.id, 'amex-gold']),
+    ).toBe(
+      `<p class="updated">Checked Jan 4, 2099 · Last changed Nov 20, 2026</p><details class="fine checked-older"><summary>2 cards checked earlier</summary><p>${shortName('amex-gold')} ${shortDate(gold.last_verified)}, ${shortName(other.id)} Jan 1, 2099.</p></details>`,
+    )
+    expect(checkKit(catalog).updatedHtml('2026-11-20', [card.id])).toBe(
+      '<p class="updated">Updated Nov 20, 2026</p>',
+    )
+    expect(kit.lastReviewed([card.id, other.id])).toBe('2099-01-04')
+    expect(checkKit(catalog).lastReviewed([card.id])).toBeNull()
+  })
+
+  test("a page about offers gives the cards' offer checks", () => {
+    expect(
+      checkKit({ ...catalog, checks }).updatedHtml(
+        '2026-11-20',
+        [card.id],
+        'offers',
+      ),
+    ).toBe(
+      '<p class="updated">Checked Jan 7, 2099 · Last changed Nov 20, 2026</p>',
+    )
+  })
+
+  test('the weekly source check is credited only with its own finds, not hand checks', () => {
+    expect(checkedSentence({ ...catalog, checks })).toContain(
+      `found every quoted term of 1 of ${String(catalog.cards.length)} cards`,
+    )
+    const handOnly: SourceStatus = {
+      version: 1,
+      cards: { [other.id]: { full: pass(other, '2099-01-01', 'hand') } },
+    }
+    expect(checkedSentence({ ...catalog, checks: handOnly })).toBe(
+      checkedSentence(catalog),
+    )
+  })
+})
+
+describe('answers', () => {
+  const wallet: Wallet = {
+    ...EMPTY_WALLET,
+    cards: [{ id: card.id, cap_usage: {}, activated: [] }],
+  }
+  const filters = {
+    kind: 'any' as const,
+    business: false,
+    noAnnualFee: false,
+    includeHeld: true,
+  }
+  test('the wallet says when each card was checked, or labels the review date', () => {
+    const plain = walletSummary(catalog, wallet, '2026-12-07')
+    expect(plain.cards[0]).not.toHaveProperty('checked')
+    expect(formatWalletSummary(plain)).toContain(
+      `Reviewed ${shortDate(card.last_verified)}`,
+    )
+    const checkedSummary = walletSummary(
+      { ...catalog, checks },
+      wallet,
+      '2099-02-01',
+    )
+    expect(checkedSummary.cards[0]).toMatchObject({
+      lastVerified: card.last_verified,
+      checked: '2099-01-04',
+      checkedBy: 'automatic',
+    })
+    expect(formatWalletSummary(checkedSummary)).toContain(
+      "Checked on Chase's pages Jan 4, 2099",
+    )
+  })
+
+  test("offers carry the day a check saw them only where there's a checks file", () => {
+    const none = compareOffers(catalog, wallet, filters, '2026-12-07')
+    expect(none.offers.every((o) => !('checked' in o))).toBe(true)
+    const withChecks = compareOffers(
+      { ...catalog, checks },
+      wallet,
+      filters,
+      '2026-12-07',
+    )
+    expect(withChecks.offers.every((o) => o.checkedBy !== undefined)).toBe(true)
+  })
+})
+
+describe('the run measurement', () => {
+  test('counts the cards whose date moved, by how, and says why the rest did not', () => {
+    const results: RunResults = {
+      version: 1,
+      day: '2026-12-07',
+      run: 'full',
+      cards: [
+        {
+          id: 'a',
+          full: { passed: true, by: 'automatic', hash: 'h1', problems: [] },
+        },
+        {
+          id: 'b',
+          full: { passed: true, by: 'browser', hash: 'h2', problems: [] },
+        },
+        {
+          id: 'c',
+          full: { passed: true, by: 'automatic', hash: 'old', problems: [] },
+        },
+        {
+          id: 'd',
+          full: {
+            passed: false,
+            by: 'automatic',
+            hash: 'h4',
+            problems: [
+              {
+                rule: 'base',
+                url: 'https://example.com/terms',
+                result: 'unreachable',
+                reason: 'HTTP 403; in a full browser too: HTTP 403',
+              },
+            ],
+          },
+        },
+      ],
+    }
+    const hashes: Record<string, string> = { a: 'h1', b: 'h2', c: 'new' }
+    expect(datesSummary(results, (id) => hashes[id] ?? null)).toBe(
+      [
+        'full run of 2026-12-07: 4 cards checked',
+        '  current date (2026-12-07): 2',
+        '    automatic 2, browser 1, hand 0',
+        "  passed, but the card's quotes changed since, so no page shows it: 1",
+        '    c',
+        '  keep an earlier date: 1',
+        '    d',
+        "      `base`: page couldn't be read (HTTP 403; in a full browser too: HTTP 403), https://example.com/terms",
+        '',
+      ].join('\n'),
+    )
+  })
+})

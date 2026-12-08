@@ -1,6 +1,7 @@
 import { Fragment, type ComponentChildren } from 'preact'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { catalog } from 'virtual:catalog'
+import { cardChecked, checkedLine } from '../../src/engine/checked.ts'
 import {
   exploreCards,
   membersOnlyLines,
@@ -240,8 +241,8 @@ function CardRow({
         ) : null}
         {card ? (
           <p class="muted">
-            Checked against the issuer's terms {card.last_verified}. Wrong rate?{' '}
-            <a href="/support">Tell us</a>.
+            {checkedLine(cardChecked(card, catalog), issuerName(card.issuer))}.
+            Wrong rate? <a href="/support">Tell us</a>.
           </p>
         ) : null}
       </details>
@@ -322,7 +323,7 @@ function Example({
     <section class="example" aria-labelledby="example-title">
       <h3 id="example-title">
         For example, {title(result.merchant).toLowerCase()}
-        <span class="muted"> · top 3 personal cards</span>
+        <span class="muted"> ·{'\u00a0'}top 3 personal cards</span>
       </h3>
       <ol class="example-list">
         {result.ranked.slice(0, EXAMPLE_ROWS).map((e) => (
@@ -693,7 +694,11 @@ export function BestFor({
             <h3 ref={heading}>
               {headingText}
               {amount !== null ? (
-                <span class="muted"> · {money(amount)}</span>
+                <span class="muted">
+                  {' '}
+                  ·{'\u00a0'}
+                  {money(amount)}
+                </span>
               ) : null}
               {abroad ? <span class="muted">{ABROAD_NOTE}</span> : null}
               {payment ? (

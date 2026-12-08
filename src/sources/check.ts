@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import type { Catalog } from '../schema/catalog.ts'
 import { OFFER_RULES, type Card } from '../schema/card.ts'
+import { OFFER_CHECK_RULES, withPerkEvidence } from '../schema/checks.ts'
 import { containsQuote, earningLines, lineKey, pageKey } from './text.ts'
 
 export type PageLoad = {
@@ -51,6 +52,9 @@ type NewLines = { url: string; lines: string[]; plain: boolean }
 type RemovedLines = { url: string; keys: string[]; plain: boolean }
 
 export type SourcesReport = {
+  // The cards (and other files) whose quotes the run checked: all of them,
+  // or those named with --cards.
+  checked: string[]
   missingEvidence: MissingQuote[]
   plainReadQuotes: QuoteRef[]
   checkedQuotes: (QuoteRef & { result: QuoteResult; loads: number })[]
@@ -81,47 +85,7 @@ export type SourcesReport = {
 
 // A data file other than a card that the check watches the same way, by its
 // pages and quotes (data/tax-payments.yaml). Reports name it by `id`.
-// The catalog with data/perks.yaml's, data/protections.yaml's and
-// data/travel-sites.yaml's quotes added to their cards' evidence, under
-// `<credit>.checkout`, the perk's id, the protection's or
-// `travel-site.<merchant>`, so `--cards` checks them too.
-export function withPerkEvidence(catalog: Catalog): Catalog {
-  const perks = catalog.perks ?? { checkout: [], perks: [], activate: [] }
-  const protections = catalog.protections ?? { cell_phone: [], car_rental: [] }
-  const extra = new Map<string, Card['evidence']>()
-  const add = (
-    card: string,
-    rule: string,
-    quotes: { url: string; quote: string; in_popup?: true | undefined }[],
-  ) =>
-    extra.set(card, [
-      ...(extra.get(card) ?? []),
-      ...quotes.map((q) => ({
-        rule,
-        url: q.url,
-        quote: q.quote,
-        ...(q.in_popup ? { in_popup: true as const } : {}),
-      })),
-    ])
-  for (const c of perks.checkout)
-    add(c.card, `${c.credit}.checkout`, c.evidence)
-  for (const p of perks.perks)
-    for (const c of p.cards) add(c.card, p.id, c.evidence)
-  for (const p of protections.cell_phone)
-    add(p.card, 'cell-phone-protection', p.evidence)
-  for (const p of protections.car_rental)
-    add(p.card, 'car-rental-coverage', p.evidence)
-  for (const t of catalog.travelSites ?? [])
-    for (const e of t.evidence) add(e.card, `travel-site.${t.merchant}`, [e])
-  if (extra.size === 0) return catalog
-  return {
-    ...catalog,
-    cards: catalog.cards.map((card) => ({
-      ...card,
-      evidence: [...card.evidence, ...(extra.get(card.id) ?? [])],
-    })),
-  }
-}
+export { withPerkEvidence }
 
 export type OtherSource = {
   id: string
@@ -200,14 +164,7 @@ export function cardsToCheck(
   return new Set(only === undefined ? ids : ids.filter((id) => only.has(id)))
 }
 
-// The quotes the Thursday offers-only run checks: what a welcome offer
-// is, its first-year fee and the cards it rules out. A repeat-bonus rule
-// sits in the issuer's terms, which change rarely: the weekly run has it.
-export const OFFER_CHECK_RULES: ReadonlySet<string> = new Set([
-  'welcome_offer',
-  'not_with',
-  'first_year_fee',
-])
+export { OFFER_CHECK_RULES }
 
 // The pages carrying those quotes (mostly each card's own page), with the
 // cards whose quotes are on them.
@@ -260,6 +217,9 @@ export function compareSources(
 ): { report: SourcesReport; nextLock: SourcesLock } {
   snapshots = withoutEmptyPlainReads(catalog, snapshots, others)
   const report: SourcesReport = {
+    checked: sourced(catalog, others)
+      .map((c) => c.id)
+      .filter((id) => !only || only.has(id)),
     missingEvidence: [],
     plainReadQuotes: [],
     checkedQuotes: [],
@@ -339,6 +299,9 @@ export function compareOfferSources(
 ): SourcesReport {
   snapshots = withoutEmptyPlainReads(catalog, snapshots)
   const report: SourcesReport = {
+    checked: catalog.cards
+      .map((c) => c.id)
+      .filter((id) => !only || only.has(id)),
     missingEvidence: [],
     plainReadQuotes: [],
     checkedQuotes: [],
@@ -497,6 +460,41 @@ export function withLoads(
         ...before,
         loads: [...before.loads, ...more.loads],
         ...(more.plain === true ? { plain: true as const } : {}),
+      })
+  }
+  return merged
+}
+
+// Pages to read again in a full browser before the run ends: every page
+// the first read couldn't read, read only as plain HTML (which can't
+// confirm a quote is shown), or read once with a quote missing and no
+// second load to confirm it. Each is re-checked in the same run, so a page
+// that refused the checker never waits for a person to notice.
+export function pagesForBrowser(report: SourcesReport): string[] {
+  return [
+    ...new Set([
+      ...report.unreachable.map((u) => u.url),
+      ...report.plainReadQuotes.map((q) => pageKey(q.url)),
+      ...report.oneLoad.missingEvidence.map((m) => pageKey(m.url)),
+    ]),
+  ]
+}
+
+// The full browser's reads in place of the first ones, where it could read
+// the page; a page it couldn't read keeps what the first read had.
+export function withBrowserReads(
+  snapshots: Map<string, PageSnapshot>,
+  browser: Map<string, PageSnapshot>,
+): Map<string, PageSnapshot> {
+  const merged = new Map(snapshots)
+  for (const [url, read] of browser) {
+    const before = merged.get(url)
+    if (read.ok) merged.set(url, read)
+    else if (!before?.ok)
+      merged.set(url, {
+        url,
+        ok: false,
+        reason: `${before?.reason ?? 'not fetched'}; in a full browser too: ${read.reason}`,
       })
   }
   return merged

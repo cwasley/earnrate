@@ -14,6 +14,11 @@ dist
 # Issuer page text from the last source check, kept on this machine only
 .sources-cache.json
 
+# The source check's status file (yarn check-sources --record), kept off main
+/checks/
+# The source-checks branch, checked out by scripts/push-source-checks.sh
+/.source-checks/
+
 # Pages last sent to IndexNow from this machine
 .indexnow-sent.json
 

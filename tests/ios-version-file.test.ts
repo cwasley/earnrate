@@ -1,12 +1,17 @@
 import { execFile, spawnSync } from 'node:child_process'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { promisify } from 'node:util'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
+import { versionFile } from '../src/data/catalog-file.ts'
+import { loadCatalog } from '../src/data/load.ts'
+import { checkedEvidence, quotesHash } from '../src/schema/checks.ts'
 import { ROOT } from './helpers.ts'
+
+const catalog = await loadCatalog()
 
 const run = promisify(execFile)
 const SWIFT = path.join(ROOT, 'ios/earnrate/earnrate')
@@ -30,7 +35,53 @@ do {
 }
 `
 
+// What yarn site:build writes once a source check has passed: the shape
+// build 49's reader keeps.
+const built = versionFile(
+  { format: 1, version: '2026.12.05.6' },
+  {
+    ...catalog,
+    checks: {
+      version: 1,
+      cards: Object.fromEntries(
+        catalog.cards.slice(0, 3).map((c) => [
+          c.id,
+          {
+            full: {
+              passed: '2099-01-01',
+              hash: quotesHash(
+                { evidence: checkedEvidence(catalog, c) },
+                'full',
+              ),
+              by: 'automatic' as const,
+            },
+          },
+        ]),
+      ),
+    },
+  },
+)
+
+// iPhone 1.3 (build 45, on the App Store) decodes the version file with this
+// struct and nothing else; Codable skips keys it doesn't declare.
+const APP_1_3 = `import Foundation
+
+struct CatalogVersion: Codable, Equatable {
+    let format: Int
+    let version: String
+}
+
+let data = try! Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1]))
+do {
+    let version = try JSONDecoder().decode(CatalogVersion.self, from: data)
+    print("version \\(version.version)")
+} catch {
+    print("refused \\(error)")
+}
+`
+
 const FILES: Record<string, unknown> = {
+  built,
   with: {
     format: 1,
     version: '2026.12.05.6',
@@ -48,6 +99,21 @@ beforeAll(async () => {
   if (!swiftc) return
   dir = await mkdtemp(path.join(tmpdir(), 'earnrate-version-file-'))
   await writeFile(path.join(dir, 'main.swift'), HARNESS)
+  await mkdir(path.join(dir, 'old'))
+  await writeFile(path.join(dir, 'old', 'main.swift'), APP_1_3)
+  await writeFile(path.join(dir, 'built.json'), JSON.stringify(built))
+  await run(
+    'xcrun',
+    [
+      'swiftc',
+      '-swift-version',
+      '5',
+      '-o',
+      path.join(dir, 'decode-1.3'),
+      path.join(dir, 'old', 'main.swift'),
+    ],
+    { timeout: 120_000 },
+  )
   await run(
     'xcrun',
     [
@@ -89,6 +155,22 @@ describe.skipIf(!swiftc)("the app's card data check", () => {
     expect(await fetchVersion('with')).toBe(
       'version 2026.12.05.6\nchecks {"amex-platinum":"2026-12-01"}',
     )
+  })
+
+  test('reads the version file the site builds from the source check, and keeps its checks', async () => {
+    expect(Object.keys(built.checks ?? {})).toHaveLength(3)
+    expect(await fetchVersion('built')).toBe(
+      `version 2026.12.05.6\nchecks ${JSON.stringify(
+        Object.fromEntries(Object.entries(built.checks ?? {}).sort()),
+      )}`,
+    )
+  })
+
+  test('iPhone 1.3 reads that file too, ignoring the checks', async () => {
+    const { stdout } = await run(path.join(dir, 'decode-1.3'), [
+      path.join(dir, 'built.json'),
+    ])
+    expect(stdout.trim()).toBe('version 2026.12.05.6')
   })
 
   test('reads one without them as before', async () => {

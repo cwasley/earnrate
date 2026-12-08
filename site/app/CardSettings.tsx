@@ -4,6 +4,7 @@ import {
   creditChoices,
   creditStates,
   nightStates,
+  type CreditChoice,
 } from '../../src/engine/credits.ts'
 import { activationGroup } from '../../src/engine/evaluate.ts'
 import {
@@ -39,7 +40,7 @@ import {
   settledMarks,
 } from '../../src/engine/credit-marks.ts'
 import { CreditPicks } from './CreditPicks.tsx'
-import { usedSoFarShown } from './credit-enroll.ts'
+import { enrollAsk, usedSoFarShown } from './credit-enroll.ts'
 import { openedChange, spentChange, trackingChange } from './bonus-change.ts'
 import { draftShown, type Draft } from './draft.ts'
 import { MONTH_NAMES } from './month-pick.ts'
@@ -356,6 +357,9 @@ export function CardSettings({
       {choices.length > 0 ? (
         <div class="settings-credits">
           <h4>Credits you use</h4>
+          {focus?.used === false ? (
+            <EnrollAsk cardId={held.id} choices={choices} ids={focus.ids} />
+          ) : null}
           <CreditPicks
             cards={[{ cardId: held.id, choices }]}
             focus={focus?.used === false ? focus.ids : []}
@@ -568,4 +572,17 @@ export function CardSettings({
       </div>
     </div>
   )
+}
+
+function EnrollAsk({
+  cardId,
+  choices,
+  ids,
+}: {
+  cardId: string
+  choices: CreditChoice[]
+  ids: readonly string[]
+}) {
+  const ask = enrollAsk(catalog, cardId, choices, ids)
+  return ask === null ? null : <p class="credit-enroll-line">{ask}</p>
 }

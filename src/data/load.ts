@@ -9,6 +9,7 @@ import { ApplePoiSchema, type ApplePoi } from '../schema/apple-poi.ts'
 import { CardSchema, type Card } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import { CategoriesFileSchema } from '../schema/category.ts'
+import { SourceStatusSchema, type SourceStatus } from '../schema/checks.ts'
 import { ChangesFileSchema, type Release } from '../schema/changes.ts'
 import { CurrenciesFileSchema } from '../schema/currency.ts'
 import { IssuersFileSchema } from '../schema/issuer.ts'
@@ -43,6 +44,35 @@ async function readRaw(file: string): Promise<unknown> {
   return parse(await readFile(file, 'utf8'))
 }
 
+// The source check's status file: checks/sources.json beside data/, or the
+// file EARNRATE_CHECKS names (empty for none).
+export function checksFile(
+  dir = DATA_DIR,
+  env: NodeJS.ProcessEnv = process.env,
+): string | null {
+  const given = env.EARNRATE_CHECKS
+  if (given !== undefined) return given === '' ? null : path.resolve(given)
+  return path.join(dir, '..', 'checks', 'sources.json')
+}
+
+export async function loadChecks(
+  file: string | null,
+): Promise<SourceStatus | undefined> {
+  if (file === null) return undefined
+  let text: string
+  try {
+    text = await readFile(file, 'utf8')
+  } catch (e) {
+    if (e instanceof Error && 'code' in e && e.code === 'ENOENT')
+      return undefined
+    throw e
+  }
+  const parsed = SourceStatusSchema.safeParse(JSON.parse(text))
+  if (!parsed.success)
+    throw new Error(`${file}: ${parsed.error.issues[0]?.message ?? 'invalid'}`)
+  return parsed.data
+}
+
 const cardFiles = async (dir: string) =>
   (await readdir(dir)).filter((f) => f.endsWith('.yaml')).sort()
 
@@ -72,6 +102,7 @@ export async function loadCatalog(dir = DATA_DIR): Promise<Catalog> {
     protections,
     travelSites,
     taxPayments,
+    checks,
   ] = await Promise.all([
     readYaml(path.join(dir, 'categories.yaml'), CategoriesFileSchema),
     readYaml(path.join(dir, 'currencies.yaml'), CurrenciesFileSchema),
@@ -88,6 +119,7 @@ export async function loadCatalog(dir = DATA_DIR): Promise<Catalog> {
     readYaml(path.join(dir, 'protections.yaml'), ProtectionsFileSchema),
     readYaml(path.join(dir, 'travel-sites.yaml'), TravelSitesFileSchema),
     loadTaxPayments(dir),
+    loadChecks(checksFile(dir)),
   ])
   return {
     ...catalogOf({
@@ -103,6 +135,7 @@ export async function loadCatalog(dir = DATA_DIR): Promise<Catalog> {
     protections,
     travelSites,
     taxPayments,
+    ...(checks ? { checks } : {}),
   }
 }
 
