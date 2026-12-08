@@ -302,6 +302,75 @@ describe('amounts', () => {
     expect(audit.assumptions.join(' ')).not.toMatch(/typical/)
   })
 
+  test("a subscription with no amount is its monthly price, and the Platinum's Uber One credit takes it", () => {
+    const w = wallet([{ id: 'amex-platinum' }, { id: 'citi-double-cash' }])
+    const audit = billsAudit(catalog, w, [store('uber-one')], { date: TODAY })
+    expect(audit.bills[0]).toMatchObject({
+      cardId: 'amex-platinum',
+      monthly: 9.99,
+      typical: true,
+      credit: 119.88,
+    })
+    expect(audit.bills[0]?.notes).toContain(
+      "Includes $119.88 a year from Amex Platinum's Uber One credit.",
+    )
+    expect(audit.assumptions).toContain('Uber One at its monthly price, $9.99.')
+    expect(audit.assumptions.join(' ')).not.toMatch(/typical/)
+  })
+
+  test('a subscription at its monthly price on a 2% card earns 2% of it', () => {
+    const w = wallet([{ id: 'citi-double-cash' }])
+    const audit = billsAudit(catalog, w, [store('uber-one')], { date: TODAY })
+    expect(audit.bills[0]).toMatchObject({
+      cardId: 'citi-double-cash',
+      monthly: 9.99,
+      yearly: 2.4,
+      credit: 0,
+    })
+  })
+
+  test("a membership with no price on file asks for an amount, never everything else's typical one", () => {
+    const audit = billsAudit(catalog, null, [store('walmart-plus')], {
+      date: TODAY,
+    })
+    expect(audit.bills[0]).toMatchObject({
+      monthly: null,
+      typical: false,
+      yearly: null,
+    })
+    expect(audit.bills[0]?.cardId).not.toBeNull()
+  })
+
+  test("a subscription's price leaves a kind's typical amount to that kind's bills", () => {
+    const audit = billsAudit(
+      catalog,
+      null,
+      [store('uber-one'), store('verizon')],
+      { date: TODAY },
+    )
+    expect(audit.bills.map((b) => b.monthly)).toEqual([
+      9.99,
+      typical('Cell phone'),
+    ])
+  })
+
+  test('every price on file is for a store in the data and quoted from its page', () => {
+    const prices = catalog.billPrices
+    const merchants = [
+      ...catalog.merchants.seed,
+      ...catalog.merchants.overrides,
+    ]
+    expect(prices?.prices.length).toBeGreaterThan(0)
+    for (const p of prices?.prices ?? []) {
+      expect(merchants.some((m) => m.id === p.merchant)).toBe(true)
+      const quotes = (prices?.evidence ?? []).filter(
+        (e) => e.rule === p.merchant,
+      )
+      expect(quotes.some((q) => q.quote.includes(money(p.monthly)))).toBe(true)
+      for (const q of quotes) expect(prices?.source_urls).toContain(q.url)
+    }
+  })
+
   test('with no amount and no typical one, the card is still named but not totaled', () => {
     const audit = billsAudit(
       catalog,
