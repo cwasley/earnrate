@@ -24,7 +24,7 @@ const pct = (part: number, whole: number) =>
 
 function meterHtml(m: NonNullable<FeeVerdict['meter']>): string {
   const mark = pct(m.mark, m.max)
-  return `<div class="worth-meter" aria-hidden="true"><div class="worth-track">${m.fill > 0 ? `<div class="worth-fill" style="width:${pct(m.fill, m.max)}"></div>` : ''}<div class="worth-mark" style="left:${mark}"></div></div><div class="worth-scale"><span>${esc(wholeDollars(0))}</span><span class="worth-even" style="left:${mark}">${esc(BREAK_EVEN)}</span><span>${esc(m.maxLabel)}</span></div></div>`
+  return `<div class="worth-meter" aria-hidden="true"><div class="worth-even-row"><span class="worth-even" style="--at:${mark}">${esc(BREAK_EVEN)}</span></div><div class="worth-track">${m.fill > 0 ? `<div class="worth-fill" style="width:${pct(m.fill, m.max)}"></div>` : ''}<div class="worth-mark" style="left:${mark}"></div></div><div class="worth-scale"><span>${esc(wholeDollars(0))}</span><span>${esc(m.maxLabel)}</span></div></div>`
 }
 
 export function feeWorthSection(

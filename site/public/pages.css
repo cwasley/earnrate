@@ -190,7 +190,6 @@ a {
 }
 
 .worth-scale {
-  position: relative;
   display: flex;
   justify-content: space-between;
   margin-top: 4px;
@@ -198,9 +197,20 @@ a {
   color: var(--muted);
 }
 
-.worth-scale .worth-even {
+/* Above the track, so it can't land on the scale's end figures. Shifted by
+   its own width times the mark's place: at either end it stays inside. */
+.worth-even-row {
+  position: relative;
+  height: 1.5em;
+  margin-bottom: 6px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.worth-even {
   position: absolute;
-  transform: translateX(-50%);
+  left: var(--at);
+  transform: translateX(calc(-1 * var(--at)));
   white-space: nowrap;
 }
 

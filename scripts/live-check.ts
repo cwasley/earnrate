@@ -73,9 +73,9 @@ async function tool(
 }
 
 async function site() {
-  const pages: [string, string][] = [
+  const pages: [string, string | RegExp][] = [
     ['/', 'Which credit card should I use?'],
-    ['/best/costco', 'Add your cards'],
+    ['/best/costco', /Add (my|your) cards/],
     ['/cards/amex-gold', 'American Express Gold Card'],
     ['/privacy', 'On earnrate.dev'],
     ['/companies', 'What you can license'],
@@ -86,13 +86,15 @@ async function site() {
   for (const [path, marker] of pages) {
     const res = await fetch(`${SITE}${path}`)
     const body = res.ok ? await res.text() : ''
+    const found =
+      typeof marker === 'string' ? body.includes(marker) : marker.test(body)
     check(
       `earnrate.dev${path}`,
-      res.ok && body.includes(marker),
+      res.ok && found,
       res.ok
-        ? body.includes(marker)
+        ? found
           ? ''
-          : `missing "${marker}"`
+          : `missing "${String(marker)}"`
         : String(res.status),
     )
   }

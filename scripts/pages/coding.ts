@@ -599,7 +599,7 @@ function issuerListsHtml(ctx: PageContext, merchant: Merchant): string {
     `${String(n)} ${n === 1 ? "card's" : "cards'"}`
   const lead =
     earn > 0 && not > 0
-      ? `Issuers' terms name ${store} for ${count(earn + not)}: ${String(earn)} ${earn === 1 ? 'earns its' : 'earn their'} bonus there, ${String(not)} ${not === 1 ? "doesn't" : "don't"}.`
+      ? `Banks' terms name ${store} for ${count(earn + not)}: ${String(earn)} ${earn === 1 ? 'earns its' : 'earn their'} bonus there, ${String(not)} ${not === 1 ? "doesn't" : "don't"}.`
       : earn > 0
         ? `${whoseCards(earn)} terms say ${store} earns ${earn === 1 ? 'its' : 'their'} bonus.`
         : `${whoseCards(not)} terms say ${store} doesn't earn ${not === 1 ? 'its' : 'their'} bonus.`
