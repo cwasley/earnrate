@@ -75,11 +75,14 @@ export function pickLegend(choice: CardChoiceInfo): string {
 export const pickedCount = (picked: number, pick: number) =>
   `${String(picked)} of ${String(pick)} picked`
 
+export const RENEWAL_DATE = 'Renewal date'
+
+// What the renewal date is for, said under it.
 export function anniversaryLabel(needsAnniversary: boolean, fee: boolean) {
   return needsAnniversary && fee
-    ? 'Account anniversary, when its fee posts and its yearly cap resets'
+    ? 'When its annual fee posts; its yearly cap resets then too'
     : needsAnniversary
-      ? 'Account anniversary, when its yearly cap resets'
+      ? 'Its yearly cap resets that day'
       : 'When its annual fee posts, so earnrate can check it still pays for itself first'
 }
 

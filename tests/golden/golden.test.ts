@@ -115,7 +115,7 @@ const cases: GoldenCase[] = [
       expectSome(rec.assumptions, /Whole Foods Market counts as a supermarket/)
       expectSome(rec.assumptions, /5411/)
       expect(entry(rec, 'chase-prime-visa').effectiveReturnPct).toBeCloseTo(5)
-      expect(rec.sensitivity).toMatch(/MR/)
+      expect(rec.sensitivity).toMatch(/Membership Rewards/)
       expect(rec.ranked[0]?.earned).toBeCloseTo(profile === 'flat' ? 4.8 : 5.44)
     },
   },
@@ -192,7 +192,9 @@ const cases: GoldenCase[] = [
     flat: { winner: 'amex-gold', returnPct: 4 },
     pointsHeavy: { winner: 'amex-gold', returnPct: 6.8 },
     check: (rec, profile) => {
-      expect(rec.sensitivity).toMatch(profile === 'flat' ? /UR/ : /MR/)
+      expect(rec.sensitivity).toMatch(
+        profile === 'flat' ? /Ultimate Rewards/ : /Membership Rewards/,
+      )
     },
   },
   {
@@ -260,7 +262,10 @@ const cases: GoldenCase[] = [
       expect(rec.merchant.source).toBe('none')
       expect(rec.merchant.confidence).toBe('low')
       expect(rec.decision?.confidence).toBe('low')
-      expectSome(rec.warnings, /couldn't identify/i)
+      expectSome(
+        rec.warnings,
+        /doesn't know .* yet, so these are each card's everyday rates/,
+      )
     },
   },
   {
@@ -686,7 +691,7 @@ describe('#21 Freedom Flex activation', () => {
       expect(flex.matchedRule).toBeNull()
       expectSome(
         flex.warnings,
-        /^Activation opens Dec 15, 2026: activate this bonus with Chase \(it's free\) by Mar 14, 2027 to earn 5x Chase Ultimate Rewards here through Mar 31, 2027\.$/,
+        /^Activate this bonus with Chase \(it's free\) between Dec 15, 2026 and Mar 14, 2027 to earn 5x Chase Ultimate Rewards here through Mar 31, 2027\.$/,
       )
       const open = recommend(
         catalog,
@@ -696,7 +701,7 @@ describe('#21 Freedom Flex activation', () => {
         { today: '2026-12-16' },
       )
       expect(entry(open, 'chase-freedom-flex').warnings.join(' ')).not.toMatch(
-        /Activation opens/,
+        /between Dec 15, 2026/,
       )
     },
   )
@@ -1321,7 +1326,7 @@ describe('#28 first-year rates', () => {
       expect(hardware.rate).toBeCloseTo(2)
       expectSome(
         hardware.reasoning,
-        /^1% cash back, its base rate \(no bonus here\)\./,
+        /^1% cash back, its everyday rate \(no bonus here\)\./,
       )
       expectSome(
         hardware.reasoning,
@@ -2911,12 +2916,14 @@ describe('#39 cards that need a membership, when every card is ranked', () => {
       expect(verizon?.needsMembership).toBe('verizon-account')
       const text = formatExploration(topOf(r, 10), catalog, true)
       expect(text).toContain(
-        'If you have a Verizon wireless or Fios account: Verizon Visa Card, 4%.',
+        'With a Verizon wireless or Fios account, Verizon Visa Card earns 4%.',
       )
       expect(text).toContain(
-        'Assumes no memberships (like Amazon Prime). Cards and rates that need one are listed separately.',
+        'No memberships like Amazon Prime. Cards that need one are listed on their own.',
       )
-      expect(text.indexOf('If you have')).toBeGreaterThan(text.indexOf(' 1. '))
+      expect(text.indexOf('With a Verizon')).toBeGreaterThan(
+        text.indexOf(' 1. '),
+      )
     },
   )
 
@@ -2944,7 +2951,7 @@ describe('#39 cards that need a membership, when every card is ranked', () => {
         false,
       )
       expect(formatExploration(topOf(r, 10), catalog, true)).not.toMatch(
-        /If you have a Verizon/,
+        /With a Verizon/,
       )
     },
   )
@@ -2964,7 +2971,7 @@ describe('#39 cards that need a membership, when every card is ranked', () => {
         'verizon-visa-card',
       )
       expect(formatCatalogSimulation(sim, catalog, false)).toMatch(
-        /^If you have a Verizon wireless or Fios account: Verizon Visa Card, \$\d+ a year\.$/m,
+        /^With a Verizon wireless or Fios account, Verizon Visa Card earns \$\d+ a year\.$/m,
       )
       const member = simulateCatalog(catalog, typicalSpendLines(catalog), {
         ...options(['verizon-account']),
@@ -3021,7 +3028,7 @@ describe('#39 cards that need a membership, when every card is ranked', () => {
       const gas = sheet.rows.find((row) => row.label === 'Gas')
       expect(gas?.cardId).not.toBe('sams-club-mastercard')
       expect(sheet.membersOnly).toContain(
-        "If you have a Sam's Club membership: Sam's Club Mastercard, 5% for gas.",
+        "With a Sam's Club membership, Sam's Club Mastercard earns 5% for gas.",
       )
       const withCostco = simulateCatalog(
         catalog,
@@ -3339,12 +3346,12 @@ describe('#40 keep or replace a fee card', () => {
         'verizon-visa-card',
       )
       const robinhood: unknown = expect.stringMatching(
-        /^If you have a Robinhood Gold membership: Robinhood Gold, about \$[\d,]+ a year after its fee\.$/,
+        /^With a Robinhood Gold membership, Robinhood Gold adds about \$[\d,]+ a year after its fee\.$/,
       )
       expect(k.members).toEqual([
         robinhood,
         expect.stringMatching(
-          /^If you have a Verizon wireless or Fios account: Verizon Visa, about \$[\d,]+ a year after its fee\.$/,
+          /^With a Verizon wireless or Fios account, Verizon Visa adds about \$[\d,]+ a year after its fee\.$/,
         ),
       ])
       const member = ask(
@@ -4341,7 +4348,7 @@ describe('#45 Uber Cash, DashPass and DoorDash promos', () => {
       const rows = rec.ranked.flatMap((r) => r.reasoning).join(' ')
       expect(rows).not.toMatch(/\$35 from Amex Platinum|Apple Pay/)
       expect(entry(rec, 'amex-gold').reasoning).toContain(
-        '1x Amex Membership Rewards, its base rate (no bonus here).',
+        '1x Amex Membership Rewards, its everyday rate (no bonus here), 1% back at 1¢ a point.',
       )
       expect(
         entry(rec, 'amex-blue-cash-preferred').reasoning.join(' '),
@@ -5489,11 +5496,11 @@ describe('#48 a kind of travel counts each card’s own travel site', () => {
       expect(
         entry(hotels, 'capital-one-venture-x').reasoning.slice(0, 2),
       ).toEqual([
-        '10x Capital One miles on hotels and car rentals through Capital One Travel. Purchases paid with the annual $300 Capital One Travel credit earn no miles, and hotel incidentals or upgrades paid outside Capital One Travel earn the base 2X.',
+        '10x Capital One miles on hotels and car rentals through Capital One Travel, 10% back at 1¢ a point. Purchases paid with the annual $300 Capital One Travel credit earn no miles, and hotel incidentals or upgrades paid outside Capital One Travel earn the base 2X.',
         'Only for hotels booked through Capital One Travel.',
       ])
       expect(entry(hotels, 'amex-gold').reasoning.slice(0, 2)).toEqual([
-        '5x Amex Membership Rewards on hotels through Amex Travel.',
+        '5x Amex Membership Rewards on hotels through Amex Travel, 5% back at 1¢ a point.',
         'Only for prepaid hotels booked through Amex Travel.',
       ])
       const site = 'Hotel through Capital One Travel'
@@ -5527,7 +5534,7 @@ describe('#48 a kind of travel counts each card’s own travel site', () => {
         ).reasoning[0]
       const credit = 'The first $100 of Chase Travel hotel purchases'
       expect(reason('flights')).toBe(
-        '5x Chase Ultimate Rewards on Chase Travel. Bookings through FROSCH or Valerie Wilson Travel by Chase Travel earn 2x instead.',
+        '5x Chase Ultimate Rewards on Chase Travel, 5% back at 1¢ a point. Bookings through FROSCH or Valerie Wilson Travel by Chase Travel earn 2x instead.',
       )
       expect(reason('car rentals')).not.toContain(credit)
       expect(reason('Chase Travel')).toContain(credit)
@@ -5549,7 +5556,7 @@ describe('#48 a kind of travel counts each card’s own travel site', () => {
       const own = ask(['chase-sapphire-preferred'])
       expect(own.decision?.cardId).toBe('chase-sapphire-preferred')
       expect(entry(own, 'chase-sapphire-preferred').reasoning[0]).toBe(
-        '5x Chase Ultimate Rewards on Chase Travel. Bookings through FROSCH or Valerie Wilson Travel by Chase Travel earn 2x instead.',
+        '5x Chase Ultimate Rewards on Chase Travel, 5% back at 1¢ a point. Bookings through FROSCH or Valerie Wilson Travel by Chase Travel earn 2x instead.',
       )
       expect(own.notes).toContain(
         'Chase Sapphire Preferred also gives $100 back each cardmember year at hotels through Chase Travel.',
@@ -5624,7 +5631,7 @@ describe('#49 a kind of place typed with another category given', () => {
       expect(rec.assumptions[0]).toBe('Ranks purchases at restaurants.')
       expect(rec.assumptions.join(' ')).not.toMatch(/Fast food|counts as/)
       expect(formatRecommendation(rec, purchase('cafe'), catalog)).toMatch(
-        /^Cafe\nRanks purchases at restaurants\.\n\nUse Chase Sapphire Preferred Card: 3% back\. High confidence\.\n/,
+        /^Cafe\nRanks purchases at restaurants\.\n\nUse Chase Sapphire Preferred Card: 3% back\. This is a sure answer\.\n/,
       )
     },
   )
@@ -6024,7 +6031,7 @@ describe('#52 a tax payment says what it nets after the processor fee', () => {
         catalog,
       )
       expect(text).toMatch(
-        /^Taxes · \$5,000\n\nUse Citi Double Cash Card: nets about \$12\.50 after the IRS fee\. High confidence\.\nAfter the lowest IRS card fee, 1\.75% \(\$87\.50\), Citi Double Cash comes out ahead\.\n\n {2}1\. /,
+        /^Taxes · \$5,000\n\nUse Citi Double Cash Card: nets about \$12\.50 after the IRS fee\. This is a sure answer\.\nAfter the lowest IRS card fee, 1\.75% \(\$87\.50\), Citi Double Cash comes out ahead\.\n\n {2}1\. /,
       )
       expect(text).not.toContain('Check the fee first')
     },

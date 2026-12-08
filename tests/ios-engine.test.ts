@@ -245,7 +245,7 @@ describe('the iPhone app bridge', () => {
     expect(a.rows[0]?.rank).toBe(2)
     expect(a.more).toBeGreaterThan(0)
     expect(a.moreLabel).toMatch(/^Show all \d+ cards$/)
-    expect(a.footer.some((l) => l.startsWith('Usually codes as'))).toBe(false)
+    expect(a.footer.some((l) => l.startsWith('Category code:'))).toBe(false)
     const all = answer({ query: 'Whole Foods', today, all: true })
     expect(all.more).toBe(0)
     expect(all.rows.length).toBeGreaterThan(8)
@@ -470,7 +470,7 @@ describe('the iPhone app bridge', () => {
     expect(page.earning).toContain(
       '1x Amex Membership Rewards on everything else',
     )
-    expect(page.offer?.asOf).toMatch(/^Per the issuer's page as of /)
+    expect(page.offer?.asOf).toMatch(/^Per the bank's page as of /)
     expect(page.credits.length).toBeGreaterThan(0)
     expect(page.foreignFee).toBe('No foreign transaction fee')
     expect(page.sources.length).toBeGreaterThan(0)
@@ -567,7 +567,11 @@ describe('the iPhone app bridge', () => {
     const wallet = walletWith(ids)
     const s = setup({ wallet, ids, today })
     const gold = s.cards.find((c) => c.card.id === 'amex-gold')
-    expect(gold?.renewal).toMatchObject({ label: 'Fee date', month: 0, day: 0 })
+    expect(gold?.renewal).toMatchObject({
+      label: 'Renewal date',
+      month: 0,
+      day: 0,
+    })
     expect(gold?.renewal?.why).toMatch(/^When its annual fee posts/)
     expect(s.cards.some((c) => c.card.id === 'citi-double-cash')).toBe(false)
     expect(s.skip).toBe('Skip')
@@ -868,7 +872,12 @@ describe('the iPhone app bridge', () => {
     )
     expect(
       cardSettings({ wallet: dated, id, today: day }).anniversary,
-    ).toMatchObject({ label: 'Fee date', month: 1, day: 1, clearable: true })
+    ).toMatchObject({
+      label: 'Renewal date',
+      month: 1,
+      day: 1,
+      clearable: true,
+    })
     expect(
       reminders({ wallet: dated, today: day }).reminders.find(
         (r) => r.cardId === id && r.opens === 'keep',
@@ -1120,7 +1129,7 @@ describe('Next card and Cards in the app', () => {
     )
     expect(nextCard({ today }).lead).toMatch(/would earn/)
     expect(n.mayDiffer).toBe(
-      `${OFFERS_MAY_DIFFER} Applying can affect your credit score, and approval is up to the issuer.`,
+      `${OFFERS_MAY_DIFFER} Applying can affect your credit score, and approval is up to the bank.`,
     )
     const fees = new Map(
       nextCard({ today, all: true }).rows.map((r) => [r.card.id, r.fee]),
@@ -1554,7 +1563,7 @@ describe('phase 2: widgets, Siri, Spotlight and reminders', () => {
     )
     expect(every.note).toMatch(/every personal card/)
     const unknown = brief({ query: 'Joes Bait Shop', today })
-    expect(unknown.spoken).toMatch(/only base rates apply/)
+    expect(unknown.spoken).toMatch(/these are everyday rates/)
     expect(unknown.note).toMatch(/Tap the kind of place/)
   })
 
@@ -2282,7 +2291,7 @@ describe('the answer options and the wallet extras', () => {
       title: 'My card cheat sheet',
       subtitle: sheet?.subtitle,
       footer: [
-        "Rates from each issuer's own terms, as of November 19, 2026.",
+        "Rates from each bank's own terms, as of November 19, 2026.",
         'No affiliate links.',
       ],
       site: 'earnrate.dev',
@@ -2535,7 +2544,12 @@ describe('answers say why where the pick is', () => {
     })
     expect(
       cardSettings({ wallet: tracked, id, today }).anniversary,
-    ).toMatchObject({ label: 'Fee date', month: 11, day: 1, clearable: false })
+    ).toMatchObject({
+      label: 'Renewal date',
+      month: 11,
+      day: 1,
+      clearable: false,
+    })
   })
 
   test('a fee date set by hand over the account date clears back to it', () => {
@@ -5981,7 +5995,7 @@ describe('the app says it in figures, with the sentences a tap away', () => {
     }
     expect(a.assumesTitle).toBe('What this assumes')
     expect(a.footer).toEqual(expect.arrayContaining(a.assumes))
-    expect(a.assumes.some((x) => x.startsWith('If you have'))).toBe(false)
+    expect(a.assumes.some((x) => x.startsWith('With a '))).toBe(false)
   })
 
   test('Best setups says its basis in a chip and lists membership cards as rows', () => {
@@ -6014,7 +6028,7 @@ describe('the app says it in figures, with the sentences a tap away', () => {
       id: 'amex-gold',
       today,
     }).anniversary
-    expect(a?.label).toBe('Fee date')
+    expect(a?.label).toBe('Renewal date')
     expect(a?.why).toMatch(/^When its annual fee posts/)
   })
 })

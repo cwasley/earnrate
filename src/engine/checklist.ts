@@ -221,7 +221,7 @@ export function checklistRows(
         cardId: card.id,
         text: unpicked.every((c) => c.automatic)
           ? `Set ${possessive(name)} ${pickWhat(unpicked.map((c) => choiceName(c.id)))} for this ${first.period.replace('_', ' ')}: ${issuerOf(catalog, card.issuer)} gives the bonus where you spend the most, and earnrate counts it only where you say.`
-          : `Pick ${possessive(name)} ${pickWhat(unpicked.map((c) => choiceName(c.id)))} for this ${first.period.replace('_', ' ')}; until then they earn the base rate.`,
+          : `Pick ${possessive(name)} ${pickWhat(unpicked.map((c) => choiceName(c.id)))} for this ${first.period.replace('_', ' ')}; until then they earn the everyday rate.`,
         due,
         row: row(
           `${unpicked.every((c) => c.automatic) ? 'Set' : 'Pick'} ${pickWhat(unpicked.map((c) => choiceName(c.id)))}`,

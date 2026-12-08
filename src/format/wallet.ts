@@ -120,8 +120,7 @@ export function formatWalletSummary(summary: WalletSummary): string {
     for (const credit of c.credits) lines.push(`  Credit: ${credit.text}`)
     for (const night of c.freeNights) lines.push(`  Free night: ${night.text}`)
     if (c.usedCreditsText !== null) lines.push(`  ${c.usedCreditsText}`)
-    if (c.anniversary !== null)
-      lines.push(`  Account anniversary: ${c.anniversary}.`)
+    if (c.anniversary !== null) lines.push(`  Renewal date: ${c.anniversary}.`)
     if (c.intro?.state === 'active' && c.intro.until !== null)
       lines.push(
         `  Opened ${c.opened ?? ''}: ${introAdjective(c.intro.days)} rates through ${shortDate(c.intro.until)}.`,
@@ -201,7 +200,7 @@ export function formatBooking(
   capLabel: string | null = null, // what the cap covers, in words
   afterCap: string | null = null, // what spending past it earns: "1% cash back"
   // How to count spending from before tracking began.
-  addTotal = 'give the total so far (milestoneSpent)',
+  addTotal = 'say the total spent so far',
 ): string {
   const messages: string[] = []
   for (const credit of credits)

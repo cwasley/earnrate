@@ -1,7 +1,7 @@
 // The app's tabs, in order, and where each opens from another page.
 export const TABS = [
   { id: 'best', name: 'At a store', href: '/#best' },
-  { id: 'spending', name: 'Best setups', href: '/#spending' },
+  { id: 'spending', name: 'Next card', href: '/#spending' },
   { id: 'wallet', name: 'My wallet', href: '/#wallet' },
 ] as const
 

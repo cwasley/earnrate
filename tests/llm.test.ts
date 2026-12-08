@@ -104,10 +104,10 @@ describe('golden #10 with the classifier', () => {
       confidence: 'low',
     })
     expect(rec.assumptions.join(' ')).toMatch(
-      /counts as home improvement\..*Claude's reasoning: The name suggests.*Usually codes as MCC 5251\./,
+      /counts as home improvement\..*Claude's reasoning: The name suggests.*Category code: usually 5251\./,
     )
     expect(rec.warnings.join(' ')).toMatch(/Claude's guess \(fake-model\)/)
-    expect(rec.warnings.join(' ')).not.toMatch(/Couldn't identify/)
+    expect(rec.warnings.join(' ')).not.toMatch(/each card's everyday rates/)
   })
 
   test('a classified restaurant earns dining rates', async () => {
@@ -366,7 +366,7 @@ describe('CLI', () => {
   test('off by default', async () => {
     const { stdout, calls } = await cli(['bestia'])
     expect(calls).toEqual([])
-    expect(stdout).toMatch(/\(not recognized\)/)
+    expect(stdout).toMatch(/so these are each card.s everyday rates/)
   })
 
   test('--llm classifies an unknown merchant', async () => {

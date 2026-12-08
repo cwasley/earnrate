@@ -103,7 +103,7 @@ export function ruleKit(catalog: Catalog, today: string) {
     const cap = omit.cap === true ? null : capLine(card, rule)
     if (cap) lines.push(cap)
     if (rule.unverified !== undefined)
-      lines.push("Not yet confirmed against the issuer's terms")
+      lines.push("Not yet confirmed against the bank's terms")
     return lines
   }
 

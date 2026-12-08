@@ -214,7 +214,7 @@ export function registerAnswerTools(
       )
       const retry =
         resolved.merchant.source === 'none'
-          ? `earnrate doesn't recognize "${merchant}", so this answer uses only base rates and may miss the best card. If you can tell what kind of business it is (a restaurant, a grocery store, a gas station), call best_card_for_purchase again with category; otherwise ask the user.\n\n`
+          ? `earnrate doesn't recognize "${merchant}", so this answer uses only everyday rates and may miss the best card. If you can tell what kind of business it is (a restaurant, a grocery store, a gas station), call best_card_for_purchase again with category; otherwise ask the user.\n\n`
           : ''
       if (wallet === null) {
         const explored = exploreCards(
@@ -381,7 +381,7 @@ export function registerAnswerTools(
     {
       title: 'Compare welcome offers',
       description:
-        "Ranks cards the user doesn't have by what they'd be worth over the first two years: what each adds to the user's cards (or, with none, earns) on their spending, plus the public welcome (sign-up) bonus in year one if its minimum spend fits in the window, less each year's annual fee. A card that needs a membership the user hasn't given (Verizon Visa) is left out of the ranking and named after it, in `membersOnly`. Each offer also shows the bonus alone (first-year value), year one and year two, and how many weeks of spending the minimum takes. Offers the issuer rules out because of a card in the user's wallet, or because of its repeat-bonus rule and the cards the user has had (set_card_history), are marked likely not eligible, with the month the wait ends when known (eligibleFrom), and listed last; when the rule needs a month the user hasn't given, or the date is only approximate, the offer stays in the ranking and eligibilityNote says so (monthAsk names the card and month to ask for); issuers the user can't get cards from (skippedIssuers, or saved with set_memberships) are left out. Use it when the user asks which card to get next or which has the best sign-up bonus. With `compare`, it compares just the cards the user names (\"Sapphire Preferred or Venture X?\"), held or not, whatever the other filters. Spending is optional (typical amounts otherwise). Each offer's offerHigh line says the highest public offer earnrate has recorded for the card and whether this one is lower; it can miss offers that came and went between checks, so never call an offer a good deal. It covers only the cards earnrate knows, offers vary by person, and each offer's note gives the issuer's eligibility rules; pass those caveats on. Never suggest applying through a link.",
+        "Ranks cards the user doesn't have by what they'd be worth over the first two years: what each adds to the user's cards (or, with none, earns) on their spending, plus the public welcome (sign-up) bonus in year one if its minimum spend fits in the window, less each year's annual fee. A card that needs a membership the user hasn't given (Verizon Visa) is left out of the ranking and named after it, in `membersOnly`. Each offer also shows the bonus alone (first-year value), year one and year two, and how many weeks of spending the minimum takes. Offers the bank rules out because of a card in the user's wallet, or because of its repeat-bonus rule and the cards the user has had (set_card_history), are marked likely not eligible, with the month the wait ends when known (eligibleFrom), and listed last; when the rule needs a month the user hasn't given, or the date is only approximate, the offer stays in the ranking and eligibilityNote says so (monthAsk names the card and month to ask for); issuers the user can't get cards from (skippedIssuers, or saved with set_memberships) are left out. Use it when the user asks which card to get next or which has the best sign-up bonus. With `compare`, it compares just the cards the user names (\"Sapphire Preferred or Venture X?\"), held or not, whatever the other filters. Spending is optional (typical amounts otherwise). Each offer's offerHigh line says the highest public offer earnrate has recorded for the card and whether this one is lower; it can miss offers that came and went between checks, so never call an offer a good deal. It covers only the cards earnrate knows, offers vary by person, and each offer's note gives the bank's eligibility rules; pass those caveats on. Never suggest applying through a link.",
       inputSchema: strictInput(
         'compare_welcome_offers',
         z.object({
@@ -651,6 +651,12 @@ export function registerAnswerTools(
         [
           ...result.singles.slice(0, TOP_SIMULATED),
           ...result.pairs.slice(0, TOP_SIMULATED),
+          ...placedAmong(
+            result.membersOnly,
+            result.singles,
+            TOP_SIMULATED,
+            byNet,
+          ),
         ].flatMap((s) => s.cards.map((c) => c.cardId)),
       )
       const text = `${formatCatalogSimulation(result, catalog, false)}${await ctx.countedValuesLine(args, leaned)}`

@@ -130,7 +130,7 @@ describe('the checked date', () => {
       "offer seen on Chase's page Dec 1, 2026",
     )
     expect(offerSeenText(day('review'), 'Chase')).toBe(
-      "per the issuer's page as of Dec 1, 2026",
+      "per the bank's page as of Dec 1, 2026",
     )
   })
 
@@ -139,7 +139,7 @@ describe('the checked date', () => {
     expect(offerAsOfText(o)).toBe('Public offer as of Nov 4, 2026.')
     expect(
       offerAsOfText({ ...o, checked: '2026-12-04', checkedBy: 'automatic' }),
-    ).toBe("Public offer seen on the issuer's page Dec 4, 2026.")
+    ).toBe("Public offer seen on the bank's page Dec 4, 2026.")
     expect(
       offerAsOfText({ ...o, checked: '2026-11-04', checkedBy: 'review' }),
     ).toBe('Public offer as of Nov 4, 2026.')

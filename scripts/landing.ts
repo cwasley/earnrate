@@ -250,7 +250,7 @@ export function renderLanding(
     footer: siteFooter(),
     home_footer: siteFooter(
       extra.data_version
-        ? `<p class="footer-intro">Card data ${esc(extra.data_version)}, from each issuer's own terms.</p>`
+        ? `<p class="footer-intro">Card data ${esc(extra.data_version)}, from each bank's own terms.</p>`
         : '',
     ),
   }

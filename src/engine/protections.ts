@@ -33,7 +33,7 @@ const CATEGORY: Record<ProtectionKind, string> = {
 
 export type ProtectionNote = {
   kind: ProtectionKind
-  coverage: Coverage | null // rental cars only, when the issuer says
+  coverage: Coverage | null // rental cars only, when the bank says
   cards: {
     cardId: string
     coverage: Coverage | null // this card's own; rental cars only

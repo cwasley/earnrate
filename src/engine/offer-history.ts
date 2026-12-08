@@ -70,7 +70,7 @@ export type OfferTermsKey = {
   dollars: number | null
   spend: number
   months: number
-  varies: boolean // "up to": the most the issuer shows
+  varies: boolean // "up to": the most the bank shows
 }
 
 export type OfferPeriod = OfferTermsKey & {
@@ -310,7 +310,7 @@ export type OfferHistoryText = {
 }
 
 export const OFFER_HISTORY_CAVEAT =
-  "earnrate checks each card's public offer on its issuer's page twice a week, so an offer that came and went between checks may be missing. Issuers show different offers to different people, sometimes on two visits to the same page, and the offer shown when you apply is the one you get. Offers sent by mail or email, through a referral or in a branch aren't recorded."
+  "earnrate checks each card's public offer on its bank's page twice a week, so an offer that came and went between checks may be missing. Issuers show different offers to different people, sometimes on two visits to the same page, and the offer shown when you apply is the one you get. Offers sent by mail or email, through a referral or in a branch aren't recorded."
 
 export function offerHistoryText(
   catalog: Catalog,

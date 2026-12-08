@@ -410,7 +410,7 @@ function WhereToFind() {
         </li>
       </ul>
       <p class="muted small">
-        Checked in signed-in accounts on November 11, 2026. The issuers' own
+        Checked in signed-in accounts on November 11, 2026. The banks' own
         notes:{' '}
         <a href="https://www.americanexpress.com/us/customer-service/faq.download-export-transactions-software.html">
           American Express

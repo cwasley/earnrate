@@ -141,6 +141,7 @@ import {
 import {
   activationLabel,
   anniversaryLabel,
+  RENEWAL_DATE,
   bonusLine,
   bonusPace,
   cents,
@@ -328,7 +329,6 @@ import {
   siteCreditLines,
   siteCredits,
   siteReminder,
-  travelSiteOf,
 } from '../../src/engine/travel-sites.ts'
 import {
   byNet,
@@ -425,6 +425,9 @@ import {
   USE_CARD,
   verdictDetail,
   wholeDollars,
+  earnsYearlyText,
+  groupedNotes,
+  confidenceText,
 } from '../../src/engine/text.ts'
 import type { MerchantResolution, RankedCard } from '../../src/engine/types.ts'
 import { cardValuation, currencyValuation } from '../../src/engine/valuation.ts'
@@ -435,6 +438,7 @@ import {
 import { oneRate, reportStart } from '../../src/engine/wallet-report.ts'
 import { walletReportInput } from '../../site/rate/own-report.ts'
 import { wherePhrase } from '../../src/engine/wallet-summary.ts'
+import { shortReason as shortReasonOf } from '../../src/engine/short-reason.ts'
 import {
   addMoved,
   decodeMove,
@@ -552,13 +556,13 @@ export function cardChecked(
 }
 
 // "Checked on American Express' pages Dec 1, 2026." (possessive(), as
-// earnrate.dev writes it), or the review's "Checked against the issuer's
+// earnrate.dev writes it), or the review's "Checked against the bank's
 // terms Nov 1, 2026."
 function checkedText(card: Card, today: string): string {
   const { day, pages } = cardChecked(card, today)
   return pages
     ? `Checked on ${possessive(names().issuerName(card.issuer))} pages ${shortDate(day)}.`
-    : `Checked against the issuer's terms ${shortDate(day)}.`
+    : `Checked against the bank's terms ${shortDate(day)}.`
 }
 
 function loaded(): Catalog {
@@ -1402,25 +1406,8 @@ function titleOf(c: Catalog, m: MerchantResolution): string {
   return m.source === 'none' ? `“${m.input}”` : m.resolvedName
 }
 
-// The rule that earned the rate, in a few words: "4x Amex Membership Rewards
-// at supermarkets", or "2% cash back on everything".
-function shortReason(r: RankedCard, today: string): string {
-  const c = loaded()
-  const card = cardOf(r.cardId)
-  const rule = card.rules.find((x) => x.id === r.matchedRule)
-  // Through a travel site the rule names every booking the site pays on;
-  // the one asked about is enough, and the reminder under it names the site.
-  if (rule !== undefined && r.through) {
-    const what = travelSiteOf(c, r.through.merchantId)?.what
-    return `${earnText(c, rule.rate, r.currency)} ${what ? `on ${what}` : `at ${r.through.site}`}`
-  }
-  if (rule !== undefined)
-    return `${earnText(c, rule.rate, r.currency)} ${wherePhrase(c, card, [rule])}`
-  const base = earnText(c, card.base_rate, r.currency)
-  return oneRate(c, card, today)
-    ? `${base} on everything`
-    : `${base} on everything else`
-}
+const shortReason = (r: RankedCard, today: string): string =>
+  shortReasonOf(loaded(), cardOf(r.cardId), r, today)
 
 // A rotating or promotional rate says when it ends, as the site does.
 function rateEnds(cardId: string, ruleId: string | null): string | null {
@@ -2824,7 +2811,7 @@ export type ActivationRow = {
   rule: string
   label: string
   on: boolean
-  opens: string | null // "Opens Dec 15", when the issuer hasn't opened it
+  opens: string | null // "Opens Dec 15", when the bank hasn't opened it
 }
 
 function pickGroups(c: Catalog, card: Card, held: WalletCard, today: string) {
@@ -2921,7 +2908,7 @@ export type SetupCard = {
   picks: PickGroup[]
   activations: ActivationRow[]
   activationsTitle: string
-  notes: string[] // a quarter the issuer hasn't posted
+  notes: string[] // a quarter the bank hasn't posted
   // A card with an annual fee and no date for it yet: when the fee posts,
   // for the heads-up a month before. Optional, like the rest.
   renewal: {
@@ -3008,7 +2995,7 @@ export function setup(request: {
     const date = anniversaryOf(h)
     const renewal = (asked.renewals ?? []).includes(h.id)
       ? {
-          label: 'Fee date',
+          label: RENEWAL_DATE,
           why: `${anniversaryLabel(false, true)}.`,
           month: Number(date?.slice(0, 2) ?? 0),
           day: Number(date?.slice(3, 5) ?? 0),
@@ -3072,7 +3059,7 @@ export type TodoRow = {
   detail: string // "Amex Gold · $7 left"
   when: string | null
   button: string | null
-  url: string | null // the issuer's page, or one of earnrate.dev's
+  url: string | null // the bank's page, or one of earnrate.dev's
   focus: 'picks' | 'activations' | 'credits' | 'bonus' | 'anniversary' | null
   // A welcome bonus's spending to finish it, and whether it's on pace.
   pace: { text: string; behind: boolean } | null
@@ -3729,7 +3716,7 @@ export function cardSettings(request: {
     anniversary:
       info.needsAnniversary || fee
         ? {
-            label: info.needsAnniversary ? 'Anniversary' : 'Fee date',
+            label: RENEWAL_DATE,
             why: `${anniversaryLabel(info.needsAnniversary, fee)}.`,
             month: Number(anniversary?.slice(0, 2) ?? 0),
             day: Number(anniversary?.slice(3, 5) ?? 0),
@@ -4412,7 +4399,7 @@ export function cardPage(request: {
     o && inEffect(o, today)
       ? {
           terms: `${offerTerms(o, currencyName(c, card.currency))}${o.valid_to ? `, through ${shortDate(o.valid_to)}` : ''}.`,
-          asOf: `Per the issuer's page as of ${shortDate(offerCheckedOn(card))}.`,
+          asOf: `Per the bank's page as of ${shortDate(offerCheckedOn(card))}.`,
           again: repeatRuleText(c, card),
           note: o.note ?? null,
           mayDiffer: OFFERS_MAY_DIFFER,
@@ -4548,7 +4535,7 @@ const WHAT_CHANGED = {
 const CARD_CHANGES_SETTING = {
   title: 'Card changes',
   label: 'Tell me when my cards change',
-  short: 'When an issuer changes a rate, fee or credit.',
+  short: 'When a bank changes a rate, fee or credit.',
   privacy: 'Worked out on this phone',
   footer:
     "earnrate checks each time it gets new card data, and tells you only about changes to cards you've saved, made since you saved them.",
@@ -4750,7 +4737,7 @@ const COMPARE = {
   earnsMore: 'Earns more',
   together: 'Together',
   offers: 'Welcome offers',
-  small: 'Small print',
+  small: 'Fine print',
 }
 
 export type ComparePicker = {
@@ -4854,7 +4841,7 @@ export type CompareOffer = {
   terms: string
   asOf: string | null
   firstYear: string | null
-  again: string | null // the issuer's repeat-bonus rule
+  again: string | null // the bank's repeat-bonus rule
   yours: string | null // what the rule means for this person
   warn: boolean // they likely can't get it
   ask: Ask
@@ -5147,8 +5134,8 @@ export function compareCards(request: {
       card: cardRow(card.id, held),
       terms: live
         ? `${offerTerms(live, currencyName(c, card.currency))}${live.valid_to ? `, through ${shortDate(live.valid_to)}` : ''}.`
-        : `No public welcome offer on its issuer's page as of ${checked}.`,
-      asOf: live ? `Per the issuer's page as of ${checked}.` : null,
+        : `No public welcome offer on its bank's page as of ${checked}.`,
+      asOf: live ? `Per the bank's page as of ${checked}.` : null,
       firstYear:
         fee !== undefined && first !== undefined && first !== fee
           ? `Annual fee ${first === 0 ? 'waived' : wholeDollars(first)} the first year, then ${wholeDollars(fee)}.`
@@ -5202,7 +5189,7 @@ export function compareCards(request: {
           ),
         ]
       : []),
-    line('checked', 'Checked against the issuer', (k) =>
+    line('checked', 'Checked against the bank', (k) =>
       shortDate(cardChecked(k, today).day),
     ),
   ]
@@ -5533,7 +5520,7 @@ export function about(request: {
   const refused = request.refused ?? null
   return {
     title: 'About earnrate',
-    lead: "earnrate picks the card that earns the most at a store, from each issuer's own terms, and says why. It's information, not financial advice.",
+    lead: "earnrate picks the card that earns the most at a store, from each bank's own terms, and says why. It's information, not financial advice.",
     data: {
       label: `Card data ${dataVersion}`,
       detail: `${shortDate(versionDay(dataVersion))} · ${request.downloaded ? 'Updated from earnrate.dev' : 'Came with the app'}`,
@@ -5549,7 +5536,7 @@ export function about(request: {
       {
         id: 'wrong-rate',
         title: 'Wrong rate?',
-        detail: "Tell us the card, the store and the issuer's page.",
+        detail: "Tell us the card, the store and the bank's page.",
         url: `${SITE}/support#wrong-rate`,
       },
       { id: 'support', title: 'Support', detail: null, url: `${SITE}/support` },
@@ -6076,7 +6063,7 @@ const TRAVEL = {
   picksTitle: 'No foreign fee · every card',
   noFee: 'No foreign fee',
   unknownFee: 'Fee not on file',
-  howTitle: 'How this is ranked',
+  howTitle: HOW_WORKED_OUT,
   how: [
     "On a purchase outside the U.S. that isn't in a bonus category, after each card's foreign transaction fee.",
     'Each card shows its network; earnrate has no data on where each network is taken abroad.',
@@ -6182,7 +6169,7 @@ export type ProtectionCard = {
   terms: string // "Up to $800 a claim · $50 deductible · 2 claims in 12 months"
   rate: string | null // what it earns on the bill or the rental
   business: boolean
-  note: string | null // the issuer's own condition
+  note: string | null // the bank's own condition
 }
 
 export type ProtectionScreen = {
@@ -6566,7 +6553,9 @@ function billRow(
     ...bill.notes.slice(bill.cardId === null && payers.length === 0 ? 1 : 0),
     ...bill.warnings,
     ...bill.assumptions,
-    ...(bill.cardId === null ? [] : [`Confidence: ${bill.confidence}.`]),
+    ...(bill.cardId === null
+      ? []
+      : [confidenceText(bill.confidence, bill.merchant)]),
   ]
   return {
     key,
@@ -6820,7 +6809,7 @@ const BIG_PURCHASE = {
   text: 'Which welcome offers it unlocks',
   lead: "Tap what it's for, or just how much will go on a new card and over how many months.",
   eventsLabel: "What it's for",
-  codesTitle: 'Where each purchase codes',
+  codesTitle: 'What each purchase counts as',
 }
 
 const BIG_PURCHASE_SHOWN = 10
@@ -7225,12 +7214,10 @@ export function bestSetups(request: {
   const singles = result.singles
     .slice(0, SETUPS_SHOWN)
     .flatMap((s, i) => singleRow(s, i + 1) ?? [])
-  const notes = [
-    ...new Set([
-      ...result.singles.slice(0, 3).flatMap((s) => s.notes),
-      ...result.pairs.slice(0, 3).flatMap((s) => s.notes),
-    ]),
-  ]
+  const notes = groupedNotes([
+    ...result.singles.slice(0, 3).flatMap((s) => s.notes),
+    ...result.pairs.slice(0, 3).flatMap((s) => s.notes),
+  ])
   const placedMembers = placedAmong(
     result.membersOnly,
     result.singles,
@@ -7251,7 +7238,7 @@ export function bestSetups(request: {
       c,
       placedMembers.map((s) => ({
         membership: s.membership,
-        text: `${shortName(s.cards[0]?.cardId ?? '')}, ${wholeDollars(s.net)} a year`,
+        text: `${shortName(s.cards[0]?.cardId ?? '')} ${earnsYearlyText(s.net)}`,
       })),
     ),
     memberRows: placedMembers.map((s) => ({
@@ -7611,7 +7598,7 @@ export function brief(request: {
     if (pick === null)
       return [a.verdict ?? NONE_OF_YOURS, ...a.callouts.slice(0, 1)].join(' ')
     if (m.source === 'none')
-      return `earnrate doesn't know “${m.input}” yet, so only base rates apply. ${pick.name} earns the most on those, ${pick.detail}.`
+      return `earnrate doesn't know “${m.input}” yet, so these are everyday rates. ${pick.name} earns the most on those, ${pick.detail}.`
     if (a.lead !== null) return [toSay(c, a.lead), ...a.accepts].join(' ')
     // A rate through a travel site is said with the site, then the card
     // for booking direct: "At the hotel, Chase Sapphire Preferred, 2%."
