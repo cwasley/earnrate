@@ -35,6 +35,7 @@ import {
   FOREIGN_ASSUMPTION,
   foreignFeeFor,
   isForeign,
+  placedPurchase,
   noteOnlyAssumptions,
   recommend,
 } from './recommend.ts'
@@ -71,6 +72,7 @@ import {
   siteInsteadText,
   TRAVEL_SITES_ASSUMPTION,
   unknownStoreExploreWarning,
+  placeAssumption,
 } from './text.ts'
 import type {
   Channel,
@@ -457,7 +459,7 @@ export function exploreCards(
       amount: query.amount,
       channel: query.channel,
       date: query.date,
-      country: query.country ?? 'US',
+      ...placedPurchase({ country: query.country ?? 'US' }, merchant),
       payment: query.payment ?? null,
     },
     merchant.category,
@@ -985,6 +987,8 @@ function exploreAssumptions(
     ),
     ...unpooledNotes(catalog, options.valuations, ranked.slice(0, SHOWN)),
   )
+  const place = placeAssumption(merchant, isForeign(purchase))
+  if (place !== null) assumptions.push(place)
   if (isForeign(purchase)) assumptions.push(FOREIGN_ASSUMPTION)
   if (ranked.slice(0, SHOWN).some((e) => e.through !== undefined))
     assumptions.push(TRAVEL_SITES_ASSUMPTION)

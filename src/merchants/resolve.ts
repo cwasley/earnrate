@@ -379,10 +379,44 @@ const LEADING =
   /^(?:(?:pay|paying|a|an|the|my|any|some|our|your|this|that|local|nearby|nearest)\s+)+/i
 const TRAILING = /\s+(?:near me|nearby|around here|close by)$/i
 
+// Where it's paid, after what's bought: "restaurants in paris", "gas
+// abroad". Never a list of places: a place name isn't read as a country.
+const ABROAD_AT_END =
+  /^(.+?)\s+(abroad|overseas|internationally|outside (?:of )?the u\.?s\.?)$/i
+const PLACE_AT_END = /^(.+?)\s+((?:in|at)\s+\S.*)$/i
+
 // What someone typed: a store earnrate knows, else a category word
-// ("restaurants", "gas"), else unrecognized. Names are tried as given first,
-// so a store like The Home Depot keeps its "The".
+// ("restaurants", "gas"), else unrecognized, with where it's paid when the
+// text ends in one ("in paris", "abroad").
 export function resolvePlace(
+  catalog: Catalog,
+  text: string,
+  channel: Channel | null,
+): MerchantResolution {
+  const asGiven = resolveWords(catalog, text, channel)
+  const abroad = ABROAD_AT_END.exec(text.trim())
+  const [, head = '', words = ''] =
+    abroad ?? PLACE_AT_END.exec(text.trim()) ?? []
+  if (head === '') return asGiven
+  // "gas at costco" names a store, not a place.
+  const at = /^at\s+(.*)$/i.exec(words)?.[1]
+  if (!abroad && at && resolveWords(catalog, at, channel).source !== 'none')
+    return asGiven
+  const found = resolveWords(catalog, head, channel)
+  // A store whose own name has "in" or "at" in it (Jack in the Box).
+  if (
+    found.source === 'none' ||
+    (asGiven.source !== 'none' &&
+      (asGiven.merchantId !== found.merchantId ||
+        asGiven.category !== found.category))
+  )
+    return asGiven
+  return { ...found, place: { words, abroad: abroad !== null } }
+}
+
+// Names are tried as given first, so a store like The Home Depot keeps its
+// "The".
+function resolveWords(
   catalog: Catalog,
   text: string,
   channel: Channel | null,

@@ -112,6 +112,7 @@ import {
   welcomeFeeAbroadText,
   widerTakenText,
   addAnniversaryText,
+  placeAssumption,
 } from './text.ts'
 import type {
   Confidence,
@@ -158,6 +159,15 @@ export const foreignFeeFor = (
 // Any purchase outside the U.S., when no country is named: ZZ is a code ISO
 // leaves unassigned, and nothing prints it.
 export const ABROAD = 'ZZ'
+
+// A purchase asked "abroad" (a word, not a place name) with no country given.
+export const placedPurchase = <P extends { country: string }>(
+  purchase: P,
+  merchant: MerchantResolution,
+): P =>
+  merchant.place?.abroad === true && purchase.country === 'US'
+    ? { ...purchase, country: ABROAD }
+    : purchase
 
 // The warning when no card works; the CLI shows it as the answer instead.
 export const noCardText = (merchant: string) =>
@@ -1273,6 +1283,8 @@ function assumptionsFor(
       })),
     ),
   )
+  const place = placeAssumption(merchant, isForeign(purchase))
+  if (place !== null) assumptions.push(place)
   if (isForeign(purchase)) assumptions.push(FOREIGN_ASSUMPTION)
   if (entries.some((e) => e.through !== null))
     assumptions.push(TRAVEL_SITES_ASSUMPTION)
@@ -1393,7 +1405,10 @@ export function recommend(
   options: RecommendOptions = {},
 ): Recommendation {
   const merchant = byAmount(catalog, given, asked.amount)
-  const purchase = taxPaidAtHome(asked, merchant.category)
+  const purchase = taxPaidAtHome(
+    placedPurchase(asked, merchant),
+    merchant.category,
+  )
   if (categoryUnranked(catalog, merchant.category))
     return {
       decision: null,

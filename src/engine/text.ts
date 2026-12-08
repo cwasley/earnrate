@@ -669,6 +669,21 @@ export function onlineAssumption(
     : `Assumes an online purchase, ${sellsOnline(merchant.resolvedName)}.`
 }
 
+// What an answer took from where it's paid: "abroad" sets it outside the
+// U.S.; any other place is ranked at home until the person says otherwise.
+// Null when a country came with the question.
+export function placeAssumption(
+  merchant: MerchantResolution,
+  foreign: boolean,
+): string | null {
+  const place = merchant.place
+  if (place === undefined) return null
+  if (place.abroad) return `Took "${place.words}" to mean outside the U.S.`
+  return foreign
+    ? null
+    : `Took "${place.words}" as where you're paying and ranked it as a U.S. purchase. If it's outside the U.S., say so and foreign fees are counted.`
+}
+
 // The reason an online store's purchases count as online ones, for answers
 // and the store's page: "since Chewy sells online".
 export const sellsOnline = (name: string) => `since ${name} sells online`

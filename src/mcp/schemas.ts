@@ -39,6 +39,7 @@ export const MerchantResolutionSchema = z.object({
       cached: z.boolean(),
     })
     .nullable(),
+  place: z.object({ words: z.string(), abroad: z.boolean() }).optional(),
 })
 
 const CreditBookingSchema = z.object({

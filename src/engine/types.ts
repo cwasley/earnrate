@@ -41,6 +41,9 @@ export type MerchantResolution = {
     classifiedOn: string // YYYY-MM-DD
     cached: boolean
   } | null // set only when source is 'llm'
+  // Where it's paid, typed after what's bought: "in paris", or "abroad"
+  // (one of a closed set of words) for a purchase outside the U.S.
+  place?: { words: string; abroad: boolean }
 }
 
 export type RankedCard = {

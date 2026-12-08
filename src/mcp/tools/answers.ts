@@ -122,6 +122,12 @@ const withNote = <T extends { notes: string[] }>(
 
 const TOP = 10
 
+// earnrate never reads a country from a place name; the model can.
+const placeRetry = (m: MerchantResolution, country: string, tool: string) =>
+  m.place === undefined || m.place.abroad || country !== 'US'
+    ? ''
+    : `For you, not the user: earnrate took "${m.place.words}" as where the user is paying and ranked it as a U.S. purchase. If that place is outside the U.S., call ${tool} again with country (its two-letter code) so foreign fees are counted.\n\n`
+
 // The point value is said in the text; the output keeps its own shape.
 const withoutPointValue = (d: CardDetails | undefined) => {
   if (d === undefined) return undefined
@@ -215,7 +221,11 @@ export function registerAnswerTools(
       const retry =
         resolved.merchant.source === 'none'
           ? `For you, not the user: earnrate doesn't recognize "${merchant}". If you can tell what kind of business it is (a restaurant, a grocery store, a gas station), call best_card_for_purchase again with category; otherwise ask the user.\n\n`
-          : ''
+          : placeRetry(
+              resolved.merchant,
+              purchase.country,
+              'best_card_for_purchase',
+            )
       if (wallet === null) {
         const explored = exploreCards(
           catalog,
@@ -533,6 +543,7 @@ export function registerAnswerTools(
       if (args.merchant === undefined && args.category === undefined)
         return fail('Give a merchant or a category.')
       const channel = args.channel ?? null
+      const country = (args.country ?? 'US').toUpperCase()
       const result = exploreCards(
         catalog,
         {
@@ -541,7 +552,7 @@ export function registerAnswerTools(
           amount: args.amount ?? null,
           channel,
           date: deps.today(),
-          country: (args.country ?? 'US').toUpperCase(),
+          country,
           payment: args.payment ?? null,
         },
         { ...settings(args, await ctx.saved()), travelSites: true },
@@ -556,7 +567,10 @@ export function registerAnswerTools(
       const trimmed = topOf(result, TOP)
       return {
         content: [
-          { type: 'text', text: formatExploration(trimmed, catalog, true) },
+          {
+            type: 'text',
+            text: `${placeRetry(result.merchant, country, 'best_cards_for')}${formatExploration(trimmed, catalog, true)}`,
+          },
         ],
         structuredContent: trimmed,
       }
