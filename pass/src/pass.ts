@@ -208,7 +208,7 @@ export function passContents(
     {
       key: 'updated',
       label: 'Made',
-      value: `${longDate(date)}, for ${sheet.quarter}. Rates come from each issuer's terms; check them before a large purchase.`,
+      value: `${longDate(date)}, for ${sheet.quarter}. Rates come from each bank's terms; check them before a large purchase.`,
     },
     {
       key: 'refresh',
