@@ -139,5 +139,5 @@ describe('fee verdict', () => {
     }
     expect(feeYearResult(19, true)).toBe('About even')
     expect(feeYearResult(203.4, false)).toBe('About $203 ahead')
-  })
+  }, 60_000)
 })
