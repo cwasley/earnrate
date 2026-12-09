@@ -122,10 +122,10 @@ describe('#54 a card that costs money says what it costs, never with a minus', (
         )
       }
       expect(twoYearText({ yearOne: 800, yearTwo: -99, twoYears: 701 })).toBe(
-        'about $701 over the first two years ($800 the first year, then costs $99 a year after its fee)',
+        'about $701 ahead over the first two years ($800 the first year, then costs $99 a year after its fee)',
       )
       expect(twoYearText({ yearOne: 580, yearTwo: 185, twoYears: 765 })).toBe(
-        'about $765 over the first two years ($580 the first year, then $185 a year)',
+        'about $765 ahead over the first two years ($580 the first year, then $185 a year)',
       )
     },
   )
@@ -145,7 +145,7 @@ describe('#54 a card that costs money says what it costs, never with a minus', (
         'costs about $50 over the first two years ($100 the first year, then $50 a year ahead after its fee)',
       )
       expect(twoYearText({ yearOne: -100, yearTwo: 150, twoYears: 50 })).toBe(
-        'about $50 over the first two years (costs $100 the first year, then $150 a year)',
+        'about $50 ahead over the first two years (costs $100 the first year, then $150 ahead each year)',
       )
       expect(
         withWelcomeBonusText(
@@ -211,10 +211,13 @@ describe('#54 a card that costs money says what it costs, never with a minus', (
       expect(signedDollars(1050)).toBe('+$1,050')
       expect(costsFigure(-590)).toBe('Costs $590')
       expect(costsFigure(590)).toBe('$590')
-      expect(yearOneText(-84)).toBe('costs $84 year one')
-      expect(yearTwoText(-7)).toBe('costs $7 year two')
-      expect(yearTwoText(262)).toBe('$262 year two')
-      expect(firstYearText(-84)).toBe('costs $84 first year')
+      expect(yearOneText(-84)).toBe('costs $84 in year one')
+      expect(yearTwoText(-7)).toBe('costs $7 in year two')
+      expect(yearTwoText(262)).toBe('$262 ahead in year two')
+      expect(firstYearText(-84)).toBe('costs $84 in year one')
+      expect(firstYearText(800)).toBe('$800 ahead in year one')
+      expect(yearOneText(0.3)).toBe('about even in year one')
+      expect(yearOneText(-0.4)).toBe('about even in year one')
       expect(afterFeesText(-599)).toBe('it costs $599 after fees')
       expect(afterFeesText(420)).toBe('$420 after fees')
     },

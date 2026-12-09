@@ -5,6 +5,7 @@ import type { CardFilters, Picks } from './explore.ts'
 import { pickName } from './rule-text.ts'
 import type { Simulation } from './simulate.ts'
 import {
+  aheadText,
   CREDITS_APART,
   categoryPhrase,
   listed,
@@ -35,13 +36,6 @@ export const signedDollars = (n: number) =>
     ? `Costs ${wholeDollars(-Math.round(n))}`
     : `${n > 0 ? '+' : ''}${wholeDollars(n)}`
 
-// A year's figure under a row, never with a minus: "$893 year one",
-// "costs $7 year two".
-const yearFigure = (n: number, year: string) =>
-  Math.round(n) < 0
-    ? `costs ${wholeDollars(-Math.round(n))} ${year}`
-    : `${wholeDollars(n)} ${year}`
-
 // ---------------------------------------------------------------------------
 // A new card: what each would add over its first two years.
 
@@ -60,13 +54,14 @@ export const beforeFeeText = (extra: number) =>
   Math.round(extra) < 1
     ? 'It earns no more than your cards before its fee.'
     : `${wholeDollars(extra)} more back a year before its fee.`
-export const yearOneText = (n: number) => yearFigure(n, 'year one')
-export const yearTwoText = (n: number) => yearFigure(n, 'year two')
+// A year's figure under a row: "$893 ahead in year one", "costs $7 in year two".
+export const yearOneText = (n: number) => aheadText(n, 'in year one')
+export const yearTwoText = (n: number) => aheadText(n, 'in year two')
 // Both years under a row, one figure when they round the same ("costs
-// $866 a year"), or year one alone when year two adds nothing.
+// $866 each year"), or year one alone when year two adds nothing.
 export const yearTexts = (yearOne: number, yearTwo: number): string[] =>
   Math.round(yearOne) === Math.round(yearTwo)
-    ? [yearFigure(yearTwo, 'a year')]
+    ? [aheadText(yearTwo, 'each year')]
     : Math.round(yearTwo) === 0
       ? [yearOneText(yearOne)]
       : [yearOneText(yearOne), yearTwoText(yearTwo)]
@@ -131,7 +126,8 @@ export const BONUS_UNSURE = 'bonus may not apply'
 export const SEE_CARD_DETAILS = 'See card details'
 export const ADD_TO_MY_WALLET = 'Add to my wallet'
 
-export const firstYearText = (n: number) => yearFigure(n, 'first year')
+// Best setups' first-year figure, in Next card's words.
+export const firstYearText = yearOneText
 
 // A card's annual fee on a row: "$95/yr", "$0, then $95/yr" when the first
 // year's is different, "No annual fee".

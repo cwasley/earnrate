@@ -248,7 +248,7 @@ function SkelRow({
         <Lines n={1} />
         {first ? (
           <small class="first-year">
-            <Lines n={1} />
+            <Lines n={2} mid={1} />
           </small>
         ) : null}
       </span>
