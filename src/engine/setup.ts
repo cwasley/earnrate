@@ -6,6 +6,7 @@ import {
   effectiveMemberships,
   membership,
   membershipName,
+  pickRate,
   sameGroup,
   tierGroups,
 } from './memberships.ts'
@@ -23,7 +24,6 @@ import {
   perkSummary,
 } from './checkout.ts'
 import {
-  choiceName,
   choicePhrase,
   type IdGroup,
   currencyLabel,
@@ -558,6 +558,11 @@ export function setupNotes(
   const name = held.checkout_label ?? card.name
 
   const { picked, staleChoice } = pickedCategories(card, held, today)
+  const has = effectiveMemberships(
+    catalog,
+    wallet.memberships,
+    wallet.cards.map((c) => c.id),
+  )
   for (const choice of card.choices) {
     const current =
       held.chosen?.picks[choice.id] !== undefined &&
@@ -566,7 +571,8 @@ export function setupNotes(
     const named = (ids: string[]) =>
       optionList(ids.map((o) => pickName(catalog, card, choice.id, o)))
     const options = named(Object.keys(choice.options))
-    const which = `${choiceName(choice.id)} pick`
+    const { rate, withYour } = pickRate(catalog, card, choice.id, has, today)
+    const which = `${rate} pick${withYour === null ? '' : `, ${withYour},`}`
     notes.push({
       kind: 'pick',
       ids: [[`${choice.id} options`, Object.keys(choice.options)]],
@@ -580,11 +586,6 @@ export function setupNotes(
   }
 
   // With one tier of a group saved, the others aren't missing.
-  const has = effectiveMemberships(
-    catalog,
-    wallet.memberships,
-    wallet.cards.map((c) => c.id),
-  )
   const missing = membershipsUsed(card).filter(
     (m) => !has.some((held) => held === m || sameGroup(catalog, held, m)),
   )

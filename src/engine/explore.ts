@@ -27,6 +27,7 @@ import {
   missingMembership,
   membershipsAssumed,
   paidMemberships,
+  pickRate,
   placedAmong,
   withYourText,
 } from './memberships.ts'
@@ -51,7 +52,6 @@ import {
   categoryAs,
   categoryScope,
   categoryUnranked,
-  choiceName,
   codesAs,
   merchantCodeText,
   creditBack,
@@ -368,11 +368,20 @@ function conditionsText(
   catalog: Catalog,
   card: Card,
   r: Requirements,
+  today: string,
 ): string[] {
   const conditions: string[] = []
   if (r.pick) {
+    // The membership's own line below says the tier.
+    const { rate } = pickRate(
+      catalog,
+      card,
+      r.pick.choice,
+      r.membership === null ? [] : [r.membership],
+      today,
+    )
     conditions.push(
-      `${pickCondition({ pick: card.choices.find((c) => c.id === r.pick?.choice)?.pick ?? 1, ...r.pick }, r.pick.options.map((o) => optionName(catalog, card, r.pick?.choice ?? '', o)).join(' or '), choiceName(r.pick.choice))}.`,
+      `${pickCondition({ pick: card.choices.find((c) => c.id === r.pick?.choice)?.pick ?? 1, ...r.pick }, r.pick.options.map((o) => optionName(catalog, card, r.pick?.choice ?? '', o)).join(' or '), rate)}.`,
     )
   }
   if (r.activation !== null)
@@ -584,7 +593,7 @@ export function exploreCards(
       conditions: [
         ...(top.reminder === undefined ? [] : [top.reminder]),
         ...(siteCredit ? [siteCredit.note] : []),
-        ...conditionsText(catalog, card, requirements),
+        ...conditionsText(catalog, card, requirements, query.date),
         ...(payment === undefined ? [] : [`Paid ${PAYMENT_PHRASES[payment]}.`]),
         ...membershipNeeded(catalog, card, members),
       ],

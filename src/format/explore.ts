@@ -16,6 +16,7 @@ import {
 import {
   ifMemberLines,
   membershipUpgradeText,
+  pickRate,
   placedAmong,
 } from '../engine/memberships.ts'
 import {
@@ -134,12 +135,23 @@ export function formatExploration(
   return `${lines.join('\n')}\n`
 }
 
-function picksText(catalog: Catalog, cardId: string, picks: Picks): string {
+// The memberships a simulation counted (effectiveMemberships') and its
+// start date, so a tier's rate on a pick says so.
+export type SimulatedMembers = { has: readonly string[]; today: string }
+
+function picksText(
+  catalog: Catalog,
+  cardId: string,
+  picks: Picks,
+  members: SimulatedMembers,
+): string {
   const card = catalog.cards.find((c) => c.id === cardId)
-  const parts = Object.entries(picks).map(
-    ([choice, options]) =>
-      `${listed(options.map((o) => (card ? pickName(catalog, card, choice, o) : words(o))))} as its ${choiceName(choice)} ${options.length === 1 ? 'pick' : 'picks'}`,
-  )
+  const parts = Object.entries(picks).map(([choice, options]) => {
+    const { rate, withYour } = card
+      ? pickRate(catalog, card, choice, members.has, members.today)
+      : { rate: choiceName(choice), withYour: null }
+    return `${listed(options.map((o) => (card ? pickName(catalog, card, choice, o) : words(o))))} as its ${rate} ${options.length === 1 ? 'pick' : 'picks'}${withYour === null ? '' : `, ${withYour}`}`
+  })
   return parts.length === 0 ? '' : ` (with ${parts.join('; ')})`
 }
 
@@ -166,6 +178,7 @@ export function formatCatalogSimulation(
   r: CatalogSimulation,
   catalog: Catalog,
   all: boolean,
+  counted: SimulatedMembers,
 ): string {
   const name = cardNamer(catalog)
   const top = all ? 20 : TOP_SIMULATED
@@ -187,7 +200,7 @@ export function formatCatalogSimulation(
     const card = s.cards[0]
     if (!card) return
     lines.push(
-      `${String(i + 1).padStart(2)}. ${name(card.cardId)}  ${costsFigure(s.net)}  (${wholeDollars(s.rewards)} rewards, ${wholeDollars(s.annualFees)} fee)${ifCreditsShort(unheld(s), s.netIfCreditsUsed)}${picksText(catalog, card.cardId, card.picks)}`,
+      `${String(i + 1).padStart(2)}. ${name(card.cardId)}  ${costsFigure(s.net)}  (${wholeDollars(s.rewards)} rewards, ${wholeDollars(s.annualFees)} fee)${ifCreditsShort(unheld(s), s.netIfCreditsUsed)}${picksText(catalog, card.cardId, card.picks, counted)}`,
     )
   })
   const pairs = r.pairs.slice(0, top)
@@ -195,7 +208,7 @@ export function formatCatalogSimulation(
     lines.push('', 'Best two-card pairs:')
     pairs.forEach((s, i) => {
       lines.push(
-        `${String(i + 1).padStart(2)}. ${s.cards.map((c) => `${name(c.cardId)}${picksText(catalog, c.cardId, c.picks)}`).join(' + ')}  ${costsFigure(s.net)}${ifCreditsShort(unheld(s), s.netIfCreditsUsed, '', 'their')}`,
+        `${String(i + 1).padStart(2)}. ${s.cards.map((c) => `${name(c.cardId)}${picksText(catalog, c.cardId, c.picks, counted)}`).join(' + ')}  ${costsFigure(s.net)}${ifCreditsShort(unheld(s), s.netIfCreditsUsed, '', 'their')}`,
       )
       if (s.alternatives.length > 0)
         lines.push(
@@ -227,6 +240,7 @@ export function formatAdditions(
   r: WalletWhatIf,
   catalog: Catalog,
   all: boolean,
+  counted: SimulatedMembers,
 ): string {
   const name = cardNamer(catalog)
   const lines = [
@@ -240,7 +254,7 @@ export function formatAdditions(
     lines.push('', 'Cards that would add the most (after their annual fee):')
     gains.slice(0, all ? 20 : TOP_SIMULATED).forEach((a, i) => {
       lines.push(
-        `${String(i + 1).padStart(2)}. ${name(a.cardId)}  ${gainYearText(a.gain)}  (+${wholeDollars(a.extraRewards)} rewards, ${wholeDollars(a.annualFee)} fee)${ifCreditsShort(unheld(a.simulation, a.cardId), a.gainIfCreditsUsed, '+')}${picksText(catalog, a.cardId, a.picks)}`,
+        `${String(i + 1).padStart(2)}. ${name(a.cardId)}  ${gainYearText(a.gain)}  (+${wholeDollars(a.extraRewards)} rewards, ${wholeDollars(a.annualFee)} fee)${ifCreditsShort(unheld(a.simulation, a.cardId), a.gainIfCreditsUsed, '+')}${picksText(catalog, a.cardId, a.picks, counted)}`,
       )
     })
   }

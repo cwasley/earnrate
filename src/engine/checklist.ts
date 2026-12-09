@@ -43,6 +43,7 @@ import {
 import { bonusPace } from './held-text.ts'
 import { milestonePays } from './milestones.ts'
 import { renewalCheck, renewalDue, type Spending } from './renewal.ts'
+import { effectiveMemberships, pickRate } from './memberships.ts'
 import { creditLabel, optionName } from './rule-text.ts'
 import {
   activationsDue,
@@ -150,6 +151,11 @@ export function checklistRows(
 ): ChecklistRowItem[] {
   const items: ChecklistRowItem[] = []
   const names = new Map<string, string>()
+  const has = effectiveMemberships(
+    catalog,
+    wallet.memberships,
+    wallet.cards.map((c) => c.id),
+  )
   for (const held of wallet.cards) {
     const card = catalog.cards.find((c) => c.id === held.id)
     const s = summary.cards.find((c) => c.cardId === held.id)
@@ -260,19 +266,29 @@ export function checklistRows(
 
     // A pick earnrate assumes because none was saved: worth confirming.
     const assumed = card.choices.filter((c) => c.default && !picked(c.id))
-    if (assumed.length > 0)
+    if (assumed.length > 0) {
+      const rates = assumed.map((c) =>
+        pickRate(catalog, card, c.id, has, today),
+      )
+      const tiers = [
+        ...new Set(
+          rates.flatMap((r) => (r.withYour === null ? [] : r.withYour)),
+        ),
+      ]
+      const which = listed(rates.map((r) => r.rate))
       items.push({
         kind: 'pick',
         cardId: card.id,
-        text: `${possessive(name)} ${listed(assumed.map((c) => choiceName(c.id)))} pick is assumed to be ${listed(assumed.flatMap((c) => (c.default ?? []).map((o) => optionName(catalog, card, c.id, o))))}; set it if ${assumed.every((c) => c.automatic) ? 'you expect another to have the most spending' : 'you picked something else'}.`,
+        text: `${possessive(name)} ${which} pick${tiers.length === 0 ? '' : `, ${listed(tiers)},`} is assumed to be ${listed(assumed.flatMap((c) => (c.default ?? []).map((o) => optionName(catalog, card, c.id, o))))}; set it if ${assumed.every((c) => c.automatic) ? 'you expect another to have the most spending' : 'you picked something else'}.`,
         due: null,
         row: row(
-          `Check ${listed(assumed.map((c) => choiceName(c.id)))} pick`,
+          `Check ${which} pick`,
           assumed.every((c) => c.automatic) ? 'Set' : 'Pick',
           null,
           `assumed ${listed(assumed.flatMap((c) => (c.default ?? []).map((o) => optionName(catalog, card, c.id, o))))}`,
         ),
       })
+    }
 
     for (const cap of s.caps) {
       // Only caps nearly used up: the rest aren't something to do.

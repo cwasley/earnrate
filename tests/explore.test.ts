@@ -21,6 +21,7 @@ import {
   type SimulateOptions,
 } from '../src/engine/simulate.ts'
 import { walletFromCards } from '../src/engine/transient.ts'
+import { formatCatalogSimulation } from '../src/format/explore.ts'
 import { CardSchema } from '../src/schema/card.ts'
 import type { Catalog } from '../src/schema/catalog.ts'
 import { WalletSchema } from '../src/schema/wallet.ts'
@@ -96,6 +97,18 @@ describe('best cards for a purchase', () => {
     expect(bofa?.conditions[0]).toBe(
       'Needs restaurants as its 3% pick (kept until you change it).',
     )
+  })
+
+  test("a BofA tier's pick names the tier's rate, and the tier on the next line", () => {
+    const bofa = top(
+      { category: 'dining' },
+      { ...casual, memberships: ['bofa-rewards-preferred-plus'] },
+    ).find((e) => e.cardId === 'bank-of-america-customized-cash-rewards')
+    expect(bofa?.effectiveReturnPct).toBe(3.75)
+    expect(bofa?.conditions.slice(0, 2)).toEqual([
+      'Needs restaurants as its 3.75% pick (kept until you change it).',
+      'With your BofA Rewards Preferred Plus tier.',
+    ])
   })
 
   test('membership rates are listed separately unless the person has it', () => {
@@ -223,6 +236,29 @@ const options: SimulateOptions = {
 }
 
 describe('a year of spending', () => {
+  test("a simulated pick says a BofA tier's rate, and the card's own without one", () => {
+    const lines = resolveSpendLines(catalog, [
+      { merchant: null, category: 'dining', monthly: 900 },
+    ])
+    const bofaLine = (memberships: string[]) =>
+      formatCatalogSimulation(
+        simulateCatalog(catalog, lines, { ...options, memberships }),
+        catalog,
+        true,
+        { has: memberships, today: TODAY },
+      )
+        .split('\n')
+        .find((l) =>
+          /^ *\d+\. Bank of America Customized Cash Rewards Credit Card {2}/.test(
+            l,
+          ),
+        )
+    expect(bofaLine(['bofa-rewards-preferred-plus'])).toMatch(
+      / \(with restaurants as its 3\.75% pick, with your BofA Rewards Preferred Plus tier\)$/,
+    )
+    expect(bofaLine([])).toMatch(/ \(with restaurants as its 3% pick\)$/)
+  })
+
   test('a calendar-year cap resets in January (Blue Cash Preferred, $700 a month at supermarkets)', () => {
     const lines = resolveSpendLines(catalog, [
       { merchant: null, category: 'grocery.supermarket', monthly: 700 },

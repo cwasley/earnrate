@@ -15,6 +15,7 @@ import { introUntil, introWindows, openedOn } from './intro.ts'
 import {
   effectiveMemberships,
   membershipName,
+  pickRate,
   withYour,
 } from './memberships.ts'
 import { milestoneSummaries, type MilestoneSummary } from './milestones.ts'
@@ -36,7 +37,6 @@ import { rotationGap } from './rotation.ts'
 import { activationName, activationRules } from './setup.ts'
 import {
   backText,
-  bareRate,
   CAP_PERIODS,
   capitalize,
   creditBack,
@@ -47,7 +47,6 @@ import {
   setUpFirst,
   type CreditSetup,
   ENROLLED,
-  choiceName,
   currencyLabel,
   CREDIT_SKIPPED,
   LISTED_CREDIT_USED,
@@ -350,27 +349,14 @@ export function choiceLabel(
   has: readonly string[],
   today: string,
 ): string {
-  const on = card.rules.filter(
-    (r) => r.match.choice === choiceId && inEffect(r, today),
+  const { rate, withYour: member } = pickRate(
+    catalog,
+    card,
+    choiceId,
+    has,
+    today,
   )
-  const own = Math.max(
-    0,
-    ...on
-      .filter((r) => r.requires?.membership === undefined)
-      .map((r) => r.rate),
-  )
-  const tier = on
-    .filter(
-      (r) =>
-        r.requires?.membership !== undefined &&
-        has.includes(r.requires.membership) &&
-        r.rate > own,
-    )
-    .sort((a, b) => b.rate - a.rate)[0]
-  const member = tier?.requires?.membership
-  return tier === undefined || member === undefined
-    ? choiceName(choiceId)
-    : `${bareRate(tier.rate, card.currency)} ${withYour(catalog, member)}`
+  return member === null ? rate : `${rate} ${member}`
 }
 
 const sameMatch = (a: Rule, b: Rule) =>
