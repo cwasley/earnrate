@@ -22,3 +22,13 @@ test('moving up shows only above the highest rank reached, and the first score s
   expect(moving).toContain('ScoreBadge(rank: rank.id')
   expect(moving).toContain('ScoreShareButton(score: score)')
 })
+
+test('every quarterly stamp has an accessibility label, and the row hides with nothing to stamp', async () => {
+  const stamps = await swift('ScoreStampsView.swift')
+  expect(stamps).toContain('ForEach(1...4, id: \\.self)')
+  expect(stamps).toContain('.accessibilityLabel(label(number))')
+  expect(stamps).toContain(
+    'if score.state == .ready, score.quarter != nil || !stamped.isEmpty {',
+  )
+  expect(stamps).toContain('return ScoreHistory.shared.stamps')
+})
