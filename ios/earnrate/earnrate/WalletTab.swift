@@ -111,7 +111,12 @@ private struct WalletList: View {
                     try? await Task.sleep(for: .milliseconds(400))
                     allTodo = true
                     // A heading scrolled to the very top sits under the bar.
-                    withAnimation { proxy.scrollTo(Self.todoId, anchor: UnitPoint(x: 0.5, y: 0.25)) }
+                    // Again once the rows above have their heights: on a
+                    // cold launch they grow after the first scroll.
+                    for pause in [0, 800] {
+                        try? await Task.sleep(for: .milliseconds(pause))
+                        withAnimation { proxy.scrollTo(Self.todoId, anchor: UnitPoint(x: 0.5, y: 0.25)) }
+                    }
                 }
         }
         .confirmationDialog(removal?.title ?? "", isPresented: Binding(get: { removal != nil }, set: { if !$0 { removal = nil } }), titleVisibility: .visible) {
