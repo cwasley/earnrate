@@ -4380,7 +4380,7 @@ export function editCard(request: {
   const wallet = walletOf(request.wallet)
   const h = wallet?.cards.find((k) => k.id === request.id)
   if (!wallet || !h)
-    return { ok: false, error: `${request.id} isn't in the wallet.` }
+    return { ok: false, error: "That card isn't in your wallet anymore." }
   if ('anniversary' in request.edit && request.edit.anniversary.month === 0)
     return { ok: true, wallet: withoutAnniversary(wallet, h.id), notes: [] }
   const card = cardOf(h.id)

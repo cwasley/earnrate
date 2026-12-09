@@ -167,11 +167,13 @@ struct ScoreCreditsView: View {
         .accessibilityLabel("\(name): \(credits.none)")
     }
 
-    // One save at a time: each reads the wallet the last one wrote.
+    // One save at a time: each reads the wallet the last one wrote. A card
+    // still on screen may have left the wallet since.
     private func save(_ id: String, _ edit: [String: Any]) {
         let before = saving
         saving = Task {
             await before?.value
+            guard model.walletCards.contains(where: { $0.id == id }) else { return }
             if let message = await model.edit(id, edit) {
                 refused += 1
                 if refusal == nil { refusal = message }

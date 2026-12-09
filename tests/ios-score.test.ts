@@ -155,6 +155,19 @@ describe("the iPhone app's earnrate score", () => {
     TIMEOUT,
   )
 
+  test('a card that left the wallet is refused without its id', () => {
+    const r = editCard({
+      wallet: walletWith(['citi-double-cash']),
+      id: 'amex-gold',
+      edit: { credits: 'rest' },
+      today,
+    })
+    expect(r).toEqual({
+      ok: false,
+      error: "That card isn't in your wallet anymore.",
+    })
+  })
+
   test(
     'nothing in raise says close, and no card under the line is offered',
     () => {
