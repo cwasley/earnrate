@@ -213,4 +213,23 @@ describe("My wallet's rank badge", () => {
     )
     expect(text).not.toMatch(/class(Name)?=\{[^}]*rank/i)
   })
+
+  test("the badge's kept place is the small badge's size, so nothing moves when it arrives", () => {
+    const css = readFileSync(path.join(ROOT, 'site/app/app.css'), 'utf8')
+    const rule = (selector: string) => {
+      const at = css.indexOf(`${selector} {`)
+      expect(at, selector).toBeGreaterThan(-1)
+      return css.slice(at, css.indexOf('}', at))
+    }
+    const badge = rule(".score-badge[data-size='small']")
+    const wait = rule('.wallet-rank-wait')
+    const px = (text: string, name: string) =>
+      new RegExp(`(?:^|\\s)${name}: (\\d+(?:\\.\\d+)?px);`).exec(text)?.[1]
+    expect(px(wait, 'width')).toBe(px(badge, '--w'))
+    expect(px(wait, 'height')).toBe(px(badge, '--h'))
+    const text = readFileSync(path.join(ROOT, 'site/app/MyWallet.tsx'), 'utf8')
+    expect(text).toContain(
+      '<span class="wallet-rank-wait" aria-hidden="true" />',
+    )
+  })
 })

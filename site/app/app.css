@@ -3725,3 +3725,13 @@ details.protection ul {
 .wallet-rank > span:last-child {
   text-decoration: underline;
 }
+
+/* The badge's place while it's worked out, so nothing below moves when it
+   arrives. Keep it the small badge's size (.score-badge[data-size='small']). */
+.wallet-rank-wait {
+  flex: none;
+  width: 92px;
+  height: 58px;
+  border-radius: 9px;
+  background: var(--line);
+}

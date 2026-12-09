@@ -1158,9 +1158,10 @@ function useScoreSpending() {
 }
 
 // The wallet's rank, once a worker has worked it out after load. Null with
-// no cards, while a credit is unanswered, and until it arrives; a changed
-// wallet keeps the last rank until its own arrives.
-function useWalletRank(wallet: Wallet | null): ScoreRank | null {
+// no cards, while a credit is unanswered, or when none came; undefined
+// while one is on its way, so its place can be kept. A changed wallet keeps
+// the last rank until its own arrives.
+function useWalletRank(wallet: Wallet | null): ScoreRank | null | undefined {
   const spending = useScoreSpending()
   const today = localToday()
   const waits = useMemo(
@@ -1175,12 +1176,13 @@ function useWalletRank(wallet: Wallet | null): ScoreRank | null {
     [waits, wallet, today, spending],
   )
   const key = useMemo(() => (job === null ? null : jobKey(job)), [job])
-  const [rank, setRank] = useState<ScoreRank | null>(null)
+  const [rank, setRank] = useState<ScoreRank | null | undefined>(undefined)
   useEffect(() => {
     if (job === null) {
-      setRank(null)
+      setRank(undefined)
       return
     }
+    setRank((was) => (was === null ? undefined : was))
     return workOutRank(catalog, job, setRank)
   }, [key])
   return job === null ? null : rank
@@ -1750,7 +1752,11 @@ export function MyWallet({
               </a>
             ) : (
               <a href="/rate" data-count="wallet-rate" class="wallet-rank">
-                <ScoreBadge rank={rank} size="small" />
+                {rank === undefined ? (
+                  <span class="wallet-rank-wait" aria-hidden="true" />
+                ) : (
+                  <ScoreBadge rank={rank} size="small" />
+                )}
                 <span>Rate my wallet</span>
               </a>
             )}
