@@ -16,7 +16,7 @@ enum ShortcutsPicture {
 
     var label: String {
         switch self {
-        case .automationPlus: "The Automation screen in Shortcuts, with the plus button at the top right marked"
+        case .automationPlus: "The Shortcuts screen, with the plus button at the top right marked"
         case .walletAnyCard: "A list of automation triggers, with the Wallet row, set to Any Card, marked"
         case .transactionAmount: "The Log a Purchase action with Transaction filled in, and its menu with Amount marked"
         case .automationSwitch: "The Automation screen, with the switch beside When I tap a Wallet pass or payment card turned on and marked"
@@ -91,8 +91,6 @@ struct ShortcutsPictureView: View {
     private var automationPlus: some View {
         Group {
             HStack(spacing: 2) {
-                Image(systemName: "chevron.left").fontWeight(.semibold)
-                Text("Library")
                 Spacer(minLength: 4)
                 Image(systemName: "plus")
                     .font(.system(size: 13, weight: .semibold))
@@ -101,7 +99,7 @@ struct ShortcutsPictureView: View {
                     .padding(2)
             }
             .foregroundStyle(Color(.systemBlue))
-            title("Automation")
+            title("Shortcuts")
             blankRow("clock")
             blankRow("wifi")
         }
