@@ -3855,29 +3855,37 @@ export function walletScore(request: {
       : r.kind === 'credits'
         ? { kind: 'credits' }
         : { kind: 'next' }
-  const raiseRow = (r: RaiseRow) => ({
-    id:
-      r.kind === 'todo'
-        ? r.id
-        : r.kind === 'credits'
-          ? 'credits'
-          : `card:${r.cardId}`,
-    kind: r.kind,
-    title: r.title,
-    points: r.kind === 'credits' ? null : pointsText(r.points),
-    label:
-      r.kind === 'credits' ? r.title : `${r.title}, ${pointsWord(r.points)}`,
-    opens: opensOf(r),
-  })
-  const { setUp, credits, cards } = s.rows
+  const raiseRow = (r: RaiseRow) => {
+    const title =
+      r.kind === 'card' ? `${r.title} · ${shortName(r.cardId)}` : r.title
+    const points = r.kind === 'credits' || r.points === 0 ? null : r.points
+    return {
+      id:
+        r.kind === 'todo'
+          ? r.id
+          : r.kind === 'credits'
+            ? 'credits'
+            : `card:${r.cardId}`,
+      kind: r.kind,
+      title,
+      points: points === null ? null : pointsText(points),
+      label:
+        points === null
+          ? title.replace(' · ', ', ')
+          : `${title.replace(' · ', ', ')}, ${pointsWord(points)}`,
+      opens: opensOf(r),
+    }
+  }
+  const { setUp, credits } = s.rows
   const answeredCredits = credits.used + credits.skipped
   const todoCards = [...new Set(s.todos.map((t) => shortName(t.cardId)))]
+  const worthAdding = s.cardPoints.filter((p) => p.points > 0)
   const rows = {
     setUp: {
       label: SCORE_WORDS.setUp,
       value:
         setUp.todos === 0
-          ? 'Nothing to do'
+          ? 'All set'
           : `${String(setUp.todos)} to-do${setUp.todos === 1 ? '' : 's'}`,
       detail: listed(todoCards),
       opens: { kind: 'todo' } as const,
@@ -3897,17 +3905,11 @@ export function walletScore(request: {
     },
     cards: {
       label: SCORE_WORDS.cards,
-      // No points while there's no score to add them to.
       value:
-        cards.cardId === null || cards.points === 0
+        worthAdding.length === 0
           ? 'None to add'
-          : ready
-            ? pointsText(cards.points)
-            : '1 to add',
-      detail:
-        cards.cardId === null || cards.points === 0
-          ? ''
-          : shortName(cards.cardId),
+          : `${String(worthAdding.length)} worth adding`,
+      detail: '',
       opens: { kind: 'next' } as const,
     },
   }
@@ -3973,7 +3975,13 @@ export function walletScore(request: {
         ? null
         : { rank: s.next.rank, points: s.next.points, text: nextText },
     sentence: scoreSentence(s),
-    raise: { title: SCORE_WORDS.raise, rows: s.raise.map(raiseRow) },
+    // Every to-do the Set up row counts, a point or not, then the rest.
+    raise: {
+      title: SCORE_WORDS.raise,
+      rows: [...s.todos, ...s.raise.filter((r) => r.kind !== 'todo')].map(
+        raiseRow,
+      ),
+    },
     how: {
       title: SCORE_WORDS.how,
       lines: [

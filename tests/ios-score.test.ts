@@ -253,7 +253,24 @@ describe("the iPhone app's earnrate score", () => {
       ]) {
         const s = ready(score(wallet))
         for (const row of Object.values(s.rows))
-          expect(row.detail).not.toMatch(/point|\+\d/)
+          expect(`${row.value} ${row.detail}`).not.toMatch(/point|\+\d/)
+        expect(s.rows.setUp.value).toMatch(/^(All set|1 to-do|\d+ to-dos)$/)
+        const todos = s.raise.rows.filter((r) => r.kind === 'todo')
+        expect(s.rows.setUp.value).toBe(
+          todos.length === 0
+            ? 'All set'
+            : `${String(todos.length)} to-do${todos.length === 1 ? '' : 's'}`,
+        )
+        for (const r of todos)
+          if (r.points === null) expect(r.label).toBe(r.title)
+        expect(s.rows.cards.value).toBe(
+          s.cardPoints.length === 0
+            ? 'None to add'
+            : `${String(s.cardPoints.length)} worth adding`,
+        )
+        expect(s.rows.cards.detail).toBe('')
+        const card = s.raise.rows.find((r) => r.kind === 'card')
+        if (card) expect(card.title).toMatch(/^A card to add · \S/)
       }
     },
     TIMEOUT,

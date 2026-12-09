@@ -198,9 +198,9 @@ extension WalletScore {
       "next": { "rank": "5x", "points": 2, "text": "2 points to 5x" },
       "sentence": "Your cards, as set up today, earn $644 a year after fees. Fully set up, with the best card to add, they'd earn $729.",
       "rows": {
-        "setUp": { "label": "Set up", "value": "2 to-dos", "detail": "+5 points once they're done", "opens": { "kind": "todo" } },
+        "setUp": { "label": "Set up", "value": "2 to-dos", "detail": "Chase Freedom Flex and Customized Cash Rewards", "opens": { "kind": "todo" } },
         "credits": { "label": "Credits", "value": "3 of 4 used", "detail": "$320 a year", "opens": { "kind": "credits" } },
-        "cards": { "label": "Cards", "value": "+6", "detail": "Chase Freedom Unlimited would add $48 a year", "opens": { "kind": "next" } }
+        "cards": { "label": "Cards", "value": "2 worth adding", "detail": "", "opens": { "kind": "next" } }
       },
       "raise": {
         "title": "Raise your score",
@@ -219,8 +219,8 @@ extension WalletScore {
           },
           {
             "id": "card:chase-freedom-unlimited", "kind": "card",
-            "title": "A card to add", "points": "+6",
-            "label": "A card to add, 6 points",
+            "title": "A card to add · Chase Freedom Unlimited", "points": "+6",
+            "label": "A card to add, Chase Freedom Unlimited, 6 points",
             "opens": { "kind": "next" }
           }
         ]
@@ -285,7 +285,7 @@ extension WalletScore {
       "next": null,
       "sentence": "",
       "rows": {
-        "setUp": { "label": "Set up", "value": "Nothing to do", "detail": "", "opens": { "kind": "todo" } },
+        "setUp": { "label": "Set up", "value": "All set", "detail": "", "opens": { "kind": "todo" } },
         "credits": { "label": "Credits", "value": "5 to answer", "detail": "", "opens": { "kind": "credits" } },
         "cards": { "label": "Cards", "value": "None to add", "detail": "", "opens": { "kind": "next" } }
       },
