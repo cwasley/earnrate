@@ -85,6 +85,7 @@ import {
   EARNING_ONLY,
   feeLevels,
   feeWorthKit,
+  type FeeBonus,
   type FeeLevel,
   type FeeLine,
   type FeeRate,
@@ -358,6 +359,7 @@ import {
   categoryTitle,
   categoryTitleMid,
   callerCategoryWarning,
+  CAP_PERIODS,
   CREDIT_GROUP,
   CREDIT_PERIODS,
   CREDIT_THIS_PERIOD,
@@ -5180,7 +5182,7 @@ export type FeeBasis = {
   // The card's credits with a dollar value, as its credit tiles list them.
   credits: { id: string; name: string; worth: string | null; yearly: number }[]
   // Each spending level against the best no-fee card there.
-  levels: (Omit<FeeLevel, 'lines' | 'rest'> & { versus: string })[]
+  levels: (Omit<FeeLevel, 'lines' | 'bonuses'> & { versus: string })[]
   // A card held with others: each level against them, with where it adds
   // in whole dollars that add up to its `extra`.
   others: OthersLevel[] | null
@@ -5267,9 +5269,10 @@ const OTHERS_WIN = 'Where your other cards already win'
 // Lines the card adds nothing to: what it earns there is earned anyway.
 const alreadyEarn = (cards: number) =>
   `already ${cards > 1 ? 'earn' : 'earns'} the same`
-// What it adds beyond the lines: in practice the points a card gives
-// every year.
+// What it adds beyond the lines: a spend milestone the year's spending
+// reaches, or the points a card gives every year.
 const YEARLY_ROW = { label: 'Points every year', detail: 'Whatever you spend' }
+const SPEND_BONUS = 'Spend bonus'
 
 // A rate to a tenth: "6.8%", "3%".
 const tenths = (r: number) => pct(Math.round(r * 10) / 10)
@@ -5622,12 +5625,22 @@ export function cardFeeWorth(request: {
 // adds to first.
 function othersLevel(card: Card, l: FeeLevel): OthersLevel {
   const lines = l.lines ?? []
-  const rest = Math.abs(l.rest) >= HALF_CENT
   const whole = wholeRows(
-    [...lines.map((x) => x.added), ...(rest ? [l.rest] : [])],
+    [...lines, ...l.bonuses].map((x) => x.added),
     l.extra,
   )
   const { shortName: name } = names()
+  // "$15,000 in a calendar year", with the card's name when it's another's.
+  const bonusRow = (b: FeeBonus) => {
+    const what =
+      b.milestone === null
+        ? YEARLY_ROW.detail
+        : `${wholeDollars(b.milestone.spend)} in ${CAP_PERIODS[b.milestone.period]}`
+    return {
+      label: b.milestone === null ? YEARLY_ROW.label : SPEND_BONUS,
+      detail: b.cardId === card.id ? what : `${name(b.cardId)}: ${what}`,
+    }
+  }
   const cardNames = (s: FeeSide) => inOrder(s.cardIds.map(name))
   // "3% on Chase Sapphire Preferred", "about 3.3% on Chase Sapphire
   // Preferred and Chase Freedom Flex"
@@ -5653,7 +5666,10 @@ function othersLevel(card: Card, l: FeeLevel): OthersLevel {
       const added = whole[i] ?? 0
       return { label: x.label, detail: detail(x, added), added }
     }),
-    ...(rest ? [{ ...YEARLY_ROW, added: whole.at(-1) ?? 0 }] : []),
+    ...l.bonuses.map((b, i) => ({
+      ...bonusRow(b),
+      added: whole[lines.length + i] ?? 0,
+    })),
   ]
   return {
     level: l.level,

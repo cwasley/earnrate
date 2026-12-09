@@ -2,7 +2,7 @@
 // categories at which it nets more than the best no-fee card on the same
 // spending, from the year-long simulation. earnrate.dev's card pages and the
 // card search answer both say it.
-import type { Card } from '../schema/card.ts'
+import type { Card, Milestone } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
 import { EPSILON, HALF_CENT } from './compare.ts'
@@ -397,11 +397,12 @@ export type FeeLevel = {
   // credits and fee: beyond the person's other cards when `wallet` is
   // given, else beyond the best no-fee card.
   extra: number
-  // With `wallet`, where that comes from: the card's bonus lines and any
-  // other line it changes, from the same two years `extra` is, and `rest`
-  // (points every year, spend milestones). They add up to `extra`.
+  // With `wallet`, where that comes from, from the same two years `extra`
+  // is: the card's bonus lines and any other line it changes, and the spend
+  // milestones and yearly points it changes. They add up to `extra`, but
+  // for the cent or two rounding leaves.
   lines: FeeLine[] | null
-  rest: number
+  bonuses: FeeBonus[]
 }
 
 // What takes a line and what it returns there, in percent: an average when
@@ -421,6 +422,14 @@ export type FeeLine = {
   rival: FeeSide | null // without it
 }
 
+// A spend milestone a year's spending reaches, or the points a card gives
+// every year (`milestone` null), and what the card changes there.
+export type FeeBonus = {
+  cardId: string
+  milestone: Pick<Milestone, 'spend' | 'period'> | null
+  added: number
+}
+
 const lineRate = (l: LineResult): FeeRate => ({
   rate: l.returnPct,
   split: (l.parts?.length ?? l.cards.length) > 1,
@@ -435,6 +444,47 @@ const lineSide = (l: LineResult | undefined): FeeSide | null =>
           (id) => l.parts?.some((p) => p.cardId === id) ?? true,
         ),
       }
+
+// What each spend milestone and each card's yearly points come to with the
+// card, less without it.
+function bonusesAdded(
+  catalog: Catalog,
+  withCard: Simulation,
+  without: Simulation | null,
+): FeeBonus[] {
+  const byKey = new Map<string, FeeBonus>()
+  const add = (key: string, bonus: Omit<FeeBonus, 'added'>, value: number) =>
+    byKey.set(key, { ...bonus, added: (byKey.get(key)?.added ?? 0) + value })
+  for (const [s, sign] of [
+    [withCard, 1],
+    [without, -1],
+  ] as const) {
+    for (const m of s?.milestones ?? []) {
+      const milestone = catalog.cards
+        .find((c) => c.id === m.cardId)
+        ?.milestones.find((x) => x.id === m.milestoneId)
+      if (!milestone)
+        throw new Error(`${m.cardId} has no milestone ${m.milestoneId}`)
+      add(
+        `m|${m.cardId}|${m.milestoneId}`,
+        {
+          cardId: m.cardId,
+          milestone: { spend: milestone.spend, period: milestone.period },
+        },
+        sign * m.value,
+      )
+    }
+    for (const y of s?.yearlyPoints ?? [])
+      add(
+        `y|${y.cardId}`,
+        { cardId: y.cardId, milestone: null },
+        sign * y.value,
+      )
+  }
+  return [...byKey.values()]
+    .map((b) => ({ ...b, added: roundCents(b.added) }))
+    .filter((b) => Math.abs(b.added) >= HALF_CENT)
+}
 
 // The card at each spending level. With `wallet` (one that holds the card
 // and others), what it adds to that wallet on the typical month with its
@@ -460,7 +510,7 @@ export function feeLevels(
         monthly,
         extra: roundCents(card.net - best.net + (w.card.annual_fee ?? 0)),
         lines: null,
-        rest: 0,
+        bonuses: [],
       }
     const runs = renewalRuns(
       catalog,
@@ -506,7 +556,7 @@ export function feeLevels(
       monthly,
       extra,
       lines,
-      rest: roundCents(extra - lines.reduce((s, l) => s + l.added, 0)),
+      bonuses: bonusesAdded(catalog, runs.withCard, runs.without),
     }
   })
 }

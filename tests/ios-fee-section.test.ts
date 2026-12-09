@@ -539,6 +539,29 @@ describe('a held card in a ten-card wallet', () => {
     })
   })
 
+  test('a spend milestone is a spend bonus row, not yearly points', () => {
+    const { basis } = cardFeeWorth({
+      id: 'chase-ihg-one-rewards-premier',
+      wallet: {
+        cards: [
+          { id: 'chase-sapphire-preferred' },
+          { id: 'chase-ihg-one-rewards-premier' },
+        ],
+      },
+      today,
+    })
+    const rows = sure(
+      feeWorthView({ basis: sure(basis), against: 'others' }).breakdown,
+    ).rows
+    expect(rows).toContainEqual({
+      label: 'Spend bonus',
+      detail: '$15,000 in a calendar year',
+      value: '+$75',
+      zero: false,
+    })
+    expect(rows.map((r) => r.label)).not.toContain('Points every year')
+  })
+
   test('a card held alone, or not held, has no switch and no breakdown', () => {
     for (const wallet of [{ cards: [{ id: 'amex-gold' }] }, undefined]) {
       const { basis, view } = cardFeeWorth({ id: 'amex-gold', wallet, today })
