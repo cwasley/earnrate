@@ -141,7 +141,7 @@ describe('a category choice with nothing picked that would beat the pick', () =>
       cardId: 'citi-custom-cash',
       choiceId: 'top-category',
       option: 'restaurants',
-      text: 'Custom Cash earns 5% here if restaurants is your 5% pick.',
+      text: 'Custom Cash earns 5% here if restaurants is your 5% category.',
     })
     expect(r.notes[0]).toBe(r.pickFirst?.text)
   })
@@ -173,7 +173,7 @@ describe('a category choice with nothing picked that would beat the pick', () =>
     const custom = w.cards[1]
     if (custom) custom.checkout_label = 'Citi CC'
     expect(ask(w, 'restaurants', '2026-12-08').pickFirst?.text).toBe(
-      'Citi CC earns 5% here if restaurants is your 5% pick.',
+      'Citi CC earns 5% here if restaurants is your 5% category.',
     )
   })
 
@@ -215,7 +215,7 @@ describe('the lines under the headline only offer a card that earns more', () =>
   test('a card that still earns after its fee, over a pick that costs, with no minus', () => {
     const r = abroad(['citi-custom-cash', 'citi-double-cash'])
     expect(r.pickFirst?.text).toBe(
-      'Custom Cash earns 2% here if restaurants is your 5% pick.',
+      'Custom Cash earns 2% here if restaurants is your 5% category.',
     )
     for (const note of r.notes) expect(note).not.toMatch(/[−-]\d/)
   })

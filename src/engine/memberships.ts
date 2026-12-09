@@ -45,9 +45,14 @@ export function membershipUpgradeText(
 }
 
 // Beside a rate a saved membership gives: "with your BofA Rewards Preferred
-// Plus". A member rate never shows without it.
-export const withYour = (catalog: Catalog, id: string) =>
-  `with your ${membershipName(catalog, id)}`
+// Plus tier". A member rate never shows without it. A tier of a group reads
+// as one, without its bracketed qualifier, which would sit beside the rate's
+// own brackets: "with your U.S. Bank Smartly Earning Bonus, 50% tier".
+export const withYour = (catalog: Catalog, id: string) => {
+  const m = membership(catalog, id)
+  const name = membershipName(catalog, id).replace(/\s*\([^)]*\)$/, '')
+  return `with your ${m?.group !== undefined && !/\btier\b/.test(name) ? `${name} tier` : name}`
+}
 
 // A row whose rate needs a membership: "With your BofA Rewards Preferred
 // Plus."

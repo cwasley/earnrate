@@ -98,9 +98,9 @@ test('a BofA Rewards tier shows only its own rates, each naming the tier', () =>
   })
   const [ccr] = walletSummary(catalog, wallet, '2026-11-01').cards
   expect(ccr?.rates).toEqual([
-    '3.75% cash back on the category you pick with your BofA Rewards Preferred Plus (first $2,500 a quarter, combined)',
-    '2.5% cash back at supermarkets, warehouse clubs and bakeries with your BofA Rewards Preferred Plus (first $2,500 a quarter, combined)',
-    '1.25% cash back on everything else with your BofA Rewards Preferred Plus',
+    '3.75% cash back on the category you pick with your BofA Rewards Preferred Plus tier (first $2,500 a quarter, combined)',
+    '2.5% cash back at supermarkets, warehouse clubs and bakeries with your BofA Rewards Preferred Plus tier (first $2,500 a quarter, combined)',
+    '1.25% cash back on everything else with your BofA Rewards Preferred Plus tier',
   ])
 })
 
