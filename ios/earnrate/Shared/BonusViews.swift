@@ -19,11 +19,33 @@ struct BonusWidgetView: View {
             switch family {
             case .systemMedium: medium.dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             case .accessoryRectangular: lock(first).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-            case .accessoryInline: Text(first.days.map { "\(first.name) · \($0)" } ?? "\(first.name) · \(first.progress)")
+            case .accessoryInline: inline(first)
             default: small(first).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             }
         } else {
             emptyView
+        }
+    }
+
+    // "Sapphire Preferred · 72 days left", giving way a whole word of the
+    // name at a time ("Sapphire… · 72 days left") rather than the system's
+    // cut inside a word. Fixed children only (see WordFitName).
+    private func inline(_ bonus: BonusSnapshot.Bonus) -> some View {
+        let tail = " · \(bonus.days ?? bonus.progress)"
+        let words = bonus.name.split(separator: " ").map(String.init)
+        var lines = [bonus.name + tail]
+        for n in stride(from: words.count - 1, through: 1, by: -1) {
+            lines.append(words.prefix(n).joined(separator: " ") + "…" + tail)
+        }
+        lines = Array(lines.prefix(5)) + [bonus.days ?? bonus.progress]
+        let slot = { (i: Int) in lines[min(i, lines.count - 1)] }
+        return ViewThatFits(in: .horizontal) {
+            Text(slot(0)).fixedSize(horizontal: true, vertical: false)
+            Text(slot(1)).fixedSize(horizontal: true, vertical: false)
+            Text(slot(2)).fixedSize(horizontal: true, vertical: false)
+            Text(slot(3)).fixedSize(horizontal: true, vertical: false)
+            Text(slot(4)).fixedSize(horizontal: true, vertical: false)
+            Text(slot(5)).fixedSize(horizontal: true, vertical: false)
         }
     }
 

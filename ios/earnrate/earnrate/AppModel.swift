@@ -293,7 +293,8 @@ enum AppTab: Hashable {
             tab = .wallet
             walletPath = [.answer(parts[1])]
         case "card" where parts.count == 2:
-            // `card:amex-gold#fee` is scrolled to whether the fee is worth it.
+            // `card:amex-gold#fee` is scrolled to whether the fee is worth it,
+            // `#credits` to its statement credits.
             tab = .wallet
             walletPath = [.card(String(parts[1].split(separator: "#")[0]))]
         case "card-settings" where parts.count == 2:
@@ -664,6 +665,13 @@ enum AppTab: Hashable {
     // The cards to compare `first` with, or to start from with none.
     func comparePicker(first: String?, matching query: String) async throws -> ComparePicker {
         try await request("comparePicker", ["id": orNull(first), "query": query], wallet: true)
+    }
+
+    // After a card is removed from its page or its settings: My wallet's
+    // first screen, not the page of a card no longer held.
+    func showWalletAfterRemoving() {
+        tab = .wallet
+        walletPath = []
     }
 
     // Opens a screen on top of the tab that's showing.
@@ -1104,7 +1112,11 @@ enum AppTab: Hashable {
         }
         switch route.kind {
         case "answer":
-            if let query = route.query { go(.link(.answer(query))) }
+            // On At a store, as answers searched in the app are; a widget's
+            // answer goes to My wallet, beside the sheet it comes from.
+            guard let query = route.query else { return }
+            tab = .store
+            storePath = [.answer(query)]
         case "card":
             if let id = route.id { go(.card(id)) }
         case "cards":

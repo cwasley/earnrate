@@ -296,7 +296,7 @@ private struct AnswerList: View {
             if let bill = answer.bill {
                 Section {
                     RowLink(value: Route.bills(bill.key)) {
-                        Label(bill.label, systemImage: "calendar")
+                        Text(bill.label)
                     }
                 }
                 .surfaceRows()
@@ -514,23 +514,18 @@ struct ProtectionDisclosure: View {
             .foregroundStyle(Color.inkSecondary)
             .padding(.top, 2)
         } label: {
-            Label {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(row.label)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(Color.primary)
-                    Text(row.line)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(row.label)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Color.primary)
+                Text(row.line)
+                    .font(.footnote)
+                    .foregroundStyle(Color.inkSecondary)
+                if let trade = row.trade {
+                    Text(trade)
                         .font(.footnote)
                         .foregroundStyle(Color.inkSecondary)
-                    if let trade = row.trade {
-                        Text(trade)
-                            .font(.footnote)
-                            .foregroundStyle(Color.inkSecondary)
-                    }
                 }
-            } icon: {
-                Image(systemName: row.kind == "cell_phone" ? "iphone.gen3" : "car.side")
-                    .foregroundStyle(.tint)
             }
             .accessibilityElement(children: .combine)
         }
@@ -553,7 +548,7 @@ private struct SiteCreditDisclosure: View {
             .foregroundStyle(Color.inkSecondary)
             .padding(.top, 2)
         } label: {
-            Label(credit.label, systemImage: "gift")
+            Text(credit.label)
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(Color.primary)
         }
@@ -805,8 +800,7 @@ private struct RankRow: View {
             }
             NavigationLink(value: Route.card(row.card.id)) {
                 HStack(spacing: 8) {
-                    Label(labels.cardPage, systemImage: "creditcard")
-                        .labelStyle(.titleAndIcon)
+                    Text(labels.cardPage)
                         .font(.footnote.weight(.semibold))
                     Spacer(minLength: 0)
                     RowChevron()

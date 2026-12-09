@@ -265,7 +265,7 @@ struct StoreNudgesSection: View {
                         AddStoresView(text: text)
                     } label: {
                         HStack(spacing: 8) {
-                            Label(text.add, systemImage: "location.magnifyingglass")
+                            Text(text.add)
                             Spacer(minLength: 0)
                             RowChevron()
                         }

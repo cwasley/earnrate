@@ -199,7 +199,7 @@ private struct WalletList: View {
                 let count = ApplePayLog.shared.attention
                 Section {
                     RowLink(value: Route.purchases) {
-                        Label(count == 1 ? text.list.attentionOne : "\(count) \(text.list.attention)", systemImage: "wallet.pass")
+                        Text(count == 1 ? text.list.attentionOne : "\(count) \(text.list.attention)")
                     }
                 }
                 .surfaceRows()
@@ -283,7 +283,7 @@ private struct WalletList: View {
             Section {
                 Button(home.addCards, systemImage: "plus.circle") { model.addingCards = true }
                 RowLink(value: Route.bills(nil)) {
-                    Label(home.bills, systemImage: "calendar")
+                    Text(home.bills)
                 }
                 if let text = model.home?.applePay, !ApplePayLog.shared.entries.isEmpty {
                     RowLink(value: Route.purchases) { Text(text.list.title) }

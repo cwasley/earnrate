@@ -2,40 +2,39 @@ import SwiftUI
 
 // Keep or replace, on a saved fee card's page beside whether its fee is
 // worth it: what the card adds to the wallet after its fee, and which
-// cheaper cards would keep the most of that. Asked for first, as the site's
-// card settings do, since it weighs many cards; worked out on the typical
-// month, and it says so.
+// cheaper cards would keep the most of that. The card page works it out on
+// opening (on the second engine, so it never holds up the page); the verdict
+// and its bars show then, the cheaper cards a tap away. Worked out on the
+// typical month, and it says so.
 struct KeepOrReplaceSection: View {
     @Environment(AppModel.self) private var model
-    let id: String
     let keep: CardPage.Keep
+    let answer: KeepAnswer?
+    let failure: String?
+    // Asked for or being worked out; until then (a card held alone) only
+    // the button shows.
+    let working: Bool
+    let ask: () -> Void
+    let retry: () -> Void
 
+    // Whether the cheaper cards show, not just the verdict and its bars.
     @State private var asked: Bool
-    @State private var answer: KeepAnswer?
-    @State private var done = false
-    @State private var failure: String?
-    @State private var attempt = 0
     @State private var open: String?
 
-    init(id: String, keep: CardPage.Keep, asked: Bool = false) {
-        self.id = id
+    init(keep: CardPage.Keep, answer: KeepAnswer?, failure: String?, working: Bool, asked: Bool = false, ask: @escaping () -> Void, retry: @escaping () -> Void) {
         self.keep = keep
+        self.answer = answer
+        self.failure = failure
+        self.working = working
+        self.ask = ask
+        self.retry = retry
         _asked = State(initialValue: asked)
     }
 
     var body: some View {
         Section {
-            if !asked {
-                HStack(spacing: 10) {
-                    Button(keep.button) {
-                        asked = true
-                    }
-                    .font(.subheadline.weight(.semibold))
-                    .buttonStyle(.bordered)
-                    .buttonBorderShape(.capsule)
-                    InfoButton(lines: [keep.lead], label: keep.title)
-                }
-                .padding(.vertical, 4)
+            if answer == nil && failure == nil && !working {
+                compareButton
             } else if let answer {
                 content(answer)
             } else if let failure {
@@ -45,32 +44,18 @@ struct KeepOrReplaceSection: View {
                     Text(failure)
                         .font(.footnote)
                         .foregroundStyle(Color.inkSecondary)
-                    Button(model.home?.failed.retry ?? "") {
-                        self.failure = nil
-                        attempt += 1
-                    }
-                    .font(.subheadline.weight(.semibold))
-                    .buttonStyle(.bordered)
-                    .buttonBorderShape(.capsule)
+                    Button(model.home?.failed.retry ?? "", action: retry)
+                        .font(.subheadline.weight(.semibold))
+                        .buttonStyle(.bordered)
+                        .buttonBorderShape(.capsule)
                 }
                 .padding(.vertical, 4)
-            } else if !done {
+            } else {
                 ProgressView()
                     .frame(maxWidth: .infinity)
             }
         } header: {
             SectionTitle(keep.title)
-        }
-        .task(id: asked ? "\(model.revision)|\(attempt)" : "") {
-            guard asked else { return }
-            do {
-                answer = try await model.keepOrReplace(id)
-                failure = nil
-            } catch {
-                answer = nil
-                failure = error.localizedDescription
-            }
-            done = true
         }
         .sensoryFeedback(.selection, trigger: open)
     }
@@ -83,22 +68,31 @@ struct KeepOrReplaceSection: View {
             ValueBars(bars: k.bars.map { bar in
                 ValueBar(label: bar.label, value: bar.value, amount: bar.amount, kind: Self.kind(bar.kind))
             })
-            if k.unsaid != nil {
-                NavigationLink(value: Route.settings(id, .credits)) {
-                    HStack(spacing: 8) {
-                        Label(k.unsaidButton, systemImage: "checklist")
-                            .labelStyle(.titleAndIcon)
-                            .font(.subheadline.weight(.semibold))
-                        Spacer(minLength: 0)
-                        RowChevron()
-                    }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.borderless)
-                .navigationLinkIndicatorVisibility(.hidden)
-            }
         }
         .padding(.vertical, 4)
+        if !asked {
+            compareButton
+        } else {
+            cheaper(k)
+        }
+    }
+
+    private var compareButton: some View {
+        HStack(spacing: 10) {
+            Button(keep.button) {
+                withAnimation(.snappy) { asked = true }
+                ask()
+            }
+            .font(.subheadline.weight(.semibold))
+            .buttonStyle(.bordered)
+            .buttonBorderShape(.capsule)
+            InfoButton(lines: [keep.lead], label: keep.title)
+        }
+        .padding(.vertical, 4)
+    }
+
+    @ViewBuilder
+    private func cheaper(_ k: KeepAnswer) -> some View {
         ForEach(k.replacements) { r in
             ReplacementRow(row: r, cardPage: k.cardPage, expanded: open == r.id) {
                 withAnimation(.snappy) { open = open == r.id ? nil : r.id }
@@ -157,8 +151,7 @@ private struct ReplacementRow: View {
                     ForEach(row.extras, id: \.self) { Text($0) }
                     NavigationLink(value: Route.card(row.card.id)) {
                         HStack(spacing: 8) {
-                            Label(cardPage, systemImage: "creditcard")
-                                .labelStyle(.titleAndIcon)
+                            Text(cardPage)
                                 .font(.footnote.weight(.semibold))
                                 .foregroundStyle(.tint)
                             Spacer(minLength: 0)

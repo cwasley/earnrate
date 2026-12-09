@@ -37,3 +37,40 @@ test("every screen's own sheet closes on a tap from outside the app", async () =
   }
   expect(open).toEqual([])
 })
+
+test("an earnrate.dev answer link opens on At a store; a widget's answer still opens beside My wallet's sheet", async () => {
+  const source = await readFile(path.join(SWIFT, 'AppModel.swift'), 'utf8')
+  const web = source.slice(source.indexOf('private func openWeb('))
+  const answer = web.slice(
+    web.indexOf('case "answer":'),
+    web.indexOf('case "card":'),
+  )
+  expect(answer).toContain('tab = .store')
+  expect(answer).toContain('storePath = [.answer(query)]')
+  expect(answer).not.toContain('go(')
+  const go = source.slice(source.indexOf('func go(_ destination: Destination)'))
+  const link = go.slice(
+    go.indexOf('case .link(.answer(let query)):'),
+    go.indexOf('case .link(.sheet):'),
+  )
+  expect(link).toContain('walletPath = [.answer(query)]')
+  const here = go.slice(go.indexOf('case .here:'), go.indexOf('case .keep('))
+  expect(here).toContain('storePath = [.here]')
+})
+
+test('removing a card from its page or its settings returns to My wallet', async () => {
+  for (const file of ['CardPageView.swift', 'CardSettingsView.swift']) {
+    const source = await readFile(path.join(SWIFT, file), 'utf8')
+    const remove = source.slice(
+      source.indexOf('private func remove(keep: Bool)'),
+    )
+    expect(remove.slice(0, remove.indexOf('\n    }\n')), file).toContain(
+      'if refusal == nil { model.showWalletAfterRemoving() }',
+    )
+  }
+  const model = await readFile(path.join(SWIFT, 'AppModel.swift'), 'utf8')
+  const show = model.slice(model.indexOf('func showWalletAfterRemoving()'))
+  expect(show.slice(0, show.indexOf('\n    }\n'))).toMatch(
+    /tab = \.wallet\s+walletPath = \[\]/,
+  )
+})
