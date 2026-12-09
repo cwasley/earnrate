@@ -916,6 +916,12 @@ struct WalletHome: Decodable {
     let problems: [String]
     let reminderOffer: ReminderOffer?
     let changes: ChangesRow?
+    // The earnrate score's link, before the slow score arrives; nil with no cards.
+    let score: ScoreLink?
+
+    struct ScoreLink: Decodable, Hashable {
+        let open: String
+    }
 
     struct ChangesRow: Decodable {
         let title: String
@@ -930,7 +936,7 @@ struct WalletHome: Decodable {
 
     static let empty = WalletHome(
         todoTitle: "", todoShown: 3, todoMore: nil, todoFewer: "", todo: [], notes: [], sheet: nil, cardsTitle: "",
-        cards: [], cardPage: "", addCards: "", deckShown: 6, deckMore: nil, deckFewer: "", bills: "", past: Past(title: "", count: "", shown: false), settings: "", problems: [], reminderOffer: nil, changes: nil
+        cards: [], cardPage: "", addCards: "", deckShown: 6, deckMore: nil, deckFewer: "", bills: "", past: Past(title: "", count: "", shown: false), settings: "", problems: [], reminderOffer: nil, changes: nil, score: nil
     )
 }
 

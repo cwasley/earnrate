@@ -274,6 +274,7 @@ import {
   daysBetween,
   inEffect,
   localToday,
+  periodKey,
 } from '../../src/engine/periods.ts'
 import { VALUATION_PROFILES } from '../../src/engine/profiles.ts'
 import {
@@ -433,6 +434,8 @@ import {
   earnsYearlyText,
   groupedNotes,
   confidenceText,
+  periodKeyWords,
+  quarterName,
 } from '../../src/engine/text.ts'
 import type { MerchantResolution, RankedCard } from '../../src/engine/types.ts'
 import { cardValuation, currencyValuation } from '../../src/engine/valuation.ts'
@@ -441,8 +444,26 @@ import {
   walletCardName,
 } from '../../src/engine/wallet-card-name.ts'
 import { oneRate, reportStart } from '../../src/engine/wallet-report.ts'
+import {
+  CARD_TO_ADD_LINE,
+  NOT_A_CREDIT_SCORE,
+  OUT_OF_100,
+  rankLabel,
+  rankSpokenLabel,
+  pointsText,
+  SCORE_RANKS,
+  scoreSentence,
+  scoreShareTitle,
+  scratchBest,
+  toNextRankText,
+  walletScore as scoreOfWallet,
+  walletScoreInput,
+  type RaiseRow,
+  type ScoreRank,
+  type ScratchBest,
+} from '../../src/engine/wallet-score.ts'
 import { walletReportInput } from '../../site/rate/own-report.ts'
-import { wherePhrase } from '../../src/engine/wallet-summary.ts'
+import { activationsDue, wherePhrase } from '../../src/engine/wallet-summary.ts'
 import { shortReason as shortReasonOf } from '../../src/engine/short-reason.ts'
 import {
   addMoved,
@@ -3210,6 +3231,9 @@ export type WalletHome = {
   reminderOffer: { text: string; yes: string; no: string } | null
   // The What changed list's row, while there are saved cards.
   changes: { title: string; count: string } | null
+  // The earnrate score's link, shown before the slow score arrives; null
+  // with no cards.
+  score: { open: string } | null
 }
 
 // A fee coming up opens Keep or replace once its date is known; without
@@ -3371,6 +3395,10 @@ export function walletHome(request: {
               ).length,
             ),
           }
+        : null,
+    score:
+      wallet && wallet.cards.length > 0 && problems.length === 0
+        ? { open: SCORE_OPEN }
         : null,
   }
   if (!wallet || wallet.cards.length === 0 || problems.length > 0)
@@ -3589,6 +3617,389 @@ export function walletWorth(request: {
       ...mark,
       ...points,
     ],
+  }
+}
+
+// ---------------------------------------------------------------------------
+// The earnrate score (`src/engine/wallet-score.ts`), as the score screens,
+// My wallet's badge, Moving up, the stamps and the share picture read it.
+
+export type ScoreRankRow = {
+  id: ScoreRank
+  from: number
+  to: number
+  spoken: string
+  moveUp: { title: string; text: string }
+}
+
+export type ScoreOpens =
+  | {
+      kind: 'settings'
+      cardId: string
+      focus:
+        'picks' | 'activations' | 'credits' | 'bonus' | 'anniversary' | null
+    }
+  | { kind: 'credits' }
+  | { kind: 'next' }
+  | { kind: 'todo' }
+
+// This quarter's activations and quarterly picks; null with none.
+type ScoreQuarter = {
+  id: string // "2026-Q4"
+  label: string
+  due: number
+  open: number
+  done: boolean
+  title: string
+  text: string
+} | null
+
+type ScoreRow = {
+  label: string
+  value: string
+  detail: string
+  opens: ScoreOpens
+}
+
+export type WalletScoreScreen = {
+  version: string
+  // 'credits' while any held credit is unanswered: no number then.
+  state: 'credits' | 'ready'
+  credits: {
+    title: string
+    lead: string
+    cardIds: string[]
+    unanswered: number
+    button: string
+  } | null
+  score: number | null
+  outOf: string
+  label: string
+  notCredit: string
+  rank: ScoreRankRow | null
+  next: { rank: ScoreRank; points: number; text: string } | null
+  sentence: string
+  rows: { setUp: ScoreRow; credits: ScoreRow; cards: ScoreRow }
+  raise: {
+    title: string
+    rows: {
+      id: string
+      kind: RaiseRow['kind']
+      title: string
+      points: string | null
+      label: string
+      opens: ScoreOpens
+    }[]
+  }
+  how: { title: string; lines: string[] }
+  ranks: ScoreRankRow[]
+  // Each card that would add CARD_TO_ADD_LINE a year or more, and at least a
+  // point.
+  cardPoints: { cardId: string; points: string; label: string }[]
+  quarter: ScoreQuarter
+  share: {
+    title: string
+    untitled: string
+    cardsSwitch: string
+    scoreSwitch: string
+    footer: string
+    url: string
+    cards: { cardId: string; name: string; art: CardArt }[]
+  }
+  dataChanged: string
+} | null
+
+const SCORE_OPEN = 'See your earnrate score'
+
+const SCORE_WORDS = {
+  creditsTitle: 'Answer your credits first',
+  creditsLead:
+    'Which of these do you use? The score counts only the credits you use.',
+  label: 'earnrate score',
+  setUp: 'Set up',
+  credits: 'Credits',
+  cards: 'Cards',
+  raise: 'Raise your score',
+  how: "How it's worked out",
+  quarter: 'This quarter',
+  untitled: 'My earnrate rank',
+  cardsSwitch: 'Show my cards',
+  scoreSwitch: 'Show my score',
+  footer: 'earnrate.dev/rate',
+  url: 'https://earnrate.dev/rate',
+  dataChanged: 'Card terms changed since your last score, and it fell.',
+} as const
+
+const MOVE_UP: Record<ScoreRank, string> = {
+  '1x': 'Every rank above this one is a to-do away.',
+  '2x': 'Your cards earn half of what they could, or more.',
+  '3x': 'Your cards earn most of what they could.',
+  '4x': 'Your cards earn more of what they could than they did.',
+  '5x': 'Your cards earn nearly all they could.',
+  '10x': 'Your cards earn as much as any cards could for your spending.',
+}
+
+const SCORE_RANK_ROWS: ScoreRankRow[] = SCORE_RANKS.map((r, i) => ({
+  id: r.rank,
+  from: r.from,
+  to: (SCORE_RANKS[i + 1]?.from ?? 101) - 1,
+  spoken: rankSpokenLabel(r.rank),
+  moveUp: { title: `You're ${rankLabel(r.rank)} now`, text: MOVE_UP[r.rank] },
+}))
+
+const pointsWord = (n: number) => `${String(n)} ${n === 1 ? 'point' : 'points'}`
+
+// The from-scratch best for this spending, memberships and point values:
+// the slow half of a score, which the app keeps for the day and hands back.
+export function scoreScratch(request: {
+  wallet?: unknown
+  today?: string
+  spending?: unknown
+}): ScratchBest | null {
+  const c = loaded()
+  const today = request.today ?? localToday()
+  const wallet = usableWallet(request.wallet)
+  if (!wallet) return null
+  return scratchBest(
+    c,
+    walletScoreInput(c, wallet, today),
+    today,
+    spendingOf(request.spending),
+  )
+}
+
+const scratchOf = (raw: unknown): ScratchBest | undefined => {
+  if (raw === null || typeof raw !== 'object') return undefined
+  const { cardIds, net } = raw as Record<string, unknown>
+  return Array.isArray(cardIds) &&
+    cardIds.every((id) => typeof id === 'string') &&
+    typeof net === 'number' &&
+    Number.isFinite(net)
+    ? { cardIds, net }
+    : undefined
+}
+
+// This quarter's activations and quarterly picks: how many there are and
+// how many are still to do, as the to-do lists them (`activationsDue`).
+function scoreQuarter(c: Catalog, wallet: Wallet, today: string): ScoreQuarter {
+  const key = periodKey('quarter', today, null)
+  if (key === null) return null
+  const thisQuarter = (a: { from: string | null; to: string | null }) =>
+    a.from !== null &&
+    a.to !== null &&
+    a.from <= today &&
+    today <= a.to &&
+    quarterName(a.from, a.to) !== null
+  let due = 0
+  let open = 0
+  for (const held of wallet.cards) {
+    const card = c.cards.find((x) => x.id === held.id)
+    if (!card) continue
+    due += activationsDue(c, card, { ...held, activated: [] }, today).filter(
+      thisQuarter,
+    ).length
+    open += activationsDue(c, card, held, today).filter(thisQuarter).length
+    const picks = card.choices.filter(
+      (x) => x.period === 'quarter' && !x.default && !x.automatic,
+    )
+    if (picks.length === 0) continue
+    due++
+    const picked = picks.every(
+      (x) =>
+        held.chosen?.period === key &&
+        (held.chosen.picks[x.id] ?? []).length > 0,
+    )
+    if (!picked) open++
+  }
+  if (due === 0) return null
+  return {
+    id: key,
+    label: periodKeyWords(key),
+    due,
+    open,
+    done: open === 0,
+    title: SCORE_WORDS.quarter,
+    text: `${String(due - open)} of ${String(due)} done`,
+  }
+}
+
+// The score screen's JSON; null with no cards (or none earnrate knows).
+// Pass `scratch` from `scoreScratch` to skip the slow half.
+export function walletScore(request: {
+  wallet?: unknown
+  today?: string
+  spending?: unknown
+  scratch?: unknown
+}): WalletScoreScreen {
+  const c = loaded()
+  const today = request.today ?? localToday()
+  const wallet = usableWallet(request.wallet)
+  if (!wallet) return null
+  const { shortName } = names()
+  const input = walletScoreInput(c, wallet, today)
+  const scratch = scratchOf(request.scratch)
+  const s = scoreOfWallet(c, input, today, spendingOf(request.spending), {
+    ...(scratch === undefined ? {} : { scratch }),
+    cardName: shortName,
+  })
+  if (s === null) return null
+  const ready = s.creditsUnanswered === 0
+  const held = input.cards.map((h) => h.id)
+  const openCredits = s.raise.find((r) => r.kind === 'credits')
+  const opensOf = (r: RaiseRow): ScoreOpens =>
+    r.kind === 'todo'
+      ? {
+          kind: 'settings',
+          cardId: r.cardId,
+          focus: r.action === 'activate' ? 'activations' : 'picks',
+        }
+      : r.kind === 'credits'
+        ? { kind: 'credits' }
+        : { kind: 'next' }
+  const raiseRow = (r: RaiseRow) => ({
+    id:
+      r.kind === 'todo'
+        ? r.id
+        : r.kind === 'credits'
+          ? 'credits'
+          : `card:${r.cardId}`,
+    kind: r.kind,
+    title: r.title,
+    points: r.kind === 'credits' ? null : pointsText(r.points),
+    label:
+      r.kind === 'credits' ? r.title : `${r.title}, ${pointsWord(r.points)}`,
+    opens: opensOf(r),
+  })
+  const { setUp, credits, cards } = s.rows
+  const answeredCredits = credits.used + credits.skipped
+  const todoCards = [...new Set(s.todos.map((t) => shortName(t.cardId)))]
+  const rows = {
+    setUp: {
+      label: SCORE_WORDS.setUp,
+      value:
+        setUp.todos === 0
+          ? 'Nothing to do'
+          : `${String(setUp.todos)} to-do${setUp.todos === 1 ? '' : 's'}`,
+      detail: listed(todoCards),
+      opens: { kind: 'todo' } as const,
+    },
+    credits: {
+      label: SCORE_WORDS.credits,
+      value: !ready
+        ? `${String(credits.unanswered)} to answer`
+        : answeredCredits === 0
+          ? 'None on your cards'
+          : `${String(credits.used)} of ${String(answeredCredits)} used`,
+      detail:
+        ready && Math.round(credits.dollars) > 0
+          ? `${wholeDollars(credits.dollars)} a year`
+          : '',
+      opens: { kind: 'credits' } as const,
+    },
+    cards: {
+      label: SCORE_WORDS.cards,
+      // No points while there's no score to add them to.
+      value:
+        cards.cardId === null || cards.points === 0
+          ? 'None to add'
+          : ready
+            ? pointsText(cards.points)
+            : '1 to add',
+      detail:
+        cards.cardId === null || cards.points === 0
+          ? ''
+          : shortName(cards.cardId),
+      opens: { kind: 'next' } as const,
+    },
+  }
+  const base = {
+    version: dataVersion,
+    outOf: OUT_OF_100,
+    notCredit: NOT_A_CREDIT_SCORE,
+    rows,
+    ranks: SCORE_RANK_ROWS,
+    quarter: scoreQuarter(c, wallet, today),
+    dataChanged: SCORE_WORDS.dataChanged,
+  }
+  const share = (score: number | null) => ({
+    title: score === null ? SCORE_WORDS.untitled : scoreShareTitle(score),
+    untitled: SCORE_WORDS.untitled,
+    cardsSwitch: SCORE_WORDS.cardsSwitch,
+    scoreSwitch: SCORE_WORDS.scoreSwitch,
+    footer: SCORE_WORDS.footer,
+    url:
+      score === null ? SCORE_WORDS.url : `${SCORE_WORDS.url}#${String(score)}`,
+    cards: held.map((id) => ({
+      cardId: id,
+      name: shortName(id),
+      art: artOf(id),
+    })),
+  })
+  if (!ready)
+    return {
+      ...base,
+      state: 'credits',
+      credits: {
+        title: SCORE_WORDS.creditsTitle,
+        lead: SCORE_WORDS.creditsLead,
+        cardIds: openCredits?.kind === 'credits' ? openCredits.cardIds : [],
+        unanswered: s.creditsUnanswered,
+        button: SCORE_OPEN,
+      },
+      score: null,
+      label: SCORE_WORDS.label,
+      rank: null,
+      next: null,
+      sentence: '',
+      raise: {
+        title: SCORE_WORDS.raise,
+        rows: openCredits ? [raiseRow(openCredits)] : [],
+      },
+      how: { title: SCORE_WORDS.how, lines: [] },
+      cardPoints: [],
+      share: share(null),
+    }
+  const net = Math.round(s.net)
+  const yardstick = wholeDollars(s.yardstick)
+  const nextText = toNextRankText(s)
+  return {
+    ...base,
+    state: 'ready',
+    credits: null,
+    score: s.score,
+    label: `${SCORE_WORDS.label} ${String(s.score)} ${OUT_OF_100}`,
+    rank: SCORE_RANK_ROWS.find((r) => r.id === s.rank) ?? null,
+    next:
+      s.next === null || nextText === null
+        ? null
+        : { rank: s.next.rank, points: s.next.points, text: nextText },
+    sentence: scoreSentence(s),
+    raise: { title: SCORE_WORDS.raise, rows: s.raise.map(raiseRow) },
+    how: {
+      title: SCORE_WORDS.how,
+      lines: [
+        net < 0
+          ? `As set up today: costs ${wholeDollars(-net)} a year after fees`
+          : `As set up today: ${wholeDollars(net)} a year after fees`,
+        s.yardstickKind === 'scratch'
+          ? `${s.scratch.cardIds.length === 2 ? 'The best two cards' : 'The best card'} for this spending: ${yardstick} a year`
+          : s.rows.cards.cardId !== null
+            ? `Fully set up, with the best card to add: ${yardstick} a year`
+            : `Fully set up: ${yardstick} a year`,
+        net > 0
+          ? `${wholeDollars(net)} is ${String(s.score)} of every $100 of ${yardstick}`
+          : 'Cards that earn less than their fees score 0',
+        `A card to add counts once it adds ${wholeDollars(CARD_TO_ADD_LINE)} a year or more`,
+      ],
+    },
+    cardPoints: s.cardPoints
+      .filter((p) => p.points > 0)
+      .map((p) => ({
+        cardId: p.cardId,
+        points: pointsText(p.points),
+        label: `Adds ${String(p.points)} to your earnrate score`,
+      })),
+    share: share(s.score),
   }
 }
 
@@ -10433,6 +10844,8 @@ const engine = {
   applyMove: call(applyMove),
   sentSheet: call(sentSheet),
   addCards: call(addCards),
+  scoreScratch: call(scoreScratch),
+  walletScore: call(walletScore),
 }
 
 ;(globalThis as { earnrate?: typeof engine }).earnrate = engine

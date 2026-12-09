@@ -1,5 +1,6 @@
 import AppIntents
 import CoreLocation
+import CryptoKit
 import Foundation
 import Observation
 import WidgetKit
@@ -116,6 +117,9 @@ enum AppTab: Hashable {
     @ObservationIgnored private var done: [String: Data] = [:]
     @ObservationIgnored private var working: [String: Task<Data, Error>] = [:]
     @ObservationIgnored private var warming: Task<Void, Never>?
+    // The last earnrate score and the from-scratch best it was measured
+    // against, each under the key it was worked out for (score.json).
+    @ObservationIgnored private var scoreSaved = ScoreFile.load()
     @ObservationIgnored private var checkingData = false
     @ObservationIgnored private var checksInUse = CardData.checks() ?? "{}"
     @ObservationIgnored private var pending: Destination?
@@ -284,6 +288,9 @@ enum AppTab: Hashable {
         case "purchases":
             tab = .wallet
             walletPath = [.purchases]
+        case "score":
+            tab = .wallet
+            walletPath = [.score]
         case "keep" where parts.count == 2:
             tab = .wallet
             walletPath = [.keep(parts[1])]
@@ -500,6 +507,21 @@ enum AppTab: Hashable {
             ("fee worth", "cardFeeWorth", ["id": "amex-gold", "wallet": wallet]),
         ]
         let clock = ContinuousClock()
+        // The score on the saved wallet (`yarn ios:sim open … --wallet nine`
+        // first): the from-scratch best, then a score with it passed in.
+        if let saved = WalletFile().load(), let object = try? JSONSerialization.jsonObject(with: saved) {
+            for round in 1...2 {
+                var began = clock.now
+                guard let ask = try? JSONSerialization.data(withJSONObject: ["wallet": object]),
+                      let scratch = try? await engine.call("scoreScratch", String(decoding: ask, as: UTF8.self)),
+                      let best = try? JSONSerialization.jsonObject(with: scratch) else { break }
+                print("bench \(round) score scratch \(began.duration(to: clock.now))")
+                began = clock.now
+                guard let fields = try? JSONSerialization.data(withJSONObject: ["wallet": object, "scratch": best]) else { break }
+                _ = try? await engine.call("walletScore", String(decoding: fields, as: UTF8.self))
+                print("bench \(round) score \(began.duration(to: clock.now))")
+            }
+        }
         for round in 1...2 {
             for (label, name, fields) in calls {
                 guard let data = try? JSONSerialization.data(withJSONObject: fields) else { continue }
@@ -763,6 +785,89 @@ enum AppTab: Hashable {
         try JSONDecoder().decode(WalletWorth?.self, from: try await slow("worth", "walletWorth", [:]))
     }
 
+    // MARK: The earnrate score
+
+    // The last score worked out, shown at once (from score.json at launch)
+    // while `walletScore()` works out a new one; nil with no cards.
+    // `scoreStale` says it was worked out for another wallet, spending,
+    // card data or day.
+    private(set) var cachedScore: WalletScore? = ScoreFile.load().score
+    private(set) var scoreStale = true
+
+    // The score for the wallet as it is now: kept for the day, so only the
+    // first call after a change waits for the engine (a few seconds).
+    @discardableResult
+    func walletScore() async throws -> WalletScore? {
+        guard hasCards else {
+            forgetScore()
+            return nil
+        }
+        let key = scoreKey()
+        if scoreSaved.key == key {
+            cachedScore = scoreSaved.score
+            scoreStale = false
+            return scoreSaved.score
+        }
+        var fields: [String: Any] = ["today": Day.text(.now)]
+        if let scratch = try await scoreScratch() {
+            fields["scratch"] = ["cardIds": scratch.cardIds, "net": scratch.net]
+        }
+        let score = try JSONDecoder().decode(WalletScore?.self, from: try await slow("score", "walletScore", fields))
+        // The wallet changed while it was worked out: the next call has it.
+        guard key == scoreKey() else { return score }
+        scoreSaved.key = key
+        scoreSaved.score = score
+        ScoreFile.save(scoreSaved)
+        cachedScore = score
+        scoreStale = false
+        if let score { ScoreHistory.shared.record(score) }
+        return score
+    }
+
+    // The best one or two cards from every card for this spending: the
+    // slow half of a score, the same all day for the same spending,
+    // memberships, point values and card data.
+    private func scoreScratch() async throws -> ScoreFile.Scratch? {
+        let key = scratchKey()
+        if scoreSaved.scratchKey == key, let scratch = scoreSaved.scratch { return scratch }
+        let data = try await slow("score-scratch", "scoreScratch", ["today": Day.text(.now)])
+        let scratch = try JSONDecoder().decode(ScoreFile.Scratch?.self, from: data)
+        guard key == scratchKey() else { return scratch }
+        scoreSaved.scratchKey = key
+        scoreSaved.scratch = scratch
+        ScoreFile.save(scoreSaved)
+        return scratch
+    }
+
+    private func forgetScore() {
+        cachedScore = nil
+        scoreStale = false
+        guard scoreSaved.score != nil || scoreSaved.key != nil else { return }
+        scoreSaved.key = nil
+        scoreSaved.score = nil
+        ScoreFile.save(scoreSaved)
+    }
+
+    private var spendingText: String {
+        spending.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: ",")
+    }
+
+    private func scoreKey() -> String {
+        let hash = SHA256.hash(data: wallet.load() ?? Data()).map { String(format: "%02x", $0) }.joined()
+        return [dataVersion, hash, spendingText, Day.text(.now)].joined(separator: "|")
+    }
+
+    private func scratchKey() -> String {
+        var parts: [String: Any] = [:]
+        if let saved = wallet.load(), let object = try? JSONSerialization.jsonObject(with: saved) as? [String: Any] {
+            parts["memberships"] = object["memberships"]
+            parts["valuations"] = object["valuations"]
+        }
+        let given = (try? JSONSerialization.data(withJSONObject: parts, options: [.sortedKeys]))
+            .map { String(decoding: $0, as: UTF8.self) } ?? ""
+        return [dataVersion, given, spendingText, Day.text(.now)].joined(separator: "|")
+    }
+
     // A big purchase's offers: every offer is ranked once, on the second
     // engine, so each tap after the first is quick.
     func cachedBigPurchase(_ pick: BigPurchasePick) -> BigPurchase? {
@@ -832,6 +937,7 @@ enum AppTab: Hashable {
         revision += 1
         done = [:]
         working = [:]
+        scoreStale = scoreSaved.key != scoreKey()
         updateElsewhere()
         warmUp()
     }
@@ -876,8 +982,8 @@ enum AppTab: Hashable {
         return data
     }
 
-    // Works out Next card and Best setups ahead of time, a moment after
-    // the wallet, the filters or the card data change.
+    // Works out the score, Next card and Best setups ahead of time, a
+    // moment after the wallet, the filters or the card data change.
     private func warmUp() {
         warming?.cancel()
         warming = Task { [weak self] in
@@ -888,6 +994,8 @@ enum AppTab: Hashable {
             let began = clock.now
             defer { print("warm-up done in \(began.duration(to: clock.now))") }
             #endif
+            _ = try? await self.walletScore()
+            guard !Task.isCancelled else { return }
             _ = try? await self.nextCard(all: false)
             guard !Task.isCancelled else { return }
             _ = try? await self.bestSetups()
@@ -974,6 +1082,11 @@ enum AppTab: Hashable {
         revision += 1
         done = [:]
         working = [:]
+        if hasCards {
+            scoreStale = scoreSaved.key != scoreKey()
+        } else {
+            forgetScore()
+        }
         updateElsewhere()
         warmUp()
     }
@@ -1487,6 +1600,35 @@ enum EngineLoader {
     // that and not the engine the refresh started from.
     static func reset() {
         opening = nil
+    }
+}
+
+// The last earnrate score and the from-scratch best behind it, each with
+// the key it was worked out for, in Application Support, written whole and
+// atomically like the wallet. Read only when the phone is unlocked.
+struct ScoreFile: Codable {
+    struct Scratch: Codable, Hashable {
+        let cardIds: [String]
+        let net: Double
+    }
+
+    var key: String?
+    var score: WalletScore?
+    var scratchKey: String?
+    var scratch: Scratch?
+
+    private static var url: URL {
+        URL.applicationSupportDirectory.appending(path: "score.json")
+    }
+
+    static func load() -> ScoreFile {
+        (try? Data(contentsOf: url)).flatMap { try? JSONDecoder().decode(ScoreFile.self, from: $0) } ?? ScoreFile()
+    }
+
+    static func save(_ file: ScoreFile) {
+        guard let data = try? JSONEncoder().encode(file) else { return }
+        try? FileManager.default.createDirectory(at: URL.applicationSupportDirectory, withIntermediateDirectories: true)
+        try? data.write(to: url, options: [.atomic, .completeFileProtection])
     }
 }
 

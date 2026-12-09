@@ -1,0 +1,290 @@
+import { readFile } from 'node:fs/promises'
+import path from 'node:path'
+import { beforeAll, describe, expect, test } from 'vitest'
+import {
+  editCard,
+  scoreScratch,
+  useCatalog,
+  walletHome,
+  walletScore,
+  type WalletScoreScreen,
+} from '../ios/engine/entry.ts'
+import { loadCatalog, loadWallet } from '../src/data/load.ts'
+import { typicalSpendLines } from '../src/engine/simulate.ts'
+import {
+  CARD_TO_ADD_LINE,
+  walletScore as engineScore,
+  walletScoreInput,
+} from '../src/engine/wallet-score.ts'
+import type { Catalog } from '../src/schema/catalog.ts'
+import { WalletSchema } from '../src/schema/wallet.ts'
+import { CHASE_TRIO, ORDINARY, SCORE_TODAY } from './golden/score-wallets.ts'
+import { EXAMPLE_WALLET, ROOT } from './helpers.ts'
+
+const today = SCORE_TODAY
+const TIMEOUT = 120_000
+
+type Wallet = { cards: { id: string }[] } & Record<string, unknown>
+
+let catalog: Catalog
+let example: Wallet
+
+beforeAll(async () => {
+  catalog = await loadCatalog()
+  useCatalog(catalog)
+  example = JSON.parse(
+    JSON.stringify(await loadWallet(EXAMPLE_WALLET)),
+  ) as Wallet
+}, TIMEOUT)
+
+const walletWith = (ids: string[]): Wallet => ({
+  cards: ids.map((id) => ({ id })),
+})
+
+// Each credit answered as the person would: None, then a tap on each used.
+function answered(
+  wallet: Wallet,
+  used: Record<string, string[]> = ORDINARY,
+): Wallet {
+  let w = wallet
+  const edit = (id: string, e: Parameters<typeof editCard>[0]['edit']) => {
+    const r = editCard({ wallet: w, id, edit: e, today })
+    if (!r.ok) throw new Error(r.error)
+    w = r.wallet as Wallet
+  }
+  for (const { id } of wallet.cards) {
+    edit(id, { credits: 'none' })
+    for (const credit of used[id] ?? [])
+      edit(id, { credit: { tap: credit, before: 'skipped' } })
+  }
+  return w
+}
+
+// The slow half, worked out once per memberships and point values.
+const scratches = new Map<string, unknown>()
+function score(wallet: Wallet | undefined): WalletScoreScreen {
+  const key = JSON.stringify([wallet?.memberships, wallet?.valuations])
+  if (!scratches.has(key)) scratches.set(key, scoreScratch({ wallet, today }))
+  return walletScore({ wallet, today, scratch: scratches.get(key) })
+}
+
+function ready(s: WalletScoreScreen) {
+  if (s === null) throw new Error('no score')
+  return s
+}
+
+describe("the iPhone app's earnrate score", () => {
+  test('no cards, no score', () => {
+    expect(score(undefined)).toBeNull()
+    expect(score(walletWith([]))).toBeNull()
+    expect(walletHome({ wallet: walletWith([]), today }).score).toBeNull()
+  })
+
+  test(
+    'the nine-card example with its credits answered is ready',
+    () => {
+      const s = ready(score(answered(example)))
+      expect(s.state).toBe('ready')
+      expect(s.credits).toBeNull()
+      expect(s.score).toBeTypeOf('number')
+      expect(s.rank?.id).toBeDefined()
+      expect(s.label).toBe(`earnrate score ${String(s.score)} out of 100`)
+      expect(s.share.url).toBe(`https://earnrate.dev/rate#${String(s.score)}`)
+      expect(s.share.cards.map((c) => c.cardId)).toEqual(
+        example.cards.map((c) => c.id),
+      )
+    },
+    TIMEOUT,
+  )
+
+  test(
+    'a Platinum with unanswered credits shows no score until they are',
+    () => {
+      const wallet = walletWith(['amex-platinum'])
+      const s = ready(score(wallet))
+      expect(s).toMatchObject({
+        state: 'credits',
+        score: null,
+        rank: null,
+        next: null,
+        sentence: '',
+        cardPoints: [],
+      })
+      expect(s.credits?.cardIds).toEqual(['amex-platinum'])
+      expect(s.credits?.unanswered).toBeGreaterThan(0)
+      expect(s.raise.rows.map((r) => r.kind)).toEqual(['credits'])
+      for (const row of Object.values(s.rows))
+        expect(`${row.value} ${row.detail}`).not.toMatch(/\+\d|point/)
+      expect(s.share.url).toBe('https://earnrate.dev/rate')
+      expect(walletHome({ wallet, today }).score).toEqual({
+        open: 'See your earnrate score',
+      })
+      expect(ready(score(answered(wallet))).state).toBe('ready')
+    },
+    TIMEOUT,
+  )
+
+  test(
+    'nothing in raise says close, and no card under the line is offered',
+    () => {
+      for (const ids of [
+        ['citi-double-cash'],
+        ['amex-gold'],
+        CHASE_TRIO,
+        example.cards.map((c) => c.id),
+      ]) {
+        const wallet = answered(ids.length > 3 ? example : walletWith(ids))
+        const s = ready(score(wallet))
+        for (const row of s.raise.rows)
+          expect(`${row.title} ${row.label}`).not.toMatch(/close/i)
+        const engine = engineScore(
+          catalog,
+          walletScoreInput(catalog, WalletSchema.parse(wallet), today),
+          today,
+          { lines: typicalSpendLines(catalog), typical: true },
+        )
+        const gains = new Map(
+          engine?.cardPoints.map((p) => [p.cardId, p.dollars]) ?? [],
+        )
+        const offered = [
+          ...s.cardPoints.map((p) => p.cardId),
+          ...s.raise.rows
+            .filter((r) => r.kind === 'card')
+            .map((r) => r.id.replace(/^card:/, '')),
+        ]
+        for (const id of offered)
+          expect(Math.round(gains.get(id) ?? 0)).toBeGreaterThanOrEqual(
+            CARD_TO_ADD_LINE,
+          )
+        for (const p of s.cardPoints) {
+          expect(p.points).toMatch(/^\+[1-9]\d*$/)
+          expect(p.label).toBe(
+            `Adds ${p.points.slice(1)} to your earnrate score`,
+          )
+        }
+      }
+    },
+    TIMEOUT,
+  )
+
+  test(
+    'finishing a to-do raises the score by its points',
+    () => {
+      const wallet = answered(walletWith(CHASE_TRIO))
+      const s = ready(score(wallet))
+      const row = s.raise.rows.find((r) => r.id.startsWith('activate:'))
+      if (!row || s.score === null) throw new Error('no activation to-do')
+      expect(row.opens).toEqual({
+        kind: 'settings',
+        cardId: 'chase-freedom-flex',
+        focus: 'activations',
+      })
+      let after = wallet
+      for (const rule of row.id.split(':')[2]?.split(',') ?? []) {
+        const r = editCard({
+          wallet: after,
+          id: 'chase-freedom-flex',
+          edit: { activate: { rule, on: true } },
+          today,
+        })
+        if (!r.ok) throw new Error(r.error)
+        after = r.wallet as Wallet
+      }
+      const done = ready(score(after))
+      const points = Number(row.points)
+      expect(done.score).toBeGreaterThanOrEqual(s.score + points - 1)
+      expect(done.score).toBeLessThanOrEqual(s.score + points + 1)
+      expect(done.raise.rows.map((r) => r.id)).not.toContain(row.id)
+    },
+    TIMEOUT,
+  )
+
+  test(
+    "the quarter counts this quarter's activations and quarterly picks",
+    () => {
+      expect(score(answered(walletWith(['citi-double-cash'])))?.quarter).toBe(
+        null,
+      )
+      const flex = walletWith(['chase-freedom-flex'])
+      const open = ready(score(flex)).quarter
+      expect(open).toMatchObject({ id: '2026-Q4', done: false })
+      expect(open?.open).toBe(open?.due)
+      expect(open?.text).toBe(`0 of ${String(open?.due)} done`)
+    },
+    TIMEOUT,
+  )
+
+  test(
+    'the rows say nothing the raise-it rows already show',
+    () => {
+      for (const wallet of [
+        answered(example),
+        answered(walletWith(CHASE_TRIO)),
+      ]) {
+        const s = ready(score(wallet))
+        for (const row of Object.values(s.rows))
+          expect(row.detail).not.toMatch(/point|\+\d/)
+      }
+    },
+    TIMEOUT,
+  )
+
+  test(
+    "the JSON has exactly the fields of the Swift contract's samples",
+    async () => {
+      const source = await readFile(
+        path.join(ROOT, 'ios/earnrate/earnrate/ScoreModels.swift'),
+        'utf8',
+      )
+      const samples = new Map(
+        [
+          ...source.matchAll(
+            /static let (\w+JSON) = #"""\n([\s\S]*?)\n\s*"""#/g,
+          ),
+        ].map((m) => [m[1], JSON.parse(m[2] ?? '') as unknown]),
+      )
+      // Every object's keys match the sample's at the same place; a list is
+      // checked against the sample's first entry, null against anything.
+      const mismatches = (
+        value: unknown,
+        like: unknown,
+        at: string,
+      ): string[] => {
+        if (value === null || like === null) return []
+        if (Array.isArray(value))
+          return Array.isArray(like) && like.length > 0
+            ? value.flatMap((v, i) =>
+                mismatches(v, like[0], `${at}[${String(i)}]`),
+              )
+            : []
+        if (typeof value !== 'object')
+          return typeof value === typeof like ? [] : [`${at}: ${typeof value}`]
+        if (typeof like !== 'object' || Array.isArray(like)) return [at]
+        const a = Object.keys(value).sort()
+        const b = Object.keys(like).sort()
+        const opens = 'kind' in like && !('label' in like)
+        if (!opens && a.join() !== b.join()) return [`${at}: ${a.join()}`]
+        return a.flatMap((k) =>
+          mismatches(
+            (value as Record<string, unknown>)[k],
+            (like as Record<string, unknown>)[k],
+            `${at}.${k}`,
+          ),
+        )
+      }
+      for (const wallet of [
+        answered(example),
+        walletWith(['amex-platinum']),
+        answered(walletWith(CHASE_TRIO)),
+      ]) {
+        const s = ready(score(wallet))
+        const like = samples.get(
+          s.state === 'ready' ? 'sampleJSON' : 'creditsSampleJSON',
+        )
+        expect(like).toBeDefined()
+        expect(mismatches(s, like, 'score')).toEqual([])
+      }
+    },
+    TIMEOUT,
+  )
+})

@@ -39,6 +39,8 @@ import {
   walletSettings,
   mySpending,
   walletWorth,
+  walletScore,
+  editCard,
   whatChanged,
   widgets,
 } from '../ios/engine/entry.ts'
@@ -167,6 +169,21 @@ const STORES = [
   'Paris restaurant',
 ]
 
+// The wallet with every credit answered used, so the score shows a number.
+function creditsUsed(wallet: Wallets[string]): Wallets[string] {
+  let w = wallet
+  for (const { id } of wallet?.cards ?? []) {
+    const r = editCard({
+      wallet: w,
+      id,
+      edit: { credits: 'all' },
+      today: TODAY,
+    })
+    if (r.ok) w = r.wallet as Wallets[string]
+  }
+  return w
+}
+
 // Each screen the app draws from the wallet, with what it shows per card.
 const OWN_SPENDING = { Groceries: 0, Dining: 400 }
 
@@ -176,6 +193,19 @@ function screens(wallet: Wallets[string]): [string, unknown][] {
   const shown: [string, unknown][] = [
     ['wallet', walletHome({ wallet, today })],
     ['worth', walletWorth({ wallet, today })],
+    ['score', walletScore({ wallet, today })],
+    [
+      'score, credits used',
+      walletScore({ wallet: creditsUsed(wallet), today }),
+    ],
+    [
+      'score, own spending',
+      walletScore({
+        wallet: creditsUsed(wallet),
+        today,
+        spending: OWN_SPENDING,
+      }),
+    ],
     ['cards', cards({ wallet, today })],
     ['wallet cards', walletCards({ wallet })],
     ['wallet settings', walletSettings({ wallet })],

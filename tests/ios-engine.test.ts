@@ -624,10 +624,12 @@ describe('the iPhone app bridge', () => {
     expect(w.cards.find((c) => c.card.id === 'amex-gold')?.renewal).toBe(
       'Add renewal date',
     )
+    expect(w.score).toEqual({ open: 'See your earnrate score' })
     expect(walletHome({ wallet: null, today })).toMatchObject({
       todo: [],
       sheet: null,
       cards: [],
+      score: null,
     })
   })
 
