@@ -134,7 +134,7 @@ describe('checklist', () => {
     expect(early).toEqual([
       expect.stringMatching(/^Enroll in .*Disney\+, Hulu and ESPN credit/),
       expect.stringMatching(
-        /3% pick is assumed to be gas stations and EV charging; set it/,
+        /3\.75% pick, with your BofA Rewards Preferred Plus tier, is assumed to be gas stations and EV charging; set it/,
       ),
     ])
     const late = checklist(catalog, w, '2026-12-20').map((i) => i.text)
@@ -299,4 +299,26 @@ describe('rows for the site', () => {
       checklistRows(catalog, amexWallet, TODAY).map((i) => i.text),
     )
   })
+})
+
+test("an assumed pick says a saved BofA tier's rate, and the card's own without one", () => {
+  const assumed = (memberships: string[]) =>
+    checklistRows(
+      catalog,
+      WalletSchema.parse({
+        memberships,
+        cards: [{ id: 'bank-of-america-customized-cash-rewards' }],
+      }),
+      TODAY,
+    ).find((i) => i.kind === 'pick')
+  const tier = assumed(['bofa-rewards-preferred-plus'])
+  expect(tier?.text).toBe(
+    "Bank of America Customized Cash Rewards Credit Card's 3.75% pick, with your BofA Rewards Preferred Plus tier, is assumed to be gas stations and EV charging; set it if you picked something else.",
+  )
+  expect(tier?.row.title).toBe('Check 3.75% pick')
+  const own = assumed([])
+  expect(own?.text).toBe(
+    "Bank of America Customized Cash Rewards Credit Card's 3% pick is assumed to be gas stations and EV charging; set it if you picked something else.",
+  )
+  expect(own?.row.title).toBe('Check 3% pick')
 })

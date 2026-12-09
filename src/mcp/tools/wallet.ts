@@ -18,7 +18,12 @@ import {
   words,
 } from '../../engine/text.ts'
 import { tracksUse } from '../../engine/credits.ts'
-import { membershipName, membershipText } from '../../engine/memberships.ts'
+import {
+  effectiveMemberships,
+  membershipName,
+  membershipText,
+  pickRate,
+} from '../../engine/memberships.ts'
 import { profileText, VALUATION_PROFILES } from '../../engine/profiles.ts'
 import { cardValuation, unpooledNotes } from '../../engine/valuation.ts'
 import { checkoutOf } from '../../engine/checkout.ts'
@@ -78,11 +83,14 @@ function startedText(started: string, now: number): string {
 
 // What update_card changed, so the reply confirms the values it saved, in
 // words rather than the ids it was given. `enrolledBefore` is the card's
-// list before the change, so credits already enrolled aren't news.
+// list before the change, so credits already enrolled aren't news; `has`
+// is the wallet's effectiveMemberships, for a tier's rate on a pick.
 function changes(
   catalog: Catalog,
   args: z.infer<typeof CardChange>,
-  enrolledBefore: readonly string[] = [],
+  enrolledBefore: readonly string[],
+  has: readonly string[],
+  today: string,
 ): string[] {
   const card = catalog.cards.find((c) => c.id === args.cardId)
   const out: string[] = []
@@ -103,10 +111,14 @@ function changes(
       : `the ${listed(ids.map((id) => credit(id).replace(/^the | credit$/g, '')))} ${ids.length === 1 ? 'credit' : 'credits'}`
   const night = (id: string) =>
     card?.free_nights.length === 1 ? `its ${FREE_NIGHT_NAME}` : words(id)
-  for (const [choice, options] of Object.entries(args.picks ?? {}))
+  for (const [choice, options] of Object.entries(args.picks ?? {})) {
+    const { rate, withYour } = card
+      ? pickRate(catalog, card, choice, has, today)
+      : { rate: choiceName(choice), withYour: null }
     out.push(
-      `${choiceName(choice)} picks: ${options.map((o) => (card ? optionName(catalog, card, choice, o) : words(o))).join('; ')}`,
+      `${rate} picks${withYour === null ? '' : ` ${withYour}`}: ${options.map((o) => (card ? optionName(catalog, card, choice, o) : words(o))).join('; ')}`,
     )
+  }
   if (args.checkoutLabel === null) out.push('checkout name cleared')
   else if (args.checkoutLabel !== undefined)
     out.push(`checkout name "${args.checkoutLabel}"`)
@@ -403,6 +415,14 @@ export function walletHandlers(
         typeof before === 'string'
           ? []
           : (before.cards.find((c) => c.id === args.cardId)?.enrolled ?? []),
+        typeof before === 'string'
+          ? []
+          : effectiveMemberships(
+              catalog,
+              before.memberships,
+              before.cards.map((c) => c.id),
+            ),
+        deps.today(),
       )
       const card = catalog.cards.find((c) => c.id === args.cardId)
       const unused =

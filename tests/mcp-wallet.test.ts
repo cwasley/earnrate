@@ -764,6 +764,29 @@ describe('wallet setup', () => {
     expect(text(gas)).toMatch(/2% picks: gas stations and EV charging\./)
   })
 
+  test("update_card's picks say a saved BofA tier's rate, and the card's own without one", async () => {
+    const picked = async (memberships: string) => {
+      const client = await connect(
+        await walletCopy(
+          `memberships: [${memberships}]\ncards:\n  - id: bank-of-america-customized-cash-rewards\n`,
+        ),
+      )
+      return text(
+        await client.callTool({
+          name: 'update_card',
+          arguments: {
+            cardId: 'bank-of-america-customized-cash-rewards',
+            picks: { 'three-percent': ['dining'] },
+          },
+        }),
+      )
+    }
+    expect(await picked('bofa-rewards-preferred-plus')).toMatch(
+      /: 3\.75% picks with your BofA Rewards Preferred Plus tier: restaurants\./,
+    )
+    expect(await picked('')).toMatch(/: 3% picks: restaurants\./)
+  })
+
   test('add_card and update_card set an optional opening date', async () => {
     const file = await walletCopy('cards:\n  - id: amex-gold # mine\n')
     const client = await connect(file)
