@@ -1370,9 +1370,14 @@ export const CREDIT_GROUP = 'With a statement credit'
 export const CREDIT_SKIPPED = "marked as one you don't use, so it isn't counted"
 
 // A listed credit (`listed` on a card's credit): shown and counted against
-// the fee like any other, never toward a purchase.
-export const LISTED_CREDIT =
+// the fee like any other, never toward a purchase. A card with no annual
+// fee has nothing to count it against.
+const LISTED_CREDIT =
   "earnrate can't tell which purchases it covers, so it only counts against the annual fee"
+const LISTED_CREDIT_NO_FEE =
+  "earnrate can't tell which purchases it covers, so it isn't counted toward any purchase"
+export const listedCreditText = (card: { annual_fee?: number | undefined }) =>
+  (card.annual_fee ?? 0) > 0 ? LISTED_CREDIT : LISTED_CREDIT_NO_FEE
 export const LISTED_CREDIT_USED =
   "earnrate can't tell which purchases it covers, so mark what you've used"
 
