@@ -110,7 +110,7 @@ import {
   tapChange,
   type MarksChange,
 } from '../../src/engine/credit-marks.ts'
-import { creditSetup } from '../../src/engine/checkout.ts'
+import { creditKind, creditSetup } from '../../src/engine/checkout.ts'
 import {
   creditChoices,
   creditConfirmed,
@@ -321,7 +321,11 @@ import {
   repeatRuleText,
   type MonthAsk,
 } from '../../src/engine/repeat-bonus.ts'
-import { optionName, pickName } from '../../src/engine/rule-text.ts'
+import {
+  creditLabel,
+  optionName,
+  pickName,
+} from '../../src/engine/rule-text.ts'
 import {
   siteCreditLines,
   siteCredits,
@@ -9667,19 +9671,21 @@ function reminderTitle(item: ChecklistRowItem): string {
 function reminderLabel(c: Catalog, item: ChecklistRowItem): string {
   switch (item.kind) {
     case 'credit': {
-      // A credit named for a list of stores goes by its card page tile:
-      // "Grubhub and 4 more".
+      // A credit named for a list of stores goes by the bank's name for it
+      // or the first store alone ("Uber Cash", "Grubhub"): a tile's "and 4
+      // more" would read as more credits than the digest counts.
       const name = item.row.title.replace(/^Use /, '').replace(/ credit$/, '')
       if (!/,| and /.test(name) || item.ref === undefined) return name
       const card = c.cards.find((k) => k.id === item.cardId)
-      const tile =
-        card &&
-        creditTiles(c, card, item.due ?? '').find((t) => t.id === item.ref)
-      if (tile === undefined) return name
-      // Tiles are capitalized; "rideshare and taxis" stays lower mid-list.
+      const credit = card?.credits.find((k) => k.id === item.ref)
+      if (card === undefined || credit === undefined) return name
+      const short = capitalize(
+        creditKind(c, card, credit).called ?? creditLabel(c, credit),
+      )
+      // "rideshare and taxis" stays lower mid-list.
       return name[0] === name[0]?.toLowerCase()
-        ? tile.name.charAt(0).toLowerCase() + tile.name.slice(1)
-        : tile.name
+        ? short.charAt(0).toLowerCase() + short.slice(1)
+        : short
     }
     case 'activate':
       return `${item.row.card} activation`

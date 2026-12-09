@@ -1832,7 +1832,7 @@ describe('phase 2: widgets, Siri, Spotlight and reminders', () => {
     expect(mornings[0]).toMatchObject({
       id: 'day-2026-11-27',
       title: '3 credits run out Monday',
-      body: "Dunkin', Uber Cash, Grubhub and 4 more",
+      body: "Grubhub, Dunkin' and Uber Cash",
       card: null,
       opens: 'todo',
     })
@@ -1851,6 +1851,26 @@ describe('phase 2: widgets, Siri, Spotlight and reminders', () => {
       cardId: item?.cardId,
       opens: item?.opens,
     })
+  })
+
+  test("a digest's list names as many credits as its title counts", () => {
+    const enrolled = (id: string) =>
+      catalog.cards.find((k) => k.id === id)?.credits.map((x) => x.id) ?? []
+    const wallet = {
+      version: 1,
+      cards: ['amex-gold', 'amex-platinum'].map((id) => ({
+        id,
+        enrolled: enrolled(id),
+      })),
+    }
+    const [morning] = reminders({ wallet, today: '2026-12-28' }).mornings
+    expect(morning).toMatchObject({
+      on: '2026-12-28',
+      title: '8 credits run out Thursday',
+      body: "Grubhub, Dunkin', Resy, Uber Cash, airline fee, hotel, Lululemon and Oura",
+    })
+    expect(morning?.body).not.toMatch(/\d|more/)
+    expect(morning?.body.length).toBeLessThanOrEqual(80)
   })
 
   test('a reminder that already arrived is left out of later mornings', () => {
