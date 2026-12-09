@@ -89,7 +89,6 @@ private struct WalletList: View {
     @State private var picking: WalletHome.Todo?
     @State private var allCards = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.dynamicTypeSize) private var size
     @State private var worth: WalletWorth?
 
     private var frontCard: WalletHome.Held? {
@@ -221,26 +220,10 @@ private struct WalletList: View {
 
             if let worth, !home.cards.isEmpty {
                 Section {
-                    let tile = NumberTiles(tiles: [NumberTile(label: worth.label, value: worth.value)], onWash: true)
-                    let info = InfoButton(title: worth.title, lines: worth.assumes, label: worth.title)
-                    Group {
-                        // At accessibility sizes the figure reaches the tile's
-                        // trailing edge, so an (i) in the corner covers its last digit.
-                        if size.isAccessibilitySize {
-                            VStack(alignment: .trailing, spacing: 0) {
-                                tile
-                                info.padding([.horizontal, .bottom], 16)
-                            }
-                            .background(Color.surface, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-                        } else {
-                            tile.overlay(alignment: .topTrailing) {
-                                info.padding(16)
-                            }
-                        }
-                    }
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
-                    .listRowSeparator(.hidden)
+                    WorthTile(worth: worth, score: currentScore()) { model.walletPath.append($0) }
+                        .listRowBackground(Color.clear)
+                        .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                        .listRowSeparator(.hidden)
                 }
             }
 
@@ -316,6 +299,14 @@ private struct WalletList: View {
     private static let sheetId = "sheet"
     private static let todoId = "todo"
 
+    private func currentScore() -> WalletScore? {
+        #if DEBUG
+        WalletScore.debugSample(model.screenshotDetail) ?? .sample
+        #else
+        nil
+        #endif
+    }
+
     #if DEBUG
     private func screenshotDemo(_ proxy: ScrollViewProxy) async {
         switch model.screenshotDetail {
@@ -372,6 +363,90 @@ private struct WalletList: View {
         if refusal == nil { removed += 1 }
         removal = nil
         removing = nil
+    }
+}
+
+// The year's dollars, with the earnrate rank badge beside them (the rank,
+// never the score); a tap opens the score. While credits are unanswered it
+// leads to the credits step instead.
+private struct WorthTile: View {
+    let worth: WalletWorth
+    let score: WalletScore?
+    let open: (Route) -> Void
+    @State private var assumes = false
+    @Environment(\.dynamicTypeSize) private var size
+
+    private var route: Route? {
+        guard let score else { return nil }
+        if score.state == .credits { return score.credits == nil ? nil : .scoreCredits }
+        return score.rank == nil ? nil : .score
+    }
+
+    var body: some View {
+        let layout = size.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
+        layout {
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(worth.value)
+                        .font(.figure(.title3))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                    Button {
+                        assumes = true
+                    } label: {
+                        Image(systemName: "info.circle")
+                            .foregroundStyle(.tint)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel(worth.title)
+                    .infoPopover(isPresented: $assumes, title: worth.title, lines: worth.assumes)
+                }
+                Text(worth.label)
+                    .font(.caption)
+                    .foregroundStyle(Color.inkSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if route != nil {
+                HStack(spacing: 8) {
+                    lead
+                    if !size.isAccessibilitySize {
+                        RowChevron()
+                    }
+                }
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.surface, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .onTapGesture { if let route { open(route) } }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(worth.value), \(worth.label)")
+        .accessibilityValue(spoken)
+        .accessibilityAddTraits(route == nil ? [] : .isButton)
+        .accessibilityAction { if let route { open(route) } }
+        .accessibilityAction(named: worth.title) { assumes = true }
+    }
+
+    @ViewBuilder private var lead: some View {
+        if let score, score.state == .credits, let credits = score.credits {
+            Text(credits.button)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.tint)
+                .fixedSize(horizontal: false, vertical: true)
+        } else if let rank = score?.rank {
+            ScoreBadge(rank: rank.id, size: .small)
+        }
+    }
+
+    private var spoken: String {
+        guard let score else { return "" }
+        if score.state == .credits { return score.credits?.button ?? "" }
+        return score.rank?.spoken ?? ""
     }
 }
 
