@@ -54,6 +54,15 @@ import { highestTier, oneTierEach } from './tiers.ts'
 import { tierGroups } from '../../src/engine/memberships.ts'
 import { SheetDownload, useSheetSend, WalletPass } from './CheatSheetParts.tsx'
 import { savedSpending } from './saved-spending.ts'
+import { ScoreBadge } from './ScoreBadge.tsx'
+import { badgeWaits, jobKey, scoreJob, scoreSpending } from './score-job.ts'
+import { workOutRank } from './score-run.ts'
+import { myLink } from './my-link.ts'
+import { LINK_KEY } from './report-link.ts'
+import { SPENDING_KEY, type Row } from './spending-rows.ts'
+import { onWalletSaved } from './wallet-events.ts'
+import { savedRows } from '../rate/source.ts'
+import type { ScoreRank } from '../../src/engine/wallet-score.ts'
 import { sheetMembershipNotes } from './sheet-notes.ts'
 import {
   cardCount,
@@ -1117,6 +1126,66 @@ function Transfer({
   )
 }
 
+// The spending /rate scores this wallet on, read again whenever it's saved
+// here or in another tab.
+function useScoreSpending() {
+  const read = () => {
+    let rows: Row[] | null
+    try {
+      rows = savedRows(localStorage.getItem(SPENDING_KEY))
+    } catch {
+      rows = null
+    }
+    return scoreSpending(catalog, rows, myLink.state().link?.spending ?? true)
+  }
+  const [spending, setSpending] = useState(read)
+  useEffect(() => {
+    const reread = () => {
+      setSpending(read())
+    }
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === null || e.key === SPENDING_KEY || e.key === LINK_KEY)
+        reread()
+    }
+    const off = onWalletSaved(reread)
+    addEventListener('storage', onStorage)
+    return () => {
+      off()
+      removeEventListener('storage', onStorage)
+    }
+  }, [])
+  return spending
+}
+
+// The wallet's rank, once a worker has worked it out after load. Null with
+// no cards, while a credit is unanswered, and until it arrives; a changed
+// wallet keeps the last rank until its own arrives.
+function useWalletRank(wallet: Wallet | null): ScoreRank | null {
+  const spending = useScoreSpending()
+  const today = localToday()
+  const waits = useMemo(
+    () => badgeWaits(catalog, wallet, today),
+    [wallet, today],
+  )
+  const job = useMemo(
+    () =>
+      waits || wallet === null
+        ? null
+        : scoreJob(catalog, wallet, today, spending),
+    [waits, wallet, today, spending],
+  )
+  const key = useMemo(() => (job === null ? null : jobKey(job)), [job])
+  const [rank, setRank] = useState<ScoreRank | null>(null)
+  useEffect(() => {
+    if (job === null) {
+      setRank(null)
+      return
+    }
+    return workOutRank(catalog, job, setRank)
+  }, [key])
+  return job === null ? null : rank
+}
+
 export function MyWallet({
   wallet,
   perform,
@@ -1152,6 +1221,7 @@ export function MyWallet({
     (CreditFocus & { cardId: string; n: number }) | null
   >(null)
   const [keepAsked, setKeepAsked] = useState<string[]>([])
+  const rank = useWalletRank(wallet)
   const askKeep = (cardId: string) => {
     track('wallet-keep-or-replace')
     setKeepAsked((ids) => (ids.includes(cardId) ? ids : [...ids, cardId]))
@@ -1674,9 +1744,16 @@ export function MyWallet({
           </fieldset>
           {messageLine}
           <p class="wallet-links">
-            <a href="/rate" data-count="wallet-rate">
-              Rate my wallet
-            </a>
+            {rank === null ? (
+              <a href="/rate" data-count="wallet-rate">
+                Rate my wallet
+              </a>
+            ) : (
+              <a href="/rate" data-count="wallet-rate" class="wallet-rank">
+                <ScoreBadge rank={rank} size="small" />
+                <span>Rate my wallet</span>
+              </a>
+            )}
             <a href="/bills" data-count="wallet-bills">
               Which card for each bill
             </a>
