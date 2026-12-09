@@ -54,6 +54,16 @@ const sure = <T>(x: T | null | undefined): T => {
 const legend = (v: FeeView | null | undefined) =>
   Object.fromEntries((v?.legend ?? []).map((x) => [x.kind, x.value]))
 
+// A breakdown's rows in dollars: "+$105" adds, "Costs $75" takes away.
+const rowSum = (rows: { value: string }[]) =>
+  rows.reduce(
+    (s, r) =>
+      s +
+      (r.value.startsWith('Costs') ? -1 : 1) *
+        Number(r.value.replace(/[^\d]/g, '')),
+    0,
+  )
+
 describe("the card page's fee section", () => {
   test('a held Amex Gold opens against a no-fee card, with a switch to the other cards', () => {
     const worth = cardFeeWorth({
@@ -509,13 +519,40 @@ describe('a held card in a ten-card wallet', () => {
           against: 'others',
         })
         const rows = sure(view.breakdown).rows
-        const sum = rows.reduce(
-          (s, r) => s + Number(r.value.replace(/[^\d]/g, '')),
-          0,
+        expect(`$${String(rowSum(rows))}`, `${id} ${level}`).toBe(
+          legend(view).extra,
         )
-        expect(`$${String(sum)}`, `${id} ${level}`).toBe(legend(view).extra)
         expect(JSON.stringify(rows)).not.toMatch(/−|-\$/)
       }
+    }
+  })
+
+  test('a row the card costs, another card missing its spend bonus, reads as a cost and the rows still add up', () => {
+    const wallet = {
+      cards: [
+        { id: 'chase-sapphire-preferred' },
+        { id: 'chase-ihg-one-rewards-premier' },
+        { id: 'amex-gold' },
+      ],
+    }
+    const { basis } = cardFeeWorth({ id: 'amex-gold', wallet, today })
+    for (const level of LEVELS) {
+      const view = feeWorthView({
+        basis: sure(basis),
+        level,
+        picked: [],
+        against: 'others',
+      })
+      const rows = sure(view.breakdown).rows
+      if (level !== 'less')
+        expect(rows, level).toContainEqual({
+          label: 'Spend bonus',
+          detail: 'IHG One Rewards Premier misses its $15,000 spend bonus',
+          value: 'Costs $75',
+          zero: false,
+        })
+      expect(`$${String(rowSum(rows))}`, level).toBe(legend(view).extra)
+      expect(JSON.stringify(rows)).not.toMatch(/−|-\$/)
     }
   })
 

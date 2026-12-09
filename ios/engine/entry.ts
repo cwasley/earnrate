@@ -5475,8 +5475,13 @@ function feeView(
             rows: others.rows.map((r) => ({
               label: r.label,
               detail: r.detail,
-              value: r.added > 0 ? `+${wholeDollars(r.added)}` : '$0',
-              zero: r.added <= 0,
+              value:
+                r.added > 0
+                  ? `+${wholeDollars(r.added)}`
+                  : r.added < 0
+                    ? `Costs ${wholeDollars(-r.added)}`
+                    : '$0',
+              zero: r.added === 0,
             })),
           },
     credits:
@@ -5636,15 +5641,22 @@ function othersLevel(card: Card, l: FeeLevel): OthersLevel {
     l.extra,
   )
   const { shortName: name } = names()
-  // "$15,000 in a calendar year", with the card's name when it's another's.
-  const bonusRow = (b: FeeBonus) => {
+  // "$15,000 in a calendar year", with the card's name when it's another's;
+  // one the card costs, "IHG One Rewards Premier misses its $15,000 spend
+  // bonus".
+  const bonusRow = (b: FeeBonus, added: number) => {
     const what =
       b.milestone === null
         ? YEARLY_ROW.detail
         : `${wholeDollars(b.milestone.spend)} in ${CAP_PERIODS[b.milestone.period]}`
     return {
       label: b.milestone === null ? YEARLY_ROW.label : SPEND_BONUS,
-      detail: b.cardId === card.id ? what : `${name(b.cardId)}: ${what}`,
+      detail:
+        added < 0 && b.milestone !== null
+          ? `${name(b.cardId)} misses its ${wholeDollars(b.milestone.spend)} spend bonus`
+          : b.cardId === card.id
+            ? what
+            : `${name(b.cardId)}: ${what}`,
     }
   }
   const cardNames = (s: FeeSide) => inOrder(s.cardIds.map(name))
@@ -5653,7 +5665,7 @@ function othersLevel(card: Card, l: FeeLevel): OthersLevel {
   const onCards = (s: FeeSide) => `${rateWords(s)} on ${cardNames(s)}`
   const detail = (x: FeeLine, added: number) => {
     const own = rateWords(x.own)
-    if (added > 0)
+    if (added !== 0)
       return x.rival === null ? `${own} here` : `${own} vs. ${onCards(x.rival)}`
     const other = x.winner?.cardIds.includes(card.id) ? x.rival : x.winner
     if (other === null) return ''
@@ -5672,10 +5684,10 @@ function othersLevel(card: Card, l: FeeLevel): OthersLevel {
       const added = whole[i] ?? 0
       return { label: x.label, detail: detail(x, added), added }
     }),
-    ...l.bonuses.map((b, i) => ({
-      ...bonusRow(b),
-      added: whole[lines.length + i] ?? 0,
-    })),
+    ...l.bonuses.map((b, i) => {
+      const added = whole[lines.length + i] ?? 0
+      return { ...bonusRow(b, added), added }
+    }),
   ]
   return {
     level: l.level,
@@ -5683,7 +5695,8 @@ function othersLevel(card: Card, l: FeeLevel): OthersLevel {
     extra: l.extra,
     rows: [
       ...rows.filter((r) => r.added > 0).sort((a, b) => b.added - a.added),
-      ...rows.filter((r) => r.added <= 0),
+      ...rows.filter((r) => r.added < 0).sort((a, b) => a.added - b.added),
+      ...rows.filter((r) => r.added === 0),
     ],
   }
 }
