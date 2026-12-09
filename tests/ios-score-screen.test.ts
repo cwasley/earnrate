@@ -83,6 +83,17 @@ test('each screen shows the real score, and a sample only behind a debug detail'
   }
 })
 
+test("a score and its from-scratch best are cached under their own keys, so one asked between a wallet save and its revision isn't the old wallet's", async () => {
+  const model = await swift('AppModel.swift')
+  const score = block(model, 'func walletScore() async throws -> WalletScore?')
+  expect(score).toMatch(/let key = scoreKey\(\)/)
+  expect(score).toContain('slow("score|\\(key)", "walletScore"')
+  const scratch = block(model, 'private func scoreScratch()')
+  expect(scratch).toMatch(/let key = scratchKey\(\)/)
+  expect(scratch).toContain('slow("score-scratch|\\(key)", "scoreScratch"')
+  expect(model).not.toMatch(/slow\("score(-scratch)?",/)
+})
+
 test('the score screen and the wallet tile refresh the score for the wallet as it is', async () => {
   const view = await swift('ScoreView.swift')
   expect(view).toMatch(

@@ -93,9 +93,6 @@ struct ScoreView: View {
             .overlay {
                 if waiting { ProgressView() }
             }
-            // Only when stale: between a wallet save and its revision the
-            // engine's cache still holds the old score, and asking then
-            // would keep it under the new wallet's key.
             .task(id: model.revision) {
                 if model.scoreStale { try? await model.walletScore() }
             }

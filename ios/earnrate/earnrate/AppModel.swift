@@ -812,7 +812,9 @@ enum AppTab: Hashable {
         if let scratch = try await scoreScratch() {
             fields["scratch"] = ["cardIds": scratch.cardIds, "net": scratch.net]
         }
-        let score = try JSONDecoder().decode(WalletScore?.self, from: try await slow("score", "walletScore", fields))
+        // Cached under the score's own key: between a wallet save and its
+        // revision, `done` still holds the old wallet's answers.
+        let score = try JSONDecoder().decode(WalletScore?.self, from: try await slow("score|\(key)", "walletScore", fields))
         // The wallet changed while it was worked out: the next call has it.
         guard key == scoreKey() else { return score }
         scoreSaved.key = key
@@ -830,7 +832,7 @@ enum AppTab: Hashable {
     private func scoreScratch() async throws -> ScoreFile.Scratch? {
         let key = scratchKey()
         if scoreSaved.scratchKey == key, let scratch = scoreSaved.scratch { return scratch }
-        let data = try await slow("score-scratch", "scoreScratch", ["today": Day.text(.now)])
+        let data = try await slow("score-scratch|\(key)", "scoreScratch", ["today": Day.text(.now)])
         let scratch = try JSONDecoder().decode(ScoreFile.Scratch?.self, from: data)
         guard key == scratchKey() else { return scratch }
         scoreSaved.scratchKey = key
