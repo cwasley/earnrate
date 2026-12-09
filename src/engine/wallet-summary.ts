@@ -12,7 +12,11 @@ import {
   pickedCategories,
 } from './evaluate.ts'
 import { introUntil, introWindows, openedOn } from './intro.ts'
-import { effectiveMemberships, membershipName } from './memberships.ts'
+import {
+  effectiveMemberships,
+  membershipName,
+  withYour,
+} from './memberships.ts'
 import { milestoneSummaries, type MilestoneSummary } from './milestones.ts'
 import {
   creditStates,
@@ -32,6 +36,7 @@ import { rotationGap } from './rotation.ts'
 import { activationName, activationRules } from './setup.ts'
 import {
   backText,
+  bareRate,
   CAP_PERIODS,
   capitalize,
   creditBack,
@@ -224,8 +229,9 @@ function capLimit(card: Card, shown: Rule[], rule: Rule): string {
 
 // Best first. Leaves out rates behind a membership the wallet lacks and a
 // lower tier an uncapped, always-on higher rate fully covers (Prime Visa's 3%
-// without Prime, once Prime is held). Rules at the same rate share a line.
-// With `cents`, a point rate also says what it's worth: "(3% back)".
+// without Prime, once Prime is held); a rate a membership the wallet has
+// gives names it. Rules at the same rate share a line. With `cents`, a point
+// rate also says what it's worth: "(3% back)".
 export function headlineRates(
   catalog: Catalog,
   wallet: Wallet,
@@ -286,16 +292,18 @@ export function headlineRates(
       capLimit(card, shown, r),
       pending ? 'once activated' : '',
       payment === undefined ? '' : ` ${PAYMENT_PHRASES[payment]}`,
+      r.requires?.membership ?? '',
     ].join('|')
     lines.set(key, [...(lines.get(key) ?? []), r])
   }
   const rated: RateLine[] = [...lines].map(([key, rules]) => {
-    const [rate = '', limit = '', activate = '', paid = ''] = key.split('|')
+    const [rate = '', limit = '', activate = '', paid = '', member = ''] =
+      key.split('|')
     return {
       rate: Number(rate),
       rules,
       line: withBack(
-        `${earnText(catalog, Number(rate), currency)} ${wherePhrase(catalog, card, rules)}${paid}`,
+        `${earnText(catalog, Number(rate), currency)} ${wherePhrase(catalog, card, rules)}${paid}${member === '' ? '' : ` ${withYour(catalog, member)}`}`,
         Number(rate),
         [limit, activate],
       ),
@@ -331,6 +339,39 @@ export function headlineRates(
 }
 
 type RateLine = { rate: number; rules: Rule[]; line: string }
+
+// A category choice as its rate: "3%", or the rate a membership the person
+// has pays on it in place of the card's own, "3.75% with your BofA Rewards
+// Preferred Plus". `has` is effectiveMemberships'.
+export function choiceLabel(
+  catalog: Catalog,
+  card: Card,
+  choiceId: string,
+  has: readonly string[],
+  today: string,
+): string {
+  const on = card.rules.filter(
+    (r) => r.match.choice === choiceId && inEffect(r, today),
+  )
+  const own = Math.max(
+    0,
+    ...on
+      .filter((r) => r.requires?.membership === undefined)
+      .map((r) => r.rate),
+  )
+  const tier = on
+    .filter(
+      (r) =>
+        r.requires?.membership !== undefined &&
+        has.includes(r.requires.membership) &&
+        r.rate > own,
+    )
+    .sort((a, b) => b.rate - a.rate)[0]
+  const member = tier?.requires?.membership
+  return tier === undefined || member === undefined
+    ? choiceName(choiceId)
+    : `${bareRate(tier.rate, card.currency)} ${withYour(catalog, member)}`
+}
 
 const sameMatch = (a: Rule, b: Rule) =>
   JSON.stringify(a.match) === JSON.stringify(b.match) &&
@@ -695,7 +736,17 @@ export function walletSummary(
             picks: held.chosen.picks,
             pickNames: Object.fromEntries(
               Object.entries(held.chosen.picks).map(([choice, options]) => [
-                choiceName(choice),
+                choiceLabel(
+                  catalog,
+                  card,
+                  choice,
+                  effectiveMemberships(
+                    catalog,
+                    wallet.memberships,
+                    wallet.cards.map((c) => c.id),
+                  ),
+                  today,
+                ),
                 options.map((o) => optionName(catalog, card, choice, o)),
               ]),
             ),

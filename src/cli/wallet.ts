@@ -371,7 +371,7 @@ export async function runWalletCommand(
         ? `\n${DETAILS_LEFT_OUT}\n`
         : ''
     io.stdout(
-      `${header}${result.cards.map((c, i) => formatCardInfo(catalog, c, details?.[i])).join('\n')}\n${footer}`,
+      `${header}${result.cards.map((c, i) => formatCardInfo(catalog, c, details?.[i], { memberships: held?.memberships ?? [], today: io.today })).join('\n')}\n${footer}`,
     )
     return 0
   }

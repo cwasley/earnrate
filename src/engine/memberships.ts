@@ -2,6 +2,7 @@ import type { Card } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Membership } from '../schema/membership.ts'
 import {
+  capitalize,
   costsBelowZero,
   listed,
   money,
@@ -43,10 +44,15 @@ export function membershipUpgradeText(
   return `${upgrades.length > 1 ? 'Up to ' : ''}${pct(best.effectiveReturnPct)} with ${name}`
 }
 
+// Beside a rate a saved membership gives: "with your BofA Rewards Preferred
+// Plus". A member rate never shows without it.
+export const withYour = (catalog: Catalog, id: string) =>
+  `with your ${membershipName(catalog, id)}`
+
 // A row whose rate needs a membership: "With your BofA Rewards Preferred
 // Plus."
 export const withYourText = (catalog: Catalog, id: string) =>
-  `With your ${membershipName(catalog, id)}.`
+  `${capitalize(withYour(catalog, id))}.`
 
 // The membership a card's rate here needs: its matched rule's, else the one
 // the card itself needs (Costco Anywhere). Null for neither.
