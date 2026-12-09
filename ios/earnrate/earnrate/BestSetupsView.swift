@@ -247,8 +247,7 @@ private struct SetupRowView: View {
             ForEach(row.cards) { card in
                 NavigationLink(value: Route.card(card.id)) {
                     HStack(spacing: 8) {
-                        Label(card.shortName, systemImage: "creditcard")
-                            .labelStyle(.titleAndIcon)
+                        Text(card.shortName)
                             .font(.footnote.weight(.semibold))
                         Spacer(minLength: 0)
                         RowChevron()

@@ -119,6 +119,7 @@ import {
   nightStates,
   unsaidCreditsYear,
   walletCreditsAt,
+  type CreditChoice,
 } from '../../src/engine/credits.ts'
 import { bonusStatus } from '../../src/engine/bonus.ts'
 import { activationGroup } from '../../src/engine/evaluate.ts'
@@ -3575,33 +3576,46 @@ export function walletWorth(request: {
 // ---------------------------------------------------------------------------
 // A saved card's settings: only what that card needs.
 
+// A held card's credits as tiles to mark used or not, as card settings and
+// the card page's fee section both show them; "2 of 4 · $240/yr" (or "None")
+// says what's marked used.
+export type CreditMarks = {
+  title: string
+  summary: string
+  tiles: {
+    id: string
+    name: string
+    worth: string | null
+    answer: 'used' | 'skipped' | null
+    state: string // "Used", "Not used", "Not answered", for VoiceOver
+  }[]
+  enroll: string | null
+}
+
 export type CardSettings = {
   card: CardRow
   note: string | null
   picks: PickGroup[]
   activationsTitle: string
   activations: ActivationRow[]
-  credits: {
-    title: string
-    all: string
-    none: string
-    tiles: {
-      id: string
-      name: string
-      worth: string | null
-      answer: 'used' | 'skipped' | null
-      state: string // "Used", "Not used", "Not answered", for VoiceOver
-    }[]
-    enroll: string | null
-    detailsTitle: string
-    details: {
-      id: string
-      name: string
-      text: string
-      used: { label: string; value: number; max: number } | null
-      night: { label: string; value: number | null; placeholder: string } | null
-    }[]
-  } | null
+  credits:
+    | (CreditMarks & {
+        all: string
+        none: string
+        detailsTitle: string
+        details: {
+          id: string
+          name: string
+          text: string
+          used: { label: string; value: number; max: number } | null
+          night: {
+            label: string
+            value: number | null
+            placeholder: string
+          } | null
+        }[]
+      })
+    | null
   // "Fee date" or "Anniversary" by the month and day, and why earnrate
   // asks, a tap away. Only a hand-set date is `clearable`: one from the
   // account's opening day comes straight back.
@@ -3645,6 +3659,30 @@ export type CardSettings = {
 
 const STATE_WORDS = { used: 'Used', skipped: 'Not used' }
 
+function creditMarks(
+  c: Catalog,
+  cardId: string,
+  choices: CreditChoice[],
+): CreditMarks {
+  const used = choices.filter((x) => x.answer === 'used')
+  const yearly = used.reduce((sum, x) => sum + (x.yearly ?? 0), 0)
+  return {
+    title: 'Credits you use',
+    summary:
+      used.length === 0
+        ? 'None'
+        : `${String(used.length)} of ${String(choices.length)} · ${wholeDollars(yearly)}/yr`,
+    tiles: choices.map((x) => ({
+      id: x.id,
+      name: x.name,
+      worth: creditWorth(x),
+      answer: x.answer,
+      state: x.answer === null ? 'Not answered' : STATE_WORDS[x.answer],
+    })),
+    enroll: enrollLine(c, cardId, choices),
+  }
+}
+
 export function cardSettings(request: {
   wallet?: unknown
   id: string
@@ -3675,17 +3713,9 @@ export function cardSettings(request: {
       choices.length === 0
         ? null
         : {
-            title: 'Credits you use',
+            ...creditMarks(c, card.id, choices),
             all: 'All',
             none: 'None',
-            tiles: choices.map((x) => ({
-              id: x.id,
-              name: x.name,
-              worth: creditWorth(x),
-              answer: x.answer,
-              state: x.answer === null ? 'Not answered' : STATE_WORDS[x.answer],
-            })),
-            enroll: enrollLine(c, card.id, choices),
             detailsTitle: 'Credit details',
             details: [
               ...credits.map((x) => ({
@@ -4339,12 +4369,21 @@ export type CardPage = {
   // Left out with `feeWorth: false` for a card that may have one, which
   // the app then asks cardFeeWorth for.
   feeWorthLater: boolean
+  // A held fee card's credits to mark used, folded away in its fee section.
+  creditUse: CreditMarks | null
   changes: string[]
   checked: string
   sources: string[]
   // A saved fee card's Keep or replace, asked for before it's worked out
   // (keepOrReplace), as the site's card settings do.
-  keep: { title: string; lead: string; button: string } | null
+  // `onOpen` when it's worked out as the page opens: for a card held with
+  // others, where its bars carry the card's figure (`FeeWorthParts.below`).
+  keep: {
+    title: string
+    lead: string
+    button: string
+    onOpen: boolean
+  } | null
   compare: string // the button that opens the picker for a second card
   // "Tell me when this offer goes up", for a card with a public offer
   // that isn't held; which cards are watched is kept by the app.
@@ -4378,6 +4417,18 @@ function earningShort(
 // Membership Rewards".
 const earnUnit = (c: Catalog, currency: string) =>
   earnText(c, 1, currency).replace(/^\S+ /, '')
+
+function creditUse(
+  c: Catalog,
+  card: Card,
+  wallet: Wallet | null,
+  today: string,
+): CreditMarks | null {
+  const h = wallet?.cards.find((k) => k.id === card.id)
+  if (!wallet || !h || (card.annual_fee ?? 0) <= 0) return null
+  const choices = creditChoices(c, card, h, today, wallet.valuations)
+  return choices.length === 0 ? null : creditMarks(c, card.id, choices)
+}
 
 // A card's page: what the site's card page and search_cards say about it.
 // Whether its fee is worth it takes seconds without a JIT, so the app asks
@@ -4481,6 +4532,7 @@ export function cardPage(request: {
       later &&
       (card.annual_fee ?? 0) > 0 &&
       card.applications_closed === undefined,
+    creditUse: creditUse(c, card, wallet, today),
     changes: details?.changes ?? [],
     checked: checkedText(card, today),
     sources: card.source_urls,
@@ -4493,6 +4545,7 @@ export function cardPage(request: {
             title: KEEP_OR_REPLACE,
             lead: KEEP_OR_REPLACE_ASK,
             button: COMPARE_CHEAPER,
+            onOpen: heldWithOthers(c, wallet, card.id),
           }
         : null,
     compare: COMPARE.button,
@@ -4603,7 +4656,6 @@ export type KeepAnswer = {
   lead: string // "The Sapphire Reserve adds about $120 a year after its fee"
   saved: string | null // what the best cheaper card keeps, after the lead
   unsaid: string | null // credits the person hasn't said they use
-  unsaidButton: string
   replacements: {
     card: CardRow
     short: string // "Keeps 20%, $795 less in fees"
@@ -4652,7 +4704,11 @@ function keepBars(k: KeepOrReplace): KeepBar[] {
   })
   return [
     bar(
-      k.alone ? 'What it earns' : 'What it adds',
+      k.alone
+        ? 'What it earns'
+        : k.renewal.credits > 0
+          ? 'What it adds beyond your other cards, with the credits you use'
+          : 'What it adds beyond your other cards',
       Math.max(k.added + k.fee, 0),
       'gain',
     ),
@@ -4686,7 +4742,6 @@ export function keepOrReplace(request: {
       lead: keepOrReplaceLead(c, k),
       saved: best ? feeSavedText(k, best) : null,
       unsaid: unsaid === '' ? null : unsaid,
-      unsaidButton: 'Say which you use',
       replacements: k.replacements.map((r) => {
         const others = alternativesText(c, r)
         return {
@@ -5266,7 +5321,17 @@ export type FeeWorthParts = {
   typical: string | null
   countedTitle: string
   counted: string[]
+  // For a card held with others: said in place of the figure, meter, rows
+  // and typical line while Keep or replace, just below, shows the card's
+  // figure against the rest of the wallet. The app keeps the figure when
+  // Keep or replace has none to show.
+  below: string | null
 }
+
+const FEE_WORTH_BELOW = 'What it adds beyond your other cards is just below.'
+
+const heldWithOthers = (c: Catalog, wallet: Wallet, id: string) =>
+  wallet.cards.some((h) => h.id !== id && c.cards.some((x) => x.id === h.id))
 
 // Whether a card's annual fee is worth it, the slow part of its page: a
 // held card's with the credits marked used in the wallet.
@@ -5295,21 +5360,34 @@ export function cardFeeWorth(request: {
       typical: null,
       countedTitle: WHATS_COUNTED,
       counted: [],
+      below: null,
     }
-  const v = feeVerdict(
-    c,
-    w,
-    today,
-    valuations,
-    heldCards.find((h) => h.id === card.id) ?? null,
+  const held = heldCards.find((h) => h.id === card.id) ?? null
+  const v = feeVerdict(c, w, today, valuations, held)
+  const text = feeWorthAnswer(c, w, valuations, v.sentence).text
+  // Keep or replace, just below on the page, gives the held card's figure
+  // against the rest of the wallet; a second figure here, against a card
+  // not held, would read as a contradiction.
+  const below =
+    held !== null &&
+    saved !== null &&
+    heldWithOthers(c, saved, card.id) &&
+    walletProblems(saved, c).length === 0
+      ? FEE_WORTH_BELOW
+      : null
+  const leader = c.cards.find(
+    (x) => x.id === w.at(w.typical).best.cards[0]?.cardId,
   )
+  const versus = `vs. ${leader === undefined ? 'the best no-fee card' : `the ${shortCardName(leader.name)}`}`
   return {
-    text: feeWorthAnswer(c, w, valuations, v.sentence).text,
+    text,
     title: FEE_VERDICT_TITLE,
     verdict: v.verdict,
     tone: v.tone,
     figure: v.figure,
-    figureNote: v.figureNote,
+    figureNote: v.figureNote.startsWith('a year')
+      ? `a year ${versus}${v.figureNote.slice('a year'.length)}`
+      : v.figureNote,
     meter:
       v.meter === null
         ? null
@@ -5321,10 +5399,15 @@ export function cardFeeWorth(request: {
             markLabel: BREAK_EVEN,
             maxLabel: v.meter.maxLabel,
           },
-    rows: v.rows.map(({ label, value, tone }) => ({ label, value, tone })),
+    rows: v.rows.map(({ label, value, tone }) => ({
+      label,
+      value: value.replace('vs. the best no-fee card', versus),
+      tone,
+    })),
     typical: v.typical,
     countedTitle: WHATS_COUNTED,
     counted: v.counted,
+    below,
   }
 }
 

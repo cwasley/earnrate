@@ -502,6 +502,9 @@ extension View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding()
             }
+            // At the largest sizes a sentence runs past the popover's foot:
+            // the scroll bar shows on opening that there's more.
+            .scrollIndicatorsFlash(onAppear: true)
             .frame(idealWidth: 320, maxHeight: 420)
             .presentationCompactAdaptation(.popover)
         }
@@ -749,7 +752,7 @@ struct AssumesDisclosure: View {
             .foregroundStyle(Color.inkSecondary)
             .padding(.top, 2)
         } label: {
-            Label(title, systemImage: "list.bullet.clipboard")
+            Text(title)
                 .font(.subheadline)
                 .foregroundStyle(Color.primary)
         }

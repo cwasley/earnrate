@@ -300,8 +300,7 @@ private struct TravelDetails: View {
             }
             NavigationLink(value: Route.card(row.card.id)) {
                 HStack(spacing: 8) {
-                    Label(row.card.shortName, systemImage: "creditcard")
-                        .labelStyle(.titleAndIcon)
+                    Text(row.card.shortName)
                         .font(.footnote.weight(.semibold))
                     Spacer(minLength: 0)
                     RowChevron()
@@ -396,7 +395,7 @@ struct ProtectionView: View {
 
             Section {
                 RowLink(value: Route.answer(p.answer.query)) {
-                    Label(p.answer.title, systemImage: id == "phone" ? "iphone" : "car")
+                    Text(p.answer.title)
                 }
             }
             .surfaceRows()
@@ -517,8 +516,7 @@ private struct ProtectionRowView: View {
                     }
                     NavigationLink(value: Route.card(row.card.id)) {
                         HStack(spacing: 8) {
-                            Label(row.card.shortName, systemImage: "creditcard")
-                                .labelStyle(.titleAndIcon)
+                            Text(row.card.shortName)
                                 .font(.footnote.weight(.semibold))
                             Spacer(minLength: 0)
                             RowChevron()

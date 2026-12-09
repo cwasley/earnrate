@@ -13,6 +13,16 @@ struct CardPageView: View {
     // Whether the fee is worth it is extra: when it can't be worked out,
     // the section is left out rather than shown loading.
     @State private var worthFailed = false
+    // Keep or replace, worked out on opening for a saved fee card: its bars
+    // carry the card's figure, so the fee section keeps its own only when
+    // there's no answer.
+    @State private var keepAnswer: KeepAnswer?
+    @State private var keepDone = false
+    @State private var keepFailure: String?
+    @State private var keepAttempt = 0
+    // Held alone, Keep or replace waits for its button.
+    @State private var keepAsked = false
+    @State private var creditsOpen = false
     @State private var failure: String?
     @State private var refusal: String?
     @State private var removal: Removal?
@@ -24,6 +34,7 @@ struct CardPageView: View {
     @State private var scrolled = false
     private static let keepAnchor = "keep"
     private static let feeAnchor = "fee"
+    private static let creditsAnchor = "credits"
     @Environment(\.openURL) private var openURL
 
     private var held: Bool { model.walletCards.contains { $0.id == id } }
@@ -42,8 +53,15 @@ struct CardPageView: View {
                             }
                         }
                         #if DEBUG
+                        .task {
+                            guard model.screenshotDetail == "\(id)#credits" else { return }
+                            try? await Task.sleep(for: .milliseconds(350))
+                            proxy.scrollTo(Self.creditsAnchor, anchor: .top)
+                        }
                         .onChange(of: worth?.verdict) {
-                            guard worth != nil, model.screenshotDetail == "\(id)#fee" else { return }
+                            guard worth != nil, !scrolled, ["\(id)#fee", "\(id)#use"].contains(model.screenshotDetail) else { return }
+                            scrolled = true
+                            if model.screenshotDetail == "\(id)#use" { creditsOpen = true }
                             Task {
                                 try? await Task.sleep(for: .milliseconds(350))
                                 proxy.scrollTo(Self.feeAnchor, anchor: .top)
@@ -71,8 +89,12 @@ struct CardPageView: View {
                 return
             }
             guard page?.feeWorthLater == true else { return }
-            worth = model.cachedFeeWorth(id)
-            if worth == nil {
+            // After a wallet change the last answer stays up until the new
+            // one is in, so marking a credit used here doesn't fold the
+            // section away under the tap.
+            if let cached = model.cachedFeeWorth(id) {
+                worth = cached
+            } else {
                 do {
                     worth = try await model.feeWorth(id)
                     worthFailed = false
@@ -80,6 +102,24 @@ struct CardPageView: View {
                     worthFailed = true
                 }
             }
+        }
+        .task(id: "\(model.revision)|\(keepAttempt)|\(page?.keep?.onOpen ?? false)|\(keepAsked || keepFirst)") {
+            guard let keep = page?.keep, keep.onOpen || keepAsked || keepFirst else { return }
+            #if DEBUG
+            let clock = ContinuousClock()
+            let began = clock.now
+            defer { print("keep or replace for \(id) in \(began.duration(to: clock.now))") }
+            #endif
+            do {
+                keepAnswer = try await model.keepOrReplace(id)
+                keepFailure = nil
+            } catch is CancellationError {
+                return
+            } catch {
+                keepAnswer = nil
+                keepFailure = error.localizedDescription
+            }
+            keepDone = true
         }
         .refusalAlert($refusal)
         .closedFromOutside($comparing)
@@ -147,7 +187,7 @@ struct CardPageView: View {
                 if held {
                     Section {
                         RowLink(value: Route.settings(id, nil)) {
-                            Label("Settings", systemImage: "slider.horizontal.3")
+                            Text("Settings")
                         }
                     }
                 }
@@ -247,6 +287,7 @@ struct CardPageView: View {
         Task {
             refusal = await model.remove(id, keep: keep)
             removal = nil
+            if refusal == nil { model.showWalletAfterRemoving() }
         }
     }
 
@@ -323,6 +364,7 @@ struct CardPageView: View {
             } header: {
                 SectionTitle("Statement credits")
             }
+            .id(Self.creditsAnchor)
         }
 
         if !page.perks.isEmpty {
@@ -345,7 +387,11 @@ struct CardPageView: View {
         if page.feeWorthLater && !worthFailed && (worth == nil || worth?.text != nil) {
             Section {
                 if let worth, worth.verdict != nil {
-                    FeeWorthRows(worth: worth)
+                    FeeWorthRows(worth: worth, below: keepCarriesFigure(page, worth) ? worth.below : nil) {
+                        if let marks = page.creditUse {
+                            CreditUseDisclosure(id: id, marks: marks, expanded: $creditsOpen)
+                        }
+                    }
                 } else {
                     ProgressView()
                         .frame(maxWidth: .infinity)
@@ -356,23 +402,63 @@ struct CardPageView: View {
             .id(Self.feeAnchor)
         }
 
-        if let keep = page.keep {
-            KeepOrReplaceSection(id: id, keep: keep, asked: keepFirst)
-                .id(Self.keepAnchor)
+        if let keep = page.keep, !keepDone || keepAnswer != nil || keepFailure != nil {
+            KeepOrReplaceSection(keep: keep, answer: keepAnswer, failure: keepFailure, working: keep.onOpen || keepAsked || keepFirst, asked: keepFirst) {
+                keepAsked = true
+            } retry: {
+                keepFailure = nil
+                keepDone = false
+                keepAttempt += 1
+            }
+            .id(Self.keepAnchor)
         }
+    }
+
+    // Whether Keep or replace, just below, shows (or is still working out)
+    // the held card's verdict and figure, in place of the fee section's own.
+    // Without an answer the fee section keeps both: never none, never two.
+    private func keepCarriesFigure(_ page: CardPage, _ worth: FeeWorth) -> Bool {
+        worth.below != nil && page.keep != nil && keepFailure == nil && (keepAnswer != nil || !keepDone)
     }
 
 }
 
 // Whether the fee is worth it: a verdict and one yearly figure, a meter to
 // where the credits break even, a row each for using none, some or all of
-// them, and what's counted one tap away.
-private struct FeeWorthRows: View {
+// them, and what's counted one tap away. With `below`, that line alone, no
+// verdict: Keep or replace, just below, has the held card's. `credits` (the
+// credits used, folded away) goes just above what's counted.
+private struct FeeWorthRows<Credits: View>: View {
     let worth: FeeWorth
+    let below: String?
+    @ViewBuilder let credits: () -> Credits
     @State private var counted = false
     @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
+        if let below {
+            Text(below)
+                .font(.subheadline)
+                .foregroundStyle(Color.inkSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.vertical, 4)
+        } else {
+            own
+        }
+        credits()
+        if !worth.counted.isEmpty {
+            DisclosureGroup(worth.countedTitle, isExpanded: $counted) {
+                ForEach(worth.counted, id: \.self) {
+                    Text($0)
+                        .font(.footnote)
+                        .foregroundStyle(Color.inkSecondary)
+                }
+            }
+            .font(.subheadline)
+        }
+    }
+
+    @ViewBuilder private var own: some View {
         VStack(alignment: .leading, spacing: 4) {
             if let verdict = worth.verdict {
                 Text(verdict)
@@ -416,16 +502,6 @@ private struct FeeWorthRows: View {
                 .font(.footnote)
                 .foregroundStyle(Color.inkSecondary)
         }
-        if !worth.counted.isEmpty {
-            DisclosureGroup(worth.countedTitle, isExpanded: $counted) {
-                ForEach(worth.counted, id: \.self) {
-                    Text($0)
-                        .font(.footnote)
-                        .foregroundStyle(Color.inkSecondary)
-                }
-            }
-            .font(.subheadline)
-        }
     }
 
     private static func color(_ tone: String) -> AnyShapeStyle {
@@ -441,6 +517,7 @@ private struct FeeWorthRows: View {
 // marked where they make up the fee.
 private struct FeeMeter: View {
     let meter: FeeWorth.Meter
+    @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
         let top = max(meter.max, 1)
@@ -462,7 +539,7 @@ private struct FeeMeter: View {
                 .frame(height: 18)
             }
             .frame(height: 18)
-            MeterScale(fraction: mark) {
+            MeterScale(fraction: mark, stacked: size.isAccessibilitySize) {
                 Text(meter.lowLabel)
                 Text(meter.maxLabel)
                 Text(meter.markLabel)
@@ -476,9 +553,11 @@ private struct FeeMeter: View {
 
 // The low and high labels at the ends and the third centered at `fraction`
 // of the width, kept clear of both; on a line of its own under them when
-// there's no room between.
+// there's no room between, or at the accessibility sizes, where three
+// labels on one line read as one ("$0 Break even $1,420").
 private struct MeterScale: Layout {
     let fraction: Double
+    var stacked = false
 
     private func between(_ width: CGFloat, _ subviews: Subviews) -> Bool {
         let total = subviews.map { $0.sizeThatFits(.unspecified).width }.reduce(0, +)
@@ -489,7 +568,7 @@ private struct MeterScale: Layout {
         let width = proposal.width ?? 0
         let heights = subviews.map { $0.sizeThatFits(.unspecified).height }
         let line = heights.max() ?? 0
-        let wraps = subviews.count > 2 && !between(width, subviews)
+        let wraps = subviews.count > 2 && (stacked || !between(width, subviews))
         return CGSize(width: width, height: wraps ? line + (heights.last ?? 0) + 2 : line)
     }
 
@@ -502,7 +581,7 @@ private struct MeterScale: Layout {
         guard subviews.count > 2 else { return }
         let mid = subviews[2].sizeThatFits(.unspecified)
         let x = bounds.minX + bounds.width * fraction - mid.width / 2
-        if between(bounds.width, subviews) {
+        if !stacked && between(bounds.width, subviews) {
             let lo = bounds.minX + low.width + 8
             let hi = bounds.maxX - high.width - 8 - mid.width
             subviews[2].place(at: CGPoint(x: min(max(x, lo), hi), y: bounds.minY), proposal: .unspecified)
@@ -519,37 +598,67 @@ private struct MeterScale: Layout {
 // in its row.
 private struct CreditTiles: View {
     let credits: [CardPage.Credit]
+    @ScaledMetric(relativeTo: .footnote) private var tileWidth: CGFloat = 96
+
+    var body: some View {
+        CreditGrid(items: credits, words: credits.map { CreditTile.label($0.name) }, font: .footnote, tileWidth: tileWidth, reserve: CreditTile.inset * 2) {
+            CreditTile(credit: $0)
+        }
+    }
+}
+
+// The card page's rule for credit tiles, wherever they show: as many to a
+// row as `tileWidth` allows, up to three and no more than there are, fewer
+// when a label's longest word (in `font`) wouldn't fit a tile's line once
+// `reserve` (the tile's padding and anything beside the label) is taken.
+struct CreditGrid<Item: Identifiable, Tile: View>: View {
+    let items: [Item]
+    let words: [String]
+    let font: Font
+    let tileWidth: CGFloat
+    let reserve: CGFloat
+    @ViewBuilder let tile: (Item) -> Tile
     @State private var width: CGFloat = 0
     @State private var longestWord: CGFloat = 0
-    @ScaledMetric(relativeTo: .footnote) private var tileWidth: CGFloat = 96
     private let spacing: CGFloat = 8
 
-    // Fewer to a row when a label's longest word wouldn't fit a tile's line.
     private var perRow: Int {
-        var n = max(1, min(3, Int((width + spacing) / (tileWidth + spacing))))
-        while n > 1 && (width - spacing * CGFloat(n - 1)) / CGFloat(n) - CreditTile.inset * 2 < longestWord {
+        var n = max(1, min(3, items.count, Int((width + spacing) / (tileWidth + spacing))))
+        while n > 1 && columnWidth(n) - reserve < longestWord {
             n -= 1
         }
         return n
     }
 
+    private func columnWidth(_ n: Int) -> CGFloat {
+        (width - spacing * CGFloat(n - 1)) / CGFloat(n)
+    }
+
     var body: some View {
         let perRow = perRow
+        // Each cell gets its column's width: measured at any other width, a
+        // label that wraps further makes its row taller than the list row
+        // was sized for, and the tiles run over the section's edges.
+        let cell: CGFloat? = width > 0 ? max(columnWidth(perRow), 0) : nil
         Grid(horizontalSpacing: spacing, verticalSpacing: spacing) {
-            ForEach(Array(stride(from: 0, to: credits.count, by: perRow)), id: \.self) { start in
+            ForEach(Array(stride(from: 0, to: items.count, by: perRow)), id: \.self) { start in
                 GridRow {
-                    ForEach(credits[start..<min(start + perRow, credits.count)]) { CreditTile(credit: $0) }
-                    ForEach(0..<max(0, start + perRow - credits.count), id: \.self) { _ in
-                        Color.clear.gridCellUnsizedAxes(.vertical)
+                    ForEach(items[start..<min(start + perRow, items.count)]) {
+                        tile($0).frame(width: cell)
+                    }
+                    ForEach(0..<max(0, start + perRow - items.count), id: \.self) { _ in
+                        Color.clear.frame(width: cell).gridCellUnsizedAxes(.vertical)
                     }
                 }
             }
         }
+        // Its whole height, so the list row never clips the last tile.
+        .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .background(alignment: .topLeading) {
-            Text(credits.flatMap { CreditTile.label($0.name).split(separator: " ") }.joined(separator: "\n"))
-                .font(.footnote)
+            Text(words.flatMap { $0.split(separator: " ") }.joined(separator: "\n"))
+                .font(font)
                 .fixedSize()
                 .hidden()
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { longestWord = $0 }
