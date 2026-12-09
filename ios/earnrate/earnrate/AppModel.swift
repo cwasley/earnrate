@@ -98,6 +98,7 @@ enum AppTab: Hashable {
     // The phone lets earnrate notify, so card changes can be told.
     private(set) var notificationsAllowed = false
     private(set) var cardChangesOn = CardChanges.on
+    private(set) var cardChangesChosen = CardChanges.chosen
     // Goes up each time RootView may ask iOS for its rating prompt.
     private(set) var ratingRequests = 0
     // Goes up when a tap from outside the app closes every sheet, so what
@@ -1272,6 +1273,7 @@ enum AppTab: Hashable {
     // notifications if it never has, as turning on reminders does.
     func setCardChanges(_ on: Bool) async {
         cardChangesOn = on
+        cardChangesChosen = true
         CardChanges.setOn(on)
         guard on else { return }
         let allowed = await ReminderSchedule.allow()

@@ -150,13 +150,42 @@ describe('where a notification tap lands', () => {
   })
 })
 
-test('the card-changes switch shows the notifications-off line as reminders do', async () => {
-  const sheet = await swift('WalletSettingsSheet.swift')
-  const changes = sheet.slice(sheet.indexOf('settings.cardChanges.label'))
-  const section = changes.slice(0, changes.indexOf('} header:'))
-  expect(section).toContain('model.notificationsDenied')
-  expect(section).toContain('settings.reminders.denied')
-  expect(section).toContain('settings.reminders.openSettings')
+describe('the card-changes switch', () => {
+  test('shows on by default only while notifications are allowed, and on by choice when they are off', async () => {
+    const sheet = await swift('WalletSettingsSheet.swift')
+    const toggle =
+      /settings\.cardChanges\.label, isOn: Binding\(get: \{ ([^}]*) \}/.exec(
+        sheet,
+      )
+    expect(toggle?.[1]).toBe(
+      'model.cardChangesOn && (model.notificationsAllowed || model.cardChangesChosen)',
+    )
+    const changes = await swift('CardChanges.swift')
+    expect(changes).toMatch(
+      /static var chosen: Bool \{\s*UserDefaults\.standard\.object\(forKey: onKey\) != nil/,
+    )
+    expect(changes).toMatch(/forKey: onKey\) as\? Bool \?\? true/)
+    const model = await swift('AppModel.swift')
+    const set = model.slice(model.indexOf('func setCardChanges('))
+    expect(set.slice(0, set.indexOf('\n    }\n'))).toContain(
+      'cardChangesChosen = true',
+    )
+  })
+
+  test('the notifications-off line shows once on the settings sheet', async () => {
+    const sheet = await swift('WalletSettingsSheet.swift')
+    expect(sheet.match(/Text\(settings\.reminders\.denied\)/g)).toHaveLength(1)
+    expect(
+      sheet.match(/Button\(settings\.reminders\.openSettings\)/g),
+    ).toHaveLength(1)
+    const reminders = sheet.slice(
+      sheet.indexOf('settings.reminders.label'),
+      sheet.indexOf('settings.cardChanges.label'),
+    )
+    expect(reminders).toMatch(
+      /if model\.notificationsDenied \{\s*Text\(settings\.reminders\.denied\)/,
+    )
+  })
 })
 
 test('a card page drops a result worked out for an older wallet', async () => {
