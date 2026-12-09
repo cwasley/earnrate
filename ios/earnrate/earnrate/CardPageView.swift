@@ -442,7 +442,9 @@ struct CardPageView: View {
                             whatIf = picked
                         }
                     }
-                    FeeSpending(spending: view.spending, level: $level)
+                    if let spending = view.spending {
+                        FeeSpending(spending: spending, level: $level)
+                    }
                 } else {
                     ProgressView()
                         .frame(maxWidth: .infinity)
@@ -529,6 +531,7 @@ private struct FeeSummary: View {
         switch tone {
         case "good": .positive
         case "weak": .caution
+        case "plain": .inkSecondary
         default: .maybe
         }
     }

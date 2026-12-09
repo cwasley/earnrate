@@ -398,10 +398,6 @@ export type FeeLevel = {
   // credits and fee: beyond the person's other cards when `wallet` is
   // given, else beyond the best no-fee card.
   extra: number
-  // For the "close to the best card" rule: the card's bonus spending a
-  // year and what the best no-fee card nets on it.
-  spend: number
-  reference: number
 }
 
 // The card at each spending level. With `wallet` (one that holds the card
@@ -433,13 +429,7 @@ export function feeLevels(
             ),
             typical: true,
           }).rewardsAdded
-    return {
-      level,
-      monthly,
-      extra: roundCents(extra),
-      spend: card.spend,
-      reference: best.net,
-    }
+    return { level, monthly, extra: roundCents(extra) }
   })
 }
 

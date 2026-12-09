@@ -5881,7 +5881,7 @@ describe('the app says it in figures, with the sentences a tap away', () => {
       wallet: { version: 1, cards: [{ id: 'amex-gold' }] },
     })
     expect(alone.basis?.mode).toBe('alone')
-    expect(alone.view?.verdict).toMatch(/ for you(, just)?$/)
+    expect(alone.view?.verdict).toMatch(/ for you$/)
     expect(alone.view?.note).toMatch(
       /^a year after its \$325 fee, vs\. the [A-Z][\w ]+$/,
     )

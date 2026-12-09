@@ -1726,7 +1726,7 @@ struct FeeView: Decodable, Equatable {
     }
 
     let verdict: String
-    let tone: String // "good", "weak", "maybe"
+    let tone: String // "good", "weak", "plain", "maybe"
     let figure: String
     let note: String
     let bar: Bar
@@ -1734,7 +1734,8 @@ struct FeeView: Decodable, Equatable {
     let spoken: String
     // A card not held: its credits to try here, none of it saved.
     let credits: CreditMarks?
-    let spending: Spending
+    // Nil when no spending level changes the figure.
+    let spending: Spending?
 }
 
 struct About: Decodable {

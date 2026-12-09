@@ -107,7 +107,7 @@ import {
   checklistRows,
   type ChecklistRowItem,
 } from '../../src/engine/checklist.ts'
-import { EPSILON, HALF_CENT, isClose } from '../../src/engine/compare.ts'
+import { EPSILON, HALF_CENT } from '../../src/engine/compare.ts'
 import {
   changedMarks,
   heldMarks,
@@ -5168,7 +5168,9 @@ export type FeeBasis = {
   fee: number // whole dollars
   extraLabel: string // "Extra points", "Extra cash back"
   lessLabel: string // "Fewer points", "Less cash back": earning less
-  spending: string // "Groceries, dining and travel"
+  // What Less and More scale, mid-sentence: "groceries, dining and travel",
+  // or ALL_SPENDING.
+  spending: string
   // The card's credits with a dollar value, as its credit tiles list them.
   credits: { id: string; name: string; worth: string | null; yearly: number }[]
   // Each spending level, with the no-fee card compared with there.
@@ -5177,7 +5179,7 @@ export type FeeBasis = {
 
 export type FeeView = {
   verdict: string
-  tone: 'good' | 'weak' | 'maybe'
+  tone: 'good' | 'weak' | 'plain' | 'maybe'
   figure: string // "$43 ahead", "Costs about $57"
   note: string // "a year after its $325 fee, beyond what your other cards earn"
   // Dollars a year, whole: extra earning, then the credits counted, on a
@@ -5196,12 +5198,13 @@ export type FeeView = {
   // A card not held: its credits to try, none of it saved. A held card's
   // are the page's `creditUse`, which marks them in the wallet.
   credits: CreditMarks | null
+  // Null when no level changes the figure.
   spending: {
     label: string
     levels: { id: SpendingLevel; name: string }[]
     level: SpendingLevel
-    hint: string // "Typical is about $870 a month"
-  }
+    hint: string // "Typical: about $870 a month on groceries, dining and travel"
+  } | null
 }
 
 export type FeeSection = {
@@ -5218,17 +5221,23 @@ const LEVEL_NAMES: Record<SpendingLevel, string> = {
   more: 'More',
 }
 
+const SPENDING_LABEL = 'Simulate monthly spending'
+const ALL_SPENDING = 'everything'
+
+// Within this many dollars a year of its fee, either way, a card comes out
+// about even. Matches the about-even line on earnrate.dev's card pages.
+export const FEE_ABOUT_EVEN = 25
+
 const heldWithOthers = (c: Catalog, wallet: Wallet, id: string) =>
   wallet.cards.some((h) => h.id !== id && c.cards.some((x) => x.id === h.id))
 
 // The typical month's own words for its kinds of travel: said once, as
 // "travel".
 const TRAVEL_WORDS = new Set(['Flights', 'Hotels', 'Other travel'])
-const BONUS_WORDS = 4
 
-// "Groceries, dining and travel": the card's bonus lines in the typical
-// month's words, "Amazon" with its capital; past a few, or with everything
-// else among them, said as a whole.
+// "groceries, dining and travel": the card's bonus lines in the typical
+// month's words, mid-sentence, "Amazon" with its capital; with everything
+// else among them, ALL_SPENDING.
 function bonusSpendingWords(c: Catalog, w: FeeYear): string {
   const typical = typicalSpendLines(c)
   const words = w.lines.map((l) => {
@@ -5244,19 +5253,24 @@ function bonusSpendingWords(c: Catalog, w: FeeYear): string {
       : midSentence(word)
   })
   const said = [...new Set(words)]
-  if (w.everywhere || said.includes('everything else')) return 'All spending'
-  return said.length > BONUS_WORDS
-    ? 'Its bonus categories'
-    : capitalize(inOrder(said))
+  return w.everywhere || said.includes('everything else')
+    ? ALL_SPENDING
+    : inOrder(said)
 }
 
+// Whether Less and More change the figure: what the card earns, whole
+// dollars, isn't the same at every level.
+const levelsMatter = (levels: readonly FeeLevel[]) =>
+  new Set(levels.map((l) => Math.round(l.extra))).size > 1
+
 // What the held card adds beyond the person's other cards: what that
-// counts and on what.
+// counts and on what. `spending` is what Less and More change, null when
+// they're not shown.
 function heldCounted(
   c: Catalog,
   card: Card,
   wallet: Wallet,
-  spending: string,
+  spending: string | null,
   start: string,
   today: string,
 ): string[] {
@@ -5266,7 +5280,7 @@ function heldCounted(
   const monthly = typicalSpendLines(c).reduce((s, l) => s + l.monthly, 0)
   return [
     'What it adds is what your cards earn a year with it, less what your other cards would earn on the same spending without it, each purchase on the card that earns the most.',
-    `The spending is a typical month of about ${wholeDollars(monthly)}, the same every month. ${spending === 'All spending' ? 'Less and More change all of it.' : `Less and More change only ${midSentence(spending)}.`}`,
+    `The spending is a typical month of about ${wholeDollars(monthly)}, the same every month.${spending === null ? '' : spending === ALL_SPENDING ? ' Less and More change all of it.' : ` Less and More change only ${spending}.`}`,
     card.currency === 'cash'
       ? 'Cash back at face value.'
       : `${currencyName(c, card.currency)} at ${num(centsPerUnit)}¢ each, ${saved ? 'your saved value' : "earnrate's default"}.`,
@@ -5294,29 +5308,25 @@ function feeView(
   const credits = sum(chosen)
   const all = sum(b.credits)
   const net = extra + credits - b.fee
-  // The one "close to the best card" rule, on shares of the card's bonus
-  // spending, with the best no-fee card's earnings there as the yardstick.
-  const close = () => {
-    const mine = at.reference + net
-    const [hi, lo] =
-      mine >= at.reference ? [mine, at.reference] : [at.reference, mine]
-    return (
-      at.spend > 0 &&
-      lo > 0 &&
-      isClose((lo / at.spend) * 100, (hi / at.spend) * 100)
-    )
-  }
+  const kindOf = (dollars: number) =>
+    dollars >= FEE_ABOUT_EVEN
+      ? 'worth'
+      : dollars <= -FEE_ABOUT_EVEN
+        ? 'not'
+        : 'even'
   const held = b.mode !== 'not-held'
   const n = b.credits.length
   const every = !held && n > 0 && chosen.length === n
-  const ifCredits = every && extra - b.fee < 0 && net >= 0
-  const kind = net < 0 ? 'not' : close() ? 'just' : 'worth'
+  const kind = kindOf(net)
+  const ifCredits = every && kind === 'worth' && kindOf(extra - b.fee) !== kind
   const forYou = held ? ' for you' : ''
   const verdict = ifCredits
     ? `Worth it if you use the ${n === 1 ? 'credit' : 'credits'}`
     : kind === 'not'
       ? `Not worth it${forYou}`
-      : `Worth it${forYou}${kind === 'just' ? ', just' : ''}`
+      : kind === 'even'
+        ? `About even${forYou}`
+        : `Worth it${forYou}`
   const fee = wholeDollars(b.fee)
   const versus = `vs. ${at.versus}`
   const which =
@@ -5330,9 +5340,11 @@ function feeView(
           ? ', with none of its credits'
           : ', with the credits you picked'
   const note =
-    b.mode === 'held'
-      ? `a year after its ${fee} fee, beyond what your other cards earn`
-      : `a year after its ${fee} fee${which}, ${versus}`
+    b.mode !== 'held'
+      ? `a year after its ${fee} fee${which}, ${versus}`
+      : extra === 0
+        ? `a year after its ${fee} fee. Your other cards already earn as much where it earns its bonus.`
+        : `a year after its ${fee} fee, beyond what your other cards earn`
   const shown = Math.max(extra, 0)
   const legend: FeeView['legend'] = [
     extra < 0
@@ -5351,7 +5363,13 @@ function feeView(
   ]
   return {
     verdict,
-    tone: ifCredits ? 'maybe' : kind === 'not' ? 'weak' : 'good',
+    tone: ifCredits
+      ? 'maybe'
+      : kind === 'not'
+        ? 'weak'
+        : kind === 'even'
+          ? 'plain'
+          : 'good',
     figure: feeYearFigure(net),
     note,
     bar: { extra: shown, credits, all, mark: b.fee + shown - extra },
@@ -5364,15 +5382,17 @@ function feeView(
             b,
             chosen.map((x) => x.id),
           ),
-    spending: {
-      label: b.spending,
-      levels: b.levels.map((l) => ({
-        id: l.level,
-        name: LEVEL_NAMES[l.level],
-      })),
-      level: at.level,
-      hint: `${LEVEL_NAMES[at.level]} is about ${wholeDollars(at.monthly)} a month`,
-    },
+    spending: levelsMatter(b.levels)
+      ? {
+          label: SPENDING_LABEL,
+          levels: b.levels.map((l) => ({
+            id: l.level,
+            name: LEVEL_NAMES[l.level],
+          })),
+          level: at.level,
+          hint: `${LEVEL_NAMES[at.level]}: about ${wholeDollars(at.monthly)} a month on ${b.spending}`,
+        }
+      : null,
   }
 }
 
@@ -5478,7 +5498,14 @@ export function cardFeeWorth(request: {
     countedTitle: WHATS_COUNTED,
     counted:
       mode === 'held' && saved !== null
-        ? heldCounted(c, card, saved, spending, start, today)
+        ? heldCounted(
+            c,
+            card,
+            saved,
+            levelsMatter(basis.levels) ? spending : null,
+            start,
+            today,
+          )
         : feeVerdict(c, w, today, valuations, held).counted,
   }
 }
