@@ -426,4 +426,125 @@ describe("the iPhone app's earnrate score", () => {
     },
     TIMEOUT,
   )
+
+  describe("the credits step's rest", () => {
+    const rest = (wallet: Wallet, id: string) => {
+      const r = editCard({ wallet, id, edit: { credits: 'rest' }, today })
+      if (!r.ok) throw new Error(r.error)
+      return r.wallet as Wallet
+    }
+
+    test('leaves a card with no credits as it was', () => {
+      const wallet = walletWith(['citi-double-cash'])
+      expect(rest(wallet, 'citi-double-cash')).toEqual(
+        WalletSchema.parse(wallet),
+      )
+    })
+
+    test(
+      'marks a free night not used',
+      () => {
+        const wallet = walletWith(['chase-marriott-bonvoy-boundless'])
+        const before = ready(score(wallet))
+        expect(before.state).toBe('credits')
+        const after = ready(
+          score(rest(wallet, 'chase-marriott-bonvoy-boundless')),
+        )
+        expect(after.state).toBe('ready')
+        expect(after.rows.credits.value).toBe(
+          `0 of ${String(before.credits?.unanswered)} used`,
+        )
+      },
+      TIMEOUT,
+    )
+
+    test(
+      'keeps a credit that has already paid out as used',
+      () => {
+        const used = editCard({
+          wallet: walletWith(['amex-gold']),
+          id: 'amex-gold',
+          edit: { creditUsed: { id: 'uber-cash', dollars: 10 } },
+          today,
+        })
+        if (!used.ok) throw new Error(used.error)
+        const wallet = used.wallet as Wallet
+        const before = ready(score(wallet))
+        const after = ready(score(rest(wallet, 'amex-gold')))
+        expect(after.state).toBe('ready')
+        expect(after.rows.credits.value).toBe(
+          `1 of ${String((before.credits?.unanswered ?? 0) + 1)} used`,
+        )
+      },
+      TIMEOUT,
+    )
+  })
+
+  test(
+    'the raise-it list shows every to-do, past five',
+    async () => {
+      const copies = await loadCatalog()
+      const ids: string[] = []
+      for (const id of [
+        'chase-freedom-flex',
+        'discover-it-cash-back',
+        'usbank-cash-plus',
+        'bank-of-america-customized-cash-rewards',
+      ]) {
+        const card = copies.cards.find((k) => k.id === id)
+        if (!card) throw new Error(`no card ${id}`)
+        ids.push(id)
+        for (const n of ['two', 'three']) {
+          const copy = structuredClone(card)
+          copy.id = `${id}-${n}`
+          copies.cards.push(copy)
+          ids.push(copy.id)
+        }
+      }
+      useCatalog(copies)
+      try {
+        const wallet = answered(walletWith(ids))
+        const s = ready(walletScore({ wallet, today }))
+        const todos = s.raise.rows.filter((r) => r.kind === 'todo')
+        expect(todos.length).toBeGreaterThan(5)
+        expect(s.rows.setUp.value).toBe(`${String(todos.length)} to-dos`)
+        expect(s.rows.setUp.detail).toBe('')
+      } finally {
+        useCatalog(catalog)
+      }
+    },
+    TIMEOUT,
+  )
+
+  test(
+    'the Cards row says One worth adding however many cards would add',
+    () => {
+      const s = ready(
+        score(
+          answered(
+            walletWith([
+              'amex-gold',
+              'chase-freedom-flex',
+              'bank-of-america-customized-cash-rewards',
+            ]),
+          ),
+        ),
+      )
+      expect(s.cardPoints.length).toBeGreaterThan(1)
+      expect(s.rows.cards.value).toBe('One worth adding')
+      expect(s.raise.rows.filter((r) => r.kind === 'card')).toHaveLength(1)
+    },
+    TIMEOUT,
+  )
+
+  test(
+    'a wallet that nets below zero shows no minus sign anywhere',
+    () => {
+      const s = ready(score(platinumUnused()))
+      const text = JSON.stringify(s)
+      expect(text).not.toContain('\u2212')
+      expect(text).not.toMatch(/(?<![\w-])-\$?\d/)
+    },
+    TIMEOUT,
+  )
 })

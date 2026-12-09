@@ -151,6 +151,7 @@ const rotating = catalog.cards
 const WALLETS: Wallets = {
   empty: undefined,
   'one card': { cards: [{ id: 'amex-gold' }] },
+  'a fee card alone': { cards: [{ id: 'amex-platinum' }] },
   'the nine-card example': example,
   'every rotating card': { cards: rotating },
 }
@@ -169,14 +170,17 @@ const STORES = [
   'Paris restaurant',
 ]
 
-// The wallet with every credit answered used, so the score shows a number.
-function creditsUsed(wallet: Wallets[string]): Wallets[string] {
+// The wallet with every credit answered, so the score shows a number.
+function creditsUsed(
+  wallet: Wallets[string],
+  credits: 'all' | 'rest' = 'all',
+): Wallets[string] {
   let w = wallet
   for (const { id } of wallet?.cards ?? []) {
     const r = editCard({
       wallet: w,
       id,
-      edit: { credits: 'all' },
+      edit: { credits },
       today: TODAY,
     })
     if (r.ok) w = r.wallet as Wallets[string]
@@ -197,6 +201,10 @@ function screens(wallet: Wallets[string]): [string, unknown][] {
     [
       'score, credits used',
       walletScore({ wallet: creditsUsed(wallet), today }),
+    ],
+    [
+      'score, credits not used',
+      walletScore({ wallet: creditsUsed(wallet, 'rest'), today }),
     ],
     [
       'score, own spending',
