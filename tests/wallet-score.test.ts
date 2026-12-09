@@ -356,12 +356,12 @@ describe('the score in words', () => {
   test('raise rows carry their points', () => {
     const trio = score(answered(catalog, plain(CHASE_TRIO), ORDINARY))
     expect(trio.raise.map(raiseRowText)).toEqual([
-      'Activate Chase Freedom Flex this quarter · +3',
+      'Activate Freedom Flex this quarter · +3',
       'A card to add · +9',
     ])
     const four = score(plain(NO_FEE_FOUR))
     expect(raiseRowText(four.raise[0] ?? never())).toBe(
-      'Pick your U.S. Bank Cash+ categories · +10',
+      'Pick your Cash+ categories · +10',
     )
     const gold = score(plain(GOLD_CSP_DC))
     expect(gold.raise.map(raiseRowText)).toContain('Answer 6 credits')
