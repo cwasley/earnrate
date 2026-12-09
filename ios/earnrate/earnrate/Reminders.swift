@@ -151,7 +151,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
             } else if applePay {
                 AppModel.shared.go(.purchases)
             } else if let offer {
-                AppModel.shared.go(.card(offer))
+                AppModel.shared.go(.offer(offer))
             } else if todo {
                 AppModel.shared.go(.todo)
             } else if let cardId, keep {

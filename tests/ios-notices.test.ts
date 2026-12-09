@@ -1,0 +1,210 @@
+import { readFile } from 'node:fs/promises'
+import path from 'node:path'
+import { beforeAll, describe, expect, test } from 'vitest'
+import { loadApplePoi, loadCatalog, loadPlaceWords } from '../src/data/load.ts'
+import {
+  arrival,
+  notice,
+  nudgeStop,
+  useApplePoi,
+  useCatalog,
+  usePlaceWords,
+  type NoticeLog,
+} from '../ios/engine/entry.ts'
+import { ROOT } from './helpers.ts'
+
+const SWIFT = path.join(ROOT, 'ios/earnrate/earnrate')
+const swift = (file: string) => readFile(path.join(SWIFT, file), 'utf8')
+
+beforeAll(async () => {
+  const catalog = await loadCatalog()
+  useCatalog(catalog)
+  useApplePoi(await loadApplePoi(undefined, catalog))
+  usePlaceWords(await loadPlaceWords(undefined, catalog))
+})
+
+describe('a notification the daily limit drops leaves no trace', () => {
+  const day = '2026-12-08'
+  const full = (): NoticeLog => {
+    let log: NoticeLog | undefined
+    for (let i = 0; i < 4; i++)
+      log = notice({ log, today: day, kind: 'nudge' }).log
+    return log as NoticeLog
+  }
+
+  test('a dropped nudge or note leaves the notice log as it was', () => {
+    const log = full()
+    for (const kind of ['nudge', 'note'] as const) {
+      const dropped = notice({ log, today: day, kind })
+      expect(dropped.send).toBe('drop')
+      expect(dropped.log).toEqual(log)
+    }
+  })
+
+  test('a store whose nudge was dropped nudges at the next arrival', () => {
+    const now = Date.UTC(2026, 11, 8, 18)
+    const wallet = { cards: [{ id: 'amex-gold' }, { id: 'citi-double-cash' }] }
+    const places = [
+      {
+        id: 'wf',
+        query: 'Whole Foods Market',
+        nudge: arrival({
+          query: 'Whole Foods Market',
+          kind: null,
+          wallet,
+          today: day,
+        }),
+      },
+    ]
+    const shown = nudgeStop({ places, now, day })
+    expect(shown.show).toBe(true)
+    // Dropped by the limit, the app keeps the log from before this stop.
+    const hourLater = now + 60 * 60 * 1000
+    const kept = nudgeStop({ places, now: hourLater, day, log: null })
+    expect(kept.show).toBe(true)
+    // Had it been saved, the store would have stayed quiet.
+    const saved = nudgeStop({ places, now: hourLater, day, log: shown.log })
+    expect(saved.quiet).toBe('recent')
+  })
+
+  test('the app saves a store nudge log only once the limit lets it post', async () => {
+    const source = await swift('StoreNudges.swift')
+    const decide = source.slice(source.indexOf('private func decide('))
+    const ask = decide.indexOf('await Notices.ask(.nudge) == .now')
+    expect(ask).toBeGreaterThan(0)
+    const after = decide.slice(ask)
+    expect(after.indexOf('keepLog()')).toBeLessThan(
+      after.indexOf('await post('),
+    )
+    expect(decide.slice(0, ask).match(/keepLog\(\)/g)).toHaveLength(1)
+    expect(decide.slice(0, ask)).toMatch(/else \{\s*keepLog\(\)\s*return/)
+  })
+
+  test('the app marks a store noted only once its better-card note posts', async () => {
+    const source = await swift('ApplePayLog.swift')
+    const note = source.slice(source.indexOf('private func noteBetter('))
+    const body = note.slice(0, note.indexOf('\n    }\n'))
+    expect(body).toMatch(
+      /guard await post\([^)]*quiet: true\) else \{ return \}\s*saved\.noted\[key\] = \.now/,
+    )
+  })
+})
+
+describe('a store nudge for a card whose bonus categories are picked', () => {
+  const today = '2026-12-08'
+  const nudge = (query: string, picks: Record<string, string[]>) =>
+    arrival({
+      query,
+      kind: null,
+      wallet: {
+        cards: [
+          { id: 'usbank-cash-plus', chosen: { period: '2026-Q4', picks } },
+          { id: 'citi-double-cash' },
+        ],
+      },
+      today,
+    })?.body
+
+  test('names the pick that covers the store', () => {
+    const picks = {
+      'five-percent': ['department-stores', 'select-clothing-stores'],
+      'two-percent': ['grocery-stores'],
+    }
+    expect(nudge("Macy's", picks)).toBe(
+      'Use U.S. Bank Cash+: 5% back on department stores, one of your 2 picks this quarter.',
+    )
+    expect(nudge('Old Navy', picks)).toBe(
+      'Use U.S. Bank Cash+: 5% back on select clothing stores, one of your 2 picks this quarter.',
+    )
+    expect(
+      nudge('Uber', {
+        'five-percent': ['electronics-stores', 'ground-transportation'],
+      }),
+    ).toBe(
+      'Use U.S. Bank Cash+: 5% back on ground transportation, one of your 2 picks this quarter.',
+    )
+  })
+})
+
+describe('where a notification tap lands', () => {
+  test('an offer watch opens the card page at its welcome offer', async () => {
+    const tap = await swift('Reminders.swift')
+    expect(tap).toContain('AppModel.shared.go(.offer(offer))')
+    const page = await swift('CardPageView.swift')
+    expect(page).toMatch(
+      /SectionTitle\("Public welcome offer"\)\s*\.id\(Self\.offerAnchor\)/,
+    )
+    expect(page).toMatch(
+      /SectionTitle\("Offer history"\)\s*\.id\(Self\.offerAnchor\)/,
+    )
+  })
+
+  test('a digest scrolls My wallet to the To do heading, not its first row', async () => {
+    const wallet = await swift('WalletTab.swift')
+    expect(wallet).toMatch(/Text\(home\.todoTitle\)[^}]*\.id\(Self\.todoId\)/)
+    expect(wallet).not.toContain('Self.todoId : item.id')
+    const scroll = /proxy\.scrollTo\(Self\.todoId, anchor: ([^)]*\))/.exec(
+      wallet,
+    )
+    expect(scroll?.[1]).not.toBe('.top)')
+  })
+
+  test('the card page scrolls to the welcome offer again once the sections above have loaded', async () => {
+    const page = await swift('CardPageView.swift')
+    expect(page).toMatch(
+      /for pause in \[350, 1500\] \{\s*try\? await Task\.sleep\(for: \.milliseconds\(pause\)\)\s*withAnimation \{ proxy\.scrollTo\(anchor, anchor: at\) \}/,
+    )
+  })
+})
+
+describe('the card-changes switch', () => {
+  test('shows on by default only while notifications are allowed, and on by choice when they are off', async () => {
+    const sheet = await swift('WalletSettingsSheet.swift')
+    const toggle =
+      /settings\.cardChanges\.label, isOn: Binding\(get: \{ ([^}]*) \}/.exec(
+        sheet,
+      )
+    expect(toggle?.[1]).toBe(
+      'model.cardChangesOn && (model.notificationsAllowed || model.cardChangesChosen)',
+    )
+    const changes = await swift('CardChanges.swift')
+    expect(changes).toMatch(
+      /static var chosen: Bool \{\s*UserDefaults\.standard\.object\(forKey: onKey\) != nil/,
+    )
+    expect(changes).toMatch(/forKey: onKey\) as\? Bool \?\? true/)
+    const model = await swift('AppModel.swift')
+    const set = model.slice(model.indexOf('func setCardChanges('))
+    expect(set.slice(0, set.indexOf('\n    }\n'))).toContain(
+      'cardChangesChosen = true',
+    )
+  })
+
+  test('the notifications-off line shows once on the settings sheet', async () => {
+    const sheet = await swift('WalletSettingsSheet.swift')
+    expect(sheet.match(/Text\(settings\.reminders\.denied\)/g)).toHaveLength(1)
+    expect(
+      sheet.match(/Button\(settings\.reminders\.openSettings\)/g),
+    ).toHaveLength(1)
+    const reminders = sheet.slice(
+      sheet.indexOf('settings.reminders.label'),
+      sheet.indexOf('settings.cardChanges.label'),
+    )
+    expect(reminders).toMatch(
+      /if model\.notificationsDenied \{\s*Text\(settings\.reminders\.denied\)/,
+    )
+  })
+})
+
+test('a card page drops a result worked out for an older wallet', async () => {
+  const page = await swift('CardPageView.swift')
+  for (const call of [
+    'model.cardPage(id)',
+    'model.feeWorth(id)',
+    'model.keepOrReplace(id)',
+  ]) {
+    const after = page.slice(page.indexOf(call))
+    expect(after.slice(0, 120), call).toMatch(
+      /\n\s*guard revision == model\.revision else \{ return \}/,
+    )
+  }
+})

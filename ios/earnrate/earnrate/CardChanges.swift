@@ -24,6 +24,12 @@ enum CardChanges {
         UserDefaults.standard.object(forKey: onKey) as? Bool ?? true
     }
 
+    // Whether the person has set the switch themselves; on by default only
+    // shows as on once notifications are allowed.
+    static var chosen: Bool {
+        UserDefaults.standard.object(forKey: onKey) != nil
+    }
+
     static func setOn(_ on: Bool) {
         UserDefaults.standard.set(on, forKey: onKey)
         OfferWatch.scheduleRefresh()

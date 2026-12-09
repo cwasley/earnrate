@@ -35,7 +35,11 @@ struct WalletSettingsSheet: View {
                     }
                     .surfaceRows()
                     Section {
-                        SwiftUI.Toggle(settings.cardChanges.label, isOn: Binding(get: { model.cardChangesOn && model.notificationsAllowed }, set: { on in
+                        // On by default shows as on only while notifications
+                        // are allowed; turned on by the person, it keeps its
+                        // state when they're off. The notifications-off line
+                        // under reminders covers this switch too: once a sheet.
+                        SwiftUI.Toggle(settings.cardChanges.label, isOn: Binding(get: { model.cardChangesOn && (model.notificationsAllowed || model.cardChangesChosen) }, set: { on in
                             Task { await model.setCardChanges(on) }
                         }))
                     } header: {

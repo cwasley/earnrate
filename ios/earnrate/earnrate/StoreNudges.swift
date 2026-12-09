@@ -763,14 +763,24 @@ nonisolated struct NudgeWatchRows: Decodable {
         #if DEBUG
         print("store nudges: \(batch.map(\.name)) \(show ? "shown for \(stop["id"] ?? "")" : "quiet: \(stop["quiet"] ?? "")")")
         #endif
-        if let log = stop["log"], let logData = try? JSONSerialization.data(withJSONObject: log) {
-            state.log = String(decoding: logData, as: UTF8.self)
-            save()
+        let newLog = stop["log"].flatMap { try? JSONSerialization.data(withJSONObject: $0) }
+        let keepLog = {
+            guard let newLog else { return }
+            self.state.log = String(decoding: newLog, as: UTF8.self)
+            self.save()
         }
         guard show, let id = stop["id"] as? String,
               let nudge = stop["nudge"] as? [String: Any],
               let title = nudge["title"] as? String, let body = nudge["body"] as? String
-        else { return }
+        else {
+            keepLog()
+            return
+        }
+        // Past the day's limit on notifications it's dropped (it's about
+        // where the phone is now), and the nudge log stays as it was, so
+        // the places aren't counted as nudged.
+        guard await Notices.ask(.nudge) == .now else { return }
+        keepLog()
         await post(title: title, body: body, for: id, after: delay)
     }
 
@@ -806,8 +816,7 @@ nonisolated struct NudgeWatchRows: Decodable {
         return nudges[i]
     }
 
-    // A plain banner: no sound, not Time Sensitive. Past the day's limit on
-    // notifications it's dropped: it's about where the phone is now.
+    // A plain banner: no sound, not Time Sensitive.
     private func post(title: String, body: String, for place: String, after delay: TimeInterval?) async {
         let content = UNMutableNotificationContent()
         content.title = title
@@ -817,7 +826,6 @@ nonisolated struct NudgeWatchRows: Decodable {
         content.categoryIdentifier = Self.category
         content.threadIdentifier = Self.category
         content.userInfo = ["nudge": place]
-        guard await Notices.ask(.nudge) == .now else { return }
         let trigger = delay.map { UNTimeIntervalNotificationTrigger(timeInterval: $0, repeats: false) }
         let request = UNNotificationRequest(identifier: "nudge.\(place)", content: content, trigger: trigger)
         try? await UNUserNotificationCenter.current().add(request)

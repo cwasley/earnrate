@@ -110,7 +110,13 @@ private struct WalletList: View {
                     guard model.todoRequests > 0, !home.todo.isEmpty else { return }
                     try? await Task.sleep(for: .milliseconds(400))
                     allTodo = true
-                    withAnimation { proxy.scrollTo(Self.todoId, anchor: .top) }
+                    // A heading scrolled to the very top sits under the bar.
+                    // Again once the rows above have their heights: on a
+                    // cold launch they grow after the first scroll.
+                    for pause in [0, 800] {
+                        try? await Task.sleep(for: .milliseconds(pause))
+                        withAnimation { proxy.scrollTo(Self.todoId, anchor: UnitPoint(x: 0.5, y: 0.25)) }
+                    }
                 }
         }
         .confirmationDialog(removal?.title ?? "", isPresented: Binding(get: { removal != nil }, set: { if !$0 { removal = nil } }), titleVisibility: .visible) {
@@ -255,7 +261,7 @@ private struct WalletList: View {
                 Section {
                     ForEach(allTodo ? home.todo : Array(home.todo.prefix(home.todoShown))) { item in
                         TodoRow(item: item, open: open)
-                            .id(item.id == home.todo.first?.id ? Self.todoId : item.id)
+                            .id(item.id)
                     }
                     if let more = home.todoMore {
                         Button(allTodo ? home.todoFewer : more) {
@@ -276,6 +282,7 @@ private struct WalletList: View {
                         .font(.title2.bold())
                         .foregroundStyle(Color.primary)
                         .textCase(nil)
+                        .id(Self.todoId)
                 }
                 .surfaceRows()
             }
