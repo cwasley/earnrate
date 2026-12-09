@@ -33,9 +33,9 @@ struct CardPageView: View {
     @State private var watchRefused = false
     @State private var scrolled = false
     private static let feeAnchor = "fee"
-    // A heading scrolled to the very top sits under the bar: the fee
-    // section's lands just below it.
-    private static let feeTop = UnitPoint(x: 0.5, y: 0.13)
+    // A heading scrolled to the very top sits under the bar; a quarter of
+    // the way down it shows at every text size, as a digest tap's does.
+    private static let headingAt = UnitPoint(x: 0.5, y: 0.25)
     private static let creditsAnchor = "credits"
     private static let offerAnchor = "offer"
     @Environment(\.openURL) private var openURL
@@ -59,13 +59,11 @@ struct CardPageView: View {
                             guard let anchor else { return }
                             scrolled = true
                             Task {
-                                // A heading scrolled to the very top sits under the bar.
                                 // Again once whether the fee is worth it has loaded:
                                 // the page grows after the first scroll.
-                                let at = anchor == Self.offerAnchor ? UnitPoint(x: 0.5, y: 0.25) : Self.feeTop
                                 for pause in [350, 1500] {
                                     try? await Task.sleep(for: .milliseconds(pause))
-                                    withAnimation { proxy.scrollTo(anchor, anchor: at) }
+                                    withAnimation { proxy.scrollTo(anchor, anchor: Self.headingAt) }
                                 }
                             }
                         }
@@ -85,8 +83,10 @@ struct CardPageView: View {
                             if part == "use" { creditsOpen = true }
                             if part.hasPrefix("pick=") { whatIf = part.dropFirst(5).split(separator: ",").map(String.init) }
                             Task {
-                                try? await Task.sleep(for: .milliseconds(350))
-                                proxy.scrollTo(Self.feeAnchor, anchor: Self.feeTop)
+                                for pause in [350, 1200] {
+                                    try? await Task.sleep(for: .milliseconds(pause))
+                                    proxy.scrollTo(Self.feeAnchor, anchor: Self.headingAt)
+                                }
                             }
                         }
                         #endif
