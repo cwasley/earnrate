@@ -242,6 +242,7 @@ enum AppTab: Hashable {
     // `compare:amex-gold,chase-sapphire-preferred` (from the first card's page),
     // `wallet:sheet` (scrolled to the cheat sheet) or `wallet:deck` (each
     // card brought forward in turn), `settings` (the wallet's settings),
+    // `my-spending` (My spending, from the settings),
     // `card-settings:amex-gold#credits` (a saved card's settings, at a part),
     // `keep:amex-platinum` (Keep or replace), `outside:Costco` (a widget tap
     // over the open Settings sheet, 3 seconds in) or
@@ -249,6 +250,7 @@ enum AppTab: Hashable {
     // recordings from the command line.
     var screenshotDetail: String?
     var screenshotBrief: Brief?
+    var screenshotSpending = false
 
     private func openForScreenshot(_ screen: String) {
         let parts = screen.split(separator: ":", maxSplits: 1).map(String.init)
@@ -275,6 +277,10 @@ enum AppTab: Hashable {
         case "settings":
             tab = .wallet
             showingSettings = true
+        case "my-spending":
+            tab = .wallet
+            showingSettings = true
+            screenshotSpending = true
         case "purchases":
             tab = .wallet
             walletPath = [.purchases]
@@ -813,6 +819,33 @@ enum AppTab: Hashable {
             .flatMap { try? JSONDecoder().decode([BillPick].self, from: $0) } ?? []
     }
 
+    // My spending: the rows changed from the typical month and their amounts
+    // a month, kept in this app's own storage (never in the wallet) and only
+    // ever sent to the engine on this phone, with every wallet request.
+    private(set) var spending: [String: Double] = AppModel.loadSpending()
+    private static let spendingKey = "mySpending"
+
+    func setSpending(_ next: [String: Double]) {
+        guard next != spending else { return }
+        spending = next
+        Self.save(next, Self.spendingKey)
+        revision += 1
+        done = [:]
+        working = [:]
+        updateElsewhere()
+        warmUp()
+    }
+
+    // The screen for amounts not yet saved, as the person taps them.
+    func mySpending(_ amounts: [String: Double]) async throws -> MySpending {
+        try await request("mySpending", ["spending": amounts])
+    }
+
+    private static func loadSpending() -> [String: Double] {
+        UserDefaults.standard.data(forKey: spendingKey)
+            .flatMap { try? JSONDecoder().decode([String: Double].self, from: $0) } ?? [:]
+    }
+
     // Next card's empty state: the filters back to none, and any issuers
     // left out (saved with the wallet) back in.
     func clearFilters(_ menu: FilterMenu) async -> String? {
@@ -999,6 +1032,9 @@ enum AppTab: Hashable {
         var fields = fields
         if withWallet, let saved = wallet.load(), let object = try? JSONSerialization.jsonObject(with: saved) {
             fields["wallet"] = object
+        }
+        if withWallet, !spending.isEmpty, fields["spending"] == nil {
+            fields["spending"] = spending
         }
         let request = String(decoding: try JSONSerialization.data(withJSONObject: fields), as: UTF8.self)
         return try await engine.call(name, request)

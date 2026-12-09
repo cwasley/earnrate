@@ -34,6 +34,7 @@ import {
   sitesCountedText,
   wholeDollars,
 } from './text.ts'
+import type { Spending } from './renewal.ts'
 import { currencyValuation } from './valuation.ts'
 import { yearlyPointsCounted, yearlyPointsText } from './yearly-points.ts'
 
@@ -50,9 +51,10 @@ export const TRANSFER_VALUES: Record<string, number> =
 
 export type FeeWorth = {
   card: Card
-  lines: ResolvedLine[] // the typical mix, scaled to $1 a month in all
-  typical: number // dollars a month typical spending puts in those lines
-  everywhere: boolean // no typical line is a bonus category: the whole mix
+  lines: ResolvedLine[] // the spending's mix, scaled to $1 a month in all
+  typical: number // dollars a month the spending puts in those lines
+  yours: boolean // the person's own spending, not typical amounts
+  everywhere: boolean // no line is a bonus category: the whole mix
   // Lines of the mix the card earns its rate on only through its own travel
   // site, at typical spending, by label.
   sites: (LineSite & { line: string })[]
@@ -74,7 +76,7 @@ export type FeeWorth = {
 }
 
 export type HighBreakEven = {
-  typical: number // dollars a month typical spending puts in these lines
+  typical: number // dollars a month the spending puts in these lines
   rival: string // the best no-fee card below the break-even, short name
   // Lines the rival earns more on there, and whether a cap of its own ends
   // that before the break-even.
@@ -100,14 +102,18 @@ const scaled = (lines: ResolvedLine[], monthly: number) =>
 
 // `valuations` overrides point values: the wallet's, or transfer values.
 // `held` are the person's saved cards, for what their free nights are worth
-// to them.
+// to them. `base` is the spending to weigh: typical amounts when not given.
 export function feeWorthKit(
   catalog: Catalog,
   today: string,
   valuations: Wallet['valuations'] = {},
   held: WalletCard[] = [],
+  base: Spending | null = null,
 ) {
-  const typical = resolveSpendLines(catalog, typicalSpend(catalog))
+  const yours = base !== null && !base.typical
+  const typical = yours
+    ? base.lines
+    : resolveSpendLines(catalog, typicalSpend(catalog))
   let cache = bestNoFeeRuns.get(catalog)
   if (!cache) {
     cache = new Map()
@@ -257,6 +263,7 @@ export function feeWorthKit(
       card,
       lines,
       typical: total,
+      yours,
       everywhere,
       sites: sites.filter((t) => chosen.some((l) => l.label === t.line)),
       breakEven,
@@ -441,7 +448,7 @@ export function highText(w: FeeWorth): string {
   const h = w.high
   if (h === null) return ''
   const these = w.everywhere ? 'this spending' : 'these'
-  const typical = `That's far more than typical spending on ${these} (about ${wholeDollars(h.typical)} a month)`
+  const typical = `That's far more than ${w.yours ? 'your' : 'typical'} spending on ${these} (about ${wholeDollars(h.typical)} a month)`
   if (h.rivalAhead.length > 0) {
     const ahead = `the ${h.rival}, a no-fee card, earns more on ${inOrder(h.rivalAhead.map(lineWords))}`
     return h.rivalCapped
@@ -545,6 +552,13 @@ function creditsSentences(
   return onlyIf === '' ? sentence : `${sentence} ${esc(onlyIf)}`
 }
 
+// "Assumes typical U.S. spending (the typical mix of its bonus categories:
+// …)": whose spending the assumes sentence starts with.
+export const feeWorthAssumesSpending = (w: FeeWorth, mix: string) =>
+  w.yours
+    ? `Assumes your spending (${w.everywhere ? `none of your categories earns it a bonus, so your whole mix: ${mix}` : `your mix of its bonus categories: ${mix}`})`
+    : `Assumes typical U.S. spending (${w.everywhere ? `no typical category earns it a bonus, so earnrate's whole typical mix: ${mix}` : `the typical mix of its bonus categories: ${mix}`})`
+
 export type FeeWorthAnswer = {
   annualFee: number
   mix: { label: string; share: number }[] // share in percent
@@ -601,7 +615,7 @@ export function feeWorthAnswer(
       ? ', the membership it needs counted like a fee'
       : ''
   const yearly = yearlyPointsCounted(catalog, card)
-  const assumes = `Assumes typical U.S. spending (${w.everywhere ? `no typical category earns it a bonus, so earnrate's whole typical mix: ${mix}` : `the typical mix of its bonus categories: ${mix}`}), the same every month for a year; ${value}${rivalValue}; the regular annual fee${membership}${yearly === null ? '' : `; ${yearly}`}; no welcome bonus or first-year rates. Compared with the best of ${String(w.rivals)} no-fee ${card.business ? 'business' : 'personal'} cards that need no membership.`
+  const assumes = `${feeWorthAssumesSpending(w, mix)}, the same every month for a year; ${value}${rivalValue}; the regular annual fee${membership}${yearly === null ? '' : `; ${yearly}`}; no welcome bonus or first-year rates. Compared with the best of ${String(w.rivals)} no-fee ${card.business ? 'business' : 'personal'} cards that need no membership.`
   return {
     annualFee: card.annual_fee ?? 0,
     mix: w.lines.map((l, i) => ({

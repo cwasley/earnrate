@@ -37,6 +37,7 @@ import {
   walletHome,
   walletPass,
   walletSettings,
+  mySpending,
   walletWorth,
   whatChanged,
   widgets,
@@ -167,6 +168,8 @@ const STORES = [
 ]
 
 // Each screen the app draws from the wallet, with what it shows per card.
+const OWN_SPENDING = { Groceries: 0, Dining: 400 }
+
 function screens(wallet: Wallets[string]): [string, unknown][] {
   const today = TODAY
   const held = wallet?.cards.map((c) => c.id) ?? []
@@ -176,6 +179,12 @@ function screens(wallet: Wallets[string]): [string, unknown][] {
     ['cards', cards({ wallet, today })],
     ['wallet cards', walletCards({ wallet })],
     ['wallet settings', walletSettings({ wallet })],
+    ['my spending', mySpending({})],
+    ['my spending, changed', mySpending({ spending: OWN_SPENDING })],
+    [
+      'worth, own spending',
+      walletWorth({ wallet, today, spending: OWN_SPENDING }),
+    ],
     ['past cards', pastCards({ wallet, today })],
     ['what changed', whatChanged({ wallet, today })],
     ['best setups', bestSetups({ wallet, today })],

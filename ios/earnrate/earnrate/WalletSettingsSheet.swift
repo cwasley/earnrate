@@ -12,11 +12,20 @@ struct WalletSettingsSheet: View {
     @State private var attempt = 0
     @State private var refusal: String?
     @State private var explainingNudges = false
+    @State private var path: [Page] = []
+    @State private var detent = PresentationDetent.medium
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             Form {
                 if let settings {
+                    Section {
+                        NavigationLink(value: Page.spending) {
+                            SpendingSettingRow(row: settings.spending)
+                        }
+                        .navigationLinkIndicatorVisibility(.hidden)
+                    }
+                    .surfaceRows()
                     Section {
                         SwiftUI.Toggle(settings.reminders.label, isOn: Binding(get: { model.remindersOn }, set: { on in
                             Task { await model.setReminders(on) }
@@ -131,6 +140,22 @@ struct WalletSettingsSheet: View {
                 await model.checkNotifications()
                 await StoreNudges.shared.refreshAccess()
             }
+            .navigationDestination(for: Page.self) { _ in MySpendingView() }
+            #if DEBUG
+            // `-EarnrateOpen my-spending`: pushed a moment after the rows are
+            // on screen.
+            .task {
+                guard model.screenshotSpending else { return }
+                model.screenshotSpending = false
+                detent = .large
+                while settings == nil {
+                    try? await Task.sleep(for: .milliseconds(300))
+                    if Task.isCancelled { return }
+                }
+                try? await Task.sleep(for: .seconds(1))
+                path = [.spending]
+            }
+            #endif
             .refusalAlert($refusal)
             .closedFromOutside($explainingNudges)
             .sheet(isPresented: $explainingNudges) {
@@ -139,9 +164,38 @@ struct WalletSettingsSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.medium, .large], selection: $detent)
         // Solid at every height: over the deck, glass let card colors show through the footnotes.
         .presentationBackground(Color.canvas)
+    }
+}
+
+private enum Page: Hashable {
+    case spending
+}
+
+// "My spending" with "Typical" or "$2,340/mo" beside it, under it at the
+// accessibility sizes.
+private struct SpendingSettingRow: View {
+    let row: WalletSettings.SpendingRow
+    @Environment(\.dynamicTypeSize) private var size
+
+    var body: some View {
+        HStack(spacing: 8) {
+            if size.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(row.title)
+                    Text(row.value).foregroundStyle(Color.inkSecondary)
+                }
+            } else {
+                Text(row.title)
+                Spacer(minLength: 8)
+                Text(row.value).foregroundStyle(Color.inkSecondary)
+            }
+            if size.isAccessibilitySize { Spacer(minLength: 0) }
+            RowChevron()
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 

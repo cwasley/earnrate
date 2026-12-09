@@ -1064,6 +1064,12 @@ struct WalletSettings: Decodable {
     let reminders: ReminderSetting
     let cardChanges: CardChangesSetting
     let points: Points?
+    let spending: SpendingRow
+
+    struct SpendingRow: Decodable {
+        let title: String
+        let value: String
+    }
 
     struct CardChangesSetting: Decodable {
         let title: String
@@ -1082,6 +1088,38 @@ struct WalletSettings: Decodable {
         let denied: String
         let openSettings: String
     }
+}
+
+struct MySpending: Decodable {
+    struct Row: Decodable, Identifiable {
+        struct Choice: Decodable, Identifiable {
+            let value: Double
+            let label: String
+            let on: Bool
+            var id: Double { value }
+        }
+
+        let key: String
+        let label: String
+        let value: String
+        let monthly: Double
+        let typical: Double
+        let changed: Bool
+        let up: Double?
+        let down: Double?
+        let choices: [Choice]
+        var id: String { key }
+    }
+
+    let title: String
+    let total: String
+    let per: String
+    let tag: String
+    let rows: [Row]
+    let reset: String?
+    let privacy: String
+    let infoTitle: String
+    let info: [String]
 }
 
 // Which month a repeat-bonus note asks for, sent back as it came.

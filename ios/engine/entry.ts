@@ -217,6 +217,7 @@ import {
   backBeforeFeeText,
   BEST_SETUPS,
   BEST_SETUPS_LEAD,
+  BEST_SETUPS_LEAD_YOURS,
   BEST_SETUPS_WORKING,
   BONUS_OUT_OF_REACH,
   BONUS_UNLIKELY,
@@ -313,6 +314,7 @@ import {
   anniversaryOf,
   RENEWAL_BEFORE,
   renewalFee,
+  type Spending,
 } from '../../src/engine/renewal.ts'
 import {
   bonusEligibility,
@@ -335,7 +337,10 @@ import {
   byNet,
   countedLines,
   nothingCounted,
+  resolveSpendLines,
   simulateCatalog,
+  spendLineFor,
+  TYPICAL_MONTHLY_SPEND,
   typicalSpendLines,
   type PairSimulation,
   type Simulation,
@@ -3321,6 +3326,7 @@ function sheetRows(
 export function walletHome(request: {
   wallet?: unknown
   today?: string
+  spending?: unknown
 }): WalletHome {
   const c = loaded()
   const today = request.today ?? localToday()
@@ -3377,9 +3383,14 @@ export function walletHome(request: {
       sheet: null,
       cards: [],
     }
-  const items = checklistRows(c, wallet, today, undefined, shortName).filter(
-    (i) => !notOpenYet(i, today),
-  )
+  const items = checklistRows(
+    c,
+    wallet,
+    today,
+    undefined,
+    shortName,
+    spendingOf(request.spending),
+  ).filter((i) => !notOpenYet(i, today))
   const todo = groupTodo(
     items
       .filter((i) => i.row.note !== true)
@@ -3476,8 +3487,8 @@ export function walletHome(request: {
   }
 }
 
-// My wallet's number tile: what the cards net in a year at typical
-// spending, counting only the credits marked as used, as /rate's figure
+// My wallet's number tile: what the cards net in a year on the person's
+// spending (typical amounts until they set theirs), counting only the credits marked as used, as /rate's figure
 // does, with what that assumes a tap away. Null with no cards.
 export type WalletWorth = {
   value: string
@@ -3489,6 +3500,7 @@ export type WalletWorth = {
 export function walletWorth(request: {
   wallet?: unknown
   today?: string
+  spending?: unknown
 }): WalletWorth {
   const c = loaded()
   const today = request.today ?? localToday()
@@ -3496,10 +3508,8 @@ export function walletWorth(request: {
   if (!wallet) return null
   const input = walletReportInput(c, wallet)
   if (input.cards.length === 0) return null
-  const r = reportStart(c, input, today, {
-    lines: typicalLines(c),
-    typical: true,
-  })
+  const spending = spendingOf(request.spending)
+  const r = reportStart(c, input, today, spending)
   // In whole dollars that add up to the (low) figure: the credits marked
   // as used are what's left once rewards and fees are rounded.
   const earned = Math.round(r.simulation.rewards)
@@ -3529,7 +3539,7 @@ export function walletWorth(request: {
             }),
           )}.`,
         ]
-  const basis = spendingBasisText(true, r.monthly)
+  const basis = spendingBasisText(spending.typical, r.monthly)
   if (Math.round(r.net) >= 0)
     return {
       value: net,
@@ -4034,11 +4044,16 @@ export type WalletSettings = {
     max: number
     step: number
   } | null
+  // The row that opens My spending: "Typical", or "$2,340/mo".
+  spending: { title: string; value: string }
 }
 
 const HEAVY: Record<string, number> = VALUATION_PROFILES['points-heavy']
 
-export function walletSettings(request: { wallet?: unknown }): WalletSettings {
+export function walletSettings(request: {
+  wallet?: unknown
+  spending?: unknown
+}): WalletSettings {
   const c = loaded()
   const wallet = walletOf(request.wallet) ?? EMPTY
   const { toggles, menus } = membershipQuestions(c, wallet.memberships, null)
@@ -4081,6 +4096,7 @@ export function walletSettings(request: { wallet?: unknown }): WalletSettings {
         : 'Other memberships',
     otherToggles: toggles.filter((t) => !relevant(t.id)),
     otherMenus: menus.filter((m) => !tiersUsed(m)),
+    spending: mySpendingRow(request.spending),
     reminders: REMINDER_SETTING,
     cardChanges: CARD_CHANGES_SETTING,
     points:
@@ -4725,19 +4741,26 @@ function keepBars(k: KeepOrReplace): KeepBar[] {
   ]
 }
 
-// Keep or replace a saved fee card, on the typical month (the app has no
-// spending of its own to give) and saying so. A read of the wallet: nothing
-// changes. Slow, like whether a fee is worth it.
+// Keep or replace a saved fee card, on the person's spending (typical
+// amounts until they set theirs) and saying which. A read of the wallet:
+// nothing changes. Slow, like whether a fee is worth it.
 export function keepOrReplace(request: {
   id: string
   wallet?: unknown
   today?: string
+  spending?: unknown
 }): { answer: KeepAnswer | null } {
   const c = loaded()
   const today = request.today ?? localToday()
   const wallet = walletOf(request.wallet)
   if (!wallet) return { answer: null }
-  const k = weighKeepOrReplace(c, wallet, request.id, today)
+  const k = weighKeepOrReplace(
+    c,
+    wallet,
+    request.id,
+    today,
+    spendingOf(request.spending),
+  )
   if (!k) return { answer: null }
   const { feeLabel } = names()
   const held = heldIds(wallet)
@@ -4936,15 +4959,16 @@ export type CompareScreen = {
 const plural = (n: number, one: string, many: string) =>
   `${String(n)} ${n === 1 ? one : many}`
 
-// Two cards side by side, as the site's /compare page has them, on typical
-// spending (the app has none of its own) and the saved wallet: its point
-// values and memberships, and for a card it holds, its picks and the
-// credits marked used. Slow-ish, like Keep or replace.
+// Two cards side by side, as the site's /compare page has them, on the
+// person's spending (typical amounts until they set theirs) and the saved
+// wallet: its point values and memberships, and for a card it holds, its
+// picks and the credits marked used. Slow-ish, like Keep or replace.
 export function compareCards(request: {
   a: string
   b: string
   wallet?: unknown
   today?: string
+  spending?: unknown
 }): CompareScreen {
   const c = loaded()
   const today = request.today ?? localToday()
@@ -4954,9 +4978,11 @@ export function compareCards(request: {
   const b = cardOf(request.b)
   if (a.id === b.id) throw new Error('Pick two different cards.')
   const held = heldIds(wallet)
-  const input = walletInput(c, wallet)
+  const spending = spendingOf(request.spending)
+  const input = { ...walletInput(c, wallet), ...spending }
   const r = comparisonKit(c, today, input)(a, b)
   const yours =
+    !spending.typical ||
     held.has(a.id) ||
     held.has(b.id) ||
     input.memberships.length > 0 ||
@@ -5266,7 +5292,7 @@ export function compareCards(request: {
     verdict: verdictText(r, name, yours),
     transfer: transfer === '' ? null : transfer,
     basis: [
-      spendingBasisText(true, monthly),
+      spendingBasisText(spending.typical, monthly),
       'Each card is used alone for everything, with its best bonus picks.',
       ...ownSetup,
       valueText,
@@ -5348,6 +5374,7 @@ export function cardFeeWorth(request: {
   id: string
   wallet?: unknown
   today?: string
+  spending?: unknown
 }): FeeWorthParts {
   const c = loaded()
   const today = request.today ?? localToday()
@@ -5355,7 +5382,13 @@ export function cardFeeWorth(request: {
   const saved = walletOf(request.wallet)
   const valuations = saved?.valuations ?? {}
   const heldCards = saved?.cards ?? []
-  const w = feeWorthKit(c, today, valuations, heldCards).feeWorth(card)
+  const w = feeWorthKit(
+    c,
+    today,
+    valuations,
+    heldCards,
+    spendingOf(request.spending),
+  ).feeWorth(card)
   if (w === null)
     return {
       text: null,
@@ -5641,6 +5674,156 @@ const typicalLines = (c: Catalog) =>
 const monthlyOf = (c: Catalog, lines: ReturnType<typeof typicalLines>) =>
   countedLines(c, lines).reduce((sum, l) => sum + l.monthly, 0)
 
+// My spending's amounts a month, by the typical month's rows: only the rows
+// the person changed are kept, so a row they never touched follows the
+// typical month when it changes. Anything else is left out.
+function ownAmounts(raw: unknown): Map<string, number> {
+  const own = new Map<string, number>()
+  if (raw === null || typeof raw !== 'object') return own
+  for (const t of TYPICAL_MONTHLY_SPEND) {
+    const v = (raw as Record<string, unknown>)[t.what]
+    if (typeof v === 'number' && Number.isFinite(v) && v >= 0)
+      own.set(t.what, Math.round(v))
+  }
+  return own
+}
+
+const monthlyAmounts = (raw: unknown) => {
+  const own = ownAmounts(raw)
+  return TYPICAL_MONTHLY_SPEND.map((t) => ({
+    what: t.what,
+    typical: t.monthly,
+    monthly: own.get(t.what) ?? t.monthly,
+  }))
+}
+
+// The spending yearly figures use: typical, until a row differs from it
+// (every row at $0 counts as typical).
+function spendingOf(raw: unknown): Spending {
+  const c = loaded()
+  const amounts = monthlyAmounts(raw)
+  if (
+    amounts.every((a) => a.monthly === a.typical) ||
+    amounts.every((a) => a.monthly === 0)
+  )
+    return { lines: typicalLines(c), typical: true }
+  return {
+    lines: resolveSpendLines(
+      c,
+      amounts.map((a) => spendLineFor(c, a.what, a.monthly)),
+    ).filter((l) => l.merchant.source !== 'none'),
+    typical: false,
+  }
+}
+
+// ---------------------------------------------------------------------------
+// My spending: what the person spends a month on each line of the typical
+// month, set with taps. The amounts are kept in the app's storage, never in
+// the wallet, and only the rows changed.
+
+export type MySpending = {
+  title: string
+  total: string // "$2,340"
+  per: string // "/mo"
+  tag: string // "Typical" or "Yours"
+  rows: {
+    key: string // what the app keeps the row's amount under
+    label: string
+    value: string // "$500"
+    monthly: number
+    typical: number // the app keeps no amount equal to this one
+    changed: boolean
+    up: number | null
+    down: number | null // null at $0, or where every row would be $0
+    choices: { value: number; label: string; on: boolean }[]
+  }[]
+  reset: string | null // once a row differs from typical
+  privacy: string
+  infoTitle: string
+  info: string[]
+}
+
+const MY_SPENDING = {
+  title: 'My spending',
+  per: '/mo',
+  typical: 'Typical',
+  yours: 'Yours',
+  reset: 'Back to typical',
+  privacy: 'On this phone',
+  infoTitle: 'About these amounts',
+  info: [
+    "Next card, Best setups, Compare, Keep or replace, whether a fee is worth it and your cards' yearly figure use these amounts.",
+    'What you set in My spending is saved only on your phone.',
+  ],
+} as const
+
+const MONTHLY_MAX = 20000
+const CHOICE_TIMES = [0, 0.5, 1, 1.5, 2, 3, 4]
+
+const stepOf = (typical: number) =>
+  typical >= 300 ? 50 : typical >= 100 ? 25 : 10
+
+const mySpendingTotal = (raw: unknown) =>
+  monthlyAmounts(raw).reduce((s, a) => s + a.monthly, 0)
+
+function mySpendingRow(raw: unknown): WalletSettings['spending'] {
+  return {
+    title: MY_SPENDING.title,
+    value: spendingOf(raw).typical
+      ? MY_SPENDING.typical
+      : `${wholeDollars(mySpendingTotal(raw))}${MY_SPENDING.per}`,
+  }
+}
+
+export function mySpending(request: { spending?: unknown }): MySpending {
+  const c = loaded()
+  const amounts = monthlyAmounts(request.spending)
+  const labels = resolveSpendLines(
+    c,
+    amounts.map((a) => spendLineFor(c, a.what, 1)),
+  )
+  const total = amounts.reduce((s, a) => s + a.monthly, 0)
+  const typical = spendingOf(request.spending).typical
+  return {
+    title: MY_SPENDING.title,
+    total: wholeDollars(total),
+    per: MY_SPENDING.per,
+    tag: typical ? MY_SPENDING.typical : MY_SPENDING.yours,
+    rows: amounts.map((a, i) => {
+      const step = stepOf(a.typical)
+      // Every row at $0 would be typical again: the last one keeps a step.
+      const floor = total - a.monthly > 0 ? 0 : step
+      const values = [
+        ...new Set([
+          ...CHOICE_TIMES.map((x) => Math.round((a.typical * x) / step) * step),
+          a.monthly,
+        ]),
+      ]
+        .filter((v) => v >= floor && v <= MONTHLY_MAX)
+        .sort((x, y) => x - y)
+      return {
+        key: a.what,
+        label: labels[i]?.label ?? a.what,
+        value: wholeDollars(a.monthly),
+        monthly: a.monthly,
+        typical: a.typical,
+        changed: !typical && a.monthly !== a.typical,
+        up: a.monthly + step <= MONTHLY_MAX ? a.monthly + step : null,
+        down: a.monthly - step >= floor ? a.monthly - step : null,
+        choices: values.map((v) => ({
+          value: v,
+          label: wholeDollars(v),
+          on: v === a.monthly,
+        })),
+      }
+    }),
+    reset: typical ? null : MY_SPENDING.reset,
+    privacy: MY_SPENDING.privacy,
+    infoTitle: MY_SPENDING.infoTitle,
+    info: [...MY_SPENDING.info],
+  }
+}
+
 // The saved wallet when it's sound, for answers that rank around it.
 function usableWallet(raw: unknown): Wallet | null {
   const wallet = walletOf(raw)
@@ -5727,6 +5910,7 @@ export function nextCard(request: {
   filters?: NextFilters
   all?: boolean
   today?: string
+  spending?: unknown
 }): NextCard {
   const c = loaded()
   const today = request.today ?? localToday()
@@ -5735,13 +5919,14 @@ export function nextCard(request: {
   const wallet = saved ?? EMPTY
   const held = heldIds(saved)
   const hasCards = held.size > 0
-  const lines = typicalLines(c)
+  const spending = spendingOf(request.spending)
+  const monthly = monthlyOf(c, spending.lines)
   const comparison = compareOffers(
     c,
     wallet,
     { ...filters, includeHeld: false },
     today,
-    { lines, typical: true },
+    spending,
   )
   const ahead = comparison.offers.filter((o) => (o.plan?.twoYears ?? 0) > 0)
   const shown = request.all === true ? ahead : ahead.slice(0, OFFERS_SHOWN)
@@ -5770,7 +5955,7 @@ export function nextCard(request: {
       : null
   return {
     lead: hasCards ? NEXT_CARD_LEAD.yours : NEXT_CARD_LEAD.every,
-    basis: `${spendingBasisText(true, monthlyOf(c, lines))} ${TWO_YEARS_LEAD}`,
+    basis: `${spendingBasisText(spending.typical, monthly)} ${TWO_YEARS_LEAD}`,
     rows: sharedRules(
       c,
       wallet,
@@ -5790,7 +5975,10 @@ export function nextCard(request: {
     mayDiffer: `${OFFERS_MAY_DIFFER} ${APPLYING_AFFECTS_CREDIT}`,
     filters: menu,
     noMatch,
-    best: { title: BEST_SETUPS, text: BEST_SETUPS_LEAD },
+    best: {
+      title: BEST_SETUPS,
+      text: spending.typical ? BEST_SETUPS_LEAD : BEST_SETUPS_LEAD_YOURS,
+    },
     rules: { title: BONUS_RULES_SHORT, text: BONUS_RULES_TITLE },
     compare: { title: COMPARE.title, text: COMPARE.text },
     bigPurchase: { title: BIG_PURCHASE.title, text: BIG_PURCHASE.text },
@@ -5798,7 +5986,9 @@ export function nextCard(request: {
       kinds: REWARD_KINDS.map((k) => ({ id: k.id, label: KIND_CHIPS[k.id] })),
       noFee: NO_FEE_CHIP,
     },
-    about: TWO_YEAR_CHIP,
+    about: spending.typical
+      ? TWO_YEAR_CHIP
+      : `2-year value · your ${wholeDollars(monthly)}/mo`,
     situationsTitle: SITUATIONS.title,
     situations: situationRows(c, saved, today),
     moreTitle: MORE_OFFERS,
@@ -6975,6 +7165,7 @@ export function bestSetups(request: {
   wallet?: unknown
   filters?: NextFilters
   today?: string
+  spending?: unknown
 }): BestSetups {
   const c = loaded()
   const today = request.today ?? localToday()
@@ -6982,15 +7173,19 @@ export function bestSetups(request: {
   const saved = usableWallet(request.wallet)
   const held = heldIds(saved)
   const { shortName, feeLabel } = names()
-  const lines = typicalLines(c)
+  const spending = spendingOf(request.spending)
+  const { lines } = spending
+  const monthly = monthlyOf(c, lines)
   const memberships = effectiveMemberships(c, saved?.memberships ?? [], [
     ...held,
   ])
   const valuations = saved?.valuations ?? {}
   const base = {
     title: BEST_SETUPS,
-    basis: spendingBasisText(true, monthlyOf(c, lines)),
-    about: `A year · about ${wholeDollars(monthlyOf(c, lines))}/mo typical`,
+    basis: spendingBasisText(spending.typical, monthly),
+    about: spending.typical
+      ? `A year · about ${wholeDollars(monthly)}/mo typical`
+      : `A year · your ${wholeDollars(monthly)}/mo`,
     membersTitle: MEMBERS_TITLE,
     singlesTitle: SINGLE_CARD,
     pairsTitle: TWO_CARDS,
@@ -7021,7 +7216,7 @@ export function bestSetups(request: {
     { ...EMPTY, valuations, memberships },
     { ...f, includeHeld: true },
     today,
-    { lines, typical: true },
+    spending,
     historyOf(saved),
   )
   const offers = new Map(
@@ -9564,6 +9759,7 @@ const REMINDERS_KEPT = 24
 export function reminders(request: {
   wallet?: unknown
   today?: string
+  spending?: unknown
   sent?: unknown // ids of reminders that already arrived
 }): {
   reminders: Reminder[]
@@ -9593,8 +9789,11 @@ export function reminders(request: {
     ),
   ]
   const found = new Map<string, Reminder>()
+  const spending = spendingOf(request.spending)
+  const rows = (day: string) =>
+    checklistRows(c, wallet, day, undefined, shortName, spending)
   for (const day of days)
-    for (const item of checklistRows(c, wallet, day, undefined, shortName)) {
+    for (const item of rows(day)) {
       const lead = reminderLead(item)
       if (lead === null || item.due === null || item.due < today) continue
       const id = `${item.kind}-${item.cardId}-${item.ref ?? item.row.title}-${item.due}`
@@ -9609,7 +9808,7 @@ export function reminders(request: {
         item.kind === 'renewal'
           ? renewalNotice(c, wallet, item.cardId, item.row.card, item.due)
           : item.kind === 'bonus' && on > today
-            ? (checklistRows(c, wallet, on, undefined, shortName).find(
+            ? (rows(on).find(
                 (i) => i.kind === 'bonus' && i.cardId === item.cardId,
               )?.text ?? item.text)
             : item.text
@@ -10196,6 +10395,7 @@ const engine = {
   cardSettings: call(cardSettings),
   editCard: call(editCard),
   walletSettings: call(walletSettings),
+  mySpending: call(mySpending),
   editSettings: call(editSettings),
   pastCards: call(pastCards),
   editPastCards: call(editPastCards),

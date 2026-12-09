@@ -121,6 +121,8 @@ export const BEST_SETUPS = 'Best setups'
 export const BEST_SETUPS_WORKING = 'Comparing every card and pair'
 export const BEST_SETUPS_LEAD =
   'Every card alone, and the best pairs, on a year of typical spending.'
+export const BEST_SETUPS_LEAD_YOURS =
+  'Every card alone, and the best pairs, on a year of your spending.'
 export const SINGLE_CARD = 'Single card'
 export const TWO_CARDS = 'Two cards'
 export const PER_YEAR = '/yr'

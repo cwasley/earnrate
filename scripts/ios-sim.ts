@@ -78,6 +78,7 @@ export const SCREENS: Screen[] = [
   { name: 'wallet-sheet', open: 'wallet:sheet' },
   { name: 'wallet-deck', open: 'wallet:deck', wait: 10 },
   { name: 'settings', open: 'settings' },
+  { name: 'my-spending', open: 'my-spending' },
   { name: 'purchases', open: 'purchases' },
   {
     name: 'card-marriott-business',
