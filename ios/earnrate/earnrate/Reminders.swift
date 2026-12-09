@@ -109,9 +109,9 @@ enum ReminderSchedule {
 }
 
 // Shows a reminder or store nudge that arrives with the app open; a tapped
-// reminder opens the card's settings (an annual fee's, its Keep or
-// replace), a tapped nudge the store's answer, and a tapped card change
-// What changed.
+// reminder opens the card's settings (an annual fee's, its page at whether
+// the fee is worth it), a tapped nudge the store's answer, and a tapped card
+// change What changed.
 // Store nudges start watching here, at every launch, so an arrival that
 // launched the app in the background reaches them.
 final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {

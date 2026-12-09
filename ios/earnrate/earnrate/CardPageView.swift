@@ -120,8 +120,15 @@ struct CardPageView: View {
             // After a wallet change the last answer stays up until the new
             // one is in, so marking a credit used here doesn't fold the
             // section away under the tap: a held card's marks count at once
-            // on what was worked out, which they don't change.
-            await showFee()
+            // on what was worked out, which they don't change. One worked out
+            // before the card was added or removed is for the other kind of
+            // card, so the section shows loading until the new one is in.
+            if let mode = worth?.mode, (mode == "not-held") == held {
+                worth = nil
+                feeView = nil
+            } else {
+                await showFee()
+            }
             if let cached = model.cachedFeeWorth(id) {
                 worth = cached
             } else {
@@ -452,14 +459,18 @@ struct CardPageView: View {
 
     // The fee section for the spending level and credits picked, from what
     // was worked out: a held card's credits as marked in the wallet, a card
-    // not held's as tried here. A working out from before the card was
-    // added or removed stays up as it was until the new one is in.
+    // not held's as tried here. Should that fail, the section as `worth`
+    // opened, never one left from before.
     private func showFee() async {
-        guard let worth, let basis = worth.basis, (worth.mode == "not-held") == !held else { return }
+        guard let worth, let basis = worth.basis else {
+            feeView = nil
+            return
+        }
         let picked = held ? (page?.creditUse?.tiles.filter { $0.answer == "used" }.map(\.id) ?? []) : whatIf
         feeAsks += 1
         let ask = feeAsks
-        guard let next = try? await model.feeWorthView(basis, level: level, picked: picked), ask == feeAsks else { return }
+        let next = try? await model.feeWorthView(basis, level: level, picked: picked)
+        guard ask == feeAsks else { return }
         withAnimation(.snappy) { feeView = next }
     }
 }
