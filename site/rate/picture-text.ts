@@ -4,6 +4,11 @@ import {
   type BestCards,
   type ReportStart,
 } from '../../src/engine/wallet-report.ts'
+import {
+  scoreShareTitle,
+  type ScoreRank,
+  type WalletScore,
+} from '../../src/engine/wallet-score.ts'
 
 // Who the report talks to: "you" on the page, "I" in the picture someone
 // posts of their own report, and neither in a picture of a report someone
@@ -165,6 +170,9 @@ export type RatePicture = {
   rows: { label: string; amount: string; value: number; quiet: boolean }[]
   notes: string[]
   link: string
+  // The badge and "My earnrate score: 88": only on a picture of your own
+  // report, once the score has shown.
+  score: { rank: ScoreRank; title: string } | null
 }
 
 // Every word the report's picture holds: the headline and the comparison as
@@ -177,6 +185,7 @@ export function ratePictureText(
   cardName: (cardId: string) => string,
   today: string,
   voice: Exclude<Voice, 'you'> = 'I',
+  score: Pick<WalletScore, 'score' | 'rank'> | null = null,
 ): RatePicture | null {
   if (start.empty || best === null) return null
   const rows = comparisonRows(start, best, cardName, voice)
@@ -219,5 +228,9 @@ export function ratePictureText(
       }`,
     ],
     link: 'earnrate.dev/rate',
+    score:
+      score === null || voice !== 'I'
+        ? null
+        : { rank: score.rank, title: scoreShareTitle(score.score) },
   }
 }

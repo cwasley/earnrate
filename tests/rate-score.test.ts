@@ -1,0 +1,199 @@
+import { readFile } from 'node:fs/promises'
+import { beforeAll, describe, expect, test } from 'vitest'
+import { loadCatalog, parseWalletText } from '../src/data/load.ts'
+import type { Spending } from '../src/engine/renewal.ts'
+import { resolveSpendLines, spendLineFor } from '../src/engine/simulate.ts'
+import { reportStart, type ReportInput } from '../src/engine/wallet-report.ts'
+import {
+  walletScore,
+  walletScoreInput,
+  type ScoreInput,
+  type WalletScore,
+} from '../src/engine/wallet-score.ts'
+import type { Catalog } from '../src/schema/catalog.ts'
+import { walletReportInput } from '../site/rate/own-report.ts'
+import {
+  creditsOpen,
+  ownScoreInput,
+  sharedScoreInput,
+  steps,
+  type Job,
+  type Part,
+} from '../site/rate/steps.ts'
+import {
+  answered,
+  plain,
+  SCORE_TODAY,
+  typical,
+} from './golden/score-wallets.ts'
+import { EXAMPLE_WALLET } from './helpers.ts'
+
+let catalog: Catalog
+let report: ReportInput
+let base: ScoreInput
+
+beforeAll(async () => {
+  catalog = await loadCatalog()
+  const wallet = parseWalletText(await readFile(EXAMPLE_WALLET, 'utf8'))
+  report = walletReportInput(catalog, wallet)
+  base = walletScoreInput(catalog, wallet, SCORE_TODAY)
+})
+
+// The report input with each card's credits answered as `scored` has them.
+const withAnswers = (input: ReportInput, scored: ScoreInput): ReportInput => ({
+  ...input,
+  cards: input.cards.map((c) => {
+    const s = scored.cards.find((x) => x.id === c.id)
+    const { used: _u, skipped: _s, ...rest } = c
+    return {
+      ...rest,
+      ...(s?.used ? { used: s.used } : {}),
+      ...(s?.skipped ? { skipped: s.skipped } : {}),
+    }
+  }),
+})
+
+// The job the page runs for its own wallet, as Rated builds it: the report
+// with the picks it used, and the score's input once every credit is
+// answered.
+function pageJob(
+  input: ReportInput,
+  scoreBase: ScoreInput,
+  spending: Spending,
+) {
+  const start = reportStart(catalog, input, SCORE_TODAY, spending)
+  const linked: ReportInput = {
+    ...input,
+    cards: start.cards.map((c) => ({
+      ...input.cards.find((x) => x.id === c.cardId),
+      id: c.cardId,
+      picks: c.picks,
+    })),
+  }
+  const job: Job = {
+    input: linked,
+    today: SCORE_TODAY,
+    spending,
+    voice: 'you',
+    score: creditsOpen(start) ? null : ownScoreInput(scoreBase, input),
+  }
+  return { start, job }
+}
+
+const scorePart = (job: Job): WalletScore | null | undefined => {
+  for (const step of steps(catalog, job)) {
+    const p: Part = step()
+    if (p.part === 'score') return p.value
+    if (p.part === 'fee') break
+  }
+  return undefined
+}
+
+describe('the score on /rate', () => {
+  test('no score while any credit is unanswered', () => {
+    const { start, job } = pageJob(report, base, typical(catalog))
+    expect(creditsOpen(start)).toBe(true)
+    expect(job.score).toBeNull()
+    expect(scorePart(job)).toBeUndefined()
+    const engine = walletScore(catalog, base, SCORE_TODAY, typical(catalog))
+    expect(engine?.creditsUnanswered).toBeGreaterThan(0)
+  })
+
+  test("the page's score is the engine's for the example wallet", () => {
+    const own: Spending = {
+      lines: resolveSpendLines(catalog, [
+        spendLineFor(catalog, 'Groceries', 615),
+        spendLineFor(catalog, 'Dining', 335),
+        spendLineFor(catalog, 'Amazon', 145),
+      ]),
+      typical: false,
+    }
+    for (const [used, spending] of [
+      ['all', typical(catalog)],
+      ['none', own],
+    ] as const) {
+      const scored = answered(catalog, base, used)
+      const { start, job } = pageJob(
+        withAnswers(report, scored),
+        scored,
+        spending,
+      )
+      expect(creditsOpen(start)).toBe(false)
+      const page = scorePart(job)
+      const engine = walletScore(catalog, scored, SCORE_TODAY, spending)
+      expect(engine).not.toBeNull()
+      expect(engine?.creditsUnanswered).toBe(0)
+      expect(page?.score).toBe(engine?.score)
+      expect(page?.rank).toBe(engine?.rank)
+      expect(page?.raise).toEqual(engine?.raise)
+    }
+  }, 120_000)
+
+  test('picks changed on the page count; stale ones from the wallet stay out', () => {
+    const scored = answered(catalog, base, 'none')
+    const input = withAnswers(report, scored)
+    const card = catalog.cards.find((c) => c.id === 'usbank-cash-plus')
+    const choice = card?.choices[0]
+    if (!choice) throw new Error('no choice')
+    const edited = {
+      [choice.id]: Object.keys(choice.options).slice(0, choice.pick),
+    }
+    const stale = ownScoreInput(scored, {
+      ...input,
+      cards: input.cards.map((c) =>
+        c.id === 'usbank-cash-plus' ? { ...c, picks: edited } : c,
+      ),
+    })
+    expect(stale.cards.find((c) => c.id === 'usbank-cash-plus')?.picks).toEqual(
+      scored.cards.find((c) => c.id === 'usbank-cash-plus')?.picks,
+    )
+    const page = ownScoreInput(scored, input, { 'usbank-cash-plus': edited })
+    expect(page.cards.find((c) => c.id === 'usbank-cash-plus')?.picks).toEqual(
+      edited,
+    )
+    const csp = page.cards.find((c) => c.id === 'chase-sapphire-preferred')
+    expect(csp?.used).toEqual(
+      scored.cards.find((c) => c.id === 'chase-sapphire-preferred')?.used,
+    )
+  })
+
+  test("a shared report's score counts its bonuses as activated, since its link holds none", () => {
+    const shared = sharedScoreInput(catalog, {
+      cards: [{ id: 'chase-freedom-flex', picks: {} }],
+      memberships: [],
+      valuations: {},
+    })
+    expect(shared.cards[0]?.activated?.length).toBeGreaterThan(0)
+    const s = walletScore(catalog, shared, SCORE_TODAY, typical(catalog))
+    expect(s?.todos.filter((t) => t.action === 'activate')).toEqual([])
+    const unshared = walletScore(
+      catalog,
+      plain(['chase-freedom-flex']),
+      SCORE_TODAY,
+      typical(catalog),
+    )
+    expect(s?.score).toBeGreaterThanOrEqual(unshared?.score ?? 101)
+  })
+
+  test('a shared report with credits unanswered gets no score worked out', () => {
+    const input: ReportInput = {
+      cards: [{ id: 'amex-platinum', picks: {}, used: ['uber-cash'] }],
+      memberships: [],
+      valuations: {},
+    }
+    const start = reportStart(
+      catalog,
+      input,
+      SCORE_TODAY,
+      typical(catalog),
+      'neutral',
+    )
+    expect(creditsOpen(start)).toBe(true)
+  })
+
+  test('with no cards there is nothing to score', () => {
+    expect(
+      walletScore(catalog, plain([]), SCORE_TODAY, typical(catalog)),
+    ).toBeNull()
+  })
+})

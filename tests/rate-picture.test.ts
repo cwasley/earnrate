@@ -101,6 +101,8 @@ const everyWord = (t: RatePicture) =>
     ...t.rows.flatMap((r) => [r.label, r.amount]),
     ...t.notes,
     t.link,
+    t.score?.title ?? '',
+    t.score?.rank ?? '',
   ].join('\n')
 
 describe("the report's picture", () => {
@@ -178,6 +180,32 @@ describe("the report's picture", () => {
       expect(words).not.toMatch(/\/r\/|#w=|https?:/)
       expect(text.link).toBe('earnrate.dev/rate')
     }
+  })
+
+  test('carries the badge and "My earnrate score", and nothing else of the score', () => {
+    const { start, best, text } = picture(answered(own), own)
+    expect(text.score).toBeNull()
+    const scored = ratePictureText(start, best, name, TODAY, 'I', {
+      score: 88,
+      rank: '4x',
+    })
+    expect(scored?.score).toEqual({
+      rank: '4x',
+      title: 'My earnrate score: 88',
+    })
+    const words = scored ? everyWord(scored) : ''
+    for (const l of start.lines)
+      expect(words).not.toContain(wholeDollars(l.monthly))
+    expect(words).not.toMatch(/[\d.]+¢|1\.7|a month|monthly|\+\d/i)
+    for (const c of answered(own).cards) expect(words).not.toContain(c.id)
+    for (const c of start.creditChoices.flatMap((x) => x.choices))
+      expect(words).not.toContain(c.name)
+    expect(words).not.toMatch(/#\d|https?:/)
+    const neutral = ratePictureText(start, best, name, TODAY, 'neutral', {
+      score: 88,
+      rank: '4x',
+    })
+    expect(neutral?.score).toBeNull()
   })
 
   test('waits for the best cards, and needs a card', () => {

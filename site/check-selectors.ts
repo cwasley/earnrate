@@ -216,8 +216,14 @@ const STEPS: Step[] = [
         page.waitForFunction(
           () => document.querySelector('[aria-busy="true"]') === null,
         )
-      const classes = async () =>
-        (await marks(page)).map((m) => /class="([^"]*)"/.exec(m)?.[1] ?? '')
+      // The score's panel shows once every credit is answered; its classes
+      // are the same for everyone, and its rank is checked below.
+      const classes = () =>
+        page.evaluate(() =>
+          [...document.querySelectorAll('[class]')]
+            .filter((el) => el.closest('.rate-score') === null)
+            .map((el) => el.getAttribute('class') ?? ''),
+        )
       await settle()
       const before = new Set(await classes())
       await page.locator('.credit-use').first().click()
@@ -243,6 +249,25 @@ const STEPS: Step[] = [
         'marking credits on Rate my wallet adds no class',
         added.length === 0,
         added.join(' '),
+      )
+      await page.waitForSelector('.rate-score .score-badge')
+      const rank = await page.evaluate(() => {
+        const badge = document.querySelector('.rate-score .score-badge')
+        const named = [...document.querySelectorAll('[id], [class]')].filter(
+          (el) =>
+            /\b(10|[1-5])x\b|\br(10|[1-5])\b/.test(
+              `${el.id} ${el.getAttribute('class') ?? ''}`,
+            ),
+        )
+        return {
+          data: badge?.getAttribute('data-rank') ?? '',
+          named: named.length,
+        }
+      })
+      check(
+        'the score on Rate my wallet carries its rank only in data-rank',
+        /^(10|[1-5])x$/.test(rank.data) && rank.named === 0,
+        JSON.stringify(rank),
       )
     },
   },

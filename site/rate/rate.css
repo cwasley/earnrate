@@ -513,7 +513,8 @@ svg.rate-bar {
   margin: 12px 0 0;
 }
 
-.rate-up-to .link {
+.rate-score-ask .link {
+  text-align: left;
   border: 0;
   background: none;
   padding: 0;
@@ -581,4 +582,94 @@ main[data-loading] > :not(header, #rate) {
 
 .rate-frame-panel {
   min-height: 480px;
+}
+
+/* The earnrate score, at the top of the report: the badge beside the
+   number, then the sentence and the ways to raise it as rows with chips. */
+.rate-score {
+  margin: 0 0 16px;
+}
+
+.rate-score-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 89px;
+}
+
+.rate-score-figures {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  min-width: 0;
+}
+
+.rate-score-number {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.rate-score-number strong {
+  font-size: clamp(40px, 11vw, 52px);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.rate-score-sentence {
+  margin: 14px 0 0;
+}
+
+#rate .rate-score > h2.rate-score-raise-title {
+  font-size: 15px;
+  margin: 16px 0 6px;
+}
+
+.rate-raise {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.rate-raise li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+}
+
+.rate-raise-what {
+  display: grid;
+  min-width: 0;
+}
+
+.rate-raise-points {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.rate-score-note {
+  margin: 12px 0 0;
+}
+
+.rate-score-skel-badge {
+  flex: none;
+  width: 140px;
+  height: 89px;
+  border-radius: 13px;
+  background: var(--line);
+}
+
+.rate-score-head .rate-skel {
+  flex: 1;
+  margin: 0;
+}
+
+.rate-score-ask {
+  margin: 0 0 12px;
+  font-weight: 600;
 }

@@ -35,6 +35,17 @@ import {
   type ReportInput,
   type ReportStart,
 } from '../../src/engine/wallet-report.ts'
+import {
+  NOT_A_CREDIT_SCORE,
+  OUT_OF_100,
+  pointsText,
+  scoreSentence,
+  toNextRankText,
+  walletScoreInput,
+  type RaiseRow,
+  type ScoreInput,
+  type WalletScore,
+} from '../../src/engine/wallet-score.ts'
 import { pickName } from '../../src/engine/rule-text.ts'
 import { capitalize, listed, type Voice } from '../../src/engine/text.ts'
 import type { Wallet } from '../../src/schema/wallet.ts'
@@ -48,6 +59,7 @@ import {
   wholeDollars,
 } from '../app/format.ts'
 import { QuickCards } from '../app/QuickCards.tsx'
+import { ScoreBadge } from '../app/ScoreBadge.tsx'
 import { loadWallet } from '../app/saved-wallet.ts'
 import { SearchInput } from '../app/SearchInput.tsx'
 import { TipThanks } from '../app/TipThanks.tsx'
@@ -95,7 +107,13 @@ import {
   type Saved,
   type Written,
 } from './store.ts'
-import type { Job, Part } from './steps.ts'
+import {
+  creditsOpen,
+  ownScoreInput,
+  sharedScoreInput,
+  type Job,
+  type Part,
+} from './steps.ts'
 import {
   reportSource,
   savedRows,
@@ -231,6 +249,7 @@ type Parts = {
   fees: Map<string, FeeVerdict | null>
   next: Addition | null | undefined
   gaps: Gap[] | null
+  score: WalletScore | null | undefined
 }
 
 const NO_PARTS: Parts = {
@@ -239,6 +258,7 @@ const NO_PARTS: Parts = {
   fees: new Map(),
   next: undefined,
   gaps: null,
+  score: undefined,
 }
 
 function withPart(was: Parts, p: Part, start: ReportStart): Parts {
@@ -251,6 +271,8 @@ function withPart(was: Parts, p: Part, start: ReportStart): Parts {
       return { ...was, next: p.value }
     case 'gaps':
       return { ...was, gaps: p.value }
+    case 'score':
+      return { ...was, score: p.value }
     default:
       return was
   }
@@ -276,10 +298,11 @@ function useParts(
   today: string,
   start: ReportStart,
   voice: Voice,
+  score: ScoreInput | null,
 ) {
   const job = useMemo(
-    () => ({ input, spending, today, voice }),
-    [input, spending, today, voice],
+    () => ({ input, spending, today, voice, score }),
+    [input, spending, today, voice, score],
   )
   const startNow = useRef(start)
   startNow.current = start
@@ -670,6 +693,105 @@ const basisText = (start: ReportStart, voice: Voice = 'you') =>
       ? `On your spending, ${wholeDollars(start.monthly)} a month.`
       : `On spending of ${wholeDollars(start.monthly)} a month.`
 
+function RaiseRows({ rows }: { rows: RaiseRow[] }) {
+  if (rows.length === 0) return null
+  return (
+    <>
+      <h2 class="rate-score-raise-title">Raise your score</h2>
+      <ul class="rate-raise">
+        {rows.map((r) => (
+          <li key={r.kind === 'todo' ? r.id : r.kind}>
+            <span class="rate-raise-what">
+              {r.title}
+              {r.kind === 'card' ? (
+                <a class="small" href={`/cards/${r.cardId}`}>
+                  {shortName(r.cardId)}
+                </a>
+              ) : null}
+            </span>
+            {r.kind === 'credits' ? null : (
+              <span class="tag rate-raise-points">{pointsText(r.points)}</span>
+            )}
+          </li>
+        ))}
+      </ul>
+    </>
+  )
+}
+
+// The score leads the report once every credit is answered: the badge and
+// the number, then, on your own report, the sentence behind it and the
+// ways to raise it. A shared report shows the badge and the number only,
+// since the rest talks to the wallet's owner.
+function Score({
+  score,
+  open,
+  busy,
+  voice,
+  tellUs,
+  after,
+}: {
+  score: WalletScore | null | undefined
+  open: boolean
+  busy: boolean
+  voice: Voice
+  tellUs: ComponentChildren
+  after?: ComponentChildren
+}) {
+  const shown = !open && score !== null && score !== undefined
+  useEffect(() => {
+    if (shown) track('score-shown')
+  }, [shown])
+  if (open) return tellUs ? <p class="rate-score-ask">{tellUs}</p> : null
+  if (score === null) return null
+  if (score === undefined)
+    return (
+      <section class="panel rate-score" aria-busy="true">
+        <div class="rate-score-head" aria-hidden="true">
+          <span class="rate-score-skel-badge" />
+          <Lines n={2} />
+        </div>
+        {voice === 'you' ? <Lines n={2} /> : null}
+      </section>
+    )
+  const toNext = toNextRankText(score)
+  return (
+    <section
+      class="panel rate-score"
+      aria-busy={busy}
+      aria-labelledby="rate-score-title"
+    >
+      <h2 id="rate-score-title" class="visually-hidden">
+        {voice === 'you'
+          ? 'Your earnrate score'
+          : "This wallet's earnrate score"}
+      </h2>
+      <div class="rate-score-head">
+        <ScoreBadge rank={score.rank} />
+        <div class="rate-score-figures">
+          <p class="rate-score-number">
+            <strong>{score.score}</strong>{' '}
+            <span class="muted">{OUT_OF_100}</span>
+          </p>
+          {toNext === null ? null : (
+            <span class="tag rate-score-next">{toNext}</span>
+          )}
+        </div>
+      </div>
+      {voice === 'you' ? (
+        <>
+          <p class="rate-score-sentence">
+            <Words text={scoreSentence(score)} />
+          </p>
+          <RaiseRows rows={score.raise} />
+        </>
+      ) : null}
+      <p class="muted small rate-score-note">{NOT_A_CREDIT_SCORE}</p>
+      {after}
+    </section>
+  )
+}
+
 // The longer line under the figure keeps its room whichever one shows,
 // and the line on unanswered credits keeps its room once they're all
 // answered, so answering a credit never moves the page under the tap.
@@ -691,10 +813,12 @@ function Report({
   voice,
   thanks,
   nothing = null,
+  scoreAfter,
 }: {
   start: ReportStart
   parts: Parts
   busy: Busy
+  scoreAfter?: ComponentChildren
   share: ComponentChildren
   closing?: ComponentChildren
   editors: ComponentChildren
@@ -726,9 +850,10 @@ function Report({
           title.focus({ preventScroll: true })
         }}
       >
-        Tell us which you use ↓
+        Tell us which credits you use to see your earnrate score ↓
       </button>
     ) : null
+  const open = creditsOpen(start)
   if (nothing)
     return (
       <div class="rate-report">
@@ -738,6 +863,14 @@ function Report({
     )
   return (
     <div class="rate-report" aria-live="polite">
+      <Score
+        score={parts.score}
+        open={open}
+        busy={busy('score')}
+        voice={voice}
+        tellUs={tellUs}
+        after={scoreAfter}
+      />
       <p class="rate-figure">
         <Words text={headline.figure} />
         <span class="rate-per">
@@ -760,12 +893,7 @@ function Report({
       {choices ? (
         <p class="rate-up-to">
           {headline.upTo !== null ? (
-            <>
-              <Words text={headline.upTo} />
-              {tellUs ? <> {tellUs}</> : null}
-            </>
-          ) : headline.kind === 'credits' && tellUs ? (
-            tellUs
+            <Words text={headline.upTo} />
           ) : (
             <span aria-hidden="true">{' '}</span>
           )}
@@ -1252,11 +1380,13 @@ function Answers({
 // tab replace the page's.
 function Rated({
   initial,
+  scoreBase,
   rows: savedRows,
   save,
   mine,
 }: {
   initial: ReportInput
+  scoreBase: ScoreInput
   rows: Row[] | null
   save: Saver | null
   mine: LinkUpdater
@@ -1310,13 +1440,26 @@ function Rated({
     }),
     [input, start],
   )
-  const { parts, busy } = useParts(linked, spending, today, start, 'you')
+  const open = creditsOpen(start)
+  const score = useMemo(
+    () => (open ? null : ownScoreInput(scoreBase, input, picks)),
+    [open, scoreBase, input, picks],
+  )
+  const { parts, busy } = useParts(linked, spending, today, start, 'you', score)
+  const shownScore = open ? null : (parts.score ?? null)
   const picture = useMemo(
     () =>
       parts.bestStart === null
         ? null
-        : ratePictureText(parts.bestStart, parts.best, shortestName, today),
-    [parts.bestStart, parts.best, today],
+        : ratePictureText(
+            parts.bestStart,
+            parts.best,
+            shortestName,
+            today,
+            'I',
+            shownScore,
+          ),
+    [parts.bestStart, parts.best, today, shownScore],
   )
   return (
     <Report
@@ -1412,7 +1555,18 @@ function Shared({
     () => reportStart(catalog, input, today, spending, 'neutral'),
     [input, spending, today],
   )
-  const { parts, busy } = useParts(input, spending, today, start, 'neutral')
+  const score = useMemo(
+    () => (creditsOpen(start) ? null : sharedScoreInput(catalog, input)),
+    [start, input],
+  )
+  const { parts, busy } = useParts(
+    input,
+    spending,
+    today,
+    start,
+    'neutral',
+    score,
+  )
   const picture = useMemo(
     () =>
       parts.bestStart === null
@@ -1667,9 +1821,18 @@ function Mine({
   const input = useSame(
     wallet === null ? null : walletReportInput(catalog, wallet),
   )
+  const scoreBase = useSame(
+    wallet === null ? null : walletScoreInput(catalog, wallet, localToday()),
+  )
   const steadyRows = useSame(rows)
 
-  if (picking || !input || input.cards.length === 0 || !hasCards(wallet))
+  if (
+    picking ||
+    !input ||
+    !scoreBase ||
+    input.cards.length === 0 ||
+    !hasCards(wallet)
+  )
     return (
       <Pick
         wallet={wallet}
@@ -1706,7 +1869,13 @@ function Mine({
           Your saved cards. Credits you mark here save to My wallet.
         </p>
       )}
-      <Rated initial={input} rows={steadyRows} save={saveAnswer} mine={mine} />
+      <Rated
+        initial={input}
+        scoreBase={scoreBase}
+        rows={steadyRows}
+        save={saveAnswer}
+        mine={mine}
+      />
     </>
   )
 }

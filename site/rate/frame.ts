@@ -23,11 +23,12 @@ function reportFrame(voice: 'you' | 'neutral'): string {
   const upTo = upToText({ range: { low: 345, high: 769 } }, voice) ?? ''
   return [
     '<div class="rate-report-frame">',
+    voice === 'you'
+      ? `<p class="rate-score-ask">${words('Tell us which credits you use to see your earnrate score ↓')}</p>`
+      : '',
     `<p class="rate-figure">${line('rate-frame-figure')}`,
     `<span class="rate-per">${words(perYear({ counted: [null] }, voice))}</span></p>`,
-    `<p class="rate-up-to">${words(upTo)}`,
-    voice === 'you' ? ` ${words('Tell us which you use ↓', 'nowrap')}` : '',
-    '</p>',
+    `<p class="rate-up-to">${words(upTo)}</p>`,
     '<ul class="rate-cards"><li></li><li></li><li></li></ul>',
     `<p class="rate-lead">${words('Without credits: $670 in rewards, less $325 in annual fees.')}</p>`,
     voice === 'you'

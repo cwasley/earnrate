@@ -10,6 +10,7 @@ import {
   sizeToFit,
   wrap,
 } from '../app/picture.ts'
+import { drawScoreBadge } from '../app/score-badge-picture.ts'
 import type { RatePicture } from './picture-text.ts'
 
 export const WIDTH = 1080
@@ -23,6 +24,11 @@ export const FILE_NAME = 'earnrate-wallet-report.png'
 const SHOWN = 6
 const ART = 64
 const CARD_ROW = 64
+// With a score, its badge and line go above the cards, and the rest packs
+// a little closer so the picture stays within 4:5.
+const BADGE = 176
+const BADGE_TOP = 316
+const SCORED_SHOWN = 4
 
 export function drawRatePicture(
   text: RatePicture,
@@ -35,8 +41,24 @@ export function drawRatePicture(
   const inner = width - PAD * 2
   drawHeader(picture, text.title, text.subtitle)
 
-  const over = text.cards.length > SHOWN
-  const shown = over ? text.cards.slice(0, SHOWN - 1) : text.cards
+  let cardsTop = 324
+  if (text.score !== null) {
+    const tall = (BADGE * 89) / 140
+    drawScoreBadge(ctx, text.score.rank, PAD, BADGE_TOP, BADGE)
+    ctx.textBaseline = 'middle'
+    ctx.fillStyle = colors.ink
+    ctx.font = `700 52px ${FONT}`
+    ctx.fillText(
+      fit(ctx, text.score.title, inner - BADGE - 32),
+      PAD + BADGE + 32,
+      BADGE_TOP + tall / 2,
+    )
+    ctx.textBaseline = 'alphabetic'
+    cardsTop = BADGE_TOP + tall + 36
+  }
+  const most = text.score === null ? SHOWN : SCORED_SHOWN
+  const over = text.cards.length > most
+  const shown = over ? text.cards.slice(0, most - 1) : text.cards
   const places = [
     ...shown,
     ...(over
@@ -53,7 +75,7 @@ export function drawRatePicture(
   ctx.textBaseline = 'middle'
   places.forEach((place, i) => {
     const x = PAD + (i % columns) * (column + 24)
-    const top = 324 + Math.floor(i / columns) * CARD_ROW
+    const top = cardsTop + Math.floor(i / columns) * CARD_ROW
     if (place.cardId !== null)
       drawCardArt(ctx, x, top, ART, colorOf(place.cardId))
     ctx.fillStyle = place.cardId === null ? colors.muted : colors.ink
@@ -66,7 +88,8 @@ export function drawRatePicture(
     )
   })
   ctx.textBaseline = 'alphabetic'
-  let y = 324 + Math.ceil(places.length / columns) * CARD_ROW + 100
+  const scored = text.score !== null
+  let y = cardsTop + Math.ceil(places.length / columns) * CARD_ROW + 100
 
   ctx.fillStyle = colors.accent
   sizeToFit(ctx, text.figure, inner, 700, 120)
@@ -87,11 +110,11 @@ export function drawRatePicture(
     }
   }
 
-  y += 96
+  y += scored ? 84 : 96
   const max = Math.max(0, ...text.rows.map((r) => r.value))
   for (const row of text.rows) {
     drawBarRow(picture, row, max, y)
-    y += 116
+    y += scored ? 106 : 116
   }
 
   ctx.font = `400 26px ${FONT}`

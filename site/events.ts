@@ -45,6 +45,8 @@ export const EVENTS = [
   'report-made',
   'report-opened',
   'rate-image',
+  // Rate my wallet showing an earnrate score (never the score)
+  'score-shown',
   // Following a link to Which card for each bill, which itself counts nothing
   'wallet-bills',
   'decide-bills',
