@@ -35,9 +35,19 @@ struct WalletSettingsSheet: View {
                     }
                     .surfaceRows()
                     Section {
-                        SwiftUI.Toggle(settings.cardChanges.label, isOn: Binding(get: { model.cardChangesOn && model.notificationsAllowed }, set: { on in
+                        // Off until the phone has been asked to allow
+                        // notifications; turned off in the Settings app, it
+                        // keeps its own state, as reminders do.
+                        SwiftUI.Toggle(settings.cardChanges.label, isOn: Binding(get: { model.cardChangesOn && (model.notificationsAllowed || model.notificationsDenied) }, set: { on in
                             Task { await model.setCardChanges(on) }
                         }))
+                        if model.notificationsDenied {
+                            Text(settings.reminders.denied)
+                                .foregroundStyle(Color.caution)
+                            Button(settings.reminders.openSettings) {
+                                if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
+                            }
+                        }
                     } header: {
                         Text(settings.cardChanges.title).foregroundStyle(Color.inkSecondary)
                     } footer: {
