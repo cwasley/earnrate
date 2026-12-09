@@ -198,7 +198,7 @@ extension WalletScore {
       "notCredit": "It's not a credit score: it rates what your cards earn.",
       "rank": {
         "id": "4x", "from": 80, "to": 89, "spoken": "earnrate rank 4x",
-        "moveUp": { "title": "You're earnrate 4x now", "text": "Your cards earn more of what they could than they did." }
+        "moveUp": { "title": "You're earnrate 4x now", "text": "Your cards earn 80% or more of what they could for your spending." }
       },
       "next": { "rank": "5x", "points": 2, "text": "2 points to 5x" },
       "sentence": "Your cards, as set up today, earn $644 a year after fees. Fully set up, with the best card to add, they'd earn $729.",
@@ -239,12 +239,12 @@ extension WalletScore {
         ]
       },
       "ranks": [
-        { "id": "1x", "from": 0, "to": 49, "spoken": "earnrate rank 1x", "moveUp": { "title": "You're earnrate 1x now", "text": "Every rank above this one is a to-do away." } },
-        { "id": "2x", "from": 50, "to": 69, "spoken": "earnrate rank 2x", "moveUp": { "title": "You're earnrate 2x now", "text": "Your cards earn half of what they could, or more." } },
-        { "id": "3x", "from": 70, "to": 79, "spoken": "earnrate rank 3x", "moveUp": { "title": "You're earnrate 3x now", "text": "Your cards earn most of what they could." } },
-        { "id": "4x", "from": 80, "to": 89, "spoken": "earnrate rank 4x", "moveUp": { "title": "You're earnrate 4x now", "text": "Your cards earn more of what they could than they did." } },
-        { "id": "5x", "from": 90, "to": 96, "spoken": "earnrate rank 5x", "moveUp": { "title": "You're earnrate 5x now", "text": "Your cards earn nearly all they could." } },
-        { "id": "10x", "from": 97, "to": 100, "spoken": "earnrate rank 10x", "moveUp": { "title": "You're earnrate 10x now", "text": "Your cards earn as much as any cards could for your spending." } }
+        { "id": "1x", "from": 0, "to": 49, "spoken": "earnrate rank 1x", "moveUp": { "title": "You're earnrate 1x now", "text": "Your cards earn under half of what they could for your spending." } },
+        { "id": "2x", "from": 50, "to": 69, "spoken": "earnrate rank 2x", "moveUp": { "title": "You're earnrate 2x now", "text": "Your cards earn half or more of what they could for your spending." } },
+        { "id": "3x", "from": 70, "to": 79, "spoken": "earnrate rank 3x", "moveUp": { "title": "You're earnrate 3x now", "text": "Your cards earn 70% or more of what they could for your spending." } },
+        { "id": "4x", "from": 80, "to": 89, "spoken": "earnrate rank 4x", "moveUp": { "title": "You're earnrate 4x now", "text": "Your cards earn 80% or more of what they could for your spending." } },
+        { "id": "5x", "from": 90, "to": 96, "spoken": "earnrate rank 5x", "moveUp": { "title": "You're earnrate 5x now", "text": "Your cards earn 90% or more of what they could for your spending." } },
+        { "id": "10x", "from": 97, "to": 100, "spoken": "earnrate rank 10x", "moveUp": { "title": "You're earnrate 10x now", "text": "Your cards earn about all they could for your spending." } }
       ],
       "cardPoints": [
         { "cardId": "chase-freedom-unlimited", "points": "+6", "label": "Adds 6 to your earnrate score" }
@@ -306,12 +306,12 @@ extension WalletScore {
       },
       "how": { "title": "How it's worked out", "lines": [] },
       "ranks": [
-        { "id": "1x", "from": 0, "to": 49, "spoken": "earnrate rank 1x", "moveUp": { "title": "You're earnrate 1x now", "text": "Every rank above this one is a to-do away." } },
-        { "id": "2x", "from": 50, "to": 69, "spoken": "earnrate rank 2x", "moveUp": { "title": "You're earnrate 2x now", "text": "Your cards earn half of what they could, or more." } },
-        { "id": "3x", "from": 70, "to": 79, "spoken": "earnrate rank 3x", "moveUp": { "title": "You're earnrate 3x now", "text": "Your cards earn most of what they could." } },
-        { "id": "4x", "from": 80, "to": 89, "spoken": "earnrate rank 4x", "moveUp": { "title": "You're earnrate 4x now", "text": "Your cards earn more of what they could than they did." } },
-        { "id": "5x", "from": 90, "to": 96, "spoken": "earnrate rank 5x", "moveUp": { "title": "You're earnrate 5x now", "text": "Your cards earn nearly all they could." } },
-        { "id": "10x", "from": 97, "to": 100, "spoken": "earnrate rank 10x", "moveUp": { "title": "You're earnrate 10x now", "text": "Your cards earn as much as any cards could for your spending." } }
+        { "id": "1x", "from": 0, "to": 49, "spoken": "earnrate rank 1x", "moveUp": { "title": "You're earnrate 1x now", "text": "Your cards earn under half of what they could for your spending." } },
+        { "id": "2x", "from": 50, "to": 69, "spoken": "earnrate rank 2x", "moveUp": { "title": "You're earnrate 2x now", "text": "Your cards earn half or more of what they could for your spending." } },
+        { "id": "3x", "from": 70, "to": 79, "spoken": "earnrate rank 3x", "moveUp": { "title": "You're earnrate 3x now", "text": "Your cards earn 70% or more of what they could for your spending." } },
+        { "id": "4x", "from": 80, "to": 89, "spoken": "earnrate rank 4x", "moveUp": { "title": "You're earnrate 4x now", "text": "Your cards earn 80% or more of what they could for your spending." } },
+        { "id": "5x", "from": 90, "to": 96, "spoken": "earnrate rank 5x", "moveUp": { "title": "You're earnrate 5x now", "text": "Your cards earn 90% or more of what they could for your spending." } },
+        { "id": "10x", "from": 97, "to": 100, "spoken": "earnrate rank 10x", "moveUp": { "title": "You're earnrate 10x now", "text": "Your cards earn about all they could for your spending." } }
       ],
       "cardPoints": [],
       "quarter": null,

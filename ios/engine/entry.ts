@@ -3718,12 +3718,12 @@ const SCORE_WORDS = {
 } as const
 
 const MOVE_UP: Record<ScoreRank, string> = {
-  '1x': 'Every rank above this one is a to-do away.',
-  '2x': 'Your cards earn half of what they could, or more.',
-  '3x': 'Your cards earn most of what they could.',
-  '4x': 'Your cards earn more of what they could than they did.',
-  '5x': 'Your cards earn nearly all they could.',
-  '10x': 'Your cards earn as much as any cards could for your spending.',
+  '1x': 'Your cards earn under half of what they could for your spending.',
+  '2x': 'Your cards earn half or more of what they could for your spending.',
+  '3x': 'Your cards earn 70% or more of what they could for your spending.',
+  '4x': 'Your cards earn 80% or more of what they could for your spending.',
+  '5x': 'Your cards earn 90% or more of what they could for your spending.',
+  '10x': 'Your cards earn about all they could for your spending.',
 }
 
 const SCORE_RANK_ROWS: ScoreRankRow[] = SCORE_RANKS.map((r, i) => ({

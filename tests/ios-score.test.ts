@@ -598,6 +598,26 @@ describe("the iPhone app's earnrate score", () => {
   )
 
   test(
+    "each rank's moving-up line is one plain sentence that doesn't repeat its title",
+    () => {
+      const { ranks } = ready(score(walletWith(['citi-double-cash'])))
+      expect(ranks.map((r) => r.moveUp.text)).toEqual([
+        'Your cards earn under half of what they could for your spending.',
+        'Your cards earn half or more of what they could for your spending.',
+        'Your cards earn 70% or more of what they could for your spending.',
+        'Your cards earn 80% or more of what they could for your spending.',
+        'Your cards earn 90% or more of what they could for your spending.',
+        'Your cards earn about all they could for your spending.',
+      ])
+      for (const r of ranks) {
+        expect(r.moveUp.text.match(/[.!?]/g)).toHaveLength(1)
+        expect(r.moveUp.text).not.toMatch(/\bnow\b|rank|earnrate|\dx\b/)
+      }
+    },
+    TIMEOUT,
+  )
+
+  test(
     'a wallet that nets below zero shows no minus sign anywhere',
     () => {
       const s = ready(score(platinumUnused()))
