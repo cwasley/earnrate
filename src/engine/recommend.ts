@@ -81,7 +81,6 @@ import {
   introRateText,
   activateWhen,
   nearDate,
-  words,
   introUnknownText,
   listed,
   merchantCodeText,
@@ -1239,6 +1238,10 @@ function sensitivity(catalog: Catalog, entries: Entry[]): string | null {
   return (closest as { text: string } | null)?.text ?? null
 }
 
+// A line that offers a card as better says only what earns something here:
+// never a card that costs, or nets nothing, after a foreign fee.
+const earnsSomething = (n: number) => !costsBelowZero(n) && pct(n) !== '0%'
+
 // The other card whose bonus here, open for activation today, would earn
 // more than the pick once activated: the most first.
 function activateFirstLine(
@@ -1251,6 +1254,7 @@ function activateFirstLine(
       (e) =>
         e !== pick &&
         e.ifActivated !== null &&
+        earnsSomething(e.ifActivated.rateReturnPct) &&
         e.ifActivated.returnPct > pick.effectiveReturnPct + EPSILON,
     )
     .sort(
@@ -1261,17 +1265,17 @@ function activateFirstLine(
   if (!best || !upgrade) return null
   const by = upgrade.rule.activate_by
   const when = by === undefined ? '' : ` by ${nearDate(by, today)}`
-  const here = upgrade.rateReturnPct
   return {
     cardId: best.card.id,
     ruleId: upgrade.rule.id,
-    text: `Activate ${possessive(firstLineName(best))} bonus${when}${costsBelowZero(here) ? ` and it ${earnsWords(here)}` : ` to earn ${pct(here)}`} here.`,
+    text: `Activate ${possessive(firstLineName(best))} bonus${when} to earn ${returnWords(upgrade.rateReturnPct)} here.`,
   }
 }
 
 // The other card whose category choice, with nothing picked, would earn
 // more than the pick here once the option that covers it is picked.
 function pickFirstLine(
+  catalog: Catalog,
   entries: Entry[],
   pick: Entry,
 ): NonNullable<Recommendation['pickFirst']> | null {
@@ -1280,6 +1284,7 @@ function pickFirstLine(
       (e) =>
         e !== pick &&
         e.ifPicked !== null &&
+        earnsSomething(e.ifPicked.rateReturnPct) &&
         e.ifPicked.returnPct > pick.effectiveReturnPct + EPSILON,
     )
     .sort(
@@ -1290,13 +1295,13 @@ function pickFirstLine(
   const { choice, option } = upgrade
   const as =
     choice.pick === 1
-      ? `your ${pct(upgrade.categoryPct)} category`
-      : `one of your ${pct(upgrade.categoryPct)} categories`
+      ? `your ${returnWords(upgrade.categoryPct)} category`
+      : `one of your ${returnWords(upgrade.categoryPct)} categories`
   return {
     cardId: best.card.id,
     choiceId: choice.id,
     option,
-    text: `${firstLineName(best)} ${earnsWords(upgrade.rateReturnPct)} here with ${choice.names?.[option] ?? words(option)} as ${as}.`,
+    text: `${firstLineName(best)} ${earnsWords(upgrade.rateReturnPct)} here with ${pickName(catalog, best.card, choice.id, option)} as ${as}.`,
   }
 }
 
@@ -2036,10 +2041,13 @@ export function recommend(
     )
   }
 
-  const activateFirst = chosen
+  // Only a pick that leads on its rate could be taken by a higher one: not
+  // one that leads on a credit, a welcome bonus or a credit paying here.
+  const rateLed = chosen !== undefined && chosen === winner && !leader
+  const activateFirst = rateLed
     ? activateFirstLine(entries, chosen, options.today ?? purchase.date)
     : null
-  const pickFirst = chosen ? pickFirstLine(entries, chosen) : null
+  const pickFirst = rateLed ? pickFirstLine(catalog, entries, chosen) : null
   notes.splice(
     bonusResult ? 1 : 0,
     0,

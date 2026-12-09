@@ -178,3 +178,47 @@ describe('a category choice with nothing picked that would beat the pick', () =>
     expect(ask(w, 'restaurants', '2026-12-08').pickFirst).toBeUndefined()
   })
 })
+
+describe('the lines under the headline only offer a card that earns more', () => {
+  const abroad = (ids: string[]) =>
+    recommend(
+      catalog,
+      wallet(ids),
+      {
+        merchant: 'restaurants in paris',
+        amount: 60,
+        channel: null,
+        date: '2026-12-08',
+        country: 'FR',
+      },
+      resolvePlace(catalog, 'restaurants in paris', null),
+      { today: '2026-12-08' },
+    )
+
+  test('not a card that costs after its foreign fee', () => {
+    const r = abroad(['usbank-cash-plus', 'amex-blue-cash-preferred'])
+    expect(r.pickFirst).toBeUndefined()
+    expect(r.activateFirst).toBeUndefined()
+    for (const note of r.notes) expect(note).not.toMatch(/[−-]\d/)
+  })
+
+  test('a card that still earns after its fee, over a pick that costs, with no minus', () => {
+    const r = abroad(['citi-custom-cash', 'citi-double-cash'])
+    expect(r.pickFirst?.text).toBe(
+      'Citi Custom Cash earns 2% here with restaurants as your 5% category.',
+    )
+    for (const note of r.notes) expect(note).not.toMatch(/[−-]\d/)
+  })
+
+  test('not when the pick leads on a credit', () => {
+    const r = ask(
+      wallet(['citi-custom-cash', 'amex-gold']),
+      'uber',
+      '2026-12-08',
+      '2026-12-08',
+      null,
+    )
+    expect(r.decision?.cardId).toBe('amex-gold')
+    expect(r.pickFirst).toBeUndefined()
+  })
+})

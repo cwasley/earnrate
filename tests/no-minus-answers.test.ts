@@ -147,6 +147,50 @@ describe('no CLI or MCP answer shows a negative figure', () => {
     SWEEP_TIMEOUT,
   )
 
+  test(
+    'every category in France, from wallets whose other card has a category to pick or a bonus to activate',
+    () => {
+      const from = found.length
+      const wallets = [
+        ['citi-custom-cash', 'citi-double-cash'],
+        ['usbank-cash-plus', 'amex-blue-cash-preferred'],
+        ['chase-freedom-flex', 'amex-gold'],
+        ['amex-business-gold', 'citi-double-cash'],
+      ].map((ids) => WalletSchema.parse({ cards: ids.map((id) => ({ id })) }))
+      for (const wallet of wallets)
+        for (const cat of catalog.categories)
+          for (const amount of [60, null]) {
+            const purchase: Purchase = {
+              merchant: cat.name,
+              amount,
+              channel: null,
+              date: TODAY,
+              country: 'FR',
+            }
+            const rec = recommend(
+              catalog,
+              wallet,
+              purchase,
+              withCallerCategory(
+                resolvePlace(catalog, cat.name, null),
+                cat.id,
+                catalog,
+              ),
+              { today: TODAY },
+            )
+            const where = `${cat.id} FR ${String(amount)} [${wallet.cards.map((c) => c.id).join(', ')}]`
+            scan(where, formatRecommendation(rec, purchase, catalog), found)
+            scan(
+              `best_card_for_purchase ${where}`,
+              [rec.notes, rec.activateFirst, rec.pickFirst],
+              found,
+            )
+          }
+      check(from)
+    },
+    SWEEP_TIMEOUT,
+  )
+
   test('the store answers abroad that once showed a minus say what the card costs', () => {
     const say = (cards: string[], store: string, amount: number | null) => {
       const purchase: Purchase = {
