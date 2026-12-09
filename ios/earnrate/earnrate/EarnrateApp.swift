@@ -189,8 +189,10 @@ private struct ScoreCreditsRoute: View {
 
     var body: some View {
         ScoreCreditsView {
+            // The saves can finish after the person has left the step.
+            guard model.walletPath.last == .scoreCredits else { return }
             var path = model.walletPath
-            if path.last == .scoreCredits { path.removeLast() }
+            path.removeLast()
             if path.last != .score { path.append(.score) }
             model.walletPath = path
         }
