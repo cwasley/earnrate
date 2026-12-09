@@ -76,8 +76,8 @@ describe('#57 a welcome bonus is named only where it counts, and an equal year i
     )
     expect(yearTexts(-866, -866)).toEqual(['costs $866 each year'])
     expect(yearTexts(-84, 262)).toEqual([
-      'costs $84 year one',
-      '$262 ahead year two',
+      'costs $84 in year one',
+      '$262 ahead in year two',
     ])
   })
 })

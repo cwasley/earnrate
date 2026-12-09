@@ -5371,7 +5371,7 @@ describe('Best setups with a card already held', () => {
     const fresh = bestSetups({ today }).singles.find(
       (s) => s.key === 'citi-double-cash',
     )
-    expect(fresh?.first).toMatch(/ahead year one$/)
+    expect(fresh?.first).toMatch(/ahead in year one$/)
     const held = bestSetups({
       wallet: walletWith(['citi-double-cash']),
       today,

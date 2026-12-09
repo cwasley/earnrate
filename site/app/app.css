@@ -2268,7 +2268,7 @@ p.callout .link,
   white-space: nowrap;
 }
 
-/* "$1,290 ahead year one ·" can be wider than a phone's name column. Each
+/* "$1,290 ahead in year one ·" can be wider than a phone's name column. Each
    year moves to its own line whole, and wraps inside only when it must. */
 @media (max-width: 480px) {
   .year-split {
@@ -2526,7 +2526,7 @@ p.callout .link,
   margin-top: 2px;
 }
 
-/* On a phone, "$905 ahead year one" takes two lines rather than widen the
+/* On a phone, "$905 ahead in year one" takes two lines rather than widen the
    figure's column, which would squeeze the card's name beside it. The
    skeleton's stand-in (SkelRow) breaks at the same width. */
 @media (max-width: 419px) {

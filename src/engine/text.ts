@@ -2288,6 +2288,7 @@ export function aboutDollars(n: number): string {
 export function aheadText(n: number, when: string, about = false): string {
   const r = Math.round(n)
   const a = about ? 'about ' : ''
+  if (r === 0) return `about even ${when}`
   return r < 0
     ? `costs ${a}${money(-r)} ${when}`
     : `${a}${money(r)} ahead ${when}`

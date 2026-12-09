@@ -54,9 +54,9 @@ export const beforeFeeText = (extra: number) =>
   Math.round(extra) < 1
     ? 'It earns no more than your cards before its fee.'
     : `${wholeDollars(extra)} more back a year before its fee.`
-// A year's figure under a row: "$893 ahead year one", "costs $7 year two".
-export const yearOneText = (n: number) => aheadText(n, 'year one')
-export const yearTwoText = (n: number) => aheadText(n, 'year two')
+// A year's figure under a row: "$893 ahead in year one", "costs $7 in year two".
+export const yearOneText = (n: number) => aheadText(n, 'in year one')
+export const yearTwoText = (n: number) => aheadText(n, 'in year two')
 // Both years under a row, one figure when they round the same ("costs
 // $866 each year"), or year one alone when year two adds nothing.
 export const yearTexts = (yearOne: number, yearTwo: number): string[] =>
