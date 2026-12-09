@@ -11,6 +11,14 @@ export function isClose(own: number, best: number): boolean {
   return best - own <= 1 && own >= best * 0.75
 }
 
+// A fee card's year against the best no-fee card is "about even" only when
+// the difference rounds to under this many dollars, either way, as well as
+// passing isClose (Collin's call, 2026-12-09).
+export const ABOUT_EVEN_DOLLARS = 25
+
+export const aboutEvenGap = (net: number) =>
+  Math.round(Math.abs(net)) < ABOUT_EVEN_DOLLARS
+
 // Fewer businesses take American Express and Discover than Visa and
 // Mastercard. Among cards that earn the same, the one more places take
 // comes first, before any fixed order.

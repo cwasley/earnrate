@@ -75,6 +75,22 @@ describe('output', () => {
     expect(rec.ranked).toHaveLength(9)
   })
 
+  test('a place it did not use names the --country option', async () => {
+    const said =
+      "Didn't use \"in paris\": ranked this as a U.S. purchase. If you're paying outside the U.S., add --country with the country's two-letter code (like --country FR) and foreign fees are counted."
+    for (const argv of [
+      ['restaurants in paris'],
+      ['best', 'restaurants in paris'],
+    ]) {
+      const { code, stdout } = await cli(argv)
+      expect(code, argv.join(' ')).toBe(0)
+      expect(stdout, argv.join(' ')).toContain(said)
+      expect(stdout, argv.join(' ')).not.toContain('say so')
+    }
+    const { stdout } = await cli(['restaurants in paris', '--country', 'FR'])
+    expect(stdout).not.toContain("Didn't use")
+  })
+
   test('says so when no card works', async () => {
     const file = await walletFile('cards:\n  - id: amex-gold\n')
     const { code, stdout } = await cli(['costco'], file)

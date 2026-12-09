@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { loadCatalog } from '../src/data/load.ts'
+import { ABOUT_EVEN_DOLLARS, aboutEvenGap } from '../src/engine/compare.ts'
 import { feeVerdict } from '../src/engine/fee-verdict.ts'
 import { feeWorthKit } from '../src/engine/fee-worth.ts'
 import { feeYearFigure, feeYearResult } from '../src/engine/text.ts'
@@ -147,6 +148,30 @@ describe('fee verdict', () => {
     expect(v?.rows).toEqual([])
   })
 
+  test('about even only for a gap that rounds to under $25 a year, either way', () => {
+    expect(ABOUT_EVEN_DOLLARS).toBe(25)
+    expect(aboutEvenGap(24.4)).toBe(true)
+    expect(aboutEvenGap(-24.4)).toBe(true)
+    expect(aboutEvenGap(24.5)).toBe(false)
+    expect(aboutEvenGap(-37)).toBe(false)
+    const delta = verdictOf('amex-delta-skymiles-platinum')
+    expect(delta?.kind).toBe('not')
+    expect(delta?.verdict).toBe('Not worth it')
+    expect(delta?.figureNote).toMatch(
+      /^a year\. Still about \$\d+ short with its credits$/,
+    )
+    expect(delta?.sentence).toMatch(
+      /^At typical spending the Delta SkyMiles Platinum American Express costs about \$\d+ a year more than the best no-fee card, the .+, after its \$350 fee, still about \$\d+ short if you use its credits\.$/,
+    )
+    const gold = verdictOf('amex-business-gold')
+    expect(gold?.rows.map((r) => r.value)).toEqual([
+      expect.stringMatching(/^Costs about \$\d+ vs\. the best no-fee card$/),
+      expect.stringMatching(/^About \$\d+ ahead$/),
+      expect.stringMatching(/^About \$\d+ ahead$/),
+    ])
+    expect(gold?.rows[1]?.tone).toBe('good')
+  })
+
   test('a no-fee card has no fee question', () => {
     expect(verdictOf('citi-double-cash')).toBeNull()
   })
@@ -159,6 +184,9 @@ describe('fee verdict', () => {
     expect(feeYearFigure(-246.5)).toBe('Costs about $247')
     for (const id of catalog.cards.map((c) => c.id)) {
       const v = verdictOf(id)
+      if (v?.kind === 'even') expect(aboutEvenGap(v.net), id).toBe(true)
+      for (const r of v?.rows ?? [])
+        if (r.value === 'About even') expect(aboutEvenGap(r.net), id).toBe(true)
       if (v?.kind !== 'if-credits' || !v.sentence.includes('costs about '))
         continue
       const figure = /^Costs about (\$[\d,]+) /.exec(v.rows[0]?.value ?? '')

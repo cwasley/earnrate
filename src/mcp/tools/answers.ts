@@ -857,7 +857,12 @@ export function registerAnswerTools(
             text:
               header +
               result.cards
-                .map((c, i) => formatCardInfo(catalog, c, details?.[i]))
+                .map((c, i) =>
+                  formatCardInfo(catalog, c, details?.[i], {
+                    memberships: held?.memberships ?? [],
+                    today,
+                  }),
+                )
                 .join('\n') +
               (details === null || details.length < result.cards.length
                 ? `\n\n${DETAILS_LEFT_OUT}`

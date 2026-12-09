@@ -677,6 +677,11 @@ export function onlineAssumption(
     : `Assumes an online purchase, ${sellsOnline(merchant.resolvedName)}.`
 }
 
+// After a place an answer didn't use. The CLI says its --country option
+// instead (`withCountryOption` in src/cli/args.ts).
+export const SAY_ABROAD =
+  "If you're paying outside the U.S., say so and foreign fees are counted."
+
 // What an answer took from where it's paid: "abroad" sets it outside the
 // U.S.; other trailing words ("in paris", "in december") aren't read, and
 // it's ranked at home until the person says otherwise.
@@ -691,7 +696,7 @@ export function placeAssumption(
   if (foreign) return null
   return namesUsState(place.words)
     ? `Didn't use "${place.words}": ranked this as a U.S. purchase.`
-    : `Didn't use "${place.words}": ranked this as a U.S. purchase. If you're paying outside the U.S., say so and foreign fees are counted.`
+    : `Didn't use "${place.words}": ranked this as a U.S. purchase. ${SAY_ABROAD}`
 }
 
 // The reason an online store's purchases count as online ones, for answers

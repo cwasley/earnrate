@@ -2,6 +2,7 @@ import type { Card } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Membership } from '../schema/membership.ts'
 import {
+  capitalize,
   costsBelowZero,
   listed,
   money,
@@ -43,10 +44,20 @@ export function membershipUpgradeText(
   return `${upgrades.length > 1 ? 'Up to ' : ''}${pct(best.effectiveReturnPct)} with ${name}`
 }
 
+// Beside a rate a saved membership gives: "with your BofA Rewards Preferred
+// Plus tier". A member rate never shows without it. A tier of a group reads
+// as one, without its bracketed qualifier, which would sit beside the rate's
+// own brackets: "with your U.S. Bank Smartly Earning Bonus, 50% tier".
+export const withYour = (catalog: Catalog, id: string) => {
+  const m = membership(catalog, id)
+  const name = membershipName(catalog, id).replace(/\s*\([^)]*\)$/, '')
+  return `with your ${m?.group !== undefined && !/\btier\b/.test(name) ? `${name} tier` : name}`
+}
+
 // A row whose rate needs a membership: "With your BofA Rewards Preferred
 // Plus."
 export const withYourText = (catalog: Catalog, id: string) =>
-  `With your ${membershipName(catalog, id)}.`
+  `${capitalize(withYour(catalog, id))}.`
 
 // The membership a card's rate here needs: its matched rule's, else the one
 // the card itself needs (Costco Anywhere). Null for neither.

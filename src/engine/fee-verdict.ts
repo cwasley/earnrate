@@ -9,7 +9,7 @@ import {
   type Wallet,
   type WalletCard,
 } from '../schema/wallet.ts'
-import { isClose } from './compare.ts'
+import { aboutEvenGap, isClose } from './compare.ts'
 import { creditChoices, usedCreditsYear } from './credits.ts'
 import {
   EARNING_ONLY,
@@ -96,11 +96,13 @@ export function feeVerdict(
   const { card: own, best } = w.at(w.typical)
   const at = w.yours ? 'On your spending' : 'At typical spending'
   const leader = catalog.cards.find((c) => c.id === best.cards[0]?.cardId)
-  // The one "close to the best card" rule, as a share of the spending.
+  // The one "close to the best card" rule, as a share of the spending, and
+  // a gap under ABOUT_EVEN_DOLLARS a year.
   const even = (net: number) => {
     const mine = best.net + net
     const [hi, lo] = mine >= best.net ? [mine, best.net] : [best.net, mine]
     return (
+      aboutEvenGap(net) &&
       own.spend > 0 &&
       lo > 0 &&
       isClose((lo / own.spend) * 100, (hi / own.spend) * 100)

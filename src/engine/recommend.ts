@@ -1293,15 +1293,19 @@ function pickFirstLine(
   const upgrade = best?.ifPicked
   if (!best || !upgrade) return null
   const { choice, option } = upgrade
+  // "is" reads for a list name too: "TV, internet & streaming is one of
+  // your 5% picks".
+  // A category the bank assigns (Custom Cash's top one) isn't a pick.
+  const kind = choice.automatic ? 'category' : 'pick'
   const as =
     choice.pick === 1
-      ? `your ${returnWords(upgrade.categoryPct)} category`
-      : `one of your ${returnWords(upgrade.categoryPct)} categories`
+      ? `your ${returnWords(upgrade.categoryPct)} ${kind}`
+      : `one of your ${returnWords(upgrade.categoryPct)} ${kind === 'pick' ? 'picks' : 'categories'}`
   return {
     cardId: best.card.id,
     choiceId: choice.id,
     option,
-    text: `${firstLineName(best)} ${earnsWords(upgrade.rateReturnPct)} here with ${pickName(catalog, best.card, choice.id, option)} as ${as}.`,
+    text: `${firstLineName(best)} ${earnsWords(upgrade.rateReturnPct)} here if ${pickName(catalog, best.card, choice.id, option)} is ${as}.`,
   }
 }
 
