@@ -24,6 +24,7 @@ import {
   creditIds,
   exampleInput,
   GOLD_CSP_DC,
+  HOTEL_FIVE,
   NO_FEE_FOUR,
   ORDINARY,
   plain,
@@ -68,13 +69,27 @@ beforeAll(async () => {
 }, 60_000)
 
 const scored = new Map<string, WalletScore>()
+const ownScratch = new Map<string, ScratchBest | null>()
+
+// The from-scratch best for the input's own point values.
+function scratchFor(input: ScoreInput): ScratchBest | null {
+  if (Object.keys(input.valuations).length === 0)
+    return input.memberships.includes('amazon-prime') ? prime : scratch
+  const key = JSON.stringify([input.memberships, input.valuations])
+  if (!ownScratch.has(key))
+    ownScratch.set(
+      key,
+      scratchBest(catalog, input, SCORE_TODAY, typical(catalog)),
+    )
+  return ownScratch.get(key) ?? null
+}
 
 function score(input: ScoreInput): WalletScore {
   const key = JSON.stringify(input)
   const hit = scored.get(key)
   if (hit) return hit
   const s = walletScore(catalog, input, SCORE_TODAY, typical(catalog), {
-    scratch: input.memberships.includes('amazon-prime') ? prime : scratch,
+    scratch: scratchFor(input),
   })
   if (s === null) throw new Error('no score')
   scored.set(key, s)
@@ -137,25 +152,53 @@ describe('the score keeps its rules', () => {
     expect(checked).toBeGreaterThanOrEqual(3)
   }, 120_000)
 
-  test('adding the card to add raises it by exactly its points', () => {
+  test('adding the card to add raises it by exactly its points, own point values and milestones included', () => {
+    const valued = (input: ScoreInput, valuations: Record<string, number>) => ({
+      ...input,
+      valuations,
+    })
+    const points = { UR: 2.05, MR: 2, TYP: 1.9, C1: 1.85 }
+    const cases: { name: string; input: ScoreInput }[] = [
+      ...wallets.flatMap((w) => [
+        { name: w.name, input: w.input },
+        { name: `${w.name} none`, input: answered(catalog, w.input, 'none') },
+        {
+          name: `${w.name} ordinary`,
+          input: answered(catalog, w.input, ORDINARY),
+        },
+        {
+          name: `${w.name} all, valued`,
+          input: valued(answered(catalog, w.input, 'all'), points),
+        },
+      ]),
+      {
+        name: 'hotel five, all used',
+        input: answered(catalog, plain(HOTEL_FIVE), 'all'),
+      },
+      {
+        name: 'no-fee trio, TYP 1.9',
+        input: valued(
+          plain([
+            'amex-blue-cash-everyday',
+            'usbank-cash-plus',
+            'wells-fargo-active-cash',
+          ]),
+          { TYP: 1.9 },
+        ),
+      },
+    ]
     let checked = 0
-    for (const w of wallets)
-      for (const input of [
-        w.input,
-        answered(catalog, w.input, 'none'),
-        answered(catalog, w.input, ORDINARY),
-      ]) {
-        const s = score(input)
-        const row = s.raise.find((r) => r.kind === 'card')
-        if (row?.kind !== 'card') continue
-        const after = score(withAdded(input, row))
-        expect(after.score, `${w.name} ${row.cardId}`).toBe(
-          s.score + row.points,
-        )
-        checked++
-      }
-    expect(checked).toBeGreaterThanOrEqual(10)
-  }, 240_000)
+    for (const c of cases) {
+      const s = score(c.input)
+      const row = s.raise.find((r) => r.kind === 'card')
+      if (row?.kind !== 'card') continue
+      expect(row.points, c.name).toBeGreaterThanOrEqual(0)
+      const after = score(withAdded(c.input, row))
+      expect(after.score, `${c.name} ${row.cardId}`).toBe(s.score + row.points)
+      checked++
+    }
+    expect(checked).toBeGreaterThanOrEqual(20)
+  }, 600_000)
 
   test('answering a credit either way never lowers it', () => {
     for (const w of wallets) {

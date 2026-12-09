@@ -18,6 +18,7 @@ import {
   exampleInput,
   FLEX_Q4,
   GOLD_CSP_DC,
+  HOTEL_FIVE,
   NO_FEE_FOUR,
   ORDINARY,
   plain,
@@ -243,6 +244,48 @@ describe(
       expect(s.rows.cards).toEqual({ points: 0, cardId: null })
       expect(s.raise).toEqual([])
       expect(Math.round(s.net)).toBe(1041)
+    })
+
+    test('three hotel cards, Sapphire Preferred and Freedom Unlimited, every credit used: no card row, since Blue Cash Preferred would take it from 96 to 94', () => {
+      const input = answered(catalog, plain(HOTEL_FIVE), 'all')
+      const s = score(input)
+      expect(s.score).toBe(96)
+      expect(s.rows.cards.cardId).toBe('amex-blue-cash-preferred')
+      expect(s.raise.some((r) => r.kind === 'card')).toBe(false)
+      expect(s.cardPoints).toEqual([])
+      const after = withAdded(input, {
+        cardId: 'amex-blue-cash-preferred',
+        done: { picks: {}, activated: [] },
+      })
+      expect(score(after).score).toBe(94)
+    })
+
+    test('Blue Cash Everyday + Cash+ + Active Cash with ThankYou points at 1.9¢: Strata Premier adds 28, since Double Cash then pools into it', () => {
+      const input: ScoreInput = {
+        ...plain([
+          'amex-blue-cash-everyday',
+          'usbank-cash-plus',
+          'wells-fargo-active-cash',
+        ]),
+        valuations: { TYP: 1.9 },
+      }
+      const own = scratchBest(catalog, input, SCORE_TODAY, typical(catalog))
+      const at = (i: ScoreInput) => {
+        const s = walletScore(catalog, i, SCORE_TODAY, typical(catalog), {
+          scratch: own,
+        })
+        if (s === null) throw new Error('no score')
+        return s
+      }
+      const s = at(input)
+      const row = s.raise.at(-1)
+      if (row?.kind !== 'card') throw new Error('no card row')
+      expect(row.cardId).toBe('citi-strata-premier')
+      expect(s.score).toBe(53)
+      expect(row.points).toBe(28)
+      const after = at(withAdded(input, row))
+      expect(after.score).toBe(81)
+      expect(after.rows.cards.cardId).toBe('citi-double-cash')
     })
 
     test('no cards, no score', () => {
