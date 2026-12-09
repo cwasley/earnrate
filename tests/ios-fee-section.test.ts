@@ -399,7 +399,8 @@ describe('a held card in a ten-card wallet', () => {
       rows: [
         {
           label: 'Restaurants',
-          detail: '6.8% vs. 3.3% on Chase Sapphire Preferred',
+          detail:
+            'about 6.8% vs. about 3.3% on Chase Sapphire Preferred and Chase Freedom Flex',
           value: '+$105',
           zero: false,
         },
@@ -430,7 +431,10 @@ describe('a held card in a ten-card wallet', () => {
     const view = tab('chase-sapphire-preferred', 'others')
     expect(view.breakdown?.title).toBe('Where your other cards already win')
     expect(view.breakdown?.rows.map((r) => [r.label, r.detail])).toEqual([
-      ['Restaurants', 'Amex Gold 6.8% vs. its 3%'],
+      [
+        'Restaurants',
+        'about 6.8% on Amex Gold and Chase Freedom Flex vs. its 3%',
+      ],
       ['Gas stations', 'Amex Blue Cash Preferred already earns the same'],
       ['Streaming services', 'Amex Blue Cash Preferred 6% vs. its 3%'],
       ['Flights', 'Amex Platinum 8.5% vs. its 5%'],
@@ -439,6 +443,50 @@ describe('a held card in a ten-card wallet', () => {
       ['Transit', 'Amex Blue Cash Preferred 3% vs. its 2%'],
     ])
     expect(view.breakdown?.rows.every((r) => r.value === '$0')).toBe(true)
+  })
+
+  test('a line one card takes at one rate gives each side its rate', () => {
+    const rows = sure(
+      tab('amex-gold', 'others', 'typical', ['uber-cash', 'dining']).breakdown,
+    ).rows
+    expect(rows.find((r) => r.label === 'Supermarkets')?.detail).toBe(
+      '6.8% vs. 6% on Amex Blue Cash Preferred',
+    )
+  })
+
+  test('a line split between cards is an average that names them', () => {
+    const rows = sure(
+      tab('amex-gold', 'others', 'more', ['uber-cash', 'dining']).breakdown,
+    ).rows
+    expect(rows.find((r) => r.label === 'Supermarkets')?.detail).toBe(
+      '6.8% vs. about 4.3% on Amex Blue Cash Preferred and My Best Buy Visa',
+    )
+  })
+
+  test("a line past the card's cap is an average, and under it its own rate", () => {
+    const wallet = {
+      cards: [
+        { id: 'chase-freedom-unlimited' },
+        { id: 'amex-blue-cash-preferred' },
+      ],
+    }
+    const { basis } = cardFeeWorth({
+      id: 'amex-blue-cash-preferred',
+      wallet,
+      today,
+    })
+    const supermarkets = (level: (typeof LEVELS)[number]) =>
+      feeWorthView({
+        basis: sure(basis),
+        level,
+        against: 'others',
+      }).breakdown?.rows.find((r) => r.label === 'Supermarkets')?.detail
+    expect(supermarkets('typical')).toBe(
+      '6% vs. 1.5% on Chase Freedom Unlimited',
+    )
+    expect(supermarkets('more')).toBe(
+      'about 4.1% vs. 1.5% on Chase Freedom Unlimited',
+    )
   })
 
   test('the rows add up to what the card adds, at every level, for every fee card held with others', () => {

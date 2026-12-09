@@ -108,12 +108,14 @@ export type Renewal = {
 // The year after `due` with the card and without it: the wallet's other
 // cards picking up its spending, or, held alone, the best no-fee card
 // (`against`). What it adds is `withCard.rewards` less `without.rewards`.
+// `parts`: each line's cards and rates (`LineResult.parts`).
 export function renewalRuns(
   catalog: Catalog,
   wallet: Wallet,
   card: Card,
   due: string,
   spending: Spending,
+  parts = false,
 ): {
   withCard: Simulation
   without: Simulation | null
@@ -121,7 +123,15 @@ export function renewalRuns(
 } {
   const projected = projectedWallet(wallet, catalog, due)
   const ids = projected.cards.map((c) => c.id)
-  const withCard = simulateWallet(catalog, projected, spending.lines, due, ids)
+  const withCard = simulateWallet(
+    catalog,
+    projected,
+    spending.lines,
+    due,
+    ids,
+    'you',
+    parts,
+  )
   const others = projected.cards.filter((c) => c.id !== card.id)
   let without = null
   let against: string | null = null
@@ -132,6 +142,8 @@ export function renewalRuns(
       spending.lines,
       due,
       ids.filter((id) => id !== card.id),
+      'you',
+      parts,
     )
   } else {
     const noFee = catalog.cards.filter(
@@ -149,6 +161,7 @@ export function renewalRuns(
       memberships: wallet.memberships,
       valuations: wallet.valuations,
       start: due,
+      parts,
     })
     if (best) {
       without = best

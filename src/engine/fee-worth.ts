@@ -229,12 +229,10 @@ export function feeWorthKit(
     const at = (monthly: number) => {
       const hit = runs.get(monthly)
       if (hit) return hit
-      const [own] = simulateSingles(
-        catalog,
-        [card],
-        scaled(lines, monthly),
-        options(card),
-      )
+      const [own] = simulateSingles(catalog, [card], scaled(lines, monthly), {
+        ...options(card),
+        parts: true,
+      })
       if (!own) throw new Error(`no simulation for ${card.id}`)
       const run = { card: own, best: bestNoFee(card, lines, monthly) }
       runs.set(monthly, run)
@@ -406,20 +404,37 @@ export type FeeLevel = {
   rest: number
 }
 
+// What takes a line and what it returns there, in percent: an average when
+// it's `split`, between cards or across a cap or a change of rate.
+export type FeeRate = { rate: number; split: boolean }
+export type FeeSide = FeeRate & { cardIds: string[] } // most spend first
+
 // One spending line of the person's year, with the card and without it.
 export type FeeLine = {
   label: string
   bonus: boolean // one of the card's bonus lines
   added: number // dollars a year the card adds here
-  rate: number // percent the card itself returns here
-  // The card that takes the line with the card in the wallet, and the one
-  // that takes it without, each with its return there in percent.
-  winner: { cardId: string; rate: number } | null
-  rival: { cardId: string; rate: number } | null
+  // What the card itself returns here: the line with it when it takes the
+  // most of it, else on its own.
+  own: FeeRate
+  winner: FeeSide | null // with the card in the wallet
+  rival: FeeSide | null // without it
 }
 
-const lineCard = (l: LineResult | undefined) =>
-  l?.cards[0] === undefined ? null : { cardId: l.cards[0], rate: l.returnPct }
+const lineRate = (l: LineResult): FeeRate => ({
+  rate: l.returnPct,
+  split: (l.parts?.length ?? l.cards.length) > 1,
+})
+
+const lineSide = (l: LineResult | undefined): FeeSide | null =>
+  l === undefined || l.cards.length === 0
+    ? null
+    : {
+        ...lineRate(l),
+        cardIds: l.cards.filter(
+          (id) => l.parts?.some((p) => p.cardId === id) ?? true,
+        ),
+      }
 
 // The card at each spending level. With `wallet` (one that holds the card
 // and others), what it adds to that wallet on the typical month with its
@@ -447,32 +462,42 @@ export function feeLevels(
         lines: null,
         rest: 0,
       }
-    const runs = renewalRuns(catalog, wallet, w.card, start, {
-      lines: typical.map((l) =>
-        w.everywhere || bonus.has(l.label)
-          ? { ...l, monthly: l.monthly * factor }
-          : l,
-      ),
-      typical: true,
-    })
+    const runs = renewalRuns(
+      catalog,
+      wallet,
+      w.card,
+      start,
+      {
+        lines: typical.map((l) =>
+          w.everywhere || bonus.has(l.label)
+            ? { ...l, monthly: l.monthly * factor }
+            : l,
+        ),
+        typical: true,
+      },
+      true,
+    )
     const extra = rewardsAddedBy(runs)
     const lines = runs.withCard.lines.flatMap((on): FeeLine[] => {
       const off = runs.without?.lines.find((l) => l.label === on.label)
       const added = roundCents(on.earned - (off?.earned ?? 0))
       const isBonus = bonus.has(on.label)
       if (!isBonus && Math.abs(added) < HALF_CENT) return []
-      const winner = lineCard(on)
+      const winner = lineSide(on)
+      const alone = card.lines.find((l) => l.label === on.label)
       return [
         {
           label: on.label,
           bonus: isBonus,
           added,
-          rate:
-            winner?.cardId === w.card.id
-              ? on.returnPct
-              : (card.lines.find((l) => l.label === on.label)?.returnPct ?? 0),
+          own:
+            winner?.cardIds[0] === w.card.id
+              ? lineRate(on)
+              : alone === undefined
+                ? { rate: 0, split: false }
+                : lineRate(alone),
           winner,
-          rival: lineCard(off),
+          rival: lineSide(off),
         },
       ]
     })

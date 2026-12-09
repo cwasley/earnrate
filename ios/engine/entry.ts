@@ -87,6 +87,8 @@ import {
   feeWorthKit,
   type FeeLevel,
   type FeeLine,
+  type FeeRate,
+  type FeeSide,
   type FeeYear,
   type SpendingLevel,
 } from '../../src/engine/fee-worth.ts'
@@ -5263,13 +5265,17 @@ const AGAINST: NonNullable<FeeView['against']> = {
 const ADDS = 'Adds'
 const OTHERS_WIN = 'Where your other cards already win'
 // Lines the card adds nothing to: what it earns there is earned anyway.
-const ALREADY_EARNS = 'already earns the same'
+const alreadyEarn = (cards: number) =>
+  `already ${cards > 1 ? 'earn' : 'earns'} the same`
 // What it adds beyond the lines: in practice the points a card gives
 // every year.
 const YEARLY_ROW = { label: 'Points every year', detail: 'Whatever you spend' }
 
 // A rate to a tenth: "6.8%", "3%".
 const tenths = (r: number) => pct(Math.round(r * 10) / 10)
+// "about 3.3%" for an average, so a blend never reads as one card's rate.
+const rateWords = (r: FeeRate) =>
+  r.split ? `about ${tenths(r.rate)}` : tenths(r.rate)
 
 // Whole dollars that add up to the whole-dollar `total`: each rounded,
 // then the dollar or two rounding lost or gained moved to the rows it
@@ -5622,17 +5628,25 @@ function othersLevel(card: Card, l: FeeLevel): OthersLevel {
     l.extra,
   )
   const { shortName: name } = names()
+  const cardNames = (s: FeeSide) => inOrder(s.cardIds.map(name))
+  // "3% on Chase Sapphire Preferred", "about 3.3% on Chase Sapphire
+  // Preferred and Chase Freedom Flex"
+  const onCards = (s: FeeSide) => `${rateWords(s)} on ${cardNames(s)}`
   const detail = (x: FeeLine, added: number) => {
-    const own = tenths(x.rate)
+    const own = rateWords(x.own)
     if (added > 0)
-      return x.rival === null
-        ? `${own} here`
-        : `${own} vs. ${tenths(x.rival.rate)} on ${name(x.rival.cardId)}`
-    const other = x.winner?.cardId === card.id ? x.rival : x.winner
+      return x.rival === null ? `${own} here` : `${own} vs. ${onCards(x.rival)}`
+    const other = x.winner?.cardIds.includes(card.id) ? x.rival : x.winner
     if (other === null) return ''
-    return other.rate > x.rate && tenths(other.rate) !== own
-      ? `${name(other.cardId)} ${tenths(other.rate)} vs. its ${own}`
-      : `${name(other.cardId)} ${ALREADY_EARNS}`
+    if (other.rate <= x.own.rate || tenths(other.rate) === tenths(x.own.rate))
+      return `${cardNames(other)} ${alreadyEarn(other.cardIds.length)}`
+    const theirs = other.split
+      ? onCards(other)
+      : `${cardNames(other)} ${tenths(other.rate)}`
+    const its = x.own.split
+      ? `its average of about ${tenths(x.own.rate)}`
+      : `its ${own}`
+    return `${theirs} vs. ${its}`
   }
   const rows = [
     ...lines.map((x, i) => {

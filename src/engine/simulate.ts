@@ -104,7 +104,19 @@ export type LineResult = {
   // reminder their rate needs ("Only for hotels booked through Citi
   // Travel."). Only on lines that count travel sites, and only when one did.
   through?: LineSite[]
+  // Each card and rate that took it, most spend first: more than one means
+  // `returnPct` is an average. Only when asked for (`parts`), so it stays
+  // out of the MCP answers, whose output schema doesn't declare it.
+  parts?: LinePart[]
 }
+
+export type LinePart = {
+  cardId: string
+  spend: number // dollars a year
+  returnPct: number
+}
+
+type PartSum = { cardId: string; spend: number; earned: number }
 
 export type LineSite = TravelSiteBooking & {
   cardId: string
@@ -174,6 +186,7 @@ export type SimulateOptions = {
   valuations: Wallet['valuations']
   start: string // YYYY-MM-DD; the year simulated starts in this month
   held?: string[] // cards the person already has
+  parts?: boolean // each line's `parts`
 }
 
 export function resolveSpendLines(
@@ -308,6 +321,7 @@ export function simulateWallet(
   // membership they need is paid for.
   held: string[] = [],
   voice: Voice = 'you',
+  parts = false,
 ): Simulation {
   const lines = countedLines(catalog, given)
   const cards = wallet.cards.map((held) => {
@@ -327,6 +341,7 @@ export function simulateWallet(
     earned: 0,
     byCard: new Map<string, number>(),
     sites: new Map<string, SiteContext>(),
+    parts: new Map<string, PartSum>(),
   }))
 
   const frameKey = `${start}|${JSON.stringify(wallet.memberships)}|${JSON.stringify(wallet.cards.map((c) => c.id))}`
@@ -400,6 +415,16 @@ export function simulateWallet(
           chosen.card.id,
           (result.byCard.get(chosen.card.id) ?? 0) + amount,
         )
+        // To a millionth, so float noise never splits one rate in two.
+        const partKey = `${chosen.card.id}|${String(Math.round(chosen.perDollar * 1e6))}`
+        const part = result.parts.get(partKey) ?? {
+          cardId: chosen.card.id,
+          spend: 0,
+          earned: 0,
+        }
+        part.spend += amount
+        part.earned += amount * chosen.perDollar
+        result.parts.set(partKey, part)
         if (chosen.site && !result.sites.has(chosen.card.id))
           result.sites.set(chosen.card.id, chosen.site)
         // A booking through the site is booked against the site's cap. The
@@ -440,6 +465,7 @@ export function simulateWallet(
       earned: 0,
       byCard: new Map<string, number>(),
       sites: new Map<string, SiteContext>(),
+      parts: new Map<string, PartSum>(),
     }
     const cardIds = [...r.byCard].sort((a, b) => b[1] - a[1]).map(([id]) => id)
     const through = cardIds.flatMap((cardId): LineSite[] => {
@@ -469,6 +495,18 @@ export function simulateWallet(
       returnPct: r.spend > 0 ? (r.earned / r.spend) * 100 : 0,
       cards: cardIds,
       ...(through.length > 0 ? { through } : {}),
+      ...(parts
+        ? {
+            parts: [...r.parts.values()]
+              .filter((p) => p.spend >= HALF_CENT)
+              .sort((a, b) => b.spend - a.spend)
+              .map((p) => ({
+                cardId: p.cardId,
+                spend: roundCents(p.spend),
+                returnPct: (p.earned / p.spend) * 100,
+              })),
+          }
+        : {}),
     }
   })
   // A year of these amounts is taken as every year's: a calendar-year or
@@ -784,6 +822,8 @@ export function bestSimulation(
       lines,
       options.start,
       options.held,
+      'you',
+      options.parts,
     )
     if (!best || sim.net > best.net + EPSILON) best = sim
   }
