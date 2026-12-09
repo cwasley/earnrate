@@ -3642,6 +3642,7 @@ export type ScoreOpens =
   | { kind: 'credits' }
   | { kind: 'next' }
   | { kind: 'todo' }
+  | { kind: 'card'; cardId: string }
 
 // This quarter's activations and quarterly picks; null with none.
 type ScoreQuarter = {
@@ -3854,7 +3855,7 @@ export function walletScore(request: {
         }
       : r.kind === 'credits'
         ? { kind: 'credits' }
-        : { kind: 'next' }
+        : { kind: 'card', cardId: r.cardId }
   const raiseRow = (r: RaiseRow) => {
     const title =
       r.kind === 'card' ? `${r.title} · ${shortName(r.cardId)}` : r.title

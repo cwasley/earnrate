@@ -125,6 +125,7 @@ struct ScoreView: View {
         case .credits: model.walletPath.append(.scoreCredits)
         case .next: model.tab = .next
         case .todo: model.go(.todo)
+        case .card(let cardId): model.walletPath.append(.card(cardId))
         }
     }
 }

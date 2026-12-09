@@ -131,6 +131,7 @@ enum ScoreOpens: Codable, Hashable {
     case credits // the credits step, Route.scoreCredits
     case next // the Next card tab
     case todo // My wallet's to-do list
+    case card(cardId: String) // the card's page, Route.card
 
     private enum Key: String, CodingKey { case kind, cardId, focus }
 
@@ -143,6 +144,7 @@ enum ScoreOpens: Codable, Hashable {
         case "credits": self = .credits
         case "next": self = .next
         case "todo": self = .todo
+        case "card": self = .card(cardId: try c.decode(String.self, forKey: .cardId))
         case let kind:
             throw DecodingError.dataCorruptedError(forKey: .kind, in: c, debugDescription: "No score destination \(kind)")
         }
@@ -158,6 +160,9 @@ enum ScoreOpens: Codable, Hashable {
         case .credits: try c.encode("credits", forKey: .kind)
         case .next: try c.encode("next", forKey: .kind)
         case .todo: try c.encode("todo", forKey: .kind)
+        case .card(let cardId):
+            try c.encode("card", forKey: .kind)
+            try c.encode(cardId, forKey: .cardId)
         }
     }
 }
@@ -221,7 +226,7 @@ extension WalletScore {
             "id": "card:chase-freedom-unlimited", "kind": "card",
             "title": "A card to add · Chase Freedom Unlimited", "points": "+6",
             "label": "A card to add, Chase Freedom Unlimited, 6 points",
-            "opens": { "kind": "next" }
+            "opens": { "kind": "card", "cardId": "chase-freedom-unlimited" }
           }
         ]
       },

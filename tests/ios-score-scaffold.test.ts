@@ -120,6 +120,8 @@ function breaks(value: unknown, kind: Kind, at: string): string[] {
     raiseKind: (v) => ['todo', 'credits', 'card'].includes(v as string),
     opens: (v) => {
       const o = v as Record<string, unknown>
+      if (o.kind === 'card')
+        return typeof o.cardId === 'string' && Object.keys(o).length === 2
       if (o.kind === 'settings')
         return (
           typeof o.cardId === 'string' &&

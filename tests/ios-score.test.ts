@@ -250,6 +250,7 @@ describe("the iPhone app's earnrate score", () => {
       for (const wallet of [
         answered(example),
         answered(walletWith(CHASE_TRIO)),
+        walletWith(['citi-double-cash']),
       ]) {
         const s = ready(score(wallet))
         for (const row of Object.values(s.rows))
@@ -270,7 +271,14 @@ describe("the iPhone app's earnrate score", () => {
         )
         expect(s.rows.cards.detail).toBe('')
         const card = s.raise.rows.find((r) => r.kind === 'card')
-        if (card) expect(card.title).toMatch(/^A card to add · \S/)
+        if (card) {
+          expect(card.title).toMatch(/^A card to add · \S/)
+          expect(card.opens).toEqual({
+            kind: 'card',
+            cardId: card.id.replace(/^card:/, ''),
+          })
+        }
+        expect(s.rows.cards.opens).toEqual({ kind: 'next' })
       }
     },
     TIMEOUT,
