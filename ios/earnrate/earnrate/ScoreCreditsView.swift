@@ -169,11 +169,15 @@ struct ScoreCreditsView: View {
 
     // One save at a time: each reads the wallet the last one wrote. A card
     // still on screen may have left the wallet since.
-    private func save(_ id: String, _ edit: [String: Any]) {
+    private func save(_ id: String, _ edit: [String: Any], ifUnanswered: Bool = false) {
         let before = saving
         saving = Task {
             await before?.value
             guard model.walletCards.contains(where: { $0.id == id }) else { return }
+            if ifUnanswered {
+                guard let tiles = try? await model.cardSettings(id).credits?.tiles,
+                      tiles.contains(where: { $0.answer == nil }) else { return }
+            }
             if let message = await model.edit(id, edit) {
                 refused += 1
                 if refusal == nil { refusal = message }
@@ -186,7 +190,7 @@ struct ScoreCreditsView: View {
         finishing = true
         let refusedBefore = refused
         for card in shown {
-            save(card.id, ["credits": "rest"])
+            save(card.id, ["credits": "rest"], ifUnanswered: true)
         }
         let last = saving
         Task {
