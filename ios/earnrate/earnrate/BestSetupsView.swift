@@ -169,6 +169,7 @@ private struct SetupRowView: View {
     let toggle: () -> Void
     @Binding var refusal: String?
     @Environment(\.dynamicTypeSize) private var size
+    @ScaledMetric(relativeTo: .caption) private var firstWidth: CGFloat = 84
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -223,7 +224,7 @@ private struct SetupRowView: View {
                     .foregroundStyle(Color.inkSecondary)
             }
             if !size.isAccessibilitySize { Spacer(minLength: 8) }
-            VStack(alignment: .trailing, spacing: 0) {
+            VStack(alignment: size.isAccessibilitySize ? .leading : .trailing, spacing: 0) {
                 HStack(alignment: .firstTextBaseline, spacing: 1) {
                     Text(row.net)
                         .font(.title3.weight(.semibold))
@@ -231,10 +232,16 @@ private struct SetupRowView: View {
                         .font(.caption)
                         .foregroundStyle(Color.inkSecondary)
                 }
+                // Wraps within about 7em, as the site's does: one line as
+                // wide as it is long widened the column and squeezed the
+                // card's name.
                 if let first = row.first {
                     Text(first)
                         .font(.caption)
                         .foregroundStyle(Color.inkSecondary)
+                        .multilineTextAlignment(size.isAccessibilitySize ? .leading : .trailing)
+                        .frame(width: firstWidth, alignment: size.isAccessibilitySize ? .leading : .trailing)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
             .fixedSize()
