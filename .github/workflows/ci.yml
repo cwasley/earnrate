@@ -8,10 +8,18 @@ on:
 permissions:
   contents: read
 
+# A pull request's new push cancels its run in progress. Each push to main
+# keys on its own run id, so no run on main is ever canceled or left pending.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+# Between them, `static` and `test` run every step of `yarn validate`; keep
+# them in step with it.
 jobs:
-  validate:
+  static:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -19,7 +27,36 @@ jobs:
           node-version-file: .node-version
           cache: yarn
       - run: yarn install --frozen-lockfile
-      - run: yarn validate
+      - run: yarn typecheck
+      - run: yarn lint
+      - run: yarn format:check
+
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: yarn
+      - run: yarn install --frozen-lockfile
+      - run: yarn test --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: yarn
+      - run: yarn install --frozen-lockfile
       - run: yarn smoke:pack
       # The site build draws the pages' social preview images in Chromium.
       - run: yarn playwright install --with-deps chromium
