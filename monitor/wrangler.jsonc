@@ -8,5 +8,13 @@
   "preview_urls": false,
   "observability": { "enabled": false },
   // Keep in step with CRONS in src/monitor.ts.
-  "triggers": { "crons": ["*/5 * * * *", "7 * * * *", "30 14 * * *"] },
+  "triggers": {
+    "crons": [
+      "*/5 * * * *",
+      "7 * * * *",
+      "30 14 * * *",
+      "0 15 * * MON",
+      "0 11 * * THU",
+    ],
+  },
 }

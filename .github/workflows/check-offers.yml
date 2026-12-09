@@ -2,6 +2,8 @@ name: Card offers
 
 # The welcome offers only, on Thursdays. With Monday's full check
 # (check-sources.yml), which checks the same quotes, offers are read twice a week.
+# monitor/ dispatches this on time (same day and hour, no inputs); GitHub's
+# own schedule, often hours late, is the backup and skips itself if that ran.
 on:
   schedule:
     - cron: '0 11 * * 4' # Thursdays 11:00 UTC
@@ -14,13 +16,40 @@ permissions:
   issues: write
 
 # One writer of the source-checks branch at a time, across both checks and
-# hand checks; the push script also re-merges if a push races.
+# hand checks; the push script also re-merges if a push races. queue: max so
+# a late backup run waiting here never replaces a waiting hand-started one.
 concurrency:
   group: source-checks
   cancel-in-progress: false
+  queue: max
 
 jobs:
+  # A finished or running dispatched run in the last 36 hours (this schedule
+  # has started up to 20 hours late) means the monitor or a person already ran
+  # this week's check. A red run counts: it still recorded dates and commented.
+  backup:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    outputs:
+      ran: ${{ steps.recent.outputs.ran }}
+    steps:
+      - id: recent
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          since=$(date -u -d '36 hours ago' +%Y-%m-%dT%H:%M:%SZ)
+          ran=$(gh run list -R "$GITHUB_REPOSITORY" --workflow check-offers.yml --event workflow_dispatch \
+            --created ">=$since" --limit 20 --json status,conclusion \
+            --jq '[.[] | select(.status != "completed" or .conclusion == "success" or .conclusion == "failure")] | length')
+          echo "ran=$ran" >> "$GITHUB_OUTPUT"
+          [ "$ran" -gt 0 ] && echo "A dispatched run since $since already ran this check; skipping." || true
   check:
+    needs: backup
+    # Runs if the lookup itself failed: a repeat beats a missed week.
+    if: ${{ !cancelled() && (github.event_name != 'schedule' || needs.backup.outputs.ran == '0' || needs.backup.result == 'failure') }}
     name: ${{ matrix.part }}
     # Amex answers its card pages with an error page after about twenty loads
     # from one address, so its pages get a runner of their own, read once
