@@ -119,6 +119,7 @@ import {
   placeAssumption,
 } from './text.ts'
 import type {
+  Channel,
   Confidence,
   ExcludedCard,
   MerchantResolution,
@@ -164,14 +165,22 @@ export const foreignFeeFor = (
 // leaves unassigned, and nothing prints it.
 export const ABROAD = 'ZZ'
 
-// A purchase asked "abroad" (a word, not a place name) with no country given.
-export const placedPurchase = <P extends { country: string }>(
+// A purchase asked "abroad" (a word, not a place name) with no country
+// given, or "in store" with no channel given: as if the person had said so.
+export const placedPurchase = <
+  P extends { country: string; channel?: Channel | null },
+>(
   purchase: P,
   merchant: MerchantResolution,
-): P =>
-  merchant.place?.abroad === true && purchase.country === 'US'
-    ? { ...purchase, country: ABROAD }
-    : purchase
+): P => {
+  const placed =
+    merchant.place?.abroad === true && purchase.country === 'US'
+      ? { ...purchase, country: ABROAD }
+      : purchase
+  return merchant.channelWords !== undefined && placed.channel === null
+    ? { ...placed, channel: merchant.channel }
+    : placed
+}
 
 // The warning when no card works; the CLI shows it as the answer instead.
 export const noCardText = (merchant: string) =>

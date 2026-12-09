@@ -390,9 +390,10 @@ const US_STATE =
   /^(?:in|at)\s+(?:alabama|alaska|arizona|arkansas|california|colorado|connecticut|delaware|florida|hawaii|idaho|illinois|indiana|iowa|kansas|kentucky|louisiana|maine|maryland|massachusetts|michigan|minnesota|mississippi|missouri|montana|nebraska|nevada|new hampshire|new jersey|new mexico|new york|north carolina|north dakota|ohio|oklahoma|oregon|pennsylvania|rhode island|south carolina|south dakota|tennessee|texas|utah|vermont|virginia|washington|west virginia|wisconsin|wyoming|d\.?c\.?|district of columbia|washington,? d\.?c\.?)$/i
 export const namesUsState = (words: string): boolean =>
   US_STATE.test(words.trim().replace(/\s+/g, ' '))
-// How it's bought, not where: these answer as the whole text does.
-const CHANNEL_WORDS =
-  /^(?:in store|in-store|in stores|in person|in app|in the app)$/i
+// How it's bought, not where, ending the text: what's bought before them
+// resolves as it would alone, paid the way they name.
+const CHANNEL_AT_END =
+  /^(.+?)\s+(in store|in-store|in stores|in person|in app|in the app)$/i
 
 // What someone typed: a store earnrate knows, else a category word
 // ("restaurants", "gas"), else unrecognized, with where it's paid when the
@@ -403,11 +404,26 @@ export function resolvePlace(
   channel: Channel | null,
 ): MerchantResolution {
   const asGiven = resolveWords(catalog, text, channel)
+  const how = CHANNEL_AT_END.exec(text.trim())
+  if (how) {
+    const [, head = '', words = ''] = how
+    const found = resolvePlace(
+      catalog,
+      head,
+      channel ?? (/app/i.test(words) ? 'online' : 'in_store'),
+    )
+    // A store whose own name ends in such words stays itself.
+    if (
+      found.source === 'none' ||
+      (asGiven.source !== 'none' && asGiven.merchantId !== found.merchantId)
+    )
+      return asGiven
+    return { ...found, channelWords: words }
+  }
   const abroad = ABROAD_AT_END.exec(text.trim())
   const [, head = '', words = ''] =
     abroad ?? PLACE_AT_END.exec(text.trim()) ?? []
-  if (head === '' || CHANNEL_WORDS.test(words.replace(/\s+/g, ' ')))
-    return asGiven
+  if (head === '') return asGiven
   const found = resolveWords(catalog, head, channel)
   // "at" follows a store's name only: "Car Rental at Van Buren" is a
   // business's name, and "gas at costco" names a store, not a place.

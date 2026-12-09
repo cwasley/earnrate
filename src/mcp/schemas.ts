@@ -40,6 +40,7 @@ export const MerchantResolutionSchema = z.object({
     })
     .nullable(),
   place: z.object({ words: z.string(), abroad: z.boolean() }).optional(),
+  channelWords: z.string().optional(),
 })
 
 const CreditBookingSchema = z.object({

@@ -80,8 +80,10 @@ const CASES: [
   ['walmart in-store', 'superstore', false, null],
   ['target in store', 'superstore', false, null],
   ['target in stores', 'superstore', false, null],
-  ['restaurants in store', 'other', false, null],
-  ['groceries in store', 'other', false, null],
+  ['restaurants in store', 'dining', false, null],
+  ['groceries in store', 'grocery.supermarket', false, null],
+  ['groceries in-store', 'grocery.supermarket', false, null],
+  ['jack in the box in store', 'dining.fast_food', false, null],
   ['starbucks in person', 'dining.fast_food', false, null],
   ['amazon in app', 'online_retail', false, null],
   ['uber in the app', 'transit.rideshare', false, null],
@@ -108,6 +110,41 @@ describe('where a purchase is paid, typed after what is bought', () => {
       (a) => a.startsWith('Took ') || a.startsWith("Didn't use "),
     )
     expect(took).toEqual(line === null ? [] : [line])
+  })
+
+  test.each([
+    ['groceries in store', 'grocery.supermarket', 'in_store'],
+    ['groceries in-store', 'grocery.supermarket', 'in_store'],
+    ['restaurants in store', 'dining', 'in_store'],
+    ['target in store', 'superstore', 'in_store'],
+    ['amazon in app', 'online_retail', 'online'],
+    ['starbucks in person', 'dining.fast_food', 'in_store'],
+  ])(
+    '"%s" resolves what comes before the channel words, paid that way, with no place line',
+    (text, category, channel) => {
+      const m = resolvePlace(catalog, text, null)
+      expect(m.source).not.toBe('none')
+      expect(m.category).toBe(category)
+      expect(m.channel).toBe(channel)
+      expect(m.place).toBeUndefined()
+      const r = ask(text)
+      expect(r.assumptions.some((a) => a.startsWith('Assumes an '))).toBe(false)
+    },
+  )
+
+  test.each([
+    ['jack in the box', 'jack-in-the-box'],
+    ['jack in the box in store', 'jack-in-the-box'],
+    ['in-n-out burger', 'in-n-out'],
+    ['in-n-out in store', 'in-n-out'],
+  ])('a store with "in" in its own name still resolves: %s', (text, id) => {
+    expect(resolvePlace(catalog, text, null).merchantId).toBe(id)
+  })
+
+  test('a channel the caller gave wins over the words', () => {
+    expect(resolvePlace(catalog, 'target in store', 'online').channel).toBe(
+      'online',
+    )
   })
 
   test('a place with a country given says nothing more', () => {

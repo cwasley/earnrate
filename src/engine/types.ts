@@ -44,6 +44,9 @@ export type MerchantResolution = {
   // Where it's paid, typed after what's bought: "in paris", or "abroad"
   // (one of a closed set of words) for a purchase outside the U.S.
   place?: { words: string; abroad: boolean }
+  // How it's paid, typed after what's bought: "in store", "in app". The
+  // answer then takes `channel` as given.
+  channelWords?: string
 }
 
 export type RankedCard = {
