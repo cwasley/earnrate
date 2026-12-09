@@ -380,8 +380,6 @@ function scoreCore(
   today: string,
   spending: Spending,
   given: ScratchBest | null | undefined,
-  // Only these cards are tried as the card to add.
-  consider?: (cardId: string) => boolean,
 ) {
   const cards = known(catalog, input)
   if (cards.length === 0) return null
@@ -398,15 +396,13 @@ function scoreCore(
     simulateWallet(catalog, w, spending.lines, today, ids)
   const full = simulate(projected)
   const net = simulate(asSetUp(catalog, projected, report, scored, today)).net
-  // Every card to add, best gain first, from one run (reportNext's).
-  const additions = simulateAdditions(
+  // The best card to add, from one run (reportNext's).
+  const best = simulateAdditions(
     catalog,
     wallet,
     spending.lines,
     reportOptions(catalog, scored, today),
-    consider && ((card) => consider(card.id)),
-  ).additions
-  const best = additions[0]
+  ).additions[0]
   const next = best !== undefined && Math.round(best.gain) > 0 ? best : null
 
   const fromScratch =
@@ -437,7 +433,6 @@ function scoreCore(
     full,
     net,
     next: counts ? next : null,
-    additions,
     fromScratch,
     scratch,
     withCard,
@@ -476,21 +471,9 @@ function cardToAdd(
       },
     ],
   }
-  // A card adds no more beside one more card than it adds now, so only cards
-  // that clear the line now can be the next card to add.
-  const clears = new Set(
-    core.additions
-      .filter((a) => Math.round(a.gain) >= CARD_TO_ADD_LINE)
-      .map((a) => a.cardId),
-  )
-  const after = scoreCore(
-    catalog,
-    added,
-    today,
-    spending,
-    core.fromScratch,
-    (id) => clears.has(id),
-  )
+  // Every card is tried as the next one to add: a spend milestone or point
+  // pooling can make a card add more beside the new card than it adds now.
+  const after = scoreCore(catalog, added, today, spending, core.fromScratch)
   return {
     cardId: next.cardId,
     dollars: next.gain,
