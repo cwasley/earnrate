@@ -7,6 +7,8 @@ struct CardPageView: View {
     let id: String
     // Opened from a fee reminder: scrolled to Keep or replace, already asked.
     var keepFirst = false
+    // Opened from an offer watch: scrolled to the welcome offer.
+    var offerFirst = false
 
     @State private var page: CardPage?
     @State private var worth: FeeWorth?
@@ -35,6 +37,7 @@ struct CardPageView: View {
     private static let keepAnchor = "keep"
     private static let feeAnchor = "fee"
     private static let creditsAnchor = "credits"
+    private static let offerAnchor = "offer"
     @Environment(\.openURL) private var openURL
 
     private var held: Bool { model.walletCards.contains { $0.id == id } }
@@ -45,11 +48,19 @@ struct CardPageView: View {
                 ScrollViewReader { proxy in
                     content(page)
                         .onAppear {
-                            guard keepFirst, page.keep != nil, !scrolled else { return }
+                            guard !scrolled else { return }
+                            let anchor = if keepFirst, page.keep != nil {
+                                Self.keepAnchor
+                            } else if offerFirst, page.offer != nil || page.offerHistory != nil {
+                                Self.offerAnchor
+                            } else {
+                                String?.none
+                            }
+                            guard let anchor else { return }
                             scrolled = true
                             Task {
                                 try? await Task.sleep(for: .milliseconds(350))
-                                withAnimation { proxy.scrollTo(Self.keepAnchor, anchor: .top) }
+                                withAnimation { proxy.scrollTo(anchor, anchor: .top) }
                             }
                         }
                         #if DEBUG
@@ -320,12 +331,14 @@ struct CardPageView: View {
             } footer: {
                 Text(offer.mayDiffer).foregroundStyle(Color.inkSecondary)
             }
+            .id(Self.offerAnchor)
         } else if let history = page.offerHistory {
             Section {
                 Text(history)
             } header: {
                 SectionTitle("Offer history")
             }
+            .id(Self.offerAnchor)
         }
     }
 

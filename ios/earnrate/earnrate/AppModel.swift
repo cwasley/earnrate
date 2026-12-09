@@ -31,6 +31,7 @@ enum AppTab: Hashable {
         case link(AppLink)
         case card(String)
         case keep(String) // a fee reminder: the saved card's Keep or replace
+        case offer(String) // an offer watch: the card's page at its welcome offer
         case here // Card for here, from Siri, the Action button or the control
         case settings(String, SettingsFocus?)
         case web(URL) // an earnrate.dev link (Universal Links)
@@ -294,9 +295,11 @@ enum AppTab: Hashable {
             walletPath = [.answer(parts[1])]
         case "card" where parts.count == 2:
             // `card:amex-gold#fee` is scrolled to whether the fee is worth it,
-            // `#credits` to its statement credits.
+            // `#credits` to its statement credits, `#offer` to its welcome
+            // offer as an offer watch's tap opens it.
+            let id = String(parts[1].split(separator: "#")[0])
             tab = .wallet
-            walletPath = [.card(String(parts[1].split(separator: "#")[0]))]
+            walletPath = [parts[1].hasSuffix("#offer") ? .offer(id) : .card(id)]
         case "card-settings" where parts.count == 2:
             let id = parts[1].split(separator: "#", maxSplits: 1).map(String.init)
             tab = .wallet
@@ -1036,6 +1039,14 @@ enum AppTab: Hashable {
             } else {
                 tab = .cards
                 cardsPath = [.card(id)]
+            }
+        case .offer(let id):
+            if hasCards {
+                tab = .wallet
+                walletPath = [.offer(id)]
+            } else {
+                tab = .cards
+                cardsPath = [.offer(id)]
             }
         case .here:
             tab = .store

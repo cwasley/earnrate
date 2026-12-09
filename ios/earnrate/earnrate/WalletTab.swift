@@ -255,7 +255,7 @@ private struct WalletList: View {
                 Section {
                     ForEach(allTodo ? home.todo : Array(home.todo.prefix(home.todoShown))) { item in
                         TodoRow(item: item, open: open)
-                            .id(item.id == home.todo.first?.id ? Self.todoId : item.id)
+                            .id(item.id)
                     }
                     if let more = home.todoMore {
                         Button(allTodo ? home.todoFewer : more) {
@@ -278,6 +278,7 @@ private struct WalletList: View {
                         .textCase(nil)
                 }
                 .surfaceRows()
+                .id(Self.todoId)
             }
 
             Section {
