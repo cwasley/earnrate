@@ -20,8 +20,8 @@ The maintainer's full spec (data model, golden tests, milestones, competitive la
 - The npm package is built JS: Node won't strip types inside `node_modules`. It supports Node 22 and up (`engines`), and CI smoke-tests the packed package on Node 22, so don't use newer Node APIs in `src/` without raising both. `yarn build` (`tsconfig.build.json`) emits `dist/` with `.ts` imports rewritten, and `yarn smoke:pack` installs the packed tarball in a temp dir and runs `earnrate`, `earnrate mcp` and `earnrate-mcp`. Paths built from `import.meta.url` must resolve the same from `src/` and `dist/`.
 - TypeScript is pinned to `~6.0` because typescript-eslint doesn't support 7.x yet.
 - A new git worktree gets its dependencies from `sh scripts/worktree-setup.sh`: a symlink to the main checkout's `node_modules` when both `yarn.lock` files match (safe to rerun), otherwise it says to run it with `--install`. The link shares the main checkout's packages, so never `yarn add` or `yarn install` through it.
-- `yarn validate` runs typecheck, lint, format check and tests. Run it before committing.
-- While iterating, `yarn check:fast` checks the files changed since `main`: incremental typecheck, cached lint and format check on them, and the tests that import them (every test after a `data/` edit). Its caches can miss a type-driven lint change, so `yarn validate` stays the gate, run once at the end.
+- `yarn validate` runs typecheck, lint, format check and tests. It gates every change: CI runs it on every PR, and "Shipping a change" says who also runs it locally.
+- While iterating, `yarn check:fast` checks the files changed since `main`: incremental typecheck, cached lint and format check on them, and the tests that import them (every test after a `data/` edit). Its caches can miss a type-driven lint change, so the full `yarn validate` stays the gate.
 - Tests use half the cores locally (`vitest.config.ts`); `EARNRATE_TEST_WORKERS` sets the count (CI keeps Vitest's default). Parallel agents run `EARNRATE_TEST_WORKERS=4 yarn validate:queued`: the same `yarn validate`, started once one of two shared slots is free (`scripts/validate-slot.ts`; a killed run's slot is reclaimed).
 - `yarn earnrate <merchant> [amount]` runs the CLI (`src/cli/bin.ts`) against `$EARNRATE_WALLET` or `~/.earnrate/wallet.yaml`. CLI output is snapshot-tested against `wallet.example.yaml`, so a data or wording change shows up as a snapshot diff: review it, then `yarn vitest run -u`.
 - The Claude merchant fallback is tested only with fake classifiers (`tests/llm.test.ts`). Never call the real API from tests.
@@ -63,6 +63,17 @@ A data release (any change under `data/`) also needs the site, the hosted server
 - Flag any issuer terms page that contradicts the seed table (spec §7).
 - Prefer work that widens the differentiation gaps (spec §14) over features competitors already have.
 
+## Shipping a change (Collin, 2026-12-09)
+
+Every PR pays the same fixed cost (checks, CI, a review), so pay it once per batch. No check is dropped: CI runs the full `yarn validate` on every PR, and nothing merges or deploys on red.
+
+- Plan the ask as asked; offer extras (more states, surfaces, audits) with their cost. A small ask needs no plan-and-wait.
+- Batch small asks for one area (iPhone, site, answers, data) into one agent and one PR, a commit per item. The orchestrator makes a one- or two-line edit itself.
+- Small change (wording, layout, style or one card's data; one area; under ~150 lines; no ranking math, schema, wallet, sync, sign-in, privacy or MCP tool list): the agent runs the covering tests and `yarn check:fast`, plus `yarn ios:sim shoot` at default and largest text for an iPhone screen. Anything else also runs `yarn validate` once.
+- A different agent checks each agent PR's diff, started when the PR opens so it runs beside CI.
+- Once per build or release, not per merge: wide test, smoke run, rc and Desktop test (every npm version), `check:no-minus`, `SURFACES.md`, handoff. The new-user walk is for a feature merge.
+- A changed card pick, rate or dollar figure ships to every surface in one round; a wrong rate reaches the site, hosted server and pass that day. Other data fixes share a daily data release and deploy. Pure wording rides the next npm release.
+
 ## Test-and-fix rounds (Collin, 2026-12-07)
 
 - Test wide once, before any fix: parallel testers, one lens each (a new user on a fresh install, the changed screens or answers, text sizes, Siri/widgets/pass, a function-level run of any rule that guesses from names). One merged findings list.
@@ -70,4 +81,4 @@ A data release (any change under `data/`) also needs the site, the hosted server
 - One fix round, then a 15-minute check of its diff by a different agent. After two rounds, stop and bring Collin what's left with a recommendation.
 - Fixes are the smallest local change: no app-wide modifier or shared-layout change in a fix round. A fix that needs a growing list of special cases is a design question for Collin.
 - Test each feature when it merges to a release branch (a new-user walk each time), not only the release at the end. Freeze before the final test: nothing new goes into a build on its test day without saying what it costs in hours.
-- Say how long a stretch will take before starting it, and when it slips. Don't hold a deliverable on an unanswered question. Every background wait has a time limit. Run `date` before writing a time down.
+- Say how long a stretch will take before starting it (from measured actuals, never an old proposal), and when it slips. Don't hold a deliverable on an unanswered question. Every background wait has a time limit. Run `date` before writing a time down.
