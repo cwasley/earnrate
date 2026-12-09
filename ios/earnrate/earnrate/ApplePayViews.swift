@@ -28,12 +28,12 @@ struct ApplePaySetupView: View {
                 if let shortcut = text.shortcut, let link = URL(string: shortcut.link) {
                     Button(shortcut.add, systemImage: "plus.square.on.square") { openURL(link) }
                         .fontWeight(.semibold)
-                    numbered(shortcut.steps)
+                    numbered(shortcut.steps, picture: ShortcutsPicture.added)
                     Text(shortcut.twice)
                         .font(.subheadline)
                         .foregroundStyle(Color.inkSecondary)
                     DisclosureGroup(shortcut.byHand) {
-                        numbered(text.steps)
+                        numbered(text.steps, picture: ShortcutsPicture.byHand)
                         openShortcuts
                     }
                 } else {
@@ -110,17 +110,22 @@ struct ApplePaySetupView: View {
         }
     }
 
-    private func numbered(_ steps: [String]) -> some View {
+    // Pictures only where the shortcut is offered: the steps are then iOS 27's.
+    private func numbered(_ steps: [String], picture: @escaping (Int) -> ShortcutsPicture? = { _ in nil }) -> some View {
         ForEach(Array(steps.enumerated()), id: \.offset) { i, step in
-            Label {
-                Text(step)
-                    .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
-            } icon: {
-                Text("\(i + 1)")
-                    .font(.footnote.weight(.bold))
-                    .foregroundStyle(Color.onAccent)
-                    .frame(width: 24, height: 24)
-                    .background(Color.accentColor, in: Circle())
+            ShortcutsStep(picture: picture(i)) {
+                Label {
+                    Text(step)
+                        .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
+                        .alignmentGuide(.stepText) { $0[.leading] }
+                } icon: {
+                    Text("\(i + 1)")
+                        .font(.footnote.weight(.bold))
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                        .foregroundStyle(Color.onAccent)
+                        .frame(width: 24, height: 24)
+                        .background(Color.accentColor, in: Circle())
+                }
             }
         }
     }
