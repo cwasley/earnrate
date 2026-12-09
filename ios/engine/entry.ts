@@ -6971,6 +6971,10 @@ function setupSites(sim: Simulation, named: boolean): string | null {
         .join('; ')
 }
 
+// A setup's yearly figure: "+$510" when it nets something, else as it is.
+const setupNet = (net: number) =>
+  Math.round(net) > 0 ? `+${wholeDollars(net)}` : wholeDollars(net)
+
 export function bestSetups(request: {
   wallet?: unknown
   filters?: NextFilters
@@ -7066,7 +7070,7 @@ export function bestSetups(request: {
         rank === 1 && ties > 0
           ? `${feeLabel(id)} · ${tiesText(ties)}`
           : feeLabel(id),
-      net: wholeDollars(s.net),
+      net: setupNet(s.net),
       per: PER_YEAR,
       first,
       split: null,
@@ -7105,7 +7109,7 @@ export function bestSetups(request: {
       cards: p.cards.map((x) => cardRow(x.cardId, held)),
       name: p.cards.map((x) => shortName(x.cardId)).join(' + '),
       fee: feesText(p.annualFees),
-      net: wholeDollars(p.net),
+      net: setupNet(p.net),
       per: PER_YEAR,
       first: null,
       split:
@@ -7171,7 +7175,7 @@ export function bestSetups(request: {
     memberRows: placedMembers.map((s) => ({
       membership: membershipName(c, s.membership),
       card: cardRow(s.cards[0]?.cardId ?? '', held),
-      net: wholeDollars(s.net),
+      net: setupNet(s.net),
       per: PER_YEAR,
     })),
     how: [...HOW_SETUPS, ...notes],

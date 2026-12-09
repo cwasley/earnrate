@@ -6119,7 +6119,19 @@ describe('the app says it in figures, with the sentences a tap away', () => {
     const s = bestSetups({ today })
     expect(s.about).toMatch(/^A year · about \$[\d,]+\/mo typical$/)
     expect(s.memberRows.length).toBeGreaterThanOrEqual(s.members.length)
-    for (const m of s.memberRows) expect(m.net).toMatch(/^\$/)
+    for (const m of s.memberRows) expect(m.net).toMatch(/^\+?\$/)
+  })
+
+  test('Best setups put a plus before every yearly figure that nets something', () => {
+    const s = bestSetups({ today })
+    const figures = [...s.singles, ...s.pairs, ...s.memberRows].map(
+      (r) => r.net,
+    )
+    expect(figures.length).toBeGreaterThan(0)
+    for (const net of figures) {
+      const dollars = Number(net.replace(/[^\d]/g, ''))
+      expect(net).toMatch(dollars > 0 ? /^\+\$[\d,]+$/ : /^\$0$/)
+    }
   })
 
   test("settings footers are one line and where it's worked out, with only what they don't say a tap away", () => {

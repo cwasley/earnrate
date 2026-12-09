@@ -255,6 +255,10 @@ enum AppTab: Hashable {
         screenshotDetail = parts.count == 2 ? parts[1] : nil
         switch parts.first {
         case "next": tab = .next
+        case "setups":
+            // `setups:members` and `setups:pairs` are scrolled to those groups.
+            tab = .next
+            nextPath = [.bestSetups]
         case "big":
             tab = .next
             nextPath = [.bigPurchase]

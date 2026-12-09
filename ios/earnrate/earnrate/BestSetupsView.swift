@@ -22,7 +22,18 @@ struct BestSetupsView: View {
     var body: some View {
         Group {
             if let setups {
+                #if DEBUG
+                ScrollViewReader { proxy in
+                    list(setups)
+                        .task {
+                            guard let group = model.screenshotDetail, ["members", "pairs"].contains(group) else { return }
+                            try? await Task.sleep(for: .milliseconds(350))
+                            proxy.scrollTo(group, anchor: .top)
+                        }
+                }
+                #else
                 list(setups)
+                #endif
             } else if let failure {
                 LoadFailed(title: model.home?.failed.answer ?? "", message: failure) {
                     self.failure = nil
@@ -97,6 +108,7 @@ struct BestSetupsView: View {
                     }
                 } header: {
                     SectionTitle(s.membersTitle)
+                        .id("members")
                 }
                 .surfaceRows()
             }
@@ -113,6 +125,7 @@ struct BestSetupsView: View {
                     }
                 } header: {
                     SectionTitle(s.pairsTitle)
+                        .id("pairs")
                 }
                 .surfaceRows()
             }
