@@ -112,15 +112,17 @@ export type WalletScore = {
       unanswered: number
       dollars: number // the credits marked used, a year
     }
-    // The card to add, when it adds CARD_TO_ADD_LINE or more.
+    // The card to add, when it adds CARD_TO_ADD_LINE or more. Its points
+    // are 0 when adding it would lower the score.
     cards: { points: number; cardId: string | null }
   }
   todos: ScoreTodo[] // every to-do worth a dollar or more, by points
   // The card to add, with the points it would really add; empty when no
-  // card adds CARD_TO_ADD_LINE a year.
+  // card adds CARD_TO_ADD_LINE a year, or adding it would lower the score.
   cardPoints: CardPoints[]
   // At most RAISE_ROWS: to-dos worth a point, by points, then unanswered
-  // credits, then the card to add last, a point or not. Never a card to close.
+  // credits, then the card to add last, a point or not, unless adding it
+  // would lower the score. Never a card to close.
   raise: RaiseRow[]
 }
 
@@ -447,7 +449,8 @@ type Core = NonNullable<ReturnType<typeof scoreCore>>
 // The card to add with the points it would really add. Adding a card moves
 // the yardstick, so they're the score of the wallet with it added and set up
 // (its credits unanswered, as they are the moment it's added), against that
-// wallet's own yardstick, less the score now.
+// wallet's own yardstick, less the score now. Below zero when the next card
+// to add then adds more still.
 function cardToAdd(
   catalog: Catalog,
   core: Core,
@@ -477,7 +480,7 @@ function cardToAdd(
   return {
     cardId: next.cardId,
     dollars: next.gain,
-    points: Math.max(0, (after?.score ?? score) - score),
+    points: (after?.score ?? score) - score,
     done,
   }
 }
@@ -536,7 +539,10 @@ export function walletScore(
       : []
   })
   const open = choices.filter((c) => c.answer === null)
-  const card = cardToAdd(catalog, core, today, spending)
+  const next = cardToAdd(catalog, core, today, spending)
+  // Never offered to raise a score it would lower; the Cards row still names
+  // it, since it adds CARD_TO_ADD_LINE in dollars.
+  const card = next !== null && next.points >= 0 ? next : null
 
   const raise: RaiseRow[] = []
   const tail: RaiseRow[] = []
@@ -576,7 +582,7 @@ export function walletScore(
         unanswered: open.length,
         dollars: full.heldCredits,
       },
-      cards: { points: card?.points ?? 0, cardId: card?.cardId ?? null },
+      cards: { points: card?.points ?? 0, cardId: next?.cardId ?? null },
     },
     todos,
     cardPoints:

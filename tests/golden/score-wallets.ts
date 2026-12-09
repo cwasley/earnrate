@@ -126,6 +126,13 @@ export const PREMIUM_TRIO = [
   'amex-gold',
   'chase-sapphire-reserve',
 ]
+export const HOTEL_FIVE = [
+  'amex-hilton-honors-aspire',
+  'amex-marriott-bonvoy-brilliant',
+  'chase-ihg-one-rewards-premier',
+  'chase-sapphire-preferred',
+  'chase-freedom-unlimited',
+]
 // population.json's one wallet at 100 with the $25 line (typical spending,
 // ordinary credits, everything set up).
 export const CASHBACK_NINE = [

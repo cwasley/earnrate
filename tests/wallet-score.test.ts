@@ -217,14 +217,8 @@ describe('the score keeps its rules', () => {
         expect(s.cardPoints).toEqual([
           { cardId: row.cardId, points: row.points, dollars: row.dollars },
         ])
-      if (s.rows.cards.cardId !== null)
-        expect(s.cardPoints).toEqual([
-          {
-            cardId: s.rows.cards.cardId,
-            points: s.rows.cards.points,
-            dollars: expect.any(Number) as number,
-          },
-        ])
+      for (const c of s.cardPoints)
+        expect(s.rows.cards).toEqual({ cardId: c.cardId, points: c.points })
       if (s.rows.cards.cardId === null) {
         expect(s.rows.cards.points).toBe(0)
         expect(s.cardPoints).toEqual([])
@@ -245,9 +239,12 @@ describe('the score keeps its rules', () => {
       expect([...points].sort((a, b) => b - a)).toEqual(points)
       for (const r of s.raise)
         if (r.kind === 'todo') expect(r.points).toBeGreaterThan(0)
-      expect(s.raise.some((r) => r.kind === 'card')).toBe(
-        s.rows.cards.cardId !== null,
-      )
+      const card = s.raise.find((r) => r.kind === 'card')
+      if (card?.kind === 'card') {
+        expect(s.rows.cards.cardId).toBe(card.cardId)
+        expect(card.points).toBeGreaterThanOrEqual(0)
+      }
+      if (s.rows.cards.cardId === null) expect(card).toBeUndefined()
       if (s.creditsUnanswered > 0)
         expect(s.raise.some((r) => r.kind === 'credits')).toBe(true)
     }

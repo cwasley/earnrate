@@ -18,7 +18,13 @@ import {
 } from '../src/engine/wallet-score.ts'
 import type { Catalog } from '../src/schema/catalog.ts'
 import { WalletSchema } from '../src/schema/wallet.ts'
-import { CHASE_TRIO, ORDINARY, SCORE_TODAY } from './golden/score-wallets.ts'
+import {
+  CHASE_TRIO,
+  creditIds,
+  HOTEL_FIVE,
+  ORDINARY,
+  SCORE_TODAY,
+} from './golden/score-wallets.ts'
 import { EXAMPLE_WALLET, ROOT } from './helpers.ts'
 
 const today = SCORE_TODAY
@@ -324,11 +330,8 @@ describe("the iPhone app's earnrate score", () => {
         expect(s.rows.setUp.detail).toBe('')
         for (const r of todos)
           if (r.points === null) expect(r.label).toBe(r.title)
-        expect(s.rows.cards.value).toBe(
-          s.raise.rows.some((r) => r.kind === 'card')
-            ? 'One worth adding'
-            : 'None to add',
-        )
+        if (s.raise.rows.some((r) => r.kind === 'card'))
+          expect(s.rows.cards.value).toBe('One worth adding')
         expect(s.rows.cards.detail).toBe('')
         const card = s.raise.rows.find((r) => r.kind === 'card')
         if (card) {
@@ -576,6 +579,21 @@ describe("the iPhone app's earnrate score", () => {
           label: `Adds ${String(cards[0]?.points?.slice(1))} to your earnrate score`,
         },
       ])
+    },
+    TIMEOUT,
+  )
+
+  test(
+    'a card that would lower the score stays out of the raise-it list, and the Cards row still says One worth adding',
+    () => {
+      const used = Object.fromEntries(
+        HOTEL_FIVE.map((id) => [id, creditIds(catalog, id)]),
+      )
+      const s = ready(score(answered(walletWith(HOTEL_FIVE), used)))
+      expect(s.score).toBe(96)
+      expect(s.rows.cards.value).toBe('One worth adding')
+      expect(s.raise.rows.some((r) => r.kind === 'card')).toBe(false)
+      expect(s.cardPoints).toEqual([])
     },
     TIMEOUT,
   )
