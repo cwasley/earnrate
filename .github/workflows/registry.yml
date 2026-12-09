@@ -1,4 +1,5 @@
 name: MCP registry
+run-name: Publish ${{ inputs.tag || 'the current release' }} to the MCP registry
 
 # Started by hand once npm shows the release: the registry checks the npm
 # package, so this can't run inside release.yml, which only stages it.
