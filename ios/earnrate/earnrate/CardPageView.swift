@@ -651,13 +651,19 @@ private struct FeeAgainst: View {
 // Where a card held with others adds to them: a row a spending line, the
 // line and both rates, and the dollars it adds on the right.
 private struct FeeBreakdown: View {
+    @Environment(\.dynamicTypeSize) private var size
     let breakdown: FeeView.Breakdown
     @Binding var expanded: Bool
 
     var body: some View {
+        // At the accessibility sizes the dollars go under the line, so no
+        // word is cut to make room beside it.
+        let layout = size.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
         DisclosureGroup(isExpanded: $expanded) {
             ForEach(breakdown.rows, id: \.self) { row in
-                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                layout {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(row.label)
                             .font(.subheadline.weight(.semibold))
