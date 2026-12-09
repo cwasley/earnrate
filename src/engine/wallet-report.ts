@@ -197,6 +197,9 @@ function options(
   }
 }
 
+// The simulation options every part of a report runs with.
+export const reportOptions = options
+
 // The wallet a report runs on: the cards with their picks, and for a card
 // with a choice and no picks, the picks that net the most beside the others.
 export function reportWallet(
