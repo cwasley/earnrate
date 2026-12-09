@@ -325,13 +325,14 @@ private struct OfferTile: View {
     }
 }
 
-// "+6": what a card adds to the earnrate score, read as the engine's label.
+// "Score +6": what a card adds to the earnrate score, read as the engine's
+// label. It sits beside a dollar figure, so it says what it counts.
 // It never breaks inside; where it doesn't fit, it takes a line of its own.
 private struct ScorePointsChip: View {
     let points: WalletScore.CardPoints
 
     var body: some View {
-        Text(points.points)
+        Text("Score \(points.points)")
             .font(.figure(.subheadline, weight: .semibold))
             .foregroundStyle(Color.accentColor)
             .fixedSize()
