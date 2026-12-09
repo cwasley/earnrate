@@ -92,10 +92,16 @@ struct CardPageView: View {
         .navigationBarTitleDisplayMode(.inline)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { barWidth = $0 }
         .task(id: model.revision) {
+            // A result for an older wallet is dropped: a cancelled task
+            // still runs to its end, and could land after the newer one.
+            let revision = model.revision
             watching = OfferWatch.isWatching(id)
             do {
-                page = try await model.cardPage(id)
+                let loaded = try await model.cardPage(id)
+                guard revision == model.revision else { return }
+                page = loaded
             } catch {
+                guard revision == model.revision else { return }
                 failure = error.localizedDescription
                 return
             }
@@ -107,9 +113,12 @@ struct CardPageView: View {
                 worth = cached
             } else {
                 do {
-                    worth = try await model.feeWorth(id)
+                    let found = try await model.feeWorth(id)
+                    guard revision == model.revision else { return }
+                    worth = found
                     worthFailed = false
                 } catch {
+                    guard revision == model.revision else { return }
                     worthFailed = true
                 }
             }
@@ -121,12 +130,16 @@ struct CardPageView: View {
             let began = clock.now
             defer { print("keep or replace for \(id) in \(began.duration(to: clock.now))") }
             #endif
+            let revision = model.revision
             do {
-                keepAnswer = try await model.keepOrReplace(id)
+                let answer = try await model.keepOrReplace(id)
+                guard revision == model.revision else { return }
+                keepAnswer = answer
                 keepFailure = nil
             } catch is CancellationError {
                 return
             } catch {
+                guard revision == model.revision else { return }
                 keepAnswer = nil
                 keepFailure = error.localizedDescription
             }
