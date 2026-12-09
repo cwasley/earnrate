@@ -443,6 +443,14 @@ export function paymentUpgrade(
   return best
 }
 
+// `nominal` is the option's rate before its cap.
+type PickUpgrade = {
+  choice: Choice
+  option: string
+  rate: number
+  nominal: number
+}
+
 // For a choice with nothing picked this period and no default, the option
 // that would earn the most on this purchase once picked, when that beats
 // `rate`.
@@ -451,9 +459,9 @@ export function unpickedUpgrade(
   held: WalletCard,
   ctx: PurchaseContext,
   rate: number,
-): { choice: Choice; option: string; rate: number } | null {
+): PickUpgrade | null {
   const { picked } = pickedCategories(card, held, ctx.date)
-  let best: { choice: Choice; option: string; rate: number } | null = null
+  let best: PickUpgrade | null = null
   for (const choice of card.choices) {
     if (picked.has(choice.id)) continue
     const period =
@@ -475,7 +483,7 @@ export function unpickedUpgrade(
         ctx,
       ).best
       if (there.rate > (best?.rate ?? rate) + EPSILON)
-        best = { choice, option, rate: there.rate }
+        best = { choice, option, rate: there.rate, nominal: there.nominalRate }
     }
   }
   return best

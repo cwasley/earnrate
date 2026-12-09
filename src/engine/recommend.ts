@@ -80,7 +80,7 @@ import {
   ifEnrolledText,
   introRateText,
   activateWhen,
-  choicePhrase,
+  nearDate,
   words,
   introUnknownText,
   listed,
@@ -238,6 +238,8 @@ type Entry = {
     option: string
     returnPct: number
     rateReturnPct: number
+    // The picked option's own rate, before caps and fees.
+    categoryPct: number
   } | null
   // Counted for a kind of travel: the card's own travel site booking that
   // earns it more than booking direct, the reminder its rate needs, and
@@ -257,6 +259,9 @@ type Entry = {
 // Gold"), as the rows above the sentence show it.
 const displayName = (e: Entry) =>
   e.held.checkout_label ?? shortCardName(e.card.name)
+// The lines under the headline name a card as the membership notes do.
+const firstLineName = (e: Entry) =>
+  e.held.checkout_label ?? e.card.short_name ?? shortCardName(e.card.name)
 
 // "Worth X or more" must hold at X itself, so round up; "less than X" rounds down.
 const roundUp = (n: number) => String(Math.ceil(n * 100 - EPSILON) / 100)
@@ -634,6 +639,7 @@ function rankEntries(
           (perDollar - evaluation.best.rate) * valuation.centsPerUnit +
           creditPct,
         rateReturnPct: picked.rate * valuation.centsPerUnit - fee,
+        categoryPct: picked.nominal * valuation.centsPerUnit,
       },
       through,
       reminder: through
@@ -1236,9 +1242,9 @@ function sensitivity(catalog: Catalog, entries: Entry[]): string | null {
 // The other card whose bonus here, open for activation today, would earn
 // more than the pick once activated: the most first.
 function activateFirstLine(
-  catalog: Catalog,
   entries: Entry[],
   pick: Entry,
+  today: string,
 ): NonNullable<Recommendation['activateFirst']> | null {
   const best = entries
     .filter(
@@ -1253,18 +1259,19 @@ function activateFirstLine(
     )[0]
   const upgrade = best?.ifActivated
   if (!best || !upgrade) return null
-  const when = activateWhen(null, upgrade.rule.activate_by ?? null)
+  const by = upgrade.rule.activate_by
+  const when = by === undefined ? '' : ` by ${nearDate(by, today)}`
+  const here = upgrade.rateReturnPct
   return {
     cardId: best.card.id,
     ruleId: upgrade.rule.id,
-    text: `Activate ${possessive(displayName(best))} bonus with ${issuerName(catalog, best.card)} (it's free)${when} and it ${earnsWords(upgrade.rateReturnPct)} here, more than ${possessive(displayName(pick))} ${pct(pick.rateReturnPct)}.`,
+    text: `Activate ${possessive(firstLineName(best))} bonus${when}${costsBelowZero(here) ? ` and it ${earnsWords(here)}` : ` to earn ${pct(here)}`} here.`,
   }
 }
 
 // The other card whose category choice, with nothing picked, would earn
 // more than the pick here once the option that covers it is picked.
 function pickFirstLine(
-  catalog: Catalog,
   entries: Entry[],
   pick: Entry,
 ): NonNullable<Recommendation['pickFirst']> | null {
@@ -1281,15 +1288,15 @@ function pickFirstLine(
   const upgrade = best?.ifPicked
   if (!best || !upgrade) return null
   const { choice, option } = upgrade
-  const tell =
+  const as =
     choice.pick === 1
-      ? `the category you ${choice.automatic ? 'expect' : 'pick'}`
-      : `your ${choice.automatic ? 'expected categories' : 'picks'}`
+      ? `your ${pct(upgrade.categoryPct)} category`
+      : `one of your ${pct(upgrade.categoryPct)} categories`
   return {
     cardId: best.card.id,
     choiceId: choice.id,
     option,
-    text: `${displayName(best)} ${earnsWords(upgrade.rateReturnPct)} here if ${choicePhrase(choice, true)} is ${choice.names?.[option] ?? words(option)}, more than ${possessive(displayName(pick))} ${pct(pick.rateReturnPct)}; tell earnrate ${tell}.`,
+    text: `${firstLineName(best)} ${earnsWords(upgrade.rateReturnPct)} here with ${choice.names?.[option] ?? words(option)} as ${as}.`,
   }
 }
 
@@ -2030,9 +2037,9 @@ export function recommend(
   }
 
   const activateFirst = chosen
-    ? activateFirstLine(catalog, entries, chosen)
+    ? activateFirstLine(entries, chosen, options.today ?? purchase.date)
     : null
-  const pickFirst = chosen ? pickFirstLine(catalog, entries, chosen) : null
+  const pickFirst = chosen ? pickFirstLine(entries, chosen) : null
   notes.splice(
     bonusResult ? 1 : 0,
     0,

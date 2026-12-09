@@ -33,7 +33,7 @@ const ask = (
 
 const GOLD_AND_FLEX = ['amex-gold', 'chase-freedom-flex']
 const DINING_LINE =
-  "Activate Chase Freedom Flex's bonus with Chase (it's free) by Dec 14, 2026 and it earns 7% here, more than Amex Gold's 4%."
+  "Activate Chase Freedom Flex's bonus by Dec 14 to earn 7% here."
 
 describe('an activation that would beat the pick', () => {
   test('is said under the headline at a restaurant, and the pick stays', () => {
@@ -66,7 +66,7 @@ describe('an activation that would beat the pick', () => {
   test('is said at a supermarket for the grocery quarter', () => {
     const r = ask(wallet(GOLD_AND_FLEX), 'whole foods', '2026-12-08')
     expect(r.activateFirst?.text).toBe(
-      "Activate Chase Freedom Flex's bonus with Chase (it's free) by Dec 14, 2026 and it earns 5% here, more than Amex Gold's 4%.",
+      "Activate Chase Freedom Flex's bonus by Dec 14 to earn 5% here.",
     )
   })
 
@@ -118,7 +118,7 @@ describe('an activation that would beat the pick', () => {
     expect(out.activateFirst).toEqual({
       cardId: 'chase-freedom-flex',
       ruleId: 'q4-2026-dining',
-      text: "Activate Chase Freedom Flex's bonus with Chase (it's free) by Dec 14, 2026 and it earns 7% here, more than Amex Gold's 4%.",
+      text: "Activate Chase Freedom Flex's bonus by Dec 14 to earn 7% here.",
     })
     expect(out.notes).toContain(out.activateFirst?.text)
     const text = (result.content as { text: string }[])[0]?.text ?? ''
@@ -142,7 +142,7 @@ describe('a category choice with nothing picked that would beat the pick', () =>
       cardId: 'citi-custom-cash',
       choiceId: 'top-category',
       option: 'restaurants',
-      text: "Citi Custom Cash earns 5% here if the category you spend the most in each month is restaurants, more than Amex Gold's 4%; tell earnrate the category you expect.",
+      text: 'Citi Custom Cash earns 5% here with restaurants as your 5% category.',
     })
     expect(r.notes[0]).toBe(r.pickFirst?.text)
   })
@@ -154,7 +154,16 @@ describe('a category choice with nothing picked that would beat the pick', () =>
       '2026-12-08',
     )
     expect(r.pickFirst?.text).toBe(
-      "U.S. Bank Cash+ earns 5% here if one of the 2 categories you pick each quarter is electronics stores, more than Amex Gold's 1%; tell earnrate your picks.",
+      'U.S. Bank Cash+ earns 5% here with electronics stores as one of your 5% categories.',
+    )
+  })
+
+  test('names the card by its saved checkout label', () => {
+    const w = wallet(['amex-gold', 'citi-custom-cash'])
+    const custom = w.cards[1]
+    if (custom) custom.checkout_label = 'Custom Cash'
+    expect(ask(w, 'restaurants', '2026-12-08').pickFirst?.text).toBe(
+      'Custom Cash earns 5% here with restaurants as your 5% category.',
     )
   })
 
