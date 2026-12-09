@@ -3985,10 +3985,12 @@ export function walletScore(request: {
     how: {
       title: SCORE_WORDS.how,
       lines: [
-        net > 0
+        net >= 0
           ? // "= 71 out of 100" stays on one line.
             `${wholeDollars(net)} ÷ ${yardstick} =\u00a0${String(s.score)}\u00a0${OUT_OF_100.replace(/ /g, '\u00a0')}`
-          : 'Cards that earn less than their fees score 0',
+          : s.cards === 1
+            ? 'Your card earns less than its fee, so it scores 0'
+            : 'Your cards earn less than their fees, so they score 0',
         s.yardstickKind === 'scratch'
           ? `100 means ${s.scratch.cardIds.length === 2 ? 'the best two cards' : 'the best card'} for this spending, counted without any credits`
           : `100 means your ${s.cards === 1 ? 'card' : 'cards'} fully set up${addsCard ? ', plus a card to add' : ''}`,

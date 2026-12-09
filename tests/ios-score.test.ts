@@ -69,6 +69,17 @@ function score(wallet: Wallet | undefined): WalletScoreScreen {
   return walletScore({ wallet, today, scratch: scratches.get(key) })
 }
 
+function platinumUnused(): Wallet {
+  const r = editCard({
+    wallet: walletWith(['amex-platinum']),
+    id: 'amex-platinum',
+    edit: { credits: 'rest' },
+    today,
+  })
+  if (!r.ok) throw new Error(r.error)
+  return r.wallet as Wallet
+}
+
 function ready(s: WalletScoreScreen) {
   if (s === null) throw new Error('no score')
   return s
@@ -310,7 +321,7 @@ describe("the iPhone app's earnrate score", () => {
         const lines = s.how.lines
         expect(lines.length).toBeLessThanOrEqual(3)
         const first = lines[0]?.replace(/\u00a0/g, ' ')
-        expect(first).toMatch(/^\$[\d,]+ ÷ \$[\d,]+ = \d+ out of 100$|score 0$/)
+        expect(first).toMatch(/^\$[\d,]+ ÷ \$[\d,]+ = \d+ out of 100$/)
         expect(first).toContain(`= ${String(s.score)} out of 100`)
         expect(lines[0]).toMatch(/=\u00a0\d+\u00a0out\u00a0of\u00a0100$/)
         for (const line of lines) {
@@ -332,6 +343,27 @@ describe("the iPhone app's earnrate score", () => {
         seen.add(card ? 'add' : 'scratch')
       }
       expect([...seen].sort()).toEqual(['add', 'scratch'])
+    },
+    TIMEOUT,
+  )
+
+  test(
+    'a fee card whose credits are all not used scores 0 and says why',
+    () => {
+      const s = ready(score(platinumUnused()))
+      expect(s.score).toBe(0)
+      expect(s.sentence).toMatch(
+        /^Your card, as set up today, costs \$[\d,]+ a year after fees\./,
+      )
+      expect(s.how.lines[0]).toBe(
+        'Your card earns less than its fee, so it scores 0',
+      )
+      expect(s.how.lines[1]).toMatch(
+        /^100 means the best (two cards|card) for this spending, counted without any credits$/,
+      )
+      expect(s.how.lines[2]).toBe(
+        "Your card counts the credits you've marked used",
+      )
     },
     TIMEOUT,
   )
