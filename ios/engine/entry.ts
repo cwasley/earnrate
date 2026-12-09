@@ -111,7 +111,11 @@ import {
   checklistRows,
   type ChecklistRowItem,
 } from '../../src/engine/checklist.ts'
-import { EPSILON, HALF_CENT } from '../../src/engine/compare.ts'
+import {
+  ABOUT_EVEN_DOLLARS,
+  EPSILON,
+  HALF_CENT,
+} from '../../src/engine/compare.ts'
 import {
   changedMarks,
   heldMarks,
@@ -5298,10 +5302,6 @@ function wholeRows(values: number[], total: number): number[] {
   return whole
 }
 
-// Within this many dollars a year of its fee, either way, a card comes out
-// about even. Matches the about-even line on earnrate.dev's card pages.
-export const FEE_ABOUT_EVEN = 25
-
 const heldWithOthers = (c: Catalog, wallet: Wallet, id: string) =>
   wallet.cards.some((h) => h.id !== id && c.cards.some((x) => x.id === h.id))
 
@@ -5389,9 +5389,9 @@ function feeView(
   const all = sum(b.credits)
   const net = extra + credits - b.fee
   const kindOf = (dollars: number) =>
-    dollars >= FEE_ABOUT_EVEN
+    dollars >= ABOUT_EVEN_DOLLARS
       ? 'worth'
-      : dollars <= -FEE_ABOUT_EVEN
+      : dollars <= -ABOUT_EVEN_DOLLARS
         ? 'not'
         : 'even'
   const held = b.mode !== 'not-held'

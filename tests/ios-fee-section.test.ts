@@ -5,13 +5,13 @@ import { loadCatalog, loadWallet } from '../src/data/load.ts'
 import {
   cardFeeWorth,
   cardPage,
-  FEE_ABOUT_EVEN,
   feeWorthView,
   useCatalog,
   type FeeBasis,
   type FeeMode,
   type FeeView,
 } from '../ios/engine/entry.ts'
+import { ABOUT_EVEN_DOLLARS } from '../src/engine/compare.ts'
 import { SPENDING_LEVELS } from '../src/engine/fee-worth.ts'
 import { ROOT } from './helpers.ts'
 
@@ -615,7 +615,7 @@ const made = (
 })
 
 describe('the verdict, by dollars against the fee', () => {
-  test(`about even within $${String(FEE_ABOUT_EVEN)} either way, rounded`, () => {
+  test(`about even within $${String(ABOUT_EVEN_DOLLARS)} either way, rounded`, () => {
     const view = (
       mode: FeeMode,
       extra: number,
