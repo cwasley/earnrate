@@ -46,6 +46,11 @@ select {
   }
 }
 
+select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
 .tabs {
   display: grid;
   grid-template-columns: 1fr 1fr 1fr;
@@ -225,8 +230,7 @@ input::-webkit-list-button {
 }
 
 .ask input:focus,
-.spend input:focus,
-.filter-panel select:focus {
+.spend input:focus {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
@@ -262,11 +266,6 @@ input::-webkit-list-button {
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 10px;
-}
-
-.ask select:focus {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
 }
 
 .chips {
@@ -1090,6 +1089,14 @@ p[data-tone='site'] {
   margin: 0;
   padding: 4px 20px 8px;
   font-size: 14px;
+}
+
+.sheet-notes p {
+  margin: 0;
+}
+
+.sheet-notes p + p {
+  margin-top: 6px;
 }
 
 .wallet-pass {

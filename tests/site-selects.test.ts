@@ -66,4 +66,21 @@ describe('every dropdown has the shared arrow', () => {
     expect(styled.length).toBeGreaterThan(0)
     expect(bad).toEqual([])
   })
+
+  test("every dropdown shows the site's focus ring, and none has its own", () => {
+    expect(APP_CSS).toMatch(
+      /^select:focus-visible \{\s*outline: 2px solid var\(--accent\);\s*outline-offset: 1px;\s*\}/m,
+    )
+    const own = [
+      ...files('site', /\.css$/),
+      ...files('site', /\.html$/),
+    ].flatMap(({ file, text }) =>
+      [...text.matchAll(/([^{}]*)\{[^}]*outline/g)]
+        .map((m) => (m[1] ?? '').trim())
+        .filter((sel) => /\bselect\b[^,]*:focus/.test(sel))
+        .filter((sel) => sel !== 'select:focus-visible')
+        .map((sel) => `${file}: ${sel}`),
+    )
+    expect(own).toEqual([])
+  })
 })
