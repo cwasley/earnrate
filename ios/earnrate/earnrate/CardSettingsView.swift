@@ -358,13 +358,16 @@ struct CreditMarkTaps {
 
 // "Credits you use" in a held card's fee section, folded away: the same
 // tiles as card settings, saved the same way, laid out by the card page's
-// credit grid. Its summary says what's marked ("2 of 4 · $240/yr").
+// credit grid. Its summary says what's marked ("2 of 4 · $240/yr"). With
+// `tap`, a card not held's "Credits you'd use": the tap goes there and
+// nothing is saved.
 struct CreditUseDisclosure: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var size
     let id: String
     let marks: CreditMarks
     @Binding var expanded: Bool
+    var tap: ((CreditMarks.Tile) -> Void)?
     @State private var taps = CreditMarkTaps()
     @State private var heights = CreditMarkTile.Heights()
     @State private var tapped = 0
@@ -378,6 +381,10 @@ struct CreditUseDisclosure: View {
             CreditGrid(items: marks.tiles, words: marks.tiles.map(\.name), font: .subheadline.weight(.semibold), tileWidth: labelWidth + beside + CreditMarkTile.inset * 2, reserve: beside + CreditMarkTile.inset * 2) { tile in
                 CreditMarkTile(tile: tile, heights: heights) {
                     tapped += 1
+                    if let tap {
+                        tap(tile)
+                        return
+                    }
                     let edit = taps.tap(tile)
                     Task { refusal = await model.edit(id, edit) }
                 }

@@ -81,9 +81,15 @@ import {
   type CompareCell,
   type CompareRow,
 } from '../../src/engine/card-vs-card.ts'
-import { feeWorthAnswer, feeWorthKit } from '../../src/engine/fee-worth.ts'
 import {
-  BREAK_EVEN,
+  EARNING_ONLY,
+  feeLevels,
+  feeWorthKit,
+  type FeeLevel,
+  type FeeYear,
+  type SpendingLevel,
+} from '../../src/engine/fee-worth.ts'
+import {
   FEE_VERDICT_TITLE,
   feeVerdict,
   WHATS_COUNTED,
@@ -101,7 +107,7 @@ import {
   checklistRows,
   type ChecklistRowItem,
 } from '../../src/engine/checklist.ts'
-import { EPSILON, HALF_CENT } from '../../src/engine/compare.ts'
+import { EPSILON, HALF_CENT, isClose } from '../../src/engine/compare.ts'
 import {
   changedMarks,
   heldMarks,
@@ -276,28 +282,6 @@ import {
 } from '../../src/engine/periods.ts'
 import { VALUATION_PROFILES } from '../../src/engine/profiles.ts'
 import {
-  alternativesText,
-  COMPARE_CHEAPER,
-  feeSavedText,
-  hiddenRatesText,
-  KEEP_OR_REPLACE,
-  KEEP_OR_REPLACE_ASK,
-  keepOrReplace as weighKeepOrReplace,
-  keepOrReplaceAssumes,
-  keepOrReplaceLead,
-  keepOrReplaceMath,
-  keepOrReplaceUnsaid,
-  type KeepOrReplace,
-  type KeepOrReplaceOutcome,
-  PERKS_NOT_COUNTED,
-  replacementExtras,
-  replacementKept,
-  replacementShort,
-  samePointsTag,
-  samePointsText,
-  transferText,
-} from '../../src/engine/keep-or-replace.ts'
-import {
   ABROAD,
   noCardText,
   noteOnly,
@@ -312,6 +296,7 @@ import { bookPurchase, type BookedPurchase } from '../../src/engine/record.ts'
 import {
   anniversaryOf,
   RENEWAL_BEFORE,
+  renewalDue,
   renewalFee,
 } from '../../src/engine/renewal.ts'
 import {
@@ -336,6 +321,7 @@ import {
   countedLines,
   nothingCounted,
   simulateCatalog,
+  TYPICAL_MONTHLY_SPEND,
   typicalSpendLines,
   type PairSimulation,
   type Simulation,
@@ -390,8 +376,10 @@ import {
   EVERY_CARD_TOO,
   FOR_WELCOME_BONUS,
   foreignFeeText,
+  feeYearFigure,
   FREE_NIGHT_NAME,
   ifCreditsUsedText,
+  inOrder,
   listed,
   leftOutLines,
   minimumSpendText,
@@ -483,6 +471,7 @@ import { currentPicks } from '../../src/engine/link-codes.ts'
 import type { Catalog } from '../../src/schema/catalog.ts'
 import { IsoDate } from '../../src/schema/common.ts'
 import {
+  WalletCardSchema,
   WalletSchema,
   type PastCard,
   type Wallet,
@@ -764,7 +753,6 @@ export type Failed = {
   pastCards: string
   cards: string
   bonusRules: string
-  keep: string
   compare: string
   settings: string
   about: string
@@ -780,7 +768,6 @@ const FAILED: Failed = {
   pastCards: "Couldn't load your past cards",
   cards: "Couldn't load the cards",
   bonusRules: "Couldn't load the bonus rules",
-  keep: "Couldn't compare cheaper cards",
   compare: "Couldn't compare these cards",
   settings: "Couldn't load your settings",
   about: "Couldn't load About earnrate",
@@ -3207,8 +3194,9 @@ export type WalletHome = {
   changes: { title: string; count: string } | null
 }
 
-// A fee coming up opens Keep or replace once its date is known; without
-// one, the card's settings, where the date is set.
+// A fee coming up opens the card's page at whether its fee is worth it once
+// its date is known; without one, the card's settings, where the date is
+// set.
 const opensOf = (item: {
   kind: string
   due: string | null
@@ -4383,16 +4371,6 @@ export type CardPage = {
   changes: string[]
   checked: string
   sources: string[]
-  // A saved fee card's Keep or replace, asked for before it's worked out
-  // (keepOrReplace), as the site's card settings do.
-  // `onOpen` when it's worked out as the page opens: for a card held with
-  // others, where its bars carry the card's figure (`FeeWorthParts.below`).
-  keep: {
-    title: string
-    lead: string
-    button: string
-    onOpen: boolean
-  } | null
   compare: string // the button that opens the picker for a second card
   // "Tell me when this offer goes up", for a card with a public offer
   // that isn't held; which cards are watched is kept by the app.
@@ -4545,18 +4523,6 @@ export function cardPage(request: {
     changes: details?.changes ?? [],
     checked: checkedText(card, today),
     sources: card.source_urls,
-    keep:
-      row.held &&
-      (card.annual_fee ?? 0) > 0 &&
-      wallet !== null &&
-      walletProblems(wallet, c).length === 0
-        ? {
-            title: KEEP_OR_REPLACE,
-            lead: KEEP_OR_REPLACE_ASK,
-            button: COMPARE_CHEAPER,
-            onOpen: heldWithOthers(c, wallet, card.id),
-          }
-        : null,
     compare: COMPARE.button,
     watch:
       !row.held && watchable(card, today)
@@ -4653,128 +4619,6 @@ export function cardNews(request: { cards: WatchedCard[]; after: string }): {
       request.after,
       names().shortName,
     ),
-  }
-}
-
-export type KeepAnswer = {
-  // The verdict in a line, over bars of what the card adds against its fee;
-  // the engine's sentences are under `whyTitle`, a tap away.
-  verdict: string
-  bars: KeepBar[]
-  whyTitle: string
-  lead: string // "The Sapphire Reserve adds about $120 a year after its fee"
-  saved: string | null // what the best cheaper card keeps, after the lead
-  unsaid: string | null // credits the person hasn't said they use
-  replacements: {
-    card: CardRow
-    short: string // "Keeps 20%, $795 less in fees"
-    samePoints: string | null
-    net: string // "+$120"
-    per: string
-    detail: string
-    extras: string[]
-  }[]
-  notes: string[]
-  members: string[]
-  math: string
-  perks: string
-  assumesTitle: string
-  assumes: string[]
-  cardPage: string
-}
-
-export type KeepBar = {
-  label: string
-  value: string // "$14/yr"
-  amount: number // dollars a year, for the bar's length
-  kind: 'gain' | 'cost' | 'maybe'
-}
-
-const KEEP_VERDICT: Record<KeepOrReplaceOutcome, string> = {
-  'not-needed': 'Your other cards already cover it',
-  ahead: 'A card with a lower fee does as well or better',
-  keeps: 'A card with a lower fee keeps part of it',
-  'none-close': 'No card with a lower fee comes close',
-}
-
-// What the card adds a year before its fee (its rewards beyond the other
-// cards' plus the credits used) and the fee. With every credit used, or
-// with points transferred, is the fee section's question, answered there.
-function keepBars(k: KeepOrReplace): KeepBar[] {
-  const bar = (
-    label: string,
-    amount: number,
-    kind: KeepBar['kind'],
-  ): KeepBar => ({
-    label,
-    value: `${wholeDollars(amount)}/yr`,
-    amount: Math.round(amount),
-    kind,
-  })
-  return [
-    bar(
-      k.alone
-        ? 'What it earns'
-        : k.renewal.credits > 0
-          ? 'What it adds beyond your other cards, with the credits you use'
-          : 'What it adds beyond your other cards',
-      Math.max(k.added + k.fee, 0),
-      'gain',
-    ),
-    bar('Its fee', k.fee, 'cost'),
-  ]
-}
-
-// Keep or replace a saved fee card, on the typical month (the app has no
-// spending of its own to give) and saying so. A read of the wallet: nothing
-// changes. Slow, like whether a fee is worth it.
-export function keepOrReplace(request: {
-  id: string
-  wallet?: unknown
-  today?: string
-}): { answer: KeepAnswer | null } {
-  const c = loaded()
-  const today = request.today ?? localToday()
-  const wallet = walletOf(request.wallet)
-  if (!wallet) return { answer: null }
-  const k = weighKeepOrReplace(c, wallet, request.id, today)
-  if (!k) return { answer: null }
-  const { feeLabel } = names()
-  const held = heldIds(wallet)
-  const [best] = k.replacements
-  const unsaid = keepOrReplaceUnsaid(k)
-  return {
-    answer: {
-      verdict: KEEP_VERDICT[k.outcome],
-      bars: keepBars(k),
-      whyTitle: 'Why',
-      lead: keepOrReplaceLead(c, k),
-      saved: best ? feeSavedText(k, best) : null,
-      unsaid: unsaid === '' ? null : unsaid,
-      replacements: k.replacements.map((r) => {
-        const others = alternativesText(c, r)
-        return {
-          card: cardRow(r.cardId, held),
-          short: replacementShort(k, r),
-          samePoints: r.samePoints ? samePointsTag(c, k) : null,
-          net: `+${wholeDollars(r.net)}`,
-          per: '/yr',
-          detail: `${capitalize(replacementKept(k, r))}. ${feeLabel(r.cardId)}.${others === '' ? '' : ` Or ${others}, the same.`}`,
-          extras: replacementExtras(c, r),
-        }
-      }),
-      notes: [
-        samePointsText(c, k),
-        transferText(c, k),
-        hiddenRatesText(k),
-      ].filter((t) => t !== ''),
-      members: k.members,
-      math: keepOrReplaceMath(k),
-      perks: PERKS_NOT_COUNTED,
-      assumesTitle: 'What this assumes',
-      assumes: keepOrReplaceAssumes(c, k),
-      cardPage: ANSWER_LABELS.cardPage,
-    },
   }
 }
 
@@ -4939,7 +4783,7 @@ const plural = (n: number, one: string, many: string) =>
 // Two cards side by side, as the site's /compare page has them, on typical
 // spending (the app has none of its own) and the saved wallet: its point
 // values and memberships, and for a card it holds, its picks and the
-// credits marked used. Slow-ish, like Keep or replace.
+// credits marked used. Slow-ish, like whether a fee is worth it.
 export function compareCards(request: {
   a: string
   b: string
@@ -5308,116 +5152,350 @@ export function compareCards(request: {
 // Next card: the welcome-offer ranking for the saved cards (or none), and
 // Best setups.
 
-export type FeeWorthParts = {
-  text: string | null // the engine's sentences, as search_cards says them
-  title: string
-  // feeVerdict's answer, laid out as the site's card page does: the
-  // verdict, one yearly figure and its meter, a row for using none, some or
-  // all of the credits, and what's counted a tap away.
-  verdict: string | null
-  tone: 'good' | 'weak' | 'plain'
-  figure: string | null
-  figureNote: string | null
-  meter: {
-    max: number
-    mark: number
-    fill: number
-    lowLabel: string
-    markLabel: string
-    maxLabel: string
-  } | null
-  rows: { label: string; value: string; tone: 'good' | 'weak' | 'plain' }[]
-  typical: string | null
-  countedTitle: string
-  counted: string[]
-  // For a card held with others: said in place of the figure, meter, rows
-  // and typical line while Keep or replace, just below, shows the card's
-  // figure against the rest of the wallet. The app keeps the figure when
-  // Keep or replace has none to show.
-  below: string | null
+// "Is the fee worth it?" on a card page: a verdict, one yearly figure, a bar
+// of what the card earns beyond the alternative and the credits counted
+// against its fee, the credits to tap and Less / Typical / More spending.
+// The slow part (`cardFeeWorth`) works out every spending level once; each
+// tap after that is `feeWorthView`, arithmetic on what it worked out.
+
+// How the card is weighed: held with other cards, by what it adds to them;
+// held alone, or not held, against the best no-fee card. Only a card not
+// held has credits to try, which change nothing saved.
+export type FeeMode = 'held' | 'alone' | 'not-held'
+
+export type FeeBasis = {
+  mode: FeeMode
+  fee: number // whole dollars
+  extraLabel: string // "Extra points", "Extra cash back"
+  lessLabel: string // "Fewer points", "Less cash back": earning less
+  spending: string // "Groceries, dining and travel"
+  // The card's credits with a dollar value, as its credit tiles list them.
+  credits: { id: string; name: string; worth: string | null; yearly: number }[]
+  // Each spending level, with the no-fee card compared with there.
+  levels: (FeeLevel & { versus: string })[]
 }
 
-const FEE_WORTH_BELOW = 'What it adds beyond your other cards is just below.'
+export type FeeView = {
+  verdict: string
+  tone: 'good' | 'weak' | 'maybe'
+  figure: string // "$43 ahead", "Costs about $57"
+  note: string // "a year after its $325 fee, beyond what your other cards earn"
+  // Dollars a year, whole: extra earning, then the credits counted, on a
+  // bar as long as extra earning and every credit, or `mark` if that's
+  // more. A tick marks `mark`: the fee, and what the card earns less than
+  // the alternative when it does.
+  bar: { extra: number; credits: number; all: number; mark: number }
+  // Under the bar: `extra` and `credits` beside their colors, `less` (what
+  // it earns less) and `fee` at the tick.
+  legend: {
+    kind: 'extra' | 'less' | 'credits' | 'fee'
+    label: string
+    value: string
+  }[]
+  spoken: string
+  // A card not held: its credits to try, none of it saved. A held card's
+  // are the page's `creditUse`, which marks them in the wallet.
+  credits: CreditMarks | null
+  spending: {
+    label: string
+    levels: { id: SpendingLevel; name: string }[]
+    level: SpendingLevel
+    hint: string // "Typical is about $870 a month"
+  }
+}
+
+export type FeeSection = {
+  title: string
+  basis: FeeBasis | null // null: the card has no fee section
+  view: FeeView | null
+  countedTitle: string
+  counted: string[]
+}
+
+const LEVEL_NAMES: Record<SpendingLevel, string> = {
+  less: 'Less',
+  typical: 'Typical',
+  more: 'More',
+}
 
 const heldWithOthers = (c: Catalog, wallet: Wallet, id: string) =>
   wallet.cards.some((h) => h.id !== id && c.cards.some((x) => x.id === h.id))
 
-// Whether a card's annual fee is worth it, the slow part of its page: a
-// held card's with the credits marked used in the wallet.
+// The typical month's own words for its kinds of travel: said once, as
+// "travel".
+const TRAVEL_WORDS = new Set(['Flights', 'Hotels', 'Other travel'])
+const BONUS_WORDS = 4
+
+// "Groceries, dining and travel": the card's bonus lines in the typical
+// month's words, "Amazon" with its capital; past a few, or with everything
+// else among them, said as a whole.
+function bonusSpendingWords(c: Catalog, w: FeeYear): string {
+  const typical = typicalSpendLines(c)
+  const words = w.lines.map((l) => {
+    const what =
+      TYPICAL_MONTHLY_SPEND[typical.findIndex((t) => t.label === l.label)]
+        ?.what ?? l.label
+    const word = TRAVEL_WORDS.has(what)
+      ? 'travel'
+      : what.replace(/ \(.*\)$/, '')
+    return l.merchant.source !== 'category' &&
+      l.label === l.merchant.resolvedName
+      ? word
+      : midSentence(word)
+  })
+  const said = [...new Set(words)]
+  if (w.everywhere || said.includes('everything else')) return 'All spending'
+  return said.length > BONUS_WORDS
+    ? 'Its bonus categories'
+    : capitalize(inOrder(said))
+}
+
+// What the held card adds beyond the person's other cards: what that
+// counts and on what.
+function heldCounted(
+  c: Catalog,
+  card: Card,
+  wallet: Wallet,
+  spending: string,
+  start: string,
+  today: string,
+): string[] {
+  const { centsPerUnit } = currencyValuation(c, wallet, card.currency)
+  const saved =
+    card.currency !== 'cash' && wallet.valuations[card.currency] !== undefined
+  const monthly = typicalSpendLines(c).reduce((s, l) => s + l.monthly, 0)
+  return [
+    'What it adds is what your cards earn a year with it, less what your other cards would earn on the same spending without it, each purchase on the card that earns the most.',
+    `The spending is a typical month of about ${wholeDollars(monthly)}, the same every month. ${spending === 'All spending' ? 'Less and More change all of it.' : `Less and More change only ${midSentence(spending)}.`}`,
+    card.currency === 'cash'
+      ? 'Cash back at face value.'
+      : `${currencyName(c, card.currency)} at ${num(centsPerUnit)}¢ each, ${saved ? 'your saved value' : "earnrate's default"}.`,
+    "Credits at face value, only the ones you've marked used.",
+    start === today
+      ? ''
+      : `The year counted starts at its renewal, ${shortDate(start)}.`,
+    `The regular ${wholeDollars(card.annual_fee ?? 0)} annual fee; no welcome bonus or first-year rates.`,
+    EARNING_ONLY,
+  ].filter((s) => s !== '')
+}
+
+function feeView(
+  b: FeeBasis,
+  level: SpendingLevel,
+  picked: readonly string[],
+): FeeView {
+  const at = b.levels.find((l) => l.level === level) ?? b.levels[1]
+  if (at === undefined) throw new Error('No spending levels.')
+  const chosen = b.credits.filter((x) => picked.includes(x.id))
+  const sum = (xs: { yearly: number }[]) =>
+    Math.round(xs.reduce((s, x) => s + x.yearly, 0))
+  // Whole dollars, so the legend adds up to the figure.
+  const extra = Math.round(at.extra)
+  const credits = sum(chosen)
+  const all = sum(b.credits)
+  const net = extra + credits - b.fee
+  // The one "close to the best card" rule, on shares of the card's bonus
+  // spending, with the best no-fee card's earnings there as the yardstick.
+  const close = () => {
+    const mine = at.reference + net
+    const [hi, lo] =
+      mine >= at.reference ? [mine, at.reference] : [at.reference, mine]
+    return (
+      at.spend > 0 &&
+      lo > 0 &&
+      isClose((lo / at.spend) * 100, (hi / at.spend) * 100)
+    )
+  }
+  const held = b.mode !== 'not-held'
+  const n = b.credits.length
+  const every = !held && n > 0 && chosen.length === n
+  const ifCredits = every && extra - b.fee < 0 && net >= 0
+  const kind = net < 0 ? 'not' : close() ? 'just' : 'worth'
+  const forYou = held ? ' for you' : ''
+  const verdict = ifCredits
+    ? `Worth it if you use the ${n === 1 ? 'credit' : 'credits'}`
+    : kind === 'not'
+      ? `Not worth it${forYou}`
+      : `Worth it${forYou}${kind === 'just' ? ', just' : ''}`
+  const fee = wholeDollars(b.fee)
+  const versus = `vs. ${at.versus}`
+  const which =
+    held || n === 0
+      ? ''
+      : every
+        ? n === 1
+          ? ', using its credit'
+          : `, using all ${String(n)} credits`
+        : chosen.length === 0
+          ? ', with none of its credits'
+          : ', with the credits you picked'
+  const note =
+    b.mode === 'held'
+      ? `a year after its ${fee} fee, beyond what your other cards earn`
+      : `a year after its ${fee} fee${which}, ${versus}`
+  const shown = Math.max(extra, 0)
+  const legend: FeeView['legend'] = [
+    extra < 0
+      ? { kind: 'less', label: b.lessLabel, value: wholeDollars(-extra) }
+      : { kind: 'extra', label: b.extraLabel, value: wholeDollars(extra) },
+    ...(n === 0
+      ? []
+      : [
+          {
+            kind: 'credits' as const,
+            label: 'Credits',
+            value: wholeDollars(credits),
+          },
+        ]),
+    { kind: 'fee', label: 'Fee', value: fee },
+  ]
+  return {
+    verdict,
+    tone: ifCredits ? 'maybe' : kind === 'not' ? 'weak' : 'good',
+    figure: feeYearFigure(net),
+    note,
+    bar: { extra: shown, credits, all, mark: b.fee + shown - extra },
+    legend,
+    spoken: legend.map((x) => `${x.label} ${x.value}`).join(', '),
+    credits:
+      held || n === 0
+        ? null
+        : whatIfMarks(
+            b,
+            chosen.map((x) => x.id),
+          ),
+    spending: {
+      label: b.spending,
+      levels: b.levels.map((l) => ({
+        id: l.level,
+        name: LEVEL_NAMES[l.level],
+      })),
+      level: at.level,
+      hint: `${LEVEL_NAMES[at.level]} is about ${wholeDollars(at.monthly)} a month`,
+    },
+  }
+}
+
+// A card not held: its credits as the held card's tiles, picked or not.
+function whatIfMarks(b: FeeBasis, picked: string[]): CreditMarks {
+  const on = b.credits.filter((x) => picked.includes(x.id))
+  const yearly = wholeDollars(on.reduce((s, x) => s + x.yearly, 0))
+  const n = b.credits.length
+  return {
+    title: "Credits you'd use",
+    summary:
+      on.length === 0
+        ? 'None'
+        : on.length === n && n > 1
+          ? `All ${String(n)} · ${yearly}/yr`
+          : `${String(on.length)} of ${String(n)} · ${yearly}/yr`,
+    tiles: b.credits.map((x) => {
+      const used = picked.includes(x.id)
+      return {
+        id: x.id,
+        name: x.name,
+        worth: x.worth,
+        answer: used ? 'used' : null,
+        state: used ? 'Would use' : "Wouldn't use",
+      }
+    }),
+    enroll: null,
+  }
+}
+
+// Whether a card's annual fee is worth it, the slow part of its page: every
+// spending level worked out, and the section as it opens, at Typical with
+// a held card's credits as marked in the wallet and every credit of a card
+// not held.
 export function cardFeeWorth(request: {
   id: string
   wallet?: unknown
   today?: string
-}): FeeWorthParts {
+}): FeeSection {
   const c = loaded()
   const today = request.today ?? localToday()
   const card = cardOf(request.id)
   const saved = walletOf(request.wallet)
   const valuations = saved?.valuations ?? {}
   const heldCards = saved?.cards ?? []
-  const w = feeWorthKit(c, today, valuations, heldCards).feeWorth(card)
-  if (w === null)
-    return {
-      text: null,
-      title: FEE_VERDICT_TITLE,
-      verdict: null,
-      tone: 'plain',
-      figure: null,
-      figureNote: null,
-      meter: null,
-      rows: [],
-      typical: null,
-      countedTitle: WHATS_COUNTED,
-      counted: [],
-      below: null,
-    }
-  const held = heldCards.find((h) => h.id === card.id) ?? null
-  const v = feeVerdict(c, w, today, valuations, held)
-  const text = feeWorthAnswer(c, w, valuations, v.sentence).text
-  // Keep or replace, just below on the page, gives the held card's figure
-  // against the rest of the wallet; a second figure here, against a card
-  // not held, would read as a contradiction.
-  const below =
-    held !== null &&
-    saved !== null &&
-    heldWithOthers(c, saved, card.id) &&
-    walletProblems(saved, c).length === 0
-      ? FEE_WORTH_BELOW
-      : null
-  const leader = c.cards.find(
-    (x) => x.id === w.at(w.typical).best.cards[0]?.cardId,
-  )
-  const versus = `vs. ${leader === undefined ? 'the best no-fee card' : `the ${shortCardName(leader.name)}`}`
-  return {
-    text,
+  const none: FeeSection = {
     title: FEE_VERDICT_TITLE,
-    verdict: v.verdict,
-    tone: v.tone,
-    figure: v.figure,
-    figureNote: v.figureNote.startsWith('a year')
-      ? `a year ${versus}${v.figureNote.slice('a year'.length)}`
-      : v.figureNote,
-    meter:
-      v.meter === null
-        ? null
-        : {
-            max: v.meter.max,
-            mark: v.meter.mark,
-            fill: v.meter.fill,
-            lowLabel: wholeDollars(0),
-            markLabel: BREAK_EVEN,
-            maxLabel: v.meter.maxLabel,
-          },
-    rows: v.rows.map(({ label, value, tone }) => ({
-      label,
-      value: value.replace('vs. the best no-fee card', versus),
-      tone,
-    })),
-    typical: v.typical,
+    basis: null,
+    view: null,
     countedTitle: WHATS_COUNTED,
-    counted: v.counted,
-    below,
+    counted: [],
   }
+  const w = feeWorthKit(c, today, valuations, heldCards).feeYear(card)
+  if (w === null) return none
+  const held = heldCards.find((h) => h.id === card.id) ?? null
+  const mode: FeeMode =
+    held === null
+      ? 'not-held'
+      : saved !== null &&
+          heldWithOthers(c, saved, card.id) &&
+          walletProblems(saved, c).length === 0
+        ? 'held'
+        : 'alone'
+  const choices = creditChoices(
+    c,
+    card,
+    held ?? WalletCardSchema.parse({ id: card.id }),
+    today,
+    valuations,
+  )
+  const versus = (id: string | undefined) => {
+    const leader = c.cards.find((x) => x.id === id)
+    return leader === undefined
+      ? 'the best no-fee card'
+      : `the ${shortCardName(leader.name)}`
+  }
+  const spending = bonusSpendingWords(c, w)
+  const basis: FeeBasis = {
+    mode,
+    fee: Math.round(card.annual_fee ?? 0),
+    extraLabel: card.currency === 'cash' ? 'Extra cash back' : 'Extra points',
+    lessLabel: card.currency === 'cash' ? 'Less cash back' : 'Fewer points',
+    spending,
+    credits: choices.flatMap((x) =>
+      x.yearly === null || x.yearly <= 0
+        ? []
+        : [{ id: x.id, name: x.name, worth: creditWorth(x), yearly: x.yearly }],
+    ),
+    levels: feeLevels(c, w, today, mode === 'held' ? saved : null).map((l) => ({
+      ...l,
+      versus: versus(w.at(l.monthly).best.cards[0]?.cardId),
+    })),
+  }
+  const picked =
+    held === null
+      ? basis.credits.map((x) => x.id)
+      : choices.filter((x) => x.answer === 'used').map((x) => x.id)
+  const start = held === null ? today : (renewalDue(held, today) ?? today)
+  return {
+    title: FEE_VERDICT_TITLE,
+    basis,
+    view: feeView(basis, 'typical', picked),
+    countedTitle: WHATS_COUNTED,
+    counted:
+      mode === 'held' && saved !== null
+        ? heldCounted(c, card, saved, spending, start, today)
+        : feeVerdict(c, w, today, valuations, held).counted,
+  }
+}
+
+// The section after a tap: a spending level, or the credits picked (a held
+// card's as marked in the wallet, a card not held's as tried here).
+export function feeWorthView(request: {
+  basis: FeeBasis
+  level?: SpendingLevel | undefined
+  picked?: string[] | undefined
+}): FeeView {
+  const b = request.basis
+  return feeView(
+    b,
+    request.level ?? 'typical',
+    request.picked ?? (b.mode === 'not-held' ? b.credits.map((x) => x.id) : []),
+  )
 }
 
 // ---------------------------------------------------------------------------
@@ -6971,6 +7049,10 @@ function setupSites(sim: Simulation, named: boolean): string | null {
         .join('; ')
 }
 
+// A setup's yearly figure: "+$510" when it nets something, else as it is.
+const setupNet = (net: number) =>
+  Math.round(net) > 0 ? `+${wholeDollars(net)}` : wholeDollars(net)
+
 export function bestSetups(request: {
   wallet?: unknown
   filters?: NextFilters
@@ -7066,7 +7148,7 @@ export function bestSetups(request: {
         rank === 1 && ties > 0
           ? `${feeLabel(id)} · ${tiesText(ties)}`
           : feeLabel(id),
-      net: wholeDollars(s.net),
+      net: setupNet(s.net),
       per: PER_YEAR,
       first,
       split: null,
@@ -7105,7 +7187,7 @@ export function bestSetups(request: {
       cards: p.cards.map((x) => cardRow(x.cardId, held)),
       name: p.cards.map((x) => shortName(x.cardId)).join(' + '),
       fee: feesText(p.annualFees),
-      net: wholeDollars(p.net),
+      net: setupNet(p.net),
       per: PER_YEAR,
       first: null,
       split:
@@ -7171,7 +7253,7 @@ export function bestSetups(request: {
     memberRows: placedMembers.map((s) => ({
       membership: membershipName(c, s.membership),
       card: cardRow(s.cards[0]?.cardId ?? '', held),
-      net: wholeDollars(s.net),
+      net: setupNet(s.net),
       per: PER_YEAR,
     })),
     how: [...HOW_SETUPS, ...notes],
@@ -9495,7 +9577,7 @@ export type Reminder = {
   due: string // YYYY-MM-DD
   remindOn: string // YYYY-MM-DD: the morning to remind
   // What a tap opens: the card's settings at `focus`, or for a fee coming
-  // up, the card's Keep or replace.
+  // up, the card's page at whether its fee is worth it.
   opens: TodoRow['opens']
 }
 
@@ -9604,7 +9686,7 @@ export function reminders(request: {
       // A bonus's pace is said as it will stand that morning, if nothing
       // more is recorded; recording more works the reminders out again.
       // A fee coming says only the fee and the day: whether to keep the
-      // card is worked out on Keep or replace, with what it assumes.
+      // card is worked out on its page, with what it counts.
       const body =
         item.kind === 'renewal'
           ? renewalNotice(c, wallet, item.cardId, item.row.card, item.due)
@@ -10175,6 +10257,7 @@ const engine = {
   about: call(about),
   ratingMoment: call(ratingMoment),
   cardFeeWorth: call(cardFeeWorth),
+  feeWorthView: call(feeWorthView),
   home: call(home),
   suggest: call(suggest),
   answer: call(answer),
@@ -10182,7 +10265,6 @@ const engine = {
   logPurchase: call(logPurchase),
   undoLogged: call(undoLogged),
   matchCard: call(matchCard),
-  keepOrReplace: call(keepOrReplace),
   walletPass: call(walletPass),
   cards: call(cards),
   walletCards: call(walletCards),

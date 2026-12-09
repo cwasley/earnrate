@@ -48,7 +48,6 @@ struct Home: Decodable {
         let pastCards: String
         let cards: String
         let bonusRules: String
-        let keep: String
         let compare: String
         let settings: String
         let about: String
@@ -936,8 +935,8 @@ struct WalletHome: Decodable {
 
 // A held card's credits as tiles to mark used, in card settings and the
 // card page's fee section.
-struct CreditMarks: Decodable {
-    struct Tile: Decodable, Identifiable {
+struct CreditMarks: Decodable, Equatable {
+    struct Tile: Decodable, Identifiable, Equatable {
         let id: String
         let name: String
         let worth: String?
@@ -1168,16 +1167,8 @@ struct CardPage: Decodable {
     let changes: [String]
     let checked: String
     let sources: [String]
-    let keep: Keep?
     let compare: String
     let watch: Watch?
-
-    struct Keep: Decodable {
-        let title: String
-        let lead: String
-        let button: String
-        let onOpen: Bool
-    }
 
     // "$300/yr" over "Lululemon"; what it pays and how, a tap away.
     struct Credit: Decodable, Identifiable {
@@ -1193,42 +1184,6 @@ struct CardPage: Decodable {
         let denied: String
         let openSettings: String
     }
-}
-
-// Keep or replace a saved fee card, worked out when asked.
-struct KeepAnswer: Decodable {
-    struct Replacement: Decodable, Identifiable {
-        let card: CardRow
-        let short: String
-        let samePoints: String?
-        let net: String
-        let per: String
-        let detail: String
-        let extras: [String]
-        var id: String { card.id }
-    }
-
-    struct Bar: Decodable {
-        let label: String
-        let value: String
-        let amount: Double
-        let kind: String
-    }
-
-    let verdict: String
-    let bars: [Bar]
-    let whyTitle: String
-    let lead: String
-    let saved: String?
-    let unsaid: String?
-    let replacements: [Replacement]
-    let notes: [String]
-    let members: [String]
-    let math: String
-    let perks: String
-    let assumesTitle: String
-    let assumes: [String]
-    let cardPage: String
 }
 
 // The cards to compare a card with, or to start a comparison from.
@@ -1341,10 +1296,6 @@ struct CompareScreen: Decodable {
     let offers: Offers
     let small: Small
     let cardPage: String
-}
-
-struct KeepResult: Decodable {
-    let answer: KeepAnswer?
 }
 
 // Add to Apple Wallet: the form the site's button posts, made when tapped.
@@ -1721,34 +1672,69 @@ struct BonusRules: Decodable {
     let groups: [Group]
 }
 
-struct FeeWorth: Decodable {
-    struct Meter: Decodable, Hashable {
-        let max: Double
-        let mark: Double
-        let fill: Double
-        let lowLabel: String
-        let markLabel: String
-        let maxLabel: String
-    }
+// Whether the fee is worth it: the section as it opens, and the engine's
+// working (`basis`, kept as the engine wrote it) that each tap hands back
+// to `feeWorthView`.
+struct FeeWorth {
+    let section: FeeSection
+    let basis: Data?
+    // "held", "alone" or "not-held": the wallet the basis was worked out for.
+    let mode: String?
 
-    struct Row: Decodable, Hashable {
-        let label: String
-        let value: String
-        let tone: String
+    init(_ data: Data) throws {
+        section = try JSONDecoder().decode(FeeSection.self, from: data)
+        let object = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+        let basis = object?["basis"] as? [String: Any]
+        self.basis = try basis.map { try JSONSerialization.data(withJSONObject: $0) }
+        mode = basis?["mode"] as? String
     }
+}
 
-    let text: String?
+struct FeeSection: Decodable {
     let title: String
-    let verdict: String?
-    let tone: String
-    let figure: String?
-    let figureNote: String?
-    let meter: Meter?
-    let rows: [Row]
-    let typical: String?
+    let view: FeeView?
     let countedTitle: String
     let counted: [String]
-    let below: String?
+}
+
+struct FeeView: Decodable, Equatable {
+    // Dollars a year: extra earning then the credits counted, on a bar as
+    // long as extra earning and every credit (or `mark`), a tick at `mark`.
+    struct Bar: Decodable, Equatable {
+        let extra: Double
+        let credits: Double
+        let all: Double
+        let mark: Double
+    }
+
+    struct Legend: Decodable, Equatable, Hashable {
+        let kind: String // "extra", "less", "credits", "fee"
+        let label: String
+        let value: String
+    }
+
+    struct Level: Decodable, Equatable, Identifiable {
+        let id: String
+        let name: String
+    }
+
+    struct Spending: Decodable, Equatable {
+        let label: String
+        let levels: [Level]
+        let level: String
+        let hint: String
+    }
+
+    let verdict: String
+    let tone: String // "good", "weak", "maybe"
+    let figure: String
+    let note: String
+    let bar: Bar
+    let legend: [Legend]
+    let spoken: String
+    // A card not held: its credits to try here, none of it saved.
+    let credits: CreditMarks?
+    let spending: Spending
 }
 
 struct About: Decodable {
@@ -1829,7 +1815,7 @@ nonisolated struct Reminders: Decodable {
         let opens: Opens
     }
 
-    // What a tapped reminder opens: the card's settings, Keep or replace,
+    // What a tapped reminder opens: the card's settings, its fee section,
     // or for several at once the to-do.
     nonisolated enum Opens: String, Decodable {
         case settings

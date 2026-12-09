@@ -149,10 +149,13 @@ describe('where a notification tap lands', () => {
     expect(scroll?.[1]).not.toBe('.top)')
   })
 
-  test('the card page scrolls to the welcome offer again once the sections above have loaded', async () => {
+  test('the card page scrolls to the welcome offer or the fee section again once the sections above have loaded, its heading a quarter of the way down', async () => {
     const page = await swift('CardPageView.swift')
     expect(page).toMatch(
-      /for pause in \[350, 1500\] \{\s*try\? await Task\.sleep\(for: \.milliseconds\(pause\)\)\s*withAnimation \{ proxy\.scrollTo\(anchor, anchor: at\) \}/,
+      /for pause in \[350, 1500\] \{\s*try\? await Task\.sleep\(for: \.milliseconds\(pause\)\)\s*withAnimation \{ proxy\.scrollTo\(anchor, anchor: Self\.headingAt\) \}/,
+    )
+    expect(page).toContain(
+      'private static let headingAt = UnitPoint(x: 0.5, y: 0.25)',
     )
   })
 })
@@ -197,11 +200,7 @@ describe('the card-changes switch', () => {
 
 test('a card page drops a result worked out for an older wallet', async () => {
   const page = await swift('CardPageView.swift')
-  for (const call of [
-    'model.cardPage(id)',
-    'model.feeWorth(id)',
-    'model.keepOrReplace(id)',
-  ]) {
+  for (const call of ['model.cardPage(id)', 'model.feeWorth(id)']) {
     const after = page.slice(page.indexOf(call))
     expect(after.slice(0, 120), call).toMatch(
       /\n\s*guard revision == model\.revision else \{ return \}/,
