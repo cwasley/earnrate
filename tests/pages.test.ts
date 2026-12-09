@@ -344,6 +344,50 @@ describe('the built static pages', () => {
     expect(pages.length).toBeGreaterThan(100)
   })
 
+  test("a card page's rate that needs a membership sits right above the card's own rate it improves", () => {
+    const rates = (id: string) =>
+      (
+        readFileSync(path.join(out, 'cards', `${id}.html`), 'utf8')
+          .split('<ol class="cards rules">')[1]
+          ?.split('</ol>')[0] ?? ''
+      )
+        .split('<li><div><span class="row-head">')
+        .slice(1)
+        .map((row) => {
+          const rate = /<span class="rate">([^<]+)</.exec(row)?.[1] ?? ''
+          const member = /<li>(With [^<]+)<\/li>/.exec(row)?.[1]
+          return member === undefined ? rate : `${rate} ${member}`
+        })
+    expect(rates('bank-of-america-customized-cash-rewards')).toEqual([
+      '5.25% With BofA Rewards Premier',
+      '4.5% With BofA Rewards Preferred Honors',
+      '3.75% With BofA Rewards Preferred Plus',
+      '3.3% With BofA Rewards Member',
+      '3%',
+      '3.5% With BofA Rewards Premier',
+      '3% With BofA Rewards Preferred Honors',
+      '2.5% With BofA Rewards Preferred Plus',
+      '2.2% With BofA Rewards Member',
+      '2%',
+      '1.75% With BofA Rewards Premier',
+      '1.5% With BofA Rewards Preferred Honors',
+      '1.25% With BofA Rewards Preferred Plus',
+      '1.1% With BofA Rewards Member',
+      '1%',
+    ])
+    expect(rates('chase-prime-visa').slice(6)).toEqual([
+      '3%',
+      '5% With Amazon Prime',
+      '3%',
+      '5% With Amazon Prime',
+      '3%',
+      '2%',
+      '2%',
+      '2%',
+      '1%',
+    ])
+  })
+
   test('no page links to a page that does not exist', () => {
     const exists = (href: string) => {
       const p = decodeURIComponent(href.split(/[?#]/)[0] ?? '')

@@ -332,10 +332,10 @@ export function headlineRates(
           },
         ]),
   ]
-  return pairUnlocked(
+  return pairMemberRates(
     own,
     unlockedBy(catalog, card, has, currency, today, back),
-  )
+  ).map((r) => r.line)
 }
 
 type RateLine = { rate: number; rules: Rule[]; line: string }
@@ -378,10 +378,14 @@ const sameMatch = (a: Rule, b: Rule) =>
   JSON.stringify(a.exclude) === JSON.stringify(b.exclude) &&
   a.geography === b.geography
 
+// A rate line, as headlineRates and the static card pages list them: the
+// rules it says, none for the card's rate on everything (else).
+type Paired = { rate: number; rules: Rule[] }
+
 // The card's own line a membership's line improves: the one covering the
 // same purchases, everything else for a rate on everything, else the one
 // whose stores and categories it shares most. -1 when none.
-function improves(own: RateLine[], unlocked: RateLine): number {
+function improves(own: Paired[], unlocked: Paired): number {
   const same = own.findIndex((o) =>
     o.rules.some((r) => unlocked.rules.some((u) => sameMatch(r, u))),
   )
@@ -409,9 +413,12 @@ function improves(own: RateLine[], unlocked: RateLine): number {
 // Each membership line sits right above the card's own line it improves,
 // higher rates first; one that improves none goes where its rate puts it.
 // The card's own lines keep their order.
-function pairUnlocked(own: RateLine[], unlocked: RateLine[]): string[] {
-  const above = own.map((): RateLine[] => [])
-  const alone: RateLine[] = []
+export function pairMemberRates<T extends Paired>(
+  own: T[],
+  unlocked: T[],
+): T[] {
+  const above = own.map((): T[] => [])
+  const alone: T[] = []
   for (const u of unlocked) {
     const i = improves(own, u)
     if (i === -1) alone.push(u)
@@ -425,7 +432,6 @@ function pairUnlocked(own: RateLine[], unlocked: RateLine[]): string[] {
   return own
     .flatMap((o, i) => [...(above[i] ?? []).sort((a, b) => b.rate - a.rate), o])
     .concat(above.slice(own.length).flat())
-    .map((r) => r.line)
 }
 
 // What a membership the person hasn't given would add: "2x Nordy Club
