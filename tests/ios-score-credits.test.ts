@@ -44,7 +44,7 @@ test('the credits step saves only through model.edit with the credit and credits
   expect(saves.sort()).toEqual([
     '["credits": "all"]',
     '["credits": "none"]',
-    '["credits": "rest"]',
+    '["credits": "rest"], ifUnanswered: true',
     'taps[card.id, default: CreditMarkTaps()].tap(tile)',
   ])
   const keys = [...view.matchAll(/\["(\w+)":/g)].map((m) => m[1])
