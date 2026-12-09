@@ -14,6 +14,7 @@ struct ScoreCreditsView: View {
     @State private var heights: [String: CreditMarkTile.Heights] = [:]
     @State private var tapped = 0
     @State private var refusal: String?
+    @State private var refused = 0
     @State private var saving: Task<Void, Never>?
     @State private var finishing = false
     @ScaledMetric(relativeTo: .subheadline) private var labelWidth: CGFloat = 96
@@ -171,13 +172,17 @@ struct ScoreCreditsView: View {
         let before = saving
         saving = Task {
             await before?.value
-            refusal = await model.edit(id, edit)
+            if let message = await model.edit(id, edit) {
+                refused += 1
+                if refusal == nil { refusal = message }
+            }
         }
     }
 
     // Every credit still unanswered on these cards counts as not used.
     private func finish() {
         finishing = true
+        let refusedBefore = refused
         for card in shown {
             save(card.id, ["credits": "rest"])
         }
@@ -185,7 +190,7 @@ struct ScoreCreditsView: View {
         Task {
             await last?.value
             finishing = false
-            if refusal == nil { onDone() }
+            if refused == refusedBefore { onDone() }
         }
     }
 
