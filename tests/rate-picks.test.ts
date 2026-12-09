@@ -25,3 +25,15 @@ test('every pick reads short enough for a phone menu', () => {
   )
   expect(long).toEqual([])
 })
+
+test("/rate's one-pick choices are radio buttons whose names wrap, not a select that cuts them", () => {
+  const source = readFileSync(path.join(ROOT, 'site/rate/Rate.tsx'), 'utf8')
+  const editor = source.slice(
+    source.indexOf('function PicksEditor'),
+    source.indexOf('\n}\n', source.indexOf('function PicksEditor')),
+  )
+  expect(editor).not.toMatch(/<select\b/)
+  expect(editor).toMatch(
+    /choice\.pick === 1 \? \(\s*<fieldset[^>]*>[\s\S]*?<label class="check"[\s\S]*?type="radio"/,
+  )
+})

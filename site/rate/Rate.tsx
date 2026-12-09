@@ -911,8 +911,9 @@ function SpendingEditor({
   )
 }
 
-// A select for each choice that takes one pick, boxes for one that takes
-// more. Unpicked, the report uses the best picks for the spending.
+// Radio buttons for a choice that takes one pick, boxes for one that takes
+// more: a long pick wraps, which a select can't do on a phone. Unpicked, the
+// report uses the best picks for the spending.
 function PicksEditor({
   start,
   picks,
@@ -945,19 +946,20 @@ function PicksEditor({
             const name = (o: string) =>
               capitalize(pickName(catalog, card, choice.id, o))
             return choice.pick === 1 ? (
-              <label class="field" key={`${c.cardId}/${choice.id}`}>
-                {shortName(c.cardId)}
-                <select
-                  value={chosen[0] ?? ''}
-                  onChange={(e) => set([e.currentTarget.value])}
-                >
-                  {Object.keys(choice.options).map((o) => (
-                    <option value={o} key={o}>
-                      {name(o)}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <fieldset class="field" key={`${c.cardId}/${choice.id}`}>
+                <legend>{shortName(c.cardId)}</legend>
+                {Object.keys(choice.options).map((o) => (
+                  <label class="check" key={o}>
+                    <input
+                      type="radio"
+                      name={`${c.cardId}/${choice.id}`}
+                      checked={chosen[0] === o}
+                      onChange={() => set([o])}
+                    />
+                    {name(o)}
+                  </label>
+                ))}
+              </fieldset>
             ) : (
               <fieldset class="field" key={`${c.cardId}/${choice.id}`}>
                 <legend>
