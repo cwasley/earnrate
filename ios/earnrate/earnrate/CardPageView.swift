@@ -420,7 +420,17 @@ struct CardPageView: View {
         if page.feeWorthLater && !worthFailed && (worth == nil || worth?.section.view != nil) {
             Section {
                 if let worth, let view = feeView ?? worth.section.view {
+                    // Two rows that read as one: the first is short at every
+                    // text size, so a scroll to it can leave the heading in
+                    // view above (a tall row lands with its heading under
+                    // the bar).
+                    FeeHeadline(view: view)
+                        .listRowInsets(EdgeInsets(top: 15, leading: 20, bottom: 0, trailing: 20))
+                        .listRowSeparator(.hidden, edges: .bottom)
+                        .id(Self.feeAnchor)
                     FeeSummary(view: view)
+                        .listRowInsets(EdgeInsets(top: 4, leading: 20, bottom: 15, trailing: 20))
+                        .listRowSeparator(.hidden, edges: .top)
                     if held {
                         if let marks = page.creditUse {
                             CreditUseDisclosure(id: id, marks: marks, expanded: $creditsOpen)
@@ -439,7 +449,6 @@ struct CardPageView: View {
                 }
             } header: {
                 SectionTitle(worth?.section.title ?? "Is the fee worth it?")
-                    .id(Self.feeAnchor)
             }
 
             if let section = worth?.section, section.view != nil, !section.counted.isEmpty {
@@ -479,7 +488,7 @@ struct CardPageView: View {
 // and what it's against, then a bar of extra earning (blue) and the credits
 // counted (green) against a tick at the fee, the unfilled part credits not
 // counted, and what each is under it.
-private struct FeeSummary: View {
+private struct FeeHeadline: View {
     let view: FeeView
 
     var body: some View {
@@ -487,10 +496,22 @@ private struct FeeSummary: View {
             Text(view.verdict)
                 .font(.footnote.weight(.semibold))
                 .textCase(.uppercase)
-                .foregroundStyle(Self.color(view.tone))
+                .foregroundStyle(FeeSummary.color(view.tone))
             Text(view.figure)
                 .font(.figure(.largeTitle))
                 .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(view.verdict). \(view.figure)")
+    }
+}
+
+private struct FeeSummary: View {
+    let view: FeeView
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
             Text(view.note)
                 .font(.subheadline)
                 .foregroundStyle(Color.inkSecondary)
@@ -499,9 +520,8 @@ private struct FeeSummary: View {
                 .padding(.top, 10)
             FeeLegend(legend: view.legend)
         }
-        .padding(.vertical, 4)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(view.verdict). \(view.figure), \(view.note).")
+        .accessibilityLabel(view.note)
         .accessibilityValue(view.spoken)
     }
 
