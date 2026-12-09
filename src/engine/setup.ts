@@ -30,7 +30,7 @@ import {
   currencyName,
   ANNIVERSARY,
   setUpFirst,
-  LISTED_CREDIT,
+  listedCreditText,
   freeNightText,
   NIGHT_NO_CAP,
   NIGHT_UNVALUED_SHORT,
@@ -401,7 +401,7 @@ export function cardInfo(
         enroll: c.enroll === true,
         listed: c.listed !== undefined,
         checkout: checkoutOf(catalog, card.id, c.id) !== undefined,
-        text: `${creditSummary(catalog, card, c, c.enroll === true)}${c.enroll ? `: ${setUpFirst(creditSetup(catalog, card.id, c.id))}` : ''}${c.listed ? `; ${LISTED_CREDIT}` : ''}`,
+        text: `${creditSummary(catalog, card, c, c.enroll === true)}${c.enroll ? `: ${setUpFirst(creditSetup(catalog, card.id, c.id))}` : ''}${c.listed ? `; ${listedCreditText(card)}` : ''}`,
       }
     }),
     perks: cardPerks(catalog, card.id).map(({ perk, card: part }) => ({

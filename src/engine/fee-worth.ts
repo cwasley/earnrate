@@ -560,6 +560,7 @@ export type FeeWorthAnswer = {
   // At transfer value, for points that transfer and have no saved value.
   transfer: { cents: number; breakEven: number | null } | null
   text: string
+  headline?: string // feeVerdict's
 }
 
 // The card page's verdict as plain text, with what it assumes, for answers:
@@ -570,6 +571,7 @@ export function feeWorthAnswer(
   valuations: Wallet['valuations'],
   sentence: string,
   transfer: { worth: FeeWorth | null; cents: number } | null = null,
+  headline: string | null = null,
 ): FeeWorthAnswer {
   const { card } = w
   const { centsPerUnit } = currencyValuation(
@@ -623,5 +625,6 @@ export function feeWorthAnswer(
             breakEven: transfer.worth?.breakEven ?? null,
           },
     text: [sentence, EARNING_ONLY, assumes].join(' '),
+    ...(headline === null ? {} : { headline }),
   }
 }

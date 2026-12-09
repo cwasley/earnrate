@@ -287,6 +287,7 @@ describe('wallet setup', () => {
         spending: [
           { category: 'dining', monthly: 400 },
           { category: 'other', monthly: 1000 },
+          { category: 'phone', monthly: 150 },
         ],
         compareToWallet: true,
       },

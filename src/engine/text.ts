@@ -47,6 +47,8 @@ export const backWords = (n: number) =>
     : pct(n) === '0%'
       ? 'nothing back after fees'
       : `${pct(n)} back`
+// A row's figure: "2%", or "Costs 1%".
+export const returnFigure = (n: number) => capitalize(returnWords(n))
 // "earns 2%", or "costs 1%" once a foreign fee outweighs the rate.
 export const earnsWords = (n: number) =>
   costsBelowZero(n) ? returnWords(n) : `earns ${pct(n)}`
@@ -1370,9 +1372,14 @@ export const CREDIT_GROUP = 'With a statement credit'
 export const CREDIT_SKIPPED = "marked as one you don't use, so it isn't counted"
 
 // A listed credit (`listed` on a card's credit): shown and counted against
-// the fee like any other, never toward a purchase.
-export const LISTED_CREDIT =
+// the fee like any other, never toward a purchase. A card with no annual
+// fee has nothing to count it against.
+const LISTED_CREDIT =
   "earnrate can't tell which purchases it covers, so it only counts against the annual fee"
+const LISTED_CREDIT_NO_FEE =
+  "earnrate can't tell which purchases it covers, so it isn't counted toward any purchase"
+export const listedCreditText = (card: { annual_fee?: number | undefined }) =>
+  (card.annual_fee ?? 0) > 0 ? LISTED_CREDIT : LISTED_CREDIT_NO_FEE
 export const LISTED_CREDIT_USED =
   "earnrate can't tell which purchases it covers, so mark what you've used"
 
@@ -2252,6 +2259,10 @@ export function yearlyText(n: number): string {
   const r = Math.round(n)
   return r < 0 ? `costs ${money(-r)} a year` : `${money(r)} a year`
 }
+
+// What a card would add a year: "+$120 a year", or "Costs $40 a year".
+export const gainYearText = (n: number) =>
+  Math.round(n) < 0 ? capitalize(yearlyText(n)) : `+${wholeDollars(n)} a year`
 
 // "earns $563 a year", or "costs $40 a year".
 export const earnsYearlyText = (n: number) =>

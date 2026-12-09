@@ -44,6 +44,9 @@ export type MerchantResolution = {
   // Where it's paid, typed after what's bought: "in paris", or "abroad"
   // (one of a closed set of words) for a purchase outside the U.S.
   place?: { words: string; abroad: boolean }
+  // How it's paid, typed after what's bought: "in store", "in app". The
+  // answer then takes `channel` as given.
+  channelWords?: string
 }
 
 export type RankedCard = {
@@ -224,6 +227,22 @@ export type Recommendation = {
     cardId: string
     effectiveReturnPct: number
   }[]
+  // A ranked card whose bonus here, running and open for activation now,
+  // would earn more than the pick once activated. `text` is also in `notes`;
+  // surfaces show it right under the pick.
+  activateFirst?: {
+    cardId: string
+    ruleId: string
+    text: string
+  }
+  // The same for a ranked card's category choice with nothing picked: the
+  // option that covers this purchase would earn more than the pick.
+  pickFirst?: {
+    cardId: string
+    choiceId: string
+    option: string
+    text: string
+  }
 }
 
 export type RecordedPurchase = {

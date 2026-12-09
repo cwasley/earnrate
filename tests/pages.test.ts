@@ -20,7 +20,7 @@ import { simulateSingles, type ResolvedLine } from '../src/engine/simulate.ts'
 import {
   dateRange,
   earnText,
-  LISTED_CREDIT,
+  listedCreditText,
   longDate,
   money,
   quarterYear,
@@ -1446,7 +1446,16 @@ describe('the built static pages', () => {
       /earnrate can't tell which purchases the .+ credit covers, so it only counts against the annual fee; say in your wallet whether you use it\./,
     )
     expect(section('chase-freedom-flex')).toContain(
-      `Dollars back on these purchases. ${LISTED_CREDIT}. With your cards saved, earnrate counts it if you use it; say in your wallet whether you do.`,
+      `Dollars back on these purchases. ${listedCreditText({ annual_fee: 0 })}. With your cards saved, earnrate counts it if you use it; say in your wallet whether you do.`,
+    )
+    expect(section('chase-freedom-flex')).toContain(
+      "earnrate can't tell which purchases it covers, so it isn't counted toward any purchase.",
+    )
+    expect(section('chase-ink-business-preferred')).toContain(
+      `Dollars back on these purchases. ${listedCreditText({ annual_fee: 95 })}.`,
+    )
+    expect(listedCreditText({ annual_fee: 95 })).toBe(
+      "earnrate can't tell which purchases it covers, so it only counts against the annual fee",
     )
     expect(platinum).toContain(
       '$200 back each calendar year on incidental fees charged by the one airline you select',

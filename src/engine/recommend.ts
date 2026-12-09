@@ -5,16 +5,18 @@ import {
   resolveMerchant,
   resolveMerchantById,
 } from '../merchants/resolve.ts'
-import type { Card, Rule } from '../schema/card.ts'
+import type { Card, Choice, Rule } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
 import { behindPace, bonusStatus, type BonusStatus } from './bonus.ts'
 import { cardChecked } from './checked.ts'
 import {
+  activationGroup,
   amountUpgrade,
   categoryMatches,
   evaluateCard,
   paymentUpgrade,
+  unpickedUpgrade,
   purchaseContext,
   usableAt,
   type CardEvaluation,
@@ -78,6 +80,7 @@ import {
   ifEnrolledText,
   introRateText,
   activateWhen,
+  nearDate,
   introUnknownText,
   listed,
   merchantCodeText,
@@ -115,6 +118,7 @@ import {
   placeAssumption,
 } from './text.ts'
 import type {
+  Channel,
   Confidence,
   ExcludedCard,
   MerchantResolution,
@@ -160,14 +164,22 @@ export const foreignFeeFor = (
 // leaves unassigned, and nothing prints it.
 export const ABROAD = 'ZZ'
 
-// A purchase asked "abroad" (a word, not a place name) with no country given.
-export const placedPurchase = <P extends { country: string }>(
+// A purchase asked "abroad" (a word, not a place name) with no country
+// given, or "in store" with no channel given: as if the person had said so.
+export const placedPurchase = <
+  P extends { country: string; channel?: Channel | null },
+>(
   purchase: P,
   merchant: MerchantResolution,
-): P =>
-  merchant.place?.abroad === true && purchase.country === 'US'
-    ? { ...purchase, country: ABROAD }
-    : purchase
+): P => {
+  const placed =
+    merchant.place?.abroad === true && purchase.country === 'US'
+      ? { ...purchase, country: ABROAD }
+      : purchase
+  return merchant.channelWords !== undefined && placed.channel === null
+    ? { ...placed, channel: merchant.channel }
+    : placed
+}
 
 // The warning when no card works; the CLI shows it as the answer instead.
 export const noCardText = (merchant: string) =>
@@ -211,6 +223,23 @@ type Entry = {
   // With no amount: the smallest one a rule on the card asks for, and what
   // the purchase would earn at that size.
   ifLarger: { amount: number; rate: number; returnPct: number } | null
+  // A bonus here that's running and open for activation today but not
+  // activated: what the purchase would earn once it is.
+  ifActivated: {
+    rule: Rule
+    returnPct: number
+    rateReturnPct: number
+  } | null
+  // A choice with nothing picked for this period (and no default): the
+  // option that would earn the most here, and what the purchase would earn.
+  ifPicked: {
+    choice: Choice
+    option: string
+    returnPct: number
+    rateReturnPct: number
+    // The picked option's own rate, before caps and fees.
+    categoryPct: number
+  } | null
   // Counted for a kind of travel: the card's own travel site booking that
   // earns it more than booking direct, the reminder its rate needs, and
   // what it earns booked direct.
@@ -229,6 +258,9 @@ type Entry = {
 // Gold"), as the rows above the sentence show it.
 const displayName = (e: Entry) =>
   e.held.checkout_label ?? shortCardName(e.card.name)
+// The lines under the headline name a card as the membership notes do.
+const firstLineName = (e: Entry) =>
+  e.held.checkout_label ?? e.card.short_name ?? shortCardName(e.card.name)
 
 // "Worth X or more" must hold at X itself, so round up; "less than X" rounds down.
 const roundUp = (n: number) => String(Math.ceil(n * 100 - EPSILON) / 100)
@@ -507,6 +539,27 @@ function rankEntries(
             days: (fresh.intro[0]?.intro ?? card.intro_rates[0])?.days ?? 365,
           }
         : null
+    const today = options.today ?? purchase.date
+    const open = evaluation.needsActivation.filter(
+      (r) =>
+        (r.activate_from === undefined || r.activate_from <= today) &&
+        (r.activate_by === undefined || r.activate_by >= purchase.date),
+    )
+    const activated =
+      open.length === 0
+        ? null
+        : evaluateCard(
+            card,
+            {
+              ...held,
+              activated: [
+                ...held.activated,
+                ...open.flatMap((r) => activationGroup(card, r.id)),
+              ],
+            },
+            used,
+          ).best
+    const picked = unpickedUpgrade(card, held, used, evaluation.best.rate)
     const paid = paymentUpgrade(card, held, used, evaluation.best.rate)
     const larger = amountUpgrade(card, held, used, evaluation.best.rate)
     const creditPct =
@@ -566,6 +619,27 @@ function rankEntries(
               fee,
           }
         : null,
+      ifActivated:
+        activated && activated.rule && activated.rate > evaluation.best.rate
+          ? {
+              rule: activated.rule,
+              returnPct:
+                (activated.rate * valuation.centsPerUnit - fee) * share +
+                (perDollar - evaluation.best.rate) * valuation.centsPerUnit +
+                creditPct,
+              rateReturnPct: activated.rate * valuation.centsPerUnit - fee,
+            }
+          : null,
+      ifPicked: picked && {
+        choice: picked.choice,
+        option: picked.option,
+        returnPct:
+          (picked.rate * valuation.centsPerUnit - fee) * share +
+          (perDollar - evaluation.best.rate) * valuation.centsPerUnit +
+          creditPct,
+        rateReturnPct: picked.rate * valuation.centsPerUnit - fee,
+        categoryPct: picked.nominal * valuation.centsPerUnit,
+      },
       through,
       reminder: through
         ? siteReminder(through.site, kindPhrase(catalog, category))
@@ -1162,6 +1236,73 @@ function sensitivity(catalog: Catalog, entries: Entry[]): string | null {
     }
   }
   return (closest as { text: string } | null)?.text ?? null
+}
+
+// A line that offers a card as better says only what earns something here:
+// never a card that costs, or nets nothing, after a foreign fee.
+const earnsSomething = (n: number) => !costsBelowZero(n) && pct(n) !== '0%'
+
+// The other card whose bonus here, open for activation today, would earn
+// more than the pick once activated: the most first.
+function activateFirstLine(
+  entries: Entry[],
+  pick: Entry,
+  today: string,
+): NonNullable<Recommendation['activateFirst']> | null {
+  const best = entries
+    .filter(
+      (e) =>
+        e !== pick &&
+        e.ifActivated !== null &&
+        earnsSomething(e.ifActivated.rateReturnPct) &&
+        e.ifActivated.returnPct > pick.effectiveReturnPct + EPSILON,
+    )
+    .sort(
+      (a, b) =>
+        (b.ifActivated?.returnPct ?? 0) - (a.ifActivated?.returnPct ?? 0),
+    )[0]
+  const upgrade = best?.ifActivated
+  if (!best || !upgrade) return null
+  const by = upgrade.rule.activate_by
+  const when = by === undefined ? '' : ` by ${nearDate(by, today)}`
+  return {
+    cardId: best.card.id,
+    ruleId: upgrade.rule.id,
+    text: `Activate ${possessive(firstLineName(best))} bonus${when} to earn ${returnWords(upgrade.rateReturnPct)} here.`,
+  }
+}
+
+// The other card whose category choice, with nothing picked, would earn
+// more than the pick here once the option that covers it is picked.
+function pickFirstLine(
+  catalog: Catalog,
+  entries: Entry[],
+  pick: Entry,
+): NonNullable<Recommendation['pickFirst']> | null {
+  const best = entries
+    .filter(
+      (e) =>
+        e !== pick &&
+        e.ifPicked !== null &&
+        earnsSomething(e.ifPicked.rateReturnPct) &&
+        e.ifPicked.returnPct > pick.effectiveReturnPct + EPSILON,
+    )
+    .sort(
+      (a, b) => (b.ifPicked?.returnPct ?? 0) - (a.ifPicked?.returnPct ?? 0),
+    )[0]
+  const upgrade = best?.ifPicked
+  if (!best || !upgrade) return null
+  const { choice, option } = upgrade
+  const as =
+    choice.pick === 1
+      ? `your ${returnWords(upgrade.categoryPct)} category`
+      : `one of your ${returnWords(upgrade.categoryPct)} categories`
+  return {
+    cardId: best.card.id,
+    choiceId: choice.id,
+    option,
+    text: `${firstLineName(best)} ${earnsWords(upgrade.rateReturnPct)} here with ${pickName(catalog, best.card, choice.id, option)} as ${as}.`,
+  }
 }
 
 // Ways of paying that would put a card at the top, or raise the winner.
@@ -1900,6 +2041,19 @@ export function recommend(
     )
   }
 
+  // Only a pick that leads on its rate could be taken by a higher one: not
+  // one that leads on a credit, a welcome bonus or a credit paying here.
+  const rateLed = chosen !== undefined && chosen === winner && !leader
+  const activateFirst = rateLed
+    ? activateFirstLine(entries, chosen, options.today ?? purchase.date)
+    : null
+  const pickFirst = rateLed ? pickFirstLine(catalog, entries, chosen) : null
+  notes.splice(
+    bonusResult ? 1 : 0,
+    0,
+    ...[activateFirst, pickFirst].flatMap((l) => (l ? [l.text] : [])),
+  )
+
   const note = categoryNote(catalog, merchant.category)
   const taxFee =
     chosen && top
@@ -2137,6 +2291,8 @@ export function recommend(
       earn: p.earn,
     })),
     ...(options.travelSites && bookedAs.length > 0 ? { bookedAs } : {}),
+    ...(activateFirst ? { activateFirst } : {}),
+    ...(pickFirst ? { pickFirst } : {}),
   }
 }
 

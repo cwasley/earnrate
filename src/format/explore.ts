@@ -34,7 +34,8 @@ import {
   hostname,
   feeText,
   dollarsAndCents,
-  returnWords,
+  gainYearText,
+  returnFigure,
   wholeDollars,
   words,
   listed,
@@ -108,7 +109,7 @@ export function formatExploration(
     const earned =
       e.earned === null ? '' : `  ${dollarsAndCents(Math.abs(e.earned))}`
     lines.push(
-      `${String(i + 1).padStart(2)}. ${e.cardName.padEnd(width)}  ${capitalize(returnWords(e.effectiveReturnPct)).padStart(5)}${earned}  ${feeText(e)}`,
+      `${String(i + 1).padStart(2)}. ${e.cardName.padEnd(width)}  ${returnFigure(e.effectiveReturnPct).padStart(5)}${earned}  ${feeText(e)}`,
     )
     for (const c of e.conditions) lines.push(`    ${c}`)
     const upgrade = membershipUpgradeText(catalog, e.withMembership)
@@ -239,7 +240,7 @@ export function formatAdditions(
     lines.push('', 'Cards that would add the most (after their annual fee):')
     gains.slice(0, all ? 20 : TOP_SIMULATED).forEach((a, i) => {
       lines.push(
-        `${String(i + 1).padStart(2)}. ${name(a.cardId)}  +${wholeDollars(a.gain)} a year  (+${wholeDollars(a.extraRewards)} rewards, ${wholeDollars(a.annualFee)} fee)${ifCreditsShort(unheld(a.simulation, a.cardId), a.gainIfCreditsUsed, '+')}${picksText(catalog, a.cardId, a.picks)}`,
+        `${String(i + 1).padStart(2)}. ${name(a.cardId)}  ${gainYearText(a.gain)}  (+${wholeDollars(a.extraRewards)} rewards, ${wholeDollars(a.annualFee)} fee)${ifCreditsShort(unheld(a.simulation, a.cardId), a.gainIfCreditsUsed, '+')}${picksText(catalog, a.cardId, a.picks)}`,
       )
     })
   }

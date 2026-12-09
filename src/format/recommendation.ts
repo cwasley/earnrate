@@ -9,7 +9,7 @@ import {
   dollarsAndCents,
   money,
   pct,
-  returnWords,
+  returnFigure,
   confidenceText,
   backWords,
 } from '../engine/text.ts'
@@ -34,7 +34,7 @@ const label = (c: RankedCard | ExcludedCard) => c.checkoutLabel ?? c.cardName
 const figure = (c: RankedCard) =>
   c.leadsOnCredit && c.credit?.left != null
     ? creditLeftFigure(c.credit.left, c.credit.called)
-    : capitalize(returnWords(c.effectiveReturnPct))
+    : returnFigure(c.effectiveReturnPct)
 
 function header(
   catalog: Catalog,
@@ -176,6 +176,10 @@ export function formatRecommendation(
   } else {
     lines.push(style('bold', noCard))
   }
+  const firstLines = [rec.activateFirst, rec.pickFirst].flatMap((l) =>
+    l ? [l.text] : [],
+  )
+  lines.push(...firstLines)
   if (rec.categoryNote !== null) lines.push(rec.categoryNote)
   if (balanceLine) lines.push(balanceLine)
   for (const p of rec.perks) lines.push(p.text)
@@ -199,7 +203,7 @@ export function formatRecommendation(
   }
 
   const notes = (rec.bonus ? rec.notes.slice(1) : rec.notes).filter(
-    (n) => n !== balanceLine,
+    (n) => n !== balanceLine && !firstLines.includes(n),
   )
   const extras = [...notes, ...excludedLines(rec.excluded)]
   if (extras.length > 0) lines.push('', ...extras)
