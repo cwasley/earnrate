@@ -427,13 +427,16 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
         guard betterNotes else { return }
         if let last = saved.noted[key], Date.now.timeIntervalSince(last) < Self.noteEvery { return }
         guard await canNotify() else { return }
+        guard await post(title: store, body: text, id: entry, quiet: true) else { return }
         saved.noted[key] = .now
-        await post(title: store, body: text, id: entry, quiet: true)
     }
 
     // A banner with no sound; the better-card note doesn't light the screen.
-    private func post(title: String, body: String, id: UUID, quiet: Bool) async {
-        guard await canNotify() else { return }
+    // False when it wasn't posted, so a note the day's limit dropped leaves
+    // no trace in when the store was last noted.
+    @discardableResult
+    private func post(title: String, body: String, id: UUID, quiet: Bool) async -> Bool {
+        guard await canNotify() else { return false }
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = body
@@ -443,9 +446,10 @@ struct PurchaseEntry: Codable, Identifiable, Hashable {
         content.userInfo = ["applePay": id.uuidString]
         // A question about the purchase just made always goes; a note
         // only within the day's limit.
-        guard await Notices.ask(quiet ? .note : .question) == .now else { return }
+        guard await Notices.ask(quiet ? .note : .question) == .now else { return false }
         let request = UNNotificationRequest(identifier: "applePay.\(id.uuidString)", content: content, trigger: nil)
         try? await UNUserNotificationCenter.current().add(request)
+        return true
     }
 
     // MARK: Storage
