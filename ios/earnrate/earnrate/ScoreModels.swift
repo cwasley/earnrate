@@ -233,9 +233,9 @@ extension WalletScore {
       "how": {
         "title": "How it's worked out",
         "lines": [
-          "As set up today: $644 a year after fees",
-          "Fully set up, with the best card to add: $729 a year",
-          "$644 is 88 of every $100 of $729"
+          "$644 ÷ $729 = 88 out of 100",
+          "100 means your cards fully set up, plus a card to add",
+          "A card to add counts once it adds $25 a year or more"
         ]
       },
       "ranks": [

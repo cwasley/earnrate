@@ -22,6 +22,7 @@ import { CHASE_TRIO, ORDINARY, SCORE_TODAY } from './golden/score-wallets.ts'
 import { EXAMPLE_WALLET, ROOT } from './helpers.ts'
 
 const today = SCORE_TODAY
+const CARD_LINE = `A card to add counts once it adds $${String(CARD_TO_ADD_LINE)} a year or more`
 const TIMEOUT = 120_000
 
 type Wallet = { cards: { id: string }[] } & Record<string, unknown>
@@ -280,6 +281,35 @@ describe("the iPhone app's earnrate score", () => {
         }
         expect(s.rows.cards.opens).toEqual({ kind: 'next' })
       }
+    },
+    TIMEOUT,
+  )
+
+  test(
+    "how it's worked out adds to the sentence: the division, what 100 means, and the card line only when a card to add sets 100",
+    () => {
+      const seen = new Set<string>()
+      for (const wallet of [
+        walletWith(['citi-double-cash']),
+        answered(example),
+        answered(walletWith(['amex-gold', 'chase-sapphire-reserve'])),
+      ]) {
+        const s = ready(score(wallet))
+        const lines = s.how.lines
+        expect(lines.length).toBeLessThanOrEqual(3)
+        const first = lines[0]?.replace(/\u00a0/g, ' ')
+        expect(first).toMatch(/^\$[\d,]+ ÷ \$[\d,]+ = \d+ out of 100$|score 0$/)
+        expect(first).toContain(`= ${String(s.score)} out of 100`)
+        expect(lines[0]).toMatch(/=\u00a0\d+\u00a0out\u00a0of\u00a0100$/)
+        for (const line of lines) {
+          expect(s.sentence).not.toContain(line)
+          expect(line).not.toMatch(/after fees|of every/)
+        }
+        const card = lines[1]?.endsWith('plus a card to add') === true
+        expect(lines.includes(CARD_LINE)).toBe(card)
+        seen.add(card ? 'add' : 'scratch')
+      }
+      expect([...seen].sort()).toEqual(['add', 'scratch'])
     },
     TIMEOUT,
   )

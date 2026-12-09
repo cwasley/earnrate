@@ -3963,6 +3963,7 @@ export function walletScore(request: {
     }
   const net = Math.round(s.net)
   const yardstick = wholeDollars(s.yardstick)
+  const addsCard = s.yardstickKind === 'add' && s.rows.cards.cardId !== null
   const nextText = toNextRankText(s)
   return {
     ...base,
@@ -3986,18 +3987,20 @@ export function walletScore(request: {
     how: {
       title: SCORE_WORDS.how,
       lines: [
-        net < 0
-          ? `As set up today: costs ${wholeDollars(-net)} a year after fees`
-          : `As set up today: ${wholeDollars(net)} a year after fees`,
-        s.yardstickKind === 'scratch'
-          ? `${s.scratch.cardIds.length === 2 ? 'The best two cards' : 'The best card'} for this spending: ${yardstick} a year`
-          : s.rows.cards.cardId !== null
-            ? `Fully set up, with the best card to add: ${yardstick} a year`
-            : `Fully set up: ${yardstick} a year`,
         net > 0
-          ? `${wholeDollars(net)} is ${String(s.score)} of every $100 of ${yardstick}`
+          ? // "= 71 out of 100" stays on one line.
+            `${wholeDollars(net)} ÷ ${yardstick} =\u00a0${String(s.score)}\u00a0${OUT_OF_100.replace(/ /g, '\u00a0')}`
           : 'Cards that earn less than their fees score 0',
-        `A card to add counts once it adds ${wholeDollars(CARD_TO_ADD_LINE)} a year or more`,
+        s.yardstickKind === 'scratch'
+          ? `100 means ${s.scratch.cardIds.length === 2 ? 'the best two cards' : 'the best card'} for this spending, credits not counted`
+          : `100 means your ${s.cards === 1 ? 'card' : 'cards'} fully set up${addsCard ? ', plus a card to add' : ''}`,
+        ...(addsCard
+          ? [
+              `A card to add counts once it adds ${wholeDollars(CARD_TO_ADD_LINE)} a year or more`,
+            ]
+          : answeredCredits > 0
+            ? ['Credits count once you mark them used']
+            : []),
       ],
     },
     cardPoints: s.cardPoints
