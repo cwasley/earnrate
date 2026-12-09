@@ -24,7 +24,16 @@ test('the credits step saves only through model.edit with the credit and credits
   const view = await swift('ScoreCreditsView.swift')
   const calls = [...view.matchAll(/model\.(\w+)/g)].map((m) => m[1])
   expect(new Set(calls)).toEqual(
-    new Set(['edit', 'cardSettings', 'walletCards', 'revision']),
+    new Set([
+      'edit',
+      'cardSettings',
+      'walletCards',
+      'revision',
+      'screenshotDetail',
+      'scoreStale',
+      'cachedScore',
+      'walletScore',
+    ]),
   )
   expect(view.match(/model\.edit\(/g)).toHaveLength(1)
   const save = block(view, 'private func save(')
@@ -54,33 +63,43 @@ test("the credits step reuses card settings' tiles and the card page's grid", as
   expect(view).toContain('CreditMarkTile(tile: tile')
   expect(view).toContain('CreditMarkTaps()')
   expect(view).toMatch(/\.disabled\(unanswered > 0\)/)
-  expect(view).toMatch(/\.task\(id: "\\\(model\.revision\)/)
+  expect(view).toContain('.task(id: model.revision)')
   expect(view).not.toMatch(/TextField|DollarField/)
 })
 
-test('the score hand-off reads the debug score only in one private function each, with none in a release build', async () => {
-  const cases: [string, string[]][] = [
-    [
-      'ScoreCreditsView.swift',
-      ['private func scoreCredits() -> WalletScore.Credits?'],
-    ],
-    [
-      'AddCardsFlow.swift',
-      [
-        'private func scoreOpen() -> String?',
-        'private func cardsToAnswer() -> [String]?',
-      ],
-    ],
+// Every sample read sits in a debug build, behind a debug detail.
+function samplesOnlyBehindDetail(source: string): void {
+  const reads = [
+    ...source.matchAll(/\.sample\b|debugSample|creditsSample|sampleJSON/g),
   ]
-  for (const [file, heads] of cases) {
-    let rest = await swift(file)
-    for (const head of heads) {
-      const fn = block(rest, head)
-      expect(fn).toMatch(/#if DEBUG[\s\S]*#else\s*nil\s*#endif/)
-      rest = rest.replace(fn, '')
-    }
-    expect(rest).not.toMatch(/\.sample\b|debugSample|creditsSample/)
+  for (const read of reads) {
+    const before = source.slice(0, read.index)
+    expect(before.lastIndexOf('#if DEBUG')).toBeGreaterThan(
+      before.lastIndexOf('#endif'),
+    )
+    expect(source.slice(read.index - 12, read.index + 50)).toContain(
+      'WalletScore.debugSample(model.screenshotDetail)',
+    )
   }
+}
+
+test('the score hand-off reads the real score, and a sample only behind a debug detail', async () => {
+  const credits = await swift('ScoreCreditsView.swift')
+  expect(
+    block(credits, 'private func scoreCredits() async -> WalletScore.Credits?'),
+  ).toMatch(/model\.cachedScore[\s\S]*model\.walletScore\(\)/)
+  samplesOnlyBehindDetail(credits)
+  const flow = await swift('AddCardsFlow.swift')
+  expect(block(flow, 'private func scoreOpen() -> String?')).toContain(
+    'model.walletHome.score?.open',
+  )
+  const toAnswer = block(flow, 'private func cardsToAnswer() -> [String]?')
+  expect(toAnswer).toContain('model.cachedScore')
+  expect(toAnswer).toContain('unanswered.ids')
+  expect(block(flow, 'private func creditsToAnswer(')).toContain(
+    'model.cardSettings(id)',
+  )
+  samplesOnlyBehindDetail(flow)
 })
 
 test('adding cards ends on the credits step or the score', async () => {

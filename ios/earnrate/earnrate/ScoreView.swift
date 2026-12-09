@@ -12,16 +12,23 @@ struct ScoreView: View {
 
     private func currentScore() -> WalletScore? {
         #if DEBUG
-        WalletScore.debugSample(model.screenshotDetail) ?? .sample
-        #else
-        nil
+        if let sample = WalletScore.debugSample(model.screenshotDetail) { return sample }
         #endif
+        return model.cachedScore
+    }
+
+    // A score worked out before the credits were answered would ask for them
+    // again, so it waits for the new one; a stale number shows as it is.
+    private var waiting: Bool {
+        guard model.hasCards else { return false }
+        guard let score else { return true }
+        return score.state == .credits && model.scoreStale && score == model.cachedScore
     }
 
     var body: some View {
         ScrollViewReader { proxy in
             List {
-                if let score {
+                if let score, !waiting {
                     if score.state == .credits, let credits = score.credits {
                         CreditsFirst(credits: credits, arts: arts(score, credits)) { open(.credits) }
                     } else if let rank = score.rank, let value = score.score {
@@ -31,6 +38,11 @@ struct ScoreView: View {
                         }
                         Section {
                             VStack(alignment: .leading, spacing: 10) {
+                                if ScoreHistory.shared.fellWithNewData(score) {
+                                    Text(score.dataChanged)
+                                        .font(.subheadline.weight(.semibold))
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
                                 Text(score.sentence)
                                     .font(.subheadline)
                                     .fixedSize(horizontal: false, vertical: true)
@@ -78,6 +90,15 @@ struct ScoreView: View {
             }
             .listSectionSpacing(.compact)
             .canvasList()
+            .overlay {
+                if waiting { ProgressView() }
+            }
+            // Only when stale: between a wallet save and its revision the
+            // engine's cache still holds the old score, and asking then
+            // would keep it under the new wallet's key.
+            .task(id: model.revision) {
+                if model.scoreStale { try? await model.walletScore() }
+            }
             #if DEBUG
             .task {
                 guard model.screenshotDetail == "score-stamps" else { return }
@@ -89,7 +110,7 @@ struct ScoreView: View {
         .navigationTitle("earnrate score")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            if let score {
+            if let score, !waiting {
                 ToolbarItem(placement: .primaryAction) {
                     ScoreShareButton(score: score)
                 }

@@ -8,6 +8,7 @@ struct ScoreCreditsView: View {
     let onDone: () -> Void
 
     @State private var shown: [Asked] = []
+    @State private var credits: WalletScore.Credits?
     @State private var loaded = false
     @State private var taps: [String: CreditMarkTaps] = [:]
     @State private var heights: [String: CreditMarkTile.Heights] = [:]
@@ -26,12 +27,14 @@ struct ScoreCreditsView: View {
         let credits: CardSettings.Credits
     }
 
-    private func scoreCredits() -> WalletScore.Credits? {
+    // The words and cards from a score worked out for the wallet as it is;
+    // nil once every credit is answered.
+    private func scoreCredits() async -> WalletScore.Credits? {
         #if DEBUG
-        WalletScore.creditsSample.credits
-        #else
-        nil
+        if let sample = WalletScore.debugSample(model.screenshotDetail) { return sample.credits }
         #endif
+        if !model.scoreStale, let score = model.cachedScore { return score.credits }
+        return try? await model.walletScore()?.credits
     }
 
     private var unanswered: Int {
@@ -39,8 +42,6 @@ struct ScoreCreditsView: View {
     }
 
     var body: some View {
-        let credits = scoreCredits()
-        let asked = credits?.cardIds ?? []
         List {
             if let lead = credits?.lead {
                 Section {
@@ -79,10 +80,13 @@ struct ScoreCreditsView: View {
         .overlay {
             if !loaded { ProgressView() }
         }
-        .navigationTitle(credits?.title ?? "")
+        .navigationTitle(credits?.title ?? shown.first?.credits.title ?? "")
         .navigationBarTitleDisplayMode(.inline)
-        .task(id: "\(model.revision)|\(asked.joined(separator: ","))") {
-            await load(asked)
+        .task(id: model.revision) {
+            // The words stay once the last credit is answered and the score
+            // has none to give.
+            if !loaded { credits = await scoreCredits() }
+            await load(credits?.cardIds)
         }
         .refusalAlert($refusal)
         .sensoryFeedback(.selection, trigger: tapped)
@@ -168,15 +172,17 @@ struct ScoreCreditsView: View {
         Task { refusal = await model.edit(id, edit) }
     }
 
-    private func load(_ asked: [String]) async {
+    // With nothing left to answer (the Credits row of a ready score), every
+    // card with credits, to change an answer.
+    private func load(_ asked: [String]?) async {
         let held = Set(model.walletCards.map(\.id))
         let before = Set(shown.map(\.id))
         var ids = shown.map(\.id)
-        for id in asked where !ids.contains(id) { ids.append(id) }
+        for id in asked ?? model.walletCards.map(\.id) where !ids.contains(id) { ids.append(id) }
         var next: [Asked] = []
         for id in ids where held.contains(id) {
-            guard let settings = try? await model.cardSettings(id), let credits = settings.credits else { continue }
-            if before.contains(id) || credits.tiles.contains(where: { $0.answer == nil }) {
+            guard let settings = try? await model.cardSettings(id), let credits = settings.credits, !credits.tiles.isEmpty else { continue }
+            if before.contains(id) || asked == nil || credits.tiles.contains(where: { $0.answer == nil }) {
                 next.append(Asked(id: id, settings: settings, credits: credits))
             }
         }

@@ -104,7 +104,10 @@ private struct WalletList: View {
                 .task { await screenshotDemo(proxy) }
             #endif
                 .task(id: model.revision) {
+                    // The dollars first: the score takes the engine for
+                    // seconds. Only a stale score: see ScoreView.
                     worth = try? await model.walletWorth()
+                    if model.scoreStale { try? await model.walletScore() }
                 }
                 .task(id: model.todoRequests) {
                     guard model.todoRequests > 0, !home.todo.isEmpty else { return }
@@ -301,10 +304,9 @@ private struct WalletList: View {
 
     private func currentScore() -> WalletScore? {
         #if DEBUG
-        WalletScore.debugSample(model.screenshotDetail) ?? .sample
-        #else
-        nil
+        if let sample = WalletScore.debugSample(model.screenshotDetail) { return sample }
         #endif
+        return model.cachedScore
     }
 
     #if DEBUG

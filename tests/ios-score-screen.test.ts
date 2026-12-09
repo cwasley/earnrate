@@ -55,12 +55,44 @@ test('the score screen keeps the stamps and share calls other files own', async 
   expect(view).toContain('ScoreShareButton(score: score)')
 })
 
-test('each screen reads the debug score in one private function that has none in a release build', async () => {
+// Every sample read sits in a debug build, behind a debug detail.
+function samplesOnlyBehindDetail(source: string): void {
+  const reads = [
+    ...source.matchAll(/\.sample\b|debugSample|creditsSample|sampleJSON/g),
+  ]
+  for (const read of reads) {
+    const before = source.slice(0, read.index)
+    expect(before.lastIndexOf('#if DEBUG')).toBeGreaterThan(
+      before.lastIndexOf('#endif'),
+    )
+    expect(source.slice(read.index - 12, read.index + 50)).toContain(
+      'WalletScore.debugSample(model.screenshotDetail)',
+    )
+  }
+}
+
+test('each screen shows the real score, and a sample only behind a debug detail', async () => {
   for (const file of ['ScoreView.swift', 'WalletTab.swift']) {
     const source = await swift(file)
     const fn = block(source, 'private func currentScore() -> WalletScore?')
-    expect(fn).toMatch(/#if DEBUG[\s\S]*#else\s*nil\s*#endif/)
-    const rest = source.replace(fn, '')
-    expect(rest).not.toMatch(/\.sample\b|debugSample|creditsSample/)
+    expect(fn).toContain('return model.cachedScore')
+    expect(fn).toMatch(
+      /#if DEBUG\s*if let sample = WalletScore\.debugSample\(model\.screenshotDetail\) \{ return sample \}\s*#endif/,
+    )
+    samplesOnlyBehindDetail(source)
   }
+})
+
+test('the score screen and the wallet tile refresh the score for the wallet as it is', async () => {
+  const view = await swift('ScoreView.swift')
+  expect(view).toMatch(
+    /\.task\(id: model\.revision\) \{\s*if model\.scoreStale \{ try\? await model\.walletScore\(\) \}/,
+  )
+  expect(view).toMatch(
+    /if ScoreHistory\.shared\.fellWithNewData\(score\) \{\s*Text\(score\.dataChanged\)/,
+  )
+  const wallet = await swift('WalletTab.swift')
+  expect(wallet).toMatch(
+    /\.task\(id: model\.revision\) \{[^}]*model\.walletWorth\(\)\s*if model\.scoreStale \{ try\? await model\.walletScore\(\) \}/,
+  )
 })

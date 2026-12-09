@@ -14,6 +14,8 @@ struct AddCardsFlow: View {
     @State private var setup: Setup?
     @State private var asking = false
     @State private var finished = 0
+    // The added cards with a credit to answer, and the cards it was worked out for.
+    @State private var unanswered: (cards: [String], ids: [String]) = ([], [])
 
     var body: some View {
         NavigationStack {
@@ -45,6 +47,8 @@ struct AddCardsFlow: View {
         .onDisappear { model.addingCardsInPlace = false }
         .task(id: added) {
             setup = added.isEmpty ? nil : try? await model.setup(for: added)
+            let ids = await creditsToAnswer(added)
+            if !Task.isCancelled { unanswered = (added, ids) }
         }
         .sensoryFeedback(.success, trigger: finished)
     }
@@ -55,11 +59,25 @@ struct AddCardsFlow: View {
 
     private func done() {
         finished += 1
-        if !model.addingCardsInPlace {
-            model.tab = .wallet
-            if let landing { model.walletPath = [landing] }
+        Task {
+            if !model.addingCardsInPlace, unanswered.cards != added {
+                unanswered = (added, await creditsToAnswer(added))
+            }
+            if !model.addingCardsInPlace {
+                model.tab = .wallet
+                if let landing { model.walletPath = [landing] }
+            }
+            dismiss()
         }
-        dismiss()
+    }
+
+    private func creditsToAnswer(_ ids: [String]) async -> [String] {
+        var found: [String] = []
+        for id in ids {
+            guard let settings = try? await model.cardSettings(id), let credits = settings.credits else { continue }
+            if credits.tiles.contains(where: { $0.answer == nil }) { found.append(id) }
+        }
+        return found
     }
 
     private var firstCards: Bool { before.isEmpty && !model.addingCardsInPlace }
@@ -78,19 +96,18 @@ struct AddCardsFlow: View {
     }
 
     private func scoreOpen() -> String? {
-        #if DEBUG
-        WalletScore.creditsSample.credits?.button
-        #else
-        nil
-        #endif
+        model.walletHome.score?.open
     }
 
+    // A score from before the add doesn't know the added cards, so their
+    // own credits answer for them: worked out as each card is tapped, since
+    // the score takes seconds.
     private func cardsToAnswer() -> [String]? {
         #if DEBUG
-        WalletScore.creditsSample.credits?.cardIds
-        #else
-        nil
+        if let sample = WalletScore.debugSample(model.screenshotDetail) { return sample.credits?.cardIds ?? [] }
         #endif
+        if !model.scoreStale, let score = model.cachedScore { return score.credits?.cardIds ?? [] }
+        return unanswered.cards == added ? unanswered.ids : nil
     }
 }
 
