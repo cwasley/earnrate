@@ -517,7 +517,7 @@ describe("the iPhone app's earnrate score", () => {
   )
 
   test(
-    'the Cards row says One worth adding however many cards would add',
+    'the Cards row says One worth adding, and only the card it names carries points',
     () => {
       const s = ready(
         score(
@@ -530,9 +530,16 @@ describe("the iPhone app's earnrate score", () => {
           ),
         ),
       )
-      expect(s.cardPoints.length).toBeGreaterThan(1)
       expect(s.rows.cards.value).toBe('One worth adding')
-      expect(s.raise.rows.filter((r) => r.kind === 'card')).toHaveLength(1)
+      const cards = s.raise.rows.filter((r) => r.kind === 'card')
+      expect(cards).toHaveLength(1)
+      expect(s.cardPoints).toEqual([
+        {
+          cardId: cards[0]?.id.replace(/^card:/, ''),
+          points: cards[0]?.points,
+          label: `Adds ${String(cards[0]?.points?.slice(1))} to your earnrate score`,
+        },
+      ])
     },
     TIMEOUT,
   )

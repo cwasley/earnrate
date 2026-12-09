@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { parseWalletText } from '../../src/data/load.ts'
 import { creditChoices } from '../../src/engine/credits.ts'
-import { idealHolding } from '../../src/engine/explore.ts'
+import { idealHolding, type Picks } from '../../src/engine/explore.ts'
 import type { Spending } from '../../src/engine/renewal.ts'
 import { typicalSpendLines } from '../../src/engine/simulate.ts'
 import {
@@ -143,4 +143,25 @@ export const CASHBACK_NINE = [
 export async function exampleInput(catalog: Catalog): Promise<ScoreInput> {
   const wallet = parseWalletText(await readFile(EXAMPLE_WALLET, 'utf8'))
   return walletScoreInput(catalog, wallet, SCORE_TODAY)
+}
+
+// The wallet with the score's card to add added and set up as its row says,
+// its credits unanswered.
+export function withAdded(
+  input: ScoreInput,
+  row: { cardId: string; done: { picks: Picks; activated: string[] } },
+): ScoreInput {
+  return {
+    ...input,
+    cards: [
+      ...input.cards,
+      {
+        id: row.cardId,
+        picks: row.done.picks,
+        ...(row.done.activated.length > 0
+          ? { activated: row.done.activated }
+          : {}),
+      },
+    ],
+  }
 }

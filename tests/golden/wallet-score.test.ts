@@ -23,6 +23,7 @@ import {
   PREMIUM_TRIO,
   SCORE_TODAY,
   typical,
+  withAdded,
   withCard,
 } from './score-wallets.ts'
 
@@ -70,6 +71,32 @@ describe(
       expect(s.creditsUnanswered).toBe(0)
     })
 
+    test('Citi Double Cash alone: Blue Cash Preferred adds 17, to 88, or 89 with its Disney+ credit used', () => {
+      const input = plain(['citi-double-cash'])
+      const s = score(input)
+      const row = s.raise.at(-1)
+      if (row?.kind !== 'card') throw new Error('no card row')
+      expect(row).toMatchObject({
+        cardId: 'amex-blue-cash-preferred',
+        points: 17,
+      })
+      expect(Math.round(row.dollars)).toBe(185)
+      expect(s.rows.cards).toEqual({
+        points: 17,
+        cardId: 'amex-blue-cash-preferred',
+      })
+      const after = withAdded(input, row)
+      expect(score(after).score).toBe(88)
+      expect(score(answered(catalog, after, 'none')).score).toBe(88)
+      expect(
+        score(
+          answered(catalog, after, {
+            'amex-blue-cash-preferred': ['disney-streaming'],
+          }),
+        ).score,
+      ).toBe(89)
+    })
+
     test('Freedom Unlimited + Freedom Flex: 77 with the quarter activated, 73 without', () => {
       const ids = ['chase-freedom-unlimited', 'chase-freedom-flex']
       const set = withCard(plain(ids), 'chase-freedom-flex', {
@@ -115,12 +142,16 @@ describe(
       expect(Math.round(ordinary.net)).toBe(644)
       expect(Math.round(ordinary.yardstick)).toBe(729)
       expect(ordinary.yardstickKind).toBe('add')
-      expect(ordinary.cardPoints[0]).toMatchObject({
+      expect(ordinary.rows.cards).toEqual({
+        points: 8,
         cardId: 'usbank-cash-plus',
-        points: 12,
       })
-      for (const c of ordinary.cardPoints)
-        expect(Math.round(c.dollars)).toBeGreaterThanOrEqual(25)
+      const row = ordinary.raise.at(-1)
+      if (row?.kind !== 'card') throw new Error('no card row')
+      expect(Math.round(row.dollars)).toBe(85)
+      expect(
+        score(withAdded(answered(catalog, base, ORDINARY), row)).score,
+      ).toBe(96)
       expect(score(answered(catalog, base, 'all')).score).toBe(92)
     })
 
@@ -139,10 +170,14 @@ describe(
       expect(s.yardstickKind).toBe('add')
       expect(s.rows.cards.cardId).toBe('usbank-altitude-connect')
       expect(Math.round(s.yardstick - s.netSetUp)).toBe(25)
-      expect(s.raise.at(-1)).toMatchObject({
+      const row = s.raise.at(-1)
+      expect(row).toMatchObject({
         kind: 'card',
         cardId: 'usbank-altitude-connect',
+        points: 3,
       })
+      if (row?.kind !== 'card') throw new Error('no card row')
+      expect(score(withAdded(active(middle), row)).score).toBe(100)
     })
 
     test('the no-fee four: 84 with the Cash+ picks not made, 94 once made', () => {

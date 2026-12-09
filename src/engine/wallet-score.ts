@@ -85,8 +85,11 @@ export type RaiseRow =
       kind: 'card'
       title: string
       cardId: string
+      // What the score would really rise by with this card added and set up
+      // (`done`), its credits not yet answered: 0 when that rounds to nothing.
       points: number
       dollars: number
+      done: { picks: Picks; activated: string[] }
     }
 
 export type WalletScore = {
@@ -113,8 +116,8 @@ export type WalletScore = {
     cards: { points: number; cardId: string | null }
   }
   todos: ScoreTodo[] // every to-do worth a dollar or more, by points
-  // Each card that would add CARD_TO_ADD_LINE a year or more, with the
-  // points it alone would add: most points first.
+  // The card to add, with the points it would really add; empty when no
+  // card adds CARD_TO_ADD_LINE a year.
   cardPoints: CardPoints[]
   // At most RAISE_ROWS: to-dos by points, then unanswered credits, then the
   // card to add last. Never a card to close.
@@ -357,28 +360,32 @@ export const cardName = (catalog: Catalog, cardId: string) => {
   return card ? (card.short_name ?? shortCardName(card.name)) : 'this card'
 }
 
-// The points a card to add would raise the score by, for its gain a year:
-// none below CARD_TO_ADD_LINE.
-export function pointsForGain(
-  s: Pick<WalletScore, 'score' | 'net' | 'yardstick'>,
-  gain: number,
-): number {
-  if (Math.round(gain) < CARD_TO_ADD_LINE) return 0
-  return Math.max(0, scoreOf(s.net + gain, s.yardstick) - s.score)
-}
+// This period's bonuses on a card that can still be activated.
+const activationsOpen = (catalog: Catalog, cardId: string, today: string) =>
+  (catalog.cards.find((c) => c.id === cardId)?.rules ?? [])
+    .filter(
+      (r) =>
+        r.requires?.activation === true &&
+        currentRule(r, today) &&
+        (r.activate_by === undefined || r.activate_by >= today) &&
+        (r.activate_from === undefined || r.activate_from <= today),
+    )
+    .map((r) => r.id)
 
-// Null with no card earnrate knows, or no spending to score.
-export function walletScore(
+// The number and what it rests on. Null with no card earnrate knows, or no
+// spending to score.
+function scoreCore(
   catalog: Catalog,
   input: ScoreInput,
   today: string,
   spending: Spending,
-  options: ScoreOptions = {},
-): WalletScore | null {
+  given: ScratchBest | null | undefined,
+  // Only these cards are tried as the card to add.
+  consider?: (cardId: string) => boolean,
+) {
   const cards = known(catalog, input)
   if (cards.length === 0) return null
   const scored: ScoreInput = { ...input, cards }
-  const name = options.cardName ?? ((id: string) => cardName(catalog, id))
   const { wallet, cards: report } = reportWallet(
     catalog,
     scored,
@@ -397,14 +404,14 @@ export function walletScore(
     wallet,
     spending.lines,
     reportOptions(catalog, scored, today),
+    consider && ((card) => consider(card.id)),
   ).additions
   const best = additions[0]
   const next = best !== undefined && Math.round(best.gain) > 0 ? best : null
 
-  let scratch =
-    options.scratch === undefined
-      ? scratchBest(catalog, scored, today, spending)
-      : options.scratch
+  const fromScratch =
+    given === undefined ? scratchBest(catalog, scored, today, spending) : given
+  let scratch = fromScratch
   // Beside one held card, the card to add makes a pair the catalog's
   // shortlist can miss, as in reportBest.
   if (next !== null && cards.length === 1) {
@@ -420,7 +427,103 @@ export function walletScore(
   const scratchNet = scratch?.net ?? -Infinity
   const yardstick = Math.max(scratchNet, withCard)
   if (!(yardstick > 0) || scratch === null) return null
-  const score = scoreOf(net, yardstick)
+  return {
+    cards,
+    scored,
+    wallet,
+    report,
+    projected,
+    simulate,
+    full,
+    net,
+    next: counts ? next : null,
+    additions,
+    fromScratch,
+    scratch,
+    withCard,
+    scratchNet,
+    yardstick,
+    score: scoreOf(net, yardstick),
+  }
+}
+
+type Core = NonNullable<ReturnType<typeof scoreCore>>
+
+// The card to add with the points it would really add. Adding a card moves
+// the yardstick, so they're the score of the wallet with it added and set up
+// (its credits unanswered, as they are the moment it's added), against that
+// wallet's own yardstick, less the score now.
+function cardToAdd(
+  catalog: Catalog,
+  core: Core,
+  today: string,
+  spending: Spending,
+) {
+  const { next, scored, score } = core
+  if (next === null) return null
+  const done = {
+    picks: next.picks,
+    activated: activationsOpen(catalog, next.cardId, today),
+  }
+  const added: ScoreInput = {
+    ...scored,
+    cards: [
+      ...scored.cards,
+      {
+        id: next.cardId,
+        picks: done.picks,
+        ...(done.activated.length > 0 ? { activated: done.activated } : {}),
+      },
+    ],
+  }
+  // A card adds no more beside one more card than it adds now, so only cards
+  // that clear the line now can be the next card to add.
+  const clears = new Set(
+    core.additions
+      .filter((a) => Math.round(a.gain) >= CARD_TO_ADD_LINE)
+      .map((a) => a.cardId),
+  )
+  const after = scoreCore(
+    catalog,
+    added,
+    today,
+    spending,
+    core.fromScratch,
+    (id) => clears.has(id),
+  )
+  return {
+    cardId: next.cardId,
+    dollars: next.gain,
+    points: Math.max(0, (after?.score ?? score) - score),
+    done,
+  }
+}
+
+export function walletScore(
+  catalog: Catalog,
+  input: ScoreInput,
+  today: string,
+  spending: Spending,
+  options: ScoreOptions = {},
+): WalletScore | null {
+  const core = scoreCore(catalog, input, today, spending, options.scratch)
+  if (core === null) return null
+  const {
+    cards,
+    scored,
+    wallet,
+    report,
+    projected,
+    simulate,
+    full,
+    net,
+    scratch,
+    withCard,
+    scratchNet,
+    yardstick,
+    score,
+  } = core
+  const name = options.cardName ?? ((id: string) => cardName(catalog, id))
 
   const todos = todoDrafts(catalog, projected, report, scored, today, name)
     .map(({ change, ...t }): ScoreTodo => {
@@ -450,14 +553,7 @@ export function walletScore(
       : []
   })
   const open = choices.filter((c) => c.answer === null)
-  const partial = { score, net, yardstick }
-  const card = counts
-    ? {
-        cardId: next.cardId,
-        dollars: next.gain,
-        points: pointsForGain(partial, next.gain),
-      }
-    : null
+  const card = cardToAdd(catalog, core, today, spending)
 
   const raise: RaiseRow[] = []
   const tail: RaiseRow[] = []
@@ -500,14 +596,10 @@ export function walletScore(
       cards: { points: card?.points ?? 0, cardId: card?.cardId ?? null },
     },
     todos,
-    cardPoints: additions
-      .filter((a) => Math.round(a.gain) >= CARD_TO_ADD_LINE)
-      .map((a) => ({
-        cardId: a.cardId,
-        points: pointsForGain(partial, a.gain),
-        dollars: a.gain,
-      }))
-      .sort((a, b) => b.points - a.points || b.dollars - a.dollars),
+    cardPoints:
+      card === null
+        ? []
+        : [{ cardId: card.cardId, points: card.points, dollars: card.dollars }],
     raise,
   }
 }

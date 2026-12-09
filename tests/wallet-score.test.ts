@@ -2,7 +2,6 @@ import { beforeAll, describe, expect, test } from 'vitest'
 import { loadCatalog } from '../src/data/load.ts'
 import {
   CARD_TO_ADD_LINE,
-  pointsForGain,
   NOT_A_CREDIT_SCORE,
   OUT_OF_100,
   rankLabel,
@@ -31,6 +30,7 @@ import {
   PREMIUM_TRIO,
   SCORE_TODAY,
   typical,
+  withAdded,
 } from './golden/score-wallets.ts'
 
 let catalog: Catalog
@@ -137,6 +137,26 @@ describe('the score keeps its rules', () => {
     expect(checked).toBeGreaterThanOrEqual(3)
   }, 120_000)
 
+  test('adding the card to add raises it by exactly its points', () => {
+    let checked = 0
+    for (const w of wallets)
+      for (const input of [
+        w.input,
+        answered(catalog, w.input, 'none'),
+        answered(catalog, w.input, ORDINARY),
+      ]) {
+        const s = score(input)
+        const row = s.raise.find((r) => r.kind === 'card')
+        if (row?.kind !== 'card') continue
+        const after = score(withAdded(input, row))
+        expect(after.score, `${w.name} ${row.cardId}`).toBe(
+          s.score + row.points,
+        )
+        checked++
+      }
+    expect(checked).toBeGreaterThanOrEqual(10)
+  }, 240_000)
+
   test('answering a credit either way never lowers it', () => {
     for (const w of wallets) {
       const s = states(w.input)
@@ -187,23 +207,28 @@ describe('the score keeps its rules', () => {
           expect(Math.round(row.dollars)).toBeGreaterThanOrEqual(
             CARD_TO_ADD_LINE,
           )
-      expect(pointsForGain(s, CARD_TO_ADD_LINE - 1)).toBe(0)
+      expect(s.cardPoints.length).toBeLessThanOrEqual(1)
       for (const c of s.cardPoints) {
         expect(Math.round(c.dollars)).toBeGreaterThanOrEqual(CARD_TO_ADD_LINE)
         expect(c.points).toBeGreaterThanOrEqual(0)
       }
-      const points = s.cardPoints.map((c) => c.points)
-      expect([...points].sort((a, b) => b - a)).toEqual(points)
       const row = s.raise.find((r) => r.kind === 'card')
       if (row?.kind === 'card')
-        expect(s.cardPoints[0]).toEqual({
-          cardId: row.cardId,
-          points: row.points,
-          dollars: row.dollars,
-        })
+        expect(s.cardPoints).toEqual([
+          { cardId: row.cardId, points: row.points, dollars: row.dollars },
+        ])
       if (s.rows.cards.cardId !== null)
-        expect(s.cardPoints[0]?.cardId).toBe(s.rows.cards.cardId)
-      if (s.rows.cards.cardId === null) expect(s.rows.cards.points).toBe(0)
+        expect(s.cardPoints).toEqual([
+          {
+            cardId: s.rows.cards.cardId,
+            points: s.rows.cards.points,
+            dollars: expect.any(Number) as number,
+          },
+        ])
+      if (s.rows.cards.cardId === null) {
+        expect(s.rows.cards.points).toBe(0)
+        expect(s.cardPoints).toEqual([])
+      }
     }
   }, 120_000)
 
@@ -289,7 +314,7 @@ describe('the score in words', () => {
     const trio = score(answered(catalog, plain(CHASE_TRIO), ORDINARY))
     expect(trio.raise.map(raiseRowText)).toEqual([
       'Activate Chase Freedom Flex this quarter · +3',
-      'A card to add · +17',
+      'A card to add · +9',
     ])
     const four = score(plain(NO_FEE_FOUR))
     expect(raiseRowText(four.raise[0] ?? never())).toBe(
