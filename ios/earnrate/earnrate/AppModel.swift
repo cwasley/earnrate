@@ -856,7 +856,7 @@ enum AppTab: Hashable {
 
     private func scoreKey() -> String {
         let hash = SHA256.hash(data: wallet.load() ?? Data()).map { String(format: "%02x", $0) }.joined()
-        return [dataVersion, hash, spendingText, Day.text(.now)].joined(separator: "|")
+        return [Self.appBuild, dataVersion, hash, spendingText, Day.text(.now)].joined(separator: "|")
     }
 
     private func scratchKey() -> String {
@@ -867,8 +867,11 @@ enum AppTab: Hashable {
         }
         let given = (try? JSONSerialization.data(withJSONObject: parts, options: [.sortedKeys]))
             .map { String(decoding: $0, as: UTF8.self) } ?? ""
-        return [dataVersion, given, spendingText, Day.text(.now)].joined(separator: "|")
+        return [Self.appBuild, dataVersion, given, spendingText, Day.text(.now)].joined(separator: "|")
     }
+
+    // A score.json from another build may carry that build's rows and wording.
+    nonisolated private static let appBuild = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? ""
 
     // A big purchase's offers: every offer is ranked once, on the second
     // engine, so each tap after the first is quick.
