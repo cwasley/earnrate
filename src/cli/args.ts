@@ -5,10 +5,18 @@ import {
   type ValuationProfile,
 } from '../engine/profiles.ts'
 import { knownMemberships } from '../engine/setup.ts'
+import { SAY_ABROAD } from '../engine/text.ts'
 import type { Channel } from '../engine/types.ts'
 import { COUNTRY_CODE, countryProblem } from '../schema/common.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import { PaymentMethod } from '../schema/card.ts'
+
+// The CLI's way to say a purchase is abroad, where answers say "say so".
+const SAY_ABROAD_CLI =
+  "If you're paying outside the U.S., add --country with the country's two-letter code (like --country FR) and foreign fees are counted."
+
+export const withCountryOption = (assumptions: string[]) =>
+  assumptions.map((a) => a.replace(SAY_ABROAD, SAY_ABROAD_CLI))
 
 export type CliOptions = {
   merchant: string

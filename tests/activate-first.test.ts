@@ -142,7 +142,7 @@ describe('a category choice with nothing picked that would beat the pick', () =>
       cardId: 'citi-custom-cash',
       choiceId: 'top-category',
       option: 'restaurants',
-      text: 'Citi Custom Cash earns 5% here with restaurants as your 5% category.',
+      text: 'Citi Custom Cash earns 5% here if restaurants is your 5% pick.',
     })
     expect(r.notes[0]).toBe(r.pickFirst?.text)
   })
@@ -154,7 +154,18 @@ describe('a category choice with nothing picked that would beat the pick', () =>
       '2026-12-08',
     )
     expect(r.pickFirst?.text).toBe(
-      'U.S. Bank Cash+ earns 5% here with electronics stores as one of your 5% categories.',
+      'U.S. Bank Cash+ earns 5% here if electronics stores is one of your 5% picks.',
+    )
+  })
+
+  test('a pick whose name is a list reads the same way', () => {
+    const r = ask(
+      wallet(['amex-gold', 'usbank-cash-plus']),
+      'netflix',
+      '2026-12-08',
+    )
+    expect(r.pickFirst?.text).toBe(
+      'U.S. Bank Cash+ earns 5% here if TV, internet & streaming is one of your 5% picks.',
     )
   })
 
@@ -163,7 +174,7 @@ describe('a category choice with nothing picked that would beat the pick', () =>
     const custom = w.cards[1]
     if (custom) custom.checkout_label = 'Custom Cash'
     expect(ask(w, 'restaurants', '2026-12-08').pickFirst?.text).toBe(
-      'Custom Cash earns 5% here with restaurants as your 5% category.',
+      'Custom Cash earns 5% here if restaurants is your 5% pick.',
     )
   })
 
@@ -205,7 +216,7 @@ describe('the lines under the headline only offer a card that earns more', () =>
   test('a card that still earns after its fee, over a pick that costs, with no minus', () => {
     const r = abroad(['citi-custom-cash', 'citi-double-cash'])
     expect(r.pickFirst?.text).toBe(
-      'Citi Custom Cash earns 2% here with restaurants as your 5% category.',
+      'Citi Custom Cash earns 2% here if restaurants is your 5% pick.',
     )
     for (const note of r.notes) expect(note).not.toMatch(/[−-]\d/)
   })
