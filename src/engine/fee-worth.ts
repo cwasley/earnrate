@@ -5,17 +5,18 @@
 import type { Card } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
-import { EPSILON } from './compare.ts'
+import { EPSILON, HALF_CENT } from './compare.ts'
 import { allCreditsYear, type CreditsYear } from './credits.ts'
 import { matchesFilters } from './explore.ts'
 import { VALUATION_PROFILES } from './profiles.ts'
-import { renewalCheck, renewalDue } from './renewal.ts'
+import { renewalDue, renewalRuns, rewardsAddedBy } from './renewal.ts'
 import { creditWhere } from './rule-text.ts'
 import {
   resolveSpendLines,
   simulateSingles,
   typicalSpend,
   typicalSpendLines,
+  type LineResult,
   type LineSite,
   type ResolvedLine,
   type Simulation,
@@ -398,7 +399,27 @@ export type FeeLevel = {
   // credits and fee: beyond the person's other cards when `wallet` is
   // given, else beyond the best no-fee card.
   extra: number
+  // With `wallet`, where that comes from: the card's bonus lines and any
+  // other line it changes, from the same two years `extra` is, and `rest`
+  // (points every year, spend milestones). They add up to `extra`.
+  lines: FeeLine[] | null
+  rest: number
 }
+
+// One spending line of the person's year, with the card and without it.
+export type FeeLine = {
+  label: string
+  bonus: boolean // one of the card's bonus lines
+  added: number // dollars a year the card adds here
+  rate: number // percent the card itself returns here
+  // The card that takes the line with the card in the wallet, and the one
+  // that takes it without, each with its return there in percent.
+  winner: { cardId: string; rate: number } | null
+  rival: { cardId: string; rate: number } | null
+}
+
+const lineCard = (l: LineResult | undefined) =>
+  l?.cards[0] === undefined ? null : { cardId: l.cards[0], rate: l.returnPct }
 
 // The card at each spending level. With `wallet` (one that holds the card
 // and others), what it adds to that wallet on the typical month with its
@@ -418,18 +439,50 @@ export function feeLevels(
     const factor = SPENDING_LEVELS[level]
     const monthly = w.typical * factor
     const { card, best } = w.at(monthly)
-    const extra =
-      wallet === null
-        ? card.net - best.net + (w.card.annual_fee ?? 0)
-        : renewalCheck(catalog, wallet, w.card, start, {
-            lines: typical.map((l) =>
-              w.everywhere || bonus.has(l.label)
-                ? { ...l, monthly: l.monthly * factor }
-                : l,
-            ),
-            typical: true,
-          }).rewardsAdded
-    return { level, monthly, extra: roundCents(extra) }
+    if (wallet === null)
+      return {
+        level,
+        monthly,
+        extra: roundCents(card.net - best.net + (w.card.annual_fee ?? 0)),
+        lines: null,
+        rest: 0,
+      }
+    const runs = renewalRuns(catalog, wallet, w.card, start, {
+      lines: typical.map((l) =>
+        w.everywhere || bonus.has(l.label)
+          ? { ...l, monthly: l.monthly * factor }
+          : l,
+      ),
+      typical: true,
+    })
+    const extra = rewardsAddedBy(runs)
+    const lines = runs.withCard.lines.flatMap((on): FeeLine[] => {
+      const off = runs.without?.lines.find((l) => l.label === on.label)
+      const added = roundCents(on.earned - (off?.earned ?? 0))
+      const isBonus = bonus.has(on.label)
+      if (!isBonus && Math.abs(added) < HALF_CENT) return []
+      const winner = lineCard(on)
+      return [
+        {
+          label: on.label,
+          bonus: isBonus,
+          added,
+          rate:
+            winner?.cardId === w.card.id
+              ? on.returnPct
+              : (card.lines.find((l) => l.label === on.label)?.returnPct ?? 0),
+          winner,
+          rival: lineCard(off),
+        },
+      ]
+    })
+    return {
+      level,
+      monthly,
+      extra,
+      lines,
+      rest: roundCents(extra - lines.reduce((s, l) => s + l.added, 0)),
+    }
   })
 }
 

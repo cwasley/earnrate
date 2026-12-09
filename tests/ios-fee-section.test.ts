@@ -55,57 +55,96 @@ const legend = (v: FeeView | null | undefined) =>
   Object.fromEntries((v?.legend ?? []).map((x) => [x.kind, x.value]))
 
 describe("the card page's fee section", () => {
-  test('a held Amex Gold with Uber and Grubhub used costs about $57 beyond the other cards', () => {
+  test('a held Amex Gold opens against a no-fee card, with a switch to the other cards', () => {
     const worth = cardFeeWorth({
       id: 'amex-gold',
       wallet: goldUsing(['uber-cash', 'dining']),
       today,
     })
-    expect(worth.view).toMatchObject({
+    expect(worth.view?.against).toEqual({
+      label: 'Compared with',
+      options: [
+        { id: 'no-fee', name: 'A no-fee card' },
+        { id: 'others', name: 'Your other cards' },
+      ],
+      selected: 'no-fee',
+    })
+    expect(worth.view?.verdict).not.toContain('for you')
+    expect(worth.view?.note).toMatch(
+      /^a year after its \$325 fee, vs\. the [A-Z][\w ]+$/,
+    )
+    expect(worth.view?.legend[0]?.label).toBe('Extra points')
+    expect(worth.view?.breakdown).toBeNull()
+    expect(
+      feeWorthView({
+        basis: sure(worth.basis),
+        picked: ['uber-cash', 'dining'],
+      }),
+    ).toEqual(worth.view)
+  })
+
+  test('against the other cards, Uber and Grubhub used, it costs about $57', () => {
+    const { basis } = cardFeeWorth({
+      id: 'amex-gold',
+      wallet: goldUsing(['uber-cash', 'dining']),
+      today,
+    })
+    const view = feeWorthView({
+      basis: sure(basis),
+      picked: ['uber-cash', 'dining'],
+      against: 'others',
+    })
+    expect(view).toMatchObject({
       verdict: 'Not worth it for you',
       tone: 'weak',
       figure: 'Costs about $57',
       note: 'a year after its $325 fee, beyond what your other cards earn',
+      against: { selected: 'others' },
       credits: null,
     })
-    expect(legend(worth.view)).toEqual({
+    expect(legend(view)).toEqual({
       extra: '$28',
       credits: '$240',
       fee: '$325',
     })
-    expect(worth.view?.bar).toEqual({
+    expect(view.legend[0]?.label).toBe('Adds')
+    expect(view.bar).toEqual({
       extra: 28,
       credits: 240,
       all: 424,
       mark: 325,
     })
-    expect(worth.view?.spending).toMatchObject({
+    expect(view.spending).toMatchObject({
       label: 'Simulate monthly spending',
       level: 'typical',
       hint: 'Typical: about $870 a month on groceries, dining and travel',
     })
+    expect(view.counted[0]).toMatch(/^What it adds is what your cards earn/)
   })
 
-  test('marking Resy used too puts it $43 ahead, worth it', () => {
-    const wallet = goldUsing(['uber-cash', 'dining', 'resy'])
-    const worth = cardFeeWorth({ id: 'amex-gold', wallet, today })
-    expect(worth.view).toMatchObject({
+  test('marking Resy used too puts it $43 ahead of the other cards, worth it', () => {
+    const at = (credits: string[], picked: string[]) =>
+      feeWorthView({
+        basis: sure(
+          cardFeeWorth({ id: 'amex-gold', wallet: goldUsing(credits), today })
+            .basis,
+        ),
+        picked,
+        against: 'others',
+      })
+    const view = at(
+      ['uber-cash', 'dining', 'resy'],
+      ['uber-cash', 'dining', 'resy'],
+    )
+    expect(view).toMatchObject({
       verdict: 'Worth it for you',
       tone: 'good',
       figure: '$43 ahead',
     })
-    expect(legend(worth.view).credits).toBe('$340')
-    const before = cardFeeWorth({
-      id: 'amex-gold',
-      wallet: goldUsing(['uber-cash', 'dining']),
-      today,
-    })
+    expect(legend(view).credits).toBe('$340')
     expect(
-      feeWorthView({
-        basis: sure(before.basis),
-        picked: ['uber-cash', 'dining', 'resy'],
-      }),
-    ).toEqual(worth.view)
+      at(['uber-cash', 'dining'], ['uber-cash', 'dining', 'resy']),
+    ).toEqual(view)
   })
 
   test('a Sapphire Reserve not held opens with all 7 credits, $658 ahead if they are used', () => {
@@ -256,39 +295,66 @@ const ten = {
   ],
 }
 
+const tab = (
+  id: string,
+  against: 'no-fee' | 'others',
+  level: (typeof LEVELS)[number] = 'typical',
+  picked: string[] = [],
+) =>
+  feeWorthView({
+    basis: sure(cardFeeWorth({ id, wallet: ten, today }).basis),
+    level,
+    picked,
+    against,
+  })
+
 describe('a held card in a ten-card wallet', () => {
-  test('a Sapphire Preferred that adds nothing says why, and has no spending to try', () => {
+  test('a Sapphire Preferred that adds nothing to the other cards says why, and has no spending to try', () => {
     const worth = cardFeeWorth({
       id: 'chase-sapphire-preferred',
       wallet: ten,
       today,
     })
     expect(worth.basis?.mode).toBe('held')
-    expect(worth.view).toMatchObject({
+    const picked = ['doordash-non-restaurant', 'chase-travel-hotels']
+    const view = feeWorthView({
+      basis: sure(worth.basis),
+      picked,
+      against: 'others',
+    })
+    expect(view).toMatchObject({
       verdict: 'Worth it for you',
       figure: '$125 ahead',
       note: 'a year after its $95 fee. Your other cards already earn as much where it earns its bonus.',
       spending: null,
     })
-    expect(legend(worth.view).extra).toBe('$0')
+    expect(legend(view).extra).toBe('$0')
     for (const level of LEVELS)
       expect(
-        feeWorthView({ basis: sure(worth.basis), level, picked: [] }),
+        tab('chase-sapphire-preferred', 'others', level, []),
       ).toMatchObject({
         verdict: 'Not worth it for you',
         figure: 'Costs about $95',
         spending: null,
       })
-    expect(worth.counted.join(' ')).not.toContain('Less and More')
+    expect(view.counted.join(' ')).not.toContain('Less and More')
+  })
+
+  test('against a no-fee card the same Sapphire Preferred keeps its spending to try', () => {
+    const view = tab('chase-sapphire-preferred', 'no-fee', 'typical', [
+      'doordash-non-restaurant',
+      'chase-travel-hotels',
+    ])
+    expect(view.verdict).toBe('Worth it')
+    expect(view.note).toMatch(/^a year after its \$95 fee, vs\. the /)
+    expect(view.spending?.levels).toHaveLength(3)
+    expect(view.breakdown).toBeNull()
   })
 
   test('an Amex Gold that adds something keeps Less, Typical and More, and its figure moves', () => {
-    const { basis, view, counted } = cardFeeWorth({
-      id: 'amex-gold',
-      wallet: ten,
-      today,
-    })
-    expect(view?.spending).toMatchObject({
+    const at = (level: (typeof LEVELS)[number]) =>
+      tab('amex-gold', 'others', level, ['uber-cash', 'dining'])
+    expect(at('typical').spending).toMatchObject({
       label: 'Simulate monthly spending',
       levels: [
         { id: 'less', name: 'Less' },
@@ -296,15 +362,9 @@ describe('a held card in a ten-card wallet', () => {
         { id: 'more', name: 'More' },
       ],
     })
-    expect(counted.join(' ')).toContain(
+    expect(at('typical').counted.join(' ')).toContain(
       'Less and More change only groceries, dining and travel.',
     )
-    const at = (level: (typeof LEVELS)[number]) =>
-      feeWorthView({
-        basis: sure(basis),
-        level,
-        picked: ['uber-cash', 'dining'],
-      })
     expect(LEVELS.map((l) => [at(l).verdict, at(l).figure])).toEqual([
       ['About even for you', 'Costs about $9'],
       ['Worth it for you', '$68 ahead'],
@@ -317,16 +377,143 @@ describe('a held card in a ten-card wallet', () => {
       'a year after its $325 fee, beyond what your other cards earn',
     )
   })
+
+  test('against a no-fee card the Gold is $312 ahead of the Savor, with no "for you"', () => {
+    const view = tab('amex-gold', 'no-fee', 'typical', ['uber-cash', 'dining'])
+    expect(view).toMatchObject({
+      verdict: 'Worth it',
+      figure: '$312 ahead',
+      note: 'a year after its $325 fee, vs. the Capital One Savor Rewards',
+    })
+    expect(view.legend[0]).toEqual({
+      kind: 'extra',
+      label: 'Extra points',
+      value: '$397',
+    })
+  })
+
+  test('where the Gold adds: restaurants and supermarkets, flights and hotels at $0', () => {
+    const view = tab('amex-gold', 'others', 'typical', ['uber-cash', 'dining'])
+    expect(view.breakdown).toEqual({
+      title: 'Where Amex Gold adds to your cards',
+      rows: [
+        {
+          label: 'Restaurants',
+          detail: '6.8% vs. 3.3% on Chase Sapphire Preferred',
+          value: '+$105',
+          zero: false,
+        },
+        {
+          label: 'Supermarkets',
+          detail: '6.8% vs. 6% on Amex Blue Cash Preferred',
+          value: '+$48',
+          zero: false,
+        },
+        {
+          label: 'Flights',
+          detail: 'Amex Platinum 8.5% vs. its 5.1%',
+          value: '$0',
+          zero: true,
+        },
+        {
+          label: 'Hotels',
+          detail: 'Amex Platinum already earns the same',
+          value: '$0',
+          zero: true,
+        },
+      ],
+    })
+    expect(legend(view).extra).toBe('$153')
+  })
+
+  test('where the Sapphire Preferred adds: nowhere, each line to the card that wins it', () => {
+    const view = tab('chase-sapphire-preferred', 'others')
+    expect(view.breakdown?.title).toBe('Where your other cards already win')
+    expect(view.breakdown?.rows.map((r) => [r.label, r.detail])).toEqual([
+      ['Restaurants', 'Amex Gold 6.8% vs. its 3%'],
+      ['Gas stations', 'Amex Blue Cash Preferred already earns the same'],
+      ['Streaming services', 'Amex Blue Cash Preferred 6% vs. its 3%'],
+      ['Flights', 'Amex Platinum 8.5% vs. its 5%'],
+      ['Hotels', 'Amex Gold 8.5% vs. its 5%'],
+      ['Other travel', 'SoFi Unlimited 2% already earns the same'],
+      ['Transit', 'Amex Blue Cash Preferred 3% vs. its 2%'],
+    ])
+    expect(view.breakdown?.rows.every((r) => r.value === '$0')).toBe(true)
+  })
+
+  test('the rows add up to what the card adds, at every level, for every fee card held with others', () => {
+    for (const id of [
+      'amex-gold',
+      'chase-sapphire-preferred',
+      'amex-platinum',
+      'capital-one-venture-x',
+      'chase-southwest-priority',
+    ]) {
+      const wallet = ten.cards.some((c) => c.id === id)
+        ? ten
+        : { ...ten, cards: [...ten.cards, { id }] }
+      const { basis } = cardFeeWorth({ id, wallet, today })
+      for (const level of LEVELS) {
+        const view = feeWorthView({
+          basis: sure(basis),
+          level,
+          picked: [],
+          against: 'others',
+        })
+        const rows = sure(view.breakdown).rows
+        const sum = rows.reduce(
+          (s, r) => s + Number(r.value.replace(/[^\d]/g, '')),
+          0,
+        )
+        expect(`$${String(sum)}`, `${id} ${level}`).toBe(legend(view).extra)
+        expect(JSON.stringify(rows)).not.toMatch(/−|-\$/)
+      }
+    }
+  })
+
+  test('the yearly points a card gives are a row of their own', () => {
+    const wallet = {
+      ...ten,
+      cards: [...ten.cards, { id: 'capital-one-venture-x' }],
+    }
+    const { basis } = cardFeeWorth({
+      id: 'capital-one-venture-x',
+      wallet,
+      today,
+    })
+    const rows = feeWorthView({ basis: sure(basis), against: 'others' })
+      .breakdown?.rows
+    expect(rows).toContainEqual({
+      label: 'Points every year',
+      detail: 'Whatever you spend',
+      value: '+$100',
+      zero: false,
+    })
+  })
+
+  test('a card held alone, or not held, has no switch and no breakdown', () => {
+    for (const wallet of [{ cards: [{ id: 'amex-gold' }] }, undefined]) {
+      const { basis, view } = cardFeeWorth({ id: 'amex-gold', wallet, today })
+      expect(basis?.others).toBeNull()
+      expect(view?.against).toBeNull()
+      const tried = feeWorthView({ basis: sure(basis), against: 'others' })
+      expect(tried.against).toBeNull()
+      expect(tried.breakdown).toBeNull()
+      expect(tried.verdict).not.toContain('for you')
+    }
+  })
 })
 
 // A $95 card's section with what it earns beyond the alternative and its
-// credits made up, so the verdict's lines can be tried to the dollar.
+// credits made up, so the verdict's lines can be tried to the dollar. Held
+// with others, it adds `extra` to them too.
 const made = (
   mode: FeeMode,
   extra: number,
   credits: number[] = [],
 ): FeeBasis => ({
   mode,
+  name: 'Sapphire Preferred',
   fee: 95,
   extraLabel: 'Extra points',
   lessLabel: 'Fewer points',
@@ -343,12 +530,26 @@ const made = (
     extra,
     versus: 'the Chase Freedom Flex',
   })),
+  others:
+    mode === 'held'
+      ? LEVELS.map((level) => ({
+          level,
+          monthly: 400 * SPENDING_LEVELS[level],
+          extra,
+          rows: [],
+        }))
+      : null,
+  counted: ['Against a no-fee card.'],
+  othersCounted: mode === 'held' ? ['Against your other cards.'] : null,
 })
 
 describe('the verdict, by dollars against the fee', () => {
   test(`about even within $${String(FEE_ABOUT_EVEN)} either way, rounded`, () => {
-    const verdict = (mode: FeeMode, extra: number) =>
-      feeWorthView({ basis: made(mode, extra) })
+    const view = (
+      mode: FeeMode,
+      extra: number,
+      against: 'no-fee' | 'others' = 'no-fee',
+    ) => feeWorthView({ basis: made(mode, extra), against })
     const cases: [number, string, string, FeeView['tone']][] = [
       [95 + 25, '$25 ahead', 'Worth it', 'good'],
       [95 + 24.5, '$25 ahead', 'Worth it', 'good'],
@@ -359,13 +560,17 @@ describe('the verdict, by dollars against the fee', () => {
       [95 - 25, 'Costs about $25', 'Not worth it', 'weak'],
     ]
     for (const [extra, figure, kind, tone] of cases) {
-      expect(verdict('not-held', extra), String(extra)).toMatchObject({
+      for (const mode of ['not-held', 'alone', 'held'] as const)
+        expect(view(mode, extra), `${mode} ${String(extra)}`).toMatchObject({
+          figure,
+          verdict: kind,
+          tone,
+        })
+      expect(view('held', extra, 'others')).toMatchObject({
         figure,
-        verdict: kind,
+        verdict: `${kind} for you`,
         tone,
       })
-      for (const mode of ['held', 'alone'] as const)
-        expect(verdict(mode, extra).verdict).toBe(`${kind} for you`)
     }
   })
 
@@ -392,22 +597,42 @@ describe('the verdict, by dollars against the fee', () => {
     for (const id of ['amex-gold', 'chase-sapphire-preferred', 'amex-platinum'])
       for (const wallet of [ten, smoke, undefined]) {
         const { basis } = cardFeeWorth({ id, wallet, today })
-        for (const picked of [[], sure(basis).credits.map((x) => x.id)]) {
-          const seen = new Map<string, string>()
-          for (const level of LEVELS) {
-            const view = feeWorthView({ basis: sure(basis), level, picked })
-            const before = seen.get(view.figure)
-            if (before !== undefined) expect(view.verdict, id).toBe(before)
-            seen.set(view.figure, view.verdict)
+        for (const picked of [[], sure(basis).credits.map((x) => x.id)])
+          for (const against of ['no-fee', 'others'] as const) {
+            const seen = new Map<string, string>()
+            for (const level of LEVELS) {
+              const view = feeWorthView({
+                basis: sure(basis),
+                level,
+                picked,
+                against,
+              })
+              const before = seen.get(view.figure)
+              if (before !== undefined) expect(view.verdict, id).toBe(before)
+              seen.set(view.figure, view.verdict)
+            }
           }
-        }
       }
   })
 
   test('a selector that changes nothing is hidden; one that changes the figure stays', () => {
-    expect(feeWorthView({ basis: made('held', 0.4) }).spending).toBeNull()
-    const moving = made('held', 50)
+    expect(feeWorthView({ basis: made('alone', 0.4) }).spending).toBeNull()
+    const moving = made('alone', 50)
     moving.levels = moving.levels.map((l, i) => ({ ...l, extra: 50 + i }))
     expect(feeWorthView({ basis: moving }).spending?.levels).toHaveLength(3)
+  })
+
+  test('the switch opens on a no-fee card, and the breakdown and its counted text come only with the other cards', () => {
+    const basis = made('held', 120)
+    const first = feeWorthView({ basis })
+    expect(first.against?.selected).toBe('no-fee')
+    expect(first.breakdown).toBeNull()
+    expect(first.counted).toEqual(['Against a no-fee card.'])
+    const others = feeWorthView({ basis, against: 'others' })
+    expect(others.against?.selected).toBe('others')
+    expect(others.breakdown?.title).toBe(
+      'Where Sapphire Preferred adds to your cards',
+    )
+    expect(others.counted).toEqual(['Against your other cards.'])
   })
 })

@@ -714,8 +714,8 @@ enum AppTab: Hashable {
 
     // The fee section after a tap, from what feeWorth worked out: quick.
     // `picked` nil is every credit of a card not held.
-    func feeWorthView(_ basis: Data, level: String, picked: [String]?) async throws -> FeeView {
-        var fields: [String: Any] = ["basis": try JSONSerialization.jsonObject(with: basis), "level": level]
+    func feeWorthView(_ basis: Data, level: String, picked: [String]?, against: String) async throws -> FeeView {
+        var fields: [String: Any] = ["basis": try JSONSerialization.jsonObject(with: basis), "level": level, "against": against]
         if let picked { fields["picked"] = picked }
         return try await request("feeWorthView", fields)
     }

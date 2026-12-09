@@ -10,6 +10,7 @@ import {
   simulateWallet,
   typicalSpendLines,
   type ResolvedLine,
+  type Simulation,
 } from './simulate.ts'
 import { roundCents, shortCardName } from './text.ts'
 
@@ -104,18 +105,20 @@ export type Renewal = {
   typical: boolean
 }
 
-// Whether a fee card still pays for itself, for the year after `due`.
-export function renewalCheck(
+// The year after `due` with the card and without it: the wallet's other
+// cards picking up its spending, or, held alone, the best no-fee card
+// (`against`). What it adds is `withCard.rewards` less `without.rewards`.
+export function renewalRuns(
   catalog: Catalog,
   wallet: Wallet,
   card: Card,
   due: string,
-  spending: Spending = {
-    lines: typicalSpendLines(catalog),
-    typical: true,
-  },
-): Renewal {
-  const held = wallet.cards.find((c) => c.id === card.id)
+  spending: Spending,
+): {
+  withCard: Simulation
+  without: Simulation | null
+  against: string | null
+} {
   const projected = projectedWallet(wallet, catalog, due)
   const ids = projected.cards.map((c) => c.id)
   const withCard = simulateWallet(catalog, projected, spending.lines, due, ids)
@@ -154,6 +157,28 @@ export function renewalCheck(
       against = bestCard ? shortCardName(bestCard.name) : null
     }
   }
+  return { withCard, without, against }
+}
+
+export const rewardsAddedBy = (runs: {
+  withCard: Simulation
+  without: Simulation | null
+}) => roundCents(runs.withCard.rewards - (runs.without?.rewards ?? 0))
+
+// Whether a fee card still pays for itself, for the year after `due`.
+export function renewalCheck(
+  catalog: Catalog,
+  wallet: Wallet,
+  card: Card,
+  due: string,
+  spending: Spending = {
+    lines: typicalSpendLines(catalog),
+    typical: true,
+  },
+): Renewal {
+  const held = wallet.cards.find((c) => c.id === card.id)
+  const runs = renewalRuns(catalog, wallet, card, due, spending)
+  const { withCard, against } = runs
   // From the saved card: projectedWallet drops credit usage, which is how
   // a credit that needs no enrolling is confirmed in use.
   const used = held
@@ -164,7 +189,7 @@ export function renewalCheck(
   const notCounted = nights.filter(
     (n) => !n.confirmed && !n.skipped && n.worth !== null,
   )
-  const rewardsAdded = roundCents(withCard.rewards - (without?.rewards ?? 0))
+  const rewardsAdded = rewardsAddedBy(runs)
   const { fee, firstYearFee } = renewalFee(card, held ?? null, due)
   return {
     cardId: card.id,

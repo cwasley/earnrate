@@ -36,6 +36,9 @@ let catalog: Catalog
 const found: Finding[] = []
 const swept = sweptCards((await loadCatalog()).cards).map((c) => c.id)
 const alone = (id: string) => ({ cards: [{ id }] })
+const withOthers = (id: string) => ({
+  cards: [{ id }, { id: 'citi-double-cash' }, { id: 'amex-gold' }],
+})
 
 beforeAll(async () => {
   catalog = await loadCatalog()
@@ -114,17 +117,18 @@ describe('no iPhone app screen shows a negative figure', () => {
       const from = found.length
       for (const card of sweptCards(catalog.cards)) {
         if ((card.annual_fee ?? 0) <= 0) continue
-        for (const wallet of [alone(card.id), undefined]) {
+        for (const wallet of [alone(card.id), withOthers(card.id), undefined]) {
           const worth = cardFeeWorth({ id: card.id, wallet, today: TODAY })
           scan(`app fee worth ${card.id}`, worth, found)
           if (worth.basis === null) continue
           for (const level of ['less', 'more'] as const)
             for (const picked of [[], undefined])
-              scan(
-                `app fee worth ${card.id} ${level}`,
-                feeWorthView({ basis: worth.basis, level, picked }),
-                found,
-              )
+              for (const against of ['no-fee', 'others'] as const)
+                scan(
+                  `app fee worth ${card.id} ${level} ${against}`,
+                  feeWorthView({ basis: worth.basis, level, picked, against }),
+                  found,
+                )
         }
       }
       check(from)

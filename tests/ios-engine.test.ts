@@ -25,6 +25,7 @@ import {
   bonusRulesScreen,
   brief,
   cardFeeWorth,
+  feeWorthView,
   cardIndex,
   cardPage,
   applePayText,
@@ -888,9 +889,12 @@ describe('the iPhone app bridge', () => {
         (t) => t.cardId === id && t.opens === 'keep',
       ),
     ).toMatchObject({ when: 'around Jan 1, 2027' })
-    expect(cardFeeWorth({ id, wallet: dated, today: day }).counted).toContain(
-      'The year counted starts at its renewal, Jan 1, 2027.',
-    )
+    const renewing = cardFeeWorth({ id, wallet: dated, today: day }).basis
+    expect(
+      renewing === null
+        ? []
+        : feeWorthView({ basis: renewing, against: 'others' }).counted,
+    ).toContain('The year counted starts at its renewal, Jan 1, 2027.')
 
     const cleared = ok(
       editCard({
@@ -2327,10 +2331,15 @@ describe('the answer options and the wallet extras', () => {
     )
     const worth = cardFeeWorth({ id: 'amex-gold', wallet, today })
     expect(worth.basis?.mode).toBe('held')
-    expect(worth.view?.note).toBe(
+    expect(worth.view?.against?.selected).toBe('no-fee')
+    const others =
+      worth.basis === null
+        ? null
+        : feeWorthView({ basis: worth.basis, against: 'others' })
+    expect(others?.note).toBe(
       'a year after its $325 fee, beyond what your other cards earn',
     )
-    expect(worth.counted[0]).toMatch(/^What it adds is what your cards earn/)
+    expect(others?.counted[0]).toMatch(/^What it adds is what your cards earn/)
   })
 
   test("the cheat sheet's picture says only what the site's does", () => {
@@ -5881,7 +5890,8 @@ describe('the app says it in figures, with the sentences a tap away', () => {
       wallet: { version: 1, cards: [{ id: 'amex-gold' }] },
     })
     expect(alone.basis?.mode).toBe('alone')
-    expect(alone.view?.verdict).toMatch(/ for you$/)
+    expect(alone.view?.verdict).not.toMatch(/for you/)
+    expect(alone.view?.against).toBeNull()
     expect(alone.view?.note).toMatch(
       /^a year after its \$325 fee, vs\. the [A-Z][\w ]+$/,
     )
