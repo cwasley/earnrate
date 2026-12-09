@@ -266,9 +266,7 @@ describe("the iPhone app's earnrate score", () => {
         for (const r of todos)
           if (r.points === null) expect(r.label).toBe(r.title)
         expect(s.rows.cards.value).toBe(
-          s.cardPoints.length === 0
-            ? 'None to add'
-            : `${String(s.cardPoints.length)} worth adding`,
+          s.cardPoints.length === 0 ? 'None to add' : 'One worth adding',
         )
         expect(s.rows.cards.detail).toBe('')
         const card = s.raise.rows.find((r) => r.kind === 'card')

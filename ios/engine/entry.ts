@@ -3906,10 +3906,7 @@ export function walletScore(request: {
     },
     cards: {
       label: SCORE_WORDS.cards,
-      value:
-        worthAdding.length === 0
-          ? 'None to add'
-          : `${String(worthAdding.length)} worth adding`,
+      value: worthAdding.length === 0 ? 'None to add' : 'One worth adding',
       detail: '',
       opens: { kind: 'next' } as const,
     },
