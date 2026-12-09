@@ -34,6 +34,7 @@ struct WalletTab: View {
                 WalletSettingsSheet()
             }
         }
+        .movingUp()
     }
 }
 

@@ -54,6 +54,8 @@ enum Route: Hashable {
     case bills(String?) // a bill to add, from an answer's "Pay this every month?"
     case purchases
     case changes
+    case score
+    case scoreCredits
 }
 
 struct RootView: View {
@@ -138,6 +140,13 @@ struct RootView: View {
                 }
             }
         }
+        .onChange(of: model.screenshotDetail, initial: true) {
+            switch model.screenshotDetail {
+            case "score", "score-picture", "score-stamps": model.walletPath = [.score]
+            case "score-credits": model.walletPath = [.scoreCredits]
+            default: break
+            }
+        }
         #endif
     }
 }
@@ -167,7 +176,23 @@ extension View {
             case .bills(let add): BillsView(add: add)
             case .purchases: PurchaseLogView()
             case .changes: WhatChangedView()
+            case .score: ScoreView()
+            case .scoreCredits: ScoreCreditsRoute()
             }
+        }
+    }
+}
+
+// Answering the credits ends on the score: back to it, or on to it.
+private struct ScoreCreditsRoute: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        ScoreCreditsView {
+            var path = model.walletPath
+            if path.last == .scoreCredits { path.removeLast() }
+            if path.last != .score { path.append(.score) }
+            model.walletPath = path
         }
     }
 }
