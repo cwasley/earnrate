@@ -415,8 +415,8 @@ struct CardPageView: View {
     }
 
     // Whether Keep or replace, just below, shows (or is still working out)
-    // the held card's figure, in place of the fee section's own. Without an
-    // answer the fee section keeps its figure: never none, never two.
+    // the held card's verdict and figure, in place of the fee section's own.
+    // Without an answer the fee section keeps both: never none, never two.
     private func keepCarriesFigure(_ page: CardPage, _ worth: FeeWorth) -> Bool {
         worth.below != nil && page.keep != nil && keepFailure == nil && (keepAnswer != nil || !keepDone)
     }
@@ -425,8 +425,8 @@ struct CardPageView: View {
 
 // Whether the fee is worth it: a verdict and one yearly figure, a meter to
 // where the credits break even, a row each for using none, some or all of
-// them, and what's counted one tap away. With `below`, the verdict and that
-// line alone: Keep or replace, just below, has the figure. `credits` (the
+// them, and what's counted one tap away. With `below`, that line alone, no
+// verdict: Keep or replace, just below, has the held card's. `credits` (the
 // credits used, folded away) goes just above what's counted.
 private struct FeeWorthRows<Credits: View>: View {
     let worth: FeeWorth
@@ -437,19 +437,11 @@ private struct FeeWorthRows<Credits: View>: View {
 
     var body: some View {
         if let below {
-            VStack(alignment: .leading, spacing: 4) {
-                if let verdict = worth.verdict {
-                    Text(verdict)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(Self.color(worth.tone))
-                }
-                Text(below)
-                    .font(.subheadline)
-                    .foregroundStyle(Color.inkSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .padding(.vertical, 4)
-            .accessibilityElement(children: .combine)
+            Text(below)
+                .font(.subheadline)
+                .foregroundStyle(Color.inkSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.vertical, 4)
         } else {
             own
         }
