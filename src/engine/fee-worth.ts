@@ -9,11 +9,13 @@ import { EPSILON } from './compare.ts'
 import { allCreditsYear, type CreditsYear } from './credits.ts'
 import { matchesFilters } from './explore.ts'
 import { VALUATION_PROFILES } from './profiles.ts'
+import { renewalCheck, renewalDue, type Spending } from './renewal.ts'
 import { creditWhere } from './rule-text.ts'
 import {
   resolveSpendLines,
   simulateSingles,
   typicalSpend,
+  typicalSpendLines,
   type LineSite,
   type ResolvedLine,
   type Simulation,
@@ -34,7 +36,6 @@ import {
   sitesCountedText,
   wholeDollars,
 } from './text.ts'
-import type { Spending } from './renewal.ts'
 import { currencyValuation } from './valuation.ts'
 import { yearlyPointsCounted, yearlyPointsText } from './yearly-points.ts'
 
@@ -74,6 +75,17 @@ export type FeeWorth = {
   leader: Card | null
   at: (monthly: number) => { card: Simulation; best: Simulation }
 }
+
+// FeeWorth without the break-evens: what a year comes to at any spending.
+export type FeeYear = Omit<
+  FeeWorth,
+  | 'breakEven'
+  | 'stopsAt'
+  | 'creditsBreakEven'
+  | 'creditsStopAt'
+  | 'high'
+  | 'leader'
+>
 
 export type HighBreakEven = {
   typical: number // dollars a month the spending puts in these lines
@@ -202,7 +214,9 @@ export function feeWorthKit(
     return { lines, sites }
   }
 
-  function feeWorth(card: Card): FeeWorth | null {
+  // The card's year at any spending in its bonus lines, without the
+  // break-even search, the slow part.
+  function feeYear(card: Card): FeeYear | null {
     if (!card.annual_fee || card.applications_closed !== undefined) return null
     if (noFee(card).length === 0) return null
     const { lines: bonus, sites } = bonusLines(card)
@@ -230,6 +244,27 @@ export function feeWorthKit(
       runs.set(monthly, run)
       return run
     }
+    const own = held.find((h) => h.id === card.id) ?? null
+    const year = allCreditsYear(catalog, card, today, valuations, own)
+    return {
+      card,
+      lines,
+      typical: total,
+      yours,
+      everywhere,
+      sites: sites.filter((t) => chosen.some((l) => l.label === t.line)),
+      credits: year.creditIds.length > 0 ? year : null,
+      unvaluedNights: year.unvaluedNightIds,
+      held: own !== null,
+      rivals: noFee(card).length,
+      at,
+    }
+  }
+
+  function feeWorth(card: Card): FeeWorth | null {
+    const y = feeYear(card)
+    if (y === null) return null
+    const { lines, typical: total, at, credits } = y
     const { breakEven, stopsAt } = firstLead(
       (m) => at(m).card.net > at(m).best.net,
       STEP,
@@ -244,14 +279,12 @@ export function feeWorthKit(
             ?.cardId
         : undefined
     const leader = catalog.cards.find((c) => c.id === leaderId) ?? null
-    const own = held.find((h) => h.id === card.id) ?? null
-    const year = allCreditsYear(catalog, card, today, valuations, own)
     // The simulation counts each night at its cap; the person's own value
     // replaces that.
     const ownExtra = roundCents(
-      year.yearly - allCreditsYear(catalog, card, today, valuations).yearly,
+      (credits?.yearly ?? 0) -
+        allCreditsYear(catalog, card, today, valuations).yearly,
     )
-    const credits = year.creditIds.length > 0 ? year : null
     const withCredits =
       credits === null
         ? { breakEven: null, stopsAt: null }
@@ -260,23 +293,13 @@ export function feeWorthKit(
             0,
           )
     return {
-      card,
-      lines,
-      typical: total,
-      yours,
-      everywhere,
-      sites: sites.filter((t) => chosen.some((l) => l.label === t.line)),
+      ...y,
       breakEven,
       stopsAt,
-      credits,
-      unvaluedNights: year.unvaluedNightIds,
-      held: own !== null,
       creditsBreakEven: withCredits.breakEven,
       creditsStopAt: withCredits.stopsAt,
-      rivals: noFee(card).length,
       high,
       leader,
-      at,
     }
   }
 
@@ -339,7 +362,7 @@ export function feeWorthKit(
     }
   }
 
-  return { feeWorth }
+  return { feeWorth, feeYear }
 }
 
 // The first monthly amount, from `from` up, at which `ahead` holds (to the
@@ -365,6 +388,72 @@ function firstLead(ahead: (monthly: number) => boolean, from: number) {
     }
   }
   return { breakEven, stopsAt }
+}
+
+// Less and More beside Typical on the iPhone card page's fee section: the
+// card's bonus spending at these times typical, the rest of the month as
+// it is (Collin's call, 2026-12-09).
+export const SPENDING_LEVELS = { less: 0.5, typical: 1, more: 2 } as const
+export type SpendingLevel = keyof typeof SPENDING_LEVELS
+const LEVELS = Object.keys(SPENDING_LEVELS) as SpendingLevel[]
+
+export type FeeLevel = {
+  level: SpendingLevel
+  monthly: number // dollars a month in the card's bonus lines
+  // Dollars a year the card earns beyond the alternative, before its
+  // credits and fee: beyond the person's other cards when `wallet` is
+  // given, else beyond the best no-fee card.
+  extra: number
+  // For the "close to the best card" rule: the card's bonus spending a
+  // year and what the best no-fee card nets on it.
+  spend: number
+  reference: number
+}
+
+// The card at each spending level. With `wallet` (one that holds the card
+// and others), what it adds to that wallet on `base` (the typical month when
+// not given; the spending `w` was worked out on) with its bonus lines
+// scaled, from the renewal year when that's near, as Keep or replace
+// counted it.
+export function feeLevels(
+  catalog: Catalog,
+  w: FeeYear,
+  today: string,
+  wallet: Wallet | null = null,
+  base: Spending | null = null,
+): FeeLevel[] {
+  const typical =
+    wallet === null
+      ? []
+      : base !== null && !base.typical
+        ? base.lines
+        : typicalSpendLines(catalog)
+  const bonus = new Set(w.lines.map((l) => l.label))
+  const held = wallet?.cards.find((h) => h.id === w.card.id)
+  const start = held === undefined ? today : (renewalDue(held, today) ?? today)
+  return LEVELS.map((level) => {
+    const factor = SPENDING_LEVELS[level]
+    const monthly = w.typical * factor
+    const { card, best } = w.at(monthly)
+    const extra =
+      wallet === null
+        ? card.net - best.net + (w.card.annual_fee ?? 0)
+        : renewalCheck(catalog, wallet, w.card, start, {
+            lines: typical.map((l) =>
+              w.everywhere || bonus.has(l.label)
+                ? { ...l, monthly: l.monthly * factor }
+                : l,
+            ),
+            typical: base === null || base.typical,
+          }).rewardsAdded
+    return {
+      level,
+      monthly,
+      extra: roundCents(extra),
+      spend: card.spend,
+      reference: best.net,
+    }
+  })
 }
 
 // The sentences take `esc` and `strong` so the card page can mark them up;
@@ -404,7 +493,7 @@ export function wholeShares(lines: ResolvedLine[]): number[] {
 }
 
 // "67% supermarkets and 33% restaurants"
-export function feeWorthMix(w: FeeWorth): string {
+export function feeWorthMix(w: FeeYear): string {
   const shares = wholeShares(w.lines)
   return inOrder(
     w.lines.map((l, i) => `${pct(shares[i] ?? 0)} ${lineWords(l)}`),
@@ -435,7 +524,7 @@ export function feeWorthVerdict(
 
 // "Counts flights and hotels booked through Capital One Travel, where its
 // rate is higher.": the lines it earns its rate on only through its site.
-export function feeWorthSites(w: FeeWorth): string {
+export function feeWorthSites(w: FeeYear): string {
   return sitesCountedText(
     w.sites.map((t) => ({ what: t.what, site: t.site, prepaid: t.prepaid })),
   )

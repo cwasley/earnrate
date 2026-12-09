@@ -16,7 +16,7 @@ import {
   feeWorthMix,
   feeWorthSites,
   lineWords,
-  type FeeWorth,
+  type FeeYear,
 } from './fee-worth.ts'
 import {
   capitalize,
@@ -85,7 +85,7 @@ const toneOf = (net: number, even: boolean): FeeVerdictRow['tone'] =>
 // credits count as they marked them.
 export function feeVerdict(
   catalog: Catalog,
-  w: FeeWorth,
+  w: FeeYear,
   today: string,
   valuations: Wallet['valuations'] = {},
   held: WalletCard | null = null,
@@ -325,7 +325,7 @@ function middle<T extends { yearly: number | null }>(
 // on what spending.
 function whatsCounted(
   catalog: Catalog,
-  w: FeeWorth,
+  w: FeeYear,
   valuations: Wallet['valuations'],
   leader: string | null,
   choices: { name: string; yearly: number | null }[],
@@ -348,7 +348,7 @@ function whatsCounted(
     card.currency === 'cash'
       ? 'Cash back at face value.'
       : `${currencyName(catalog, card.currency)} at ${num(centsPerUnit)}¢ each, ${saved ? 'your saved value' : "earnrate's default"}.`,
-    `The spending is ${feeWorthMix(w)}, the same every month.`,
+    `${w.yours ? 'Your spending' : 'The spending'} is ${feeWorthMix(w)}, the same every month.`,
     feeWorthSites(w),
     credits.length === 0
       ? ''

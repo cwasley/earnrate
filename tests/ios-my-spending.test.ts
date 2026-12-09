@@ -5,7 +5,6 @@ import {
   bestSetups,
   cardFeeWorth,
   compareCards,
-  keepOrReplace,
   mySpending,
   nextCard,
   useCatalog,
@@ -41,7 +40,6 @@ describe('My spending', () => {
       worth: walletWorth({ wallet, today, spending }),
       next: nextCard({ wallet, today, spending }),
       fee: cardFeeWorth({ id: 'amex-gold', wallet, today, spending }),
-      keep: keepOrReplace({ id: 'amex-gold', wallet, today, spending }),
       compare: compareCards({
         a: 'amex-gold',
         b: 'citi-double-cash',
@@ -67,10 +65,29 @@ describe('My spending', () => {
     expect(next.basis).toMatch(/^On your spending, /)
     expect(next.best.text).toMatch(/your spending/)
     const fee = cardFeeWorth({ id: 'amex-gold', today, spending })
-    expect(fee.typical).toMatch(/^A year, on your spending of about /)
-    expect(fee.text).not.toMatch(/typical/i)
-    const keep = keepOrReplace({ id: 'amex-gold', wallet, today, spending })
-    expect(keep.answer?.math).toMatch(/on your spending/)
+    expect(fee.view?.spending.levels.map((l) => l.name)).toEqual([
+      'Less',
+      'Yours',
+      'More',
+    ])
+    expect(fee.view?.spending.hint).toMatch(/^Yours is about /)
+    expect(fee.counted).toContainEqual(
+      expect.stringMatching(/^Your spending is /),
+    )
+    const { spending: steps, ...view } = fee.view ?? {}
+    expect(
+      JSON.stringify([view, steps?.levels.map((l) => l.name), fee.counted]),
+    ).not.toMatch(/typical/i)
+    const typicalFee = cardFeeWorth({ id: 'amex-gold', today })
+    expect(fee.basis?.levels).not.toEqual(typicalFee.basis?.levels)
+    const held = cardFeeWorth({ id: 'amex-gold', wallet, today, spending })
+    expect(held.basis?.mode).toBe('held')
+    expect(held.counted).toContainEqual(
+      expect.stringMatching(/^The spending is yours, about /),
+    )
+    expect(held.basis?.levels).not.toEqual(
+      cardFeeWorth({ id: 'amex-gold', wallet, today }).basis?.levels,
+    )
     const compare = compareCards({
       a: 'amex-gold',
       b: 'citi-double-cash',

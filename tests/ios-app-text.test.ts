@@ -12,6 +12,7 @@ import {
   bonusWidget,
   brief,
   cardFeeWorth,
+  feeWorthView,
   cardIndex,
   cardPage,
   cards,
@@ -19,7 +20,6 @@ import {
   compareCards,
   comparePicker,
   home,
-  keepOrReplace,
   logPurchase,
   nearby,
   nextCard,
@@ -226,6 +226,10 @@ function screens(wallet: Wallets[string]): [string, unknown][] {
     ['past cards', pastCards({ wallet, today })],
     ['what changed', whatChanged({ wallet, today })],
     ['best setups', bestSetups({ wallet, today })],
+    [
+      'best setups, own spending',
+      bestSetups({ wallet, today, spending: OWN_SPENDING }),
+    ],
     ['travel', travel({ wallet, today })],
     ['phone protection', protection({ id: 'phone', wallet, today })],
     ['rental protection', protection({ id: 'rental', wallet, today })],
@@ -292,7 +296,6 @@ function screens(wallet: Wallets[string]): [string, unknown][] {
   for (const id of held) {
     shown.push([`card page ${id}`, cardPage({ id, wallet, today })])
     shown.push([`card settings ${id}`, cardSettings({ id, wallet, today })])
-    shown.push([`keep ${id}`, keepOrReplace({ id, wallet, today })])
     shown.push([`removal ${id}`, removal({ id })])
     shown.push([`setup ${id}`, setup({ wallet, ids: [id], today })])
     shown.push([
@@ -305,8 +308,23 @@ function screens(wallet: Wallets[string]): [string, unknown][] {
         today,
       }),
     ])
-    if ((catalog.cards.find((c) => c.id === id)?.annual_fee ?? 0) > 0)
-      shown.push([`fee worth ${id}`, cardFeeWorth({ id, wallet, today })])
+    if ((catalog.cards.find((c) => c.id === id)?.annual_fee ?? 0) > 0) {
+      const worth = cardFeeWorth({ id, wallet, today })
+      shown.push([`fee worth ${id}`, worth])
+      if (worth.basis !== null)
+        for (const level of ['less', 'more'] as const)
+          shown.push([
+            `fee worth ${id} ${level}`,
+            feeWorthView({ basis: worth.basis, level, picked: [] }),
+          ])
+      const own = cardFeeWorth({ id, wallet, today, spending: OWN_SPENDING })
+      shown.push([`fee worth ${id}, own spending`, own])
+      if (own.basis !== null)
+        shown.push([
+          `fee worth ${id}, own spending, less`,
+          feeWorthView({ basis: own.basis, level: 'less', picked: [] }),
+        ])
+    }
     for (const other of held.filter((o) => o !== id).slice(0, 3))
       shown.push([
         `compare ${id} ${other}`,

@@ -40,7 +40,7 @@ enum Route: Hashable {
     case here
     case place(String, kind: String?, from: String? = nil, at: Spot? = nil) // a place Card for here found, or a watched one
     case card(String)
-    case keep(String) // a saved card's page at Keep or replace
+    case keep(String) // a saved card's page at its fee section, from a fee reminder
     case offer(String) // a card's page at its welcome offer, from an offer watch
     case compare(String, String)
     case settings(String, SettingsFocus?)
@@ -162,7 +162,7 @@ extension View {
             case .here: HereScreen()
             case .place(let name, let kind, let from, let at): AnswerScreen(query: name, kind: kind, kindFrom: from, whole: true, at: at).id("\(name)|\(kind ?? "")")
             case .card(let id): CardPageView(id: id).id(id)
-            case .keep(let id): CardPageView(id: id, keepFirst: true).id("keep|\(id)")
+            case .keep(let id): CardPageView(id: id, feeFirst: true).id("keep|\(id)")
             case .offer(let id): CardPageView(id: id, offerFirst: true).id("offer|\(id)")
             case .compare(let a, let b): CompareView(a: a, b: b).id("\(a)|\(b)")
             case .settings(let id, let focus): CardSettingsView(id: id, focus: focus).id(id)

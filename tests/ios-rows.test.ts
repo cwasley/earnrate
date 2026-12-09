@@ -91,27 +91,11 @@ test('"Credits you use" in the fee section reuses card settings\' tiles and taps
   expect(section).toContain('CreditMarkTile(tile: tile')
 })
 
-test('Keep or replace no longer sends you to settings to say which credits you use', async () => {
-  const keep = await readFile(path.join(SWIFT, 'KeepOrReplace.swift'), 'utf8')
-  expect(keep).not.toContain('Route.settings')
-  expect(keep).not.toContain('unsaidButton')
-})
-
-test("a held card's fee section that points to Keep or replace draws no verdict of its own, and keeps it when Keep or replace has no answer", async () => {
+test('a card page has no Keep or replace: the fee reminder opens its fee section', async () => {
   const page = await readFile(path.join(SWIFT, 'CardPageView.swift'), 'utf8')
-  const rows = page.slice(
-    page.indexOf('private struct FeeWorthRows'),
-    page.indexOf('private struct FeeMeter'),
-  )
-  const pointer = rows.slice(
-    rows.indexOf('if let below {'),
-    rows.indexOf('} else {'),
-  )
-  expect(pointer).toContain('Text(below)')
-  expect(pointer).not.toContain('verdict')
-  const own = rows.slice(rows.indexOf('private var own: some View'))
-  expect(own).toContain('if let verdict = worth.verdict')
-  expect(page).toMatch(
-    /keepFailure == nil && \(keepAnswer != nil \|\| !keepDone\)/,
+  expect(page).not.toMatch(/[Kk]eepOrReplace|keepAnswer/)
+  const app = await readFile(path.join(SWIFT, 'EarnrateApp.swift'), 'utf8')
+  expect(app).toContain(
+    'case .keep(let id): CardPageView(id: id, feeFirst: true)',
   )
 })

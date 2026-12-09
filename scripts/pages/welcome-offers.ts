@@ -303,7 +303,7 @@ export function welcomeOffersHub(
   // The two leaders as tiles: the most in the first year, and the most with
   // no fee the first year.
   const leaderTile = (o: RankedOffer, name: string, ahead: boolean) =>
-    `<div${ahead ? ' class="ahead"' : ''}><span class="tile-name">${esc(name)}</span><span class="tile-num">${esc(wholeDollars(o.firstYearValue))}</span><a href="/cards/${esc(o.cardId)}">${esc(ctx.shortName(o.cardId))}</a><span class="muted">${esc(termsOf(ctx, o))}</span></div>`
+    `<div${ahead ? ' class="ahead"' : ''}><span class="tile-name">${esc(name)}</span><span class="tile-num">${esc(wholeDollars(o.firstYearValue))}</span><span class="muted">ahead the first year</span><a href="/cards/${esc(o.cardId)}">${esc(ctx.shortName(o.cardId))}</a><span class="muted">${esc(termsOf(ctx, o))}</span></div>`
   const tiles =
     top === undefined
       ? ''
