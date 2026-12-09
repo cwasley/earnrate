@@ -629,8 +629,9 @@ export const OfferComparisonSchema = z.object({
           twoYears: z
             .number()
             .describe('Below zero when it costs: show `yearText`.'),
-          // The three as the answer's text says them: "About $1,690 over
-          // the first two years ($1,290 the first year, then $394 a year)".
+          // The three as the answer's text says them: "About $1,690 ahead
+          // over the first two years ($1,290 the first year, then $394 a
+          // year)".
           yearText: z.string().optional(),
         })
         .nullable(),

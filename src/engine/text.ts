@@ -2282,11 +2282,23 @@ export function aboutDollars(n: number): string {
   return r < 0 ? `costs about ${money(-r)}` : `about ${money(r)}`
 }
 
-// The next-card planner's figures: "about $1,690 over the first two years
-// ($1,290 the first year, then $394 a year)". When the two years together
-// lose money the sentence leads with "costs", so a year that's ahead says
-// "ahead" and a year that costs is a bare amount. Two years that round to
-// the same figure are said once: "costs about $395 a year after its fee".
+// A gain or a loss over a stretch of time, never with a minus: "$800 ahead
+// the first year", "about $400 ahead each year", or "costs $7 year two". A
+// bare "$800 first year" beside a card reads as its fee.
+export function aheadText(n: number, when: string, about = false): string {
+  const r = Math.round(n)
+  const a = about ? 'about ' : ''
+  return r < 0
+    ? `costs ${a}${money(-r)} ${when}`
+    : `${a}${money(r)} ahead ${when}`
+}
+
+// The next-card planner's figures: "about $1,690 ahead over the first two
+// years ($1,290 the first year, then $394 a year)". The lead says "ahead" or
+// "costs"; a year in the brackets says so too when it goes the other way
+// ("$107 ahead the first year"), and so does a year ahead after one that
+// costs. Two years that round to the same figure are said once: "costs
+// about $395 a year after its fee".
 export function twoYearText(p: {
   yearOne: number
   yearTwo: number
@@ -2298,7 +2310,7 @@ export function twoYearText(p: {
   if (one === two)
     return two < 0
       ? `costs about ${money(-two)} a year after its fee`
-      : `about ${money(two)} a year`
+      : aheadText(two, 'each year', true)
   if (total < 0) {
     const first =
       one < 0
@@ -2317,14 +2329,17 @@ export function twoYearText(p: {
   const then =
     two < 0
       ? `costs ${money(-two)} a year after its fee`
-      : `${money(two)} a year`
-  return `about ${money(total)} over the first two years (${first}, then ${then})`
+      : one < 0
+        ? aheadText(two, 'each year')
+        : `${money(two)} a year`
+  return `${aheadText(total, 'over the first two years', true)} (${first}, then ${then})`
 }
 
 // A card's first two years beside the cards held, after a line that already
-// says what it adds a year: "With its welcome bonus, about $1,690 over the
-// first two years (…).", or, when its minimum spend is out of reach, why the
-// bonus isn't counted and, unless that line said it, what the card costs.
+// says what it adds a year: "With its welcome bonus, about $1,690 ahead over
+// the first two years (…).", or, when its minimum spend is out of reach,
+// why the bonus isn't counted and, unless that line said it, what the card
+// costs.
 export function withWelcomeBonusText(
   p: {
     yearOne: number
@@ -2347,7 +2362,7 @@ export function withWelcomeBonusText(
     if (costs) return `${why} It ${two}.`
     return Math.round(p.yearOne) === Math.round(p.yearTwo)
       ? why
-      : `${why} It adds ${two}.`
+      : `${why} It comes out ${two}.`
   }
   return `With its welcome bonus, ${costs ? `it ${two}` : two}.`
 }

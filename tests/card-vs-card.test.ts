@@ -201,7 +201,7 @@ test("what a card adds beside the wallet is Next card's math", () => {
     'Sapphire Preferred',
   )
   expect(lead).toMatch(/^Beside your Amex Gold, the Sapphire Preferred would /)
-  expect(bonus).toMatch(/^With its welcome bonus, about \$[\d,]+ over/)
+  expect(bonus).toMatch(/^With its welcome bonus, about \$[\d,]+ ahead over/)
 
   const costco = additionTo(
     catalog,

@@ -52,7 +52,7 @@ describe('#57 a welcome bonus is named only where it counts, and an equal year i
       expect(
         additionText(add, 'your Amex Gold', 'Sapphire Preferred')[1],
       ).toMatch(
-        /^With its welcome bonus, about \$[\d,]+ over the first two years \(\$[\d,]+ the first year, then /,
+        /^With its welcome bonus, about \$[\d,]+ ahead over the first two years \(\$[\d,]+ the first year, then /,
       )
     },
   )
@@ -62,7 +62,7 @@ describe('#57 a welcome bonus is named only where it counts, and an equal year i
       'costs about $395 a year after its fee',
     )
     expect(twoYearText({ yearOne: 137, yearTwo: 137, twoYears: 274 })).toBe(
-      'about $137 a year',
+      'about $137 ahead each year',
     )
     const out = { reachable: false, weeks: 40 }
     expect(
@@ -74,8 +74,11 @@ describe('#57 a welcome bonus is named only where it counts, and an equal year i
     ).toBe(
       "The $5,000 minimum in 3 months is more than typical spending, so the bonus isn't counted. It costs about $395 a year after its fee.",
     )
-    expect(yearTexts(-866, -866)).toEqual(['costs $866 a year'])
-    expect(yearTexts(-84, 262)).toEqual(['costs $84 year one', '$262 year two'])
+    expect(yearTexts(-866, -866)).toEqual(['costs $866 each year'])
+    expect(yearTexts(-84, 262)).toEqual([
+      'costs $84 year one',
+      '$262 ahead year two',
+    ])
   })
 })
 
