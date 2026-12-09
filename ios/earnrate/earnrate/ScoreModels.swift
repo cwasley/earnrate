@@ -272,7 +272,7 @@ extension WalletScore {
       "state": "credits",
       "credits": {
         "title": "Answer your credits first",
-        "lead": "Which of these do you use? The score counts only the credits you use.",
+        "lead": "Tap the credits you use. The rest count as not used.",
         "cardIds": ["amex-platinum", "amex-gold"],
         "unanswered": 5,
         "button": "See your earnrate score"

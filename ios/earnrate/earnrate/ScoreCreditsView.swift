@@ -14,6 +14,8 @@ struct ScoreCreditsView: View {
     @State private var heights: [String: CreditMarkTile.Heights] = [:]
     @State private var tapped = 0
     @State private var refusal: String?
+    @State private var saving: Task<Void, Never>?
+    @State private var finishing = false
     @ScaledMetric(relativeTo: .subheadline) private var labelWidth: CGFloat = 96
     @ScaledMetric(relativeTo: .title3) private var markWidth: CGFloat = 24
 
@@ -37,10 +39,6 @@ struct ScoreCreditsView: View {
         return try? await model.walletScore()?.credits
     }
 
-    private var unanswered: Int {
-        shown.reduce(0) { sum, card in sum + card.credits.tiles.filter { $0.answer == nil }.count }
-    }
-
     var body: some View {
         List {
             if let lead = credits?.lead {
@@ -59,7 +57,7 @@ struct ScoreCreditsView: View {
             if loaded {
                 Section {
                     Button {
-                        onDone()
+                        finish()
                     } label: {
                         Text(credits?.button ?? "Done")
                             .font(.headline)
@@ -68,7 +66,7 @@ struct ScoreCreditsView: View {
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.glassProminent)
-                    .disabled(unanswered > 0)
+                    .disabled(finishing)
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
                     .endsList()
@@ -168,8 +166,27 @@ struct ScoreCreditsView: View {
         .accessibilityLabel("\(name): \(credits.none)")
     }
 
+    // One save at a time: each reads the wallet the last one wrote.
     private func save(_ id: String, _ edit: [String: Any]) {
-        Task { refusal = await model.edit(id, edit) }
+        let before = saving
+        saving = Task {
+            await before?.value
+            refusal = await model.edit(id, edit)
+        }
+    }
+
+    // Every credit still unanswered on these cards counts as not used.
+    private func finish() {
+        finishing = true
+        for card in shown {
+            save(card.id, ["credits": "rest"])
+        }
+        let last = saving
+        Task {
+            await last?.value
+            finishing = false
+            if refusal == nil { onDone() }
+        }
     }
 
     // With nothing left to answer (the Credits row of a ready score), every

@@ -3713,8 +3713,7 @@ const SCORE_OPEN = 'See your earnrate score'
 
 const SCORE_WORDS = {
   creditsTitle: 'Answer your credits first',
-  creditsLead:
-    'Which of these do you use? The score counts only the credits you use.',
+  creditsLead: 'Tap the credits you use. The rest count as not used.',
   label: 'earnrate score',
   setUp: 'Set up',
   credits: 'Credits',
@@ -4239,7 +4238,8 @@ export type CardEdit =
   | { pick: { choice: string; option: string } }
   | { activate: { rule: string; on: boolean } }
   | { credit: { tap: string; before: 'used' | 'skipped' | null } }
-  | { credits: 'all' | 'none' }
+  // 'rest': every credit still unanswered marked not used.
+  | { credits: 'all' | 'none' | 'rest' }
   | { creditUsed: { id: string; dollars: number } }
   | { nightValue: { id: string; dollars: number | null } }
   // Month 0 takes the saved date away.
@@ -4290,6 +4290,10 @@ function cardInputFor(
       const tile = choices.find((x) => x.id === edit.credit.tap)
       if (!tile) return null
       change = tapChange(tile, edit.credit.before)
+    } else if (edit.credits === 'rest') {
+      const open = choices.filter((x) => x.answer === null).map((x) => x.id)
+      if (open.length === 0) return null
+      change = { skip: open }
     } else {
       change =
         edit.credits === 'all'

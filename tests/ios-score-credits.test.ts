@@ -44,6 +44,7 @@ test('the credits step saves only through model.edit with the credit and credits
   expect(saves.sort()).toEqual([
     '["credits": "all"]',
     '["credits": "none"]',
+    '["credits": "rest"]',
     'taps[card.id, default: CreditMarkTaps()].tap(tile)',
   ])
   const keys = [...view.matchAll(/\["(\w+)":/g)].map((m) => m[1])
@@ -62,7 +63,8 @@ test("the credits step reuses card settings' tiles and the card page's grid", as
   expect(view).toContain('CreditGrid(items: credits.tiles')
   expect(view).toContain('CreditMarkTile(tile: tile')
   expect(view).toContain('CreditMarkTaps()')
-  expect(view).toMatch(/\.disabled\(unanswered > 0\)/)
+  expect(view).toMatch(/\.disabled\(finishing\)/)
+  expect(view).not.toMatch(/\.disabled\(unanswered/)
   expect(view).toContain('.task(id: model.revision)')
   expect(view).not.toMatch(/TextField|DollarField/)
 })

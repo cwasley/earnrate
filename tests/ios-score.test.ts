@@ -125,6 +125,36 @@ describe("the iPhone app's earnrate score", () => {
   )
 
   test(
+    "the credits step's button marks the rest not used and keeps what was tapped",
+    () => {
+      const wallet = walletWith(['citi-double-cash', 'amex-gold'])
+      const credits = ready(score(wallet)).credits
+      if (!credits) throw new Error('no credits to answer')
+      expect(credits.cardIds).toEqual(['amex-gold'])
+      expect(credits.lead).toMatch(/^Tap the credits you use\./)
+      let w = wallet
+      const edit = (id: string, e: Parameters<typeof editCard>[0]['edit']) => {
+        const r = editCard({ wallet: w, id, edit: e, today })
+        if (!r.ok) throw new Error(r.error)
+        w = r.wallet as Wallet
+      }
+      const used = ORDINARY['amex-gold']?.[0]
+      if (!used) throw new Error('no ordinary Gold credit')
+      edit('amex-gold', { credit: { tap: used, before: null } })
+      for (const { id } of wallet.cards) edit(id, { credits: 'rest' })
+      const after = ready(score(w))
+      expect(after.state).toBe('ready')
+      expect(after.rows.credits.value).toBe(
+        `1 of ${String(credits.unanswered)} used`,
+      )
+      const again = w
+      edit('amex-gold', { credits: 'rest' })
+      expect(w).toEqual(again)
+    },
+    TIMEOUT,
+  )
+
+  test(
     'nothing in raise says close, and no card under the line is offered',
     () => {
       for (const ids of [
