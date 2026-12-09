@@ -86,7 +86,8 @@ import {
   perkSummary,
 } from '../src/engine/checkout.ts'
 import { cardColor } from '../src/format/card-art.ts'
-import type { Card } from '../src/schema/card.ts'
+import type { Card, Rule } from '../src/schema/card.ts'
+import { pairMemberRates } from '../src/engine/wallet-summary.ts'
 import type { Catalog } from '../src/schema/catalog.ts'
 import type { Merchant } from '../src/schema/merchant.ts'
 import { OFFERS_MAY_DIFFER, offerTerms } from '../src/engine/offers.ts'
@@ -1240,10 +1241,29 @@ function rulesList(card: Card): string {
     } else lasting.push(rule)
   }
   const base = `<li><div><span class="row-head"><strong>Everything else</strong> <span class="rate">${esc(bareRate(card.base_rate, card.currency))}</span></span>${finePrint([evidenceFor(card, 'base_rate')])}</div></li>`
-  const list = (rules: Card['rules'], omit: RuleOmit, extra = '') =>
-    `<ol class="cards rules">${byRate(rules)
-      .map((r) => ruleRow(card, r, omit))
-      .join('')}${extra}</ol>`
+  // A rate that needs a membership sits right above the card's own rate it
+  // improves, as in answers' rate lists.
+  const list = (rules: Card['rules'], omit: RuleOmit, extra = '') => {
+    const row = (r: Rule) => ({
+      rate: r.rate,
+      rules: [r],
+      html: ruleRow(card, r, omit),
+    })
+    const own = [
+      ...byRate(rules.filter((r) => r.requires?.membership === undefined)).map(
+        row,
+      ),
+      ...(extra === ''
+        ? []
+        : [{ rate: card.base_rate, rules: [] as Rule[], html: extra }]),
+    ]
+    const members = byRate(
+      rules.filter((r) => r.requires?.membership !== undefined),
+    ).map(row)
+    return `<ol class="cards rules">${pairMemberRates(own, members)
+      .map((r) => r.html)
+      .join('')}</ol>`
+  }
   if (!rotating || quarters.size === 0) return list(lasting, {}, base)
   const issuer = issuerName(card.issuer)
   const groups = [...quarters]

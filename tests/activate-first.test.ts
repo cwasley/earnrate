@@ -32,8 +32,7 @@ const ask = (
   )
 
 const GOLD_AND_FLEX = ['amex-gold', 'chase-freedom-flex']
-const DINING_LINE =
-  "Activate Chase Freedom Flex's bonus by Dec 14 to earn 7% here."
+const DINING_LINE = "Activate Freedom Flex's bonus by Dec 14 to earn 7% here."
 
 describe('an activation that would beat the pick', () => {
   test('is said under the headline at a restaurant, and the pick stays', () => {
@@ -66,7 +65,7 @@ describe('an activation that would beat the pick', () => {
   test('is said at a supermarket for the grocery quarter', () => {
     const r = ask(wallet(GOLD_AND_FLEX), 'whole foods', '2026-12-08')
     expect(r.activateFirst?.text).toBe(
-      "Activate Chase Freedom Flex's bonus by Dec 14 to earn 5% here.",
+      "Activate Freedom Flex's bonus by Dec 14 to earn 5% here.",
     )
   })
 
@@ -118,7 +117,7 @@ describe('an activation that would beat the pick', () => {
     expect(out.activateFirst).toEqual({
       cardId: 'chase-freedom-flex',
       ruleId: 'q4-2026-dining',
-      text: "Activate Chase Freedom Flex's bonus by Dec 14 to earn 7% here.",
+      text: "Activate Freedom Flex's bonus by Dec 14 to earn 7% here.",
     })
     expect(out.notes).toContain(out.activateFirst?.text)
     const text = (result.content as { text: string }[])[0]?.text ?? ''
@@ -142,7 +141,7 @@ describe('a category choice with nothing picked that would beat the pick', () =>
       cardId: 'citi-custom-cash',
       choiceId: 'top-category',
       option: 'restaurants',
-      text: 'Citi Custom Cash earns 5% here with restaurants as your 5% category.',
+      text: 'Custom Cash earns 5% here if restaurants is your 5% category.',
     })
     expect(r.notes[0]).toBe(r.pickFirst?.text)
   })
@@ -154,16 +153,27 @@ describe('a category choice with nothing picked that would beat the pick', () =>
       '2026-12-08',
     )
     expect(r.pickFirst?.text).toBe(
-      'U.S. Bank Cash+ earns 5% here with electronics stores as one of your 5% categories.',
+      'Cash+ earns 5% here if electronics stores is one of your 5% picks.',
+    )
+  })
+
+  test('a pick whose name is a list reads the same way', () => {
+    const r = ask(
+      wallet(['amex-gold', 'usbank-cash-plus']),
+      'netflix',
+      '2026-12-08',
+    )
+    expect(r.pickFirst?.text).toBe(
+      'Cash+ earns 5% here if TV, internet & streaming is one of your 5% picks.',
     )
   })
 
   test('names the card by its saved checkout label', () => {
     const w = wallet(['amex-gold', 'citi-custom-cash'])
     const custom = w.cards[1]
-    if (custom) custom.checkout_label = 'Custom Cash'
+    if (custom) custom.checkout_label = 'Citi CC'
     expect(ask(w, 'restaurants', '2026-12-08').pickFirst?.text).toBe(
-      'Custom Cash earns 5% here with restaurants as your 5% category.',
+      'Citi CC earns 5% here if restaurants is your 5% category.',
     )
   })
 
@@ -205,7 +215,7 @@ describe('the lines under the headline only offer a card that earns more', () =>
   test('a card that still earns after its fee, over a pick that costs, with no minus', () => {
     const r = abroad(['citi-custom-cash', 'citi-double-cash'])
     expect(r.pickFirst?.text).toBe(
-      'Citi Custom Cash earns 2% here with restaurants as your 5% category.',
+      'Custom Cash earns 2% here if restaurants is your 5% category.',
     )
     for (const note of r.notes) expect(note).not.toMatch(/[−-]\d/)
   })

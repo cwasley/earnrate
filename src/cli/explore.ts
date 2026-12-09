@@ -46,6 +46,7 @@ import {
   paymentOf,
   splitAmount,
   valuationProblem,
+  withCountryOption,
 } from './args.ts'
 import { COUNTRY_CODE, countryProblem } from '../schema/common.ts'
 import {
@@ -298,7 +299,11 @@ export async function runBest(argv: string[], io: Io): Promise<number> {
   io.stdout(
     values.json
       ? `${JSON.stringify(result, null, 2)}\n`
-      : formatExploration(result, catalog, values.all ?? false),
+      : formatExploration(
+          { ...result, assumptions: withCountryOption(result.assumptions) },
+          catalog,
+          values.all ?? false,
+        ),
   )
   return 0
 }
