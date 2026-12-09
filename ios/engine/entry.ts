@@ -3681,8 +3681,8 @@ export type WalletScoreScreen = {
   }
   how: { title: string; lines: string[] }
   ranks: ScoreRankRow[]
-  // Each card that would add CARD_TO_ADD_LINE a year or more, and at least a
-  // point.
+  // The raise-it list's card to add, with the same points, when it adds at
+  // least a point: one entry at most.
   cardPoints: { cardId: string; points: string; label: string }[]
   quarter: ScoreQuarter
   share: {

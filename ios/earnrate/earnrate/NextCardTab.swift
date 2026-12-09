@@ -207,8 +207,9 @@ private struct NextCardList: View {
 
     private static let carousel = 5
 
-    // What each card would add to the earnrate score, once the score for
-    // this wallet as it is now is worked out and its credits are answered.
+    // The one card the earnrate score names to add and the points it adds,
+    // once the score for this wallet as it is now is worked out and its
+    // credits are answered.
     private var points: [String: WalletScore.CardPoints] {
         guard !model.scoreStale, let score = model.cachedScore, score.state == .ready else { return [:] }
         return Dictionary(score.cardPoints.map { ($0.cardId, $0) }) { first, _ in first }

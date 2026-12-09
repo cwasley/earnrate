@@ -247,8 +247,7 @@ extension WalletScore {
         { "id": "10x", "from": 97, "to": 100, "spoken": "earnrate rank 10x", "moveUp": { "title": "You're earnrate 10x now", "text": "Your cards earn as much as any cards could for your spending." } }
       ],
       "cardPoints": [
-        { "cardId": "chase-freedom-unlimited", "points": "+6", "label": "Adds 6 to your earnrate score" },
-        { "cardId": "citi-double-cash", "points": "+3", "label": "Adds 3 to your earnrate score" }
+        { "cardId": "chase-freedom-unlimited", "points": "+6", "label": "Adds 6 to your earnrate score" }
       ],
       "quarter": {
         "id": "2026-Q4", "label": "Q4 2026", "due": 3, "open": 1, "done": false,

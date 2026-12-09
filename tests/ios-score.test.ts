@@ -223,6 +223,40 @@ describe("the iPhone app's earnrate score", () => {
   )
 
   test(
+    'cardPoints holds at most the one card the raise-it list names, with its points',
+    () => {
+      for (const wallet of [
+        walletWith(['citi-double-cash']),
+        answered(walletWith(CHASE_TRIO)),
+        answered(example),
+        answered(walletWith(['amex-gold', 'chase-sapphire-reserve'])),
+      ]) {
+        const s = ready(score(wallet))
+        expect(s.cardPoints.length).toBeLessThanOrEqual(1)
+        const card = s.raise.rows.find((r) => r.kind === 'card')
+        if (card?.points == null) expect(s.cardPoints).toEqual([])
+        else
+          expect(s.cardPoints).toEqual([
+            {
+              cardId: card.id.replace(/^card:/, ''),
+              points: card.points,
+              label: `Adds ${card.points.slice(1)} to your earnrate score`,
+            },
+          ])
+      }
+      const one = ready(score(walletWith(['citi-double-cash'])))
+      expect(one.cardPoints).toEqual([
+        {
+          cardId: 'amex-blue-cash-preferred',
+          points: '+17',
+          label: 'Adds 17 to your earnrate score',
+        },
+      ])
+    },
+    TIMEOUT,
+  )
+
+  test(
     'finishing a to-do raises the score by its points',
     () => {
       const wallet = answered(walletWith(CHASE_TRIO))

@@ -153,9 +153,9 @@ type WalletScoreJSON = {
   score: number | null
   rank: { id: string; from: number; to: number } | null
   next: { rank: string; points: number } | null
-  raise: { rows: unknown[] }
+  raise: { rows: { id: string; kind: string; points: string | null }[] }
   quarter: { due: number; open: number; text: string } | null
-  cardPoints: unknown[]
+  cardPoints: { cardId: string; points: string }[]
   share: { cards: unknown[] }
   ranks: { id: string; from: number; to: number }[]
 }
@@ -212,7 +212,12 @@ test("the samples agree with the engine's ranks", async () => {
   expect(ready.next).toMatchObject({ rank: '5x', points: 2 })
   expect(ready.raise.rows).toHaveLength(3)
   expect(ready.quarter).toMatchObject({ due: 3, open: 1, text: '2 of 3 done' })
-  expect(ready.cardPoints).toHaveLength(2)
+  expect(ready.cardPoints).toHaveLength(1)
+  const card = ready.raise.rows.find((r) => r.kind === 'card')
+  expect(ready.cardPoints[0]).toMatchObject({
+    cardId: card?.id.replace(/^card:/, ''),
+    points: card?.points,
+  })
   expect(ready.share.cards).toHaveLength(3)
   for (const s of [ready, credits])
     expect(s.ranks.map((r) => [r.id, r.from, r.to])).toEqual(
