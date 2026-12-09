@@ -9533,7 +9533,7 @@ export function reminders(request: {
       if (lead === null || item.due === null || item.due < today) continue
       const id = `${item.kind}-${item.cardId}-${item.ref ?? item.row.title}-${item.due}`
       if (found.has(id) || sent.has(id)) continue
-      labels.set(id, reminderLabel(item))
+      labels.set(id, reminderLabel(c, item))
       const on = addDays(item.due, -lead)
       // A bonus's pace is said as it will stand that morning, if nothing
       // more is recorded; recording more works the reminders out again.
@@ -9602,14 +9602,22 @@ function reminderTitle(item: ChecklistRowItem): string {
 }
 
 // What a digest calls each item: "Uber Cash", "Freedom Flex activation".
-function reminderLabel(item: ChecklistRowItem): string {
+function reminderLabel(c: Catalog, item: ChecklistRowItem): string {
   switch (item.kind) {
     case 'credit': {
-      // A credit named for a list of stores goes by its id: "dining".
+      // A credit named for a list of stores goes by its card page tile:
+      // "Grubhub and 4 more".
       const name = item.row.title.replace(/^Use /, '').replace(/ credit$/, '')
-      return /,| and /.test(name) && item.ref !== undefined
-        ? item.ref.replace(/-/g, ' ')
-        : name
+      if (!/,| and /.test(name) || item.ref === undefined) return name
+      const card = c.cards.find((k) => k.id === item.cardId)
+      const tile =
+        card &&
+        creditTiles(c, card, item.due ?? '').find((t) => t.id === item.ref)
+      if (tile === undefined) return name
+      // Tiles are capitalized; "rideshare and taxis" stays lower mid-list.
+      return name[0] === name[0]?.toLowerCase()
+        ? tile.name.charAt(0).toLowerCase() + tile.name.slice(1)
+        : tile.name
     }
     case 'activate':
       return `${item.row.card} activation`

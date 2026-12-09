@@ -1832,7 +1832,7 @@ describe('phase 2: widgets, Siri, Spotlight and reminders', () => {
     expect(mornings[0]).toMatchObject({
       id: 'day-2026-11-27',
       title: '3 credits run out Monday',
-      body: "Dining, Dunkin' and Uber Cash",
+      body: "Dunkin', Uber Cash, Grubhub and 4 more",
       card: null,
       opens: 'todo',
     })
