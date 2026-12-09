@@ -1751,14 +1751,16 @@ export function MyWallet({
                 Rate my wallet
               </a>
             ) : (
-              <a href="/rate" data-count="wallet-rate" class="wallet-rank">
-                {rank === undefined ? (
-                  <span class="wallet-rank-wait" aria-hidden="true" />
-                ) : (
-                  <ScoreBadge rank={rank} size="small" />
-                )}
-                <span>Rate my wallet</span>
-              </a>
+              <span class="wallet-rank-row">
+                <a href="/rate" data-count="wallet-rate" class="wallet-rank">
+                  {rank === undefined ? (
+                    <span class="wallet-rank-wait" aria-hidden="true" />
+                  ) : (
+                    <ScoreBadge rank={rank} size="small" />
+                  )}
+                  <span>Rate my wallet</span>
+                </a>
+              </span>
             )}
             <a href="/bills" data-count="wallet-bills">
               Which card for each bill

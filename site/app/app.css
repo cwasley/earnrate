@@ -3713,10 +3713,15 @@ details.protection ul {
   }
 }
 
-/* My wallet's badge, in place of the plain Rate my wallet link. */
+/* My wallet's badge, in place of the plain Rate my wallet link: on a line of
+   its own, with only the badge and its label to tap. */
+.wallet-rank-row {
+  display: flex;
+  flex-basis: 100%;
+}
+
 .wallet-links a.wallet-rank {
   display: inline-flex;
-  flex-basis: 100%;
   align-items: center;
   gap: 12px;
   text-decoration: none;
