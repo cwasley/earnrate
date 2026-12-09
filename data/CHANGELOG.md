@@ -2,6 +2,10 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.09
+
+Wording only; no rates, categories or offers changed. Short names (`short_name`) for Chase Freedom Flex ("Freedom Flex"), Citi Custom Cash ("Custom Cash") and U.S. Bank Cash+ ("Cash+"), as the other cards with one have, so answers' lines under the headline, the Apple Wallet pass, the iPhone app's store nudges and Recent changes call them that ("Activate Freedom Flex's bonus by Dec 14 to earn 7% here", "Custom Cash earns 5% here if restaurants is your 5% pick").
+
 ## 2026.12.08.2
 
 Wording only; no rates, categories or offers changed. Marriott Bonvoy Business's $60,000 calendar-year spend bonus pays "a Free Night Award (up to 35,000 points)", worded like Bevy's, so the year-end pages read "spend $60,000 by Dec 31, 2026 for a Free Night Award (up to 35,000 points)".
