@@ -5070,7 +5070,7 @@ describe('card vs card', () => {
     const row = next.rows.find((r) => r.card.id === 'chase-sapphire-preferred')
     expect(row?.total).toMatch(/^\+\$/)
     expect(two.together?.lines[1]).toContain(
-      `about ${row?.total.replace('+', '') ?? ''} over the first two years`,
+      `about ${row?.total.replace('+', '') ?? ''} ahead over the first two years`,
     )
   })
 
@@ -5371,7 +5371,7 @@ describe('Best setups with a card already held', () => {
     const fresh = bestSetups({ today }).singles.find(
       (s) => s.key === 'citi-double-cash',
     )
-    expect(fresh?.first).toMatch(/first year$/)
+    expect(fresh?.first).toMatch(/ahead in year one$/)
     const held = bestSetups({
       wallet: walletWith(['citi-double-cash']),
       today,

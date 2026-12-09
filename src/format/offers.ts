@@ -8,6 +8,7 @@ import {
 import type { Catalog } from '../schema/catalog.ts'
 import {
   aboutDollars,
+  aheadText,
   bonusAloneText,
   capitalize,
   feeText,
@@ -59,7 +60,7 @@ export function formatOffers(
     const pace =
       o.spend > 0 ? ` (about ${wholeDollars(o.spend / weeks)} a week)` : ''
     lines.push(
-      `${String(i + 1).padStart(2)}. ${o.cardName.padEnd(width)}  ${o.ineligible !== null ? ineligibleText : o.plan ? twoYearText(o.plan) : `${aboutDollars(o.firstYearValue)} the first year`}${offerPerksText(
+      `${String(i + 1).padStart(2)}. ${o.cardName.padEnd(width)}  ${o.ineligible !== null ? ineligibleText : o.plan ? twoYearText(o.plan) : aheadText(o.firstYearValue, 'the first year', true)}${offerPerksText(
         o.credits,
         o.freeNights,
       )
