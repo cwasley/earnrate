@@ -3488,3 +3488,216 @@ details.protection ul {
   min-width: 0;
   max-width: 100%;
 }
+
+/* The rank badge (ScoreBadge.tsx). Its colors are its own in light and dark,
+   and match RANK_COLORS in score-badge.ts, which the pictures draw with. */
+.score-badge {
+  --bg: #fbf3ed;
+  --bg2: #f1e2d4;
+  --ink: #7f4119;
+  --speed: 9s;
+  --foil: linear-gradient(
+    100deg,
+    #f1bd94,
+    #fff3e6,
+    #e08a45,
+    #ffd9b8,
+    #c9742f,
+    #f1bd94
+  );
+  --w: 140px;
+  --h: 89px;
+  --radius: 13px;
+  --pad-y: 11px;
+  --pad-x: 13px;
+  --brand: 12px;
+  --mult: 40px;
+  --dot: 5px;
+  --dot-gap: 3px;
+  --dot-top: 14px;
+  --dot-right: 12px;
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  flex-direction: column;
+  justify-content: space-between;
+  box-sizing: border-box;
+  width: var(--w);
+  height: var(--h);
+  padding: var(--pad-y) var(--pad-x);
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: linear-gradient(140deg, var(--bg), var(--bg2));
+  color: var(--ink);
+  font-family:
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  line-height: normal;
+  text-align: left;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.25),
+    0 8px 18px -10px rgba(0, 0, 0, 0.45);
+}
+
+.score-badge[data-size='small'] {
+  --w: 92px;
+  --h: 58px;
+  --radius: 9px;
+  --pad-y: 7px;
+  --pad-x: 9px;
+  --brand: 8.5px;
+  --mult: 26px;
+  --dot: 3px;
+  --dot-gap: 2px;
+  --dot-top: 9.5px;
+  --dot-right: 8px;
+}
+
+.score-badge[data-rank='2x'] {
+  --bg: #f1bd94;
+  --bg2: #e6a574;
+  --ink: #4a2410;
+  --speed: 7s;
+}
+
+.score-badge[data-rank='3x'] {
+  --bg: #c9742f;
+  --bg2: #b05f1e;
+  --ink: #fff8f1;
+  --speed: 5.5s;
+}
+
+.score-badge[data-rank='4x'] {
+  --bg: #7f4119;
+  --bg2: #63300f;
+  --ink: #fde9d9;
+  --speed: 4.5s;
+}
+
+.score-badge[data-rank='5x'] {
+  --bg: #2e1b11;
+  --bg2: #1c0f08;
+  --ink: #f1bd94;
+  --speed: 3.5s;
+}
+
+.score-badge[data-rank='10x'] {
+  --bg: #0b0b0c;
+  --bg2: #000000;
+  --ink: #ffffff;
+  --speed: 3s;
+}
+
+.score-badge-brand {
+  font-size: var(--brand);
+  font-weight: 650;
+  letter-spacing: 0.01em;
+}
+
+.score-badge-mult {
+  font-size: var(--mult);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 0.9;
+}
+
+.score-badge-mult i {
+  margin-left: 0.04em;
+  font-size: 0.62em;
+  font-style: normal;
+  letter-spacing: 0;
+}
+
+.score-badge-dots {
+  position: absolute;
+  top: var(--dot-top);
+  right: var(--dot-right);
+  display: flex;
+  gap: var(--dot-gap);
+}
+
+.score-badge-dots b {
+  width: var(--dot);
+  height: var(--dot);
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.22;
+}
+
+.score-badge-dots b[data-on='true'] {
+  opacity: 1;
+}
+
+.score-badge::after {
+  content: '';
+  position: absolute;
+  inset: -20% -60%;
+  background: linear-gradient(
+    105deg,
+    transparent 42%,
+    rgba(255, 255, 255, 0.4) 50%,
+    transparent 58%
+  );
+  transform: translateX(-70%);
+  animation: score-badge-shine var(--speed) ease-in-out infinite;
+  pointer-events: none;
+}
+
+.score-badge[data-rank='1x']::after {
+  display: none;
+}
+
+@keyframes score-badge-shine {
+  0%,
+  55% {
+    transform: translateX(-70%);
+  }
+  100% {
+    transform: translateX(70%);
+  }
+}
+
+.score-badge[data-rank='10x']::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--foil);
+  background-size: 300% 100%;
+  mix-blend-mode: screen;
+  opacity: 0.09;
+  animation: score-badge-drift 7s linear infinite;
+  pointer-events: none;
+}
+
+.score-badge[data-rank='10x'] .score-badge-brand,
+.score-badge[data-rank='10x'] .score-badge-mult {
+  background: var(--foil);
+  background-size: 300% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: score-badge-drift 5s linear infinite;
+}
+
+@keyframes score-badge-drift {
+  to {
+    background-position: -150% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .score-badge::after {
+    display: none;
+  }
+
+  .score-badge[data-rank='10x']::before,
+  .score-badge[data-rank='10x'] .score-badge-brand,
+  .score-badge[data-rank='10x'] .score-badge-mult {
+    animation: none;
+  }
+
+  /* At rest, the drift's first frame is the foil's palest third. */
+  .score-badge[data-rank='10x'] .score-badge-brand,
+  .score-badge[data-rank='10x'] .score-badge-mult {
+    background-size: 100% 100%;
+  }
+}
