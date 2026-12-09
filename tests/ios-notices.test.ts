@@ -89,3 +89,39 @@ describe('a notification the daily limit drops leaves no trace', () => {
     )
   })
 })
+
+describe('a store nudge for a card whose bonus categories are picked', () => {
+  const today = '2026-12-08'
+  const nudge = (query: string, picks: Record<string, string[]>) =>
+    arrival({
+      query,
+      kind: null,
+      wallet: {
+        cards: [
+          { id: 'usbank-cash-plus', chosen: { period: '2026-Q4', picks } },
+          { id: 'citi-double-cash' },
+        ],
+      },
+      today,
+    })?.body
+
+  test('names the pick that covers the store', () => {
+    const picks = {
+      'five-percent': ['department-stores', 'select-clothing-stores'],
+      'two-percent': ['grocery-stores'],
+    }
+    expect(nudge("Macy's", picks)).toBe(
+      'Use U.S. Bank Cash+: 5% back on department stores, one of your 2 picks this quarter.',
+    )
+    expect(nudge('Old Navy', picks)).toBe(
+      'Use U.S. Bank Cash+: 5% back on select clothing stores, one of your 2 picks this quarter.',
+    )
+    expect(
+      nudge('Uber', {
+        'five-percent': ['electronics-stores', 'ground-transportation'],
+      }),
+    ).toBe(
+      'Use U.S. Bank Cash+: 5% back on ground transportation, one of your 2 picks this quarter.',
+    )
+  })
+})

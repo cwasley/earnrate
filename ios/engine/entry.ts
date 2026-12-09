@@ -122,7 +122,11 @@ import {
   type CreditChoice,
 } from '../../src/engine/credits.ts'
 import { bonusStatus } from '../../src/engine/bonus.ts'
-import { activationGroup } from '../../src/engine/evaluate.ts'
+import {
+  activationGroup,
+  categoryMatches,
+  pickedCategories,
+} from '../../src/engine/evaluate.ts'
 import {
   ALL_PERSONAL_CARDS,
   exploreCards,
@@ -470,7 +474,8 @@ import {
   splitPurchaseText,
   withCallerCategory,
 } from '../../src/merchants/resolve.ts'
-import type { Card, PaymentMethod } from '../../src/schema/card.ts'
+import type { Card, PaymentMethod, Rule } from '../../src/schema/card.ts'
+import { currentPicks } from '../../src/engine/link-codes.ts'
 import type { Catalog } from '../../src/schema/catalog.ts'
 import { IsoDate } from '../../src/schema/common.ts'
 import {
@@ -8400,21 +8405,69 @@ const coverageIn = (
       : null
 
 // "4% back, 4x at supermarkets", or "3% back at gas stations" for cash.
-function arrivalRate(c: Catalog, r: RankedCard, today: string): string {
+function arrivalRate(
+  c: Catalog,
+  r: RankedCard,
+  today: string,
+  wallet: Wallet,
+  place: MerchantResolution,
+): string {
   const n = r.effectiveReturnPct
   const back =
     n >= -EPSILON ? `${pct(Math.max(n, 0))} back` : returnFigure(n, true)
   const card = cardOf(r.cardId)
   const rule = card.rules.find((x) => x.id === r.matchedRule)
+  const picked =
+    rule === undefined ? null : pickedHere(c, card, wallet, rule, place, today)
   const where =
-    rule !== undefined
-      ? wherePhrase(c, card, [rule])
-      : oneRate(c, card, today)
-        ? 'on everything'
-        : 'on everything else'
+    picked !== null
+      ? picked
+      : rule !== undefined
+        ? wherePhrase(c, card, [rule])
+        : oneRate(c, card, today)
+          ? 'on everything'
+          : 'on everything else'
   return r.currency === 'cash'
     ? `${back} ${where}`
     : `${back}, ${bareRate(rule?.rate ?? card.base_rate, r.currency)} ${where}`
+}
+
+// A pick rule's saved pick that covers the place, said by name: "on
+// ground transportation, one of your 2 picks this quarter". Null without a
+// saved pick for this period that covers it.
+function pickedHere(
+  c: Catalog,
+  card: Card,
+  wallet: Wallet,
+  rule: Rule,
+  place: MerchantResolution,
+  today: string,
+): string | null {
+  const choiceId = rule.match.choice
+  const held = wallet.cards.find((h) => h.id === card.id)
+  const choice = card.choices.find((x) => x.id === choiceId)
+  if (choiceId === undefined || !held || !choice) return null
+  if (currentPicks(card, held, today)[choiceId] === undefined) return null
+  const option = pickedCategories(card, held, today)
+    .picked.get(choiceId)
+    ?.options.find(
+      ({ coverage }) =>
+        (place.merchantId !== null &&
+          coverage.merchants.includes(place.merchantId)) ||
+        coverage.categories.some((k) => categoryMatches(k, place.category)),
+    )
+  if (option === undefined) return null
+  const when = {
+    month: ' this month',
+    quarter: ' this quarter',
+    calendar_year: ' this year',
+    until_changed: '',
+  }[choice.period]
+  const yours =
+    choice.pick === 1
+      ? `your pick${when}`
+      : `one of your ${String(choice.pick)} picks${when}`
+  return `on ${pickName(c, card, choiceId, option.id)}, ${yours}`
 }
 
 function arrivalFor(
@@ -8501,7 +8554,15 @@ function arrivalAt(
     { today, credits: false },
   )
   const title = titleOf(c, rec.merchant)
-  const byRates = ratesArrival(c, rec, everyday, title, today, country !== 'US')
+  const byRates = ratesArrival(
+    c,
+    rec,
+    everyday,
+    title,
+    today,
+    country !== 'US',
+    wallet,
+  )
   const rental =
     byRates.refused || cover === null
       ? null
@@ -8623,6 +8684,7 @@ function ratesArrival(
   title: string,
   today: string,
   abroad: boolean,
+  wallet: Wallet,
 ): {
   arrival: Arrival | null
   refused: boolean
@@ -8664,7 +8726,7 @@ function ratesArrival(
   )
     return quiet(USUAL_IS_CLOSE)
   const name = narrowName(c, pick.cardId)
-  const rate = arrivalRate(c, top, today)
+  const rate = arrivalRate(c, top, today, wallet, rec.merchant)
   const fee = abroad
     ? ` ${foreignFeeText(cardOf(pick.cardId).foreign_transaction_fee ?? null)}.`
     : ''
