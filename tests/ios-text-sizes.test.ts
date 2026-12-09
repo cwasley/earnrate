@@ -21,7 +21,7 @@ test("Next card's score chip never breaks, takes a line of its own where it does
     next.indexOf('private struct ScorePointsChip'),
     next.indexOf('// "Offer as of'),
   )
-  expect(chip).toContain('Text(points.points)')
+  expect(chip).toContain('Text("Score \\(points.points)")')
   expect(chip).toContain('.fixedSize()')
   expect(chip).toContain('.accessibilityLabel(points.label)')
   expect(
