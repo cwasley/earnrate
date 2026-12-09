@@ -29,14 +29,15 @@ struct AddCardsFlow: View {
                         }
                     }
                     ToolbarItem(placement: .confirmationAction) {
-                        if !added.isEmpty {
+                        if !added.isEmpty && (setup?.asksAnything == true || finishLabel == nil) {
                             Button(setup?.asksAnything == true ? "Next" : "Done") { next() }
                                 .buttonStyle(.glassProminent)
                         }
                     }
                 }
+                .finishBar(added.isEmpty || setup?.asksAnything == true ? nil : finishLabel) { next() }
                 .navigationDestination(isPresented: $asking) {
-                    SetupView(ids: added) { done() }
+                    SetupView(ids: added, finish: finishLabel) { done() }
                 }
         }
         .presentationBackground(Color.canvas)
@@ -54,8 +55,42 @@ struct AddCardsFlow: View {
 
     private func done() {
         finished += 1
-        if !model.addingCardsInPlace { model.tab = .wallet }
+        if !model.addingCardsInPlace {
+            model.tab = .wallet
+            if let landing { model.walletPath = [landing] }
+        }
         dismiss()
+    }
+
+    private var firstCards: Bool { before.isEmpty && !model.addingCardsInPlace }
+
+    // The last button's words when the wallet goes from no cards to some.
+    private var finishLabel: String? { firstCards ? scoreOpen() : nil }
+
+    private var landing: Route? {
+        let held = Set(model.walletCards.map(\.id))
+        let toAnswer = (cardsToAnswer() ?? []).filter(held.contains)
+        if firstCards, !held.isEmpty, scoreOpen() != nil {
+            return toAnswer.isEmpty ? .score : .scoreCredits
+        }
+        if !before.isEmpty, added.contains(where: toAnswer.contains) { return .scoreCredits }
+        return nil
+    }
+
+    private func scoreOpen() -> String? {
+        #if DEBUG
+        WalletScore.creditsSample.credits?.button
+        #else
+        nil
+        #endif
+    }
+
+    private func cardsToAnswer() -> [String]? {
+        #if DEBUG
+        WalletScore.creditsSample.credits?.cardIds
+        #else
+        nil
+        #endif
     }
 }
 
@@ -235,10 +270,12 @@ private struct CardPickRow: View {
 }
 
 // What the new cards need: picks, activations and memberships. Every
-// answer saves as it's tapped; Skip and Done both just close.
+// answer saves as it's tapped; Skip and Done both just close, and `finish`
+// names that button when it leads on to the score.
 struct SetupView: View {
     @Environment(AppModel.self) private var model
     let ids: [String]
+    var finish: String? = nil
     let done: () -> Void
     @State private var setup: Setup?
     @State private var refusal: String?
@@ -321,11 +358,14 @@ struct SetupView: View {
         .navigationTitle(setup?.title ?? "")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .confirmationAction) {
-                Button((answered ? setup?.done : setup?.skip) ?? "") { done() }
-                    .buttonStyle(.glassProminent)
+            if finish == nil {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button((answered ? setup?.done : setup?.skip) ?? "") { done() }
+                        .buttonStyle(.glassProminent)
+                }
             }
         }
+        .finishBar(finish) { done() }
         .task(id: model.revision) {
             if let next = try? await model.setup(for: ids, asked: setup?.asked) {
                 if setup != nil { answered = true }
@@ -333,6 +373,37 @@ struct SetupView: View {
             }
         }
         .refusalAlert($refusal)
+    }
+}
+
+// A label as long as "See your earnrate score" would squeeze the title out
+// of the bar, so it goes under the list instead.
+private struct FinishBar: ViewModifier {
+    let label: String?
+    let action: () -> Void
+
+    func body(content: Content) -> some View {
+        content.safeAreaInset(edge: .bottom) {
+            if let label {
+                Button(action: action) {
+                    Text(label)
+                        .font(.headline)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.glassProminent)
+                .controlSize(.large)
+                .padding(.horizontal, 20)
+                .padding(.bottom, 8)
+            }
+        }
+    }
+}
+
+private extension View {
+    func finishBar(_ label: String?, action: @escaping () -> Void) -> some View {
+        modifier(FinishBar(label: label, action: action))
     }
 }
 

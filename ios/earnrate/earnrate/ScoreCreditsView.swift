@@ -1,36 +1,187 @@
 import SwiftUI
 
-// Route.scoreCredits: "Answer your credits first". `onDone` runs on its
-// last button, once nothing is unanswered.
+// A card stays once shown, answered or not: the score drops a card from its
+// list once it's answered, and the screen mustn't move under a tap.
 struct ScoreCreditsView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var size
     let onDone: () -> Void
+
+    @State private var shown: [Asked] = []
+    @State private var loaded = false
+    @State private var taps: [String: CreditMarkTaps] = [:]
+    @State private var heights: [String: CreditMarkTile.Heights] = [:]
+    @State private var tapped = 0
+    @State private var refusal: String?
+    @ScaledMetric(relativeTo: .subheadline) private var labelWidth: CGFloat = 96
+    @ScaledMetric(relativeTo: .title3) private var markWidth: CGFloat = 24
 
     init(onDone: @escaping () -> Void) {
         self.onDone = onDone
     }
 
-    private var credits: WalletScore.Credits? {
+    private struct Asked: Identifiable {
+        let id: String
+        let settings: CardSettings
+        let credits: CardSettings.Credits
+    }
+
+    private func scoreCredits() -> WalletScore.Credits? {
         #if DEBUG
-        (WalletScore.debugSample(model.screenshotDetail) ?? .creditsSample).credits
+        WalletScore.creditsSample.credits
         #else
         nil
         #endif
     }
 
+    private var unanswered: Int {
+        shown.reduce(0) { sum, card in sum + card.credits.tiles.filter { $0.answer == nil }.count }
+    }
+
     var body: some View {
+        let credits = scoreCredits()
+        let asked = credits?.cardIds ?? []
         List {
-            Section("ScoreCreditsView") {
-                if let credits {
-                    Text(credits.lead)
-                    ForEach(credits.cardIds, id: \.self) { Text($0) }
-                    Button(credits.button, action: onDone)
-                } else {
-                    Button("Done", action: onDone)
+            if let lead = credits?.lead {
+                Section {
+                } header: {
+                    Text(lead)
+                        .font(.subheadline)
+                        .foregroundStyle(Color.primary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .textCase(nil)
+                }
+            }
+            ForEach(shown) { card in
+                cardSection(card)
+            }
+            if loaded {
+                Section {
+                    Button {
+                        onDone()
+                    } label: {
+                        Text(credits?.button ?? "Done")
+                            .font(.headline)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.glassProminent)
+                    .disabled(unanswered > 0)
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                    .endsList()
                 }
             }
         }
+        .listSectionSpacing(.compact)
+        .canvasList()
+        .overlay {
+            if !loaded { ProgressView() }
+        }
         .navigationTitle(credits?.title ?? "")
         .navigationBarTitleDisplayMode(.inline)
+        .task(id: "\(model.revision)|\(asked.joined(separator: ","))") {
+            await load(asked)
+        }
+        .refusalAlert($refusal)
+        .sensoryFeedback(.selection, trigger: tapped)
+    }
+
+    private func cardSection(_ card: Asked) -> some View {
+        let credits = card.credits
+        let beside = size.isAccessibilitySize ? 0 : markWidth + 8
+        return Section {
+            CreditGrid(items: credits.tiles, words: credits.tiles.map(\.name), font: .subheadline.weight(.semibold), tileWidth: labelWidth + beside + CreditMarkTile.inset * 2, reserve: beside + CreditMarkTile.inset * 2) { tile in
+                CreditMarkTile(tile: tile, heights: heights[card.id] ?? CreditMarkTile.Heights()) {
+                    tapped += 1
+                    save(card.id, taps[card.id, default: CreditMarkTaps()].tap(tile))
+                }
+            }
+            .onPreferenceChange(CreditMarkTile.TitleHeight.self) { heights[card.id, default: CreditMarkTile.Heights()].title = $0 }
+            .onPreferenceChange(CreditMarkTile.FooterHeight.self) { heights[card.id, default: CreditMarkTile.Heights()].footer = $0 }
+            if let enroll = credits.enroll {
+                Label(enroll, systemImage: "info.circle")
+                    .font(.footnote)
+                    .foregroundStyle(Color.inkSecondary)
+            }
+        } header: {
+            cardHeader(card)
+        }
+        .surfaceRows()
+    }
+
+    // At the accessibility sizes All and None go under the card's name, which
+    // beside them would break inside its words.
+    @ViewBuilder private func cardHeader(_ card: Asked) -> some View {
+        let name = HStack(spacing: 10) {
+            CardArtView(art: card.settings.card.art, width: 36)
+                .accessibilityHidden(true)
+            WholeWords(card.settings.card.shortName, narrow: card.settings.card.narrowName)
+                .font(.headline)
+                .foregroundStyle(Color.primary)
+                .accessibilityAddTraits(.isHeader)
+        }
+        Group {
+            if size.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 6) {
+                    name
+                    HStack(spacing: 20) { allOrNone(card) }
+                }
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    HStack {
+                        name
+                        Spacer(minLength: 8)
+                        allOrNone(card)
+                    }
+                    VStack(alignment: .leading, spacing: 6) {
+                        name
+                        HStack(spacing: 20) { allOrNone(card) }
+                    }
+                }
+            }
+        }
+        .font(.subheadline)
+        .buttonStyle(.borderless)
+        .textCase(nil)
+    }
+
+    @ViewBuilder private func allOrNone(_ card: Asked) -> some View {
+        let credits = card.credits
+        let name = card.settings.card.shortName
+        Button(credits.all) {
+            tapped += 1
+            taps[card.id, default: CreditMarkTaps()].all(credits.tiles)
+            save(card.id, ["credits": "all"])
+        }
+        .accessibilityLabel("\(name): \(credits.all)")
+        Button(credits.none) {
+            tapped += 1
+            taps[card.id, default: CreditMarkTaps()].none()
+            save(card.id, ["credits": "none"])
+        }
+        .accessibilityLabel("\(name): \(credits.none)")
+    }
+
+    private func save(_ id: String, _ edit: [String: Any]) {
+        Task { refusal = await model.edit(id, edit) }
+    }
+
+    private func load(_ asked: [String]) async {
+        let held = Set(model.walletCards.map(\.id))
+        let before = Set(shown.map(\.id))
+        var ids = shown.map(\.id)
+        for id in asked where !ids.contains(id) { ids.append(id) }
+        var next: [Asked] = []
+        for id in ids where held.contains(id) {
+            guard let settings = try? await model.cardSettings(id), let credits = settings.credits else { continue }
+            if before.contains(id) || credits.tiles.contains(where: { $0.answer == nil }) {
+                next.append(Asked(id: id, settings: settings, credits: credits))
+            }
+        }
+        guard !Task.isCancelled else { return }
+        shown = next
+        loaded = true
     }
 }
