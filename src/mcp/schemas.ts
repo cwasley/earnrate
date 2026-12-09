@@ -72,8 +72,19 @@ const RankedCardSchema = z.object({
   rate: z.number(),
   currency: z.string(),
   centsPerUnit: z.number(),
-  effectiveReturnPct: z.number(),
-  earned: z.number().nullable(),
+  effectiveReturnPct: z
+    .number()
+    .describe(
+      'Below zero when a foreign fee outweighs the rate: show `returnText` beside it, never this number with a minus.',
+    ),
+  // What the answer's text shows for it: "4%", "Costs 1%".
+  returnText: z.string().optional(),
+  earned: z
+    .number()
+    .nullable()
+    .describe(
+      'Below zero when the card costs more than it earns: show `returnText`, never a minus.',
+    ),
   // What the card is charged, with an amount: less a credit taken off at
   // checkout (credit.checkout), which earns nothing.
   charged: z.number().nullable(),
@@ -169,7 +180,13 @@ const RecommendationSchema = z.object({
     .object({
       cardId: z.string(),
       checkoutLabel: z.string().nullable(),
-      effectiveReturnPct: z.number(),
+      effectiveReturnPct: z
+        .number()
+        .describe(
+          'Below zero when a foreign fee outweighs the rate: show `returnText` beside it, never this number with a minus.',
+        ),
+      // The headline's figure: "4% back", "Costs 1%".
+      returnText: z.string().optional(),
       confidence: Confidence,
     })
     .nullable(),
@@ -602,9 +619,18 @@ export const OfferComparisonSchema = z.object({
           minimumSpend: z
             .object({ reachable: z.boolean(), weeks: z.number() })
             .nullable(),
-          yearOne: z.number(),
-          yearTwo: z.number(),
-          twoYears: z.number(),
+          yearOne: z
+            .number()
+            .describe('Below zero when it costs: show `yearText`.'),
+          yearTwo: z
+            .number()
+            .describe('Below zero when it costs: show `yearText`.'),
+          twoYears: z
+            .number()
+            .describe('Below zero when it costs: show `yearText`.'),
+          // The three as the answer's text says them: "About $1,690 over
+          // the first two years ($1,290 the first year, then $394 a year)".
+          yearText: z.string().optional(),
         })
         .nullable(),
       held: z.boolean(),
@@ -748,6 +774,10 @@ export const CardSearchSchema = z.object({
             .object({ cents: z.number(), breakEven: z.number().nullable() })
             .nullable(),
           text: z.string(),
+          // The verdict in a few words, the figure `text` gives: "Costs
+          // about $221 a year more than the best no-fee card". Show it
+          // rather than working out a figure.
+          headline: z.string().optional(),
         })
         .nullable(),
       // Null when the search found more cards than it details.
@@ -819,7 +849,15 @@ const ExploreEntrySchema = RankedCardSchema.extend({
   conditions: z.array(z.string()),
   evidence: z.object({ quote: z.string(), url: z.string() }).nullable(),
   withMembership: z.array(
-    z.object({ membership: z.string(), effectiveReturnPct: z.number() }),
+    z.object({
+      membership: z.string(),
+      effectiveReturnPct: z
+        .number()
+        .describe(
+          'Below zero when a foreign fee outweighs the rate: show `returnText` beside it, never this number with a minus.',
+        ),
+      returnText: z.string().optional(),
+    }),
   ),
   needsMembership: z.string().nullable(),
 })
@@ -904,7 +942,14 @@ const SimulationSchema = z.object({
   // Credits and free nights the user uses on cards they hold, a year:
   // counted in net.
   heldCredits: z.number(),
-  net: z.number(),
+  net: z
+    .number()
+    .describe(
+      'Below zero when the fees outweigh the rewards: show `netText` beside it, never this number with a minus.',
+    ),
+  // What the answer's text shows for `net`: "$590", "Costs $590", or for
+  // the wallet "It costs $599 after fees".
+  netText: z.string().optional(),
   // Credits and free nights on cards not held, a year: not in net.
   otherCredits: z.number(),
   netIfCreditsUsed: z.number(),
@@ -983,7 +1028,11 @@ export const SpendingSimulationSchema = z.object({
       picks: Picks,
       extraRewards: z.number(),
       annualFee: z.number(),
-      gain: z.number(),
+      gain: z
+        .number()
+        .describe('What it adds a year after its fee: show `gainText`.'),
+      // What the answer's text shows: "+$120 a year".
+      gainText: z.string().optional(),
       credits: z.number(), // its statement credits and free nights, a year: not in gain
       gainIfCreditsUsed: z.number(),
     }),
@@ -1009,7 +1058,14 @@ export const CheatSheetSchema = z.object({
       label: z.string(),
       cardId: z.string().nullable(),
       cardName: z.string().nullable(),
-      effectiveReturnPct: z.number().nullable(),
+      effectiveReturnPct: z
+        .number()
+        .nullable()
+        .describe(
+          'Below zero when a foreign fee outweighs the rate: show `returnText` beside it, never this number with a minus.',
+        ),
+      // What the sheet's text shows: "4%", "Costs 1%".
+      returnText: z.string().nullable().optional(),
       matchedRule: z.string().nullable(),
       membership: z.string().nullable(),
       note: z.string().nullable(),

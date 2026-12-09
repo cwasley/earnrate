@@ -1,0 +1,75 @@
+import type { CheatSheet } from '../engine/cheat-sheet.ts'
+import type { Exploration, ExploreEntry } from '../engine/explore.ts'
+import {
+  afterFeesText,
+  backWords,
+  capitalize,
+  costsFigure,
+  gainYearText,
+  returnFigure,
+  twoYearText,
+} from '../engine/text.ts'
+import type { Recommendation } from '../engine/types.ts'
+
+// The phrase beside each figure in structured content that can fall below
+// zero, from the same functions the text answers use, so a client shows
+// "Costs 1%" rather than printing -1 itself.
+
+const withReturnText = <T extends { effectiveReturnPct: number }>(r: T) => ({
+  ...r,
+  returnText: returnFigure(r.effectiveReturnPct),
+})
+
+export const recommendationPhrases = <R extends Recommendation>(rec: R) => ({
+  ...rec,
+  decision: rec.decision && {
+    ...rec.decision,
+    returnText: capitalize(backWords(rec.decision.effectiveReturnPct)),
+  },
+  ranked: rec.ranked.map(withReturnText),
+})
+
+const entryPhrases = (e: ExploreEntry) => ({
+  ...withReturnText(e),
+  withMembership: e.withMembership.map(withReturnText),
+})
+
+export const explorationPhrases = <E extends Exploration>(e: E) => ({
+  ...e,
+  ranked: e.ranked.map(entryPhrases),
+  membersOnly: e.membersOnly.map(entryPhrases),
+})
+
+export const sheetPhrases = (sheet: CheatSheet) => ({
+  ...sheet,
+  rows: sheet.rows.map((r) => ({
+    ...r,
+    returnText:
+      r.effectiveReturnPct === null ? null : returnFigure(r.effectiveReturnPct),
+  })),
+})
+
+export const withNetText = <S extends { net: number }>(s: S) => ({
+  ...s,
+  netText: costsFigure(s.net),
+})
+
+// The wallet's own line says what it nets only when it pays a fee.
+export const walletNetText = <S extends { net: number; annualFees: number }>(
+  s: S,
+) => ({
+  ...s,
+  netText:
+    s.annualFees > 0 ? capitalize(afterFeesText(s.net)) : costsFigure(s.net),
+})
+
+export const withGainText = <A extends { gain: number }>(a: A) => ({
+  ...a,
+  gainText: gainYearText(a.gain),
+})
+
+export const planYearText = (plan: {
+  yearOne: number
+  yearTwo: number
+  twoYears: number
+}) => capitalize(twoYearText(plan))

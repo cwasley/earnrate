@@ -47,6 +47,8 @@ export const backWords = (n: number) =>
     : pct(n) === '0%'
       ? 'nothing back after fees'
       : `${pct(n)} back`
+// A row's figure: "2%", or "Costs 1%".
+export const returnFigure = (n: number) => capitalize(returnWords(n))
 // "earns 2%", or "costs 1%" once a foreign fee outweighs the rate.
 export const earnsWords = (n: number) =>
   costsBelowZero(n) ? returnWords(n) : `earns ${pct(n)}`
@@ -2257,6 +2259,10 @@ export function yearlyText(n: number): string {
   const r = Math.round(n)
   return r < 0 ? `costs ${money(-r)} a year` : `${money(r)} a year`
 }
+
+// What a card would add a year: "+$120 a year", or "Costs $40 a year".
+export const gainYearText = (n: number) =>
+  Math.round(n) < 0 ? capitalize(yearlyText(n)) : `+${wholeDollars(n)} a year`
 
 // "earns $563 a year", or "costs $40 a year".
 export const earnsYearlyText = (n: number) =>

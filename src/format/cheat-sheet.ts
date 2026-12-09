@@ -1,6 +1,6 @@
 import type { CheatSheet } from '../engine/cheat-sheet.ts'
 import { withYourText } from '../engine/memberships.ts'
-import { capitalize, returnWords } from '../engine/text.ts'
+import { returnFigure } from '../engine/text.ts'
 import type { Catalog } from '../schema/catalog.ts'
 
 export function formatCheatSheet(sheet: CheatSheet, catalog: Catalog): string {
@@ -17,7 +17,7 @@ export function formatCheatSheet(sheet: CheatSheet, catalog: Catalog): string {
   const under = (text: string) => `  ${' '.repeat(labelWidth)}  ${text}`
   for (const row of sheet.rows) {
     lines.push(
-      `  ${row.label.padEnd(labelWidth)}  ${(row.cardName ?? 'none of your cards').padEnd(cardWidth)}  ${row.effectiveReturnPct === null ? '' : capitalize(returnWords(row.effectiveReturnPct)).padStart(5)}`.trimEnd(),
+      `  ${row.label.padEnd(labelWidth)}  ${(row.cardName ?? 'none of your cards').padEnd(cardWidth)}  ${row.effectiveReturnPct === null ? '' : returnFigure(row.effectiveReturnPct).padStart(5)}`.trimEnd(),
     )
     // Every card's rows say it among their conditions, in the note.
     if (sheet.scope === 'wallet' && row.membership !== null)

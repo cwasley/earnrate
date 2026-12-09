@@ -19,6 +19,7 @@ import {
   type FeeWorth,
 } from './fee-worth.ts'
 import {
+  capitalize,
   creditsOnlyIf,
   currencyName,
   FREE_NIGHT_NAME,
@@ -55,6 +56,9 @@ export type FeeVerdict = {
   typical: string // "A year, on typical spending of about $870 a month on …"
   counted: string[]
   sentence: string // the answer in one sentence, for search_cards
+  // Its figure in a few words, as `sentence` says it: "Costs about $221 a
+  // year more than the best no-fee card".
+  headline: string
   net: number // dollars a year against the best no-fee card, as `figure`
   creditsNeeded: number | null // in credits a year to break even
 }
@@ -173,6 +177,7 @@ export function feeVerdict(
       rows: [],
       typical,
       counted,
+      headline: headlineOf(net, close),
       sentence: feeIsGap
         ? `${lead} the ${name} earns about the same as ${versus} so its ${fee} fee isn't covered until you mark the credits you use.`
         : noCreditsFeeIsGap(net, close)
@@ -231,6 +236,7 @@ export function feeVerdict(
       rows,
       typical,
       counted,
+      headline: headlineOf(base, close),
       sentence,
       net: base,
       creditsNeeded: needed,
@@ -257,6 +263,7 @@ export function feeVerdict(
     rows: [],
     typical,
     counted,
+    headline: headlineOf(base, close),
     sentence: noCreditsFeeIsGap(base, close)
       ? `At typical spending the ${name} earns about the same as ${versus} so its ${fee} fee isn't covered.`
       : `At typical spending the ${name} ${netWords(base, close)} ${versus} after its ${fee} fee${all <= 0 ? '' : kind === 'not' ? `, still about ${wholeDollars(-allNet)} short if you use ${lone}` : base >= 0 ? `, before ${lone}` : ''}.`,
@@ -292,6 +299,9 @@ function netWords(net: number, close: boolean): string {
     ? `nets about ${wholeDollars(net)} a year more than`
     : `costs about ${wholeDollars(-net)} a year more than`
 }
+
+const headlineOf = (net: number, close: boolean) =>
+  `${capitalize(netWords(net, close))} the best no-fee card`
 
 // The biggest credits first until they make up `needed`; null when that
 // takes every one of them (the "Use them all" row says it).

@@ -9,7 +9,7 @@ import {
   dollarsAndCents,
   money,
   pct,
-  returnWords,
+  returnFigure,
   confidenceText,
   backWords,
 } from '../engine/text.ts'
@@ -34,7 +34,7 @@ const label = (c: RankedCard | ExcludedCard) => c.checkoutLabel ?? c.cardName
 const figure = (c: RankedCard) =>
   c.leadsOnCredit && c.credit?.left != null
     ? creditLeftFigure(c.credit.left, c.credit.called)
-    : capitalize(returnWords(c.effectiveReturnPct))
+    : returnFigure(c.effectiveReturnPct)
 
 function header(
   catalog: Catalog,

@@ -148,6 +148,16 @@ export function cardDetails(
             )).feeWorth(card),
             cents,
           }
+    const verdict =
+      worth === null
+        ? null
+        : feeVerdict(
+            catalog,
+            worth,
+            today,
+            valuations,
+            saved?.cards.find((c) => c.id === id) ?? null,
+          )
     const value =
       options.valued === true && card.currency !== 'cash'
         ? currencyValuation(catalog, wallet, card.currency)
@@ -163,20 +173,15 @@ export function cardDetails(
         value?.centsPerUnit ?? null,
       ),
       feeWorth:
-        worth === null
+        worth === null || verdict === null
           ? null
           : feeWorthAnswer(
               catalog,
               worth,
               valuations,
-              feeVerdict(
-                catalog,
-                worth,
-                today,
-                valuations,
-                saved?.cards.find((c) => c.id === id) ?? null,
-              ).sentence,
+              verdict.sentence,
               transfer,
+              verdict.headline,
             ),
       changes: recentChanges(
         catalog,

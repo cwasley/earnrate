@@ -52,6 +52,15 @@ import {
 } from '../../merchants/resolve.ts'
 import { ALL_CARDS_NOTE, fail, type Context } from '../context.ts'
 import {
+  explorationPhrases,
+  planYearText,
+  recommendationPhrases,
+  sheetPhrases,
+  walletNetText,
+  withGainText,
+  withNetText,
+} from '../phrases.ts'
+import {
   CardId,
   ChannelInput,
   CountryInput,
@@ -270,7 +279,7 @@ export function registerAnswerTools(
             ...empty,
             categoryNote: allCards.categoryNote,
             warnings: [...everyCard, ...resolved.notices],
-            allCards,
+            allCards: explorationPhrases(allCards),
           },
         }
       }
@@ -282,7 +291,7 @@ export function registerAnswerTools(
         travelSites: true,
       })
       const output = {
-        ...rec,
+        ...recommendationPhrases(rec),
         warnings: [...rec.warnings, ...resolved.notices],
         allCards: null,
       }
@@ -501,6 +510,10 @@ export function registerAnswerTools(
         ],
         structuredContent: {
           ...trimmed,
+          offers: trimmed.offers.map((o) => ({
+            ...o,
+            plan: o.plan && { ...o.plan, yearText: planYearText(o.plan) },
+          })),
           membersOnly: trimmed.membersOnly.map((o) => ({
             cardId: o.cardId,
             cardName: o.cardName,
@@ -576,7 +589,7 @@ export function registerAnswerTools(
             text: `${placeRetry(result.merchant, country, 'best_cards_for')}${formatExploration(trimmed, catalog, true)}`,
           },
         ],
-        structuredContent: trimmed,
+        structuredContent: explorationPhrases(trimmed),
       }
     },
   )
@@ -645,10 +658,12 @@ export function registerAnswerTools(
             notes,
             singles: [],
             pairs: [],
-            current: result.current,
+            current: walletNetText(result.current),
+            // What the text lists: the cards that add something, top first.
             additions: result.additions
-              .slice(0, TOP)
-              .map(({ simulation: _, ...a }) => a),
+              .filter((a) => a.gain > 0)
+              .slice(0, TOP_SIMULATED)
+              .map(({ simulation: _, ...a }) => withGainText(a)),
             membersOnly: placedAmong(
               result.membersOnly.filter((a) => a.gain > 0),
               result.additions.filter((a) => a.gain > 0),
@@ -682,8 +697,8 @@ export function registerAnswerTools(
         content: [{ type: 'text', text: [...notes, text].join('\n\n') }],
         structuredContent: {
           notes,
-          singles: result.singles.slice(0, TOP),
-          pairs: result.pairs.slice(0, 5),
+          singles: result.singles.slice(0, TOP).map(withNetText),
+          pairs: result.pairs.slice(0, 5).map(withNetText),
           current: null,
           additions: [],
           membersOnly: placedAmong(
@@ -782,7 +797,7 @@ export function registerAnswerTools(
             text: `${first}${formatCheatSheet(sheet, catalog)}`,
           },
         ],
-        structuredContent: sheet,
+        structuredContent: sheetPhrases(sheet),
       }
     },
   )
