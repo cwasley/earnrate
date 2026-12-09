@@ -2,20 +2,21 @@
 // categories at which it nets more than the best no-fee card on the same
 // spending, from the year-long simulation. earnrate.dev's card pages and the
 // card search answer both say it.
-import type { Card } from '../schema/card.ts'
+import type { Card, Milestone } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
-import { EPSILON } from './compare.ts'
+import { EPSILON, HALF_CENT } from './compare.ts'
 import { allCreditsYear, type CreditsYear } from './credits.ts'
 import { matchesFilters } from './explore.ts'
 import { VALUATION_PROFILES } from './profiles.ts'
-import { renewalCheck, renewalDue } from './renewal.ts'
+import { renewalDue, renewalRuns, rewardsAddedBy } from './renewal.ts'
 import { creditWhere } from './rule-text.ts'
 import {
   resolveSpendLines,
   simulateSingles,
   typicalSpend,
   typicalSpendLines,
+  type LineResult,
   type LineSite,
   type ResolvedLine,
   type Simulation,
@@ -228,12 +229,10 @@ export function feeWorthKit(
     const at = (monthly: number) => {
       const hit = runs.get(monthly)
       if (hit) return hit
-      const [own] = simulateSingles(
-        catalog,
-        [card],
-        scaled(lines, monthly),
-        options(card),
-      )
+      const [own] = simulateSingles(catalog, [card], scaled(lines, monthly), {
+        ...options(card),
+        parts: true,
+      })
       if (!own) throw new Error(`no simulation for ${card.id}`)
       const run = { card: own, best: bestNoFee(card, lines, monthly) }
       runs.set(monthly, run)
@@ -398,10 +397,93 @@ export type FeeLevel = {
   // credits and fee: beyond the person's other cards when `wallet` is
   // given, else beyond the best no-fee card.
   extra: number
-  // For the "close to the best card" rule: the card's bonus spending a
-  // year and what the best no-fee card nets on it.
-  spend: number
-  reference: number
+  // With `wallet`, where that comes from, from the same two years `extra`
+  // is: the card's bonus lines and any other line it changes, and the spend
+  // milestones and yearly points it changes. They add up to `extra`, but
+  // for the cent or two rounding leaves.
+  lines: FeeLine[] | null
+  bonuses: FeeBonus[]
+}
+
+// What takes a line and what it returns there, in percent: an average when
+// it's `split`, between cards or across a cap or a change of rate.
+export type FeeRate = { rate: number; split: boolean }
+export type FeeSide = FeeRate & { cardIds: string[] } // most spend first
+
+// One spending line of the person's year, with the card and without it.
+export type FeeLine = {
+  label: string
+  bonus: boolean // one of the card's bonus lines
+  added: number // dollars a year the card adds here
+  // What the card itself returns here: the line with it when it takes the
+  // most of it, else on its own.
+  own: FeeRate
+  winner: FeeSide | null // with the card in the wallet
+  rival: FeeSide | null // without it
+}
+
+// A spend milestone a year's spending reaches, or the points a card gives
+// every year (`milestone` null), and what the card changes there.
+export type FeeBonus = {
+  cardId: string
+  milestone: Pick<Milestone, 'spend' | 'period'> | null
+  added: number
+}
+
+const lineRate = (l: LineResult): FeeRate => ({
+  rate: l.returnPct,
+  split: (l.parts?.length ?? l.cards.length) > 1,
+})
+
+const lineSide = (l: LineResult | undefined): FeeSide | null =>
+  l === undefined || l.cards.length === 0
+    ? null
+    : {
+        ...lineRate(l),
+        cardIds: l.cards.filter(
+          (id) => l.parts?.some((p) => p.cardId === id) ?? true,
+        ),
+      }
+
+// What each spend milestone and each card's yearly points come to with the
+// card, less without it.
+function bonusesAdded(
+  catalog: Catalog,
+  withCard: Simulation,
+  without: Simulation | null,
+): FeeBonus[] {
+  const byKey = new Map<string, FeeBonus>()
+  const add = (key: string, bonus: Omit<FeeBonus, 'added'>, value: number) =>
+    byKey.set(key, { ...bonus, added: (byKey.get(key)?.added ?? 0) + value })
+  for (const [s, sign] of [
+    [withCard, 1],
+    [without, -1],
+  ] as const) {
+    for (const m of s?.milestones ?? []) {
+      const milestone = catalog.cards
+        .find((c) => c.id === m.cardId)
+        ?.milestones.find((x) => x.id === m.milestoneId)
+      if (!milestone)
+        throw new Error(`${m.cardId} has no milestone ${m.milestoneId}`)
+      add(
+        `m|${m.cardId}|${m.milestoneId}`,
+        {
+          cardId: m.cardId,
+          milestone: { spend: milestone.spend, period: milestone.period },
+        },
+        sign * m.value,
+      )
+    }
+    for (const y of s?.yearlyPoints ?? [])
+      add(
+        `y|${y.cardId}`,
+        { cardId: y.cardId, milestone: null },
+        sign * y.value,
+      )
+  }
+  return [...byKey.values()]
+    .map((b) => ({ ...b, added: roundCents(b.added) }))
+    .filter((b) => Math.abs(b.added) >= HALF_CENT)
 }
 
 // The card at each spending level. With `wallet` (one that holds the card
@@ -422,23 +504,59 @@ export function feeLevels(
     const factor = SPENDING_LEVELS[level]
     const monthly = w.typical * factor
     const { card, best } = w.at(monthly)
-    const extra =
-      wallet === null
-        ? card.net - best.net + (w.card.annual_fee ?? 0)
-        : renewalCheck(catalog, wallet, w.card, start, {
-            lines: typical.map((l) =>
-              w.everywhere || bonus.has(l.label)
-                ? { ...l, monthly: l.monthly * factor }
-                : l,
-            ),
-            typical: true,
-          }).rewardsAdded
+    if (wallet === null)
+      return {
+        level,
+        monthly,
+        extra: roundCents(card.net - best.net + (w.card.annual_fee ?? 0)),
+        lines: null,
+        bonuses: [],
+      }
+    const runs = renewalRuns(
+      catalog,
+      wallet,
+      w.card,
+      start,
+      {
+        lines: typical.map((l) =>
+          w.everywhere || bonus.has(l.label)
+            ? { ...l, monthly: l.monthly * factor }
+            : l,
+        ),
+        typical: true,
+      },
+      true,
+    )
+    const extra = rewardsAddedBy(runs)
+    const lines = runs.withCard.lines.flatMap((on): FeeLine[] => {
+      const off = runs.without?.lines.find((l) => l.label === on.label)
+      const added = roundCents(on.earned - (off?.earned ?? 0))
+      const isBonus = bonus.has(on.label)
+      if (!isBonus && Math.abs(added) < HALF_CENT) return []
+      const winner = lineSide(on)
+      const alone = card.lines.find((l) => l.label === on.label)
+      return [
+        {
+          label: on.label,
+          bonus: isBonus,
+          added,
+          own:
+            winner?.cardIds[0] === w.card.id
+              ? lineRate(on)
+              : alone === undefined
+                ? { rate: 0, split: false }
+                : lineRate(alone),
+          winner,
+          rival: lineSide(off),
+        },
+      ]
+    })
     return {
       level,
       monthly,
-      extra: roundCents(extra),
-      spend: card.spend,
-      reference: best.net,
+      extra,
+      lines,
+      bonuses: bonusesAdded(catalog, runs.withCard, runs.without),
     }
   })
 }

@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { loadCatalog } from '../src/data/load.ts'
+import { pickLegend } from '../src/engine/held-text.ts'
+import { cardInfo } from '../src/engine/setup.ts'
 import { addToWallet, updateInWallet } from '../src/engine/wallet-change.ts'
 import type { Wallet, WalletCard } from '../src/schema/wallet.ts'
 import {
@@ -117,5 +119,31 @@ describe("a card's welcome bonus settings", () => {
       { bonus: { opened, spent: 0 } },
     )
     expect(trackingChange(held(stale), true, opened, '')).toBeNull()
+  })
+})
+
+describe("a card's pick legend", () => {
+  const added = addToWallet(
+    catalog,
+    null,
+    { id: 'bank-of-america-customized-cash-rewards' },
+    TODAY,
+  )
+  if (!added.ok) throw new Error(added.error)
+  const card = catalog.cards.find((c) => c.id === held(added.wallet).id)
+  if (!card) throw new Error('no card')
+  const legend = (memberships: string[]) => {
+    const wallet = { ...added.wallet, memberships }
+    const choice = cardInfo(catalog, card, wallet, TODAY).choices[0]
+    if (!choice) throw new Error('no choice')
+    return pickLegend(catalog, card, wallet, choice, TODAY)
+  }
+
+  test("says a saved BofA tier's rate", () => {
+    expect(legend(['bofa-rewards-preferred-plus'])).toBe('3.75% category')
+  })
+
+  test("says the card's own rate without a tier", () => {
+    expect(legend([])).toBe('3% category')
   })
 })

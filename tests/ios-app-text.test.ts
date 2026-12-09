@@ -261,11 +261,12 @@ function screens(wallet: Wallets[string]): [string, unknown][] {
       const worth = cardFeeWorth({ id, wallet, today })
       shown.push([`fee worth ${id}`, worth])
       if (worth.basis !== null)
-        for (const level of ['less', 'more'] as const)
-          shown.push([
-            `fee worth ${id} ${level}`,
-            feeWorthView({ basis: worth.basis, level, picked: [] }),
-          ])
+        for (const level of ['less', 'typical', 'more'] as const)
+          for (const against of ['no-fee', 'others'] as const)
+            shown.push([
+              `fee worth ${id} ${level} ${against}`,
+              feeWorthView({ basis: worth.basis, level, picked: [], against }),
+            ])
     }
     for (const other of held.filter((o) => o !== id).slice(0, 3))
       shown.push([

@@ -6,6 +6,7 @@ import type { Wallet, WalletCard } from '../schema/wallet.ts'
 import { behindPace, bonusStatus, onPace, type BonusStatus } from './bonus.ts'
 import type { CreditChoice, CreditState, NightState } from './credits.ts'
 import { activationGroup } from './evaluate.ts'
+import { effectiveMemberships, pickRate } from './memberships.ts'
 import { milestoneSummaries } from './milestones.ts'
 import { offerTerms } from './offers.ts'
 import { inEffect } from './periods.ts'
@@ -14,7 +15,6 @@ import { ruleWhat } from './rule-text.ts'
 import type { CardChoiceInfo } from './setup.ts'
 import {
   capitalize,
-  choiceName,
   creditBack,
   creditTerms,
   currencyLabel,
@@ -57,10 +57,23 @@ export const opensOn = (date: string) => shortDate(date).replace(/, \d{4}$/, '')
 
 // "Bonus categories: the 2 you expect to spend the most in, this quarter".
 // A choice already named for its category ("top category") isn't followed
-// by "category" again.
-export function pickLegend(choice: CardChoiceInfo): string {
+// by "category" again. A rate choice says the rate a saved membership pays
+// on it, as `pickRate` does: Customized Cash's "3.75% category" with a BofA
+// Rewards tier.
+export function pickLegend(
+  catalog: Catalog,
+  card: Card,
+  wallet: Wallet,
+  choice: CardChoiceInfo,
+  today: string,
+): string {
   const one = choice.pick === 1
-  const name = choiceName(choice.id)
+  const has = effectiveMemberships(
+    catalog,
+    wallet.memberships,
+    wallet.cards.map((h) => h.id),
+  )
+  const name = pickRate(catalog, card, choice.id, has, today).rate
   return `${capitalize(
     / categor(y|ies)$/.test(name)
       ? name
