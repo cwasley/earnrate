@@ -711,7 +711,7 @@ function RaiseRows({ rows }: { rows: RaiseRow[] }) {
                 </a>
               ) : null}
             </span>
-            {r.kind === 'credits' ? null : (
+            {r.kind === 'credits' || r.points === 0 ? null : (
               <span class="tag rate-raise-points">{pointsText(r.points)}</span>
             )}
           </li>

@@ -244,7 +244,10 @@ describe('the score keeps its rules', () => {
       )
       expect([...points].sort((a, b) => b - a)).toEqual(points)
       for (const r of s.raise)
-        if (r.kind !== 'credits') expect(r.points).toBeGreaterThan(0)
+        if (r.kind === 'todo') expect(r.points).toBeGreaterThan(0)
+      expect(s.raise.some((r) => r.kind === 'card')).toBe(
+        s.rows.cards.cardId !== null,
+      )
       if (s.creditsUnanswered > 0)
         expect(s.raise.some((r) => r.kind === 'credits')).toBe(true)
     }

@@ -325,7 +325,9 @@ describe("the iPhone app's earnrate score", () => {
         for (const r of todos)
           if (r.points === null) expect(r.label).toBe(r.title)
         expect(s.rows.cards.value).toBe(
-          s.cardPoints.length === 0 ? 'None to add' : 'One worth adding',
+          s.raise.rows.some((r) => r.kind === 'card')
+            ? 'One worth adding'
+            : 'None to add',
         )
         expect(s.rows.cards.detail).toBe('')
         const card = s.raise.rows.find((r) => r.kind === 'card')
@@ -574,6 +576,23 @@ describe("the iPhone app's earnrate score", () => {
           label: `Adds ${String(cards[0]?.points?.slice(1))} to your earnrate score`,
         },
       ])
+    },
+    TIMEOUT,
+  )
+
+  test(
+    'a Platinum alone, no credits used, still names a card to add, with no points chip',
+    () => {
+      const s = ready(score(platinumUnused()))
+      expect(s.score).toBe(0)
+      expect(s.rows.cards.value).toBe('One worth adding')
+      const card = s.raise.rows.find((r) => r.kind === 'card')
+      expect(card).toMatchObject({
+        id: 'card:amex-blue-cash-preferred',
+        points: null,
+        label: 'A card to add, Amex Blue Cash Preferred',
+      })
+      expect(s.cardPoints).toEqual([])
     },
     TIMEOUT,
   )

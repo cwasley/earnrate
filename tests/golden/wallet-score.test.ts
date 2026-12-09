@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, test } from 'vitest'
 import { loadCatalog } from '../../src/data/load.ts'
 import {
+  raiseRowText,
   scratchBest,
   walletScore,
   type ScoreInput,
@@ -202,6 +203,22 @@ describe(
       expect(none.rank).toBe('1x')
       expect(none.net).toBeLessThan(0)
       expect(score(plain(PREMIUM_TRIO)).score).toBe(0)
+    })
+
+    test('Platinum alone, no credits used: 0, and the card worth adding is still named, with no points', () => {
+      const input = answered(catalog, plain(['amex-platinum']), 'none')
+      const s = score(input)
+      expect(s.score).toBe(0)
+      expect(s.rows.cards).toEqual({
+        points: 0,
+        cardId: 'amex-blue-cash-preferred',
+      })
+      const row = s.raise.at(-1)
+      if (row?.kind !== 'card') throw new Error('no card row')
+      expect(row.points).toBe(0)
+      expect(Math.round(row.dollars)).toBe(271)
+      expect(raiseRowText(row)).toBe('A card to add')
+      expect(score(withAdded(input, row)).score).toBe(0)
     })
 
     test('the cash-back nine reaches 100: no card adds $25 a year', () => {

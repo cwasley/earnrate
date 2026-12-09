@@ -119,8 +119,8 @@ export type WalletScore = {
   // The card to add, with the points it would really add; empty when no
   // card adds CARD_TO_ADD_LINE a year.
   cardPoints: CardPoints[]
-  // At most RAISE_ROWS: to-dos by points, then unanswered credits, then the
-  // card to add last. Never a card to close.
+  // At most RAISE_ROWS: to-dos worth a point, by points, then unanswered
+  // credits, then the card to add last, a point or not. Never a card to close.
   raise: RaiseRow[]
 }
 
@@ -564,7 +564,7 @@ export function walletScore(
       unanswered: open.length,
       cardIds: [...new Set(open.map((c) => c.cardId))],
     })
-  if (card !== null && card.points > 0)
+  if (card !== null)
     tail.push({ kind: 'card', title: CARD_TO_ADD_TITLE, ...card })
   raise.push(
     ...todos.filter((t) => t.points > 0).slice(0, RAISE_ROWS - tail.length),
@@ -638,9 +638,10 @@ export function toNextRankText(s: Pick<WalletScore, 'next'>): string | null {
 
 export const pointsText = (points: number) => `+${String(points)}`
 
-// "Activate Chase Freedom Flex this quarter · +3", "Answer 2 credits".
+// "Activate Chase Freedom Flex this quarter · +3", "Answer 2 credits", and
+// "A card to add" when it adds under a point.
 export const raiseRowText = (row: RaiseRow) =>
-  row.kind === 'credits'
+  row.kind === 'credits' || row.points === 0
     ? row.title
     : `${row.title} · ${pointsText(row.points)}`
 

@@ -3867,7 +3867,6 @@ export function walletScore(request: {
   const { setUp, credits } = s.rows
   const answeredCredits = credits.used + credits.skipped
   const todoCards = [...new Set(s.todos.map((t) => shortName(t.cardId)))]
-  const worthAdding = s.cardPoints.filter((p) => p.points > 0)
   const rows = {
     setUp: {
       label: SCORE_WORDS.setUp,
@@ -3894,7 +3893,7 @@ export function walletScore(request: {
     },
     cards: {
       label: SCORE_WORDS.cards,
-      value: worthAdding.length === 0 ? 'None to add' : 'One worth adding',
+      value: s.rows.cards.cardId === null ? 'None to add' : 'One worth adding',
       detail: '',
       opens: { kind: 'next' } as const,
     },
