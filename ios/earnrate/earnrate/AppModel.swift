@@ -30,7 +30,7 @@ enum AppTab: Hashable {
     enum Destination: Equatable {
         case link(AppLink)
         case card(String)
-        case keep(String) // a fee reminder: the saved card's Keep or replace
+        case keep(String) // a fee reminder: the saved card's fee section
         case offer(String) // an offer watch: the card's page at its welcome offer
         case here // Card for here, from Siri, the Action button or the control
         case settings(String, SettingsFocus?)
@@ -243,7 +243,7 @@ enum AppTab: Hashable {
     // `wallet:sheet` (scrolled to the cheat sheet) or `wallet:deck` (each
     // card brought forward in turn), `settings` (the wallet's settings),
     // `card-settings:amex-gold#credits` (a saved card's settings, at a part),
-    // `keep:amex-platinum` (Keep or replace), `outside:Costco` (a widget tap
+    // `keep:amex-platinum` (a fee reminder's card page), `outside:Costco` (a widget tap
     // over the open Settings sheet, 3 seconds in) or
     // `brief:Whole Foods` (Siri's snippet for it), for screenshots and
     // recordings from the command line.
@@ -654,13 +654,8 @@ enum AppTab: Hashable {
         try await refreshWallet()
     }
 
-    // Keep or replace a saved fee card: slow, so on the second engine.
-    func keepOrReplace(_ id: String) async throws -> KeepAnswer? {
-        let data = try await slow("keep|\(id)", "keepOrReplace", ["id": id])
-        return try JSONDecoder().decode(KeepResult.self, from: data).answer
-    }
-
-    // Two cards side by side: on the second engine, like Keep or replace.
+    // Two cards side by side: on the second engine, like whether a fee is
+    // worth it.
     func compareCards(_ a: String, _ b: String) async throws -> CompareScreen {
         let data = try await slow("compare|\(a)|\(b)", "compareCards", ["a": a, "b": b])
         return try JSONDecoder().decode(CompareScreen.self, from: data)
@@ -709,11 +704,20 @@ enum AppTab: Hashable {
     }
 
     func cachedFeeWorth(_ id: String) -> FeeWorth? {
-        done["fee|\(id)"].flatMap { try? JSONDecoder().decode(FeeWorth.self, from: $0) }
+        done["fee|\(id)"].flatMap { try? FeeWorth($0) }
     }
 
+    // Every spending level worked out: slow, so on the second engine.
     func feeWorth(_ id: String) async throws -> FeeWorth {
-        try JSONDecoder().decode(FeeWorth.self, from: try await slow("fee|\(id)", "cardFeeWorth", ["id": id]))
+        try FeeWorth(try await slow("fee|\(id)", "cardFeeWorth", ["id": id]))
+    }
+
+    // The fee section after a tap, from what feeWorth worked out: quick.
+    // `picked` nil is every credit of a card not held.
+    func feeWorthView(_ basis: Data, level: String, picked: [String]?) async throws -> FeeView {
+        var fields: [String: Any] = ["basis": try JSONSerialization.jsonObject(with: basis), "level": level]
+        if let picked { fields["picked"] = picked }
+        return try await request("feeWorthView", fields)
     }
 
     // `asked` keeps the questions first asked on screen once answered.

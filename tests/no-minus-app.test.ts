@@ -4,10 +4,10 @@ import {
   bestSetups,
   bigPurchase,
   cardFeeWorth,
+  feeWorthView,
   cardPage,
   cardSettings,
   compareCards,
-  keepOrReplace,
   nextCard,
   reminders,
   useApplePoi,
@@ -109,21 +109,23 @@ describe('no iPhone app screen shows a negative figure', () => {
   )
 
   test(
-    'keep or replace and fee worth, for every card',
+    'whether the fee is worth it, held alone and not, at every spending level, for every card',
     () => {
       const from = found.length
       for (const card of sweptCards(catalog.cards)) {
-        scan(
-          `app keep ${card.id}`,
-          keepOrReplace({ id: card.id, wallet: alone(card.id), today: TODAY }),
-          found,
-        )
-        if ((card.annual_fee ?? 0) > 0)
-          scan(
-            `app fee worth ${card.id}`,
-            cardFeeWorth({ id: card.id, today: TODAY }),
-            found,
-          )
+        if ((card.annual_fee ?? 0) <= 0) continue
+        for (const wallet of [alone(card.id), undefined]) {
+          const worth = cardFeeWorth({ id: card.id, wallet, today: TODAY })
+          scan(`app fee worth ${card.id}`, worth, found)
+          if (worth.basis === null) continue
+          for (const level of ['less', 'more'] as const)
+            for (const picked of [[], undefined])
+              scan(
+                `app fee worth ${card.id} ${level}`,
+                feeWorthView({ basis: worth.basis, level, picked }),
+                found,
+              )
+        }
       }
       check(from)
     },

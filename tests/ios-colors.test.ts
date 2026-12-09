@@ -63,6 +63,15 @@ test('the row chevron gray reads at 4.5:1 on the surface and canvas, light and d
   }
 })
 
+test("the fee section's verdict colors read at 4.5:1 on the surface, light and dark", async () => {
+  const back = await colorSet('Surface')
+  for (const name of ['Positive', 'Maybe', 'Caution']) {
+    const color = await colorSet(name)
+    expect(contrast(color.light, back.light), name).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(color.dark, back.dark), name).toBeGreaterThanOrEqual(4.5)
+  }
+})
+
 // The search field's fill over the tab backdrops, read from iOS 27.2
 // simulator screenshots: the darkest light fill and the lightest dark one.
 const FIELD = {

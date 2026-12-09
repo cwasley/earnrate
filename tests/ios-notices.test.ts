@@ -197,11 +197,7 @@ describe('the card-changes switch', () => {
 
 test('a card page drops a result worked out for an older wallet', async () => {
   const page = await swift('CardPageView.swift')
-  for (const call of [
-    'model.cardPage(id)',
-    'model.feeWorth(id)',
-    'model.keepOrReplace(id)',
-  ]) {
+  for (const call of ['model.cardPage(id)', 'model.feeWorth(id)']) {
     const after = page.slice(page.indexOf(call))
     expect(after.slice(0, 120), call).toMatch(
       /\n\s*guard revision == model\.revision else \{ return \}/,
