@@ -16,25 +16,158 @@ struct ScoreShareButton: View {
         Button("Share", systemImage: "square.and.arrow.up") { sharing = true }
             .closedFromOutside($sharing)
             .sheet(isPresented: $sharing) {
-                NavigationStack {
-                    ScrollView {
-                        ScorePicture(score: score, showCards: true, showScore: true)
-                            .padding()
-                    }
-                    .navigationTitle("ScoreShareButton")
-                    .navigationBarTitleDisplayMode(.inline)
-                }
+                ScoreShareSheet(score: score)
             }
         #if DEBUG
             .task {
-                if model.screenshotDetail == "score-picture" { sharing = true }
+                guard model.screenshotDetail == "score-picture" else { return }
+                sharing = true
+                // Debug builds leave the picture in each of its four forms
+                // in the app's temporary folder, for review.
+                for cards in [true, false] {
+                    for shown in [true, false] {
+                        let name = "score-picture-cards-\(cards ? "on" : "off")-score-\(shown ? "on" : "off").png"
+                        try? ScorePicture.png(score, showCards: cards, showScore: shown)?
+                            .write(to: FileManager.default.temporaryDirectory.appending(path: name))
+                    }
+                }
             }
         #endif
     }
 }
 
+private struct ScoreShareSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var size
+    let score: WalletScore
+
+    @State private var showCards = true
+    @State private var showScore = true
+    @State private var picture: (choice: Choice, file: SheetPictureFile)?
+    @State private var opening = false
+
+    private struct Choice: Hashable {
+        let cards: Bool
+        let score: Bool
+    }
+
+    private var choice: Choice { Choice(cards: showCards, score: showScore && score.score != nil) }
+    private var ready: SheetPictureFile? { picture?.choice == choice ? picture?.file : nil }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 20) {
+                    preview
+                    switches
+                    Button { share() } label: {
+                        Label {
+                            Text("Share")
+                        } icon: {
+                            if opening { ProgressView() } else { Image(systemName: "square.and.arrow.up") }
+                        }
+                        .frame(minHeight: 26)
+                    }
+                    .buttonStyle(AccentButtonStyle())
+                    .disabled(ready == nil || opening)
+                }
+                .padding(16)
+                .frame(maxWidth: 520)
+                .frame(maxWidth: .infinity)
+            }
+            .background(Color.canvas)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Close", systemImage: "xmark") { dismiss() }
+                }
+            }
+        }
+        .task(id: choice) {
+            let choice = choice
+            if let png = ScorePicture.png(score, showCards: choice.cards, showScore: choice.score) {
+                picture = (choice, SheetPictureFile(png: png, filename: "earnrate-score.png"))
+            }
+        }
+    }
+
+    private var preview: some View {
+        let width: CGFloat = size.isAccessibilitySize ? 220 : 300
+        return Group {
+            if let image = (ready ?? picture?.file).flatMap({ UIImage(data: $0.png) }) {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFit()
+            } else {
+                Color.white
+            }
+        }
+        .frame(width: width, height: width * ScorePicture.size.height / ScorePicture.size.width)
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(.black.opacity(0.08), lineWidth: 1)
+        }
+        .shadow(color: .black.opacity(0.12), radius: 10, y: 4)
+        .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isImage)
+        .accessibilityLabel(ScorePicture.words(score, showCards: choice.cards, showScore: choice.score))
+    }
+
+    private var switches: some View {
+        VStack(spacing: 0) {
+            Toggle(score.share.cardsSwitch, isOn: $showCards)
+                .padding(.vertical, 12)
+            if score.score != nil {
+                Divider()
+                Toggle(score.share.scoreSwitch, isOn: $showScore)
+                    .padding(.vertical, 12)
+            }
+        }
+        .padding(.horizontal, 16)
+        .background(Color.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    private func share() {
+        guard let file = ready, !opening else { return }
+        opening = true
+        let shown = choice.score
+        let link = shown ? score.share.url : String(score.share.url.prefix { $0 != "#" })
+        let title = shown ? score.share.title : score.share.untitled
+        Task { @MainActor in
+            await PictureShare.present(file, title: title, extra: [ScoreLinkItem(link: link)]) { opening = false }
+        }
+    }
+}
+
+// The link shared beside the picture, as text, where text goes with it: not
+// into Photos, Files, a contact or a printout.
+private final class ScoreLinkItem: NSObject, UIActivityItemSource {
+    let link: String
+
+    private static let pictureOnly: Set<UIActivity.ActivityType> = [
+        .saveToCameraRoll,
+        .assignToContact,
+        .print,
+        UIActivity.ActivityType(rawValue: "com.apple.DocumentManagerUICore.SaveToFiles"),
+    ]
+
+    init(link: String) {
+        self.link = link
+    }
+
+    func activityViewControllerPlaceholderItem(_ controller: UIActivityViewController) -> Any { link }
+
+    func activityViewController(_ controller: UIActivityViewController, itemForActivityType type: UIActivity.ActivityType?) -> Any? {
+        if let type, Self.pictureOnly.contains(type) { return nil }
+        return link
+    }
+}
+
 // The picture that's shared: the badge, the title and, by its switches, the
-// cards and the score.
+// cards and the score. Nothing else about the person or their cards: tests
+// pin which fields this file reads. Always light, whatever the phone's appearance, since it's
+// shared. 1080 × 1350 pixels.
 struct ScorePicture: View {
     let score: WalletScore
     let showCards: Bool
@@ -46,27 +179,126 @@ struct ScorePicture: View {
         self.showScore = showScore
     }
 
+    static let size = CGSize(width: 360, height: 450)
+
+    // The cheat sheet picture's light colors, and the 1x badge's top color
+    // for the wash.
+    private let paper = Color(hex: "#ffffff")
+    private let wash = Color(hex: "#fbf3ed")
+    private let ink = Color(hex: "#1d1b19")
+    private let muted = Color(hex: "#625d58")
+    private let line = Color(hex: "#e8e1d9")
+    private let accent = Color(hex: "#9a5020")
+
+    private let pad: CGFloat = 24
+    private let badgeWidth: CGFloat = 196
+
+    private var numbered: Bool { showScore && score.score != nil }
+    private var cards: [WalletScore.ShareCard] { showCards ? score.share.cards : [] }
+
     var body: some View {
-        VStack(spacing: 12) {
-            Text("ScorePicture")
-                .font(.caption)
-            if let rank = score.rank {
-                ScoreBadge(rank: rank.id, still: true)
+        VStack(spacing: 0) {
+            Spacer(minLength: 28)
+            if let rank = score.rank, let badge = ScoreBadge.image(rank: rank.id) {
+                Image(uiImage: badge)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: badgeWidth)
             }
-            Text(showScore ? score.share.title : score.share.untitled)
-                .font(.title2.bold())
-            if showCards {
-                ForEach(score.share.cards, id: \.cardId) { card in
-                    HStack {
-                        CardArtView(art: card.art)
+            Text(numbered ? score.share.title : score.share.untitled)
+                .font(.system(size: 24, weight: .bold))
+                .foregroundStyle(ink)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .padding(.top, 20)
+            if numbered {
+                Text(score.outOf)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(muted)
+                    .padding(.top, 4)
+            }
+            if !cards.isEmpty {
+                cardList
+                    .padding(.top, 24)
+            }
+            Spacer(minLength: 16)
+            Rectangle().fill(line).frame(height: 0.67)
+            Text(score.share.footer)
+                .font(.system(size: 12, weight: .bold))
+                .foregroundStyle(accent)
+                .padding(.top, 12)
+                .padding(.bottom, 20)
+        }
+        .padding(.horizontal, pad)
+        .frame(width: Self.size.width, height: Self.size.height)
+        .background(LinearGradient(colors: [wash, paper], startPoint: .top, endPoint: .center))
+        .environment(\.colorScheme, .light)
+        .dynamicTypeSize(.large)
+    }
+
+    // Up to three cards side by side under the title; more in two columns,
+    // each row shorter as the list grows so the footer keeps its place.
+    @ViewBuilder
+    private var cardList: some View {
+        if cards.count <= 3 {
+            HStack(alignment: .top, spacing: 14) {
+                ForEach(cards, id: \.cardId) { card in
+                    VStack(spacing: 6) {
+                        CardArtView(art: card.art, width: 84, scales: false)
                         Text(card.name)
+                            .font(.system(size: 9.3, weight: .semibold))
+                            .foregroundStyle(ink)
+                            .multilineTextAlignment(.center)
+                            .lineLimit(2)
+                            .minimumScaleFactor(0.8)
                     }
+                    .frame(width: 96)
                 }
             }
-            Text(score.share.footer)
-                .font(.footnote)
+        } else {
+            let rows = (cards.count + 1) / 2
+            let room: CGFloat = numbered ? 150 : 170
+            let height = min(30, room / CGFloat(rows))
+            let art = (height * 0.74 * 86 / 54).rounded()
+            let font = min(9.3, max(6.5, height * 0.34))
+            let column = (Self.size.width - pad * 2 - 14) / 2
+            VStack(spacing: 0) {
+                ForEach(Array(stride(from: 0, to: cards.count, by: 2)), id: \.self) { first in
+                    HStack(spacing: 14) {
+                        ForEach(cards[first..<min(first + 2, cards.count)], id: \.cardId) { card in
+                            HStack(spacing: 8) {
+                                CardArtView(art: card.art, width: art, scales: false)
+                                Text(card.name)
+                                    .font(.system(size: font, weight: .semibold))
+                                    .foregroundStyle(ink)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.7)
+                            }
+                            .frame(width: column, height: height, alignment: .leading)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
         }
-        .environment(\.colorScheme, .light)
-        .background(.white)
+    }
+
+    // What the picture says, for VoiceOver on its preview.
+    static func words(_ score: WalletScore, showCards: Bool, showScore: Bool) -> String {
+        let numbered = showScore && score.score != nil
+        var words = [numbered ? score.share.title : score.share.untitled]
+        if numbered { words.append(score.outOf) }
+        if showCards { words += score.share.cards.map(\.name) }
+        words.append(score.share.footer)
+        return words.joined(separator: ", ")
+    }
+
+    // A PNG of the picture at three times its size.
+    @MainActor
+    static func png(_ score: WalletScore, showCards: Bool, showScore: Bool) -> Data? {
+        let renderer = ImageRenderer(content: ScorePicture(score: score, showCards: showCards, showScore: showScore))
+        renderer.scale = 3
+        renderer.proposedSize = ProposedViewSize(size)
+        return renderer.uiImage?.pngData()
     }
 }
