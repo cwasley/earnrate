@@ -12,7 +12,12 @@ import {
   pickedCategories,
 } from './evaluate.ts'
 import { introUntil, introWindows, openedOn } from './intro.ts'
-import { effectiveMemberships, membershipName } from './memberships.ts'
+import {
+  effectiveMemberships,
+  membershipName,
+  pickRate,
+  withYour,
+} from './memberships.ts'
 import { milestoneSummaries, type MilestoneSummary } from './milestones.ts'
 import {
   creditStates,
@@ -42,7 +47,6 @@ import {
   setUpFirst,
   type CreditSetup,
   ENROLLED,
-  choiceName,
   currencyLabel,
   CREDIT_SKIPPED,
   LISTED_CREDIT_USED,
@@ -224,8 +228,9 @@ function capLimit(card: Card, shown: Rule[], rule: Rule): string {
 
 // Best first. Leaves out rates behind a membership the wallet lacks and a
 // lower tier an uncapped, always-on higher rate fully covers (Prime Visa's 3%
-// without Prime, once Prime is held). Rules at the same rate share a line.
-// With `cents`, a point rate also says what it's worth: "(3% back)".
+// without Prime, once Prime is held); a rate a membership the wallet has
+// gives names it. Rules at the same rate share a line. With `cents`, a point
+// rate also says what it's worth: "(3% back)".
 export function headlineRates(
   catalog: Catalog,
   wallet: Wallet,
@@ -286,16 +291,18 @@ export function headlineRates(
       capLimit(card, shown, r),
       pending ? 'once activated' : '',
       payment === undefined ? '' : ` ${PAYMENT_PHRASES[payment]}`,
+      r.requires?.membership ?? '',
     ].join('|')
     lines.set(key, [...(lines.get(key) ?? []), r])
   }
   const rated: RateLine[] = [...lines].map(([key, rules]) => {
-    const [rate = '', limit = '', activate = '', paid = ''] = key.split('|')
+    const [rate = '', limit = '', activate = '', paid = '', member = ''] =
+      key.split('|')
     return {
       rate: Number(rate),
       rules,
       line: withBack(
-        `${earnText(catalog, Number(rate), currency)} ${wherePhrase(catalog, card, rules)}${paid}`,
+        `${earnText(catalog, Number(rate), currency)} ${wherePhrase(catalog, card, rules)}${paid}${member === '' ? '' : ` ${withYour(catalog, member)}`}`,
         Number(rate),
         [limit, activate],
       ),
@@ -324,23 +331,47 @@ export function headlineRates(
           },
         ]),
   ]
-  return pairUnlocked(
+  return pairMemberRates(
     own,
     unlockedBy(catalog, card, has, currency, today, back),
-  )
+  ).map((r) => r.line)
 }
 
 type RateLine = { rate: number; rules: Rule[]; line: string }
+
+// A category choice as its rate: "3%", or the rate a membership the person
+// has pays on it in place of the card's own, "3.75% with your BofA Rewards
+// Preferred Plus". `has` is effectiveMemberships'.
+export function choiceLabel(
+  catalog: Catalog,
+  card: Card,
+  choiceId: string,
+  has: readonly string[],
+  today: string,
+): string {
+  const { rate, withYour: member } = pickRate(
+    catalog,
+    card,
+    choiceId,
+    has,
+    today,
+  )
+  return member === null ? rate : `${rate} ${member}`
+}
 
 const sameMatch = (a: Rule, b: Rule) =>
   JSON.stringify(a.match) === JSON.stringify(b.match) &&
   JSON.stringify(a.exclude) === JSON.stringify(b.exclude) &&
   a.geography === b.geography
 
+// A rate line, as headlineRates and the static card pages list them: the
+// rules it says, none for the card's rate on everything (else).
+type Paired = { rate: number; rules: Rule[] }
+
 // The card's own line a membership's line improves: the one covering the
 // same purchases, everything else for a rate on everything, else the one
 // whose stores and categories it shares most. -1 when none.
-function improves(own: RateLine[], unlocked: RateLine): number {
+function improves(own: Paired[], unlocked: Paired): number {
   const same = own.findIndex((o) =>
     o.rules.some((r) => unlocked.rules.some((u) => sameMatch(r, u))),
   )
@@ -368,9 +399,12 @@ function improves(own: RateLine[], unlocked: RateLine): number {
 // Each membership line sits right above the card's own line it improves,
 // higher rates first; one that improves none goes where its rate puts it.
 // The card's own lines keep their order.
-function pairUnlocked(own: RateLine[], unlocked: RateLine[]): string[] {
-  const above = own.map((): RateLine[] => [])
-  const alone: RateLine[] = []
+export function pairMemberRates<T extends Paired>(
+  own: T[],
+  unlocked: T[],
+): T[] {
+  const above = own.map((): T[] => [])
+  const alone: T[] = []
   for (const u of unlocked) {
     const i = improves(own, u)
     if (i === -1) alone.push(u)
@@ -384,7 +418,6 @@ function pairUnlocked(own: RateLine[], unlocked: RateLine[]): string[] {
   return own
     .flatMap((o, i) => [...(above[i] ?? []).sort((a, b) => b.rate - a.rate), o])
     .concat(above.slice(own.length).flat())
-    .map((r) => r.line)
 }
 
 // What a membership the person hasn't given would add: "2x Nordy Club
@@ -695,7 +728,17 @@ export function walletSummary(
             picks: held.chosen.picks,
             pickNames: Object.fromEntries(
               Object.entries(held.chosen.picks).map(([choice, options]) => [
-                choiceName(choice),
+                choiceLabel(
+                  catalog,
+                  card,
+                  choice,
+                  effectiveMemberships(
+                    catalog,
+                    wallet.memberships,
+                    wallet.cards.map((c) => c.id),
+                  ),
+                  today,
+                ),
                 options.map((o) => optionName(catalog, card, choice, o)),
               ]),
             ),

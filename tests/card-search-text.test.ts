@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest'
+import { describe, expect, test } from 'vitest'
 import { loadCatalog } from '../src/data/load.ts'
 import { cardDetails } from '../src/engine/card-details.ts'
 import { cardInfo } from '../src/engine/setup.ts'
@@ -86,6 +86,60 @@ test("a rate that needs a membership sits right above the card's own rate it imp
     '4% with U.S. Bank Smartly Earning Bonus, 100% tier',
     '2%',
   ])
+})
+
+describe('a rate a saved membership gives', () => {
+  const saved = WalletSchema.parse({
+    memberships: ['bofa-rewards-preferred-plus', 'amazon-prime'],
+    cards: [
+      {
+        id: 'bank-of-america-customized-cash-rewards',
+        chosen: { period: '2026-11', picks: { 'three-percent': ['dining'] } },
+      },
+      { id: 'chase-prime-visa' },
+    ],
+  })
+  const searched = (id: string) => {
+    const card = catalog.cards.find((c) => c.id === id)
+    if (!card) throw new Error(id)
+    const [details] = cardDetails(catalog, [id], saved, TODAY) ?? []
+    return formatCardInfo(
+      catalog,
+      cardInfo(catalog, card, saved, TODAY),
+      details,
+      { memberships: saved.memberships, today: TODAY },
+    )
+  }
+
+  test('names the membership beside each rate in a search', () => {
+    const text = searched('bank-of-america-customized-cash-rewards')
+    expect(/\n {4}earns: ([^\n]*)\n/.exec(text)?.[1]).toBe(
+      '3.75% cash back on the category you pick with your BofA Rewards Preferred Plus tier (first $2,500 a quarter, combined); 2.5% cash back at supermarkets, warehouse clubs and bakeries with your BofA Rewards Preferred Plus tier (first $2,500 a quarter, combined); 1.25% cash back on everything else with your BofA Rewards Preferred Plus tier',
+    )
+    expect(searched('chase-prime-visa')).toMatch(
+      /earns: 5% cash back at Amazon, [^;]+ with your Amazon Prime; 2% /,
+    )
+  })
+
+  test("the pick line gives the tier's rate, not the card's own", () => {
+    expect(searched('bank-of-america-customized-cash-rewards')).toMatch(
+      /\n {4}3\.75% with your BofA Rewards Preferred Plus tier: pick 1 of gas stations and EV charging; /,
+    )
+    expect(search('bank-of-america-customized-cash-rewards')).toMatch(
+      /\n {4}3%: pick 1 of gas stations and EV charging; /,
+    )
+  })
+
+  test('the wallet list says it on the rates and the picks', () => {
+    const text = formatWalletSummary(walletSummary(catalog, saved, TODAY))
+    expect(text).toContain(
+      '  Earns: 3.75% cash back on the category you pick with your BofA Rewards Preferred Plus tier (first $2,500 a quarter, combined);',
+    )
+    expect(text).toContain(
+      '  Picks: 3.75% with your BofA Rewards Preferred Plus tier: restaurants.',
+    )
+    expect(text).toMatch(/with your Amazon Prime; 2% cash back at gas/)
+  })
 })
 
 test('a cap named by a phrase reads after "its cap on"', () => {

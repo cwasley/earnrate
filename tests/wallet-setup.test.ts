@@ -332,6 +332,23 @@ describe('setupNotes', () => {
     expect(note?.ids?.[0]?.[0]).toBe('five-percent options')
   })
 
+  test("an assumed pick says a saved BofA tier's rate, and the card's own without one", () => {
+    const pick = (memberships: string[]) =>
+      notes(
+        {
+          memberships,
+          cards: [{ id: 'bank-of-america-customized-cash-rewards' }],
+        },
+        'bank-of-america-customized-cash-rewards',
+      ).find((n) => n.kind === 'pick')?.text
+    expect(pick(['bofa-rewards-preferred-plus'])).toMatch(
+      /^Bank of America Customized Cash Rewards Credit Card's 3\.75% pick, with your BofA Rewards Preferred Plus tier, is assumed to be gas stations and EV charging, the default\. /,
+    )
+    expect(pick([])).toMatch(
+      /^Bank of America Customized Cash Rewards Credit Card's 3% pick is assumed to be gas stations and EV charging, the default\. /,
+    )
+  })
+
   test('a missing membership is named', () => {
     const missing = notes(
       { cards: [{ id: 'chase-prime-visa' }] },

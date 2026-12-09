@@ -111,17 +111,17 @@ describe('a store nudge for a card whose bonus categories are picked', () => {
       'two-percent': ['grocery-stores'],
     }
     expect(nudge("Macy's", picks)).toBe(
-      'Use U.S. Bank Cash+: 5% back on department stores, one of your 2 picks this quarter.',
+      'Use Cash+: 5% back on department stores, one of your 2 picks this quarter.',
     )
     expect(nudge('Old Navy', picks)).toBe(
-      'Use U.S. Bank Cash+: 5% back on select clothing stores, one of your 2 picks this quarter.',
+      'Use Cash+: 5% back on select clothing stores, one of your 2 picks this quarter.',
     )
     expect(
       nudge('Uber', {
         'five-percent': ['electronics-stores', 'ground-transportation'],
       }),
     ).toBe(
-      'Use U.S. Bank Cash+: 5% back on ground transportation, one of your 2 picks this quarter.',
+      'Use Cash+: 5% back on ground transportation, one of your 2 picks this quarter.',
     )
   })
 })

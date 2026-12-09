@@ -4,7 +4,8 @@ import {
   NO_RECENT_CHANGES,
   type CardDetails,
 } from '../engine/card-details.ts'
-import { membershipName } from '../engine/memberships.ts'
+import { effectiveMemberships, membershipName } from '../engine/memberships.ts'
+import { choiceLabel } from '../engine/wallet-summary.ts'
 import { issuerName } from './card-text.ts'
 import { merchantName, pickName } from '../engine/rule-text.ts'
 import {
@@ -24,10 +25,13 @@ import {
 } from '../engine/setup.ts'
 import type { Catalog } from '../schema/catalog.ts'
 
+// `saved` has the wallet's memberships, which its picks count as
+// cardDetails counts them in its rates.
 export function formatCardInfo(
   catalog: Catalog,
   card: CardInfo,
   details: CardDetails | null = null,
+  saved: { memberships: readonly string[]; today: string } | null = null,
 ): string {
   const fee =
     card.annualFee === null
@@ -51,9 +55,19 @@ export function formatCardInfo(
           ids.map((o) => (full ? pickName(catalog, full, c.id, o) : o)),
         )
       const one = c.pick === 1 ? 'one' : String(c.pick)
+      const label =
+        full && saved
+          ? choiceLabel(
+              catalog,
+              full,
+              c.id,
+              effectiveMemberships(catalog, [...saved.memberships], [full.id]),
+              saved.today,
+            )
+          : choiceName(c.id)
       return c.automatic
-        ? `${choiceName(c.id)}: ${issuer} pays it on the ${one} you spend the most on, and the wallet can save the ${one} you expect. Options: ${named(c.options)}${c.default ? ` (assumed ${named(c.default)})` : ''}`
-        : `${choiceName(c.id)}: pick ${String(c.pick)} of ${named(c.options)}${c.default ? ` (default ${named(c.default)})` : ''}`
+        ? `${label}: ${issuer} pays it on the ${one} you spend the most on, and the wallet can save the ${one} you expect. Options: ${named(c.options)}${c.default ? ` (assumed ${named(c.default)})` : ''}`
+        : `${label}: pick ${String(c.pick)} of ${named(c.options)}${c.default ? ` (default ${named(c.default)})` : ''}`
     }),
     ...(card.requiresMembership
       ? [

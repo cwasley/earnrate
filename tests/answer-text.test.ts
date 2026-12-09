@@ -751,13 +751,15 @@ describe('answers', () => {
       'memberships: [bofa-rewards-preferred-plus]\ncards:\n  - id: bank-of-america-customized-cash-rewards\n  - id: citi-double-cash\n'
     const out = await call(await local(wallet), 'cheat_sheet')
     expect(out).toMatch(
-      /\n {2}Gas +Bank of America Customized Cash Rewards Credit Card +3\.75%\n +With your BofA Rewards Preferred Plus\.\n/,
+      /\n {2}Gas +Bank of America Customized Cash Rewards Credit Card +3\.75%\n +With your BofA Rewards Preferred Plus tier\.\n/,
     )
     expect(out).toMatch(
-      /\n {2}Costco +Bank of America Customized Cash Rewards Credit Card +2\.5%\n +With your BofA Rewards Preferred Plus\.\n/,
+      /\n {2}Costco +Bank of America Customized Cash Rewards Credit Card +2\.5%\n +With your BofA Rewards Preferred Plus tier\.\n/,
     )
     const printed = await cli(['cheatsheet'], await walletCopy(wallet))
-    expect(printed).toMatch(/\n +With your BofA Rewards Preferred Plus\.\n/)
+    expect(printed).toMatch(
+      /\n +With your BofA Rewards Preferred Plus tier\.\n/,
+    )
   })
 
   test('picks from an earlier quarter are named as a quarter', async () => {

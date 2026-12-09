@@ -197,3 +197,21 @@ describe('a row where a card working on its welcome bonus earns exactly as much'
     expect(row('Dining')?.cardId).toBe('chase-sapphire-preferred')
   })
 })
+
+test("the assumed-pick note says a saved BofA tier's rate, and the card's own without one", () => {
+  const note = (memberships: string[]) =>
+    cheatSheet(
+      catalog,
+      WalletSchema.parse({
+        memberships,
+        cards: [{ id: 'bank-of-america-customized-cash-rewards' }],
+      }),
+      TODAY,
+    ).notes.find((n) => n.includes('is assumed to be'))
+  expect(note(['bofa-rewards-preferred-plus'])).toBe(
+    "Bank of America Customized Cash Rewards Credit Card's 3.75% pick, with your BofA Rewards Preferred Plus tier, is assumed to be gas stations and EV charging; set it if you picked something else.",
+  )
+  expect(note([])).toBe(
+    "Bank of America Customized Cash Rewards Credit Card's 3% pick is assumed to be gas stations and EV charging; set it if you picked something else.",
+  )
+})

@@ -1,7 +1,11 @@
 import type { Card } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Membership } from '../schema/membership.ts'
+import { inEffect } from './periods.ts'
 import {
+  bareRate,
+  capitalize,
+  choiceName,
   costsBelowZero,
   listed,
   money,
@@ -43,10 +47,57 @@ export function membershipUpgradeText(
   return `${upgrades.length > 1 ? 'Up to ' : ''}${pct(best.effectiveReturnPct)} with ${name}`
 }
 
+// Beside a rate a saved membership gives: "with your BofA Rewards Preferred
+// Plus tier". A member rate never shows without it. A tier of a group reads
+// as one, without its bracketed qualifier, which would sit beside the rate's
+// own brackets: "with your U.S. Bank Smartly Earning Bonus, 50% tier".
+export const withYour = (catalog: Catalog, id: string) => {
+  const m = membership(catalog, id)
+  const name = membershipName(catalog, id).replace(/\s*\([^)]*\)$/, '')
+  return `with your ${m?.group !== undefined && !/\btier\b/.test(name) ? `${name} tier` : name}`
+}
+
+// A category choice's rate for a sentence about the pick: its own name
+// ("3%"), or the rate a membership the person has pays on it in place of
+// the card's own ("3.75%") with `withYour` for it. `has` is
+// effectiveMemberships'.
+export function pickRate(
+  catalog: Catalog,
+  card: Card,
+  choiceId: string,
+  has: readonly string[],
+  today: string,
+): { rate: string; withYour: string | null } {
+  const on = card.rules.filter(
+    (r) => r.match.choice === choiceId && inEffect(r, today),
+  )
+  const own = Math.max(
+    0,
+    ...on
+      .filter((r) => r.requires?.membership === undefined)
+      .map((r) => r.rate),
+  )
+  const tier = on
+    .filter(
+      (r) =>
+        r.requires?.membership !== undefined &&
+        has.includes(r.requires.membership) &&
+        r.rate > own,
+    )
+    .sort((a, b) => b.rate - a.rate)[0]
+  const member = tier?.requires?.membership
+  return tier === undefined || member === undefined
+    ? { rate: choiceName(choiceId), withYour: null }
+    : {
+        rate: bareRate(tier.rate, card.currency),
+        withYour: withYour(catalog, member),
+      }
+}
+
 // A row whose rate needs a membership: "With your BofA Rewards Preferred
 // Plus."
 export const withYourText = (catalog: Catalog, id: string) =>
-  `With your ${membershipName(catalog, id)}.`
+  `${capitalize(withYour(catalog, id))}.`
 
 // The membership a card's rate here needs: its matched rule's, else the one
 // the card itself needs (Costco Anywhere). Null for neither.

@@ -44,7 +44,12 @@ import { resolvePlace, withCallerCategory } from '../merchants/resolve.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
 import { packageVersion } from '../version.ts'
-import { membershipProblem, PAYING_HELP, parseCliArgs } from './args.ts'
+import {
+  membershipProblem,
+  PAYING_HELP,
+  parseCliArgs,
+  withCountryOption,
+} from './args.ts'
 import { runCheatSheet } from './cheatsheet.ts'
 import { runMissed } from './missed.ts'
 import { runTodo } from './todo.ts'
@@ -388,7 +393,9 @@ export async function runStore(argv: string[], io: Io): Promise<number> {
       io.stdout(`${JSON.stringify(explored, null, 2)}\n`)
     } else {
       const hint = noteOnly(explored) ? '' : `\n${NO_WALLET_HINT}\n`
-      io.stdout(`${formatExploration(explored, catalog, options.all)}${hint}`)
+      io.stdout(
+        `${formatExploration({ ...explored, assumptions: withCountryOption(explored.assumptions) }, catalog, options.all)}${hint}`,
+      )
     }
     for (const n of notices) io.stderr(`${n}\n`)
     return 0
@@ -407,11 +414,16 @@ export async function runStore(argv: string[], io: Io): Promise<number> {
     for (const n of notices) io.stderr(`${n}\n`)
   } else {
     io.stdout(
-      formatRecommendation(rec, purchase, catalog, {
-        all: options.all,
-        style: io.style ?? plain,
-        notices,
-      }),
+      formatRecommendation(
+        { ...rec, assumptions: withCountryOption(rec.assumptions) },
+        purchase,
+        catalog,
+        {
+          all: options.all,
+          style: io.style ?? plain,
+          notices,
+        },
+      ),
     )
   }
   return 0

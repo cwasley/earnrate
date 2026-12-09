@@ -149,7 +149,7 @@ describe('the cheat-sheet pass', () => {
     }
     expect(card.headerFields[0]?.value).toBe('Q4 2026')
     expect(card.secondaryFields[0]?.value).toBe(
-      'Activate Chase Freedom Flex by Dec 14',
+      'Activate Freedom Flex by Dec 14',
     )
     expect(card.auxiliaryFields[0]?.value).toBe('Dec 31, 2026')
     expect(card.backFields.map((f) => f.label)).toContain('Streaming (Netflix)')
@@ -310,7 +310,7 @@ describe('the cheat-sheet pass', () => {
       return card.secondaryFields[0]?.value
     }
     expect(front('2026-12-01')).toBe(
-      "Activate Chase Freedom Flex's Q1 2027 bonus on or after Dec 15",
+      "Activate Freedom Flex's Q1 2027 bonus on or after Dec 15",
     )
     expect(front('2026-12-15')).not.toMatch(/on or after/)
   })
@@ -356,12 +356,8 @@ describe('the cheat-sheet pass', () => {
       }
       return card.secondaryFields[0]?.value
     }
-    expect(front('2026-12-16')).toBe(
-      "Activate Chase Freedom Flex's Q1 2027 bonus",
-    )
-    expect(front('2026-12-31')).toBe(
-      "Activate Chase Freedom Flex's Q1 2027 bonus",
-    )
+    expect(front('2026-12-16')).toBe("Activate Freedom Flex's Q1 2027 bonus")
+    expect(front('2026-12-31')).toBe("Activate Freedom Flex's Q1 2027 bonus")
   })
 
   test('an activation with an issuer deadline says it', () => {
@@ -374,7 +370,7 @@ describe('the cheat-sheet pass', () => {
     )
     const card = pass.storeCard as { secondaryFields: { value: string }[] }
     expect(card.secondaryFields[0]?.value).toBe(
-      'Activate Chase Freedom Flex by Dec 14',
+      'Activate Freedom Flex by Dec 14',
     )
   })
 

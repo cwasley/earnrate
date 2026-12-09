@@ -9,7 +9,7 @@ import {
 } from '../../engine/card-details.ts'
 import { catalogCheatSheet, cheatSheet } from '../../engine/cheat-sheet.ts'
 import { exploreCards, topOf } from '../../engine/explore.ts'
-import { placedAmong } from '../../engine/memberships.ts'
+import { effectiveMemberships, placedAmong } from '../../engine/memberships.ts'
 import { compareOffers, offerOrder } from '../../engine/offers.ts'
 import { withValuationProfile } from '../../engine/profiles.ts'
 import { noteOnly, recommend } from '../../engine/recommend.ts'
@@ -651,7 +651,19 @@ export function registerAnswerTools(
             .slice(0, TOP_SIMULATED)
             .map((a) => a.cardId),
         ])
-        const text = `${await ctx.fromCards(args.cards, args, leaned)}${formatAdditions(result, catalog, false)}${await ctx.countedValuesLine(args, leaned)}`
+        const text = `${await ctx.fromCards(args.cards, args, leaned)}${formatAdditions(
+          result,
+          catalog,
+          false,
+          {
+            has: effectiveMemberships(
+              catalog,
+              valued.memberships,
+              valued.cards.map((c) => c.id),
+            ),
+            today: options.start,
+          },
+        )}${await ctx.countedValuesLine(args, leaned)}`
         return {
           content: [{ type: 'text', text: [...notes, text].join('\n\n') }],
           structuredContent: {
@@ -692,7 +704,7 @@ export function registerAnswerTools(
           ),
         ].flatMap((s) => s.cards.map((c) => c.cardId)),
       )
-      const text = `${formatCatalogSimulation(result, catalog, false)}${await ctx.countedValuesLine(args, leaned)}`
+      const text = `${formatCatalogSimulation(result, catalog, false, { has: effectiveMemberships(catalog, options.memberships, []), today: options.start })}${await ctx.countedValuesLine(args, leaned)}`
       return {
         content: [{ type: 'text', text: [...notes, text].join('\n\n') }],
         structuredContent: {
@@ -857,7 +869,12 @@ export function registerAnswerTools(
             text:
               header +
               result.cards
-                .map((c, i) => formatCardInfo(catalog, c, details?.[i]))
+                .map((c, i) =>
+                  formatCardInfo(catalog, c, details?.[i], {
+                    memberships: held?.memberships ?? [],
+                    today,
+                  }),
+                )
                 .join('\n') +
               (details === null || details.length < result.cards.length
                 ? `\n\n${DETAILS_LEFT_OUT}`
