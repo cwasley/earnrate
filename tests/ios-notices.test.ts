@@ -148,6 +148,13 @@ describe('where a notification tap lands', () => {
     )
     expect(scroll?.[1]).not.toBe('.top)')
   })
+
+  test('the card page scrolls to the welcome offer again once the sections above have loaded', async () => {
+    const page = await swift('CardPageView.swift')
+    expect(page).toMatch(
+      /for pause in \[350, 1500\] \{\s*try\? await Task\.sleep\(for: \.milliseconds\(pause\)\)\s*withAnimation \{ proxy\.scrollTo\(anchor, anchor: at\) \}/,
+    )
+  })
 })
 
 describe('the card-changes switch', () => {

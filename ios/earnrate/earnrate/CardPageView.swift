@@ -59,10 +59,14 @@ struct CardPageView: View {
                             guard let anchor else { return }
                             scrolled = true
                             Task {
-                                try? await Task.sleep(for: .milliseconds(350))
                                 // A heading scrolled to the very top sits under the bar.
+                                // Again once the fee and Keep or replace have loaded
+                                // above it: they grow after the first scroll.
                                 let at = anchor == Self.offerAnchor ? UnitPoint(x: 0.5, y: 0.25) : .top
-                                withAnimation { proxy.scrollTo(anchor, anchor: at) }
+                                for pause in [350, 1500] {
+                                    try? await Task.sleep(for: .milliseconds(pause))
+                                    withAnimation { proxy.scrollTo(anchor, anchor: at) }
+                                }
                             }
                         }
                         #if DEBUG
