@@ -673,3 +673,24 @@ main[data-loading] > :not(header, #rate) {
   margin: 0 0 12px;
   font-weight: 600;
 }
+
+/* Beat my score: the score a friend sent, above your own score or the
+   card picker, and the button that hands out yours. */
+.rate-beat-target {
+  display: inline-block;
+  margin: 0 0 14px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.rate-beat {
+  margin: 14px 0 0;
+}
+
+.rate-beat .rate-url {
+  margin-top: 10px;
+}

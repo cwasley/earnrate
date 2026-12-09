@@ -47,6 +47,10 @@ export const EVENTS = [
   'rate-image',
   // Rate my wallet showing an earnrate score (never the score)
   'score-shown',
+  // Beat my score: opening /rate with a score to beat, and sharing or
+  // copying that link (never the number)
+  'score-beat-opened',
+  'score-beat-share',
   // Following a link to Which card for each bill, which itself counts nothing
   'wallet-bills',
   'decide-bills',

@@ -40,6 +40,7 @@ import {
   OUT_OF_100,
   pointsText,
   scoreSentence,
+  scoreShareTitle,
   toNextRankText,
   walletScoreInput,
   type RaiseRow,
@@ -80,6 +81,7 @@ import {
   type Saver,
 } from './answers.ts'
 import { Bar } from './Bar.tsx'
+import { beatLink, beatOf, scoreToBeatText } from './beat.ts'
 import { decodeReport, encodeReport, reportPart } from './link.ts'
 import { OWN_WALLET, pullSynced, storageChanged } from './own-wallet.ts'
 import { spendingLines, walletReportInput } from './own-report.ts'
@@ -792,6 +794,55 @@ function Score({
   )
 }
 
+// Hands out /rate#88 for a friend to beat, on the share sheet or copied.
+// It's counted once a share or copy has happened, never with the number.
+function BeatShare({ score }: { score: number }) {
+  const [copied, setCopied] = useState(false)
+  const [shown, setShown] = useState<string | null>(null)
+  const done = () => track('score-beat-share')
+  const beat = () => {
+    const url = beatLink(score)
+    setShown(null)
+    if (typeof navigator.share === 'function') {
+      navigator.share({ title: scoreShareTitle(score), url }).then(done, () => {
+        // Closing the share sheet isn't a share.
+      })
+      return
+    }
+    const clipboard = navigator.clipboard as Clipboard | undefined
+    const write = clipboard
+      ? clipboard.writeText(url)
+      : Promise.reject(new Error())
+    write.then(
+      () => {
+        done()
+        setCopied(true)
+        setTimeout(() => setCopied(false), 1500)
+      },
+      () => setShown(url),
+    )
+  }
+  return (
+    <div class="rate-beat">
+      <div class="row-buttons">
+        <button type="button" onClick={beat}>
+          {copied ? 'Link copied' : 'Beat my score'}
+        </button>
+      </div>
+      {shown === null ? null : (
+        <input
+          class="rate-url"
+          type="text"
+          readOnly
+          aria-label="Your score's link"
+          value={shown}
+          onFocus={(e) => e.currentTarget.select()}
+        />
+      )}
+    </div>
+  )
+}
+
 // The longer line under the figure keeps its room whichever one shows,
 // and the line on unanswered credits keeps its room once they're all
 // answered, so answering a credit never moves the page under the tap.
@@ -1467,6 +1518,7 @@ function Rated({
       parts={parts}
       busy={busy}
       voice="you"
+      scoreAfter={parts.score ? <BeatShare score={parts.score.score} /> : null}
       thanks={<TipThanks gain={parts.next?.gain} per="year" />}
       nothing={
         spending.typical ? null : nothingCounted(catalog, spending.lines)
@@ -1886,6 +1938,9 @@ export function Rate() {
   // A short link (/r/<id>) is read from earnrate.dev by its id; anything
   // else from the address, then this browser's saved wallet.
   const [stored] = useState(() => storedId(location.pathname))
+  const [beat, setBeat] = useState(() =>
+    stored === null ? beatOf(location.hash) : null,
+  )
   const [source, setSource] = useState<Source>(() =>
     stored !== null
       ? { kind: 'loading' }
@@ -1900,9 +1955,13 @@ export function Rate() {
       return
     }
     if (reportPart(location.hash) !== null) track('report-opened')
+    if (beatOf(location.hash) !== null) track('score-beat-opened')
     const onHash = () => {
       const next = reportSource(catalog, location.hash, readSaved)
       if (next.kind === 'shared' || next.kind === 'bad') track('report-opened')
+      const target = beatOf(location.hash)
+      if (target !== null) track('score-beat-opened')
+      setBeat(target)
       setSource(next)
       scrollTo({ top: 0 })
     }
@@ -1951,6 +2010,9 @@ export function Rate() {
   return (
     <>
       <h1>Rate my wallet</h1>
+      {beat === null ? null : (
+        <p class="rate-beat-target">{scoreToBeatText(beat)}</p>
+      )}
       {mine ? (
         <Mine
           first={source}
