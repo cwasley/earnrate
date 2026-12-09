@@ -125,3 +125,50 @@ describe('a store nudge for a card whose bonus categories are picked', () => {
     )
   })
 })
+
+describe('where a notification tap lands', () => {
+  test('an offer watch opens the card page at its welcome offer', async () => {
+    const tap = await swift('Reminders.swift')
+    expect(tap).toContain('AppModel.shared.go(.offer(offer))')
+    const page = await swift('CardPageView.swift')
+    expect(page).toMatch(
+      /SectionTitle\("Public welcome offer"\)\s*\.id\(Self\.offerAnchor\)/,
+    )
+    expect(page).toMatch(
+      /SectionTitle\("Offer history"\)\s*\.id\(Self\.offerAnchor\)/,
+    )
+  })
+
+  test('a digest scrolls My wallet to the To do heading, not its first row', async () => {
+    const wallet = await swift('WalletTab.swift')
+    expect(wallet).toMatch(/Text\(home\.todoTitle\)[^}]*\.id\(Self\.todoId\)/)
+    expect(wallet).not.toContain('Self.todoId : item.id')
+    const scroll = /proxy\.scrollTo\(Self\.todoId, anchor: ([^)]*\))/.exec(
+      wallet,
+    )
+    expect(scroll?.[1]).not.toBe('.top)')
+  })
+})
+
+test('the card-changes switch shows the notifications-off line as reminders do', async () => {
+  const sheet = await swift('WalletSettingsSheet.swift')
+  const changes = sheet.slice(sheet.indexOf('settings.cardChanges.label'))
+  const section = changes.slice(0, changes.indexOf('} header:'))
+  expect(section).toContain('model.notificationsDenied')
+  expect(section).toContain('settings.reminders.denied')
+  expect(section).toContain('settings.reminders.openSettings')
+})
+
+test('a card page drops a result worked out for an older wallet', async () => {
+  const page = await swift('CardPageView.swift')
+  for (const call of [
+    'model.cardPage(id)',
+    'model.feeWorth(id)',
+    'model.keepOrReplace(id)',
+  ]) {
+    const after = page.slice(page.indexOf(call))
+    expect(after.slice(0, 120), call).toMatch(
+      /\n\s*guard revision == model\.revision else \{ return \}/,
+    )
+  }
+})

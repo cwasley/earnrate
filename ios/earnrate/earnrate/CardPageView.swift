@@ -60,7 +60,9 @@ struct CardPageView: View {
                             scrolled = true
                             Task {
                                 try? await Task.sleep(for: .milliseconds(350))
-                                withAnimation { proxy.scrollTo(anchor, anchor: .top) }
+                                // A heading scrolled to the very top sits under the bar.
+                                let at = anchor == Self.offerAnchor ? UnitPoint(x: 0.5, y: 0.25) : .top
+                                withAnimation { proxy.scrollTo(anchor, anchor: at) }
                             }
                         }
                         #if DEBUG
@@ -341,17 +343,17 @@ struct CardPageView: View {
                 }
             } header: {
                 SectionTitle("Public welcome offer")
+                    .id(Self.offerAnchor)
             } footer: {
                 Text(offer.mayDiffer).foregroundStyle(Color.inkSecondary)
             }
-            .id(Self.offerAnchor)
         } else if let history = page.offerHistory {
             Section {
                 Text(history)
             } header: {
                 SectionTitle("Offer history")
+                    .id(Self.offerAnchor)
             }
-            .id(Self.offerAnchor)
         }
     }
 
