@@ -765,6 +765,17 @@ describe('the iPhone app bridge', () => {
     )
   })
 
+  test("a BofA tier's pick legend says the tier's rate", () => {
+    const id = 'bank-of-america-customized-cash-rewards'
+    const wallet = walletWith([id]) as object
+    const legend = (memberships: string[]) =>
+      cardSettings({ wallet: { ...wallet, memberships }, id, today }).picks[0]
+        ?.legend
+    expect(legend([])).toBe('3% category')
+    expect(legend(['bofa-rewards-preferred-plus'])).toBe('3.75% category')
+    expect(legend(['bofa-rewards-preferred-honors'])).toBe('4.5% category')
+  })
+
   test("a card's settings change through the wallet's update rules", () => {
     let wallet = walletWith([
       'amex-gold',

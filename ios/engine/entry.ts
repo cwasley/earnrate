@@ -2822,7 +2822,13 @@ export type ActivationRow = {
   opens: string | null // "Opens Dec 15", when the bank hasn't opened it
 }
 
-function pickGroups(c: Catalog, card: Card, held: WalletCard, today: string) {
+function pickGroups(
+  c: Catalog,
+  card: Card,
+  wallet: Wallet,
+  held: WalletCard,
+  today: string,
+) {
   const info = cardInfo(c, card, null, today)
   const picks = held.chosen?.picks ?? {}
   return info.choices.map((choice): PickGroup => {
@@ -2830,7 +2836,7 @@ function pickGroups(c: Catalog, card: Card, held: WalletCard, today: string) {
     const one = choice.pick === 1
     return {
       choice: choice.id,
-      legend: pickLegend(choice),
+      legend: pickLegend(c, card, wallet, choice, today),
       count: pickedCount(chosen.length, choice.pick),
       single: one,
       options: choice.options.map((o) => ({
@@ -2994,7 +3000,7 @@ export function setup(request: {
     const card = names().cards.get(h.id)
     if (!card) return []
     const picks = asked.picks.includes(h.id)
-      ? pickGroups(c, card, h, today)
+      ? pickGroups(c, card, wallet, h, today)
       : []
     const activations = asked.activations.includes(h.id)
       ? activationRows(c, card, h, today)
@@ -3712,7 +3718,7 @@ export function cardSettings(request: {
   return {
     card: cardRow(card.id, heldIds(wallet)),
     note: bonusLine(c, wallet, h, today) ?? milestoneLine(card, h, today),
-    picks: pickGroups(c, card, h, today),
+    picks: pickGroups(c, card, wallet, h, today),
     activationsTitle: `Bonuses you've activated with ${names().issuerName(card.issuer)}`,
     activations: activationRows(c, card, h, today),
     credits:

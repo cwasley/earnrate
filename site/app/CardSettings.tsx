@@ -268,7 +268,7 @@ export function CardSettings({
         return (
           <fieldset class="picks" key={choice.id}>
             <legend>
-              {pickLegend(choice)}
+              {pickLegend(catalog, card, wallet, choice, today)}
               <span class="muted">
                 {' '}
                 · {pickedCount(chosen.length, choice.pick)}
