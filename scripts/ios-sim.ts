@@ -111,6 +111,7 @@ export const SCREENS: Screen[] = [
   { name: 'widgets-home', open: 'widgets:home' },
   { name: 'widgets-bonus', open: 'widgets:bonus' },
   { name: 'widgets-bonus-home', open: 'widgets:bonus-home' },
+  { name: 'badges', open: 'debug:badges' },
 ]
 
 // --- simctl ---------------------------------------------------------------

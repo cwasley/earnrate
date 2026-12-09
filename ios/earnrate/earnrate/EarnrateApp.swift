@@ -124,6 +124,9 @@ struct RootView: View {
             if model.screenshotDetail == "bonus-home", let bonuses = SharedBonuses.read() {
                 BonusHomeMock(snapshot: bonuses)
             }
+            if let detail = model.screenshotDetail, detail.hasPrefix("badges") {
+                ScoreBadgeGallery(startAtLarge: detail == "badges-large")
+            }
         }
         .overlay(alignment: .top) {
             if let brief = model.screenshotBrief {
