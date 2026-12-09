@@ -45,6 +45,8 @@ export const SCORE_RANKS: readonly { rank: ScoreRank; from: number }[] = [
 // this many whole dollars a year or more (Collin, 2026-12-08).
 export const CARD_TO_ADD_LINE = 25
 
+// The most rows `raise` holds. The iPhone app's raise-it list doesn't use the
+// cap: it shows every to-do (`todos`), then `raise`'s credits and card rows.
 export const RAISE_ROWS = 5
 
 // The report's input, plus the bonuses the person has activated. `picks`

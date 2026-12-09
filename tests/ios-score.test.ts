@@ -276,6 +276,7 @@ describe("the iPhone app's earnrate score", () => {
             ? 'All set'
             : `${String(todos.length)} to-do${todos.length === 1 ? '' : 's'}`,
         )
+        expect(s.rows.setUp.detail).toBe('')
         for (const r of todos)
           if (r.points === null) expect(r.label).toBe(r.title)
         expect(s.rows.cards.value).toBe(
@@ -318,6 +319,16 @@ describe("the iPhone app's earnrate score", () => {
         }
         const card = lines[1]?.endsWith('plus a card to add') === true
         expect(lines.includes(CARD_LINE)).toBe(card)
+        if (lines[1]?.startsWith('100 means the best') === true) {
+          expect(lines[1]).toMatch(/, counted without any credits$/)
+          expect(lines.slice(2)).toEqual(
+            s.rows.credits.value === 'None on your cards'
+              ? []
+              : [
+                  `Your ${s.share.cards.length === 1 ? 'card counts' : 'cards count'} the credits you've marked used`,
+                ],
+          )
+        }
         seen.add(card ? 'add' : 'scratch')
       }
       expect([...seen].sort()).toEqual(['add', 'scratch'])

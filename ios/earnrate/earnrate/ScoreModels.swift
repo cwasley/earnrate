@@ -203,9 +203,9 @@ extension WalletScore {
       "next": { "rank": "5x", "points": 2, "text": "2 points to 5x" },
       "sentence": "Your cards, as set up today, earn $644 a year after fees. Fully set up, with the best card to add, they'd earn $729.",
       "rows": {
-        "setUp": { "label": "Set up", "value": "2 to-dos", "detail": "Chase Freedom Flex and Customized Cash Rewards", "opens": { "kind": "todo" } },
+        "setUp": { "label": "Set up", "value": "2 to-dos", "detail": "", "opens": { "kind": "todo" } },
         "credits": { "label": "Credits", "value": "3 of 4 used", "detail": "$320 a year", "opens": { "kind": "credits" } },
-        "cards": { "label": "Cards", "value": "2 worth adding", "detail": "", "opens": { "kind": "next" } }
+        "cards": { "label": "Cards", "value": "One worth adding", "detail": "", "opens": { "kind": "next" } }
       },
       "raise": {
         "title": "Raise your score",
@@ -251,7 +251,7 @@ extension WalletScore {
         { "cardId": "citi-double-cash", "points": "+3", "label": "Adds 3 to your earnrate score" }
       ],
       "quarter": {
-        "id": "2026-Q4", "label": "October to December", "due": 3, "open": 1, "done": false,
+        "id": "2026-Q4", "label": "Q4 2026", "due": 3, "open": 1, "done": false,
         "title": "This quarter", "text": "2 of 3 done"
       },
       "share": {
