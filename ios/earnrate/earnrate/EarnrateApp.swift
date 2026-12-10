@@ -86,6 +86,7 @@ struct RootView: View {
                 AbroadMode.shared.expire()
                 model.noteOpened()
                 model.refreshElsewhereIfNewDay()
+                model.powerChanged()
                 Task {
                     await ApplePayLog.shared.process()
                     await model.checkForData()

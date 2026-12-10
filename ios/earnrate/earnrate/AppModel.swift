@@ -1403,7 +1403,9 @@ enum AppTab: Hashable {
         resumeHeld()
     }
 
-    private func powerChanged() {
+    // Also called as the app comes back: the notification can be missed
+    // while it's in the background.
+    func powerChanged() {
         if !Self.lowPower { resumeHeld() }
     }
 

@@ -515,8 +515,12 @@ test("Low Power Mode holds the warm-up's Next card and Best setups and the score
   expect(block(model, 'private func watchPower()')).toContain(
     'notifications(named: .NSProcessInfoPowerStateDidChange)',
   )
-  expect(block(model, 'private func powerChanged()')).toContain(
+  expect(block(model, 'func powerChanged()')).toContain(
     'if !Self.lowPower { resumeHeld() }',
+  )
+  const app = await swift('EarnrateApp.swift')
+  expect(app).toMatch(
+    /if scenePhase == \.active \{[^}]*model\.powerChanged\(\)/,
   )
   const resume = block(model, 'private func resumeHeld()')
   expect(resume).toContain('let held = heldKey != nil && heldKey == scoreKey()')
