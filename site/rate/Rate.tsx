@@ -98,6 +98,7 @@ import {
   rateHeadline,
   ratePictureText,
   rateNotes,
+  upToRoom,
   withCreditsPer,
   type CompareRow,
   type RatePicture,
@@ -938,10 +939,15 @@ function Report({
       {choices ? (
         <p class="rate-up-to">
           {headline.upTo !== null ? (
-            <Words text={headline.upTo} />
+            <span>
+              <Words text={headline.upTo} />
+            </span>
           ) : (
             <span aria-hidden="true">{' '}</span>
           )}
+          <span class="rate-per-room" aria-hidden="true">
+            {upToRoom(voice)}
+          </span>
         </p>
       ) : null}
       <ul class="rate-cards" aria-label="The cards rated">
