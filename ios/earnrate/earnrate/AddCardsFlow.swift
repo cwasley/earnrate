@@ -85,10 +85,26 @@ struct AddCardsFlow: View {
     // leads to: the warm-up waits for the score that screen asks for. A
     // sheet a tap from outside the app closed goes where that tap leads.
     private func swipedDown() {
-        guard !closing, !added.isEmpty, !model.addingCardsInPlace,
+        guard !closing, !added.isEmpty || model.savingCredits > 0, !model.addingCardsInPlace,
               model.sheetCloses == closesAtOpen else { return }
         let (added, before, unanswered) = (added, before, unanswered)
-        Task { await land(added, before, unanswered) }
+        guard model.savingCredits > 0 else {
+            Task { await land(added, before, unanswered) }
+            return
+        }
+        // A card still being added at the swipe isn't in `added` yet: once
+        // its save ends, the wallet says which cards this sheet added.
+        let (tab, closes) = (model.tab, model.sheetCloses)
+        Task {
+            for _ in 0..<100 where model.savingCredits > 0 {
+                try? await Task.sleep(for: .milliseconds(50))
+            }
+            guard model.tab == tab, model.sheetCloses == closes else { return }
+            let held = model.walletCards.map(\.id).filter { !before.contains($0) }
+            let now = added.filter(held.contains) + held.filter { !added.contains($0) }
+            guard !now.isEmpty else { return }
+            await land(now, before, unanswered)
+        }
     }
 
     // My wallet, the score or its credits step; opened from an answer, back
