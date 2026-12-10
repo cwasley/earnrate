@@ -3578,8 +3578,8 @@ details.protection ul {
 }
 
 .score-badge[data-rank='3x'] {
-  --bg: #c9742f;
-  --bg2: #b05f1e;
+  --bg: #a86127;
+  --bg2: #9f561b;
   --ink: #fff8f1;
   --speed: 5.5s;
 }
