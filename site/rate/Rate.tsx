@@ -64,8 +64,7 @@ import {
   wholeDollars,
 } from '../app/format.ts'
 import { QuickCards } from '../app/QuickCards.tsx'
-import { ScoreBadge, type Rank } from '../app/ScoreBadge.tsx'
-import { scoreBadgeFile } from '../app/score-badge-picture.ts'
+import { ScoreBadge } from '../app/ScoreBadge.tsx'
 import { loadWallet } from '../app/saved-wallet.ts'
 import { SearchInput } from '../app/SearchInput.tsx'
 import { TipThanks } from '../app/TipThanks.tsx'
@@ -1232,10 +1231,7 @@ function Into({
 // ready inside the tap; the report is saved just after. Your wallet has one
 // link, which this browser keeps and updates when the wallet changes
 // (app/my-link.ts). A link that couldn't be made is forgotten, so the next
-// tap names a new one. Share puts the person's badge beside the link where
-// the browser can share a file, except while picks or amounts are changed
-// only here, or while the score is being worked out again: the badge would
-// be the page's rank, or the last one, not the link's.
+// tap names a new one.
 function ShareBox({
   input,
   spending,
@@ -1243,7 +1239,6 @@ function ShareBox({
   include,
   setInclude,
   picture,
-  rank,
   scored,
   mine,
   edited,
@@ -1254,7 +1249,6 @@ function ShareBox({
   include: boolean
   setInclude: (on: boolean) => void
   picture: RatePicture | null
-  rank: Rank | null
   // Whether the link gets a score: workers to work it out, and a score.
   scored: boolean
   mine: LinkUpdater
@@ -1324,13 +1318,7 @@ function ShareBox({
 
   const share = () => {
     const url = target()
-    const badge = rank === null ? null : scoreBadgeFile(rank)
-    const withBadge =
-      badge !== null &&
-      typeof navigator.canShare === 'function' &&
-      navigator.canShare({ files: [badge], url })
-    const sheet = navigator.share(withBadge ? { files: [badge], url } : { url })
-    sheet.then(
+    navigator.share({ url }).then(
       () => track('report-made'),
       () => undefined,
     )
@@ -1574,7 +1562,6 @@ function Rated({
           include={include}
           setInclude={setInclude}
           picture={picture}
-          rank={edited || !scoreSettled ? null : (shownScore?.rank ?? null)}
           scored={canWorkOutScores() && parts.score !== null}
           mine={mine}
           edited={edited}
