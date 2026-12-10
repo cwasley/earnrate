@@ -19,6 +19,7 @@ import {
   spendLineFor,
   typicalSpendLines,
 } from '../src/engine/simulate.ts'
+import { WalletCardSchema } from '../src/schema/wallet.ts'
 import { pageContext } from '../scripts/pages/context.ts'
 import { feeWorthSection } from '../scripts/pages/fee-worth.ts'
 import { TODAY } from './golden/fixtures.ts'
@@ -213,4 +214,61 @@ test('the best no-fee card a fee is weighed against is one more businesses take,
     expect(leader?.id, id).not.toBe('bread-cashback-amex')
     expect(['visa', 'mastercard'], id).toContain(leader?.network)
   }
+})
+
+describe("fee worth on the person's own spending", () => {
+  const own = (groceries: number) =>
+    resolveSpendLines(catalog, [
+      spendLineFor(catalog, 'Groceries', groceries),
+      spendLineFor(catalog, 'Dining', 250),
+      spendLineFor(catalog, 'Gas', 150),
+      spendLineFor(catalog, 'Everything else', 525),
+    ])
+  const comparable = (w: FeeWorth | null) =>
+    w && { ...w, card: w.card.id, at: null, leader: w.leader?.id ?? null }
+
+  test('typical spending given as the base answers as no base does', () => {
+    const base = { lines: typicalSpendLines(catalog), typical: true }
+    for (const id of ['amex-gold', 'chase-sapphire-preferred']) {
+      const card = cardOf(id)
+      const none = feeWorthKit(catalog, TODAY).feeWorth(card)
+      const given = feeWorthKit(catalog, TODAY, {}, [], base).feeWorth(card)
+      if (!none || !given) throw new Error(id)
+      expect(comparable(given), id).toEqual(comparable(none))
+      expect(none.yours, id).toBe(false)
+      expect(feeVerdict(catalog, given, TODAY)).toEqual(
+        feeVerdict(catalog, none, TODAY),
+      )
+    }
+  })
+
+  test("more groceries than typical puts more in the Gold card's lines, and says whose spending", () => {
+    const card = cardOf('amex-gold')
+    const typical = feeWorthKit(catalog, TODAY).feeWorth(card)
+    const w = feeWorthKit(catalog, TODAY, {}, [], {
+      lines: own(1500),
+      typical: false,
+    }).feeWorth(card)
+    if (!w || !typical) throw new Error('amex-gold')
+    expect(w.yours).toBe(true)
+    expect(w.typical).toBeGreaterThan(typical.typical)
+    const v = feeVerdict(catalog, w, TODAY)
+    expect(v.typical).toMatch(/^A year, on your spending of about \$/)
+    expect(v.sentence).toMatch(/^On your spending the /)
+    expect([v.sentence, ...v.counted].join(' ')).not.toMatch(/typical/)
+  })
+
+  test('the held verdict and the high break-even say whose spending', () => {
+    const card = cardOf('amex-gold')
+    const held = WalletCardSchema.parse({ id: 'amex-gold' })
+    const w = feeWorthKit(catalog, TODAY, {}, [held], {
+      lines: own(100),
+      typical: false,
+    }).feeWorth(card)
+    if (!w) throw new Error('amex-gold')
+    const v = feeVerdict(catalog, w, TODAY, {}, held)
+    expect(v.sentence).not.toMatch(/typical/)
+    expect(v.sentence).toMatch(/on your spending/i)
+    if (w.high !== null) expect(highText(w)).toMatch(/than your spending/)
+  })
 })

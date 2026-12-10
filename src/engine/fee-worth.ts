@@ -9,13 +9,19 @@ import { EPSILON, HALF_CENT } from './compare.ts'
 import { allCreditsYear, type CreditsYear } from './credits.ts'
 import { matchesFilters } from './explore.ts'
 import { VALUATION_PROFILES } from './profiles.ts'
-import { renewalDue, renewalRuns, rewardsAddedBy } from './renewal.ts'
+import {
+  renewalDue,
+  renewalRuns,
+  rewardsAddedBy,
+  type Spending,
+} from './renewal.ts'
 import { creditWhere } from './rule-text.ts'
 import {
   resolveSpendLines,
   simulateSingles,
   typicalSpend,
   typicalSpendLines,
+  type LinePart,
   type LineResult,
   type LineSite,
   type ResolvedLine,
@@ -53,9 +59,10 @@ export const TRANSFER_VALUES: Record<string, number> =
 
 export type FeeWorth = {
   card: Card
-  lines: ResolvedLine[] // the typical mix, scaled to $1 a month in all
-  typical: number // dollars a month typical spending puts in those lines
-  everywhere: boolean // no typical line is a bonus category: the whole mix
+  lines: ResolvedLine[] // the spending's mix, scaled to $1 a month in all
+  typical: number // dollars a month the spending puts in those lines
+  yours: boolean // the person's own spending, not typical amounts
+  everywhere: boolean // no line is a bonus category: the whole mix
   // Lines of the mix the card earns its rate on only through its own travel
   // site, at typical spending, by label.
   sites: (LineSite & { line: string })[]
@@ -88,7 +95,7 @@ export type FeeYear = Omit<
 >
 
 export type HighBreakEven = {
-  typical: number // dollars a month typical spending puts in these lines
+  typical: number // dollars a month the spending puts in these lines
   rival: string // the best no-fee card below the break-even, short name
   // Lines the rival earns more on there, and whether a cap of its own ends
   // that before the break-even.
@@ -114,14 +121,18 @@ const scaled = (lines: ResolvedLine[], monthly: number) =>
 
 // `valuations` overrides point values: the wallet's, or transfer values.
 // `held` are the person's saved cards, for what their free nights are worth
-// to them.
+// to them. `base` is the spending to weigh: typical amounts when not given.
 export function feeWorthKit(
   catalog: Catalog,
   today: string,
   valuations: Wallet['valuations'] = {},
   held: WalletCard[] = [],
+  base: Spending | null = null,
 ) {
-  const typical = resolveSpendLines(catalog, typicalSpend(catalog))
+  const yours = base !== null && !base.typical
+  const typical = yours
+    ? base.lines
+    : resolveSpendLines(catalog, typicalSpend(catalog))
   let cache = bestNoFeeRuns.get(catalog)
   if (!cache) {
     cache = new Map()
@@ -244,6 +255,7 @@ export function feeWorthKit(
       card,
       lines,
       typical: total,
+      yours,
       everywhere,
       sites: sites.filter((t) => chosen.some((l) => l.label === t.line)),
       credits: year.creditIds.length > 0 ? year : null,
@@ -420,6 +432,10 @@ export type FeeLine = {
   own: FeeRate
   winner: FeeSide | null // with the card in the wallet
   rival: FeeSide | null // without it
+  // Where the card takes only some of the line (another card's higher rate
+  // has the rest): that spending, the card's rate on it, and what took that
+  // spending without the card.
+  part: { spend: number; own: FeeRate; rival: FeeSide | null } | null
 }
 
 // A spend milestone a year's spending reaches, or the points a card gives
@@ -434,6 +450,46 @@ const lineRate = (l: LineResult): FeeRate => ({
   rate: l.returnPct,
   split: (l.parts?.length ?? l.cards.length) > 1,
 })
+
+const partsRate = (parts: LinePart[]): FeeRate => {
+  const spend = parts.reduce((s, p) => s + p.spend, 0)
+  return {
+    rate: parts.reduce((s, p) => s + p.spend * p.returnPct, 0) / spend,
+    split: parts.length > 1,
+  }
+}
+
+const partKey = (p: LinePart) =>
+  `${p.cardId}|${String(Math.round(p.returnPct * 1e4))}`
+
+function partTaken(
+  cardId: string,
+  on: LineResult,
+  off: LineResult | undefined,
+): FeeLine['part'] {
+  const parts = on.parts ?? []
+  const mine = parts.filter((p) => p.cardId === cardId)
+  const spend = mine.reduce((s, p) => s + p.spend, 0)
+  if (mine.length === 0 || spend >= on.spend - HALF_CENT) return null
+  const kept = new Map(
+    parts.filter((p) => p.cardId !== cardId).map((p) => [partKey(p), p.spend]),
+  )
+  const moved = (off?.parts ?? [])
+    .map((p) => ({ ...p, spend: p.spend - (kept.get(partKey(p)) ?? 0) }))
+    .filter((p) => p.spend >= HALF_CENT)
+    .sort((a, b) => b.spend - a.spend)
+  return {
+    spend: roundCents(spend),
+    own: partsRate(mine),
+    rival:
+      moved.length === 0
+        ? null
+        : {
+            ...partsRate(moved),
+            cardIds: [...new Set(moved.map((p) => p.cardId))],
+          },
+  }
+}
 
 const lineSide = (l: LineResult | undefined): FeeSide | null =>
   l === undefined || l.cards.length === 0
@@ -487,16 +543,23 @@ function bonusesAdded(
 }
 
 // The card at each spending level. With `wallet` (one that holds the card
-// and others), what it adds to that wallet on the typical month with its
-// bonus lines scaled, from the renewal year when that's near, as Keep or
-// replace counted it.
+// and others), what it adds to that wallet on `base` (the typical month when
+// not given; the spending `w` was worked out on) with its bonus lines
+// scaled, from the renewal year when that's near, as Keep or replace
+// counted it.
 export function feeLevels(
   catalog: Catalog,
   w: FeeYear,
   today: string,
   wallet: Wallet | null = null,
+  base: Spending | null = null,
 ): FeeLevel[] {
-  const typical = wallet === null ? [] : typicalSpendLines(catalog)
+  const typical =
+    wallet === null
+      ? []
+      : base !== null && !base.typical
+        ? base.lines
+        : typicalSpendLines(catalog)
   const bonus = new Set(w.lines.map((l) => l.label))
   const held = wallet?.cards.find((h) => h.id === w.card.id)
   const start = held === undefined ? today : (renewalDue(held, today) ?? today)
@@ -523,7 +586,7 @@ export function feeLevels(
             ? { ...l, monthly: l.monthly * factor }
             : l,
         ),
-        typical: true,
+        typical: base === null || base.typical,
       },
       true,
     )
@@ -548,6 +611,7 @@ export function feeLevels(
                 : lineRate(alone),
           winner,
           rival: lineSide(off),
+          part: partTaken(w.card.id, on, off),
         },
       ]
     })
@@ -642,7 +706,7 @@ export function highText(w: FeeWorth): string {
   const h = w.high
   if (h === null) return ''
   const these = w.everywhere ? 'this spending' : 'these'
-  const typical = `That's far more than typical spending on ${these} (about ${wholeDollars(h.typical)} a month)`
+  const typical = `That's far more than ${w.yours ? 'your' : 'typical'} spending on ${these} (about ${wholeDollars(h.typical)} a month)`
   if (h.rivalAhead.length > 0) {
     const ahead = `the ${h.rival}, a no-fee card, earns more on ${inOrder(h.rivalAhead.map(lineWords))}`
     return h.rivalCapped
@@ -746,6 +810,13 @@ function creditsSentences(
   return onlyIf === '' ? sentence : `${sentence} ${esc(onlyIf)}`
 }
 
+// "Assumes typical U.S. spending (the typical mix of its bonus categories:
+// …)": whose spending the assumes sentence starts with.
+export const feeWorthAssumesSpending = (w: FeeWorth, mix: string) =>
+  w.yours
+    ? `Assumes your spending (${w.everywhere ? `none of your categories earns it a bonus, so your whole mix: ${mix}` : `your mix of its bonus categories: ${mix}`})`
+    : `Assumes typical U.S. spending (${w.everywhere ? `no typical category earns it a bonus, so earnrate's whole typical mix: ${mix}` : `the typical mix of its bonus categories: ${mix}`})`
+
 export type FeeWorthAnswer = {
   annualFee: number
   mix: { label: string; share: number }[] // share in percent
@@ -802,7 +873,7 @@ export function feeWorthAnswer(
       ? ', the membership it needs counted like a fee'
       : ''
   const yearly = yearlyPointsCounted(catalog, card)
-  const assumes = `Assumes typical U.S. spending (${w.everywhere ? `no typical category earns it a bonus, so earnrate's whole typical mix: ${mix}` : `the typical mix of its bonus categories: ${mix}`}), the same every month for a year; ${value}${rivalValue}; the regular annual fee${membership}${yearly === null ? '' : `; ${yearly}`}; no welcome bonus or first-year rates. Compared with the best of ${String(w.rivals)} no-fee ${card.business ? 'business' : 'personal'} cards that need no membership.`
+  const assumes = `${feeWorthAssumesSpending(w, mix)}, the same every month for a year; ${value}${rivalValue}; the regular annual fee${membership}${yearly === null ? '' : `; ${yearly}`}; no welcome bonus or first-year rates. Compared with the best of ${String(w.rivals)} no-fee ${card.business ? 'business' : 'personal'} cards that need no membership.`
   return {
     annualFee: card.annual_fee ?? 0,
     mix: w.lines.map((l, i) => ({

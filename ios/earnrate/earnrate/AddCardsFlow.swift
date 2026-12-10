@@ -14,6 +14,14 @@ struct AddCardsFlow: View {
     @State private var setup: Setup?
     @State private var asking = false
     @State private var finished = 0
+    // Done or Close is ending it.
+    @State private var closing = false
+    // `model.sheetCloses` as it opened: a tap from outside the app closes it
+    // by raising that.
+    @State private var closesAtOpen = 0
+    private typealias Unanswered = (cards: [String], ids: [String])
+    // The added cards with a credit to answer, and the cards it was worked out for.
+    @State private var unanswered: Unanswered = ([], [])
 
     var body: some View {
         NavigationStack {
@@ -29,21 +37,32 @@ struct AddCardsFlow: View {
                         }
                     }
                     ToolbarItem(placement: .confirmationAction) {
-                        if !added.isEmpty {
+                        if !added.isEmpty && (setup?.asksAnything == true || finishLabel == nil) {
                             Button(setup?.asksAnything == true ? "Next" : "Done") { next() }
                                 .buttonStyle(.glassProminent)
                         }
                     }
                 }
+                .finishBar(added.isEmpty || setup?.asksAnything == true ? nil : finishLabel) { next() }
                 .navigationDestination(isPresented: $asking) {
-                    SetupView(ids: added) { done() }
+                    SetupView(ids: added, finish: finishLabel) { done() }
                 }
         }
         .presentationBackground(Color.canvas)
-        .onAppear { before = Set(model.walletCards.map(\.id)) }
-        .onDisappear { model.addingCardsInPlace = false }
+        .onAppear {
+            before = Set(model.walletCards.map(\.id))
+            closesAtOpen = model.sheetCloses
+            model.addCardsOnScreen = true
+        }
+        .onDisappear {
+            swipedDown()
+            model.addingCardsInPlace = false
+            model.addCardsOnScreen = false
+        }
         .task(id: added) {
             setup = added.isEmpty ? nil : try? await model.setup(for: added)
+            let ids = await creditsToAnswer(added)
+            if !Task.isCancelled { unanswered = (added, ids) }
         }
         .sensoryFeedback(.success, trigger: finished)
     }
@@ -54,8 +73,79 @@ struct AddCardsFlow: View {
 
     private func done() {
         finished += 1
-        if !model.addingCardsInPlace { model.tab = .wallet }
-        dismiss()
+        closing = true
+        let (added, before, unanswered) = (added, before, unanswered)
+        Task {
+            await land(added, before, unanswered)
+            dismiss()
+        }
+    }
+
+    // A swipe down with cards added ends as Close does, on the screen Done
+    // leads to: the warm-up waits for the score that screen asks for. A
+    // sheet a tap from outside the app closed goes where that tap leads.
+    private func swipedDown() {
+        guard !closing, !added.isEmpty, !model.addingCardsInPlace,
+              model.sheetCloses == closesAtOpen else { return }
+        let (added, before, unanswered) = (added, before, unanswered)
+        Task { await land(added, before, unanswered) }
+    }
+
+    // My wallet, the score or its credits step; opened from an answer, back
+    // to it. Taken as the sheet stood, since a swipe down lands after the
+    // sheet has gone.
+    private func land(_ added: [String], _ before: Set<String>, _ known: Unanswered) async {
+        guard !model.addingCardsInPlace else { return }
+        let (tab, closes) = (model.tab, model.sheetCloses)
+        var unanswered = known
+        if unanswered.cards != added {
+            unanswered = (added, await creditsToAnswer(added))
+            // Someone may have moved on while that ran: leave them where they went.
+            guard model.tab == tab, model.sheetCloses == closes else { return }
+        }
+        model.tab = .wallet
+        if let landing = landing(added, before, unanswered) { model.walletPath = landing }
+    }
+
+    private func creditsToAnswer(_ ids: [String]) async -> [String] {
+        var found: [String] = []
+        for id in ids {
+            guard let settings = try? await model.cardSettings(id), let credits = settings.credits else { continue }
+            if credits.tiles.contains(where: { $0.answer == nil }) { found.append(id) }
+        }
+        return found
+    }
+
+    private var firstCards: Bool { before.isEmpty && !model.addingCardsInPlace }
+
+    // The last button's words when the wallet goes from no cards to some.
+    private var finishLabel: String? { firstCards ? scoreOpen() : nil }
+
+    // The credits step sits on the score, so Back lands where Done does: on
+    // the score, which mints a first score there.
+    private func landing(_ added: [String], _ before: Set<String>, _ unanswered: Unanswered) -> [Route]? {
+        let held = Set(model.walletCards.map(\.id))
+        let toAnswer = (cardsToAnswer(added, unanswered) ?? []).filter(held.contains)
+        if before.isEmpty, !held.isEmpty, scoreOpen() != nil {
+            return toAnswer.isEmpty ? [.score] : [.score, .scoreCredits]
+        }
+        if !before.isEmpty, added.contains(where: toAnswer.contains) { return [.score, .scoreCredits] }
+        return nil
+    }
+
+    private func scoreOpen() -> String? {
+        model.walletHome.score?.open
+    }
+
+    // A score from before the add doesn't know the added cards, so their
+    // own credits answer for them: worked out as each card is tapped, since
+    // the score takes seconds.
+    private func cardsToAnswer(_ added: [String], _ unanswered: Unanswered) -> [String]? {
+        #if DEBUG
+        if let sample = WalletScore.debugSample(model.screenshotDetail) { return sample.credits?.cardIds ?? [] }
+        #endif
+        if !model.scoreStale, let score = model.cachedScore { return score.credits?.cardIds ?? [] }
+        return unanswered.cards == added ? unanswered.ids : nil
     }
 }
 
@@ -120,10 +210,14 @@ private struct CardPicker: View {
         .sensoryFeedback(.selection, trigger: tapped)
     }
 
+    // Counted in `model.savingCredits` from the tap, so the score Done or
+    // Close opens asks once the card is in.
     private func toggle(_ id: String) {
         guard !before.contains(id) else { return }
         tapped += 1
+        model.savingCredits += 1
         Task {
+            defer { model.savingCredits -= 1 }
             if held.contains(id) {
                 refusal = await model.remove(id)
                 if refusal == nil { added.removeAll { $0 == id } }
@@ -235,14 +329,26 @@ private struct CardPickRow: View {
 }
 
 // What the new cards need: picks, activations and memberships. Every
-// answer saves as it's tapped; Skip and Done both just close.
+// answer saves as it's tapped; Skip and Done both just close, and `finish`
+// names that button when it leads on to the score.
 struct SetupView: View {
     @Environment(AppModel.self) private var model
     let ids: [String]
+    var finish: String? = nil
     let done: () -> Void
     @State private var setup: Setup?
     @State private var refusal: String?
     @State private var answered = false
+
+    // Counted in `model.savingCredits` from the tap, so the score Done opens
+    // asks once it's saved.
+    private func save(_ id: String, _ edit: [String: Any]) {
+        model.savingCredits += 1
+        Task {
+            refusal = await model.edit(id, edit)
+            model.savingCredits -= 1
+        }
+    }
 
     var body: some View {
         Form {
@@ -263,12 +369,12 @@ struct SetupView: View {
                         }
                         ForEach(card.picks) { group in
                             PickChips(group: group) { option in
-                                Task { refusal = await model.edit(card.card.id, ["pick": ["choice": group.choice, "option": option]]) }
+                                save(card.card.id, ["pick": ["choice": group.choice, "option": option]])
                             }
                         }
                         if !card.activations.isEmpty {
                             ActivationToggles(title: card.activationsTitle, rows: card.activations) { rule, on in
-                                Task { refusal = await model.edit(card.card.id, ["activate": ["rule": rule, "on": on]]) }
+                                save(card.card.id, ["activate": ["rule": rule, "on": on]])
                             }
                         }
                         if let renewal = card.renewal {
@@ -279,7 +385,7 @@ struct SetupView: View {
                             }
                             .fixedSize()
                             let picker = AnniversaryPicker(anniversary: renewal, months: model.home?.months ?? []) { month, day in
-                                Task { refusal = await model.edit(card.card.id, ["anniversary": ["month": month, "day": day]]) }
+                                save(card.card.id, ["anniversary": ["month": month, "day": day]])
                             }
                             .fixedSize()
                             ViewThatFits(in: .horizontal) {
@@ -321,11 +427,14 @@ struct SetupView: View {
         .navigationTitle(setup?.title ?? "")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .confirmationAction) {
-                Button((answered ? setup?.done : setup?.skip) ?? "") { done() }
-                    .buttonStyle(.glassProminent)
+            if finish == nil {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button((answered ? setup?.done : setup?.skip) ?? "") { done() }
+                        .buttonStyle(.glassProminent)
+                }
             }
         }
+        .finishBar(finish) { done() }
         .task(id: model.revision) {
             if let next = try? await model.setup(for: ids, asked: setup?.asked) {
                 if setup != nil { answered = true }
@@ -333,6 +442,37 @@ struct SetupView: View {
             }
         }
         .refusalAlert($refusal)
+    }
+}
+
+// A label as long as "See your earnrate score" would squeeze the title out
+// of the bar, so it goes under the list instead.
+private struct FinishBar: ViewModifier {
+    let label: String?
+    let action: () -> Void
+
+    func body(content: Content) -> some View {
+        content.safeAreaInset(edge: .bottom) {
+            if let label {
+                Button(action: action) {
+                    Text(label)
+                        .font(.headline)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.glassProminent)
+                .controlSize(.large)
+                .padding(.horizontal, 20)
+                .padding(.bottom, 8)
+            }
+        }
+    }
+}
+
+private extension View {
+    func finishBar(_ label: String?, action: @escaping () -> Void) -> some View {
+        modifier(FinishBar(label: label, action: action))
     }
 }
 
@@ -406,17 +546,27 @@ struct MembershipControls: View {
     let menus: [TierMenu]
     @Binding var refusal: String?
 
+    // Counted in `model.savingCredits` from the tap, so the score under
+    // Settings or Add cards asks once it's saved.
+    private func save(_ edit: [String: Any]) {
+        model.savingCredits += 1
+        Task {
+            refusal = await model.editSettings(edit)
+            model.savingCredits -= 1
+        }
+    }
+
     var body: some View {
         ForEach(toggles) { toggle in
             // Non-breaking hyphens, so "REI Co-op" never wraps at its hyphen.
             SwiftUI.Toggle(toggle.label.replacingOccurrences(of: "-", with: "\u{2011}"), isOn: Binding(get: { toggle.on }, set: { on in
-                Task { refusal = await model.editSettings(["membership": ["id": toggle.id, "on": on]]) }
+                save(["membership": ["id": toggle.id, "on": on]])
             }))
             .accessibilityLabel(toggle.label)
         }
         ForEach(menus) { menu in
             Picker(menu.label, selection: Binding(get: { menu.selected }, set: { id in
-                Task { refusal = await model.editSettings(["tier": ["group": menu.id, "id": orNull(id)]]) }
+                save(["tier": ["group": menu.id, "id": orNull(id)]])
             })) {
                 Text(menu.none).tag(String?.none)
                 ForEach(menu.options) { option in

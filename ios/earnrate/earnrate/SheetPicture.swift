@@ -193,6 +193,39 @@ final class SheetShareItem: NSObject, UIActivityItemSource {
     }
 }
 
+// The system share sheet for a picture, with any `extra` items beside it.
+// It comes from UIKit, not ShareLink, so a button can show it's opening
+// until the sheet is up: iOS takes over a second. `done` runs once the sheet
+// is up, or as soon as it can't be shown.
+enum PictureShare {
+    @MainActor
+    static func present(_ picture: SheetPictureFile, title: String, extra: [Any] = [], done: @escaping () -> Void) async {
+        // A frame for the spinner before the sheet's setup holds the main thread.
+        try? await Task.sleep(for: .milliseconds(50))
+        let url = FileManager.default.temporaryDirectory.appending(path: picture.filename)
+        guard (try? picture.png.write(to: url)) != nil, let top = topController() else {
+            done()
+            return
+        }
+        let item = SheetShareItem(url: url, title: title, image: UIImage(data: picture.png))
+        let controller = UIActivityViewController(activityItems: [item] + extra, applicationActivities: nil)
+        top.present(controller, animated: true) { done() }
+        // A present UIKit refuses (the last sheet still closing) never
+        // calls back, which would leave the button spinning.
+        if controller.presentingViewController == nil { done() }
+    }
+
+    @MainActor
+    private static func topController() -> UIViewController? {
+        let scene = UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .first { $0.activationState == .foregroundActive }
+        var top = scene?.keyWindow?.rootViewController
+        while let next = top?.presentedViewController, !next.isBeingDismissed { top = next }
+        return top
+    }
+}
+
 // Under the cheat sheet: share it as a picture, and add it to Apple Wallet.
 // Both quiet, both only for someone with cards saved.
 struct SheetActions: View {
@@ -271,35 +304,12 @@ struct SheetActions: View {
         }
     }
 
-    // The share sheet comes from UIKit, not ShareLink, so the button can
-    // show it's opening until the sheet is up: iOS takes over a second.
     private func share(_ picture: SheetPictureFile) {
         guard !sharing else { return }
         sharing = true
         Task { @MainActor in
-            // A frame for the spinner before the sheet's setup holds the main thread.
-            try? await Task.sleep(for: .milliseconds(50))
-            let url = FileManager.default.temporaryDirectory.appending(path: picture.filename)
-            guard (try? picture.png.write(to: url)) != nil, let top = Self.topController() else {
-                sharing = false
-                return
-            }
-            let item = SheetShareItem(url: url, title: sheet.share.title, image: UIImage(data: picture.png))
-            let controller = UIActivityViewController(activityItems: [item], applicationActivities: nil)
-            top.present(controller, animated: true) { sharing = false }
-            // A present UIKit refuses (the last sheet still closing) never
-            // calls back, which would leave the button spinning.
-            if controller.presentingViewController == nil { sharing = false }
+            await PictureShare.present(picture, title: sheet.share.title) { sharing = false }
         }
-    }
-
-    private static func topController() -> UIViewController? {
-        let scene = UIApplication.shared.connectedScenes
-            .compactMap { $0 as? UIWindowScene }
-            .first { $0.activationState == .foregroundActive }
-        var top = scene?.keyWindow?.rootViewController
-        while let next = top?.presentedViewController, !next.isBeingDismissed { top = next }
-        return top
     }
 
     private func addPass() async {

@@ -5,6 +5,7 @@
 import type { Catalog } from '../../src/schema/catalog.ts'
 import type { Wallet } from '../../src/schema/wallet.ts'
 import { PAST_TYPICAL, sameRows } from '../app/spending-rows.ts'
+import type { LinkScore } from '../report-check.ts'
 import { REPORT_RETENTION_MONTHS } from '../report-policy.ts'
 import { decodeReport, reportPart, type ReportLink } from './link.ts'
 
@@ -14,7 +15,9 @@ export type Saved = { wallet: Wallet | null; rows: Row[] | null }
 
 export type Source =
   | { kind: 'loading' } // a short link, being read
-  | { kind: 'shared'; link: ReportLink; stored: boolean }
+  // `scored`: the score and rank stored with a short link, which its page
+  // shows in place of its own.
+  | { kind: 'shared'; link: ReportLink; stored: boolean; scored?: LinkScore }
   | { kind: 'bad'; message: string }
   | { kind: 'own'; wallet: Wallet; rows: Row[] | null }
   | { kind: 'pick'; rows: Row[] | null }
@@ -48,13 +51,20 @@ export const UNREACHABLE =
 export function storedSource(
   catalog: Catalog,
   loaded:
-    { kind: 'found'; report: string } | { kind: 'gone' } | { kind: 'offline' },
+    | { kind: 'found'; report: string; scored?: LinkScore | null }
+    | { kind: 'gone' }
+    | { kind: 'offline' },
 ): Source {
   if (loaded.kind === 'gone') return { kind: 'bad', message: GONE }
   if (loaded.kind === 'offline') return { kind: 'bad', message: UNREACHABLE }
   const decoded = decodeReport(catalog, `w=${loaded.report}`)
   return decoded.ok
-    ? { kind: 'shared', link: decoded.link, stored: true }
+    ? {
+        kind: 'shared',
+        link: decoded.link,
+        stored: true,
+        ...(loaded.scored ? { scored: loaded.scored } : {}),
+      }
     : { kind: 'bad', message: decoded.message }
 }
 

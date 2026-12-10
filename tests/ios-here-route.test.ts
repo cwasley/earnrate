@@ -53,7 +53,7 @@ test("an earnrate.dev answer link opens on At a store; a widget's answer still o
     go.indexOf('case .link(.answer(let query)):'),
     go.indexOf('case .link(.sheet):'),
   )
-  expect(link).toContain('walletPath = [.answer(query)]')
+  expect(link).toContain('setWalletPath([.answer(query)])')
   const here = go.slice(go.indexOf('case .here:'), go.indexOf('case .keep('))
   expect(here).toContain('storePath = [.here]')
 })
@@ -69,7 +69,9 @@ test('removing a card from its page or its settings returns to My wallet', async
     )
   }
   const model = await readFile(path.join(SWIFT, 'AppModel.swift'), 'utf8')
-  const show = model.slice(model.indexOf('func showWalletAfterRemoving()'))
+  const after = model.slice(model.indexOf('func showWalletAfterRemoving()'))
+  expect(after.slice(0, after.indexOf('\n    }\n'))).toContain('showWallet()')
+  const show = model.slice(model.indexOf('func showWallet()'))
   expect(show.slice(0, show.indexOf('\n    }\n'))).toMatch(
     /tab = \.wallet\s+walletPath = \[\]/,
   )

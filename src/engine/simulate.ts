@@ -993,6 +993,8 @@ export type WalletWhatIf = {
   membersOnly: MembersOnly<Addition>[]
 }
 
+// wallet-score.ts keeps the first addition across credit answers: never let
+// credits (held or the candidate's) into gain or this order.
 export const gainOrder = (a: Addition, b: Addition) =>
   b.gain - a.gain || a.annualFee - b.annualFee
 

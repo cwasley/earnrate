@@ -2,7 +2,9 @@
 // names (made when someone presses Copy link or Share, then updated by the
 // browser that made it), reading one by its id, and deleting one with the
 // key that made it. Nothing else goes with them: no cookie, and the id is
-// the only thing a read sends.
+// the only thing a read sends. A write also sends the earnrate score and
+// rank its maker sees, when they're known, and a read hands them back.
+import { scoreForm, type LinkScore } from '../report-check.ts'
 import {
   DELETE_HEADER,
   ID_ALPHABET,
@@ -10,7 +12,9 @@ import {
   ID_LENGTH,
   newId,
   newKey,
+  RANK_HEADER,
   REPORT_HEADER,
+  SCORE_HEADER,
 } from '../report-ids.ts'
 import { FULL } from '../reports.ts'
 
@@ -38,6 +42,7 @@ export type Written = 'ok' | 'busy' | 'full' | 'refused' | 'offline'
 export async function writeReport(
   saved: Saved,
   report: string,
+  scored: LinkScore | null,
   keepalive = false,
 ): Promise<Written> {
   try {
@@ -49,6 +54,12 @@ export async function writeReport(
         ...HEADERS,
         [ID_HEADER]: saved.id,
         [DELETE_HEADER]: saved.key,
+        ...(scored === null
+          ? {}
+          : {
+              [SCORE_HEADER]: String(scored.score),
+              [RANK_HEADER]: scored.rank,
+            }),
         'content-type': 'text/plain',
       },
       body: report,
@@ -64,7 +75,9 @@ export async function writeReport(
 }
 
 export type Loaded =
-  { kind: 'found'; report: string } | { kind: 'gone' } | { kind: 'offline' }
+  | { kind: 'found'; report: string; scored: LinkScore | null }
+  | { kind: 'gone' }
+  | { kind: 'offline' }
 
 export async function loadReport(id: string): Promise<Loaded> {
   try {
@@ -73,9 +86,16 @@ export async function loadReport(id: string): Promise<Loaded> {
       headers: HEADERS,
     })
     if (res.status === 404) return { kind: 'gone' }
-    return res.ok
-      ? { kind: 'found', report: await res.text() }
-      : { kind: 'offline' }
+    if (!res.ok) return { kind: 'offline' }
+    const scored = scoreForm(
+      res.headers.get(SCORE_HEADER),
+      res.headers.get(RANK_HEADER),
+    )
+    return {
+      kind: 'found',
+      report: await res.text(),
+      scored: scored === false ? null : scored,
+    }
   } catch {
     return { kind: 'offline' }
   }

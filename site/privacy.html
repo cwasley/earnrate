@@ -90,7 +90,7 @@
           encrypted so that only your recovery code or the apps you connect can
           open it. Here's where your data goes, and where it doesn't.
         </p>
-        <p class="updated">Updated December 5, 2026.</p>
+        <p class="updated">Updated December 9, 2026.</p>
       </header>
 
       <section aria-labelledby="leaves">
@@ -250,6 +250,12 @@
           short link once you make one (below). Nothing else leaves your browser
           unless you make a link to the report.
         </p>
+        <p id="rate-score">
+          The earnrate score at the top of the report, and the rank badge in My
+          wallet, are worked out in your browser too. The iPhone app shares a
+          score as a picture with a plain link, earnrate.dev/rate: the score is
+          only in the picture, so the link never sends it to earnrate.dev.
+        </p>
         <p>
           A report link holds your cards by product, like amex-gold, their
           category picks, which of their statement credits you've marked as used
@@ -258,8 +264,10 @@
           rounded to the nearest $5. It never holds card numbers, cap or
           spending totals, purchases, amounts of credit used, opening dates or
           searches. Whoever opens the link sees the same report, worked out in
-          their own browser, and opening it doesn't read or change anything
-          saved in theirs. Anyone you send it to can pass it on. The page counts
+          their own browser; when a short link has your earnrate score saved
+          with it (below), that score is yours and isn't worked out again.
+          Opening it doesn't read or change anything saved in their browser.
+          Anyone you send it to can pass it on. The page counts
           <code>report-made</code> when you copy or share a link,
           <code>report-opened</code> when a page opens with one and
           <code>rate-image</code> when you save a report as an image, by name
@@ -271,27 +279,31 @@
           Copy link and Share make a short link, like earnrate.dev/r/7kq3mdx9.
           It's made only when you first press one of them: your browser picks
           the random name and sends earnrate.dev the report link's contents
-          above, which earnrate.dev stores under that name, with Cloudflare. For
-          the wallet saved in this browser, that's your link: the browser
-          remembers its name and the key that can change or delete it, until you
-          delete the link or clear the site's data. After that, while this
-          browser keeps it, each change to your wallet, or to your amounts if
-          you put spending in the link, sends the new contents to the same name,
-          a few seconds after your last change. Nothing else is sent with them.
-          Nothing in a link says who you are: no name, account, IP address,
-          device or wallet is kept with it, and it isn't tied to a sync sign-in.
-          Opening the link sends earnrate.dev only its name. Cloudflare's visit
-          counts, described below, record the address of each page opened, which
-          for a short link includes its name. A short link is deleted 13 months
-          after it was last opened or updated. Delete my link, under How this is
-          worked out on Rate my wallet, removes it sooner (copies Cloudflare
-          holds elsewhere can still open it for about a minute), from the
-          browser that made it, at any time. Without the key, earnrate has no
-          way to tell which link was yours, so it stays until it expires.
-          Emptying your wallet deletes your link. One IP address can make or
-          update 10 links a minute, and the whole site makes at most 300 new
-          links a day, counted as one number; past either limit, the page says
-          the link couldn't be made and to try again.
+          above, with your earnrate score and its rank as Rate my wallet and My
+          wallet show them, which earnrate.dev stores under that name, with
+          Cloudflare. For the wallet saved in this browser, that's your link:
+          the browser remembers its name and the key that can change or delete
+          it, until you delete the link or clear the site's data. After that,
+          while this browser keeps it, each change to your wallet, or to your
+          amounts if you put spending in the link, sends the new contents to the
+          same name, a few seconds after your last change, and a changed score
+          is sent the same way. Nothing else is sent with them. A link with a
+          score shows it, and its rank's badge, in the preview Messages and
+          other apps draw for the link, and on the page it opens. Nothing in a
+          link says who you are: no name, account, IP address, device or wallet
+          is kept with it, and it isn't tied to a sync sign-in. Opening the link
+          sends earnrate.dev only its name. Cloudflare's visit counts, described
+          below, record the address of each page opened, which for a short link
+          includes its name. A short link is deleted 13 months after it was last
+          opened or updated. Delete my link, under How this is worked out on
+          Rate my wallet, removes it sooner (copies Cloudflare holds elsewhere
+          can still open it for about a minute), from the browser that made it,
+          at any time. Without the key, earnrate has no way to tell which link
+          was yours, so it stays until it expires. Emptying your wallet deletes
+          your link. One IP address can make or update 10 links a minute, and
+          the whole site makes at most 300 new links a day, counted as one
+          number; past either limit, the page says the link couldn't be made and
+          to try again.
         </p>
         <p>
           The page used to offer a longer link too (earnrate.dev/rate#w=…),
@@ -403,7 +415,9 @@
             (<code>decide-rate</code>), copying or sharing a report's link
             (<code>report-made</code>), opening a page with one
             (<code>report-opened</code>), never what the link holds, and saving
-            a report as an image (<code>rate-image</code>), never what it shows
+            a report as an image (<code>rate-image</code>), never what it shows,
+            and showing an earnrate score (<code>score-shown</code>), never the
+            score
           </li>
           <li>
             Following a link to Which card for each bill from My wallet
@@ -634,20 +648,38 @@
           Bills keeps the bills you pick, and the amount you pick for each, only
           on the phone. So do the renewal months you can add when you save a
           card; the annual fee heads-up is worked out on the phone from them.
-          The welcome bonus widget shows a bonus you're working on (the card's
-          name, how much you've spent of what it takes, the days left and your
-          pace, or once you've spent enough, the month you did) from storage the
-          app shares only with its own widgets, readable while the phone is
-          locked so a Lock Screen widget can show it. The Card for here control
-          in Control Center and on the Action button only opens the app. Abroad
-          mode (see Card for here below) can also be turned on by hand; then it
-          lasts 24 hours. To keep notifications few, the app counts the ones it
-          shows each day, on the phone. Once a day has had 4, a card change or a
-          watched offer waits for a later day, and a store nudge or a note that
-          another card would have earned more isn't shown at all. A question
-          about an Apple Pay purchase (which card it was, or what kind of place)
-          always comes, and counts; so does each morning's reminder. None of
-          this is sent anywhere.
+          What you set in My spending, an amount a month for each kind of
+          purchase, is saved only on the phone, where the yearly figures that
+          use it are worked out. The welcome bonus widget shows a bonus you're
+          working on (the card's name, how much you've spent of what it takes,
+          the days left and your pace, or once you've spent enough, the month
+          you did) from storage the app shares only with its own widgets,
+          readable while the phone is locked so a Lock Screen widget can show
+          it. The Card for here control in Control Center and on the Action
+          button only opens the app. Abroad mode (see Card for here below) can
+          also be turned on by hand; then it lasts 24 hours. To keep
+          notifications few, the app counts the ones it shows each day, on the
+          phone. Once a day has had 4, a card change or a watched offer waits
+          for a later day, and a store nudge or a note that another card would
+          have earned more isn't shown at all. A question about an Apple Pay
+          purchase (which card it was, or what kind of place) always comes, and
+          counts; so does each morning's reminder. None of this is sent
+          anywhere.
+        </p>
+        <p id="score">
+          The earnrate score is worked out on the phone, from your cards and the
+          spending you've set. The app keeps the last score it worked out, with
+          the yearly figures behind it, so it can show it straight away next
+          time; that file is readable only while the phone is unlocked. It also
+          keeps a history: for up to 24 months, each month's score, rank and
+          card data version, with no amounts, plus the highest rank you've
+          reached and each quarter in which you did every activation and pick.
+          Sharing your score draws a picture on the phone with the badge and, if
+          you leave each switch on, the score and your cards' names. It never
+          shows what you spend. Where text can go with the picture, so does a
+          plain link, earnrate.dev/rate, with no score in it. The picture and
+          link go only where you send them, and none of this is sent to
+          earnrate.
         </p>
         <p id="apple-pay">
           Logging Apple Pay purchases is off until you set it up yourself, as an
@@ -885,7 +917,13 @@
           store and what it already asked about, keeps a payment with no store
           or amount as Not counted, and keeps a purchase waiting on a tap past
           180 days, up to 200 in all, dropping old ones only when a purchase
-          comes in.
+          comes in. December 9, 2026: the earnrate score. The iPhone app works
+          it out on the phone, keeps its last score and up to 24 months of score
+          and rank with no amounts, and shares it as a picture with a plain link
+          to earnrate.dev/rate; its My spending is kept on the phone too.
+          earnrate.dev works the score out in your browser and counts when a
+          score shows, by name only, and a short report link now also stores
+          your score and its rank, which its preview and page show.
         </p>
       </section>
 

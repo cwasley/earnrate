@@ -37,7 +37,10 @@ import {
   walletHome,
   walletPass,
   walletSettings,
+  mySpending,
   walletWorth,
+  walletScore,
+  editCard,
   whatChanged,
   widgets,
 } from '../ios/engine/entry.ts'
@@ -58,7 +61,7 @@ import {
   type Finding,
 } from './no-minus-helpers.ts'
 
-// What the iPhone app's engine layer hands its screens, for four wallets:
+// What the iPhone app's engine layer hands its screens, for six wallets:
 // no raw card, credit or category id, no date format or field name and no
 // minus sign in anything a person reads.
 
@@ -136,7 +139,10 @@ function sweep(where: string, value: unknown, out: Finding[], key = ''): void {
       sweep(`${where}.${k}`, v, out, k)
 }
 
-type Wallets = Record<string, { cards: { id: string }[] } | undefined>
+type Wallets = Record<
+  string,
+  { cards: { id: string; enrolled?: string[] }[] } | undefined
+>
 
 const example = JSON.parse(
   JSON.stringify(await loadWallet(EXAMPLE_WALLET)),
@@ -148,6 +154,13 @@ const rotating = catalog.cards
 const WALLETS: Wallets = {
   empty: undefined,
   'one card': { cards: [{ id: 'amex-gold' }] },
+  'a fee card alone': { cards: [{ id: 'amex-platinum' }] },
+  'two fee cards that net below zero': {
+    cards: [
+      { id: 'amex-gold', enrolled: ['uber-cash', 'dining'] },
+      { id: 'amex-platinum' },
+    ],
+  },
   'the nine-card example': example,
   'every rotating card': { cards: rotating },
 }
@@ -166,19 +179,70 @@ const STORES = [
   'Paris restaurant',
 ]
 
+// The wallet with every credit answered, so the score shows a number.
+function creditsUsed(
+  wallet: Wallets[string],
+  credits: 'all' | 'rest' = 'all',
+): Wallets[string] {
+  let w = wallet
+  for (const { id } of wallet?.cards ?? []) {
+    const r = editCard({
+      wallet: w,
+      id,
+      edit: { credits },
+      today: TODAY,
+    })
+    if (r.ok) w = r.wallet as Wallets[string]
+  }
+  return w
+}
+
 // Each screen the app draws from the wallet, with what it shows per card.
+const OWN_SPENDING = { Groceries: 0, Dining: 400 }
+
 function screens(wallet: Wallets[string]): [string, unknown][] {
   const today = TODAY
   const held = wallet?.cards.map((c) => c.id) ?? []
   const shown: [string, unknown][] = [
     ['wallet', walletHome({ wallet, today })],
     ['worth', walletWorth({ wallet, today })],
+    [
+      'worth, the rest of the credits not used',
+      walletWorth({ wallet: creditsUsed(wallet, 'rest'), today }),
+    ],
+    ['score', walletScore({ wallet, today })],
+    [
+      'score, credits used',
+      walletScore({ wallet: creditsUsed(wallet), today }),
+    ],
+    [
+      'score, credits not used',
+      walletScore({ wallet: creditsUsed(wallet, 'rest'), today }),
+    ],
+    [
+      'score, own spending',
+      walletScore({
+        wallet: creditsUsed(wallet),
+        today,
+        spending: OWN_SPENDING,
+      }),
+    ],
     ['cards', cards({ wallet, today })],
     ['wallet cards', walletCards({ wallet })],
     ['wallet settings', walletSettings({ wallet })],
+    ['my spending', mySpending({})],
+    ['my spending, changed', mySpending({ spending: OWN_SPENDING })],
+    [
+      'worth, own spending',
+      walletWorth({ wallet, today, spending: OWN_SPENDING }),
+    ],
     ['past cards', pastCards({ wallet, today })],
     ['what changed', whatChanged({ wallet, today })],
     ['best setups', bestSetups({ wallet, today })],
+    [
+      'best setups, own spending',
+      bestSetups({ wallet, today, spending: OWN_SPENDING }),
+    ],
     ['travel', travel({ wallet, today })],
     ['phone protection', protection({ id: 'phone', wallet, today })],
     ['rental protection', protection({ id: 'rental', wallet, today })],
@@ -266,6 +330,15 @@ function screens(wallet: Wallets[string]): [string, unknown][] {
             shown.push([
               `fee worth ${id} ${level} ${against}`,
               feeWorthView({ basis: worth.basis, level, picked: [], against }),
+            ])
+      const own = cardFeeWorth({ id, wallet, today, spending: OWN_SPENDING })
+      shown.push([`fee worth ${id}, own spending`, own])
+      if (own.basis !== null)
+        for (const level of ['less', 'typical', 'more'] as const)
+          for (const against of ['no-fee', 'others'] as const)
+            shown.push([
+              `fee worth ${id}, own spending, ${level} ${against}`,
+              feeWorthView({ basis: own.basis, level, picked: [], against }),
             ])
     }
     for (const other of held.filter((o) => o !== id).slice(0, 3))

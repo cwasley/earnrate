@@ -54,6 +54,8 @@ enum Route: Hashable {
     case bills(String?) // a bill to add, from an answer's "Pay this every month?"
     case purchases
     case changes
+    case score
+    case scoreCredits
 }
 
 struct RootView: View {
@@ -124,6 +126,9 @@ struct RootView: View {
             if model.screenshotDetail == "bonus-home", let bonuses = SharedBonuses.read() {
                 BonusHomeMock(snapshot: bonuses)
             }
+            if let detail = model.screenshotDetail, detail.hasPrefix("badges") {
+                ScoreBadgeGallery(startAtLarge: detail == "badges-large")
+            }
         }
         .overlay(alignment: .top) {
             if let brief = model.screenshotBrief {
@@ -133,6 +138,13 @@ struct RootView: View {
                         .padding(.horizontal, 12)
                         .padding(.top, 60)
                 }
+            }
+        }
+        .onChange(of: model.screenshotDetail, initial: true) {
+            switch model.screenshotDetail {
+            case "score", "score-picture", "score-mint", "score-minting", "score-start-over", "score-recalc", "score-recalc-roll", "score-recalc-quick", "score-recalc-quick-roll", "score-card-zero": model.walletPath = [.score]
+            case "score-credits": model.walletPath = [.scoreCredits]
+            default: break
             }
         }
         #endif
@@ -164,7 +176,25 @@ extension View {
             case .bills(let add): BillsView(add: add)
             case .purchases: PurchaseLogView()
             case .changes: WhatChangedView()
+            case .score: ScoreView()
+            case .scoreCredits: ScoreCreditsRoute()
             }
+        }
+    }
+}
+
+// Answering the credits ends on the score: back to it, or on to it.
+private struct ScoreCreditsRoute: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        ScoreCreditsView {
+            // The saves can finish after the person has left the step.
+            guard model.walletPath.last == .scoreCredits else { return }
+            var path = model.walletPath
+            path.removeLast()
+            if path.last != .score { path.append(.score) }
+            model.walletPath = path
         }
     }
 }

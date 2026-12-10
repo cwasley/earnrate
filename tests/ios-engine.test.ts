@@ -623,10 +623,12 @@ describe('the iPhone app bridge', () => {
     expect(w.cards.find((c) => c.card.id === 'amex-gold')?.renewal).toBe(
       'Add renewal date',
     )
+    expect(w.score).toEqual({ open: 'See your earnrate score' })
     expect(walletHome({ wallet: null, today })).toMatchObject({
       todo: [],
       sheet: null,
       cards: [],
+      score: null,
     })
   })
 
@@ -659,6 +661,50 @@ describe('the iPhone app bridge', () => {
     )
     expect(walletWorth({ wallet: walletWith([]), today })).toBeNull()
     expect(walletWorth({ wallet: null, today })).toBeNull()
+  })
+
+  test("the worth tile's (i) names this quarter's to-dos it counts as done", () => {
+    const flex = walletWorth({
+      wallet: walletWith(['chase-freedom-flex']),
+      today,
+    })
+    expect(flex?.assumes).toContain(
+      'Counts activating Chase Freedom Flex this quarter as done.',
+    )
+    const both = walletWorth({
+      wallet: walletWith(['chase-freedom-flex', 'usbank-cash-plus']),
+      today,
+    })
+    expect(both?.assumes).toContain(
+      'Counts activating Chase Freedom Flex this quarter and picking your U.S. Bank Cash+ categories as done.',
+    )
+    expect(
+      walletWorth({
+        wallet: walletWith(['citi-double-cash']),
+        today,
+      })?.assumes.some((a) => a.startsWith('Counts ')),
+    ).toBe(false)
+  })
+
+  test('once a credit is answered, the tile speaks of the rest of the credits', () => {
+    const gold = catalog.cards.find((k) => k.id === 'amex-gold')
+    const [used] = (gold?.credits ?? []).map((x) => x.id)
+    const wallet = walletWith(['amex-gold', 'citi-double-cash']) as {
+      cards: { id: string }[]
+    }
+    const one = {
+      ...wallet,
+      cards: wallet.cards.map((h) =>
+        h.id === 'amex-gold' ? { ...h, enrolled: [used] } : h,
+      ),
+    }
+    const worth = walletWorth({ wallet: one, today })
+    expect(
+      worth?.assumes.some((a) =>
+        /^Up to \$[\d,]+ if you use the rest of your credits\.$/.test(a),
+      ),
+    ).toBe(true)
+    expect(worth?.assumes.join(' ')).not.toContain('every credit')
   })
 
   test('the worth tile counts only credits marked as used, with no “up to” once every one is answered', () => {
@@ -719,13 +765,20 @@ describe('the iPhone app bridge', () => {
     ]
     for (const wallet of wallets) {
       const worth = walletWorth({ wallet, today })
+      const answered = wallet === marked
       expect(worth?.value).toMatch(/^Up to \$[\d,]+$/)
-      expect(worth?.label).toBe("A year if you use your cards' credits")
+      expect(worth?.label).toBe(
+        answered
+          ? 'A year if you use the rest of your credits'
+          : "A year if you use your cards' credits",
+      )
       expect(worth?.assumes[1]).toMatch(
         /^\$[\d,]+ in rewards(?: and \$[\d,]+ in credits you use)?, less \$[\d,]+ in fees\.$/,
       )
       expect(worth?.assumes[2]).toMatch(
-        /^Plus \$[\d,]+ in (?:your other )?credits if you use every one: \$[\d,]+\.$/,
+        answered
+          ? /^Plus \$[\d,]+ if you use the rest of your credits: \$[\d,]+\.$/
+          : /^Plus \$[\d,]+ in credits if you use every one: \$[\d,]+\.$/,
       )
       expect(worth?.assumes.join(' ')).not.toContain('−')
       const [headline] = dollars(worth?.value ?? '')
@@ -738,9 +791,6 @@ describe('the iPhone app bridge', () => {
         'Mark the credits you use on each card to see your own number.',
       )
     }
-    expect(walletWorth({ wallet: marked, today })?.assumes[2]).toContain(
-      'your other credits',
-    )
   })
 
   test('a worth tile with fees above rewards and no credits left to count shows the rewards, with the fees named', () => {
@@ -2687,7 +2737,7 @@ describe('Apple Pay setup', () => {
       link,
       add: 'Add the shortcut',
       steps: [
-        'Tap Add Shortcut.',
+        'In Shortcuts, tap Add Shortcut.',
         'Go back to Library and tap Automation.',
         'Turn on “When I tap a Wallet pass or payment card”.',
       ],
@@ -2696,6 +2746,13 @@ describe('Apple Pay setup', () => {
       byHand: 'Or set it up by hand',
     })
     expect({ ...text, shortcut: null }).toEqual(applePayText(27, ''))
+  })
+
+  test('before the first logged purchase, the status waits for it rather than saying anything is broken', () => {
+    for (const ios of [26, 27])
+      expect(applePayText(ios, link).status.waiting).toBe(
+        'Waiting for your first Apple Pay purchase. Set it up above, then pay with Apple Pay and check back here.',
+      )
   })
 
   test('with a shortcut link, iOS 26 still gets only the steps by hand', () => {

@@ -409,8 +409,7 @@ describe('a held card in a ten-card wallet', () => {
       rows: [
         {
           label: 'Restaurants',
-          detail:
-            'about 6.8% vs. about 3.3% on Chase Sapphire Preferred and Chase Freedom Flex',
+          detail: '6.8% vs. 3% on Chase Sapphire Preferred, on $2,750 a year',
           value: '+$105',
           zero: false,
         },
@@ -473,7 +472,7 @@ describe('a held card in a ten-card wallet', () => {
     )
   })
 
-  test("a line past the card's cap is an average, and under it its own rate", () => {
+  test("a line past the card's cap compares only the spending it takes", () => {
     const wallet = {
       cards: [
         { id: 'chase-freedom-unlimited' },
@@ -495,8 +494,82 @@ describe('a held card in a ten-card wallet', () => {
       '6% vs. 1.5% on Chase Freedom Unlimited',
     )
     expect(supermarkets('more')).toBe(
-      'about 4.1% vs. 1.5% on Chase Freedom Unlimited',
+      '6% vs. 1.5% on Chase Freedom Unlimited, on $7,000 a year',
     )
+  })
+
+  test("a card that takes only what's past another card's cap compares on that spending", () => {
+    const wallet = {
+      cards: [
+        { id: 'citi-double-cash' },
+        { id: 'amex-blue-cash-preferred' },
+        { id: 'amex-gold' },
+      ],
+    }
+    const supermarkets = (spending: unknown, level: (typeof LEVELS)[number]) =>
+      feeWorthView({
+        basis: sure(
+          cardFeeWorth({ id: 'amex-gold', wallet, today, spending }).basis,
+        ),
+        level,
+        against: 'others',
+      }).breakdown?.rows.find((r) => r.label === 'Supermarkets')
+    expect(supermarkets({ Groceries: 600 }, 'typical')).toMatchObject({
+      value: '+$12',
+      detail: '4% vs. 2% on Citi Double Cash, on $600 a year',
+    })
+    expect(supermarkets(undefined, 'more')).toMatchObject({
+      value: '+$100',
+      detail: '4% vs. 2% on Citi Double Cash, on $5,000 a year',
+    })
+  })
+
+  test("no row that adds puts the card's rate below the other cards'", () => {
+    const wallets = [
+      ten,
+      {
+        cards: [
+          { id: 'citi-double-cash' },
+          { id: 'amex-blue-cash-preferred' },
+          { id: 'amex-gold' },
+          { id: 'chase-freedom-flex' },
+        ],
+      },
+      {
+        cards: [
+          { id: 'capital-one-savor' },
+          { id: 'amex-blue-cash-preferred' },
+          { id: 'amex-gold' },
+        ],
+      },
+    ]
+    const spendings = [
+      undefined,
+      { Groceries: 600 },
+      { Groceries: 800, Dining: 400 },
+    ]
+    const found: string[] = []
+    for (const wallet of wallets)
+      for (const spending of spendings) {
+        const { basis } = cardFeeWorth({
+          id: 'amex-gold',
+          wallet,
+          today,
+          spending,
+        })
+        for (const level of LEVELS)
+          for (const r of sure(
+            feeWorthView({ basis: sure(basis), level, against: 'others' })
+              .breakdown,
+          ).rows) {
+            const [own = 0, other = 0] = [
+              ...r.detail.matchAll(/([\d.]+)%/g),
+            ].map((m) => Number(m[1]))
+            if (r.value.startsWith('+') && own < other)
+              found.push(`${r.label} ${r.value} · ${r.detail}`)
+          }
+      }
+    expect(found).toEqual([])
   })
 
   test('the rows add up to what the card adds, at every level, for every fee card held with others', () => {
@@ -626,6 +699,7 @@ const made = (
   extraLabel: 'Extra points',
   lessLabel: 'Fewer points',
   spending: 'dining and travel',
+  yours: false,
   credits: credits.map((yearly, i) => ({
     id: `credit-${String(i)}`,
     name: `Credit ${String(i)}`,

@@ -915,6 +915,12 @@ struct WalletHome: Decodable {
     let problems: [String]
     let reminderOffer: ReminderOffer?
     let changes: ChangesRow?
+    // The earnrate score's link, before the slow score arrives; nil with no cards.
+    let score: ScoreLink?
+
+    struct ScoreLink: Decodable, Hashable {
+        let open: String
+    }
 
     struct ChangesRow: Decodable {
         let title: String
@@ -929,7 +935,7 @@ struct WalletHome: Decodable {
 
     static let empty = WalletHome(
         todoTitle: "", todoShown: 3, todoMore: nil, todoFewer: "", todo: [], notes: [], sheet: nil, cardsTitle: "",
-        cards: [], cardPage: "", addCards: "", deckShown: 6, deckMore: nil, deckFewer: "", bills: "", past: Past(title: "", count: "", shown: false), settings: "", problems: [], reminderOffer: nil, changes: nil
+        cards: [], cardPage: "", addCards: "", deckShown: 6, deckMore: nil, deckFewer: "", bills: "", past: Past(title: "", count: "", shown: false), settings: "", problems: [], reminderOffer: nil, changes: nil, score: nil
     )
 }
 
@@ -1063,6 +1069,12 @@ struct WalletSettings: Decodable {
     let reminders: ReminderSetting
     let cardChanges: CardChangesSetting
     let points: Points?
+    let spending: SpendingRow
+
+    struct SpendingRow: Decodable {
+        let title: String
+        let value: String
+    }
 
     struct CardChangesSetting: Decodable {
         let title: String
@@ -1081,6 +1093,38 @@ struct WalletSettings: Decodable {
         let denied: String
         let openSettings: String
     }
+}
+
+struct MySpending: Decodable {
+    struct Row: Decodable, Identifiable {
+        struct Choice: Decodable, Identifiable {
+            let value: Double
+            let label: String
+            let on: Bool
+            var id: Double { value }
+        }
+
+        let key: String
+        let label: String
+        let value: String
+        let monthly: Double
+        let typical: Double
+        let changed: Bool
+        let up: Double?
+        let down: Double?
+        let choices: [Choice]
+        var id: String { key }
+    }
+
+    let title: String
+    let total: String
+    let per: String
+    let tag: String
+    let rows: [Row]
+    let reset: String?
+    let privacy: String
+    let infoTitle: String
+    let info: [String]
 }
 
 // Which month a repeat-bonus note asks for, sent back as it came.

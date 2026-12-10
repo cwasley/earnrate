@@ -1,6 +1,12 @@
-// How long earnrate.dev keeps a short report link, and the limits on making
-// one. The Worker (site/reports.ts), the privacy page and the terms state
-// these; tests/site-reports.test.ts checks they say the same.
+// How long earnrate.dev keeps a short report link, what it keeps with it,
+// and the limits on making one. The Worker (site/reports.ts), the privacy
+// page and the terms state these; tests/site-reports.test.ts and
+// tests/site-report-score.test.ts check they say the same.
+
+// All a link keeps beside its report: its delete key's SHA-256, the day its
+// deletion was last pushed back, and the earnrate score (0 to 100) and rank
+// its maker sees (Collin's call, 2026-12-09). Never anything else.
+export const REPORT_META_KEYS = ['key', 'opened', 'score', 'rank'] as const
 export const REPORT_RETENTION_MONTHS = 13 // after the link was last opened or updated
 // An opening pushes the deletion date back only when the last push is this
 // old, so opening a link is a read, not a write.

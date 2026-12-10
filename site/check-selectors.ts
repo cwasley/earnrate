@@ -13,6 +13,7 @@ import type { AddressInfo } from 'node:net'
 import path from 'node:path'
 import type { Browser, Page } from 'playwright'
 import { loadCatalog } from '../src/data/load.ts'
+import { liveCredits } from '../src/engine/credits.ts'
 import { localToday } from '../src/engine/periods.ts'
 import { encodeReport } from './rate/link.ts'
 import { encodeSheet } from './sheet/link.ts'
@@ -39,6 +40,22 @@ const SENT = encodeSheet(
   JSON.parse(SAVED['earnrate:wallet']) as Parameters<typeof encodeSheet>[1],
   localToday(),
 )
+// Every credit and free night on the held cards, marked not used.
+const ANSWERED = Object.fromEntries(
+  HELD.map((id) => {
+    const card = catalog.cards.find((c) => c.id === id)
+    return [
+      id,
+      card
+        ? [
+            ...liveCredits(card, localToday()).map((c) => c.id),
+            ...card.free_nights.map((n) => n.id),
+          ]
+        : [],
+    ]
+  }),
+)
+
 // A report someone shared on the same cards, with credits answered both ways.
 const REPORT = encodeReport(catalog, {
   input: {
@@ -199,8 +216,14 @@ const STEPS: Step[] = [
         page.waitForFunction(
           () => document.querySelector('[aria-busy="true"]') === null,
         )
-      const classes = async () =>
-        (await marks(page)).map((m) => /class="([^"]*)"/.exec(m)?.[1] ?? '')
+      // The score's panel shows once every credit is answered; its classes
+      // are the same for everyone, and its rank is checked below.
+      const classes = () =>
+        page.evaluate(() =>
+          [...document.querySelectorAll('[class]')]
+            .filter((el) => el.closest('.rate-score') === null)
+            .map((el) => el.getAttribute('class') ?? ''),
+        )
       await settle()
       const before = new Set(await classes())
       await page.locator('.credit-use').first().click()
@@ -226,6 +249,25 @@ const STEPS: Step[] = [
         'marking credits on Rate my wallet adds no class',
         added.length === 0,
         added.join(' '),
+      )
+      await page.waitForSelector('.rate-score .score-badge')
+      const rank = await page.evaluate(() => {
+        const badge = document.querySelector('.rate-score .score-badge')
+        const named = [...document.querySelectorAll('[id], [class]')].filter(
+          (el) =>
+            /\b(10|[1-5])x\b|\br(10|[1-5])\b/.test(
+              `${el.id} ${el.getAttribute('class') ?? ''}`,
+            ),
+        )
+        return {
+          data: badge?.getAttribute('data-rank') ?? '',
+          named: named.length,
+        }
+      })
+      check(
+        'the score on Rate my wallet carries its rank only in data-rank',
+        /^(10|[1-5])x$/.test(rank.data) && rank.named === 0,
+        JSON.stringify(rank),
       )
     },
   },
@@ -293,6 +335,29 @@ const STEPS: Step[] = [
         "marking credits in a card's Settings adds no class",
         added.length === 0,
         added.join(' '),
+      )
+    },
+  },
+  // Last: it answers every credit in the saved wallet, which the badge
+  // waits for.
+  {
+    name: 'My wallet with its rank badge',
+    url: '/#wallet',
+    ready: '.held-row',
+    act: async (page) => {
+      await page.evaluate((answered) => {
+        const w = JSON.parse(
+          localStorage.getItem('earnrate:wallet') ?? '{"cards":[]}',
+        ) as { cards: { id: string; skipped_credits?: string[] }[] }
+        for (const c of w.cards) c.skipped_credits = answered[c.id] ?? []
+        localStorage.setItem('earnrate:wallet', JSON.stringify(w))
+      }, ANSWERED)
+      await page.reload()
+      const badge = await page.waitForSelector('.wallet-rank .score-badge')
+      check(
+        'the rank badge carries its rank in data-rank only',
+        (await badge.getAttribute('class')) === 'score-badge' &&
+          /^\d+x$/.test((await badge.getAttribute('data-rank')) ?? ''),
       )
     },
   },

@@ -18,6 +18,8 @@ struct CardSettingsView: View {
     @State private var removal: Removal?
     @State private var scrolled = false
     @State private var barWidth: CGFloat = 390
+    @State private var savingCredits: Task<Void, Never>?
+    @State private var tileRefusals = 0
 
     var body: some View {
         Group {
@@ -84,8 +86,41 @@ struct CardSettingsView: View {
         .fixedSize()
     }
 
+    // Counted in `model.savingCredits` from the tap, so Back to the score
+    // asks once it's saved.
     private func save(_ edit: [String: Any]) {
-        Task { refusal = await model.edit(id, edit) }
+        model.savingCredits += 1
+        Task {
+            refusal = await model.edit(id, edit)
+            model.savingCredits -= 1
+        }
+    }
+
+    // A credit tile's save, one at a time: each reads the wallet the last one
+    // wrote, and the tiles show taps before their saves land. `saved` hears
+    // true when refused, or dropped: a tap queued behind a refused save was
+    // made on tiles that save puts back, so it's dropped and the tiles show
+    // what's saved. It hears in the same step as the refusal count, so no
+    // tap lands on tiles still showing the refused answers.
+    private func saveCredits(_ edit: [String: Any], saved: @escaping (Bool) -> Void) {
+        let before = savingCredits
+        let seen = tileRefusals
+        model.savingCredits += 1
+        savingCredits = Task {
+            await before?.value
+            var refused = tileRefusals != seen
+            defer {
+                saved(refused)
+                model.savingCredits -= 1
+            }
+            guard !refused else { return }
+            let message = await model.edit(id, edit)
+            if message != nil {
+                refusal = message
+                tileRefusals += 1
+                refused = true
+            }
+        }
     }
 
     private func remove(keep: Bool) {
@@ -146,7 +181,7 @@ struct CardSettingsView: View {
             }
 
             if let credits = s.credits {
-                CreditsSection(credits: credits, opened: credit != nil, save: save)
+                CreditsSection(credits: credits, opened: credit != nil, save: save, saveTiles: saveCredits)
                     .id(SettingsFocus.credits)
                     .surfaceRows()
                     .gapOnPixel(headed: true)
@@ -244,6 +279,7 @@ private struct CreditsSection: View {
     let credits: CardSettings.Credits
     var opened = false
     let save: ([String: Any]) -> Void
+    let saveTiles: ([String: Any], @escaping (Bool) -> Void) -> Void
     @State private var taps = CreditMarkTaps()
     @State private var expanded: Bool?
     @State private var tapped = 0
@@ -259,11 +295,12 @@ private struct CreditsSection: View {
             // A new grid when the columns change: the same grid, changed while
             // open, left tiles where the old columns put them.
             LazyVGrid(columns: columns, spacing: 10) {
-                ForEach(credits.tiles) { tile in
+                ForEach(taps.shown(credits.tiles)) { tile in
                     CreditMarkTile(tile: tile, heights: heights) { tap(tile) }
                 }
             }
             .id(oneColumn)
+            .onChange(of: credits.tiles) { taps.arrived() }
             .onPreferenceChange(CreditMarkTile.TitleHeight.self) { heights.title = $0 }
             .onPreferenceChange(CreditMarkTile.FooterHeight.self) { heights.footer = $0 }
             .padding(.vertical, 6)
@@ -320,40 +357,110 @@ private struct CreditsSection: View {
     @ViewBuilder private var allOrNone: some View {
         Button(credits.all) {
             tapped += 1
-            taps.all(credits.tiles)
-            save(["credits": "all"])
+            taps.all(taps.shown(credits.tiles))
+            saving(["credits": "all"])
         }
         .accessibilityLabel("\(credits.title): \(credits.all)")
         Button(credits.none) {
             tapped += 1
-            taps.none()
-            save(["credits": "none"])
+            taps.none(taps.shown(credits.tiles))
+            saving(["credits": "none"])
         }
         .accessibilityLabel("\(credits.title): \(credits.none)")
     }
 
     private func tap(_ tile: CardSettings.Credits.Tile) {
         tapped += 1
-        save(taps.tap(tile))
+        saving(taps.tap(tile))
+    }
+
+    private func saving(_ edit: [String: Any]) {
+        saveTiles(edit) { refused in taps.saved(refused: refused) }
     }
 }
 
 // A tap marks a credit used; another puts it back as it was before this
 // screen marked it (not used, or unanswered), by the engine's tap rule.
+// Taps show on the tiles at once, as the engine's rules will save them, and
+// the saves follow: the answers shown ahead stay until every save has ended
+// and the saved tiles arrive, and a refused save puts the tiles back.
+// Tap, All and None take the tiles as shown. What each credit was before
+// the screen marked it changes only once the save that changes it lands, so
+// a refused or dropped tap never leaves a later tap the wrong answer to put
+// back.
 struct CreditMarkTaps {
     private var before: [String: String?] = [:]
+    // `before` as each save still running will leave it, in tap order.
+    private var queued: [[String: String?]] = []
+    // Saves behind a refused one, dropped: their `queued` already went with it.
+    private var dropping = 0
+    private var ahead: [String: String?] = [:]
+    private var saving = 0
+
+    private var latest: [String: String?] { queued.last ?? before }
+
+    func shown(_ tiles: [CreditMarks.Tile]) -> [CreditMarks.Tile] {
+        guard !ahead.isEmpty else { return tiles }
+        return tiles.map { tile in
+            guard let answer = ahead[tile.id], answer != tile.answer else { return tile }
+            // The engine's words for the answer, from a tile that has it.
+            let state = tiles.first { $0.answer == answer }?.state ?? Self.stateWords[answer ?? ""] ?? ""
+            return CreditMarks.Tile(id: tile.id, name: tile.name, worth: tile.worth, answer: answer, state: state)
+        }
+    }
+
+    // VoiceOver's words for an answer no tile has yet: the engine's
+    // (`STATE_WORDS` and "Not answered" in ios/engine/entry.ts).
+    static let stateWords = ["used": "Used", "skipped": "Not used", "": "Not answered"]
 
     mutating func tap(_ tile: CreditMarks.Tile) -> [String: Any] {
-        let was = before[tile.id] ?? nil
-        if tile.answer == "used" { before[tile.id] = nil } else { before[tile.id] = tile.answer }
+        var next = latest
+        let was = next[tile.id] ?? nil
+        if tile.answer == "used" { next[tile.id] = nil } else { next[tile.id] = tile.answer }
+        queued.append(next)
+        ahead[tile.id] = tile.answer == "used" ? was : "used"
+        saving += 1
         return ["credit": ["tap": tile.id, "before": orNull(was)]]
     }
 
     mutating func all(_ tiles: [CreditMarks.Tile]) {
-        for tile in tiles where tile.answer != "used" { before[tile.id] = tile.answer }
+        var next = latest
+        for tile in tiles where tile.answer != "used" { next[tile.id] = tile.answer }
+        queued.append(next)
+        for tile in tiles { ahead[tile.id] = "used" }
+        saving += 1
     }
 
-    mutating func none() { before = [:] }
+    // The unanswered ones not used; with none unanswered, all of them.
+    mutating func none(_ tiles: [CreditMarks.Tile]) {
+        queued.append([:])
+        let open = tiles.filter { $0.answer == nil }
+        for tile in open.isEmpty ? tiles : open { ahead[tile.id] = "skipped" }
+        saving += 1
+    }
+
+    // Each save's end, in tap order. A refused one drops the taps queued
+    // behind it, so their `before` goes with its own.
+    mutating func saved(refused: Bool) {
+        saving = max(0, saving - 1)
+        if dropping > 0 {
+            dropping -= 1
+        } else if !queued.isEmpty {
+            let next = queued.removeFirst()
+            if refused {
+                dropping = queued.count
+                queued = []
+            } else {
+                before = next
+            }
+        }
+        if refused { ahead = [:] }
+    }
+
+    // Tiles read from the wallet: once every save has ended, the saved ones.
+    mutating func arrived() {
+        if saving == 0 { ahead = [:] }
+    }
 }
 
 // "Credits you use" in a held card's fee section, folded away: the same
@@ -372,23 +479,26 @@ struct CreditUseDisclosure: View {
     @State private var heights = CreditMarkTile.Heights()
     @State private var tapped = 0
     @State private var refusal: String?
+    @State private var saving: Task<Void, Never>?
+    @State private var refusals = 0
     @ScaledMetric(relativeTo: .subheadline) private var labelWidth: CGFloat = 96
     @ScaledMetric(relativeTo: .title3) private var markWidth: CGFloat = 24
 
     var body: some View {
         let beside = size.isAccessibilitySize ? 0 : markWidth + 8
+        let tiles = taps.shown(marks.tiles)
         DisclosureGroup(isExpanded: $expanded) {
-            CreditGrid(items: marks.tiles, words: marks.tiles.map(\.name), font: .subheadline.weight(.semibold), tileWidth: labelWidth + beside + CreditMarkTile.inset * 2, reserve: beside + CreditMarkTile.inset * 2) { tile in
+            CreditGrid(items: tiles, words: tiles.map(\.name), font: .subheadline.weight(.semibold), tileWidth: labelWidth + beside + CreditMarkTile.inset * 2, reserve: beside + CreditMarkTile.inset * 2) { tile in
                 CreditMarkTile(tile: tile, heights: heights) {
                     tapped += 1
                     if let tap {
                         tap(tile)
                         return
                     }
-                    let edit = taps.tap(tile)
-                    Task { refusal = await model.edit(id, edit) }
+                    save(taps.tap(tile))
                 }
             }
+            .onChange(of: marks.tiles) { taps.arrived() }
             .onPreferenceChange(CreditMarkTile.TitleHeight.self) { heights.title = $0 }
             .onPreferenceChange(CreditMarkTile.FooterHeight.self) { heights.footer = $0 }
             if let enroll = marks.enroll {
@@ -412,6 +522,30 @@ struct CreditUseDisclosure: View {
         .font(.subheadline)
         .refusalAlert($refusal)
         .sensoryFeedback(.selection, trigger: tapped)
+    }
+
+    // One at a time: each reads the wallet the last one wrote. A tap queued
+    // behind a refused save is dropped, as in card settings. Counted in
+    // `model.savingCredits` from the tap, so Back to the score asks once
+    // it's saved.
+    private func save(_ edit: [String: Any]) {
+        let before = saving
+        let seen = refusals
+        model.savingCredits += 1
+        saving = Task {
+            defer { model.savingCredits -= 1 }
+            await before?.value
+            guard refusals == seen else {
+                taps.saved(refused: true)
+                return
+            }
+            let message = await model.edit(id, edit)
+            if message != nil {
+                refusal = message
+                refusals += 1
+            }
+            taps.saved(refused: message != nil)
+        }
     }
 }
 

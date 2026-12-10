@@ -2,19 +2,27 @@
 // names a link (report-ids.ts) when someone first presses Copy link or
 // Share, and the browser that made it updates it with the same request when
 // its saved wallet changes. What's kept is the report's versioned string,
-// the same one a /rate#w= link carries, and nothing else: no IP address,
-// user agent, cookie or wallet. Each link is deleted REPORT_RETENTION_MONTHS
+// the same one a /rate#w= link carries, and the earnrate score and rank its
+// maker sees, and nothing else: no IP address, user agent, cookie or wallet. Each link is deleted REPORT_RETENTION_MONTHS
 // after it was last opened or updated, or sooner with the delete key its
 // maker's browser holds. These paths sit outside /api, so the sync cookie
 // (scoped to /api) is never sent here, and nothing here reads a cookie.
 import { readBody } from '../remote/src/requests.ts'
-import { checkReport, type ReportCodes } from './report-check.ts'
+import {
+  checkReport,
+  checkScore,
+  storedScore,
+  type LinkScore,
+  type ReportCodes,
+} from './report-check.ts'
 import {
   DELETE_HEADER,
   ID,
   ID_HEADER,
   KEY,
+  RANK_HEADER,
   REPORT_HEADER,
+  SCORE_HEADER,
 } from './report-ids.ts'
 import {
   REPORT_LINKS_PER_DAY,
@@ -47,16 +55,23 @@ export type ReportsEnv = {
   LIMITER?: RateLimit // per IP, for opening and deleting links
 }
 
-// The delete key's SHA-256, and the day (since 1970) the deletion date was
-// last pushed back.
-export type ReportMeta = { key: string; opened: number }
+// The delete key's SHA-256, the day (since 1970) the deletion date was last
+// pushed back, and the score and rank sent with the report, when they were.
+export type ReportMeta = {
+  key: string
+  opened: number
+  score?: number
+  rank?: LinkScore['rank']
+}
 
 export {
   DELETE_HEADER,
   ID_ALPHABET,
   ID_HEADER,
   ID_LENGTH,
+  RANK_HEADER,
   REPORT_HEADER,
+  SCORE_HEADER,
 } from './report-ids.ts'
 
 const storeKey = (id: string) => `report:${id}`
@@ -79,15 +94,23 @@ async function sha256(text: string): Promise<string> {
 export const BUSY = 'busy' // the per-minute limit
 export const FULL = 'daily-limit'
 
-const plain = (status: number, body: string | null = null) =>
+const plain = (
+  status: number,
+  body: string | null = null,
+  extra: Record<string, string> = {},
+) =>
   new Response(body, {
     status,
     headers: {
       'cache-control': 'no-store',
       'content-type': 'text/plain',
       'x-content-type-options': 'nosniff',
+      ...extra,
     },
   })
+
+const scoreMeta = (scored: LinkScore | null) =>
+  scored === null ? {} : { score: scored.score, rank: scored.rank }
 
 // Only the page itself, on this site: a request from another site's script
 // needs a preflight for the custom header, which this never answers.
@@ -139,18 +162,19 @@ async function write(
   const body = await readBody(request, REPORT_MAX_LENGTH)
   if (body === null) return plain(413)
   if (!checkReport(body, codes)) return plain(400)
+  const scored = checkScore(
+    request.headers.get(SCORE_HEADER),
+    request.headers.get(RANK_HEADER),
+  )
+  if (scored === false) return plain(400)
   const hash = await sha256(key)
   const day = today()
   const kept = { expirationTtl: REPORT_RETENTION_SECONDS }
+  const meta: ReportMeta = { key: hash, opened: day, ...scoreMeta(scored) }
   const { value, metadata } = await store.getWithMetadata(storeKey(id))
   if (value !== null) {
     if (metadata?.key !== hash) return plain(403)
-    if (
-      !(await put(store, id, body, {
-        ...kept,
-        metadata: { key: hash, opened: day },
-      }))
-    )
+    if (!(await put(store, id, body, { ...kept, metadata: meta })))
       return plain(503)
     return plain(204)
   }
@@ -158,12 +182,7 @@ async function write(
   // per person would mean keeping something about them.
   const made = Number((await store.get(countKey(day))) ?? 0) || 0
   if (made >= REPORT_LINKS_PER_DAY) return plain(503, FULL)
-  if (
-    !(await put(store, id, body, {
-      ...kept,
-      metadata: { key: hash, opened: day },
-    }))
-  )
+  if (!(await put(store, id, body, { ...kept, metadata: meta })))
     return plain(503)
   // KV takes one write a second to a key, so links made in the same second
   // can fail this; the link is kept all the same, since its maker already
@@ -183,18 +202,40 @@ async function read(id: string, env: ReportsEnv): Promise<Response> {
   if (!store) return plain(503)
   const { value, metadata } = await store.getWithMetadata(storeKey(id))
   if (value === null || metadata === null) return plain(404)
+  const scored = storedScore(metadata)
   const now = today()
   if (now - metadata.opened > REPORT_REFRESH_DAYS) {
     try {
       await store.put(storeKey(id), value, {
         expirationTtl: REPORT_RETENTION_SECONDS,
-        metadata: { key: metadata.key, opened: now },
+        metadata: { key: metadata.key, opened: now, ...scoreMeta(scored) },
       })
     } catch {
       // opened twice in a second: the other opening pushed it back
     }
   }
-  return plain(200, value)
+  return plain(
+    200,
+    value,
+    scored === null
+      ? {}
+      : { [SCORE_HEADER]: String(scored.score), [RANK_HEADER]: scored.rank },
+  )
+}
+
+// The score stored with a link, for its page's preview. A link made before
+// scores were stored has none, and a busy address gets none: the page then
+// previews as any shared report does.
+async function pageScore(
+  request: Request,
+  id: string,
+  env: ReportsEnv,
+): Promise<LinkScore | null> {
+  const store = env.REPORTS
+  if (!store || request.method !== 'GET' || (await busy(request, env)))
+    return null
+  const { metadata } = await store.getWithMetadata(storeKey(id))
+  return metadata === null ? null : storedScore(metadata)
 }
 
 async function remove(
@@ -265,6 +306,7 @@ export async function reports(
   if (request.method === 'DELETE')
     return fromThePage(request) ? remove(request, id, env) : plain(403)
   if (request.method !== 'GET' && request.method !== 'HEAD') return plain(405)
+  const scored = await pageScore(request, id, env)
   // The page: /rate's own file, which reads the id from the address.
   const page = await env.ASSETS.fetch(
     new Request(new URL('/rate', url), { method: request.method }),
@@ -279,7 +321,7 @@ export async function reports(
   const body =
     request.method === 'HEAD'
       ? null
-      : sharedPage(await page.text(), `${url.origin}/r/${id}`)
+      : sharedPage(await page.text(), `${url.origin}/r/${id}`, scored)
   return new Response(body, { status: page.status, headers })
 }
 
@@ -287,16 +329,36 @@ export async function reports(
 // the person whose cards they are.
 export const SHARED_LINK_TITLE = 'What my cards make in a year'
 
+// With a stored score, its preview carries it, as the iPhone app's share
+// does (`scoreShareTitle` in src/engine/wallet-score.ts, which a test holds
+// this to), over its rank's picture (scripts/make-score-images.ts).
+export const scoredTitle = (score: number) =>
+  `My earnrate score: ${String(score)}`
+
+export const rankImage = (rank: LinkScore['rank']) => `/og/score-${rank}.png`
+
 const TITLE_META =
   /<meta\b[^>]*\b(?:property|name)\s*=\s*["'](?:og|twitter):title["'][^>]*>/gi
 
 const URL_META = /<meta\b[^>]*\bproperty\s*=\s*["']og:url["'][^>]*>/gi
 
+const IMAGE_META =
+  /<meta\b[^>]*\b(?:property|name)\s*=\s*["'](?:og|twitter):image["'][^>]*>/gi
+
+const withContent = (tag: string, content: string) =>
+  tag.replace(/\bcontent\s*=\s*("[^"]*"|'[^']*')/i, `content="${content}"`)
+
 // /rate's file with the short link's title in its <title>, og:title and
 // twitter:title, and the link itself as og:url (apps that follow og:url
-// would otherwise show /rate's title). The file is earnrate's own, so its
-// tags are known; `link` is built from an id that passed the ID pattern.
-export function sharedPage(html: string, link?: string): string {
+// would otherwise show /rate's title). With a stored score, og:title and
+// twitter:title carry it and og:image and twitter:image show its rank. The
+// file is earnrate's own, so its tags are known; `link` is built from an id
+// that passed the ID pattern, and `scored` passed `checkScore`.
+export function sharedPage(
+  html: string,
+  link?: string,
+  scored: LinkScore | null = null,
+): string {
   const withUrl =
     link === undefined
       ? html
@@ -306,12 +368,18 @@ export function sharedPage(html: string, link?: string): string {
             `content="${link}"`,
           ),
         )
-  return withUrl
+  const titled = withUrl
     .replace(/<title>[^<]*<\/title>/i, `<title>${SHARED_LINK_TITLE}</title>`)
     .replace(TITLE_META, (tag) =>
-      tag.replace(
-        /\bcontent\s*=\s*("[^"]*"|'[^']*')/i,
-        `content="${SHARED_LINK_TITLE}"`,
+      withContent(
+        tag,
+        scored === null ? SHARED_LINK_TITLE : scoredTitle(scored.score),
       ),
     )
+  if (scored === null) return titled
+  const image =
+    link === undefined
+      ? rankImage(scored.rank)
+      : new URL(rankImage(scored.rank), link).href
+  return titled.replace(IMAGE_META, (tag) => withContent(tag, image))
 }

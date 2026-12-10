@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { loadCatalog } from '../src/data/load.ts'
+import type { Picks } from '../src/engine/explore.ts'
+import { typicalSpendLines } from '../src/engine/simulate.ts'
 import { addToWallet, updateInWallet } from '../src/engine/wallet-change.ts'
+import { walletScoreInput } from '../src/engine/wallet-score.ts'
 import type { Wallet } from '../src/schema/wallet.ts'
 import {
   linkUpdater,
@@ -10,9 +13,16 @@ import {
   STALE,
   type MyLink,
 } from '../site/app/report-link.ts'
+import { linkScoreJob, sameJob, type ScoreJob } from '../site/app/score-job.ts'
 import { decodeReport } from '../site/rate/link.ts'
-import { ownReport, spendingLines } from '../site/rate/own-report.ts'
+import {
+  ownReport,
+  spendingLines,
+  walletReportInput,
+} from '../site/rate/own-report.ts'
+import { ownScoreInput } from '../site/rate/steps.ts'
 import type { Saved, Written } from '../site/rate/store.ts'
+import type { LinkScore } from '../site/report-check.ts'
 import { newId, newKey } from '../site/report-ids.ts'
 import { TODAY } from './golden/fixtures.ts'
 
@@ -33,7 +43,10 @@ function wallet(...ids: string[]): Wallet {
 function browser(answers: Written[] = []) {
   let saved: string | null = null
   let report: string | null = 'R1'
+  let score: LinkScore | null = { score: 88, rank: '4x' }
+  let worked = true // whether the score is already worked out
   const writes: { link: Saved; report: string; keepalive: boolean }[] = []
+  const scores: (LinkScore | null)[] = []
   const removed: Saved[] = []
   let pending: (() => void)[] = []
   let hold = false
@@ -44,8 +57,11 @@ function browser(answers: Written[] = []) {
     },
     current: (spending) =>
       report === null ? null : spending ? `${report}+spend` : report,
-    write: (link, r, keepalive = false) => {
+    score: (_spending, wait) =>
+      Promise.resolve(wait || worked ? score : undefined),
+    write: (link, r, scored, keepalive = false) => {
       writes.push({ link, report: r, keepalive })
+      scores.push(scored)
       const answer = answers.shift() ?? 'ok'
       if (!hold) return Promise.resolve(answer)
       return new Promise((resolve) => {
@@ -66,7 +82,12 @@ function browser(answers: Written[] = []) {
   return {
     updater,
     writes,
+    scores,
     removed,
+    setScore: (s: LinkScore | null, isWorked = true) => {
+      score = s
+      worked = isWorked
+    },
     link: () => parseLink(saved),
     raw: () => saved,
     setReport: (r: string | null) => {
@@ -100,11 +121,85 @@ describe('your own report link', () => {
     const link = { id: newId(), key: newKey() }
     expect(await b.updater.make(link, true)).toBe('ok')
     expect(b.writes).toEqual([{ link, report: 'R1+spend', keepalive: false }])
+    expect(b.scores).toEqual([{ score: 88, rank: '4x' }])
     expect(JSON.parse(b.raw() ?? '')).toEqual({
       ...link,
       spending: true,
       sent: 'R1+spend',
+      scored: '88 4x',
     })
+  })
+
+  test('the link carries the score its owner sees, and a change to that score alone rewrites it', async () => {
+    const b = browser()
+    await b.updater.make({ id: newId(), key: newKey() }, false)
+    b.updater.changed()
+    await settle()
+    expect(b.writes).toHaveLength(1)
+    b.setScore({ score: 91, rank: '5x' })
+    b.updater.changed()
+    await settle()
+    expect(b.writes.map((w) => w.report)).toEqual(['R1', 'R1'])
+    expect(b.scores).toEqual([
+      { score: 88, rank: '4x' },
+      { score: 91, rank: '5x' },
+    ])
+    expect(b.link()?.scored).toBe('91 5x')
+  })
+
+  test('a flush right after a wallet change carries the score worked out for it', async () => {
+    const b = browser()
+    await b.updater.make({ id: newId(), key: newKey() }, false)
+    b.setReport('R2')
+    b.setScore({ score: 91, rank: '5x' })
+    b.updater.changed()
+    b.updater.flush()
+    await settle(0)
+    expect(b.writes.at(-1)).toMatchObject({ report: 'R2', keepalive: true })
+    expect(b.scores.at(-1)).toEqual({ score: 91, rank: '5x' })
+    expect(b.link()?.scored).toBe('91 5x')
+  })
+
+  test('a flush with no score worked out yet sends nothing that would drop the stored one; a write that works it out follows', async () => {
+    const b = browser()
+    await b.updater.make({ id: newId(), key: newKey() }, false)
+    b.setScore({ score: 91, rank: '5x' }, false)
+    b.setReport('R2')
+    b.updater.changed()
+    b.updater.flush()
+    await settle(0)
+    expect(b.writes.filter((w) => w.keepalive)).toEqual([])
+    expect(b.writes.at(-1)).toMatchObject({ report: 'R2', keepalive: false })
+    expect(b.scores.at(-1)).toEqual({ score: 91, rank: '5x' })
+    expect(b.scores).not.toContain(null)
+  })
+
+  test("/rate's own score, worked out for the saved wallet, is the job the link's score is kept under", () => {
+    const w = wallet('amex-gold', 'chase-freedom-flex')
+    const held: Wallet = {
+      ...w,
+      cards: w.cards.map((c) =>
+        c.id === 'amex-gold'
+          ? { ...c, enrolled: ['dunkin'] }
+          : { ...c, activated: ['q4-2026-grocery'] },
+      ),
+    }
+    const linkJob = linkScoreJob(catalog, held, null, false, TODAY)
+    if (linkJob === null) throw new Error('no job')
+    const page = (picks: Record<string, Picks> = {}): ScoreJob => ({
+      input: ownScoreInput(
+        walletScoreInput(catalog, held, TODAY),
+        walletReportInput(catalog, held),
+        picks,
+      ),
+      today: TODAY,
+      spending: { lines: typicalSpendLines(catalog), typical: true },
+    })
+    expect(page().input.cards[0]).toMatchObject({ used: ['dunkin'] })
+    expect(sameJob(page(), linkJob)).toBe(true)
+    expect(sameJob(page({ 'chase-freedom-flex': { x: ['y'] } }), linkJob)).toBe(
+      false,
+    )
   })
 
   test('a failed first write forgets the link, whatever the reason', async () => {
@@ -290,6 +385,7 @@ describe('your own report link', () => {
       key: newKey(),
       spending: false,
       sent: null,
+      scored: null,
     }
     expect(parseLink(JSON.stringify(good))).toEqual(good)
     for (const raw of [

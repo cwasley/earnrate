@@ -1,8 +1,11 @@
 // The visitor's own short report link. This browser keeps its id, its
-// delete key, whether spending goes in it and the report last written, and
-// rewrites the report when the saved wallet changes: a few seconds after
-// the last change, one request at a time, and only when the report is
-// different. An emptied wallet deletes the link.
+// delete key, whether spending goes in it and the report and score last
+// written, and rewrites them when the saved wallet changes: a few seconds
+// after the last change, one request at a time, and only when the report or
+// the score is different. The score is the one the wallet's owner sees (My
+// wallet's badge, /rate's own score), so the link's preview, its page and
+// the owner agree. An emptied wallet deletes the link.
+import type { LinkScore } from '../report-check.ts'
 import { ID, KEY } from '../report-ids.ts'
 import type { Saved, Written } from '../rate/store.ts'
 
@@ -11,13 +14,18 @@ export const LINK_KEY = 'earnrate:report-link'
 export type MyLink = Saved & {
   spending: boolean
   sent: string | null // the report the link holds, as far as this browser knows
+  scored: string | null // and its score, as `scoreText` has it
 }
+
+// "88 4x", or null for none.
+export const scoreText = (scored: LinkScore | null) =>
+  scored === null ? null : `${String(scored.score)} ${scored.rank}`
 
 export function parseLink(raw: string | null): MyLink | null {
   try {
     const v: unknown = raw === null ? null : JSON.parse(raw)
     if (typeof v !== 'object' || v === null) return null
-    const { id, key, spending, sent } = v as Partial<MyLink>
+    const { id, key, spending, sent, scored } = v as Partial<MyLink>
     if (typeof id !== 'string' || !ID.test(id)) return null
     if (typeof key !== 'string' || !KEY.test(key)) return null
     return {
@@ -25,6 +33,7 @@ export function parseLink(raw: string | null): MyLink | null {
       key,
       spending: spending === true,
       sent: typeof sent === 'string' ? sent : null,
+      scored: typeof scored === 'string' ? scored : null,
     }
   } catch {
     return null
@@ -49,7 +58,18 @@ export type LinkDeps = {
   store: (link: MyLink | null) => void
   // The saved wallet's report, or null when it holds no cards.
   current: (spending: boolean) => string | null
-  write: (link: Saved, report: string, keepalive?: boolean) => Promise<Written>
+  // The saved wallet's score and rank on that spending, or null for none.
+  // With `wait` false, only one already worked out: undefined until then.
+  score: (
+    spending: boolean,
+    wait: boolean,
+  ) => Promise<LinkScore | null | undefined>
+  write: (
+    link: Saved,
+    report: string,
+    scored: LinkScore | null,
+    keepalive?: boolean,
+  ) => Promise<Written>
   remove: (link: Saved) => Promise<boolean>
   later: (fn: () => void, ms: number) => unknown
   cancel: (timer: unknown) => void
@@ -105,18 +125,28 @@ export function linkUpdater(deps: LinkDeps) {
       await drop(link)
       return
     }
-    if (report === link.sent) {
+    if (report === refused) return
+    // As the page closes there's no time to work a score out, and a write
+    // without one drops the stored score: with none known yet, it waits for
+    // a write that can work it out, which the next visit makes if this page
+    // closes first.
+    const scored = await deps.score(link.spending, !keepalive)
+    if (scored === undefined) {
+      wait(0)
+      return
+    }
+    const text = scoreText(scored)
+    if (report === link.sent && (keepalive || text === link.scored)) {
       failures = 0
       setTrouble(null)
       return
     }
-    if (report === refused) return
-    const result = await deps.write(bare(link), report, keepalive)
+    const result = await deps.write(bare(link), report, scored, keepalive)
     const now = deps.load()
     if (now?.id !== link.id) return
     if (result === 'ok') {
       failures = 0
-      deps.store({ ...now, sent: report })
+      deps.store({ ...now, sent: report, scored: text })
       setTrouble(null)
       tell()
       return
@@ -175,13 +205,15 @@ export function linkUpdater(deps: LinkDeps) {
     refused = null
     failures = 0
     trouble = null
-    deps.store({ ...link, spending, sent: null })
+    deps.store({ ...link, spending, sent: null, scored: null })
     tell()
     return serial(async () => {
-      const result = await deps.write(bare(link), report)
+      const scored = (await deps.score(spending, true)) ?? null
+      const result = await deps.write(bare(link), report, scored)
       const now = deps.load()
       if (now?.id === link.id) {
-        if (result === 'ok') deps.store({ ...now, sent: report })
+        if (result === 'ok')
+          deps.store({ ...now, sent: report, scored: scoreText(scored) })
         else deps.store(null)
       }
       tell()

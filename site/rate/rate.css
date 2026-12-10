@@ -513,7 +513,10 @@ svg.rate-bar {
   margin: 12px 0 0;
 }
 
-.rate-up-to .link {
+/* Raise your score's row that asks for credits: a way down to them. */
+.rate-raise-what .link {
+  justify-self: start;
+  text-align: left;
   border: 0;
   background: none;
   padding: 0;
@@ -581,4 +584,166 @@ main[data-loading] > :not(header, #rate) {
 
 .rate-frame-panel {
   min-height: 480px;
+}
+
+/* The earnrate score, at the top of the report: the badge beside the
+   number, then the sentence and the ways to raise it as rows with chips. */
+.rate-score {
+  margin: 0 0 16px;
+}
+
+.rate-score-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 89px;
+}
+
+.rate-score-figures {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  min-width: 0;
+}
+
+.rate-score-number {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.rate-score-number strong {
+  font-size: clamp(40px, 11vw, 52px);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.rate-score-sentence {
+  margin: 14px 0 0;
+}
+
+#rate .rate-score > h2.rate-score-raise-title {
+  font-size: 15px;
+  margin: 16px 0 6px;
+}
+
+.rate-raise {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.rate-raise li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+}
+
+.rate-raise-what {
+  display: grid;
+  min-width: 0;
+}
+
+.rate-raise-points {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.rate-score-note {
+  margin: 12px 0 0;
+}
+
+.rate-score-skel-badge {
+  flex: none;
+  width: 140px;
+  height: 89px;
+  border-radius: 13px;
+  background: var(--line);
+}
+
+.rate-score-head .rate-skel {
+  flex: 1;
+  margin: 0;
+}
+
+/* The rest of the score's outline: its sentence, one way to raise it, the
+   note and, on a shared report, the line and button asking the visitor to
+   rate their own, each as tall as what takes its place. */
+:is(
+    .rate-score-skel-sentence,
+    .rate-score-skel-title,
+    .rate-score-skel-row,
+    .rate-score-skel-note,
+    .rate-score-skel-invite
+  )
+  > .rate-skel {
+  margin: 0;
+}
+
+.rate-score-skel-sentence {
+  margin-top: 14px;
+}
+
+.rate-score-skel-title {
+  margin: 16px 0 6px;
+  font-size: 15px;
+}
+
+.rate-score-skel-title span {
+  width: 8em;
+}
+
+.rate-score-skel-row {
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+}
+
+.rate-score-skel-note {
+  margin-top: 12px;
+}
+
+.rate-score-skel-invite {
+  margin-top: 14px;
+}
+
+.rate-score-skel-button {
+  display: block;
+  width: 8em;
+  height: 38px;
+  margin-top: 10px;
+  border-radius: 10px;
+  background: var(--line);
+}
+
+@media (min-width: 560px) {
+  .rate-score-skel-sentence span:nth-child(n + 3),
+  .rate-score-skel-note span:nth-child(n + 2) {
+    display: none;
+  }
+}
+
+/* While a tapped credit is held in place (hold.ts), the browser's own
+   scroll anchoring stays out of it. */
+html[data-rate-hold],
+html[data-rate-hold] body {
+  overflow-anchor: none;
+}
+
+/* Under a shared report's score: a line, and the visitor's way to their own. */
+.rate-score-invite {
+  margin: 14px 0 0;
+}
+
+.rate-score-invite p {
+  margin: 0;
+  font-weight: 600;
+}
+
+.rate-score-invite .row-buttons {
+  margin: 10px 0 0;
 }

@@ -54,6 +54,32 @@ describe('ids and classes say nothing about the visitor', () => {
     expect(bad).toEqual([])
   })
 
+  test('a score or its rank never goes in an id or class, only in data-rank', () => {
+    const bad: string[] = []
+    for (const { file, text } of [
+      ...sources('site/app', /\.tsx$/),
+      ...sources('site/rate', /\.tsx$/),
+    ]) {
+      for (const m of text.matchAll(
+        /\s(?:class(?:Name)?|id)=\{(`[^`]*`|[^}]*)\}/g,
+      ))
+        if (
+          /rank|score|points/i.test(m[1] ?? '') &&
+          // a ranking's first row, not the score's rank
+          m[1] !== "rank === 1 ? 'result hero' : 'result'"
+        )
+          bad.push(`${file}: ${m[0].trim()}`)
+      for (const m of text.matchAll(/<ScoreBadge\b[^>]*>/g))
+        if (/\s(class|id)=/.test(m[0])) bad.push(`${file}: ${m[0]}`)
+    }
+    expect(bad).toEqual([])
+    const badge = readFileSync(
+      path.join(ROOT, 'site/app/ScoreBadge.tsx'),
+      'utf8',
+    )
+    expect(badge).toMatch(/data-rank=\{rank\}/)
+  })
+
   test('in Rate my wallet and My wallet, no class switches on what the visitor holds or answered', () => {
     // Each switches on the page's own state, never on the wallet.
     const allowed = new Set([

@@ -34,6 +34,8 @@ struct WalletTab: View {
                 WalletSettingsSheet()
             }
         }
+        .refusalAlert($model.walletRefusal)
+        .movingUp()
     }
 }
 
@@ -88,7 +90,6 @@ private struct WalletList: View {
     @State private var picking: WalletHome.Todo?
     @State private var allCards = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.dynamicTypeSize) private var size
     @State private var worth: WalletWorth?
 
     private var frontCard: WalletHome.Held? {
@@ -97,14 +98,26 @@ private struct WalletList: View {
 
     private var home: WalletHome { model.walletHome }
 
+    private var onTop: Bool {
+        model.tab == .wallet && model.walletPath.isEmpty && !model.addingCards
+    }
+
+    // Not while answers made over it are still saving: it asks once they're
+    // saved, as the score screen does.
+    private var asks: Bool { onTop && model.savingCredits == 0 }
+
     var body: some View {
         ScrollViewReader { proxy in
             list
             #if DEBUG
                 .task { await screenshotDemo(proxy) }
             #endif
-                .task(id: model.revision) {
+                .task(id: [model.revision, asks ? 1 : 0]) {
+                    // The dollars first: the score takes the engine for
+                    // seconds. Only a stale score, and only with My wallet
+                    // itself on top: see ScoreView.
                     worth = try? await model.walletWorth()
+                    if asks && model.scoreStale { try? await model.walletScore() }
                 }
                 .task(id: model.todoRequests) {
                     guard model.todoRequests > 0, !home.todo.isEmpty else { return }
@@ -220,26 +233,11 @@ private struct WalletList: View {
 
             if let worth, !home.cards.isEmpty {
                 Section {
-                    let tile = NumberTiles(tiles: [NumberTile(label: worth.label, value: worth.value)], onWash: true)
-                    let info = InfoButton(title: worth.title, lines: worth.assumes, label: worth.title)
-                    Group {
-                        // At accessibility sizes the figure reaches the tile's
-                        // trailing edge, so an (i) in the corner covers its last digit.
-                        if size.isAccessibilitySize {
-                            VStack(alignment: .trailing, spacing: 0) {
-                                tile
-                                info.padding([.horizontal, .bottom], 16)
-                            }
-                            .background(Color.surface, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-                        } else {
-                            tile.overlay(alignment: .topTrailing) {
-                                info.padding(16)
-                            }
-                        }
-                    }
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
-                    .listRowSeparator(.hidden)
+                    WorthTile(worth: worth, score: currentScore()) { model.walletPath.append($0) }
+                        .id(Self.worthId)
+                        .listRowBackground(Color.clear)
+                        .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                        .listRowSeparator(.hidden)
                 }
             }
 
@@ -314,6 +312,14 @@ private struct WalletList: View {
 
     private static let sheetId = "sheet"
     private static let todoId = "todo"
+    private static let worthId = "worth"
+
+    private func currentScore() -> WalletScore? {
+        #if DEBUG
+        if let sample = WalletScore.debugSample(model.screenshotDetail) { return sample }
+        #endif
+        return model.cachedScore
+    }
 
     #if DEBUG
     private func screenshotDemo(_ proxy: ScrollViewProxy) async {
@@ -321,6 +327,9 @@ private struct WalletList: View {
         case "sheet":
             try? await Task.sleep(for: .milliseconds(400))
             proxy.scrollTo(Self.sheetId, anchor: .top)
+        case "worth":
+            try? await Task.sleep(for: .milliseconds(1500))
+            proxy.scrollTo(Self.worthId, anchor: .bottom)
         case "deck":
             for step in 1...8 {
                 try? await Task.sleep(for: .milliseconds(1100))
@@ -371,6 +380,90 @@ private struct WalletList: View {
         if refusal == nil { removed += 1 }
         removal = nil
         removing = nil
+    }
+}
+
+// The year's dollars, with the earnrate rank badge beside them (the rank,
+// never the score); a tap opens the score.
+private struct WorthTile: View {
+    let worth: WalletWorth
+    let score: WalletScore?
+    let open: (Route) -> Void
+    @State private var assumes = false
+    @Environment(\.dynamicTypeSize) private var size
+    #if DEBUG
+    @Environment(AppModel.self) private var model
+    #endif
+
+    private var route: Route? {
+        score?.rank == nil ? nil : .score
+    }
+
+    var body: some View {
+        let layout = size.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
+        layout {
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(worth.value)
+                        .font(.figure(.title3))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                    Button {
+                        assumes = true
+                    } label: {
+                        Image(systemName: "info.circle")
+                            .foregroundStyle(.tint)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel(worth.title)
+                    .infoPopover(isPresented: $assumes, title: worth.title, lines: worth.assumes)
+                }
+                Text(worth.label)
+                    .font(.caption)
+                    .foregroundStyle(Color.inkSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if route != nil {
+                HStack(spacing: 8) {
+                    lead
+                    if !size.isAccessibilitySize {
+                        RowChevron()
+                    }
+                }
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.surface, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .onTapGesture { if let route { open(route) } }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(worth.value), \(worth.label)")
+        .accessibilityValue(spoken)
+        .accessibilityAddTraits(route == nil ? [] : .isButton)
+        .accessibilityAction { if let route { open(route) } }
+        .accessibilityAction(named: worth.title) { assumes = true }
+        #if DEBUG
+        .task {
+            guard model.screenshotDetail == "worth" else { return }
+            try? await Task.sleep(for: .seconds(2.5))
+            assumes = true
+        }
+        #endif
+    }
+
+    @ViewBuilder private var lead: some View {
+        if let rank = score?.rank {
+            ScoreBadge(rank: rank.id, size: .small)
+        }
+    }
+
+    private var spoken: String {
+        score?.rank?.spoken ?? ""
     }
 }
 

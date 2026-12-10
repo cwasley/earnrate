@@ -3,12 +3,56 @@
 // Worker that stores short links carries no card data. It refuses what
 // /rate's own reader (decodeReport in site/rate/link.ts) refuses;
 // tests/site-reports.test.ts holds the two to the same answers.
+import { RANKS, rankOfScore, type Rank } from './app/score-badge.ts'
 import {
   MAX_CARDS,
   MAX_LINES,
   REPORT_MAX_LENGTH,
   spendOk,
 } from './report-policy.ts'
+
+// The earnrate score the link's maker sees (a whole number from 0 to 100)
+// and its rank, stored beside the report.
+export type LinkScore = { score: number; rank: Rank }
+
+const SCORE = /^(?:0|[1-9]\d?|100)$/
+
+// Both or neither: null when neither is given, false when either is wrong.
+// A score read back from `/r/<id>/data` is checked only for form, as
+// `storedScore` is, so the page and its preview show the same rank.
+export function scoreForm(
+  score: string | null,
+  rank: string | null,
+): LinkScore | null | false {
+  if (score === null && rank === null) return null
+  if (score === null || rank === null || !SCORE.test(score)) return false
+  const known = RANKS.find((r) => r === rank)
+  return known === undefined ? false : { score: Number(score), rank: known }
+}
+
+// A score sent to be stored. One whose rank isn't the score's is dropped
+// (null), not refused: a tab left open across a threshold change still
+// saves its report, without a score, so a stored rank always matches.
+export function checkScore(
+  score: string | null,
+  rank: string | null,
+): LinkScore | null | false {
+  const checked = scoreForm(score, rank)
+  return checked && checked.rank !== rankOfScore(checked.score) ? null : checked
+}
+
+// A stored score as read back, or null when it isn't one. Its rank isn't
+// worked out again: a link keeps the rank its maker saw, even if the
+// thresholds change later.
+export function storedScore(meta: {
+  score?: unknown
+  rank?: unknown
+}): LinkScore | null {
+  const { score, rank } = meta
+  if (typeof score !== 'number' || typeof rank !== 'string') return null
+  const checked = scoreForm(String(score), rank)
+  return checked === false ? null : checked
+}
 
 // Built from the card data by scripts/build-report-codes.ts. A card's `p`
 // lists each of its choices: how many may be picked and its options' codes;

@@ -26,6 +26,7 @@ import {
   feeYearFigure,
   feeYearResult,
   inOrder,
+  midSentence,
   num,
   shortCardName,
   wholeDollars,
@@ -93,6 +94,7 @@ export function feeVerdict(
   const fee = wholeDollars(card.annual_fee ?? 0)
   const name = shortCardName(card.name)
   const { card: own, best } = w.at(w.typical)
+  const at = w.yours ? 'On your spending' : 'At typical spending'
   const leader = catalog.cards.find((c) => c.id === best.cards[0]?.cardId)
   // The one "close to the best card" rule, as a share of the spending, and
   // a gap under ABOUT_EVEN_DOLLARS a year.
@@ -136,7 +138,7 @@ export function feeVerdict(
     : w.lines.length > NAMED_LINES
       ? 'in its bonus categories'
       : `on ${inOrder(w.lines.map(lineWords))}`
-  const typical = `A year, on typical spending of about ${wholeDollars(w.typical)} a month ${spentOn}.`
+  const typical = `A year, on ${w.yours ? 'your' : 'typical'} spending of about ${wholeDollars(w.typical)} a month ${spentOn}.`
   const versus = `the best no-fee card${leader === undefined ? '' : `, the ${shortCardName(leader.name)},`}`
   const counted = whatsCounted(
     catalog,
@@ -153,10 +155,10 @@ export function feeVerdict(
     const kind: FeeVerdictKind = close ? 'even' : net >= 0 ? 'worth' : 'not'
     const lead =
       all <= 0
-        ? 'At typical spending'
+        ? at
         : used > 0
-          ? `With the credits you've marked used (${wholeDollars(used)} a year), at typical spending`
-          : 'With no credits marked used, at typical spending'
+          ? `With the credits you've marked used (${wholeDollars(used)} a year), ${midSentence(at)}`
+          : `With no credits marked used, ${midSentence(at)}`
     const feeIsGap =
       !close && used === 0 && all > 0 && wholeDollars(needed) === fee
     const figureNote =
@@ -223,8 +225,8 @@ export function feeVerdict(
       some === null ? '' : `, such as ${creditsNamed(some.map((c) => c.name))}`
     const sentence =
       wholeDollars(needed) === fee
-        ? `At typical spending the ${name} earns about the same as ${versus} so its ${fee} fee ${covers ? `is covered only if you use that much of its ${wholeDollars(all)} in credits a year${such}` : `comes out about even only if you use all ${wholeDollars(all)} of its credits a year`}.`
-        : `At typical spending the ${name} costs about ${wholeDollars(needed)} a year more than ${versus} after its ${fee} fee, ${covers ? `unless you use about ${wholeDollars(needed)} of its ${wholeDollars(all)} in credits a year${such}` : `and comes out about even if you use all ${wholeDollars(all)} of its credits a year`}.`
+        ? `${at} the ${name} earns about the same as ${versus} so its ${fee} fee ${covers ? `is covered only if you use that much of its ${wholeDollars(all)} in credits a year${such}` : `comes out about even only if you use all ${wholeDollars(all)} of its credits a year`}.`
+        : `${at} the ${name} costs about ${wholeDollars(needed)} a year more than ${versus} after its ${fee} fee, ${covers ? `unless you use about ${wholeDollars(needed)} of its ${wholeDollars(all)} in credits a year${such}` : `and comes out about even if you use all ${wholeDollars(all)} of its credits a year`}.`
     return {
       kind,
       held: false,
@@ -267,8 +269,8 @@ export function feeVerdict(
     counted,
     headline: headlineOf(base, close),
     sentence: noCreditsFeeIsGap(base, close)
-      ? `At typical spending the ${name} earns about the same as ${versus} so its ${fee} fee isn't covered.`
-      : `At typical spending the ${name} ${netWords(base, close)} ${versus} after its ${fee} fee${all <= 0 ? '' : kind === 'not' ? `, still about ${wholeDollars(-allNet)} short if you use ${lone}` : base >= 0 ? `, before ${lone}` : ''}.`,
+      ? `${at} the ${name} earns about the same as ${versus} so its ${fee} fee isn't covered.`
+      : `${at} the ${name} ${netWords(base, close)} ${versus} after its ${fee} fee${all <= 0 ? '' : kind === 'not' ? `, still about ${wholeDollars(-allNet)} short if you use ${lone}` : base >= 0 ? `, before ${lone}` : ''}.`,
     net: base,
     creditsNeeded: null,
   }
@@ -348,7 +350,7 @@ function whatsCounted(
     card.currency === 'cash'
       ? 'Cash back at face value.'
       : `${currencyName(catalog, card.currency)} at ${num(centsPerUnit)}¢ each, ${saved ? 'your saved value' : "earnrate's default"}.`,
-    `The spending is ${feeWorthMix(w)}, the same every month.`,
+    `${w.yours ? 'Your spending' : 'The spending'} is ${feeWorthMix(w)}, the same every month.`,
     feeWorthSites(w),
     credits.length === 0
       ? ''

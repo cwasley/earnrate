@@ -26,7 +26,7 @@ test('waking on a new day refreshes My wallet and its slow answers, then the wid
   for (const step of [
     'walletHome = ',
     'revision += 1',
-    'done = [:]',
+    'forgetAnswers()',
     'updateElsewhere()',
   ]) {
     expect(wallet).toContain(step)
@@ -34,4 +34,16 @@ test('waking on a new day refreshes My wallet and its slow answers, then the wid
   expect(wallet.slice(wallet.indexOf('updateElsewhere()'))).not.toMatch(
     /\btry\b/,
   )
+})
+
+test('launch refreshes the wallet once: the day is marked before the engine is ready', async () => {
+  const source = await readFile(
+    path.join(ROOT, 'ios/earnrate/earnrate/AppModel.swift'),
+    'utf8',
+  )
+  const start = body(source, 'func start() async')
+  const marked = start.indexOf('elsewhereDay = Day.text(.now)')
+  expect(marked).toBeGreaterThan(-1)
+  expect(marked).toBeLessThan(start.indexOf('phase = .ready(engine)'))
+  expect(start.match(/refreshWallet\(\)/g)).toHaveLength(1)
 })

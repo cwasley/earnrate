@@ -12,11 +12,30 @@ struct WalletSettingsSheet: View {
     @State private var attempt = 0
     @State private var refusal: String?
     @State private var explainingNudges = false
+    @State private var path: [Page] = []
+    @State private var detent = PresentationDetent.medium
+
+    // Counted in `model.savingCredits` from the tap, so the score under the
+    // sheet asks once it's saved.
+    private func save(_ edit: [String: Any]) {
+        model.savingCredits += 1
+        Task {
+            refusal = await model.editSettings(edit)
+            model.savingCredits -= 1
+        }
+    }
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             Form {
                 if let settings {
+                    Section {
+                        NavigationLink(value: Page.spending) {
+                            SpendingSettingRow(row: settings.spending)
+                        }
+                        .navigationLinkIndicatorVisibility(.hidden)
+                    }
+                    .surfaceRows()
                     Section {
                         SwiftUI.Toggle(settings.reminders.label, isOn: Binding(get: { model.remindersOn }, set: { on in
                             Task { await model.setReminders(on) }
@@ -75,12 +94,12 @@ struct WalletSettingsSheet: View {
                         Section {
                             if let transfer = points.transfer {
                                 SwiftUI.Toggle(transfer.label, isOn: Binding(get: { transfer.on }, set: { on in
-                                    Task { refusal = await model.editSettings(["transfer": on]) }
+                                    save(["transfer": on])
                                 }))
                             }
                             ForEach(points.values) { value in
                                 PointValueRow(value: value, points: points) { cents in
-                                    Task { refusal = await model.editSettings(["pointValue": ["id": value.id, "cents": orNull(cents)]]) }
+                                    save(["pointValue": ["id": value.id, "cents": orNull(cents)]])
                                 }
                             }
                         } header: {
@@ -111,6 +130,21 @@ struct WalletSettingsSheet: View {
                 }
                 .surfaceRows()
             }
+            #if DEBUG
+            // `-EarnrateOpen settings:apple-pay` opens Log Apple Pay
+            // purchases (`settings:apple-pay-status` at its end).
+            .task {
+                guard let detail = model.screenshotDetail else { return }
+                if detail.hasPrefix("apple-pay") {
+                    detent = .large
+                    while settings == nil {
+                        try? await Task.sleep(for: .milliseconds(300))
+                        if Task.isCancelled { return }
+                    }
+                    path = [.applePay]
+                }
+            }
+            #endif
             .listSectionSpacing(24)
             .canvasList()
             .navigationTitle(model.walletHome.settings)
@@ -131,6 +165,28 @@ struct WalletSettingsSheet: View {
                 await model.checkNotifications()
                 await StoreNudges.shared.refreshAccess()
             }
+            .navigationDestination(for: Page.self) { page in
+                switch page {
+                case .spending: MySpendingView()
+                case .applePay:
+                    if let applePay = model.home?.applePay { ApplePaySetupView(text: applePay) }
+                }
+            }
+            #if DEBUG
+            // `-EarnrateOpen my-spending`: pushed a moment after the rows are
+            // on screen.
+            .task {
+                guard model.screenshotSpending else { return }
+                model.screenshotSpending = false
+                detent = .large
+                while settings == nil {
+                    try? await Task.sleep(for: .milliseconds(300))
+                    if Task.isCancelled { return }
+                }
+                try? await Task.sleep(for: .seconds(1))
+                path = [.spending]
+            }
+            #endif
             .refusalAlert($refusal)
             .closedFromOutside($explainingNudges)
             .sheet(isPresented: $explainingNudges) {
@@ -139,9 +195,39 @@ struct WalletSettingsSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.medium, .large], selection: $detent)
         // Solid at every height: over the deck, glass let card colors show through the footnotes.
         .presentationBackground(Color.canvas)
+    }
+}
+
+private enum Page: Hashable {
+    case spending
+    case applePay // only from `-EarnrateOpen settings:apple-pay`; the row is a link
+}
+
+// "My spending" with "Typical" or "$2,340/mo" beside it, under it at the
+// accessibility sizes.
+private struct SpendingSettingRow: View {
+    let row: WalletSettings.SpendingRow
+    @Environment(\.dynamicTypeSize) private var size
+
+    var body: some View {
+        HStack(spacing: 8) {
+            if size.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(row.title)
+                    Text(row.value).foregroundStyle(Color.inkSecondary)
+                }
+            } else {
+                Text(row.title)
+                Spacer(minLength: 8)
+                Text(row.value).foregroundStyle(Color.inkSecondary)
+            }
+            if size.isAccessibilitySize { Spacer(minLength: 0) }
+            RowChevron()
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 
