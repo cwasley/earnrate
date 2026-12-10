@@ -196,8 +196,11 @@ struct ScoreView: View {
                         if !score.raise.rows.isEmpty {
                             Section {
                                 ForEach(score.raise.rows) { row in
-                                    Button { open(row.opens) } label: { RaiseRowLabel(row: row).dimmed(dimmed) }
-                                        .buttonStyle(.plain)
+                                    Button { open(row.opens) } label: {
+                                        RaiseRowLabel(row: row, pending: row.kind == .card && score.cardPending == true)
+                                            .dimmed(dimmed)
+                                    }
+                                    .buttonStyle(.plain)
                                 }
                             } header: {
                                 SectionTitle(score.raise.title)
@@ -347,10 +350,11 @@ struct ScoreView: View {
 }
 
 private extension View {
-    // The rows while a recalculation mints: still there and tappable.
+    // The rows while a recalculation mints: still there and tappable. The
+    // badge swaps in one frame, so an ease-in fade reads as a beat late.
     func dimmed(_ on: Bool) -> some View {
         opacity(on ? 0.6 : 1)
-            .animation(.easeInOut(duration: 0.3), value: on)
+            .animation(.easeOut(duration: 0.3), value: on)
     }
 }
 
@@ -412,11 +416,18 @@ private struct NextChip: View {
 private struct ScoreFigure: View {
     let value: Int
     let outOf: String
+    @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(alignment: .firstTextBaseline, spacing: 6) { figure }
+        // At the largest size the chip under it wraps, so the figure stacks
+        // too rather than run wider than it.
+        if size >= .accessibility5 {
             VStack(spacing: 0) { figure }
+        } else {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) { figure }
+                VStack(spacing: 0) { figure }
+            }
         }
     }
 
@@ -549,6 +560,8 @@ private struct ScoreRowLabel: View {
 // A to-do that raises the score, with its points in a chip.
 private struct RaiseRowLabel: View {
     let row: WalletScore.RaiseRow
+    // The card to add's points are still being worked out.
+    let pending: Bool
     @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
@@ -575,7 +588,17 @@ private struct RaiseRowLabel: View {
                 if !size.isAccessibilitySize {
                     Spacer(minLength: 0)
                 }
-                if let points = row.points {
+                if pending || (row.kind == .card && row.points != nil) {
+                    // The card's chip keeps its room while its points are worked
+                    // out, so only the chip fades in when they land.
+                    ZStack(alignment: .trailing) {
+                        PointsChip(points: "+00").hidden()
+                        if let points = row.points {
+                            PointsChip(points: points).transition(.opacity)
+                        }
+                    }
+                    .animation(.easeInOut(duration: 0.4), value: row.points)
+                } else if let points = row.points {
                     PointsChip(points: points)
                 }
             }

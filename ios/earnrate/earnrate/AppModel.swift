@@ -872,6 +872,12 @@ enum AppTab: Hashable {
     // screens show the stale score as it is, or say there's none, rather
     // than wait for one.
     private(set) var scoreFailed = false
+    // The key of a score shown before its card to add's points landed.
+    @ObservationIgnored private var pendingKey: String?
+
+    // The score shown is this wallet's, whole or still waiting on its
+    // card to add's points.
+    private func scoreShown(_ key: String) -> Bool { scoreSaved.key == key || pendingKey == key }
 
     // The credits step's words from the last score that had them: the
     // engine's, the same for every wallet, so the step can open before its
@@ -908,6 +914,7 @@ enum AppTab: Hashable {
     }
 
     private func workOutScore(_ key: String) async throws -> WalletScore? {
+        defer { if pendingKey == key { pendingKey = nil } }
         scoreFailed = false
         do {
             var fields: [String: Any] = ["today": Day.text(.now)]
@@ -919,8 +926,19 @@ enum AppTab: Hashable {
             let sent = sending()
             guard key == scoreKey(sent) else { throw CancellationError() }
             // Cached under the score's own key: between a wallet save and its
-            // revision, `done` still holds the old wallet's answers.
-            let score = try JSONDecoder().decode(WalletScore?.self, from: try await slow("score|\(key)", "walletScore", fields, sent: sent))
+            // revision, `done` still holds the old wallet's answers. The
+            // number comes first; the card to add's points take a second
+            // search, unless the engine kept it (after a credit answer).
+            fields["part"] = "first"
+            var score = try JSONDecoder().decode(WalletScore?.self, from: try await slow("score-first|\(key)", "walletScore", fields, sent: sent))
+            if score?.cardPending == true {
+                guard key == scoreKey() else { return score }
+                cachedScore = score
+                pendingKey = key
+                scoreStale = false
+                fields["part"] = "card"
+                score = try JSONDecoder().decode(WalletScore?.self, from: try await slow("score|\(key)", "walletScore", fields, sent: sent))
+            }
             // The wallet changed while it was worked out: the next call has it.
             guard key == scoreKey() else { return score }
             scoreSaved.key = key
@@ -966,6 +984,7 @@ enum AppTab: Hashable {
 
     private func forgetScore() {
         cachedScore = nil
+        pendingKey = nil
         scoreStale = false
         ScoreHistory.shared.walletReplaced()
         guard scoreSaved.score != nil || scoreSaved.key != nil else { return }
@@ -981,8 +1000,9 @@ enum AppTab: Hashable {
         ScoreHistory.shared.reset()
         // Worked out again, as a first score is: only the from-scratch best
         // stays kept.
-        done = done.filter { !$0.key.hasPrefix("score|") }
+        done = done.filter { !$0.key.hasPrefix("score|") && !$0.key.hasPrefix("score-first|") }
         cachedScore = nil
+        pendingKey = nil
         scoreStale = true
         scoreFailed = false
         scoreSaved.key = nil
@@ -1089,7 +1109,7 @@ enum AppTab: Hashable {
         Self.save(next, Self.spendingKey)
         revision += 1
         forgetAnswers()
-        scoreStale = scoreSaved.key != scoreKey()
+        scoreStale = !scoreShown(scoreKey())
         scoreFailed = false
         updateElsewhere()
         warmUp()
@@ -1191,7 +1211,7 @@ enum AppTab: Hashable {
     // dropped while still running, the same run would be asked for again
     // behind it.
     private static func ownKey(_ key: String) -> Bool {
-        ["score|", "score-scratch|", "next|", "setups|"].contains { key.hasPrefix($0) }
+        ["score|", "score-first|", "score-scratch|", "next|", "setups|"].contains { key.hasPrefix($0) }
     }
 
     // After a change to the wallet or the spending. Next card and Best
@@ -1315,7 +1335,7 @@ enum AppTab: Hashable {
         revision += 1
         forgetAnswers()
         if hasCards {
-            scoreStale = scoreSaved.key != scoreKey()
+            scoreStale = !scoreShown(scoreKey())
             scoreFailed = false
         } else {
             forgetScore()

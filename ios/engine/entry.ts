@@ -456,8 +456,13 @@ import {
   scratchBest,
   toNextRankText,
   walletScore as scoreOfWallet,
+  walletScoreFirst,
+  cardToAddPoints,
+  withCardPoints,
   walletScoreInput,
+  type FirstScore,
   type RaiseRow,
+  type WalletScore as EngineScore,
   type ScoreRank,
   type ScratchBest,
 } from '../../src/engine/wallet-score.ts'
@@ -3748,6 +3753,10 @@ export type WalletScoreScreen = {
   // The raise-it list's card to add, with the same points, when it adds at
   // least a point: one entry at most.
   cardPoints: { cardId: string; points: string; label: string }[]
+  // `part: 'first'` left out the card to add's points: its raise-it row has
+  // none and `cardPoints` is empty until `part: 'card'` gives the whole
+  // score.
+  cardPending?: true
   share: {
     title: string
     untitled: string
@@ -3759,6 +3768,8 @@ export type WalletScoreScreen = {
   }
   dataChanged: string
 } | null
+
+type ScoreRaiseRow = (EngineScore | FirstScore)['raise'][number]
 
 const SCORE_OPEN = 'See your earnrate score'
 
@@ -3845,12 +3856,15 @@ export function scorePictureName(id: string): string {
 }
 
 // The score screen's JSON; null with no cards (or none earnrate knows).
-// Pass `scratch` from `scoreScratch` to skip the slow half.
+// Pass `scratch` from `scoreScratch` to skip the slow half. `part: 'first'`
+// leaves out the card to add's points (`cardPending`) unless its search is
+// kept already; `part: 'card'` then gives the whole score, as no `part` does.
 export function walletScore(request: {
   wallet?: unknown
   today?: string
   spending?: unknown
   scratch?: unknown
+  part?: unknown
 }): WalletScoreScreen {
   const c = loaded()
   const today = request.today ?? localToday()
@@ -3859,15 +3873,33 @@ export function walletScore(request: {
   const { shortName } = names()
   const input = walletScoreInput(c, wallet, today)
   const scratch = scratchOf(request.scratch)
-  const s = scoreOfWallet(c, input, today, spendingOf(request.spending), {
+  const spending = spendingOf(request.spending)
+  const options = {
     ...(scratch === undefined ? {} : { scratch }),
     cardName: shortName,
-  })
+  }
+  let s: EngineScore | FirstScore | null
+  if (request.part === 'first' || request.part === 'card') {
+    const first = walletScoreFirst(c, input, today, spending, options)
+    const card =
+      first === null
+        ? null
+        : cardToAddPoints(c, input, today, spending, first, {
+            kept: request.part === 'first',
+          })
+    s =
+      first === null
+        ? null
+        : card === undefined
+          ? first
+          : withCardPoints(first, card)
+  } else s = scoreOfWallet(c, input, today, spending, options)
   if (s === null) return null
+  const pending = s.cardPoints === null
   const unanswered = s.creditsUnanswered > 0
   const held = input.cards.map((h) => h.id)
   const openCredits = s.raise.find((r) => r.kind === 'credits')
-  const opensOf = (r: RaiseRow): ScoreOpens =>
+  const opensOf = (r: ScoreRaiseRow): ScoreOpens =>
     r.kind === 'todo'
       ? {
           kind: 'settings',
@@ -3877,7 +3909,7 @@ export function walletScore(request: {
       : r.kind === 'credits'
         ? { kind: 'credits' }
         : { kind: 'card', cardId: r.cardId }
-  const raiseRow = (r: RaiseRow) => {
+  const raiseRow = (r: ScoreRaiseRow) => {
     const due = r.kind === 'todo' ? r.due : null
     const by = due === null ? null : `by ${nearDate(due, today)}`
     const tag = by === null ? null : `${SCORE_WORDS.quarter} · ${by}`
@@ -4046,7 +4078,7 @@ export function walletScore(request: {
               : ["Both figures count only the credits you've marked used"]),
       ],
     },
-    cardPoints: s.cardPoints
+    cardPoints: (s.cardPoints ?? [])
       .filter((p) => p.points > 0)
       .map((p) => ({
         cardId: p.cardId,
@@ -4054,6 +4086,7 @@ export function walletScore(request: {
         label: `Adds ${String(p.points)} to your earnrate score`,
       })),
     share: share(s.score),
+    ...(pending ? { cardPending: true as const } : {}),
   }
 }
 

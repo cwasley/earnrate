@@ -109,6 +109,9 @@ struct WalletScore: Codable, Hashable, Identifiable {
     let cardPoints: [CardPoints]
     let share: Share
     let dataChanged: String
+    // The number came first: the card to add's points are still being
+    // worked out, so its raise-it row has none yet and `cardPoints` is empty.
+    let cardPending: Bool?
 
     var id: String { "\(version)|\(credits?.unanswered ?? 0)|\(score ?? 0)" }
 }

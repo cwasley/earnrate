@@ -10,7 +10,8 @@ const SWIFT = path.join(ROOT, 'ios/earnrate/earnrate')
 const swift = (file: string) => readFile(path.join(SWIFT, file), 'utf8')
 
 // A field's kind: a JSON type, another struct of the contract, a list of
-// one ('[Row]'), or either of those or null ('?Credits').
+// one ('[Row]'), either of those or null ('?Credits'), or a field only
+// some scores have ('~boolean').
 type Kind = string
 const CONTRACT: Record<string, Record<string, Kind>> = {
   WalletScore: {
@@ -30,6 +31,7 @@ const CONTRACT: Record<string, Record<string, Kind>> = {
     cardPoints: '[CardPoints]',
     share: 'Share',
     dataChanged: 'string',
+    cardPending: '~boolean',
   },
   Rank: {
     id: 'rank',
@@ -80,6 +82,7 @@ const FOCUS = ['picks', 'activations', 'credits', 'bonus', 'anniversary']
 
 // Every place `value` breaks the contract, as "path: why".
 function breaks(value: unknown, kind: Kind, at: string): string[] {
+  if (kind.startsWith('~')) return breaks(value, kind.slice(1), at)
   if (kind.startsWith('?'))
     return value === null ? [] : breaks(value, kind.slice(1), at)
   if (kind.startsWith('['))
@@ -98,7 +101,9 @@ function breaks(value: unknown, kind: Kind, at: string): string[] {
       ...Object.entries(fields).flatMap(([k, sub]) =>
         k in value
           ? breaks((value as Record<string, unknown>)[k], sub, `${at}.${k}`)
-          : [`${at}.${k}: missing`],
+          : sub.startsWith('~')
+            ? []
+            : [`${at}.${k}: missing`],
       ),
     ]
   }

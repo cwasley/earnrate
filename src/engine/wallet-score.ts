@@ -149,6 +149,32 @@ export type ScoreOptions = {
   memo?: boolean
 }
 
+type CardRow = Extract<RaiseRow, { kind: 'card' }>
+type CreditsRow = Extract<RaiseRow, { kind: 'credits' }>
+type CardToAdd = Omit<CardRow, 'kind' | 'title'>
+
+// `walletScoreFirst`'s score: all of `walletScore` but the card to add's
+// points, which take a second search (about half a score's time). The card
+// keeps its row in `raise`, with no points yet, as it does whenever they come
+// to 0 or more. `cardToAddPoints` works them out and `withCardPoints` puts
+// them in, which gives exactly what `walletScore` gives.
+export type FirstScore = Omit<WalletScore, 'rows' | 'cardPoints' | 'raise'> & {
+  rows: Omit<WalletScore['rows'], 'cards'> & {
+    cards: { points: null; cardId: string | null }
+  }
+  cardPoints: null
+  raise: (
+    Exclude<RaiseRow, CardRow> | (Omit<CardRow, 'points'> & { points: null })
+  )[]
+  // What the second search starts from; null with no card to add.
+  pending: {
+    cardId: string
+    picks: Picks
+    gain: number
+    scratch: ScratchBest | null
+  } | null
+}
+
 const clampScore = (n: number) => Math.max(0, Math.min(100, Math.round(n)))
 
 const scoreOf = (net: number, yardstick: number) =>
@@ -460,6 +486,23 @@ function bestToAdd(
   return best
 }
 
+// The card-to-add search for this input is kept already.
+function searchKept(
+  catalog: Catalog,
+  input: ScoreInput,
+  today: string,
+  spending: Spending,
+): boolean {
+  const scored: ScoreInput = { ...input, cards: known(catalog, input) }
+  const { wallet } = reportWallet(catalog, scored, today, spending)
+  const key = searchKey(
+    wallet,
+    spending.lines,
+    reportOptions(catalog, scored, today),
+  )
+  return searches.get(catalog)?.has(key) === true
+}
+
 // The number and what it rests on. Null with no card earnrate knows, or no
 // spending to score.
 function scoreCore(
@@ -538,25 +581,22 @@ function scoreCore(
 
 type Core = NonNullable<ReturnType<typeof scoreCore>>
 
-// The card to add with the points it would really add. Adding a card moves
-// the yardstick, so they're the score of the wallet with it added and set up
-// (its credits unanswered, as they are the moment it's added), against that
-// wallet's own yardstick, less the score now. Below zero when the next card
-// to add then adds more still.
-function cardToAdd(
+type Next = { cardId: string; picks: Picks; gain: number }
+
+const doneOf = (catalog: Catalog, next: Next, today: string) => ({
+  picks: next.picks,
+  activated: activationsOpen(catalog, next.cardId, today),
+})
+
+// The input with the card to add added and set up, its credits unanswered.
+function withAdded(
   catalog: Catalog,
-  core: Core,
+  scored: ScoreInput,
+  next: Next,
   today: string,
-  spending: Spending,
-  memo: boolean,
-) {
-  const { next, scored, score } = core
-  if (next === null) return null
-  const done = {
-    picks: next.picks,
-    activated: activationsOpen(catalog, next.cardId, today),
-  }
-  const added: ScoreInput = {
+): ScoreInput {
+  const done = doneOf(catalog, next, today)
+  return {
     ...scored,
     cards: [
       ...scored.cards,
@@ -567,34 +607,65 @@ function cardToAdd(
       },
     ],
   }
+}
+
+// The card to add with the points it would really add. Adding a card moves
+// the yardstick, so they're the score of the wallet with it added and set up
+// (its credits unanswered, as they are the moment it's added), against that
+// wallet's own yardstick, less the score now. Below zero when the next card
+// to add then adds more still.
+function cardToAdd(
+  catalog: Catalog,
+  scored: ScoreInput,
+  next: Next,
+  score: number,
+  fromScratch: ScratchBest | null,
+  today: string,
+  spending: Spending,
+  memo: boolean,
+): CardToAdd {
   // Every card is tried as the next one to add: a spend milestone or point
   // pooling can make a card add more beside the new card than it adds now.
   const after = scoreCore(
     catalog,
-    added,
+    withAdded(catalog, scored, next, today),
     today,
     spending,
-    core.fromScratch,
+    fromScratch,
     memo,
   )
   return {
     cardId: next.cardId,
     dollars: next.gain,
     points: (after?.score ?? score) - score,
-    done,
+    done: doneOf(catalog, next, today),
   }
 }
 
-export function walletScore(
+// At most RAISE_ROWS: to-dos worth a point, by points, then unanswered
+// credits, then the card to add.
+function raiseRows<C>(
+  todos: ScoreTodo[],
+  credits: CreditsRow | undefined,
+  card: C | null,
+): (ScoreTodo | CreditsRow | C)[] {
+  const tail: (CreditsRow | C)[] = [
+    ...(credits === undefined ? [] : [credits]),
+    ...(card === null ? [] : [card]),
+  ]
+  return [
+    ...todos.filter((t) => t.points > 0).slice(0, RAISE_ROWS - tail.length),
+    ...tail,
+  ]
+}
+
+function firstScore(
   catalog: Catalog,
+  core: Core,
   input: ScoreInput,
   today: string,
-  spending: Spending,
-  options: ScoreOptions = {},
-): WalletScore | null {
-  const memo = options.memo ?? true
-  const core = scoreCore(catalog, input, today, spending, options.scratch, memo)
-  if (core === null) return null
+  options: ScoreOptions,
+): FirstScore {
   const {
     cards,
     scored,
@@ -604,6 +675,8 @@ export function walletScore(
     simulate,
     full,
     net,
+    next,
+    fromScratch,
     scratch,
     withYours,
     withCard,
@@ -641,26 +714,18 @@ export function walletScore(
       : []
   })
   const open = choices.filter((c) => c.answer === null)
-  const next = cardToAdd(catalog, core, today, spending, memo)
-  // Never offered to raise a score it would lower; the Cards row still names
-  // it, since it adds CARD_TO_ADD_LINE in dollars.
-  const card = next !== null && next.points >= 0 ? next : null
-
-  const raise: RaiseRow[] = []
-  const tail: RaiseRow[] = []
-  if (open.length > 0)
-    tail.push({
-      kind: 'credits',
-      title: answerCreditsText(open.length, open.filter((c) => c.night).length),
-      unanswered: open.length,
-      cardIds: [...new Set(open.map((c) => c.cardId))],
-    })
-  if (card !== null)
-    tail.push({ kind: 'card', title: CARD_TO_ADD_TITLE, ...card })
-  raise.push(
-    ...todos.filter((t) => t.points > 0).slice(0, RAISE_ROWS - tail.length),
-    ...tail,
-  )
+  const credits: CreditsRow | undefined =
+    open.length > 0
+      ? {
+          kind: 'credits',
+          title: answerCreditsText(
+            open.length,
+            open.filter((c) => c.night).length,
+          ),
+          unanswered: open.length,
+          cardIds: [...new Set(open.map((c) => c.cardId))],
+        }
+      : undefined
 
   return {
     score,
@@ -685,15 +750,152 @@ export function walletScore(
         unanswered: open.length,
         dollars: full.heldCredits,
       },
-      cards: { points: card?.points ?? 0, cardId: next?.cardId ?? null },
+      cards: { points: null, cardId: next?.cardId ?? null },
     },
     todos,
+    cardPoints: null,
+    // Shown until its points say otherwise, as they rarely do.
+    raise: raiseRows(
+      todos,
+      credits,
+      next === null
+        ? null
+        : {
+            kind: 'card' as const,
+            title: CARD_TO_ADD_TITLE,
+            cardId: next.cardId,
+            dollars: next.gain,
+            points: null,
+            done: doneOf(catalog, next, today),
+          },
+    ),
+    pending:
+      next === null
+        ? null
+        : {
+            cardId: next.cardId,
+            picks: next.picks,
+            gain: next.gain,
+            scratch: fromScratch,
+          },
+  }
+}
+
+// A first score finished with its card to add's points.
+export function withCardPoints(
+  first: FirstScore,
+  added: CardToAdd | null,
+): WalletScore {
+  const { pending: _pending, ...rest } = first
+  // Never offered to raise a score it would lower; the Cards row still names
+  // it, since it adds CARD_TO_ADD_LINE in dollars.
+  const card = added !== null && added.points >= 0 ? added : null
+  return {
+    ...rest,
+    rows: {
+      ...first.rows,
+      cards: { points: card?.points ?? 0, cardId: first.rows.cards.cardId },
+    },
     cardPoints:
       card === null
         ? []
         : [{ cardId: card.cardId, points: card.points, dollars: card.dollars }],
-    raise,
+    raise: raiseRows(
+      first.todos,
+      first.raise.find((r): r is CreditsRow => r.kind === 'credits'),
+      card === null
+        ? null
+        : { kind: 'card' as const, title: CARD_TO_ADD_TITLE, ...card },
+    ),
   }
+}
+
+export function walletScore(
+  catalog: Catalog,
+  input: ScoreInput,
+  today: string,
+  spending: Spending,
+  options: ScoreOptions = {},
+): WalletScore | null {
+  const memo = options.memo ?? true
+  const core = scoreCore(catalog, input, today, spending, options.scratch, memo)
+  if (core === null) return null
+  const { next, scored, score, fromScratch } = core
+  return withCardPoints(
+    firstScore(catalog, core, input, today, options),
+    next === null
+      ? null
+      : cardToAdd(
+          catalog,
+          scored,
+          next,
+          score,
+          fromScratch,
+          today,
+          spending,
+          memo,
+        ),
+  )
+}
+
+// The score without the card to add's points: its number and every row
+// sooner, for a screen that shows them first.
+export function walletScoreFirst(
+  catalog: Catalog,
+  input: ScoreInput,
+  today: string,
+  spending: Spending,
+  options: ScoreOptions = {},
+): FirstScore | null {
+  const core = scoreCore(
+    catalog,
+    input,
+    today,
+    spending,
+    options.scratch,
+    options.memo ?? true,
+  )
+  return core === null ? null : firstScore(catalog, core, input, today, options)
+}
+
+// The card to add's points for a first score of the same input: the second
+// search. With `kept`, only when that search is kept already (undefined
+// otherwise), as after a credit answer.
+export function cardToAddPoints(
+  catalog: Catalog,
+  input: ScoreInput,
+  today: string,
+  spending: Spending,
+  first: FirstScore,
+  options: { memo?: boolean; kept?: boolean } = {},
+): CardToAdd | null | undefined {
+  const next = first.pending
+  if (next === null) return null
+  const scored: ScoreInput = { ...input, cards: known(catalog, input) }
+  const memo = options.memo ?? true
+  if (
+    options.kept === true &&
+    !(
+      memo &&
+      searchKept(
+        catalog,
+        withAdded(catalog, scored, next, today),
+        today,
+        spending,
+      )
+    )
+  )
+    return undefined
+  return cardToAdd(
+    catalog,
+    scored,
+    next,
+    first.score,
+    next.scratch,
+    today,
+    spending,
+    memo,
+  )
 }
 
 // ---------- words ----------
@@ -746,7 +948,7 @@ export const NOT_A_CREDIT_SCORE =
   "It's not a credit score: it rates what your cards earn."
 
 type YardstickParts = Pick<
-  WalletScore,
+  WalletScore | FirstScore,
   'net' | 'netSetUp' | 'yardstickKind' | 'rows' | 'raise'
 >
 
@@ -778,7 +980,7 @@ export function yardstickWith(s: YardstickParts): string | null {
 // earns says so.
 export function scoreSentence(
   s: Pick<
-    WalletScore,
+    WalletScore | FirstScore,
     | 'score'
     | 'cards'
     | 'net'
