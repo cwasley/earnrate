@@ -11,6 +11,11 @@
       field: welcome_offer.note
       summary: The offer note no longer calls it a limited-time offer or mentions a one-time $300 Capital One Travel Stays credit, since Capital One's card page and current offer terms no longer offer either. The bonus is unchanged, 75,000 miles after $4,000 in purchases in the first 3 months.
       source: https://www.capitalone.com/credit-cards/venture/
+    - cause: wording
+      card: capital-one-venture
+      field: rules.capital-one-travel-hotels-vacation-rentals-car-rentals.note
+      summary: The Capital One Travel note no longer says activities booked there earn the base 2X, because Capital One's current offer terms (disclosure 43015) list activities among the bookings that earn 5 miles per dollar while the card page doesn't. The 5X rule still covers hotels, vacation rentals and rental cars only.
+      source: https://disclosures.capitalone.com/disclosure.43015.en-US.html
     - cause: quote
       card: capital-one-venture
       field: evidence
