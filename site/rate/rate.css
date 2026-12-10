@@ -106,8 +106,13 @@
 
 /* With every credit used, under the figure while any is unanswered. */
 .rate-up-to {
+  display: grid;
   margin: 6px 0 0;
   font-weight: 600;
+}
+
+.rate-up-to > * {
+  grid-area: 1 / 1;
 }
 
 .rate-lead {
