@@ -9,11 +9,12 @@ network: mastercard
 currency: C1
 last_verified: 2026-11-01
 verified_by: claude
+offer_checked: 2026-12-10
 source_urls:
   - https://www.capitalone.com/credit-cards/venture/
   # The card page's "Important disclosures" (pricing and rewards FAQ); the
   # number is the page's offer id and changes when Capital One changes it.
-  - https://disclosures.capitalone.com/disclosure.42174.en-US.html
+  - https://disclosures.capitalone.com/disclosure.43015.en-US.html
 base_rate: 2
 annual_fee: 95
 foreign_transaction_fee: 0
@@ -22,7 +23,7 @@ welcome_offer:
   spend: 4000
   months: 3
   repeat: { after_months: 48, from: bonus, also: [capital-one-venture-x] }
-  note: Labeled a limited-time offer, with no end date stated. Comes with a one-time $300 Capital One Travel Stays credit for hotel and vacation rental bookings through Capital One Travel, expiring one year after account opening. Available by applying through the card page. Not available to anyone who received a new cardmember bonus for the Venture or Venture X in the past 48 months.
+  note: Available by applying through the card page. Not available to anyone who received a new cardmember bonus for the Venture or Venture X in the past 48 months.
 rules:
   - id: capital-one-travel-hotels-vacation-rentals-car-rentals
     match:
@@ -43,6 +44,7 @@ rules:
 # Not modeled on purpose: the first-year $300 Capital One Travel Stays credit
 # and the $120 Global Entry/TSA PreCheck credit.
 todo:
+  - Capital One's current offer terms (disclosure 43015, linked from the card page as "Important disclosures") pay 5 miles per dollar on "hotels, vacation rentals, rental cars and activities" booked through Capital One Travel, while the card page still lists only hotels, vacation rentals and rental cars. The 5X rule and its note leave activities at 2X until this is settled.
   - Network isn't shown in the card page's visible text. Set to mastercard from the page's embedded product data (cardNetwork MasterCard); confirm against a current card or the Rates & Fees disclosure.
 # Issuer text backing each rule; `yarn check-sources` checks it weekly.
 evidence:
@@ -52,27 +54,24 @@ evidence:
   - rule: capital-one-travel-hotels-vacation-rentals-car-rentals
     url: https://www.capitalone.com/credit-cards/venture/
     quote: 'Earn 5X miles on hotels, vacation rentals and rental cars booked through Capital One Travel.'
-  - rule: capital-one-travel-hotels-vacation-rentals-car-rentals
-    url: https://disclosures.capitalone.com/disclosure.42174.en-US.html
-    quote: '5 miles per dollar for purchases (hotel, car rental, and vacation rental only) made through Capital One Travel'
   - rule: capital-one-entertainment
     url: https://www.capitalone.com/credit-cards/venture/
     quote: 'Eligible cardholders will earn 5 miles per dollar spent on Capital One Entertainment purchases.'
   - rule: capital-one-entertainment
-    url: https://disclosures.capitalone.com/disclosure.42174.en-US.html
+    url: https://disclosures.capitalone.com/disclosure.43015.en-US.html
     quote: 'Tickets purchased through the Capital One cardholder exclusive pre-sales'
   - rule: annual_fee
     url: https://www.capitalone.com/credit-cards/venture/
     quote: 'ANNUAL FEE $95 PURCHASE RATE'
   - rule: base_rate
-    url: https://disclosures.capitalone.com/disclosure.42174.en-US.html
+    url: https://disclosures.capitalone.com/disclosure.43015.en-US.html
     quote: 'You will earn 2 miles per dollar on net purchases'
   - rule: welcome_offer
-    url: https://disclosures.capitalone.com/disclosure.42174.en-US.html
+    url: https://disclosures.capitalone.com/disclosure.43015.en-US.html
     quote: 'new cardmember bonus for the Capital One Venture card or the Capital One Venture X card'
   - rule: welcome_offer
     url: https://www.capitalone.com/credit-cards/venture/
-    quote: 'plus earn 75,000 bonus miles once you spend $4,000 on purchases within the first 3 months'
+    quote: 'Earn 75,000 bonus miles once you spend $4,000 on purchases within the first 3 months'
   - rule: repeat
     url: https://www.capitalone.com/credit-cards/venture/
     quote: 'bonus for the Capital One Venture card or the Capital One Venture X card in the past 48 months'

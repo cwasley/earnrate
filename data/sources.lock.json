@@ -869,11 +869,12 @@
       ]
     },
     "https://www.capitalone.com/credit-cards/venture/": {
-      "checked": "2026-11-17",
+      "checked": "2026-12-10",
       "lines": [
         "4b0f75ac43076dd7",
         "5bedb96fb44ca784",
         "6fecd2e56733d42e",
+        "771cc3fe7108685e",
         "839aab7b150136fb",
         "8c5e01dbaaa354b4",
         "8faf9feefdf97c8a",
@@ -2421,6 +2422,16 @@
         "185d6927c4637856",
         "8c0851fc23f75dd2",
         "c393f33ff1acdda5"
+      ]
+    },
+    "https://disclosures.capitalone.com/disclosure.43015.en-US.html": {
+      "checked": "2026-12-10",
+      "lines": [
+        "5ff9f14132ccb0de",
+        "a76f70c114a65f72",
+        "c1ec9f94e167382b",
+        "c69e5c49f35e5fe6",
+        "ef734273944f45f8"
       ]
     }
   }

@@ -2,6 +2,10 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.10
+
+No rates or bonus amounts changed. The **Capital One Venture** (`capital-one-venture`) welcome offer is still 75,000 miles after $4,000 in purchases in the first 3 months ("Earn 75,000 bonus miles once you spend $4,000 on purchases within the first 3 months from account opening", [card page](https://www.capitalone.com/credit-cards/venture/), read in a browser 2026-12-10), but Capital One no longer labels it a limited-time offer or adds the one-time $300 Capital One Travel Stays credit, so the offer note drops both. The offer quote follows the page's new wording, which the weekly source check of 2026-12-10 had flagged as gone, and the terms quotes come from the offer terms the card page now links ([disclosure 43015](https://disclosures.capitalone.com/disclosure.43015.en-US.html)) in place of disclosure 42174. Those terms now list activities among the Capital One Travel bookings that earn 5 miles per dollar, while the card page doesn't; the card keeps activities at 2X with a TODO until that's settled.
+
 ## 2026.12.09.1
 
 No rates, credits or offers changed. Ink Business Unlimited's Instacart credit quote avoids the page's new "lnstacart" spelling, as Ink Business Cash's did in 2026.11.28.1. Chase's [Ink Business Unlimited page](https://creditcards.chase.com/business-credit-cards/ink/unlimited) still offers the $20 monthly credit "from 5/1/2025 through 12/31/2027"; the weekly source check of 2026-12-08 had flagged the old quote as gone.
