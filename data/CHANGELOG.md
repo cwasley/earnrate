@@ -2,6 +2,10 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.09.1
+
+No rates, credits or offers changed. Ink Business Unlimited's Instacart credit quote avoids the page's new "lnstacart" spelling, as Ink Business Cash's did in 2026.11.28.1. Chase's [Ink Business Unlimited page](https://creditcards.chase.com/business-credit-cards/ink/unlimited) still offers the $20 monthly credit "from 5/1/2025 through 12/31/2027"; the weekly source check of 2026-12-08 had flagged the old quote as gone.
+
 ## 2026.12.09
 
 Wording only; no rates, categories or offers changed. Short names (`short_name`) for Chase Freedom Flex ("Freedom Flex"), Citi Custom Cash ("Custom Cash") and U.S. Bank Cash+ ("Cash+"), as the other cards with one have, so answers' lines under the headline, the Apple Wallet pass, the iPhone app's store nudges and Recent changes call them that ("Activate Freedom Flex's bonus by Dec 14 to earn 7% here", "Custom Cash earns 5% here if restaurants is your 5% pick").
