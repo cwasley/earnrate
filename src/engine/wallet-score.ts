@@ -145,6 +145,8 @@ export type ScoreOptions = {
   scratch?: ScratchBest | null
   // The name a to-do uses for a card; the card's short name by default.
   cardName?: (cardId: string) => string
+  // False runs both card-to-add searches in full and keeps nothing.
+  memo?: boolean
 }
 
 const clampScore = (n: number) => Math.max(0, Math.min(100, Math.round(n)))
@@ -395,6 +397,69 @@ const activationsOpen = (catalog: Catalog, cardId: string, today: string) =>
     )
     .map((r) => r.id)
 
+// Credit answers never change which card the search puts first (no rate reads
+// them; held credits move every candidate alike), so the first card is kept
+// under everything else the search reads. Keyed by catalog identity: a
+// catalog must never be changed in place.
+const SEARCHES_KEPT = 32
+const searches = new WeakMap<Catalog, Map<string, string | null>>()
+
+const CREDIT_MARKS = new Set(['enrolled', 'skipped_credits'])
+
+function searchKey(
+  wallet: Wallet,
+  lines: Spending['lines'],
+  options: ReturnType<typeof reportOptions>,
+): string {
+  const unmarked = {
+    ...wallet,
+    cards: wallet.cards.map((held) =>
+      Object.fromEntries(
+        Object.entries(held).filter(([k]) => !CREDIT_MARKS.has(k)),
+      ),
+    ),
+  }
+  return JSON.stringify([options, unmarked, lines])
+}
+
+function bestToAdd(
+  catalog: Catalog,
+  wallet: Wallet,
+  lines: Spending['lines'],
+  options: ReturnType<typeof reportOptions>,
+  memo: boolean,
+) {
+  if (!memo)
+    return simulateAdditions(catalog, wallet, lines, options).additions[0]
+  let kept = searches.get(catalog)
+  if (!kept) {
+    kept = new Map()
+    searches.set(catalog, kept)
+  }
+  const key = searchKey(wallet, lines, options)
+  const first = kept.get(key)
+  if (first !== undefined) {
+    kept.delete(key)
+    kept.set(key, first)
+    return first === null
+      ? undefined
+      : simulateAdditions(
+          catalog,
+          wallet,
+          lines,
+          options,
+          (c) => c.id === first,
+        ).additions[0]
+  }
+  const best = simulateAdditions(catalog, wallet, lines, options).additions[0]
+  kept.set(key, best?.cardId ?? null)
+  if (kept.size > SEARCHES_KEPT) {
+    const oldest = kept.keys().next().value
+    if (oldest !== undefined) kept.delete(oldest)
+  }
+  return best
+}
+
 // The number and what it rests on. Null with no card earnrate knows, or no
 // spending to score.
 function scoreCore(
@@ -403,6 +468,7 @@ function scoreCore(
   today: string,
   spending: Spending,
   given: ScratchBest | null | undefined,
+  memo: boolean,
 ) {
   const cards = known(catalog, input)
   if (cards.length === 0) return null
@@ -420,12 +486,13 @@ function scoreCore(
   const full = simulate(projected)
   const net = simulate(asSetUp(catalog, projected, report, scored, today)).net
   // The best card to add, from one run (reportNext's).
-  const best = simulateAdditions(
+  const best = bestToAdd(
     catalog,
     wallet,
     spending.lines,
     reportOptions(catalog, scored, today),
-  ).additions[0]
+    memo,
+  )
   const next = best !== undefined && Math.round(best.gain) > 0 ? best : null
 
   const fromScratch =
@@ -481,6 +548,7 @@ function cardToAdd(
   core: Core,
   today: string,
   spending: Spending,
+  memo: boolean,
 ) {
   const { next, scored, score } = core
   if (next === null) return null
@@ -501,7 +569,14 @@ function cardToAdd(
   }
   // Every card is tried as the next one to add: a spend milestone or point
   // pooling can make a card add more beside the new card than it adds now.
-  const after = scoreCore(catalog, added, today, spending, core.fromScratch)
+  const after = scoreCore(
+    catalog,
+    added,
+    today,
+    spending,
+    core.fromScratch,
+    memo,
+  )
   return {
     cardId: next.cardId,
     dollars: next.gain,
@@ -517,7 +592,8 @@ export function walletScore(
   spending: Spending,
   options: ScoreOptions = {},
 ): WalletScore | null {
-  const core = scoreCore(catalog, input, today, spending, options.scratch)
+  const memo = options.memo ?? true
+  const core = scoreCore(catalog, input, today, spending, options.scratch, memo)
   if (core === null) return null
   const {
     cards,
@@ -565,7 +641,7 @@ export function walletScore(
       : []
   })
   const open = choices.filter((c) => c.answer === null)
-  const next = cardToAdd(catalog, core, today, spending)
+  const next = cardToAdd(catalog, core, today, spending, memo)
   // Never offered to raise a score it would lower; the Cards row still names
   // it, since it adds CARD_TO_ADD_LINE in dollars.
   const card = next !== null && next.points >= 0 ? next : null
