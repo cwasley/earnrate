@@ -1222,9 +1222,9 @@ enum AppTab: Hashable {
             let began = clock.now
             defer { print("warm-up done in \(began.duration(to: clock.now))") }
             #endif
-            if self.scoreInSight {
+            if self.scoreInSight && !self.scoreFailed {
                 _ = try? await self.walletScore()
-            } else if self.scoreSoon && !self.scoreFailed && self.scoreSaved.key != self.scoreKey() {
+            } else if self.hasCards && self.scoreSoon && !self.scoreFailed && self.scoreSaved.key != self.scoreKey() {
                 self.warmingAfterScore = true
                 return
             }

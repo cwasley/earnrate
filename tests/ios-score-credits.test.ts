@@ -350,7 +350,7 @@ test('the warm-up after a save works out a score only while the score is in sigh
   )
   const warm = block(model, 'private func warmUp(')
   expect(warm).toMatch(
-    /if self\.scoreInSight \{\s*_ = try\? await self\.walletScore\(\)\s*\}/,
+    /if self\.scoreInSight && !self\.scoreFailed \{\s*_ = try\? await self\.walletScore\(\)\s*\}/,
   )
   expect(warm.match(/walletScore\(\)/g)).toHaveLength(1)
 })
@@ -366,7 +366,7 @@ test('a score wanted soon goes first: Next card and Best setups wait for it to l
   )
   const warm = block(model, 'private func warmUp(')
   expect(warm).toMatch(
-    /\} else if self\.scoreSoon && !self\.scoreFailed && self\.scoreSaved\.key != self\.scoreKey\(\) \{\s*self\.warmingAfterScore = true\s*return\s*\}/,
+    /\} else if self\.hasCards && self\.scoreSoon && !self\.scoreFailed && self\.scoreSaved\.key != self\.scoreKey\(\) \{\s*self\.warmingAfterScore = true\s*return\s*\}/,
   )
   expect(warm.indexOf('warmingAfterScore = true')).toBeLessThan(
     warm.indexOf('self.nextCard(all: false)'),
