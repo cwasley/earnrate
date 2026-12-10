@@ -3,6 +3,37 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.10'
+  date: 2026-12-10
+  changes:
+    - cause: wording
+      card: capital-one-venture
+      field: welcome_offer.note
+      summary: The offer note no longer calls it a limited-time offer or mentions a one-time $300 Capital One Travel Stays credit, since Capital One's card page and current offer terms no longer offer either. The bonus is unchanged, 75,000 miles after $4,000 in purchases in the first 3 months.
+      source: https://www.capitalone.com/credit-cards/venture/
+    - cause: issuer
+      card: capital-one-venture
+      field: rules.capital-one-travel-activities
+      was: null
+      now: { match: { merchants: [capital-one-travel-activities] }, rate: 5 }
+      summary: Activities booked through Capital One Travel earn 5 miles per dollar, where they had earned the base 2X. Capital One's current offer terms (disclosure 43015) pay 5 miles per dollar on "hotels, vacation rentals, rental cars and activities only"; the earlier terms (disclosure 42174) said "hotel, car rental, and vacation rental only".
+      source: https://disclosures.capitalone.com/disclosure.43015.en-US.html
+      detected: 2026-12-10
+    - cause: wording
+      card: capital-one-venture
+      field: rules.capital-one-travel-hotels-vacation-rentals-car-rentals.note
+      summary: The Capital One Travel note no longer says activities booked there earn the base 2X; they earn 5X under a rule of their own.
+      source: https://disclosures.capitalone.com/disclosure.43015.en-US.html
+    - cause: quote
+      card: capital-one-venture
+      field: evidence
+      summary: The offer quote reads "Earn 75,000 bonus miles once you spend $4,000 on purchases within the first 3 months", as the card page now says, and the terms quotes come from Capital One's current offer terms (disclosure 43015), which the card page's "Important disclosures" opens, in place of 42174. The Capital One Travel rules quote the terms' list of 5X bookings and their line on hotel incidentals.
+      source: https://disclosures.capitalone.com/disclosure.43015.en-US.html
+    - cause: review
+      card: capital-one-venture
+      field: offer_checked
+      summary: The welcome offer was re-read on Capital One's card page and offer terms on Dec 10, 2026.
+
 - version: '2026.12.09.1'
   date: 2026-12-09
   changes:
