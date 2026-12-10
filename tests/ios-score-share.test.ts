@@ -62,6 +62,40 @@ test('the score and the cheat sheet share through the same system sheet', async 
   expect(sheet.match(/UIActivityViewController\(/g)).toHaveLength(1)
 })
 
+test('Messages gets the link alone, under a preview built on the phone; the picture goes where pictures are kept', async () => {
+  const share = await swift('ScoreShare.swift')
+  expect(share).toContain('static let chosen = ScoreShareForm.link')
+  const form = share.slice(
+    share.indexOf('case .link:'),
+    share.indexOf('case .pictureAndLink:'),
+  )
+  expect(form).toContain(
+    'let takers = PictureShare.keepers.union([.copyToPasteboard, .airDrop])',
+  )
+  expect(form).toContain('item.only = takers')
+  expect(form).toContain('item.describes = false')
+  expect(form).toContain(
+    'return [ScoreLinkItem(link: link, preview: preview, skips: takers), item]',
+  )
+  expect(share).toContain('if let type, skips.contains(type) { return nil }')
+  expect(share).toContain(
+    'let title = shown ? score.share.title : score.share.untitled',
+  )
+  expect(share).toContain('metadata.title = title')
+  expect(share).not.toMatch(
+    /LPMetadataProvider|URLSession|startFetchingMetadata/,
+  )
+  const sheet = await swift('SheetPicture.swift')
+  for (const kept of [
+    '.saveToCameraRoll',
+    '.assignToContact',
+    '.print',
+    'SaveToFiles',
+  ])
+    expect(sheet).toContain(kept)
+  expect(sheet).toContain('return type.map(only.contains) == true ? url : nil')
+})
+
 // SF Pro Semibold's advances at 6.51 pt (the list's 9.3 pt at its 0.7
 // minimum scale), in thousandths of the size, for characters 32 to 126,
 // measured with CoreText. Small sizes are tracked wider, so this errs wide.

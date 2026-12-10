@@ -1,4 +1,6 @@
+import LinkPresentation
 import SwiftUI
+import UniformTypeIdentifiers
 
 // The score's Share button, and the sheet it opens with the two switches and
 // a preview of the picture.
@@ -43,7 +45,7 @@ private struct ScoreShareSheet: View {
 
     @State private var showCards = true
     @State private var showScore = true
-    @State private var picture: (choice: Choice, file: SheetPictureFile)?
+    @State private var picture: (choice: Choice, file: SheetPictureFile, square: Data?)?
     @State private var opening = false
 
     private struct Choice: Hashable {
@@ -82,7 +84,8 @@ private struct ScoreShareSheet: View {
         .task(id: choice) {
             let choice = choice
             if let png = ScorePicture.png(score, showCards: choice.cards, showScore: choice.score) {
-                picture = (choice, SheetPictureFile(png: png, filename: "earnrate-score.png"))
+                let square = ScorePicture.png(score, showCards: choice.cards, showScore: choice.score, square: true)
+                picture = (choice, SheetPictureFile(png: png, filename: "earnrate-score.png"), square)
             }
         }
     }
@@ -154,34 +157,86 @@ private struct ScoreShareSheet: View {
         let shown = choice.score
         let link = score.share.url
         let title = shown ? score.share.title : score.share.untitled
+        let square = picture?.square
         Task { @MainActor in
-            await PictureShare.present(file, title: title, extra: [ScoreLinkItem(link: link)]) { opening = false }
+            await PictureShare.present(file, title: title, items: { item in
+                ScoreShareForm.chosen.items(item, link: link, title: title, picture: file.png, square: square)
+            }) { opening = false }
         }
     }
 }
 
-// The link shared beside the picture, as text, where text goes with it: not
-// into Photos, Files, a contact or a printout.
+// What the score's Share sends to Messages, Mail and the like. Photos,
+// Files, Print and a contact always get the picture alone. Only a real
+// phone shows which one a friend's Messages keeps: change `chosen`.
+private enum ScoreShareForm {
+    // One bubble: the link, under a preview built here from the picture.
+    // Copy and AirDrop take the picture.
+    case link
+    // Two bubbles, the picture and then the link as text (1.5).
+    case pictureAndLink
+    // The picture alone; its printed address is the way in.
+    case picture
+
+    static let chosen = ScoreShareForm.link
+
+    @MainActor
+    func items(_ item: SheetShareItem, link: String, title: String, picture: Data, square: Data?) -> [Any] {
+        switch self {
+        case .link:
+            let takers = PictureShare.keepers.union([.copyToPasteboard, .airDrop])
+            item.only = takers
+            item.describes = false
+            let preview = ScoreLinkItem.preview(link: link, title: title, picture: picture, square: square)
+            return [ScoreLinkItem(link: link, preview: preview, skips: takers), item]
+        case .pictureAndLink:
+            return [item, ScoreLinkItem(link: link, preview: nil, skips: PictureShare.keepers)]
+        case .picture:
+            return [item]
+        }
+    }
+}
+
+// The link, to every place but `skips`: as text beside the picture, or with
+// a `preview` as the one thing shared, a URL whose preview comes from here.
+// The preview is built on the phone; nothing fetches the page.
 private final class ScoreLinkItem: NSObject, UIActivityItemSource {
     let link: String
+    let preview: LPLinkMetadata?
+    let skips: Set<UIActivity.ActivityType>
 
-    private static let pictureOnly: Set<UIActivity.ActivityType> = [
-        .saveToCameraRoll,
-        .assignToContact,
-        .print,
-        UIActivity.ActivityType(rawValue: "com.apple.DocumentManagerUICore.SaveToFiles"),
-    ]
-
-    init(link: String) {
+    init(link: String, preview: LPLinkMetadata?, skips: Set<UIActivity.ActivityType>) {
         self.link = link
+        self.preview = preview
+        self.skips = skips
     }
 
+    // The sheet's header shows the icon, square; the whole picture is the
+    // preview's image.
+    static func preview(link: String, title: String, picture: Data, square: Data?) -> LPLinkMetadata? {
+        guard let url = URL(string: link) else { return nil }
+        let metadata = LPLinkMetadata()
+        metadata.originalURL = url
+        metadata.url = url
+        metadata.title = title
+        metadata.imageProvider = NSItemProvider(item: picture as NSData, typeIdentifier: UTType.png.identifier)
+        metadata.iconProvider = NSItemProvider(item: (square ?? picture) as NSData, typeIdentifier: UTType.png.identifier)
+        return metadata
+    }
+
+    private var shared: Any { preview?.url ?? link }
+
+    // Text, even when a URL goes: a web URL among the items takes Save to
+    // Files and Add to Shared Album out of the sheet, and the picture with
+    // them.
     func activityViewControllerPlaceholderItem(_ controller: UIActivityViewController) -> Any { link }
 
     func activityViewController(_ controller: UIActivityViewController, itemForActivityType type: UIActivity.ActivityType?) -> Any? {
-        if let type, Self.pictureOnly.contains(type) { return nil }
-        return link
+        if let type, skips.contains(type) { return nil }
+        return shared
     }
+
+    func activityViewControllerLinkMetadata(_ controller: UIActivityViewController) -> LPLinkMetadata? { preview }
 }
 
 // The picture that's shared: the badge, the title and, by its switches, the
@@ -192,6 +247,9 @@ struct ScorePicture: View {
     let score: WalletScore
     let showCards: Bool
     let showScore: Bool
+    // Widened to a square on the same background, for the share sheet's
+    // square thumbnail, which crops a taller picture's printed address.
+    var square = false
 
     init(score: WalletScore, showCards: Bool, showScore: Bool) {
         self.score = score
@@ -251,6 +309,7 @@ struct ScorePicture: View {
         }
         .padding(.horizontal, pad)
         .frame(width: Self.size.width, height: Self.size.height)
+        .frame(width: square ? Self.size.height : Self.size.width)
         .background(LinearGradient(colors: [wash, paper], startPoint: .top, endPoint: .center))
         .environment(\.colorScheme, .light)
         .dynamicTypeSize(.large)
@@ -315,10 +374,12 @@ struct ScorePicture: View {
 
     // A PNG of the picture at three times its size.
     @MainActor
-    static func png(_ score: WalletScore, showCards: Bool, showScore: Bool) -> Data? {
-        let renderer = ImageRenderer(content: ScorePicture(score: score, showCards: showCards, showScore: showScore))
+    static func png(_ score: WalletScore, showCards: Bool, showScore: Bool, square: Bool = false) -> Data? {
+        var picture = ScorePicture(score: score, showCards: showCards, showScore: showScore)
+        picture.square = square
+        let renderer = ImageRenderer(content: picture)
         renderer.scale = 3
-        renderer.proposedSize = ProposedViewSize(size)
+        renderer.proposedSize = ProposedViewSize(width: square ? size.height : size.width, height: size.height)
         return renderer.uiImage?.pngData()
     }
 }

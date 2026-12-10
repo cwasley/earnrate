@@ -166,11 +166,14 @@ struct SheetPictureFile {
 }
 
 // The picture's file for the share sheet, under the title and thumbnail
-// ShareLink's preview showed.
+// ShareLink's preview showed. With `only` set, it goes only to those
+// places; its placeholder stays the file, so the sheet still offers them.
 final class SheetShareItem: NSObject, UIActivityItemSource {
     let url: URL
     let title: String
     let image: UIImage?
+    var only: Set<UIActivity.ActivityType>?
+    var describes = true
 
     init(url: URL, title: String, image: UIImage?) {
         self.url = url
@@ -180,9 +183,13 @@ final class SheetShareItem: NSObject, UIActivityItemSource {
 
     func activityViewControllerPlaceholderItem(_ controller: UIActivityViewController) -> Any { url }
 
-    func activityViewController(_ controller: UIActivityViewController, itemForActivityType type: UIActivity.ActivityType?) -> Any? { url }
+    func activityViewController(_ controller: UIActivityViewController, itemForActivityType type: UIActivity.ActivityType?) -> Any? {
+        guard let only else { return url }
+        return type.map(only.contains) == true ? url : nil
+    }
 
     func activityViewControllerLinkMetadata(_ controller: UIActivityViewController) -> LPLinkMetadata? {
+        guard describes else { return nil }
         let metadata = LPLinkMetadata()
         metadata.title = title
         if let image {
@@ -193,13 +200,26 @@ final class SheetShareItem: NSObject, UIActivityItemSource {
     }
 }
 
-// The system share sheet for a picture, with any `extra` items beside it.
-// It comes from UIKit, not ShareLink, so a button can show it's opening
-// until the sheet is up: iOS takes over a second. `done` runs once the sheet
-// is up, or as soon as it can't be shown.
+// The system share sheet for a picture; `items` may set the picture's item
+// up and put others beside it. It comes from UIKit, not ShareLink, so a
+// button can show it's opening until the sheet is up: iOS takes over a
+// second. `done` runs once the sheet is up, or as soon as it can't be shown.
 enum PictureShare {
+    // Places that keep a picture, never a link.
+    static let keepers: Set<UIActivity.ActivityType> = [
+        .saveToCameraRoll,
+        .assignToContact,
+        .print,
+        UIActivity.ActivityType(rawValue: "com.apple.DocumentManagerUICore.SaveToFiles"),
+    ]
+
     @MainActor
-    static func present(_ picture: SheetPictureFile, title: String, extra: [Any] = [], done: @escaping () -> Void) async {
+    static func present(
+        _ picture: SheetPictureFile,
+        title: String,
+        items: (SheetShareItem) -> [Any] = { [$0] },
+        done: @escaping () -> Void
+    ) async {
         // A frame for the spinner before the sheet's setup holds the main thread.
         try? await Task.sleep(for: .milliseconds(50))
         let url = FileManager.default.temporaryDirectory.appending(path: picture.filename)
@@ -208,7 +228,7 @@ enum PictureShare {
             return
         }
         let item = SheetShareItem(url: url, title: title, image: UIImage(data: picture.png))
-        let controller = UIActivityViewController(activityItems: [item] + extra, applicationActivities: nil)
+        let controller = UIActivityViewController(activityItems: items(item), applicationActivities: nil)
         top.present(controller, animated: true) { done() }
         // A present UIKit refuses (the last sheet still closing) never
         // calls back, which would leave the button spinning.
