@@ -106,12 +106,12 @@ struct ScoreBadge: View {
     }
 
     // The large badge as a picture, at `scale` pixels a point, with no
-    // shadow.
+    // shadow; `dark` only outlines the darkest ranks, as on screen.
     @MainActor
-    static func image(rank: ScoreRank, scale: CGFloat = 3) -> UIImage? {
+    static func image(rank: ScoreRank, scale: CGFloat = 3, dark: Bool = false) -> UIImage? {
         var badge = ScoreBadge(rank: rank, size: .large, still: true)
         badge.shadow = false
-        let renderer = ImageRenderer(content: badge.environment(\.colorScheme, .light))
+        let renderer = ImageRenderer(content: badge.environment(\.colorScheme, dark ? .dark : .light))
         renderer.scale = scale
         renderer.isOpaque = false
         return renderer.uiImage

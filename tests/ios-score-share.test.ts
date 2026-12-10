@@ -150,3 +150,36 @@ test("every card's picture name fits the two-column list on one line", async () 
     'BofA Customized Cash',
   )
 })
+
+test("the shared pictures follow the app's light or dark mode in the site's colors", async () => {
+  const sheet = await swift('SheetPicture.swift')
+  const share = await swift('ScoreShare.swift')
+  const site = await readFile(path.join(ROOT, 'site/app/picture.ts'), 'utf8')
+  const palette = (source: string, name: string): Record<string, string> =>
+    Object.fromEntries(
+      [
+        ...(
+          source.slice(source.indexOf(name)).split(/\n\s*\}|\n\s*\)/)[0] ?? ''
+        ).matchAll(/(\w+): (?:Color\(hex: )?'?"?(#[0-9a-f]{6})/g),
+      ].map((m) => [m[1] ?? '', m[2] ?? '']),
+    )
+  for (const [swiftName, siteName] of [
+    ['static let light', 'export const LIGHT'],
+    ['static let dark', 'export const DARK'],
+  ] as const) {
+    const app = palette(sheet, swiftName)
+    const web = palette(site, siteName)
+    for (const key of ['paper', 'ink', 'muted', 'line', 'accent'])
+      expect(app[key], `${swiftName} ${key}`).toBe(web[key] ?? 'missing')
+  }
+  expect(palette(sheet, 'static let dark')['wash']).toBe('#201a16')
+  for (const source of [sheet, share])
+    expect(source).toContain(
+      '.environment(\\.colorScheme, dark ? .dark : .light)',
+    )
+  expect(sheet).toContain('SheetPicture.png(sheet, dark: scheme == .dark)')
+  expect(share).toContain(
+    'private var choice: Choice { Choice(cards: showCards, score: showScore && score.score != nil, dark: scheme == .dark) }',
+  )
+  expect(share).toContain('ScoreBadge.image(rank: rank.id, dark: dark)')
+})

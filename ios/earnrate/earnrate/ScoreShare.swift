@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
 // a preview of the picture.
 struct ScoreShareButton: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.colorScheme) private var scheme
     let score: WalletScore
 
     init(score: WalletScore) {
@@ -29,7 +30,7 @@ struct ScoreShareButton: View {
                 for cards in [true, false] {
                     for shown in [true, false] {
                         let name = "score-picture-cards-\(cards ? "on" : "off")-score-\(shown ? "on" : "off").png"
-                        try? ScorePicture.png(score, showCards: cards, showScore: shown)?
+                        try? ScorePicture.png(score, showCards: cards, showScore: shown, dark: scheme == .dark)?
                             .write(to: FileManager.default.temporaryDirectory.appending(path: name))
                     }
                 }
@@ -40,6 +41,7 @@ struct ScoreShareButton: View {
 
 private struct ScoreShareSheet: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var scheme
     @Environment(\.dynamicTypeSize) private var size
     let score: WalletScore
 
@@ -51,9 +53,10 @@ private struct ScoreShareSheet: View {
     private struct Choice: Hashable {
         let cards: Bool
         let score: Bool
+        let dark: Bool
     }
 
-    private var choice: Choice { Choice(cards: showCards, score: showScore && score.score != nil) }
+    private var choice: Choice { Choice(cards: showCards, score: showScore && score.score != nil, dark: scheme == .dark) }
     private var ready: SheetPictureFile? { picture?.choice == choice ? picture?.file : nil }
 
     var body: some View {
@@ -83,8 +86,8 @@ private struct ScoreShareSheet: View {
         }
         .task(id: choice) {
             let choice = choice
-            if let png = ScorePicture.png(score, showCards: choice.cards, showScore: choice.score) {
-                let square = ScorePicture.png(score, showCards: choice.cards, showScore: choice.score, square: true)
+            if let png = ScorePicture.png(score, showCards: choice.cards, showScore: choice.score, dark: choice.dark) {
+                let square = ScorePicture.png(score, showCards: choice.cards, showScore: choice.score, dark: choice.dark, square: true)
                 picture = (choice, SheetPictureFile(png: png, filename: "earnrate-score.png"), square)
             }
         }
@@ -122,14 +125,14 @@ private struct ScoreShareSheet: View {
                     .resizable()
                     .scaledToFit()
             } else {
-                Color.white
+                choice.dark ? PicturePalette.dark.paper : PicturePalette.light.paper
             }
         }
         .frame(width: width, height: width * ScorePicture.size.height / ScorePicture.size.width)
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(.black.opacity(0.08), lineWidth: 1)
+                .strokeBorder(choice.dark ? .white.opacity(0.1) : .black.opacity(0.08), lineWidth: 1)
         }
         .shadow(color: .black.opacity(0.12), radius: 10, y: 4)
         .accessibilityElement(children: .ignore)
@@ -241,8 +244,8 @@ private final class ScoreLinkItem: NSObject, UIActivityItemSource {
 
 // The picture that's shared: the badge, the title and, by its switches, the
 // cards and the score. Nothing else about the person or their cards: tests
-// pin which fields this file reads. Always light, whatever the phone's appearance, since it's
-// shared. 1080 × 1350 pixels.
+// pin which fields this file reads. Light or dark as the app is when it's
+// drawn; the badge keeps its own colors. 1080 × 1350 pixels.
 struct ScorePicture: View {
     let score: WalletScore
     let showCards: Bool
@@ -250,6 +253,7 @@ struct ScorePicture: View {
     // Widened to a square on the same background, for the share sheet's
     // square thumbnail, which crops a taller picture's printed address.
     var square = false
+    var dark = false
 
     init(score: WalletScore, showCards: Bool, showScore: Bool) {
         self.score = score
@@ -259,14 +263,13 @@ struct ScorePicture: View {
 
     static let size = CGSize(width: 360, height: 450)
 
-    // The cheat sheet picture's light colors, and the 1x badge's top color
-    // for the wash.
-    private let paper = Color(hex: "#ffffff")
-    private let wash = Color(hex: "#fbf3ed")
-    private let ink = Color(hex: "#1d1b19")
-    private let muted = Color(hex: "#625d58")
-    private let line = Color(hex: "#e8e1d9")
-    private let accent = Color(hex: "#9a5020")
+    private var colors: PicturePalette { dark ? .dark : .light }
+    private var paper: Color { colors.paper }
+    private var wash: Color { colors.wash }
+    private var ink: Color { colors.ink }
+    private var muted: Color { colors.muted }
+    private var line: Color { colors.line }
+    private var accent: Color { colors.accent }
 
     private let pad: CGFloat = 24
     private let badgeWidth: CGFloat = 196
@@ -277,7 +280,7 @@ struct ScorePicture: View {
     var body: some View {
         VStack(spacing: 0) {
             Spacer(minLength: 28)
-            if let rank = score.rank, let badge = ScoreBadge.image(rank: rank.id) {
+            if let rank = score.rank, let badge = ScoreBadge.image(rank: rank.id, dark: dark) {
                 Image(uiImage: badge)
                     .resizable()
                     .scaledToFit()
@@ -311,7 +314,7 @@ struct ScorePicture: View {
         .frame(width: Self.size.width, height: Self.size.height)
         .frame(width: square ? Self.size.height : Self.size.width)
         .background(LinearGradient(colors: [wash, paper], startPoint: .top, endPoint: .center))
-        .environment(\.colorScheme, .light)
+        .environment(\.colorScheme, dark ? .dark : .light)
         .dynamicTypeSize(.large)
     }
 
@@ -374,9 +377,10 @@ struct ScorePicture: View {
 
     // A PNG of the picture at three times its size.
     @MainActor
-    static func png(_ score: WalletScore, showCards: Bool, showScore: Bool, square: Bool = false) -> Data? {
+    static func png(_ score: WalletScore, showCards: Bool, showScore: Bool, dark: Bool, square: Bool = false) -> Data? {
         var picture = ScorePicture(score: score, showCards: showCards, showScore: showScore)
         picture.square = square
+        picture.dark = dark
         let renderer = ImageRenderer(content: picture)
         renderer.scale = 3
         renderer.proposedSize = ProposedViewSize(width: square ? size.height : size.width, height: size.height)
