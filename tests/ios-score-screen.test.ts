@@ -258,7 +258,7 @@ test("another wallet's last score never stands in: emptying or replacing the wal
   )
   const move = block(model, 'func applyMove(')
   expect(move).toContain('if replace && refused == nil && scoreStale {')
-  expect(move).toContain('cachedScore = nil')
+  expect(move).toContain('show(nil, for: nil)')
   expect(move.indexOf('await change(')).toBeLessThan(
     move.indexOf('ScoreHistory.shared.walletReplaced()'),
   )
@@ -311,8 +311,11 @@ test("a score and its from-scratch best are cached under their own keys, so one 
   const model = await swift('AppModel.swift')
   const score = block(model, 'func walletScore() async throws -> WalletScore?')
   expect(score).toMatch(/let key = scoreKey\(\)/)
-  expect(block(model, 'private func workOutScore(')).toContain(
+  expect(block(model, 'private func cardPart(')).toContain(
     'slow("score|\\(key)", "walletScore"',
+  )
+  expect(block(model, 'private func workOutScore(')).toContain(
+    'slow("score-first|\\(key)", "walletScore"',
   )
   const scratch = block(model, 'private func scoreScratch()')
   expect(scratch).toMatch(
@@ -414,4 +417,74 @@ test('one score job at a time, the newest wins: a newer ask supersedes the waiti
     '["score|", "score-first|", "score-scratch|", "next|", "setups|"].contains { key.hasPrefix($0) }',
   )
   expect(model).not.toMatch(/working = \[:\]/)
+})
+
+test("the score on screen is judged by the key it was worked out for, not the last whole score's, so another wallet's first part never passes as current", async () => {
+  const model = await swift('AppModel.swift')
+  expect(model).toContain(
+    '@ObservationIgnored private var shownKey: String? = ScoreFile.load().key',
+  )
+  expect(block(model, 'private func scoreShown(')).toContain(
+    'shownKey == key && (cachedScore?.cardPending != true || pendingKey == key)',
+  )
+  expect(block(model, 'private func scoreShown(')).not.toContain('scoreSaved')
+  expect(block(model, 'private func show(')).toMatch(
+    /cachedScore = score\s*shownKey = key/,
+  )
+  expect(model.match(/cachedScore = /g)).toHaveLength(1)
+  expect(model.match(/shownKey = /g)).toHaveLength(1)
+  const run = block(model, 'private func workOutScore(')
+  expect(run).toMatch(
+    /guard key == scoreKey\(\) else \{ return score \}\s*show\(score, for: key\)\s*pendingKey = key/,
+  )
+  expect(run).toContain('defer { if pendingKey == key { pendingKey = nil } }')
+  expect(
+    block(model, 'func walletScore() async throws -> WalletScore?'),
+  ).toMatch(
+    /if scoreSaved\.key == key \{\s*show\(scoreSaved\.score, for: key\)/,
+  )
+})
+
+test("a card part that fails is tried once more, then the row shows without its points and nothing's left pending", async () => {
+  const model = await swift('AppModel.swift')
+  expect(block(model, 'private func workOutScore(')).toContain(
+    'score = try await cardPart(key, fields, sent: sent, first: score)',
+  )
+  const part = block(model, 'private func cardPart(')
+  expect(part).toMatch(
+    /for again in \[false, true\] \{\s*if again \{\s*try await Task\.sleep\(for: \.seconds\(1\)\)\s*guard key == scoreKey\(\) else \{ throw CancellationError\(\) \}/,
+  )
+  expect(part).toContain(
+    'slow("score|\\(key)", "walletScore", fields, sent: sent)',
+  )
+  expect(part).toMatch(
+    /\} catch is CancellationError \{\s*throw CancellationError\(\)\s*\} catch \{\}/,
+  )
+  expect(part).toMatch(
+    /var settled = first\s*settled\?\.cardPending = nil\s*return settled\s*\}$/,
+  )
+  expect(part).not.toContain('scoreFailed')
+})
+
+test("the card to add's chip keeps its room on the screen once it has had it, so a 0-point landing doesn't lose a line", async () => {
+  const view = await swift('ScoreView.swift')
+  expect(view).toContain(
+    'RaiseRowLabel(row: row, pending: row.kind == .card && (score.cardPending == true || cardRoom))',
+  )
+  expect(view).toMatch(
+    /\.onChange\(of: score\?\.cardPending == true, initial: true\) \{ _, now in\s*if now \{ cardRoom = true \}\s*\}/,
+  )
+  expect(view.match(/cardRoom = true/g)).toHaveLength(1)
+  expect(view).toContain('@State private var cardRoom = false')
+})
+
+test("the card to add's chip lines up with the other rows' chips at every size", async () => {
+  const view = await swift('ScoreView.swift')
+  const row = block(view, 'private struct RaiseRowLabel: View')
+  expect(row).toContain(
+    'ZStack(alignment: size.isAccessibilitySize ? .leading : .trailing) {',
+  )
+  expect(row).toContain(
+    'AnyLayout(VStackLayout(alignment: .leading, spacing: 6))',
+  )
 })

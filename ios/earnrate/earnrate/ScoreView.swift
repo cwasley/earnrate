@@ -39,10 +39,16 @@ struct ScoreView: View {
     // `debug:score-recalc`, `score-recalc-roll`, `score-recalc-quick` and
     // `score-recalc-quick-roll`: the sample, then 2 seconds in a
     // recalculation that lands what `debugLanded` says, 3.5 seconds later
-    // (0.3 for the quick ones).
+    // (0.3 for the quick ones). `debug:score-card-zero`: the sample with its
+    // card to add's points pending, then after 2 seconds with none.
     private var debugLanded: WalletScore? { WalletScore.debugLanded(model.screenshotDetail) }
     @State private var debugPhase = 0
     #endif
+
+    // The card to add's chip has had its room kept on this screen: it keeps
+    // it, so a row that lands with no points doesn't lose a line at the
+    // accessibility sizes. A List row's height change won't animate.
+    @State private var cardRoom = false
 
     // Start my score over, asked after a hidden hold on the badge.
     @State private var startingOver = false
@@ -197,7 +203,7 @@ struct ScoreView: View {
                             Section {
                                 ForEach(score.raise.rows) { row in
                                     Button { open(row.opens) } label: {
-                                        RaiseRowLabel(row: row, pending: row.kind == .card && score.cardPending == true)
+                                        RaiseRowLabel(row: row, pending: row.kind == .card && (score.cardPending == true || cardRoom))
                                             .dimmed(dimmed)
                                     }
                                     .buttonStyle(.plain)
@@ -246,6 +252,9 @@ struct ScoreView: View {
                 try? await Task.sleep(for: .milliseconds(50))
                 if asks && model.scoreStale { try? await model.walletScore() }
             }
+            .onChange(of: score?.cardPending == true, initial: true) { _, now in
+                if now { cardRoom = true }
+            }
             .task(id: recalculating) { await recalculate() }
             .alert("Start your score over?", isPresented: $startingOver) {
                 Button("Cancel", role: .cancel) {}
@@ -264,8 +273,10 @@ struct ScoreView: View {
             .task {
                 guard debugLanded != nil else { return }
                 try? await Task.sleep(for: .seconds(2))
-                debugPhase = 1
-                try? await Task.sleep(for: model.screenshotDetail?.hasPrefix("score-recalc-quick") == true ? .milliseconds(300) : .seconds(3.5))
+                if model.screenshotDetail != "score-card-zero" {
+                    debugPhase = 1
+                    try? await Task.sleep(for: model.screenshotDetail?.hasPrefix("score-recalc-quick") == true ? .milliseconds(300) : .seconds(3.5))
+                }
                 debugPhase = 2
             }
             // `-EarnrateOpen debug:score-start-over`: the score, then the ask
@@ -276,11 +287,16 @@ struct ScoreView: View {
                 startingOver = true
             }
             // `-EarnrateOpen score:raise`: the real score, scrolled to Raise
-            // your score once it's there.
+            // your score once it's there; `debug:score-card-zero` to its end.
             .task(id: score?.id) {
-                guard model.screenshotDetail == "raise", score != nil else { return }
+                let zero = model.screenshotDetail == "score-card-zero"
+                guard model.screenshotDetail == "raise" || zero, score != nil else { return }
                 try? await Task.sleep(for: .milliseconds(600))
-                proxy.scrollTo(Self.raiseId, anchor: .top)
+                if zero, let card = score?.raise.rows.first(where: { $0.kind == .card }) {
+                    proxy.scrollTo(card.id, anchor: .center)
+                } else {
+                    proxy.scrollTo(Self.raiseId, anchor: .top)
+                }
             }
             #endif
         }
@@ -560,7 +576,8 @@ private struct ScoreRowLabel: View {
 // A to-do that raises the score, with its points in a chip.
 private struct RaiseRowLabel: View {
     let row: WalletScore.RaiseRow
-    // The card to add's points are still being worked out.
+    // The card to add's points are still being worked out, or were on this
+    // screen: its chip's room stays.
     let pending: Bool
     @Environment(\.dynamicTypeSize) private var size
 
@@ -590,8 +607,9 @@ private struct RaiseRowLabel: View {
                 }
                 if pending || (row.kind == .card && row.points != nil) {
                     // The card's chip keeps its room while its points are worked
-                    // out, so only the chip fades in when they land.
-                    ZStack(alignment: .trailing) {
+                    // out, so only the chip fades in when they land. It sits
+                    // where the other rows' chips do: leading where they stack.
+                    ZStack(alignment: size.isAccessibilitySize ? .leading : .trailing) {
                         PointsChip(points: "+00").hidden()
                         if let points = row.points {
                             PointsChip(points: points).transition(.opacity)

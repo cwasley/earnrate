@@ -163,7 +163,7 @@ type WalletScoreJSON = {
   ranks: { id: string; from: number; to: number }[]
 }
 
-// The `let` fields each Swift struct in ScoreModels.swift declares.
+// The stored fields each Swift struct in ScoreModels.swift declares.
 async function swiftFields(): Promise<Record<string, string[]>> {
   const source = await swift('ScoreModels.swift')
   const lines = source.slice(0, source.indexOf('#if DEBUG')).split('\n')
@@ -173,7 +173,7 @@ async function swiftFields(): Promise<Record<string, string[]>> {
   for (const line of lines) {
     const decl = /^\s*(?:struct|enum) (\w+)/.exec(line)
     if (decl?.[1]) stack.push({ name: decl[1], depth })
-    const field = /^\s*let (\w+):/.exec(line)
+    const field = /^\s*(?:let|var) (\w+):[^{]*$/.exec(line)
     const top = stack.at(-1)
     if (field?.[1] && top && depth === top.depth + 1)
       (fields[top.name] ??= []).push(field[1])
@@ -265,6 +265,7 @@ test('the score debug screens are listed and the app opens each', async () => {
     'score-recalc',
     'score-recalc-roll',
     'score-recalc-quick-roll',
+    'score-card-zero',
   ]
   expect(
     SCREENS.filter((s) => s.name.startsWith('score')).map((s) => [

@@ -290,6 +290,8 @@ enum AppTab: Hashable {
     // `wallet:sheet` (scrolled to the cheat sheet), `wallet:deck` (each
     // card brought forward in turn) or `wallet:worth` (the year's figure's
     // (i) open), `credits-back` (Back from the score's credits step),
+    // `score-race` (a credit marked and put back before its score's card
+    // part lands),
     // `settings` (the wallet's settings),
     // `my-spending` (My spending, from the settings),
     // `card-settings:amex-gold#credits` (a saved card's settings, at a part),
@@ -383,8 +385,41 @@ enum AppTab: Hashable {
                 try? await Task.sleep(for: .seconds(4))
                 walletPath = [.score]
             }
+        case "score-race":
+            tab = .wallet
+            walletPath = [.score]
+            Task { await debugScoreRace() }
         default: tab = .wallet
         }
+    }
+
+    // Once the wallet's score is saved, a credit answer changes and its
+    // score's first part shows; before the card part lands, the wallet is put
+    // back byte for byte. What's shown then must be the saved score, current.
+    private func debugScoreRace() async {
+        for _ in 0..<300 where scoreSaved.key != scoreKey() || scoreStale {
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        guard let before = wallet.load() else { return }
+        for card in walletCards {
+            guard let tiles = try? await cardSettings(card.id).credits?.tiles, !tiles.isEmpty else { continue }
+            for mark in ["all", "none"] where wallet.load() == before {
+                _ = await edit(card.id, ["credits": mark])
+            }
+            if wallet.load() != before { break }
+        }
+        guard wallet.load() != before else { return print("score-race: no credit to change") }
+        for _ in 0..<2000 where cachedScore?.cardPending != true && scoreSaved.key != scoreKey() {
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        print("score-race: first part shown \(cachedScore?.cardPending == true)")
+        try? wallet.save(before)
+        try? await refreshWallet()
+        print("score-race: put back, stale \(scoreStale)")
+        for _ in 0..<300 where scoreStale {
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        print("score-race: shown is saved \(cachedScore == scoreSaved.score), stale \(scoreStale), pending \(cachedScore?.cardPending == true)")
     }
     #endif
 
@@ -867,17 +902,29 @@ enum AppTab: Hashable {
     // `scoreStale` says it was worked out for another wallet, spending,
     // card data or day.
     private(set) var cachedScore: WalletScore? = ScoreFile.load().score
+    // The key `cachedScore` was worked out for. A first part moves it but not
+    // `scoreSaved.key`, so only this says whose score is on screen.
+    @ObservationIgnored private var shownKey: String? = ScoreFile.load().key
     private(set) var scoreStale = true
     // The last try at a new score failed: until the next change, the
     // screens show the stale score as it is, or say there's none, rather
     // than wait for one.
     private(set) var scoreFailed = false
-    // The key of a score shown before its card to add's points landed.
+    // The key whose first part is shown while its card to add's points are
+    // still on their way.
     @ObservationIgnored private var pendingKey: String?
 
     // The score shown is this wallet's, whole or still waiting on its
-    // card to add's points.
-    private func scoreShown(_ key: String) -> Bool { scoreSaved.key == key || pendingKey == key }
+    // card to add's points: a first part whose card part was dropped is
+    // asked for again.
+    private func scoreShown(_ key: String) -> Bool {
+        shownKey == key && (cachedScore?.cardPending != true || pendingKey == key)
+    }
+
+    private func show(_ score: WalletScore?, for key: String?) {
+        cachedScore = score
+        shownKey = key
+    }
 
     // The credits step's words from the last score that had them: the
     // engine's, the same for every wallet, so the step can open before its
@@ -894,7 +941,7 @@ enum AppTab: Hashable {
         }
         let key = scoreKey()
         if scoreSaved.key == key {
-            cachedScore = scoreSaved.score
+            show(scoreSaved.score, for: key)
             scoreStale = false
             return scoreSaved.score
         }
@@ -933,11 +980,11 @@ enum AppTab: Hashable {
             var score = try JSONDecoder().decode(WalletScore?.self, from: try await slow("score-first|\(key)", "walletScore", fields, sent: sent))
             if score?.cardPending == true {
                 guard key == scoreKey() else { return score }
-                cachedScore = score
+                show(score, for: key)
                 pendingKey = key
                 scoreStale = false
                 fields["part"] = "card"
-                score = try JSONDecoder().decode(WalletScore?.self, from: try await slow("score|\(key)", "walletScore", fields, sent: sent))
+                score = try await cardPart(key, fields, sent: sent, first: score)
             }
             // The wallet changed while it was worked out: the next call has it.
             guard key == scoreKey() else { return score }
@@ -945,7 +992,7 @@ enum AppTab: Hashable {
             scoreSaved.score = score
             if let words = score?.credits { scoreSaved.words = words }
             ScoreFile.save(scoreSaved)
-            cachedScore = score
+            show(score, for: key)
             scoreStale = false
             scoreLanded()
             // Into the history only once it's seen: `MovingUpModifier`.
@@ -959,6 +1006,26 @@ enum AppTab: Hashable {
             }
             throw error
         }
+    }
+
+    // The whole score, after its first part: tried once more after a moment,
+    // then the first part with nothing left pending, so the card to add's
+    // row shows without its points rather than wait on them.
+    private func cardPart(_ key: String, _ fields: [String: Any], sent: Sent, first: WalletScore?) async throws -> WalletScore? {
+        for again in [false, true] {
+            if again {
+                try await Task.sleep(for: .seconds(1))
+                guard key == scoreKey() else { throw CancellationError() }
+            }
+            do {
+                return try JSONDecoder().decode(WalletScore?.self, from: try await slow("score|\(key)", "walletScore", fields, sent: sent))
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {}
+        }
+        var settled = first
+        settled?.cardPending = nil
+        return settled
     }
 
     // The warm-up that waited for this wallet's score goes on.
@@ -983,7 +1050,7 @@ enum AppTab: Hashable {
     }
 
     private func forgetScore() {
-        cachedScore = nil
+        show(nil, for: nil)
         pendingKey = nil
         scoreStale = false
         ScoreHistory.shared.walletReplaced()
@@ -1001,7 +1068,7 @@ enum AppTab: Hashable {
         // Worked out again, as a first score is: only the from-scratch best
         // stays kept.
         done = done.filter { !$0.key.hasPrefix("score|") && !$0.key.hasPrefix("score-first|") }
-        cachedScore = nil
+        show(nil, for: nil)
         pendingKey = nil
         scoreStale = true
         scoreFailed = false
@@ -1577,7 +1644,7 @@ enum AppTab: Hashable {
         let refused = await change("applyMove", ["fragment": fragment, "mode": replace ? "replace" : "add"])
         if replace && refused == nil && scoreStale {
             ScoreHistory.shared.walletReplaced()
-            cachedScore = nil
+            show(nil, for: nil)
         }
         return refused
     }

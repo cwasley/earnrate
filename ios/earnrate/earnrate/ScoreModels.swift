@@ -111,7 +111,8 @@ struct WalletScore: Codable, Hashable, Identifiable {
     let dataChanged: String
     // The number came first: the card to add's points are still being
     // worked out, so its raise-it row has none yet and `cardPoints` is empty.
-    let cardPending: Bool?
+    // Cleared when they can't be worked out (`AppModel.cardPart`).
+    var cardPending: Bool?
 
     var id: String { "\(version)|\(credits?.unanswered ?? 0)|\(score ?? 0)" }
 }
@@ -184,16 +185,34 @@ extension WalletScore {
             swap("\"id\": \"4x\", \"from\": 80, \"to\": 89, \"spoken\": \"earnrate rank 5x\"", "\"id\": \"5x\", \"from\": 90, \"to\": 96, \"spoken\": \"earnrate rank 5x\"")
             swap("4x now\", \"text\": \"Your cards earn 80% or more of what they could for your spending.\" }\n", "5x now\", \"text\": \"Your cards earn 90% or more of what they could for your spending.\" }\n")
             swap(#""next": { "rank": "5x", "points": 2, "text": "2 points to 5x" }"#, #""next": { "rank": "10x", "points": 6, "text": "6 points to 10x" }"#)
+        case "score-card-zero":
+            return decode(cardZeroJSON(pending: false))
         default:
             return nil
         }
         return decode(json)
     }
 
+    // The sample whose card to add adds no points: still pending, or landed.
+    private static func cardZeroJSON(pending: Bool) -> String {
+        var json = sampleJSON.replacingOccurrences(
+            of: #""tag": null, "points": "+6","#,
+            with: #""tag": null, "points": null,"#
+        )
+        if pending {
+            json = json.replacingOccurrences(of: #""version": "#, with: #""cardPending": true, "version": "#)
+        }
+        return json
+    }
+
     // What a score debug screen (`-EarnrateOpen debug:score…`) draws.
     static func debugSample(_ detail: String?) -> WalletScore? {
         guard let detail, detail.hasPrefix("score") else { return nil }
-        return detail == "score-credits" ? creditsSample : sample
+        switch detail {
+        case "score-credits": return creditsSample
+        case "score-card-zero": return decode(cardZeroJSON(pending: true))
+        default: return sample
+        }
     }
 
     private static func decode(_ json: String) -> WalletScore {

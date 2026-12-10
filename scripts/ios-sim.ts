@@ -136,6 +136,7 @@ export const SCREENS: Screen[] = [
     open: 'debug:score-recalc-quick-roll',
     wait: 6,
   },
+  { name: 'score-card-zero', open: 'debug:score-card-zero', wait: 6 },
   { name: 'credits-back', open: 'credits-back', wait: 10 },
   { name: 'wallet-worth', open: 'wallet:worth', wait: 8 },
   { name: 'raise-your-score', open: 'score:raise', wait: 10 },
