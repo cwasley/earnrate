@@ -14,8 +14,14 @@ struct AddCardsFlow: View {
     @State private var setup: Setup?
     @State private var asking = false
     @State private var finished = 0
+    // Done or Close is ending it.
+    @State private var closing = false
+    // `model.sheetCloses` as it opened: a tap from outside the app closes it
+    // by raising that.
+    @State private var closesAtOpen = 0
+    private typealias Unanswered = (cards: [String], ids: [String])
     // The added cards with a credit to answer, and the cards it was worked out for.
-    @State private var unanswered: (cards: [String], ids: [String]) = ([], [])
+    @State private var unanswered: Unanswered = ([], [])
 
     var body: some View {
         NavigationStack {
@@ -45,9 +51,11 @@ struct AddCardsFlow: View {
         .presentationBackground(Color.canvas)
         .onAppear {
             before = Set(model.walletCards.map(\.id))
+            closesAtOpen = model.sheetCloses
             model.addCardsOnScreen = true
         }
         .onDisappear {
+            swipedDown()
             model.addingCardsInPlace = false
             model.addCardsOnScreen = false
         }
@@ -65,16 +73,38 @@ struct AddCardsFlow: View {
 
     private func done() {
         finished += 1
+        closing = true
+        let (added, before, unanswered) = (added, before, unanswered)
         Task {
-            if !model.addingCardsInPlace, unanswered.cards != added {
-                unanswered = (added, await creditsToAnswer(added))
-            }
-            if !model.addingCardsInPlace {
-                model.tab = .wallet
-                if let landing { model.walletPath = landing }
-            }
+            await land(added, before, unanswered)
             dismiss()
         }
+    }
+
+    // A swipe down with cards added ends as Close does, on the screen Done
+    // leads to: the warm-up waits for the score that screen asks for. A
+    // sheet a tap from outside the app closed goes where that tap leads.
+    private func swipedDown() {
+        guard !closing, !added.isEmpty, !model.addingCardsInPlace,
+              model.sheetCloses == closesAtOpen else { return }
+        let (added, before, unanswered) = (added, before, unanswered)
+        Task { await land(added, before, unanswered) }
+    }
+
+    // My wallet, the score or its credits step; opened from an answer, back
+    // to it. Taken as the sheet stood, since a swipe down lands after the
+    // sheet has gone.
+    private func land(_ added: [String], _ before: Set<String>, _ known: Unanswered) async {
+        guard !model.addingCardsInPlace else { return }
+        let (tab, closes) = (model.tab, model.sheetCloses)
+        var unanswered = known
+        if unanswered.cards != added {
+            unanswered = (added, await creditsToAnswer(added))
+            // Someone may have moved on while that ran: leave them where they went.
+            guard model.tab == tab, model.sheetCloses == closes else { return }
+        }
+        model.tab = .wallet
+        if let landing = landing(added, before, unanswered) { model.walletPath = landing }
     }
 
     private func creditsToAnswer(_ ids: [String]) async -> [String] {
@@ -93,10 +123,10 @@ struct AddCardsFlow: View {
 
     // The credits step sits on the score, so Back lands where Done does: on
     // the score, which mints a first score there.
-    private var landing: [Route]? {
+    private func landing(_ added: [String], _ before: Set<String>, _ unanswered: Unanswered) -> [Route]? {
         let held = Set(model.walletCards.map(\.id))
-        let toAnswer = (cardsToAnswer() ?? []).filter(held.contains)
-        if firstCards, !held.isEmpty, scoreOpen() != nil {
+        let toAnswer = (cardsToAnswer(added, unanswered) ?? []).filter(held.contains)
+        if before.isEmpty, !held.isEmpty, scoreOpen() != nil {
             return toAnswer.isEmpty ? [.score] : [.score, .scoreCredits]
         }
         if !before.isEmpty, added.contains(where: toAnswer.contains) { return [.score, .scoreCredits] }
@@ -110,7 +140,7 @@ struct AddCardsFlow: View {
     // A score from before the add doesn't know the added cards, so their
     // own credits answer for them: worked out as each card is tapped, since
     // the score takes seconds.
-    private func cardsToAnswer() -> [String]? {
+    private func cardsToAnswer(_ added: [String], _ unanswered: Unanswered) -> [String]? {
         #if DEBUG
         if let sample = WalletScore.debugSample(model.screenshotDetail) { return sample.credits?.cardIds ?? [] }
         #endif
@@ -180,10 +210,14 @@ private struct CardPicker: View {
         .sensoryFeedback(.selection, trigger: tapped)
     }
 
+    // Counted in `model.savingCredits` from the tap, so the score Done or
+    // Close opens asks once the card is in.
     private func toggle(_ id: String) {
         guard !before.contains(id) else { return }
         tapped += 1
+        model.savingCredits += 1
         Task {
+            defer { model.savingCredits -= 1 }
             if held.contains(id) {
                 refusal = await model.remove(id)
                 if refusal == nil { added.removeAll { $0 == id } }

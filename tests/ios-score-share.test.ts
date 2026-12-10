@@ -32,6 +32,16 @@ test('the shared link never carries the score; the picture does', async () => {
   expect(share).not.toContain('"#"')
 })
 
+test('past what fits, the share sheet scrolls and keeps Share above the home indicator', async () => {
+  const share = await swift('ScoreShare.swift')
+  expect(share).toMatch(
+    /ViewThatFits\(in: \.vertical\) \{\s*column\(withButton: true\)[\s\S]*?ScrollView \{\s*column\(withButton: false\)\s*\}\s*\.safeAreaBar\(edge: \.bottom\) \{\s*shareButton/,
+  )
+  expect(share).toMatch(
+    /private func column\(withButton: Bool\) -> some View \{\s*VStack\(spacing: 20\) \{\s*preview\s*switches\s*if withButton \{ shareButton \}/,
+  )
+})
+
 test('the share button and picture keep the signatures other screens call', async () => {
   const share = await swift('ScoreShare.swift')
   expect(share).toContain('struct ScoreShareButton: View')

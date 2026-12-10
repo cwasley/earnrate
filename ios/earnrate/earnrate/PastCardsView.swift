@@ -56,8 +56,14 @@ struct PastCardsView: View {
         .refusalAlert($refusal)
     }
 
+    // Counted in `model.savingCredits` from the tap, so Back to the score
+    // asks once it's saved.
     private func save(_ edit: [String: Any]) {
-        Task { refusal = await model.editPastCards(edit) }
+        model.savingCredits += 1
+        Task {
+            refusal = await model.editPastCards(edit)
+            model.savingCredits -= 1
+        }
     }
 
     private func list(_ past: PastCards) -> some View {

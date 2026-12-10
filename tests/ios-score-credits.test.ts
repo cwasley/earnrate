@@ -133,7 +133,7 @@ test('the score hand-off reads the real score, and a sample only behind a debug 
   expect(block(flow, 'private func scoreOpen() -> String?')).toContain(
     'model.walletHome.score?.open',
   )
-  const toAnswer = block(flow, 'private func cardsToAnswer() -> [String]?')
+  const toAnswer = block(flow, 'private func cardsToAnswer(')
   expect(toAnswer).toContain('model.cachedScore')
   expect(toAnswer).toContain('unanswered.ids')
   expect(block(flow, 'private func creditsToAnswer(')).toContain(
@@ -144,17 +144,42 @@ test('the score hand-off reads the real score, and a sample only behind a debug 
 
 test('adding cards ends on the credits step or the score', async () => {
   const flow = await swift('AddCardsFlow.swift')
-  const landing = block(flow, 'private var landing: [Route]?')
+  const landing = block(flow, 'private func landing(')
   expect(landing).toContain(
     'return toAnswer.isEmpty ? [.score] : [.score, .scoreCredits]',
   )
   expect(landing).toContain(
     'if !before.isEmpty, added.contains(where: toAnswer.contains) { return [.score, .scoreCredits] }',
   )
-  expect(block(flow, 'private func done()')).toContain(
-    'model.walletPath = landing',
+  expect(block(flow, 'private func done()')).toMatch(
+    /await land\(added, before, unanswered\)\s*dismiss\(\)/,
+  )
+  const land = block(flow, 'private func land(')
+  expect(land).toContain('guard !model.addingCardsInPlace else { return }')
+  expect(land).toMatch(
+    /model\.tab = \.wallet\s*if let landing = landing\(added, before, unanswered\) \{ model\.walletPath = landing \}/,
   )
   expect(flow).toContain('SetupView(ids: added, finish: finishLabel)')
+})
+
+test('a swipe down with cards added ends where Close does, unless a tap from outside the app closed the sheet', async () => {
+  const flow = await swift('AddCardsFlow.swift')
+  expect(flow).toMatch(
+    /\.onDisappear \{\s*swipedDown\(\)\s*model\.addingCardsInPlace = false/,
+  )
+  expect(flow).toMatch(
+    /\.onAppear \{[^}]*closesAtOpen = model\.sheetCloses[^}]*\}/,
+  )
+  expect(flow).toContain(
+    'Button("Close", systemImage: "xmark") {\n                            if added.isEmpty { dismiss() } else { done() }',
+  )
+  expect(block(flow, 'private func done()')).toContain('closing = true')
+  const swiped = block(flow, 'private func swipedDown()')
+  expect(swiped).toMatch(
+    /guard !closing, !added\.isEmpty, !model\.addingCardsInPlace,\s*model\.sheetCloses == closesAtOpen else \{ return \}/,
+  )
+  expect(swiped).toContain('Task { await land(added, before, unanswered) }')
+  expect(flow).not.toContain('interactiveDismissDisabled')
 })
 
 test('only a real Back pop counts: a path replaced from outside the app or by a link marks nothing', async () => {
@@ -252,6 +277,15 @@ test('what a credit was before the screen marked it changes only when its save l
   )
 })
 
+test("card settings' tiles hear a refusal in the same step as its count, so no tap lands on the refused answers", async () => {
+  const settings = await swift('CardSettingsView.swift')
+  const section = block(settings, 'private struct CreditsSection')
+  expect(block(section, 'private func saving(')).toContain(
+    'saveTiles(edit) { refused in taps.saved(refused: refused) }',
+  )
+  expect(section).not.toContain('await task.value')
+})
+
 test("a tile shown ahead of its save keeps VoiceOver's words for the answer, the engine's", async () => {
   const taps = block(
     await swift('CardSettingsView.swift'),
@@ -274,7 +308,7 @@ test("a tile shown ahead of its save keeps VoiceOver's words for the answer, the
 test('a tap queued behind a refused save is dropped, so what is saved is what the tiles show', async () => {
   const settings = await swift('CardSettingsView.swift')
   expect(block(settings, 'private func saveCredits(')).toMatch(
-    /let seen = tileRefusals[\s\S]*_ = await before\?\.value\s*guard tileRefusals == seen else \{ return true \}[\s\S]*if message != nil \{\s*refusal = message\s*tileRefusals \+= 1\s*\}/,
+    /let seen = tileRefusals[\s\S]*await before\?\.value\s*var refused = tileRefusals != seen[\s\S]*guard !refused else \{ return \}[\s\S]*if message != nil \{\s*refusal = message\s*tileRefusals \+= 1\s*refused = true\s*\}/,
   )
   const fold = block(settings, 'struct CreditUseDisclosure')
   expect(block(fold, 'private func save(')).toMatch(
@@ -408,12 +442,31 @@ test("Add cards' setup answers and Settings' saves count as saving too, so the s
   }
 })
 
+test("the card page's Credits you use, Past cards and Add cards' taps count as saving too, from the tap until the save lands", async () => {
+  const settings = await swift('CardSettingsView.swift')
+  const fold = block(settings, 'struct CreditUseDisclosure')
+  expect(block(fold, 'private func save(')).toMatch(
+    /model\.savingCredits \+= 1\s*saving = Task \{\s*defer \{ model\.savingCredits -= 1 \}\s*await before\?\.value/,
+  )
+  const past = block(await swift('PastCardsView.swift'), 'struct PastCardsView')
+  expect(block(past, 'private func save(')).toMatch(
+    /model\.savingCredits \+= 1\s*Task \{\s*refusal = await model\.editPastCards\(edit\)\s*model\.savingCredits -= 1\s*\}/,
+  )
+  const picker = block(
+    await swift('AddCardsFlow.swift'),
+    'private struct CardPicker',
+  )
+  expect(block(picker, 'private func toggle(')).toMatch(
+    /model\.savingCredits \+= 1\s*Task \{\s*defer \{ model\.savingCredits -= 1 \}\s*if held\.contains\(id\)/,
+  )
+})
+
 test("card settings' saves count as saving too, so Back to the score after a pick or an activation asks once", async () => {
   const settings = await swift('CardSettingsView.swift')
   expect(block(settings, 'private func save(')).toMatch(
     /model\.savingCredits \+= 1\s*Task \{\s*refusal = await model\.edit\(id, edit\)\s*model\.savingCredits -= 1\s*\}/,
   )
   expect(block(settings, 'private func saveCredits(')).toMatch(
-    /let before = savingCredits\s*let seen = tileRefusals\s*model\.savingCredits \+= 1\s*let task = Task \{\s*defer \{ model\.savingCredits -= 1 \}/,
+    /let before = savingCredits\s*let seen = tileRefusals\s*model\.savingCredits \+= 1\s*savingCredits = Task \{[\s\S]*defer \{\s*saved\(refused\)\s*model\.savingCredits -= 1\s*\}/,
   )
 })

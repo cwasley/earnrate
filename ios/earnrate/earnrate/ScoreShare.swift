@@ -56,24 +56,20 @@ private struct ScoreShareSheet: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 20) {
-                    preview
-                    switches
-                    Button { share() } label: {
-                        Label {
-                            Text("Share")
-                        } icon: {
-                            if opening { ProgressView() } else { Image(systemName: "square.and.arrow.up") }
-                        }
-                        .frame(minHeight: 26)
-                    }
-                    .buttonStyle(AccentButtonStyle())
-                    .disabled(ready == nil || opening)
+            // Share under the switches while it all fits; past that, the
+            // preview and switches scroll and Share stays above the home
+            // indicator.
+            ViewThatFits(in: .vertical) {
+                column(withButton: true)
+                    .frame(maxHeight: .infinity, alignment: .top)
+                ScrollView {
+                    column(withButton: false)
                 }
-                .padding(16)
-                .frame(maxWidth: 520)
-                .frame(maxWidth: .infinity)
+                .safeAreaBar(edge: .bottom) {
+                    shareButton
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 8)
+                }
             }
             .background(Color.canvas)
             .navigationBarTitleDisplayMode(.inline)
@@ -89,6 +85,30 @@ private struct ScoreShareSheet: View {
                 picture = (choice, SheetPictureFile(png: png, filename: "earnrate-score.png"))
             }
         }
+    }
+
+    private func column(withButton: Bool) -> some View {
+        VStack(spacing: 20) {
+            preview
+            switches
+            if withButton { shareButton }
+        }
+        .padding(16)
+        .frame(maxWidth: 520)
+        .frame(maxWidth: .infinity)
+    }
+
+    private var shareButton: some View {
+        Button { share() } label: {
+            Label {
+                Text("Share")
+            } icon: {
+                if opening { ProgressView() } else { Image(systemName: "square.and.arrow.up") }
+            }
+            .frame(minHeight: 26)
+        }
+        .buttonStyle(AccentButtonStyle())
+        .disabled(ready == nil || opening)
     }
 
     private var preview: some View {
