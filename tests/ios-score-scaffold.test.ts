@@ -144,7 +144,14 @@ type WalletScoreJSON = {
   rank: { id: string; from: number; to: number } | null
   next: { rank: string; points: number } | null
   raise: {
-    rows: { id: string; kind: string; title: string; points: string | null }[]
+    rows: {
+      id: string
+      kind: string
+      title: string
+      tag: string | null
+      label: string
+      points: string | null
+    }[]
   }
   cardPoints: { cardId: string; points: string }[]
   share: { cards: unknown[] }
@@ -226,6 +233,21 @@ test("the samples agree with the engine's ranks", async () => {
   })
 })
 
+test('a tagged raise row in the samples says the quarter once, as the engine words it', async () => {
+  const found = await samples()
+  const tagged = Object.values(found).flatMap((s) =>
+    s.raise.rows.filter((r) => r.tag !== null),
+  )
+  expect(tagged.length).toBeGreaterThan(0)
+  for (const row of tagged) {
+    expect([row.title, row.tag].join(' ').match(/quarter/gi)).toHaveLength(1)
+    expect(row.label.match(/quarter/gi)).toHaveLength(1)
+    expect(row.label).toMatch(
+      / this quarter, by [A-Z][a-z]{2} \d+, \d+ points?$/,
+    )
+  }
+})
+
 test('the score debug screens are listed and the app opens each', async () => {
   const names = [
     'score',
@@ -237,6 +259,7 @@ test('the score debug screens are listed and the app opens each', async () => {
     'score-start-over',
     'score-recalc',
     'score-recalc-roll',
+    'score-recalc-quick-roll',
   ]
   expect(
     SCREENS.filter((s) => s.name.startsWith('score')).map((s) => [

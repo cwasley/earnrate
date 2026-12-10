@@ -49,10 +49,6 @@ import Observation
     }
     private static let pendingKey = "scoreFirstPending"
 
-    // The score that stands in while a new one is worked out: the last one,
-    // unless it was another wallet's.
-    var standIn: Month? { saved.otherWallet == true ? nil : saved.months.last }
-
     private init() {
         saved = UserDefaults.standard.data(forKey: Self.key)
             .flatMap { try? JSONDecoder().decode(Saved.self, from: $0) } ?? Saved()

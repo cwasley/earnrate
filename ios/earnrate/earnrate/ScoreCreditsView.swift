@@ -251,18 +251,21 @@ struct ScoreCreditsView: View {
 
     // One save at a time: each reads the wallet the last one wrote. A card
     // still on screen may have left the wallet since. A tap's tiles already
-    // show it; a refused save puts them back.
+    // show it; a refused save puts them back, and drops the taps queued
+    // behind it, made on the tiles it put back.
     private func save(_ id: String, _ edit: [String: Any], ifUnanswered: Bool = false, tapped: Bool = false) {
         let before = saving
+        let seen = refused
         model.savingCredits += 1
         saving = Task {
             await before?.value
             var message: String?
+            let dropped = tapped && refused != seen
             defer {
-                if tapped { taps[id]?.saved(refused: message != nil) }
+                if tapped { taps[id]?.saved(refused: message != nil || dropped) }
                 model.savingCredits -= 1
             }
-            guard model.walletCards.contains(where: { $0.id == id }) else { return }
+            guard !dropped, model.walletCards.contains(where: { $0.id == id }) else { return }
             if ifUnanswered {
                 guard let tiles = try? await model.cardSettings(id).credits?.tiles,
                       tiles.contains(where: { $0.answer == nil }) else { return }

@@ -71,9 +71,17 @@ enum AppTab: Hashable {
     // A change that Back on the credits step made and the wallet refused,
     // shown over the screen under it.
     var walletRefusal: String?
-    // Credit answers the credits step is still saving, Back's included: the
-    // score screen asks once they're saved, not for each one.
+    // Answers the credits step and card settings are still saving, Back's
+    // included: the score screen asks once they're saved, not for each one.
     var savingCredits = 0
+    // The score screen or My wallet itself on top, with no sheet over it
+    // and no credit answer still saving. A score started under the credits
+    // step holds up the one Back asks for: the engine can't stop a run.
+    var scoreInSight: Bool {
+        tab == .wallet && MovingUpModifier.showsScore(walletPath) && savingCredits == 0
+            && !addingCards && !addCardsOnScreen && !showingSettings
+            && !showingWelcome && incoming == nil && webPage == nil
+    }
     var nextPath: [Route] = []
     var cardsPath: [Route] = []
     // Next card's and Best setups' filters, kept on this phone. Until the
@@ -815,20 +823,22 @@ enum AppTab: Hashable {
     }
 
     func cachedNextCard(all: Bool) -> NextCard? {
-        done[nextKey(all)].flatMap { try? JSONDecoder().decode(NextCard.self, from: $0) }
+        done[nextKey(all, sending())].flatMap { try? JSONDecoder().decode(NextCard.self, from: $0) }
     }
 
     func nextCard(all: Bool) async throws -> NextCard {
-        try JSONDecoder().decode(NextCard.self, from: try await slow(nextKey(all), "nextCard", ["filters": filters.json, "all": all]))
+        let sent = sending()
+        return try JSONDecoder().decode(NextCard.self, from: try await slow(nextKey(all, sent), "nextCard", ["filters": filters.json, "all": all], sent: sent))
     }
 
     // The slowest answer the app asks for (every card alone and in pairs).
     func cachedSetups() -> BestSetups? {
-        done[setupsKey].flatMap { try? JSONDecoder().decode(BestSetups.self, from: $0) }
+        done[setupsKey(sending())].flatMap { try? JSONDecoder().decode(BestSetups.self, from: $0) }
     }
 
     func bestSetups() async throws -> BestSetups {
-        try JSONDecoder().decode(BestSetups.self, from: try await slow(setupsKey, "bestSetups", ["filters": filters.json]))
+        let sent = sending()
+        return try JSONDecoder().decode(BestSetups.self, from: try await slow(setupsKey(sent), "bestSetups", ["filters": filters.json], sent: sent))
     }
 
     // My wallet's number tile; nil with no cards.
@@ -878,7 +888,8 @@ enum AppTab: Hashable {
             return try await self.workOutScore(key)
         }
         scoreJob = (key, task)
-        defer { if scoreJob?.key == key { scoreJob = nil } }
+        // Only its own job: a newer one for the same wallet may follow.
+        defer { if scoreJob?.task == task { scoreJob = nil } }
         return try await task.value
     }
 
@@ -891,10 +902,11 @@ enum AppTab: Hashable {
             }
             // Superseded while the from-scratch best was worked out.
             try Task.checkCancellation()
-            guard key == scoreKey() else { throw CancellationError() }
+            let sent = sending()
+            guard key == scoreKey(sent) else { throw CancellationError() }
             // Cached under the score's own key: between a wallet save and its
             // revision, `done` still holds the old wallet's answers.
-            let score = try JSONDecoder().decode(WalletScore?.self, from: try await slow("score|\(key)", "walletScore", fields))
+            let score = try JSONDecoder().decode(WalletScore?.self, from: try await slow("score|\(key)", "walletScore", fields, sent: sent))
             // The wallet changed while it was worked out: the next call has it.
             guard key == scoreKey() else { return score }
             scoreSaved.key = key
@@ -917,9 +929,10 @@ enum AppTab: Hashable {
     // slow half of a score, the same all day for the same spending,
     // memberships, point values and card data.
     private func scoreScratch() async throws -> ScoreFile.Scratch? {
-        let key = scratchKey()
+        let sent = sending()
+        let key = scratchKey(sent)
         if scoreSaved.scratchKey == key, let scratch = scoreSaved.scratch { return scratch }
-        let data = try await slow("score-scratch|\(key)", "scoreScratch", ["today": Day.text(.now)])
+        let data = try await slow("score-scratch|\(key)", "scoreScratch", ["today": Day.text(.now)], sent: sent)
         let scratch = try JSONDecoder().decode(ScoreFile.Scratch?.self, from: data)
         guard key == scratchKey() else { return scratch }
         scoreSaved.scratchKey = key
@@ -960,24 +973,26 @@ enum AppTab: Hashable {
         Task { try? await walletScore() }
     }
 
-    private var spendingText: String {
+    private static func spendingText(_ spending: [String: Double]) -> String {
         spending.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: ",")
     }
 
-    private func scoreKey() -> String {
-        let hash = SHA256.hash(data: wallet.load() ?? Data()).map { String(format: "%02x", $0) }.joined()
-        return [Self.appBuild, dataVersion, hash, spendingText, Day.text(.now)].joined(separator: "|")
+    private func scoreKey(_ sent: Sent? = nil) -> String {
+        let sent = sent ?? sending()
+        let hash = SHA256.hash(data: sent.wallet ?? Data()).map { String(format: "%02x", $0) }.joined()
+        return [Self.appBuild, dataVersion, hash, Self.spendingText(sent.spending), Day.text(.now)].joined(separator: "|")
     }
 
-    private func scratchKey() -> String {
+    private func scratchKey(_ sent: Sent? = nil) -> String {
+        let sent = sent ?? sending()
         var parts: [String: Any] = [:]
-        if let saved = wallet.load(), let object = try? JSONSerialization.jsonObject(with: saved) as? [String: Any] {
+        if let saved = sent.wallet, let object = try? JSONSerialization.jsonObject(with: saved) as? [String: Any] {
             parts["memberships"] = object["memberships"]
             parts["valuations"] = object["valuations"]
         }
         let given = (try? JSONSerialization.data(withJSONObject: parts, options: [.sortedKeys]))
             .map { String(decoding: $0, as: UTF8.self) } ?? ""
-        return [Self.appBuild, dataVersion, given, spendingText, Day.text(.now)].joined(separator: "|")
+        return [Self.appBuild, dataVersion, given, Self.spendingText(sent.spending), Day.text(.now)].joined(separator: "|")
     }
 
     // A score.json from another build may carry that build's rows and wording.
@@ -1079,9 +1094,9 @@ enum AppTab: Hashable {
         "\(filters.kind)|\(filters.noAnnualFee)|\(filters.business)"
     }
 
-    private var setupsKey: String { "setups|\(unmarked)|\(filtersKey)" }
+    private func setupsKey(_ sent: Sent) -> String { "setups|\(unmarkedKey(sent))|\(filtersKey)" }
 
-    private func nextKey(_ all: Bool) -> String { "next|\(unmarked)|\(filtersKey)|\(all)" }
+    private func nextKey(_ all: Bool, _ sent: Sent) -> String { "next|\(unmarkedKey(sent))|\(filtersKey)|\(all)" }
 
     // The wallet as Next card and Best setups see it, for their keys: without
     // its credit answers, which change neither. Best setups reads only which
@@ -1089,8 +1104,9 @@ enum AppTab: Hashable {
     // the held cards' credits leave the same. So a credit tap keeps both.
     @ObservationIgnored private var unmarked = ""
 
-    private func unmarkedKey() -> String {
-        var object = wallet.load().flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any] ?? [:]
+    private func unmarkedKey(_ sent: Sent? = nil) -> String {
+        let sent = sent ?? sending()
+        var object = sent.wallet.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any] ?? [:]
         if let cards = object["cards"] as? [[String: Any]] {
             object["cards"] = cards.map { card in
                 var card = card
@@ -1101,22 +1117,50 @@ enum AppTab: Hashable {
         }
         let data = (try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])) ?? Data()
         let hash = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
-        return [dataVersion, hash, spendingText, Day.text(.now)].joined(separator: "|")
+        return [dataVersion, hash, Self.spendingText(sent.spending), Day.text(.now)].joined(separator: "|")
     }
 
+    // The wallet and spending one ask sends the engine, read once before
+    // any wait: a save landing during the wait would otherwise be worked
+    // out and kept under the key of the wallet before it.
+    private struct Sent {
+        let wallet: Data?
+        let spending: [String: Double]
+    }
+
+    private func sending() -> Sent { Sent(wallet: wallet.load(), spending: spending) }
+
     // A slow answer, from the second engine, kept until the wallet or the
-    // card data changes; asked twice at once, it's worked out once.
-    private func slow(_ key: String, _ name: String, _ fields: [String: Any]) async throws -> Data {
-        if let ready = done[key] { return ready }
+    // card data changes; asked twice at once, it's worked out once. A key
+    // built from the wallet comes with the `sent` it was built from.
+    private func slow(_ key: String, _ name: String, _ fields: [String: Any], sent: Sent? = nil) async throws -> Data {
+        if let ready = done[key] {
+            keep(key, ready)
+            return ready
+        }
         if let pending = working[key] { return try await pending.value }
         let at = revision
-        let task = Task { try await raw(name, fields, wallet: true, worker: true) }
+        let sent = sent ?? sending()
+        let task = Task { try await raw(name, fields, wallet: true, worker: true, sent: sent) }
         working[key] = task
         let own = Self.ownKey(key)
         defer { if revision == at || own { working[key] = nil } }
         let data = try await task.value
-        if revision == at || own { done[key] = data }
+        if revision == at || own { keep(key, data) }
         return data
+    }
+
+    // Scores and from-scratch bests stay across changes, a new one each
+    // credit tap: only the last few used are kept.
+    @ObservationIgnored private var scoresUsed: [String] = []
+    private static let scoresKept = 8
+
+    private func keep(_ key: String, _ data: Data) {
+        done[key] = data
+        guard key.hasPrefix("score") else { return }
+        scoresUsed.removeAll { $0 == key }
+        scoresUsed.append(key)
+        while scoresUsed.count > Self.scoresKept { done[scoresUsed.removeFirst()] = nil }
     }
 
     // A score, its from-scratch best, Next card and Best setups are keyed by
@@ -1139,7 +1183,8 @@ enum AppTab: Hashable {
     }
 
     // Works out the score, Next card and Best setups ahead of time, a
-    // moment after the wallet, the filters or the card data change.
+    // moment after the wallet, the filters or the card data change. The
+    // score only while it's in sight, as the screens that show it ask.
     private func warmUp() {
         warming?.cancel()
         warming = Task { [weak self] in
@@ -1150,7 +1195,7 @@ enum AppTab: Hashable {
             let began = clock.now
             defer { print("warm-up done in \(began.duration(to: clock.now))") }
             #endif
-            _ = try? await self.walletScore()
+            if self.scoreInSight { _ = try? await self.walletScore() }
             guard !Task.isCancelled else { return }
             _ = try? await self.nextCard(all: false)
             guard !Task.isCancelled else { return }
@@ -1291,6 +1336,10 @@ enum AppTab: Hashable {
     // Siri and Shortcuts can ask before the screens have loaded the engine,
     // or with no screen at all; they wait for the same one.
     func raw(_ name: String, _ fields: [String: Any], wallet withWallet: Bool, worker onWorker: Bool = false) async throws -> Data {
+        try await raw(name, fields, wallet: withWallet, worker: onWorker, sent: nil)
+    }
+
+    private func raw(_ name: String, _ fields: [String: Any], wallet withWallet: Bool, worker onWorker: Bool, sent: Sent?) async throws -> Data {
         let main: Engine
         if case .ready(let ready) = phase {
             main = ready
@@ -1299,10 +1348,11 @@ enum AppTab: Hashable {
         }
         let engine = onWorker ? try await workerEngine() : main
         var fields = fields
-        if withWallet, let saved = wallet.load(), let object = try? JSONSerialization.jsonObject(with: saved) {
+        let given = withWallet ? sent ?? sending() : nil
+        if let saved = given?.wallet, let object = try? JSONSerialization.jsonObject(with: saved) {
             fields["wallet"] = object
         }
-        if withWallet, !spending.isEmpty, fields["spending"] == nil {
+        if let spending = given?.spending, !spending.isEmpty, fields["spending"] == nil {
             fields["spending"] = spending
         }
         let request = String(decoding: try JSONSerialization.data(withJSONObject: fields), as: UTF8.self)

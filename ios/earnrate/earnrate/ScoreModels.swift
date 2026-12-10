@@ -163,7 +163,7 @@ extension WalletScore {
 
     // What lands after the sample on `debug:score-recalc` and
     // `score-recalc-quick` (the same rank, 88 to 89) and `score-recalc-roll`
-    // (4x to 5x, at 91).
+    // and `score-recalc-quick-roll` (4x to 5x, at 91).
     static func debugLanded(_ detail: String?) -> WalletScore? {
         var json = sampleJSON
         func swap(_ old: String, _ new: String) { json = json.replacingOccurrences(of: old, with: new) }
@@ -173,7 +173,7 @@ extension WalletScore {
             swap("earnrate score 88 out of 100", "earnrate score 89 out of 100")
             swap(#""points": 2, "text": "2 points to 5x""#, #""points": 1, "text": "1 point to 5x""#)
             swap("3 of 4 used", "4 of 4 used")
-        case "score-recalc-roll":
+        case "score-recalc-roll", "score-recalc-quick-roll":
             swap(#""score": 88,"#, #""score": 91,"#)
             swap("earnrate score 88 out of 100", "earnrate score 91 out of 100")
             // The rank's own lines: each in the list of ranks ends otherwise.
@@ -225,8 +225,8 @@ extension WalletScore {
         "rows": [
           {
             "id": "activate:chase-freedom-flex:q4", "kind": "todo",
-            "title": "Activate Chase Freedom Flex this quarter", "detail": "", "tag": "This quarter · by Dec 14", "points": "+3",
-            "label": "Activate Chase Freedom Flex this quarter, 3 points, This quarter, by Dec 14",
+            "title": "Activate Chase Freedom Flex", "detail": "", "tag": "This quarter · by Dec 14", "points": "+3",
+            "label": "Activate Chase Freedom Flex this quarter, by Dec 14, 3 points",
             "opens": { "kind": "settings", "cardId": "chase-freedom-flex", "focus": "activations" }
           },
           {
@@ -316,8 +316,8 @@ extension WalletScore {
           },
           {
             "id": "activate:chase-freedom-flex:q4", "kind": "todo",
-            "title": "Activate Chase Freedom Flex this quarter", "detail": "", "tag": "This quarter · by Dec 14", "points": "+3",
-            "label": "Activate Chase Freedom Flex this quarter, 3 points, This quarter, by Dec 14",
+            "title": "Activate Chase Freedom Flex", "detail": "", "tag": "This quarter · by Dec 14", "points": "+3",
+            "label": "Activate Chase Freedom Flex this quarter, by Dec 14, 3 points",
             "opens": { "kind": "settings", "cardId": "chase-freedom-flex", "focus": "activations" }
           },
           {

@@ -223,10 +223,50 @@ test('a credit tile changes the moment it is tapped, and a refused save puts it 
   expect(fold).toContain('taps.saved(refused: message != nil)')
   const view = await swift('ScoreCreditsView.swift')
   expect(block(view, 'private func save(')).toContain(
-    'if tapped { taps[id]?.saved(refused: message != nil) }',
+    'if tapped { taps[id]?.saved(refused: message != nil || dropped) }',
   )
   expect(block(view, 'private func load(')).toContain(
     'for id in taps.keys { taps[id]?.arrived() }',
+  )
+})
+
+test("a tile shown ahead of its save keeps VoiceOver's words for the answer, the engine's", async () => {
+  const taps = block(
+    await swift('CardSettingsView.swift'),
+    'struct CreditMarkTaps',
+  )
+  expect(taps).toContain(
+    'let state = tiles.first { $0.answer == answer }?.state ?? Self.stateWords[answer ?? ""] ?? ""',
+  )
+  const entry = await readFile(path.join(ROOT, 'ios/engine/entry.ts'), 'utf8')
+  const words =
+    /const STATE_WORDS = \{ used: '([^']+)', skipped: '([^']+)' \}/.exec(entry)
+  const unanswered = /state: x\.answer === null \? '([^']+)'/.exec(entry)
+  const [used, skipped, none] = [words?.[1], words?.[2], unanswered?.[1]]
+  if (!used || !skipped || !none) throw new Error("No engine's state words")
+  expect(taps).toContain(
+    `static let stateWords = ["used": "${used}", "skipped": "${skipped}", "": "${none}"]`,
+  )
+})
+
+test('a tap queued behind a refused save is dropped, so what is saved is what the tiles show', async () => {
+  const settings = await swift('CardSettingsView.swift')
+  expect(block(settings, 'private func saveCredits(')).toMatch(
+    /let seen = tileRefusals[\s\S]*_ = await before\?\.value\s*guard tileRefusals == seen else \{ return true \}[\s\S]*if message != nil \{\s*refusal = message\s*tileRefusals \+= 1\s*\}/,
+  )
+  const fold = block(settings, 'struct CreditUseDisclosure')
+  expect(block(fold, 'private func save(')).toMatch(
+    /let seen = refusals[\s\S]*await before\?\.value\s*guard refusals == seen else \{\s*taps\.saved\(refused: true\)\s*return\s*\}[\s\S]*refusals \+= 1/,
+  )
+  const save = block(
+    await swift('ScoreCreditsView.swift'),
+    'private func save(',
+  )
+  expect(save).toMatch(
+    /let seen = refused[\s\S]*await before\?\.value\s*var message: String\?\s*let dropped = tapped && refused != seen/,
+  )
+  expect(save).toContain(
+    'guard !dropped, model.walletCards.contains(where: { $0.id == id }) else { return }',
   )
 })
 
@@ -264,12 +304,40 @@ test('the score under the credits step asks once its answers are saved, Back inc
     /model\.savingCredits \+= 1\s*Task \{\s*await Self\.markRest\(model, ids, after: pending\)\s*model\.savingCredits -= 1/,
   )
   const save = block(view, 'private func save(')
-  expect(save).toMatch(/let before = saving\s*model\.savingCredits \+= 1/)
   expect(save).toMatch(
-    /defer \{\s*if tapped \{ taps\[id\]\?\.saved\(refused: message != nil\) \}\s*model\.savingCredits -= 1\s*\}/,
+    /let before = saving\s*let seen = refused\s*model\.savingCredits \+= 1/,
+  )
+  expect(save).toMatch(
+    /defer \{\s*if tapped \{ taps\[id\]\?\.saved\(refused: message != nil \|\| dropped\) \}\s*model\.savingCredits -= 1\s*\}/,
   )
   const score = await swift('ScoreView.swift')
   expect(score).toContain(
     'private var asks: Bool { inSight && model.savingCredits == 0 }',
+  )
+})
+
+test('the warm-up after a save works out a score only while the score is in sight, never under the credits step', async () => {
+  const model = await swift('AppModel.swift')
+  const sight = block(model, 'var scoreInSight: Bool')
+  expect(sight).toContain(
+    'tab == .wallet && MovingUpModifier.showsScore(walletPath) && savingCredits == 0',
+  )
+  expect(sight).toMatch(
+    /!addingCards && !addCardsOnScreen && !showingSettings\s*&& !showingWelcome && incoming == nil && webPage == nil/,
+  )
+  const warm = block(model, 'private func warmUp()')
+  expect(warm).toContain(
+    'if self.scoreInSight { _ = try? await self.walletScore() }',
+  )
+  expect(warm.match(/walletScore\(\)/g)).toHaveLength(1)
+})
+
+test("card settings' saves count as saving too, so Back to the score after a pick or an activation asks once", async () => {
+  const settings = await swift('CardSettingsView.swift')
+  expect(block(settings, 'private func save(')).toMatch(
+    /model\.savingCredits \+= 1\s*Task \{\s*refusal = await model\.edit\(id, edit\)\s*model\.savingCredits -= 1\s*\}/,
+  )
+  expect(block(settings, 'private func saveCredits(')).toMatch(
+    /let before = savingCredits\s*let seen = tileRefusals\s*model\.savingCredits \+= 1\s*let task = Task \{\s*defer \{ model\.savingCredits -= 1 \}/,
   )
 })

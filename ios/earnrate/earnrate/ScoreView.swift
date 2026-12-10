@@ -36,9 +36,10 @@ struct ScoreView: View {
     // `debug:score-minting` keeps the blank badge, for a screenshot of it.
     private var debugMint: Bool { model.screenshotDetail?.hasPrefix("score-mint") == true }
     @State private var debugHeld = true
-    // `debug:score-recalc`, `score-recalc-roll` and `score-recalc-quick`: the
-    // sample, then 2 seconds in a recalculation that lands what
-    // `debugLanded` says, 3.5 seconds later (0.3 for the quick one).
+    // `debug:score-recalc`, `score-recalc-roll`, `score-recalc-quick` and
+    // `score-recalc-quick-roll`: the sample, then 2 seconds in a
+    // recalculation that lands what `debugLanded` says, 3.5 seconds later
+    // (0.3 for the quick ones).
     private var debugLanded: WalletScore? { WalletScore.debugLanded(model.screenshotDetail) }
     @State private var debugPhase = 0
     #endif
@@ -103,16 +104,20 @@ struct ScoreView: View {
 
     // A sheet over the screen, or Add cards still closing: the reveal waits
     // until the score screen is in sight.
-    private var covered: Bool {
-        model.addingCards || model.addCardsOnScreen || model.showingSettings
+    private var covered: Bool { sheetOver || model.addCardsOnScreen }
+
+    // A sheet over the screen, Add cards only until it starts to close.
+    private var sheetOver: Bool {
+        model.addingCards || model.showingSettings
             || model.showingWelcome || model.incoming != nil || model.webPage != nil
     }
 
     // On top of My wallet, in the tab shown, with no sheet over it: only
     // then does the screen ask for a score. Kept under the credits step, it
-    // would ask after every tap there.
+    // would ask after every tap there. Add cards closing counts as gone, so
+    // the score is worked out while it slides away.
     private var inSight: Bool {
-        model.tab == .wallet && model.walletPath.last == .score && !covered
+        model.tab == .wallet && model.walletPath.last == .score && !sheetOver
     }
 
     // Not while the credits step under Back is still saving answers.
@@ -135,18 +140,24 @@ struct ScoreView: View {
 
     private var dimmed: Bool { mintingSince != nil }
 
+    // While the badge mints, the rows keep the score it began from: one that
+    // lands before the shine ends shows with the badge, all at once.
+    private var drawn: WalletScore? { mintingSince != nil ? before ?? score : score }
+
     var body: some View {
         ScrollViewReader { proxy in
             List {
-                if let score, !noScore {
+                if let score = drawn, !noScore {
                     if let rank = score.rank, let value = score.score {
                         Section {
                         } header: {
                             if mintingSince != nil {
                                 MintingHero(score: before ?? score)
                             } else {
+                                // A quick update keeps the old rank on its badge
+                                // until `recalculate()` lands it, then rolls once.
                                 ScoreHero(
-                                    score: score, rank: rank, value: value,
+                                    score: score, rank: rank, shown: before?.rank?.id ?? rank.id, value: value,
                                     reveal: landing.map { !$0.still && $0.from != rank.id } ?? reveals(rank.id),
                                     from: landing?.from,
                                     minted: landing?.printed ?? minted, covered: covered,
@@ -218,8 +229,14 @@ struct ScoreView: View {
             .onChange(of: waiting && ScoreHistory.shared.months.isEmpty, initial: true) { _, now in
                 if now { firstScore = true }
             }
+            // A first score (Start over keeps this view) or another wallet's:
+            // it prints and rolls as its own, never as the last landing did.
             .onChange(of: waiting, initial: true) { _, now in
-                if now { minted = true }
+                guard now else { return }
+                minted = true
+                landing = nil
+                before = nil
+                mintingSince = nil
             }
             .task(id: asks ? model.revision : nil) {
                 // A beat for Back on the credits step to start its saves.
@@ -245,7 +262,7 @@ struct ScoreView: View {
                 guard debugLanded != nil else { return }
                 try? await Task.sleep(for: .seconds(2))
                 debugPhase = 1
-                try? await Task.sleep(for: model.screenshotDetail == "score-recalc-quick" ? .milliseconds(300) : .seconds(3.5))
+                try? await Task.sleep(for: model.screenshotDetail?.hasPrefix("score-recalc-quick") == true ? .milliseconds(300) : .seconds(3.5))
                 debugPhase = 2
             }
             // `-EarnrateOpen debug:score-start-over`: the score, then the ask
@@ -305,9 +322,15 @@ struct ScoreView: View {
             return
         }
         before = nil
+        // A quick one keeps its badge, which rolls from the old rank as its
+        // rank changes in this same update: a new badge would roll again.
+        guard since != nil else {
+            landing = Landing(id: landings, from: old, printed: false, still: still)
+            return
+        }
         landings += 1
         withAnimation(.easeInOut(duration: 0.3)) {
-            landing = Landing(id: landings, from: old, printed: since != nil, still: still)
+            landing = Landing(id: landings, from: old, printed: true, still: still)
             mintingSince = nil
         }
     }
@@ -336,6 +359,9 @@ private extension View {
 private struct ScoreHero: View {
     let score: WalletScore
     let rank: WalletScore.Rank
+    // The rank the badge shows: the old one for the moment a quick update
+    // has landed and not yet rolled.
+    let shown: ScoreRank
     let value: Int
     let reveal: Bool
     let from: ScoreRank?
@@ -345,7 +371,7 @@ private struct ScoreHero: View {
 
     var body: some View {
         VStack(spacing: 14) {
-            ScoreBadge(rank: rank.id, size: .large, reveal: reveal, from: from, minted: minted, held: covered)
+            ScoreBadge(rank: shown, size: .large, reveal: reveal, from: from, minted: minted, held: covered)
                 .accessibilityLabel(rank.spoken)
                 // Start my score over: hidden, with no label or hint. Held
                 // beside the List's own gestures, so a scroll that starts on
