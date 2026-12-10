@@ -69,6 +69,11 @@ export function upToText(
   return `Up to ${amount} ${ifUsed(voice, answeredAny(start))}`
 }
 
+// The room the "Up to" line keeps from the first credit to the last: its
+// longest wording with a wide amount, so the line never changes height.
+export const upToRoom = (voice: Voice = 'you') =>
+  `Up to +$8,888 ${ifUsed(voice, true)}`
+
 // A figure that can fall below zero, said without a minus: what the cards
 // cost. "Costs $1,290"
 export function amountText(n: number): string {

@@ -284,11 +284,6 @@ export function drawCardArt(
   ctx.restore()
 }
 
-export const pngBlob = (canvas: HTMLCanvasElement): Promise<Blob | null> =>
-  new Promise((resolve) => {
-    canvas.toBlob(resolve, 'image/png')
-  })
-
 // The PNG at once, where awaiting toBlob would let a tap go stale.
 export function pngNow(canvas: HTMLCanvasElement): Blob {
   const data = atob(canvas.toDataURL('image/png').split(',')[1] ?? '')
