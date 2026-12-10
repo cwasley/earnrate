@@ -235,6 +235,7 @@ enum PictureShare {
         .assignToContact,
         .print,
         UIActivity.ActivityType(rawValue: "com.apple.DocumentManagerUICore.SaveToFiles"),
+        UIActivity.ActivityType(rawValue: "com.apple.mobileslideshow.StreamShareService"),
     ]
 
     @MainActor
