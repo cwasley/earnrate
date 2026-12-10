@@ -3,6 +3,25 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.10'
+  date: 2026-12-10
+  changes:
+    - cause: issuer
+      card: capital-one-venture
+      field: welcome_offer.note
+      was: 'Labeled a limited-time offer, with no end date stated. Comes with a one-time $300 Capital One Travel Stays credit for hotel and vacation rental bookings through Capital One Travel, expiring one year after account opening. Available by applying through the card page. Not available to anyone who received a new cardmember bonus for the Venture or Venture X in the past 48 months.'
+      now: 'Available by applying through the card page. Not available to anyone who received a new cardmember bonus for the Venture or Venture X in the past 48 months.'
+      source: https://www.capitalone.com/credit-cards/venture/
+      detected: 2026-12-10
+    - cause: quote
+      card: capital-one-venture
+      field: evidence
+      summary: The offer quote reads "Earn 75,000 bonus miles once you spend $4,000 on purchases within the first 3 months", as Capital One's card page now says. The miles, spend and window are unchanged.
+    - cause: review
+      card: capital-one-venture
+      field: offer_checked
+      summary: The welcome offer was re-read on Capital One's card page on Dec 10, 2026.
+
 - version: '2026.12.09.1'
   date: 2026-12-09
   changes:
