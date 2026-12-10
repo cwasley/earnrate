@@ -12,6 +12,7 @@ import type { CardSearch, SetupNote } from '../src/engine/setup.ts'
 import type {
   Addition,
   CatalogSimulation,
+  LineResult,
   WalletWhatIf,
 } from '../src/engine/simulate.ts'
 import type { MerchantResolution, Recommendation } from '../src/engine/types.ts'
@@ -62,6 +63,11 @@ type Mirrors<T, S extends z.ZodType> = [T] extends [
 
 type Shape<S extends z.ZodObject> = S['shape']
 
+// A line's `parts` are there only when asked for, and no tool asks.
+type Answered<T extends { lines: LineResult[] }> = Omit<T, 'lines'> & {
+  lines: Omit<LineResult, 'parts'>[]
+}
+
 export const checks: {
   resolve_merchant: Mirrors<MerchantResolution, typeof MerchantResolutionSchema>
   best_cards_for: Mirrors<Exploration, typeof ExplorationSchema>
@@ -76,15 +82,15 @@ export const checks: {
     typeof OfferComparisonSchema
   >
   simulate_spending_singles: Mirrors<
-    CatalogSimulation['singles'],
+    Answered<CatalogSimulation['singles'][number]>[],
     Shape<typeof SpendingSimulationSchema>['singles']
   >
   simulate_spending_pairs: Mirrors<
-    CatalogSimulation['pairs'],
+    Answered<CatalogSimulation['pairs'][number]>[],
     Shape<typeof SpendingSimulationSchema>['pairs']
   >
   simulate_spending_current: Mirrors<
-    WalletWhatIf['current'],
+    Answered<WalletWhatIf['current']>,
     Shape<typeof SpendingSimulationSchema>['current']
   >
   simulate_spending_additions: Mirrors<

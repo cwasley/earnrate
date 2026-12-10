@@ -33,6 +33,7 @@ import {
   resolveMerchant,
   resolvePlace,
 } from '../merchants/resolve.ts'
+import { effectiveMemberships } from '../engine/memberships.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
 import {
@@ -403,7 +404,19 @@ export async function runSimulate(argv: string[], io: Io): Promise<number> {
     io.stdout(
       values.json
         ? `${JSON.stringify(result, null, 2)}\n`
-        : `${typical ? `${TYPICAL_SPEND_NOTE}\n\n` : ''}${formatAdditions(result, catalog, values.all ?? false)}`,
+        : `${typical ? `${TYPICAL_SPEND_NOTE}\n\n` : ''}${formatAdditions(
+            result,
+            catalog,
+            values.all ?? false,
+            {
+              has: effectiveMemberships(
+                catalog,
+                valued.memberships,
+                valued.cards.map((c) => c.id),
+              ),
+              today: options.start,
+            },
+          )}`,
     )
     return 0
   }
@@ -412,7 +425,7 @@ export async function runSimulate(argv: string[], io: Io): Promise<number> {
   io.stdout(
     values.json
       ? `${JSON.stringify(result, null, 2)}\n`
-      : `${typical ? `${TYPICAL_SPEND_NOTE}\n\n` : ''}${formatCatalogSimulation(result, catalog, values.all ?? false)}`,
+      : `${typical ? `${TYPICAL_SPEND_NOTE}\n\n` : ''}${formatCatalogSimulation(result, catalog, values.all ?? false, { has: effectiveMemberships(catalog, options.memberships, []), today: options.start })}`,
   )
   return 0
 }

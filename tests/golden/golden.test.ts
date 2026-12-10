@@ -2970,7 +2970,9 @@ describe('#39 cards that need a membership, when every card is ranked', () => {
       expect(sim.membersOnly.map((s) => s.cards[0]?.cardId)).toContain(
         'verizon-visa-card',
       )
-      expect(formatCatalogSimulation(sim, catalog, false)).toMatch(
+      expect(
+        formatCatalogSimulation(sim, catalog, false, { has: [], today: TODAY }),
+      ).toMatch(
         /^With a Verizon wireless or Fios account, Verizon Visa Card earns \$\d+ a year\.$/m,
       )
       const member = simulateCatalog(catalog, typicalSpendLines(catalog), {
@@ -2988,7 +2990,10 @@ describe('#39 cards that need a membership, when every card is ranked', () => {
         ...options(),
         start: TODAY,
       })
-      const text = formatCatalogSimulation(sim, catalog, true)
+      const text = formatCatalogSimulation(sim, catalog, true, {
+        has: [],
+        today: TODAY,
+      })
       const picks = [...text.matchAll(/\(with (.*? as its .*?)\)/g)].map(
         (m) => m[1] ?? '',
       )

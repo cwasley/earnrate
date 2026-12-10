@@ -5,6 +5,7 @@ import {
   bestSetups,
   cardFeeWorth,
   compareCards,
+  feeWorthView,
   mySpending,
   nextCard,
   useCatalog,
@@ -65,12 +66,14 @@ describe('My spending', () => {
     expect(next.basis).toMatch(/^On your spending, /)
     expect(next.best.text).toMatch(/your spending/)
     const fee = cardFeeWorth({ id: 'amex-gold', today, spending })
-    expect(fee.view?.spending.levels.map((l) => l.name)).toEqual([
+    expect(fee.view?.spending?.levels.map((l) => l.name)).toEqual([
       'Less',
       'Yours',
       'More',
     ])
-    expect(fee.view?.spending.hint).toMatch(/^Yours is about /)
+    expect(fee.view?.spending?.hint).toMatch(
+      /^Yours: about \$[\d,]+ a month on /,
+    )
     expect(fee.counted).toContainEqual(
       expect.stringMatching(/^Your spending is /),
     )
@@ -82,12 +85,12 @@ describe('My spending', () => {
     expect(fee.basis?.levels).not.toEqual(typicalFee.basis?.levels)
     const held = cardFeeWorth({ id: 'amex-gold', wallet, today, spending })
     expect(held.basis?.mode).toBe('held')
-    expect(held.counted).toContainEqual(
+    expect(held.basis?.othersCounted).toContainEqual(
       expect.stringMatching(/^The spending is yours, about /),
     )
-    expect(held.basis?.levels).not.toEqual(
-      cardFeeWorth({ id: 'amex-gold', wallet, today }).basis?.levels,
-    )
+    const heldTypical = cardFeeWorth({ id: 'amex-gold', wallet, today })
+    expect(held.basis?.levels).not.toEqual(heldTypical.basis?.levels)
+    expect(held.basis?.others).not.toEqual(heldTypical.basis?.others)
     const compare = compareCards({
       a: 'amex-gold',
       b: 'citi-double-cash',
@@ -101,6 +104,46 @@ describe('My spending', () => {
     expect(next.rows.map((r) => r.total)).not.toEqual(
       typical.rows.map((r) => r.total),
     )
+  })
+
+  test('on your spending both tabs of the fee section show Yours, and the rows still add up to Adds', () => {
+    for (const spending of [groceries, { Dining: 900, Flights: 0 }]) {
+      const { basis } = cardFeeWorth({
+        id: 'amex-gold',
+        wallet,
+        today,
+        spending,
+      })
+      if (basis === null) throw new Error('no fee section')
+      expect(basis.yours).toBe(true)
+      for (const level of ['less', 'typical', 'more'] as const) {
+        const [noFee, others] = (['no-fee', 'others'] as const).map((against) =>
+          feeWorthView({ basis, level, picked: [], against }),
+        )
+        for (const view of [noFee, others])
+          if (view?.spending) {
+            expect(view.spending.levels.map((l) => l.name)).toEqual([
+              'Less',
+              'Yours',
+              'More',
+            ])
+            expect(view.spending.level).toBe(level)
+            if (level === 'typical')
+              expect(view.spending.hint).toMatch(/^Yours: about /)
+          }
+        const adds = others?.legend.find((x) => x.kind === 'extra')?.value
+        const rows = others?.breakdown?.rows ?? []
+        const sum = rows.reduce(
+          (s, r) =>
+            s +
+            (r.value.startsWith('Costs') ? -1 : 1) *
+              Number(r.value.replace(/[^\d]/g, '')),
+          0,
+        )
+        expect(rows.length, level).toBeGreaterThan(0)
+        expect(`$${String(sum)}`, level).toBe(adds)
+      }
+    }
   })
 
   test('Best setups says whose spending its figures are on', () => {

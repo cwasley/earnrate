@@ -20,6 +20,9 @@ struct CardPageView: View {
     @State private var feeView: FeeView?
     @State private var feeAsks = 0
     @State private var level = "typical"
+    // "no-fee" or "others": a held card's comparison, never saved.
+    @State private var against = "no-fee"
+    @State private var whyOpen = false
     // The credits tried on a card not held; nil is every one. Never saved.
     @State private var whatIf: [String]?
     @State private var creditsOpen = false
@@ -74,13 +77,17 @@ struct CardPageView: View {
                             proxy.scrollTo(Self.creditsAnchor, anchor: .top)
                         }
                         // `#fee` scrolls to the fee section, `#use` opens its credits
-                        // too, `#pick=a,b` tries only those credits of a card not held.
+                        // too, `#pick=a,b` tries only those credits of a card not held,
+                        // `#others` compares it with the other cards, `#why` with
+                        // where it adds open.
                         .onChange(of: worth?.section.view?.verdict) {
                             guard worth != nil, !scrolled, let detail = model.screenshotDetail, detail.hasPrefix("\(id)#") else { return }
                             let part = String(detail.dropFirst(id.count + 1))
-                            guard ["fee", "use"].contains(part) || part.hasPrefix("pick=") else { return }
+                            guard ["fee", "use", "others", "why"].contains(part) || part.hasPrefix("pick=") else { return }
                             scrolled = true
                             if part == "use" { creditsOpen = true }
+                            if part == "others" || part == "why" { against = "others" }
+                            if part == "why" { whyOpen = true }
                             if part.hasPrefix("pick=") { whatIf = part.dropFirst(5).split(separator: ",").map(String.init) }
                             Task {
                                 for pause in [350, 1200] {
@@ -152,6 +159,7 @@ struct CardPageView: View {
         }
         .onChange(of: level) { Task { await showFee() } }
         .onChange(of: whatIf) { Task { await showFee() } }
+        .onChange(of: against) { Task { await showFee() } }
         .refusalAlert($refusal)
         .closedFromOutside($comparing)
         .sheet(isPresented: $comparing) {
@@ -431,6 +439,9 @@ struct CardPageView: View {
                     FeeSummary(view: view)
                         .listRowInsets(EdgeInsets(top: 4, leading: 20, bottom: 15, trailing: 20))
                         .listRowSeparator(.hidden, edges: .top)
+                    if let breakdown = view.breakdown {
+                        FeeBreakdown(breakdown: breakdown, expanded: $whyOpen)
+                    }
                     if held {
                         if let marks = page.creditUse {
                             CreditUseDisclosure(id: id, marks: marks, expanded: $creditsOpen)
@@ -442,19 +453,26 @@ struct CardPageView: View {
                             whatIf = picked
                         }
                     }
-                    FeeSpending(spending: view.spending, level: $level)
+                    if let spending = view.spending {
+                        FeeSpending(spending: spending, level: $level)
+                    }
                 } else {
                     ProgressView()
                         .frame(maxWidth: .infinity)
                 }
             } header: {
-                SectionTitle(worth?.section.title ?? "Is the fee worth it?")
+                VStack(alignment: .leading, spacing: 10) {
+                    SectionTitle(worth?.section.title ?? "Is the fee worth it?")
+                    if let choice = (feeView ?? worth?.section.view)?.against {
+                        FeeAgainst(against: choice, selected: $against)
+                    }
+                }
             }
 
-            if let section = worth?.section, section.view != nil, !section.counted.isEmpty {
+            if let section = worth?.section, let view = feeView ?? section.view, !view.counted.isEmpty {
                 Section {
                     DisclosureGroup(section.countedTitle) {
-                        ForEach(section.counted, id: \.self) {
+                        ForEach(view.counted, id: \.self) {
                             Text($0)
                                 .font(.footnote)
                                 .foregroundStyle(Color.inkSecondary)
@@ -478,7 +496,7 @@ struct CardPageView: View {
         let picked = held ? (page?.creditUse?.tiles.filter { $0.answer == "used" }.map(\.id) ?? []) : whatIf
         feeAsks += 1
         let ask = feeAsks
-        let next = try? await model.feeWorthView(basis, level: level, picked: picked)
+        let next = try? await model.feeWorthView(basis, level: level, picked: picked, against: against)
         guard ask == feeAsks else { return }
         withAnimation(.snappy) { feeView = next }
     }
@@ -529,6 +547,7 @@ private struct FeeSummary: View {
         switch tone {
         case "good": .positive
         case "weak": .caution
+        case "plain": .inkSecondary
         default: .maybe
         }
     }
@@ -603,6 +622,69 @@ private struct FeeLegend: View {
         case "extra": .blue
         case "credits": .positive
         default: nil
+        }
+    }
+}
+
+// "Compared with": a no-fee card or the person's other cards, tried here,
+// never saved.
+private struct FeeAgainst: View {
+    let against: FeeView.Against
+    @Binding var selected: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(against.label)
+                .font(.footnote)
+                .foregroundStyle(Color.inkSecondary)
+                .textCase(nil)
+            Picker(against.label, selection: $selected) {
+                ForEach(against.options) { Text($0.name).tag($0.id) }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+        }
+        .sensoryFeedback(.selection, trigger: selected)
+    }
+}
+
+// Where a card held with others adds to them: a row a spending line, the
+// line and both rates, and the dollars it adds on the right.
+private struct FeeBreakdown: View {
+    @Environment(\.dynamicTypeSize) private var size
+    let breakdown: FeeView.Breakdown
+    @Binding var expanded: Bool
+
+    var body: some View {
+        // At the accessibility sizes the dollars go under the line, so no
+        // word is cut to make room beside it.
+        let layout = size.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
+        DisclosureGroup(isExpanded: $expanded) {
+            ForEach(breakdown.rows, id: \.self) { row in
+                layout {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(row.label)
+                            .font(.subheadline.weight(.semibold))
+                        if !row.detail.isEmpty {
+                            Text(row.detail)
+                                .font(.footnote)
+                                .foregroundStyle(Color.inkSecondary)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    Text(row.value)
+                        .font(.subheadline.weight(row.zero ? .regular : .semibold))
+                        .foregroundStyle(row.zero ? Color.inkSecondary : Color.primary)
+                        .fixedSize()
+                }
+                .accessibilityElement(children: .combine)
+            }
+        } label: {
+            Text(breakdown.title)
+                .font(.subheadline)
         }
     }
 }

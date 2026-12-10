@@ -1769,16 +1769,43 @@ struct FeeView: Decodable, Equatable {
         let hint: String
     }
 
+    // "Compared with": "A no-fee card" or "Your other cards".
+    struct Against: Decodable, Equatable {
+        let label: String
+        let options: [Level]
+        let selected: String
+    }
+
+    // Where a card held with others adds to them, a row a spending line.
+    struct Breakdown: Decodable, Equatable {
+        struct Row: Decodable, Equatable, Hashable {
+            let label: String
+            let detail: String
+            let value: String
+            let zero: Bool
+        }
+
+        let title: String
+        let rows: [Row]
+    }
+
     let verdict: String
-    let tone: String // "good", "weak", "maybe"
+    let tone: String // "good", "weak", "plain", "maybe"
     let figure: String
     let note: String
+    // A card held with other cards: what it's compared with.
+    let against: Against?
     let bar: Bar
     let legend: [Legend]
     let spoken: String
+    // Against the other cards only, closed until tapped.
+    let breakdown: Breakdown?
     // A card not held: its credits to try here, none of it saved.
     let credits: CreditMarks?
-    let spending: Spending
+    // Nil when no spending level changes the figure.
+    let spending: Spending?
+    // What's counted, for the comparison shown.
+    let counted: [String]
 }
 
 struct About: Decodable {
