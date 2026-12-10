@@ -973,7 +973,12 @@ enum AppTab: Hashable {
     }
 
     private func workOutScore(_ key: String) async throws -> WalletScore? {
-        defer { if pendingKey == key { pendingKey = nil } }
+        defer {
+            if pendingKey == key { pendingKey = nil }
+            // A job that ends without landing leaves no score marked current
+            // that isn't: a first part whose card part was dropped is stale.
+            if hasCards { scoreStale = !scoreShown(scoreKey()) }
+        }
         scoreFailed = false
         do {
             var fields: [String: Any] = ["today": Day.text(.now)]

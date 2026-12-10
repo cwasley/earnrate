@@ -437,7 +437,9 @@ test("the score on screen is judged by the key it was worked out for, not the la
   expect(run).toMatch(
     /guard key == scoreKey\(\) else \{ return score \}\s*show\(score, for: key\)\s*if holdsForPower \{[\s\S]*?\}\s*heldKey = nil\s*pendingKey = key/,
   )
-  expect(run).toContain('defer { if pendingKey == key { pendingKey = nil } }')
+  expect(run).toMatch(
+    /defer \{\s*if pendingKey == key \{ pendingKey = nil \}\s*(\/\/.*\s*)*if hasCards \{ scoreStale = !scoreShown\(scoreKey\(\)\) \}\s*\}/,
+  )
   expect(
     block(model, 'func walletScore() async throws -> WalletScore?'),
   ).toMatch(
