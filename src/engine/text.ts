@@ -2301,10 +2301,11 @@ export function aheadText(n: number, when: string, about = false): string {
 
 // The next-card planner's figures: "about $1,690 ahead over the first two
 // years ($1,290 the first year, then $394 a year)". The lead says "ahead" or
-// "costs"; a year in the brackets says so too when it goes the other way
-// ("$107 ahead the first year"), and so does a year ahead after one that
-// costs. Two years that round to the same figure are said once: "costs
-// about $395 a year after its fee".
+// "costs"; a year in the brackets says so too whenever its sign differs from
+// the clause before it ("$600 ahead the first year, then costs $650 a year
+// after its fee"), so a cost is never left unmarked after an "ahead". Two
+// years that round to the same figure are said once: "costs about $395 a
+// year after its fee".
 export function twoYearText(p: {
   yearOne: number
   yearTwo: number
@@ -2317,27 +2318,26 @@ export function twoYearText(p: {
     return two < 0
       ? `costs about ${money(-two)} a year after its fee`
       : aheadText(two, 'each year', true)
-  if (total < 0) {
-    const first =
-      one < 0
-        ? `${money(-one)} the first year`
-        : `${money(one)} ahead the first year`
-    const then =
-      two < 0
-        ? `${money(-two)} a year after its fee`
-        : `${money(two)} a year ahead after its fee`
-    return `costs about ${money(-total)} over the first two years (${first}, then ${then})`
-  }
+  const markOne = Math.sign(one) !== Math.sign(total)
+  const markTwo = Math.sign(two) !== Math.sign(one)
   const first =
-    one < 0
-      ? `costs ${money(-one)} the first year`
-      : `${money(one)} the first year`
+    one === 0
+      ? 'about even the first year'
+      : !markOne
+        ? `${money(Math.abs(one))} the first year`
+        : one < 0
+          ? `costs ${money(-one)} the first year`
+          : `${money(one)} ahead the first year`
   const then =
-    two < 0
-      ? `costs ${money(-two)} a year after its fee`
-      : one < 0
-        ? aheadText(two, 'each year')
-        : `${money(two)} a year`
+    two === 0
+      ? 'about even each year after its fee'
+      : two < 0
+        ? `${markTwo ? 'costs ' : ''}${money(-two)} a year after its fee`
+        : !markTwo
+          ? `${money(two)} a year`
+          : total < 0
+            ? `${money(two)} a year ahead after its fee`
+            : aheadText(two, 'each year')
   return `${aheadText(total, 'over the first two years', true)} (${first}, then ${then})`
 }
 
