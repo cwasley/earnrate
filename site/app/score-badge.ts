@@ -1,6 +1,21 @@
 export const RANKS = ['1x', '2x', '3x', '4x', '5x', '10x'] as const
 export type Rank = (typeof RANKS)[number]
 
+// SCORE_RANKS in src/engine/wallet-score.ts, copied so the site Worker can
+// check a rank without bundling the engine; tests/site-report-score.test.ts
+// holds the two equal.
+export const RANK_FROM: Record<Rank, number> = {
+  '1x': 0,
+  '2x': 50,
+  '3x': 70,
+  '4x': 80,
+  '5x': 90,
+  '10x': 97,
+}
+
+export const rankOfScore = (score: number): Rank =>
+  RANKS.findLast((r) => score >= RANK_FROM[r]) ?? '1x'
+
 // app.css colors .score-badge by data-rank with these same values
 // (tests/score-badge.test.ts holds them together).
 export const RANK_COLORS: Record<

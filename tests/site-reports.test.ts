@@ -804,7 +804,7 @@ describe('short report links', () => {
     ]
     for (const [answer, written] of answers) {
       const spy = vi.spyOn(globalThis, 'fetch').mockImplementationOnce(answer)
-      expect(await writeReport(named, REPORT)).toBe(written)
+      expect(await writeReport(named, REPORT, null)).toBe(written)
       expect(spy).toHaveBeenCalledTimes(1)
       const [url, init] = spy.mock.calls[0] ?? []
       expect(url).toBe('/r')

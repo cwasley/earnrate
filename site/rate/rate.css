@@ -513,7 +513,9 @@ svg.rate-bar {
   margin: 12px 0 0;
 }
 
-.rate-score-ask .link {
+/* Raise your score's row that asks for credits: a way down to them. */
+.rate-raise-what .link {
+  justify-self: start;
   text-align: left;
   border: 0;
   background: none;
@@ -670,12 +672,14 @@ main[data-loading] > :not(header, #rate) {
 }
 
 /* The rest of the score's outline: its sentence, one way to raise it, the
-   note and the Beat my score button, each as tall as what takes its place. */
+   note and, on a shared report, the line and button asking the visitor to
+   rate their own, each as tall as what takes its place. */
 :is(
     .rate-score-skel-sentence,
     .rate-score-skel-title,
     .rate-score-skel-row,
-    .rate-score-skel-note
+    .rate-score-skel-note,
+    .rate-score-skel-invite
   )
   > .rate-skel {
   margin: 0;
@@ -703,11 +707,15 @@ main[data-loading] > :not(header, #rate) {
   margin-top: 12px;
 }
 
+.rate-score-skel-invite {
+  margin-top: 14px;
+}
+
 .rate-score-skel-button {
   display: block;
-  width: 9em;
-  height: 42px;
-  margin-top: 14px;
+  width: 8em;
+  height: 38px;
+  margin-top: 10px;
   border-radius: 10px;
   background: var(--line);
 }
@@ -726,28 +734,16 @@ html[data-rate-hold] body {
   overflow-anchor: none;
 }
 
-.rate-score-ask {
-  margin: 0 0 12px;
-  font-weight: 600;
-}
-
-/* Beat my score: the score a friend sent, above your own score or the
-   card picker, and the button that hands out yours. */
-.rate-beat-target {
-  display: inline-block;
-  margin: 0 0 14px;
-  padding: 4px 12px;
-  border-radius: 999px;
-  background: var(--accent-soft);
-  color: var(--accent-strong);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.rate-beat {
+/* Under a shared report's score: a line, and the visitor's way to their own. */
+.rate-score-invite {
   margin: 14px 0 0;
 }
 
-.rate-beat .rate-url {
-  margin-top: 10px;
+.rate-score-invite p {
+  margin: 0;
+  font-weight: 600;
+}
+
+.rate-score-invite .row-buttons {
+  margin: 10px 0 0;
 }

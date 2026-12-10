@@ -32,7 +32,6 @@ import {
   lineName,
   nextText,
   pairBeats,
-  reportNotes,
   reportStart,
   type BestCards,
   type CardShare,
@@ -46,7 +45,6 @@ import {
   OUT_OF_100,
   pointsText,
   scoreSentence,
-  scoreShareTitle,
   toNextRankText,
   walletScoreInput,
   type RaiseRow,
@@ -66,11 +64,13 @@ import {
   wholeDollars,
 } from '../app/format.ts'
 import { QuickCards } from '../app/QuickCards.tsx'
-import { ScoreBadge } from '../app/ScoreBadge.tsx'
+import { ScoreBadge, type Rank } from '../app/ScoreBadge.tsx'
+import { scoreBadgeFile } from '../app/score-badge-picture.ts'
 import { loadWallet } from '../app/saved-wallet.ts'
 import { SearchInput } from '../app/SearchInput.tsx'
 import { TipThanks } from '../app/TipThanks.tsx'
-import { myLink, startMyLink } from '../app/my-link.ts'
+import { myLink, offerScore, startMyLink } from '../app/my-link.ts'
+import { canWorkOutScores } from '../app/score-run.ts'
 import type { LinkState, LinkUpdater } from '../app/report-link.ts'
 import { sameRows } from '../app/spending-rows.ts'
 import { track } from '../app/track.ts'
@@ -88,7 +88,6 @@ import {
 } from './answers.ts'
 import { Bar } from './Bar.tsx'
 import { holdTapped, keepHeld } from './hold.ts'
-import { beatLink, beatOf, scoreToBeatText } from './beat.ts'
 import { decodeReport, encodeReport, reportPart } from './link.ts'
 import { OWN_WALLET, pullSynced, storageChanged } from './own-wallet.ts'
 import { spendingLines, walletReportInput } from './own-report.ts'
@@ -99,6 +98,7 @@ import {
   perYear,
   rateHeadline,
   ratePictureText,
+  rateNotes,
   withCreditsPer,
   type CompareRow,
   type RatePicture,
@@ -117,12 +117,15 @@ import {
   type Written,
 } from './store.ts'
 import {
-  creditsOpen,
   ownScoreInput,
+  raiseFirst,
   sharedScoreInput,
+  storedShown,
   type Job,
   type Part,
+  type StoredScore,
 } from './steps.ts'
+import type { LinkScore } from '../report-check.ts'
 import {
   reportSource,
   savedRows,
@@ -702,16 +705,31 @@ const basisText = (start: ReportStart, voice: Voice = 'you') =>
       ? `On your spending, ${wholeDollars(start.monthly)} a month.`
       : `On spending of ${wholeDollars(start.monthly)} a month.`
 
+// Moves to the Credits panel, for the raise row that asks for them.
+function toCredits() {
+  const title = document.getElementById('rate-credits-title')
+  if (!title) return
+  title.tabIndex = -1
+  title.scrollIntoView({ block: 'start' })
+  title.focus({ preventScroll: true })
+}
+
 function RaiseRows({ rows }: { rows: RaiseRow[] }) {
   if (rows.length === 0) return null
   return (
     <>
       <h2 class="rate-score-raise-title">Raise your score</h2>
       <ul class="rate-raise">
-        {rows.map((r) => (
+        {raiseFirst(rows).map((r) => (
           <li key={r.kind === 'todo' ? r.id : r.kind}>
             <span class="rate-raise-what">
-              {r.title}
+              {r.kind === 'credits' ? (
+                <button type="button" class="link" onClick={toCredits}>
+                  {r.title} ↓
+                </button>
+              ) : (
+                r.title
+              )}
               {r.kind === 'card' ? (
                 <a class="small" href={`/cards/${r.cardId}`}>
                   {shortName(r.cardId)}
@@ -728,30 +746,26 @@ function RaiseRows({ rows }: { rows: RaiseRow[] }) {
   )
 }
 
-// The score leads the report once every credit is answered: the badge and
-// the number, then, on your own report, the sentence behind it and the
-// ways to raise it. A shared report shows the badge and the number only,
-// since the rest talks to the wallet's owner.
+// The score leads the report, with any credit not yet answered counted as
+// not used: the badge and the number, then, on your own report, the
+// sentence behind it and the ways to raise it, answering credits first. A
+// shared report shows the badge and the number, then asks the visitor to
+// rate their own, since the rest talks to the wallet's owner.
 function Score({
   score,
-  open,
   busy,
   voice,
-  tellUs,
   after,
 }: {
-  score: WalletScore | null | undefined
-  open: boolean
+  score: WalletScore | StoredScore | null | undefined
   busy: boolean
   voice: Voice
-  tellUs: ComponentChildren
   after?: ComponentChildren
 }) {
-  const shown = !open && score !== null && score !== undefined
+  const shown = score !== null && score !== undefined
   useEffect(() => {
     if (shown) track('score-shown')
   }, [shown])
-  if (open) return tellUs ? <p class="rate-score-ask">{tellUs}</p> : null
   if (score === null) return null
   if (score === undefined)
     return (
@@ -776,9 +790,12 @@ function Score({
         <div class="small rate-score-skel-note">
           <Lines n={2} />
         </div>
-        {voice === 'you' ? (
-          <span class="rate-score-skel-button" aria-hidden="true" />
-        ) : null}
+        {voice === 'you' ? null : (
+          <div class="rate-score-skel-invite">
+            <Lines n={1} />
+            <span class="rate-score-skel-button" aria-hidden="true" />
+          </div>
+        )}
       </section>
     )
   const toNext = toNextRankText(score)
@@ -805,7 +822,7 @@ function Score({
           )}
         </div>
       </div>
-      {voice === 'you' ? (
+      {voice === 'you' && 'raise' in score ? (
         <>
           <p class="rate-score-sentence">
             <Words text={scoreSentence(score)} />
@@ -819,51 +836,16 @@ function Score({
   )
 }
 
-// Hands out /rate#88 for a friend to beat, on the share sheet or copied.
-// It's counted once a share or copy has happened, never with the number.
-function BeatShare({ score }: { score: number }) {
-  const [copied, setCopied] = useState(false)
-  const [shown, setShown] = useState<string | null>(null)
-  const done = () => track('score-beat-share')
-  const beat = () => {
-    const url = beatLink(score)
-    setShown(null)
-    if (typeof navigator.share === 'function') {
-      navigator.share({ title: scoreShareTitle(score), url }).then(done, () => {
-        // Closing the share sheet isn't a share.
-      })
-      return
-    }
-    const clipboard = navigator.clipboard as Clipboard | undefined
-    const write = clipboard
-      ? clipboard.writeText(url)
-      : Promise.reject(new Error())
-    write.then(
-      () => {
-        done()
-        setCopied(true)
-        setTimeout(() => setCopied(false), 1500)
-      },
-      () => setShown(url),
-    )
-  }
+// Under a shared report's score: the visitor's turn, on a fresh /rate.
+function ScoreInvite({ score }: { score: number }) {
   return (
-    <div class="rate-beat">
+    <div class="rate-score-invite">
+      <p>Can your cards beat {score}?</p>
       <div class="row-buttons">
-        <button type="button" onClick={beat}>
-          {copied ? 'Link copied' : 'Beat my score'}
-        </button>
+        <a class="row-link primary" href="/rate">
+          See my score
+        </a>
       </div>
-      {shown === null ? null : (
-        <input
-          class="rate-url"
-          type="text"
-          readOnly
-          aria-label="Your score's link"
-          value={shown}
-          onFocus={(e) => e.currentTarget.select()}
-        />
-      )}
     </div>
   )
 }
@@ -890,11 +872,16 @@ function Report({
   thanks,
   nothing = null,
   scoreAfter,
+  stored = null,
+  today,
 }: {
   start: ReportStart
+  today: string
   parts: Parts
   busy: Busy
   scoreAfter?: ComponentChildren
+  // A short link's stored score, shown in place of the one worked out.
+  stored?: StoredScore | null
   share: ComponentChildren
   closing?: ComponentChildren
   editors: ComponentChildren
@@ -913,24 +900,7 @@ function Report({
   )
   const choices = start.creditChoices.length > 0
   const headline = rateHeadline(start, voice)
-  const tellUs =
-    voice === 'you' ? (
-      <button
-        type="button"
-        class="link"
-        onClick={() => {
-          const title = document.getElementById('rate-credits-title')
-          if (!title) return
-          title.tabIndex = -1
-          title.scrollIntoView({ block: 'start' })
-          title.focus({ preventScroll: true })
-        }}
-      >
-        Tell us which credits you use to see your earnrate score ↓
-      </button>
-    ) : null
-  const open = creditsOpen(start)
-  const settled = open || (parts.score !== undefined && !busy('score'))
+  const settled = parts.score !== undefined && !busy('score')
   useLayoutEffect(() => keepHeld(settled))
   if (nothing)
     return (
@@ -942,11 +912,9 @@ function Report({
   return (
     <div class="rate-report" aria-live="polite">
       <Score
-        score={parts.score}
-        open={open}
+        score={stored ?? parts.score}
         busy={busy('score')}
         voice={voice}
-        tellUs={tellUs}
         after={scoreAfter}
       />
       <p class="rate-figure">
@@ -962,7 +930,7 @@ function Report({
                 {perYear(ONE_COUNTED, voice)}
               </span>
               <span class="rate-per-room" aria-hidden="true">
-                {withCreditsPer(voice)}
+                {withCreditsPer(voice, true)}
               </span>
             </>
           ) : null}
@@ -1007,7 +975,7 @@ function Report({
       </div>
       <Into el={assumes}>
         <ul class="assumptions">
-          {reportNotes(catalog, start, dataVersion, voice).map((n) => (
+          {rateNotes(catalog, start, dataVersion, voice, today).map((n) => (
             <li key={n}>
               <Words text={n} />
             </li>
@@ -1199,9 +1167,14 @@ function PicksEditor({
   )
 }
 
-// What a link holds, in a line: "The link holds your cards, picks, credits used and
-// spending (rounded to $5)."
-function holds(input: ReportInput, lines: ResolvedLine[] | null): string {
+// What a link holds, in a line: "The link holds your cards, picks, credits
+// used, earnrate score and spending (rounded to $5)." The score goes with
+// a link the page makes (app/my-link.ts) only when it has one to send.
+function holds(
+  input: ReportInput,
+  lines: ResolvedLine[] | null,
+  scored: boolean,
+): string {
   const parts = [
     input.cards.length === 1 ? 'your card' : 'your cards',
     ...(input.cards.some((c) => Object.keys(c.picks).length > 0)
@@ -1217,6 +1190,7 @@ function holds(input: ReportInput, lines: ResolvedLine[] | null): string {
     })
       ? ['credits used']
       : []),
+    ...(scored ? ['earnrate score'] : []),
     ...(lines === null ? [] : ['spending (rounded to $5)']),
   ]
   return `The link holds ${listed(parts)}.`
@@ -1258,7 +1232,10 @@ function Into({
 // ready inside the tap; the report is saved just after. Your wallet has one
 // link, which this browser keeps and updates when the wallet changes
 // (app/my-link.ts). A link that couldn't be made is forgotten, so the next
-// tap names a new one.
+// tap names a new one. Share puts the person's badge beside the link where
+// the browser can share a file, except while picks or amounts are changed
+// only here, or while the score is being worked out again: the badge would
+// be the page's rank, or the last one, not the link's.
 function ShareBox({
   input,
   spending,
@@ -1266,6 +1243,8 @@ function ShareBox({
   include,
   setInclude,
   picture,
+  rank,
+  scored,
   mine,
   edited,
 }: {
@@ -1275,6 +1254,9 @@ function ShareBox({
   include: boolean
   setInclude: (on: boolean) => void
   picture: RatePicture | null
+  rank: Rank | null
+  // Whether the link gets a score: workers to work it out, and a score.
+  scored: boolean
   mine: LinkUpdater
   edited: boolean
 }) {
@@ -1293,8 +1275,8 @@ function ShareBox({
   const report = mine.report(include) ?? pageReport
   const linked = decodeReport(catalog, `w=${report}`)
   const held = linked.ok
-    ? holds(linked.link.input, linked.link.lines)
-    : holds(input, spending.typical ? null : spending.lines)
+    ? holds(linked.link.input, linked.link.lines, scored)
+    : holds(input, spending.typical ? null : spending.lines, scored)
   const have: Saved | null = own
   const boxed = have === null ? null : shortUrl(location.origin, have.id)
   const canShare = typeof navigator.share === 'function'
@@ -1342,7 +1324,12 @@ function ShareBox({
 
   const share = () => {
     const url = target()
-    const sheet = navigator.share({ url })
+    const badge = rank === null ? null : scoreBadgeFile(rank)
+    const withBadge =
+      badge !== null &&
+      typeof navigator.canShare === 'function' &&
+      navigator.canShare({ files: [badge], url })
+    const sheet = navigator.share(withBadge ? { files: [badge], url } : { url })
     sheet.then(
       () => track('report-made'),
       () => undefined,
@@ -1525,13 +1512,24 @@ function Rated({
     }),
     [input, start],
   )
-  const open = creditsOpen(start)
   const score = useMemo(
-    () => (open ? null : ownScoreInput(scoreBase, input, picks)),
-    [open, scoreBase, input, picks],
+    () => ownScoreInput(scoreBase, input, picks),
+    [scoreBase, input, picks],
   )
   const { parts, busy } = useParts(linked, spending, today, start, 'you', score)
-  const shownScore = open ? null : (parts.score ?? null)
+  const shownScore = parts.score ?? null
+  const edited =
+    Object.keys(picks).length > 0 || (include && !sameRows(rows, firstRows))
+  const scoreSettled = parts.score !== undefined && !busy('score')
+  useEffect(() => {
+    if (!scoreSettled || edited) return
+    offerScore(
+      { input: score, today, spending },
+      shownScore === null
+        ? null
+        : { score: shownScore.score, rank: shownScore.rank },
+    )
+  }, [scoreSettled, edited, shownScore, score, today, spending])
   const picture = useMemo(
     () =>
       parts.bestStart === null
@@ -1549,10 +1547,10 @@ function Rated({
   return (
     <Report
       start={start}
+      today={today}
       parts={parts}
       busy={busy}
       voice="you"
-      scoreAfter={parts.score ? <BeatShare score={parts.score.score} /> : null}
       thanks={<TipThanks gain={parts.next?.gain} per="year" />}
       nothing={
         spending.typical ? null : nothingCounted(catalog, spending.lines)
@@ -1576,11 +1574,10 @@ function Rated({
           include={include}
           setInclude={setInclude}
           picture={picture}
+          rank={edited || !scoreSettled ? null : (shownScore?.rank ?? null)}
+          scored={canWorkOutScores() && parts.score !== null}
           mine={mine}
-          edited={
-            Object.keys(picks).length > 0 ||
-            (include && !sameRows(rows, firstRows))
-          }
+          edited={edited}
         />
       }
     />
@@ -1628,9 +1625,11 @@ function CreditLines({ start }: { start: ReportStart }) {
 function Shared({
   input,
   lines,
+  scored = null,
 }: {
   input: ReportInput
   lines: ResolvedLine[] | null
+  scored?: LinkScore | null
 }) {
   const today = useMemo(() => localToday(), [])
   const spending = useMemo(
@@ -1642,8 +1641,12 @@ function Shared({
     [input, spending, today],
   )
   const score = useMemo(
-    () => (creditsOpen(start) ? null : sharedScoreInput(catalog, input)),
-    [start, input],
+    () => (scored !== null ? null : sharedScoreInput(catalog, input)),
+    [input, scored],
+  )
+  const stored = useMemo(
+    () => (scored === null ? null : storedShown(scored)),
+    [scored],
   )
   const { parts, busy } = useParts(
     input,
@@ -1653,6 +1656,7 @@ function Shared({
     'neutral',
     score,
   )
+  const invited = stored ?? parts.score
   const picture = useMemo(
     () =>
       parts.bestStart === null
@@ -1680,9 +1684,12 @@ function Shared({
   return (
     <Report
       start={start}
+      today={today}
       parts={parts}
       busy={busy}
       voice="neutral"
+      stored={stored}
+      scoreAfter={invited ? <ScoreInvite score={invited.score} /> : null}
       share={null}
       closing={
         <section class="panel rate-end">
@@ -1972,9 +1979,6 @@ export function Rate() {
   // A short link (/r/<id>) is read from earnrate.dev by its id; anything
   // else from the address, then this browser's saved wallet.
   const [stored] = useState(() => storedId(location.pathname))
-  const [beat, setBeat] = useState(() =>
-    stored === null ? beatOf(location.hash) : null,
-  )
   const [source, setSource] = useState<Source>(() =>
     stored !== null
       ? { kind: 'loading' }
@@ -1989,13 +1993,9 @@ export function Rate() {
       return
     }
     if (reportPart(location.hash) !== null) track('report-opened')
-    if (beatOf(location.hash) !== null) track('score-beat-opened')
     const onHash = () => {
       const next = reportSource(catalog, location.hash, readSaved)
       if (next.kind === 'shared' || next.kind === 'bad') track('report-opened')
-      const target = beatOf(location.hash)
-      if (target !== null) track('score-beat-opened')
-      setBeat(target)
       setSource(next)
       scrollTo({ top: 0 })
     }
@@ -2037,6 +2037,7 @@ export function Rate() {
           key={stored ?? location.hash}
           input={source.link.input}
           lines={source.link.lines}
+          scored={source.scored ?? null}
         />
       </>
     )
@@ -2044,9 +2045,6 @@ export function Rate() {
   return (
     <>
       <h1>Rate my wallet</h1>
-      {beat === null ? null : (
-        <p class="rate-beat-target">{scoreToBeatText(beat)}</p>
-      )}
       {mine ? (
         <Mine
           first={source}

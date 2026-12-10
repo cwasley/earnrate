@@ -1158,16 +1158,13 @@ function useScoreSpending() {
 }
 
 // The wallet's rank, once a worker has worked it out after load. Null with
-// no cards, while a credit is unanswered, or when none came; undefined
+// no cards, or when none came; undefined
 // while one is on its way, so its place can be kept. A changed wallet keeps
 // the last rank until its own arrives.
 function useWalletRank(wallet: Wallet | null): ScoreRank | null | undefined {
   const spending = useScoreSpending()
   const today = localToday()
-  const waits = useMemo(
-    () => badgeWaits(catalog, wallet, today),
-    [wallet, today],
-  )
+  const waits = useMemo(() => badgeWaits(catalog, wallet), [wallet])
   const job = useMemo(
     () =>
       waits || wallet === null

@@ -1,7 +1,6 @@
 // My wallet's rank badge: what the worker is asked and what it answers.
 // Free of the page and of `virtual:catalog`, so the worker and the tests
 // load it as it is.
-import { creditChoices } from '../../src/engine/credits.ts'
 import type { Spending } from '../../src/engine/renewal.ts'
 import { typicalSpendLines } from '../../src/engine/simulate.ts'
 import {
@@ -28,10 +27,12 @@ export type ScoreJob = {
 
 export type ScoreRequest = { catalog: Catalog; job: ScoreJob }
 
-// The rank, or null when there's none to show: no card earnrate knows, a
-// credit still unanswered, or nothing to score against.
+// The rank and score, or null when there's none to show: no card earnrate
+// knows, or nothing to score against. Credits not yet answered count as not
+// used.
 export type ScoreAnswer = {
   rank: ScoreRank | null
+  score: number | null
   scratch: ScratchBest | null
 }
 
@@ -49,21 +50,10 @@ export function scoreSpending(
 }
 
 // Whether the badge waits without asking the worker: no card earnrate
-// knows, or a credit or free night not yet marked used or not.
-export function badgeWaits(
-  catalog: Catalog,
-  wallet: Wallet | null,
-  today: string,
-): boolean {
-  const held = (wallet?.cards ?? []).flatMap((h) => {
-    const card = catalog.cards.find((c) => c.id === h.id)
-    return card ? [{ card, h }] : []
-  })
-  if (held.length === 0 || wallet === null) return true
-  return held.some(({ card, h }) =>
-    creditChoices(catalog, card, h, today, wallet.valuations).some(
-      (c) => c.answer === null,
-    ),
+// knows. Credits not yet answered don't hold it back.
+export function badgeWaits(catalog: Catalog, wallet: Wallet | null): boolean {
+  return !(wallet?.cards ?? []).some((h) =>
+    catalog.cards.some((c) => c.id === h.id),
   )
 }
 
@@ -76,8 +66,44 @@ export function scoreJob(
   return { input: walletScoreInput(catalog, wallet, today), today, spending }
 }
 
+// The job for the score a report link carries: the saved wallet's, on the
+// spending its link uses, the same job My wallet's badge asks for. Null
+// with no cards.
+export function linkScoreJob(
+  catalog: Catalog,
+  wallet: Wallet | null,
+  rows: Row[] | null,
+  ownSpending: boolean,
+  today: string,
+): ScoreJob | null {
+  if (wallet === null || wallet.cards.length === 0) return null
+  return scoreJob(
+    catalog,
+    wallet,
+    today,
+    scoreSpending(catalog, rows, ownSpending),
+  )
+}
+
 export const jobKey = (job: ScoreJob) =>
   JSON.stringify([job.input, job.today, job.spending.lines])
+
+// Keys sorted, and lists of ids (picks, credit answers, activations,
+// memberships) as sets.
+const canonical = (_key: string, v: unknown): unknown => {
+  if (Array.isArray(v))
+    return v.every((x) => typeof x === 'string') ? [...v].sort() : v
+  if (v === null || typeof v !== 'object') return v
+  return Object.fromEntries(
+    Object.entries(v).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+  )
+}
+
+// Whether two jobs ask the same thing, however they were put together:
+// /rate builds its own score's job apart from the link's.
+export const sameJob = (a: ScoreJob, b: ScoreJob) =>
+  JSON.stringify([a.input, a.today, a.spending.lines], canonical) ===
+  JSON.stringify([b.input, b.today, b.spending.lines], canonical)
 
 // What the yardstick's best one or two cards depend on.
 export const scratchKey = (job: ScoreJob) =>
@@ -95,8 +121,5 @@ export function scoreAnswer(catalog: Catalog, job: ScoreJob): ScoreAnswer {
       ? scratchBest(catalog, input, today, spending)
       : job.scratch
   const score = walletScore(catalog, input, today, spending, { scratch })
-  return {
-    rank: score === null || score.creditsUnanswered > 0 ? null : score.rank,
-    scratch,
-  }
+  return { rank: score?.rank ?? null, score: score?.score ?? null, scratch }
 }

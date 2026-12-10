@@ -26,12 +26,17 @@ describe('the privacy page on the earnrate score', () => {
     expect(iphone).toContain('The earnrate score is worked out on the phone')
     expect(iphone).toContain('with no amounts')
     expect(iphone).toContain('It never shows what you spend.')
+    expect(iphone).toContain('plain link, earnrate.dev/rate, with no score')
   })
 
-  test('the /rate section says the score is worked out in the browser and #88 is never sent', async () => {
-    const rate = section(await read('site/privacy.html'), 'rate')
+  test("the /rate section says the score is worked out in the browser and the app's link carries none", async () => {
+    const page = await read('site/privacy.html')
+    const rate = section(page, 'rate')
     expect(rate).toContain('worked out in your browser too')
-    expect(rate).toContain('earnrate.dev/rate#88')
-    expect(rate).toContain("it's never sent to earnrate.dev")
+    expect(rate).toContain(
+      'a picture with a plain link, earnrate.dev/rate: the score is only in the picture',
+    )
+    expect(rate).not.toContain('Beat my score')
+    expect(flat(page)).not.toMatch(/rate#\d/)
   })
 })

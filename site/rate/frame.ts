@@ -4,7 +4,7 @@ import { perYear, upToText } from './picture-text.ts'
 // .frame-line) and unseen words (.frame-text) the size of its parts: rate.html
 // shows it before the page's script has run, and a short link shows it while
 // the report is fetched. Its figures are a typical report's, with credits
-// still to answer.
+// still to answer, under the score's outline as the page first draws it.
 const line = (extra = '') =>
   `<span class="frame-line${extra === '' ? '' : ` ${extra}`}"></span>`
 
@@ -19,13 +19,30 @@ const tiles = Array.from(
 
 const BASIS = 'On typical U.S. spending, about $1,990 a month.'
 
+// Stand-ins a line each, as Rate.tsx's `Lines` draws them.
+const skel = (n: number) =>
+  `<p class="rate-skel">${'<span>&nbsp;</span>'.repeat(n)}</p>`
+
+// The score's outline, as Rate.tsx's `Score` draws it while it's worked out.
+const scoreFrame = (voice: 'you' | 'neutral') =>
+  [
+    '<section class="panel rate-score">',
+    `<div class="rate-score-head"><span class="rate-score-skel-badge"></span>${skel(2)}</div>`,
+    voice === 'you'
+      ? `<div class="rate-score-skel-sentence">${skel(4)}</div><div class="rate-score-skel-title">${skel(1)}</div><div class="rate-score-skel-row">${skel(2)}</div>`
+      : '',
+    `<div class="small rate-score-skel-note">${skel(2)}</div>`,
+    voice === 'you'
+      ? ''
+      : `<div class="rate-score-skel-invite">${skel(1)}<span class="rate-score-skel-button"></span></div>`,
+    '</section>',
+  ].join('')
+
 function reportFrame(voice: 'you' | 'neutral'): string {
   const upTo = upToText({ range: { low: 345, high: 769 } }, voice) ?? ''
   return [
     '<div class="rate-report-frame">',
-    voice === 'you'
-      ? `<p class="rate-score-ask">${words('Tell us which credits you use to see your earnrate score ↓')}</p>`
-      : '',
+    scoreFrame(voice),
     `<p class="rate-figure">${line('rate-frame-figure')}`,
     `<span class="rate-per">${words(perYear({ counted: [null] }, voice))}</span></p>`,
     `<p class="rate-up-to">${words(upTo)}</p>`,

@@ -26,11 +26,13 @@ import {
   type ReportInput,
 } from '../src/engine/wallet-report.ts'
 import {
+  activationsText,
   amountText,
   comparisonRows,
   countedNote,
   perYear,
   rateHeadline,
+  rateNotes,
   ratePictureText,
   upToText,
   type RatePicture,
@@ -103,6 +105,7 @@ const everyWord = (t: RatePicture) =>
     t.link,
     t.score?.title ?? '',
     t.score?.rank ?? '',
+    t.score?.note ?? '',
   ].join('\n')
 
 describe("the report's picture", () => {
@@ -126,6 +129,38 @@ describe("the report's picture", () => {
     expect(page[0]?.label).toBe('Your cards before credits')
     expect(text.notes.at(-1)).toBe(
       'On typical U.S. spending. Credits count only once marked used.',
+    )
+  })
+
+  test('once a credit is answered, the "Up to" figure says it counts the rest of the credits', () => {
+    const given = input()
+    const [card] = reportStart(catalog, given, TODAY, typical).creditChoices
+    const skipped = card?.choices[0]?.id ?? ''
+    const start = reportStart(
+      catalog,
+      {
+        ...given,
+        cards: given.cards.map((c) =>
+          c.id === card?.cardId ? { ...c, skipped: [skipped] } : c,
+        ),
+      },
+      TODAY,
+      typical,
+    )
+    expect(start.range).not.toBeNull()
+    expect(upToText(start)).toMatch(
+      /^Up to \+?\$[\d,]+ if you use the rest of your\u00a0credits$/,
+    )
+    expect(upToText(start, 'I')).toMatch(
+      /if I use the rest of my\u00a0credits$/,
+    )
+    expect(upToText(start, 'neutral')).toMatch(
+      /if the rest of the credits are\u00a0used$/,
+    )
+    const headline = rateHeadline(start)
+    expect(headline.kind).toBe('credits')
+    expect(headline.per).toBe(
+      ' a\u00a0year if you use the rest of your\u00a0credits, after\u00a0fees',
     )
   })
 
@@ -182,7 +217,7 @@ describe("the report's picture", () => {
     }
   })
 
-  test('carries the badge and "My earnrate score", and nothing else of the score', () => {
+  test('carries the badge, "My earnrate score" and what it counts, and nothing else of the score', () => {
     const { start, best, text } = picture(answered(own), own)
     expect(text.score).toBeNull()
     const scored = ratePictureText(start, best, name, TODAY, 'I', {
@@ -192,6 +227,7 @@ describe("the report's picture", () => {
     expect(scored?.score).toEqual({
       rank: '4x',
       title: 'My earnrate score: 88',
+      note: 'It counts what my to-dos and one more card would add.',
     })
     const words = scored ? everyWord(scored) : ''
     for (const l of start.lines)
@@ -290,6 +326,59 @@ describe("the report's picture", () => {
     const start = reportStart(catalog, answered(own), TODAY, own)
     expect(breakdownText(catalog, start, 'neutral')).toMatch(/in credits used/)
     expect(breakdownText(catalog, start)).toMatch(/in credits you use/)
+  })
+
+  test("the page's notes say this quarter's activations count as done, naming the cards, right after the picks", () => {
+    const given: ReportInput = {
+      cards: [
+        { id: 'chase-freedom-flex', picks: {} },
+        { id: 'discover-it-cash-back', picks: {} },
+        { id: 'bank-of-america-customized-cash-rewards', picks: {} },
+      ],
+      memberships: [],
+      valuations: {},
+    }
+    const start = reportStart(catalog, given, TODAY, typical)
+    const notes = rateNotes(catalog, start, 'test', 'you', TODAY)
+    const at = notes.findIndex((n) => n.startsWith('Assumes the best picks'))
+    expect(at).toBeGreaterThan(-1)
+    expect(notes[at + 1]).toBe(
+      "Counts this quarter's activations as done: Chase Freedom Flex and Discover it Cash Back.",
+    )
+    expect(notes.filter((n) => n !== notes[at + 1])).toEqual(
+      reportNotes(catalog, start, 'test', 'you'),
+    )
+    const none = reportStart(
+      catalog,
+      { ...given, cards: [{ id: 'amex-gold', picks: {} }] },
+      TODAY,
+      typical,
+    )
+    const plain = rateNotes(catalog, none, 'test', 'neutral', TODAY)
+    expect(plain.join(' ')).not.toMatch(/activation/)
+    expect(activationsText(catalog, none, TODAY)).toBe('')
+  })
+
+  test("the activations note names only cards with a dated, quarterly activation, not an undated one like Bilt's Lyft linking", () => {
+    const cards = (ids: string[]) =>
+      reportStart(
+        catalog,
+        {
+          cards: ids.map((id) => ({ id, picks: {} })),
+          memberships: [],
+          valuations: {},
+        },
+        TODAY,
+        typical,
+      )
+    expect(
+      activationsText(
+        catalog,
+        cards(['bilt-blue', 'bilt-palladium', 'chase-freedom-flex']),
+        TODAY,
+      ),
+    ).toBe("Counts this quarter's activations as done: Chase Freedom Flex.")
+    expect(activationsText(catalog, cards(['bilt-blue']), TODAY)).toBe('')
   })
 
   test('a card with a fee shows one figure, what it adds or how far short of its fee it falls, with no minus', () => {

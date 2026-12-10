@@ -16,24 +16,27 @@ import {
   type FeeVerdict,
   type Gap,
   type ReportInput,
-  type ReportStart,
 } from '../../src/engine/wallet-report.ts'
 import {
+  SCORE_RANKS,
   walletScore,
+  type RaiseRow,
   type ScoreInput,
   type ScoreOptions,
   type ScratchBest,
   type WalletScore,
 } from '../../src/engine/wallet-score.ts'
 import type { Catalog } from '../../src/schema/catalog.ts'
+import type { LinkScore } from '../report-check.ts'
 
 export type Job = {
   input: ReportInput
   today: string
   spending: Spending
   voice: Voice
-  // The wallet as the score reads it; null while any credit is unanswered,
-  // and then the score isn't worked out.
+  // The wallet as the score reads it, credits not yet answered counted as
+  // not used; null when the score isn't worked out (a short link that
+  // stored one).
   score: ScoreInput | null
 }
 
@@ -47,9 +50,12 @@ export type Part =
 
 export type WorkerRequest = { catalog: Catalog; job: Job }
 
-// Credits or free nights not yet marked used or not used.
-export const creditsOpen = (start: Pick<ReportStart, 'creditChoices'>) =>
-  start.creditChoices.some((c) => c.choices.some((x) => x.answer === null))
+// Raise your score's rows, answering credits first while any is open: the
+// score counts them as not used until then.
+export const raiseFirst = (rows: RaiseRow[]): RaiseRow[] => [
+  ...rows.filter((r) => r.kind === 'credits'),
+  ...rows.filter((r) => r.kind !== 'credits'),
+]
 
 // The visitor's own wallet as the score reads it (`walletScoreInput`), with
 // the page's credit answers and any picks changed on the page (`edited`).
@@ -93,6 +99,21 @@ export function sharedScoreInput(
         .map((r) => r.id)
       return activated.length > 0 ? { ...c, activated } : c
     }),
+  }
+}
+
+// What a short link's page shows of the score stored with it: the score its
+// maker sees, which can differ from the one `sharedScoreInput` works out
+// from the link (that counts every bonus as activated and every pick as
+// made), so the page, the link's preview and its maker agree.
+export type StoredScore = Pick<WalletScore, 'score' | 'rank' | 'next'>
+
+export function storedShown(scored: LinkScore): StoredScore {
+  const up = SCORE_RANKS.find((r) => r.from > scored.score)
+  return {
+    score: scored.score,
+    rank: scored.rank,
+    next: up ? { rank: up.rank, points: up.from - scored.score } : null,
   }
 }
 

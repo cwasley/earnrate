@@ -13,8 +13,8 @@ import {
 import type { Catalog } from '../src/schema/catalog.ts'
 import { walletReportInput } from '../site/rate/own-report.ts'
 import {
-  creditsOpen,
   ownScoreInput,
+  raiseFirst,
   sharedScoreInput,
   steps,
   type Job,
@@ -54,8 +54,7 @@ const withAnswers = (input: ReportInput, scored: ScoreInput): ReportInput => ({
 })
 
 // The job the page runs for its own wallet, as Rated builds it: the report
-// with the picks it used, and the score's input once every credit is
-// answered.
+// with the picks it used, and the score's input, answered or not.
 function pageJob(
   input: ReportInput,
   scoreBase: ScoreInput,
@@ -75,7 +74,7 @@ function pageJob(
     today: SCORE_TODAY,
     spending,
     voice: 'you',
-    score: creditsOpen(start) ? null : ownScoreInput(scoreBase, input),
+    score: ownScoreInput(scoreBase, input),
   }
   return { start, job }
 }
@@ -90,13 +89,34 @@ const scorePart = (job: Job): WalletScore | null | undefined => {
 }
 
 describe('the score on /rate', () => {
-  test('no score while any credit is unanswered', () => {
+  test('the score shows with credits unanswered, counting them as not used, and asks for them first', () => {
     const { start, job } = pageJob(report, base, typical(catalog))
-    expect(creditsOpen(start)).toBe(true)
-    expect(job.score).toBeNull()
-    expect(scorePart(job)).toBeUndefined()
+    expect(
+      start.creditChoices.some((c) => c.choices.some((x) => x.answer === null)),
+    ).toBe(true)
     const engine = walletScore(catalog, base, SCORE_TODAY, typical(catalog))
     expect(engine?.creditsUnanswered).toBeGreaterThan(0)
+    const page = scorePart(job)
+    expect(page?.score).toBe(engine?.score)
+    expect(page?.rank).toBe(engine?.rank)
+    const rows = raiseFirst(page?.raise ?? [])
+    expect(rows[0]?.kind).toBe('credits')
+    expect(rows).toHaveLength(page?.raise.length ?? -1)
+    expect(new Set(rows)).toEqual(new Set(page?.raise))
+  })
+
+  test('with every credit answered, nothing asks for them', () => {
+    const rows = raiseFirst([
+      {
+        kind: 'card',
+        title: 'A card to add',
+        cardId: 'citi-double-cash',
+        points: 2,
+        dollars: 40,
+        done: { picks: {}, activated: [] },
+      },
+    ])
+    expect(rows.map((r) => r.kind)).toEqual(['card'])
   })
 
   test("the page's score is the engine's for the example wallet", () => {
@@ -118,7 +138,9 @@ describe('the score on /rate', () => {
         scored,
         spending,
       )
-      expect(creditsOpen(start)).toBe(false)
+      expect(
+        start.creditChoices.every((c) => c.choices.every((x) => x.answer)),
+      ).toBe(true)
       const page = scorePart(job)
       const engine = walletScore(catalog, scored, SCORE_TODAY, spending)
       expect(engine).not.toBeNull()
@@ -175,7 +197,7 @@ describe('the score on /rate', () => {
     expect(s?.score).toBeGreaterThanOrEqual(unshared?.score ?? 101)
   })
 
-  test('a shared report with credits unanswered gets no score worked out', () => {
+  test('a shared report with credits unanswered still gets its score', () => {
     const input: ReportInput = {
       cards: [{ id: 'amex-platinum', picks: {}, used: ['uber-cash'] }],
       memberships: [],
@@ -188,7 +210,28 @@ describe('the score on /rate', () => {
       typical(catalog),
       'neutral',
     )
-    expect(creditsOpen(start)).toBe(true)
+    expect(
+      start.creditChoices.some((c) => c.choices.some((x) => x.answer === null)),
+    ).toBe(true)
+    const s = walletScore(
+      catalog,
+      sharedScoreInput(catalog, input),
+      SCORE_TODAY,
+      typical(catalog),
+    )
+    expect(s?.creditsUnanswered).toBeGreaterThan(0)
+    expect(s?.score).toBeGreaterThanOrEqual(0)
+  })
+
+  test('the page no longer holds the score back for credits', async () => {
+    const [page, frame] = await Promise.all([
+      readFile(new URL('../site/rate/Rate.tsx', import.meta.url), 'utf8'),
+      readFile(new URL('../site/rate/frame.ts', import.meta.url), 'utf8'),
+    ])
+    for (const text of [page, frame]) {
+      expect(text).not.toContain('Tell us which credits')
+      expect(text).not.toContain('rate-score-ask')
+    }
   })
 
   test('with no cards there is nothing to score', () => {

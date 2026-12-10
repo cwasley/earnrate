@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test, vi } from 'vitest'
 import {
   litDots,
   RANK_COLORS,
@@ -18,7 +18,7 @@ const component = (await import(COMPONENT)) as {
 }
 const { ScoreBadge } = component
 const PICTURE = path.join(ROOT, 'site/app/score-badge-picture.ts')
-const { drawScoreBadge } = (await import(PICTURE)) as {
+const { drawScoreBadge, scoreBadgeFile } = (await import(PICTURE)) as {
   drawScoreBadge: (
     ctx: unknown,
     rank: Rank,
@@ -26,6 +26,7 @@ const { drawScoreBadge } = (await import(PICTURE)) as {
     y: number,
     width: number,
   ) => void
+  scoreBadgeFile: (rank: Rank) => File | null
 }
 
 const children = (node: Node): unknown[] => {
@@ -176,4 +177,34 @@ describe('the rank badge in a picture', () => {
       expect(dots.filter((a) => a === 1)).toHaveLength(litDots(rank))
     },
   )
+
+  test('the share sheet gets the badge alone as a PNG, three times its size', () => {
+    const { ctx, texts } = recorder()
+    const canvas = {
+      width: 0,
+      height: 0,
+      getContext: () => ctx,
+      toDataURL: () => 'data:image/png;base64,iVBORw0KGgo=',
+    }
+    vi.stubGlobal('document', { createElement: () => canvas })
+    try {
+      const file = scoreBadgeFile('4x')
+      expect(file?.name).toBe('earnrate-score.png')
+      expect(file?.type).toBe('image/png')
+    } finally {
+      vi.unstubAllGlobals()
+    }
+    expect([canvas.width, canvas.height]).toEqual([540, 387])
+    expect(texts).toEqual(['earnrate', '4', 'x'])
+  })
+
+  test("Share on /rate sends no badge while the score is being worked out again or the page has its own changes, so it never carries the last score's rank", () => {
+    const page = readFileSync(path.join(ROOT, 'site/rate/Rate.tsx'), 'utf8')
+    expect(page).toContain(
+      "const scoreSettled = parts.score !== undefined && !busy('score')",
+    )
+    expect(page).toContain(
+      'rank={edited || !scoreSettled ? null : (shownScore?.rank ?? null)}',
+    )
+  })
 })

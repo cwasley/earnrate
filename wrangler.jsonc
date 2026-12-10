@@ -36,8 +36,10 @@
       "simple": { "limit": 10, "period": 60 },
     },
   ],
-  // Short report links (/r, site/reports.ts): each report's string and its
-  // delete key's hash, nothing else. The site's only stored data.
+  // Short report links (/r, site/reports.ts): each report's string, its
+  // delete key's hash, the day it was last pushed back, and its maker's
+  // earnrate score and rank (REPORT_META_KEYS in site/report-policy.ts),
+  // nothing else. The site's only stored data.
   "kv_namespaces": [
     { "binding": "REPORTS", "id": "ef21ca669ebb4a5587e380784959fbbe" },
   ],

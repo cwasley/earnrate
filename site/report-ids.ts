@@ -5,6 +5,10 @@
 export const REPORT_HEADER = 'x-earnrate-report'
 export const ID_HEADER = 'x-earnrate-report-id'
 export const DELETE_HEADER = 'x-earnrate-delete-key'
+// The earnrate score and rank the link's maker sees, sent with the report
+// and handed back with it.
+export const SCORE_HEADER = 'x-earnrate-score'
+export const RANK_HEADER = 'x-earnrate-rank'
 
 // No 0/o, 1/l/i: an id read aloud or retyped can't be mistaken.
 export const ID_ALPHABET = '23456789abcdefghjkmnpqrstuvwxyz'

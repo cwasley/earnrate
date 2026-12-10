@@ -106,7 +106,7 @@ describe("My wallet's rank badge", () => {
     const answer = await askWorker({ catalog, job })
     expect(answer.rank).not.toBeNull()
     expect(answer.rank).toBe(engineRank(wallet))
-    expect(badgeWaits(catalog, wallet, SCORE_TODAY)).toBe(false)
+    expect(badgeWaits(catalog, wallet)).toBe(false)
   })
 
   test('the yardstick kept from one answer gives the same rank', () => {
@@ -133,31 +133,31 @@ describe("My wallet's rank badge", () => {
     )
   })
 
-  test('no badge while a credit is unanswered', async () => {
+  test('the badge shows while a credit is unanswered, counting it as not used', async () => {
     const job = scoreJob(catalog, example, SCORE_TODAY, typical(catalog))
     const engine = walletScore(catalog, job.input, SCORE_TODAY, job.spending)
     expect(engine?.creditsUnanswered).toBeGreaterThan(0)
-    expect(badgeWaits(catalog, example, SCORE_TODAY)).toBe(true)
-    expect((await askWorker({ catalog, job })).rank).toBeNull()
+    expect(badgeWaits(catalog, example)).toBe(false)
+    const answer = await askWorker({ catalog, job })
+    expect(answer.rank).toBe(engine?.rank)
+    expect(answer.score).toBe(engine?.score)
 
     const gold = walletOf(['amex-gold'])
-    expect(badgeWaits(catalog, gold, SCORE_TODAY)).toBe(true)
-    expect(badgeWaits(catalog, answeredWallet(gold), SCORE_TODAY)).toBe(false)
+    expect(badgeWaits(catalog, gold)).toBe(false)
+    expect(badgeWaits(catalog, answeredWallet(gold))).toBe(false)
   })
 
   test('no badge with no cards, or none earnrate knows', () => {
-    expect(badgeWaits(catalog, null, SCORE_TODAY)).toBe(true)
-    expect(badgeWaits(catalog, walletOf([]), SCORE_TODAY)).toBe(true)
-    expect(badgeWaits(catalog, walletOf(['no-such-card']), SCORE_TODAY)).toBe(
-      true,
-    )
+    expect(badgeWaits(catalog, null)).toBe(true)
+    expect(badgeWaits(catalog, walletOf([]))).toBe(true)
+    expect(badgeWaits(catalog, walletOf(['no-such-card']))).toBe(true)
     const job = scoreJob(catalog, walletOf([]), SCORE_TODAY, typical(catalog))
     expect(scoreAnswer(catalog, { ...job, scratch: null }).rank).toBeNull()
   })
 
   test('a no-fee card with nothing to answer gets its rank', () => {
     const wallet = walletOf(['citi-double-cash'])
-    expect(badgeWaits(catalog, wallet, SCORE_TODAY)).toBe(false)
+    expect(badgeWaits(catalog, wallet)).toBe(false)
     const job = scoreJob(catalog, wallet, SCORE_TODAY, typical(catalog))
     expect(scoreAnswer(catalog, job).rank).toBe(engineRank(wallet))
   })

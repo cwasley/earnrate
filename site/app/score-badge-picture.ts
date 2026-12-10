@@ -1,4 +1,4 @@
-import { FONT } from './picture.ts'
+import { FONT, pngNow } from './picture.ts'
 import {
   FOIL,
   litDots,
@@ -126,4 +126,21 @@ function foilGradient(
     g.addColorStop(i / (FOIL.length - 1), color)
   })
   return g
+}
+
+export const BADGE_FILE_NAME = 'earnrate-score.png'
+
+// The badge alone, three times its size on a clear background with room for
+// its shadow: what the share sheet shows beside a report link. Drawn and
+// encoded at once, so it can be made inside the tap that shares it.
+export function scoreBadgeFile(rank: Rank): File | null {
+  const width = BOX_W * 3
+  const pad = 20 * 3
+  const canvas = document.createElement('canvas')
+  canvas.width = width + pad * 2
+  canvas.height = Math.round((width * BOX_H) / BOX_W) + pad * 2
+  const ctx = canvas.getContext('2d')
+  if (ctx === null) return null
+  drawScoreBadge(ctx, rank, pad, pad, width)
+  return new File([pngNow(canvas)], BADGE_FILE_NAME, { type: 'image/png' })
 }

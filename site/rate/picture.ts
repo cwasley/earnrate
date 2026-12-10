@@ -44,14 +44,22 @@ export function drawRatePicture(
   let cardsTop = 324
   if (text.score !== null) {
     const tall = (BADGE * 89) / 140
+    const beside = inner - BADGE - 32
     drawScoreBadge(ctx, text.score.rank, PAD, BADGE_TOP, BADGE)
     ctx.textBaseline = 'middle'
     ctx.fillStyle = colors.ink
     ctx.font = `700 52px ${FONT}`
     ctx.fillText(
-      fit(ctx, text.score.title, inner - BADGE - 32),
+      fit(ctx, text.score.title, beside),
       PAD + BADGE + 32,
-      BADGE_TOP + tall / 2,
+      BADGE_TOP + tall / 2 - 20,
+    )
+    ctx.fillStyle = colors.muted
+    ctx.font = `400 26px ${FONT}`
+    ctx.fillText(
+      fit(ctx, text.score.note, beside),
+      PAD + BADGE + 32,
+      BADGE_TOP + tall / 2 + 30,
     )
     ctx.textBaseline = 'alphabetic'
     cardsTop = BADGE_TOP + tall + 36
