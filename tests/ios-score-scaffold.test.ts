@@ -15,13 +15,12 @@ type Kind = string
 const CONTRACT: Record<string, Record<string, Kind>> = {
   WalletScore: {
     version: 'string',
-    state: 'state',
     credits: '?Credits',
-    score: '?number',
+    score: 'number',
     outOf: 'string',
     label: 'string',
     notCredit: 'string',
-    rank: '?Rank',
+    rank: 'Rank',
     next: '?Next',
     sentence: 'string',
     rows: 'Rows',
@@ -29,7 +28,6 @@ const CONTRACT: Record<string, Record<string, Kind>> = {
     how: 'How',
     ranks: '[Rank]',
     cardPoints: '[CardPoints]',
-    quarter: '?Quarter',
     share: 'Share',
     dataChanged: 'string',
   },
@@ -56,21 +54,14 @@ const CONTRACT: Record<string, Record<string, Kind>> = {
     id: 'string',
     kind: 'raiseKind',
     title: 'string',
+    detail: 'string',
+    tag: '?string',
     points: '?string',
     label: 'string',
     opens: 'opens',
   },
   How: { title: 'string', lines: '[string]' },
   CardPoints: { cardId: 'string', points: 'string', label: 'string' },
-  Quarter: {
-    id: 'string',
-    label: 'string',
-    due: 'number',
-    open: 'number',
-    done: 'boolean',
-    title: 'string',
-    text: 'string',
-  },
   Share: {
     title: 'string',
     untitled: 'string',
@@ -115,7 +106,6 @@ function breaks(value: unknown, kind: Kind, at: string): string[] {
     string: (v) => typeof v === 'string',
     number: (v) => Number.isInteger(v),
     boolean: (v) => typeof v === 'boolean',
-    state: (v) => v === 'credits' || v === 'ready',
     rank: (v) => RANKS.includes(v as string),
     raiseKind: (v) => ['todo', 'credits', 'card'].includes(v as string),
     opens: (v) => {
@@ -149,12 +139,13 @@ async function samples(): Promise<Record<string, WalletScoreJSON>> {
 }
 
 type WalletScoreJSON = {
-  state: string
+  credits: { unanswered: number } | null
   score: number | null
   rank: { id: string; from: number; to: number } | null
   next: { rank: string; points: number } | null
-  raise: { rows: { id: string; kind: string; points: string | null }[] }
-  quarter: { due: number; open: number; text: string } | null
+  raise: {
+    rows: { id: string; kind: string; title: string; points: string | null }[]
+  }
   cardPoints: { cardId: string; points: string }[]
   share: { cards: unknown[] }
   ranks: { id: string; from: number; to: number }[]
@@ -206,12 +197,11 @@ test('both samples carry every field of the contract, and nothing else', async (
 test("the samples agree with the engine's ranks", async () => {
   const { sampleJSON: ready, creditsSampleJSON: credits } = await samples()
   if (!ready || !credits) throw new Error('No samples')
-  expect(ready.state).toBe('ready')
+  expect(ready.credits).toBeNull()
   expect(ready.score).toBe(88)
   expect(ready.rank?.id).toBe(rankOf(88))
   expect(ready.next).toMatchObject({ rank: '5x', points: 2 })
   expect(ready.raise.rows).toHaveLength(3)
-  expect(ready.quarter).toMatchObject({ due: 3, open: 1, text: '2 of 3 done' })
   expect(ready.cardPoints).toHaveLength(1)
   const card = ready.raise.rows.find((r) => r.kind === 'card')
   expect(ready.cardPoints[0]).toMatchObject({
@@ -227,12 +217,12 @@ test("the samples agree with the engine's ranks", async () => {
         (SCORE_RANKS[i + 1]?.from ?? 101) - 1,
       ]),
     )
-  expect(credits).toMatchObject({
-    state: 'credits',
-    score: null,
-    rank: null,
-    next: null,
-    quarter: null,
+  expect(credits.credits?.unanswered).toBe(5)
+  expect(credits.rank?.id).toBe(rankOf(credits.score ?? 0))
+  expect(credits.raise.rows[0]).toMatchObject({
+    kind: 'credits',
+    title: 'Answer 5 credits',
+    points: null,
   })
 })
 
@@ -242,7 +232,9 @@ test('the score debug screens are listed and the app opens each', async () => {
     'score-credits',
     'score-moved',
     'score-picture',
-    'score-stamps',
+    'score-mint',
+    'score-minting',
+    'score-start-over',
   ]
   expect(
     SCREENS.filter((s) => s.name.startsWith('score')).map((s) => [

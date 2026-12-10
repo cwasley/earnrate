@@ -26,11 +26,10 @@ test('both switches exist and start on', async () => {
   expect(share).toContain('Toggle(score.share.scoreSwitch, isOn: $showScore)')
 })
 
-test('with the score switched off, the shared link carries no score', async () => {
+test('the shared link never carries the score; the picture does', async () => {
   const share = await swift('ScoreShare.swift')
-  expect(share).toContain(
-    'shown ? score.share.url : String(score.share.url.prefix { $0 != "#" })',
-  )
+  expect(share).toContain('let link = score.share.url')
+  expect(share).not.toContain('"#"')
 })
 
 test('the share button and picture keep the signatures other screens call', async () => {

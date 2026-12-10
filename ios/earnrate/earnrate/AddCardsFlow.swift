@@ -43,8 +43,14 @@ struct AddCardsFlow: View {
                 }
         }
         .presentationBackground(Color.canvas)
-        .onAppear { before = Set(model.walletCards.map(\.id)) }
-        .onDisappear { model.addingCardsInPlace = false }
+        .onAppear {
+            before = Set(model.walletCards.map(\.id))
+            model.addCardsOnScreen = true
+        }
+        .onDisappear {
+            model.addingCardsInPlace = false
+            model.addCardsOnScreen = false
+        }
         .task(id: added) {
             setup = added.isEmpty ? nil : try? await model.setup(for: added)
             let ids = await creditsToAnswer(added)
@@ -65,7 +71,7 @@ struct AddCardsFlow: View {
             }
             if !model.addingCardsInPlace {
                 model.tab = .wallet
-                if let landing { model.walletPath = [landing] }
+                if let landing { model.walletPath = landing }
             }
             dismiss()
         }
@@ -85,13 +91,15 @@ struct AddCardsFlow: View {
     // The last button's words when the wallet goes from no cards to some.
     private var finishLabel: String? { firstCards ? scoreOpen() : nil }
 
-    private var landing: Route? {
+    // The credits step sits on the score, so Back lands where Done does: on
+    // the score, which mints a first score there.
+    private var landing: [Route]? {
         let held = Set(model.walletCards.map(\.id))
         let toAnswer = (cardsToAnswer() ?? []).filter(held.contains)
         if firstCards, !held.isEmpty, scoreOpen() != nil {
-            return toAnswer.isEmpty ? .score : .scoreCredits
+            return toAnswer.isEmpty ? [.score] : [.score, .scoreCredits]
         }
-        if !before.isEmpty, added.contains(where: toAnswer.contains) { return .scoreCredits }
+        if !before.isEmpty, added.contains(where: toAnswer.contains) { return [.score, .scoreCredits] }
         return nil
     }
 

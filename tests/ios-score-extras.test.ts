@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises'
+import { readdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { expect, test } from 'vitest'
 import { ROOT } from './helpers.ts'
@@ -14,8 +14,9 @@ test('moving up never notifies', async () => {
 
 test('moving up shows only above the highest rank reached, and the first score sets it quietly', async () => {
   const moving = await swift('MovingUpView.swift')
-  expect(moving).toContain('guard history.highestRank != nil else {')
-  expect(moving).toContain('guard history.movesUp(to: rank.id) else { return }')
+  expect(moving).toMatch(
+    /let movesUp = history\.movesUp\(to: rank\.id\)\s*history\.record\(score\)\s*guard movesUp else \{ return \}\s*shown = score/,
+  )
   const history = await swift('ScoreHistory.swift')
   expect(history).toMatch(
     /func movesUp\(to rank: ScoreRank\) -> Bool \{\s*guard let highest = saved\.highestRank else \{ return false \}\s*return rank\.place > highest\.place/,
@@ -25,12 +26,59 @@ test('moving up shows only above the highest rank reached, and the first score s
   expect(moving).toContain('ScoreShareButton(score: score)')
 })
 
-test('every quarterly stamp has an accessibility label, and the row hides with nothing to stamp', async () => {
-  const stamps = await swift('ScoreStampsView.swift')
-  expect(stamps).toContain('ForEach(1...4, id: \\.self)')
-  expect(stamps).toContain('.accessibilityLabel(label(number))')
-  expect(stamps).toContain(
-    'if score.state == .ready, score.quarter != nil || !stamped.isEmpty {',
+test("the quarter's stamps are gone from the screens, and older history still reads", async () => {
+  const history = await swift('ScoreHistory.swift')
+  expect(history).toContain('var stamps: [String] = []')
+  for (const file of ['ScoreView.swift', 'ScoreModels.swift'])
+    expect(await swift(file)).not.toMatch(/stamp|quarter:/i)
+})
+
+test('a score is recorded, and can bring up Moving up, only once it is seen on the score screen or My wallet', async () => {
+  const sources = await Promise.all(
+    (await readdir(SWIFT))
+      .filter((file) => file.endsWith('.swift'))
+      .map(async (file) => [file, await swift(file)] as const),
   )
-  expect(stamps).toContain('return ScoreHistory.shared.stamps')
+  const recording = sources
+    .filter(
+      ([, source]) =>
+        source.includes('ScoreHistory.shared') &&
+        /\.record\(score\)/.test(source),
+    )
+    .map(([file]) => file)
+  expect(recording).toEqual(['MovingUpView.swift'])
+  const model = await swift('AppModel.swift')
+  expect(model).not.toMatch(/ScoreHistory\.shared\.record\(/)
+  const moving = await swift('MovingUpView.swift')
+  expect(moving).toMatch(
+    /static func showsScore\(_ path: \[Route\]\) -> Bool \{\s*path\.isEmpty \|\| path\.last == \.score\s*\}/,
+  )
+  expect(moving).toMatch(
+    /inSight: model\.tab == \.wallet && Self\.showsScore\(model\.walletPath\)\s*&& !model\.addingCards && !model\.showingSettings\s*&& !model\.showingWelcome && model\.incoming == nil && model\.webPage == nil/,
+  )
+  const check = moving.slice(moving.indexOf('private func check('))
+  expect(check).toMatch(
+    /guard shown == nil, now\.fresh, now\.inSight, let score = now\.score, let rank = score\.rank else \{ return \}/,
+  )
+  expect(check.indexOf('now.inSight')).toBeLessThan(
+    check.indexOf('history.record(score)'),
+  )
+  expect(moving).toContain('.onChange(of: moment, initial: true)')
+})
+
+test('before any score is seen, a stale one never stands in: the first score mints, then rolls', async () => {
+  const view = await swift('ScoreView.swift')
+  expect(view).toMatch(
+    /private var noScore: Bool \{\s*guard model\.hasCards else \{ return false \}\s*guard let score else \{ return true \}\s*return working && score == model\.cachedScore && ScoreHistory\.shared\.months\.isEmpty\s*\}/,
+  )
+  expect(view).toMatch(
+    /private var firstScore: Bool \{\s*get \{ ScoreHistory\.shared\.firstScorePending \}/,
+  )
+  const history = await swift('ScoreHistory.swift')
+  expect(history).toMatch(
+    /private init\(\) \{\s*saved = [^\n]*\n[^\n]*\n\s*firstScorePending = saved\.months\.isEmpty\n\s*\}/,
+  )
+  expect(history).toMatch(
+    /func reset\(\) \{\s*save\(Saved\(\)\)\s*firstScorePending = true\s*\}/,
+  )
 })

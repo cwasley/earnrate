@@ -1,13 +1,10 @@
 import Foundation
 
 // The earnrate score as the engine's `walletScore` hands it to the screens,
-// every string already worded. The call returns null with no cards.
+// every string already worded. The call returns null with no cards. An
+// unanswered credit counts as not used; `credits` holds the credits step's
+// words while any is.
 struct WalletScore: Codable, Hashable, Identifiable {
-    enum State: String, Codable, Hashable {
-        case credits // a held credit is unanswered: no number shown
-        case ready
-    }
-
     struct Rank: Codable, Hashable {
         let id: ScoreRank // `id.place` (1…6) is the badge's level
         let from: Int
@@ -61,6 +58,8 @@ struct WalletScore: Codable, Hashable, Identifiable {
         let id: String
         let kind: Kind
         let title: String
+        let detail: String // under the title; "" for none
+        let tag: String? // this quarter's to-dos: "This quarter · by Dec 14"
         let points: String? // "+3"; nil on the credits row
         let label: String
         let opens: ScoreOpens
@@ -77,15 +76,6 @@ struct WalletScore: Codable, Hashable, Identifiable {
         let label: String
     }
 
-    struct Quarter: Codable, Hashable {
-        let id: String // "2026-Q4"
-        let label: String
-        let due: Int
-        let open: Int
-        let done: Bool
-        let title: String
-        let text: String
-    }
 
     struct Share: Codable, Hashable {
         let title: String
@@ -104,7 +94,6 @@ struct WalletScore: Codable, Hashable, Identifiable {
     }
 
     let version: String
-    let state: State
     let credits: Credits?
     let score: Int?
     let outOf: String
@@ -118,11 +107,10 @@ struct WalletScore: Codable, Hashable, Identifiable {
     let how: How
     let ranks: [Rank]
     let cardPoints: [CardPoints]
-    let quarter: Quarter?
     let share: Share
     let dataChanged: String
 
-    var id: String { "\(version)|\(state.rawValue)|\(score ?? 0)" }
+    var id: String { "\(version)|\(credits?.unanswered ?? 0)|\(score ?? 0)" }
 }
 
 // Where a score row or raise-it row leads.
@@ -190,7 +178,6 @@ extension WalletScore {
     static let sampleJSON = #"""
     {
       "version": "2026.12.08.2",
-      "state": "ready",
       "credits": null,
       "score": 88,
       "outOf": "out of 100",
@@ -201,30 +188,30 @@ extension WalletScore {
         "moveUp": { "title": "You're earnrate 4x now", "text": "Your cards earn 80% or more of what they could for your spending." }
       },
       "next": { "rank": "5x", "points": 2, "text": "2 points to 5x" },
-      "sentence": "Your cards, as set up today, earn $644 a year after fees. Fully set up, with the best card to add, they'd earn $729.",
+      "sentence": "Your cards, as set up today, earn $644 a year after fees. With your 2 to-dos done and the best card added, they'd earn $729.",
       "rows": {
         "setUp": { "label": "Set up", "value": "2 to-dos", "detail": "", "opens": { "kind": "todo" } },
         "credits": { "label": "Credits", "value": "3 of 4 used", "detail": "$320 a year", "opens": { "kind": "credits" } },
-        "cards": { "label": "Cards", "value": "One worth adding", "detail": "", "opens": { "kind": "next" } }
+        "cards": { "label": "Cards", "value": "One worth adding", "detail": "Chase Freedom Unlimited", "opens": { "kind": "card", "cardId": "chase-freedom-unlimited" } }
       },
       "raise": {
         "title": "Raise your score",
         "rows": [
           {
             "id": "activate:chase-freedom-flex:q4", "kind": "todo",
-            "title": "Activate Chase Freedom Flex this quarter", "points": "+3",
-            "label": "Activate Chase Freedom Flex this quarter, 3 points",
+            "title": "Activate Chase Freedom Flex this quarter", "detail": "", "tag": "This quarter · by Dec 14", "points": "+3",
+            "label": "Activate Chase Freedom Flex this quarter, 3 points, This quarter, by Dec 14",
             "opens": { "kind": "settings", "cardId": "chase-freedom-flex", "focus": "activations" }
           },
           {
             "id": "pick:bank-of-america-customized-cash-rewards", "kind": "todo",
-            "title": "Pick your Bank of America Customized Cash Rewards category", "points": "+2",
+            "title": "Pick your Bank of America Customized Cash Rewards category", "detail": "", "tag": null, "points": "+2",
             "label": "Pick your Bank of America Customized Cash Rewards category, 2 points",
             "opens": { "kind": "settings", "cardId": "bank-of-america-customized-cash-rewards", "focus": "picks" }
           },
           {
             "id": "card:chase-freedom-unlimited", "kind": "card",
-            "title": "A card to add · Chase Freedom Unlimited", "points": "+6",
+            "title": "A card to add · Chase Freedom Unlimited", "detail": "", "tag": null, "points": "+6",
             "label": "A card to add, Chase Freedom Unlimited, 6 points",
             "opens": { "kind": "card", "cardId": "chase-freedom-unlimited" }
           }
@@ -234,8 +221,9 @@ extension WalletScore {
         "title": "How it's worked out",
         "lines": [
           "$644 ÷ $729 = 88 out of 100",
-          "100 means your cards fully set up, plus a card to add",
-          "A card to add counts once it adds $25 a year or more"
+          "100 means your cards with your 2 to-dos done and the best card added",
+          "A card to add counts once it adds $25 a year or more",
+          "Both figures count only the credits you've marked used"
         ]
       },
       "ranks": [
@@ -249,62 +237,80 @@ extension WalletScore {
       "cardPoints": [
         { "cardId": "chase-freedom-unlimited", "points": "+6", "label": "Adds 6 to your earnrate score" }
       ],
-      "quarter": {
-        "id": "2026-Q4", "label": "Q4 2026", "due": 3, "open": 1, "done": false,
-        "title": "This quarter", "text": "2 of 3 done"
-      },
       "share": {
         "title": "My earnrate score: 88",
         "untitled": "My earnrate rank",
         "cardsSwitch": "Show my cards",
         "scoreSwitch": "Show my score",
         "footer": "earnrate.dev/rate",
-        "url": "https://earnrate.dev/rate#88",
+        "url": "https://earnrate.dev/rate",
         "cards": [
           { "cardId": "amex-gold", "name": "Amex Gold", "art": { "color": "#d4af6a", "chip": "#d9c08a", "light": true } },
           { "cardId": "chase-freedom-flex", "name": "Freedom Flex", "art": { "color": "#22314f", "chip": "#d9c08a", "light": false } },
           { "cardId": "bank-of-america-customized-cash-rewards", "name": "BofA Customized Cash", "art": { "color": "#c8102e", "chip": "#d9c08a", "light": false } }
         ]
       },
-      "dataChanged": "Card terms changed since your last score, and it fell."
+      "dataChanged": "Card terms changed since your last score."
     }
     """#
 
     static let creditsSampleJSON = #"""
     {
       "version": "2026.12.08.2",
-      "state": "credits",
       "credits": {
-        "title": "Answer your credits first",
+        "title": "Answer your credits",
         "lead": "Tap the credits you use. The rest count as not used.",
         "cardIds": ["amex-platinum", "amex-gold"],
         "unanswered": 5,
         "button": "See your earnrate score"
       },
-      "score": null,
+      "score": 84,
       "outOf": "out of 100",
-      "label": "earnrate score",
+      "label": "earnrate score 84 out of 100",
       "notCredit": "It's not a credit score: it rates what your cards earn.",
-      "rank": null,
-      "next": null,
-      "sentence": "",
+      "rank": {
+        "id": "4x", "from": 80, "to": 89, "spoken": "earnrate rank 4x",
+        "moveUp": { "title": "You're earnrate 4x now", "text": "Your cards earn 80% or more of what they could for your spending." }
+      },
+      "next": { "rank": "5x", "points": 6, "text": "6 points to 5x" },
+      "sentence": "Your cards, as set up today, earn $1,489 a year after fees. With your to-do done and the best card added, they'd earn $1,772.",
       "rows": {
-        "setUp": { "label": "Set up", "value": "All set", "detail": "", "opens": null },
-        "credits": { "label": "Credits", "value": "5 to answer", "detail": "", "opens": { "kind": "credits" } },
-        "cards": { "label": "Cards", "value": "None to add", "detail": "", "opens": { "kind": "next" } }
+        "setUp": { "label": "Set up", "value": "1 to-do", "detail": "", "opens": { "kind": "todo" } },
+        "credits": { "label": "Credits", "value": "5 to answer", "detail": "$1,240 a year so far", "opens": { "kind": "credits" } },
+        "cards": { "label": "Cards", "value": "One worth adding", "detail": "Chase Freedom Unlimited", "opens": { "kind": "card", "cardId": "chase-freedom-unlimited" } }
       },
       "raise": {
         "title": "Raise your score",
         "rows": [
           {
             "id": "credits", "kind": "credits",
-            "title": "Answer 5 credits", "points": null,
-            "label": "Answer 5 credits",
+            "title": "Answer 5 credits", "detail": "They don't count until you do", "tag": null, "points": null,
+            "label": "Answer 5 credits. They don't count until you do",
             "opens": { "kind": "credits" }
+          },
+          {
+            "id": "activate:chase-freedom-flex:q4", "kind": "todo",
+            "title": "Activate Chase Freedom Flex this quarter", "detail": "", "tag": "This quarter · by Dec 14", "points": "+3",
+            "label": "Activate Chase Freedom Flex this quarter, 3 points, This quarter, by Dec 14",
+            "opens": { "kind": "settings", "cardId": "chase-freedom-flex", "focus": "activations" }
+          },
+          {
+            "id": "card:chase-freedom-unlimited", "kind": "card",
+            "title": "A card to add · Chase Freedom Unlimited", "detail": "", "tag": null, "points": "+2",
+            "label": "A card to add, Chase Freedom Unlimited, 2 points",
+            "opens": { "kind": "card", "cardId": "chase-freedom-unlimited" }
           }
         ]
       },
-      "how": { "title": "How it's worked out", "lines": [] },
+      "how": {
+        "title": "How it's worked out",
+        "lines": [
+          "$1,489 ÷ $1,772 = 84 out of 100",
+          "100 means your cards with your to-do done and the best card added",
+          "A card to add counts once it adds $25 a year or more",
+          "Both figures count only the credits you've marked used"
+        ]
+      },
       "ranks": [
         { "id": "1x", "from": 0, "to": 49, "spoken": "earnrate rank 1x", "moveUp": { "title": "You're earnrate 1x now", "text": "Your cards earn under half of what they could for your spending." } },
         { "id": "2x", "from": 50, "to": 69, "spoken": "earnrate rank 2x", "moveUp": { "title": "You're earnrate 2x now", "text": "Your cards earn half or more of what they could for your spending." } },
@@ -314,9 +320,8 @@ extension WalletScore {
         { "id": "10x", "from": 97, "to": 100, "spoken": "earnrate rank 10x", "moveUp": { "title": "You're earnrate 10x now", "text": "Your cards earn about all they could for your spending." } }
       ],
       "cardPoints": [],
-      "quarter": null,
       "share": {
-        "title": "My earnrate rank",
+        "title": "My earnrate score: 84",
         "untitled": "My earnrate rank",
         "cardsSwitch": "Show my cards",
         "scoreSwitch": "Show my score",
@@ -324,7 +329,8 @@ extension WalletScore {
         "url": "https://earnrate.dev/rate",
         "cards": [
           { "cardId": "amex-platinum", "name": "Amex Platinum", "art": { "color": "#b9bcc0", "chip": "#d9c08a", "light": true } },
-          { "cardId": "amex-gold", "name": "Amex Gold", "art": { "color": "#d4af6a", "chip": "#d9c08a", "light": true } }
+          { "cardId": "amex-gold", "name": "Amex Gold", "art": { "color": "#d4af6a", "chip": "#d9c08a", "light": true } },
+          { "cardId": "chase-freedom-flex", "name": "Freedom Flex", "art": { "color": "#22314f", "chip": "#d9c08a", "light": false } }
         ]
       },
       "dataChanged": ""

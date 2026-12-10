@@ -3,8 +3,7 @@ import Observation
 
 // The earnrate score over time, kept only on this phone in UserDefaults:
 // up to 24 months of score, rank and card data version (never an amount),
-// the highest rank reached and the last one shown, and the quarters whose
-// activations and picks were all done.
+// the highest rank reached and the last one shown.
 @Observable final class ScoreHistory {
     static let shared = ScoreHistory()
 
@@ -19,6 +18,9 @@ import Observation
         var months: [Month] = []
         var highestRank: ScoreRank?
         var lastRankShown: ScoreRank?
+        // Quarters stamped as done, from builds that showed stamps. Nothing
+        // reads or adds to it now; it's still written because those builds'
+        // decoder needs the key, so going back to one keeps the history.
         var stamps: [String] = []
         // The last score worked out on older card data, once the data changed.
         var beforeData: Month?
@@ -36,7 +38,11 @@ import Observation
     var months: [Month] { saved.months }
     var highestRank: ScoreRank? { saved.highestRank }
     var lastRankShown: ScoreRank? { saved.lastRankShown }
-    var stamps: [String] { saved.stamps }
+
+    // A first score rolls its badge up once the score screen shows it, even
+    // if My wallet put it in the history first: set while the history is
+    // empty and at Start over, cleared by the score screen (`ScoreView`).
+    var firstScorePending = false
 
     // The score that stands in while a new one is worked out: the last one,
     // unless it was another wallet's.
@@ -45,16 +51,14 @@ import Observation
     private init() {
         saved = UserDefaults.standard.data(forKey: Self.key)
             .flatMap { try? JSONDecoder().decode(Saved.self, from: $0) } ?? Saved()
+        firstScorePending = saved.months.isEmpty
     }
 
-    // Each score as it arrives: the month's entry is replaced by the latest,
-    // and a quarter with every activation and pick done earns its stamp. The
-    // first score ever sets the highest rank without a Moving up screen.
+    // Each score once it's seen (`MovingUpModifier`): the month's entry is
+    // replaced by the latest. The first score ever sets the highest rank
+    // without a Moving up screen.
     func record(_ score: WalletScore) {
         var next = saved
-        if let quarter = score.quarter, quarter.done, !next.stamps.contains(quarter.id) {
-            next.stamps.append(quarter.id)
-        }
         if let value = score.score, let rank = score.rank?.id {
             let entry = Month(month: String(Day.text(.now).prefix(7)), score: value, rank: rank, version: score.version)
             if let last = next.months.last, last.version != entry.version {
@@ -83,6 +87,13 @@ import Observation
         var next = saved
         next.otherWallet = true
         save(next)
+    }
+
+    // Start my score over (`AppModel.startScoreOver`): forgets every score and rank, so
+    // the next score is a first score.
+    func reset() {
+        save(Saved())
+        firstScorePending = true
     }
 
     // Whether a score at `rank` brings up Moving up.

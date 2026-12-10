@@ -132,7 +132,7 @@ private struct ScoreShareSheet: View {
         guard let file = ready, !opening else { return }
         opening = true
         let shown = choice.score
-        let link = shown ? score.share.url : String(score.share.url.prefix { $0 != "#" })
+        let link = score.share.url
         let title = shown ? score.share.title : score.share.untitled
         Task { @MainActor in
             await PictureShare.present(file, title: title, extra: [ScoreLinkItem(link: link)]) { opening = false }

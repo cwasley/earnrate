@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises'
+import { readdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { expect, test } from 'vitest'
 import { ROOT } from './helpers.ts'
@@ -33,11 +33,17 @@ test('the credits step saves only through model.edit with the credit and credits
       'scoreStale',
       'cachedScore',
       'walletScore',
+      'walletPath',
+      'walletPathSets',
+      'walletRefusal',
     ]),
   )
-  expect(view.match(/model\.edit\(/g)).toHaveLength(1)
+  expect(view.match(/model\.edit\(/g)).toHaveLength(2)
   const save = block(view, 'private func save(')
   expect(save).toContain('model.edit(id, edit)')
+  expect(block(view, 'private static func markRest(')).toContain(
+    'model.edit(id, ["credits": "rest"])',
+  )
   const saves = [...view.matchAll(/\bsave\(card\.id, (.+)\)$/gm)].map(
     (m) => m[1],
   )
@@ -55,6 +61,30 @@ test('the credits step saves only through model.edit with the credit and credits
   )
   expect(taps).toContain(
     'return ["credit": ["tap": tile.id, "before": orNull(was)]]',
+  )
+})
+
+test('Back on the credits step marks the rest not used, as Done does', async () => {
+  const view = await swift('ScoreCreditsView.swift')
+  const leave = block(view, '.onDisappear {')
+  expect(leave).toMatch(
+    /guard !finished, Self\.wentBack\(from: entered, to: model\.walletPath\),\s*model\.walletPathSets == setsBefore else \{ return \}\s*finished = true/,
+  )
+  expect(leave).toContain('Self.markRest(model, ids, after: pending)')
+  expect(block(view, '.onAppear {')).toMatch(
+    /entered = model\.walletPath\s*setsBefore = model\.walletPathSets/,
+  )
+  const markRest = block(view, 'private static func markRest(')
+  expect(markRest).toContain('await pending?.value')
+  expect(markRest).toContain('tiles.contains(where: { $0.answer == nil })')
+  expect(markRest).toMatch(
+    /if let message = await model\.edit\(id, \["credits": "rest"\]\), model\.walletRefusal == nil \{\s*model\.walletRefusal = message/,
+  )
+  expect(await swift('WalletTab.swift')).toMatch(
+    /\.refusalAlert\(\$model\.walletRefusal\)\s*\.movingUp\(\)/,
+  )
+  expect(block(view, 'private func finish()')).toMatch(
+    /finished = true\s*onDone\(\)/,
   )
 })
 
@@ -106,11 +136,57 @@ test('the score hand-off reads the real score, and a sample only behind a debug 
 
 test('adding cards ends on the credits step or the score', async () => {
   const flow = await swift('AddCardsFlow.swift')
-  const landing = block(flow, 'private var landing: Route?')
-  expect(landing).toContain('.scoreCredits')
-  expect(landing).toContain('.score')
+  const landing = block(flow, 'private var landing: [Route]?')
+  expect(landing).toContain(
+    'return toAnswer.isEmpty ? [.score] : [.score, .scoreCredits]',
+  )
+  expect(landing).toContain(
+    'if !before.isEmpty, added.contains(where: toAnswer.contains) { return [.score, .scoreCredits] }',
+  )
   expect(block(flow, 'private func done()')).toContain(
-    'model.walletPath = [landing]',
+    'model.walletPath = landing',
   )
   expect(flow).toContain('SetupView(ids: added, finish: finishLabel)')
+})
+
+test('only a real Back pop counts: a path replaced from outside the app or by a link marks nothing', async () => {
+  const view = await swift('ScoreCreditsView.swift')
+  expect(
+    block(
+      view,
+      'static func wentBack(from entered: [Route], to now: [Route]) -> Bool',
+    ),
+  ).toContain(
+    'entered.last == .scoreCredits && now == Array(entered.dropLast())',
+  )
+  const model = await swift('AppModel.swift')
+  const go = block(model, 'func go(_ destination: Destination)')
+  expect(go).not.toContain('walletPathSets')
+  expect(go).not.toMatch(/\bwalletPath = /)
+  expect(go).toContain('setWalletPath(')
+  expect(block(model, 'private func setWalletPath(')).toMatch(
+    /walletPathSets \+= 1\s*walletPath = path/,
+  )
+  expect(block(model, 'func showWallet()')).toMatch(
+    /walletPathSets \+= 1\s*tab = \.wallet\s*walletPath = \[\]/,
+  )
+  expect(block(model, 'func startScoreOver()')).toMatch(
+    /walletPathSets \+= 1\s*tab = \.wallet\s*walletPath = \[\.score\]/,
+  )
+  const links = await swift('LinkSheets.swift')
+  expect(links).not.toContain('model.walletPath =')
+  expect(links.match(/model\.showWallet\(\)/g)).toHaveLength(2)
+  const sources = await Promise.all(
+    (await readdir(SWIFT))
+      .filter((file) => file.endsWith('.swift'))
+      .map(async (file) => [file, await swift(file)] as const),
+  )
+  const setters = sources.flatMap(([file, source]) =>
+    source
+      .replace(/#if DEBUG[\s\S]*?#endif/g, '')
+      .split('\n')
+      .filter((line) => /\bwalletPath = \[/.test(line))
+      .map(() => file),
+  )
+  expect(new Set(setters)).toEqual(new Set(['AppModel.swift']))
 })

@@ -17,6 +17,12 @@ struct ScoreCreditsView: View {
     @State private var refused = 0
     @State private var saving: Task<Void, Never>?
     @State private var finishing = false
+    // Done finished the step, or Back did.
+    @State private var finished = false
+    // My wallet's screens while the step is on top, and how many times code
+    // had set them: Back leaves exactly the screens under the step.
+    @State private var entered: [Route] = []
+    @State private var setsBefore = 0
     @ScaledMetric(relativeTo: .subheadline) private var labelWidth: CGFloat = 96
     @ScaledMetric(relativeTo: .title3) private var markWidth: CGFloat = 24
 
@@ -89,6 +95,40 @@ struct ScoreCreditsView: View {
         }
         .refusalAlert($refusal)
         .sensoryFeedback(.selection, trigger: tapped)
+        .onAppear {
+            entered = model.walletPath
+            setsBefore = model.walletPathSets
+        }
+        .onDisappear {
+            // Back does what Done does. Anything else that takes the step
+            // away marks nothing: another tab or a screen on top, a tap from
+            // outside the app, or a link's cards (that wallet isn't this one).
+            guard !finished, Self.wentBack(from: entered, to: model.walletPath),
+                  model.walletPathSets == setsBefore else { return }
+            finished = true
+            let pending = saving
+            let ids = shown.map(\.id)
+            Task { await Self.markRest(model, ids, after: pending) }
+        }
+    }
+
+    static func wentBack(from entered: [Route], to now: [Route]) -> Bool {
+        entered.last == .scoreCredits && now == Array(entered.dropLast())
+    }
+
+    // Every credit still unanswered on these cards counts as not used, once
+    // the saves already started have finished. A refusal shows as Done's
+    // does, over the screen Back went to.
+    private static func markRest(_ model: AppModel, _ ids: [String], after pending: Task<Void, Never>?) async {
+        await pending?.value
+        for id in ids {
+            guard model.walletCards.contains(where: { $0.id == id }),
+                  let tiles = try? await model.cardSettings(id).credits?.tiles,
+                  tiles.contains(where: { $0.answer == nil }) else { continue }
+            if let message = await model.edit(id, ["credits": "rest"]), model.walletRefusal == nil {
+                model.walletRefusal = message
+            }
+        }
     }
 
     private func cardSection(_ card: Asked) -> some View {
@@ -196,7 +236,10 @@ struct ScoreCreditsView: View {
         Task {
             await last?.value
             finishing = false
-            if refused == refusedBefore { onDone() }
+            if refused == refusedBefore {
+                finished = true
+                onDone()
+            }
         }
     }
 

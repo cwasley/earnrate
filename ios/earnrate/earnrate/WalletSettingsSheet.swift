@@ -120,6 +120,21 @@ struct WalletSettingsSheet: View {
                 }
                 .surfaceRows()
             }
+            #if DEBUG
+            // `-EarnrateOpen settings:apple-pay` opens Log Apple Pay
+            // purchases (`settings:apple-pay-status` at its end).
+            .task {
+                guard let detail = model.screenshotDetail else { return }
+                if detail.hasPrefix("apple-pay") {
+                    detent = .large
+                    while settings == nil {
+                        try? await Task.sleep(for: .milliseconds(300))
+                        if Task.isCancelled { return }
+                    }
+                    path = [.applePay]
+                }
+            }
+            #endif
             .listSectionSpacing(24)
             .canvasList()
             .navigationTitle(model.walletHome.settings)
@@ -140,7 +155,13 @@ struct WalletSettingsSheet: View {
                 await model.checkNotifications()
                 await StoreNudges.shared.refreshAccess()
             }
-            .navigationDestination(for: Page.self) { _ in MySpendingView() }
+            .navigationDestination(for: Page.self) { page in
+                switch page {
+                case .spending: MySpendingView()
+                case .applePay:
+                    if let applePay = model.home?.applePay { ApplePaySetupView(text: applePay) }
+                }
+            }
             #if DEBUG
             // `-EarnrateOpen my-spending`: pushed a moment after the rows are
             // on screen.
@@ -172,6 +193,7 @@ struct WalletSettingsSheet: View {
 
 private enum Page: Hashable {
     case spending
+    case applePay // only from `-EarnrateOpen settings:apple-pay`; the row is a link
 }
 
 // "My spending" with "Typical" or "$2,340/mo" beside it, under it at the

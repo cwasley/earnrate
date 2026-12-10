@@ -142,8 +142,7 @@ private struct MoveSheet: View {
                 return
             }
             finished += 1
-            model.tab = .wallet
-            model.walletPath = []
+            model.showWallet()
             dismiss()
         }
     }
@@ -239,8 +238,7 @@ private struct SentSheetView: View {
                 return
             }
             finished += 1
-            model.tab = .wallet
-            model.walletPath = []
+            model.showWallet()
             dismiss()
         }
     }

@@ -64,6 +64,13 @@ enum AppTab: Hashable {
     var tab: AppTab = .store
     var storePath: [Route] = []
     var walletPath: [Route] = []
+    // Goes up each time code, not Back, sets My wallet's screens: a tap from
+    // outside the app, a link's cards, a removed card. The credits step
+    // tells Back apart by it (`ScoreCreditsView`).
+    @ObservationIgnored private(set) var walletPathSets = 0
+    // A change that Back on the credits step made and the wallet refused,
+    // shown over the screen under it.
+    var walletRefusal: String?
     var nextPath: [Route] = []
     var cardsPath: [Route] = []
     // Next card's and Best setups' filters, kept on this phone. Until the
@@ -86,6 +93,9 @@ enum AppTab: Hashable {
     var addingCards = false
     // Opened from an answer: Done goes back to it, not to My wallet.
     var addingCardsInPlace = false
+    // Add cards until it has finished closing: `addingCards` turns false as
+    // it starts to.
+    var addCardsOnScreen = false
     var showingSettings = false
     // A sent cheat sheet or moved cards, shown before anything is added.
     var incoming: IncomingLink?
@@ -244,8 +254,10 @@ enum AppTab: Hashable {
     #if DEBUG
     // `-EarnrateOpen next`, `big` (Big purchase), `travel` (Abroad), `protection:phone` or `protection:rental`, `store`, `here` (Card for here), `purchases` (Apple Pay purchases), `answer:Whole Foods`, `card:amex-gold`,
     // `compare:amex-gold,chase-sapphire-preferred` (from the first card's page),
-    // `wallet:sheet` (scrolled to the cheat sheet) or `wallet:deck` (each
-    // card brought forward in turn), `settings` (the wallet's settings),
+    // `wallet:sheet` (scrolled to the cheat sheet), `wallet:deck` (each
+    // card brought forward in turn) or `wallet:worth` (the year's figure's
+    // (i) open), `credits-back` (Back from the score's credits step),
+    // `settings` (the wallet's settings),
     // `my-spending` (My spending, from the settings),
     // `card-settings:amex-gold#credits` (a saved card's settings, at a part),
     // `keep:amex-platinum` (a fee reminder's card page), `outside:Costco` (a widget tap
@@ -330,6 +342,14 @@ enum AppTab: Hashable {
             }
         case "web" where parts.count == 2:
             if let url = URL(string: parts[1]) { go(.web(url)) }
+        case "credits-back":
+            // The credits step over the score, then Back, 4 seconds in.
+            tab = .wallet
+            walletPath = [.score, .scoreCredits]
+            Task {
+                try? await Task.sleep(for: .seconds(4))
+                walletPath = [.score]
+            }
         default: tab = .wallet
         }
     }
@@ -701,8 +721,20 @@ enum AppTab: Hashable {
     // After a card is removed from its page or its settings: My wallet's
     // first screen, not the page of a card no longer held.
     func showWalletAfterRemoving() {
+        showWallet()
+    }
+
+    // My wallet's first screen, set by code (see `walletPathSets`).
+    func showWallet() {
+        walletPathSets += 1
         tab = .wallet
         walletPath = []
+    }
+
+    // My wallet's screens, set by code (see `walletPathSets`).
+    private func setWalletPath(_ path: [Route]) {
+        walletPathSets += 1
+        walletPath = path
     }
 
     // Opens a screen on top of the tab that's showing.
@@ -836,7 +868,7 @@ enum AppTab: Hashable {
             ScoreFile.save(scoreSaved)
             cachedScore = score
             scoreStale = false
-            if let score { ScoreHistory.shared.record(score) }
+            // Into the history only once it's seen: `MovingUpModifier`.
             return score
         } catch {
             // A try for a wallet since changed leaves the newer try's state be.
@@ -868,6 +900,28 @@ enum AppTab: Hashable {
         scoreSaved.key = nil
         scoreSaved.score = nil
         ScoreFile.save(scoreSaved)
+    }
+
+    // Start my score over (a hidden 10-second hold on the score's badge): no
+    // history and no stored score, so the score screen works out a first
+    // score; cards and answers stay.
+    func startScoreOver() {
+        ScoreHistory.shared.reset()
+        // Worked out again, as a first score is: only the from-scratch best
+        // stays kept.
+        done = done.filter { !$0.key.hasPrefix("score|") }
+        cachedScore = nil
+        scoreStale = true
+        scoreFailed = false
+        scoreSaved.key = nil
+        scoreSaved.score = nil
+        ScoreFile.save(scoreSaved)
+        showingSettings = false
+        walletPathSets += 1
+        tab = .wallet
+        walletPath = [.score]
+        // The wallet didn't change, so nothing keyed on `revision` asks.
+        Task { try? await walletScore() }
     }
 
     private var spendingText: String {
@@ -1196,7 +1250,7 @@ enum AppTab: Hashable {
         case .link(.answer(let query)):
             if hasCards {
                 tab = .wallet
-                walletPath = [.answer(query)]
+                setWalletPath([.answer(query)])
             } else {
                 tab = .store
                 storePath = [.answer(query)]
@@ -1204,7 +1258,7 @@ enum AppTab: Hashable {
         case .link(.sheet):
             if hasCards {
                 tab = .wallet
-                walletPath = []
+                setWalletPath([])
             } else {
                 tab = .store
                 storePath = []
@@ -1212,7 +1266,7 @@ enum AppTab: Hashable {
         case .card(let id):
             if hasCards {
                 tab = .wallet
-                walletPath = [.card(id)]
+                setWalletPath([.card(id)])
             } else {
                 tab = .cards
                 cardsPath = [.card(id)]
@@ -1220,7 +1274,7 @@ enum AppTab: Hashable {
         case .offer(let id):
             if hasCards {
                 tab = .wallet
-                walletPath = [.offer(id)]
+                setWalletPath([.offer(id)])
             } else {
                 tab = .cards
                 cardsPath = [.offer(id)]
@@ -1231,22 +1285,22 @@ enum AppTab: Hashable {
             hereRequests += 1
         case .keep(let id):
             tab = .wallet
-            walletPath = walletCards.contains { $0.id == id } ? [.keep(id)] : []
+            setWalletPath(walletCards.contains { $0.id == id } ? [.keep(id)] : [])
         case .settings(let id, let focus):
             tab = .wallet
-            walletPath = walletCards.contains { $0.id == id } ? [.settings(id, focus)] : []
+            setWalletPath(walletCards.contains { $0.id == id } ? [.settings(id, focus)] : [])
         case .web(let url):
             let route = routes
             Task { await openWeb(url, route: route) }
         case .purchases:
             tab = .wallet
-            walletPath = [.purchases]
+            setWalletPath([.purchases])
         case .changes:
             tab = .wallet
-            walletPath = [.changes]
+            setWalletPath([.changes])
         case .todo:
             tab = .wallet
-            walletPath = []
+            setWalletPath([])
             todoRequests += 1
         case .watched(let id):
             guard let place = StoreNudges.shared.places.first(where: { $0.id == id }) else { return }
@@ -1254,7 +1308,7 @@ enum AppTab: Hashable {
             let route = Route.place(place.query, kind: place.kind, from: picked ? "picked" : nil, at: Spot(place))
             if hasCards {
                 tab = .wallet
-                walletPath = [route]
+                setWalletPath([route])
             } else {
                 tab = .store
                 storePath = [route]

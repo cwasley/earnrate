@@ -12,14 +12,20 @@ import { creditChoices } from './credits.ts'
 import { heldMarks } from './credit-marks.ts'
 import { activationGroup, isActivated } from './evaluate.ts'
 import type { Picks } from './explore.ts'
-import { periodKey } from './periods.ts'
+import { currentPeriodEnd, periodKey } from './periods.ts'
 import type { Spending } from './renewal.ts'
 import {
   projectedWallet,
   simulateAdditions,
   simulateWallet,
 } from './simulate.ts'
-import { possessive, quarterName, shortCardName, wholeDollars } from './text.ts'
+import {
+  capitalize,
+  possessive,
+  quarterName,
+  shortCardName,
+  wholeDollars,
+} from './text.ts'
 import { currencyValuation } from './valuation.ts'
 import {
   reportBest,
@@ -45,8 +51,9 @@ export const SCORE_RANKS: readonly { rank: ScoreRank; from: number }[] = [
 // this many whole dollars a year or more (Collin, 2026-12-08).
 export const CARD_TO_ADD_LINE = 25
 
-// The most rows `raise` holds. The iPhone app's raise-it list doesn't use the
-// cap: it shows every to-do (`todos`), then `raise`'s credits and card rows.
+// The most rows `raise` holds. Every raise-it list shows exactly `raise`'s
+// rows (the iPhone puts the credits row first), and the sentence counts the
+// to-dos among them.
 export const RAISE_ROWS = 5
 
 // The report's input, plus the bonuses the person has activated. `picks`
@@ -71,6 +78,9 @@ export type ScoreTodo = {
   id: string // "activate:<card>:<rules>", "pick:<card>"
   cardId: string
   title: string // "Activate Chase Freedom Flex this quarter"
+  // This quarter's to-dos only: the last day to do it, the quarter's end or
+  // an earlier activation deadline.
+  due: string | null
   points: number
   dollars: number // a year
   // What doing it changes in the wallet: rule ids to add to the card's
@@ -102,7 +112,10 @@ export type WalletScore = {
   yardstick: number
   yardstickKind: 'scratch' | 'add'
   scratch: ScratchBest
-  // The screens hold the score back until this is 0.
+  // `scratch` is a one-card wallet's own card with the card to add beside
+  // it, not two cards from every card.
+  scratchWithYours: boolean
+  // Credits held but not yet answered: the score counts them as not used.
   creditsUnanswered: number
   rows: {
     setUp: { points: number; todos: number }
@@ -316,6 +329,10 @@ function todoDrafts(
         first?.valid_from !== undefined && first.valid_to !== undefined
           ? quarterName(first.valid_from, first.valid_to)
           : null
+      const ends = rules
+        .flatMap((r) => [r.activate_by, r.valid_to])
+        .filter((d): d is string => d !== undefined)
+        .sort()
       out.push({
         kind: 'todo',
         action: 'activate',
@@ -325,6 +342,7 @@ function todoDrafts(
           quarter === null
             ? `Activate ${possessive(name(card.id))} bonus`
             : `Activate ${name(card.id)} this quarter`,
+        due: quarter === null ? null : (ends[0] ?? null),
         done: { activated: ids },
         change: { activated: { cardId: card.id, ids } },
       })
@@ -345,6 +363,9 @@ function todoDrafts(
         id: `pick:${card.id}`,
         cardId: card.id,
         title: `Pick your ${name(card.id)} ${many ? 'categories' : 'category'}`,
+        due: taken.some((c) => c.period === 'quarter')
+          ? currentPeriodEnd('quarter', today, null)
+          : null,
         done: {
           picks: Object.fromEntries(
             taken.map((c) => [c.id, r.picks[c.id] ?? []]),
@@ -410,15 +431,18 @@ function scoreCore(
   const fromScratch =
     given === undefined ? scratchBest(catalog, scored, today, spending) : given
   let scratch = fromScratch
+  let withYours = false
   // Beside one held card, the card to add makes a pair the catalog's
   // shortlist can miss, as in reportBest.
   if (next !== null && cards.length === 1) {
     const pairNet = next.simulation.net - next.simulation.heldCredits
-    if (scratch === null || pairNet > scratch.net + EPSILON)
+    if (scratch === null || pairNet > scratch.net + EPSILON) {
       scratch = {
         cardIds: next.simulation.cards.map((c) => c.cardId),
         net: pairNet,
       }
+      withYours = true
+    }
   }
   const counts = next !== null && Math.round(next.gain) >= CARD_TO_ADD_LINE
   const withCard = full.net + (counts ? next.gain : 0)
@@ -437,6 +461,7 @@ function scoreCore(
     next: counts ? next : null,
     fromScratch,
     scratch,
+    withYours,
     withCard,
     scratchNet,
     yardstick,
@@ -504,6 +529,7 @@ export function walletScore(
     full,
     net,
     scratch,
+    withYours,
     withCard,
     scratchNet,
     yardstick,
@@ -570,6 +596,7 @@ export function walletScore(
     yardstick,
     yardstickKind: withCard > scratchNet + EPSILON ? 'add' : 'scratch',
     scratch,
+    scratchWithYours: withYours,
     creditsUnanswered: open.length,
     rows: {
       setUp: {
@@ -642,9 +669,37 @@ export const OUT_OF_100 = 'out of 100'
 export const NOT_A_CREDIT_SCORE =
   "It's not a credit score: it rates what your cards earn."
 
+type YardstickParts = Pick<
+  WalletScore,
+  'net' | 'netSetUp' | 'yardstickKind' | 'rows' | 'raise'
+>
+
+// What the wallet's own yardstick adds to it, as the sentence and "How
+// it's worked out" both say it: "with your to-do done and the best card
+// added". Null when it adds neither. The figure has every to-do done, so it
+// names a count only when the raise-it list shows every one of them.
+export function yardstickWith(s: YardstickParts): string | null {
+  const card = s.rows.cards.cardId !== null
+  const todos = s.raise.filter((r) => r.kind === 'todo').length
+  const gap = Math.round(s.netSetUp) > Math.round(s.net)
+  const done = !gap
+    ? null
+    : todos === 0 || todos < s.rows.setUp.todos
+      ? 'everything set up'
+      : todos === 1
+        ? 'your to-do done'
+        : `your ${String(todos)} to-dos done`
+  if (card)
+    return done
+      ? `with ${done} and the best card added`
+      : 'with the best card added'
+  return done ? `with ${done}` : null
+}
+
 // The one sentence behind the number: "Your cards, as set up today, earn
-// $644 a year after fees. Fully set up, with the best card to add, they'd
-// earn $729." Never a minus: a wallet that costs more than it earns says so.
+// $1,768 a year after fees. With your to-do done and the best card added,
+// they'd earn $1,869." Never a minus: a wallet that costs more than it
+// earns says so.
 export function scoreSentence(
   s: Pick<
     WalletScore,
@@ -655,7 +710,9 @@ export function scoreSentence(
     | 'yardstick'
     | 'yardstickKind'
     | 'scratch'
+    | 'scratchWithYours'
     | 'rows'
+    | 'raise'
   >,
 ): string {
   const one = s.cards === 1
@@ -667,20 +724,22 @@ export function scoreSentence(
       : n < 0
         ? `${subject}, as set up today, ${one ? 'costs' : 'cost'} ${wholeDollars(-n)} a year after fees.`
         : `${subject}, as set up today, ${one ? 'earns' : 'earn'} about what ${one ? 'its fee costs' : 'their fees cost'}.`
+  // Always the person's cards: "Your card … it'd", "Your cards … they'd".
   const they = one ? "it'd" : "they'd"
-  const card = s.rows.cards.cardId !== null
-  const gap = Math.round(s.netSetUp) > n
-  const best =
-    s.scratch.cardIds.length === 2 ? 'The best two cards' : 'The best card'
+  const two = s.scratch.cardIds.length === 2
+  const best = two ? 'the best two cards' : 'the best card'
+  const added = yardstickWith(s)
   const second =
     s.yardstickKind === 'scratch'
-      ? s.score === 100
-        ? `That's as much as ${best.toLowerCase()} for this spending would earn.`
-        : `${best} for this spending, from every card earnrate knows, would earn ${wholeDollars(s.yardstick)}.`
-      : card
-        ? `Fully set up, with the best card to add, ${they} earn ${wholeDollars(s.yardstick)}.`
-        : gap
-          ? `Fully set up, ${they} earn ${wholeDollars(s.yardstick)}.`
-          : `No card earnrate knows would add ${wholeDollars(CARD_TO_ADD_LINE)} a year to ${one ? 'it' : 'them'}.`
+      ? s.scratchWithYours
+        ? s.score === 100
+          ? "That's as much as it'd earn with the best card to add next to it."
+          : `With the best card to add next to yours, they'd earn ${wholeDollars(s.yardstick)}, counting no credits.`
+        : s.score === 100
+          ? `That's as much as ${best} for this spending would earn.`
+          : `Swapped for ${best} for this spending, from every card earnrate knows, ${they} earn ${wholeDollars(s.yardstick)}, counting no credits.`
+      : added !== null
+        ? `${capitalize(added)}, ${they} earn ${wholeDollars(s.yardstick)}.`
+        : `No card earnrate knows would add ${wholeDollars(CARD_TO_ADD_LINE)} a year to ${one ? 'it' : 'them'}.`
   return `${first} ${second}`
 }

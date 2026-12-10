@@ -78,6 +78,12 @@ export const SCREENS: Screen[] = [
   { name: 'wallet-sheet', open: 'wallet:sheet' },
   { name: 'wallet-deck', open: 'wallet:deck', wait: 10 },
   { name: 'settings', open: 'settings' },
+  { name: 'settings-apple-pay', open: 'settings:apple-pay', wait: 6 },
+  {
+    name: 'settings-apple-pay-status',
+    open: 'settings:apple-pay-status',
+    wait: 6,
+  },
   { name: 'my-spending', open: 'my-spending', wait: 10 },
   { name: 'purchases', open: 'purchases' },
   {
@@ -120,7 +126,12 @@ export const SCREENS: Screen[] = [
   { name: 'score-credits', open: 'debug:score-credits' },
   { name: 'score-moved', open: 'debug:score-moved', wait: 10 },
   { name: 'score-picture', open: 'debug:score-picture', wait: 10 },
-  { name: 'score-stamps', open: 'debug:score-stamps' },
+  { name: 'score-mint', open: 'debug:score-mint', wait: 10 },
+  { name: 'score-minting', open: 'debug:score-minting', wait: 6 },
+  { name: 'score-start-over', open: 'debug:score-start-over', wait: 6 },
+  { name: 'credits-back', open: 'credits-back', wait: 10 },
+  { name: 'wallet-worth', open: 'wallet:worth', wait: 8 },
+  { name: 'raise-your-score', open: 'score:raise', wait: 10 },
 ]
 
 // --- simctl ---------------------------------------------------------------

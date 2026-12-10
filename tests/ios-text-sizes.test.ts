@@ -15,22 +15,9 @@ test("Next card's offer date moves to the next line whole, never split inside th
   expect(next).not.toMatch(/Text\("[^"]*\\\(row\.asOf\)/)
 })
 
-test("Next card's score chip never breaks, takes a line of its own where it doesn't fit, and reads as its label", async () => {
+test('Next card shows no earnrate score chip: the score screen names the card to add', async () => {
   const next = await swift('earnrate', 'NextCardTab.swift')
-  const chip = next.slice(
-    next.indexOf('private struct ScorePointsChip'),
-    next.indexOf('// "Offer as of'),
-  )
-  expect(chip).toContain('Text("Score \\(points.points)")')
-  expect(chip).toContain('.fixedSize()')
-  expect(chip).toContain('.accessibilityLabel(points.label)')
-  expect(
-    next.match(/ViewThatFits\(in: \.horizontal\)/g)?.length,
-  ).toBeGreaterThanOrEqual(2)
-  expect(next.match(/points\?\.label, row\.flag/g)).toHaveLength(2)
-  expect(next).toContain(
-    'guard !model.scoreStale, let score = model.cachedScore, score.state == .ready else { return [:] }',
-  )
+  expect(next).not.toMatch(/ScorePointsChip|cardPoints|cachedScore/)
 })
 
 test("the welcome-bonus Lock Screen line gives way a whole word at a time and doesn't grow", async () => {

@@ -333,19 +333,211 @@ describe('the score in words', () => {
   test('the sentence behind the number', () => {
     const gold = score(answered(catalog, plain(GOLD_CSP_DC), ORDINARY))
     expect(scoreSentence(gold)).toBe(
-      "Your cards, as set up today, earn $644 a year after fees. Fully set up, with the best card to add, they'd earn $729.",
+      "Your cards, as set up today, earn $644 a year after fees. With the best card added, they'd earn $729.",
     )
     const trio = score(answered(catalog, plain(CHASE_TRIO), ORDINARY))
     expect(scoreSentence(trio)).toBe(
-      "Your cards, as set up today, earn $555 a year after fees. Fully set up, with the best card to add, they'd earn $706.",
+      "Your cards, as set up today, earn $555 a year after fees. With your to-do done and the best card added, they'd earn $706.",
     )
     expect(scoreSentence(score(plain(['citi-double-cash'])))).toBe(
-      'Your card, as set up today, earns $499 a year after fees. The best two cards for this spending, from every card earnrate knows, would earn $698.',
+      "Your card, as set up today, earns $499 a year after fees. Swapped for the best two cards for this spending, from every card earnrate knows, it'd earn $698, counting no credits.",
     )
     expect(scoreSentence(score(plain(PREMIUM_TRIO)))).toBe(
-      'Your cards, as set up today, cost $1,405 a year after fees. The best two cards for this spending, from every card earnrate knows, would earn $698.',
+      "Your cards, as set up today, cost $1,405 a year after fees. Swapped for the best two cards for this spending, from every card earnrate knows, they'd earn $698, counting no credits.",
     )
   })
+
+  test('the second figure says what it adds: to-dos, the card, both or neither', () => {
+    const base = {
+      score: 90,
+      cards: 2,
+      net: 1768,
+      netSetUp: 1768,
+      yardstick: 1869,
+      yardstickKind: 'add' as const,
+      scratch: { cardIds: ['a', 'b'], net: 700 },
+      scratchWithYours: false,
+    }
+    const rows = (todos: number, cardId: string | null) => ({
+      setUp: { points: 0, todos },
+      credits: { used: 0, skipped: 0, unanswered: 0, dollars: 0 },
+      cards: { points: 0, cardId },
+    })
+    // The to-dos the raise-it list shows.
+    const listed = (n: number): WalletScore['raise'] =>
+      Array.from({ length: n }, (_, i) => ({
+        kind: 'todo' as const,
+        action: 'activate' as const,
+        id: `activate:x:${String(i)}`,
+        cardId: 'x',
+        title: 'Activate X this quarter',
+        due: null,
+        points: 2,
+        dollars: 30,
+        done: { activated: [] },
+      }))
+    const second = (s: Parameters<typeof scoreSentence>[0]) =>
+      scoreSentence(s).replace(/^.*?fees\. /, '')
+    expect(
+      second({ ...base, netSetUp: 1800, rows: rows(1, 'x'), raise: listed(1) }),
+    ).toBe("With your to-do done and the best card added, they'd earn $1,869.")
+    expect(
+      second({ ...base, netSetUp: 1800, rows: rows(2, 'x'), raise: listed(2) }),
+    ).toBe(
+      "With your 2 to-dos done and the best card added, they'd earn $1,869.",
+    )
+    expect(second({ ...base, rows: rows(0, 'x'), raise: [] })).toBe(
+      "With the best card added, they'd earn $1,869.",
+    )
+    expect(
+      second({
+        ...base,
+        netSetUp: 1869,
+        cards: 1,
+        rows: rows(1, null),
+        raise: listed(1),
+      }),
+    ).toBe("With your to-do done, it'd earn $1,869.")
+    expect(
+      second({ ...base, yardstick: 1768, rows: rows(0, null), raise: [] }),
+    ).toBe('No card earnrate knows would add $25 a year to them.')
+    expect(
+      second({
+        ...base,
+        yardstickKind: 'scratch',
+        scratch: { cardIds: ['a'], net: 1869 },
+        rows: rows(0, null),
+        raise: [],
+      }),
+    ).toBe(
+      "Swapped for the best card for this spending, from every card earnrate knows, they'd earn $1,869, counting no credits.",
+    )
+  })
+
+  test("it'd and they'd follow the person's cards, not the best cards", () => {
+    const base = {
+      score: 70,
+      net: 1300,
+      netSetUp: 1300,
+      yardstick: 1869,
+      yardstickKind: 'scratch' as const,
+      rows: {
+        setUp: { points: 0, todos: 0 },
+        credits: { used: 0, skipped: 0, unanswered: 0, dollars: 0 },
+        cards: { points: 0, cardId: null },
+      },
+      raise: [],
+    }
+    const pronoun = (cards: number, best: string[]) =>
+      /(it'd|they'd) earn/.exec(
+        scoreSentence({
+          ...base,
+          cards,
+          scratch: { cardIds: best, net: 1869 },
+          scratchWithYours: false,
+        }),
+      )?.[1]
+    expect(pronoun(1, ['a'])).toBe("it'd")
+    expect(pronoun(1, ['a', 'b'])).toBe("it'd")
+    expect(pronoun(3, ['a'])).toBe("they'd")
+    expect(pronoun(3, ['a', 'b'])).toBe("they'd")
+  })
+
+  test("a one-card wallet's own card with the card to add isn't the best two cards", () => {
+    const s = {
+      score: 70,
+      cards: 1,
+      net: 1300,
+      netSetUp: 1300,
+      yardstick: 1869,
+      yardstickKind: 'scratch' as const,
+      scratch: { cardIds: ['mine', 'x'], net: 1869 },
+      scratchWithYours: true,
+      rows: {
+        setUp: { points: 0, todos: 0 },
+        credits: { used: 0, skipped: 0, unanswered: 0, dollars: 0 },
+        cards: { points: 0, cardId: null },
+      },
+      raise: [],
+    }
+    expect(scoreSentence(s)).toBe(
+      "Your card, as set up today, earns $1,300 a year after fees. With the best card to add next to yours, they'd earn $1,869, counting no credits.",
+    )
+    expect(scoreSentence({ ...s, score: 100, net: 1869 })).toBe(
+      "Your card, as set up today, earns $1,869 a year after fees. That's as much as it'd earn with the best card to add next to it.",
+    )
+    for (const w of wallets) {
+      const real = score(w.input)
+      const held = w.input.cards.map((c) => c.id)
+      expect(real.scratchWithYours, w.name).toBe(
+        held.length === 1 &&
+          real.scratch.cardIds.length === 2 &&
+          real.scratch.cardIds.some((id) => held.includes(id)),
+      )
+      if (!real.scratchWithYours)
+        expect(scoreSentence(real), w.name).not.toContain('next to yours')
+    }
+  }, 240_000)
+
+  test('the sentence names a to-do count only when the raise-it list shows every to-do', () => {
+    const s = {
+      score: 90,
+      cards: 2,
+      net: 1768,
+      netSetUp: 1800,
+      yardstick: 1869,
+      yardstickKind: 'add' as const,
+      scratch: { cardIds: ['a', 'b'], net: 700 },
+      scratchWithYours: false,
+      rows: {
+        setUp: { points: 2, todos: 2 },
+        credits: { used: 0, skipped: 0, unanswered: 0, dollars: 0 },
+        cards: { points: 0, cardId: 'x' },
+      },
+    }
+    const todo = {
+      kind: 'todo' as const,
+      action: 'activate' as const,
+      id: 'activate:x:a',
+      cardId: 'x',
+      title: 'Activate X this quarter',
+      due: null,
+      points: 2,
+      dollars: 30,
+      done: { activated: [] },
+    }
+    const one = {
+      ...s,
+      rows: { ...s.rows, setUp: { points: 2, todos: 1 } },
+    }
+    expect(scoreSentence({ ...one, raise: [todo] })).toContain(
+      'With your to-do done and the best card added',
+    )
+    expect(
+      scoreSentence({ ...s, raise: [todo, { ...todo, id: 'activate:x:b' }] }),
+    ).toContain('With your 2 to-dos done and the best card added')
+    expect(scoreSentence({ ...s, raise: [todo] })).toContain(
+      'With everything set up and the best card added',
+    )
+    expect(scoreSentence({ ...s, raise: [] })).toContain(
+      'With everything set up and the best card added',
+    )
+    for (const w of wallets)
+      for (const input of Object.values(states(w.input))) {
+        const real = score(input)
+        const shown = real.raise.filter((r) => r.kind === 'todo').length
+        const said = scoreSentence(real)
+        if (shown < real.rows.setUp.todos)
+          expect(said, w.name).not.toMatch(/to-dos? done/)
+        const n = /your (\d+) to-dos done/.exec(said)?.[1]
+        if (n !== undefined) {
+          expect(Number(n), w.name).toBe(shown)
+          expect(Number(n), w.name).toBe(real.rows.setUp.todos)
+        }
+        if (/your to-do done/.test(said))
+          expect([shown, real.rows.setUp.todos], w.name).toEqual([1, 1])
+      }
+  }, 240_000)
 
   test('the share picture and labels', () => {
     expect(scoreShareTitle(88)).toBe('My earnrate score: 88')

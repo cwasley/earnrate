@@ -107,7 +107,7 @@ private struct NextCardList: View {
                     ScrollView(.horizontal) {
                         HStack(alignment: .top, spacing: 12) {
                             ForEach(top) { row in
-                                OfferTile(row: row, points: points[row.card.id], width: tileWidth, focused: row.id == shown?.id) {
+                                OfferTile(row: row, width: tileWidth, focused: row.id == shown?.id) {
                                     model.nextPath.append(.card(row.card.id))
                                 }
                                 .frame(maxHeight: .infinity, alignment: .top)
@@ -156,7 +156,7 @@ private struct NextCardList: View {
                     Text(empty)
                 }
                 ForEach(rest) { row in
-                    OfferRowView(row: row, points: points[row.card.id], expanded: open.contains(row.id), toggle: { toggle(row.id) }, refusal: $refusal)
+                    OfferRowView(row: row, expanded: open.contains(row.id), toggle: { toggle(row.id) }, refusal: $refusal)
                 }
                 if let more = next.moreLabel {
                     Button(more) { all = true }
@@ -207,14 +207,6 @@ private struct NextCardList: View {
 
     private static let carousel = 5
 
-    // The one card the earnrate score names to add and the points it adds,
-    // once the score for this wallet as it is now is worked out and its
-    // credits are answered.
-    private var points: [String: WalletScore.CardPoints] {
-        guard !model.scoreStale, let score = model.cachedScore, score.state == .ready else { return [:] }
-        return Dictionary(score.cardPoints.map { ($0.cardId, $0) }) { first, _ in first }
-    }
-
     private var tileWidth: CGFloat { max(240, min(carouselWidth - 40, 360)) }
 
     private func bestSetupsLink(_ next: NextCard) -> some View {
@@ -250,7 +242,6 @@ private struct NextCardList: View {
 // opens the card's page, with the offer's details and history.
 private struct OfferTile: View {
     let row: NextCard.Row
-    let points: WalletScore.CardPoints?
     let width: CGFloat
     let focused: Bool
     let open: () -> Void
@@ -261,26 +252,17 @@ private struct OfferTile: View {
                 CardFace(art: row.card.art, name: row.card.shortName, narrow: row.card.narrowName, width: width - 28, shine: focused, lifted: focused)
                     .padding(.bottom, 4)
                 // "+$710 /2 yrs" on a line where it fits, else the period
-                // under the figure; the figure and the score chip never break.
+                // under the figure; the figure never breaks.
                 ViewThatFits(in: .horizontal) {
                     HStack(alignment: .firstTextBaseline, spacing: 2) {
                         total.fixedSize()
                         per.fixedSize()
-                        chip.padding(.leading, 8)
-                    }
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack(alignment: .firstTextBaseline, spacing: 2) {
-                            total.fixedSize()
-                            per.fixedSize()
-                        }
-                        chip
                     }
                     VStack(alignment: .leading, spacing: 0) {
                         total
                             .lineLimit(1)
                             .minimumScaleFactor(0.5)
                         per
-                        chip.padding(.top, 4)
                     }
                 }
                 Text(row.offerShort)
@@ -305,12 +287,8 @@ private struct OfferTile: View {
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(row.card.shortName)
-        .accessibilityValue([row.totalLabel, points?.label, row.flag, row.offerShort, row.fee, row.asOf].compactMap { $0 }.joined(separator: ". "))
+        .accessibilityValue([row.totalLabel, row.flag, row.offerShort, row.fee, row.asOf].compactMap { $0 }.joined(separator: ". "))
         .accessibilityAddTraits(.isButton)
-    }
-
-    @ViewBuilder private var chip: some View {
-        if let points { ScorePointsChip(points: points) }
     }
 
     private var total: some View {
@@ -323,26 +301,6 @@ private struct OfferTile: View {
         Text(row.per)
             .font(.subheadline)
             .foregroundStyle(Color.inkSecondary)
-    }
-}
-
-// "Score +6": what a card adds to the earnrate score, read as the engine's
-// label. It sits beside a dollar figure, so it says what it counts.
-// It never breaks inside; where it doesn't fit, it takes a line of its own.
-private struct ScorePointsChip: View {
-    let points: WalletScore.CardPoints
-
-    var body: some View {
-        Text("Score \(points.points)")
-            .font(.figure(.subheadline, weight: .semibold))
-            .foregroundStyle(Color.accentColor)
-            .fixedSize()
-            .padding(.horizontal, 10)
-            .padding(.vertical, 3)
-            .background(Color.accentColor.opacity(0.14), in: Capsule())
-            .fixedSize()
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(points.label)
     }
 }
 
@@ -388,7 +346,6 @@ struct LinkRow: View {
 // whether the person can get the bonus, with the card's page a tap further.
 private struct OfferRowView: View {
     let row: NextCard.Row
-    let points: WalletScore.CardPoints?
     let expanded: Bool
     let toggle: () -> Void
     @Binding var refusal: String?
@@ -423,16 +380,7 @@ private struct OfferRowView: View {
                 if size.isAccessibilitySize {
                     VStack(alignment: .leading, spacing: 2) {
                         name
-                        ViewThatFits(in: .horizontal) {
-                            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                                total
-                                chip
-                            }
-                            VStack(alignment: .leading, spacing: 4) {
-                                total
-                                chip
-                            }
-                        }
+                        total
                     }
                 } else {
                     BesideName(alignment: .firstTextBaseline, spacing: 12, below: 2, words: NameFit.longestWord(row.card.shortName, size)) {
@@ -440,10 +388,7 @@ private struct OfferRowView: View {
                     } lead: {
                         name
                     } trail: { _ in
-                        HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            total
-                            chip
-                        }
+                        total
                     }
                 }
                 Text(row.offerShort)
@@ -461,11 +406,7 @@ private struct OfferRowView: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(row.card.shortName)
-        .accessibilityValue([row.totalLabel, points?.label, row.flag, row.offerShort, row.fee, row.asOf].compactMap { $0 }.joined(separator: ". "))
-    }
-
-    @ViewBuilder private var chip: some View {
-        if let points { ScorePointsChip(points: points) }
+        .accessibilityValue([row.totalLabel, row.flag, row.offerShort, row.fee, row.asOf].compactMap { $0 }.joined(separator: ". "))
     }
 
     private var name: some View {

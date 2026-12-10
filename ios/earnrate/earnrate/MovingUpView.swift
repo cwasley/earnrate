@@ -3,6 +3,11 @@ import SwiftUI
 // On My wallet (`WalletTab`): the sheet that says the wallet moved up a rank,
 // shown only above the highest rank ever reached. The first score ever sets
 // that rank without a sheet. Never a notification.
+//
+// A score goes into the history, and can raise the highest rank or bring
+// this up, only once it's in sight: the score screen or My wallet itself on
+// top. The credits step scores the wallet after every tap, and those scores
+// are never seen; recorded, they'd take the first score's mint and roll.
 struct MovingUpModifier: ViewModifier {
     @Environment(AppModel.self) private var model
 
@@ -10,21 +15,29 @@ struct MovingUpModifier: ViewModifier {
 
     @State private var shown: WalletScore?
 
-    // What decides whether the sheet may show: a fresh score, on My wallet,
-    // with no other sheet up (SwiftUI drops a second sheet without a word).
+    // What decides whether the score is seen and the sheet may show: a fresh
+    // score, on the score screen or My wallet's badge, with no other sheet up
+    // (SwiftUI drops a second sheet without a word).
     private struct Moment: Equatable {
         let score: WalletScore?
         let fresh: Bool
-        let free: Bool
+        let inSight: Bool
     }
 
     private var moment: Moment {
         Moment(
             score: model.cachedScore,
             fresh: !model.scoreStale,
-            free: model.tab == .wallet && !model.addingCards && !model.showingSettings
+            inSight: model.tab == .wallet && Self.showsScore(model.walletPath)
+                && !model.addingCards && !model.showingSettings
                 && !model.showingWelcome && model.incoming == nil && model.webPage == nil
         )
+    }
+
+    // My wallet (its badge) or the score screen on top: never the credits
+    // step, or any screen pushed over them.
+    static func showsScore(_ path: [Route]) -> Bool {
+        path.isEmpty || path.last == .score
     }
 
     func body(content: Content) -> some View {
@@ -45,13 +58,13 @@ struct MovingUpModifier: ViewModifier {
         #if DEBUG
         if model.screenshotDetail == "score-moved" { return }
         #endif
-        guard shown == nil, now.fresh, now.free, let score = now.score, score.state == .ready, let rank = score.rank else { return }
+        guard shown == nil, now.fresh, now.inSight, let score = now.score, let rank = score.rank else { return }
         let history = ScoreHistory.shared
-        guard history.highestRank != nil else {
-            history.reached(rank.id)
-            return
-        }
-        guard history.movesUp(to: rank.id) else { return }
+        // Asked before it's recorded: the first score ever sets the highest
+        // rank quietly.
+        let movesUp = history.movesUp(to: rank.id)
+        history.record(score)
+        guard movesUp else { return }
         shown = score
     }
 }

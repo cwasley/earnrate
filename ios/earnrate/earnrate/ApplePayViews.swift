@@ -10,103 +10,116 @@ struct ApplePaySetupView: View {
     @Environment(\.scenePhase) private var scenePhase
     let text: ApplePayText
 
+    private static let statusId = "status"
+
     var body: some View {
         let log = ApplePayLog.shared
-        Form {
-            Section {
-                Text(text.lead)
-                Label {
-                    Text(text.privacy)
-                } icon: {
-                    Image(systemName: "lock.iphone")
+        ScrollViewReader { proxy in
+            Form {
+                Section {
+                    Text(text.lead)
+                    Label {
+                        Text(text.privacy)
+                    } icon: {
+                        Image(systemName: "lock.iphone")
+                    }
+                    .font(.subheadline)
+                    .foregroundStyle(Color.inkSecondary)
                 }
-                .font(.subheadline)
-                .foregroundStyle(Color.inkSecondary)
-            }
-            .surfaceRows()
-            Section {
-                if let shortcut = text.shortcut, let link = URL(string: shortcut.link) {
-                    Button(shortcut.add, systemImage: "plus.square.on.square") { openURL(link) }
-                        .fontWeight(.semibold)
-                    numbered(shortcut.steps, picture: ShortcutsPicture.added)
-                    Text(shortcut.twice)
-                        .font(.subheadline)
-                        .foregroundStyle(Color.inkSecondary)
-                    DisclosureGroup(shortcut.byHand) {
-                        numbered(text.steps, picture: ShortcutsPicture.byHand)
+                .surfaceRows()
+                Section {
+                    if let shortcut = text.shortcut, let link = URL(string: shortcut.link) {
+                        Button(shortcut.add, systemImage: "plus.square.on.square") { openURL(link) }
+                            .fontWeight(.semibold)
+                        numbered(shortcut.steps, picture: ShortcutsPicture.added)
+                        Text(shortcut.twice)
+                            .font(.subheadline)
+                            .foregroundStyle(Color.inkSecondary)
+                        DisclosureGroup(shortcut.byHand) {
+                            numbered(text.steps, picture: ShortcutsPicture.byHand)
+                            openShortcuts
+                        }
+                    } else {
+                        numbered(text.steps)
                         openShortcuts
                     }
-                } else {
-                    numbered(text.steps)
-                    openShortcuts
+                } header: {
+                    Text(text.stepsTitle).foregroundStyle(Color.inkSecondary)
                 }
-            } header: {
-                Text(text.stepsTitle).foregroundStyle(Color.inkSecondary)
-            }
-            .surfaceRows()
-            .gapOnPixel(headed: true)
-            Section {
-                if let last = log.lastLogged {
-                    Label {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(text.status.working)
-                            Text("\(last.store) · \(ApplePayLog.money(last.amount)) · \(last.date, format: .relative(presentation: .named))")
-                                .font(.subheadline)
-                                .foregroundStyle(Color.inkSecondary)
+                .surfaceRows()
+                .gapOnPixel(headed: true)
+                Section {
+                    if let last = log.lastLogged {
+                        Label {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(text.status.working)
+                                Text("\(last.store) · \(ApplePayLog.money(last.amount)) · \(last.date, format: .relative(presentation: .named))")
+                                    .font(.subheadline)
+                                    .foregroundStyle(Color.inkSecondary)
+                            }
+                        } icon: {
+                            Image(systemName: "checkmark.circle.fill")
+                                .foregroundStyle(Color.accentColor)
                         }
-                    } icon: {
-                        Image(systemName: "checkmark.circle.fill")
-                            .foregroundStyle(Color.accentColor)
-                    }
-                } else {
-                    Label(text.status.waiting, systemImage: "hourglass")
-                        .foregroundStyle(Color.inkSecondary)
-                }
-                RowLinkTo(title: text.list.title) { PurchaseLogView() }
-            }
-            .surfaceRows()
-            Section {
-                SwiftUI.Toggle(text.better.toggle, isOn: Binding(get: { log.betterNotes }, set: { on in
-                    log.betterNotes = on
-                    guard on else { return }
-                    Task {
-                        _ = await ReminderSchedule.allow()
-                        await model.checkNotifications()
-                    }
-                }))
-                if log.betterNotes && model.notificationsDenied, let nudges = model.home?.nudges {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(nudges.denied.notifications)
-                            .foregroundStyle(Color.caution)
-                        Button(nudges.denied.open) {
-                            if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
-                        }
-                        .buttonStyle(.borderless)
-                    }
-                }
-            } footer: {
-                Text(text.better.footer).foregroundStyle(Color.inkSecondary)
-            }
-            .surfaceRows()
-            Section {
-                DisclosureGroup(text.limitsTitle) {
-                    ForEach(text.limits, id: \.self) { line in
-                        Text(line)
-                            .font(.footnote)
+                    } else {
+                        Label(text.status.waiting, systemImage: "hourglass")
                             .foregroundStyle(Color.inkSecondary)
                     }
+                    RowLinkTo(title: text.list.title) { PurchaseLogView() }
                 }
+                .surfaceRows()
+                .id(Self.statusId)
+                Section {
+                    SwiftUI.Toggle(text.better.toggle, isOn: Binding(get: { log.betterNotes }, set: { on in
+                        log.betterNotes = on
+                        guard on else { return }
+                        Task {
+                            _ = await ReminderSchedule.allow()
+                            await model.checkNotifications()
+                        }
+                    }))
+                    if log.betterNotes && model.notificationsDenied, let nudges = model.home?.nudges {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(nudges.denied.notifications)
+                                .foregroundStyle(Color.caution)
+                            Button(nudges.denied.open) {
+                                if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
+                            }
+                            .buttonStyle(.borderless)
+                        }
+                    }
+                } footer: {
+                    Text(text.better.footer).foregroundStyle(Color.inkSecondary)
+                }
+                .surfaceRows()
+                Section {
+                    DisclosureGroup(text.limitsTitle) {
+                        ForEach(text.limits, id: \.self) { line in
+                            Text(line)
+                                .font(.footnote)
+                                .foregroundStyle(Color.inkSecondary)
+                        }
+                    }
+                }
+                .surfaceRows()
+                .gapOnPixel(headed: false)
             }
-            .surfaceRows()
-            .gapOnPixel(headed: false)
-        }
-        .canvasList()
-        .navigationTitle(text.title)
-        .navigationBarTitleDisplayMode(.inline)
-        .task(id: scenePhase) {
-            guard scenePhase == .active else { return }
-            await log.process()
-            await model.checkNotifications()
+            .canvasList()
+            .navigationTitle(text.title)
+            .navigationBarTitleDisplayMode(.inline)
+            .task(id: scenePhase) {
+                guard scenePhase == .active else { return }
+                await log.process()
+                await model.checkNotifications()
+            }
+            #if DEBUG
+            // `-EarnrateOpen settings:apple-pay-status`: scrolled to the status.
+            .task {
+                guard model.screenshotDetail == "apple-pay-status" else { return }
+                try? await Task.sleep(for: .milliseconds(800))
+                proxy.scrollTo(Self.statusId, anchor: .center)
+            }
+            #endif
         }
     }
 

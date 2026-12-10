@@ -48,8 +48,12 @@ enum ScoreRank: String, CaseIterable, Identifiable, Codable, Sendable {
 //
 // `reveal`: the number rolls up from 1x to the rank once when the badge
 // appears, and again if its rank changes while it shows. Pass it only the
-// first time someone sees this rank. `still`: no motion at all, for drawing
-// into a picture with ImageRenderer.
+// first time someone sees this rank. `minted`: it takes the place of
+// `ScoreBadgeMinting`'s blank card, so it prints its color over the blank
+// first (a plain fade under Reduce Motion, or with no roll to follow).
+// `held`: the print and roll wait until it turns false, so they never play
+// under a sheet.
+// `still`: no motion at all, for drawing into a picture with ImageRenderer.
 struct ScoreBadge: View {
     enum Size: CaseIterable, Hashable {
         case small, regular, large
@@ -69,6 +73,7 @@ struct ScoreBadge: View {
     let rank: ScoreRank
     let size: Size
     let reveal: Bool
+    let held: Bool
     let still: Bool
     fileprivate var shadow = true
 
@@ -78,13 +83,24 @@ struct ScoreBadge: View {
     @State private var rolled: Double
     @State private var sweep: CGFloat = -1
     @State private var visible = true
+    // The blank card is drawn over the badge until its print or fade ends;
+    // `printed` runs 0 to 1 across it. A flag apart from the animated value,
+    // which reads 1 as soon as the animation starts.
+    @State private var blank: Bool
+    @State private var printed: Double = 0
+    @State private var printSweep: CGFloat = -0.33
+    // Printed by a shine with the roll after it; otherwise the blank fades.
+    @State private var prints: Bool
 
-    init(rank: ScoreRank, size: Size = .regular, reveal: Bool = false, still: Bool = false) {
+    init(rank: ScoreRank, size: Size = .regular, reveal: Bool = false, minted: Bool = false, held: Bool = false, still: Bool = false) {
         self.rank = rank
         self.size = size
         self.reveal = reveal
+        self.held = held
         self.still = still
         _rolled = State(initialValue: reveal && !still ? 0 : 1)
+        _blank = State(initialValue: minted && !still)
+        _prints = State(initialValue: minted && reveal && !still)
     }
 
     // The large badge as a picture, at `scale` pixels a point, with no
@@ -119,7 +135,10 @@ struct ScoreBadge: View {
         .onScrollVisibilityChange(threshold: 0.01) { visible = $0 }
         .onAppear {
             visible = true
-            if rolled < 1 { roll() }
+            if !held { begin() }
+        }
+        .onChange(of: held) {
+            if !held && visible { begin() }
         }
         .onDisappear { visible = false }
         .onChange(of: rank) {
@@ -136,11 +155,13 @@ struct ScoreBadge: View {
         let corner = 13 * s
         let shape = RoundedRectangle(cornerRadius: corner, style: .continuous)
         let colors = rank.colors
+        let printing = blank && prints && motion
         return BadgeFace(
             rank: rank,
             scale: s,
             rolled: motion ? rolled : 1,
-            foil: foil
+            foil: foil,
+            numberShown: !printing
         )
         .frame(width: size.width, height: size.height)
         .background {
@@ -159,7 +180,22 @@ struct ScoreBadge: View {
             }
         }
         .overlay {
-            if rank.shinePeriod != nil && motion {
+            if blank {
+                if prints && motion {
+                    MintBlank(scale: s, lit: nil)
+                        .mask(alignment: .trailing) {
+                            Rectangle().frame(width: size.width * (1 - printed))
+                        }
+                } else {
+                    MintBlank(scale: s, lit: nil)
+                        .opacity(1 - printed)
+                }
+            }
+        }
+        .overlay {
+            if printing {
+                Shine(sweep: printSweep)
+            } else if rank.shinePeriod != nil && motion {
                 Shine(sweep: sweep)
             }
         }
@@ -185,13 +221,38 @@ struct ScoreBadge: View {
         .shadow(color: .black.opacity(shadow ? 0.25 : 0), radius: 5 * s, x: 0, y: 5 * s)
     }
 
-    private func roll() {
+    private func begin() {
+        if blank {
+            printColor()
+        } else if rolled < 1 {
+            roll()
+        }
+    }
+
+    private func roll(delay: Double = 0.35) {
         guard motion else {
             rolled = 1
             return
         }
-        withAnimation(.timingCurve(0.2, 0.9, 0.2, 1, duration: 0.45 + 0.25 * Double(rank.place)).delay(0.35)) {
+        withAnimation(.timingCurve(0.2, 0.9, 0.2, 1, duration: 0.45 + 0.25 * Double(rank.place)).delay(delay)) {
             rolled = 1
+        }
+    }
+
+    // The last shine prints the rank's color across the blank card, left to
+    // right, and the roll starts as it ends.
+    private func printColor() {
+        guard prints && motion else {
+            withAnimation(.easeOut(duration: 0.4)) { printed = 1 } completion: { blank = false }
+            if rolled < 1 { roll() }
+            return
+        }
+        withAnimation(.easeInOut(duration: 0.6)) {
+            printed = 1
+            printSweep = 0.33
+        } completion: {
+            blank = false
+            roll(delay: 0)
         }
     }
 
@@ -230,6 +291,124 @@ struct ScoreBadgeOutline: View {
     }
 }
 
+// While a first score is worked out: a blank badge with "earnrate" on it.
+// The badge's shine crosses it every 1.7 seconds and one dot runs along the
+// six, a loader rather than a count. Under Reduce Motion there's no shine
+// and the dot steps from one to the next. The badge that lands takes its
+// place with `minted`.
+struct ScoreBadgeMinting: View {
+    let size: ScoreBadge.Size
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var start = Date.now
+    @State private var visible = true
+
+    private static let shineEvery = 1.7
+    private static let shineFor = 1.2
+    private static let dotEvery = 0.26
+
+    var body: some View {
+        let s = size.scale
+        let shape = RoundedRectangle(cornerRadius: 13 * s, style: .continuous)
+        TimelineView(.animation(minimumInterval: reduceMotion ? Self.dotEvery / 2 : 1.0 / 30, paused: !visible || scenePhase != .active)) { context in
+            let t = max(0, context.date.timeIntervalSince(start))
+            let shine = t.truncatingRemainder(dividingBy: Self.shineEvery) / Self.shineFor
+            MintBlank(scale: s, lit: Int(t / Self.dotEvery) % 8)
+                .overlay {
+                    if !reduceMotion && shine <= 1 {
+                        Shine(sweep: -1 + 2 * Self.easeInOut(shine))
+                    }
+                }
+                .clipShape(shape)
+        }
+        .overlay {
+            shape.strokeBorder(
+                LinearGradient(
+                    stops: [
+                        .init(color: .white.opacity(0.25), location: 0),
+                        .init(color: .white.opacity(0), location: 1.6 / size.height),
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                ),
+                lineWidth: 1
+            )
+        }
+        .shadow(color: .black.opacity(0.25), radius: 5 * s, x: 0, y: 5 * s)
+        .frame(width: size.width, height: size.height)
+        .accessibilityHidden(true)
+        .onScrollVisibilityChange(threshold: 0.01) { visible = $0 }
+        .onAppear { visible = true }
+        .onDisappear { visible = false }
+    }
+
+    private static func easeInOut(_ x: Double) -> Double {
+        x < 0.5 ? 2 * x * x : 1 - pow(-2 * x + 2, 2) / 2
+    }
+}
+
+// The badge before it's printed: blank card stock, "earnrate", the six dots
+// (`lit`: the one a loader has reached, 6 and 7 being a pause; nil for
+// none) and a bar where the number goes.
+private struct MintBlank: View {
+    let scale: CGFloat
+    let lit: Int?
+
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var colors: (top: Color, bottom: Color, ink: Color) {
+        colorScheme == .dark
+            ? (Color(hex: "#2d241e"), Color(hex: "#1f1813"), Color(hex: "#d8ccc2").opacity(0.6))
+            : (Color(hex: "#efe5db"), Color(hex: "#e3d6c9"), Color(hex: "#45382f").opacity(0.45))
+    }
+
+    private var brandSize: CGFloat { max(12 * scale, 9) }
+
+    private func dot(_ i: Int) -> Double {
+        guard let lit else { return 0.22 }
+        return i == lit ? 1 : i == lit - 1 ? 0.55 : 0.22
+    }
+
+    var body: some View {
+        let s = scale
+        let colors = colors
+        LinearGradient(
+            colors: [colors.top, colors.bottom],
+            startPoint: UnitPoint(x: 0.136, y: -0.181),
+            endPoint: UnitPoint(x: 0.864, y: 1.181)
+        )
+        .overlay(alignment: .topLeading) {
+            Text("earnrate")
+                .font(.system(size: brandSize, weight: .semibold))
+                .kerning(0.01 * brandSize)
+                .foregroundStyle(colors.ink)
+                .fixedSize()
+                .alignmentGuide(.top) { $0[.firstTextBaseline] - (11 * s + 0.95 * brandSize) }
+                .alignmentGuide(.leading) { $0[.leading] - 13 * s }
+        }
+        .overlay(alignment: .topTrailing) {
+            HStack(spacing: 3 * s) {
+                ForEach(0..<6, id: \.self) { i in
+                    Circle()
+                        .fill(colors.ink.opacity(dot(i)))
+                        .frame(width: max(5 * s, 3.5), height: max(5 * s, 3.5))
+                }
+            }
+            .padding(.top, 14 * s)
+            .padding(.trailing, 12 * s)
+        }
+        .overlay(alignment: .bottomLeading) {
+            Capsule()
+                .fill(colors.ink.opacity(0.35))
+                .frame(width: 44 * s, height: 7 * s)
+                .padding(.leading, 13 * s)
+                .padding(.bottom, 19 * s)
+        }
+        .accessibilityHidden(true)
+    }
+}
+
 // The badge's marks, laid out in the 140 × 89 design's points times
 // `scale`. Animatable so the roll moves the number and the dots together.
 private struct BadgeFace: View, Animatable {
@@ -237,6 +416,8 @@ private struct BadgeFace: View, Animatable {
     let scale: CGFloat
     var rolled: Double
     let foil: Double
+    // Off while the color prints: the number appears once it has.
+    var numberShown = true
 
     var animatableData: Double {
         get { rolled }
@@ -276,6 +457,7 @@ private struct BadgeFace: View, Animatable {
             }
             .overlay(alignment: .bottomLeading) {
                 number
+                    .opacity(numberShown ? 1 : 0)
                     .alignmentGuide(.bottom) { $0[.bottom] + 14.8 * s - 0.1 * numberSize }
                     .alignmentGuide(.leading) { $0[.leading] - 13 * s }
             }

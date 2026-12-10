@@ -34,6 +34,7 @@ struct WalletTab: View {
                 WalletSettingsSheet()
             }
         }
+        .refusalAlert($model.walletRefusal)
         .movingUp()
     }
 }
@@ -224,6 +225,7 @@ private struct WalletList: View {
             if let worth, !home.cards.isEmpty {
                 Section {
                     WorthTile(worth: worth, score: currentScore()) { model.walletPath.append($0) }
+                        .id(Self.worthId)
                         .listRowBackground(Color.clear)
                         .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
                         .listRowSeparator(.hidden)
@@ -301,6 +303,7 @@ private struct WalletList: View {
 
     private static let sheetId = "sheet"
     private static let todoId = "todo"
+    private static let worthId = "worth"
 
     private func currentScore() -> WalletScore? {
         #if DEBUG
@@ -315,6 +318,9 @@ private struct WalletList: View {
         case "sheet":
             try? await Task.sleep(for: .milliseconds(400))
             proxy.scrollTo(Self.sheetId, anchor: .top)
+        case "worth":
+            try? await Task.sleep(for: .milliseconds(1500))
+            proxy.scrollTo(Self.worthId, anchor: .bottom)
         case "deck":
             for step in 1...8 {
                 try? await Task.sleep(for: .milliseconds(1100))
@@ -369,19 +375,19 @@ private struct WalletList: View {
 }
 
 // The year's dollars, with the earnrate rank badge beside them (the rank,
-// never the score); a tap opens the score. While credits are unanswered it
-// leads to the credits step instead.
+// never the score); a tap opens the score.
 private struct WorthTile: View {
     let worth: WalletWorth
     let score: WalletScore?
     let open: (Route) -> Void
     @State private var assumes = false
     @Environment(\.dynamicTypeSize) private var size
+    #if DEBUG
+    @Environment(AppModel.self) private var model
+    #endif
 
     private var route: Route? {
-        guard let score else { return nil }
-        if score.state == .credits { return score.credits == nil ? nil : .scoreCredits }
-        return score.rank == nil ? nil : .score
+        score?.rank == nil ? nil : .score
     }
 
     var body: some View {
@@ -432,23 +438,23 @@ private struct WorthTile: View {
         .accessibilityAddTraits(route == nil ? [] : .isButton)
         .accessibilityAction { if let route { open(route) } }
         .accessibilityAction(named: worth.title) { assumes = true }
+        #if DEBUG
+        .task {
+            guard model.screenshotDetail == "worth" else { return }
+            try? await Task.sleep(for: .seconds(2.5))
+            assumes = true
+        }
+        #endif
     }
 
     @ViewBuilder private var lead: some View {
-        if let score, score.state == .credits, let credits = score.credits {
-            Text(credits.button)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.tint)
-                .fixedSize(horizontal: false, vertical: true)
-        } else if let rank = score?.rank {
+        if let rank = score?.rank {
             ScoreBadge(rank: rank.id, size: .small)
         }
     }
 
     private var spoken: String {
-        guard let score else { return "" }
-        if score.state == .credits { return score.credits?.button ?? "" }
-        return score.rank?.spoken ?? ""
+        score?.rank?.spoken ?? ""
     }
 }
 

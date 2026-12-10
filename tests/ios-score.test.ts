@@ -13,6 +13,7 @@ import { loadCatalog, loadWallet } from '../src/data/load.ts'
 import { typicalSpendLines } from '../src/engine/simulate.ts'
 import {
   CARD_TO_ADD_LINE,
+  RAISE_ROWS,
   walletScore as engineScore,
   walletScoreInput,
 } from '../src/engine/wallet-score.ts'
@@ -102,12 +103,12 @@ describe("the iPhone app's earnrate score", () => {
     'the nine-card example with its credits answered is ready',
     () => {
       const s = ready(score(answered(example)))
-      expect(s.state).toBe('ready')
       expect(s.credits).toBeNull()
+      expect(s.dataChanged).toBe('Card terms changed since your last score.')
       expect(s.score).toBeTypeOf('number')
-      expect(s.rank?.id).toBeDefined()
+      expect(s.rank.id).toBeDefined()
       expect(s.label).toBe(`earnrate score ${String(s.score)} out of 100`)
-      expect(s.share.url).toBe(`https://earnrate.dev/rate#${String(s.score)}`)
+      expect(s.share.url).toBe('https://earnrate.dev/rate')
       expect(s.share.cards.map((c) => c.cardId)).toEqual(
         example.cards.map((c) => c.id),
       )
@@ -116,28 +117,31 @@ describe("the iPhone app's earnrate score", () => {
   )
 
   test(
-    'a Platinum with unanswered credits shows no score until they are',
+    'a Platinum with unanswered credits scores them as not used, and leads with answering them',
     () => {
       const wallet = walletWith(['amex-platinum'])
       const s = ready(score(wallet))
-      expect(s).toMatchObject({
-        state: 'credits',
-        score: null,
-        rank: null,
-        next: null,
-        sentence: '',
-        cardPoints: [],
-      })
+      const unanswered = s.credits?.unanswered ?? 0
+      expect(unanswered).toBeGreaterThan(0)
       expect(s.credits?.cardIds).toEqual(['amex-platinum'])
-      expect(s.credits?.unanswered).toBeGreaterThan(0)
-      expect(s.raise.rows.map((r) => r.kind)).toEqual(['credits'])
-      for (const row of Object.values(s.rows))
-        expect(`${row.value} ${row.detail}`).not.toMatch(/\+\d|point/)
+      expect(s.rank.id).toBeDefined()
+      expect(s.sentence).not.toBe('')
+      expect(s.rows.credits.value).toBe(`${String(unanswered)} to answer`)
+      expect(s.raise.rows[0]).toMatchObject({
+        kind: 'credits',
+        title: `Answer ${String(unanswered)} credits`,
+        detail: "They don't count until you do",
+        points: null,
+      })
+      expect(s.raise.rows.slice(1).every((r) => r.detail === '')).toBe(true)
       expect(s.share.url).toBe('https://earnrate.dev/rate')
       expect(walletHome({ wallet, today }).score).toEqual({
         open: 'See your earnrate score',
       })
-      expect(ready(score(answered(wallet))).state).toBe('ready')
+      const notUsed = ready(score(answered(wallet, {})))
+      expect(notUsed.credits).toBeNull()
+      expect(notUsed.score).toBe(s.score)
+      expect(ready(score(answered(wallet))).credits).toBeNull()
     },
     TIMEOUT,
   )
@@ -161,7 +165,7 @@ describe("the iPhone app's earnrate score", () => {
       edit('amex-gold', { credit: { tap: used, before: null } })
       for (const { id } of wallet.cards) edit(id, { credits: 'rest' })
       const after = ready(score(w))
-      expect(after.state).toBe('ready')
+      expect(after.credits).toBeNull()
       expect(after.rows.credits.value).toBe(
         `1 of ${String(credits.unanswered)} used`,
       )
@@ -268,7 +272,7 @@ describe("the iPhone app's earnrate score", () => {
       const wallet = answered(walletWith(CHASE_TRIO))
       const s = ready(score(wallet))
       const row = s.raise.rows.find((r) => r.id.startsWith('activate:'))
-      if (!row || s.score === null) throw new Error('no activation to-do')
+      if (!row) throw new Error('no activation to-do')
       expect(row.opens).toEqual({
         kind: 'settings',
         cardId: 'chase-freedom-flex',
@@ -295,16 +299,33 @@ describe("the iPhone app's earnrate score", () => {
   )
 
   test(
-    "the quarter counts this quarter's activations and quarterly picks",
+    "this quarter's to-dos carry a tag with their last day, the rest none",
     () => {
-      expect(score(answered(walletWith(['citi-double-cash'])))?.quarter).toBe(
-        null,
+      const flex = ready(score(walletWith(['chase-freedom-flex'])))
+      const activate = flex.raise.rows.find((r) => r.id.startsWith('activate:'))
+      expect(activate?.tag).toBe('This quarter · by Dec 14')
+      expect(activate?.title).toMatch(/^Activate (Chase )?Freedom Flex$/)
+      expect(activate?.label).toMatch(
+        /^Activate (Chase )?Freedom Flex this quarter, by Dec 14, \d+ points?$/,
       )
-      const flex = walletWith(['chase-freedom-flex'])
-      const open = ready(score(flex)).quarter
-      expect(open).toMatchObject({ id: '2026-Q4', done: false })
-      expect(open?.open).toBe(open?.due)
-      expect(open?.text).toBe(`0 of ${String(open?.due)} done`)
+      const cash = ready(score(walletWith(['usbank-cash-plus'])))
+      const pick = cash.raise.rows.find((r) => r.id.startsWith('pick:'))
+      expect(pick?.tag).toBe('This quarter · by Dec 31')
+      expect(pick?.title).toMatch(
+        /^Pick your (U\.S\. Bank )?Cash\+ categories$/,
+      )
+      expect(pick?.label).toMatch(
+        /^Pick your (U\.S\. Bank )?Cash\+ categories this quarter, by Dec 31, \d+ points?$/,
+      )
+      for (const row of [activate, pick]) {
+        expect(row?.label.match(/quarter/gi)).toHaveLength(1)
+        expect(
+          [row?.title, row?.tag].join(' ').match(/quarter/gi),
+        ).toHaveLength(1)
+      }
+      for (const s of [flex, cash, ready(score(answered(example)))])
+        for (const row of s.raise.rows)
+          if (row.kind !== 'todo') expect(row.tag).toBeNull()
     },
     TIMEOUT,
   )
@@ -340,7 +361,6 @@ describe("the iPhone app's earnrate score", () => {
           if (r.points === null) expect(r.label).toBe(r.title)
         if (s.raise.rows.some((r) => r.kind === 'card'))
           expect(s.rows.cards.value).toBe('One worth adding')
-        expect(s.rows.cards.detail).toBe('')
         const card = s.raise.rows.find((r) => r.kind === 'card')
         if (card) {
           expect(card.title).toMatch(/^A card to add · \S/)
@@ -348,8 +368,13 @@ describe("the iPhone app's earnrate score", () => {
             kind: 'card',
             cardId: card.id.replace(/^card:/, ''),
           })
+          expect(s.rows.cards.opens).toEqual(card.opens)
+          expect(card.title).toBe(`A card to add · ${s.rows.cards.detail}`)
         }
-        expect(s.rows.cards.opens).toEqual({ kind: 'next' })
+        if (s.rows.cards.value === 'None to add') {
+          expect(s.rows.cards.detail).toBe('')
+          expect(s.rows.cards.opens).toEqual({ kind: 'next' })
+        }
       }
     },
     TIMEOUT,
@@ -366,7 +391,7 @@ describe("the iPhone app's earnrate score", () => {
       ]) {
         const s = ready(score(wallet))
         const lines = s.how.lines
-        expect(lines.length).toBeLessThanOrEqual(3)
+        expect(lines.length).toBeLessThanOrEqual(4)
         const first = lines[0]?.replace(/\u00a0/g, ' ')
         expect(first).toMatch(/^\$[\d,]+ ÷ \$[\d,]+ = \d+ out of 100$/)
         expect(first).toContain(`= ${String(s.score)} out of 100`)
@@ -375,18 +400,21 @@ describe("the iPhone app's earnrate score", () => {
           expect(s.sentence).not.toContain(line)
           expect(line).not.toMatch(/after fees|of every/)
         }
-        const card = lines[1]?.endsWith('plus a card to add') === true
+        const card = lines[1]?.endsWith('the best card added') === true
         expect(lines.includes(CARD_LINE)).toBe(card)
-        if (lines[1]?.startsWith('100 means the best') === true) {
+        const credits =
+          s.rows.credits.value === 'None on your cards'
+            ? []
+            : !/^[1-9]/.test(s.rows.credits.value)
+              ? ['No credits count, since none are marked used']
+              : lines[1]?.startsWith('100 means your') === true
+                ? ["Both figures count only the credits you've marked used"]
+                : [
+                    `Your ${s.share.cards.length === 1 ? 'card counts' : 'cards count'} only the credits you've marked used`,
+                  ]
+        expect(lines.slice(card ? 3 : 2)).toEqual(credits)
+        if (lines[1]?.startsWith('100 means the best') === true)
           expect(lines[1]).toMatch(/, counted without any credits$/)
-          expect(lines.slice(2)).toEqual(
-            s.rows.credits.value === 'None on your cards'
-              ? []
-              : [
-                  `Your ${s.share.cards.length === 1 ? 'card counts' : 'cards count'} the credits you've marked used`,
-                ],
-          )
-        }
         seen.add(card ? 'add' : 'scratch')
       }
       expect([...seen].sort()).toEqual(['add', 'scratch'])
@@ -409,7 +437,7 @@ describe("the iPhone app's earnrate score", () => {
         /^100 means the best (two cards|card) for this spending, counted without any credits$/,
       )
       expect(s.how.lines[2]).toBe(
-        "Your card counts the credits you've marked used",
+        'No credits count, since none are marked used',
       )
     },
     TIMEOUT,
@@ -430,7 +458,10 @@ describe("the iPhone app's earnrate score", () => {
         ].map((m) => [m[1], JSON.parse(m[2] ?? '') as unknown]),
       )
       // Every object's keys match the sample's at the same place; a list is
-      // checked against the sample's first entry, null against anything.
+      // checked against the sample's entry of the same kind (else its
+      // first), null against anything.
+      const kindOf = (v: unknown) =>
+        typeof v === 'object' && v !== null && 'kind' in v ? v.kind : undefined
       const mismatches = (
         value: unknown,
         like: unknown,
@@ -440,7 +471,13 @@ describe("the iPhone app's earnrate score", () => {
         if (Array.isArray(value))
           return Array.isArray(like) && like.length > 0
             ? value.flatMap((v, i) =>
-                mismatches(v, like[0], `${at}[${String(i)}]`),
+                mismatches(
+                  v,
+                  like.find(
+                    (l) => kindOf(v) !== undefined && kindOf(l) === kindOf(v),
+                  ) ?? like[0],
+                  `${at}[${String(i)}]`,
+                ),
               )
             : []
         if (typeof value !== 'object')
@@ -465,7 +502,7 @@ describe("the iPhone app's earnrate score", () => {
       ]) {
         const s = ready(score(wallet))
         const like = samples.get(
-          s.state === 'ready' ? 'sampleJSON' : 'creditsSampleJSON',
+          s.credits === null ? 'sampleJSON' : 'creditsSampleJSON',
         )
         expect(like).toBeDefined()
         expect(mismatches(s, like, 'score')).toEqual([])
@@ -493,11 +530,11 @@ describe("the iPhone app's earnrate score", () => {
       () => {
         const wallet = walletWith(['chase-marriott-bonvoy-boundless'])
         const before = ready(score(wallet))
-        expect(before.state).toBe('credits')
+        expect(before.credits).not.toBeNull()
         const after = ready(
           score(rest(wallet, 'chase-marriott-bonvoy-boundless')),
         )
-        expect(after.state).toBe('ready')
+        expect(after.credits).toBeNull()
         expect(after.rows.credits.value).toBe(
           `0 of ${String(before.credits?.unanswered)} used`,
         )
@@ -518,7 +555,7 @@ describe("the iPhone app's earnrate score", () => {
         const wallet = used.wallet as Wallet
         const before = ready(score(wallet))
         const after = ready(score(rest(wallet, 'amex-gold')))
-        expect(after.state).toBe('ready')
+        expect(after.credits).toBeNull()
         expect(after.rows.credits.value).toBe(
           `1 of ${String((before.credits?.unanswered ?? 0) + 1)} used`,
         )
@@ -528,7 +565,7 @@ describe("the iPhone app's earnrate score", () => {
   })
 
   test(
-    'the raise-it list shows every to-do, past five',
+    "the raise-it list shows the engine's raise rows, as /rate does, and the Set up row counts every to-do",
     async () => {
       const copies = await loadCatalog()
       const ids: string[] = []
@@ -552,10 +589,26 @@ describe("the iPhone app's earnrate score", () => {
       try {
         const wallet = answered(walletWith(ids))
         const s = ready(walletScore({ wallet, today }))
+        const engine = engineScore(
+          copies,
+          walletScoreInput(copies, WalletSchema.parse(wallet), today),
+          today,
+          { lines: typicalSpendLines(copies), typical: true },
+          { cardName: (id) => id },
+        )
+        if (engine === null) throw new Error('no engine score')
         const todos = s.raise.rows.filter((r) => r.kind === 'todo')
-        expect(todos.length).toBeGreaterThan(5)
-        expect(s.rows.setUp.value).toBe(`${String(todos.length)} to-dos`)
+        expect(todos.map((r) => r.id)).toEqual(
+          engine.raise.filter((r) => r.kind === 'todo').map((r) => r.id),
+        )
+        expect(s.raise.rows.length).toBeLessThanOrEqual(RAISE_ROWS)
+        expect(engine.todos.length).toBeGreaterThan(todos.length)
+        expect(s.rows.setUp.value).toBe(`${String(engine.todos.length)} to-dos`)
         expect(s.rows.setUp.detail).toBe('')
+        expect(s.sentence).not.toMatch(/to-dos? done/)
+        expect(s.sentence).toMatch(/^.*? With everything set up[ ,]/)
+        expect(s.how.lines.join('\n')).not.toMatch(/to-dos? done/)
+        expect(s.how.lines.join('\n')).toContain('with everything set up')
       } finally {
         useCatalog(catalog)
       }
@@ -626,7 +679,7 @@ describe("the iPhone app's earnrate score", () => {
   test(
     "each rank's moving-up line is one plain sentence that doesn't repeat its title",
     () => {
-      const { ranks } = ready(score(walletWith(['citi-double-cash'])))
+      const { ranks } = ready(score(walletWith(CHASE_TRIO)))
       expect(ranks.map((r) => r.moveUp.text)).toEqual([
         'Your cards earn under half of what they could for your spending.',
         'Your cards earn half or more of what they could for your spending.',
@@ -635,7 +688,16 @@ describe("the iPhone app's earnrate score", () => {
         'Your cards earn 90% or more of what they could for your spending.',
         'Your cards earn about all they could for your spending.',
       ])
-      for (const r of ranks) {
+      const one = ready(score(walletWith(['citi-double-cash']))).ranks
+      expect(one.map((r) => r.moveUp.text)).toEqual([
+        'Your card earns under half of what it could for your spending.',
+        'Your card earns half or more of what it could for your spending.',
+        'Your card earns 70% or more of what it could for your spending.',
+        'Your card earns 80% or more of what it could for your spending.',
+        'Your card earns 90% or more of what it could for your spending.',
+        'Your card earns about all it could for your spending.',
+      ])
+      for (const r of [...ranks, ...one]) {
         expect(r.moveUp.text.match(/[.!?]/g)).toHaveLength(1)
         expect(r.moveUp.text).not.toMatch(/\bnow\b|rank|earnrate|\dx\b/)
       }
