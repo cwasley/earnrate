@@ -32,6 +32,7 @@ import { currencyValuation } from './valuation.ts'
 import { checklist } from './checklist.ts'
 import { membershipNotes, setupNotes } from './setup.ts'
 import {
+  allChargeAbroadText,
   capitalize,
   CREDITS_LEFT_OUT,
   feeText,
@@ -502,9 +503,10 @@ function abroadRow(
         top?.cardId ?? null,
         top?.matchedRule ?? null,
       ),
-      note: allCharge
-        ? `Every card here charges a foreign transaction fee abroad; this one costs the least. ${top?.warnings[0] ?? ''}`.trim()
-        : (top?.warnings[0] ?? null),
+      note:
+        allCharge && top?.foreignFee
+          ? allChargeAbroadText(top.foreignFee, top.effectiveReturnPct)
+          : (top?.warnings[0] ?? null),
     },
     top: top === undefined ? [] : [top],
   }

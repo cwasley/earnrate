@@ -1742,6 +1742,19 @@ export const welcomeFeeAbroadText = (
       : `charges a ${pct(fee)} foreign transaction fee`
   } here.`
 
+// The cheat sheet's Abroad note when every card charges a foreign fee: "Every
+// card here charges a foreign transaction fee abroad. With its 3% fee, this
+// one costs the least: 1.5% of what you spend." The pick is the best after
+// its fee, not always the lowest fee, so the fee is never called the least.
+export function allChargeAbroadText(fee: number, net: number): string {
+  const lead = `Every card here charges a foreign transaction fee abroad. With its ${pct(fee)} fee, this one`
+  if (costsBelowZero(net))
+    return `${lead} costs the least: ${pct(-net)} of what you spend.`
+  return pct(net) === '0%'
+    ? `${lead} breaks even, the best of them.`
+    : `${lead} nets the most: ${pct(net)} of what you spend.`
+}
+
 // After a behind-pace bonus pick that earns less than the best card: "It
 // earns 3% here against 4% on Amex Gold, which the bonus outweighs." Abroad,
 // where both cards may cost, "Here it costs 1.5% and Citi Double Cash costs
