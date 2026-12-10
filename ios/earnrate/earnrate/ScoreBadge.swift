@@ -20,7 +20,7 @@ enum ScoreRank: String, CaseIterable, Identifiable, Codable, Sendable {
         switch self {
         case .one: (Color(hex: "#fbf3ed"), Color(hex: "#f1e2d4"), Color(hex: "#7f4119"))
         case .two: (Color(hex: "#f1bd94"), Color(hex: "#e6a574"), Color(hex: "#4a2410"))
-        case .three: (Color(hex: "#c9742f"), Color(hex: "#b05f1e"), Color(hex: "#fff8f1"))
+        case .three: (Color(hex: "#a86127"), Color(hex: "#9f561b"), Color(hex: "#fff8f1"))
         case .four: (Color(hex: "#7f4119"), Color(hex: "#63300f"), Color(hex: "#fde9d9"))
         case .five: (Color(hex: "#2e1b11"), Color(hex: "#1c0f08"), Color(hex: "#f1bd94"))
         case .ten: (Color(hex: "#0b0b0c"), Color(hex: "#000000"), Color(hex: "#ffffff"))
