@@ -425,7 +425,7 @@ test("the score on screen is judged by the key it was worked out for, not the la
     '@ObservationIgnored private var shownKey: String? = ScoreFile.load().key',
   )
   expect(block(model, 'private func scoreShown(')).toContain(
-    'shownKey == key && (cachedScore?.cardPending != true || pendingKey == key)',
+    'shownKey == key && (cachedScore?.cardPending != true || pendingKey == key || heldKey == key)',
   )
   expect(block(model, 'private func scoreShown(')).not.toContain('scoreSaved')
   expect(block(model, 'private func show(')).toMatch(
@@ -435,7 +435,7 @@ test("the score on screen is judged by the key it was worked out for, not the la
   expect(model.match(/shownKey = /g)).toHaveLength(1)
   const run = block(model, 'private func workOutScore(')
   expect(run).toMatch(
-    /guard key == scoreKey\(\) else \{ return score \}\s*show\(score, for: key\)\s*pendingKey = key/,
+    /guard key == scoreKey\(\) else \{ return score \}\s*show\(score, for: key\)\s*if holdsForPower \{[\s\S]*?\}\s*heldKey = nil\s*pendingKey = key/,
   )
   expect(run).toContain('defer { if pendingKey == key { pendingKey = nil } }')
   expect(
@@ -487,4 +487,45 @@ test("the card to add's chip lines up with the other rows' chips at every size",
   expect(row).toContain(
     'AnyLayout(VStackLayout(alignment: .leading, spacing: 6))',
   )
+})
+
+test("Low Power Mode holds the warm-up's Next card and Best setups and the score's card part until the score screen opens or it turns off, and changes nothing they work out", async () => {
+  const model = await swift('AppModel.swift')
+  expect(block(model, 'var holdsForPower: Bool')).toContain(
+    'Self.lowPower && !(tab == .wallet && walletPath.last == .score)',
+  )
+  expect(block(model, 'private static var lowPower: Bool')).toContain(
+    'return ProcessInfo.processInfo.isLowPowerModeEnabled',
+  )
+  const run = block(model, 'private func workOutScore(')
+  expect(run).toMatch(
+    /show\(score, for: key\)\s*if holdsForPower \{[\s\S]*?heldKey = key\s*scoreStale = false\s*scoreLanded\(\)\s*return score\s*\}\s*heldKey = nil\s*pendingKey = key/,
+  )
+  const held = run.slice(
+    run.indexOf('if holdsForPower {'),
+    run.indexOf('heldKey = nil'),
+  )
+  expect(held).not.toContain('scoreSaved')
+  const warm = block(model, 'private func warmUp(')
+  expect(warm).toMatch(
+    /self\.powerSkipped = self\.holdsForPower\s*guard !self\.powerSkipped else \{ return \}\s*_ = try\? await self\.nextCard\(all: false\)/,
+  )
+  expect(block(model, 'private func watchPower()')).toContain(
+    'notifications(named: .NSProcessInfoPowerStateDidChange)',
+  )
+  expect(block(model, 'private func powerChanged()')).toContain(
+    'if !Self.lowPower { resumeHeld() }',
+  )
+  const resume = block(model, 'private func resumeHeld()')
+  expect(resume).toContain('let held = heldKey != nil && heldKey == scoreKey()')
+  expect(resume).toContain('if held { Task { _ = try? await walletScore() } }')
+  expect(resume).toContain('if powerSkipped { warmUp(after: .zero) }')
+  const view = await swift('ScoreView.swift')
+  expect(view).toMatch(
+    /if asks && model\.scoreStale \{ try\? await model\.walletScore\(\) \}\s*if asks \{ model\.scoreScreenOpened\(\) \}/,
+  )
+  for (const screen of ['NextCardTab.swift', 'BestSetupsView.swift'])
+    expect(await swift(screen)).not.toContain('holdsForPower')
+  for (const reset of ['private func forgetScore()', 'func startScoreOver()'])
+    expect(block(model, reset)).toContain('heldKey = nil')
 })
