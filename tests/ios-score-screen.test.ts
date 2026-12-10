@@ -51,7 +51,7 @@ test("the score screen's badge is read as the rank's spoken words", async () => 
 test('a summary row with nothing to open has no tap, and its chevron is kept invisible so the values line up', async () => {
   const view = await swift('ScoreView.swift')
   expect(view).toMatch(
-    /if let opens = row\.opens \{\s*Button \{ open\(opens\) \} label: \{ ScoreRowLabel\(row: row\) \}[\s\S]*?\} else \{\s*ScoreRowLabel\(row: row\)\s*\}/,
+    /if let opens = row\.opens \{\s*Button \{ open\(opens\) \} label: \{ ScoreRowLabel\(row: row\)\.dimmed\(dimmed\) \}[\s\S]*?\} else \{\s*ScoreRowLabel\(row: row\)\.dimmed\(dimmed\)\s*\}/,
   )
   expect(block(view, 'private struct ScoreRowLabel')).toMatch(
     /RowChevron\(\)\s*\.opacity\(row\.opens != nil \? 1 : 0\)/,
@@ -68,64 +68,120 @@ test("a summary row's detail runs under its name and value, across the row", asy
   )
 })
 
-test('while a score is worked out the screen stands in for it, never a lone spinner', async () => {
+test('while a score is worked out the screen mints in place of the number, never a lone spinner, and has no sentence', async () => {
   const view = await swift('ScoreView.swift')
   expect(view).not.toContain('ProgressView')
+  for (const gone of [
+    'score.sentence',
+    'score.how',
+    'HowItsWorkedOut',
+    'UpdatingLine',
+    'Updating…',
+    'standIn',
+  ])
+    expect(view).not.toContain(gone)
   expect(view).toMatch(
-    /if updating \{\s*UpdatingLine\(\)\s*\} else \{\s*Text\(score\.sentence\)/,
-  )
-  expect(view).toMatch(/\} else if noScore \{\s*let stored = standIn/)
-  expect(block(view, 'private var standIn: ScoreHistory.Month?')).toContain(
-    'return waiting ? ScoreHistory.shared.standIn : nil',
+    /\} else if noScore \{\s*Section \{\s*\} header: \{\s*StandInHero\(working: waiting/,
   )
   const standIn = block(view, 'private struct StandInHero')
-  expect(standIn).toContain('ScoreBadge(rank: stored.rank, size: .large)')
   expect(standIn).toMatch(
-    /if working \{\s*ScoreBadgeMinting\(size: \.large\)\s*\} else \{\s*ScoreBadgeOutline\(size: \.large\)\s*\}/,
+    /if working \{\s*ScoreBadgeMinting\(size: \.large\)\s*WorkingWords\(value: 100, outOf: outOf, next: nil\)\s*\} else \{\s*ScoreBadgeOutline\(size: \.large\)/,
   )
-  expect(standIn).toContain(
-    'Text(working ? "Working out your score…" : "Couldn\'t work out your score.")',
+  expect(standIn).toContain('Text("Couldn\'t work out your score.")')
+  expect(block(view, 'private struct WorkingWords')).toMatch(
+    /ZStack \{\s*VStack\(spacing: 14\) \{\s*ScoreFigure\(value: value, outOf: outOf\)\s*if let next \{ NextChip\(text: next\) \}\s*\}\s*\.hidden\(\)\s*Text\("Working out your score…"\)/,
+  )
+  expect(block(view, 'private struct MintingHero')).toMatch(
+    /ScoreBadgeMinting\(size: \.large\)\s*WorkingWords\(value: score\.score \?\? 100, outOf: score\.outOf, next: score\.next\?\.text\)/,
   )
   expect(block(view, 'private struct ScoreHero')).toContain(
-    'ScoreBadge(rank: rank.id, size: .large, reveal: reveal, minted: minted, held: covered)',
+    'ScoreBadge(rank: rank.id, size: .large, reveal: reveal, from: from, minted: minted, held: covered)',
   )
 })
 
-test('the badge that lands on the blank one prints its color, then rolls; it fades under Reduce Motion or with no roll', async () => {
+test('a recalculation shows nothing for half a second, then mints for at least one shine with the rows dimmed, and lands from the old rank', async () => {
+  const view = await swift('ScoreView.swift')
+  expect(view).toContain(
+    'private var recalculating: Bool { updating && !noScore }',
+  )
+  expect(view).toContain(
+    'private static let quiet: Duration = .milliseconds(500)',
+  )
+  expect(view).toContain(
+    'private static let shine: Duration = .milliseconds(1200)',
+  )
+  expect(view).toContain('.task(id: recalculating) { await recalculate() }')
+  const run = block(view, 'private func recalculate() async')
+  expect(run).toMatch(
+    /before = score\s*try\? await Task\.sleep\(for: Self\.quiet\)\s*guard !Task\.isCancelled else \{ return \}\s*withAnimation\(\.easeInOut\(duration: 0\.3\)\) \{ mintingSince = \.now \}/,
+  )
+  expect(run).toMatch(
+    /let left = Self\.shine - since\.duration\(to: \.now\)\s*if left > \.zero \{ try\? await Task\.sleep\(for: left\) \}/,
+  )
+  expect(run).toMatch(/\} else if old == new \{\s*before = nil\s*return\s*\}/)
+  expect(run).toContain('let still = landsStill(new)')
+  expect(run).toContain(
+    'landing = Landing(id: landings, from: old, printed: since != nil, still: still)',
+  )
+  expect(
+    block(view, 'private func landsStill(_ rank: ScoreRank) -> Bool'),
+  ).toContain('return ScoreHistory.shared.movesUp(to: rank)')
+  expect(view).toMatch(
+    /if mintingSince != nil \{\s*MintingHero\(score: before \?\? score\)\s*\} else \{\s*ScoreHero\(/,
+  )
+  expect(view).toContain(
+    'reveal: landing.map { !$0.still && $0.from != rank.id } ?? reveals(rank.id),',
+  )
+  expect(view).toContain('.id(landing?.id ?? 0)')
+  expect(view).toContain('private var dimmed: Bool { mintingSince != nil }')
+  expect(view).toMatch(/opacity\(on \? 0\.6 : 1\)/)
+  expect(block(view, 'private struct ScoreFigure')).toContain(
+    '.contentTransition(.numericText(value: Double(value)))',
+  )
+})
+
+test('the badge that lands on the blank one prints its color, then rolls only if it reveals; it fades under Reduce Motion', async () => {
   const view = await swift('ScoreView.swift')
   expect(view).toMatch(
-    /\.onChange\(of: waiting && standIn == nil, initial: true\) \{ _, now in\s*if now \{ minted = true \}/,
+    /\.onChange\(of: waiting, initial: true\) \{ _, now in\s*if now \{ minted = true \}/,
   )
   const badge = await swift('ScoreBadge.swift')
-  expect(badge).toContain(
-    '_prints = State(initialValue: minted && reveal && !still)',
-  )
+  expect(badge).toContain('_prints = State(initialValue: minted && !still)')
   const print = block(badge, 'private func printColor()')
   expect(print).toMatch(
     /guard prints && motion else \{\s*withAnimation\(\.easeOut\(duration: 0\.4\)\) \{ printed = 1 \}/,
   )
   expect(print).toMatch(
-    /\} completion: \{\s*blank = false\s*roll\(delay: 0\)\s*\}/,
+    /\} completion: \{\s*blank = false\s*if rolled < 1 \{ roll\(delay: 0\) \}\s*\}/,
   )
   expect(badge).toContain('_blank = State(initialValue: minted && !still)')
   expect(badge).toContain('let printing = blank && prints && motion')
   expect(block(badge, 'struct ScoreBadgeMinting')).toContain(
     'if !reduceMotion && shine <= 1 {',
   )
+  const face = block(badge, 'private struct BadgeFace')
+  expect(face).toContain(
+    'private var step: Double { Double(from.place - 1) + rolled * Double(rank.place - from.place) }',
+  )
+  expect(block(badge, 'private func roll(delay: Double = 0.35)')).toContain(
+    'let ranks = abs(rank.place - (from?.place ?? 0))',
+  )
 })
 
-test('"Updating…" and "Working out your score…" show only while a new score is on its way', async () => {
+test('"Working out your score…" shows only while a new score is on its way', async () => {
   const view = await swift('ScoreView.swift')
   expect(view).toMatch(
-    /private var working: Bool \{\s*#if DEBUG\s*if debugMint \{ return debugHeld \}\s*#endif\s*return model\.scoreStale && !model\.scoreFailed\s*\}/,
+    /private var working: Bool \{\s*#if DEBUG\s*if debugMint \{ return debugHeld \}\s*if debugLanded != nil \{ return debugPhase == 1 \}\s*#endif\s*return model\.scoreStale && !model\.scoreFailed\s*\}/,
   )
   expect(view).toContain('private var waiting: Bool { noScore && working }')
-  expect(view).toMatch(/private var updating: Bool \{\s*working && /)
+  expect(view).toMatch(
+    /private var updating: Bool \{\s*#if DEBUG\s*if debugLanded != nil \{ return working \}\s*#endif\s*return working && /,
+  )
   expect(view).toContain('if let score, !noScore {')
   const model = await swift('AppModel.swift')
-  const score = block(model, 'func walletScore() async throws -> WalletScore?')
-  expect(score).toMatch(
-    /scoreFailed = false\s*do \{[\s\S]*\} catch \{[^}]*if key == scoreKey\(\) \{ scoreFailed = true \}\s*throw error/,
+  const run = block(model, 'private func workOutScore(')
+  expect(run).toMatch(
+    /scoreFailed = false\s*do \{[\s\S]*\} catch \{[^}]*if key == scoreKey\(\) && !\(error is CancellationError\) \{ scoreFailed = true \}\s*throw error/,
   )
   const marks = [
     ...model.matchAll(/scoreStale = scoreSaved\.key != scoreKey\(\)\n\s*(.*)/g),
@@ -134,11 +190,11 @@ test('"Updating…" and "Working out your score…" show only while a new score 
   for (const [, next] of marks) expect(next).toBe('scoreFailed = false')
 })
 
-test('only a first score over the outline rolls the badge up, never one replacing a stand-in or beside Moving up', async () => {
+test('only a first score rolls the badge up from 1x, never one beside Moving up', async () => {
   const view = await swift('ScoreView.swift')
   expect(view).not.toContain('stoodIn')
   expect(view).toMatch(
-    /reveal: reveals\(rank\.id\), minted: minted, covered: covered,\s*held: \{[^\n]*\}\s*\)\s*\.onAppear \{\s*minted = false\s*if !covered \{ firstScore = false \}\s*\}\s*\.onChange\(of: covered\) \{\s*if !covered \{ firstScore = false \}\s*\}/,
+    /minted: landing\?\.printed \?\? minted, covered: covered,\s*held: \{[^\n]*\}\s*\)\s*\.id\(landing\?\.id \?\? 0\)\s*\.onAppear \{\s*minted = false\s*if !covered \{ firstScore = false \}\s*\}\s*\.onChange\(of: covered\) \{\s*if !covered \{ firstScore = false \}\s*\}/,
   )
   expect(
     block(view, 'private func reveals(_ rank: ScoreRank) -> Bool'),
@@ -153,7 +209,7 @@ test('only a first score over the outline rolls the badge up, never one replacin
   expect(block(view, 'private struct StandInHero')).not.toContain('reveal')
 })
 
-test('the reveal waits until no sheet covers the score screen, Add cards until it has finished closing', async () => {
+test('the reveal waits until no sheet covers the score screen, Add cards until it has finished closing, and while the app is away', async () => {
   const view = await swift('ScoreView.swift')
   expect(block(view, 'private var covered: Bool')).toMatch(
     /model\.addingCards \|\| model\.addCardsOnScreen \|\| model\.showingSettings\s*\|\| model\.showingWelcome \|\| model\.incoming != nil \|\| model\.webPage != nil/,
@@ -164,8 +220,14 @@ test('the reveal waits until no sheet covers the score screen, Add cards until i
     /\.onDisappear \{[^}]*model\.addCardsOnScreen = false\s*\}/,
   )
   const badge = await swift('ScoreBadge.swift')
+  expect(badge).toContain(
+    'private var paused: Bool { held || scenePhase != .active }',
+  )
   expect(badge).toMatch(
-    /\.onAppear \{\s*visible = true\s*if !held \{ begin\(\) \}\s*\}\s*\.onChange\(of: held\) \{\s*if !held && visible \{ begin\(\) \}\s*\}/,
+    /\.onAppear \{\s*visible = true\s*if !paused \{ begin\(\) \}\s*\}\s*(\/\/.*\s*)*\.onChange\(of: paused\) \{\s*if !paused && visible \{ begin\(delay: 0\) \}\s*\}/,
+  )
+  expect(badge).toMatch(
+    /\.onChange\(of: rank\) \{\s*guard reveal else \{ return \}\s*rolled = 0\s*(\/\/.*\s*)*if !paused && visible \{ Task \{ roll\(\) \} \}/,
   )
 })
 
@@ -228,7 +290,7 @@ test('each screen shows the real score, and a sample only behind a debug detail'
     const fn = block(source, 'private func currentScore() -> WalletScore?')
     expect(fn).toContain('return model.cachedScore')
     expect(fn).toMatch(
-      /#if DEBUG\s*(?:if debugMint && debugHeld \{ return nil \}\s*)?if let sample = WalletScore\.debugSample\(model\.screenshotDetail\) \{ return sample \}\s*#endif/,
+      /#if DEBUG\s*(?:if debugMint && debugHeld \{ return nil \}\s*)?(?:if let landed = debugLanded, debugPhase == 2 \{ return landed \}\s*)?if let sample = WalletScore\.debugSample\(model\.screenshotDetail\) \{ return sample \}\s*#endif/,
     )
     samplesOnlyBehindDetail(source)
   }
@@ -238,23 +300,56 @@ test("a score and its from-scratch best are cached under their own keys, so one 
   const model = await swift('AppModel.swift')
   const score = block(model, 'func walletScore() async throws -> WalletScore?')
   expect(score).toMatch(/let key = scoreKey\(\)/)
-  expect(score).toContain('slow("score|\\(key)", "walletScore"')
+  expect(block(model, 'private func workOutScore(')).toContain(
+    'slow("score|\\(key)", "walletScore"',
+  )
   const scratch = block(model, 'private func scoreScratch()')
   expect(scratch).toMatch(/let key = scratchKey\(\)/)
   expect(scratch).toContain('slow("score-scratch|\\(key)", "scoreScratch"')
   expect(model).not.toMatch(/slow\("score(-scratch)?",/)
 })
 
-test('the score screen and the wallet tile refresh the score for the wallet as it is', async () => {
+test('the score screen and the wallet tile refresh the score for the wallet as it is, only while on top', async () => {
   const view = await swift('ScoreView.swift')
   expect(view).toMatch(
-    /\.task\(id: model\.revision\) \{\s*if model\.scoreStale \{ try\? await model\.walletScore\(\) \}/,
+    /\.task\(id: asks \? model\.revision : nil\) \{\s*(\/\/.*\s*)*try\? await Task\.sleep\(for: \.milliseconds\(50\)\)\s*if asks && model\.scoreStale \{ try\? await model\.walletScore\(\) \}/,
+  )
+  expect(block(view, 'private var inSight: Bool')).toContain(
+    'model.tab == .wallet && model.walletPath.last == .score && !covered',
   )
   expect(view).toMatch(
-    /if ScoreHistory\.shared\.fellWithNewData\(score\) \{\s*Text\(score\.dataChanged\)/,
+    /if ScoreHistory\.shared\.fellWithNewData\(score\) \{\s*Section \{\s*Text\(score\.dataChanged\)/,
   )
   const wallet = await swift('WalletTab.swift')
   expect(wallet).toMatch(
-    /\.task\(id: model\.revision\) \{[^}]*model\.walletWorth\(\)\s*if model\.scoreStale \{ try\? await model\.walletScore\(\) \}/,
+    /\.task\(id: \[model\.revision, onTop \? 1 : 0\]\) \{[^}]*model\.walletWorth\(\)\s*if onTop && model\.scoreStale \{ try\? await model\.walletScore\(\) \}/,
   )
+  expect(block(wallet, 'private var onTop: Bool')).toContain(
+    'model.tab == .wallet && model.walletPath.isEmpty && !model.addingCards',
+  )
+})
+
+test('one score job at a time, the newest wins: a newer ask supersedes the waiting one, and a change never drops a score still running', async () => {
+  const model = await swift('AppModel.swift')
+  const score = block(model, 'func walletScore() async throws -> WalletScore?')
+  expect(score).toContain(
+    'if let job = scoreJob, job.key == key { return try await job.task.value }',
+  )
+  expect(score).toMatch(
+    /let before = scoreJob\?\.task\s*before\?\.cancel\(\)\s*let task = Task \{[^\n]*\n\s*_ = try\? await before\?\.value\s*try Task\.checkCancellation\(\)\s*guard let self, key == self\.scoreKey\(\) else \{ throw CancellationError\(\) \}/,
+  )
+  const run = block(model, 'private func workOutScore(')
+  expect(run.indexOf('try Task.checkCancellation()')).toBeGreaterThan(
+    run.indexOf('scoreScratch()'),
+  )
+  expect(run.indexOf('try Task.checkCancellation()')).toBeLessThan(
+    run.indexOf('"walletScore"'),
+  )
+  const forget = block(model, 'private func forgetAnswers()')
+  expect(forget).toContain('done = done.filter')
+  expect(forget).toContain('working = working.filter')
+  expect(block(model, 'private static func ownKey(')).toContain(
+    '["score|", "score-scratch|", "next|", "setups|"].contains { key.hasPrefix($0) }',
+  )
+  expect(model).not.toMatch(/working = \[:\]/)
 })

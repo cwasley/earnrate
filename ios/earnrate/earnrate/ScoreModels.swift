@@ -161,6 +161,32 @@ extension WalletScore {
     static let sample = decode(sampleJSON)
     static let creditsSample = decode(creditsSampleJSON)
 
+    // What lands after the sample on `debug:score-recalc` and
+    // `score-recalc-quick` (the same rank, 88 to 89) and `score-recalc-roll`
+    // (4x to 5x, at 91).
+    static func debugLanded(_ detail: String?) -> WalletScore? {
+        var json = sampleJSON
+        func swap(_ old: String, _ new: String) { json = json.replacingOccurrences(of: old, with: new) }
+        switch detail {
+        case "score-recalc", "score-recalc-quick":
+            swap(#""score": 88,"#, #""score": 89,"#)
+            swap("earnrate score 88 out of 100", "earnrate score 89 out of 100")
+            swap(#""points": 2, "text": "2 points to 5x""#, #""points": 1, "text": "1 point to 5x""#)
+            swap("3 of 4 used", "4 of 4 used")
+        case "score-recalc-roll":
+            swap(#""score": 88,"#, #""score": 91,"#)
+            swap("earnrate score 88 out of 100", "earnrate score 91 out of 100")
+            // The rank's own lines: each in the list of ranks ends otherwise.
+            swap("\"spoken\": \"earnrate rank 4x\",\n", "\"spoken\": \"earnrate rank 5x\",\n")
+            swap("\"id\": \"4x\", \"from\": 80, \"to\": 89, \"spoken\": \"earnrate rank 5x\"", "\"id\": \"5x\", \"from\": 90, \"to\": 96, \"spoken\": \"earnrate rank 5x\"")
+            swap("4x now\", \"text\": \"Your cards earn 80% or more of what they could for your spending.\" }\n", "5x now\", \"text\": \"Your cards earn 90% or more of what they could for your spending.\" }\n")
+            swap(#""next": { "rank": "5x", "points": 2, "text": "2 points to 5x" }"#, #""next": { "rank": "10x", "points": 6, "text": "6 points to 10x" }"#)
+        default:
+            return nil
+        }
+        return decode(json)
+    }
+
     // What a score debug screen (`-EarnrateOpen debug:score…`) draws.
     static func debugSample(_ detail: String?) -> WalletScore? {
         guard let detail, detail.hasPrefix("score") else { return nil }

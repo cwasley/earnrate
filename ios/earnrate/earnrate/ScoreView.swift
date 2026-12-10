@@ -13,6 +13,7 @@ struct ScoreView: View {
     private func currentScore() -> WalletScore? {
         #if DEBUG
         if debugMint && debugHeld { return nil }
+        if let landed = debugLanded, debugPhase == 2 { return landed }
         if let sample = WalletScore.debugSample(model.screenshotDetail) { return sample }
         #endif
         return model.cachedScore
@@ -24,6 +25,7 @@ struct ScoreView: View {
     private var working: Bool {
         #if DEBUG
         if debugMint { return debugHeld }
+        if debugLanded != nil { return debugPhase == 1 }
         #endif
         return model.scoreStale && !model.scoreFailed
     }
@@ -34,6 +36,11 @@ struct ScoreView: View {
     // `debug:score-minting` keeps the blank badge, for a screenshot of it.
     private var debugMint: Bool { model.screenshotDetail?.hasPrefix("score-mint") == true }
     @State private var debugHeld = true
+    // `debug:score-recalc`, `score-recalc-roll` and `score-recalc-quick`: the
+    // sample, then 2 seconds in a recalculation that lands what
+    // `debugLanded` says, 3.5 seconds later (0.3 for the quick one).
+    private var debugLanded: WalletScore? { WalletScore.debugLanded(model.screenshotDetail) }
+    @State private var debugPhase = 0
     #endif
 
     // Start my score over, asked after a hidden hold on the badge.
@@ -51,14 +58,41 @@ struct ScoreView: View {
     private var waiting: Bool { noScore && working }
 
     private var updating: Bool {
-        working && model.hasCards && score != nil && score == model.cachedScore
+        #if DEBUG
+        if debugLanded != nil { return working }
+        #endif
+        return working && model.hasCards && score != nil && score == model.cachedScore
     }
 
-    // Only a first score ever rolls the badge up, landing on the blank badge
-    // or already there when the screen opens: one replacing a stand-in just
-    // shows, or it reads as the rank falling to 1x. Never while Moving up
-    // rolls the same rank. Kept by the history, not this view: the view can
-    // be made after the score is recorded.
+    // A new score for one already shown. For its first half second nothing
+    // changes, so one that lands by then just changes the number. Then the
+    // badge mints as for a first score, for at least one full shine, with
+    // the words in place of the number and the chip, and the rows dimmed.
+    private var recalculating: Bool { updating && !noScore }
+    @State private var mintingSince: ContinuousClock.Instant?
+    // The score shown when the recalculation began.
+    @State private var before: WalletScore?
+    // How the badge that ends a recalculation lands, from the old rank: a
+    // new hero, so the badge starts as it says.
+    @State private var landing: Landing?
+    @State private var landings = 0
+
+    private struct Landing: Equatable {
+        let id: Int
+        let from: ScoreRank
+        // It minted, so its color prints over the blank card.
+        let printed: Bool
+        // Moving up rolls this rank, so the badge lands still.
+        let still: Bool
+    }
+
+    private static let quiet: Duration = .milliseconds(500)
+    private static let shine: Duration = .milliseconds(1200)
+
+    // Only a first score ever rolls the badge up from 1x, landing on the
+    // blank badge or already there when the screen opens. Never while
+    // Moving up rolls the same rank. Kept by the history, not this view:
+    // the view can be made after the score is recorded.
     private var firstScore: Bool {
         get { ScoreHistory.shared.firstScorePending }
         nonmutating set { ScoreHistory.shared.firstScorePending = newValue }
@@ -74,6 +108,16 @@ struct ScoreView: View {
             || model.showingWelcome || model.incoming != nil || model.webPage != nil
     }
 
+    // On top of My wallet, in the tab shown, with no sheet over it: only
+    // then does the screen ask for a score. Kept under the credits step, it
+    // would ask after every tap there.
+    private var inSight: Bool {
+        model.tab == .wallet && model.walletPath.last == .score && !covered
+    }
+
+    // Not while the credits step under Back is still saving answers.
+    private var asks: Bool { inSight && model.savingCredits == 0 }
+
     private func reveals(_ rank: ScoreRank) -> Bool {
         #if DEBUG
         if debugMint { return firstScore }
@@ -81,12 +125,15 @@ struct ScoreView: View {
         return firstScore && !ScoreHistory.shared.movesUp(to: rank)
     }
 
-    private var standIn: ScoreHistory.Month? {
+    // A rank above the highest reached: Moving up rolls it.
+    private func landsStill(_ rank: ScoreRank) -> Bool {
         #if DEBUG
-        if debugMint { return nil }
+        if debugLanded != nil { return false }
         #endif
-        return waiting ? ScoreHistory.shared.standIn : nil
+        return ScoreHistory.shared.movesUp(to: rank)
     }
+
+    private var dimmed: Bool { mintingSince != nil }
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -95,47 +142,42 @@ struct ScoreView: View {
                     if let rank = score.rank, let value = score.score {
                         Section {
                         } header: {
-                            ScoreHero(
-                                score: score, rank: rank, value: value,
-                                reveal: reveals(rank.id), minted: minted, covered: covered,
-                                held: { if !working { startingOver = true } }
-                            )
-                            .onAppear {
-                                minted = false
-                                if !covered { firstScore = false }
-                            }
-                            .onChange(of: covered) {
-                                if !covered { firstScore = false }
+                            if mintingSince != nil {
+                                MintingHero(score: before ?? score)
+                            } else {
+                                ScoreHero(
+                                    score: score, rank: rank, value: value,
+                                    reveal: landing.map { !$0.still && $0.from != rank.id } ?? reveals(rank.id),
+                                    from: landing?.from,
+                                    minted: landing?.printed ?? minted, covered: covered,
+                                    held: { if !working { startingOver = true } }
+                                )
+                                .id(landing?.id ?? 0)
+                                .onAppear {
+                                    minted = false
+                                    if !covered { firstScore = false }
+                                }
+                                .onChange(of: covered) {
+                                    if !covered { firstScore = false }
+                                }
                             }
                         }
-                        Section {
-                            VStack(alignment: .leading, spacing: 10) {
-                                if ScoreHistory.shared.fellWithNewData(score) {
-                                    Text(score.dataChanged)
-                                        .font(.subheadline.weight(.semibold))
-                                        .fixedSize(horizontal: false, vertical: true)
-                                }
-                                if updating {
-                                    UpdatingLine()
-                                } else {
-                                    Text(score.sentence)
-                                        .font(.subheadline)
-                                        .fixedSize(horizontal: false, vertical: true)
-                                }
-                                if !score.how.lines.isEmpty {
-                                    HowItsWorkedOut(how: score.how)
-                                }
+                        if ScoreHistory.shared.fellWithNewData(score) {
+                            Section {
+                                Text(score.dataChanged)
+                                    .font(.subheadline.weight(.semibold))
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .padding(.vertical, 4)
                             }
-                            .padding(.vertical, 4)
+                            .surfaceRows()
                         }
-                        .surfaceRows()
                         Section {
                             ForEach([score.rows.setUp, score.rows.credits, score.rows.cards], id: \.label) { row in
                                 if let opens = row.opens {
-                                    Button { open(opens) } label: { ScoreRowLabel(row: row) }
+                                    Button { open(opens) } label: { ScoreRowLabel(row: row).dimmed(dimmed) }
                                         .buttonStyle(.plain)
                                 } else {
-                                    ScoreRowLabel(row: row)
+                                    ScoreRowLabel(row: row).dimmed(dimmed)
                                 }
                             }
                         }
@@ -143,11 +185,12 @@ struct ScoreView: View {
                         if !score.raise.rows.isEmpty {
                             Section {
                                 ForEach(score.raise.rows) { row in
-                                    Button { open(row.opens) } label: { RaiseRowLabel(row: row) }
+                                    Button { open(row.opens) } label: { RaiseRowLabel(row: row).dimmed(dimmed) }
                                         .buttonStyle(.plain)
                                 }
                             } header: {
                                 SectionTitle(score.raise.title)
+                                    .dimmed(dimmed)
                             }
                             .surfaceRows()
                             .id(Self.raiseId)
@@ -159,21 +202,14 @@ struct ScoreView: View {
                             .foregroundStyle(Color.inkSecondary)
                             .multilineTextAlignment(.center)
                             .frame(maxWidth: .infinity)
+                            .dimmed(dimmed)
                             .listRowBackground(Color.clear)
                             .endsList()
                     }
                 } else if noScore {
-                    let stored = standIn
                     Section {
                     } header: {
-                        StandInHero(stored: stored, working: waiting, outOf: model.cachedScore?.outOf ?? "out of 100")
-                    }
-                    if stored != nil {
-                        Section {
-                            UpdatingLine()
-                                .padding(.vertical, 4)
-                        }
-                        .surfaceRows()
+                        StandInHero(working: waiting, outOf: model.cachedScore?.outOf ?? "out of 100")
                     }
                 }
             }
@@ -182,12 +218,15 @@ struct ScoreView: View {
             .onChange(of: waiting && ScoreHistory.shared.months.isEmpty, initial: true) { _, now in
                 if now { firstScore = true }
             }
-            .onChange(of: waiting && standIn == nil, initial: true) { _, now in
+            .onChange(of: waiting, initial: true) { _, now in
                 if now { minted = true }
             }
-            .task(id: model.revision) {
-                if model.scoreStale { try? await model.walletScore() }
+            .task(id: asks ? model.revision : nil) {
+                // A beat for Back on the credits step to start its saves.
+                try? await Task.sleep(for: .milliseconds(50))
+                if asks && model.scoreStale { try? await model.walletScore() }
             }
+            .task(id: recalculating) { await recalculate() }
             .alert("Start your score over?", isPresented: $startingOver) {
                 Button("Cancel", role: .cancel) {}
                 Button("Start over", role: .destructive) { model.startScoreOver() }
@@ -201,6 +240,13 @@ struct ScoreView: View {
                 guard model.screenshotDetail == "score-mint" else { return }
                 try? await Task.sleep(for: .seconds(4.5))
                 debugHeld = false
+            }
+            .task {
+                guard debugLanded != nil else { return }
+                try? await Task.sleep(for: .seconds(2))
+                debugPhase = 1
+                try? await Task.sleep(for: model.screenshotDetail == "score-recalc-quick" ? .milliseconds(300) : .seconds(3.5))
+                debugPhase = 2
             }
             // `-EarnrateOpen debug:score-start-over`: the score, then the ask
             // that the hold on its badge brings up.
@@ -229,6 +275,43 @@ struct ScoreView: View {
         }
     }
 
+    // Starts the mint half a second into a recalculation, and lands it once
+    // the score has, after at least one full shine. One that lands sooner
+    // changes the number in place, and rolls the badge only for a new rank.
+    private func recalculate() async {
+        if recalculating {
+            guard mintingSince == nil else { return }
+            before = score
+            try? await Task.sleep(for: Self.quiet)
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeInOut(duration: 0.3)) { mintingSince = .now }
+            return
+        }
+        let since = mintingSince
+        guard let old = before?.rank?.id, let new = score?.rank?.id else {
+            before = nil
+            withAnimation(.easeInOut(duration: 0.3)) { mintingSince = nil }
+            return
+        }
+        // Decided as the score lands, when Moving up decides.
+        let still = landsStill(new)
+        if let since {
+            let left = Self.shine - since.duration(to: .now)
+            if left > .zero { try? await Task.sleep(for: left) }
+            // A newer recalculation keeps minting, from the same old rank.
+            guard !Task.isCancelled else { return }
+        } else if old == new {
+            before = nil
+            return
+        }
+        before = nil
+        landings += 1
+        withAnimation(.easeInOut(duration: 0.3)) {
+            landing = Landing(id: landings, from: old, printed: since != nil, still: still)
+            mintingSince = nil
+        }
+    }
+
     private func open(_ opens: ScoreOpens) {
         switch opens {
         case .settings(let cardId, let focus): model.walletPath.append(.settings(cardId, focus))
@@ -240,6 +323,14 @@ struct ScoreView: View {
     }
 }
 
+private extension View {
+    // The rows while a recalculation mints: still there and tappable.
+    func dimmed(_ on: Bool) -> some View {
+        opacity(on ? 0.6 : 1)
+            .animation(.easeInOut(duration: 0.3), value: on)
+    }
+}
+
 // The badge, the score out of 100 and the points to the next rank, on the
 // wash above the rows.
 private struct ScoreHero: View {
@@ -247,13 +338,14 @@ private struct ScoreHero: View {
     let rank: WalletScore.Rank
     let value: Int
     let reveal: Bool
+    let from: ScoreRank?
     let minted: Bool
     let covered: Bool
     let held: () -> Void
 
     var body: some View {
         VStack(spacing: 14) {
-            ScoreBadge(rank: rank.id, size: .large, reveal: reveal, minted: minted, held: covered)
+            ScoreBadge(rank: rank.id, size: .large, reveal: reveal, from: from, minted: minted, held: covered)
                 .accessibilityLabel(rank.spoken)
                 // Start my score over: hidden, with no label or hint. Held
                 // beside the List's own gestures, so a scroll that starts on
@@ -263,13 +355,7 @@ private struct ScoreHero: View {
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(score.label)
             if let next = score.next {
-                Text(next.text)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Color.primary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 7)
-                    .pill(Color.surface, padding: 7)
+                NextChip(text: next.text)
             }
         }
         .frame(maxWidth: .infinity)
@@ -279,7 +365,24 @@ private struct ScoreHero: View {
     }
 }
 
-// "88 out of 100", on one line where it fits.
+// "2 points to 5x", under the score.
+private struct NextChip: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(Color.primary)
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 7)
+            .pill(Color.surface, padding: 7)
+            .contentTransition(.numericText())
+            .animation(.snappy, value: text)
+    }
+}
+
+// "88 out of 100", on one line where it fits. A new number rolls its digits.
 private struct ScoreFigure: View {
     let value: Int
     let outOf: String
@@ -295,37 +398,72 @@ private struct ScoreFigure: View {
         Text(String(value))
             .font(.figure(.largeTitle))
             .foregroundStyle(Color.primary)
+            .contentTransition(.numericText(value: Double(value)))
+            .animation(.snappy, value: value)
         Text(outOf)
             .font(.subheadline.weight(.medium))
             .foregroundStyle(Color.inkSecondary)
     }
 }
 
-// While a score is worked out with none to show: the last one worked out,
-// or before a first score (or another wallet's) the blank badge minting.
-// Each takes the hero's room, so nothing moves when the score lands. With
-// no score coming, the badge's empty outline says there's none.
+// "Working out your score…" in the room the number and the chip take, so
+// nothing below moves when the score lands.
+private struct WorkingWords: View {
+    let value: Int
+    let outOf: String
+    let next: String?
+
+    var body: some View {
+        ZStack {
+            VStack(spacing: 14) {
+                ScoreFigure(value: value, outOf: outOf)
+                if let next { NextChip(text: next) }
+            }
+            .hidden()
+            Text("Working out your score…")
+                .font(.subheadline)
+                .foregroundStyle(Color.inkSecondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+// While a recalculated score is worked out: the badge mints as for a first
+// score, and the words take the old score's number and chip.
+private struct MintingHero: View {
+    let score: WalletScore
+
+    var body: some View {
+        VStack(spacing: 14) {
+            ScoreBadgeMinting(size: .large)
+            WorkingWords(value: score.score ?? 100, outOf: score.outOf, next: score.next?.text)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, 12)
+        .padding(.bottom, 10)
+        .textCase(nil)
+    }
+}
+
+// Before a first score (or another wallet's): the blank badge minting while
+// it's worked out, in the hero's room, so nothing moves when the score
+// lands. With no score coming, the badge's empty outline says there's none.
 private struct StandInHero: View {
-    let stored: ScoreHistory.Month?
     let working: Bool
     let outOf: String
 
     var body: some View {
         VStack(spacing: 14) {
-            if let stored {
-                ScoreBadge(rank: stored.rank, size: .large)
-                ScoreFigure(value: stored.score, outOf: outOf)
-                    .accessibilityElement(children: .combine)
+            if working {
+                ScoreBadgeMinting(size: .large)
+                WorkingWords(value: 100, outOf: outOf, next: nil)
             } else {
-                if working {
-                    ScoreBadgeMinting(size: .large)
-                } else {
-                    ScoreBadgeOutline(size: .large)
-                }
+                ScoreBadgeOutline(size: .large)
                 ZStack {
                     ScoreFigure(value: 100, outOf: outOf)
                         .hidden()
-                    Text(working ? "Working out your score…" : "Couldn't work out your score.")
+                    Text("Couldn't work out your score.")
                         .font(.subheadline)
                         .foregroundStyle(Color.inkSecondary)
                         .multilineTextAlignment(.center)
@@ -337,16 +475,6 @@ private struct StandInHero: View {
         .padding(.top, 12)
         .padding(.bottom, 10)
         .textCase(nil)
-    }
-}
-
-// In place of the score's sentence while a new score is worked out.
-private struct UpdatingLine: View {
-    var body: some View {
-        Text("Updating…")
-            .font(.subheadline)
-            .foregroundStyle(Color.inkSecondary)
-            .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -452,33 +580,6 @@ private struct QuarterTag: View {
         .padding(.horizontal, 9)
         .padding(.vertical, 3)
         .background(Color.primary.opacity(0.08), in: Capsule())
-    }
-}
-
-// The dollars behind the score, a tap away. On the row's surface, so not
-// InfoChip, whose capsule is drawn in the surface's own color.
-private struct HowItsWorkedOut: View {
-    let how: WalletScore.How
-    @State private var open = false
-
-    var body: some View {
-        Button {
-            open = true
-        } label: {
-            HStack(alignment: .firstTextBaseline, spacing: 5) {
-                Text(how.title)
-                    .multilineTextAlignment(.leading)
-                Image(systemName: "info.circle")
-                    .accessibilityHidden(true)
-            }
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(.tint)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.borderless)
-        .accessibilityHint("Shows more")
-        .infoPopover(isPresented: $open, title: nil, lines: how.lines)
-        .sensoryFeedback(.selection, trigger: open)
     }
 }
 

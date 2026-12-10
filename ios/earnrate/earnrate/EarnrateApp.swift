@@ -142,7 +142,7 @@ struct RootView: View {
         }
         .onChange(of: model.screenshotDetail, initial: true) {
             switch model.screenshotDetail {
-            case "score", "score-picture", "score-mint", "score-minting", "score-start-over": model.walletPath = [.score]
+            case "score", "score-picture", "score-mint", "score-minting", "score-start-over", "score-recalc", "score-recalc-roll", "score-recalc-quick": model.walletPath = [.score]
             case "score-credits": model.walletPath = [.scoreCredits]
             default: break
             }

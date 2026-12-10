@@ -15,7 +15,7 @@ test("Start my score over is a hidden 10-second hold on the score's badge, in ev
   const view = withoutDebug(await swift('ScoreView.swift'))
   const hero = view.slice(view.indexOf('private struct ScoreHero'))
   expect(hero).toMatch(
-    /ScoreBadge\(rank: rank\.id, size: \.large, reveal: reveal, minted: minted, held: covered\)\s*\.accessibilityLabel\(rank\.spoken\)\s*(\/\/.*\s*)*\.simultaneousGesture\(LongPressGesture\(minimumDuration: 10\)\.onEnded \{ _ in held\(\) \}\)/,
+    /ScoreBadge\(rank: rank\.id, size: \.large, reveal: reveal, from: from, minted: minted, held: covered\)\s*\.accessibilityLabel\(rank\.spoken\)\s*(\/\/.*\s*)*\.simultaneousGesture\(LongPressGesture\(minimumDuration: 10\)\.onEnded \{ _ in held\(\) \}\)/,
   )
   expect(view.match(/LongPressGesture|onLongPressGesture/g)).toHaveLength(1)
   expect(view).toContain('held: { if !working { startingOver = true } }')

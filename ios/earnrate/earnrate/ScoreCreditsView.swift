@@ -9,6 +9,9 @@ struct ScoreCreditsView: View {
 
     @State private var shown: [Asked] = []
     @State private var credits: WalletScore.Credits?
+    // The cards the step asks about, fixed when it opens: the score's, or
+    // the ones with a credit unanswered; nil for every card with credits.
+    @State private var asked: [String]?
     @State private var loaded = false
     @State private var taps: [String: CreditMarkTaps] = [:]
     @State private var heights: [String: CreditMarkTile.Heights] = [:]
@@ -37,13 +40,31 @@ struct ScoreCreditsView: View {
     }
 
     // The words and cards from a score worked out for the wallet as it is;
-    // nil once every credit is answered.
-    private func scoreCredits() async -> WalletScore.Credits? {
+    // nil once every credit is answered. Without one, the step doesn't wait
+    // for it: it asks about the cards with a credit unanswered, in the
+    // wallet's order, in the words of the last score that had them (the
+    // engine's, the same for every wallet). Only before any score has had
+    // them does it wait for this one.
+    private func scoreCredits() async -> (words: WalletScore.Credits?, asked: [String]?) {
         #if DEBUG
-        if let sample = WalletScore.debugSample(model.screenshotDetail) { return sample.credits }
+        if let sample = WalletScore.debugSample(model.screenshotDetail) { return (sample.credits, sample.credits?.cardIds) }
         #endif
-        if !model.scoreStale, let score = model.cachedScore { return score.credits }
-        return try? await model.walletScore()?.credits
+        if !model.scoreStale, let score = model.cachedScore { return (score.credits, score.credits?.cardIds) }
+        guard let unanswered = await unansweredCards() else { return (nil, nil) }
+        guard let words = model.creditWords else {
+            let credits = try? await model.walletScore()?.credits
+            return (credits, credits?.cardIds ?? unanswered)
+        }
+        return (words, unanswered)
+    }
+
+    private func unansweredCards() async -> [String]? {
+        var found: [String] = []
+        for card in model.walletCards {
+            guard let tiles = try? await model.cardSettings(card.id).credits?.tiles else { continue }
+            if tiles.contains(where: { $0.answer == nil }) { found.append(card.id) }
+        }
+        return found.isEmpty ? nil : found
     }
 
     var body: some View {
@@ -90,8 +111,12 @@ struct ScoreCreditsView: View {
         .task(id: model.revision) {
             // The words stay once the last credit is answered and the score
             // has none to give.
-            if !loaded { credits = await scoreCredits() }
-            await load(credits?.cardIds)
+            if !loaded {
+                let found = await scoreCredits()
+                credits = found.words
+                asked = found.asked
+            }
+            await load(asked)
         }
         .refusalAlert($refusal)
         .sensoryFeedback(.selection, trigger: tapped)
@@ -100,15 +125,26 @@ struct ScoreCreditsView: View {
             setsBefore = model.walletPathSets
         }
         .onDisappear {
-            // Back does what Done does. Anything else that takes the step
-            // away marks nothing: another tab or a screen on top, a tap from
-            // outside the app, or a link's cards (that wallet isn't this one).
-            guard !finished, Self.wentBack(from: entered, to: model.walletPath),
-                  model.walletPathSets == setsBefore else { return }
-            finished = true
-            let pending = saving
-            let ids = shown.map(\.id)
-            Task { await Self.markRest(model, ids, after: pending) }
+            leave()
+        }
+        // Back starts as the step leaves, before the score under it is in
+        // sight, so the score waits for the rest and asks once.
+        .onChange(of: model.walletPath) { leave() }
+    }
+
+    // Back does what Done does. Anything else that takes the step away marks
+    // nothing: another tab or a screen on top, a tap from outside the app,
+    // or a link's cards (that wallet isn't this one).
+    private func leave() {
+        guard !finished, Self.wentBack(from: entered, to: model.walletPath),
+              model.walletPathSets == setsBefore else { return }
+        finished = true
+        let pending = saving
+        let ids = shown.map(\.id)
+        model.savingCredits += 1
+        Task {
+            await Self.markRest(model, ids, after: pending)
+            model.savingCredits -= 1
         }
     }
 
@@ -135,10 +171,11 @@ struct ScoreCreditsView: View {
         let credits = card.credits
         let beside = size.isAccessibilitySize ? 0 : markWidth + 8
         return Section {
-            CreditGrid(items: credits.tiles, words: credits.tiles.map(\.name), font: .subheadline.weight(.semibold), tileWidth: labelWidth + beside + CreditMarkTile.inset * 2, reserve: beside + CreditMarkTile.inset * 2) { tile in
+            let tiles = shownTiles(card)
+            CreditGrid(items: tiles, words: tiles.map(\.name), font: .subheadline.weight(.semibold), tileWidth: labelWidth + beside + CreditMarkTile.inset * 2, reserve: beside + CreditMarkTile.inset * 2) { tile in
                 CreditMarkTile(tile: tile, heights: heights[card.id] ?? CreditMarkTile.Heights()) {
                     tapped += 1
-                    save(card.id, taps[card.id, default: CreditMarkTaps()].tap(tile))
+                    save(card.id, taps[card.id, default: CreditMarkTaps()].tap(tile), tapped: true)
                 }
             }
             .onPreferenceChange(CreditMarkTile.TitleHeight.self) { heights[card.id, default: CreditMarkTile.Heights()].title = $0 }
@@ -190,35 +227,48 @@ struct ScoreCreditsView: View {
         .textCase(nil)
     }
 
+    // The card's tiles with the taps not yet saved.
+    private func shownTiles(_ card: Asked) -> [CreditMarks.Tile] {
+        taps[card.id]?.shown(card.credits.tiles) ?? card.credits.tiles
+    }
+
     @ViewBuilder private func allOrNone(_ card: Asked) -> some View {
         let credits = card.credits
         let name = card.settings.card.shortName
         Button(credits.all) {
             tapped += 1
-            taps[card.id, default: CreditMarkTaps()].all(credits.tiles)
-            save(card.id, ["credits": "all"])
+            taps[card.id, default: CreditMarkTaps()].all(shownTiles(card))
+            save(card.id, ["credits": "all"], tapped: true)
         }
         .accessibilityLabel("\(name): \(credits.all)")
         Button(credits.none) {
             tapped += 1
-            taps[card.id, default: CreditMarkTaps()].none()
-            save(card.id, ["credits": "none"])
+            taps[card.id, default: CreditMarkTaps()].none(shownTiles(card))
+            save(card.id, ["credits": "none"], tapped: true)
         }
         .accessibilityLabel("\(name): \(credits.none)")
     }
 
     // One save at a time: each reads the wallet the last one wrote. A card
-    // still on screen may have left the wallet since.
-    private func save(_ id: String, _ edit: [String: Any], ifUnanswered: Bool = false) {
+    // still on screen may have left the wallet since. A tap's tiles already
+    // show it; a refused save puts them back.
+    private func save(_ id: String, _ edit: [String: Any], ifUnanswered: Bool = false, tapped: Bool = false) {
         let before = saving
+        model.savingCredits += 1
         saving = Task {
             await before?.value
+            var message: String?
+            defer {
+                if tapped { taps[id]?.saved(refused: message != nil) }
+                model.savingCredits -= 1
+            }
             guard model.walletCards.contains(where: { $0.id == id }) else { return }
             if ifUnanswered {
                 guard let tiles = try? await model.cardSettings(id).credits?.tiles,
                       tiles.contains(where: { $0.answer == nil }) else { return }
             }
-            if let message = await model.edit(id, edit) {
+            message = await model.edit(id, edit)
+            if let message {
                 refused += 1
                 if refusal == nil { refusal = message }
             }
@@ -260,5 +310,6 @@ struct ScoreCreditsView: View {
         guard !Task.isCancelled else { return }
         shown = next
         loaded = true
+        for id in taps.keys { taps[id]?.arrived() }
     }
 }

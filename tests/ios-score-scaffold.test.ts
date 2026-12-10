@@ -235,6 +235,8 @@ test('the score debug screens are listed and the app opens each', async () => {
     'score-mint',
     'score-minting',
     'score-start-over',
+    'score-recalc',
+    'score-recalc-roll',
   ]
   expect(
     SCREENS.filter((s) => s.name.startsWith('score')).map((s) => [

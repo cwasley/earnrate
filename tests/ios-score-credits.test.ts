@@ -33,9 +33,11 @@ test('the credits step saves only through model.edit with the credit and credits
       'scoreStale',
       'cachedScore',
       'walletScore',
+      'creditWords',
       'walletPath',
       'walletPathSets',
       'walletRefusal',
+      'savingCredits',
     ]),
   )
   expect(view.match(/model\.edit\(/g)).toHaveLength(2)
@@ -48,10 +50,10 @@ test('the credits step saves only through model.edit with the credit and credits
     (m) => m[1],
   )
   expect(saves.sort()).toEqual([
-    '["credits": "all"]',
-    '["credits": "none"]',
+    '["credits": "all"], tapped: true',
+    '["credits": "none"], tapped: true',
     '["credits": "rest"], ifUnanswered: true',
-    'taps[card.id, default: CreditMarkTaps()].tap(tile)',
+    'taps[card.id, default: CreditMarkTaps()].tap(tile), tapped: true',
   ])
   const keys = [...view.matchAll(/\["(\w+)":/g)].map((m) => m[1])
   expect(new Set(keys)).toEqual(new Set(['credits']))
@@ -66,7 +68,9 @@ test('the credits step saves only through model.edit with the credit and credits
 
 test('Back on the credits step marks the rest not used, as Done does', async () => {
   const view = await swift('ScoreCreditsView.swift')
-  const leave = block(view, '.onDisappear {')
+  expect(block(view, '.onDisappear {')).toContain('leave()')
+  expect(view).toContain('.onChange(of: model.walletPath) { leave() }')
+  const leave = block(view, 'private func leave()')
   expect(leave).toMatch(
     /guard !finished, Self\.wentBack\(from: entered, to: model\.walletPath\),\s*model\.walletPathSets == setsBefore else \{ return \}\s*finished = true/,
   )
@@ -90,7 +94,8 @@ test('Back on the credits step marks the rest not used, as Done does', async () 
 
 test("the credits step reuses card settings' tiles and the card page's grid", async () => {
   const view = await swift('ScoreCreditsView.swift')
-  expect(view).toContain('CreditGrid(items: credits.tiles')
+  expect(view).toContain('let tiles = shownTiles(card)')
+  expect(view).toContain('CreditGrid(items: tiles')
   expect(view).toContain('CreditMarkTile(tile: tile')
   expect(view).toContain('CreditMarkTaps()')
   expect(view).toMatch(/\.disabled\(finishing\)/)
@@ -118,7 +123,10 @@ function samplesOnlyBehindDetail(source: string): void {
 test('the score hand-off reads the real score, and a sample only behind a debug detail', async () => {
   const credits = await swift('ScoreCreditsView.swift')
   expect(
-    block(credits, 'private func scoreCredits() async -> WalletScore.Credits?'),
+    block(
+      credits,
+      'private func scoreCredits() async -> (words: WalletScore.Credits?, asked: [String]?)',
+    ),
   ).toMatch(/model\.cachedScore[\s\S]*model\.walletScore\(\)/)
   samplesOnlyBehindDetail(credits)
   const flow = await swift('AddCardsFlow.swift')
@@ -189,4 +197,79 @@ test('only a real Back pop counts: a path replaced from outside the app or by a 
       .map(() => file),
   )
   expect(new Set(setters)).toEqual(new Set(['AppModel.swift']))
+})
+
+test('a credit tile changes the moment it is tapped, and a refused save puts it back', async () => {
+  const settings = await swift('CardSettingsView.swift')
+  const taps = block(settings, 'struct CreditMarkTaps')
+  expect(taps).toContain(
+    'ahead[tile.id] = tile.answer == "used" ? was : "used"',
+  )
+  expect(block(taps, 'mutating func saved(refused: Bool)')).toContain(
+    'if refused { ahead = [:] }',
+  )
+  expect(block(taps, 'mutating func arrived()')).toContain(
+    'if saving == 0 { ahead = [:] }',
+  )
+  const section = settings.slice(
+    settings.indexOf('private struct CreditsSection'),
+    settings.indexOf('struct CreditMarkTaps'),
+  )
+  expect(section).toContain('ForEach(taps.shown(credits.tiles))')
+  expect(section).toContain('.onChange(of: credits.tiles) { taps.arrived() }')
+  expect(section).toContain('taps.saved(refused: refused)')
+  const fold = block(settings, 'struct CreditUseDisclosure')
+  expect(fold).toContain('.onChange(of: marks.tiles) { taps.arrived() }')
+  expect(fold).toContain('taps.saved(refused: message != nil)')
+  const view = await swift('ScoreCreditsView.swift')
+  expect(block(view, 'private func save(')).toContain(
+    'if tapped { taps[id]?.saved(refused: message != nil) }',
+  )
+  expect(block(view, 'private func load(')).toContain(
+    'for id in taps.keys { taps[id]?.arrived() }',
+  )
+})
+
+test('the credits step lists its cards without waiting for a score, once any score has given it its words', async () => {
+  const view = await swift('ScoreCreditsView.swift')
+  const ask = block(
+    view,
+    'private func scoreCredits() async -> (words: WalletScore.Credits?, asked: [String]?)',
+  )
+  expect(ask).toMatch(
+    /if !model\.scoreStale, let score = model\.cachedScore \{ return \(score\.credits, score\.credits\?\.cardIds\) \}\s*guard let unanswered = await unansweredCards\(\) else \{ return \(nil, nil\) \}\s*guard let words = model\.creditWords else \{/,
+  )
+  expect(ask).toContain('return (words, unanswered)')
+  expect(ask.match(/model\.walletScore\(\)/g)).toHaveLength(1)
+  const model = await swift('AppModel.swift')
+  expect(model).toContain(
+    'var creditWords: WalletScore.Credits? { cachedScore?.credits ?? scoreSaved.words }',
+  )
+  expect(model).toContain(
+    'if let words = score?.credits { scoreSaved.words = words }',
+  )
+})
+
+test('a comparison opened from a web link sets My wallet through setWalletPath, so the credits step tells it from Back', async () => {
+  const model = await swift('AppModel.swift')
+  const web = block(model, 'private func openWeb(')
+  expect(web).toContain('setWalletPath([.compare(a, b)])')
+  expect(web).not.toMatch(/\bwalletPath = /)
+})
+
+test('the score under the credits step asks once its answers are saved, Back included, not for each save', async () => {
+  const view = await swift('ScoreCreditsView.swift')
+  const leave = block(view, 'private func leave()')
+  expect(leave).toMatch(
+    /model\.savingCredits \+= 1\s*Task \{\s*await Self\.markRest\(model, ids, after: pending\)\s*model\.savingCredits -= 1/,
+  )
+  const save = block(view, 'private func save(')
+  expect(save).toMatch(/let before = saving\s*model\.savingCredits \+= 1/)
+  expect(save).toMatch(
+    /defer \{\s*if tapped \{ taps\[id\]\?\.saved\(refused: message != nil\) \}\s*model\.savingCredits -= 1\s*\}/,
+  )
+  const score = await swift('ScoreView.swift')
+  expect(score).toContain(
+    'private var asks: Bool { inSight && model.savingCredits == 0 }',
+  )
 })

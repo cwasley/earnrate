@@ -129,6 +129,8 @@ export const SCREENS: Screen[] = [
   { name: 'score-mint', open: 'debug:score-mint', wait: 10 },
   { name: 'score-minting', open: 'debug:score-minting', wait: 6 },
   { name: 'score-start-over', open: 'debug:score-start-over', wait: 6 },
+  { name: 'score-recalc', open: 'debug:score-recalc', wait: 4 },
+  { name: 'score-recalc-roll', open: 'debug:score-recalc-roll', wait: 10 },
   { name: 'credits-back', open: 'credits-back', wait: 10 },
   { name: 'wallet-worth', open: 'wallet:worth', wait: 8 },
   { name: 'raise-your-score', open: 'score:raise', wait: 10 },

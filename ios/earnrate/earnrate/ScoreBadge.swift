@@ -46,13 +46,13 @@ enum ScoreRank: String, CaseIterable, Identifiable, Codable, Sendable {
 // The earnrate rank badge: a small card with "earnrate", six dots and the
 // rank's multiplier. It shows the rank, never the score.
 //
-// `reveal`: the number rolls up from 1x to the rank once when the badge
-// appears, and again if its rank changes while it shows. Pass it only the
-// first time someone sees this rank. `minted`: it takes the place of
-// `ScoreBadgeMinting`'s blank card, so it prints its color over the blank
-// first (a plain fade under Reduce Motion, or with no roll to follow).
-// `held`: the print and roll wait until it turns false, so they never play
-// under a sheet.
+// `reveal`: the number rolls up to the rank once when the badge appears,
+// from 1x or from `from`, and again from 1x if its rank changes while it
+// shows. Pass it only the first time someone sees this rank. `minted`: it
+// takes the place of `ScoreBadgeMinting`'s blank card, so it prints its
+// color over the blank first (a plain fade under Reduce Motion), then rolls
+// if it reveals. `held`: the print and roll wait until it turns false, and
+// while the app isn't active, so they never play under a sheet or unseen.
 // `still`: no motion at all, for drawing into a picture with ImageRenderer.
 struct ScoreBadge: View {
     enum Size: CaseIterable, Hashable {
@@ -73,6 +73,7 @@ struct ScoreBadge: View {
     let rank: ScoreRank
     let size: Size
     let reveal: Bool
+    let from: ScoreRank?
     let held: Bool
     let still: Bool
     fileprivate var shadow = true
@@ -92,15 +93,16 @@ struct ScoreBadge: View {
     // Printed by a shine with the roll after it; otherwise the blank fades.
     @State private var prints: Bool
 
-    init(rank: ScoreRank, size: Size = .regular, reveal: Bool = false, minted: Bool = false, held: Bool = false, still: Bool = false) {
+    init(rank: ScoreRank, size: Size = .regular, reveal: Bool = false, from: ScoreRank? = nil, minted: Bool = false, held: Bool = false, still: Bool = false) {
         self.rank = rank
         self.size = size
         self.reveal = reveal
+        self.from = from
         self.held = held
         self.still = still
         _rolled = State(initialValue: reveal && !still ? 0 : 1)
         _blank = State(initialValue: minted && !still)
-        _prints = State(initialValue: minted && reveal && !still)
+        _prints = State(initialValue: minted && !still)
     }
 
     // The large badge as a picture, at `scale` pixels a point, with no
@@ -117,6 +119,7 @@ struct ScoreBadge: View {
 
     private var motion: Bool { !still && !reduceMotion }
     private var moving: Bool { motion && visible && scenePhase == .active }
+    private var paused: Bool { held || scenePhase != .active }
 
     var body: some View {
         Group {
@@ -135,17 +138,19 @@ struct ScoreBadge: View {
         .onScrollVisibilityChange(threshold: 0.01) { visible = $0 }
         .onAppear {
             visible = true
-            if !held { begin() }
+            if !paused { begin() }
         }
-        .onChange(of: held) {
-            if !held && visible { begin() }
+        // Once the sheet has gone, or the app is back, at once.
+        .onChange(of: paused) {
+            if !paused && visible { begin(delay: 0) }
         }
         .onDisappear { visible = false }
         .onChange(of: rank) {
             guard reveal else { return }
             rolled = 0
-            // On the next update, so the roll starts from 1x on screen.
-            Task { roll() }
+            // On the next update, so the roll starts from 1x on screen; held,
+            // once it's let go.
+            if !paused && visible { Task { roll() } }
         }
         .task(id: moving && rank.shinePeriod != nil) { await shine() }
     }
@@ -158,6 +163,7 @@ struct ScoreBadge: View {
         let printing = blank && prints && motion
         return BadgeFace(
             rank: rank,
+            from: from ?? .one,
             scale: s,
             rolled: motion ? rolled : 1,
             foil: foil,
@@ -221,20 +227,22 @@ struct ScoreBadge: View {
         .shadow(color: .black.opacity(shadow ? 0.25 : 0), radius: 5 * s, x: 0, y: 5 * s)
     }
 
-    private func begin() {
+    private func begin(delay: Double = 0.35) {
         if blank {
             printColor()
         } else if rolled < 1 {
-            roll()
+            roll(delay: delay)
         }
     }
 
+    // Longer the more ranks it climbs: from 1x, as many as the rank's place.
     private func roll(delay: Double = 0.35) {
         guard motion else {
             rolled = 1
             return
         }
-        withAnimation(.timingCurve(0.2, 0.9, 0.2, 1, duration: 0.45 + 0.25 * Double(rank.place)).delay(delay)) {
+        let ranks = abs(rank.place - (from?.place ?? 0))
+        withAnimation(.timingCurve(0.2, 0.9, 0.2, 1, duration: 0.45 + 0.25 * Double(ranks)).delay(delay)) {
             rolled = 1
         }
     }
@@ -252,7 +260,7 @@ struct ScoreBadge: View {
             printSweep = 0.33
         } completion: {
             blank = false
-            roll(delay: 0)
+            if rolled < 1 { roll(delay: 0) }
         }
     }
 
@@ -413,6 +421,8 @@ private struct MintBlank: View {
 // `scale`. Animatable so the roll moves the number and the dots together.
 private struct BadgeFace: View, Animatable {
     let rank: ScoreRank
+    // Where the roll starts.
+    var from: ScoreRank = .one
     let scale: CGFloat
     var rolled: Double
     let foil: Double
@@ -427,8 +437,8 @@ private struct BadgeFace: View, Animatable {
     private var numberSize: CGFloat { 40 * scale }
     // The brand stays readable on the small badge.
     private var brandSize: CGFloat { max(12 * scale, 9) }
-    private var ladder: [ScoreRank] { Array(ScoreRank.allCases.prefix(rank.place)) }
-    private var step: Double { rolled * Double(rank.place - 1) }
+    private var ladder: [ScoreRank] { Array(ScoreRank.allCases.prefix(max(rank.place, from.place))) }
+    private var step: Double { Double(from.place - 1) + rolled * Double(rank.place - from.place) }
 
     var body: some View {
         let s = scale

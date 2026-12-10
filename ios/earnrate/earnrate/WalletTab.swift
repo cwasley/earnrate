@@ -98,17 +98,22 @@ private struct WalletList: View {
 
     private var home: WalletHome { model.walletHome }
 
+    private var onTop: Bool {
+        model.tab == .wallet && model.walletPath.isEmpty && !model.addingCards
+    }
+
     var body: some View {
         ScrollViewReader { proxy in
             list
             #if DEBUG
                 .task { await screenshotDemo(proxy) }
             #endif
-                .task(id: model.revision) {
+                .task(id: [model.revision, onTop ? 1 : 0]) {
                     // The dollars first: the score takes the engine for
-                    // seconds. Only a stale score: see ScoreView.
+                    // seconds. Only a stale score, and only with My wallet
+                    // itself on top: see ScoreView.
                     worth = try? await model.walletWorth()
-                    if model.scoreStale { try? await model.walletScore() }
+                    if onTop && model.scoreStale { try? await model.walletScore() }
                 }
                 .task(id: model.todoRequests) {
                     guard model.todoRequests > 0, !home.todo.isEmpty else { return }

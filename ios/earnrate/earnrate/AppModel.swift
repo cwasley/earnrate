@@ -71,6 +71,9 @@ enum AppTab: Hashable {
     // A change that Back on the credits step made and the wallet refused,
     // shown over the screen under it.
     var walletRefusal: String?
+    // Credit answers the credits step is still saving, Back's included: the
+    // score screen asks once they're saved, not for each one.
+    var savingCredits = 0
     var nextPath: [Route] = []
     var cardsPath: [Route] = []
     // Next card's and Best setups' filters, kept on this phone. Until the
@@ -127,6 +130,11 @@ enum AppTab: Hashable {
     @ObservationIgnored private var done: [String: Data] = [:]
     @ObservationIgnored private var working: [String: Task<Data, Error>] = [:]
     @ObservationIgnored private var warming: Task<Void, Never>?
+    // One score at a time, the newest wallet's: an ask for another wallet
+    // supersedes the one waiting, and nothing starts for a wallet changed
+    // since. JavaScriptCore can't stop a run once started, so the next one
+    // waits for it rather than queue behind it on the second engine.
+    @ObservationIgnored private var scoreJob: (key: String, task: Task<WalletScore?, Error>)?
     // The last earnrate score and the from-scratch best it was measured
     // against, each under the key it was worked out for (score.json).
     @ObservationIgnored private var scoreSaved = ScoreFile.load()
@@ -210,6 +218,9 @@ enum AppTab: Hashable {
             self.source = source
             dataVersion = try await engine.info().version
             dataDownloaded = source.downloaded
+            // The refresh below is the day's: the app turning active once the
+            // engine is ready mustn't start a second (`refreshElsewhereIfNewDay`).
+            elsewhereDay = Day.text(.now)
             phase = .ready(engine)
             home = try await request("home", Self.homeFields)
             if let home { StoreNudges.shared.useText(home.nudges) }
@@ -838,6 +849,11 @@ enum AppTab: Hashable {
     // than wait for one.
     private(set) var scoreFailed = false
 
+    // The credits step's words from the last score that had them: the
+    // engine's, the same for every wallet, so the step can open before its
+    // own score lands. Nil until a score has had them.
+    var creditWords: WalletScore.Credits? { cachedScore?.credits ?? scoreSaved.words }
+
     // The score for the wallet as it is now: kept for the day, so only the
     // first call after a change waits for the engine (a few seconds).
     @discardableResult
@@ -852,12 +868,30 @@ enum AppTab: Hashable {
             scoreStale = false
             return scoreSaved.score
         }
+        if let job = scoreJob, job.key == key { return try await job.task.value }
+        let before = scoreJob?.task
+        before?.cancel()
+        let task = Task { [weak self] () async throws -> WalletScore? in
+            _ = try? await before?.value
+            try Task.checkCancellation()
+            guard let self, key == self.scoreKey() else { throw CancellationError() }
+            return try await self.workOutScore(key)
+        }
+        scoreJob = (key, task)
+        defer { if scoreJob?.key == key { scoreJob = nil } }
+        return try await task.value
+    }
+
+    private func workOutScore(_ key: String) async throws -> WalletScore? {
         scoreFailed = false
         do {
             var fields: [String: Any] = ["today": Day.text(.now)]
             if let scratch = try await scoreScratch() {
                 fields["scratch"] = ["cardIds": scratch.cardIds, "net": scratch.net]
             }
+            // Superseded while the from-scratch best was worked out.
+            try Task.checkCancellation()
+            guard key == scoreKey() else { throw CancellationError() }
             // Cached under the score's own key: between a wallet save and its
             // revision, `done` still holds the old wallet's answers.
             let score = try JSONDecoder().decode(WalletScore?.self, from: try await slow("score|\(key)", "walletScore", fields))
@@ -865,14 +899,16 @@ enum AppTab: Hashable {
             guard key == scoreKey() else { return score }
             scoreSaved.key = key
             scoreSaved.score = score
+            if let words = score?.credits { scoreSaved.words = words }
             ScoreFile.save(scoreSaved)
             cachedScore = score
             scoreStale = false
             // Into the history only once it's seen: `MovingUpModifier`.
             return score
         } catch {
-            // A try for a wallet since changed leaves the newer try's state be.
-            if key == scoreKey() { scoreFailed = true }
+            // A try for a wallet since changed, or one a newer ask took over,
+            // leaves the newer try's state be.
+            if key == scoreKey() && !(error is CancellationError) { scoreFailed = true }
             throw error
         }
     }
@@ -1014,8 +1050,7 @@ enum AppTab: Hashable {
         spending = next
         Self.save(next, Self.spendingKey)
         revision += 1
-        done = [:]
-        working = [:]
+        forgetAnswers()
         scoreStale = scoreSaved.key != scoreKey()
         scoreFailed = false
         updateElsewhere()
@@ -1044,9 +1079,30 @@ enum AppTab: Hashable {
         "\(filters.kind)|\(filters.noAnnualFee)|\(filters.business)"
     }
 
-    private var setupsKey: String { "setups|\(filtersKey)" }
+    private var setupsKey: String { "setups|\(unmarked)|\(filtersKey)" }
 
-    private func nextKey(_ all: Bool) -> String { "next|\(filtersKey)|\(all)" }
+    private func nextKey(_ all: Bool) -> String { "next|\(unmarked)|\(filtersKey)|\(all)" }
+
+    // The wallet as Next card and Best setups see it, for their keys: without
+    // its credit answers, which change neither. Best setups reads only which
+    // cards are held, and Next card ranks each card by what it adds, which
+    // the held cards' credits leave the same. So a credit tap keeps both.
+    @ObservationIgnored private var unmarked = ""
+
+    private func unmarkedKey() -> String {
+        var object = wallet.load().flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any] ?? [:]
+        if let cards = object["cards"] as? [[String: Any]] {
+            object["cards"] = cards.map { card in
+                var card = card
+                card["enrolled"] = nil
+                card["skipped_credits"] = nil
+                return card
+            }
+        }
+        let data = (try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])) ?? Data()
+        let hash = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+        return [dataVersion, hash, spendingText, Day.text(.now)].joined(separator: "|")
+    }
 
     // A slow answer, from the second engine, kept until the wallet or the
     // card data changes; asked twice at once, it's worked out once.
@@ -1056,10 +1112,30 @@ enum AppTab: Hashable {
         let at = revision
         let task = Task { try await raw(name, fields, wallet: true, worker: true) }
         working[key] = task
-        defer { if revision == at { working[key] = nil } }
+        let own = Self.ownKey(key)
+        defer { if revision == at || own { working[key] = nil } }
         let data = try await task.value
-        if revision == at { done[key] = data }
+        if revision == at || own { done[key] = data }
         return data
+    }
+
+    // A score, its from-scratch best, Next card and Best setups are keyed by
+    // everything they're worked out from, so they stay across a change:
+    // dropped while still running, the same run would be asked for again
+    // behind it.
+    private static func ownKey(_ key: String) -> Bool {
+        ["score|", "score-scratch|", "next|", "setups|"].contains { key.hasPrefix($0) }
+    }
+
+    // After a change to the wallet or the spending. Next card and Best
+    // setups stay for a wallet that differs only in its credit answers.
+    private func forgetAnswers() {
+        unmarked = unmarkedKey()
+        let kept = { (key: String) in
+            Self.ownKey(key) && (key.hasPrefix("score") || key.contains("|\(self.unmarked)|"))
+        }
+        done = done.filter { kept($0.key) }
+        working = working.filter { kept($0.key) }
     }
 
     // Works out the score, Next card and Best setups ahead of time, a
@@ -1160,8 +1236,7 @@ enum AppTab: Hashable {
         walletHome = try await request("walletHome", [:], wallet: true)
         CardChanges.remember(wallet: wallet.load())
         revision += 1
-        done = [:]
-        working = [:]
+        forgetAnswers()
         if hasCards {
             scoreStale = scoreSaved.key != scoreKey()
             scoreFailed = false
@@ -1368,7 +1443,7 @@ enum AppTab: Hashable {
             guard let a = route.a, let b = route.b else { return }
             if hasCards {
                 tab = .wallet
-                walletPath = [.compare(a, b)]
+                setWalletPath([.compare(a, b)])
             } else {
                 tab = .cards
                 cardsPath = [.compare(a, b)]
@@ -1704,6 +1779,8 @@ struct ScoreFile: Codable {
     var score: WalletScore?
     var scratchKey: String?
     var scratch: Scratch?
+    // The credits step's words, from the last score that had them.
+    var words: WalletScore.Credits?
 
     private static var url: URL {
         URL.applicationSupportDirectory.appending(path: "score.json")

@@ -41,8 +41,13 @@ import Observation
 
     // A first score rolls its badge up once the score screen shows it, even
     // if My wallet put it in the history first: set while the history is
-    // empty and at Start over, cleared by the score screen (`ScoreView`).
-    var firstScorePending = false
+    // empty and at Start over, cleared by the score screen (`ScoreView`) or
+    // by Moving up, which rolls the rank itself. Kept across launches, so a
+    // first score My wallet recorded still rolls on the score screen later.
+    var firstScorePending = false {
+        didSet { UserDefaults.standard.set(firstScorePending, forKey: Self.pendingKey) }
+    }
+    private static let pendingKey = "scoreFirstPending"
 
     // The score that stands in while a new one is worked out: the last one,
     // unless it was another wallet's.
@@ -51,7 +56,7 @@ import Observation
     private init() {
         saved = UserDefaults.standard.data(forKey: Self.key)
             .flatMap { try? JSONDecoder().decode(Saved.self, from: $0) } ?? Saved()
-        firstScorePending = saved.months.isEmpty
+        firstScorePending = saved.months.isEmpty || UserDefaults.standard.bool(forKey: Self.pendingKey)
     }
 
     // Each score once it's seen (`MovingUpModifier`): the month's entry is
@@ -75,6 +80,7 @@ import Observation
 
     // Moving up: a rank above the highest reached, once its screen showed.
     func reached(_ rank: ScoreRank) {
+        firstScorePending = false
         guard rank.place > (saved.highestRank?.place ?? 0) else { return }
         var next = saved
         next.highestRank = rank

@@ -17,7 +17,7 @@ struct MovingUpModifier: ViewModifier {
 
     // What decides whether the score is seen and the sheet may show: a fresh
     // score, on the score screen or My wallet's badge, with no other sheet up
-    // (SwiftUI drops a second sheet without a word).
+    // or still closing (SwiftUI drops a second sheet without a word).
     private struct Moment: Equatable {
         let score: WalletScore?
         let fresh: Bool
@@ -29,7 +29,7 @@ struct MovingUpModifier: ViewModifier {
             score: model.cachedScore,
             fresh: !model.scoreStale,
             inSight: model.tab == .wallet && Self.showsScore(model.walletPath)
-                && !model.addingCards && !model.showingSettings
+                && !model.addingCards && !model.addCardsOnScreen && !model.showingSettings
                 && !model.showingWelcome && model.incoming == nil && model.webPage == nil
         )
     }

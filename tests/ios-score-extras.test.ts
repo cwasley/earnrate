@@ -54,7 +54,7 @@ test('a score is recorded, and can bring up Moving up, only once it is seen on t
     /static func showsScore\(_ path: \[Route\]\) -> Bool \{\s*path\.isEmpty \|\| path\.last == \.score\s*\}/,
   )
   expect(moving).toMatch(
-    /inSight: model\.tab == \.wallet && Self\.showsScore\(model\.walletPath\)\s*&& !model\.addingCards && !model\.showingSettings\s*&& !model\.showingWelcome && model\.incoming == nil && model\.webPage == nil/,
+    /inSight: model\.tab == \.wallet && Self\.showsScore\(model\.walletPath\)\s*&& !model\.addingCards && !model\.addCardsOnScreen && !model\.showingSettings\s*&& !model\.showingWelcome && model\.incoming == nil && model\.webPage == nil/,
   )
   const check = moving.slice(moving.indexOf('private func check('))
   expect(check).toMatch(
@@ -76,7 +76,13 @@ test('before any score is seen, a stale one never stands in: the first score min
   )
   const history = await swift('ScoreHistory.swift')
   expect(history).toMatch(
-    /private init\(\) \{\s*saved = [^\n]*\n[^\n]*\n\s*firstScorePending = saved\.months\.isEmpty\n\s*\}/,
+    /private init\(\) \{\s*saved = [^\n]*\n[^\n]*\n\s*firstScorePending = saved\.months\.isEmpty \|\| UserDefaults\.standard\.bool\(forKey: Self\.pendingKey\)\n\s*\}/,
+  )
+  expect(history).toMatch(
+    /var firstScorePending = false \{\s*didSet \{ UserDefaults\.standard\.set\(firstScorePending, forKey: Self\.pendingKey\) \}/,
+  )
+  expect(history).toMatch(
+    /func reached\(_ rank: ScoreRank\) \{\s*firstScorePending = false\s*guard rank\.place > /,
   )
   expect(history).toMatch(
     /func reset\(\) \{\s*save\(Saved\(\)\)\s*firstScorePending = true\s*\}/,
