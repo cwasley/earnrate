@@ -61,7 +61,11 @@ enum AppTab: Hashable {
     private(set) var dataVersion = ""
     private(set) var dataDownloaded = false
 
-    var tab: AppTab = .store
+    var tab: AppTab = .store {
+        // Off to another tab, Next card and Best setups stop waiting for a
+        // score no screen there will ask for.
+        didSet { if tab != oldValue && warmingAfterScore { warmUp(after: .zero) } }
+    }
     var storePath: [Route] = []
     var walletPath: [Route] = []
     // Goes up each time code, not Back, sets My wallet's screens: a tap from
@@ -71,8 +75,9 @@ enum AppTab: Hashable {
     // A change that Back on the credits step made and the wallet refused,
     // shown over the screen under it.
     var walletRefusal: String?
-    // Answers the credits step and card settings are still saving, Back's
-    // included: the score screen asks once they're saved, not for each one.
+    // Answers the credits step, card settings, Add cards' setup and Settings
+    // are still saving, Back's included: the score screen asks once they're
+    // saved, not for each one.
     var savingCredits = 0
     // The score screen or My wallet itself on top, with no sheet over it
     // and no credit answer still saving. A score started under the credits
@@ -81,6 +86,14 @@ enum AppTab: Hashable {
         tab == .wallet && MovingUpModifier.showsScore(walletPath) && savingCredits == 0
             && !addingCards && !addCardsOnScreen && !showingSettings
             && !showingWelcome && incoming == nil && webPage == nil
+    }
+    // A score will be asked for soon: My wallet or the score on top, under
+    // a sheet or still saving, or one Back away (card settings, the credits
+    // step), or Add cards about to close onto My wallet.
+    private var scoreSoon: Bool {
+        if addingCards && !addingCardsInPlace { return true }
+        return tab == .wallet && (MovingUpModifier.showsScore(walletPath)
+            || MovingUpModifier.showsScore(Array(walletPath.dropLast())))
     }
     var nextPath: [Route] = []
     var cardsPath: [Route] = []
@@ -138,6 +151,7 @@ enum AppTab: Hashable {
     @ObservationIgnored private var done: [String: Data] = [:]
     @ObservationIgnored private var working: [String: Task<Data, Error>] = [:]
     @ObservationIgnored private var warming: Task<Void, Never>?
+    @ObservationIgnored private var warmingAfterScore = false
     // One score at a time, the newest wallet's: an ask for another wallet
     // supersedes the one waiting, and nothing starts for a wallet changed
     // since. JavaScriptCore can't stop a run once started, so the next one
@@ -915,14 +929,23 @@ enum AppTab: Hashable {
             ScoreFile.save(scoreSaved)
             cachedScore = score
             scoreStale = false
+            scoreLanded()
             // Into the history only once it's seen: `MovingUpModifier`.
             return score
         } catch {
             // A try for a wallet since changed, or one a newer ask took over,
             // leaves the newer try's state be.
-            if key == scoreKey() && !(error is CancellationError) { scoreFailed = true }
+            if key == scoreKey() && !(error is CancellationError) {
+                scoreFailed = true
+                scoreLanded()
+            }
             throw error
         }
+    }
+
+    // The warm-up that waited for this wallet's score goes on.
+    private func scoreLanded() {
+        if warmingAfterScore { warmUp(after: .zero) }
     }
 
     // The best one or two cards from every card for this spending: the
@@ -1185,17 +1208,26 @@ enum AppTab: Hashable {
     // Works out the score, Next card and Best setups ahead of time, a
     // moment after the wallet, the filters or the card data change. The
     // score only while it's in sight, as the screens that show it ask.
-    private func warmUp() {
+    // With a score wanted soon and not yet worked out, Next card and Best
+    // setups wait until it lands (`scoreLanded`): started first, they'd
+    // hold it up for seconds, and the engine can't stop a run.
+    private func warmUp(after wait: Duration = .seconds(1)) {
         warming?.cancel()
+        warmingAfterScore = false
         warming = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(1))
+            try? await Task.sleep(for: wait)
             guard let self, !Task.isCancelled else { return }
             #if DEBUG
             let clock = ContinuousClock()
             let began = clock.now
             defer { print("warm-up done in \(began.duration(to: clock.now))") }
             #endif
-            if self.scoreInSight { _ = try? await self.walletScore() }
+            if self.scoreInSight {
+                _ = try? await self.walletScore()
+            } else if self.scoreSoon && !self.scoreFailed && self.scoreSaved.key != self.scoreKey() {
+                self.warmingAfterScore = true
+                return
+            }
             guard !Task.isCancelled else { return }
             _ = try? await self.nextCard(all: false)
             guard !Task.isCancelled else { return }

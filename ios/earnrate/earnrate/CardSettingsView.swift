@@ -385,11 +385,20 @@ private struct CreditsSection: View {
 // Taps show on the tiles at once, as the engine's rules will save them, and
 // the saves follow: the answers shown ahead stay until every save has ended
 // and the saved tiles arrive, and a refused save puts the tiles back.
-// Tap, All and None take the tiles as shown.
+// Tap, All and None take the tiles as shown. What each credit was before
+// the screen marked it changes only once the save that changes it lands, so
+// a refused or dropped tap never leaves a later tap the wrong answer to put
+// back.
 struct CreditMarkTaps {
     private var before: [String: String?] = [:]
+    // `before` as each save still running will leave it, in tap order.
+    private var queued: [[String: String?]] = []
+    // Saves behind a refused one, dropped: their `queued` already went with it.
+    private var dropping = 0
     private var ahead: [String: String?] = [:]
     private var saving = 0
+
+    private var latest: [String: String?] { queued.last ?? before }
 
     func shown(_ tiles: [CreditMarks.Tile]) -> [CreditMarks.Tile] {
         guard !ahead.isEmpty else { return tiles }
@@ -406,29 +415,46 @@ struct CreditMarkTaps {
     static let stateWords = ["used": "Used", "skipped": "Not used", "": "Not answered"]
 
     mutating func tap(_ tile: CreditMarks.Tile) -> [String: Any] {
-        let was = before[tile.id] ?? nil
-        if tile.answer == "used" { before[tile.id] = nil } else { before[tile.id] = tile.answer }
+        var next = latest
+        let was = next[tile.id] ?? nil
+        if tile.answer == "used" { next[tile.id] = nil } else { next[tile.id] = tile.answer }
+        queued.append(next)
         ahead[tile.id] = tile.answer == "used" ? was : "used"
         saving += 1
         return ["credit": ["tap": tile.id, "before": orNull(was)]]
     }
 
     mutating func all(_ tiles: [CreditMarks.Tile]) {
-        for tile in tiles where tile.answer != "used" { before[tile.id] = tile.answer }
+        var next = latest
+        for tile in tiles where tile.answer != "used" { next[tile.id] = tile.answer }
+        queued.append(next)
         for tile in tiles { ahead[tile.id] = "used" }
         saving += 1
     }
 
     // The unanswered ones not used; with none unanswered, all of them.
     mutating func none(_ tiles: [CreditMarks.Tile]) {
-        before = [:]
+        queued.append([:])
         let open = tiles.filter { $0.answer == nil }
         for tile in open.isEmpty ? tiles : open { ahead[tile.id] = "skipped" }
         saving += 1
     }
 
+    // Each save's end, in tap order. A refused one drops the taps queued
+    // behind it, so their `before` goes with its own.
     mutating func saved(refused: Bool) {
         saving = max(0, saving - 1)
+        if dropping > 0 {
+            dropping -= 1
+        } else if !queued.isEmpty {
+            let next = queued.removeFirst()
+            if refused {
+                dropping = queued.count
+                queued = []
+            } else {
+                before = next
+            }
+        }
         if refused { ahead = [:] }
     }
 

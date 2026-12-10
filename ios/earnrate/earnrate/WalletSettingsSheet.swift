@@ -15,6 +15,16 @@ struct WalletSettingsSheet: View {
     @State private var path: [Page] = []
     @State private var detent = PresentationDetent.medium
 
+    // Counted in `model.savingCredits` from the tap, so the score under the
+    // sheet asks once it's saved.
+    private func save(_ edit: [String: Any]) {
+        model.savingCredits += 1
+        Task {
+            refusal = await model.editSettings(edit)
+            model.savingCredits -= 1
+        }
+    }
+
     var body: some View {
         NavigationStack(path: $path) {
             Form {
@@ -84,12 +94,12 @@ struct WalletSettingsSheet: View {
                         Section {
                             if let transfer = points.transfer {
                                 SwiftUI.Toggle(transfer.label, isOn: Binding(get: { transfer.on }, set: { on in
-                                    Task { refusal = await model.editSettings(["transfer": on]) }
+                                    save(["transfer": on])
                                 }))
                             }
                             ForEach(points.values) { value in
                                 PointValueRow(value: value, points: points) { cents in
-                                    Task { refusal = await model.editSettings(["pointValue": ["id": value.id, "cents": orNull(cents)]]) }
+                                    save(["pointValue": ["id": value.id, "cents": orNull(cents)]])
                                 }
                             }
                         } header: {

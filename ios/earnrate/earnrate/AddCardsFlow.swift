@@ -306,6 +306,16 @@ struct SetupView: View {
     @State private var refusal: String?
     @State private var answered = false
 
+    // Counted in `model.savingCredits` from the tap, so the score Done opens
+    // asks once it's saved.
+    private func save(_ id: String, _ edit: [String: Any]) {
+        model.savingCredits += 1
+        Task {
+            refusal = await model.edit(id, edit)
+            model.savingCredits -= 1
+        }
+    }
+
     var body: some View {
         Form {
             if let setup {
@@ -325,12 +335,12 @@ struct SetupView: View {
                         }
                         ForEach(card.picks) { group in
                             PickChips(group: group) { option in
-                                Task { refusal = await model.edit(card.card.id, ["pick": ["choice": group.choice, "option": option]]) }
+                                save(card.card.id, ["pick": ["choice": group.choice, "option": option]])
                             }
                         }
                         if !card.activations.isEmpty {
                             ActivationToggles(title: card.activationsTitle, rows: card.activations) { rule, on in
-                                Task { refusal = await model.edit(card.card.id, ["activate": ["rule": rule, "on": on]]) }
+                                save(card.card.id, ["activate": ["rule": rule, "on": on]])
                             }
                         }
                         if let renewal = card.renewal {
@@ -341,7 +351,7 @@ struct SetupView: View {
                             }
                             .fixedSize()
                             let picker = AnniversaryPicker(anniversary: renewal, months: model.home?.months ?? []) { month, day in
-                                Task { refusal = await model.edit(card.card.id, ["anniversary": ["month": month, "day": day]]) }
+                                save(card.card.id, ["anniversary": ["month": month, "day": day]])
                             }
                             .fixedSize()
                             ViewThatFits(in: .horizontal) {
@@ -502,17 +512,27 @@ struct MembershipControls: View {
     let menus: [TierMenu]
     @Binding var refusal: String?
 
+    // Counted in `model.savingCredits` from the tap, so the score under
+    // Settings or Add cards asks once it's saved.
+    private func save(_ edit: [String: Any]) {
+        model.savingCredits += 1
+        Task {
+            refusal = await model.editSettings(edit)
+            model.savingCredits -= 1
+        }
+    }
+
     var body: some View {
         ForEach(toggles) { toggle in
             // Non-breaking hyphens, so "REI Co-op" never wraps at its hyphen.
             SwiftUI.Toggle(toggle.label.replacingOccurrences(of: "-", with: "\u{2011}"), isOn: Binding(get: { toggle.on }, set: { on in
-                Task { refusal = await model.editSettings(["membership": ["id": toggle.id, "on": on]]) }
+                save(["membership": ["id": toggle.id, "on": on]])
             }))
             .accessibilityLabel(toggle.label)
         }
         ForEach(menus) { menu in
             Picker(menu.label, selection: Binding(get: { menu.selected }, set: { id in
-                Task { refusal = await model.editSettings(["tier": ["group": menu.id, "id": orNull(id)]]) }
+                save(["tier": ["group": menu.id, "id": orNull(id)]])
             })) {
                 Text(menu.none).tag(String?.none)
                 ForEach(menu.options) { option in

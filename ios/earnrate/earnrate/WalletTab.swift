@@ -102,18 +102,22 @@ private struct WalletList: View {
         model.tab == .wallet && model.walletPath.isEmpty && !model.addingCards
     }
 
+    // Not while answers made over it are still saving: it asks once they're
+    // saved, as the score screen does.
+    private var asks: Bool { onTop && model.savingCredits == 0 }
+
     var body: some View {
         ScrollViewReader { proxy in
             list
             #if DEBUG
                 .task { await screenshotDemo(proxy) }
             #endif
-                .task(id: [model.revision, onTop ? 1 : 0]) {
+                .task(id: [model.revision, asks ? 1 : 0]) {
                     // The dollars first: the score takes the engine for
                     // seconds. Only a stale score, and only with My wallet
                     // itself on top: see ScoreView.
                     worth = try? await model.walletWorth()
-                    if onTop && model.scoreStale { try? await model.walletScore() }
+                    if asks && model.scoreStale { try? await model.walletScore() }
                 }
                 .task(id: model.todoRequests) {
                     guard model.todoRequests > 0, !home.todo.isEmpty else { return }

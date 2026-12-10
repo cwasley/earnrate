@@ -17,7 +17,8 @@ struct ScoreCreditsView: View {
     @State private var heights: [String: CreditMarkTile.Heights] = [:]
     @State private var tapped = 0
     @State private var refusal: String?
-    @State private var refused = 0
+    // Refused saves per card: a refusal drops only its own card's queued taps.
+    @State private var refused: [String: Int] = [:]
     @State private var saving: Task<Void, Never>?
     @State private var finishing = false
     // Done finished the step, or Back did.
@@ -251,16 +252,16 @@ struct ScoreCreditsView: View {
 
     // One save at a time: each reads the wallet the last one wrote. A card
     // still on screen may have left the wallet since. A tap's tiles already
-    // show it; a refused save puts them back, and drops the taps queued
-    // behind it, made on the tiles it put back.
+    // show it; a refused save puts them back, and drops the taps on its card
+    // queued behind it, made on the tiles it put back.
     private func save(_ id: String, _ edit: [String: Any], ifUnanswered: Bool = false, tapped: Bool = false) {
         let before = saving
-        let seen = refused
+        let seen = refused[id, default: 0]
         model.savingCredits += 1
         saving = Task {
             await before?.value
             var message: String?
-            let dropped = tapped && refused != seen
+            let dropped = tapped && refused[id, default: 0] != seen
             defer {
                 if tapped { taps[id]?.saved(refused: message != nil || dropped) }
                 model.savingCredits -= 1
@@ -272,7 +273,7 @@ struct ScoreCreditsView: View {
             }
             message = await model.edit(id, edit)
             if let message {
-                refused += 1
+                refused[id, default: 0] += 1
                 if refusal == nil { refusal = message }
             }
         }

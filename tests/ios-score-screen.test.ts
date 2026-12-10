@@ -188,7 +188,7 @@ test('"Working out your score…" shows only while a new score is on its way', a
   const model = await swift('AppModel.swift')
   const run = block(model, 'private func workOutScore(')
   expect(run).toMatch(
-    /scoreFailed = false\s*do \{[\s\S]*\} catch \{[^}]*if key == scoreKey\(\) && !\(error is CancellationError\) \{ scoreFailed = true \}\s*throw error/,
+    /scoreFailed = false\s*do \{[\s\S]*\} catch \{[^}]*if key == scoreKey\(\) && !\(error is CancellationError\) \{\s*scoreFailed = true\s*scoreLanded\(\)\s*\}\s*throw error/,
   )
   const marks = [
     ...model.matchAll(/scoreStale = scoreSaved\.key != scoreKey\(\)\n\s*(.*)/g),
@@ -377,7 +377,10 @@ test('the score screen and the wallet tile refresh the score for the wallet as i
   )
   const wallet = await swift('WalletTab.swift')
   expect(wallet).toMatch(
-    /\.task\(id: \[model\.revision, onTop \? 1 : 0\]\) \{[^}]*model\.walletWorth\(\)\s*if onTop && model\.scoreStale \{ try\? await model\.walletScore\(\) \}/,
+    /\.task\(id: \[model\.revision, asks \? 1 : 0\]\) \{[^}]*model\.walletWorth\(\)\s*if asks && model\.scoreStale \{ try\? await model\.walletScore\(\) \}/,
+  )
+  expect(wallet).toContain(
+    'private var asks: Bool { onTop && model.savingCredits == 0 }',
   )
   expect(block(wallet, 'private var onTop: Bool')).toContain(
     'model.tab == .wallet && model.walletPath.isEmpty && !model.addingCards',
