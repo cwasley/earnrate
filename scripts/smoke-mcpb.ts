@@ -4,10 +4,12 @@
 import { Client } from '@modelcontextprotocol/client'
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio'
 import { execFileSync } from 'node:child_process'
+import { existsSync } from 'node:fs'
 import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { checkedOffer } from './smoke-checked.ts'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const dir = await mkdtemp(path.join(tmpdir(), 'earnrate-mcpb-'))
@@ -41,6 +43,8 @@ try {
     tools: { name: string }[]
     prompts: { name: string; arguments?: string[] }[]
   }
+  const checks = path.join(bundle, 'checks', 'sources.json')
+  check(existsSync(checks), "the bundle carries the source check's dates")
   const args = manifest.server.mcp_config.args.map((a) =>
     a.replace('${__dirname}', bundle),
   )
@@ -97,6 +101,15 @@ try {
   check(
     /^Best cards for supermarkets/.test(text(best)),
     'best_cards_for works with no wallet',
+  )
+  const seen = await checkedOffer(checks)
+  const offers = await client.callTool({
+    name: 'compare_welcome_offers',
+    arguments: { compare: [seen.cardId] },
+  })
+  check(
+    text(offers).includes(seen.text),
+    `compare_welcome_offers for ${seen.cardId} says "${seen.text}"`,
   )
   const added = await client.callTool({
     name: 'add_card',

@@ -1,6 +1,8 @@
 // Builds earnrate.mcpb, the one-click install for Claude Desktop: the built
-// server, the card data and production node_modules, with mcpb/manifest.json.
+// server, the card data, the source check's dates as of this build and
+// production node_modules, with mcpb/manifest.json.
 import { execFileSync } from 'node:child_process'
+import { existsSync } from 'node:fs'
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -29,9 +31,19 @@ if (manifest.version !== pkg.version)
     `mcpb/manifest.json is ${manifest.version} but package.json is ${pkg.version}`,
   )
 
+execFileSync(
+  process.execPath,
+  [path.join(ROOT, 'scripts', 'fetch-checks.ts')],
+  { cwd: ROOT, stdio: 'inherit' },
+)
 run('yarn', ['build'])
 await rm(STAGE, { recursive: true, force: true })
 await mkdir(STAGE)
+const checks = path.join(ROOT, 'checks', 'sources.json')
+if (existsSync(checks)) {
+  await mkdir(path.join(STAGE, 'checks'))
+  await cp(checks, path.join(STAGE, 'checks', 'sources.json'))
+}
 for (const item of [
   'dist',
   'data',
