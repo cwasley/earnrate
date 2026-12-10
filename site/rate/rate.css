@@ -669,6 +669,63 @@ main[data-loading] > :not(header, #rate) {
   margin: 0;
 }
 
+/* The rest of the score's outline: its sentence, one way to raise it, the
+   note and the Beat my score button, each as tall as what takes its place. */
+:is(
+    .rate-score-skel-sentence,
+    .rate-score-skel-title,
+    .rate-score-skel-row,
+    .rate-score-skel-note
+  )
+  > .rate-skel {
+  margin: 0;
+}
+
+.rate-score-skel-sentence {
+  margin-top: 14px;
+}
+
+.rate-score-skel-title {
+  margin: 16px 0 6px;
+  font-size: 15px;
+}
+
+.rate-score-skel-title span {
+  width: 8em;
+}
+
+.rate-score-skel-row {
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+}
+
+.rate-score-skel-note {
+  margin-top: 12px;
+}
+
+.rate-score-skel-button {
+  display: block;
+  width: 9em;
+  height: 42px;
+  margin-top: 14px;
+  border-radius: 10px;
+  background: var(--line);
+}
+
+@media (min-width: 560px) {
+  .rate-score-skel-sentence span:nth-child(n + 3),
+  .rate-score-skel-note span:nth-child(n + 2) {
+    display: none;
+  }
+}
+
+/* While a tapped credit is held in place (hold.ts), the browser's own
+   scroll anchoring stays out of it. */
+html[data-rate-hold],
+html[data-rate-hold] body {
+  overflow-anchor: none;
+}
+
 .rate-score-ask {
   margin: 0 0 12px;
   font-weight: 600;

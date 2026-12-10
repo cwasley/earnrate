@@ -1,5 +1,11 @@
 import { render, type ComponentChildren } from 'preact'
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'preact/hooks'
 import { catalog, dataVersion } from 'virtual:catalog'
 import type { Picks } from '../../src/engine/explore.ts'
 import { localToday } from '../../src/engine/periods.ts'
@@ -81,6 +87,7 @@ import {
   type Saver,
 } from './answers.ts'
 import { Bar } from './Bar.tsx'
+import { holdTapped, keepHeld } from './hold.ts'
 import { beatLink, beatOf, scoreToBeatText } from './beat.ts'
 import { decodeReport, encodeReport, reportPart } from './link.ts'
 import { OWN_WALLET, pullSynced, storageChanged } from './own-wallet.ts'
@@ -753,7 +760,25 @@ function Score({
           <span class="rate-score-skel-badge" />
           <Lines n={2} />
         </div>
-        {voice === 'you' ? <Lines n={2} /> : null}
+        {voice === 'you' ? (
+          <>
+            <div class="rate-score-skel-sentence">
+              <Lines n={4} />
+            </div>
+            <div class="rate-score-skel-title">
+              <Lines n={1} />
+            </div>
+            <div class="rate-score-skel-row">
+              <Lines n={2} />
+            </div>
+          </>
+        ) : null}
+        <div class="small rate-score-skel-note">
+          <Lines n={2} />
+        </div>
+        {voice === 'you' ? (
+          <span class="rate-score-skel-button" aria-hidden="true" />
+        ) : null}
       </section>
     )
   const toNext = toNextRankText(score)
@@ -905,6 +930,8 @@ function Report({
       </button>
     ) : null
   const open = creditsOpen(start)
+  const settled = open || (parts.score !== undefined && !busy('score'))
+  useLayoutEffect(() => keepHeld(settled))
   if (nothing)
     return (
       <div class="rate-report">
@@ -1413,7 +1440,14 @@ function Answers({
 }) {
   if (start.creditChoices.length === 0) return null
   return (
-    <section class="panel rate-credits" aria-labelledby="rate-credits-title">
+    <section
+      class="panel rate-credits"
+      aria-labelledby="rate-credits-title"
+      onClickCapture={(e) => {
+        const tapped = (e.target as Element).closest('button')
+        if (tapped) holdTapped(tapped)
+      }}
+    >
       <h2 id="rate-credits-title">Credits</h2>
       <p class="muted small rate-hint">
         Tap the ones you use. Count a credit only if you'd spend there anyway.
