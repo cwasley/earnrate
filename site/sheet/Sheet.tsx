@@ -4,7 +4,7 @@ import { cheatSheet } from '../../src/engine/cheat-sheet.ts'
 import { localToday } from '../../src/engine/periods.ts'
 import { nearDate } from '../../src/engine/text.ts'
 import { CardArt } from '../app/CardArt.tsx'
-import { SheetDownload, WalletPass } from '../app/CheatSheetParts.tsx'
+import { SheetSaveImage, WalletPass } from '../app/CheatSheetParts.tsx'
 import { returnText, sheetNote, shortName } from '../app/format.ts'
 import { Logo } from '../app/Logo.tsx'
 import { track } from '../app/track.ts'
@@ -72,7 +72,7 @@ function Sent({ link }: { link: SheetLink }) {
             <p>{sheet.quarter} · the card to use for each purchase</p>
           </div>
           <div class="sheet-tools">
-            <SheetDownload sheet={sheet} />
+            <SheetSaveImage sheet={sheet} />
             <Logo class="sheet-logo" chip="var(--accent)" />
           </div>
         </div>

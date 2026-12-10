@@ -6,7 +6,7 @@ import {
   FONT,
   newPicture,
   PAD,
-  pngBlob,
+  pngNow,
 } from './picture.ts'
 import {
   NO_CARD_OF_YOURS,
@@ -21,15 +21,15 @@ const W = 1080
 const H = 1350
 
 // A branded, shareable picture of a cheat sheet, in the page's light or dark
-// colors.
+// colors, encoded at once so it can be shared inside the tap.
 export function cheatSheetImage(
   sheet: CheatSheet,
   cardName: (cardId: string) => string,
   rate: (n: number) => string,
   dark: boolean,
-): Promise<Blob | null> {
+): Blob | null {
   const picture = newPicture(W, H, dark)
-  if (!picture) return Promise.resolve(null)
+  if (!picture) return null
   const { ctx } = picture
   const { ink, muted, line, accent } = picture.colors
 
@@ -82,5 +82,5 @@ export function cheatSheetImage(
   })
 
   drawFooter(picture, sheetPictureFooter(sheet.date), SHEET_PICTURE_SITE)
-  return pngBlob(picture.canvas)
+  return pngNow(picture.canvas)
 }
