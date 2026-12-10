@@ -75,7 +75,7 @@ type OfferDates = {
 }
 
 // The day a source check last saw the offer on the issuer's page, when it
-// did after the review (OfferSummary.checked, hosted server and site only).
+// did after the review (OfferSummary.checked, from checks/sources.json).
 const seenOn = (o: OfferDates): string | null =>
   o.checked !== undefined &&
   o.checkedBy !== undefined &&

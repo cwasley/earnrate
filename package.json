@@ -32,6 +32,7 @@
     "data",
     "!data/sources.lock.json",
     "!data/CLAUDE.md",
+    "checks/sources.json",
     "wallet.example.yaml"
   ],
   "scripts": {
@@ -41,7 +42,7 @@
     "usage": "node scripts/usage.ts",
     "benchmark": "node scripts/benchmark/run.ts",
     "build": "rm -rf dist && tsc -p tsconfig.build.json",
-    "prepack": "yarn build",
+    "prepack": "node scripts/fetch-checks.ts && yarn build",
     "smoke:pack": "node scripts/smoke-pack.ts",
     "ios:engine": "node scripts/build-ios-engine.ts",
     "ios:sim": "node scripts/ios-sim.ts",

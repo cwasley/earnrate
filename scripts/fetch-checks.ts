@@ -22,6 +22,17 @@ if (process.env.EARNRATE_CHECKS !== undefined) {
   const git = (...args: string[]) => run('git', args, { cwd: ROOT })
   const { stdout: heads } = await git('ls-remote', '--heads', 'origin', BRANCH)
   if (heads.trim() === '') {
+    // A package or bundle without the file would ship review dates and say
+    // nothing, so packing stops here instead.
+    const packing = ['prepack', 'mcpb:pack'].includes(
+      process.env.npm_lifecycle_event ?? '',
+    )
+    if (packing) {
+      console.error(
+        `No ${BRANCH} branch on origin: not packing without checked dates.`,
+      )
+      process.exit(1)
+    }
     await rm(FILE, { force: true })
     console.log(`No ${BRANCH} branch on origin yet: pages show review dates.`)
   } else {

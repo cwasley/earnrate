@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { WALLET_ENV_VAR } from '../src/brand.ts'
+import { checkedOffer } from './smoke-checked.ts'
 
 // Installs the packed tarball the way a user would, then runs both commands
 // from node_modules, where Node won't strip TypeScript types.
@@ -47,6 +48,10 @@ try {
     !files.includes('package/data/sources.lock.json'),
     'the package leaves out the sources lock',
   )
+  check(
+    files.includes('package/checks/sources.json'),
+    "the package carries the source check's dates",
+  )
 
   execFileSync(
     'npm',
@@ -62,8 +67,9 @@ try {
   )
   const pkg = path.join(dir, 'node_modules/earnrate')
   const bin = (name: string) => path.join(dir, 'node_modules/.bin', name)
+  const { EARNRATE_CHECKS: _, ...outer } = process.env
   const env = {
-    ...process.env,
+    ...outer,
     [WALLET_ENV_VAR]: path.join(pkg, 'wallet.example.yaml'),
   }
 
@@ -77,6 +83,16 @@ try {
     encoding: 'utf8',
   })
   check(offers.includes('the first year'), 'earnrate offers ranks offers')
+  const seen = await checkedOffer(path.join(pkg, 'checks', 'sources.json'))
+  const compared = execFileSync(
+    bin('earnrate'),
+    ['offers', '--compare', seen.cardId],
+    { env, encoding: 'utf8' },
+  )
+  check(
+    compared.includes(seen.text),
+    `earnrate offers --compare ${seen.cardId} says "${seen.text}"`,
+  )
 
   for (const [command, args] of [
     [bin('earnrate'), ['mcp']],

@@ -11,8 +11,8 @@ import { possessive, shortDate } from './text.ts'
 // The day a card (or its offer) was last checked against its issuer, as every
 // surface shows it: the last source-check pass on the quotes the card has now
 // (checks/sources.json, Catalog.checks), when it's later than the last full
-// review; otherwise that review. The npm CLI and local MCP server have no
-// checks file, so they always show the review.
+// review; otherwise that review. The npm package and the .mcpb carry the
+// file as of their build; the hosted server and site as of their deploy.
 export type Checked = {
   day: string
   by: CheckedBy | 'review'
