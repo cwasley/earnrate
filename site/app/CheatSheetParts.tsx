@@ -7,7 +7,7 @@ import { encodeSheet, sendable } from '../sheet/link.ts'
 import { returnText, shortName } from './format.ts'
 import { passForm, PASS_NOTE, PASS_URL } from './pass-request.ts'
 import { passDiffers, PASS_VALUES_NOTE } from './pass-values.ts'
-import { download, prefersDark } from './picture.ts'
+import { prefersDark, savePicture } from './picture.ts'
 import { cheatSheetImage } from './sheet-image.ts'
 import { sheetPictureFile } from './sheet-picture-text.ts'
 import { track } from './track.ts'
@@ -42,15 +42,12 @@ export function WalletPass({ wallet }: { wallet: Wallet }) {
   )
 }
 
-async function saveSheet(sheet: CheatSheet) {
-  const blob = await cheatSheetImage(
-    sheet,
-    shortName,
-    returnText,
-    prefersDark(),
-  )
+// Drawn and encoded within the tap: Safari opens the share sheet only while
+// the tap is fresh.
+function saveSheet(sheet: CheatSheet) {
+  const blob = cheatSheetImage(sheet, shortName, returnText, prefersDark())
   if (!blob) return
-  download(blob, sheetPictureFile(sheet.quarter))
+  void savePicture(blob, sheetPictureFile(sheet.quarter), { share: true })
 }
 
 const ICON = {
@@ -63,16 +60,16 @@ const ICON = {
   'stroke-linejoin': 'round',
 } as const
 
-export function SheetDownload({ sheet }: { sheet: CheatSheet }) {
+export function SheetSaveImage({ sheet }: { sheet: CheatSheet }) {
   return (
     <button
       type="button"
       class="sheet-icon"
-      aria-label="Download as an image"
-      title="Download as an image"
+      aria-label="Save as image"
+      title="Save as image"
       onClick={() => {
         track('cheat-sheet-image')
-        void saveSheet(sheet)
+        saveSheet(sheet)
       }}
     >
       <svg {...ICON}>

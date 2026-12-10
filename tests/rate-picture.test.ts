@@ -34,6 +34,7 @@ import {
   rateHeadline,
   rateNotes,
   ratePictureText,
+  upToRoom,
   upToText,
   type RatePicture,
 } from '../site/rate/picture-text.ts'
@@ -157,6 +158,10 @@ describe("the report's picture", () => {
     expect(upToText(start, 'neutral')).toMatch(
       /if the rest of the credits are\u00a0used$/,
     )
+    for (const voice of ['you', 'I', 'neutral'] as const)
+      expect(upToRoom(voice).replace(/^Up to \+\$8,888/, '')).toBe(
+        (upToText(start, voice) ?? '').replace(/^Up to \+?\$[\d,]+/, ''),
+      )
     const headline = rateHeadline(start)
     expect(headline.kind).toBe('credits')
     expect(headline.per).toBe(

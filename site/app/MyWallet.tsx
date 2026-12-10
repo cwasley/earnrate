@@ -52,7 +52,7 @@ import { MonthPick } from './MonthPick.tsx'
 import { track } from './track.ts'
 import { highestTier, oneTierEach } from './tiers.ts'
 import { tierGroups } from '../../src/engine/memberships.ts'
-import { SheetDownload, useSheetSend, WalletPass } from './CheatSheetParts.tsx'
+import { SheetSaveImage, useSheetSend, WalletPass } from './CheatSheetParts.tsx'
 import { savedSpending } from './saved-spending.ts'
 import { ScoreBadge } from './ScoreBadge.tsx'
 import { badgeWaits, jobKey, scoreJob, scoreSpending } from './score-job.ts'
@@ -147,7 +147,7 @@ function CheatSheet({ wallet }: { wallet: Wallet }) {
         </div>
         <div class="sheet-tools">
           {send.button}
-          <SheetDownload sheet={sheet} />
+          <SheetSaveImage sheet={sheet} />
           <Logo class="sheet-logo" chip="var(--accent)" />
         </div>
       </div>

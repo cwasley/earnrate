@@ -24,7 +24,7 @@ export const RANK_COLORS: Record<
 > = {
   '1x': { bg: '#fbf3ed', bg2: '#f1e2d4', ink: '#7f4119' },
   '2x': { bg: '#f1bd94', bg2: '#e6a574', ink: '#4a2410' },
-  '3x': { bg: '#c9742f', bg2: '#b05f1e', ink: '#fff8f1' },
+  '3x': { bg: '#a86127', bg2: '#9f561b', ink: '#fff8f1' },
   '4x': { bg: '#7f4119', bg2: '#63300f', ink: '#fde9d9' },
   '5x': { bg: '#2e1b11', bg2: '#1c0f08', ink: '#f1bd94' },
   '10x': { bg: '#0b0b0c', bg2: '#000000', ink: '#ffffff' },
