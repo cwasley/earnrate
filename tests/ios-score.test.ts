@@ -328,6 +328,14 @@ describe("the iPhone app's earnrate score", () => {
             : `${String(todos.length)} to-do${todos.length === 1 ? '' : 's'}`,
         )
         expect(s.rows.setUp.detail).toBe('')
+        expect(s.rows.setUp.opens).toEqual(
+          todos.length === 0 ? null : { kind: 'todo' },
+        )
+        expect(s.rows.credits.opens).toEqual(
+          s.rows.credits.value === 'None on your cards'
+            ? null
+            : { kind: 'credits' },
+        )
         for (const r of todos)
           if (r.points === null) expect(r.label).toBe(r.title)
         if (s.raise.rows.some((r) => r.kind === 'card'))

@@ -39,7 +39,7 @@ struct WalletScore: Codable, Hashable, Identifiable {
         let label: String
         let value: String
         let detail: String
-        let opens: ScoreOpens
+        let opens: ScoreOpens? // nil with nothing to do there: no tap
     }
 
     struct Rows: Codable, Hashable {
@@ -262,8 +262,8 @@ extension WalletScore {
         "url": "https://earnrate.dev/rate#88",
         "cards": [
           { "cardId": "amex-gold", "name": "Amex Gold", "art": { "color": "#d4af6a", "chip": "#d9c08a", "light": true } },
-          { "cardId": "chase-freedom-flex", "name": "Chase Freedom Flex", "art": { "color": "#22314f", "chip": "#d9c08a", "light": false } },
-          { "cardId": "bank-of-america-customized-cash-rewards", "name": "Bank of America Customized Cash Rewards", "art": { "color": "#c8102e", "chip": "#d9c08a", "light": false } }
+          { "cardId": "chase-freedom-flex", "name": "Freedom Flex", "art": { "color": "#22314f", "chip": "#d9c08a", "light": false } },
+          { "cardId": "bank-of-america-customized-cash-rewards", "name": "BofA Customized Cash", "art": { "color": "#c8102e", "chip": "#d9c08a", "light": false } }
         ]
       },
       "dataChanged": "Card terms changed since your last score, and it fell."
@@ -289,7 +289,7 @@ extension WalletScore {
       "next": null,
       "sentence": "",
       "rows": {
-        "setUp": { "label": "Set up", "value": "All set", "detail": "", "opens": { "kind": "todo" } },
+        "setUp": { "label": "Set up", "value": "All set", "detail": "", "opens": null },
         "credits": { "label": "Credits", "value": "5 to answer", "detail": "", "opens": { "kind": "credits" } },
         "cards": { "label": "Cards", "value": "None to add", "detail": "", "opens": { "kind": "next" } }
       },

@@ -61,7 +61,7 @@ import {
   type Finding,
 } from './no-minus-helpers.ts'
 
-// What the iPhone app's engine layer hands its screens, for four wallets:
+// What the iPhone app's engine layer hands its screens, for six wallets:
 // no raw card, credit or category id, no date format or field name and no
 // minus sign in anything a person reads.
 
@@ -139,7 +139,10 @@ function sweep(where: string, value: unknown, out: Finding[], key = ''): void {
       sweep(`${where}.${k}`, v, out, k)
 }
 
-type Wallets = Record<string, { cards: { id: string }[] } | undefined>
+type Wallets = Record<
+  string,
+  { cards: { id: string; enrolled?: string[] }[] } | undefined
+>
 
 const example = JSON.parse(
   JSON.stringify(await loadWallet(EXAMPLE_WALLET)),
@@ -152,6 +155,12 @@ const WALLETS: Wallets = {
   empty: undefined,
   'one card': { cards: [{ id: 'amex-gold' }] },
   'a fee card alone': { cards: [{ id: 'amex-platinum' }] },
+  'two fee cards that net below zero': {
+    cards: [
+      { id: 'amex-gold', enrolled: ['uber-cash', 'dining'] },
+      { id: 'amex-platinum' },
+    ],
+  },
   'the nine-card example': example,
   'every rotating card': { cards: rotating },
 }
@@ -197,6 +206,10 @@ function screens(wallet: Wallets[string]): [string, unknown][] {
   const shown: [string, unknown][] = [
     ['wallet', walletHome({ wallet, today })],
     ['worth', walletWorth({ wallet, today })],
+    [
+      'worth, the rest of the credits not used',
+      walletWorth({ wallet: creditsUsed(wallet, 'rest'), today }),
+    ],
     ['score', walletScore({ wallet, today })],
     [
       'score, credits used',

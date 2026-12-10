@@ -78,7 +78,7 @@ export const SCREENS: Screen[] = [
   { name: 'wallet-sheet', open: 'wallet:sheet' },
   { name: 'wallet-deck', open: 'wallet:deck', wait: 10 },
   { name: 'settings', open: 'settings' },
-  { name: 'my-spending', open: 'my-spending' },
+  { name: 'my-spending', open: 'my-spending', wait: 10 },
   { name: 'purchases', open: 'purchases' },
   {
     name: 'card-marriott-business',
@@ -118,8 +118,8 @@ export const SCREENS: Screen[] = [
   { name: 'badges', open: 'debug:badges' },
   { name: 'score', open: 'debug:score' },
   { name: 'score-credits', open: 'debug:score-credits' },
-  { name: 'score-moved', open: 'debug:score-moved' },
-  { name: 'score-picture', open: 'debug:score-picture' },
+  { name: 'score-moved', open: 'debug:score-moved', wait: 10 },
+  { name: 'score-picture', open: 'debug:score-picture', wait: 10 },
   { name: 'score-stamps', open: 'debug:score-stamps' },
 ]
 

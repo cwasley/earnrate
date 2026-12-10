@@ -55,8 +55,12 @@ struct ScoreView: View {
                         .surfaceRows()
                         Section {
                             ForEach([score.rows.setUp, score.rows.credits, score.rows.cards], id: \.label) { row in
-                                Button { open(row.opens) } label: { ScoreRowLabel(row: row) }
-                                    .buttonStyle(.plain)
+                                if let opens = row.opens {
+                                    Button { open(opens) } label: { ScoreRowLabel(row: row) }
+                                        .buttonStyle(.plain)
+                                } else {
+                                    ScoreRowLabel(row: row)
+                                }
                             }
                         }
                         .surfaceRows()
@@ -196,7 +200,7 @@ private struct ScoreRowLabel: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if !size.isAccessibilitySize { value.fixedSize() }
             }
-            RowChevron()
+            if row.opens != nil { RowChevron() }
         }
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)

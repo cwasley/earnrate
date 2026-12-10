@@ -49,6 +49,16 @@ test("the score screen's badge is read as the rank's spoken words", async () => 
   expect(view).toContain('.accessibilityLabel(row.label)')
 })
 
+test('a summary row with nothing to open has no tap and no chevron', async () => {
+  const view = await swift('ScoreView.swift')
+  expect(view).toMatch(
+    /if let opens = row\.opens \{\s*Button \{ open\(opens\) \} label: \{ ScoreRowLabel\(row: row\) \}[\s\S]*?\} else \{\s*ScoreRowLabel\(row: row\)\s*\}/,
+  )
+  expect(block(view, 'private struct ScoreRowLabel')).toContain(
+    'if row.opens != nil { RowChevron() }',
+  )
+})
+
 test('the score screen keeps the stamps and share calls other files own', async () => {
   const view = await swift('ScoreView.swift')
   expect(view).toContain('ScoreStampsView(score: score)')

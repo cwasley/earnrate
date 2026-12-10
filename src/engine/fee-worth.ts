@@ -21,6 +21,7 @@ import {
   simulateSingles,
   typicalSpend,
   typicalSpendLines,
+  type LinePart,
   type LineResult,
   type LineSite,
   type ResolvedLine,
@@ -431,6 +432,10 @@ export type FeeLine = {
   own: FeeRate
   winner: FeeSide | null // with the card in the wallet
   rival: FeeSide | null // without it
+  // Where the card takes only some of the line (another card's higher rate
+  // has the rest): that spending, the card's rate on it, and what took that
+  // spending without the card.
+  part: { spend: number; own: FeeRate; rival: FeeSide | null } | null
 }
 
 // A spend milestone a year's spending reaches, or the points a card gives
@@ -445,6 +450,46 @@ const lineRate = (l: LineResult): FeeRate => ({
   rate: l.returnPct,
   split: (l.parts?.length ?? l.cards.length) > 1,
 })
+
+const partsRate = (parts: LinePart[]): FeeRate => {
+  const spend = parts.reduce((s, p) => s + p.spend, 0)
+  return {
+    rate: parts.reduce((s, p) => s + p.spend * p.returnPct, 0) / spend,
+    split: parts.length > 1,
+  }
+}
+
+const partKey = (p: LinePart) =>
+  `${p.cardId}|${String(Math.round(p.returnPct * 1e4))}`
+
+function partTaken(
+  cardId: string,
+  on: LineResult,
+  off: LineResult | undefined,
+): FeeLine['part'] {
+  const parts = on.parts ?? []
+  const mine = parts.filter((p) => p.cardId === cardId)
+  const spend = mine.reduce((s, p) => s + p.spend, 0)
+  if (mine.length === 0 || spend >= on.spend - HALF_CENT) return null
+  const kept = new Map(
+    parts.filter((p) => p.cardId !== cardId).map((p) => [partKey(p), p.spend]),
+  )
+  const moved = (off?.parts ?? [])
+    .map((p) => ({ ...p, spend: p.spend - (kept.get(partKey(p)) ?? 0) }))
+    .filter((p) => p.spend >= HALF_CENT)
+    .sort((a, b) => b.spend - a.spend)
+  return {
+    spend: roundCents(spend),
+    own: partsRate(mine),
+    rival:
+      moved.length === 0
+        ? null
+        : {
+            ...partsRate(moved),
+            cardIds: [...new Set(moved.map((p) => p.cardId))],
+          },
+  }
+}
 
 const lineSide = (l: LineResult | undefined): FeeSide | null =>
   l === undefined || l.cards.length === 0
@@ -566,6 +611,7 @@ export function feeLevels(
                 : lineRate(alone),
           winner,
           rival: lineSide(off),
+          part: partTaken(w.card.id, on, off),
         },
       ]
     })

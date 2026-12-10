@@ -49,7 +49,7 @@ const CONTRACT: Record<string, Record<string, Kind>> = {
     button: 'string',
   },
   Next: { rank: 'rank', points: 'number', text: 'string' },
-  Row: { label: 'string', value: 'string', detail: 'string', opens: 'opens' },
+  Row: { label: 'string', value: 'string', detail: 'string', opens: '?opens' },
   Rows: { setUp: 'Row', credits: 'Row', cards: 'Row' },
   Raise: { title: 'string', rows: '[RaiseRow]' },
   RaiseRow: {

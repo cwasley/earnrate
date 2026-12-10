@@ -3589,7 +3589,7 @@ export function walletWorth(request: {
   // Fees above what the cards earn: the headline never shows a minus. It's
   // the figure with the credits used, or else the rewards with the fees
   // named beside them; the (i) has the rest.
-  const breakdown = `${rewards}, less ${wholeDollars(fees)} in fees: ${net} ${r.counted.length > 0 && credits > 0 ? 'before your other credits' : 'before credits'}.`
+  const breakdown = `${rewards}, less ${wholeDollars(fees)} in fees: ${wholeDollars(-Math.round(r.net))} short ${r.counted.length > 0 && credits > 0 ? 'before your other credits' : 'before credits'}.`
   const mark =
     r.range === null
       ? []
@@ -3615,7 +3615,13 @@ export function walletWorth(request: {
     assumes: [
       basis,
       breakdown,
-      ...(high === null ? [] : [`Up to ${high} if you use every credit.`]),
+      ...(r.range === null
+        ? []
+        : [
+            upTo < 0
+              ? `Still ${wholeDollars(-upTo)} short if you use every credit.`
+              : `Up to ${wholeDollars(upTo)} if you use every credit.`,
+          ]),
       ...mark,
       ...points,
     ],
@@ -3661,7 +3667,7 @@ type ScoreRow = {
   label: string
   value: string
   detail: string
-  opens: ScoreOpens
+  opens: ScoreOpens | null // null with nothing to do there: no tap
 }
 
 export type WalletScoreScreen = {
@@ -3825,6 +3831,12 @@ function scoreQuarter(c: Catalog, wallet: Wallet, today: string): ScoreQuarter {
   }
 }
 
+// A card's name in the score's share picture, whose columns are narrow:
+// the data's short name where it has one ("BofA Customized Cash").
+export function scorePictureName(id: string): string {
+  return cardOf(id).short_name ?? names().shortName(id)
+}
+
 // The score screen's JSON; null with no cards (or none earnrate knows).
 // Pass `scratch` from `scoreScratch` to skip the slow half.
 export function walletScore(request: {
@@ -3891,7 +3903,7 @@ export function walletScore(request: {
           : `${String(setUp.todos)} to-do${setUp.todos === 1 ? '' : 's'}`,
       // The raise-it list names every to-do once the score is ready.
       detail: ready ? '' : listed(todoCards),
-      opens: { kind: 'todo' } as const,
+      opens: setUp.todos === 0 ? null : ({ kind: 'todo' } as const),
     },
     credits: {
       label: SCORE_WORDS.credits,
@@ -3904,7 +3916,8 @@ export function walletScore(request: {
         ready && Math.round(credits.dollars) > 0
           ? `${wholeDollars(credits.dollars)} a year`
           : '',
-      opens: { kind: 'credits' } as const,
+      opens:
+        ready && answeredCredits === 0 ? null : ({ kind: 'credits' } as const),
     },
     cards: {
       label: SCORE_WORDS.cards,
@@ -3932,7 +3945,7 @@ export function walletScore(request: {
       score === null ? SCORE_WORDS.url : `${SCORE_WORDS.url}#${String(score)}`,
     cards: held.map((id) => ({
       cardId: id,
-      name: shortName(id),
+      name: scorePictureName(id),
       art: artOf(id),
     })),
   })
@@ -6127,10 +6140,17 @@ function othersLevel(card: Card, l: FeeLevel): OthersLevel {
   // "3% on Chase Sapphire Preferred", "about 3.3% on Chase Sapphire
   // Preferred and Chase Freedom Flex"
   const onCards = (s: FeeSide) => `${rateWords(s)} on ${cardNames(s)}`
+  const versus = (own: FeeRate, rival: FeeSide | null) =>
+    rival === null
+      ? `${rateWords(own)} here`
+      : `${rateWords(own)} vs. ${onCards(rival)}`
   const detail = (x: FeeLine, added: number) => {
     const own = rateWords(x.own)
-    if (added !== 0)
-      return x.rival === null ? `${own} here` : `${own} vs. ${onCards(x.rival)}`
+    // Only on the spending it takes: the line's average would set its rate
+    // against another card's higher one.
+    if (added > 0 && x.part !== null)
+      return `${versus(x.part.own, x.part.rival)}, on ${wholeDollars(x.part.spend)} a year`
+    if (added !== 0) return versus(x.own, x.rival)
     const other = x.winner?.cardIds.includes(card.id) ? x.rival : x.winner
     if (other === null) return ''
     if (other.rate <= x.own.rate || tenths(other.rate) === tenths(x.own.rate))
