@@ -139,7 +139,7 @@ describe('#54 a card that costs money says what it costs, never with a minus', (
         'costs about $789 over the first two years ($395 the first year, then $394 a year after its fee)',
       )
       expect(twoYearText({ yearOne: 107, yearTwo: -393, twoYears: -285 })).toBe(
-        'costs about $285 over the first two years ($107 ahead the first year, then $393 a year after its fee)',
+        'costs about $285 over the first two years ($107 ahead the first year, then costs $393 a year after its fee)',
       )
       expect(twoYearText({ yearOne: -100, yearTwo: 50, twoYears: -50 })).toBe(
         'costs about $50 over the first two years ($100 the first year, then $50 a year ahead after its fee)',
@@ -154,7 +154,7 @@ describe('#54 a card that costs money says what it costs, never with a minus', (
           true,
         ),
       ).toBe(
-        'With its welcome bonus, it costs about $290 over the first two years ($105 ahead the first year, then $395 a year after its fee).',
+        'With its welcome bonus, it costs about $290 over the first two years ($105 ahead the first year, then costs $395 a year after its fee).',
       )
       expect(bonusAloneText(-150, 650)).toBe(
         "The bonus alone falls $150 short of the first year's fee.",
@@ -165,6 +165,91 @@ describe('#54 a card that costs money says what it costs, never with a minus', (
       expect(bonusAloneText(200, 0)).toBe(
         'The bonus alone is worth about $200.',
       )
+    },
+  )
+
+  goldenTest(
+    '#54h a year in the brackets says ahead or costs whenever its sign differs from the clause before it',
+    () => {
+      const cases: [number, number, number, string][] = [
+        [
+          600,
+          -650,
+          -50,
+          'costs about $50 over the first two years ($600 ahead the first year, then costs $650 a year after its fee)',
+        ],
+        [
+          -395,
+          -394,
+          -789,
+          'costs about $789 over the first two years ($395 the first year, then $394 a year after its fee)',
+        ],
+        [
+          -100,
+          50,
+          -50,
+          'costs about $50 over the first two years ($100 the first year, then $50 a year ahead after its fee)',
+        ],
+        [
+          800,
+          -99,
+          701,
+          'about $701 ahead over the first two years ($800 the first year, then costs $99 a year after its fee)',
+        ],
+        [
+          580,
+          185,
+          765,
+          'about $765 ahead over the first two years ($580 the first year, then $185 a year)',
+        ],
+        [
+          -100,
+          150,
+          50,
+          'about $50 ahead over the first two years (costs $100 the first year, then $150 ahead each year)',
+        ],
+        [
+          600,
+          -600,
+          0,
+          'about even over the first two years ($600 ahead the first year, then costs $600 a year after its fee)',
+        ],
+        [
+          -200,
+          200,
+          0,
+          'about even over the first two years (costs $200 the first year, then $200 ahead each year)',
+        ],
+        [
+          0,
+          -95,
+          -95,
+          'costs about $95 over the first two years (about even the first year, then costs $95 a year after its fee)',
+        ],
+        [
+          0,
+          120,
+          120,
+          'about $120 ahead over the first two years (about even the first year, then $120 ahead each year)',
+        ],
+        [
+          500,
+          0,
+          500,
+          'about $500 ahead over the first two years ($500 the first year, then about even each year after its fee)',
+        ],
+        [
+          -80,
+          0,
+          -80,
+          'costs about $80 over the first two years ($80 the first year, then about even each year after its fee)',
+        ],
+      ]
+      for (const [yearOne, yearTwo, twoYears, text] of cases) {
+        const said = twoYearText({ yearOne, yearTwo, twoYears })
+        expect(said).toBe(text)
+        expect(said).not.toMatch(/−|-\$|\$0\b/)
+      }
     },
   )
 

@@ -26,6 +26,7 @@ import {
 } from '../../src/engine/protections.ts'
 import { compareOffers } from '../../src/engine/offers.ts'
 import {
+  allChargeAbroadText,
   minimumSpendText,
   shortCardName,
   wholeDollars,
@@ -1014,8 +1015,15 @@ describe('#24 foreign transaction fees', () => {
     )
     expect(abroad?.cardId).toBe('chase-freedom-unlimited')
     expect(abroad?.effectiveReturnPct).toBeCloseTo(1.5 - 3)
-    expect(abroad?.note).toMatch(
-      /^Every card here charges a foreign transaction fee abroad; this one costs the least\./,
+    expect(abroad?.note).toBe(
+      'Every card here charges a foreign transaction fee abroad. With its 3% fee, this one costs the least: 1.5% of what you spend.',
+    )
+    expect(abroad?.note?.match(/foreign transaction fee/g)).toHaveLength(1)
+    expect(allChargeAbroadText(1, 0.5)).toBe(
+      'Every card here charges a foreign transaction fee abroad. With its 1% fee, this one nets the most: 0.5% of what you spend.',
+    )
+    expect(allChargeAbroadText(3, 0)).toBe(
+      'Every card here charges a foreign transaction fee abroad. With its 3% fee, this one breaks even, the best of them.',
     )
   })
 })
