@@ -90,7 +90,7 @@
           encrypted so that only your recovery code or the apps you connect can
           open it. Here's where your data goes, and where it doesn't.
         </p>
-        <p class="updated">Updated December 9, 2026.</p>
+        <p class="updated">Updated December 10, 2026.</p>
       </header>
 
       <section aria-labelledby="leaves">
@@ -119,9 +119,9 @@
             </tr>
             <tr>
               <th scope="row">
-                <a href="#report-links">Copy link on /rate</a>
+                <a href="#report-links">Copy link or Share on /rate</a>
               </th>
-              <td>The report, under a random name</td>
+              <td>The report, with your score and rank, under a random name</td>
             </tr>
             <tr>
               <th scope="row"><a href="#counts">Usage counts</a></th>
@@ -145,6 +145,12 @@
           device, so they're there next time. Deleting the wallet on the page,
           or clearing the site's data in your browser, removes them. An exported
           wallet file goes only where you save it.
+        </p>
+        <p>
+          The same goes for the calendar file from Add the dates to your
+          calendar, under My wallet's to-do list. Your browser makes it from
+          dated to-dos, each with its day and its wording, which can name a card
+          and an amount, and nothing is sent to earnrate.
         </p>
         <p>
           A store you search for appears in the address after a #. Browsers
@@ -176,6 +182,11 @@
           The pass then lives in Apple Wallet on your device, under Apple's
           privacy terms. It doesn't check back with earnrate for updates: when
           the quarter ends it expires, and you make a new one.
+        </p>
+        <p>
+          On a cheat sheet someone sent you, Add to Apple Wallet sends the pass
+          server the sender's cards from the link, with their picks and
+          activations and the memberships the link holds, plus today's date.
         </p>
         <h3 id="sync">If you sync with Claude or ChatGPT</h3>
         <p>
@@ -227,6 +238,17 @@
           server and the site's other pages never receive the file, its
           purchases or the result. It doesn't open PDFs, since a PDF statement
           can carry the full card number.
+        </p>
+        <p>
+          Save as image and Save my year as an image draw a picture of the
+          result in your browser. It holds only totals: the months the file
+          covers, how many purchases, what they earned and what the best of your
+          cards would have earned, and your cards' names if you used one or two
+          (the year picture also has a bar for each month, without its amount).
+          It never shows a store, a single purchase, its day or the file's name.
+          Where your browser can share a file, as on a phone, it opens the share
+          sheet; otherwise it downloads. Nothing is sent, as with the rest of
+          the page.
         </p>
         <h3 id="bills">Bills</h3>
         <p>
@@ -326,6 +348,14 @@
           browser, and opening it doesn't read or change anything saved in
           theirs. Anyone you send it to can pass it on.
         </p>
+        <p>
+          Save as image, on the cheat sheet in My wallet or on one someone sent
+          you, draws the sheet as a picture in your browser: each everyday
+          purchase with its card and rate, the quarter and the date. It never
+          shows checkout names, amounts or searches. Where your browser can
+          share a file, as on a phone, it opens the share sheet; otherwise it
+          downloads. Nothing is sent to earnrate.
+        </p>
         <h3 id="move-links">Moving your cards to the iPhone app</h3>
         <p>
           On an iPhone, Open my cards in the app in My wallet makes a link to
@@ -373,8 +403,8 @@
             <code>wallet-which-card</code> (asking At a store which of your
             cards to use), <code>wallet-export</code>,
             <code>wallet-import</code>, <code>cheat-sheet</code> (the cheat
-            sheet was shown), <code>cheat-sheet-image</code> (downloaded as an
-            image, here or on a cheat sheet someone sent),
+            sheet was shown), <code>cheat-sheet-image</code> (saved as an image,
+            here or on a cheat sheet someone sent),
             <code>cheat-sheet-link</code> (sent or copied its link),
             <code>apple-wallet</code> (pressed Add to Apple Wallet, here or on a
             cheat sheet someone sent), <code>wallet-two-years</code> (opened the
@@ -569,6 +599,11 @@
           server and earnrate.dev keep no such list.
         </p>
         <p>
+          <code>earnrate todo --ics &lt;file&gt;</code> writes your dated to-dos
+          as a calendar file at the path you give, and earnrate sends it
+          nowhere.
+        </p>
+        <p>
           There's no telemetry. earnrate doesn't report usage, errors or
           anything else back to me.
         </p>
@@ -599,7 +634,9 @@
           nudges' searches of Apple Maps (below), the app sends nothing else.
           Its links to banks' pages open in Safari, and earnrate.dev pages it
           has no screen for open inside the app, as an ordinary visit to
-          earnrate.dev.
+          earnrate.dev. Share at the bottom of such a page shares its address,
+          including any part after the #, such as a search, and it goes only
+          where you send it.
         </p>
         <p>
           With the app installed, earnrate.dev links to a store, a card, a sent
