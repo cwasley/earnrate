@@ -17,24 +17,44 @@ struct ScoreView: View {
         return model.cachedScore
     }
 
-    // A score worked out before the credits were answered would ask for them
-    // again, so it waits for the new one; a stale number shows as it is.
-    private var waiting: Bool {
+    // A new score is on its way: every change that makes the score stale
+    // starts a try at one, so it's worked out now or in a moment, until it
+    // lands or the try fails.
+    private var working: Bool { model.scoreStale && !model.scoreFailed }
+
+    // No score to show: none, or one worked out before the credits were
+    // answered, which would ask for them again. A stale number shows as it is.
+    private var noScore: Bool {
         guard model.hasCards else { return false }
         guard let score else { return true }
         return score.state == .credits && model.scoreStale && score == model.cachedScore
     }
 
+    private var waiting: Bool { noScore && working }
+
+    private var updating: Bool {
+        working && model.hasCards && score != nil && score == model.cachedScore
+    }
+
+    // Only a first score ever, landing over the outline, rolls the badge
+    // up: one replacing a stand-in just shows, or it reads as the rank
+    // falling to 1x. Never while Moving up rolls the same rank.
+    @State private var firstScore = false
+
     var body: some View {
         ScrollViewReader { proxy in
             List {
-                if let score, !waiting {
+                if let score, !noScore {
                     if score.state == .credits, let credits = score.credits {
                         CreditsFirst(credits: credits, arts: arts(score, credits)) { open(.credits) }
                     } else if let rank = score.rank, let value = score.score {
                         Section {
                         } header: {
-                            ScoreHero(score: score, rank: rank, value: value)
+                            ScoreHero(
+                                score: score, rank: rank, value: value,
+                                reveal: firstScore && !ScoreHistory.shared.movesUp(to: rank.id)
+                            )
+                            .onAppear { firstScore = false }
                         }
                         Section {
                             VStack(alignment: .leading, spacing: 10) {
@@ -43,9 +63,13 @@ struct ScoreView: View {
                                         .font(.subheadline.weight(.semibold))
                                         .fixedSize(horizontal: false, vertical: true)
                                 }
-                                Text(score.sentence)
-                                    .font(.subheadline)
-                                    .fixedSize(horizontal: false, vertical: true)
+                                if updating {
+                                    UpdatingLine()
+                                } else {
+                                    Text(score.sentence)
+                                        .font(.subheadline)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
                                 if !score.how.lines.isEmpty {
                                     HowItsWorkedOut(how: score.how)
                                 }
@@ -90,12 +114,25 @@ struct ScoreView: View {
                             .listRowBackground(Color.clear)
                             .endsList()
                     }
+                } else if noScore {
+                    let stored = waiting ? ScoreHistory.shared.standIn : nil
+                    Section {
+                    } header: {
+                        StandInHero(stored: stored, working: waiting, outOf: model.cachedScore?.outOf ?? "out of 100")
+                    }
+                    if stored != nil {
+                        Section {
+                            UpdatingLine()
+                                .padding(.vertical, 4)
+                        }
+                        .surfaceRows()
+                    }
                 }
             }
             .listSectionSpacing(.compact)
             .canvasList()
-            .overlay {
-                if waiting { ProgressView() }
+            .onChange(of: waiting && ScoreHistory.shared.months.isEmpty, initial: true) { _, now in
+                if now { firstScore = true }
             }
             .task(id: model.revision) {
                 if model.scoreStale { try? await model.walletScore() }
@@ -111,7 +148,7 @@ struct ScoreView: View {
         .navigationTitle("earnrate score")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            if let score, !waiting {
+            if let score, !noScore {
                 ToolbarItem(placement: .primaryAction) {
                     ScoreShareButton(score: score)
                 }
@@ -140,17 +177,15 @@ private struct ScoreHero: View {
     let score: WalletScore
     let rank: WalletScore.Rank
     let value: Int
+    let reveal: Bool
 
     var body: some View {
         VStack(spacing: 14) {
-            ScoreBadge(rank: rank.id, size: .large)
+            ScoreBadge(rank: rank.id, size: .large, reveal: reveal)
                 .accessibilityLabel(rank.spoken)
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .firstTextBaseline, spacing: 6) { figure }
-                VStack(spacing: 0) { figure }
-            }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(score.label)
+            ScoreFigure(value: value, outOf: score.outOf)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(score.label)
             if let next = score.next {
                 Text(next.text)
                     .font(.subheadline.weight(.semibold))
@@ -166,14 +201,72 @@ private struct ScoreHero: View {
         .padding(.bottom, 10)
         .textCase(nil)
     }
+}
+
+// "88 out of 100", on one line where it fits.
+private struct ScoreFigure: View {
+    let value: Int
+    let outOf: String
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) { figure }
+            VStack(spacing: 0) { figure }
+        }
+    }
 
     @ViewBuilder private var figure: some View {
         Text(String(value))
             .font(.figure(.largeTitle))
             .foregroundStyle(Color.primary)
-        Text(score.outOf)
+        Text(outOf)
             .font(.subheadline.weight(.medium))
             .foregroundStyle(Color.inkSecondary)
+    }
+}
+
+// While a score is worked out with none to show: the last one worked out,
+// or before a first score (or another wallet's) the badge's empty outline. Each takes the hero's
+// room, so nothing moves when the score lands. With no score coming, the
+// outline says there's none.
+private struct StandInHero: View {
+    let stored: ScoreHistory.Month?
+    let working: Bool
+    let outOf: String
+
+    var body: some View {
+        VStack(spacing: 14) {
+            if let stored {
+                ScoreBadge(rank: stored.rank, size: .large)
+                ScoreFigure(value: stored.score, outOf: outOf)
+                    .accessibilityElement(children: .combine)
+            } else {
+                ScoreBadgeOutline(size: .large)
+                ZStack {
+                    ScoreFigure(value: 100, outOf: outOf)
+                        .hidden()
+                    Text(working ? "Working out your score…" : "Couldn't work out your score.")
+                        .font(.subheadline)
+                        .foregroundStyle(Color.inkSecondary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, 12)
+        .padding(.bottom, 10)
+        .textCase(nil)
+    }
+}
+
+// In place of the score's sentence while a new score is worked out.
+private struct UpdatingLine: View {
+    var body: some View {
+        Text("Updating…")
+            .font(.subheadline)
+            .foregroundStyle(Color.inkSecondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -200,7 +293,10 @@ private struct ScoreRowLabel: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if !size.isAccessibilitySize { value.fixedSize() }
             }
-            if row.opens != nil { RowChevron() }
+            // Kept, invisible, on a row that opens nothing, so the values
+            // stay in one column.
+            RowChevron()
+                .opacity(row.opens != nil ? 1 : 0)
         }
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)

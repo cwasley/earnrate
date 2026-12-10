@@ -14,9 +14,11 @@ test('moving up never notifies', async () => {
 
 test('moving up shows only above the highest rank reached, and the first score sets it quietly', async () => {
   const moving = await swift('MovingUpView.swift')
-  expect(moving).toContain('guard let highest = history.highestRank else {')
-  expect(moving).toContain(
-    'guard rank.id.place > highest.place else { return }',
+  expect(moving).toContain('guard history.highestRank != nil else {')
+  expect(moving).toContain('guard history.movesUp(to: rank.id) else { return }')
+  const history = await swift('ScoreHistory.swift')
+  expect(history).toMatch(
+    /func movesUp\(to rank: ScoreRank\) -> Bool \{\s*guard let highest = saved\.highestRank else \{ return false \}\s*return rank\.place > highest\.place/,
   )
   expect(moving).toContain('ScoreHistory.shared.reached(rank)')
   expect(moving).toContain('ScoreBadge(rank: rank.id')

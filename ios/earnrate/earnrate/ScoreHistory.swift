@@ -15,13 +15,17 @@ import Observation
         let version: String
     }
 
-    private struct Saved: Codable {
+    private struct Saved: Codable, Equatable {
         var months: [Month] = []
         var highestRank: ScoreRank?
         var lastRankShown: ScoreRank?
         var stamps: [String] = []
         // The last score worked out on older card data, once the data changed.
         var beforeData: Month?
+        // Set when the wallet was emptied or replaced, until its first score:
+        // the last month's score is then another wallet's. Older builds'
+        // history has none, and its last score may stand in.
+        var otherWallet: Bool?
     }
 
     static let monthsKept = 24
@@ -33,6 +37,10 @@ import Observation
     var highestRank: ScoreRank? { saved.highestRank }
     var lastRankShown: ScoreRank? { saved.lastRankShown }
     var stamps: [String] { saved.stamps }
+
+    // The score that stands in while a new one is worked out: the last one,
+    // unless it was another wallet's.
+    var standIn: Month? { saved.otherWallet == true ? nil : saved.months.last }
 
     private init() {
         saved = UserDefaults.standard.data(forKey: Self.key)
@@ -55,6 +63,7 @@ import Observation
             next.months.removeAll { $0.month == entry.month }
             next.months.append(entry)
             next.months = Array(next.months.suffix(Self.monthsKept))
+            next.otherWallet = nil
             if next.highestRank == nil { next.highestRank = rank }
         }
         save(next)
@@ -66,6 +75,20 @@ import Observation
         var next = saved
         next.highestRank = rank
         save(next)
+    }
+
+    // The wallet was emptied or replaced: its last score isn't this one's.
+    func walletReplaced() {
+        guard saved.otherWallet != true, !saved.months.isEmpty else { return }
+        var next = saved
+        next.otherWallet = true
+        save(next)
+    }
+
+    // Whether a score at `rank` brings up Moving up.
+    func movesUp(to rank: ScoreRank) -> Bool {
+        guard let highest = saved.highestRank else { return false }
+        return rank.place > highest.place
     }
 
     func showed(_ rank: ScoreRank) {
@@ -83,9 +106,7 @@ import Observation
     }
 
     private func save(_ next: Saved) {
-        guard next.months != saved.months || next.highestRank != saved.highestRank
-            || next.lastRankShown != saved.lastRankShown || next.stamps != saved.stamps
-            || next.beforeData != saved.beforeData else { return }
+        guard next != saved else { return }
         saved = next
         UserDefaults.standard.set(try? JSONEncoder().encode(next), forKey: Self.key)
     }

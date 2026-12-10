@@ -47,11 +47,11 @@ struct MovingUpModifier: ViewModifier {
         #endif
         guard shown == nil, now.fresh, now.free, let score = now.score, score.state == .ready, let rank = score.rank else { return }
         let history = ScoreHistory.shared
-        guard let highest = history.highestRank else {
+        guard history.highestRank != nil else {
             history.reached(rank.id)
             return
         }
-        guard rank.id.place > highest.place else { return }
+        guard history.movesUp(to: rank.id) else { return }
         shown = score
     }
 }

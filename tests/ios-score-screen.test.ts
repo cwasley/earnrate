@@ -49,14 +49,91 @@ test("the score screen's badge is read as the rank's spoken words", async () => 
   expect(view).toContain('.accessibilityLabel(row.label)')
 })
 
-test('a summary row with nothing to open has no tap and no chevron', async () => {
+test('a summary row with nothing to open has no tap, and its chevron is kept invisible so the values line up', async () => {
   const view = await swift('ScoreView.swift')
   expect(view).toMatch(
     /if let opens = row\.opens \{\s*Button \{ open\(opens\) \} label: \{ ScoreRowLabel\(row: row\) \}[\s\S]*?\} else \{\s*ScoreRowLabel\(row: row\)\s*\}/,
   )
-  expect(block(view, 'private struct ScoreRowLabel')).toContain(
-    'if row.opens != nil { RowChevron() }',
+  expect(block(view, 'private struct ScoreRowLabel')).toMatch(
+    /RowChevron\(\)\s*\.opacity\(row\.opens != nil \? 1 : 0\)/,
   )
+})
+
+test('while a score is worked out the screen stands in for it, never a lone spinner', async () => {
+  const view = await swift('ScoreView.swift')
+  expect(view).not.toContain('ProgressView')
+  expect(view).toMatch(
+    /if updating \{\s*UpdatingLine\(\)\s*\} else \{\s*Text\(score\.sentence\)/,
+  )
+  expect(view).toMatch(
+    /\} else if noScore \{\s*let stored = waiting \? ScoreHistory\.shared\.standIn : nil/,
+  )
+  const standIn = block(view, 'private struct StandInHero')
+  expect(standIn).toContain('ScoreBadge(rank: stored.rank, size: .large)')
+  expect(standIn).toContain('ScoreBadgeOutline(size: .large)')
+  expect(standIn).toContain(
+    'Text(working ? "Working out your score…" : "Couldn\'t work out your score.")',
+  )
+  expect(block(view, 'private struct ScoreHero')).toContain(
+    'ScoreBadge(rank: rank.id, size: .large, reveal: reveal)',
+  )
+})
+
+test('"Updating…" and "Working out your score…" show only while a new score is on its way', async () => {
+  const view = await swift('ScoreView.swift')
+  expect(view).toContain(
+    'private var working: Bool { model.scoreStale && !model.scoreFailed }',
+  )
+  expect(view).toContain('private var waiting: Bool { noScore && working }')
+  expect(view).toMatch(/private var updating: Bool \{\s*working && /)
+  expect(view).toContain('if let score, !noScore {')
+  const model = await swift('AppModel.swift')
+  const score = block(model, 'func walletScore() async throws -> WalletScore?')
+  expect(score).toMatch(
+    /scoreFailed = false\s*do \{[\s\S]*\} catch \{[^}]*if key == scoreKey\(\) \{ scoreFailed = true \}\s*throw error/,
+  )
+  const marks = [
+    ...model.matchAll(/scoreStale = scoreSaved\.key != scoreKey\(\)\n\s*(.*)/g),
+  ]
+  expect(marks.length).toBeGreaterThan(1)
+  for (const [, next] of marks) expect(next).toBe('scoreFailed = false')
+})
+
+test('only a first score over the outline rolls the badge up, never one replacing a stand-in or beside Moving up', async () => {
+  const view = await swift('ScoreView.swift')
+  expect(view).not.toContain('stoodIn')
+  expect(view).toMatch(
+    /reveal: firstScore && !ScoreHistory\.shared\.movesUp\(to: rank\.id\)\s*\)\s*\.onAppear \{ firstScore = false \}/,
+  )
+  expect(view).toMatch(
+    /\.onChange\(of: waiting && ScoreHistory\.shared\.months\.isEmpty, initial: true\) \{ _, now in\s*if now \{ firstScore = true \}/,
+  )
+  expect(view.match(/firstScore = true/g)).toHaveLength(1)
+  expect(block(view, 'private struct StandInHero')).not.toContain('reveal')
+})
+
+test("another wallet's last score never stands in: emptying or replacing the wallet marks it until the next score", async () => {
+  const history = await swift('ScoreHistory.swift')
+  expect(history).toContain('var otherWallet: Bool?')
+  expect(history).toContain(
+    'var standIn: Month? { saved.otherWallet == true ? nil : saved.months.last }',
+  )
+  expect(block(history, 'func record(')).toContain('next.otherWallet = nil')
+  expect(block(history, 'func walletReplaced()')).toContain(
+    'next.otherWallet = true',
+  )
+  const model = await swift('AppModel.swift')
+  expect(block(model, 'private func forgetScore()')).toContain(
+    'ScoreHistory.shared.walletReplaced()',
+  )
+  const move = block(model, 'func applyMove(')
+  expect(move).toContain('if replace && refused == nil && scoreStale {')
+  expect(move).toContain('cachedScore = nil')
+  expect(move.indexOf('await change(')).toBeLessThan(
+    move.indexOf('ScoreHistory.shared.walletReplaced()'),
+  )
+  const view = await swift('ScoreView.swift')
+  expect(view).not.toContain('months.last')
 })
 
 test('the score screen keeps the stamps and share calls other files own', async () => {

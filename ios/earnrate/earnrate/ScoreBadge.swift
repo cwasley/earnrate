@@ -217,6 +217,19 @@ struct ScoreBadge: View {
     }
 }
 
+// Where the badge goes before there's a rank: its shape, outlined, at its
+// size.
+struct ScoreBadgeOutline: View {
+    let size: ScoreBadge.Size
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: 13 * size.scale, style: .continuous)
+            .strokeBorder(Color.inkSecondary.opacity(0.35), lineWidth: 1.5)
+            .frame(width: size.width, height: size.height)
+            .accessibilityHidden(true)
+    }
+}
+
 // The badge's marks, laid out in the 140 × 89 design's points times
 // `scale`. Animatable so the roll moves the number and the dots together.
 private struct BadgeFace: View, Animatable {

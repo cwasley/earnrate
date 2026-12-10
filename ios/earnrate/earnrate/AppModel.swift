@@ -801,6 +801,10 @@ enum AppTab: Hashable {
     // card data or day.
     private(set) var cachedScore: WalletScore? = ScoreFile.load().score
     private(set) var scoreStale = true
+    // The last try at a new score failed: until the next change, the
+    // screens show the stale score as it is, or say there's none, rather
+    // than wait for one.
+    private(set) var scoreFailed = false
 
     // The score for the wallet as it is now: kept for the day, so only the
     // first call after a change waits for the engine (a few seconds).
@@ -816,22 +820,29 @@ enum AppTab: Hashable {
             scoreStale = false
             return scoreSaved.score
         }
-        var fields: [String: Any] = ["today": Day.text(.now)]
-        if let scratch = try await scoreScratch() {
-            fields["scratch"] = ["cardIds": scratch.cardIds, "net": scratch.net]
+        scoreFailed = false
+        do {
+            var fields: [String: Any] = ["today": Day.text(.now)]
+            if let scratch = try await scoreScratch() {
+                fields["scratch"] = ["cardIds": scratch.cardIds, "net": scratch.net]
+            }
+            // Cached under the score's own key: between a wallet save and its
+            // revision, `done` still holds the old wallet's answers.
+            let score = try JSONDecoder().decode(WalletScore?.self, from: try await slow("score|\(key)", "walletScore", fields))
+            // The wallet changed while it was worked out: the next call has it.
+            guard key == scoreKey() else { return score }
+            scoreSaved.key = key
+            scoreSaved.score = score
+            ScoreFile.save(scoreSaved)
+            cachedScore = score
+            scoreStale = false
+            if let score { ScoreHistory.shared.record(score) }
+            return score
+        } catch {
+            // A try for a wallet since changed leaves the newer try's state be.
+            if key == scoreKey() { scoreFailed = true }
+            throw error
         }
-        // Cached under the score's own key: between a wallet save and its
-        // revision, `done` still holds the old wallet's answers.
-        let score = try JSONDecoder().decode(WalletScore?.self, from: try await slow("score|\(key)", "walletScore", fields))
-        // The wallet changed while it was worked out: the next call has it.
-        guard key == scoreKey() else { return score }
-        scoreSaved.key = key
-        scoreSaved.score = score
-        ScoreFile.save(scoreSaved)
-        cachedScore = score
-        scoreStale = false
-        if let score { ScoreHistory.shared.record(score) }
-        return score
     }
 
     // The best one or two cards from every card for this spending: the
@@ -852,6 +863,7 @@ enum AppTab: Hashable {
     private func forgetScore() {
         cachedScore = nil
         scoreStale = false
+        ScoreHistory.shared.walletReplaced()
         guard scoreSaved.score != nil || scoreSaved.key != nil else { return }
         scoreSaved.key = nil
         scoreSaved.score = nil
@@ -951,6 +963,7 @@ enum AppTab: Hashable {
         done = [:]
         working = [:]
         scoreStale = scoreSaved.key != scoreKey()
+        scoreFailed = false
         updateElsewhere()
         warmUp()
     }
@@ -1097,6 +1110,7 @@ enum AppTab: Hashable {
         working = [:]
         if hasCards {
             scoreStale = scoreSaved.key != scoreKey()
+            scoreFailed = false
         } else {
             forgetScore()
         }
@@ -1325,9 +1339,16 @@ enum AppTab: Hashable {
         try await request("moveOffer", ["fragment": fragment], wallet: true)
     }
 
-    // Adds the moved cards, or replaces the wallet with them.
+    // Adds the moved cards, or replaces the wallet with them. Only after the
+    // change succeeds, and only while the new wallet's score is still on its
+    // way, the old wallet's score is let go: one that has landed is the new one.
     func applyMove(_ fragment: String, replace: Bool) async -> String? {
-        await change("applyMove", ["fragment": fragment, "mode": replace ? "replace" : "add"])
+        let refused = await change("applyMove", ["fragment": fragment, "mode": replace ? "replace" : "add"])
+        if replace && refused == nil && scoreStale {
+            ScoreHistory.shared.walletReplaced()
+            cachedScore = nil
+        }
+        return refused
     }
 
     func sentSheet(_ fragment: String) async throws -> SentSheet {
