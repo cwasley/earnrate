@@ -37,13 +37,16 @@ rules:
       }
     rate: 5
     note: Only when booked through Capital One Travel. Flights booked there, and hotel incidentals or upgrades paid outside Capital One Travel, earn the base 2X.
+  - id: capital-one-travel-activities
+    match: { merchants: [capital-one-travel-activities] }
+    rate: 5
+    note: Only when booked through Capital One Travel.
   - id: capital-one-entertainment
     match: { merchants: [capital-one-entertainment] }
     rate: 5
     note: Tickets bought on the Capital One Entertainment ticketing platform only. Cardholder-exclusive pre-sales and tickets bought directly from Capital One Hall or Capital One Arena are excluded.
 # Not modeled on purpose: the $120 Global Entry/TSA PreCheck credit.
 todo:
-  - Capital One's current offer terms (disclosure 43015, linked from the card page as "Important disclosures") pay 5 miles per dollar on "hotels, vacation rentals, rental cars and activities" booked through Capital One Travel, while the card page still lists only hotels, vacation rentals and rental cars. The 5X rule doesn't cover activities until this is settled, and its note no longer says they earn 2X.
   - Network isn't shown in the card page's visible text. Set to mastercard from the page's embedded product data (cardNetwork MasterCard); confirm against a current card or the Rates & Fees disclosure.
 # Issuer text backing each rule; `yarn check-sources` checks it weekly.
 evidence:
@@ -53,6 +56,12 @@ evidence:
   - rule: capital-one-travel-hotels-vacation-rentals-car-rentals
     url: https://www.capitalone.com/credit-cards/venture/
     quote: 'Earn 5X miles on hotels, vacation rentals and rental cars booked through Capital One Travel.'
+  - rule: capital-one-travel-activities
+    url: https://disclosures.capitalone.com/disclosure.43015.en-US.html
+    quote: '(hotels, vacation rentals, rental cars and activities only) made through Capital One Travel'
+  - rule: capital-one-travel-hotels-vacation-rentals-car-rentals
+    url: https://disclosures.capitalone.com/disclosure.43015.en-US.html
+    quote: 'such as hotel incidentals, upgrades or other expenses, will not earn 5 miles per dollar'
   - rule: capital-one-entertainment
     url: https://www.capitalone.com/credit-cards/venture/
     quote: 'Eligible cardholders will earn 5 miles per dollar spent on Capital One Entertainment purchases.'
