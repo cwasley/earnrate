@@ -218,8 +218,8 @@ extension WalletScore {
           },
           {
             "id": "pick:bank-of-america-customized-cash-rewards", "kind": "todo",
-            "title": "Pick your Customized Cash Rewards category", "points": "+2",
-            "label": "Pick your Customized Cash Rewards category, 2 points",
+            "title": "Pick your Bank of America Customized Cash Rewards category", "points": "+2",
+            "label": "Pick your Bank of America Customized Cash Rewards category, 2 points",
             "opens": { "kind": "settings", "cardId": "bank-of-america-customized-cash-rewards", "focus": "picks" }
           },
           {
@@ -261,9 +261,9 @@ extension WalletScore {
         "footer": "earnrate.dev/rate",
         "url": "https://earnrate.dev/rate#88",
         "cards": [
-          { "cardId": "amex-gold", "name": "American Express Gold", "art": { "color": "#d4af6a", "chip": "#d9c08a", "light": true } },
+          { "cardId": "amex-gold", "name": "Amex Gold", "art": { "color": "#d4af6a", "chip": "#d9c08a", "light": true } },
           { "cardId": "chase-freedom-flex", "name": "Chase Freedom Flex", "art": { "color": "#22314f", "chip": "#d9c08a", "light": false } },
-          { "cardId": "bank-of-america-customized-cash-rewards", "name": "Customized Cash Rewards", "art": { "color": "#c8102e", "chip": "#d9c08a", "light": false } }
+          { "cardId": "bank-of-america-customized-cash-rewards", "name": "Bank of America Customized Cash Rewards", "art": { "color": "#c8102e", "chip": "#d9c08a", "light": false } }
         ]
       },
       "dataChanged": "Card terms changed since your last score, and it fell."
@@ -323,8 +323,8 @@ extension WalletScore {
         "footer": "earnrate.dev/rate",
         "url": "https://earnrate.dev/rate",
         "cards": [
-          { "cardId": "amex-platinum", "name": "American Express Platinum", "art": { "color": "#b9bcc0", "chip": "#d9c08a", "light": true } },
-          { "cardId": "amex-gold", "name": "American Express Gold", "art": { "color": "#d4af6a", "chip": "#d9c08a", "light": true } }
+          { "cardId": "amex-platinum", "name": "Amex Platinum", "art": { "color": "#b9bcc0", "chip": "#d9c08a", "light": true } },
+          { "cardId": "amex-gold", "name": "Amex Gold", "art": { "color": "#d4af6a", "chip": "#d9c08a", "light": true } }
         ]
       },
       "dataChanged": ""
