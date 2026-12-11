@@ -72,7 +72,7 @@ describe('fee verdict', () => {
       "Credits at face value: Uber $120, Grubhub $120, Resy $100 and Dunkin' $84. They're worth that only if you'd spend at those places anyway.",
     )
     expect(v?.sentence).toMatch(
-      /^At typical spending the Amex Gold nets about \$\d+ a year more than the best no-fee card, the .+, after its \$325 fee if you use its credits\. Without them it costs about \$\d+ a year more, so it takes about \$\d+ of its \$424 in credits a year, such as Uber and Grubhub, to come out even\.$/,
+      /^At typical spending the Amex Gold nets about \$\d+ a year more than the best no-fee card, the .+, after its \$325 fee if you use its credits\. It costs about \$\d+ a year more without them, so it takes about \$\d+ of its \$424 in credits a year, such as Uber and Grubhub, to come out even\.$/,
     )
     expect(v?.headline).toMatch(
       /^Nets about \$\d+ a year more than the best no-fee card if you use its credits$/,
@@ -84,9 +84,24 @@ describe('fee verdict', () => {
     expect(v?.kind).toBe('if-credits')
     expect(Math.round(v?.creditsNeeded ?? 0)).toBe(895)
     expect(v?.sentence).toMatch(
-      /^At typical spending the Amex Platinum nets about \$[\d,]+ a year more than the best no-fee card, the .+, after its \$895 fee if you use its credits\. Without them it earns about the same as that card, so its fee is covered only if you use that much of its \$[\d,]+ in credits a year, such as .+\.$/,
+      /^At typical spending the Amex Platinum nets about \$[\d,]+ a year more than the best no-fee card, the .+, after its \$895 fee if you use its credits\. On earning alone it matches that card, so you'd need to use the fee's worth of its \$[\d,]+ in credits a year, such as .+\.$/,
     )
     expect(v?.sentence.match(/\$895/g)).toHaveLength(1)
+  })
+
+  test('a card with one credit names it once, as "its $300 credit"', () => {
+    const v = verdictOf('capital-one-venture-x')
+    expect(v?.verdict).toBe('Worth it if you use the credit')
+    const needed = Math.round(v?.creditsNeeded ?? 0)
+    expect(v?.creditsLine).toBe(
+      `$${String(needed)} of its $300 credit a year matches a no-fee card`,
+    )
+    expect(v?.sentence).toMatch(
+      /^At typical spending the Capital One Venture X Rewards nets about \$\d+ a year more than the best no-fee card, the .+, after its \$395 fee if you use its credit\. It costs about \$\d+ a year more without it, so it takes about \$\d+ of its \$300 credit a year to come out even\.$/,
+    )
+    expect(v?.headline).toMatch(
+      /^Nets about \$\d+ a year more than the best no-fee card if you use its credit$/,
+    )
   })
 
   test('Amex Gold held with Uber and Grubhub marked used reads like its middle row', () => {

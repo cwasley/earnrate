@@ -201,9 +201,14 @@ export function feeVerdict(
     leader?.name ?? null,
     choices,
   )
+  // "its $300 credit", "$424 in credits"
+  const allCredits = (its: boolean) =>
+    n === 1
+      ? `its ${wholeDollars(all)} credit`
+      : `${its ? 'its ' : ''}${wholeDollars(all)} in credits`
   const creditsLine = (shown: boolean) =>
     shown
-      ? `${wholeDollars(needed)} of ${wholeDollars(all)} in credits a year matches a no-fee card`
+      ? `${wholeDollars(needed)} of ${allCredits(false)} a year matches a no-fee card`
       : null
 
   if (held !== null) {
@@ -302,8 +307,8 @@ export function feeVerdict(
         ? none.kind === 'even'
           ? `${ahead}, and comes out about even without ${them}.`
           : wholeDollars(needed) === fee
-            ? `${ahead}. Without ${them} it earns about the same as that card, so its fee is covered only if you use that much of its ${wholeDollars(all)} in credits a year${such}.`
-            : `${ahead}. Without ${them} it costs about ${wholeDollars(needed)} a year more, so it takes about ${wholeDollars(needed)} of its ${wholeDollars(all)} in credits a year${such === '' ? '' : `${such},`} to come out even.`
+            ? `${ahead}. On earning alone it matches that card, so you'd need to use the fee's worth of ${allCredits(true)} a year${such}.`
+            : `${ahead}. It costs about ${wholeDollars(needed)} a year more without ${them}, so it takes about ${wholeDollars(needed)} of ${allCredits(true)} a year${such === '' ? '' : `${such},`} to come out even.`
         : kind === 'even'
           ? none.kind === 'even'
             ? `${at} the ${name} comes out about even with ${versus} after its ${fee} fee, with or without ${lone}.`
