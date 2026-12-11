@@ -205,19 +205,21 @@ function ruleDates(now: unknown, rule: Rule): string {
 }
 
 // Whether, without `rule`, its purchases earned the card's everyday rate:
-// no other rule in force over the same days covers any of its stores or
-// categories. A rule on picks or on everything isn't said either way.
+// no other rule in force over the same days covers any of its purchases,
+// whether that rule is wider (dining over coffee shops), narrower (hotels
+// under travel) or a store whose category overlaps its own. A rule on picks
+// or on everything isn't said either way, nor one beside a rule on store
+// codes.
 function earnedBase(catalog: Catalog, card: Card, rule: Rule): boolean {
   const m = rule.match
   if (m.any === true || m.choice !== undefined) return false
   const merchants = m.merchants ?? []
-  const categories = [
-    ...(m.categories ?? []),
-    ...merchants.flatMap((id) => {
-      const category = findMerchant(catalog, id)?.category
-      return category === undefined ? [] : [category]
-    }),
-  ]
+  const own = m.categories ?? []
+  const categoryOf = (id: string) => {
+    const category = findMerchant(catalog, id)?.category
+    return category === undefined ? [] : [category]
+  }
+  const categories = [...own, ...merchants.flatMap(categoryOf)]
   if (merchants.length === 0 && categories.length === 0) return false
   const from = rule.valid_from ?? ''
   const to = rule.valid_to ?? '9999-12-31'
@@ -227,9 +229,21 @@ function earnedBase(catalog: Catalog, card: Card, rule: Rule): boolean {
     if ((other.valid_from ?? '') > to) return true
     const o = other.match
     if (o.any === true || o.choice !== undefined) return false
-    if ((o.merchants ?? []).some((id) => merchants.includes(id))) return false
-    return !(o.categories ?? []).some((c) =>
-      categories.some((own) => categoryMatches(c, own)),
+    if ((o.mccs?.length ?? 0) > 0) return false
+    const theirs = o.merchants ?? []
+    if (theirs.some((id) => merchants.includes(id))) return false
+    const overlap = (a: string, b: string) =>
+      categoryMatches(a, b) || categoryMatches(b, a)
+    if (
+      theirs
+        .flatMap(categoryOf)
+        .some((c) => own.some((mine) => overlap(mine, c)))
+    )
+      return false
+    return !(o.categories ?? []).some(
+      (c) =>
+        categories.some((mine) => categoryMatches(c, mine)) ||
+        own.some((mine) => categoryMatches(mine, c)),
     )
   })
 }

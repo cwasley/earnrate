@@ -342,6 +342,33 @@ describe('headlines', () => {
     )
   })
 
+  test('a new rule beside one that already covered part of its purchases says none', () => {
+    const added = (card: string, now: object) =>
+      changeHeadline(
+        catalog,
+        ChangeSchema.parse({
+          cause: 'issuer',
+          card,
+          field: 'rules.added',
+          was: null,
+          now: { id: 'added', ...now },
+          source: 'https://example.com/',
+        }),
+      )
+    expect(
+      added('amex-gold', { rate: 2, match: { categories: ['travel'] } }),
+    ).toMatch(/: none → 2x/)
+    expect(
+      added('citi-double-cash', {
+        rate: 3,
+        match: { categories: ['travel.hotels'] },
+      }),
+    ).toMatch(/: none → 3%/)
+    expect(
+      added('citi-double-cash', { rate: 3, match: { categories: ['dining'] } }),
+    ).toMatch(/: 2% cash back \(its everyday rate\) → 3%/)
+  })
+
   test('a new rule that starts later says when, and that it needs activating', () => {
     const grocery = issuerChanges(releases).find(
       (d) =>
