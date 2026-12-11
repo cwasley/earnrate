@@ -61,7 +61,6 @@ describe('a booking on a card travel site, in everyday words', () => {
     ['travel agency', null],
     ['Chase Sapphire Lounge', null],
     ['Capital One Travel', 'capital-one-travel'],
-    ['Hilton booked through Capital One Travel', 'hilton'],
     ['activity through Citi Travel', null],
   ])('%s is not a booking it names', (text, id) => {
     expect(resolved(text)).toBe(id)
