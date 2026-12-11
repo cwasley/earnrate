@@ -5,51 +5,29 @@ import {
   bigPurchase,
   cardFeeWorth,
   feeWorthView,
-  cardPage,
-  cardSettings,
   compareCards,
   nextCard,
-  reminders,
-  useApplePoi,
-  useCatalog,
-  usePlaceWords,
-  walletHome,
   widgets,
 } from '../ios/engine/entry.ts'
-import { loadApplePoi, loadCatalog, loadPlaceWords } from '../src/data/load.ts'
 import type { Catalog } from '../src/schema/catalog.ts'
+import { scan, sweptCards, SWEEP_TIMEOUT, unused } from './no-minus-helpers.ts'
 import {
-  scan,
-  sweptCards,
-  SWEEP_TIMEOUT,
-  unexplained,
-  unused,
-  type Allowed,
-  type Finding,
-} from './no-minus-helpers.ts'
-
-const TODAY = '2026-12-06'
-
-const ALLOWED: Allowed[] = []
+  ALLOWED,
+  alone,
+  check,
+  found,
+  TODAY,
+  useData,
+} from './no-minus-app-helpers.ts'
 
 let catalog: Catalog
-const found: Finding[] = []
-const swept = sweptCards((await loadCatalog()).cards).map((c) => c.id)
-const alone = (id: string) => ({ cards: [{ id }] })
 const withOthers = (id: string) => ({
   cards: [{ id }, { id: 'citi-double-cash' }, { id: 'amex-gold' }],
 })
 
 beforeAll(async () => {
-  catalog = await loadCatalog()
-  useCatalog(catalog)
-  useApplePoi(await loadApplePoi(undefined, catalog))
-  usePlaceWords(await loadPlaceWords(undefined, catalog))
+  catalog = await useData()
 })
-
-const check = (from: number) => {
-  expect(unexplained(found.slice(from), ALLOWED)).toEqual([])
-}
 
 // The iPhone app's engine entry points, which share the engine's text
 // helpers with earnrate.dev.
@@ -89,27 +67,6 @@ describe('no iPhone app screen shows a negative figure', () => {
     scan('app widgets', widgets({ today: TODAY }), found)
     check(from)
   })
-
-  // One test per card: the six screens take a few hundred milliseconds a
-  // card, too slow to sweep in one test on a CI runner.
-  test.for(swept)(
-    'widgets, My wallet, card page, settings and reminders, with %s held alone',
-    (id) => {
-      const from = found.length
-      const wallet = alone(id)
-      scan(`app widgets ${id}`, widgets({ wallet, today: TODAY }), found)
-      scan(`app wallet ${id}`, walletHome({ wallet, today: TODAY }), found)
-      scan(`app card ${id}`, cardPage({ id, today: TODAY }), found)
-      scan(`app held card ${id}`, cardPage({ id, wallet, today: TODAY }), found)
-      scan(
-        `app card settings ${id}`,
-        cardSettings({ id, wallet, today: TODAY }),
-        found,
-      )
-      scan(`app reminders ${id}`, reminders({ wallet, today: TODAY }), found)
-      check(from)
-    },
-  )
 
   test(
     'whether the fee is worth it, held alone and not, at every spending level, for every card',
