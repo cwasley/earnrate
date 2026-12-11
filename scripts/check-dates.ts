@@ -2,8 +2,8 @@
 // the cards it checked now show its day, which don't and why.
 //   node scripts/check-dates.ts <results.json> [--fail-unchecked]
 // The workflows end with --fail-unchecked, so a run that leaves any card
-// with an old date fails where Collin sees it, after its issue comment,
-// unless a person re-read it by hand in the last HAND_CHECK_DAYS days.
+// with a date older than the run's fails where Collin sees it, after its
+// issue comment, unless a person re-read it by hand on or after the run.
 import { readFile } from 'node:fs/promises'
 import { parseArgs } from 'node:util'
 import { loadCatalog } from '../src/data/load.ts'
@@ -12,9 +12,9 @@ import { quotesHash, type SourceStatus } from '../src/schema/checks.ts'
 import { withPerkEvidence } from '../src/sources/check.ts'
 import {
   failing,
-  HAND_CHECK_DAYS,
+  handCheck,
+  handCheckCommand,
   problemLines,
-  recentHandCheck,
   runVerdict,
   RunResultsSchema,
   unchecked,
@@ -50,7 +50,7 @@ export function datesSummary(
   out.push(`  keep an earlier date: ${String(failed.size)}`)
   for (const c of results.cards) {
     if (!failed.has(c.id)) continue
-    const hand = recentHandCheck(results, c, status)
+    const hand = handCheck(results, c, status)
     out.push(
       `    ${c.id}${hand === null ? '' : ` (hand-checked on ${shortDate(hand)})`}`,
     )
@@ -89,7 +89,7 @@ if (import.meta.main) {
   const red = failing(results, catalog.checks)
   if (values['fail-unchecked'] === true && red.length > 0) {
     process.stderr.write(
-      `${String(red.length)} card(s) weren't checked this run or by hand in the last ${String(HAND_CHECK_DAYS)} days, and keep an earlier date; see the run's report.\n`,
+      `${String(red.length)} card(s) weren't checked this run or by hand since, so they'd show a date older than it; re-read their pages, then: ${handCheckCommand(red.map((c) => c.id))}\n`,
     )
     process.exitCode = 1
   }

@@ -78,8 +78,8 @@ jobs:
           node-version-file: .node-version
           cache: yarn
       - run: yarn install --frozen-lockfile
-      # The last checked dates, so a card re-read by hand in the last 8 days
-      # doesn't turn the run red. Without them such a card stays red.
+      # The last checked dates, so a card re-read by hand on the run's day
+      # (after a red run, say) doesn't turn it red. Without them it stays red.
       - run: node scripts/fetch-checks.ts
         continue-on-error: true
       - run: yarn playwright install --with-deps chromium
