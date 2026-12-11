@@ -171,7 +171,7 @@ export function cheaperCardsTable(ctx: PageContext, c: CheaperCards): string {
   const fee = (r: CheaperRow) => (r.fee === 0 ? 'None' : wholeDollars(r.fee))
   const row = (r: CheaperRow, own: boolean) =>
     `<tr><td>${own ? `<strong>${esc(ctx.shortName(r.cardId))}</strong>` : `<a href="/cards/${r.cardId}">${esc(ctx.shortName(r.cardId))}</a>`}</td><td>${esc(fee(r))}</td><td>${cell(r)}</td></tr>`
-  return `<table class="numbers"><thead><tr><th>Card</th><th>Annual fee</th><th>Nets a year</th></tr></thead><tbody>${row(c.own, true)}${c.rows.map((r) => row(r, false)).join('')}</tbody></table>`
+  return `<table class="numbers"><thead><tr><th>Card</th><th>Annual fee</th><th>Nets a year on its own</th></tr></thead><tbody>${row(c.own, true)}${c.rows.map((r) => row(r, false)).join('')}</tbody></table>`
 }
 
 // The table's verdict and what its figures assume, for the section's
