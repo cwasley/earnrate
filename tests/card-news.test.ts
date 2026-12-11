@@ -120,7 +120,7 @@ describe('which changes notify', () => {
     const news = cardNews(real, [discover], '2026.11.30', shortName)
     expect(news?.title).toBe('Discover it Cash Back')
     expect(news?.body).toBe(
-      'Rate at grocery stores and bakeries: none → 5% cash back, Jan 1 – Mar 31, 2027, once activated, and 2 more changes',
+      'Rate at grocery stores and bakeries: 1% cash back (its everyday rate) → 5% cash back, Jan 1 – Mar 31, 2027, once activated, and 2 more changes',
     )
   })
 })

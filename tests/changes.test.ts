@@ -284,6 +284,91 @@ describe('headlines', () => {
     expect(() => line('todo', [], [])).toThrow()
   })
 
+  test('every bank change on record has a headline that reads', () => {
+    const changes = issuerChanges(releases)
+    expect(changes.length).toBeGreaterThan(0)
+    const bad = changes.flatMap(({ change }) => {
+      const where = `${change.cards?.[0] ?? ''} ${change.field ?? ''}`
+      try {
+        const line = changeHeadline(catalog, change)
+        return /\$0 → \$0|undefined|NaN|\[object/.test(line)
+          ? [`${where}: ${line}`]
+          : []
+      } catch (e) {
+        return [`${where}: ${String(e)}`]
+      }
+    })
+    expect(bad).toEqual([])
+  })
+
+  test("a bank change to a part the headline can't describe is refused", () => {
+    const line = (field: string, was: unknown, now: unknown) =>
+      changeHeadline(
+        catalog,
+        ChangeSchema.parse({
+          cause: 'issuer',
+          card: 'capital-one-venture',
+          field,
+          was,
+          now,
+          source: 'https://www.capitalone.com/credit-cards/venture/',
+        }),
+      )
+    expect(() =>
+      line('welcome_offer.note', 'Limited-time offer.', 'Available now.'),
+    ).toThrow('no headline for a bank change to welcome_offer.note')
+    expect(() =>
+      line(
+        'rules.capital-one-travel-hotels-vacation-rentals-car-rentals.match',
+        { merchants: ['capital-one-travel-hotels'] },
+        {
+          merchants: [
+            'capital-one-travel-hotels',
+            'capital-one-travel-activities',
+          ],
+        },
+      ),
+    ).toThrow('no headline for a bank change to rules.')
+  })
+
+  test('a new rule on purchases that earned the everyday rate says that rate', () => {
+    const activities = issuerChanges(releases).find(
+      (d) =>
+        d.change.cards?.[0] === 'capital-one-venture' &&
+        d.change.field === 'rules.capital-one-travel-activities',
+    )
+    expect(activities && changeHeadline(catalog, activities.change)).toBe(
+      "Capital One Venture's rate on activities through Capital One Travel: 2x Capital One miles (its everyday rate) → 5x Capital One miles",
+    )
+  })
+
+  test('a new rule beside one that already covered part of its purchases says none', () => {
+    const added = (card: string, now: object) =>
+      changeHeadline(
+        catalog,
+        ChangeSchema.parse({
+          cause: 'issuer',
+          card,
+          field: 'rules.added',
+          was: null,
+          now: { id: 'added', ...now },
+          source: 'https://example.com/',
+        }),
+      )
+    expect(
+      added('amex-gold', { rate: 2, match: { categories: ['travel'] } }),
+    ).toMatch(/: none → 2x/)
+    expect(
+      added('citi-double-cash', {
+        rate: 3,
+        match: { categories: ['travel.hotels'] },
+      }),
+    ).toMatch(/: none → 3%/)
+    expect(
+      added('citi-double-cash', { rate: 3, match: { categories: ['dining'] } }),
+    ).toMatch(/: 2% cash back \(its everyday rate\) → 3%/)
+  })
+
   test('a new rule that starts later says when, and that it needs activating', () => {
     const grocery = issuerChanges(releases).find(
       (d) =>
@@ -291,7 +376,7 @@ describe('headlines', () => {
         d.change.field === 'rules.q1-2027-grocery',
     )
     expect(grocery && changeHeadline(catalog, grocery.change)).toBe(
-      "Discover it Cash Back's rate at grocery stores and bakeries: none → 5% cash back, Jan 1 – Mar 31, 2027, once activated",
+      "Discover it Cash Back's rate at grocery stores and bakeries: 1% cash back (its everyday rate) → 5% cash back, Jan 1 – Mar 31, 2027, once activated",
     )
   })
 })

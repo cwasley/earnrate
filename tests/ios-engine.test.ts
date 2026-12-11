@@ -2465,6 +2465,25 @@ describe('the answer options and the wallet extras', () => {
     )
   })
 
+  test("answers and wallet screens mark a saved point value as the person's own, as the site does", () => {
+    const wallet = {
+      version: 1,
+      valuations: { MR: 1.7 },
+      cards: [{ id: 'amex-gold' }, { id: 'citi-double-cash' }],
+    }
+    const lines = (scope: 'yours' | 'every') =>
+      answer({ query: 'whole foods', wallet, today, scope }).assumes
+    for (const scope of ['yours', 'every'] as const)
+      expect(lines(scope), scope).toContainEqual(
+        expect.stringMatching(
+          /^Points count at 1\.7¢ for Amex Membership Rewards \(your saved value\)/,
+        ),
+      )
+    expect(walletWorth({ wallet, today })?.assumes).toContain(
+      'Points count at 1.7¢ for Amex Membership Rewards (your saved value).',
+    )
+  })
+
   test("Add to Apple Wallet sends exactly the site form's fields", () => {
     const wallet = walletWith(['amex-gold', 'chase-freedom-flex'])
     const pass = walletPass({ wallet, today })
@@ -5037,7 +5056,7 @@ describe('card vs card', () => {
     expect(valued.verdict).toMatch(/^For you, /)
     expect(valued.year.title).toBe('Your year')
     expect(valued.basis).toContain(
-      '2¢ for Amex Membership Rewards (your value)',
+      '2¢ for Amex Membership Rewards (your saved value)',
     )
     const net = (s: typeof plain, side: 'a' | 'b') =>
       s.year.rows.find((r) => r.id === 'net')?.[side]
