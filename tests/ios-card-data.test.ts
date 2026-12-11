@@ -10,6 +10,13 @@ import {
   type SourceStatus,
 } from '../src/schema/checks.ts'
 import { versionFile } from '../src/data/catalog-file.ts'
+import {
+  offerChecked,
+  offerCheckedOn,
+  offerSeenText,
+} from '../src/engine/checked.ts'
+import { inEffect } from '../src/engine/periods.ts'
+import { capitalize } from '../src/engine/text.ts'
 import { ROOT } from './helpers.ts'
 
 // Each engine is the built script in a context of its own, as each Engine
@@ -384,7 +391,119 @@ describe("a card's checked day", () => {
     ).toEqual({ format: file.format, version: file.version })
   })
 
-  test("the offer keeps its own day, and checks don't follow a newer release", () => {
+  test("offers are dated by the version file's offer checks, as the site dates them", () => {
+    const offerReview = (id: string) =>
+      offerCheckedOn(catalog.cards.find((c) => c.id === id) ?? platinum())
+    const pass = (
+      passed: string,
+      evidence: Catalog['cards'][number]['evidence'],
+      mode: 'full' | 'offers',
+    ) => ({
+      passed,
+      hash: quotesHash({ evidence }, mode),
+      by: 'automatic' as const,
+    })
+    const status: SourceStatus = {
+      version: 1,
+      cards: Object.fromEntries(
+        catalog.cards.map((c) => [
+          c.id,
+          {
+            full: pass('2026-12-08', checkedEvidence(catalog, c), 'full'),
+            offers: pass('2026-12-10', c.evidence, 'offers'),
+          },
+        ]),
+      ),
+    }
+    const site = { ...catalog, checks: status }
+    const built = versionFile(
+      { format: file.format, version: file.version },
+      site,
+    )
+    expect(built.checks?.offers).toMatchObject({
+      'amex-platinum': '2026-12-10',
+    })
+    const engine = loadedWith(JSON.stringify(built.checks))
+    const issuer = (c: Catalog['cards'][number]) =>
+      catalog.issuers.find((i) => i.id === c.issuer)?.name ?? ''
+    // A card with an offer from each issuer: a card page takes a while.
+    const byIssuer = new Map(
+      catalog.cards
+        .filter((c) => c.welcome_offer && inEffect(c.welcome_offer, today))
+        .map((c) => [c.issuer, c]),
+    )
+    for (const card of byIssuer.values()) {
+      const page = ask(engine.cardPage, { id: card.id, today }) as {
+        offer: { asOf: string } | null
+      }
+      expect(page.offer?.asOf, card.id).toBe(
+        `${capitalize(offerSeenText(offerChecked(card, site), issuer(card)))}.`,
+      )
+    }
+    expect(
+      (
+        ask(engine.cardPage, { id: 'amex-platinum', today }) as {
+          offer: { asOf: string }
+        }
+      ).offer.asOf,
+    ).toBe("Offer seen on American Express' page Dec 10, 2026.")
+    const compare = ask(engine.compareCards, {
+      a: 'amex-platinum',
+      b: 'chase-sapphire-preferred',
+      today,
+    }) as Compare
+    expect(compare.offers.cards[0]?.asOf).toBe(
+      "Offer seen on American Express' page Dec 10, 2026.",
+    )
+    const next = ask(
+      (engine as unknown as { nextCard: (r: string) => string }).nextCard,
+      { all: true, today },
+    ) as { rows: { card: { id: string }; offer: string; asOf: string }[] }
+    const row = next.rows.find((r) => offerReview(r.card.id) < '2026-12-10')
+    expect(row?.offer).toContain(
+      "Public offer seen on the bank's page Dec 10, 2026.",
+    )
+    expect(row?.asOf).toMatch(/^Offer seen Dec 10, 2026/)
+  })
+
+  test('without offer days (an older version file, or none yet) offers keep their review day', () => {
+    const engine = loadedWith(
+      JSON.stringify({ 'chase-sapphire-preferred': '2026-12-01' }),
+    )
+    const page = ask(engine.cardPage, { id: 'amex-platinum', today }) as {
+      offer: { asOf: string } | null
+    }
+    expect(page.offer?.asOf).toMatch(/^Per the bank's page as of /)
+    const none = fresh()
+    none.load(bundle)
+    expect(
+      (
+        ask(none.cardPage, { id: 'amex-platinum', today }) as {
+          offer: { asOf: string }
+        }
+      ).offer.asOf,
+    ).toMatch(/^Per the bank's page as of /)
+  })
+
+  test('a compared card with no offer is undated', () => {
+    const engine = loadedWith(JSON.stringify({}))
+    const none = catalog.cards.find((c) => c.welcome_offer === undefined)
+    if (!none) throw new Error('every card has an offer')
+    const screen = ask(engine.compareCards, {
+      a: none.id,
+      b: 'amex-platinum',
+      today,
+    }) as {
+      offers: {
+        cards: { card: { id: string }; terms: string; asOf: string | null }[]
+      }
+    }
+    const row = screen.offers.cards.find((c) => c.card.id === none.id)
+    expect(row?.terms).toBe("No public welcome offer on its bank's page.")
+    expect(row?.asOf).toBeNull()
+  })
+
+  test("the offer keeps its later review, and checks don't follow a newer release", () => {
     const engine = loadedWith(JSON.stringify({ 'amex-platinum': '2026-12-01' }))
     const offers = (
       ask(engine.compareCards, {
@@ -393,7 +512,8 @@ describe("a card's checked day", () => {
         today,
       }) as Compare
     ).offers.cards
-    expect(offers[0]?.asOf ?? '').not.toContain('Dec 1, 2026')
+    expect(offers[0]?.asOf).toMatch(/^Per the bank's page as of /)
+    expect(offers[0]?.asOf).not.toContain('Dec 1, 2026')
     const reviewed = {
       ...file,
       data: {

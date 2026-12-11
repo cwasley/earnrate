@@ -46,10 +46,12 @@ import {
   sheetPictureSubtitle,
 } from '../../site/app/sheet-picture-text.ts'
 import {
+  appOfferStatus,
   CATALOG_FILE_FORMAT,
   compareDataVersions,
   parseCatalogFile,
 } from '../../src/data/catalog-file.ts'
+import { offerChecked, offerSeenText } from '../../src/engine/checked.ts'
 import { walletProblems } from '../../src/data/integrity.ts'
 import {
   BONUS_RULES_COLUMN,
@@ -276,7 +278,6 @@ import {
   historyOf,
   offerEligibility,
   OFFERS_MAY_DIFFER,
-  offerCheckedOn,
   offerOrder,
   offerShortTerms,
   offerTerms,
@@ -551,15 +552,38 @@ let text: ReturnType<typeof cardText> | null = null
 // The day earnrate.dev last checked each card's issuer pages, by card id,
 // from the `checks` in its catalog-version.json.
 let pageChecks: Record<string, string> = {}
+// The `checks` object as stored, for its offer days (appOfferStatus).
+let storedChecks: unknown = null
+// The catalog as loaded, before withOfferChecks.
+let ownCatalog: Catalog | null = null
+
+// The catalog with the offer days of `checks` as its status file, so
+// offerChecked dates an offer as the site does. Without them (an older
+// version file, or none yet), offers keep their review dates.
+function withOfferChecks(next: Catalog): Catalog {
+  return storedChecks === null
+    ? next
+    : {
+        ...next,
+        checks: appOfferStatus(next.cards, storedChecks, localToday()),
+      }
+}
 
 // The `checks` object as the app stored it; anything else, or a day that
 // isn't a string, is left out, so the page shows its review date as before.
+// Its `offers` object (iPhone build 65 on) dates offers; older engines drop
+// it with the other values that aren't strings.
 export function useChecks(json: string): number {
   let parsed: unknown
   try {
     parsed = JSON.parse(json)
   } catch {
     parsed = null
+  }
+  storedChecks = parsed
+  if (ownCatalog !== null) {
+    catalog = withOfferChecks(ownCatalog)
+    text = null
   }
   pageChecks =
     typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
@@ -586,6 +610,12 @@ export function cardChecked(
     day >= card.last_verified
     ? { day, pages: true }
     : { day: card.last_verified, pages: false }
+}
+
+// "Offer seen on American Express' page Dec 10, 2026." after a check, or
+// "Per the bank's page as of Nov 4, 2026.", as earnrate.dev dates it.
+function offerSeenLine(card: Card): string {
+  return `${capitalize(offerSeenText(offerChecked(card, loaded()), names().issuerName(card.issuer)))}.`
 }
 
 // "Checked on American Express' pages Dec 1, 2026." (possessive(), as
@@ -4978,7 +5008,7 @@ export function cardPage(request: {
     o && inEffect(o, today)
       ? {
           terms: `${offerTerms(o, currencyName(c, card.currency))}${o.valid_to ? `, through ${shortDate(o.valid_to)}` : ''}.`,
-          asOf: `Per the bank's page as of ${shortDate(offerCheckedOn(card))}.`,
+          asOf: offerSeenLine(card),
           again: repeatRuleText(c, card),
           note: o.note ?? null,
           mayDiffer: OFFERS_MAY_DIFFER,
@@ -5566,7 +5596,6 @@ export function compareCards(request: {
   const offerOf = (card: Card): CompareOffer => {
     const o = card.welcome_offer
     const live = o !== undefined && inEffect(o, today) ? o : null
-    const checked = shortDate(offerCheckedOn(card))
     const fee = card.annual_fee
     const first = card.first_year_fee
     const e = wallet
@@ -5576,8 +5605,8 @@ export function compareCards(request: {
       card: cardRow(card.id, held),
       terms: live
         ? `${offerTerms(live, currencyName(c, card.currency))}${live.valid_to ? `, through ${shortDate(live.valid_to)}` : ''}.`
-        : `No public welcome offer on its bank's page as of ${checked}.`,
-      asOf: live ? `Per the bank's page as of ${checked}.` : null,
+        : "No public welcome offer on its bank's page.",
+      asOf: live ? offerSeenLine(card) : null,
       firstYear:
         fee !== undefined && first !== undefined && first !== fee
           ? `Annual fee ${first === 0 ? 'waived' : wholeDollars(first)} the first year, then ${wholeDollars(fee)}.`
@@ -11115,7 +11144,8 @@ export function addCards(request: {
 
 // Tests hand the catalog over directly; the app parses it from the bundle.
 export function useCatalog(next: Catalog, version = ''): number {
-  catalog = next
+  ownCatalog = next
+  catalog = withOfferChecks(next)
   dataVersion = version
   text = null
   return next.cards.length

@@ -1,8 +1,9 @@
 import type { Card } from '../schema/card.ts'
 import {
   checkedEvidence,
+  checkedQuotes,
   validPass,
-  type CheckMode,
+  type CheckPass,
   type CheckedBy,
 } from '../schema/checks.ts'
 import type { Catalog } from '../schema/catalog.ts'
@@ -39,29 +40,41 @@ export type CheckCatalog = Pick<
   'checks' | 'cards' | 'perks' | 'protections' | 'travelSites'
 >
 
-function checkedFor(
-  card: Checkable,
-  catalog: CheckCatalog,
-  mode: CheckMode,
+// A pass's day when it's later than the review, else the review.
+function checkedOn(
+  reviewed: string,
+  pass: Pick<CheckPass, 'passed' | 'by'> | null,
 ): Checked {
-  const reviewed = mode === 'offers' ? offerCheckedOn(card) : card.last_verified
-  const pass = validPass(
-    catalog.checks,
-    mode === 'full'
-      ? { id: card.id, evidence: checkedEvidence(catalog, card) }
-      : card,
-    mode,
-  )
   return pass !== null && pass.passed > reviewed
     ? { day: pass.passed, by: pass.by, reviewed }
     : { day: reviewed, by: 'review', reviewed }
 }
 
-export const cardChecked = (card: Checkable, catalog: CheckCatalog) =>
-  checkedFor(card, catalog, 'full')
+const fullPass = (card: Checkable, catalog: CheckCatalog) =>
+  validPass(
+    catalog.checks,
+    { id: card.id, evidence: checkedEvidence(catalog, card) },
+    'full',
+  )
 
-export const offerChecked = (card: Checkable, catalog: CheckCatalog) =>
-  checkedFor(card, catalog, 'offers')
+export const cardChecked = (card: Checkable, catalog: CheckCatalog) =>
+  checkedOn(card.last_verified, fullPass(card, catalog))
+
+// The later of the offers pass and the full pass, which found every quote,
+// the offer's too. A card with no offer quotes keeps its review: no check
+// confirms an absence.
+export function offerChecked(card: Checkable, catalog: CheckCatalog): Checked {
+  if (checkedQuotes(card, 'offers').length === 0)
+    return checkedOn(offerCheckedOn(card), null)
+  const offers = validPass(catalog.checks, card, 'offers')
+  const full = fullPass(card, catalog)
+  return checkedOn(
+    offerCheckedOn(card),
+    full !== null && (offers === null || full.passed > offers.passed)
+      ? full
+      : offers,
+  )
+}
 
 // "Checked on American Express' pages Dec 1, 2026", "Checked by hand against
 // Wells Fargo's pages Nov 20, 2026", or the review's "Checked against Chase's

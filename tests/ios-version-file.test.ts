@@ -5,6 +5,8 @@ import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { promisify } from 'node:util'
+import { createContext, runInContext } from 'node:vm'
+import { transform } from 'esbuild'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import { versionFile } from '../src/data/catalog-file.ts'
 import { loadCatalog } from '../src/data/load.ts'
@@ -53,6 +55,11 @@ const built = versionFile(
                 { evidence: checkedEvidence(catalog, c) },
                 'full',
               ),
+              by: 'automatic' as const,
+            },
+            offers: {
+              passed: '2099-01-02',
+              hash: quotesHash(c, 'offers'),
               by: 'automatic' as const,
             },
           },
@@ -157,16 +164,25 @@ describe.skipIf(!swiftc)("the app's card data check", () => {
     )
   })
 
-  test('reads the version file the site builds from the source check, and keeps its checks', async () => {
-    expect(Object.keys(built.checks ?? {})).toHaveLength(3)
+  test('reads the version file the site builds from the source check, and keeps its checks and offer days as sent', async () => {
+    const offers = built.checks?.offers
+    expect(Object.keys(built.checks ?? {})).toHaveLength(4)
+    expect(Object.keys(offers ?? {})).toHaveLength(2)
+    const sorted = (o: object): object =>
+      Object.fromEntries(
+        Object.entries(o)
+          .sort(([a], [b]) => (a < b ? -1 : 1))
+          .map(([k, v]) => [
+            k,
+            typeof v === 'object' && v !== null ? sorted(v as object) : v,
+          ]),
+      )
     expect(await fetchVersion('built')).toBe(
-      `version 2026.12.05.6\nchecks ${JSON.stringify(
-        Object.fromEntries(Object.entries(built.checks ?? {}).sort()),
-      )}`,
+      `version 2026.12.05.6\nchecks ${JSON.stringify(sorted(built.checks ?? {}))}`,
     )
   })
 
-  test('iPhone 1.3 reads that file too, ignoring the checks', async () => {
+  test('iPhone 1.3 reads that file too, ignoring the checks and offer days', async () => {
     const { stdout } = await run(path.join(dir, 'decode-1.3'), [
       path.join(dir, 'built.json'),
     ])
@@ -181,5 +197,42 @@ describe.skipIf(!swiftc)("the app's card data check", () => {
 
   test('reads one whose checks it can make nothing of, and keeps none', async () => {
     expect(await fetchVersion('odd')).toBe('version 2026.12.05.6\nchecks none')
+  })
+})
+
+// useChecks as builds 49 (1.4) through 1.5.1 shipped it: the offer days
+// under `checks.offers` aren't a string, so those engines drop them and keep
+// every card's day as before.
+const SHIPPED = ['fba6000e', '0e8af311', '35433ff5']
+const shipped = SHIPPED.every(
+  (c) =>
+    spawnSync('git', ['cat-file', '-e', `${c}:ios/engine/entry.ts`], {
+      cwd: ROOT,
+    }).status === 0,
+)
+
+describe.skipIf(!shipped)('engines already shipped', () => {
+  test.each(SHIPPED)("%s's useChecks drops the offer days", async (commit) => {
+    const source = (
+      await run('git', ['show', `${commit}:ios/engine/entry.ts`], {
+        cwd: ROOT,
+        maxBuffer: 64 * 1024 * 1024,
+      })
+    ).stdout
+    const fn = /^export function useChecks[\s\S]*?^}$/m.exec(source)?.[0]
+    expect(fn).toBeDefined()
+    const { code } = await transform(
+      `let pageChecks = {}\n${(fn ?? '').replace(/^export /, '')}\nglobalThis.result = [useChecks(input), pageChecks]`,
+      { loader: 'ts' },
+    )
+    const context = createContext({ input: JSON.stringify(built.checks) })
+    runInContext(code, context)
+    const [count, kept] = context.result as [number, Record<string, string>]
+    expect(count).toBe(3)
+    expect(kept).toEqual(
+      Object.fromEntries(
+        catalog.cards.slice(0, 3).map((c) => [c.id, '2099-01-01']),
+      ),
+    )
   })
 })
