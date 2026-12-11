@@ -1,4 +1,6 @@
-import { readFile } from 'node:fs/promises'
+import { spawnSync } from 'node:child_process'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { describe, expect, test } from 'vitest'
 import { GUARDED_BUILDS, shownDatesProblem } from '../scripts/shown-dates.ts'
@@ -73,7 +75,15 @@ describe('no shown date before the last weekly check', () => {
     )
     expect(problem).toContain('- amex-gold: checked ')
     expect(problem).toContain(
+      '1 card(s) would show a date before the last weekly source check (Jan 5, 2099): amex-gold',
+    )
+    expect(problem).toContain("1. Re-read each card's pages in Chrome.")
+    expect(problem).toContain(
       'gh workflow run hand-check.yml -f cards=amex-gold',
+    )
+    expect(problem).toContain('3. Once that run finishes, build again.')
+    expect(problem).toContain(
+      'Only to ship an urgent fix (a wrong rate, or an outage) while these cards are stale: EARNRATE_STALE_DATES=warn builds anyway and prints these cards as a warning.',
     )
   })
 
@@ -150,5 +160,56 @@ describe('no shown date before the last weekly check', () => {
         await readFile(path.join(ROOT, '.github', 'workflows', file), 'utf8'),
         file,
       ).not.toContain('EARNRATE_STALE_DATES')
+  })
+
+  test('a build with EARNRATE_CHECKS naming a file still runs the guard; an empty one says it skipped it', async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), 'earnrate-shown-'))
+    try {
+      const checks = statusOf(catalog)
+      const card = catalog.cards.find((c) => c.id === 'amex-gold')
+      if (!card) throw new Error('no amex-gold')
+      const file = path.join(dir, 'sources.json')
+      await writeFile(
+        file,
+        JSON.stringify({
+          ...checks,
+          cards: {
+            ...checks.cards,
+            [card.id]: {
+              full: pass('2098-12-29', checkedEvidence(catalog, card), 'full'),
+            },
+          },
+        }),
+      )
+      const build = (env: Record<string, string>) => {
+        const { EARNRATE_STALE_DATES: _, ...outer } = process.env
+        return spawnSync(
+          process.execPath,
+          [path.join(ROOT, 'scripts', 'fetch-checks.ts')],
+          {
+            cwd: ROOT,
+            encoding: 'utf8',
+            env: { ...outer, npm_lifecycle_event: 'site:build', ...env },
+          },
+        )
+      }
+      const strict = build({ EARNRATE_CHECKS: file })
+      expect(strict.status).toBe(1)
+      expect(strict.stderr).toContain('- amex-gold: checked Dec 29, 2098')
+      const warned = build({
+        EARNRATE_CHECKS: file,
+        EARNRATE_STALE_DATES: 'warn',
+      })
+      expect(warned.status).toBe(0)
+      expect(warned.stderr).toContain(
+        '!!! EARNRATE_STALE_DATES=warn: building with dates older than the last weekly source check !!!',
+      )
+      expect(warned.stderr).toContain('- amex-gold: checked Dec 29, 2098')
+      const none = build({ EARNRATE_CHECKS: '' })
+      expect(none.status).toBe(0)
+      expect(none.stdout).toContain('the stale-date check is skipped')
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
   })
 })

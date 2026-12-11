@@ -2,9 +2,11 @@
 // which only the source-check workflows write, so a stale checkout can never
 // show older checked dates than the last run's. With no such branch yet the
 // file is removed and pages show review dates, as before. EARNRATE_CHECKS
-// set (a file, or empty for none) skips this. Run by a build (GUARDED_BUILDS),
-// it then fails when a card would show a date before the last weekly check
-// (scripts/shown-dates.ts), or only warns with EARNRATE_STALE_DATES=warn.
+// set names another file (or none, when empty) instead of fetching. Run by a
+// build (GUARDED_BUILDS), it then fails when a card would show a date before
+// the last weekly check (scripts/shown-dates.ts), with that file too; with
+// EARNRATE_STALE_DATES=warn it prints the cards and builds anyway (CI, the
+// preview site, or an urgent fix).
 import { execFile } from 'node:child_process'
 import { mkdir, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
@@ -12,7 +14,12 @@ import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { loadCatalog } from '../src/data/load.ts'
 import { SourceStatusSchema } from '../src/schema/checks.ts'
-import { GUARDED_BUILDS, shownDatesProblem } from './shown-dates.ts'
+import {
+  GUARDED_BUILDS,
+  shownDatesProblem,
+  STALE_DATES_VAR,
+  STALE_DATES_WARN,
+} from './shown-dates.ts'
 
 const run = promisify(execFile)
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
@@ -20,8 +27,36 @@ const FILE = path.join(ROOT, 'checks', 'sources.json')
 const BRANCH = 'source-checks'
 const REF = `refs/remotes/origin/${BRANCH}`
 
-if (process.env.EARNRATE_CHECKS !== undefined) {
-  console.log('EARNRATE_CHECKS is set: using it for checked dates.')
+const guarded = GUARDED_BUILDS.has(process.env.npm_lifecycle_event ?? '')
+
+async function guard(): Promise<void> {
+  if (!guarded) return
+  const problem = shownDatesProblem(await loadCatalog())
+  if (problem === null) {
+    console.log('No card shows a date before the last weekly source check.')
+  } else if (process.env[STALE_DATES_VAR] === STALE_DATES_WARN) {
+    const banner = `!!! ${STALE_DATES_VAR}=${STALE_DATES_WARN}: building with dates older than the last weekly source check !!!`
+    console.error([banner, problem, banner].join('\n'))
+    if (process.env.GITHUB_ACTIONS === 'true')
+      console.log(
+        `::warning title=Shown dates older than the weekly check::${problem.replaceAll('\n', '%0A')}`,
+      )
+  } else {
+    console.error(problem)
+    process.exit(1)
+  }
+}
+
+const given = process.env.EARNRATE_CHECKS
+if (given === '') {
+  console.log(
+    guarded
+      ? 'EARNRATE_CHECKS is empty: no checked dates, so answers show review dates and the stale-date check is skipped (there is no weekly run to hold them to).'
+      : 'EARNRATE_CHECKS is empty: no checked dates.',
+  )
+} else if (given !== undefined) {
+  console.log(`EARNRATE_CHECKS names ${given}: using it for checked dates.`)
+  await guard()
 } else {
   const git = (...args: string[]) => run('git', args, { cwd: ROOT })
   const { stdout: heads } = await git('ls-remote', '--heads', 'origin', BRANCH)
@@ -48,18 +83,6 @@ if (process.env.EARNRATE_CHECKS !== undefined) {
     console.log(
       `Checked dates for ${String(Object.keys(status.cards).length)} cards from origin/${BRANCH}.`,
     )
-    if (GUARDED_BUILDS.has(process.env.npm_lifecycle_event ?? '')) {
-      const problem = shownDatesProblem(await loadCatalog())
-      // CI sets warn: a pull request's author can't record a check on
-      // quotes that aren't on main yet, nor fix another card's.
-      if (problem !== null && process.env.EARNRATE_STALE_DATES === 'warn') {
-        console.log(
-          `::warning title=Shown dates older than the weekly check::${problem.replaceAll('\n', '%0A')}`,
-        )
-      } else if (problem !== null) {
-        console.error(problem)
-        process.exit(1)
-      }
-    }
+    await guard()
   }
 }
