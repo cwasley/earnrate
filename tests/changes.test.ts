@@ -9,12 +9,19 @@ import {
   freshness,
   issuerChanges,
 } from '../src/engine/changes.ts'
+import { cardChecked } from '../src/engine/checked.ts'
 import { offerCheckedOn } from '../src/engine/offers.ts'
 import {
   ChangeSchema,
   ChangesFileSchema,
   type Release,
 } from '../src/schema/changes.ts'
+import {
+  checkedEvidence,
+  quotesHash,
+  type SourceStatus,
+} from '../src/schema/checks.ts'
+import { companyParts } from '../scripts/pages/changes.ts'
 import { ROOT } from './helpers.ts'
 
 const read = (file: string) => readFile(path.join(ROOT, 'data', file), 'utf8')
@@ -386,7 +393,33 @@ test('freshness facts come from the record and the cards', () => {
   expect(facts.since).toBe('2026-10-24')
   expect(facts.latestVersion).toBe(releases[0]?.version)
   expect(facts.issuerChanges).toBe(issuerChanges(releases).length)
-  expect(facts.reviewedFrom <= facts.reviewedTo).toBe(true)
+  expect(facts.checkedFrom).toBe(
+    catalog.cards.map((c) => cardChecked(c, catalog).day).sort()[0],
+  )
+})
+
+test('/companies dates every card from its last check, not a range of reviews', () => {
+  const day = '2099-01-05'
+  const checks: SourceStatus = {
+    version: 1,
+    cards: Object.fromEntries(
+      catalog.cards.map((c) => [
+        c.id,
+        {
+          full: {
+            passed: day,
+            hash: quotesHash({ evidence: checkedEvidence(catalog, c) }, 'full'),
+            by: 'automatic' as const,
+          },
+        },
+      ]),
+    ),
+  }
+  const text = companyParts({ ...catalog, checks }, releases).freshness ?? ''
+  expect(text).toContain(
+    "Every card was checked on its bank's pages on January 5, 2099 or later.",
+  )
+  expect(text).not.toContain('full review')
 })
 
 test("each card's offer date is no older than its newest recorded offer change", () => {

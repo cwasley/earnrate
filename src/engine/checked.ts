@@ -1,11 +1,13 @@
 import type { Card } from '../schema/card.ts'
 import {
   checkedEvidence,
+  checkedQuotes,
   validPass,
-  type CheckMode,
+  type CheckPass,
   type CheckedBy,
 } from '../schema/checks.ts'
 import type { Catalog } from '../schema/catalog.ts'
+import type { Issuer } from '../schema/issuer.ts'
 import { possessive, shortDate } from './text.ts'
 
 // The day a card (or its offer) was last checked against its issuer, as every
@@ -39,29 +41,41 @@ export type CheckCatalog = Pick<
   'checks' | 'cards' | 'perks' | 'protections' | 'travelSites'
 >
 
-function checkedFor(
-  card: Checkable,
-  catalog: CheckCatalog,
-  mode: CheckMode,
+// A pass's day when it's later than the review, else the review.
+function checkedOn(
+  reviewed: string,
+  pass: Pick<CheckPass, 'passed' | 'by'> | null,
 ): Checked {
-  const reviewed = mode === 'offers' ? offerCheckedOn(card) : card.last_verified
-  const pass = validPass(
-    catalog.checks,
-    mode === 'full'
-      ? { id: card.id, evidence: checkedEvidence(catalog, card) }
-      : card,
-    mode,
-  )
   return pass !== null && pass.passed > reviewed
     ? { day: pass.passed, by: pass.by, reviewed }
     : { day: reviewed, by: 'review', reviewed }
 }
 
-export const cardChecked = (card: Checkable, catalog: CheckCatalog) =>
-  checkedFor(card, catalog, 'full')
+const fullPass = (card: Checkable, catalog: CheckCatalog) =>
+  validPass(
+    catalog.checks,
+    { id: card.id, evidence: checkedEvidence(catalog, card) },
+    'full',
+  )
 
-export const offerChecked = (card: Checkable, catalog: CheckCatalog) =>
-  checkedFor(card, catalog, 'offers')
+export const cardChecked = (card: Checkable, catalog: CheckCatalog) =>
+  checkedOn(card.last_verified, fullPass(card, catalog))
+
+// The later of the offers pass and the full pass, which found every quote,
+// the offer's too. A card with no offer quotes keeps its review: no check
+// confirms an absence.
+export function offerChecked(card: Checkable, catalog: CheckCatalog): Checked {
+  if (checkedQuotes(card, 'offers').length === 0)
+    return checkedOn(offerCheckedOn(card), null)
+  const offers = validPass(catalog.checks, card, 'offers')
+  const full = fullPass(card, catalog)
+  return checkedOn(
+    offerCheckedOn(card),
+    full !== null && (offers === null || full.passed > offers.passed)
+      ? full
+      : offers,
+  )
+}
 
 // "Checked on American Express' pages Dec 1, 2026", "Checked by hand against
 // Wells Fargo's pages Nov 20, 2026", or the review's "Checked against Chase's
@@ -95,10 +109,75 @@ export function checkedDetail(c: Checked, issuer: string): string {
   }
 }
 
+const plain = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '')
+
+// Whether a page is on the issuer's own site: a label of its host starts with
+// the issuer's name or a search word (creditcards.chase.com is Chase's,
+// www.barclaycardus.com Barclays'), so a store card's offer on nordstrom.com
+// isn't TD Bank's.
+function onIssuerSite(
+  url: string,
+  issuer: Pick<Issuer, 'name' | 'search'>,
+): boolean {
+  const host = /^https?:\/\/([^/:?#]+)/i.exec(url)?.[1]?.toLowerCase() ?? ''
+  const words = [issuer.name, ...issuer.search]
+    .map(plain)
+    .filter((w) => w.length >= 3)
+  return host
+    .split('.')
+    .slice(0, -1)
+    .some((label) => words.some((w) => label.startsWith(w)))
+}
+
 // An offer's date: "offer seen on Amex's page Dec 4, 2026" after a check,
-// "per the issuer's page as of Nov 4, 2026" from the review.
-export function offerSeenText(c: Checked, issuer: string): string {
-  return c.by === 'review'
-    ? `per the bank's page as of ${shortDate(c.day)}`
-    : `offer seen on ${possessive(issuer)} page ${shortDate(c.day)}`
+// "offer seen on the card's page Dec 4, 2026" when an offer quote is on
+// another site than the issuer's (a partner's, as for store cards), "per the
+// bank's page as of Nov 4, 2026" from the review.
+export function offerSeenText(
+  c: Checked,
+  card: Pick<Card, 'evidence'>,
+  issuer: Pick<Issuer, 'name' | 'search'> | undefined,
+): string {
+  if (c.by === 'review') return `per the bank's page as of ${shortDate(c.day)}`
+  const quotes = checkedQuotes(card, 'offers')
+  const whose =
+    issuer !== undefined &&
+    quotes.length > 0 &&
+    quotes.every((e) => onIssuerSite(e.url, issuer))
+      ? possessive(issuer.name)
+      : "the card's"
+  return `offer seen on ${whose} page ${shortDate(c.day)}`
+}
+
+// The newest day a scheduled full run passed any card: the last weekly
+// check. A hand check is a person's re-read of a few cards, not a run.
+export function newestFullRun(checks: CheckCatalog['checks']): string | null {
+  const days = Object.values(checks?.cards ?? {})
+    .map((c) => c.full)
+    .filter((p) => p !== undefined && p.by !== 'hand')
+    .map((p) => p?.passed ?? '')
+    .sort()
+  return days.at(-1) ?? null
+}
+
+export type StaleDate = { id: string; kind: 'card' | 'offer'; day: string }
+
+// Collin's rule (2026-12-11): no shown date may suggest a card was last
+// checked before the last weekly check. Every card whose checked day, or
+// offer day (cards with offer quotes), is older than that run's.
+export function staleCheckedDates(catalog: CheckCatalog): {
+  run: string | null
+  stale: StaleDate[]
+} {
+  const run = newestFullRun(catalog.checks)
+  if (run === null) return { run, stale: [] }
+  const stale: StaleDate[] = []
+  for (const card of catalog.cards) {
+    const full = cardChecked(card, catalog).day
+    if (full < run) stale.push({ id: card.id, kind: 'card', day: full })
+    if (checkedQuotes(card, 'offers').length === 0) continue
+    const offer = offerChecked(card, catalog).day
+    if (offer < run) stale.push({ id: card.id, kind: 'offer', day: offer })
+  }
+  return { run, stale }
 }

@@ -18,7 +18,7 @@ import {
 } from '../merchants/resolve.ts'
 import { HALF_CENT } from './compare.ts'
 import { singleMcc } from './evaluate.ts'
-import { currentPeriodEnd, periodKey } from './periods.ts'
+import { currentPeriodEnd, daysBetween, periodKey } from './periods.ts'
 import type { Channel, Confidence, MerchantResolution } from './types.ts'
 
 // The site's and the iPhone app's card settings name this date, which
@@ -137,6 +137,24 @@ export function pastCardMonths(p: {
           ? [`bonus spending reached ${shortMonth(p.bonusMet)}`]
           : []),
   ]
+}
+
+// How long from `from` to `today`: "the week", "the 6 weeks" (whole weeks
+// through 8), then "the 3 months"; null under a week, so a sentence drops
+// the clause rather than say "0 weeks".
+export function spanWords(from: string, today: string): string | null {
+  const days = daysBetween(from, today)
+  if (days < 7) return null
+  const weeks = Math.floor(days / 7)
+  if (weeks === 1) return 'the week'
+  if (weeks <= 8) return `the ${String(weeks)} weeks`
+  const [y1, m1, d1] = from.split('-').map(Number)
+  const [y2, m2, d2] = today.split('-').map(Number)
+  const months =
+    ((y2 ?? 0) - (y1 ?? 0)) * 12 +
+    ((m2 ?? 0) - (m1 ?? 0)) -
+    ((d2 ?? 0) < (d1 ?? 0) ? 1 : 0)
+  return `the ${String(months)} months`
 }
 
 // "Oct 27 – Nov 15, 2026", "Dec 20, 2026 – Jan 4, 2027", or one day.

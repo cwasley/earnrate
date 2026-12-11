@@ -2670,7 +2670,7 @@ function compareOffers(c: Comparison): string {
     const o = card.welcome_offer
     const name = `<strong>${esc(shortName(card.id))}:</strong>`
     if (!o || !inEffect(o, today))
-      return `<li>${name} no public welcome offer on its bank's page as of ${esc(shortDate(ctx.offerSeenDay(card)))}.</li>`
+      return `<li>${name} no public welcome offer on its bank's page.</li>`
     return `<li>${name} ${esc(offerTerms(o, currencyName(catalog, card.currency)))}${o.valid_to ? `, through ${esc(shortDate(o.valid_to))}` : ''}, ${esc(ctx.offerSeen(card))}.</li>`
   })
   return `<h2>Public welcome offers</h2><ul>${items.join('')}</ul><p class="muted">${esc(OFFERS_MAY_DIFFER)}</p>`

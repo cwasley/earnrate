@@ -473,7 +473,9 @@ describe('the score stored with a short report link', () => {
       /&& node scripts\/make-score-images\.ts/,
     )
     for (const name of ['site:deploy', 'site:preview'])
-      expect(pkg.scripts[name], name).toMatch(/^yarn site:build && /)
+      expect(pkg.scripts[name], name).toMatch(
+        /^(EARNRATE_STALE_DATES=warn )?yarn site:build && /,
+      )
   })
 
   test('a link made before scores were stored keeps the generic preview', async () => {

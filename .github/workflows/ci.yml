@@ -14,6 +14,13 @@ concurrency:
   group: ci-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
+# A card showing a date older than the last weekly source check fails a
+# deploy or release (scripts/shown-dates.ts) but only warns here, as for the
+# preview site: a pull request can't record a check on quotes that aren't on
+# main yet.
+env:
+  EARNRATE_STALE_DATES: warn
+
 # Between them, `static` and `test` run every step of `yarn validate`; keep
 # them in step with it.
 jobs:

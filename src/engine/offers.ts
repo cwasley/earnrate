@@ -1,6 +1,5 @@
-import type { Card } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
-import type { CheckedBy, SourceStatus } from '../schema/checks.ts'
+import type { CheckedBy } from '../schema/checks.ts'
 import { offerChecked, offerCheckedOn } from './checked.ts'
 import type { Wallet } from '../schema/wallet.ts'
 import { bonusDollars } from './bonus.ts'
@@ -205,14 +204,6 @@ export const CARD_SURCHARGE_NOTE =
   "Some vendors add a surcharge for paying by card, or don't take every card, so ask before you pay: a 3% surcharge can cancel much of a bonus."
 
 export { offerCheckedOn }
-
-// The day to show beside a card's offer: its review date, or a later
-// offers check that passed on the quotes the card has now.
-export const offerLastChecked = (
-  card: Pick<Card, 'id' | 'evidence' | 'last_verified' | 'offer_checked'>,
-  checks: SourceStatus | undefined,
-): string =>
-  offerChecked(card, { cards: [], ...(checks ? { checks } : {}) }).day
 
 type OfferTerms = {
   points?: number | null | undefined

@@ -14,7 +14,8 @@ import {
   loadCatalog,
   loadChecks,
 } from '../src/data/load.ts'
-import { offerCheckedOn, offerLastChecked } from '../src/engine/offers.ts'
+import { offerCheckedOn } from '../src/engine/offers.ts'
+import { offerChecked } from '../src/engine/checked.ts'
 import type { Card } from '../src/schema/card.ts'
 import type { Catalog } from '../src/schema/catalog.ts'
 import {
@@ -546,25 +547,30 @@ describe('hand checks and merging', () => {
     expect(status.cards.alpha?.offers?.hash).toBe(quotesHash(edited, 'offers'))
   })
 
-  test('a card re-read by hand in the last 8 days keeps the run green, and the report says when', () => {
+  test('a card not checked this run and not re-read by hand since turns the run red, with the command to record it', () => {
     const results = cardResults(catalog, full({ [OFFER]: null }), 'full', TODAY)
     expect(unchecked(results).map((c) => c.id)).toEqual(['alpha'])
     const handOn = (day: string, cat: Catalog = catalog) =>
       applyResults(earlier, handResults(cat, ['alpha'], day))
-    expect(failing(results, handOn('2026-11-25'))).toEqual([])
-    expect(formatResults(results, handOn('2026-11-25'))).toContain(
-      '- **alpha** (hand-checked on Nov 25, 2026)',
+    expect(failing(results, handOn(TODAY))).toEqual([])
+    expect(formatResults(results, handOn(TODAY))).toContain(
+      '- **alpha** (hand-checked on Dec 3, 2026)',
     )
-    expect(failing(results, handOn('2026-11-24')).map((c) => c.id)).toEqual([
-      'alpha',
-    ])
+    expect(formatResults(results, handOn(TODAY))).not.toContain(
+      'hand-check.yml',
+    )
+    const dayBefore = handOn('2026-12-02')
+    expect(failing(results, dayBefore).map((c) => c.id)).toEqual(['alpha'])
+    const report = formatResults(results, dayBefore)
+    expect(report).toContain('- **alpha** (hand-checked on Dec 2, 2026)')
+    expect(report).toContain('`gh workflow run hand-check.yml -f cards=alpha`')
     expect(failing(results, undefined).map((c) => c.id)).toEqual(['alpha'])
     expect(failing(results, earlier).map((c) => c.id)).toEqual(['alpha'])
     const edited: Card = {
       ...alpha,
       evidence: [...alpha.evidence, { rule: 'base', url: TERMS, quote: rate }],
     }
-    const stale = handOn('2026-12-02', { ...catalog, cards: [edited, beta] })
+    const stale = handOn(TODAY, { ...catalog, cards: [edited, beta] })
     expect(failing(results, stale).map((c) => c.id)).toEqual(['alpha'])
     expect(formatResults(results, stale)).toContain('- **alpha**\n')
   })
@@ -659,6 +665,8 @@ describe('reading a pass', () => {
   })
 
   test("an offer's date is the later of its review and a valid offers pass", () => {
+    const offerLastChecked = (card: Card, checks: SourceStatus | undefined) =>
+      offerChecked(card, { cards: [], ...(checks ? { checks } : {}) }).day
     expect(offerCheckedOn(alpha)).toBe('2026-11-04')
     expect(offerLastChecked(alpha, undefined)).toBe('2026-11-04')
     expect(offerLastChecked(alpha, earlier)).toBe('2026-11-27')

@@ -10,7 +10,6 @@ import {
   type CheckPass,
   type SourceStatus,
 } from '../schema/checks.ts'
-import { addDays } from '../engine/periods.ts'
 import { shortDate } from '../engine/text.ts'
 import { pageKey } from './text.ts'
 import type { SourcesReport } from './check.ts'
@@ -268,13 +267,9 @@ export const runVerdict = (
 export const unchecked = (results: RunResults): CardResult[] =>
   results.cards.filter((c) => runVerdict(results, c)?.passed !== true)
 
-export const HAND_CHECK_DAYS = 8
-
-// The day a person re-read this card in Chrome (`--hand`) and found every
-// quote the run checked, when that's at most HAND_CHECK_DAYS before the run;
-// null otherwise. Cards the scheduled reads can't check (PNC, PenFed) then
-// don't turn a run red right after a hand check.
-export function recentHandCheck(
+// The day a person last re-read this card in Chrome (`--hand`) and found
+// every quote the run checked, however long ago; null without one.
+export function handCheck(
   results: RunResults,
   card: CardResult,
   status: SourceStatus | undefined,
@@ -284,17 +279,25 @@ export function recentHandCheck(
     results.run === 'offers' || card.full === undefined ? 'offers' : 'full'
   const pass = status?.cards[card.id]?.[mode]
   if (!verdict || pass?.by !== 'hand' || pass.hash !== verdict.hash) return null
-  return pass.passed >= addDays(results.day, -HAND_CHECK_DAYS)
-    ? pass.passed
-    : null
+  return pass.passed
 }
 
-// The cards that make the run red: not checked, and not re-read by hand lately.
+// The cards that make the run red: every card whose shown date would be
+// older than this run (Collin's rule, 2026-12-11; the deploy guard,
+// scripts/shown-dates.ts, holds dates to it too): not checked, and not
+// re-read by hand on or after the run's day. Cards the scheduled reads can't
+// check (PNC, PenFed) are asked for by hand each run, not at the next deploy.
 export const failing = (
   results: RunResults,
   status: SourceStatus | undefined,
 ): CardResult[] =>
-  unchecked(results).filter((c) => recentHandCheck(results, c, status) === null)
+  unchecked(results).filter(
+    (c) => (handCheck(results, c, status) ?? '') < results.day,
+  )
+
+// The command that records a hand check of these cards.
+export const handCheckCommand = (ids: readonly string[]): string =>
+  `gh workflow run hand-check.yml -f cards=${ids.join(',')}`
 
 const handNote = (day: string | null) =>
   day === null ? '' : ` (hand-checked on ${shortDate(day)})`
@@ -342,11 +345,13 @@ export function formatResults(
       '',
       `### Cards not checked this run (${String(failed.length)})`,
       '',
-      "Each keeps its earlier checked date. Re-read its pages in Chrome; when every quote is there, record it with `yarn check-sources --hand <ids>` (or the Record a hand check workflow), or fix the card if one isn't.",
-      '',
+      "Each keeps its earlier checked date, older than this run's, which a deploy or release won't ship. Re-read its pages in Chrome; when every quote is there, record it, or fix the card if one isn't.",
     )
+    const red = failing(results, status).map((c) => c.id)
+    if (red.length > 0) out.push('', `\`${handCheckCommand(red)}\``)
+    out.push('')
     for (const c of failed) {
-      out.push(`- **${c.id}**${handNote(recentHandCheck(results, c, status))}`)
+      out.push(`- **${c.id}**${handNote(handCheck(results, c, status))}`)
       for (const line of problemLines(runVerdict(results, c)?.problems ?? []))
         out.push(`  - ${line}`)
     }

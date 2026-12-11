@@ -44,7 +44,8 @@ import {
   yearEndRedirects,
 } from '../scripts/pages/year-end.ts'
 import { creditWhere } from '../src/engine/rule-text.ts'
-import { offerCheckedOn, offerLastChecked } from '../src/engine/offers.ts'
+import { offerCheckedOn } from '../src/engine/offers.ts'
+import { offerChecked } from '../src/engine/checked.ts'
 import { FROM_OPENING } from '../src/engine/welcome-offers.ts'
 import {
   checkedEvidence,
@@ -208,7 +209,7 @@ describe('the built static pages', () => {
         const card = catalog.cards.find((c) => c.id === id)
         if (!card) throw new Error(`no card ${id}`)
         expect(date, id).toBe(`checked ${shortDate(offerCheckedOn(card))}`)
-        const shown = offerLastChecked(card, checks)
+        const shown = offerChecked(card, { ...catalog, checks }).day
         if (shown === offerCheckedOn(card))
           expect(after.get(id), id).toBe(`checked ${shortDate(shown)}`)
         else {
@@ -263,6 +264,24 @@ describe('the built static pages', () => {
     )
     const stale = page(outChecked, STALE)
     expect(stale).not.toContain('checked-on')
+  })
+
+  test("no check confirms an absence: a comparison's card with no offer is undated", () => {
+    const dir = path.join(outChecked, 'compare')
+    const absent = readdirSync(dir)
+      .map((f) => readFileSync(path.join(dir, f), 'utf8'))
+      .flatMap((html) =>
+        [
+          ...html.matchAll(
+            /<li><strong>[^<]*:<\/strong> no public welcome offer[^<]*<\/li>/g,
+          ),
+        ].map((m) => m[0]),
+      )
+    expect(absent.length).toBeGreaterThan(0)
+    for (const line of absent)
+      expect(line).toMatch(
+        / no public welcome offer on its bank's page\.<\/li>$/,
+      )
   })
 
   test('pages about many cards say when they were checked and when they last changed', () => {

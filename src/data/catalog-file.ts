@@ -8,13 +8,15 @@
 // Node-free: the app's engine runs this.
 import { z } from 'zod'
 import { holderReleases, offerEndDateChange } from '../engine/changes.ts'
-import { cardChecked } from '../engine/checked.ts'
+import { cardChecked, offerChecked } from '../engine/checked.ts'
 import { offerRecords } from '../engine/offer-history.ts'
-import { CardSchema } from '../schema/card.ts'
+import { CardSchema, type Card } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
+import { quotesHash, type SourceStatus } from '../schema/checks.ts'
 import { CategoriesFileSchema } from '../schema/category.ts'
 import {
   ChangesFileSchema,
+  compareDataVersions,
   DATA_VERSION,
   type Change,
   type Release,
@@ -65,12 +67,23 @@ export function appChanges(changes: unknown): unknown {
 }
 
 export type CatalogVersion = { format: number; version: string }
+// The `offers` key inside `checks`: the data version its days describe, and
+// by card id the day its offer last passed a check, where that's later than
+// its full check's day there. The app saves `checks` before it adopts that
+// version, or when it refuses it, so its engine uses these days only on that
+// version's card data or newer (`appOfferStatus`).
+export const OFFER_CHECKS_KEY = 'offers'
+export type OfferChecks = { version: string; days: Record<string, string> }
+export type AppChecks = Record<string, string | OfferChecks>
 // catalog-version.json: the version, and the day each card last passed the
 // source check (`checks`, by card id), which iPhone 1.4 (build 49 on) shows
-// as its checked date. Installed apps decode the file with Codable, which
-// ignores keys it doesn't know (tests/ios-version-file.test.ts).
+// as its checked date, with its offer days under `checks.offers`. Installed
+// apps decode the file with Codable, which ignores keys it doesn't know, and
+// keep `checks` as sent; engines before build 65 keep only its string values
+// (`useChecks` in ios/engine/entry.ts), so they drop `offers`
+// (tests/ios-version-file.test.ts).
 export type VersionFile = CatalogVersion & {
-  checks?: Record<string, string> | undefined
+  checks?: AppChecks | undefined
 }
 export type CatalogFile = CatalogVersion & { data: CatalogSource }
 
@@ -111,13 +124,24 @@ export const parseCatalogVersion = (raw: unknown): VersionFile =>
     'catalog version',
     raw,
     VersionSchema.extend({
-      checks: z.record(z.string(), z.iso.date()).optional(),
+      checks: z
+        .record(
+          z.string(),
+          z.union([
+            z.iso.date(),
+            z.strictObject({
+              version: z.string().regex(DATA_VERSION),
+              days: z.record(z.string(), z.iso.date()),
+            }),
+          ]),
+        )
+        .optional(),
     }),
   )
 
 // Only passes on the quotes each card has now and later than its review,
-// since the app can't check the hash; only full checks, since the app shows
-// one date per card.
+// since the app can't check the hash: each card's full check, the day its
+// checked line shows.
 export function appChecks(catalog: Catalog): Record<string, string> {
   const out: Record<string, string> = {}
   for (const card of catalog.cards) {
@@ -127,16 +151,89 @@ export function appChecks(catalog: Catalog): Record<string, string> {
   return out
 }
 
+// Each card's offer day (offerChecked), where it's later than its day in
+// appChecks; the app falls back to that one.
+export function appOfferChecks(catalog: Catalog): Record<string, string> {
+  const full = appChecks(catalog)
+  const out: Record<string, string> = {}
+  for (const card of catalog.cards) {
+    const o = offerChecked(card, catalog)
+    if (o.by !== 'review' && o.day > (full[card.id] ?? '')) out[card.id] = o.day
+  }
+  return out
+}
+
 export function versionFile(
   version: CatalogVersion,
   catalog: Catalog,
 ): VersionFile {
-  const checks = appChecks(catalog)
+  if (catalog.cards.some((c) => c.id === OFFER_CHECKS_KEY))
+    throw new Error(`A card id can't be "${OFFER_CHECKS_KEY}".`)
+  const full = appChecks(catalog)
+  const offers = appOfferChecks(catalog)
+  const checks: AppChecks = {
+    ...full,
+    // Sent whenever there are days, so an engine knows they're this
+    // version's, even with no offer day later than its card's.
+    ...(Object.keys(full).length + Object.keys(offers).length > 0
+      ? { [OFFER_CHECKS_KEY]: { version: version.version, days: offers } }
+      : {}),
+  }
   return {
     format: version.format,
     version: version.version,
     ...(Object.keys(checks).length > 0 ? { checks } : {}),
   }
+}
+
+// The app's `checks` as a status file for the shared offerChecked, or null
+// (offers keep their review days) when it has no offer days for card data
+// `dataVersion` or older: none sent, or sent for a release the app hasn't
+// adopted or refused. Otherwise one offers pass per card, on the quotes it
+// has now, on its offer day or else its full day; a day that isn't one, or
+// is after `today`, is left out. Full passes aren't rebuilt: the app dates a
+// card's checked line itself.
+export function appOfferStatus(
+  cards: Card[],
+  checks: unknown,
+  dataVersion: string,
+  today: string,
+): SourceStatus | null {
+  const days = (v: unknown): Record<string, unknown> =>
+    typeof v === 'object' && v !== null && !Array.isArray(v)
+      ? (v as Record<string, unknown>)
+      : {}
+  const full = days(checks)
+  const sent = days(full[OFFER_CHECKS_KEY])
+  if (
+    typeof sent.version !== 'string' ||
+    !DATA_VERSION.test(sent.version) ||
+    !DATA_VERSION.test(dataVersion) ||
+    compareDataVersions(dataVersion, sent.version) < 0
+  )
+    return null
+  const offers = days(sent.days)
+  const status: SourceStatus = { version: 1, cards: {} }
+  for (const card of cards) {
+    const day = [offers[card.id], full[card.id]]
+      .filter(
+        (d): d is string =>
+          typeof d === 'string' &&
+          z.iso.date().safeParse(d).success &&
+          d <= today,
+      )
+      .sort()
+      .at(-1)
+    if (day === undefined) continue
+    status.cards[card.id] = {
+      offers: {
+        passed: day,
+        hash: quotesHash(card, 'offers'),
+        by: 'automatic',
+      },
+    }
+  }
+  return status
 }
 
 // A downloaded catalog file, checked as the data files themselves are
