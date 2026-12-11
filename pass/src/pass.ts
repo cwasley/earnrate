@@ -196,7 +196,7 @@ export function passContents(
       value: [
         row.cardId === null || row.effectiveReturnPct === null
           ? 'None of these cards'
-          : `${text.shortName(row.cardId)} ${returnWords(row.effectiveReturnPct)}`,
+          : `${text.shortName(row.cardId)} · ${returnWords(row.effectiveReturnPct)}`,
         ...noteLines(row),
       ]
         .filter((t) => t !== null && t !== '')

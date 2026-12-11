@@ -446,8 +446,25 @@ describe('the cheat-sheet pass', () => {
       backFields: { key: string; value: string }[]
     }
     const abroad = card.backFields.find((f) => f.key === 'all-abroad')?.value
-    expect(abroad?.split('\n')[0]).toMatch(/^[A-Za-z ]+ costs \d+(\.\d+)?%$/)
+    expect(abroad?.split('\n')[0]).toMatch(/^[A-Za-z ]+ · costs \d+(\.\d+)?%$/)
     expect(JSON.stringify(pass)).not.toMatch(/−\d/)
+  })
+
+  test("the back sets a card's name apart from its rate, so a name that ends in a rate reads once", () => {
+    const { pass } = passContents(
+      catalog,
+      { memberships: [], cards: [{ id: 'sofi-unlimited-2' }] },
+      '2026-11-03',
+      IDENTITY,
+      'serial-8',
+    )
+    const card = pass.storeCard as {
+      backFields: { key: string; value: string }[]
+    }
+    const everything = card.backFields.find(
+      (f) => f.key === 'all-everything-else',
+    )
+    expect(everything?.value.split('\n')[0]).toBe('SoFi Unlimited 2% · 2%')
   })
 
   test('the pass says what it was made from', () => {
