@@ -258,8 +258,10 @@ export function changeWhat(
   const card = catalog.cards.find((c) => c.id === id)
   if (!card || change.field === undefined)
     throw new Error(`no headline for a change to ${id}`)
-  const [kind, item] = change.field.split('.')
+  const [kind, item, part] = change.field.split('.')
   const { was, now } = change
+  const refuse = () =>
+    new Error(`no headline for a bank change to ${change.field ?? ''}`)
   switch (kind) {
     case 'welcome_offer':
       // The issuer moved the offer's end date (an extension): same terms.
@@ -268,6 +270,8 @@ export function changeWhat(
           typeof v === 'string' ? shortDate(v) : 'none'
         return `welcome offer end date: ${day(was)} → ${day(now)}`
       }
+      // A note or other part of the offer has no old and new terms to show.
+      if (item !== undefined) throw refuse()
       if (was === null) return `new welcome offer: ${terms(now)}`
       if (now === null) return `welcome offer ended: ${terms(was)}`
       return `welcome offer: ${offerChange(catalog, card, was as Offer, now as Offer)}`
@@ -282,6 +286,7 @@ export function changeWhat(
     case 'applications_closed':
       return `applications closed ${shortDate(String(now))}`
     case 'rules': {
+      if (part !== undefined && part !== 'rate') throw refuse()
       const rule = (card.rules.find((r) => r.id === item) ?? now ?? was) as Rule
       const rateOf = (v: unknown) =>
         typeof v === 'number' ? v : (v as Rule).rate
@@ -296,6 +301,7 @@ export function changeWhat(
       return `rate ${rulePreposition(catalog, [rule])} ${ruleWhat(catalog, rule, card)}: ${rate(was, tier?.was ?? null)} → ${rate(now, tier?.now ?? null)}${ruleDates(now, rule)}`
     }
     case 'milestones': {
+      if (part !== undefined) throw refuse()
       const m = (card.milestones.find((x) => x.id === item) ??
         now ??
         was) as Milestone
@@ -304,6 +310,7 @@ export function changeWhat(
       return `${wholeDollars(m.spend)} ${MILESTONE_PERIODS[m.period]} spend bonus: ${pays(was)} → ${pays(now)}`
     }
     case 'credits': {
+      if (part !== undefined) throw refuse()
       const credit = (card.credits.find((c) => c.id === item) ??
         now ??
         was) as Credit
@@ -312,7 +319,7 @@ export function changeWhat(
       return `${creditName(catalog, credit)} credit: ${back(was)} → ${back(now)}`
     }
   }
-  throw new Error(`no headline for a bank change to ${change.field}`)
+  throw refuse()
 
   function terms(o: unknown) {
     return lower(

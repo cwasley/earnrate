@@ -284,6 +284,53 @@ describe('headlines', () => {
     expect(() => line('todo', [], [])).toThrow()
   })
 
+  test('every bank change on record has a headline that reads', () => {
+    const changes = issuerChanges(releases)
+    expect(changes.length).toBeGreaterThan(0)
+    const bad = changes.flatMap(({ change }) => {
+      const where = `${change.cards?.[0] ?? ''} ${change.field ?? ''}`
+      try {
+        const line = changeHeadline(catalog, change)
+        return /\$0 → \$0|undefined|NaN|\[object/.test(line)
+          ? [`${where}: ${line}`]
+          : []
+      } catch (e) {
+        return [`${where}: ${String(e)}`]
+      }
+    })
+    expect(bad).toEqual([])
+  })
+
+  test("a bank change to a part the headline can't describe is refused", () => {
+    const line = (field: string, was: unknown, now: unknown) =>
+      changeHeadline(
+        catalog,
+        ChangeSchema.parse({
+          cause: 'issuer',
+          card: 'capital-one-venture',
+          field,
+          was,
+          now,
+          source: 'https://www.capitalone.com/credit-cards/venture/',
+        }),
+      )
+    expect(() =>
+      line('welcome_offer.note', 'Limited-time offer.', 'Available now.'),
+    ).toThrow('no headline for a bank change to welcome_offer.note')
+    expect(() =>
+      line(
+        'rules.capital-one-travel-hotels-vacation-rentals-car-rentals.match',
+        { merchants: ['capital-one-travel-hotels'] },
+        {
+          merchants: [
+            'capital-one-travel-hotels',
+            'capital-one-travel-activities',
+          ],
+        },
+      ),
+    ).toThrow('no headline for a bank change to rules.')
+  })
+
   test('a new rule on purchases that earned the everyday rate says that rate', () => {
     const activities = issuerChanges(releases).find(
       (d) =>
