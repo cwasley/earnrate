@@ -1,4 +1,3 @@
-import type { Card } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { CheckedBy } from '../schema/checks.ts'
 import { offerChecked, offerCheckedOn } from './checked.ts'
