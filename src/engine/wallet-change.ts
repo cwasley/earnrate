@@ -790,10 +790,21 @@ export function withValuations(
     return failed(
       `A point is worth more than 0¢ and at most ${String(MAX_CENTS)}¢; check ${odd.map(([id]) => id).join(', ')}.`,
     )
-  const valuations = Object.fromEntries([
-    ...Object.entries(wallet.valuations).filter(([id]) => !(id in changes)),
-    ...Object.entries(changes).filter(([, cents]) => cents !== null),
-  ]) as Wallet['valuations']
+  // A value set again keeps its place, so an export after a set and a
+  // restore matches the one before; a new one goes last.
+  type Value = Wallet['valuations'][string]
+  const valuations: Wallet['valuations'] = Object.fromEntries([
+    ...Object.entries(wallet.valuations).flatMap(
+      ([id, old]): [string, Value][] => {
+        if (!(id in changes)) return [[id, old]]
+        const cents = changes[id]
+        return cents === null || cents === undefined ? [] : [[id, cents]]
+      },
+    ),
+    ...Object.entries(changes).flatMap(([id, cents]): [string, Value][] =>
+      cents === null || id in wallet.valuations ? [] : [[id, cents]],
+    ),
+  ])
   return { ok: true, wallet: { ...wallet, valuations }, fields: {}, notes: [] }
 }
 

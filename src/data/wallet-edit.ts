@@ -357,10 +357,11 @@ function setValuationText(
   }
   if (!isMap(map)) throw new Error(`"valuations" isn't a map; ${BY_HAND}`)
   if (map.flow) {
-    const values = Object.entries(
-      map.toJSON() as Record<string, unknown>,
-    ).filter(([k]) => k !== id)
-    if (cents !== null) values.push([id, cents])
+    const old = Object.entries(map.toJSON() as Record<string, unknown>)
+    const values = old.flatMap(([k, v]): [string, unknown][] =>
+      k !== id ? [[k, v]] : cents === null ? [] : [[k, cents]],
+    )
+    if (cents !== null && !old.some(([k]) => k === id)) values.push([id, cents])
     const entries = values.map(
       ([k, v]) => `${k}: ${stringify(v, { flow: true }).trimEnd()}`,
     )
