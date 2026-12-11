@@ -52,6 +52,36 @@ describe('an answer from every card says so', () => {
   })
 })
 
+describe('a list a filter narrowed never says it is from every card', () => {
+  test.each([
+    { issuer: 'chase' },
+    { noAnnualFee: true },
+    { business: true },
+    { kind: 'cash' },
+  ])('best_cards_for with %o', async (filter) => {
+    const client = await connect(await walletCopy('cards: []\n'))
+    const result = await client.callTool({
+      name: 'best_cards_for',
+      arguments: { category: 'grocery.supermarket', ...filter },
+    })
+    expect(text(result)).not.toContain('from every card')
+    const notes = (result.structuredContent as { notes?: string[] }).notes
+    expect(notes?.join(' ') ?? '').not.toContain('from every card')
+  })
+
+  test.each([
+    [['--issuer', 'chase', '--no-fee']],
+    [['--issuer', 'chase']],
+    [['--no-fee']],
+    [['--business']],
+    [['--cash']],
+  ])('earnrate best groceries 100 %j', async (flags) => {
+    const out = await cli('cards: []\n', ['best', 'groceries', '100', ...flags])
+    expect(out).toContain('1. ')
+    expect(out).not.toContain('from every card')
+  })
+})
+
 test('a row that costs money abroad says its dollars are a cost', async () => {
   const out = await call('cards: []\n', 'best_card_for_purchase', {
     merchant: 'dinner',

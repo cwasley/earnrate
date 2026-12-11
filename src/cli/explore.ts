@@ -4,6 +4,7 @@ import { loadCatalog, walletPath } from '../data/load.ts'
 import {
   ALL_PERSONAL_CARDS,
   exploreCards,
+  narrowsCards,
   type ExploreOptions,
 } from '../engine/explore.ts'
 import {
@@ -303,7 +304,9 @@ export async function runBest(argv: string[], io: Io): Promise<number> {
             ...result,
             notes: [
               ...(result.notes ?? []),
-              fromEveryCardText('Ranked', saved.heldCards.length > 0),
+              ...(narrowsCards(settings.filters)
+                ? []
+                : [fromEveryCardText('Ranked', saved.heldCards.length > 0)]),
             ],
             assumptions: withCountryOption(result.assumptions),
           },

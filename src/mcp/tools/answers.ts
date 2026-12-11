@@ -8,7 +8,7 @@ import {
   type CardDetails,
 } from '../../engine/card-details.ts'
 import { catalogCheatSheet, cheatSheet } from '../../engine/cheat-sheet.ts'
-import { exploreCards, topOf } from '../../engine/explore.ts'
+import { exploreCards, narrowsCards, topOf } from '../../engine/explore.ts'
 import { effectiveMemberships, placedAmong } from '../../engine/memberships.ts'
 import { compareOffers, offerOrder } from '../../engine/offers.ts'
 import { withValuationProfile } from '../../engine/profiles.ts'
@@ -570,6 +570,7 @@ export function registerAnswerTools(
       const channel = args.channel ?? null
       const country = (args.country ?? 'US').toUpperCase()
       const saved = await ctx.saved()
+      const chosen = settings(args, saved)
       const result = exploreCards(
         catalog,
         {
@@ -581,7 +582,7 @@ export function registerAnswerTools(
           country,
           payment: args.payment ?? null,
         },
-        { ...settings(args, saved), travelSites: true },
+        { ...chosen, travelSites: true },
         args.merchant === undefined
           ? undefined
           : withCallerCategory(
@@ -595,7 +596,9 @@ export function registerAnswerTools(
         ...top,
         notes: [
           ...(top.notes ?? []),
-          fromEveryCardText('Ranked', saved.heldCards.length > 0),
+          ...(narrowsCards(chosen.filters)
+            ? []
+            : [fromEveryCardText('Ranked', saved.heldCards.length > 0)]),
         ],
       }
       return {
