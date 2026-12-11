@@ -34,16 +34,17 @@ describe('mergeSiteRules', () => {
     const [cruises] = rules('amex-platinum').filter(
       (r) => r.id === 'cruises-amex-travel',
     )
-    if (!cruises) throw new Error('cruises-amex-travel')
+    const note = cruises?.note
+    if (!cruises || note === undefined) throw new Error('cruises-amex-travel')
     const twin = { ...cruises, id: 'cruises-twin', note: 'Cruises only.' }
     const both = {
       ...cruises,
       id: 'cruises-both',
-      note: `Cruises only. ${cruises.note}`,
+      note: `Cruises only. ${note}`,
     }
     const [out] = mergeSiteRules(catalog, [both, twin])
     expect(out?.ids).toEqual(['cruises-both', 'cruises-twin'])
-    expect(out?.note).toBe(`Cruises only. ${cruises.note}`)
+    expect(out?.note).toBe(`Cruises only. ${note}`)
     expect(out?.note).toContain('AmexTravel.com')
   })
 })
