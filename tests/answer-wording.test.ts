@@ -70,6 +70,18 @@ test('a row that costs money abroad says its dollars are a cost', async () => {
   expect(out).not.toMatch(/Costs [\d.]+% {2}\$/)
 })
 
+test('a row whose rate needs a saved membership says it is yours', async () => {
+  const out = await call(
+    'memberships: [amazon-prime]\ncards:\n  - id: chase-prime-visa\n  - id: citi-double-cash\n',
+    'best_card_for_purchase',
+    { merchant: 'Whole Foods' },
+  )
+  expect(out).toContain(
+    '5% cash back on Whole Foods Market, with your Amazon Prime.',
+  )
+  expect(out).not.toContain('with Amazon Prime')
+})
+
 describe('a card named for one answer is not said to be saved', () => {
   const compare = ['chase-sapphire-preferred', 'citi-double-cash']
 
