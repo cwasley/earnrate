@@ -745,7 +745,7 @@ export function additionText(
         : `Beside ${beside}, the ${name} would earn ${wholeDollars(add.extraRewards)} more a year, less than its ${feeWords} fee.`
   const bonus =
     add.plan !== null && add.offer !== null && add.ineligible === null
-      ? [withWelcomeBonusText(add.plan, add.offer, true)]
+      ? [withWelcomeBonusText(add.plan, add.offer, true, add.annualFee)]
       : []
   return [lead, ...bonus]
 }
