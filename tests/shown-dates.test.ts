@@ -1,0 +1,154 @@
+import { readFile } from 'node:fs/promises'
+import path from 'node:path'
+import { describe, expect, test } from 'vitest'
+import { GUARDED_BUILDS, shownDatesProblem } from '../scripts/shown-dates.ts'
+import { loadCatalog } from '../src/data/load.ts'
+import { newestFullRun, staleCheckedDates } from '../src/engine/checked.ts'
+import type { Catalog } from '../src/schema/catalog.ts'
+import {
+  checkedEvidence,
+  quotesHash,
+  type CheckedBy,
+  type SourceStatus,
+} from '../src/schema/checks.ts'
+import { ROOT } from './helpers.ts'
+
+const catalog = await loadCatalog()
+const RUN = '2099-01-05'
+
+const pass = (
+  passed: string,
+  evidence: Catalog['cards'][number]['evidence'],
+  mode: 'full' | 'offers',
+  by: CheckedBy = 'automatic',
+) => ({ passed, hash: quotesHash({ evidence }, mode), by })
+
+const statusOf = (c: Catalog, day = RUN): SourceStatus => ({
+  version: 1,
+  cards: Object.fromEntries(
+    c.cards.map((card) => [
+      card.id,
+      {
+        full: pass(day, checkedEvidence(c, card), 'full'),
+        offers: pass(day, card.evidence, 'offers'),
+      },
+    ]),
+  ),
+})
+
+describe('no shown date before the last weekly check', () => {
+  test('every card passed the last run: nothing to report', () => {
+    expect(shownDatesProblem({ ...catalog, checks: statusOf(catalog) })).toBe(
+      null,
+    )
+  })
+
+  test('without a status file there is no run to hold dates to', () => {
+    const { checks: _, ...none } = catalog
+    expect(shownDatesProblem(none)).toBe(null)
+  })
+
+  test('a card whose quotes changed after the run is named, with what to do', () => {
+    const checks = statusOf(catalog)
+    const edited = {
+      ...catalog,
+      checks,
+      cards: catalog.cards.map((c) =>
+        c.id === 'amex-gold'
+          ? {
+              ...c,
+              evidence: c.evidence.map((e, i) =>
+                i === 0 ? { ...e, quote: `${e.quote} (edited)` } : e,
+              ),
+            }
+          : c,
+      ),
+    }
+    const { run, stale } = staleCheckedDates(edited)
+    expect(run).toBe(RUN)
+    expect(stale.map((s) => s.id)).toEqual(['amex-gold'])
+    const problem = shownDatesProblem(edited) ?? ''
+    expect(problem).toContain(
+      '1 card(s) would show a date before the last weekly source check (Jan 5, 2099):',
+    )
+    expect(problem).toContain('- amex-gold: checked ')
+    expect(problem).toContain(
+      'gh workflow run hand-check.yml -f cards=amex-gold',
+    )
+  })
+
+  test("a card the run couldn't read keeps an older date and is named; a hand check after the run clears it", () => {
+    const checks = statusOf(catalog)
+    const card = catalog.cards.find((c) => c.id === 'chase-sapphire-preferred')
+    if (!card) throw new Error('no chase-sapphire-preferred')
+    const older = (by: CheckedBy, day: string) => ({
+      ...checks,
+      cards: {
+        ...checks.cards,
+        [card.id]: {
+          full: pass(day, checkedEvidence(catalog, card), 'full', by),
+          offers: pass(day, card.evidence, 'offers', by),
+        },
+      },
+    })
+    expect(
+      staleCheckedDates({
+        ...catalog,
+        checks: older('automatic', '2098-12-29'),
+      }).stale,
+    ).toEqual([
+      { id: card.id, kind: 'card', day: '2098-12-29' },
+      { id: card.id, kind: 'offer', day: '2098-12-29' },
+    ])
+    const hand = older('hand', '2099-01-07')
+    expect(newestFullRun(hand)).toBe(RUN)
+    expect(staleCheckedDates({ ...catalog, checks: hand }).stale).toEqual([])
+  })
+
+  test('an offer check after the run moves only the offer', () => {
+    const checks = statusOf(catalog)
+    const later = {
+      ...checks,
+      cards: Object.fromEntries(
+        Object.entries(checks.cards).map(([id, c]) => [
+          id,
+          {
+            ...c,
+            ...(c.offers
+              ? { offers: { ...c.offers, passed: '2099-01-08' } }
+              : {}),
+          },
+        ]),
+      ),
+    }
+    expect(newestFullRun(later)).toBe(RUN)
+    expect(staleCheckedDates({ ...catalog, checks: later }).stale).toEqual([])
+  })
+
+  test('every build that fetches the check dates runs the guard, and CI only warns', async () => {
+    const pkg = JSON.parse(
+      await readFile(path.join(ROOT, 'package.json'), 'utf8'),
+    ) as { scripts: Record<string, string> }
+    const fetching = Object.entries(pkg.scripts)
+      .filter(([, s]) => s.includes('scripts/fetch-checks.ts'))
+      .map(([name]) => name)
+    expect(fetching.length).toBeGreaterThan(0)
+    for (const name of [...fetching, 'mcpb:pack'])
+      expect(GUARDED_BUILDS.has(name), name).toBe(true)
+    const mcpb = await readFile(
+      path.join(ROOT, 'scripts', 'build-mcpb.ts'),
+      'utf8',
+    )
+    expect(mcpb).toContain("'fetch-checks.ts'")
+    const ci = await readFile(
+      path.join(ROOT, '.github', 'workflows', 'ci.yml'),
+      'utf8',
+    )
+    expect(ci).toMatch(/^env:\n {2}EARNRATE_STALE_DATES: warn$/m)
+    for (const file of ['release.yml', 'check-sources.yml', 'check-offers.yml'])
+      expect(
+        await readFile(path.join(ROOT, '.github', 'workflows', file), 'utf8'),
+        file,
+      ).not.toContain('EARNRATE_STALE_DATES')
+  })
+})

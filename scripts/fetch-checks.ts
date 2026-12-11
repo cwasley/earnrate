@@ -2,13 +2,17 @@
 // which only the source-check workflows write, so a stale checkout can never
 // show older checked dates than the last run's. With no such branch yet the
 // file is removed and pages show review dates, as before. EARNRATE_CHECKS
-// set (a file, or empty for none) skips this.
+// set (a file, or empty for none) skips this. Run by a build (GUARDED_BUILDS),
+// it then fails when a card would show a date before the last weekly check
+// (scripts/shown-dates.ts), or only warns with EARNRATE_STALE_DATES=warn.
 import { execFile } from 'node:child_process'
 import { mkdir, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
+import { loadCatalog } from '../src/data/load.ts'
 import { SourceStatusSchema } from '../src/schema/checks.ts'
+import { GUARDED_BUILDS, shownDatesProblem } from './shown-dates.ts'
 
 const run = promisify(execFile)
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
@@ -44,5 +48,18 @@ if (process.env.EARNRATE_CHECKS !== undefined) {
     console.log(
       `Checked dates for ${String(Object.keys(status.cards).length)} cards from origin/${BRANCH}.`,
     )
+    if (GUARDED_BUILDS.has(process.env.npm_lifecycle_event ?? '')) {
+      const problem = shownDatesProblem(await loadCatalog())
+      // CI sets warn: a pull request's author can't record a check on
+      // quotes that aren't on main yet, nor fix another card's.
+      if (problem !== null && process.env.EARNRATE_STALE_DATES === 'warn') {
+        console.log(
+          `::warning title=Shown dates older than the weekly check::${problem.replaceAll('\n', '%0A')}`,
+        )
+      } else if (problem !== null) {
+        console.error(problem)
+        process.exit(1)
+      }
+    }
   }
 }

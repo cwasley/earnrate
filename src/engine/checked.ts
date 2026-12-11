@@ -115,3 +115,36 @@ export function offerSeenText(c: Checked, issuer: string): string {
     ? `per the bank's page as of ${shortDate(c.day)}`
     : `offer seen on ${possessive(issuer)} page ${shortDate(c.day)}`
 }
+
+// The newest day a scheduled full run passed any card: the last weekly
+// check. A hand check is a person's re-read of a few cards, not a run.
+export function newestFullRun(checks: CheckCatalog['checks']): string | null {
+  const days = Object.values(checks?.cards ?? {})
+    .map((c) => c.full)
+    .filter((p) => p !== undefined && p.by !== 'hand')
+    .map((p) => p?.passed ?? '')
+    .sort()
+  return days.at(-1) ?? null
+}
+
+export type StaleDate = { id: string; kind: 'card' | 'offer'; day: string }
+
+// Collin's rule (2026-12-11): no shown date may suggest a card was last
+// checked before the last weekly check. Every card whose checked day, or
+// offer day (cards with offer quotes), is older than that run's.
+export function staleCheckedDates(catalog: CheckCatalog): {
+  run: string | null
+  stale: StaleDate[]
+} {
+  const run = newestFullRun(catalog.checks)
+  if (run === null) return { run, stale: [] }
+  const stale: StaleDate[] = []
+  for (const card of catalog.cards) {
+    const full = cardChecked(card, catalog).day
+    if (full < run) stale.push({ id: card.id, kind: 'card', day: full })
+    if (checkedQuotes(card, 'offers').length === 0) continue
+    const offer = offerChecked(card, catalog).day
+    if (offer < run) stale.push({ id: card.id, kind: 'offer', day: offer })
+  }
+  return { run, stale }
+}
