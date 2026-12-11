@@ -3,7 +3,8 @@ import type { Catalog } from '../schema/catalog.ts'
 import type { OfferRecord, Release } from '../schema/changes.ts'
 import { bonusDollars } from './bonus.ts'
 import { offerEndDateChange } from './changes.ts'
-import { offerCheckedOn, offerTerms } from './offers.ts'
+import { offerChecked } from './checked.ts'
+import { offerTerms } from './offers.ts'
 import { addDays, inEffect } from './periods.ts'
 import { currencyName, dateRange, roundCents, shortDate } from './text.ts'
 import { currencyValuation } from './valuation.ts'
@@ -156,7 +157,7 @@ export function offerHistory(
 
   const offer = card.welcome_offer
   const ended = offer !== undefined && !inEffect(offer, today)
-  const checked = offerCheckedOn(card)
+  const checked = offerChecked(card, catalog).day
   let terms: Terms = offer === undefined ? null : { ...offer }
   let to =
     ended && offer.valid_to !== undefined

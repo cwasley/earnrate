@@ -6,6 +6,7 @@ import {
   offerRecords,
 } from '../src/engine/offer-history.ts'
 import { CardSchema } from '../src/schema/card.ts'
+import { quotesHash } from '../src/schema/checks.ts'
 import type { Catalog } from '../src/schema/catalog.ts'
 import { ChangesFileSchema } from '../src/schema/changes.ts'
 import { dateRange } from '../src/engine/text.ts'
@@ -101,6 +102,38 @@ describe('offer history', () => {
     ).toEqual([
       [180000, '2026-10-27', '2026-11-15', false, 900],
       [140000, '2026-11-16', '2026-11-16', true, 700],
+    ])
+  })
+
+  test("the current offer runs to the offer's last check, not its review", () => {
+    const evidence = [
+      {
+        rule: 'welcome_offer',
+        url: 'https://example.com/card',
+        quote: 'Earn 140,000 bonus points',
+      },
+    ]
+    const checkedHotel = { ...hotel, evidence }
+    const checked = {
+      ...catalogOf([checkedHotel, cashOne], HOTEL_RELEASES),
+      checks: {
+        version: 1 as const,
+        cards: {
+          hotel: {
+            offers: {
+              passed: TODAY,
+              hash: quotesHash(checkedHotel, 'offers'),
+              by: 'automatic' as const,
+            },
+          },
+        },
+      },
+    }
+    expect(offerHistory(checked, checkedHotel, TODAY)?.periods.at(-1)?.to).toBe(
+      TODAY,
+    )
+    expect(offerHigh(checked, checkedHotel, TODAY)?.seen).toEqual([
+      { from: '2026-10-27', to: '2026-11-15' },
     ])
   })
 

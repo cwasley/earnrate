@@ -8,6 +8,7 @@ import type {
 import type { Catalog } from '../schema/catalog.ts'
 import type { Change, ChangeSubject, Release } from '../schema/changes.ts'
 import type { z } from 'zod'
+import { cardChecked } from './checked.ts'
 import { membershipName } from './memberships.ts'
 import { milestonePays } from './milestones.ts'
 import { offerTerms } from './offers.ts'
@@ -414,12 +415,13 @@ export type Freshness = {
   since: string // the first release
   latestRelease: string
   latestVersion: string
-  reviewedFrom: string // the oldest and newest last_verified
-  reviewedTo: string
+  // The oldest card's checked day (cardChecked): every card was checked on
+  // its bank's pages then or later.
+  checkedFrom: string
 }
 
 export function freshness(catalog: Catalog, releases: Release[]): Freshness {
-  const verified = catalog.cards.map((c) => c.last_verified).sort()
+  const checked = catalog.cards.map((c) => cardChecked(c, catalog).day).sort()
   const first = releases.at(-1)
   const latest = releases[0]
   if (!first || !latest) throw new Error('no data releases')
@@ -428,7 +430,6 @@ export function freshness(catalog: Catalog, releases: Release[]): Freshness {
     since: first.date,
     latestRelease: latest.date,
     latestVersion: latest.version,
-    reviewedFrom: verified[0] ?? '',
-    reviewedTo: verified.at(-1) ?? '',
+    checkedFrom: checked[0] ?? '',
   }
 }

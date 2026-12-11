@@ -265,6 +265,24 @@ describe('the built static pages', () => {
     expect(stale).not.toContain('checked-on')
   })
 
+  test("no check confirms an absence: a comparison's card with no offer is undated", () => {
+    const dir = path.join(outChecked, 'compare')
+    const absent = readdirSync(dir)
+      .map((f) => readFileSync(path.join(dir, f), 'utf8'))
+      .flatMap((html) =>
+        [
+          ...html.matchAll(
+            /<li><strong>[^<]*:<\/strong> no public welcome offer[^<]*<\/li>/g,
+          ),
+        ].map((m) => m[0]),
+      )
+    expect(absent.length).toBeGreaterThan(0)
+    for (const line of absent)
+      expect(line).toMatch(
+        / no public welcome offer on its bank's page\.<\/li>$/,
+      )
+  })
+
   test('pages about many cards say when they were checked and when they last changed', () => {
     const plain = readFileSync(path.join(out, 'welcome-offers.html'), 'utf8')
     const checked = readFileSync(

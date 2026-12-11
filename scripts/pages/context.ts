@@ -63,7 +63,6 @@ export function checkKit(catalog: Catalog) {
     checkedDetail: (card: Card) => checkedDetail(checked(card), issuerOf(card)),
     // "offer seen on Chase's page Dec 4, 2026", or "per the issuer's page as
     // of Nov 4, 2026".
-    offerSeenDay: (card: Card) => offerChecked(card, catalog).day,
     offerSeen: (card: Card) =>
       offerSeenText(offerChecked(card, catalog), issuerOf(card)),
     // A page about many cards: "Updated Nov 20, 2026" (its lastmod) with no

@@ -272,13 +272,9 @@ export function companyParts(
 ): Record<string, string> {
   const f = freshness(catalog, releases)
   const recent = issuerChanges(releases).slice(0, RECENT_ON_COMPANIES)
-  const reviews =
-    f.reviewedFrom === f.reviewedTo
-      ? `on ${longDate(f.reviewedTo)}`
-      : `between ${longDate(f.reviewedFrom)} and ${longDate(f.reviewedTo)}`
   return {
     freshness: esc(
-      `${String(f.issuerChanges)} bank ${f.issuerChanges === 1 ? 'change' : 'changes'} recorded since ${longDate(f.since)}. Latest data release: ${longDate(f.latestRelease)} (${f.latestVersion}). Every card had its last full review ${reviews}. ${checkedSentence(catalog)}`,
+      `${String(f.issuerChanges)} bank ${f.issuerChanges === 1 ? 'change' : 'changes'} recorded since ${longDate(f.since)}. Latest data release: ${longDate(f.latestRelease)} (${f.latestVersion}). Every card was checked on its bank's pages on ${longDate(f.checkedFrom)} or later. ${checkedSentence(catalog)}`,
     ),
     recent_changes: `<ul>${recent
       .map(
