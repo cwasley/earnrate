@@ -213,6 +213,7 @@ enum AppTab: Hashable {
             kindChosen = filters.kind != NextFilters().kind
             UserDefaults.standard.set(kindChosen, forKey: Self.kindChosenKey)
         }
+        watchPower()
     }
 
     private static func save(_ value: some Encodable, _ key: String) {
@@ -342,6 +343,14 @@ enum AppTab: Hashable {
         case "score":
             tab = .wallet
             walletPath = [.score]
+        case "score-later":
+            // My wallet, then the score screen 20 seconds in: with
+            // `-EarnrateLowPower`, the card part held until it opens.
+            tab = .wallet
+            Task {
+                try? await Task.sleep(for: .seconds(20))
+                walletPath = [.score]
+            }
         case "keep" where parts.count == 2:
             tab = .wallet
             walletPath = [.keep(parts[1])]
@@ -913,12 +922,15 @@ enum AppTab: Hashable {
     // The key whose first part is shown while its card to add's points are
     // still on their way.
     @ObservationIgnored private var pendingKey: String?
+    // The key whose first part is shown with its card part held back by Low
+    // Power Mode until the score screen opens (`scoreScreenOpened`).
+    @ObservationIgnored private var heldKey: String?
 
     // The score shown is this wallet's, whole or still waiting on its
     // card to add's points: a first part whose card part was dropped is
     // asked for again.
     private func scoreShown(_ key: String) -> Bool {
-        shownKey == key && (cachedScore?.cardPending != true || pendingKey == key)
+        shownKey == key && (cachedScore?.cardPending != true || pendingKey == key || heldKey == key)
     }
 
     private func show(_ score: WalletScore?, for key: String?) {
@@ -961,7 +973,12 @@ enum AppTab: Hashable {
     }
 
     private func workOutScore(_ key: String) async throws -> WalletScore? {
-        defer { if pendingKey == key { pendingKey = nil } }
+        defer {
+            if pendingKey == key { pendingKey = nil }
+            // A job that ends without landing leaves no score marked current
+            // that isn't: a first part whose card part was dropped is stale.
+            if hasCards { scoreStale = !scoreShown(scoreKey()) }
+        }
         scoreFailed = false
         do {
             var fields: [String: Any] = ["today": Day.text(.now)]
@@ -981,6 +998,16 @@ enum AppTab: Hashable {
             if score?.cardPending == true {
                 guard key == scoreKey() else { return score }
                 show(score, for: key)
+                if holdsForPower {
+                    #if DEBUG
+                    print("low-power: card part held")
+                    #endif
+                    heldKey = key
+                    scoreStale = false
+                    scoreLanded()
+                    return score
+                }
+                heldKey = nil
                 pendingKey = key
                 scoreStale = false
                 fields["part"] = "card"
@@ -1052,6 +1079,7 @@ enum AppTab: Hashable {
     private func forgetScore() {
         show(nil, for: nil)
         pendingKey = nil
+        heldKey = nil
         scoreStale = false
         ScoreHistory.shared.walletReplaced()
         guard scoreSaved.score != nil || scoreSaved.key != nil else { return }
@@ -1070,6 +1098,7 @@ enum AppTab: Hashable {
         done = done.filter { !$0.key.hasPrefix("score|") && !$0.key.hasPrefix("score-first|") }
         show(nil, for: nil)
         pendingKey = nil
+        heldKey = nil
         scoreStale = true
         scoreFailed = false
         scoreSaved.key = nil
@@ -1316,10 +1345,79 @@ enum AppTab: Hashable {
                 return
             }
             guard !Task.isCancelled else { return }
+            self.powerSkipped = self.holdsForPower
+            guard !self.powerSkipped else { return }
             _ = try? await self.nextCard(all: false)
             guard !Task.isCancelled else { return }
             _ = try? await self.bestSetups()
         }
+    }
+
+    // MARK: Low Power Mode
+
+    // Low Power Mode holds back the slow work no screen is showing: the
+    // warm-up's Next card and Best setups, and the score's card part (its
+    // "+N" search). The score screen open, or Low Power Mode off, runs it.
+    // Only when the work happens changes, never what it works out; Next
+    // card's and Best setups' own screens still ask for theirs.
+    private var holdsForPower: Bool {
+        Self.lowPower && !(tab == .wallet && walletPath.last == .score)
+    }
+
+    // The warm-up stopped before Next card and Best setups for Low Power Mode.
+    @ObservationIgnored private var powerSkipped = false
+
+    private static var lowPower: Bool {
+        #if DEBUG
+        if let until = debugLowPowerUntil { return ContinuousClock.now < until }
+        #endif
+        return ProcessInfo.processInfo.isLowPowerModeEnabled
+    }
+
+    #if DEBUG
+    // `-EarnrateLowPower <seconds>`: Low Power Mode as the app sees it, for
+    // that long after launch (0 for good), then off as if switched off.
+    private static let debugLowPowerUntil: ContinuousClock.Instant? = {
+        guard UserDefaults.standard.object(forKey: "EarnrateLowPower") != nil else { return nil }
+        let seconds = UserDefaults.standard.double(forKey: "EarnrateLowPower")
+        return .now + .seconds(seconds > 0 ? seconds : 1e9)
+    }()
+    #endif
+
+    private func watchPower() {
+        Task { [weak self] in
+            #if DEBUG
+            if let until = Self.debugLowPowerUntil {
+                try? await Task.sleep(until: until, clock: .continuous)
+                self?.powerChanged()
+            }
+            #endif
+            for await _ in NotificationCenter.default.notifications(named: .NSProcessInfoPowerStateDidChange) {
+                self?.powerChanged()
+            }
+        }
+    }
+
+    // The score screen is on top: what Low Power Mode held back runs now.
+    func scoreScreenOpened() {
+        resumeHeld()
+    }
+
+    // Also called as the app comes back: the notification can be missed
+    // while it's in the background.
+    func powerChanged() {
+        if !Self.lowPower { resumeHeld() }
+    }
+
+    // The held card part first: a warm-up that finds its score still on
+    // the way waits for it (`scoreLanded`).
+    private func resumeHeld() {
+        let held = heldKey != nil && heldKey == scoreKey()
+        #if DEBUG
+        if held || powerSkipped { print("low-power: resuming, held \(held), skipped \(powerSkipped)") }
+        #endif
+        if held { Task { _ = try? await walletScore() } }
+        if powerSkipped { warmUp(after: .zero) }
     }
 
     private func workerEngine() async throws -> Engine {

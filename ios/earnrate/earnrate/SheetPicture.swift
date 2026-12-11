@@ -6,20 +6,19 @@ import SwiftUI
 // (site/app/sheet-image.ts): the quarter, each purchase with the card, rate
 // and any condition on the rate, and the date. Nothing else about the
 // person: no reminders, amounts, stores asked about or checkout names.
-// Always light, whatever the phone's appearance, since it's shared.
-// 1080 × 1350 pixels.
+// Light or dark as the app is when it's drawn. 1080 × 1350 pixels.
 struct SheetPicture: View {
     let sheet: WalletHome.Sheet
+    var dark = false
 
     static let size = CGSize(width: 360, height: 450)
 
-    // The site picture's light colors (site/app/picture.ts), so a shared
-    // sheet looks the same from either.
-    private let paper = Color(hex: "#ffffff")
-    private let ink = Color(hex: "#1d1b19")
-    private let muted = Color(hex: "#625d58")
-    private let line = Color(hex: "#e8e1d9")
-    private let accent = Color(hex: "#9a5020")
+    private var colors: PicturePalette { dark ? .dark : .light }
+    private var paper: Color { colors.paper }
+    private var ink: Color { colors.ink }
+    private var muted: Color { colors.muted }
+    private var line: Color { colors.line }
+    private var accent: Color { colors.accent }
 
     private let pad: CGFloat = 24
 
@@ -36,7 +35,7 @@ struct SheetPicture: View {
         }
         .frame(width: Self.size.width, height: Self.size.height)
         .background(paper)
-        .environment(\.colorScheme, .light)
+        .environment(\.colorScheme, dark ? .dark : .light)
         .dynamicTypeSize(.large)
     }
 
@@ -131,12 +130,37 @@ struct SheetPicture: View {
 
     // A PNG of the picture at three times its size.
     @MainActor
-    static func png(_ sheet: WalletHome.Sheet) -> Data? {
-        let renderer = ImageRenderer(content: SheetPicture(sheet: sheet))
+    static func png(_ sheet: WalletHome.Sheet, dark: Bool) -> Data? {
+        let renderer = ImageRenderer(content: SheetPicture(sheet: sheet, dark: dark))
         renderer.scale = 3
         renderer.proposedSize = ProposedViewSize(size)
         return renderer.uiImage?.pngData()
     }
+}
+
+// The shared pictures' colors, the site's (site/app/picture.ts), so a
+// picture looks the same from either. `wash` tops the score picture: the
+// 1x badge's top color, and /rate's dark faint accent.
+struct PicturePalette {
+    let paper, ink, muted, line, accent, wash: Color
+
+    static let light = PicturePalette(
+        paper: Color(hex: "#ffffff"),
+        ink: Color(hex: "#1d1b19"),
+        muted: Color(hex: "#625d58"),
+        line: Color(hex: "#e8e1d9"),
+        accent: Color(hex: "#9a5020"),
+        wash: Color(hex: "#fbf3ed")
+    )
+
+    static let dark = PicturePalette(
+        paper: Color(hex: "#1c1a18"),
+        ink: Color(hex: "#eeebe6"),
+        muted: Color(hex: "#a8a29c"),
+        line: Color(hex: "#2e2a27"),
+        accent: Color(hex: "#e8a877"),
+        wash: Color(hex: "#201a16")
+    )
 }
 
 // The stacked-cards mark (site/app/Logo.tsx), in its 120 × 80 box.
@@ -166,11 +190,14 @@ struct SheetPictureFile {
 }
 
 // The picture's file for the share sheet, under the title and thumbnail
-// ShareLink's preview showed.
+// ShareLink's preview showed. With `only` set, it goes only to those
+// places; its placeholder stays the file, so the sheet still offers them.
 final class SheetShareItem: NSObject, UIActivityItemSource {
     let url: URL
     let title: String
     let image: UIImage?
+    var only: Set<UIActivity.ActivityType>?
+    var describes = true
 
     init(url: URL, title: String, image: UIImage?) {
         self.url = url
@@ -180,9 +207,13 @@ final class SheetShareItem: NSObject, UIActivityItemSource {
 
     func activityViewControllerPlaceholderItem(_ controller: UIActivityViewController) -> Any { url }
 
-    func activityViewController(_ controller: UIActivityViewController, itemForActivityType type: UIActivity.ActivityType?) -> Any? { url }
+    func activityViewController(_ controller: UIActivityViewController, itemForActivityType type: UIActivity.ActivityType?) -> Any? {
+        guard let only else { return url }
+        return type.map(only.contains) == true ? url : nil
+    }
 
     func activityViewControllerLinkMetadata(_ controller: UIActivityViewController) -> LPLinkMetadata? {
+        guard describes else { return nil }
         let metadata = LPLinkMetadata()
         metadata.title = title
         if let image {
@@ -193,13 +224,27 @@ final class SheetShareItem: NSObject, UIActivityItemSource {
     }
 }
 
-// The system share sheet for a picture, with any `extra` items beside it.
-// It comes from UIKit, not ShareLink, so a button can show it's opening
-// until the sheet is up: iOS takes over a second. `done` runs once the sheet
-// is up, or as soon as it can't be shown.
+// The system share sheet for a picture; `items` may set the picture's item
+// up and put others beside it. It comes from UIKit, not ShareLink, so a
+// button can show it's opening until the sheet is up: iOS takes over a
+// second. `done` runs once the sheet is up, or as soon as it can't be shown.
 enum PictureShare {
+    // Places that keep a picture, never a link.
+    static let keepers: Set<UIActivity.ActivityType> = [
+        .saveToCameraRoll,
+        .assignToContact,
+        .print,
+        UIActivity.ActivityType(rawValue: "com.apple.DocumentManagerUICore.SaveToFiles"),
+        UIActivity.ActivityType(rawValue: "com.apple.mobileslideshow.StreamShareService"),
+    ]
+
     @MainActor
-    static func present(_ picture: SheetPictureFile, title: String, extra: [Any] = [], done: @escaping () -> Void) async {
+    static func present(
+        _ picture: SheetPictureFile,
+        title: String,
+        items: (SheetShareItem) -> [Any] = { [$0] },
+        done: @escaping () -> Void
+    ) async {
         // A frame for the spinner before the sheet's setup holds the main thread.
         try? await Task.sleep(for: .milliseconds(50))
         let url = FileManager.default.temporaryDirectory.appending(path: picture.filename)
@@ -208,7 +253,7 @@ enum PictureShare {
             return
         }
         let item = SheetShareItem(url: url, title: title, image: UIImage(data: picture.png))
-        let controller = UIActivityViewController(activityItems: [item] + extra, applicationActivities: nil)
+        let controller = UIActivityViewController(activityItems: items(item), applicationActivities: nil)
         top.present(controller, animated: true) { done() }
         // A present UIKit refuses (the last sheet still closing) never
         // calls back, which would leave the button spinning.
@@ -280,8 +325,8 @@ struct SheetActions: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.horizontal, 16)
-        .task(id: "\(sheet.subtitle)|\(sheet.rows.map { $0.name + $0.rate + ($0.condition ?? "") }.joined())") {
-            if let png = SheetPicture.png(sheet) {
+        .task(id: "\(scheme)|\(sheet.subtitle)|\(sheet.rows.map { $0.name + $0.rate + ($0.condition ?? "") }.joined())") {
+            if let png = SheetPicture.png(sheet, dark: scheme == .dark) {
                 picture = SheetPictureFile(png: png, filename: sheet.share.filename)
                 #if DEBUG
                 // Debug builds leave the picture in the app's temporary

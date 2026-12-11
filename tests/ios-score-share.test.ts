@@ -62,6 +62,40 @@ test('the score and the cheat sheet share through the same system sheet', async 
   expect(sheet.match(/UIActivityViewController\(/g)).toHaveLength(1)
 })
 
+test('Messages gets the link alone, under a preview built on the phone; the picture goes where pictures are kept', async () => {
+  const share = await swift('ScoreShare.swift')
+  expect(share).toContain('static let chosen = ScoreShareForm.link')
+  const form = share.slice(
+    share.indexOf('case .link:'),
+    share.indexOf('case .pictureAndLink:'),
+  )
+  expect(form).toContain(
+    'let takers = PictureShare.keepers.union([.copyToPasteboard, .airDrop])',
+  )
+  expect(form).toContain('item.only = takers')
+  expect(form).toContain('item.describes = false')
+  expect(form).toContain(
+    'return [ScoreLinkItem(link: link, preview: preview, skips: takers), item]',
+  )
+  expect(share).toContain('if let type, skips.contains(type) { return nil }')
+  expect(share).toContain(
+    'let title = shown ? score.share.title : score.share.untitled',
+  )
+  expect(share).toContain('metadata.title = title')
+  expect(share).not.toMatch(
+    /LPMetadataProvider|URLSession|startFetchingMetadata/,
+  )
+  const sheet = await swift('SheetPicture.swift')
+  for (const kept of [
+    '.saveToCameraRoll',
+    '.assignToContact',
+    '.print',
+    'SaveToFiles',
+  ])
+    expect(sheet).toContain(kept)
+  expect(sheet).toContain('return type.map(only.contains) == true ? url : nil')
+})
+
 // SF Pro Semibold's advances at 6.51 pt (the list's 9.3 pt at its 0.7
 // minimum scale), in thousandths of the size, for characters 32 to 126,
 // measured with CoreText. Small sizes are tracked wider, so this errs wide.
@@ -115,4 +149,37 @@ test("every card's picture name fits the two-column list on one line", async () 
   expect(scorePictureName('bank-of-america-customized-cash-rewards')).toBe(
     'BofA Customized Cash',
   )
+})
+
+test("the shared pictures follow the app's light or dark mode in the site's colors", async () => {
+  const sheet = await swift('SheetPicture.swift')
+  const share = await swift('ScoreShare.swift')
+  const site = await readFile(path.join(ROOT, 'site/app/picture.ts'), 'utf8')
+  const palette = (source: string, name: string): Record<string, string> =>
+    Object.fromEntries(
+      [
+        ...(
+          source.slice(source.indexOf(name)).split(/\n\s*\}|\n\s*\)/)[0] ?? ''
+        ).matchAll(/(\w+): (?:Color\(hex: )?'?"?(#[0-9a-f]{6})/g),
+      ].map((m) => [m[1] ?? '', m[2] ?? '']),
+    )
+  for (const [swiftName, siteName] of [
+    ['static let light', 'export const LIGHT'],
+    ['static let dark', 'export const DARK'],
+  ] as const) {
+    const app = palette(sheet, swiftName)
+    const web = palette(site, siteName)
+    for (const key of ['paper', 'ink', 'muted', 'line', 'accent'])
+      expect(app[key], `${swiftName} ${key}`).toBe(web[key] ?? 'missing')
+  }
+  expect(palette(sheet, 'static let dark')['wash']).toBe('#201a16')
+  for (const source of [sheet, share])
+    expect(source).toContain(
+      '.environment(\\.colorScheme, dark ? .dark : .light)',
+    )
+  expect(sheet).toContain('SheetPicture.png(sheet, dark: scheme == .dark)')
+  expect(share).toContain(
+    'private var choice: Choice { Choice(cards: showCards, score: showScore && score.score != nil, dark: scheme == .dark) }',
+  )
+  expect(share).toContain('ScoreBadge.image(rank: rank.id, dark: dark)')
 })

@@ -176,10 +176,27 @@ test('a swipe down with cards added ends where Close does, unless a tap from out
   expect(block(flow, 'private func done()')).toContain('closing = true')
   const swiped = block(flow, 'private func swipedDown()')
   expect(swiped).toMatch(
-    /guard !closing, !added\.isEmpty, !model\.addingCardsInPlace,\s*model\.sheetCloses == closesAtOpen else \{ return \}/,
+    /guard !closing, !added\.isEmpty \|\| model\.savingCredits > 0, !model\.addingCardsInPlace,\s*model\.sheetCloses == closesAtOpen else \{ return \}/,
   )
   expect(swiped).toContain('Task { await land(added, before, unanswered) }')
   expect(flow).not.toContain('interactiveDismissDisabled')
+})
+
+test('a card still being added when Add cards is swiped down lands as Done would, once its save ends', async () => {
+  const swiped = block(
+    await swift('AddCardsFlow.swift'),
+    'private func swipedDown()',
+  )
+  expect(swiped).toMatch(
+    /guard model\.savingCredits > 0 else \{\s*Task \{ await land\(added, before, unanswered\) \}\s*return\s*\}/,
+  )
+  expect(swiped).toMatch(
+    /for _ in 0\.\.<100 where model\.savingCredits > 0 \{\s*try\? await Task\.sleep\(for: \.milliseconds\(50\)\)\s*\}\s*guard model\.tab == tab, model\.sheetCloses == closes else \{ return \}/,
+  )
+  expect(swiped).toContain(
+    'let held = model.walletCards.map(\\.id).filter { !before.contains($0) }',
+  )
+  expect(swiped).toContain('await land(now, before, unanswered)')
 })
 
 test('only a real Back pop counts: a path replaced from outside the app or by a link marks nothing', async () => {
