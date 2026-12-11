@@ -668,14 +668,14 @@
     },
     "chase-prime-visa": {
       "offers": {
-        "passed": "2026-12-10",
+        "passed": "2026-12-11",
         "hash": "19155a34d3fb6cb2",
-        "by": "automatic"
+        "by": "hand"
       },
       "full": {
-        "passed": "2026-12-08",
-        "hash": "f336d537e6719818",
-        "by": "browser"
+        "passed": "2026-12-11",
+        "hash": "d2da56256fb1a133",
+        "by": "hand"
       }
     },
     "chase-sapphire-preferred": {
