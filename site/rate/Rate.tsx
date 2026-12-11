@@ -96,12 +96,10 @@ import {
   amountText,
   perYear,
   rateHeadline,
-  ratePictureText,
   rateNotes,
   upToRoom,
   withCreditsPer,
   type CompareRow,
-  type RatePicture,
 } from './picture-text.ts'
 import { countedText, feeFigure, shareFigures } from './fee-figures.ts'
 import { SaveImage } from './SaveImage.tsx'
@@ -1244,7 +1242,8 @@ function ShareBox({
   ownSpending,
   include,
   setInclude,
-  picture,
+  score,
+  cardIds,
   scored,
   mine,
   edited,
@@ -1254,7 +1253,10 @@ function ShareBox({
   ownSpending: boolean
   include: boolean
   setInclude: (on: boolean) => void
-  picture: RatePicture | null
+  // The score for Save as image: undefined while it's worked out, null
+  // where there's none, which leaves the button out.
+  score: WalletScore | null | undefined
+  cardIds: readonly string[]
   // Whether the link gets a score: workers to work it out, and a score.
   scored: boolean
   mine: LinkUpdater
@@ -1368,7 +1370,7 @@ function ShareBox({
             Share
           </button>
         ) : null}
-        <SaveImage picture={picture} />
+        {score === null ? null : <SaveImage score={score} cardIds={cardIds} />}
       </div>
       {have !== null && edited ? (
         <p class="small">Changes made only on this page aren’t in your link.</p>
@@ -1524,20 +1526,7 @@ function Rated({
         : { score: shownScore.score, rank: shownScore.rank },
     )
   }, [scoreSettled, edited, shownScore, score, today, spending])
-  const picture = useMemo(
-    () =>
-      parts.bestStart === null
-        ? null
-        : ratePictureText(
-            parts.bestStart,
-            parts.best,
-            shortestName,
-            today,
-            'I',
-            shownScore,
-          ),
-    [parts.bestStart, parts.best, today, shownScore],
-  )
+  const cardIds = useMemo(() => start.cards.map((c) => c.cardId), [start])
   return (
     <Report
       start={start}
@@ -1567,7 +1556,8 @@ function Rated({
           ownSpending={!own.typical}
           include={include}
           setInclude={setInclude}
-          picture={picture}
+          score={canWorkOutScores() ? parts.score : null}
+          cardIds={cardIds}
           scored={canWorkOutScores() && parts.score !== null}
           mine={mine}
           edited={edited}
@@ -1650,19 +1640,6 @@ function Shared({
     score,
   )
   const invited = stored ?? parts.score
-  const picture = useMemo(
-    () =>
-      parts.bestStart === null
-        ? null
-        : ratePictureText(
-            parts.bestStart,
-            parts.best,
-            shortestName,
-            today,
-            'neutral',
-          ),
-    [parts.bestStart, parts.best, today],
-  )
   if (lines !== null && nothingCounted(catalog, lines) !== null)
     return (
       <>
@@ -1691,7 +1668,6 @@ function Shared({
             <a class="row-link primary" href="/rate">
               Rate my cards
             </a>
-            <SaveImage picture={picture} />
           </div>
         </section>
       }

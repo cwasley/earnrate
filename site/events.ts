@@ -39,7 +39,7 @@ export const EVENTS = [
   'statement-check',
   // Rate my wallet: following a link to it, sharing or copying a report's
   // link, opening a page with a report link (never what it holds), and
-  // saving a report as an image
+  // saving your score as an image
   'wallet-rate',
   'decide-rate',
   'report-made',
