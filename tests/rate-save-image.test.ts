@@ -226,4 +226,12 @@ describe("/rate's share box", () => {
       /\{canShare \? \(\s*<button type="button" data-beside-share onClick=\{copy\}>/,
     )
   })
+
+  test('hides Copy link beside Share only on a phone-sized touch screen', () => {
+    const css = read('site/rate/rate.css')
+    expect(css).toMatch(
+      /@media \(pointer: coarse\) and \(max-width: 767px\) \{\s*\.rate-share button\[data-beside-share\] \{\s*display: none;/,
+    )
+    expect(css.match(/data-beside-share/g)).toHaveLength(1)
+  })
 })
