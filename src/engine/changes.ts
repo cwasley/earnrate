@@ -11,6 +11,8 @@ import type { z } from 'zod'
 import { membershipName } from './memberships.ts'
 import { milestonePays } from './milestones.ts'
 import { offerTerms } from './offers.ts'
+import { findMerchant } from '../merchants/resolve.ts'
+import { categoryMatches } from './evaluate.ts'
 import { creditName, rulePreposition, ruleWhat } from './rule-text.ts'
 import {
   bareRate,
@@ -202,6 +204,50 @@ function ruleDates(now: unknown, rule: Rule): string {
   return `, ${when}${rule.requires?.activation === true ? ', once activated' : ''}`
 }
 
+// Whether, without `rule`, its purchases earned the card's everyday rate:
+// no other rule in force over the same days covers any of its purchases,
+// whether that rule is wider (dining over coffee shops), narrower (hotels
+// under travel) or a store whose category overlaps its own. A rule on picks
+// or on everything isn't said either way, nor one beside a rule on store
+// codes.
+function earnedBase(catalog: Catalog, card: Card, rule: Rule): boolean {
+  const m = rule.match
+  if (m.any === true || m.choice !== undefined) return false
+  const merchants = m.merchants ?? []
+  const own = m.categories ?? []
+  const categoryOf = (id: string) => {
+    const category = findMerchant(catalog, id)?.category
+    return category === undefined ? [] : [category]
+  }
+  const categories = [...own, ...merchants.flatMap(categoryOf)]
+  if (merchants.length === 0 && categories.length === 0) return false
+  const from = rule.valid_from ?? ''
+  const to = rule.valid_to ?? '9999-12-31'
+  return card.rules.every((other) => {
+    if (other.id === rule.id) return true
+    if ((other.valid_to ?? '9999-12-31') < from) return true
+    if ((other.valid_from ?? '') > to) return true
+    const o = other.match
+    if (o.any === true || o.choice !== undefined) return false
+    if ((o.mccs?.length ?? 0) > 0) return false
+    const theirs = o.merchants ?? []
+    if (theirs.some((id) => merchants.includes(id))) return false
+    const overlap = (a: string, b: string) =>
+      categoryMatches(a, b) || categoryMatches(b, a)
+    if (
+      theirs
+        .flatMap(categoryOf)
+        .some((c) => own.some((mine) => overlap(mine, c)))
+    )
+      return false
+    return !(o.categories ?? []).some(
+      (c) =>
+        categories.some((mine) => categoryMatches(c, mine)) ||
+        own.some((mine) => categoryMatches(mine, c)),
+    )
+  })
+}
+
 const feeWords = (fee: unknown) =>
   typeof fee === 'number' ? (fee === 0 ? 'none' : money(fee)) : 'not on file'
 
@@ -226,8 +272,10 @@ export function changeWhat(
   const card = catalog.cards.find((c) => c.id === id)
   if (!card || change.field === undefined)
     throw new Error(`no headline for a change to ${id}`)
-  const [kind, item] = change.field.split('.')
+  const [kind, item, part] = change.field.split('.')
   const { was, now } = change
+  const refuse = () =>
+    new Error(`no headline for a bank change to ${change.field ?? ''}`)
   switch (kind) {
     case 'welcome_offer':
       // The issuer moved the offer's end date (an extension): same terms.
@@ -236,6 +284,8 @@ export function changeWhat(
           typeof v === 'string' ? shortDate(v) : 'none'
         return `welcome offer end date: ${day(was)} → ${day(now)}`
       }
+      // A note or other part of the offer has no old and new terms to show.
+      if (item !== undefined) throw refuse()
       if (was === null) return `new welcome offer: ${terms(now)}`
       if (now === null) return `welcome offer ended: ${terms(was)}`
       return `welcome offer: ${offerChange(catalog, card, was as Offer, now as Offer)}`
@@ -250,17 +300,22 @@ export function changeWhat(
     case 'applications_closed':
       return `applications closed ${shortDate(String(now))}`
     case 'rules': {
+      if (part !== undefined && part !== 'rate') throw refuse()
       const rule = (card.rules.find((r) => r.id === item) ?? now ?? was) as Rule
       const rateOf = (v: unknown) =>
         typeof v === 'number' ? v : (v as Rule).rate
       const tier = change.tier
+      const none = earnedBase(catalog, card, rule)
+        ? `${earnText(catalog, card.base_rate, card.currency)} (its everyday rate)`
+        : 'none'
       const rate = (v: unknown, t: unknown) =>
         v === null
-          ? 'none'
+          ? none
           : `${earnText(catalog, rateOf(v), card.currency)}${tier === undefined || t === null ? '' : ` (${bareRate(rateOf(t), card.currency)} with ${membershipName(catalog, tier.membership)})`}`
       return `rate ${rulePreposition(catalog, [rule])} ${ruleWhat(catalog, rule, card)}: ${rate(was, tier?.was ?? null)} → ${rate(now, tier?.now ?? null)}${ruleDates(now, rule)}`
     }
     case 'milestones': {
+      if (part !== undefined) throw refuse()
       const m = (card.milestones.find((x) => x.id === item) ??
         now ??
         was) as Milestone
@@ -269,6 +324,7 @@ export function changeWhat(
       return `${wholeDollars(m.spend)} ${MILESTONE_PERIODS[m.period]} spend bonus: ${pays(was)} → ${pays(now)}`
     }
     case 'credits': {
+      if (part !== undefined) throw refuse()
       const credit = (card.credits.find((c) => c.id === item) ??
         now ??
         was) as Credit
@@ -277,7 +333,7 @@ export function changeWhat(
       return `${creditName(catalog, credit)} credit: ${back(was)} → ${back(now)}`
     }
   }
-  throw new Error(`no headline for a bank change to ${change.field}`)
+  throw refuse()
 
   function terms(o: unknown) {
     return lower(

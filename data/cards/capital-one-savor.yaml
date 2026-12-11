@@ -13,7 +13,7 @@ source_urls:
   - https://www.capitalone.com/credit-cards/savor/
   # The card page's "Important disclosures" (pricing and rewards FAQ); the
   # number is the page's offer id and changes when Capital One changes it.
-  - https://disclosures.capitalone.com/disclosure.42167.en-US.html
+  - https://disclosures.capitalone.com/disclosure.43007.en-US.html
 base_rate: 1
 annual_fee: 0
 foreign_transaction_fee: 0
@@ -86,7 +86,7 @@ evidence:
     url: https://www.capitalone.com/credit-cards/savor/
     quote: 'Superstores like Walmart and Target are excluded.'
   - rule: grocery-stores
-    url: https://disclosures.capitalone.com/disclosure.42167.en-US.html
+    url: https://disclosures.capitalone.com/disclosure.43007.en-US.html
     quote: 'Grocery purchases made at gas stations, convenience stores, warehouse clubs, discount stores, and super stores'
   - rule: grocery-stores.not_earning
     url: https://www.capitalone.com/credit-cards/savor/
@@ -101,25 +101,25 @@ evidence:
     url: https://www.capitalone.com/credit-cards/savor/
     quote: 'theatrical promoters, amusement parks, tourist attractions, aquariums, zoos, dance halls'
   - rule: entertainment
-    url: https://disclosures.capitalone.com/disclosure.42167.en-US.html
+    url: https://disclosures.capitalone.com/disclosure.43007.en-US.html
     quote: 'tourist attraction, amusement park, aquarium, zoo, dance hall, billiard and pool establishment'
   - rule: entertainment
-    url: https://disclosures.capitalone.com/disclosure.42167.en-US.html
+    url: https://disclosures.capitalone.com/disclosure.43007.en-US.html
     quote: 'golf courses, country clubs (including membership fees), collegiate sporting events categorized as “universities”'
   - rule: streaming
     url: https://www.capitalone.com/credit-cards/savor/
     quote: 'on dining, entertainment and popular streaming services, plus 1% cash back'
   - rule: streaming
-    url: https://disclosures.capitalone.com/disclosure.42167.en-US.html
+    url: https://disclosures.capitalone.com/disclosure.43007.en-US.html
     quote: 'Streaming includes purchases made from eligible music and video streaming services.'
   - rule: capital-one-travel-hotels-vacation-rentals-car-rentals
-    url: https://disclosures.capitalone.com/disclosure.42167.en-US.html
+    url: https://disclosures.capitalone.com/disclosure.43007.en-US.html
     quote: '5% cash back on hotels, vacation rentals and rental cars booked through Capital One Travel'
   - rule: annual_fee
     url: https://www.capitalone.com/credit-cards/savor/
     quote: '$0 annual fee Plus, there are no hidden or foreign transaction fees.'
   - rule: welcome_offer
-    url: https://disclosures.capitalone.com/disclosure.42167.en-US.html
+    url: https://disclosures.capitalone.com/disclosure.43007.en-US.html
     quote: 'You will earn a $200 bonus if you spend at least $500 within 3 months'
   - rule: welcome_offer
     url: https://www.capitalone.com/credit-cards/savor/

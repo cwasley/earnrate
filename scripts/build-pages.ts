@@ -101,9 +101,11 @@ import {
 import {
   creditName,
   introWhat,
+  mergeSiteRules,
   pickName,
   rulePreposition,
   ruleWhat as shortRuleWhat,
+  type MergedRule,
 } from '../src/engine/rule-text.ts'
 import {
   CARDS_INDEX,
@@ -1196,7 +1198,11 @@ function noteAndQuote(card: Card, id: string, note?: string): string {
 
 type RuleOmit = { cap?: boolean; activation?: boolean; dates?: boolean }
 
-function ruleRow(card: Card, rule: Card['rules'][number], omit: RuleOmit) {
+function ruleRow(
+  card: Card,
+  rule: Card['rules'][number] & { ids?: string[] },
+  omit: RuleOmit,
+) {
   const excluded = exclusionLine(rule)
   const lines = ruleConditions(card, rule, omit).filter((l) => l !== excluded)
   const short = shortNote(rule.note)
@@ -1209,7 +1215,7 @@ function ruleRow(card: Card, rule: Card['rules'][number], omit: RuleOmit) {
       title === every ? '' : `<p class="muted">${esc(every)}.</p>`,
       rule.note && !short ? `<p class="muted">${esc(rule.note)}</p>` : '',
       excluded ? `<p class="muted">${esc(excluded)}.</p>` : '',
-      evidenceFor(card, rule.id),
+      ...(rule.ids ?? [rule.id]).map((id) => evidenceFor(card, id)),
     ],
   )}</div></li>`
 }
@@ -1224,7 +1230,7 @@ function quarterLabel(from: string, to: string): string {
 }
 
 function rulesList(card: Card): string {
-  const byRate = (list: Card['rules']) =>
+  const byRate = <R extends Rule>(list: readonly R[]) =>
     [...list].sort((a, b) => b.rate - a.rate)
   const rotating = card.caps.find((c) => c.rotating)
   const quarters = new Map<string, Card['rules']>()
@@ -1244,21 +1250,27 @@ function rulesList(card: Card): string {
   // A rate that needs a membership sits right above the card's own rate it
   // improves, as in answers' rate lists.
   const list = (rules: Card['rules'], omit: RuleOmit, extra = '') => {
-    const row = (r: Rule) => ({
+    const row = (r: MergedRule) => ({
       rate: r.rate,
       rules: [r],
       html: ruleRow(card, r, omit),
     })
     const own = [
-      ...byRate(rules.filter((r) => r.requires?.membership === undefined)).map(
-        row,
-      ),
+      ...byRate(
+        mergeSiteRules(
+          catalog,
+          rules.filter((r) => r.requires?.membership === undefined),
+        ),
+      ).map(row),
       ...(extra === ''
         ? []
         : [{ rate: card.base_rate, rules: [] as Rule[], html: extra }]),
     ]
     const members = byRate(
-      rules.filter((r) => r.requires?.membership !== undefined),
+      mergeSiteRules(
+        catalog,
+        rules.filter((r) => r.requires?.membership !== undefined),
+      ),
     ).map(row)
     return `<ol class="cards rules">${pairMemberRates(own, members)
       .map((r) => r.html)
@@ -1669,7 +1681,10 @@ type Clause = {
 // card's flat rate, or not at all beside other bonuses. The first clause
 // names the currency; the rest give the rate alone.
 function headlineFor(card: Card): Clause[] {
-  const current = card.rules.filter((r) => r.valid_to === undefined)
+  const current = mergeSiteRules(
+    catalog,
+    card.rules.filter((r) => r.valid_to === undefined),
+  )
   const everyday = current
     .filter(
       (r) =>
