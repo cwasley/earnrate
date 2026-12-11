@@ -669,7 +669,7 @@ describe('answers', () => {
     expect(sheet).not.toMatch(/Assumes these memberships|Amazon Prime/)
     for (const [name, args] of [
       ['simulate_spending', { cards: gold }],
-      ['compare_welcome_offers', { cards: gold }],
+      ['compare_welcome_offers', { cards: gold, compare: ['amex-platinum'] }],
     ] as const) {
       const out = await call(client, name, args)
       expect(out, name).toMatch(/^For the cards named in this conversation\./m)
@@ -741,9 +741,18 @@ describe('answers', () => {
       valuation: 'flat',
     })
     expect(flat).not.toContain('Points count')
-    expect(await call(client, 'compare_welcome_offers', {})).toMatch(
-      /\n\nPoints count [^\n]*at 1\.7¢ for [^\n]*Amex Membership Rewards[^\n]* \(your saved values?\)\.\n$/,
+    expect(
+      await call(client, 'compare_welcome_offers', {
+        compare: ['amex-platinum', 'capital-one-venture-x'],
+      }),
+    ).toMatch(
+      /\n\nPoints count at 1\.7¢ for Amex Membership Rewards \(your saved value\)\.\n$/,
     )
+    expect(
+      await call(client, 'compare_welcome_offers', {
+        compare: ['capital-one-venture-x', 'citi-double-cash'],
+      }),
+    ).not.toContain('Points count')
   })
 
   test('a cheat sheet row says when its rate needs a membership', async () => {

@@ -483,10 +483,13 @@ export function registerAnswerTools(
         ),
       }
       const more = comparison.offers.length - trimmed.offers.length
-      const leaned = ctx.leanedOn(found, [
-        ...found.cards.map((c) => c.id),
+      const compared = [
         ...trimmed.offers.map((o) => o.cardId),
         ...trimmed.membersOnly.map((o) => o.cardId),
+      ]
+      const leaned = ctx.leanedOn(found, [
+        ...found.cards.map((c) => c.id),
+        ...compared,
       ])
       return {
         content: [
@@ -505,7 +508,10 @@ export function registerAnswerTools(
               (more > 0
                 ? `\nThe top ${String(TOP)} of ${String(comparison.offers.length)} offers${trimmed.offers.length > TOP ? `, plus ${String(trimmed.offers.length - TOP)} likely not eligible` : ''}. Narrow them with kind, noAnnualFee or business.\n`
                 : '') +
-              (await ctx.countedValuesLine(args, leaned)),
+              (await ctx.countedValuesLine(
+                args,
+                ctx.leanedOn(found, compared),
+              )),
           },
         ],
         structuredContent: {
