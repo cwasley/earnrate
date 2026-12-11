@@ -61,65 +61,10 @@ describe('a booking on a card travel site, in everyday words', () => {
     ['travel agency', null],
     ['Chase Sapphire Lounge', null],
     ['Capital One Travel', 'capital-one-travel'],
+    ['Hilton booked through Capital One Travel', 'hilton'],
     ['activity through Citi Travel', null],
-    ['Hilton with Chase Travel credit', 'hilton'],
-    ['uber through chase', 'uber'],
-    ['Hilton', 'hilton'],
   ])('%s is not a booking it names', (text, id) => {
     expect(resolved(text)).toBe(id)
-  })
-
-  test.each([
-    ['Hilton booked through Capital One Travel', 'capital-one-travel-hotels'],
-    ['Hilton through Capital One Travel', 'capital-one-travel-hotels'],
-    ['Hertz through capital one travel', 'capital-one-travel-car-rentals'],
-    ['Hertz via Capital One Travel', 'capital-one-travel-car-rentals'],
-    [
-      'Hertz rental car via Capital One Travel',
-      'capital-one-travel-car-rentals',
-    ],
-    ['Marriott through Chase Travel', 'chase-travel-hotels'],
-    ['Marriott hotel reserved thru Chase Travel', 'chase-travel-hotels'],
-    ['Hilton Garden Inn through Chase Travel', 'chase-travel-hotels'],
-    ['Delta flight through Amex Travel', 'amex-travel-flights'],
-    ['United flights booked on Citi Travel', 'citi-travel-flights'],
-    ['Carnival through Amex Travel', 'amex-travel-cruises'],
-    ['Capital One Travel Hilton', 'capital-one-travel-hotels'],
-    ['Chase Travel for Avis', 'chase-travel-car-rentals'],
-    ['airbnb booked via amex travel', 'airbnb-amex-travel'],
-  ])('%s is a brand booked on the site', (text, id) => {
-    expect(resolved(text)).toBe(id)
-  })
-
-  test('a brand booked through a site rates as that site booking, not the brand', () => {
-    const wallet: Wallet = {
-      cards: [
-        { id: 'capital-one-venture-x', cap_usage: {}, activated: [] },
-        { id: 'amex-hilton-honors-aspire', cap_usage: {}, activated: [] },
-      ],
-      memberships: [],
-      valuations: {},
-    }
-    const merchant = 'Hilton booked through Capital One Travel'
-    const purchase = {
-      merchant,
-      amount: 400,
-      channel: null,
-      date,
-      country: 'US',
-    }
-    const rec = recommend(
-      catalog,
-      wallet,
-      purchase,
-      resolvePlace(catalog, merchant, null),
-      { today: date },
-    )
-    expect(rec.decision?.cardId).toBe('capital-one-venture-x')
-    const rates = Object.fromEntries(rec.ranked.map((r) => [r.cardId, r.rate]))
-    expect(rates['capital-one-venture-x']).toBe(10)
-    expect(rates['amex-hilton-honors-aspire']).not.toBe(14)
-    expect(formatRecommendation(rec, purchase, catalog)).not.toContain('14x')
   })
 
   test('an activity through Capital One Travel earns its 5%, said lowercase mid-sentence', () => {

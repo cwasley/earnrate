@@ -124,48 +124,37 @@ function bookingWords(words: string): string[] {
   return orders.flatMap(numberForms)
 }
 
-// A travel site's bookings: by what's booked ("hotels") and by the category
-// a booking is for (`books` in data/travel-sites.yaml), first in
-// `booked_via` order.
-type Site = {
-  things: Map<string, Merchant>
-  byCategory: Map<string, Merchant>
-}
-
 // Each travel site's names, to what's booked there and the booking it is:
 // built from the data's `kind: portal` merchants, their `booked_via`, each
 // booking's name ("Activity through Capital One Travel") and, where the
 // data says it, what the booking is for ("activities").
 const siteBookingIndexes = new WeakMap<
   Merchant[],
-  { size: number; sites: Map<string, Site> }
+  { size: number; sites: Map<string, Map<string, Merchant>> }
 >()
-function siteBookings(catalog: Catalog): Map<string, Site> {
+function siteBookings(catalog: Catalog): Map<string, Map<string, Merchant>> {
   const { overrides, seed } = catalog.merchants
   const size = overrides.length + seed.length
   const known = siteBookingIndexes.get(overrides)
   if (known?.size === size) return known.sites
-  const sites = new Map<string, Site>()
+  const sites = new Map<string, Map<string, Merchant>>()
   for (const portal of [...overrides, ...seed]) {
     if (portal.kind !== 'portal' || portal.booked_via.length === 0) continue
-    const site: Site = { things: new Map(), byCategory: new Map() }
+    const things = new Map<string, Merchant>()
     for (const id of portal.booked_via) {
       const booking = findMerchant(catalog, id)
       if (booking?.kind !== 'booking') continue
       const named = /^(.+?) through /i.exec(booking.name)?.[1]
-      const entry = catalog.travelSites?.find((s) => s.merchant === id)
-      for (const thing of [named, entry?.what]) {
+      const what = catalog.travelSites?.find((s) => s.merchant === id)?.what
+      for (const thing of [named, what]) {
         if (thing === undefined) continue
         for (const form of bookingWords(normalizeMerchantName(thing)))
-          if (!site.things.has(form)) site.things.set(form, booking)
+          if (!things.has(form)) things.set(form, booking)
       }
-      for (const category of entry?.books ?? [])
-        if (!site.byCategory.has(category))
-          site.byCategory.set(category, booking)
     }
     for (const key of [portal.name, ...portal.aliases]) {
-      const name = normalizeMerchantName(key)
-      if (!sites.has(name)) sites.set(name, site)
+      const site = normalizeMerchantName(key)
+      if (!sites.has(site)) sites.set(site, things)
     }
   }
   siteBookingIndexes.set(overrides, { size, sites })
@@ -180,42 +169,27 @@ const THING_THEN_SITE =
 
 // A booking on a card's travel site, said either way round: "activities
 // booked through Capital One Travel", "hotel via Chase Travel", "Capital
-// One Travel rental cars". Only kinds of booking the site's data lists. A
-// brand booked there ("Hilton through Capital One Travel") is the site's
-// booking for the brand's category: an issuer's brand rate counts only when
-// booked with the brand.
+// One Travel rental cars". Only kinds of booking the site's data lists.
 function siteBooking(catalog: Catalog, query: string): Merchant | undefined {
   const sites = siteBookings(catalog)
-  const bookingIn = (site: Site, said: string) => {
-    const words = said.replace(BOOKING_LEAD, '').replace(BOOKING_NOUN, '')
-    const thing = site.things.get(words)
-    if (thing) return thing
-    const brand =
-      lookup(buildIndex(catalog.merchants.overrides), words) ??
-      lookup(buildIndex(catalog.merchants.seed), words)
-    if (!brand || brand.merchant.kind !== undefined) return undefined
-    const booking = site.byCategory.get(brand.merchant.category)
-    const rest = words.slice(brand.key.length).trim()
-    return rest === '' || site.things.get(rest) === booking
-      ? booking
-      : undefined
-  }
+  const thingIn = (things: Map<string, Merchant>, words: string) =>
+    things.get(words.replace(BOOKING_LEAD, '').replace(BOOKING_NOUN, ''))
   const thenSite = THING_THEN_SITE.exec(query)
   if (thenSite) {
-    const site = sites.get(thenSite[2] ?? '')
-    const found = site && bookingIn(site, thenSite[1] ?? '')
+    const things = sites.get(thenSite[2] ?? '')
+    const found = things && thingIn(things, thenSite[1] ?? '')
     if (found) return found
   }
   const bare = query.replace(/^the\s+/, '')
-  let best: { name: string; found: Merchant } | undefined
-  for (const [name, site] of sites) {
-    if (!bare.startsWith(`${name} `) || name.length <= (best?.name.length ?? 0))
+  let best: { site: string; found: Merchant } | undefined
+  for (const [site, things] of sites) {
+    if (!bare.startsWith(`${site} `) || site.length <= (best?.site.length ?? 0))
       continue
-    const found = bookingIn(
-      site,
-      bare.slice(name.length + 1).replace(/^for\s+/, ''),
+    const found = thingIn(
+      things,
+      bare.slice(site.length + 1).replace(/^for\s+/, ''),
     )
-    if (found) best = { name, found }
+    if (found) best = { site, found }
   }
   return best?.found
 }
