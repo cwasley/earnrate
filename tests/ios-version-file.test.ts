@@ -167,7 +167,12 @@ describe.skipIf(!swiftc)("the app's card data check", () => {
   test('reads the version file the site builds from the source check, and keeps its checks and offer days as sent', async () => {
     const offers = built.checks?.offers
     expect(Object.keys(built.checks ?? {})).toHaveLength(4)
-    expect(Object.keys(offers ?? {})).toHaveLength(2)
+    expect(typeof offers === 'object' ? offers.version : null).toBe(
+      '2026.12.05.6',
+    )
+    expect(
+      Object.keys(typeof offers === 'object' ? offers.days : {}),
+    ).toHaveLength(2)
     const sorted = (o: object): object =>
       Object.fromEntries(
         Object.entries(o)

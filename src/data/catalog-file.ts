@@ -16,6 +16,7 @@ import { quotesHash, type SourceStatus } from '../schema/checks.ts'
 import { CategoriesFileSchema } from '../schema/category.ts'
 import {
   ChangesFileSchema,
+  compareDataVersions,
   DATA_VERSION,
   type Change,
   type Release,
@@ -66,10 +67,14 @@ export function appChanges(changes: unknown): unknown {
 }
 
 export type CatalogVersion = { format: number; version: string }
-// The `offers` key inside `checks`: by card id, the day its offer last passed
-// a check, where that's later than its full check's day there.
+// The `offers` key inside `checks`: the data version its days describe, and
+// by card id the day its offer last passed a check, where that's later than
+// its full check's day there. The app saves `checks` before it adopts that
+// version, or when it refuses it, so its engine uses these days only on that
+// version's card data or newer (`appOfferStatus`).
 export const OFFER_CHECKS_KEY = 'offers'
-export type AppChecks = Record<string, string | Record<string, string>>
+export type OfferChecks = { version: string; days: Record<string, string> }
+export type AppChecks = Record<string, string | OfferChecks>
 // catalog-version.json: the version, and the day each card last passed the
 // source check (`checks`, by card id), which iPhone 1.4 (build 49 on) shows
 // as its checked date, with its offer days under `checks.offers`. Installed
@@ -122,7 +127,13 @@ export const parseCatalogVersion = (raw: unknown): VersionFile =>
       checks: z
         .record(
           z.string(),
-          z.union([z.iso.date(), z.record(z.string(), z.iso.date())]),
+          z.union([
+            z.iso.date(),
+            z.strictObject({
+              version: z.string().regex(DATA_VERSION),
+              days: z.record(z.string(), z.iso.date()),
+            }),
+          ]),
         )
         .optional(),
     }),
@@ -162,7 +173,9 @@ export function versionFile(
   const offers = appOfferChecks(catalog)
   const checks: AppChecks = {
     ...full,
-    ...(Object.keys(offers).length > 0 ? { [OFFER_CHECKS_KEY]: offers } : {}),
+    ...(Object.keys(offers).length > 0
+      ? { [OFFER_CHECKS_KEY]: { version: version.version, days: offers } }
+      : {}),
   }
   return {
     format: version.format,
@@ -171,22 +184,33 @@ export function versionFile(
   }
 }
 
-// The app's `checks` as a status file for the shared offerChecked: one
-// offers pass per card, on the quotes it has now (the site sent only those),
-// on its offer day or else its full day; a day that isn't one, or is after
-// `today`, is left out. Full passes aren't rebuilt: the app dates a card's
-// checked line itself.
+// The app's `checks` as a status file for the shared offerChecked, or null
+// (offers keep their review days) when it has no offer days for card data
+// `dataVersion` or older: none sent, or sent for a release the app hasn't
+// adopted or refused. Otherwise one offers pass per card, on the quotes it
+// has now, on its offer day or else its full day; a day that isn't one, or
+// is after `today`, is left out. Full passes aren't rebuilt: the app dates a
+// card's checked line itself.
 export function appOfferStatus(
   cards: Card[],
   checks: unknown,
+  dataVersion: string,
   today: string,
-): SourceStatus {
+): SourceStatus | null {
   const days = (v: unknown): Record<string, unknown> =>
     typeof v === 'object' && v !== null && !Array.isArray(v)
       ? (v as Record<string, unknown>)
       : {}
   const full = days(checks)
-  const offers = days(full[OFFER_CHECKS_KEY])
+  const sent = days(full[OFFER_CHECKS_KEY])
+  if (
+    typeof sent.version !== 'string' ||
+    !DATA_VERSION.test(sent.version) ||
+    !DATA_VERSION.test(dataVersion) ||
+    compareDataVersions(dataVersion, sent.version) < 0
+  )
+    return null
+  const offers = days(sent.days)
   const status: SourceStatus = { version: 1, cards: {} }
   for (const card of cards) {
     const day = [offers[card.id], full[card.id]]

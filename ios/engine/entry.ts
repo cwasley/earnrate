@@ -558,15 +558,12 @@ let storedChecks: unknown = null
 let ownCatalog: Catalog | null = null
 
 // The catalog with the offer days of `checks` as its status file, so
-// offerChecked dates an offer as the site does. Without them (an older
-// version file, or none yet), offers keep their review dates.
-function withOfferChecks(next: Catalog): Catalog {
-  return storedChecks === null
-    ? next
-    : {
-        ...next,
-        checks: appOfferStatus(next.cards, storedChecks, localToday()),
-      }
+// offerChecked dates an offer as the site does. Without them for this card
+// data (an older version file, none yet, or days sent for a release not in
+// use), offers keep their review dates.
+function withOfferChecks(next: Catalog, version: string): Catalog {
+  const checks = appOfferStatus(next.cards, storedChecks, version, localToday())
+  return checks === null ? next : { ...next, checks }
 }
 
 // The `checks` object as the app stored it; anything else, or a day that
@@ -582,7 +579,7 @@ export function useChecks(json: string): number {
   }
   storedChecks = parsed
   if (ownCatalog !== null) {
-    catalog = withOfferChecks(ownCatalog)
+    catalog = withOfferChecks(ownCatalog, dataVersion)
     text = null
   }
   pageChecks =
@@ -11145,7 +11142,7 @@ export function addCards(request: {
 // Tests hand the catalog over directly; the app parses it from the bundle.
 export function useCatalog(next: Catalog, version = ''): number {
   ownCatalog = next
-  catalog = withOfferChecks(next)
+  catalog = withOfferChecks(next, version)
   dataVersion = version
   text = null
   return next.cards.length

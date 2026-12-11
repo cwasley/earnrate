@@ -416,12 +416,10 @@ describe("a card's checked day", () => {
       ),
     }
     const site = { ...catalog, checks: status }
-    const built = versionFile(
-      { format: file.format, version: file.version },
-      site,
-    )
+    const built = versionFile({ format: file.format, version: BUNDLED }, site)
     expect(built.checks?.offers).toMatchObject({
-      'amex-platinum': '2026-12-10',
+      version: BUNDLED,
+      days: { 'amex-platinum': '2026-12-10' },
     })
     const engine = loadedWith(JSON.stringify(built.checks))
     const issuer = (c: Catalog['cards'][number]) =>
@@ -464,6 +462,58 @@ describe("a card's checked day", () => {
       "Public offer seen on the bank's page Dec 10, 2026.",
     )
     expect(row?.asOf).toMatch(/^Offer seen Dec 10, 2026/)
+  })
+
+  test('offer days are used only on the card data they were sent for, or newer', () => {
+    const status: SourceStatus = {
+      version: 1,
+      cards: {
+        'amex-platinum': {
+          offers: {
+            passed: '2026-12-10',
+            hash: quotesHash(platinum(), 'offers'),
+            by: 'automatic',
+          },
+        },
+      },
+    }
+    const sentFor = (version: string) =>
+      JSON.stringify(
+        versionFile(
+          { format: file.format, version },
+          { ...catalog, checks: status },
+        ).checks,
+      )
+    const asOf = (engine: Engine) =>
+      (
+        ask(engine.cardPage, { id: 'amex-platinum', today }) as {
+          offer: { asOf: string }
+        }
+      ).offer.asOf
+    const seen = "Offer seen on American Express' page Dec 10, 2026."
+    const review = /^Per the bank's page as of /
+    expect(file.version > BUNDLED).toBe(true)
+
+    expect(asOf(loadedWith(sentFor(BUNDLED)))).toBe(seen)
+    expect(asOf(loadedWith(sentFor('2025.12.01')))).toBe(seen)
+
+    const older = loadedWith(sentFor(file.version))
+    expect(asOf(older)).toMatch(review)
+    older.checkCatalog(JSON.stringify(file), bundle)
+    expect(asOf(older)).toBe(seen)
+
+    const refused = loadedWith(sentFor(file.version))
+    expect(() =>
+      refused.checkCatalog(
+        JSON.stringify({ ...file, data: { ...file.data, cards: 'none' } }),
+        bundle,
+      ),
+    ).toThrow()
+    expect(asOf(refused)).toMatch(review)
+
+    expect(
+      asOf(loadedWith(JSON.stringify({ 'amex-platinum': '2026-12-10' }))),
+    ).toMatch(review)
   })
 
   test('without offer days (an older version file, or none yet) offers keep their review day', () => {
