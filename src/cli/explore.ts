@@ -421,6 +421,7 @@ export async function runSimulate(argv: string[], io: Io): Promise<number> {
               ),
               today: options.start,
             },
+            (cardList(values.cards)?.length ?? 0) > 0,
           )}`,
     )
     return 0

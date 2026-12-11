@@ -803,6 +803,13 @@ export function leftOutLines(excluded: { reason: string }[]): string[] {
 export const fromEveryCardText = (how: 'Picked' | 'Ranked', saved: boolean) =>
   `${how} from every card earnrate knows${saved ? ', not just your saved cards' : ''}.`
 
+// Where an answer's own cards came from: a saved wallet, or named for this
+// answer only (`--cards`, the MCP `cards` input), which saves nothing.
+export const heldCardText = (named: boolean) =>
+  named ? 'One of the cards you named.' : 'In your wallet.'
+export const heldCardsEarn = (named: boolean) =>
+  named ? 'The cards you named earn' : 'Your wallet earns'
+
 // The iPhone app's note over an answer from every card.
 export const EVERY_CARD_NOTE =
   'From every personal card earnrate knows. Add yours in My wallet to rank only those.'

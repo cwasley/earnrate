@@ -43,6 +43,7 @@ import {
   leftOutLines,
   earnsYearlyText,
   groupedNotes,
+  heldCardsEarn,
 } from '../engine/text.ts'
 import { pickName } from '../engine/rule-text.ts'
 import type { Catalog } from '../schema/catalog.ts'
@@ -241,10 +242,11 @@ export function formatAdditions(
   catalog: Catalog,
   all: boolean,
   counted: SimulatedMembers,
+  named = false,
 ): string {
   const name = cardNamer(catalog)
   const lines = [
-    `Your wallet earns about ${wholeDollars(r.current.rewards)} a year on this spending${r.current.annualFees > 0 ? `, with ${wholeDollars(r.current.annualFees)} in annual fees${r.current.heldCredits > 0 ? ` and ${wholeDollars(r.current.heldCredits)} of ${r.current.credits.some((c) => c.held && c.nights > 0) ? 'credits and free nights' : 'credits'} you use` : ''}: ${afterFeesText(r.current.net)}` : ''}.`,
+    `${heldCardsEarn(named)} about ${wholeDollars(r.current.rewards)} a year on this spending${r.current.annualFees > 0 ? `, with ${wholeDollars(r.current.annualFees)} in annual fees${r.current.heldCredits > 0 ? ` and ${wholeDollars(r.current.heldCredits)} of ${r.current.credits.some((c) => c.held && c.nights > 0) ? 'credits and free nights' : 'credits'} you use` : ''}: ${afterFeesText(r.current.net)}` : ''}.`,
   ]
   for (const split of splitText(r.current, name)) lines.push(`  ${split}`)
   const gains = r.additions.filter((a) => a.gain > 0)

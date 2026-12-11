@@ -505,6 +505,7 @@ export function registerAnswerTools(
                 (id) => currencyName(catalog, id),
                 true,
                 catalog,
+                (args.cards?.length ?? 0) > 0,
               ) +
               (more > 0
                 ? `\nThe top ${String(TOP)} of ${String(comparison.offers.length)} offers${trimmed.offers.length > TOP ? `, plus ${String(trimmed.offers.length - TOP)} likely not eligible` : ''}. Narrow them with kind, noAnnualFee or business.\n`
@@ -678,6 +679,7 @@ export function registerAnswerTools(
             ),
             today: options.start,
           },
+          (args.cards?.length ?? 0) > 0,
         )}${await ctx.countedValuesLine(args, leaned)}`
         return {
           content: [{ type: 'text', text: [...notes, text].join('\n\n') }],

@@ -51,3 +51,53 @@ describe('an answer from every card says so', () => {
     expect(out).toContain('Ranked from every card earnrate knows.')
   })
 })
+
+describe('a card named for one answer is not said to be saved', () => {
+  const compare = ['chase-sapphire-preferred', 'citi-double-cash']
+
+  test('compare_welcome_offers', async () => {
+    const named = await call('cards: []\n', 'compare_welcome_offers', {
+      compare,
+      cards: [{ cardId: 'citi-double-cash' }],
+    })
+    expect(named).toContain('No annual fee. One of the cards you named.')
+    expect(named).not.toContain('In your wallet.')
+    const saved = await call(
+      'cards:\n  - id: citi-double-cash\n',
+      'compare_welcome_offers',
+      { compare },
+    )
+    expect(saved).toContain('No annual fee. In your wallet.')
+  })
+
+  test('simulate_spending', async () => {
+    const named = await call('cards: []\n', 'simulate_spending', {
+      cards: [{ cardId: 'citi-double-cash' }],
+    })
+    expect(named).toContain('The cards you named earn about')
+    expect(named).not.toContain('Your wallet earns')
+    const saved = await call(
+      'cards:\n  - id: citi-double-cash\n',
+      'simulate_spending',
+      { compareToWallet: true },
+    )
+    expect(saved).toContain('Your wallet earns about')
+  })
+
+  test('earnrate offers and simulate with --cards', async () => {
+    const offers = await cli('cards: []\n', [
+      'offers',
+      '--compare',
+      compare.join(','),
+      '--cards',
+      'citi-double-cash',
+    ])
+    expect(offers).toContain('One of the cards you named.')
+    const simulated = await cli('cards: []\n', [
+      'simulate',
+      '--cards',
+      'citi-double-cash',
+    ])
+    expect(simulated).toContain('The cards you named earn about')
+  })
+})
