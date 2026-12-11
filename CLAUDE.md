@@ -12,6 +12,7 @@ The maintainer's full spec (data model, golden tests, milestones, competitive la
 - Don't invent rates. If a rule is ambiguous, leave a TODO and ask. Wrong rates are worse than missing ones.
 - Matching and math are pure and deterministic. The LLM is only a cached, labeled fallback for merchant → category.
 - Every recommendation states its matched rule, assumptions and confidence.
+- Any picture earnrate makes to share or save follows the person's light or dark mode at the moment it's made (Collin, 2026-12-10).
 - Cards are optional. No command, MCP tool or page may require the user to enter any: with no cards, answer from every card earnrate knows; with cards named for one answer (`--cards`, the MCP `cards` input), use only those; a saved wallet adds tracking. The hosted connector signs in once when it's added, to an anonymous wallet that may stay empty (Collin's call, 2026-10-31); the CLI, local MCP server and earnrate.dev need no sign-in. Spending is optional too (typical amounts, said so). A statement is read only on the person's device: by the CLI, or by earnrate.dev's `/statement` page, which can't send it anywhere (below). Never by the hosted server, a Claude or ChatGPT tool, or any page that can make a request.
 
 ## Tooling
