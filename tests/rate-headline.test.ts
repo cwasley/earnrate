@@ -9,8 +9,8 @@ import {
 } from '../src/engine/wallet-report.ts'
 import {
   amountText,
+  comparisonRows,
   rateHeadline,
-  ratePictureText,
 } from '../site/rate/picture-text.ts'
 import { TODAY } from './golden/fixtures.ts'
 
@@ -82,7 +82,7 @@ describe("/rate's headline figure, never below zero", () => {
     expect(amountText(-0.3)).toBe('$0')
   })
 
-  test('a real report and its picture never show a minus figure', () => {
+  test('a real report never shows a minus figure, in its headline or its rows', () => {
     const inputs: ReportInput[] = [
       {
         cards: [
@@ -102,9 +102,9 @@ describe("/rate's headline figure, never below zero", () => {
       const start = reportStart(catalog, given, TODAY, typical)
       expect(rateHeadline(start).figure).not.toMatch(MINUS)
       const best = reportBest(catalog, given, TODAY, typical)
-      const picture = ratePictureText(start, best, (id) => id, TODAY)
-      expect(picture?.figure).not.toMatch(MINUS)
-      for (const r of picture?.rows ?? []) expect(r.amount).not.toMatch(MINUS)
+      for (const voice of ['you', 'neutral'] as const)
+        for (const r of comparisonRows(start, best, (id) => id, voice))
+          expect(amountText(r.value ?? 0)).not.toMatch(MINUS)
     }
   })
 })
