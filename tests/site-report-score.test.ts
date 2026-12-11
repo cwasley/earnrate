@@ -26,7 +26,7 @@ import { decodeReport, encodeReport, reportCodes } from '../site/rate/link.ts'
 import { ownReport, walletReportInput } from '../site/rate/own-report.ts'
 import { storedSource } from '../site/rate/source.ts'
 import { sharedScoreInput, storedShown } from '../site/rate/steps.ts'
-import { inMode } from '../site/rate/share.ts'
+import { inMode, linkTitleScore, shareTitle } from '../site/rate/share.ts'
 import { loadReport, storedId, writeReport } from '../site/rate/store.ts'
 import {
   checkScore,
@@ -303,6 +303,16 @@ describe('the score stored with a short report link', () => {
     expect(s.entries.get(`report:${s.link.id}`)?.metadata).not.toHaveProperty(
       'score',
     )
+  })
+
+  test("Share's title on /rate is the link preview's title", () => {
+    expect(shareTitle(88)).toBe(scoredTitle(88))
+    expect(shareTitle(null)).toBe(SHARED_LINK_TITLE)
+    expect(linkTitleScore({ score: 91 }, false, '80 3x')).toBe(91)
+    expect(linkTitleScore(null, false, '80 3x')).toBeNull()
+    expect(linkTitleScore(undefined, false, '80 3x')).toBe(80)
+    expect(linkTitleScore({ score: 91 }, true, '80 3x')).toBe(80)
+    expect(linkTitleScore({ score: 91 }, true, null)).toBeNull()
   })
 
   test('its page previews the score in og:title and twitter:title over its score picture', async () => {
