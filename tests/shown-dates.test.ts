@@ -155,6 +155,13 @@ describe('no shown date before the last weekly check', () => {
       'utf8',
     )
     expect(ci).toMatch(/^env:\n {2}EARNRATE_STALE_DATES: warn$/m)
+    expect(pkg.scripts['site:preview']).toMatch(
+      /^EARNRATE_STALE_DATES=warn yarn site:build && /,
+    )
+    for (const name of ['site:deploy', 'remote:deploy', 'prepack', 'mcpb:pack'])
+      expect(pkg.scripts[name], name).not.toContain('EARNRATE_STALE_DATES')
+    expect(pkg.scripts['site:deploy']).toMatch(/^yarn site:build && /)
+    expect(pkg.scripts['remote:deploy']).toMatch(/^yarn remote:build && /)
     for (const file of ['release.yml', 'check-sources.yml', 'check-offers.yml'])
       expect(
         await readFile(path.join(ROOT, '.github', 'workflows', file), 'utf8'),

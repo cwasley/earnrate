@@ -63,7 +63,7 @@
     "site:dev": "vite site",
     "site:check-statement": "node site/check-statement.ts",
     "site:check-selectors": "node site/check-selectors.ts",
-    "site:preview": "yarn site:build && WRANGLER_SEND_METRICS=false wrangler deploy --config wrangler.preview.jsonc",
+    "site:preview": "EARNRATE_STALE_DATES=warn yarn site:build && WRANGLER_SEND_METRICS=false wrangler deploy --config wrangler.preview.jsonc",
     "site:deploy": "yarn site:build && WRANGLER_SEND_METRICS=false wrangler deploy && node scripts/indexnow.ts",
     "test": "vitest run",
     "test:watch": "vitest",
