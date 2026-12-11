@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises'
+import { readdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { expect, test } from 'vitest'
 import { scorePictureName, useCatalog } from '../ios/engine/entry.ts'
@@ -94,6 +94,31 @@ test('Messages gets the link alone, under a preview built on the phone; the pict
   ])
     expect(sheet).toContain(kept)
   expect(sheet).toContain('return type.map(only.contains) == true ? url : nil')
+})
+
+test('Save Image shows in the share sheet, with add-only Photos access', async () => {
+  const project = await readFile(
+    path.join(ROOT, 'ios/earnrate/earnrate.xcodeproj/project.xcproj'),
+    'utf8',
+  )
+  const add = [
+    ...project.matchAll(
+      /"INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription": "([^"]*)"/g,
+    ),
+  ].map((m) => m[1])
+  expect(add).toEqual([
+    'earnrate saves a picture to Photos only when you choose Save Image.',
+  ])
+  const plists = await Promise.all(
+    ['earnrate-Info.plist', 'earnrateWidgets-Info.plist'].map((file) =>
+      readFile(path.join(ROOT, 'ios/earnrate', file), 'utf8'),
+    ),
+  )
+  for (const text of [project, ...plists])
+    expect(text).not.toMatch(/NSPhotoLibraryUsageDescription/)
+  const app = await readdir(SWIFT, { recursive: true })
+  for (const file of app.filter((name) => name.endsWith('.swift')))
+    expect(await swift(file)).not.toMatch(/import Photos|PHPhotoLibrary/)
 })
 
 // SF Pro Semibold's advances at 6.51 pt (the list's 9.3 pt at its 0.7
