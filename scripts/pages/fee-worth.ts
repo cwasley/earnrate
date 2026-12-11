@@ -42,6 +42,7 @@ export function feeWorthSection(
       <p class="worth-verdict ${v.tone}">${esc(v.verdict)}</p>
       <p class="worth-figure">${esc(v.figure)}</p>
       <p class="worth-note">${esc(v.figureNote)}</p>
+      ${v.creditsLine === null ? '' : `<p class="worth-note">${esc(v.creditsLine)}</p>`}
       ${v.meter === null ? '' : meterHtml(v.meter)}
       ${rows}
       <p class="muted worth-typical">${esc(v.typical)}</p>

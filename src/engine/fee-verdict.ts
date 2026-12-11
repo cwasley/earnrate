@@ -9,7 +9,7 @@ import {
   type Wallet,
   type WalletCard,
 } from '../schema/wallet.ts'
-import { aboutEvenGap, isClose } from './compare.ts'
+import { ABOUT_EVEN_DOLLARS } from './compare.ts'
 import { creditChoices, usedCreditsYear } from './credits.ts'
 import {
   EARNING_ONLY,
@@ -28,6 +28,7 @@ import {
   inOrder,
   midSentence,
   num,
+  roundCents,
   shortCardName,
   wholeDollars,
 } from './text.ts'
@@ -48,8 +49,10 @@ export type FeeVerdict = {
   held: boolean // read with the credits the person marked used
   verdict: string // "Worth it if you use the credits", "Worth it for you"
   tone: 'good' | 'weak' | 'plain'
-  figure: string // "$221 of $424", "$99 ahead", "Costs about $105"
-  figureNote: string // "in credits a year covers the $325 fee"
+  figure: string // "$99 ahead", "Costs about $105"
+  figureNote: string // "a year with its credits"
+  // With the bar: "$178 of $200 in credits a year matches a no-fee card".
+  creditsLine: string | null
   // Dollars a year in credits: a bar to `max`, filled to `fill`, marked
   // where they make up the gap to the best no-fee card.
   meter: { max: number; mark: number; fill: number; maxLabel: string } | null
@@ -57,8 +60,8 @@ export type FeeVerdict = {
   typical: string // "A year, on typical spending of about $870 a month on …"
   counted: string[]
   sentence: string // the answer in one sentence, for search_cards
-  // Its figure in a few words, as `sentence` says it: "Costs about $221 a
-  // year more than the best no-fee card".
+  // Its figure in a few words, with the credits it counts: "Nets about
+  // $203 a year more than the best no-fee card if you use its credits".
   headline: string
   net: number // dollars a year against the best no-fee card, as `figure`
   creditsNeeded: number | null // in credits a year to break even
@@ -81,6 +84,55 @@ const VERDICTS: Record<FeeVerdictKind, string> = {
 const toneOf = (net: number, even: boolean): FeeVerdictRow['tone'] =>
   even ? 'plain' : net >= 0 ? 'good' : 'weak'
 
+// The verdict and its figure, the one rule on every surface (Collin's
+// calls, 2026-12-09 and 2026-12-11): whole dollars a year, what the card
+// earns beyond the alternative plus the credits counted less its fee, and
+// the verdict follows that figure alone. "Worth it if you use the credits"
+// is a card counted with every one of its credits that isn't worth it
+// without them.
+export type FeeCall = {
+  kind: 'worth' | 'not' | 'even'
+  ifCredits: boolean
+  net: number // whole dollars a year
+}
+
+const feeKind = (dollars: number): FeeCall['kind'] =>
+  dollars >= ABOUT_EVEN_DOLLARS
+    ? 'worth'
+    : dollars <= -ABOUT_EVEN_DOLLARS
+      ? 'not'
+      : 'even'
+
+export function feeCall(
+  extra: number,
+  credits: number,
+  fee: number,
+  everyCredit: boolean,
+): FeeCall {
+  const earned = Math.round(extra)
+  const net = earned + Math.round(credits) - Math.round(fee)
+  const kind = feeKind(net)
+  return {
+    kind,
+    net,
+    ifCredits:
+      everyCredit &&
+      kind === 'worth' &&
+      feeKind(earned - Math.round(fee)) !== kind,
+  }
+}
+
+// "Worth it if you use the credit", "About even for you"
+export function feeCallVerdict(
+  call: FeeCall,
+  credits: number,
+  forYou: boolean,
+): string {
+  if (call.ifCredits)
+    return `Worth it if you use the ${credits === 1 ? 'credit' : 'credits'}`
+  return `${VERDICTS[call.kind]}${forYou ? ' for you' : ''}`
+}
+
 // `held` is the person's own copy of the card, when they hold it: its
 // credits count as they marked them.
 export function feeVerdict(
@@ -96,23 +148,20 @@ export function feeVerdict(
   const { card: own, best } = w.at(w.typical)
   const at = w.yours ? 'On your spending' : 'At typical spending'
   const leader = catalog.cards.find((c) => c.id === best.cards[0]?.cardId)
-  // The one "close to the best card" rule, as a share of the spending, and
-  // a gap under ABOUT_EVEN_DOLLARS a year.
-  const even = (net: number) => {
-    const mine = best.net + net
-    const [hi, lo] = mine >= best.net ? [mine, best.net] : [best.net, mine]
-    return (
-      aboutEvenGap(net) &&
-      own.spend > 0 &&
-      lo > 0 &&
-      isClose((lo / own.spend) * 100, (hi / own.spend) * 100)
-    )
+  // What it earns beyond the best no-fee card before its fee, as the
+  // iPhone's spending levels count it.
+  const extra = roundCents(own.net - best.net + (card.annual_fee ?? 0))
+  const callOf = (credits: number, every = false) =>
+    feeCall(extra, credits, card.annual_fee ?? 0, every)
+  const row = (label: string, call: FeeCall): FeeVerdictRow => {
+    const e = call.kind === 'even'
+    return {
+      label,
+      value: feeYearResult(call.net, e),
+      net: call.net,
+      tone: toneOf(call.net, e),
+    }
   }
-  const row = (label: string, net: number): FeeVerdictRow => {
-    const e = even(net)
-    return { label, value: feeYearResult(net, e), net, tone: toneOf(net, e) }
-  }
-  const base = own.net - best.net
   const choices = creditChoices(
     catalog,
     card,
@@ -127,11 +176,16 @@ export function feeVerdict(
       ...c,
       name: w.credits?.names[w.credits.creditIds.indexOf(c.id)] ?? c.name,
     }))
-  const all = w.credits?.yearly ?? 0
-  const needed = base < 0 ? -base : 0
-  const allNet = base + all
-  const noCreditsFeeIsGap = (net: number, close: boolean) =>
-    !close && all <= 0 && net < 0 && wholeDollars(-net) === fee
+  const n = choices.length
+  const all = choices.reduce((s, c) => s + (c.yearly ?? 0), 0)
+  const none = callOf(0)
+  // Whole dollars a year in credits that make up the gap.
+  const needed = none.net < 0 ? -none.net : 0
+  const noCreditsFeeIsGap = (call: FeeCall) =>
+    call.kind !== 'even' &&
+    n === 0 &&
+    call.net < 0 &&
+    wholeDollars(-call.net) === fee
 
   const spentOn = w.everywhere
     ? 'on everything'
@@ -147,132 +201,146 @@ export function feeVerdict(
     leader?.name ?? null,
     choices,
   )
+  // "its $300 credit", "$424 in credits"
+  const allCredits = (its: boolean) =>
+    n === 1
+      ? `its ${wholeDollars(all)} credit`
+      : `${its ? 'its ' : ''}${wholeDollars(all)} in credits`
+  const creditsLine = (shown: boolean) =>
+    shown
+      ? `${wholeDollars(needed)} of ${allCredits(false)} a year matches a no-fee card`
+      : null
 
   if (held !== null) {
     const used = usedCreditsYear(catalog, card, held, today, valuations).yearly
-    const net = base + used
-    const close = even(net)
-    const kind: FeeVerdictKind = close ? 'even' : net >= 0 ? 'worth' : 'not'
+    const call = callOf(used)
+    const { net } = call
+    const close = call.kind === 'even'
     const lead =
-      all <= 0
+      n === 0
         ? at
         : used > 0
           ? `With the credits you've marked used (${wholeDollars(used)} a year), ${midSentence(at)}`
           : `With no credits marked used, ${midSentence(at)}`
     const feeIsGap =
-      !close && used === 0 && all > 0 && wholeDollars(needed) === fee
+      !close && used === 0 && n > 0 && wholeDollars(needed) === fee
     const figureNote =
       used > 0
         ? 'a year, with the credits you use'
-        : all > 0
+        : n > 0
           ? 'a year, with no credits marked used'
           : 'a year'
+    const meterShown = n > 0 && needed > 0 && needed <= all
     return {
-      kind,
+      kind: call.kind,
       held: true,
-      verdict: `${VERDICTS[kind]} for you`,
+      verdict: feeCallVerdict(call, n, true),
       tone: toneOf(net, close),
       figure: feeYearFigure(net),
       figureNote,
-      meter:
-        all > 0 && needed > 0 && needed <= all
-          ? meter(all, needed, Math.min(used, all))
-          : null,
+      creditsLine: creditsLine(meterShown),
+      meter: meterShown ? meter(all, needed, Math.min(used, all)) : null,
       rows: [],
       typical,
       counted,
-      headline: headlineOf(net, close),
+      headline: headlineOf(
+        net,
+        close,
+        used > 0 ? ' counting the credits you use' : '',
+      ),
       sentence: feeIsGap
         ? `${lead} the ${name} earns about the same as ${versus} so its ${fee} fee isn't covered until you mark the credits you use.`
-        : noCreditsFeeIsGap(net, close)
+        : noCreditsFeeIsGap(call)
           ? `${lead} the ${name} earns about the same as ${versus} so its ${fee} fee isn't covered.`
           : `${lead} the ${name} ${netWords(net, close)} ${versus} after its ${fee} fee.`,
       net,
-      creditsNeeded: all > 0 && needed > 0 ? needed : null,
+      creditsNeeded: n > 0 && needed > 0 ? needed : null,
     }
   }
 
-  const close = even(base)
-  const kind: FeeVerdictKind = close
-    ? 'even'
-    : base >= 0
-      ? 'worth'
-      : all > 0 && (allNet >= 0 || even(allNet))
-        ? 'if-credits'
-        : 'not'
+  // A card not held: counted with every credit, as the iPhone opens it.
+  const call = callOf(all, n > 0)
+  const { net } = call
+  const close = call.kind === 'even'
+  const kind: FeeVerdictKind = call.ifCredits ? 'if-credits' : call.kind
   const [first] = choices
+  // A name of a word or two, "its Hilton credit"; else "its credit".
   const lone =
-    choices.length === 1 && first !== undefined
-      ? `its ${bareCredit(first.name)} credit`
+    n === 1 && first !== undefined
+      ? bareCredit(first.name).split(' ').length <= 2
+        ? `its ${bareCredit(first.name)} credit`
+        : 'its credit'
       : 'its credits'
-  if (kind === 'if-credits') {
-    const some = middle(choices, needed)
-    const none = row('Use none', base)
-    const rows: FeeVerdictRow[] = [
-      { ...none, value: `${none.value} vs. the best no-fee card` },
-      ...(some === null
-        ? []
-        : [
-            row(
-              `Use ${creditsNamed(some.map((c) => c.name))}`,
-              base + some.reduce((s, c) => s + (c.yearly ?? 0), 0),
-            ),
-          ]),
-      row(choices.length === 1 ? 'Use it' : 'Use them all', allNet),
-    ]
-    const covers = needed <= all
-    const such =
-      some === null ? '' : `, such as ${creditsNamed(some.map((c) => c.name))}`
-    const sentence =
-      wholeDollars(needed) === fee
-        ? `${at} the ${name} earns about the same as ${versus} so its ${fee} fee ${covers ? `is covered only if you use that much of its ${wholeDollars(all)} in credits a year${such}` : `comes out about even only if you use all ${wholeDollars(all)} of its credits a year`}.`
-        : `${at} the ${name} costs about ${wholeDollars(needed)} a year more than ${versus} after its ${fee} fee, ${covers ? `unless you use about ${wholeDollars(needed)} of its ${wholeDollars(all)} in credits a year${such}` : `and comes out about even if you use all ${wholeDollars(all)} of its credits a year`}.`
-    return {
-      kind,
-      held: false,
-      verdict: VERDICTS[kind],
-      tone: 'plain',
-      figure: covers
-        ? `${wholeDollars(needed)} of ${wholeDollars(all)}`
-        : `All ${wholeDollars(all)}`,
-      figureNote: `in credits a year ${covers ? 'covers' : 'about covers'} the ${fee} fee`,
-      meter: covers ? meter(all, needed, 0) : null,
-      rows,
-      typical,
-      counted,
-      headline: headlineOf(base, close),
-      sentence,
-      net: base,
-      creditsNeeded: needed,
-    }
-  }
-
-  // Credits that don't decide it: said beside the figure.
-  const aside =
-    all <= 0
-      ? ''
-      : kind === 'not'
-        ? `. Still about ${wholeDollars(-allNet)} short with ${lone}`
-        : base >= 0
-          ? `, even before ${lone}`
-          : ''
+  // Credits that change the verdict get a row each for using none, the
+  // biggest until the gap is made up, and all, and the bar.
+  const decided = n > 0 && none.kind !== call.kind
+  const meterShown = decided && needed > 0 && needed <= all
+  const some = decided ? middle(choices, needed) : null
+  const rows: FeeVerdictRow[] = decided
+    ? [
+        (({ value, ...r }) => ({
+          ...r,
+          value: `${value} vs. the best no-fee card`,
+        }))(row('Use none', none)),
+        ...(some === null
+          ? []
+          : [
+              row(
+                `Use ${creditsNamed(some.map((c) => c.name))}`,
+                callOf(some.reduce((s, c) => s + (c.yearly ?? 0), 0)),
+              ),
+            ]),
+        row(n === 1 ? 'Use it' : 'Use them all', call),
+      ]
+    : []
+  const such =
+    some === null ? '' : `, such as ${creditsNamed(some.map((c) => c.name))}`
+  const them = n === 1 ? 'it' : 'them'
+  // Its figure first, as the headline says it.
+  const ahead = `${at} the ${name} nets about ${wholeDollars(net)} a year more than ${versus} after its ${fee} fee if you use ${lone}`
+  const sentence =
+    n === 0
+      ? noCreditsFeeIsGap(call)
+        ? `${at} the ${name} earns about the same as ${versus} so its ${fee} fee isn't covered.`
+        : `${at} the ${name} ${netWords(net, close)} ${versus} after its ${fee} fee.`
+      : kind === 'if-credits'
+        ? none.kind === 'even'
+          ? `${ahead}, and comes out about even without ${them}.`
+          : wholeDollars(needed) === fee
+            ? `${ahead}. On earning alone it matches that card, so you'd need to use the fee's worth of ${allCredits(true)} a year${such}.`
+            : `${ahead}. It costs about ${wholeDollars(needed)} a year more without ${them}, so it takes about ${wholeDollars(needed)} of ${allCredits(true)} a year${such === '' ? '' : `${such},`} to come out even.`
+        : kind === 'even'
+          ? none.kind === 'even'
+            ? `${at} the ${name} comes out about even with ${versus} after its ${fee} fee, with or without ${lone}.`
+            : `${at} the ${name} comes out about even with ${versus} after its ${fee} fee if you use ${lone}, and costs about ${wholeDollars(needed)} a year more if you don't.`
+          : kind === 'worth'
+            ? `${ahead}, and about ${wholeDollars(none.net)} if you don't.`
+            : `${at} the ${name} costs about ${wholeDollars(-net)} a year more than ${versus} after its ${fee} fee, even if you use ${lone}.`
   return {
     kind,
     held: false,
-    verdict: VERDICTS[kind],
-    tone: toneOf(base, close),
-    figure: feeYearFigure(base),
-    figureNote: `a year${aside}`,
-    meter: null,
-    rows: [],
+    verdict: feeCallVerdict(call, n, false),
+    tone: call.ifCredits ? 'plain' : toneOf(net, close),
+    figure: feeYearFigure(net),
+    figureNote:
+      n === 0
+        ? 'a year'
+        : kind === 'not'
+          ? `a year, even with ${lone}`
+          : `a year with ${lone}`,
+    creditsLine: creditsLine(meterShown),
+    meter: meterShown ? meter(all, needed, 0) : null,
+    rows,
     typical,
     counted,
-    headline: headlineOf(base, close),
-    sentence: noCreditsFeeIsGap(base, close)
-      ? `${at} the ${name} earns about the same as ${versus} so its ${fee} fee isn't covered.`
-      : `${at} the ${name} ${netWords(base, close)} ${versus} after its ${fee} fee${all <= 0 ? '' : kind === 'not' ? `, still about ${wholeDollars(-allNet)} short if you use ${lone}` : base >= 0 ? `, before ${lone}` : ''}.`,
-    net: base,
-    creditsNeeded: null,
+    headline: headlineOf(
+      net,
+      close,
+      n === 0 ? '' : `${kind === 'not' ? ' even' : ''} if you use ${lone}`,
+    ),
+    sentence,
+    net,
+    creditsNeeded: n > 0 && needed > 0 ? needed : null,
   }
 }
 
@@ -304,8 +372,8 @@ function netWords(net: number, close: boolean): string {
     : `costs about ${wholeDollars(-net)} a year more than`
 }
 
-const headlineOf = (net: number, close: boolean) =>
-  `${capitalize(netWords(net, close))} the best no-fee card`
+const headlineOf = (net: number, close: boolean, counted: string) =>
+  `${capitalize(netWords(net, close))} the best no-fee card${counted}`
 
 // The biggest credits first until they make up `needed`; null when that
 // takes every one of them (the "Use them all" row says it).

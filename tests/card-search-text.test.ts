@@ -222,7 +222,7 @@ test('rules matched only by store codes are named, not read out as codes', () =>
 test('whether the fee is worth it names the no-fee card it was compared with', () => {
   for (const id of ['bilt-obsidian', 'amex-blue-cash-preferred'])
     expect(search(id)).toMatch(
-      /is the fee worth it\? At typical spending the .+ than the best no-fee card, the [A-Z][^,]+, after its \$\d+ fee/,
+      /is the fee worth it\? At typical spending the .+ (?:than|with) the best no-fee card, the [A-Z][^,]+, after its \$\d+ fee/,
     )
 }, 20_000)
 

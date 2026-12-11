@@ -276,6 +276,14 @@ svg.rate-bar {
   margin-top: 0;
 }
 
+/* A phone's share sheet has its own Copy, so Copy link shows only beside
+   Share elsewhere, and on its own where the browser can't share. */
+@media (pointer: coarse) and (max-width: 767px) {
+  .rate-share button[data-beside-share] {
+    display: none;
+  }
+}
+
 .rate-holds {
   margin: 10px 0 6px;
 }

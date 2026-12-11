@@ -150,8 +150,9 @@ describe('a phrase beside each signed figure in structured content', () => {
     const worth = (out.cards as { feeWorth: { headline: string } | null }[])[0]
       ?.feeWorth
     expect(worth?.headline).toMatch(
-      /^Costs about \$[\d,]+ a year more than the best no-fee card$/,
+      /^Nets about \$[\d,]+ a year more than the best no-fee card if you use its credits$/,
     )
-    said(worth?.headline, text)
+    said(worth?.headline.replace(/ if you use its credits$/, ''), text)
+    said('if you use its credits', text)
   })
 })

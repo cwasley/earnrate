@@ -918,7 +918,8 @@ describe('the built static pages', () => {
   })
 
   test("a fee card's annual-fee section ends with cheaper cards, this card first", () => {
-    const head = '<th>Card</th><th>Annual fee</th><th>Nets a year</th>'
+    const head =
+      '<th>Card</th><th>Annual fee</th><th>Nets a year before credits</th>'
     const section = (id: string) => {
       const html = readFileSync(path.join(out, 'cards', `${id}.html`), 'utf8')
       const start = html.indexOf('<h2 id="annual-fee">')
