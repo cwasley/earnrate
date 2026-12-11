@@ -34,7 +34,6 @@ import {
   perksTotal,
   hostname,
   feeText,
-  dollarsAndCents,
   gainYearText,
   returnFigure,
   wholeDollars,
@@ -44,6 +43,7 @@ import {
   earnsYearlyText,
   groupedNotes,
   heldCardsEarn,
+  rowDollars,
 } from '../engine/text.ts'
 import { pickName } from '../engine/rule-text.ts'
 import type { Catalog } from '../schema/catalog.ts'
@@ -108,8 +108,7 @@ export function formatExploration(
   ]
   const perks = r.perks.map((p) => p.text)
   shown.forEach((e: ExploreEntry, i) => {
-    const earned =
-      e.earned === null ? '' : `  ${dollarsAndCents(Math.abs(e.earned))}`
+    const earned = e.earned === null ? '' : `  ${rowDollars(e.earned)}`
     lines.push(
       `${String(i + 1).padStart(2)}. ${e.cardName.padEnd(width)}  ${returnFigure(e.effectiveReturnPct).padStart(5)}${earned}  ${feeText(e)}`,
     )

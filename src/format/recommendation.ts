@@ -12,6 +12,7 @@ import {
   returnFigure,
   confidenceText,
   backWords,
+  rowDollars,
 } from '../engine/text.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type {
@@ -72,7 +73,7 @@ function cardLines(
   const under = ' '.repeat(String(rankWidth).length + 4)
   cards.forEach((c) => {
     const earned =
-      (c.earned === null ? '' : `  ${dollarsAndCents(Math.abs(c.earned))}`) +
+      (c.earned === null ? '' : `  ${rowDollars(c.earned)}`) +
       (c.milestoneBonus === null
         ? ''
         : ` + ${money(c.milestoneBonus.dollars)} spend bonus`) +

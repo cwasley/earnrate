@@ -52,6 +52,24 @@ describe('an answer from every card says so', () => {
   })
 })
 
+test('a row that costs money abroad says its dollars are a cost', async () => {
+  const out = await call('cards: []\n', 'best_card_for_purchase', {
+    merchant: 'dinner',
+    amount: 80,
+    country: 'FR',
+    cards: [
+      { cardId: 'chase-prime-visa' },
+      { cardId: 'amex-blue-cash-preferred' },
+      { cardId: 'usbank-cash-plus' },
+    ],
+  })
+  expect(out).toMatch(/Prime Visa +2% {2}\$1\.60\n/)
+  expect(out).toMatch(
+    /Blue Cash Preferred Card +Costs 1\.7% {2}costs \$1\.36\n/,
+  )
+  expect(out).not.toMatch(/Costs [\d.]+% {2}\$/)
+})
+
 describe('a card named for one answer is not said to be saved', () => {
   const compare = ['chase-sapphire-preferred', 'citi-double-cash']
 
