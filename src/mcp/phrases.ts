@@ -68,8 +68,11 @@ export const withGainText = <A extends { gain: number }>(a: A) => ({
   gainText: gainYearText(a.gain),
 })
 
-export const planYearText = (plan: {
-  yearOne: number
-  yearTwo: number
-  twoYears: number
-}) => capitalize(twoYearText(plan))
+export const planYearText = (
+  plan: {
+    yearOne: number
+    yearTwo: number
+    twoYears: number
+  },
+  annualFee: number | null,
+) => capitalize(twoYearText(plan, annualFee))

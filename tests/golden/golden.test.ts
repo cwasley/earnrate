@@ -1023,7 +1023,7 @@ describe('#24 foreign transaction fees', () => {
       'Every card here charges a foreign transaction fee abroad. With its 1% fee, this one nets the most: 0.5% of what you spend.',
     )
     expect(allChargeAbroadText(3, 0)).toBe(
-      'Every card here charges a foreign transaction fee abroad. With its 3% fee, this one breaks even, the best of them.',
+      'Every card here charges a foreign transaction fee abroad. With its 3% fee, this one about breaks even, and no other card here does better.',
     )
   })
 })

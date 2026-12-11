@@ -1049,6 +1049,15 @@ describe('the built static pages', () => {
     expect(page('cards', 'capital-one-venture-x')).toMatch(
       /<p class="answer">[^]*?booked through Capital One Travel[^]*?<\/p>/,
     )
+    const venture = page('cards', 'capital-one-venture')
+    expect(venture).toMatch(
+      /<p class="answer">[^]*?on hotels, vacation rentals, car rentals and activities booked through Capital One Travel[^]*?<\/p>/,
+    )
+    expect(
+      venture.match(/<strong>[^<]*through Capital One Travel<\/strong>/g),
+    ).toEqual([
+      '<strong>Hotels, vacation rentals, car rentals and activities through Capital One Travel</strong>',
+    ])
     // A card's travel-site rate joins its own bonuses, after them.
     const description = (html: string) =>
       /name="description" content="([^"]*)"/.exec(html)?.[1] ?? ''

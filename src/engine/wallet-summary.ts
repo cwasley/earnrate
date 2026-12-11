@@ -29,6 +29,7 @@ import {
   creditWhere,
   optionName,
   ruleParts,
+  mergeSiteRules,
   rulePreposition,
 } from './rule-text.ts'
 import { choicePeriod, daysBetween, inEffect, periodEnd } from './periods.ts'
@@ -513,7 +514,7 @@ export function wherePhrase(
   rules: Rule[],
 ): string {
   const parts = { at: [] as string[], on: [] as string[] }
-  for (const r of rules) {
+  for (const r of mergeSiteRules(catalog, rules)) {
     const list = parts[rulePreposition(catalog, [r])]
     for (const part of ruleParts(catalog, r, card))
       if (!list.includes(part)) list.push(part)

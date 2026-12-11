@@ -121,11 +121,15 @@ describe('#54 a card that costs money says what it costs, never with a minus', (
           `costs $${Math.round(-o.firstYearValue).toLocaleString('en-US')} after its $${(o.firstYearFee ?? 0).toLocaleString('en-US')} first-year fee`,
         )
       }
-      expect(twoYearText({ yearOne: 800, yearTwo: -99, twoYears: 701 })).toBe(
+      expect(
+        twoYearText({ yearOne: 800, yearTwo: -99, twoYears: 701 }, 95),
+      ).toBe(
         'about $701 ahead over the first two years ($800 the first year, then costs $99 a year after its fee)',
       )
-      expect(twoYearText({ yearOne: 580, yearTwo: 185, twoYears: 765 })).toBe(
-        'about $765 ahead over the first two years ($580 the first year, then $185 a year)',
+      expect(
+        twoYearText({ yearOne: 580, yearTwo: 185, twoYears: 765 }, 95),
+      ).toBe(
+        'about $765 ahead over the first two years ($580 the first year, then $185 a year after its fee)',
       )
     },
   )
@@ -134,24 +138,31 @@ describe('#54 a card that costs money says what it costs, never with a minus', (
     '#54e two years that lose money lead with what they cost, whatever the sign of each year',
     () => {
       expect(
-        twoYearText({ yearOne: -395, yearTwo: -394, twoYears: -789 }),
+        twoYearText({ yearOne: -395, yearTwo: -394, twoYears: -789 }, 395),
       ).toBe(
         'costs about $789 over the first two years ($395 the first year, then $394 a year after its fee)',
       )
-      expect(twoYearText({ yearOne: 107, yearTwo: -393, twoYears: -285 })).toBe(
+      expect(
+        twoYearText({ yearOne: 107, yearTwo: -393, twoYears: -285 }, 395),
+      ).toBe(
         'costs about $285 over the first two years ($107 ahead the first year, then costs $393 a year after its fee)',
       )
-      expect(twoYearText({ yearOne: -100, yearTwo: 50, twoYears: -50 })).toBe(
+      expect(
+        twoYearText({ yearOne: -100, yearTwo: 50, twoYears: -50 }, 395),
+      ).toBe(
         'costs about $50 over the first two years ($100 the first year, then $50 a year ahead after its fee)',
       )
-      expect(twoYearText({ yearOne: -100, yearTwo: 150, twoYears: 50 })).toBe(
-        'about $50 ahead over the first two years (costs $100 the first year, then $150 ahead each year)',
+      expect(
+        twoYearText({ yearOne: -100, yearTwo: 150, twoYears: 50 }, 395),
+      ).toBe(
+        'about $50 ahead over the first two years (costs $100 the first year, then $150 ahead each year after its fee)',
       )
       expect(
         withWelcomeBonusText(
           { yearOne: 105, yearTwo: -395, twoYears: -290, minimumSpend: null },
           { spend: 4000, months: 3 },
           true,
+          395,
         ),
       ).toBe(
         'With its welcome bonus, it costs about $290 over the first two years ($105 ahead the first year, then costs $395 a year after its fee).',
@@ -200,13 +211,13 @@ describe('#54 a card that costs money says what it costs, never with a minus', (
           580,
           185,
           765,
-          'about $765 ahead over the first two years ($580 the first year, then $185 a year)',
+          'about $765 ahead over the first two years ($580 the first year, then $185 a year after its fee)',
         ],
         [
           -100,
           150,
           50,
-          'about $50 ahead over the first two years (costs $100 the first year, then $150 ahead each year)',
+          'about $50 ahead over the first two years (costs $100 the first year, then $150 ahead each year after its fee)',
         ],
         [
           600,
@@ -218,7 +229,7 @@ describe('#54 a card that costs money says what it costs, never with a minus', (
           -200,
           200,
           0,
-          'about even over the first two years (costs $200 the first year, then $200 ahead each year)',
+          'about even over the first two years (costs $200 the first year, then $200 ahead each year after its fee)',
         ],
         [
           0,
@@ -230,7 +241,7 @@ describe('#54 a card that costs money says what it costs, never with a minus', (
           0,
           120,
           120,
-          'about $120 ahead over the first two years (about even the first year, then $120 ahead each year)',
+          'about $120 ahead over the first two years (about even the first year, then $120 ahead each year after its fee)',
         ],
         [
           500,
@@ -245,8 +256,24 @@ describe('#54 a card that costs money says what it costs, never with a minus', (
           'costs about $80 over the first two years ($80 the first year, then about even each year after its fee)',
         ],
       ]
+      expect(
+        twoYearText({ yearOne: 580, yearTwo: 185, twoYears: 765 }, 0),
+      ).toBe(
+        'about $765 ahead over the first two years ($580 the first year, then $185 a year)',
+      )
+      expect(twoYearText({ yearOne: 200, yearTwo: 0, twoYears: 200 }, 0)).toBe(
+        'about $200 ahead over the first two years ($200 the first year, then about even each year)',
+      )
+      expect(
+        twoYearText({ yearOne: 300, yearTwo: -40, twoYears: 260 }, 0),
+      ).toBe(
+        'about $260 ahead over the first two years ($300 the first year, then costs $40 a year)',
+      )
+      expect(
+        twoYearText({ yearOne: -40, yearTwo: -40, twoYears: -80 }, 0),
+      ).toBe('costs about $40 a year')
       for (const [yearOne, yearTwo, twoYears, text] of cases) {
-        const said = twoYearText({ yearOne, yearTwo, twoYears })
+        const said = twoYearText({ yearOne, yearTwo, twoYears }, 95)
         expect(said).toBe(text)
         expect(said).not.toMatch(/−|-\$|\$0\b/)
       }

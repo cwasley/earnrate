@@ -428,6 +428,7 @@ import {
   earnsYearlyText,
   groupedNotes,
   confidenceText,
+  YOUR_SAVED_VALUE,
 } from '../../src/engine/text.ts'
 import type { MerchantResolution, RankedCard } from '../../src/engine/types.ts'
 import { cardValuation, currencyValuation } from '../../src/engine/valuation.ts'
@@ -1802,6 +1803,7 @@ export function answer(request: {
     const rec = recommend(c, wallet, purchase, resolved, {
       today,
       travelSites,
+      savedValues: Object.keys(wallet.valuations),
     })
     const decided = rec.decision
     const top = rec.ranked.find((r) => r.cardId === decided?.cardId)
@@ -1953,6 +1955,7 @@ export function answer(request: {
         ...held,
       ]),
       valuations: wallet?.valuations ?? {},
+      savedValues: Object.keys(wallet?.valuations ?? {}),
       travelSites,
     },
     resolved,
@@ -3607,7 +3610,7 @@ export function walletWorth(request: {
           `Points count at ${listed(
             currencies.map((id) => {
               const v = currencyValuation(c, wallet, id)
-              return `${num(v.centsPerUnit)}¢ for ${currencyName(c, id)}${wallet.valuations[id] === undefined ? '' : ' (your value)'}`
+              return `${num(v.centsPerUnit)}¢ for ${currencyName(c, id)}${wallet.valuations[id] === undefined ? '' : ` (${YOUR_SAVED_VALUE})`}`
             }),
           )}.`,
         ]
@@ -5525,7 +5528,7 @@ export function compareCards(request: {
       : `Points count at ${listed(
           programs.map(
             (v) =>
-              `${num(v.centsPerUnit)}¢ for ${currencyName(c, v.currency)}${input.valuations[v.currency] === undefined ? '' : ' (your value)'}`,
+              `${num(v.centsPerUnit)}¢ for ${currencyName(c, v.currency)}${input.valuations[v.currency] === undefined ? '' : ` (${YOUR_SAVED_VALUE})`}`,
           ),
         )}.`
   const ownSetup = [a, b]
@@ -6630,7 +6633,9 @@ function offerRow(o: OfferSummary, rank: number, held: Set<string>): OfferRow {
     card: cardRow(o.cardId, held),
     total: signedDollars(twoYears),
     per: plan ? TWO_YEARS_PER : '',
-    totalLabel: plan ? capitalize(twoYearText(plan)) : signedDollars(twoYears),
+    totalLabel: plan
+      ? capitalize(twoYearText(plan, o.annualFee))
+      : signedDollars(twoYears),
     years: plan ? yearTexts(plan.yearOne, plan.yearTwo) : [],
     offer: offerAsOfText(o),
     offerShort: offerShortTerms(o, currencyName(c, o.currency)),

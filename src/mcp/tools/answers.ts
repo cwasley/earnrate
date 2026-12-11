@@ -483,10 +483,13 @@ export function registerAnswerTools(
         ),
       }
       const more = comparison.offers.length - trimmed.offers.length
-      const leaned = ctx.leanedOn(found, [
-        ...found.cards.map((c) => c.id),
+      const compared = [
         ...trimmed.offers.map((o) => o.cardId),
         ...trimmed.membersOnly.map((o) => o.cardId),
+      ]
+      const leaned = ctx.leanedOn(found, [
+        ...found.cards.map((c) => c.id),
+        ...compared,
       ])
       return {
         content: [
@@ -512,7 +515,10 @@ export function registerAnswerTools(
           ...trimmed,
           offers: trimmed.offers.map((o) => ({
             ...o,
-            plan: o.plan && { ...o.plan, yearText: planYearText(o.plan) },
+            plan: o.plan && {
+              ...o.plan,
+              yearText: planYearText(o.plan, o.annualFee),
+            },
           })),
           membersOnly: trimmed.membersOnly.map((o) => ({
             cardId: o.cardId,
