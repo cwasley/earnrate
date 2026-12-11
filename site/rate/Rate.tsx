@@ -109,9 +109,11 @@ import { runReport } from './run.ts'
 import {
   DELETED,
   inMode,
+  linkTitleScore,
   notMade,
   ownLink,
   pickLink,
+  shareTitle,
   UNDELETED,
 } from './share.ts'
 import {
@@ -1347,8 +1349,9 @@ function ShareBox({
   }
 
   const share = () => {
+    const title = shareTitle(linkTitleScore(score, edited, own?.scored ?? null))
     const url = target()
-    navigator.share({ url }).then(
+    navigator.share({ title, url }).then(
       () => track('report-made'),
       () => undefined,
     )

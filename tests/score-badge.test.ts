@@ -177,9 +177,12 @@ describe('the rank badge in a picture', () => {
     },
   )
 
-  test('Share on /rate shares the report link alone', () => {
+  test('Share on /rate shares the report link and its title, nothing else', () => {
     const page = readFileSync(path.join(ROOT, 'site/rate/Rate.tsx'), 'utf8')
-    expect(page).toContain('navigator.share({ url })')
+    const calls = [...page.matchAll(/navigator\.share\(\{([^}]*)\}\)/g)].map(
+      (m) => (m[1] ?? '').split(',').map((f) => f.trim()),
+    )
+    expect(calls).toEqual([['title', 'url']])
     expect(page).not.toMatch(/files:/)
   })
 })

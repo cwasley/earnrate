@@ -4,6 +4,7 @@
 // the next tap names a new one.
 import type { LinkUpdater } from '../app/report-link.ts'
 import { DARK_QUERY } from '../report-ids.ts'
+import { SHARED_LINK_TITLE, scoredTitle } from '../reports.ts'
 import type { Source } from './source.ts'
 import { shortUrl, type Saved, type Written } from './store.ts'
 
@@ -40,6 +41,22 @@ export function pickLink(
 // page it opens is the same either way, and the mode isn't stored.
 export const inMode = (url: string, dark: boolean) =>
   dark ? `${url}${DARK_QUERY}` : url
+
+// Share's title is the link preview's title, so the two agree.
+export const shareTitle = (score: number | null) =>
+  score === null ? SHARED_LINK_TITLE : scoredTitle(score)
+
+// The score the link's preview carries: the page's own while it shows the
+// saved wallet, otherwise the one last written to the link ("88 4x").
+export function linkTitleScore(
+  shown: { score: number } | null | undefined,
+  edited: boolean,
+  stored: string | null,
+): number | null {
+  if (!edited && shown !== undefined) return shown?.score ?? null
+  const n = stored === null ? NaN : Number.parseInt(stored, 10)
+  return Number.isInteger(n) ? n : null
+}
 
 // Only the visitor's own wallet has a link this browser keeps and updates:
 // the saved one, or the one they start by tapping cards in. A shared report
