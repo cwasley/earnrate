@@ -508,10 +508,7 @@ export function registerAnswerTools(
               (more > 0
                 ? `\nThe top ${String(TOP)} of ${String(comparison.offers.length)} offers${trimmed.offers.length > TOP ? `, plus ${String(trimmed.offers.length - TOP)} likely not eligible` : ''}. Narrow them with kind, noAnnualFee or business.\n`
                 : '') +
-              (await ctx.countedValuesLine(
-                args,
-                ctx.leanedOn(found, compared),
-              )),
+              (await ctx.countedValuesLine(args, leaned)),
           },
         ],
         structuredContent: {

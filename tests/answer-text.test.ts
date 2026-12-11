@@ -753,10 +753,29 @@ describe('answers', () => {
         compare: ['amex-platinum', 'capital-one-venture-x'],
       }),
     ).toMatch(
-      /\n\nPoints count at 1\.7¢ for Amex Membership Rewards \(your saved value\)\.\n$/,
+      /\n\nPoints count at 1¢ for SoFi Member Rewards; at 1\.7¢ for Amex Membership Rewards \(your saved values\)\.\n$/,
+    )
+  })
+
+  test("compare_welcome_offers names the held cards' saved point values, which every offer's figure counts", async () => {
+    const held = await local(
+      'valuations:\n  MR: 1.7\ncards:\n  - id: amex-gold\n',
     )
     expect(
-      await call(client, 'compare_welcome_offers', {
+      await call(held, 'compare_welcome_offers', {
+        compare: ['capital-one-venture-x', 'citi-double-cash'],
+      }),
+    ).toMatch(
+      /\n\nPoints count at 1\.7¢ for Amex Membership Rewards \(your saved value\)\.\n$/,
+    )
+  })
+
+  test('compare_welcome_offers leaves out a saved currency neither the held nor the compared cards use', async () => {
+    const unrelated = await local(
+      'valuations:\n  MR: 1.7\ncards:\n  - id: wells-fargo-active-cash\n',
+    )
+    expect(
+      await call(unrelated, 'compare_welcome_offers', {
         compare: ['capital-one-venture-x', 'citi-double-cash'],
       }),
     ).not.toContain('Points count')
