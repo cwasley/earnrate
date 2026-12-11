@@ -74,6 +74,9 @@ describe('fee verdict', () => {
     expect(v?.sentence).toMatch(
       /^At typical spending the Amex Gold nets about \$\d+ a year more than the best no-fee card, the .+, after its \$325 fee if you use its credits\. Without them it costs about \$\d+ a year more, so it takes about \$\d+ of its \$424 in credits a year, such as Uber and Grubhub, to come out even\.$/,
     )
+    expect(v?.headline).toMatch(
+      /^Nets about \$\d+ a year more than the best no-fee card if you use its credits$/,
+    )
   })
 
   test('a card that earns the same as the best no-fee card names its fee once', () => {
@@ -93,6 +96,9 @@ describe('fee verdict', () => {
     expect(v?.verdict).toBe('About even for you')
     expect(v?.figure).toMatch(/^\$\d+ ahead$/)
     expect(v?.figureNote).toBe('a year, with the credits you use')
+    expect(v?.headline).toBe(
+      'Comes out about even with the best no-fee card counting the credits you use',
+    )
     expect(v?.meter?.fill).toBe(240)
     expect(v?.rows).toEqual([])
     expect(v?.sentence).toMatch(
@@ -117,6 +123,9 @@ describe('fee verdict', () => {
         /^At typical spending the Atmos Rewards Visa Signature Business earns about the same as the best no-fee card, the .+, so its \$195 fee isn't covered\.$/,
       )
       expect(v?.sentence.match(/\$195/g)).toHaveLength(1)
+      expect(v?.headline).toMatch(
+        /^Costs about \$\d+ a year more than the best no-fee card$/,
+      )
     }
   })
 
@@ -132,6 +141,9 @@ describe('fee verdict', () => {
     expect(v?.verdict).toBe('Not worth it for you')
     expect(v?.figure).toMatch(/^Costs about \$\d+$/)
     expect(v?.figureNote).toBe('a year, with no credits marked used')
+    expect(v?.headline).toMatch(
+      /^Costs about \$\d+ a year more than the best no-fee card$/,
+    )
     expect(v?.meter?.fill).toBe(0)
   })
 
@@ -172,6 +184,9 @@ describe('fee verdict', () => {
     expect(delta?.figureNote).toBe('a year, even with its credits')
     expect(delta?.sentence).toMatch(
       /^At typical spending the Delta SkyMiles Platinum American Express costs about \$\d+ a year more than the best no-fee card, the .+, after its \$350 fee, even if you use its credits\.$/,
+    )
+    expect(delta?.headline).toMatch(
+      /^Costs about \$\d+ a year more than the best no-fee card even if you use its credits$/,
     )
     const gold = verdictOf('amex-business-gold')
     expect(gold?.rows.map((r) => r.value)).toEqual([
@@ -248,6 +263,9 @@ describe('fee verdict', () => {
     const strata = verdictOf('citi-strata-premier')
     expect(strata?.sentence).toMatch(
       /^At typical spending the Citi Strata Premier nets about \$\d+ a year more than the best no-fee card, the .+, after its \$95 fee if you use its credit, and comes out about even without it\.$/,
+    )
+    expect(strata?.headline).toMatch(
+      /^Nets about \$\d+ a year more than the best no-fee card if you use its credit$/,
     )
   })
 

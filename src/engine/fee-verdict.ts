@@ -60,8 +60,8 @@ export type FeeVerdict = {
   typical: string // "A year, on typical spending of about $870 a month on …"
   counted: string[]
   sentence: string // the answer in one sentence, for search_cards
-  // Its figure in a few words, as `sentence` says it: "Costs about $221 a
-  // year more than the best no-fee card".
+  // Its figure in a few words, with the credits it counts: "Nets about
+  // $203 a year more than the best no-fee card if you use its credits".
   headline: string
   net: number // dollars a year against the best no-fee card, as `figure`
   creditsNeeded: number | null // in credits a year to break even
@@ -238,7 +238,11 @@ export function feeVerdict(
       rows: [],
       typical,
       counted,
-      headline: headlineOf(net, close),
+      headline: headlineOf(
+        net,
+        close,
+        used > 0 ? ' counting the credits you use' : '',
+      ),
       sentence: feeIsGap
         ? `${lead} the ${name} earns about the same as ${versus} so its ${fee} fee isn't covered until you mark the credits you use.`
         : noCreditsFeeIsGap(call)
@@ -324,7 +328,11 @@ export function feeVerdict(
     rows,
     typical,
     counted,
-    headline: headlineOf(net, close),
+    headline: headlineOf(
+      net,
+      close,
+      n === 0 ? '' : `${kind === 'not' ? ' even' : ''} if you use ${lone}`,
+    ),
     sentence,
     net,
     creditsNeeded: n > 0 && needed > 0 ? needed : null,
@@ -359,8 +367,8 @@ function netWords(net: number, close: boolean): string {
     : `costs about ${wholeDollars(-net)} a year more than`
 }
 
-const headlineOf = (net: number, close: boolean) =>
-  `${capitalize(netWords(net, close))} the best no-fee card`
+const headlineOf = (net: number, close: boolean, counted: string) =>
+  `${capitalize(netWords(net, close))} the best no-fee card${counted}`
 
 // The biggest credits first until they make up `needed`; null when that
 // takes every one of them (the "Use them all" row says it).
