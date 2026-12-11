@@ -72,7 +72,7 @@ describe('fee verdict', () => {
       "Credits at face value: Uber $120, Grubhub $120, Resy $100 and Dunkin' $84. They're worth that only if you'd spend at those places anyway.",
     )
     expect(v?.sentence).toMatch(
-      /^At typical spending the Amex Gold costs about \$\d+ a year more than the best no-fee card, the .+, after its \$325 fee, unless you use about \$\d+ of its \$424 in credits a year, such as Uber and Grubhub\. With all of them used, it nets about \$\d+ a year more\.$/,
+      /^At typical spending the Amex Gold nets about \$\d+ a year more than the best no-fee card, the .+, after its \$325 fee if you use its credits\. Without them it costs about \$\d+ a year more, so it takes about \$\d+ of its \$424 in credits a year, such as Uber and Grubhub, to come out even\.$/,
     )
   })
 
@@ -81,7 +81,7 @@ describe('fee verdict', () => {
     expect(v?.kind).toBe('if-credits')
     expect(Math.round(v?.creditsNeeded ?? 0)).toBe(895)
     expect(v?.sentence).toMatch(
-      /^At typical spending the Amex Platinum earns about the same as the best no-fee card, the .+, so its \$895 fee is covered only if you use that much of its \$[\d,]+ in credits a year, such as .+\.$/,
+      /^At typical spending the Amex Platinum nets about \$[\d,]+ a year more than the best no-fee card, the .+, after its \$895 fee if you use its credits\. Without them it earns about the same as that card, so its fee is covered only if you use that much of its \$[\d,]+ in credits a year, such as .+\.$/,
     )
     expect(v?.sentence.match(/\$895/g)).toHaveLength(1)
   })
@@ -247,7 +247,7 @@ describe('fee verdict', () => {
       expect(read(id)[0], id).toBe('About even')
     const strata = verdictOf('citi-strata-premier')
     expect(strata?.sentence).toMatch(
-      /^At typical spending the Citi Strata Premier comes out about even with the best no-fee card, the .+, after its \$95 fee, and nets about \$\d+ a year more if you use its credit\.$/,
+      /^At typical spending the Citi Strata Premier nets about \$\d+ a year more than the best no-fee card, the .+, after its \$95 fee if you use its credit, and comes out about even without it\.$/,
     )
   })
 

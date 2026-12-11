@@ -286,7 +286,9 @@ export function feeVerdict(
     : []
   const such =
     some === null ? '' : `, such as ${creditsNamed(some.map((c) => c.name))}`
-  const usingAll = `With ${n === 1 ? `${lone} used in full` : 'all of them used'}, it nets about ${wholeDollars(net)} a year more.`
+  const them = n === 1 ? 'it' : 'them'
+  // Its figure first, as the headline says it.
+  const ahead = `${at} the ${name} nets about ${wholeDollars(net)} a year more than ${versus} after its ${fee} fee if you use ${lone}`
   const sentence =
     n === 0
       ? noCreditsFeeIsGap(call)
@@ -294,16 +296,16 @@ export function feeVerdict(
         : `${at} the ${name} ${netWords(net, close)} ${versus} after its ${fee} fee.`
       : kind === 'if-credits'
         ? none.kind === 'even'
-          ? `${at} the ${name} comes out about even with ${versus} after its ${fee} fee, and nets about ${wholeDollars(net)} a year more if you use ${lone}.`
+          ? `${ahead}, and comes out about even without ${them}.`
           : wholeDollars(needed) === fee
-            ? `${at} the ${name} earns about the same as ${versus} so its ${fee} fee is covered only if you use that much of its ${wholeDollars(all)} in credits a year${such}. ${usingAll}`
-            : `${at} the ${name} costs about ${wholeDollars(needed)} a year more than ${versus} after its ${fee} fee, unless you use about ${wholeDollars(needed)} of its ${wholeDollars(all)} in credits a year${such}. ${usingAll}`
+            ? `${ahead}. Without ${them} it earns about the same as that card, so its fee is covered only if you use that much of its ${wholeDollars(all)} in credits a year${such}.`
+            : `${ahead}. Without ${them} it costs about ${wholeDollars(needed)} a year more, so it takes about ${wholeDollars(needed)} of its ${wholeDollars(all)} in credits a year${such === '' ? '' : `${such},`} to come out even.`
         : kind === 'even'
           ? none.kind === 'even'
             ? `${at} the ${name} comes out about even with ${versus} after its ${fee} fee, with or without ${lone}.`
             : `${at} the ${name} comes out about even with ${versus} after its ${fee} fee if you use ${lone}, and costs about ${wholeDollars(needed)} a year more if you don't.`
           : kind === 'worth'
-            ? `${at} the ${name} nets about ${wholeDollars(net)} a year more than ${versus} after its ${fee} fee if you use ${lone}, and about ${wholeDollars(none.net)} if you don't.`
+            ? `${ahead}, and about ${wholeDollars(none.net)} if you don't.`
             : `${at} the ${name} costs about ${wholeDollars(-net)} a year more than ${versus} after its ${fee} fee, even if you use ${lone}.`
   return {
     kind,
@@ -322,7 +324,7 @@ export function feeVerdict(
     rows,
     typical,
     counted,
-    headline: `${headlineOf(net, close)}${n === 0 ? '' : `${kind === 'not' ? ' even' : ''} if you use ${lone}`}`,
+    headline: headlineOf(net, close),
     sentence,
     net,
     creditsNeeded: n > 0 && needed > 0 ? needed : null,
