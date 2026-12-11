@@ -58,9 +58,9 @@ describe('#57 a welcome bonus is named only where it counts, and an equal year i
   )
 
   goldenTest('#57c two years that are the same figure are said once', () => {
-    expect(twoYearText({ yearOne: -395, yearTwo: -395, twoYears: -791 })).toBe(
-      'costs about $395 a year after its fee',
-    )
+    expect(
+      twoYearText({ yearOne: -395, yearTwo: -395, twoYears: -791 }, 395),
+    ).toBe('costs about $395 a year after its fee')
     expect(twoYearText({ yearOne: 137, yearTwo: 137, twoYears: 274 })).toBe(
       'about $137 ahead each year',
     )
@@ -73,6 +73,7 @@ describe('#57 a welcome bonus is named only where it counts, and an equal year i
         { yearOne: -395, yearTwo: -395, twoYears: -791, minimumSpend: out },
         { spend: 5000, months: 3 },
         true,
+        395,
       ),
     ).toBe(
       "The $5,000 minimum in 3 months is more than typical spending, so the bonus isn't counted. It costs about $395 a year after its fee.",

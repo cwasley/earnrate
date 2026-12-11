@@ -2334,7 +2334,7 @@ export function twoYearText(
   const afterFee = (annualFee ?? 0) > 0 ? ' after its fee' : ''
   if (one === two)
     return two < 0
-      ? `costs about ${money(-two)} a year after its fee`
+      ? `costs about ${money(-two)} a year${afterFee}`
       : aheadText(two, `each year${afterFee}`, true)
   const markOne = Math.sign(one) !== Math.sign(total)
   const markTwo = Math.sign(two) !== Math.sign(one)
@@ -2348,9 +2348,9 @@ export function twoYearText(
           : `${money(one)} ahead the first year`
   const then =
     two === 0
-      ? 'about even each year after its fee'
+      ? `about even each year${afterFee}`
       : two < 0
-        ? `${markTwo ? 'costs ' : ''}${money(-two)} a year after its fee`
+        ? `${markTwo ? 'costs ' : ''}${money(-two)} a year${afterFee}`
         : !markTwo
           ? `${money(two)} a year${afterFee}`
           : total < 0
