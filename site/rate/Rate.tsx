@@ -1306,6 +1306,7 @@ function ShareBox({
   const boxed =
     have === null ? null : inMode(shortUrl(location.origin, have.id), dark)
   const canShare = typeof navigator.share === 'function'
+  const copyText = copied ? 'Copied' : 'Copy link'
 
   const flash = () => {
     track('report-made')
@@ -1387,15 +1388,21 @@ function ShareBox({
         />
       )}
       <div class="row-buttons">
-        <button type="button" class="primary" onClick={copy}>
-          {copied ? 'Copied' : 'Copy link'}
-        </button>
         {canShare ? (
-          <button type="button" onClick={share}>
+          <button type="button" class="primary" onClick={share}>
             Share
           </button>
-        ) : null}
+        ) : (
+          <button type="button" class="primary" onClick={copy}>
+            {copyText}
+          </button>
+        )}
         {score === null ? null : <SaveImage score={score} cardIds={cardIds} />}
+        {canShare ? (
+          <button type="button" data-beside-share onClick={copy}>
+            {copyText}
+          </button>
+        ) : null}
       </div>
       {have !== null && edited ? (
         <p class="small">Changes made only on this page aren’t in your link.</p>

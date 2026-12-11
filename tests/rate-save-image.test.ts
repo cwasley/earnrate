@@ -198,3 +198,32 @@ describe('/rate shows Save as image only on your own report', () => {
       expect(shared, kept).toContain(kept)
   })
 })
+
+describe("/rate's share box", () => {
+  const page = read('site/rate/Rate.tsx')
+  const box = page.slice(
+    page.indexOf(
+      '<div class="row-buttons">',
+      page.indexOf('function ShareBox('),
+    ),
+  )
+  const row = box.slice(0, box.indexOf('</div>'))
+
+  test('reads Share, Save as image, Copy link, with one filled button', () => {
+    const at = (s: string) => row.indexOf(s)
+    expect(at('{canShare ? (')).toBeLessThan(at('<button'))
+    expect(at('class="primary" onClick={share}')).toBeGreaterThan(-1)
+    expect(at('class="primary" onClick={share}')).toBeLessThan(
+      at('class="primary" onClick={copy}'),
+    )
+    expect(at('class="primary" onClick={copy}')).toBeLessThan(at('<SaveImage'))
+    expect(at('<SaveImage')).toBeLessThan(at('data-beside-share'))
+    expect(row.match(/class="primary"/g)).toHaveLength(2)
+    expect(row).toMatch(
+      /\) : \(\s*<button type="button" class="primary" onClick=\{copy\}>/,
+    )
+    expect(row).toMatch(
+      /\{canShare \? \(\s*<button type="button" data-beside-share onClick=\{copy\}>/,
+    )
+  })
+})
