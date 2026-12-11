@@ -144,6 +144,7 @@ export async function runOffers(argv: string[], io: Io): Promise<number> {
       (id) => currencyName(catalog, id),
       values.all ?? false,
       catalog,
+      (cardList(values.cards)?.length ?? 0) > 0,
     ),
   )
   return 0

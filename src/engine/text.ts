@@ -49,6 +49,12 @@ export const backWords = (n: number) =>
       : `${pct(n)} back`
 // A row's figure: "2%", or "Costs 1%".
 export const returnFigure = (n: number) => capitalize(returnWords(n))
+// A row's dollars beside its figure: "$1.60", or "costs $1.36" where a
+// foreign fee outweighs what the card earns.
+export const rowDollars = (earned: number) =>
+  roundCents(earned) < 0
+    ? `costs ${dollarsAndCents(-earned)}`
+    : dollarsAndCents(Math.abs(earned))
 // "earns 2%", or "costs 1%" once a foreign fee outweighs the rate.
 export const earnsWords = (n: number) =>
   costsBelowZero(n) ? returnWords(n) : `earns ${pct(n)}`
@@ -741,7 +747,7 @@ export function codesAs(
         : `; for ${listed(n.cards)}, ${n.issuer} names it as one`,
     )
     .join('')
-  return `Assumes ${merchant.resolvedName} counts ${categoryAs(catalog, merchant.category)}${named}.`
+  return `Assumes ${nameInSentence(catalog, merchant)} counts ${categoryAs(catalog, merchant.category)}${named}.`
 }
 
 export const MERCHANT_CODE_LEAD = 'Category code:'
@@ -797,6 +803,19 @@ export function leftOutLines(excluded: { reason: string }[]): string[] {
   )
 }
 
+// An answer from every card says so, a pick ("Picked from …") or a list
+// ("Ranked from …"), and that it isn't from the saved cards when there are
+// some.
+export const fromEveryCardText = (how: 'Picked' | 'Ranked', saved: boolean) =>
+  `${how} from every card earnrate knows${saved ? ', not just your saved cards' : ''}.`
+
+// Where an answer's own cards came from: a saved wallet, or named for this
+// answer only (`--cards`, the MCP `cards` input), which saves nothing.
+export const heldCardText = (named: boolean) =>
+  named ? 'One of the cards you named.' : 'In your wallet.'
+export const heldCardsEarn = (named: boolean) =>
+  named ? 'The cards you named earn' : 'Your wallet earns'
+
 // The iPhone app's note over an answer from every card.
 export const EVERY_CARD_NOTE =
   'From every personal card earnrate knows. Add yours in My wallet to rank only those.'
@@ -815,16 +834,37 @@ export const unknownStoreExploreWarning = unknownStoreWarning
 export const unknownStoreTapText = (name: string) =>
   `earnrate doesn't know “${name}” yet, so these are each card's everyday rates. Tap the kind of place it is for bonus rates.`
 
+// A store's name inside a sentence. A travel site booking the data says
+// is for a kind of thing ("activities") reads lowercase there ("earnrate
+// knows activity through Capital One Travel"); a brand ("Airbnb through
+// Amex Travel") and every store keep their capitals.
+export function nameInSentence(
+  catalog: Pick<Catalog, 'travelSites'> | undefined,
+  merchant: Pick<MerchantResolution, 'resolvedName'> & {
+    merchantId?: string | null
+  },
+): string {
+  const what = catalog?.travelSites?.find(
+    (s) => s.merchant === merchant.merchantId,
+  )?.what
+  return what !== undefined && /^[a-z]/.test(what)
+    ? lowerFirst(merchant.resolvedName)
+    : merchant.resolvedName
+}
+
 // How sure an answer is, said as a sentence rather than a label.
 export function confidenceText(
   confidence: Confidence,
-  merchant: Pick<MerchantResolution, 'source' | 'resolvedName'>,
+  merchant: Pick<MerchantResolution, 'source' | 'resolvedName'> & {
+    merchantId?: string | null
+  },
+  catalog?: Pick<Catalog, 'travelSites'>,
 ): string {
   if (confidence === 'low') return 'This is a guess.'
   if (confidence === 'medium') return 'This is a likely answer, not a sure one.'
   return merchant.source === 'category'
     ? 'This is a sure answer.'
-    : `earnrate knows ${merchant.resolvedName}, so this is a sure answer.`
+    : `earnrate knows ${nameInSentence(catalog, merchant)}, so this is a sure answer.`
 }
 
 // The question under that notice, with kinds of places to pick from.

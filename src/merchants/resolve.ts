@@ -101,14 +101,119 @@ export const settledChannel = (
 ): Channel | null =>
   channel ?? (onlineCategory(catalog, category) ? 'online' : null)
 
+// A word and its other number: "activity" and "activities", "hotels" and
+// "hotel". Only the last word changes ("car rentals").
+function numberForms(words: string): string[] {
+  const forms = [words]
+  if (/[^aeiou]y$/.test(words)) forms.push(`${words.slice(0, -1)}ies`)
+  else if (words.endsWith('ies')) forms.push(`${words.slice(0, -3)}y`)
+  else if (words.endsWith('s')) forms.push(words.slice(0, -1))
+  else forms.push(`${words}s`)
+  return forms
+}
+
+// What a site booking is ("hotel", "car rental", "airbnb stays") in every
+// form someone might type it: either number, and a two-word kind in either
+// order ("rental cars").
+function bookingWords(words: string): string[] {
+  const parts = words.split(' ')
+  const orders =
+    parts.length === 2
+      ? [words, `${parts[1] ?? ''} ${parts[0] ?? ''}`]
+      : [words]
+  return orders.flatMap(numberForms)
+}
+
+// Each travel site's names, to what's booked there and the booking it is:
+// built from the data's `kind: portal` merchants, their `booked_via`, each
+// booking's name ("Activity through Capital One Travel") and, where the
+// data says it, what the booking is for ("activities").
+const siteBookingIndexes = new WeakMap<
+  Merchant[],
+  { size: number; sites: Map<string, Map<string, Merchant>> }
+>()
+function siteBookings(catalog: Catalog): Map<string, Map<string, Merchant>> {
+  const { overrides, seed } = catalog.merchants
+  const size = overrides.length + seed.length
+  const known = siteBookingIndexes.get(overrides)
+  if (known?.size === size) return known.sites
+  const sites = new Map<string, Map<string, Merchant>>()
+  for (const portal of [...overrides, ...seed]) {
+    if (portal.kind !== 'portal' || portal.booked_via.length === 0) continue
+    const things = new Map<string, Merchant>()
+    for (const id of portal.booked_via) {
+      const booking = findMerchant(catalog, id)
+      if (booking?.kind !== 'booking') continue
+      const named = /^(.+?) through /i.exec(booking.name)?.[1]
+      const what = catalog.travelSites?.find((s) => s.merchant === id)?.what
+      for (const thing of [named, what]) {
+        if (thing === undefined) continue
+        for (const form of bookingWords(normalizeMerchantName(thing)))
+          if (!things.has(form)) things.set(form, booking)
+      }
+    }
+    for (const key of [portal.name, ...portal.aliases]) {
+      const site = normalizeMerchantName(key)
+      if (!sites.has(site)) sites.set(site, things)
+    }
+  }
+  siteBookingIndexes.set(overrides, { size, sites })
+  return sites
+}
+
+const BOOKING_LEAD =
+  /^(?:(?:book|booking|reserve|reserving)\s+(?:(?:a|an|the|my|some)\s+)?)/
+const BOOKING_NOUN = /\s+(?:booking|bookings|reservation|reservations)$/
+const THING_THEN_SITE =
+  /^(.+?)\s+(?:(?:booked|reserved|bought|purchased|paid|made)\s+)?(?:through|thru|via|on|with|using|from|at)\s+(?:the\s+)?(.+?)(?:\s+(?:site|website|portal|app))?$/
+
+// A booking on a card's travel site, said either way round: "activities
+// booked through Capital One Travel", "hotel via Chase Travel", "Capital
+// One Travel rental cars". Only kinds of booking the site's data lists.
+function siteBooking(catalog: Catalog, query: string): Merchant | undefined {
+  const sites = siteBookings(catalog)
+  const thingIn = (things: Map<string, Merchant>, words: string) =>
+    things.get(words.replace(BOOKING_LEAD, '').replace(BOOKING_NOUN, ''))
+  const thenSite = THING_THEN_SITE.exec(query)
+  if (thenSite) {
+    const things = sites.get(thenSite[2] ?? '')
+    const found = things && thingIn(things, thenSite[1] ?? '')
+    if (found) return found
+  }
+  const bare = query.replace(/^the\s+/, '')
+  let best: { site: string; found: Merchant } | undefined
+  for (const [site, things] of sites) {
+    if (!bare.startsWith(`${site} `) || site.length <= (best?.site.length ?? 0))
+      continue
+    const found = thingIn(
+      things,
+      bare.slice(site.length + 1).replace(/^for\s+/, ''),
+    )
+    if (found) best = { site, found }
+  }
+  return best?.found
+}
+
 export function resolveMerchant(
   catalog: Catalog,
   input: string,
   channel: Channel | null,
 ): MerchantResolution {
   const query = normalizeMerchantName(input)
-  const override = lookup(buildIndex(catalog.merchants.overrides), query)
-  const match = override ?? lookup(buildIndex(catalog.merchants.seed), query)
+  const overrides = buildIndex(catalog.merchants.overrides)
+  const seeds = buildIndex(catalog.merchants.seed)
+  const booking =
+    overrides.has(query) || seeds.has(query)
+      ? undefined
+      : siteBooking(catalog, query)
+  if (booking) {
+    const source = catalog.merchants.overrides.includes(booking)
+      ? 'override'
+      : 'seed'
+    return fromMerchant(catalog, booking, source, input, channel, false)
+  }
+  const override = lookup(overrides, query)
+  const match = override ?? lookup(seeds, query)
   const whole =
     match === null && Object.hasOwn(WHOLE_NAMES, query)
       ? findMerchant(catalog, WHOLE_NAMES[query] ?? '')

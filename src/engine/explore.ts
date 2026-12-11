@@ -107,6 +107,15 @@ export const ALL_PERSONAL_CARDS: CardFilters = {
   includeClosed: false,
 }
 
+// Whether the filters leave out some of the personal cards still taking
+// applications, so a list from them isn't "from every card".
+export const narrowsCards = (filters: CardFilters): boolean =>
+  filters.kind !== 'any' ||
+  filters.business ||
+  filters.noAnnualFee ||
+  filters.noForeignFee === true ||
+  filters.issuer !== null
+
 export function matchesFilters(card: Card, filters: CardFilters): boolean {
   if (card.business !== filters.business) return false
   if (!filters.includeClosed && card.applications_closed !== undefined)

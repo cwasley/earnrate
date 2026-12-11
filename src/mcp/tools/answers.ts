@@ -8,7 +8,7 @@ import {
   type CardDetails,
 } from '../../engine/card-details.ts'
 import { catalogCheatSheet, cheatSheet } from '../../engine/cheat-sheet.ts'
-import { exploreCards, topOf } from '../../engine/explore.ts'
+import { exploreCards, narrowsCards, topOf } from '../../engine/explore.ts'
 import { effectiveMemberships, placedAmong } from '../../engine/memberships.ts'
 import { compareOffers, offerOrder } from '../../engine/offers.ts'
 import { withValuationProfile } from '../../engine/profiles.ts'
@@ -28,6 +28,7 @@ import {
   categoryPhrase,
   currencyName,
   takesNetworks,
+  fromEveryCardText,
 } from '../../engine/text.ts'
 import type { Spending } from '../../engine/renewal.ts'
 import { EMPTY_WALLET } from '../../engine/transient.ts'
@@ -115,7 +116,7 @@ const everyCardNote = (
       : []),
   ]
   return [
-    `Picked from every card earnrate knows${saved.heldCards.length > 0 ? ', not just your saved cards' : ''}.`,
+    fromEveryCardText('Picked', saved.heldCards.length > 0),
     ...(applied.length > 0
       ? [`Your saved ${applied.join(' and ')} still apply.`]
       : []),
@@ -504,6 +505,7 @@ export function registerAnswerTools(
                 (id) => currencyName(catalog, id),
                 true,
                 catalog,
+                (args.cards?.length ?? 0) > 0,
               ) +
               (more > 0
                 ? `\nThe top ${String(TOP)} of ${String(comparison.offers.length)} offers${trimmed.offers.length > TOP ? `, plus ${String(trimmed.offers.length - TOP)} likely not eligible` : ''}. Narrow them with kind, noAnnualFee or business.\n`
@@ -567,6 +569,8 @@ export function registerAnswerTools(
         return fail('Give a merchant or a category.')
       const channel = args.channel ?? null
       const country = (args.country ?? 'US').toUpperCase()
+      const saved = await ctx.saved()
+      const chosen = settings(args, saved)
       const result = exploreCards(
         catalog,
         {
@@ -578,7 +582,7 @@ export function registerAnswerTools(
           country,
           payment: args.payment ?? null,
         },
-        { ...settings(args, await ctx.saved()), travelSites: true },
+        { ...chosen, travelSites: true },
         args.merchant === undefined
           ? undefined
           : withCallerCategory(
@@ -587,7 +591,16 @@ export function registerAnswerTools(
               catalog,
             ),
       )
-      const trimmed = topOf(result, TOP)
+      const top = topOf(result, TOP)
+      const trimmed = {
+        ...top,
+        notes: [
+          ...(top.notes ?? []),
+          ...(narrowsCards(chosen.filters)
+            ? []
+            : [fromEveryCardText('Ranked', saved.heldCards.length > 0)]),
+        ],
+      }
       return {
         content: [
           {
@@ -669,6 +682,7 @@ export function registerAnswerTools(
             ),
             today: options.start,
           },
+          (args.cards?.length ?? 0) > 0,
         )}${await ctx.countedValuesLine(args, leaned)}`
         return {
           content: [{ type: 'text', text: [...notes, text].join('\n\n') }],

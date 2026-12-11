@@ -4,6 +4,7 @@ import { loadCatalog, walletPath } from '../data/load.ts'
 import {
   ALL_PERSONAL_CARDS,
   exploreCards,
+  narrowsCards,
   type ExploreOptions,
 } from '../engine/explore.ts'
 import {
@@ -34,6 +35,7 @@ import {
   resolvePlace,
 } from '../merchants/resolve.ts'
 import { effectiveMemberships } from '../engine/memberships.ts'
+import { fromEveryCardText } from '../engine/text.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
 import {
@@ -275,11 +277,8 @@ export async function runBest(argv: string[], io: Io): Promise<number> {
     if (parseCliArgs(asStore).kind === 'run') return runStore(asStore, io)
     text = `best ${text}`
   }
-  const settings = settingsFrom(
-    values,
-    catalog,
-    await savedSettings(io, catalog),
-  )
+  const saved = await savedSettings(io, catalog)
+  const settings = settingsFrom(values, catalog, saved)
   if (typeof settings === 'string') {
     io.stderr(`${settings}\n`)
     return USAGE_ERROR
@@ -301,7 +300,16 @@ export async function runBest(argv: string[], io: Io): Promise<number> {
     values.json
       ? `${JSON.stringify(result, null, 2)}\n`
       : formatExploration(
-          { ...result, assumptions: withCountryOption(result.assumptions) },
+          {
+            ...result,
+            notes: [
+              ...(result.notes ?? []),
+              ...(narrowsCards(settings.filters)
+                ? []
+                : [fromEveryCardText('Ranked', saved.heldCards.length > 0)]),
+            ],
+            assumptions: withCountryOption(result.assumptions),
+          },
           catalog,
           values.all ?? false,
         ),
@@ -416,6 +424,7 @@ export async function runSimulate(argv: string[], io: Io): Promise<number> {
               ),
               today: options.start,
             },
+            (cardList(values.cards)?.length ?? 0) > 0,
           )}`,
     )
     return 0

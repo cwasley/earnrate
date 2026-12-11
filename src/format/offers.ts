@@ -16,6 +16,7 @@ import {
   offerPerksText,
   twoYearText,
   wholeDollars,
+  heldCardText,
 } from '../engine/text.ts'
 
 const TOP = 10
@@ -29,6 +30,7 @@ export function formatOffers(
   currencyName: (id: string) => string,
   all: boolean,
   catalog?: Catalog,
+  named = false,
 ): string {
   const members =
     catalog === undefined
@@ -66,7 +68,7 @@ export function formatOffers(
       )
         .map((t) => `; ${t}`)
         .join('')}`,
-      `    ${offerTerms(o, currencyName(o.currency))}${pace}. ${capitalize(feeText(o))}.${o.held ? ' In your wallet.' : ''}`,
+      `    ${offerTerms(o, currencyName(o.currency))}${pace}. ${capitalize(feeText(o))}.${o.held ? ` ${heldCardText(named)}` : ''}`,
     )
     lines.push(
       `    ${offerAsOfText(o)} ${bonusAloneText(o.firstYearValue, o.firstYearFee)}`,
