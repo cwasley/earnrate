@@ -63,6 +63,7 @@ import {
   shortName,
   wholeDollars,
 } from '../app/format.ts'
+import { prefersDark } from '../app/picture.ts'
 import { QuickCards } from '../app/QuickCards.tsx'
 import { ScoreBadge } from '../app/ScoreBadge.tsx'
 import { loadWallet } from '../app/saved-wallet.ts'
@@ -96,18 +97,23 @@ import {
   amountText,
   perYear,
   rateHeadline,
-  ratePictureText,
   rateNotes,
   upToRoom,
   withCreditsPer,
   type CompareRow,
-  type RatePicture,
 } from './picture-text.ts'
 import { countedText, feeFigure, shareFigures } from './fee-figures.ts'
 import { SaveImage } from './SaveImage.tsx'
 import { REPORT_FRAME } from './frame.ts'
 import { runReport } from './run.ts'
-import { DELETED, notMade, ownLink, pickLink, UNDELETED } from './share.ts'
+import {
+  DELETED,
+  inMode,
+  notMade,
+  ownLink,
+  pickLink,
+  UNDELETED,
+} from './share.ts'
 import {
   loadReport,
   newLink,
@@ -1233,18 +1239,31 @@ function Into({
   return null
 }
 
+// Whether the page is dark now, following a change while it's open.
+function useDark() {
+  const [dark, setDark] = useState(prefersDark)
+  useEffect(() => {
+    const query = window.matchMedia('(prefers-color-scheme: dark)')
+    const change = () => setDark(query.matches)
+    query.addEventListener('change', change)
+    return () => query.removeEventListener('change', change)
+  }, [])
+  return dark
+}
+
 // Copy link and Share name a short link on the page, so its address is
 // ready inside the tap; the report is saved just after. Your wallet has one
 // link, which this browser keeps and updates when the wallet changes
 // (app/my-link.ts). A link that couldn't be made is forgotten, so the next
-// tap names a new one.
+// tap names a new one. Made while the page is dark, it ends in ?dark.
 function ShareBox({
   input,
   spending,
   ownSpending,
   include,
   setInclude,
-  picture,
+  score,
+  cardIds,
   scored,
   mine,
   edited,
@@ -1254,7 +1273,10 @@ function ShareBox({
   ownSpending: boolean
   include: boolean
   setInclude: (on: boolean) => void
-  picture: RatePicture | null
+  // The score for Save as image: undefined while it's worked out, null
+  // where there's none, which leaves the button out.
+  score: WalletScore | null | undefined
+  cardIds: readonly string[]
   // Whether the link gets a score: workers to work it out, and a score.
   scored: boolean
   mine: LinkUpdater
@@ -1278,7 +1300,9 @@ function ShareBox({
     ? holds(linked.link.input, linked.link.lines, scored)
     : holds(input, spending.typical ? null : spending.lines, scored)
   const have: Saved | null = own
-  const boxed = have === null ? null : shortUrl(location.origin, have.id)
+  const dark = useDark()
+  const boxed =
+    have === null ? null : inMode(shortUrl(location.origin, have.id), dark)
   const canShare = typeof navigator.share === 'function'
 
   const flash = () => {
@@ -1308,7 +1332,7 @@ function ShareBox({
         if (result !== 'ok') failed(notMade(result))
       })
     }
-    return t.url
+    return inMode(t.url, prefersDark())
   }
 
   // Both run inside the tap: Safari allows the clipboard and the share
@@ -1368,7 +1392,7 @@ function ShareBox({
             Share
           </button>
         ) : null}
-        <SaveImage picture={picture} />
+        {score === null ? null : <SaveImage score={score} cardIds={cardIds} />}
       </div>
       {have !== null && edited ? (
         <p class="small">Changes made only on this page aren’t in your link.</p>
@@ -1524,20 +1548,7 @@ function Rated({
         : { score: shownScore.score, rank: shownScore.rank },
     )
   }, [scoreSettled, edited, shownScore, score, today, spending])
-  const picture = useMemo(
-    () =>
-      parts.bestStart === null
-        ? null
-        : ratePictureText(
-            parts.bestStart,
-            parts.best,
-            shortestName,
-            today,
-            'I',
-            shownScore,
-          ),
-    [parts.bestStart, parts.best, today, shownScore],
-  )
+  const cardIds = useMemo(() => start.cards.map((c) => c.cardId), [start])
   return (
     <Report
       start={start}
@@ -1567,7 +1578,8 @@ function Rated({
           ownSpending={!own.typical}
           include={include}
           setInclude={setInclude}
-          picture={picture}
+          score={canWorkOutScores() ? parts.score : null}
+          cardIds={cardIds}
           scored={canWorkOutScores() && parts.score !== null}
           mine={mine}
           edited={edited}
@@ -1650,19 +1662,6 @@ function Shared({
     score,
   )
   const invited = stored ?? parts.score
-  const picture = useMemo(
-    () =>
-      parts.bestStart === null
-        ? null
-        : ratePictureText(
-            parts.bestStart,
-            parts.best,
-            shortestName,
-            today,
-            'neutral',
-          ),
-    [parts.bestStart, parts.best, today],
-  )
   if (lines !== null && nothingCounted(catalog, lines) !== null)
     return (
       <>
@@ -1691,7 +1690,6 @@ function Shared({
             <a class="row-link primary" href="/rate">
               Rate my cards
             </a>
-            <SaveImage picture={picture} />
           </div>
         </section>
       }

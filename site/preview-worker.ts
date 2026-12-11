@@ -5,7 +5,7 @@
 // script isn't added. /api/* is the same wallet sync as earnrate.dev's, bound to the
 // same hosted server, so sync can be tried here with a test wallet. /r is
 // the same short report links as earnrate.dev's, in a store of its own, with
-// the same score previews, whose rank pictures this build serves.
+// the same score previews, whose pictures this build serves.
 import codes from 'earnrate:report-codes'
 import { api, type ApiEnv } from './api.ts'
 import { AASA_PATH, MOVE_POLICY } from './app-links.ts'

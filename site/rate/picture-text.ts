@@ -1,8 +1,8 @@
 import {
   listed,
-  monthYear,
   shortCardName,
   wholeDollars,
+  type Voice,
 } from '../../src/engine/text.ts'
 import {
   assumedPicksText,
@@ -12,16 +12,6 @@ import {
   type ReportStart,
 } from '../../src/engine/wallet-report.ts'
 import type { Catalog } from '../../src/schema/catalog.ts'
-import {
-  scoreShareTitle,
-  type ScoreRank,
-  type WalletScore,
-} from '../../src/engine/wallet-score.ts'
-
-// Who the report talks to: "you" on the page, "I" in the picture someone
-// posts of their own report, and neither in a picture of a report someone
-// else shared.
-export type Voice = 'you' | 'I' | 'neutral'
 
 // What follows the headline figure, which counts only the credits marked
 // as used: "a year in rewards, after fees".
@@ -53,8 +43,8 @@ const ifUsed = (voice: Voice, rest: boolean) =>
       ? 'if the rest of the credits are\u00a0used'
       : 'if every credit is\u00a0used'
     : rest
-      ? `if ${voice} use the rest of ${voice === 'I' ? 'my' : 'your'}\u00a0credits`
-      : `if ${voice} use every\u00a0credit`
+      ? 'if you use the rest of your\u00a0credits'
+      : 'if you use every\u00a0credit'
 
 // Under the figure while some credits aren't answered: what the cards
 // would net with each of those used. "Up to +$3,150 if you use every
@@ -152,9 +142,7 @@ export function comparisonRows(
       ? cardName(start.cards[0]?.cardId ?? '')
       : voice === 'you'
         ? 'Your cards'
-        : voice === 'I'
-          ? 'My cards'
-          : 'These cards'
+        : 'These cards'
   const beforeCredits = start.range !== null && start.counted.length === 0
   return [
     {
@@ -187,9 +175,7 @@ export function comparisonRows(
 export const countedNote = (voice: Voice = 'you') =>
   voice === 'you'
     ? 'Credits count only in your figure.'
-    : voice === 'I'
-      ? 'Credits count only in my figure.'
-      : 'Credits count only in the first figure.'
+    : 'Credits count only in the first figure.'
 
 // "Counts this quarter's activations as done: Chase Freedom Flex and
 // Discover it." The figure does; the score doesn't, so they can differ.
@@ -222,7 +208,7 @@ export function rateNotes(
   catalog: Catalog,
   start: ReportStart,
   dataVersion: string,
-  voice: Exclude<Voice, 'I'>,
+  voice: Voice,
   today: string,
 ): string[] {
   const notes = reportNotes(catalog, start, dataVersion, voice)
@@ -231,88 +217,4 @@ export function rateNotes(
   const picks = notes.indexOf(assumedPicksText(catalog, start))
   const at = picks === -1 ? 1 : picks + 1
   return [...notes.slice(0, at), activations, ...notes.slice(at)]
-}
-
-export type RatePicture = {
-  title: string
-  subtitle: string
-  cards: { cardId: string; name: string }[]
-  figure: string
-  per: string
-  upTo: string | null
-  rows: { label: string; amount: string; value: number; quiet: boolean }[]
-  notes: string[]
-  link: string
-  // The badge, "My earnrate score: 88" and a line on what it counts: only on
-  // a picture of your own report, once the score has shown.
-  score: { rank: ScoreRank; title: string; note: string } | null
-}
-
-// Under the score: the figures beside it don't count the to-dos or a card
-// to add, so without it the score reads as if it should be 100.
-export const PICTURE_SCORE_NOTE =
-  'It counts what my to-dos and one more card would add.'
-
-// Every word the report's picture holds: the headline and the comparison as
-// the page shows them, in the first person, or neutral for a report someone
-// else shared. Never an amount of spending, a point value, a card id, a
-// credit's answer or a link.
-export function ratePictureText(
-  start: ReportStart,
-  best: BestCards | null,
-  cardName: (cardId: string) => string,
-  today: string,
-  voice: Exclude<Voice, 'you'> = 'I',
-  score: Pick<WalletScore, 'score' | 'rank'> | null = null,
-): RatePicture | null {
-  if (start.empty || best === null) return null
-  const rows = comparisonRows(start, best, cardName, voice)
-  const headline = rateHeadline(start, voice)
-  const n = start.cards.length
-  const mine = voice === 'I'
-  const cards =
-    n === 1
-      ? mine
-        ? 'My card'
-        : 'This card'
-      : `${mine ? 'My' : 'These'} ${String(n)} cards`
-  return {
-    title: 'Rate my wallet',
-    subtitle: `${cards} · ${monthYear(today)}`,
-    cards: start.cards.map((c) => ({
-      cardId: c.cardId,
-      name: cardName(c.cardId),
-    })),
-    figure: headline.figure,
-    per: headline.per.trim(),
-    upTo: headline.upTo,
-    rows: rows.flatMap((r) =>
-      r.value === null
-        ? []
-        : [
-            {
-              label: r.label,
-              amount: amountText(r.value),
-              value: r.value,
-              quiet: !r.mine,
-            },
-          ],
-    ),
-    notes: [
-      `${start.typical ? 'On typical U.S. spending' : mine ? 'On my own spending' : 'On the cardholder’s spending'}. ${
-        start.counted.length > 0
-          ? countedNote(voice).replace(/\.$/, ', once marked used.')
-          : 'Credits count only once marked used.'
-      }`,
-    ],
-    link: 'earnrate.dev/rate',
-    score:
-      score === null || voice !== 'I'
-        ? null
-        : {
-            rank: score.rank,
-            title: scoreShareTitle(score.score),
-            note: PICTURE_SCORE_NOTE,
-          },
-  }
 }

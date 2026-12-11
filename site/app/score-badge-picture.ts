@@ -11,13 +11,19 @@ const BOX_W = 140
 const BOX_H = 89
 
 // The badge without its shine, `width` wide (89/140 as tall), its top left
-// at (x, y), for the canvas pictures.
+// at (x, y), for the canvas pictures. `shadow: false` drops its shadow and
+// `outline` edges it in white, as the iPhone's badge picture does for the
+// darkest ranks in dark mode.
 export function drawScoreBadge(
   ctx: CanvasRenderingContext2D,
   rank: Rank,
   x: number,
   y: number,
   width: number,
+  {
+    shadow = true,
+    outline = false,
+  }: { shadow?: boolean; outline?: boolean } = {},
 ) {
   const s = width / BOX_W
   const w = BOX_W * s
@@ -40,9 +46,11 @@ export function drawScoreBadge(
   fill.addColorStop(0, bg)
   fill.addColorStop(1, bg2)
   ctx.save()
-  ctx.shadowColor = 'rgba(0,0,0,0.28)'
-  ctx.shadowBlur = 12 * s
-  ctx.shadowOffsetY = 5 * s
+  if (shadow) {
+    ctx.shadowColor = 'rgba(0,0,0,0.28)'
+    ctx.shadowBlur = 12 * s
+    ctx.shadowOffsetY = 5 * s
+  }
   ctx.beginPath()
   ctx.roundRect(0, 0, w, h, 13 * s)
   ctx.fillStyle = fill
@@ -64,6 +72,16 @@ export function drawScoreBadge(
   ctx.fillStyle = 'rgba(255,255,255,0.25)'
   ctx.fillRect(0, 0, w, 1 * s)
   ctx.restore()
+  if (outline) {
+    const edge = 0.375 * s
+    ctx.save()
+    ctx.beginPath()
+    ctx.roundRect(edge / 2, edge / 2, w - edge, h - edge, 13 * s - edge / 2)
+    ctx.strokeStyle = 'rgba(255,255,255,0.2)'
+    ctx.lineWidth = edge
+    ctx.stroke()
+    ctx.restore()
+  }
 
   ctx.textBaseline = 'alphabetic'
   ctx.textAlign = 'left'

@@ -28,7 +28,11 @@ import {
 import type { Catalog } from '../src/schema/catalog.ts'
 import { WalletSchema } from '../src/schema/wallet.ts'
 import { feeFigure, shareFigures } from '../site/rate/fee-figures.ts'
-import { ratePictureText, rateHeadline } from '../site/rate/picture-text.ts'
+import {
+  amountText,
+  comparisonRows,
+  rateHeadline,
+} from '../site/rate/picture-text.ts'
 import { closeClients, connect, walletCopy } from './mcp-helpers.ts'
 import {
   EVERY_CARD,
@@ -284,10 +288,13 @@ describe('no wallet answer shows a negative figure', () => {
         scan(`report ${where}`, walletReportText(catalog, r), found)
         scan(`/rate ${where}`, rateHeadline(r), found)
         scan(`/rate ${where}`, nextText(catalog, r.next), found)
-        for (const voice of ['I', 'neutral'] as const)
+        for (const voice of ['you', 'neutral'] as const)
           scan(
-            `/rate picture ${where}`,
-            ratePictureText(r, r.best, name, TODAY, voice),
+            `/rate rows ${where}`,
+            comparisonRows(r, r.best, name, voice).map((row) => ({
+              label: row.label,
+              amount: row.value === null ? '' : amountText(row.value),
+            })),
             found,
           )
         const shares = cardShares(catalog, r)

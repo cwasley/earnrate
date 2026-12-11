@@ -439,7 +439,7 @@ for (const [name, type] of [
   ])
   check(
     `${name}: Save as image on Rate my wallet, then the page`,
-    image.suggestedFilename() === 'earnrate-wallet-report.png' &&
+    image.suggestedFilename() === 'earnrate-score.png' &&
       (await named()).length === 0,
     `${image.suggestedFilename()} ${(await named()).join(' ')}`,
   )

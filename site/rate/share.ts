@@ -3,6 +3,7 @@
 // report is saved after. A link that couldn't be made is forgotten, and
 // the next tap names a new one.
 import type { LinkUpdater } from '../app/report-link.ts'
+import { DARK_QUERY } from '../report-ids.ts'
 import type { Source } from './source.ts'
 import { shortUrl, type Saved, type Written } from './store.ts'
 
@@ -33,6 +34,12 @@ export function pickLink(
   const fresh = name()
   return { url: shortUrl(origin, fresh.id), fresh }
 }
+
+// The address handed out: ending in ?dark when the page is dark at the tap,
+// so the link's preview is the dark score picture (site/reports.ts). The
+// page it opens is the same either way, and the mode isn't stored.
+export const inMode = (url: string, dark: boolean) =>
+  dark ? `${url}${DARK_QUERY}` : url
 
 // Only the visitor's own wallet has a link this browser keeps and updates:
 // the saved one, or the one they start by tapping cards in. A shared report
