@@ -797,6 +797,12 @@ export function leftOutLines(excluded: { reason: string }[]): string[] {
   )
 }
 
+// An answer from every card says so, a pick ("Picked from …") or a list
+// ("Ranked from …"), and that it isn't from the saved cards when there are
+// some.
+export const fromEveryCardText = (how: 'Picked' | 'Ranked', saved: boolean) =>
+  `${how} from every card earnrate knows${saved ? ', not just your saved cards' : ''}.`
+
 // The iPhone app's note over an answer from every card.
 export const EVERY_CARD_NOTE =
   'From every personal card earnrate knows. Add yours in My wallet to rank only those.'

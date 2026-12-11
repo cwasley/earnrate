@@ -28,6 +28,7 @@ import {
   categoryPhrase,
   currencyName,
   takesNetworks,
+  fromEveryCardText,
 } from '../../engine/text.ts'
 import type { Spending } from '../../engine/renewal.ts'
 import { EMPTY_WALLET } from '../../engine/transient.ts'
@@ -115,7 +116,7 @@ const everyCardNote = (
       : []),
   ]
   return [
-    `Picked from every card earnrate knows${saved.heldCards.length > 0 ? ', not just your saved cards' : ''}.`,
+    fromEveryCardText('Picked', saved.heldCards.length > 0),
     ...(applied.length > 0
       ? [`Your saved ${applied.join(' and ')} still apply.`]
       : []),
@@ -567,6 +568,7 @@ export function registerAnswerTools(
         return fail('Give a merchant or a category.')
       const channel = args.channel ?? null
       const country = (args.country ?? 'US').toUpperCase()
+      const saved = await ctx.saved()
       const result = exploreCards(
         catalog,
         {
@@ -578,7 +580,7 @@ export function registerAnswerTools(
           country,
           payment: args.payment ?? null,
         },
-        { ...settings(args, await ctx.saved()), travelSites: true },
+        { ...settings(args, saved), travelSites: true },
         args.merchant === undefined
           ? undefined
           : withCallerCategory(
@@ -587,7 +589,14 @@ export function registerAnswerTools(
               catalog,
             ),
       )
-      const trimmed = topOf(result, TOP)
+      const top = topOf(result, TOP)
+      const trimmed = {
+        ...top,
+        notes: [
+          ...(top.notes ?? []),
+          fromEveryCardText('Ranked', saved.heldCards.length > 0),
+        ],
+      }
       return {
         content: [
           {
