@@ -131,6 +131,103 @@ function oneSite(catalog: Catalog, merchants: string[]): string[] | null {
   return [`${listed(names.map((n) => n.slice(0, -site.length)))}${site}`]
 }
 
+// The travel site a rule pays through when it names only bookings there
+// (" through Capital One Travel"), else null.
+function siteOf(catalog: Catalog, rule: Rule): string | null {
+  const m = rule.match
+  const merchants = m.merchants ?? []
+  if (
+    merchants.length === 0 ||
+    m.any === true ||
+    m.choice !== undefined ||
+    (m.categories?.length ?? 0) > 0 ||
+    (m.mccs?.length ?? 0) > 0 ||
+    rule.what !== undefined
+  )
+    return null
+  const names = merchants.map((id) =>
+    findMerchant(catalog, id)?.kind === 'booking'
+      ? merchantName(catalog, id)
+      : '',
+  )
+  const site = / through .+$/.exec(names[0] ?? '')?.[0]
+  return site !== undefined && names.every((n) => n.endsWith(site))
+    ? site
+    : null
+}
+
+const termsBesides = ({
+  id: _,
+  match: __,
+  note: ___,
+  ...rest
+}: Rule & { ids?: string[] }) => JSON.stringify({ ...rest, ids: undefined })
+
+export type MergedRule = Rule & { ids: string[] }
+
+// Splits only at punctuation followed by a space, so "AmexTravel.com"
+// stays one word.
+const sentencesOf = (note: string | undefined): string[] =>
+  (note ?? '')
+    .split(/(?<=[.!?])\s+/)
+    .map((s) => s.trim())
+    .filter((s) => s !== '')
+
+// A note carries the rule's conditions, so two rules read as one only when
+// one note says everything the other does. A rule with no note never takes
+// on another's conditions.
+function notesAgree(a: string | undefined, b: string | undefined): boolean {
+  const as = sentencesOf(a)
+  const bs = sentencesOf(b)
+  if (as.length === 0 || bs.length === 0) return as.length === bs.length
+  return as.every((s) => bs.includes(s)) || bs.every((s) => as.includes(s))
+}
+
+// Rules on bookings through one travel site at the same rate and terms read
+// as one: "hotels, vacation rentals, car rentals and activities through
+// Capital One Travel". Wording only: each rule still decides its own rate.
+// The first rule keeps its place and id; `ids` lists every rule merged in,
+// and the notes' sentences are kept once each.
+export function mergeSiteRules(
+  catalog: Catalog,
+  rules: readonly Rule[],
+): MergedRule[] {
+  const out: MergedRule[] = []
+  for (const rule of rules) {
+    const site = siteOf(catalog, rule)
+    const into =
+      site === null
+        ? undefined
+        : out.find(
+            (o) =>
+              siteOf(catalog, o) === site &&
+              o.rate === rule.rate &&
+              termsBesides(o) === termsBesides(rule) &&
+              notesAgree(o.note, rule.note),
+          )
+    if (!into) {
+      out.push({ ...rule, ids: [rule.id] })
+      continue
+    }
+    const sentences = [into.note, rule.note].flatMap(sentencesOf)
+    const note = [...new Set(sentences)].join(' ')
+    Object.assign(into, {
+      match: {
+        ...into.match,
+        merchants: [
+          ...new Set([
+            ...(into.match.merchants ?? []),
+            ...(rule.match.merchants ?? []),
+          ]),
+        ],
+      },
+      ids: [...into.ids, rule.id],
+      ...(note === '' ? {} : { note }),
+    })
+  }
+  return out
+}
+
 // A long list of mostly one kind of store reads as "select streaming
 // services": Amex's streaming list also names Audible, which isn't one.
 // Null when the list is read out in full.
