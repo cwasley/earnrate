@@ -142,7 +142,7 @@ export function formatRecommendation(
             : creditLeadText(label(top), detail, null),
         ),
         ...(after === null ? [] : [after]),
-        confidenceText(rec.decision.confidence, rec.merchant),
+        confidenceText(rec.decision.confidence, rec.merchant, catalog),
       ].join(' '),
     )
   } else if (rec.decision && top) {
@@ -170,7 +170,7 @@ export function formatRecommendation(
         ? lowerFirst(rec.taxNet.headline)
         : `${backWords(top.effectiveReturnPct)}${pct(top.effectiveReturnPct) === '0%' ? '' : earned}${milestone}${credit}`)
     lines.push(
-      `${style('bold', `Use ${label(top)}${why}: ${figure}.`)} ${confidenceText(confidence, rec.merchant)}`,
+      `${style('bold', `Use ${label(top)}${why}: ${figure}.`)} ${confidenceText(confidence, rec.merchant, catalog)}`,
     )
     if (rec.bonus && rec.notes[0]) lines.push(rec.notes[0])
   } else {

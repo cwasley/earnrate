@@ -741,7 +741,7 @@ export function codesAs(
         : `; for ${listed(n.cards)}, ${n.issuer} names it as one`,
     )
     .join('')
-  return `Assumes ${merchant.resolvedName} counts ${categoryAs(catalog, merchant.category)}${named}.`
+  return `Assumes ${nameInSentence(catalog, merchant)} counts ${categoryAs(catalog, merchant.category)}${named}.`
 }
 
 export const MERCHANT_CODE_LEAD = 'Category code:'
@@ -815,16 +815,37 @@ export const unknownStoreExploreWarning = unknownStoreWarning
 export const unknownStoreTapText = (name: string) =>
   `earnrate doesn't know “${name}” yet, so these are each card's everyday rates. Tap the kind of place it is for bonus rates.`
 
+// A store's name inside a sentence. A travel site booking the data says
+// is for a kind of thing ("activities") reads lowercase there ("earnrate
+// knows activity through Capital One Travel"); a brand ("Airbnb through
+// Amex Travel") and every store keep their capitals.
+export function nameInSentence(
+  catalog: Pick<Catalog, 'travelSites'> | undefined,
+  merchant: Pick<MerchantResolution, 'resolvedName'> & {
+    merchantId?: string | null
+  },
+): string {
+  const what = catalog?.travelSites?.find(
+    (s) => s.merchant === merchant.merchantId,
+  )?.what
+  return what !== undefined && /^[a-z]/.test(what)
+    ? lowerFirst(merchant.resolvedName)
+    : merchant.resolvedName
+}
+
 // How sure an answer is, said as a sentence rather than a label.
 export function confidenceText(
   confidence: Confidence,
-  merchant: Pick<MerchantResolution, 'source' | 'resolvedName'>,
+  merchant: Pick<MerchantResolution, 'source' | 'resolvedName'> & {
+    merchantId?: string | null
+  },
+  catalog?: Pick<Catalog, 'travelSites'>,
 ): string {
   if (confidence === 'low') return 'This is a guess.'
   if (confidence === 'medium') return 'This is a likely answer, not a sure one.'
   return merchant.source === 'category'
     ? 'This is a sure answer.'
-    : `earnrate knows ${merchant.resolvedName}, so this is a sure answer.`
+    : `earnrate knows ${nameInSentence(catalog, merchant)}, so this is a sure answer.`
 }
 
 // The question under that notice, with kinds of places to pick from.
