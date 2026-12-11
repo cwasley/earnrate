@@ -754,7 +754,7 @@
       ]
     },
     "https://www.capitalone.com/credit-cards/quicksilver/": {
-      "checked": "2026-11-17",
+      "checked": "2026-12-11",
       "lines": [
         "0b6e4b03eb961a5d",
         "27001d379f83a940",
@@ -787,7 +787,7 @@
       ]
     },
     "https://www.capitalone.com/credit-cards/savor/": {
-      "checked": "2026-11-28",
+      "checked": "2026-12-11",
       "lines": [
         "02ec1ed2620f44d7",
         "0a53af1deb629045",
@@ -852,7 +852,7 @@
       ]
     },
     "https://www.capitalone.com/credit-cards/venture-x/": {
-      "checked": "2026-11-17",
+      "checked": "2026-12-11",
       "lines": [
         "219c07631a88a8fa",
         "80cbc7d5b721ec63",
@@ -2431,6 +2431,37 @@
         "a76f70c114a65f72",
         "c1ec9f94e167382b",
         "c69e5c49f35e5fe6",
+        "ef734273944f45f8"
+      ]
+    },
+    "https://disclosures.capitalone.com/disclosure.42998.en-US.html": {
+      "checked": "2026-12-11",
+      "lines": [
+        "4b2ffcd689217804",
+        "936b95da59e7e7ea",
+        "a9367abd98b0343e",
+        "bdc2f6993900453a",
+        "ef734273944f45f8"
+      ]
+    },
+    "https://disclosures.capitalone.com/disclosure.43007.en-US.html": {
+      "checked": "2026-12-11",
+      "lines": [
+        "486ed9f7ec8d05e7",
+        "5197cc77ba31965b",
+        "5e1ec99b127fa5d0",
+        "9951cd72ee7a6e28",
+        "bbb8843385441b33",
+        "ec5cef266191938b",
+        "ef734273944f45f8"
+      ]
+    },
+    "https://disclosures.capitalone.com/disclosure.43203.en-US.html": {
+      "checked": "2026-12-11",
+      "lines": [
+        "b4d5d7100d10cb8f",
+        "c69e5c49f35e5fe6",
+        "e3e0ab75646e565d",
         "ef734273944f45f8"
       ]
     }

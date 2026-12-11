@@ -3,6 +3,25 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.11'
+  date: 2026-12-11
+  changes:
+    - cause: quote
+      card: capital-one-quicksilver
+      field: source_urls
+      summary: The card page's "Important disclosures" now opens Capital One's offer terms disclosure 42998 in place of 42159; the source and the terms quotes moved there, word for word as before. No rate, fee, credit or offer changed.
+      source: https://disclosures.capitalone.com/disclosure.42998.en-US.html
+    - cause: quote
+      card: capital-one-savor
+      field: source_urls
+      summary: The card page's "Important disclosures" now opens Capital One's offer terms disclosure 43007 in place of 42167; the source and the terms quotes moved there, word for word as before. No rate, fee, credit or offer changed.
+      source: https://disclosures.capitalone.com/disclosure.43007.en-US.html
+    - cause: quote
+      card: capital-one-venture-x
+      field: source_urls
+      summary: The card page's "Important disclosures" now opens Capital One's offer terms disclosure 43203 in place of 42201; the source and the terms quotes moved there, word for word as before. No rate, fee, credit or offer changed.
+      source: https://disclosures.capitalone.com/disclosure.43203.en-US.html
+
 - version: '2026.12.10'
   date: 2026-12-10
   changes:

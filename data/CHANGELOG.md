@@ -2,6 +2,10 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.11
+
+No rates, fees, credits or offers changed. Capital One's card pages for Quicksilver, Savor and Venture X now open newer offer terms from "Important disclosures" (the page's offer id): Quicksilver's [disclosure 42998](https://disclosures.capitalone.com/disclosure.42998.en-US.html) in place of 42159, Savor's [disclosure 43007](https://disclosures.capitalone.com/disclosure.43007.en-US.html) in place of 42167, and Venture X's [disclosure 43203](https://disclosures.capitalone.com/disclosure.43203.en-US.html) in place of 42201 (each read 2026-12-11). Each card's source and its terms quotes move to the new document, where every quote reads word for word as before. Besides each rewards section's redemption list, which adds ACH, the new terms differ from the old only in their contact consent and, for Quicksilver and Venture X, an address's spacing.
+
 ## 2026.12.10
 
 **Capital One Venture** (`capital-one-venture`): activities booked through Capital One Travel earn 5 miles per dollar, up from the base 2X; no other rate or bonus amount changed. The offer terms the card page's "Important disclosures" opens ([disclosure 43015](https://disclosures.capitalone.com/disclosure.43015.en-US.html), read in a browser 2026-12-10) pay 5 miles per dollar on purchases "(hotels, vacation rentals, rental cars and activities only) made through Capital One Travel", where the earlier terms (disclosure 42174) said "hotel, car rental, and vacation rental only". The card page still names only hotels, vacation rentals and rental cars. Capital One's terms for Quicksilver, Savor and Venture X, opened the same way, don't name activities, so those cards are unchanged.
