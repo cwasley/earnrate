@@ -165,6 +165,24 @@ const termsBesides = ({
 
 export type MergedRule = Rule & { ids: string[] }
 
+// Splits only at punctuation followed by a space, so "AmexTravel.com"
+// stays one word.
+const sentencesOf = (note: string | undefined): string[] =>
+  (note ?? '')
+    .split(/(?<=[.!?])\s+/)
+    .map((s) => s.trim())
+    .filter((s) => s !== '')
+
+// A note carries the rule's conditions, so two rules read as one only when
+// one note says everything the other does. A rule with no note never takes
+// on another's conditions.
+function notesAgree(a: string | undefined, b: string | undefined): boolean {
+  const as = sentencesOf(a)
+  const bs = sentencesOf(b)
+  if (as.length === 0 || bs.length === 0) return as.length === bs.length
+  return as.every((s) => bs.includes(s)) || bs.every((s) => as.includes(s))
+}
+
 // Rules on bookings through one travel site at the same rate and terms read
 // as one: "hotels, vacation rentals, car rentals and activities through
 // Capital One Travel". Wording only: each rule still decides its own rate.
@@ -184,15 +202,14 @@ export function mergeSiteRules(
             (o) =>
               siteOf(catalog, o) === site &&
               o.rate === rule.rate &&
-              termsBesides(o) === termsBesides(rule),
+              termsBesides(o) === termsBesides(rule) &&
+              notesAgree(o.note, rule.note),
           )
     if (!into) {
       out.push({ ...rule, ids: [rule.id] })
       continue
     }
-    const sentences = [into.note, rule.note].flatMap(
-      (n) => n?.match(/[^.!?]+[.!?]+/g)?.map((s) => s.trim()) ?? [],
-    )
+    const sentences = [into.note, rule.note].flatMap(sentencesOf)
     const note = [...new Set(sentences)].join(' ')
     Object.assign(into, {
       match: {
