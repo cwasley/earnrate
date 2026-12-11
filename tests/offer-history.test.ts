@@ -9,7 +9,7 @@ import { CardSchema } from '../src/schema/card.ts'
 import { quotesHash } from '../src/schema/checks.ts'
 import type { Catalog } from '../src/schema/catalog.ts'
 import { ChangesFileSchema } from '../src/schema/changes.ts'
-import { dateRange } from '../src/engine/text.ts'
+import { dateRange, spanWords } from '../src/engine/text.ts'
 
 const TODAY = '2026-11-17'
 
@@ -156,10 +156,10 @@ describe('offer history', () => {
 
   test('one recorded offer makes no claim about being the highest', () => {
     expect(offerHigh(catalog, cashOne, TODAY)?.text).toBe(
-      'earnrate has recorded only this public offer, since Oct 27, 2026.',
+      'This is the only public offer in the 3 weeks earnrate has tracked it.',
     )
     expect(offerHistoryText(catalog, cashOne, TODAY)?.lead).toBe(
-      'This is the only public offer earnrate has recorded since it started tracking this card on Oct 27, 2026.',
+      'This is the only public offer earnrate has recorded in the 3 weeks it has tracked this card.',
     )
   })
 
@@ -246,10 +246,10 @@ describe('offer history', () => {
       [250, true, '2026-11-09', '2026-11-16'],
     ])
     expect(offerHigh(c, up, TODAY)?.text).toBe(
-      'Highest public offer earnrate has recorded: this one, since Nov 9, 2026.',
+      'This is the highest public offer in the 3 weeks earnrate has tracked it.',
     )
     expect(offerHistoryText(c, up, TODAY)).toEqual({
-      lead: "It's been the public offer since Nov 9, 2026, the highest earnrate has recorded since it started tracking this card on Oct 27, 2026.",
+      lead: "It's been the public offer since Nov 9, 2026, the highest earnrate has recorded in the 3 weeks it has tracked this card.",
       earlier: [
         {
           from: '2026-10-27',
@@ -296,7 +296,7 @@ describe('offer history', () => {
       ],
     )
     expect(offerHigh(c, back, TODAY)?.text).toBe(
-      'Highest public offer earnrate has recorded: this one, since Nov 12, 2026 (also Oct 27 – Oct 30, 2026).',
+      'This is the highest public offer in the 3 weeks earnrate has tracked it (also Oct 27 – Oct 30, 2026).',
     )
   })
 
@@ -414,7 +414,7 @@ describe('offer history', () => {
       "The only public offer earnrate has recorded: $150 after $500 in purchases within 3 months (Oct 27 – Nov 10, 2026); there's no public offer now.",
     )
     expect(offerHistoryText(c, gone, TODAY)?.lead).toBe(
-      'No public offer now. The highest earnrate has recorded since it started tracking this card on Oct 27, 2026: $150 after $500 in purchases within 3 months, seen Oct 27 – Nov 10, 2026.',
+      'No public offer now. The highest earnrate has recorded in the 3 weeks it has tracked this card: $150 after $500 in purchases within 3 months, seen Oct 27 – Nov 10, 2026.',
     )
   })
 })
@@ -425,4 +425,36 @@ test('date ranges say the year once when it is shared', () => {
     'Dec 20, 2026 – Jan 4, 2027',
   )
   expect(dateRange('2026-11-03', '2026-11-03')).toBe('Nov 3, 2026')
+})
+
+test('how long earnrate has tracked an offer reads in weeks, then months, never 0 weeks', () => {
+  expect(spanWords('2026-11-14', '2026-11-17')).toBeNull()
+  expect(spanWords('2026-11-10', '2026-11-17')).toBe('the week')
+  expect(spanWords('2026-10-27', '2026-11-17')).toBe('the 3 weeks')
+  expect(spanWords('2026-10-27', '2026-12-28')).toBe('the 8 weeks')
+  expect(spanWords('2026-10-27', '2027-01-01')).toBe('the 2 months')
+  expect(spanWords('2026-10-27', '2027-10-27')).toBe('the 12 months')
+})
+
+test('an offer recorded under a week ago drops the clause', () => {
+  const fresh = card('cash-new', { dollars: 200, spend: 500, months: 3 })
+  const c = catalogOf(
+    [fresh],
+    [
+      release('2026.11.14', [
+        {
+          cause: 'addition',
+          cards: ['cash-new'],
+          field: 'welcome_offer',
+          summary: 'Offers.',
+        },
+      ]),
+    ],
+  )
+  expect(offerHigh(c, fresh, TODAY)?.text).toBe(
+    'This is the only public offer earnrate has recorded.',
+  )
+  expect(offerHistoryText(c, fresh, TODAY)?.lead).toBe(
+    'This is the only public offer earnrate has recorded.',
+  )
 })

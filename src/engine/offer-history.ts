@@ -6,7 +6,13 @@ import { offerEndDateChange } from './changes.ts'
 import { offerChecked } from './checked.ts'
 import { offerTerms } from './offers.ts'
 import { addDays, inEffect } from './periods.ts'
-import { currencyName, dateRange, roundCents, shortDate } from './text.ts'
+import {
+  currencyName,
+  dateRange,
+  roundCents,
+  shortDate,
+  spanWords,
+} from './text.ts'
 import { currencyValuation } from './valuation.ts'
 
 // A card's public welcome offers as earnrate recorded them: from the day it
@@ -263,6 +269,15 @@ const COMPARED: Record<ShortOf, string> = {
   'up-to': 'At most',
 }
 
+// "in the 6 weeks earnrate has tracked it", from the day it first recorded
+// an offer for the card; "earnrate has recorded" under a week.
+const trackedText = (since: string, today: string) => {
+  const span = spanWords(since, today)
+  return span === null
+    ? 'earnrate has recorded'
+    : `in ${span} earnrate has tracked it`
+}
+
 export function offerHigh(
   catalog: Catalog,
   card: Card,
@@ -278,13 +293,14 @@ export function offerHigh(
   const seen = seenText(history.highest)
   const before = history.highest.filter((p) => !p.current)
   const lead = 'Highest public offer earnrate has recorded'
+  const tracked = trackedText(history.since, today)
   const text =
     only && now !== null
-      ? `earnrate has recorded only this public offer, since ${shortDate(history.since)}.`
+      ? `This is the only public offer ${tracked}.`
       : only
         ? `The only public offer earnrate has recorded: ${terms} (${seen}); there's no public offer now.`
         : isCurrent
-          ? `${lead}: this one, since ${shortDate(now.from)}${before.length === 0 ? '' : ` (also ${seenText(before)})`}.`
+          ? `This is the highest public offer ${tracked}${before.length === 0 ? '' : ` (also ${seenText(before)})`}.`
           : now === null
             ? `${lead}: ${terms} (${seen}); there's no public offer now.`
             : `${lead}: ${terms} (${seen}); the current one ${CURRENT_IS[shortOf(now, top)]}.`
@@ -323,7 +339,8 @@ export function offerHistoryText(
   if (!history || top === undefined) return null
   const now = history.current
   const terms = (p: OfferPeriod) => periodTerms(catalog, card, p)
-  const tracking = `since it started tracking this card on ${shortDate(history.since)}`
+  const span = spanWords(history.since, today)
+  const tracking = span === null ? '' : ` in ${span} it has tracked this card`
   const pastOnes = history.periods.filter((p) => !p.current).toReversed()
   const only = history.periods.every((p) => sameTerms(p, top))
   const isCurrent = now !== null && sameTerms(now, top)
@@ -331,14 +348,14 @@ export function offerHistoryText(
   let lead: string
   let named: OfferPeriod[] = []
   if (now === null) {
-    lead = `No public offer now. The highest earnrate has recorded ${tracking}: ${terms(top)}, seen ${seenText(highestPast)}.`
+    lead = `No public offer now. The highest earnrate has recorded${tracking}: ${terms(top)}, seen ${seenText(highestPast)}.`
     named = highestPast
   } else if (only && pastOnes.length === 0) {
-    lead = `This is the only public offer earnrate has recorded ${tracking}.`
+    lead = `This is the only public offer earnrate has recorded${tracking}.`
   } else {
     const since = `It's been the public offer since ${shortDate(now.from)}`
     if (isCurrent) {
-      lead = `${since}, the highest earnrate has recorded ${tracking}.`
+      lead = `${since}, the highest earnrate has recorded${tracking}.`
     } else {
       lead = `${since}. ${COMPARED[shortOf(now, top)]} the ${terms(top)} seen ${seenText(highestPast)}.`
       named = highestPast
