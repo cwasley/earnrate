@@ -474,14 +474,14 @@
     },
     "capital-one-venture": {
       "offers": {
-        "passed": "2026-12-08",
-        "hash": "f3e804c87ff5b8c5",
-        "by": "automatic"
+        "passed": "2026-12-11",
+        "hash": "f1c04acde50de1d8",
+        "by": "hand"
       },
       "full": {
-        "passed": "2026-12-08",
-        "hash": "dd04290ec603b971",
-        "by": "automatic"
+        "passed": "2026-12-11",
+        "hash": "dfda5b064b76d7b5",
+        "by": "hand"
       }
     },
     "capital-one-venture-x": {
@@ -637,14 +637,14 @@
     },
     "chase-ink-business-unlimited": {
       "offers": {
-        "passed": "2026-12-10",
+        "passed": "2026-12-11",
         "hash": "9d1afd53c28c5b14",
-        "by": "automatic"
+        "by": "hand"
       },
       "full": {
-        "passed": "2026-12-08",
-        "hash": "ecbd375a32e085f7",
-        "by": "automatic"
+        "passed": "2026-12-11",
+        "hash": "d616f8612ddd91c8",
+        "by": "hand"
       }
     },
     "chase-marriott-bonvoy-bold": {
