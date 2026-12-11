@@ -407,14 +407,14 @@
     },
     "capital-one-quicksilver": {
       "offers": {
-        "passed": "2026-12-10",
-        "hash": "567e2f0451820277",
-        "by": "automatic"
+        "passed": "2026-12-11",
+        "hash": "aaa7d84c8c3240ae",
+        "by": "hand"
       },
       "full": {
-        "passed": "2026-12-08",
-        "hash": "4cb35183990e4a0d",
-        "by": "automatic"
+        "passed": "2026-12-11",
+        "hash": "53abde5cfb402f37",
+        "by": "hand"
       }
     },
     "capital-one-quicksilverone": {
@@ -438,14 +438,14 @@
     },
     "capital-one-savor": {
       "offers": {
-        "passed": "2026-12-10",
-        "hash": "8391a58e503d4f9e",
-        "by": "automatic"
+        "passed": "2026-12-11",
+        "hash": "3f558d93977df84e",
+        "by": "hand"
       },
       "full": {
-        "passed": "2026-12-08",
-        "hash": "83369a64e9cea90f",
-        "by": "automatic"
+        "passed": "2026-12-11",
+        "hash": "44b6c4a056c76787",
+        "by": "hand"
       }
     },
     "capital-one-spark-cash": {
@@ -486,14 +486,14 @@
     },
     "capital-one-venture-x": {
       "offers": {
-        "passed": "2026-12-10",
+        "passed": "2026-12-11",
         "hash": "11cd88a46efde9de",
-        "by": "automatic"
+        "by": "hand"
       },
       "full": {
-        "passed": "2026-12-08",
-        "hash": "4d8a5f84c6f41504",
-        "by": "automatic"
+        "passed": "2026-12-11",
+        "hash": "9e7b83ab457808ea",
+        "by": "hand"
       }
     },
     "capital-one-venture-x-business": {
