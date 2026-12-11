@@ -13,6 +13,7 @@ export const GUARDED_BUILDS: ReadonlySet<string> = new Set([
   'site:deploy',
   'remote:build',
   'remote:deploy',
+  'ios:engine',
 ])
 
 // The variable that lets a build ship anyway, and the value that does it.
