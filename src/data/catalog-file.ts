@@ -173,7 +173,9 @@ export function versionFile(
   const offers = appOfferChecks(catalog)
   const checks: AppChecks = {
     ...full,
-    ...(Object.keys(offers).length > 0
+    // Sent whenever there are days, so an engine knows they're this
+    // version's, even with no offer day later than its card's.
+    ...(Object.keys(full).length + Object.keys(offers).length > 0
       ? { [OFFER_CHECKS_KEY]: { version: version.version, days: offers } }
       : {}),
   }

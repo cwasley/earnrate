@@ -378,7 +378,10 @@ describe("a card's checked day", () => {
       { format: file.format, version: file.version },
       { ...catalog, checks: status },
     )
-    expect(built.checks).toEqual({ [card.id]: '2026-12-02' })
+    expect(built.checks).toEqual({
+      [card.id]: '2026-12-02',
+      offers: { version: file.version, days: {} },
+    })
     const engine = loadedWith(JSON.stringify(built.checks))
     expect(checked(engine)).toBe(
       "Checked on American Express' pages Dec 2, 2026.",
@@ -496,6 +499,29 @@ describe("a card's checked day", () => {
 
     expect(asOf(loadedWith(sentFor(BUNDLED)))).toBe(seen)
     expect(asOf(loadedWith(sentFor('2025.12.01')))).toBe(seen)
+    const fullOnly = versionFile(
+      { format: file.format, version: BUNDLED },
+      {
+        ...catalog,
+        checks: {
+          version: 1,
+          cards: {
+            'amex-platinum': {
+              full: {
+                passed: '2026-12-10',
+                hash: quotesHash(
+                  { evidence: checkedEvidence(catalog, platinum()) },
+                  'full',
+                ),
+                by: 'automatic',
+              },
+            },
+          },
+        },
+      },
+    ).checks
+    expect(fullOnly?.offers).toEqual({ version: BUNDLED, days: {} })
+    expect(asOf(loadedWith(JSON.stringify(fullOnly)))).toBe(seen)
 
     const older = loadedWith(sentFor(file.version))
     expect(asOf(older)).toMatch(review)
