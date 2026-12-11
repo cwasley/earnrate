@@ -69,7 +69,7 @@ test("with a tier saved, the tier's rule names the store and the cap's after rat
   wallet.memberships = ['bofa-rewards-preferred-plus']
   const rec = recommend(catalog, wallet, purchase('Exxon', { amount: 40 }))
   expect(rec.ranked[0]?.reasoning[0]).toBe(
-    '3.75% cash back on gas stations and EV charging, your pick, with BofA Rewards Preferred Plus. Gas excludes EV charging billed by parking lots. Up to $2,500 of spending a quarter, then 1.25% cash back.',
+    '3.75% cash back on gas stations and EV charging, your pick, with your BofA Rewards Preferred Plus tier. Gas excludes EV charging billed by parking lots. Up to $2,500 of spending a quarter, then 1.25% cash back.',
   )
   expect(rec.assumptions).toContain(
     'Assumes ExxonMobil counts as a gas station; for Bank of America Customized Cash Rewards, Bank of America names it as one.',

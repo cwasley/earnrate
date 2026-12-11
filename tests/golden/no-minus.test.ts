@@ -72,7 +72,9 @@ describe('#54 a card that costs money says what it costs, never with a minus', (
       expect(text).toContain(
         'Use Citi Double Cash Card: costs 1%, about $1.00.',
       )
-      expect(text).toMatch(/1\. Citi Double Cash Card +Costs 1% {2}\$1\.00/)
+      expect(text).toMatch(
+        /1\. Citi Double Cash Card +Costs 1% {2}costs \$1\.00/,
+      )
       expect(text).not.toMatch(/−/)
       expect(verdictDetail(-1, -1, null)).toBe('costs 1%, about $1.00')
       expect(verdictDetail(2, 2, null)).toBe('2% back, about $2.00')
@@ -93,7 +95,7 @@ describe('#54 a card that costs money says what it costs, never with a minus', (
       { filters: ALL_PERSONAL_CARDS, memberships: [], valuations: {} },
     )
     const text = formatExploration(every, catalog, true)
-    expect(text).toMatch(/Costs 1% {2}\$1\.00/)
+    expect(text).toMatch(/Costs 1% {2}costs \$1\.00/)
     expect(text).not.toMatch(/−/)
     expect(
       membershipUpgradeText(catalog, [

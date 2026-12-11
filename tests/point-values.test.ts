@@ -1,12 +1,19 @@
+import { mkdtemp, readFile, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
 import { expect, test } from 'vitest'
+import { FileWalletStore } from '../src/data/file-store.ts'
 import { loadCatalog } from '../src/data/load.ts'
+import { JsonWalletStore } from '../src/data/store.ts'
 import { setValuationsText } from '../src/data/wallet-edit.ts'
 import { currencyChanges, withValuations } from '../src/engine/wallet-change.ts'
 import { compareOffers } from '../src/engine/offers.ts'
 import { walletSummary } from '../src/engine/wallet-summary.ts'
 import { formatOffers } from '../src/format/offers.ts'
 import { formatWalletSummary } from '../src/format/wallet.ts'
-import { WalletSchema } from '../src/schema/wallet.ts'
+import { walletYaml } from '../src/format/wallet-yaml.ts'
+import { WALLET_VERSION, WalletSchema } from '../src/schema/wallet.ts'
+import { memoryBackend } from './helpers.ts'
 
 const catalog = await loadCatalog()
 
@@ -22,6 +29,54 @@ test('point values are set, cleared and checked', () => {
   expect(unknown.ok ? '' : unknown.error).toMatch(/Unknown currency 'XX'/)
   const high = withValuations(catalog, wallet, { UR: 9 })
   expect(high.ok ? '' : high.error).toMatch(/at most 5¢/)
+})
+
+test('a point value set again keeps its place; a new one goes last', () => {
+  const wallet = WalletSchema.parse({
+    cards: [{ id: 'amex-gold' }],
+    valuations: { 'sofi-rewards': 1, MR: 1.7, 'hilton-honors': 0.5 },
+  })
+  const set = withValuations(catalog, wallet, { MR: 1.5, UR: 1.4 })
+  if (!set.ok) throw new Error(set.error)
+  expect(Object.keys(set.wallet.valuations)).toEqual([
+    'sofi-rewards',
+    'MR',
+    'hilton-honors',
+    'UR',
+  ])
+  const cleared = withValuations(catalog, set.wallet, { MR: null })
+  if (!cleared.ok) throw new Error(cleared.error)
+  expect(Object.keys(cleared.wallet.valuations)).toEqual([
+    'sofi-rewards',
+    'hilton-honors',
+    'UR',
+  ])
+})
+
+test('a set and a restore leave the export as it was, in both saved wallets', async () => {
+  const valuations = { 'sofi-rewards': 1, MR: 1.7, 'hilton-honors': 0.5 }
+  const backend = memoryBackend(
+    JSON.stringify({
+      version: WALLET_VERSION,
+      cards: [{ id: 'amex-gold' }],
+      valuations,
+    }),
+  )
+  const json = new JsonWalletStore(catalog, backend, 'your saved wallet')
+  const dir = await mkdtemp(path.join(tmpdir(), 'earnrate-values-'))
+  const file = path.join(dir, 'wallet.yaml')
+  const original = `version: ${String(WALLET_VERSION)}\nvaluations: { sofi-rewards: 1, MR: 1.7, hilton-honors: 0.5 }\ncards:\n  - id: amex-gold\n`
+  await writeFile(file, original)
+  const yamlStore = new FileWalletStore(catalog, file)
+  for (const store of [json, yamlStore]) {
+    const before = walletYaml((await store.load()) ?? WalletSchema.parse({}))
+    expect((await store.setValuations({ MR: 1.5 })).ok).toBe(true)
+    expect((await store.setValuations({ MR: 1.7 })).ok).toBe(true)
+    expect(walletYaml((await store.load()) ?? WalletSchema.parse({}))).toBe(
+      before,
+    )
+  }
+  expect(await readFile(file, 'utf8')).toBe(original)
 })
 
 test('wallet file edits keep comments and the rest of the file', () => {

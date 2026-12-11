@@ -22,7 +22,11 @@ import {
   type CardEvaluation,
 } from './evaluate.ts'
 import { introWindows, openedOn, withIntro } from './intro.ts'
-import { membershipName } from './memberships.ts'
+import {
+  effectiveMemberships,
+  membershipName,
+  withYour,
+} from './memberships.ts'
 import {
   milestonePoints,
   milestonesReached,
@@ -810,10 +814,17 @@ function reasoningFor(
       : `, ${pct(best.rate * valuation.centsPerUnit)} back at ${num(valuation.centsPerUnit)}¢ a point`
   if (best.rule) {
     const rule = best.rule
+    const needed = rule.requires?.membership
     const membership =
-      rule.requires?.membership === undefined
+      needed === undefined
         ? ''
-        : `, with ${membershipName(catalog, rule.requires.membership)}`
+        : effectiveMemberships(
+              catalog,
+              wallet.memberships,
+              wallet.cards.map((c) => c.id),
+            ).includes(needed)
+          ? `, ${withYour(catalog, needed)}`
+          : `, with ${membershipName(catalog, needed)}`
     const choice = card.choices.find((c) => c.id === rule.match.choice)
     const picks = choice === undefined ? [] : (best.picks ?? [])
     const ruleNote =
