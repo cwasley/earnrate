@@ -776,9 +776,9 @@ export const CardSearchSchema = z.object({
             .object({ cents: z.number(), breakEven: z.number().nullable() })
             .nullable(),
           text: z.string(),
-          // The verdict in a few words, the figure `text` gives: "Costs
-          // about $221 a year more than the best no-fee card". Show it
-          // rather than working out a figure.
+          // The verdict in a few words, the figure `text` gives: "Nets
+          // about $203 a year more than the best no-fee card if you use its
+          // credits". Show it rather than working out a figure.
           headline: z.string().optional(),
         })
         .nullable(),

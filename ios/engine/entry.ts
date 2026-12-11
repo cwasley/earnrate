@@ -95,6 +95,8 @@ import {
 } from '../../src/engine/fee-worth.ts'
 import {
   FEE_VERDICT_TITLE,
+  feeCall,
+  feeCallVerdict,
   feeVerdict,
   WHATS_COUNTED,
 } from '../../src/engine/fee-verdict.ts'
@@ -111,11 +113,7 @@ import {
   checklistRows,
   type ChecklistRowItem,
 } from '../../src/engine/checklist.ts'
-import {
-  ABOUT_EVEN_DOLLARS,
-  EPSILON,
-  HALF_CENT,
-} from '../../src/engine/compare.ts'
+import { EPSILON, HALF_CENT } from '../../src/engine/compare.ts'
 import {
   changedMarks,
   heldMarks,
@@ -5926,26 +5924,12 @@ function feeView(
   const extra = Math.round(at.extra)
   const credits = sum(chosen)
   const all = sum(b.credits)
-  const net = extra + credits - b.fee
-  const kindOf = (dollars: number) =>
-    dollars >= ABOUT_EVEN_DOLLARS
-      ? 'worth'
-      : dollars <= -ABOUT_EVEN_DOLLARS
-        ? 'not'
-        : 'even'
   const held = b.mode !== 'not-held'
   const n = b.credits.length
   const every = !held && n > 0 && chosen.length === n
-  const kind = kindOf(net)
-  const ifCredits = every && kind === 'worth' && kindOf(extra - b.fee) !== kind
-  const forYou = others === null ? '' : ' for you'
-  const verdict = ifCredits
-    ? `Worth it if you use the ${n === 1 ? 'credit' : 'credits'}`
-    : kind === 'not'
-      ? `Not worth it${forYou}`
-      : kind === 'even'
-        ? `About even${forYou}`
-        : `Worth it${forYou}`
+  const call = feeCall(extra, credits, b.fee, every)
+  const { kind, ifCredits, net } = call
+  const verdict = feeCallVerdict(call, n, others !== null)
   const fee = wholeDollars(b.fee)
   const which =
     held || n === 0
