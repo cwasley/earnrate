@@ -8,6 +8,7 @@
 // maker's browser holds. These paths sit outside /api, so the sync cookie
 // (scoped to /api) is never sent here, and nothing here reads a cookie.
 import { readBody } from '../remote/src/requests.ts'
+import { SCORE_PICTURE } from '../src/format/score-picture.ts'
 import {
   checkReport,
   checkScore,
@@ -334,6 +335,18 @@ export const SHARED_LINK_TITLE = 'What my cards make in a year'
 // this to), over its rank's picture (scripts/make-score-images.ts).
 export const scoredTitle = (score: number) =>
   `My earnrate score: ${String(score)}`
+
+// The score pictures scripts/make-score-images.ts draws for links' previews,
+// one per score, light and dark.
+export const MAX_SCORE = 100
+
+export const scoreImage = (score: number, dark: boolean) =>
+  `/og/score/${String(score)}${dark ? '-dark' : ''}.png`
+
+export const SCORE_IMAGE_SIZE = {
+  width: SCORE_PICTURE.width * SCORE_PICTURE.scale,
+  height: SCORE_PICTURE.height * SCORE_PICTURE.scale,
+}
 
 export const rankImage = (rank: LinkScore['rank']) => `/og/score-${rank}.png`
 
