@@ -518,7 +518,10 @@ export function registerAnswerTools(
           ...trimmed,
           offers: trimmed.offers.map((o) => ({
             ...o,
-            plan: o.plan && { ...o.plan, yearText: planYearText(o.plan) },
+            plan: o.plan && {
+              ...o.plan,
+              yearText: planYearText(o.plan, o.annualFee),
+            },
           })),
           membersOnly: trimmed.membersOnly.map((o) => ({
             cardId: o.cardId,

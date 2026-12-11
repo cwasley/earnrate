@@ -64,6 +64,9 @@ describe('#57 a welcome bonus is named only where it counts, and an equal year i
     expect(twoYearText({ yearOne: 137, yearTwo: 137, twoYears: 274 })).toBe(
       'about $137 ahead each year',
     )
+    expect(twoYearText({ yearOne: 137, yearTwo: 137, twoYears: 274 }, 95)).toBe(
+      'about $137 ahead each year after its fee',
+    )
     const out = { reachable: false, weeks: 40 }
     expect(
       withWelcomeBonusText(

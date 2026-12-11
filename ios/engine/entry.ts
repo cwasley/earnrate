@@ -6646,7 +6646,9 @@ function offerRow(o: OfferSummary, rank: number, held: Set<string>): OfferRow {
     card: cardRow(o.cardId, held),
     total: signedDollars(twoYears),
     per: plan ? TWO_YEARS_PER : '',
-    totalLabel: plan ? capitalize(twoYearText(plan)) : signedDollars(twoYears),
+    totalLabel: plan
+      ? capitalize(twoYearText(plan, o.annualFee))
+      : signedDollars(twoYears),
     years: plan ? yearTexts(plan.yearOne, plan.yearTwo) : [],
     offer: offerAsOfText(o),
     offerShort: offerShortTerms(o, currencyName(c, o.currency)),
