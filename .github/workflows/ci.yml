@@ -66,6 +66,12 @@ jobs:
       - run: yarn smoke:pack
       # The site build draws the pages' social preview images in Chromium.
       - run: yarn playwright install --with-deps chromium
+      # Drawing the 202 score pictures takes about 95 seconds; reuse them until
+      # the drawing changes. The build still fails if any picture is missing.
+      - uses: actions/cache@v6
+        with:
+          path: node_modules/.cache/earnrate-score-images
+          key: score-images-${{ hashFiles('site/app/**', 'src/format/**', 'src/schema/**', 'scripts/make-score-images.ts', 'scripts/score-images.ts') }}
       - run: yarn site:build
       - run: yarn remote:check
       - run: yarn monitor:check

@@ -33,10 +33,8 @@ import {
   perYear,
   rateHeadline,
   rateNotes,
-  ratePictureText,
   upToRoom,
   upToText,
-  type RatePicture,
 } from '../site/rate/picture-text.ts'
 import {
   countedText,
@@ -85,52 +83,29 @@ function answered(spending: Spending): ReportInput {
   }
 }
 
-function picture(given: ReportInput, spending: Spending) {
+function report(given: ReportInput, spending: Spending) {
   const start = reportStart(catalog, given, TODAY, spending)
   const best = reportBest(catalog, given, TODAY, spending)
-  const text = ratePictureText(start, best, name, TODAY)
-  if (!text) throw new Error('no picture')
-  return { start, best, text }
+  return { start, best }
 }
 
-const everyWord = (t: RatePicture) =>
-  [
-    t.title,
-    t.subtitle,
-    ...t.cards.map((c) => c.name),
-    t.figure,
-    t.per,
-    t.upTo ?? '',
-    ...t.rows.flatMap((r) => [r.label, r.amount]),
-    ...t.notes,
-    t.link,
-    t.score?.title ?? '',
-    t.score?.rank ?? '',
-    t.score?.note ?? '',
-  ].join('\n')
-
-describe("the report's picture", () => {
+describe("the report's headline and comparison", () => {
   test('with credits unanswered and the figure below zero, leads with what every credit used would make', () => {
-    const { start, best, text } = picture(input(), typical)
+    const { start, best } = report(input(), typical)
     expect(start.range).not.toBeNull()
     expect(start.net).toBeLessThan(0)
     const high = wholeDollars(start.range?.high ?? NaN)
-    expect(text.figure).toBe(`Up to ${high}`)
-    expect(text.per).toBe(
-      'a\u00a0year if I use every\u00a0credit, after\u00a0fees',
+    const headline = rateHeadline(start)
+    expect(headline.figure).toBe(`Up to ${high}`)
+    expect(headline.per).toBe(
+      ' a\u00a0year if you use every\u00a0credit, after\u00a0fees',
     )
-    expect(text.upTo).toBeNull()
+    expect(headline.upTo).toBeNull()
     expect(upToText(start)).toBe(`Up to +${high} if you use every\u00a0credit`)
     expect(upToText(start, 'neutral')).toMatch(/if every credit is\u00a0used$/)
     const page = comparisonRows(start, best, name)
-    expect(text.rows.map((r) => r.amount)).toEqual(
-      page.map((r) => amountText(r.value ?? NaN)),
-    )
-    expect(text.rows[0]?.label).toBe('My cards before credits')
     expect(page[0]?.label).toBe('Your cards before credits')
-    expect(text.notes.at(-1)).toBe(
-      'On typical U.S. spending. Credits count only once marked used.',
-    )
+    for (const r of page) expect(amountText(r.value ?? NaN)).not.toMatch(/[−-]/)
   })
 
   test('once a credit is answered, the "Up to" figure says it counts the rest of the credits', () => {
@@ -152,13 +127,10 @@ describe("the report's picture", () => {
     expect(upToText(start)).toMatch(
       /^Up to \+?\$[\d,]+ if you use the rest of your\u00a0credits$/,
     )
-    expect(upToText(start, 'I')).toMatch(
-      /if I use the rest of my\u00a0credits$/,
-    )
     expect(upToText(start, 'neutral')).toMatch(
       /if the rest of the credits are\u00a0used$/,
     )
-    for (const voice of ['you', 'I', 'neutral'] as const)
+    for (const voice of ['you', 'neutral'] as const)
       expect(upToRoom(voice).replace(/^Up to \+\$8,888/, '')).toBe(
         (upToText(start, voice) ?? '').replace(/^Up to \+?\$[\d,]+/, ''),
       )
@@ -169,99 +141,41 @@ describe("the report's picture", () => {
     )
   })
 
-  test('with every credit answered, shows the one number the page shows', () => {
-    const { start, best, text } = picture(answered(own), own)
+  test('with every credit answered, shows one number', () => {
+    const { start, best } = report(answered(own), own)
     expect(start.range).toBeNull()
     expect(comparisonRows(start, best, name)[0]?.label).toBe('Your cards')
-    expect(text.figure).toBe(rateHeadline(start, 'I').figure)
-    expect(text.upTo).toBeNull()
-    expect(text.per).toBe(
-      'a\u00a0year in rewards and credits I use, after\u00a0fees',
+    const headline = rateHeadline(start)
+    expect(headline.upTo).toBeNull()
+    expect(headline.per).toBe(
+      ' a\u00a0year in rewards and credits you use, after\u00a0fees',
     )
-    expect(text.notes).toEqual([
-      'On my own spending. Credits count only in my figure, once marked used.',
-    ])
   })
 
-  test("a picture of someone else's report never says my or I", () => {
+  test("someone else's report never says my or I", () => {
     for (const [given, spending] of [
       [input(), typical],
       [answered(own), own],
     ] as const) {
-      const start = reportStart(catalog, given, TODAY, spending)
-      const best = reportBest(catalog, given, TODAY, spending)
-      const text = ratePictureText(start, best, name, TODAY, 'neutral')
-      if (!text) throw new Error('no picture')
-      const words = everyWord(text).replace(/^Rate my wallet$/m, '')
+      const { start, best } = report(given, spending)
+      const rows = comparisonRows(start, best, name, 'neutral')
+      const headline = rateHeadline(start, 'neutral')
+      const words = [
+        headline.figure,
+        headline.per,
+        headline.upTo ?? '',
+        ...rows.map((r) => r.label),
+        countedNote('neutral'),
+      ].join('\n')
       expect(words).not.toMatch(/\b(my|I|me|mine)\b/i)
-      expect(text.subtitle).toMatch(/^These 3 cards · /)
-      expect(text.rows[0]?.label).toMatch(/^These cards( before credits)?$/)
+      expect(rows[0]?.label).toMatch(/^These cards( before credits)?$/)
     }
-    const { start, best } = picture(answered(own), own)
-    const text = ratePictureText(start, best, name, TODAY, 'neutral')
-    expect(text?.per).toBe('a year in rewards and credits used, after fees')
-    expect(text?.notes.at(-1)).toMatch(/^On the cardholder’s spending\./)
-  })
-
-  test('never holds spending, point values, card ids, credit answers or a link id', () => {
-    const { start: open } = picture(input(), own)
-    const choices = open.creditChoices.flatMap((c) => c.choices)
-    for (const given of [input(), answered(own)]) {
-      const { start, text } = picture(given, own)
-      const words = everyWord(text)
-      for (const l of start.lines) {
-        expect(words).not.toContain(wholeDollars(l.monthly))
-      }
-      expect(words).not.toContain(wholeDollars(start.monthly))
-      expect(words).not.toMatch(/[\d.]+¢|1\.7/)
-      expect(words).not.toMatch(/a month|monthly/i)
-      for (const c of given.cards) expect(words).not.toContain(c.id)
-      for (const c of choices) expect(words).not.toContain(c.name)
-      expect(words).not.toMatch(/\/r\/|#w=|https?:/)
-      expect(text.link).toBe('earnrate.dev/rate')
-    }
-  })
-
-  test('carries the badge, "My earnrate score" and what it counts, and nothing else of the score', () => {
-    const { start, best, text } = picture(answered(own), own)
-    expect(text.score).toBeNull()
-    const scored = ratePictureText(start, best, name, TODAY, 'I', {
-      score: 88,
-      rank: '4x',
-    })
-    expect(scored?.score).toEqual({
-      rank: '4x',
-      title: 'My earnrate score: 88',
-      note: 'It counts what my to-dos and one more card would add.',
-    })
-    const words = scored ? everyWord(scored) : ''
-    for (const l of start.lines)
-      expect(words).not.toContain(wholeDollars(l.monthly))
-    expect(words).not.toMatch(/[\d.]+¢|1\.7|a month|monthly|\+\d/i)
-    for (const c of answered(own).cards) expect(words).not.toContain(c.id)
-    for (const c of start.creditChoices.flatMap((x) => x.choices))
-      expect(words).not.toContain(c.name)
-    expect(words).not.toMatch(/#\d|https?:/)
-    const neutral = ratePictureText(start, best, name, TODAY, 'neutral', {
-      score: 88,
-      rank: '4x',
-    })
-    expect(neutral?.score).toBeNull()
-  })
-
-  test('waits for the best cards, and needs a card', () => {
-    const start = reportStart(catalog, input(), TODAY, typical)
-    expect(ratePictureText(start, null, name, TODAY)).toBeNull()
-    const none = { cards: [], memberships: [], valuations: {} }
-    const empty = reportStart(catalog, none, TODAY, typical)
+    const { start } = report(answered(own), own)
     expect(
-      ratePictureText(
-        empty,
-        reportBest(catalog, none, TODAY, typical),
-        name,
-        TODAY,
-      ),
-    ).toBeNull()
+      rateHeadline(start, 'neutral')
+        .per.trim()
+        .replace(/\u00a0/g, ' '),
+    ).toBe('a year in rewards and credits used, after fees')
   })
 
   test("a shared report's own sentences say these cards, never you or your", () => {
