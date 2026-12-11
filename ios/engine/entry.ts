@@ -430,6 +430,7 @@ import {
   earnsYearlyText,
   groupedNotes,
   confidenceText,
+  YOUR_SAVED_VALUE,
 } from '../../src/engine/text.ts'
 import type { MerchantResolution, RankedCard } from '../../src/engine/types.ts'
 import { cardValuation, currencyValuation } from '../../src/engine/valuation.ts'
@@ -1804,6 +1805,7 @@ export function answer(request: {
     const rec = recommend(c, wallet, purchase, resolved, {
       today,
       travelSites,
+      savedValues: Object.keys(wallet.valuations),
     })
     const decided = rec.decision
     const top = rec.ranked.find((r) => r.cardId === decided?.cardId)
@@ -1955,6 +1957,7 @@ export function answer(request: {
         ...held,
       ]),
       valuations: wallet?.valuations ?? {},
+      savedValues: Object.keys(wallet?.valuations ?? {}),
       travelSites,
     },
     resolved,
@@ -3609,7 +3612,7 @@ export function walletWorth(request: {
           `Points count at ${listed(
             currencies.map((id) => {
               const v = currencyValuation(c, wallet, id)
-              return `${num(v.centsPerUnit)}¢ for ${currencyName(c, id)}${wallet.valuations[id] === undefined ? '' : ' (your value)'}`
+              return `${num(v.centsPerUnit)}¢ for ${currencyName(c, id)}${wallet.valuations[id] === undefined ? '' : ` (${YOUR_SAVED_VALUE})`}`
             }),
           )}.`,
         ]
@@ -5527,7 +5530,7 @@ export function compareCards(request: {
       : `Points count at ${listed(
           programs.map(
             (v) =>
-              `${num(v.centsPerUnit)}¢ for ${currencyName(c, v.currency)}${input.valuations[v.currency] === undefined ? '' : ' (your value)'}`,
+              `${num(v.centsPerUnit)}¢ for ${currencyName(c, v.currency)}${input.valuations[v.currency] === undefined ? '' : ` (${YOUR_SAVED_VALUE})`}`,
           ),
         )}.`
   const ownSetup = [a, b]
