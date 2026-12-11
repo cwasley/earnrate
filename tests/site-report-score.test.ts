@@ -26,13 +26,15 @@ import { decodeReport, encodeReport, reportCodes } from '../site/rate/link.ts'
 import { ownReport, walletReportInput } from '../site/rate/own-report.ts'
 import { storedSource } from '../site/rate/source.ts'
 import { sharedScoreInput, storedShown } from '../site/rate/steps.ts'
-import { loadReport, writeReport } from '../site/rate/store.ts'
+import { inMode } from '../site/rate/share.ts'
+import { loadReport, storedId, writeReport } from '../site/rate/store.ts'
 import {
   checkScore,
   storedScore,
   type LinkScore,
 } from '../site/report-check.ts'
 import {
+  DARK_QUERY,
   DELETE_HEADER,
   ID_HEADER,
   newId,
@@ -43,14 +45,18 @@ import {
 } from '../site/report-ids.ts'
 import { REPORT_META_KEYS, REPORT_REFRESH_DAYS } from '../site/report-policy.ts'
 import {
+  MAX_SCORE,
   rankImage,
   reports,
+  SCORE_IMAGE_SIZE,
+  scoreImage,
   scoredTitle,
   SHARED_LINK_TITLE,
   sharedPage,
   type ReportMeta,
   type ReportStore,
 } from '../site/reports.ts'
+import { decodePng, encodePng, SCORE_IMAGES } from '../scripts/score-images.ts'
 import { TODAY } from './golden/fixtures.ts'
 import { ROOT } from './helpers.ts'
 
@@ -138,6 +144,14 @@ const tags = (html: string) => ({
   og: /property="og:title"\s+content="([^"]*)"/.exec(html)?.[1],
   image: /property="og:image"\s+content="([^"]*)"/.exec(html)?.[1],
   twitterImage: /name="twitter:image"\s+content="([^"]*)"/.exec(html)?.[1],
+})
+
+const shape = (html: string) => ({
+  url: /property="og:url"\s+content="([^"]*)"/.exec(html)?.[1],
+  image: /property="og:image"\s+content="([^"]*)"/.exec(html)?.[1],
+  twitterImage: /name="twitter:image"\s+content="([^"]*)"/.exec(html)?.[1],
+  width: /property="og:image:width"\s+content="([^"]*)"/.exec(html)?.[1],
+  height: /property="og:image:height"\s+content="([^"]*)"/.exec(html)?.[1],
 })
 
 function wallet(...ids: string[]): Wallet {
@@ -291,15 +305,15 @@ describe('the score stored with a short report link', () => {
     )
   })
 
-  test('its page previews the score in og:title and twitter:title over its rank picture', async () => {
+  test('its page previews the score in og:title and twitter:title over its score picture', async () => {
     expect(scoredTitle(88)).toBe(scoreShareTitle(88))
     const link = 'https://earnrate.dev/r/abcdefgh'
     const page = sharedPage(rate, link, SCORED)
     expect(tags(page)).toEqual({
       title: SHARED_LINK_TITLE,
       og: 'My earnrate score: 88',
-      image: 'https://earnrate.dev/og/score-4x.png',
-      twitterImage: 'https://earnrate.dev/og/score-4x.png',
+      image: 'https://earnrate.dev/og/score/88.png',
+      twitterImage: 'https://earnrate.dev/og/score/88.png',
     })
     expect(
       /name="twitter:title"\s+content="([^"]*)"/.exec(
@@ -322,8 +336,134 @@ describe('the score stored with a short report link', () => {
     )
     expect(tags(await viewed.text())).toMatchObject({
       og: 'My earnrate score: 88',
-      image: 'https://preview.earnrate.dev/og/score-4x.png',
+      image: 'https://preview.earnrate.dev/og/score/88.png',
     })
+  })
+
+  test('a link opened with exactly ?dark previews the dark picture; without it, the light one', async () => {
+    const s = site()
+    await s.write(s.scoreHeaders(SCORED))
+    const at = `${SITE}/r/${s.link.id}`
+    const light = await (await s.call(`/r/${s.link.id}`)).text()
+    const dark = await (await s.call(`/r/${s.link.id}?dark`)).text()
+    expect(shape(light)).toEqual({
+      url: at,
+      image: `${SITE}/og/score/88.png`,
+      twitterImage: `${SITE}/og/score/88.png`,
+      width: '1080',
+      height: '1350',
+    })
+    expect(shape(dark)).toEqual({
+      url: `${at}?dark`,
+      image: `${SITE}/og/score/88-dark.png`,
+      twitterImage: `${SITE}/og/score/88-dark.png`,
+      width: '1080',
+      height: '1350',
+    })
+    expect(tags(dark).og).toBe('My earnrate score: 88')
+    const untagged = (html: string) =>
+      html.replace(/<meta\b[^>]*(?:og:url|og:image|twitter:image)[^>]*>/g, '')
+    expect(untagged(dark)).toBe(untagged(light))
+    expect(SCORE_IMAGE_SIZE).toEqual({ width: 1080, height: 1350 })
+
+    const viewed = await preview.fetch(
+      new Request(`https://preview.earnrate.dev/r/${s.link.id}?dark`),
+      s.env,
+    )
+    expect(shape(await viewed.text())).toMatchObject({
+      url: `https://preview.earnrate.dev/r/${s.link.id}?dark`,
+      image: `https://preview.earnrate.dev/og/score/88-dark.png`,
+    })
+  })
+
+  test('any query other than exactly ?dark is read as none', async () => {
+    const s = site()
+    await s.write(s.scoreHeaders(SCORED))
+    const plain = await (await s.call(`/r/${s.link.id}`)).text()
+    for (const query of [
+      '?dark=1',
+      '?dark=',
+      '?dark&dark',
+      '?x&dark',
+      '?Dark',
+      '?DARK',
+      '??dark',
+      '?darkk',
+      '?light',
+      '?',
+    ]) {
+      const response = await s.call(`/r/${s.link.id}${query}`)
+      expect(response.status, query).toBe(200)
+      expect(await response.text(), query).toBe(plain)
+    }
+    const slashed = await (await s.call(`/r/${s.link.id}/?dark`)).text()
+    expect(shape(slashed).image).toBe(`${SITE}/og/score/88-dark.png`)
+  })
+
+  test('a link copied or shared in dark mode ends in ?dark and opens the same report', async () => {
+    const link = `${SITE}/r/7kq3mdx9`
+    expect(inMode(link, false)).toBe(link)
+    expect(inMode(link, true)).toBe(`${link}?dark`)
+    const opened = new URL(inMode(link, true))
+    expect(opened.search).toBe(DARK_QUERY)
+    expect(storedId(opened.pathname)).toBe('7kq3mdx9')
+    const page = await readFile(path.join(ROOT, 'site/rate/Rate.tsx'), 'utf8')
+    expect(page).toContain('return inMode(t.url, prefersDark())')
+    expect(page).toContain('inMode(shortUrl(location.origin, have.id), dark)')
+  })
+
+  test('a link without a score keeps the generic preview, with ?dark or without', async () => {
+    const s = site()
+    await s.write()
+    const generic = {
+      image: `${SITE}/og/rate.jpg`,
+      twitterImage: `${SITE}/og/rate.jpg`,
+      width: '1200',
+      height: '630',
+    }
+    const light = await (await s.call(`/r/${s.link.id}`)).text()
+    const dark = await (await s.call(`/r/${s.link.id}?dark`)).text()
+    expect(shape(light)).toEqual({ url: `${SITE}/r/${s.link.id}`, ...generic })
+    expect(shape(dark)).toEqual({
+      url: `${SITE}/r/${s.link.id}?dark`,
+      ...generic,
+    })
+    expect(tags(dark).og).toBe(SHARED_LINK_TITLE)
+  })
+
+  test("a link whose stored rank isn't its score's keeps its rank's picture", () => {
+    const link = `${SITE}/r/abcdefgh`
+    for (const dark of [false, true])
+      expect(
+        shape(sharedPage(rate, link, { score: 88, rank: '3x' }, dark)),
+      ).toEqual({
+        url: dark ? `${link}?dark` : link,
+        image: `${SITE}${rankImage('3x')}`,
+        twitterImage: `${SITE}${rankImage('3x')}`,
+        width: '1200',
+        height: '630',
+      })
+  })
+
+  test('every score from 0 to 100 has its own picture, light and dark, which the site build makes', async () => {
+    const wanted = new Set(
+      Array.from({ length: MAX_SCORE + 1 }, (_, score) =>
+        [false, true].map((dark) => scoreImage(score, dark).slice(1)),
+      ).flat(),
+    )
+    expect(MAX_SCORE).toBe(100)
+    expect(wanted.size).toBe(202)
+    expect(new Set(SCORE_IMAGES.map((i) => i.file))).toEqual(wanted)
+    for (const i of SCORE_IMAGES)
+      expect(i.file).toBe(scoreImage(i.score, i.dark).slice(1))
+    const pkg = JSON.parse(
+      await readFile(path.join(ROOT, 'package.json'), 'utf8'),
+    ) as { scripts: Record<string, string> }
+    expect(pkg.scripts['site:build']).toMatch(
+      /&& node scripts\/make-score-images\.ts/,
+    )
+    for (const name of ['site:deploy', 'site:preview'])
+      expect(pkg.scripts[name], name).toMatch(/^yarn site:build && /)
   })
 
   test('a link made before scores were stored keeps the generic preview', async () => {
@@ -339,6 +479,18 @@ describe('the score stored with a short report link', () => {
     expect(sharedPage(rate, `${SITE}/r/${s.link.id}`)).toBe(
       sharedPage(rate, `${SITE}/r/${s.link.id}`, null),
     )
+  })
+
+  test('the pictures are saved again without losing a pixel', async () => {
+    const original = await readFile(
+      path.join(ROOT, 'site/public', rankImage('10x')),
+    )
+    const pixels = decodePng(original)
+    expect([pixels.width, pixels.height]).toEqual([1200, 630])
+    const saved = encodePng(pixels.width, pixels.height, pixels.rgb)
+    expect(decodePng(saved).rgb.equals(pixels.rgb)).toBe(true)
+    expect(encodePng(pixels.width, pixels.height, pixels.rgb)).toEqual(saved)
+    expect(saved.length).toBeLessThan(original.length)
   })
 
   test('each rank has its 1200x630 picture', async () => {
