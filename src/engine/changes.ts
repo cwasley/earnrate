@@ -11,6 +11,8 @@ import type { z } from 'zod'
 import { membershipName } from './memberships.ts'
 import { milestonePays } from './milestones.ts'
 import { offerTerms } from './offers.ts'
+import { findMerchant } from '../merchants/resolve.ts'
+import { categoryMatches } from './evaluate.ts'
 import { creditName, rulePreposition, ruleWhat } from './rule-text.ts'
 import {
   bareRate,
@@ -202,6 +204,36 @@ function ruleDates(now: unknown, rule: Rule): string {
   return `, ${when}${rule.requires?.activation === true ? ', once activated' : ''}`
 }
 
+// Whether, without `rule`, its purchases earned the card's everyday rate:
+// no other rule in force over the same days covers any of its stores or
+// categories. A rule on picks or on everything isn't said either way.
+function earnedBase(catalog: Catalog, card: Card, rule: Rule): boolean {
+  const m = rule.match
+  if (m.any === true || m.choice !== undefined) return false
+  const merchants = m.merchants ?? []
+  const categories = [
+    ...(m.categories ?? []),
+    ...merchants.flatMap((id) => {
+      const category = findMerchant(catalog, id)?.category
+      return category === undefined ? [] : [category]
+    }),
+  ]
+  if (merchants.length === 0 && categories.length === 0) return false
+  const from = rule.valid_from ?? ''
+  const to = rule.valid_to ?? '9999-12-31'
+  return card.rules.every((other) => {
+    if (other.id === rule.id) return true
+    if ((other.valid_to ?? '9999-12-31') < from) return true
+    if ((other.valid_from ?? '') > to) return true
+    const o = other.match
+    if (o.any === true || o.choice !== undefined) return false
+    if ((o.merchants ?? []).some((id) => merchants.includes(id))) return false
+    return !(o.categories ?? []).some((c) =>
+      categories.some((own) => categoryMatches(c, own)),
+    )
+  })
+}
+
 const feeWords = (fee: unknown) =>
   typeof fee === 'number' ? (fee === 0 ? 'none' : money(fee)) : 'not on file'
 
@@ -254,9 +286,12 @@ export function changeWhat(
       const rateOf = (v: unknown) =>
         typeof v === 'number' ? v : (v as Rule).rate
       const tier = change.tier
+      const none = earnedBase(catalog, card, rule)
+        ? `${earnText(catalog, card.base_rate, card.currency)} (its everyday rate)`
+        : 'none'
       const rate = (v: unknown, t: unknown) =>
         v === null
-          ? 'none'
+          ? none
           : `${earnText(catalog, rateOf(v), card.currency)}${tier === undefined || t === null ? '' : ` (${bareRate(rateOf(t), card.currency)} with ${membershipName(catalog, tier.membership)})`}`
       return `rate ${rulePreposition(catalog, [rule])} ${ruleWhat(catalog, rule, card)}: ${rate(was, tier?.was ?? null)} → ${rate(now, tier?.now ?? null)}${ruleDates(now, rule)}`
     }

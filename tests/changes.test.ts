@@ -284,6 +284,17 @@ describe('headlines', () => {
     expect(() => line('todo', [], [])).toThrow()
   })
 
+  test('a new rule on purchases that earned the everyday rate says that rate', () => {
+    const activities = issuerChanges(releases).find(
+      (d) =>
+        d.change.cards?.[0] === 'capital-one-venture' &&
+        d.change.field === 'rules.capital-one-travel-activities',
+    )
+    expect(activities && changeHeadline(catalog, activities.change)).toBe(
+      "Capital One Venture's rate on activities through Capital One Travel: 2x Capital One miles (its everyday rate) → 5x Capital One miles",
+    )
+  })
+
   test('a new rule that starts later says when, and that it needs activating', () => {
     const grocery = issuerChanges(releases).find(
       (d) =>
@@ -291,7 +302,7 @@ describe('headlines', () => {
         d.change.field === 'rules.q1-2027-grocery',
     )
     expect(grocery && changeHeadline(catalog, grocery.change)).toBe(
-      "Discover it Cash Back's rate at grocery stores and bakeries: none → 5% cash back, Jan 1 – Mar 31, 2027, once activated",
+      "Discover it Cash Back's rate at grocery stores and bakeries: 1% cash back (its everyday rate) → 5% cash back, Jan 1 – Mar 31, 2027, once activated",
     )
   })
 })

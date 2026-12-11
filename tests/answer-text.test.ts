@@ -631,6 +631,13 @@ describe('answers', () => {
     expect(costco).not.toMatch(/With a [^\n]*1\.5%/)
   })
 
+  test('rates on bookings through one travel site read as one list', async () => {
+    const out = await cli(['cards', 'capital one venture'])
+    expect(out).toContain(
+      'earns: 5x Capital One miles at Capital One Entertainment and on hotels, vacation rentals, car rentals and activities through Capital One Travel (5% back)',
+    )
+  })
+
   test('a store code reads as how it usually codes', async () => {
     const out = await call(await local(), 'best_card_for_purchase', {
       merchant: 'costco',
