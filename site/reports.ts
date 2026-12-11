@@ -9,6 +9,7 @@
 // (scoped to /api) is never sent here, and nothing here reads a cookie.
 import { readBody } from '../remote/src/requests.ts'
 import { SCORE_PICTURE } from '../src/format/score-picture.ts'
+import { rankOfScore } from './app/score-badge.ts'
 import {
   checkReport,
   checkScore,
@@ -17,6 +18,7 @@ import {
   type ReportCodes,
 } from './report-check.ts'
 import {
+  DARK_QUERY,
   DELETE_HEADER,
   ID,
   ID_HEADER,
@@ -322,7 +324,12 @@ export async function reports(
   const body =
     request.method === 'HEAD'
       ? null
-      : sharedPage(await page.text(), `${url.origin}/r/${id}`, scored)
+      : sharedPage(
+          await page.text(),
+          `${url.origin}/r/${id}`,
+          scored,
+          url.search === DARK_QUERY,
+        )
   return new Response(body, { status: page.status, headers })
 }
 
@@ -332,7 +339,8 @@ export const SHARED_LINK_TITLE = 'What my cards make in a year'
 
 // With a stored score, its preview carries it, as the iPhone app's share
 // does (`scoreShareTitle` in src/engine/wallet-score.ts, which a test holds
-// this to), over its rank's picture (scripts/make-score-images.ts).
+// this to), over the score picture without cards, light or dark
+// (scripts/make-score-images.ts).
 export const scoredTitle = (score: number) =>
   `My earnrate score: ${String(score)}`
 
@@ -348,7 +356,13 @@ export const SCORE_IMAGE_SIZE = {
   height: SCORE_PICTURE.height * SCORE_PICTURE.scale,
 }
 
+// The badge-only pictures links previewed with before the score picture.
+// Nothing draws them now, but previews other apps made still point at them,
+// and a link whose stored rank isn't its score's (the thresholds changed
+// after it was made) still shows its rank's.
 export const rankImage = (rank: LinkScore['rank']) => `/og/score-${rank}.png`
+
+const RANK_IMAGE_SIZE = { width: 1200, height: 630 }
 
 const TITLE_META =
   /<meta\b[^>]*\b(?:property|name)\s*=\s*["'](?:og|twitter):title["'][^>]*>/gi
@@ -358,29 +372,35 @@ const URL_META = /<meta\b[^>]*\bproperty\s*=\s*["']og:url["'][^>]*>/gi
 const IMAGE_META =
   /<meta\b[^>]*\b(?:property|name)\s*=\s*["'](?:og|twitter):image["'][^>]*>/gi
 
+const sizeMeta = (side: 'width' | 'height') =>
+  new RegExp(
+    `<meta\\b[^>]*\\bproperty\\s*=\\s*["']og:image:${side}["'][^>]*>`,
+    'gi',
+  )
+
 const withContent = (tag: string, content: string) =>
   tag.replace(/\bcontent\s*=\s*("[^"]*"|'[^']*')/i, `content="${content}"`)
 
 // /rate's file with the short link's title in its <title>, og:title and
 // twitter:title, and the link itself as og:url (apps that follow og:url
-// would otherwise show /rate's title). With a stored score, og:title and
-// twitter:title carry it and og:image and twitter:image show its rank. The
-// file is earnrate's own, so its tags are known; `link` is built from an id
-// that passed the ID pattern, and `scored` passed `checkScore`.
+// would otherwise show /rate's title), ending in ?dark when it was opened
+// with it. With a stored score, og:title and twitter:title carry it, and
+// og:image and twitter:image show its picture, the dark one when `dark`,
+// with its size. The file is earnrate's own, so its tags are known; `link`
+// is built from an id that passed the ID pattern, and `scored` passed
+// `checkScore`.
 export function sharedPage(
   html: string,
   link?: string,
   scored: LinkScore | null = null,
+  dark = false,
 ): string {
+  const address =
+    link === undefined ? undefined : dark ? `${link}${DARK_QUERY}` : link
   const withUrl =
-    link === undefined
+    address === undefined
       ? html
-      : html.replace(URL_META, (tag) =>
-          tag.replace(
-            /\bcontent\s*=\s*("[^"]*"|'[^']*')/i,
-            `content="${link}"`,
-          ),
-        )
+      : html.replace(URL_META, (tag) => withContent(tag, address))
   const titled = withUrl
     .replace(/<title>[^<]*<\/title>/i, `<title>${SHARED_LINK_TITLE}</title>`)
     .replace(TITLE_META, (tag) =>
@@ -390,9 +410,14 @@ export function sharedPage(
       ),
     )
   if (scored === null) return titled
-  const image =
-    link === undefined
-      ? rankImage(scored.rank)
-      : new URL(rankImage(scored.rank), link).href
-  return titled.replace(IMAGE_META, (tag) => withContent(tag, image))
+  const pictured = scored.rank === rankOfScore(scored.score)
+  const path = pictured
+    ? scoreImage(scored.score, dark)
+    : rankImage(scored.rank)
+  const size = pictured ? SCORE_IMAGE_SIZE : RANK_IMAGE_SIZE
+  const image = link === undefined ? path : new URL(path, link).href
+  return titled
+    .replace(IMAGE_META, (tag) => withContent(tag, image))
+    .replace(sizeMeta('width'), (tag) => withContent(tag, String(size.width)))
+    .replace(sizeMeta('height'), (tag) => withContent(tag, String(size.height)))
 }
