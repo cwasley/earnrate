@@ -36,8 +36,8 @@ const ALLOWED: Record<string, { reads: number; why: string }> = {
     why: "offerAsOfText's review fallback, used only where offerChecked found no later check",
   },
   'scripts/pages/welcome-offers.ts': {
-    reads: 1,
-    why: "rowDate's review fallback, used only where offerChecked found no later check",
+    reads: 2,
+    why: "rowDate's review fallback, used only where offerChecked found no later check, and the review carried into the Checked that offerSeenText takes",
   },
   'src/format/wallet.ts': {
     reads: 1,

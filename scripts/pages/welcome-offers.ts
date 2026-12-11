@@ -11,10 +11,10 @@ import {
   offerTerms,
 } from '../../src/engine/offers.ts'
 import { BONUS_RULES_COLUMN } from '../../src/engine/bonus-rules.ts'
+import { offerSeenText } from '../../src/engine/checked.ts'
 import {
   currencyName,
   listed,
-  possessive,
   shortDate,
   wholeDollars,
 } from '../../src/engine/text.ts'
@@ -61,12 +61,19 @@ const publicTerms = (ctx: PageContext, o: RankedOffer) =>
 // under the name, and who can get it again one tap away.
 // "checked Nov 4, 2026" (the review), or after a source check saw the offer
 // "offer seen on Chase's page Dec 4, 2026".
-const rowDate = (ctx: PageContext, o: RankedOffer) =>
-  o.checked !== undefined &&
-  o.checkedBy !== undefined &&
-  o.checkedBy !== 'review'
-    ? `offer seen on ${possessive(ctx.issuerName(o.issuer))} page ${shortDate(o.checked)}`
+const rowDate = (ctx: PageContext, o: RankedOffer) => {
+  const card = ctx.cards.get(o.cardId)
+  return o.checked !== undefined &&
+    o.checkedBy !== undefined &&
+    o.checkedBy !== 'review' &&
+    card !== undefined
+    ? offerSeenText(
+        { day: o.checked, by: o.checkedBy, reviewed: o.lastVerified },
+        card,
+        ctx.catalog.issuers.find((i) => i.id === o.issuer),
+      )
     : `checked ${shortDate(o.lastVerified)}`
+}
 
 export function offerRow(ctx: PageContext, o: RankedOffer, rank: number) {
   const card = ctx.cards.get(o.cardId)

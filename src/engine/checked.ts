@@ -7,6 +7,7 @@ import {
   type CheckedBy,
 } from '../schema/checks.ts'
 import type { Catalog } from '../schema/catalog.ts'
+import type { Issuer } from '../schema/issuer.ts'
 import { possessive, shortDate } from './text.ts'
 
 // The day a card (or its offer) was last checked against its issuer, as every
@@ -108,12 +109,44 @@ export function checkedDetail(c: Checked, issuer: string): string {
   }
 }
 
+const plain = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '')
+
+// Whether a page is on the issuer's own site: a label of its host starts with
+// the issuer's name or a search word (creditcards.chase.com is Chase's,
+// www.barclaycardus.com Barclays'), so a store card's offer on nordstrom.com
+// isn't TD Bank's.
+function onIssuerSite(
+  url: string,
+  issuer: Pick<Issuer, 'name' | 'search'>,
+): boolean {
+  const host = /^https?:\/\/([^/:?#]+)/i.exec(url)?.[1]?.toLowerCase() ?? ''
+  const words = [issuer.name, ...issuer.search]
+    .map(plain)
+    .filter((w) => w.length >= 3)
+  return host
+    .split('.')
+    .slice(0, -1)
+    .some((label) => words.some((w) => label.startsWith(w)))
+}
+
 // An offer's date: "offer seen on Amex's page Dec 4, 2026" after a check,
-// "per the issuer's page as of Nov 4, 2026" from the review.
-export function offerSeenText(c: Checked, issuer: string): string {
-  return c.by === 'review'
-    ? `per the bank's page as of ${shortDate(c.day)}`
-    : `offer seen on ${possessive(issuer)} page ${shortDate(c.day)}`
+// "offer seen on the card's page Dec 4, 2026" when an offer quote is on
+// another site than the issuer's (a partner's, as for store cards), "per the
+// bank's page as of Nov 4, 2026" from the review.
+export function offerSeenText(
+  c: Checked,
+  card: Pick<Card, 'evidence'>,
+  issuer: Pick<Issuer, 'name' | 'search'> | undefined,
+): string {
+  if (c.by === 'review') return `per the bank's page as of ${shortDate(c.day)}`
+  const quotes = checkedQuotes(card, 'offers')
+  const whose =
+    issuer !== undefined &&
+    quotes.length > 0 &&
+    quotes.every((e) => onIssuerSite(e.url, issuer))
+      ? possessive(issuer.name)
+      : "the card's"
+  return `offer seen on ${whose} page ${shortDate(c.day)}`
 }
 
 // The newest day a scheduled full run passed any card: the last weekly

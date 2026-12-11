@@ -612,7 +612,14 @@ export function cardChecked(
 // "Offer seen on American Express' page Dec 10, 2026." after a check, or
 // "Per the bank's page as of Nov 4, 2026.", as earnrate.dev dates it.
 function offerSeenLine(card: Card): string {
-  return `${capitalize(offerSeenText(offerChecked(card, loaded()), names().issuerName(card.issuer)))}.`
+  const c = loaded()
+  return `${capitalize(
+    offerSeenText(
+      offerChecked(card, c),
+      card,
+      c.issuers.find((i) => i.id === card.issuer),
+    ),
+  )}.`
 }
 
 // "Checked on American Express' pages Dec 1, 2026." (possessive(), as

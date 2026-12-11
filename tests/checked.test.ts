@@ -126,12 +126,52 @@ describe('the checked date', () => {
     expect(checkedDetail(day('automatic'), 'Chase')).toBe(
       "Automatic check: every quoted term is still on Chase's pages. Full review: Nov 4, 2026.",
     )
-    expect(offerSeenText(day('automatic'), 'Chase')).toBe(
+    const sapphire = catalog.cards.find(
+      (c) => c.id === 'chase-sapphire-preferred',
+    )
+    const chase = catalog.issuers.find((i) => i.id === 'chase')
+    if (!sapphire) throw new Error('no chase-sapphire-preferred')
+    expect(offerSeenText(day('automatic'), sapphire, chase)).toBe(
       "offer seen on Chase's page Dec 1, 2026",
     )
-    expect(offerSeenText(day('review'), 'Chase')).toBe(
+    expect(offerSeenText(day('review'), sapphire, chase)).toBe(
       "per the bank's page as of Dec 1, 2026",
     )
+  })
+
+  test("an offer quoted from a partner's site is the card's page, not the issuer's", () => {
+    const seen = (id: string) => {
+      const card = catalog.cards.find((c) => c.id === id)
+      if (!card) throw new Error(`no ${id}`)
+      return offerSeenText(
+        { day: '2026-12-10', by: 'automatic', reviewed: '2026-11-04' },
+        card,
+        catalog.issuers.find((i) => i.id === card.issuer),
+      )
+    }
+    expect(
+      Object.fromEntries(
+        [
+          'td-bank-nordstrom-credit-card',
+          'td-bank-nordstrom-visa',
+          'td-bank-target-circle-card',
+          'verizon-visa-card',
+          'chase-prime-visa',
+          'amex-gold',
+          'chase-sapphire-preferred',
+        ].map((id) => [id, seen(id)]),
+      ),
+    ).toEqual({
+      'td-bank-nordstrom-credit-card':
+        "offer seen on the card's page Dec 10, 2026",
+      'td-bank-nordstrom-visa': "offer seen on the card's page Dec 10, 2026",
+      'td-bank-target-circle-card':
+        "offer seen on the card's page Dec 10, 2026",
+      'verizon-visa-card': "offer seen on the card's page Dec 10, 2026",
+      'chase-prime-visa': "offer seen on Chase's page Dec 10, 2026",
+      'amex-gold': "offer seen on American Express' page Dec 10, 2026",
+      'chase-sapphire-preferred': "offer seen on Chase's page Dec 10, 2026",
+    })
   })
 
   test('offer lines say a check saw the offer, and read as before without one', () => {

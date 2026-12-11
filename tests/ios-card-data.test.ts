@@ -423,7 +423,7 @@ describe("a card's checked day", () => {
     })
     const engine = loadedWith(JSON.stringify(built.checks))
     const issuer = (c: Catalog['cards'][number]) =>
-      catalog.issuers.find((i) => i.id === c.issuer)?.name ?? ''
+      catalog.issuers.find((i) => i.id === c.issuer)
     // A card with an offer from each issuer: a card page takes a while.
     const byIssuer = new Map(
       catalog.cards
@@ -435,7 +435,7 @@ describe("a card's checked day", () => {
         offer: { asOf: string } | null
       }
       expect(page.offer?.asOf, card.id).toBe(
-        `${capitalize(offerSeenText(offerChecked(card, site), issuer(card)))}.`,
+        `${capitalize(offerSeenText(offerChecked(card, site), card, issuer(card)))}.`,
       )
     }
     expect(
