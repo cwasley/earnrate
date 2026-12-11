@@ -44,7 +44,8 @@ import {
   yearEndRedirects,
 } from '../scripts/pages/year-end.ts'
 import { creditWhere } from '../src/engine/rule-text.ts'
-import { offerCheckedOn, offerLastChecked } from '../src/engine/offers.ts'
+import { offerCheckedOn } from '../src/engine/offers.ts'
+import { offerChecked } from '../src/engine/checked.ts'
 import { FROM_OPENING } from '../src/engine/welcome-offers.ts'
 import {
   checkedEvidence,
@@ -208,7 +209,7 @@ describe('the built static pages', () => {
         const card = catalog.cards.find((c) => c.id === id)
         if (!card) throw new Error(`no card ${id}`)
         expect(date, id).toBe(`checked ${shortDate(offerCheckedOn(card))}`)
-        const shown = offerLastChecked(card, checks)
+        const shown = offerChecked(card, { ...catalog, checks }).day
         if (shown === offerCheckedOn(card))
           expect(after.get(id), id).toBe(`checked ${shortDate(shown)}`)
         else {

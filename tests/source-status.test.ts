@@ -14,7 +14,8 @@ import {
   loadCatalog,
   loadChecks,
 } from '../src/data/load.ts'
-import { offerCheckedOn, offerLastChecked } from '../src/engine/offers.ts'
+import { offerCheckedOn } from '../src/engine/offers.ts'
+import { offerChecked } from '../src/engine/checked.ts'
 import type { Card } from '../src/schema/card.ts'
 import type { Catalog } from '../src/schema/catalog.ts'
 import {
@@ -664,6 +665,8 @@ describe('reading a pass', () => {
   })
 
   test("an offer's date is the later of its review and a valid offers pass", () => {
+    const offerLastChecked = (card: Card, checks: SourceStatus | undefined) =>
+      offerChecked(card, { cards: [], ...(checks ? { checks } : {}) }).day
     expect(offerCheckedOn(alpha)).toBe('2026-11-04')
     expect(offerLastChecked(alpha, undefined)).toBe('2026-11-04')
     expect(offerLastChecked(alpha, earlier)).toBe('2026-11-27')

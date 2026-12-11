@@ -216,6 +216,14 @@ const shipped = SHIPPED.every(
     }).status === 0,
 )
 
+// CI's shallow checkout lacks those commits; say so rather than pass quietly.
+if (!shipped) {
+  console.warn(
+    `Skipped "engines already shipped": commits ${SHIPPED.join(', ')} aren't in this checkout (a shallow clone). It runs in a full clone.`,
+  )
+  test.skip("engines already shipped: skipped, the shipped commits aren't in this checkout", () => {})
+}
+
 describe.skipIf(!shipped)('engines already shipped', () => {
   test.each(SHIPPED)("%s's useChecks drops the offer days", async (commit) => {
     const source = (

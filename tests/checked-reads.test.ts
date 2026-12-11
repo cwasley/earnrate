@@ -3,15 +3,15 @@ import path from 'node:path'
 import { expect, test } from 'vitest'
 import { ROOT } from './helpers.ts'
 
-// Every line of shipped code that reads a card's review day
-// (`last_verified`, `offer_checked`, offerCheckedOn, or its carried copy
-// `lastVerified`). A date shown to a person comes from cardChecked or
+// Every line of shipped code or page template that reads a card's review
+// day (`last_verified`, `offer_checked`, offerCheckedOn called or passed on,
+// its carried copy `lastVerified`, or `Checked.reviewed`). A date shown to a person comes from cardChecked or
 // offerChecked (src/engine/checked.ts), the last passing check; only these
 // places read the review itself, each for the reason given. A new read
 // fails here: route it through checked.ts instead.
 const ALLOWED: Record<string, { reads: number; why: string }> = {
   'src/engine/checked.ts': {
-    reads: 8,
+    reads: 10,
     why: 'the shared functions: a check counts only when later than the review, which they fall back to',
   },
   'src/schema/card.ts': { reads: 2, why: 'the fields themselves' },
@@ -20,8 +20,8 @@ const ALLOWED: Record<string, { reads: number; why: string }> = {
     why: 'refuses an offer_checked not after last_verified',
   },
   'src/engine/offers.ts': {
-    reads: 3,
-    why: "OfferSummary.lastVerified, the offer's review, carried beside checked/checkedBy",
+    reads: 4,
+    why: "OfferSummary.lastVerified, the offer's review, carried beside checked/checkedBy, and offerCheckedOn's import and re-export",
   },
   'src/engine/wallet-summary.ts': {
     reads: 2,
@@ -56,6 +56,10 @@ const ALLOWED: Record<string, { reads: number; why: string }> = {
     why: "the IRS processors' fee page, not a card: the source check's status file has no day for it",
   },
   'src/schema/tax-payments.ts': { reads: 1, why: 'the field itself' },
+  'site/companies.html': {
+    reads: 2,
+    why: 'names the fields in prose, explaining how cards are checked; reads no date',
+  },
   'src/schema/bill-prices.ts': { reads: 1, why: 'the field itself' },
 }
 
@@ -68,7 +72,8 @@ const DIRS = [
   'pass',
   'monitor',
 ]
-const READ = /last_verified|offer_checked|offerCheckedOn\(|lastVerified/
+const READ =
+  /last_verified|offer_checked|offerCheckedOn\b|lastVerified|\.reviewed\b|\{[^}]*\breviewed\b[^}]*\}\s*=/
 
 async function sources(dir: string): Promise<string[]> {
   const entries = await readdir(path.join(ROOT, dir), { withFileTypes: true })
@@ -79,7 +84,7 @@ async function sources(dir: string): Promise<string[]> {
       if (e.name !== 'node_modules' && e.name !== 'dist')
         out.push(...(await sources(rel)))
     } else if (
-      /\.(ts|tsx|js|mjs)$/.test(e.name) &&
+      /\.(ts|tsx|js|mjs|html)$/.test(e.name) &&
       !/\.test\.ts$/.test(e.name)
     ) {
       out.push(rel)
