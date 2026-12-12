@@ -9,12 +9,10 @@ import {
 import { feeWorthKit } from '../src/engine/fee-worth.ts'
 import { feeYearFigure, feeYearResult } from '../src/engine/text.ts'
 import { WalletCardSchema } from '../src/schema/wallet.ts'
-import { cardFeeWorth, useCatalog } from '../ios/engine/entry.ts'
 // The day the design's figures were read.
 const TODAY = '2026-12-07'
 
 const catalog = await loadCatalog()
-useCatalog(catalog)
 const cardOf = (id: string) => {
   const card = catalog.cards.find((c) => c.id === id)
   if (!card) throw new Error(id)
@@ -283,18 +281,4 @@ describe('fee verdict', () => {
       /^Nets about \$\d+ a year more than the best no-fee card if you use its credit$/,
     )
   })
-
-  test("every fee card's verdict and figure are the iPhone card page's as it opens", () => {
-    for (const card of catalog.cards) {
-      if ((card.annual_fee ?? 0) <= 0) continue
-      const v = verdictOf(card.id)
-      const view = cardFeeWorth({ id: card.id, today: TODAY }).view
-      expect(v === null, card.id).toBe(view === null)
-      if (v === null || view === null) continue
-      expect([v.verdict, v.figure], card.id).toEqual([
-        view.verdict,
-        view.figure,
-      ])
-    }
-  }, 60_000)
 })

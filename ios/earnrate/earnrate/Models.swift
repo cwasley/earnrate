@@ -948,6 +948,8 @@ struct CreditMarks: Decodable, Equatable {
         let worth: String?
         let answer: String?
         let state: String
+        // Under the amount: what a card not held's credit needs.
+        var note: String? = nil
     }
 
     let title: String
@@ -1718,67 +1720,83 @@ struct BonusRules: Decodable {
 
 // Whether the fee is worth it: the section as it opens, and the engine's
 // working (`basis`, kept as the engine wrote it) that each tap hands back
-// to `feeWorthView`.
-struct FeeWorth {
-    let section: FeeSection
+// to `feeCheckView`.
+struct FeeCheck {
+    let section: FeeCheckSection
     let basis: Data?
-    // "held", "alone" or "not-held": the wallet the basis was worked out for.
-    let mode: String?
+    // Whether the basis was worked out for a card in the wallet.
+    let held: Bool?
 
     init(_ data: Data) throws {
-        section = try JSONDecoder().decode(FeeSection.self, from: data)
+        section = try JSONDecoder().decode(FeeCheckSection.self, from: data)
         let object = try JSONSerialization.jsonObject(with: data) as? [String: Any]
         let basis = object?["basis"] as? [String: Any]
         self.basis = try basis.map { try JSONSerialization.data(withJSONObject: $0) }
-        mode = basis?["mode"] as? String
+        held = basis?["held"] as? Bool
     }
 }
 
-struct FeeSection: Decodable {
+struct FeeCheckSection: Decodable {
     let title: String
-    let view: FeeView?
+    let view: FeeCheckScreen?
     let countedTitle: String
-    let counted: [String]
+    let notCountedTitle: String
 }
 
-struct FeeView: Decodable, Equatable {
-    // Dollars a year: extra earning then the credits counted, on a bar as
-    // long as extra earning and every credit (or `mark`), a tick at `mark`.
-    struct Bar: Decodable, Equatable {
-        let extra: Double
-        let credits: Double
-        let all: Double
-        let mark: Double
-    }
-
-    struct Legend: Decodable, Equatable, Hashable {
-        let kind: String // "extra", "less", "credits", "fee"
-        let label: String
-        let value: String
-    }
-
-    struct Level: Decodable, Equatable, Identifiable {
+// "Is the fee worth it?": what covers the fee, as `src/engine/fee-check.ts`
+// says it, with the legend's dollars written out.
+struct FeeCheckScreen: Decodable, Equatable {
+    struct Option: Decodable, Equatable, Identifiable {
         let id: String
         let name: String
     }
 
-    struct Spending: Decodable, Equatable {
-        let label: String
-        let levels: [Level]
-        let level: String
-        let hint: String
-    }
-
-    // "Compared with": "A no-fee card" or "Your other cards".
+    // "Compared with": the person's cards or a no-fee 2% card.
     struct Against: Decodable, Equatable {
         let label: String
-        let options: [Level]
+        let options: [Option]
         let selected: String
     }
 
-    // Where a card held with others adds to them, a row a spending line.
-    struct Breakdown: Decodable, Equatable {
-        struct Row: Decodable, Equatable, Hashable {
+    // Less / Typical / More, or how much the person uses the card's brand.
+    struct Tap: Decodable, Equatable {
+        let kind: String
+        let ask: String
+        let options: [Option]
+        let selected: String
+        let hint: String
+    }
+
+    // What covers the fee, in whole dollars, in the bar's order.
+    struct Part: Decodable, Equatable, Hashable {
+        let kind: String // "credits", "points", "earning", "perks"
+        let label: String
+        let value: Double
+    }
+
+    struct Potential: Decodable, Equatable {
+        let label: String
+        let value: Double
+    }
+
+    struct Legend: Decodable, Equatable, Hashable {
+        let kind: String // a part's kind, or "potential"
+        let label: String
+        let value: String
+    }
+
+    struct FeeLegend: Decodable, Equatable {
+        let label: String
+        let value: String
+    }
+
+    struct Zero: Decodable, Equatable {
+        let line: String
+        let note: String
+    }
+
+    struct Rows: Decodable, Equatable {
+        struct Item: Decodable, Equatable, Hashable {
             let label: String
             let detail: String
             let value: String
@@ -1786,26 +1804,43 @@ struct FeeView: Decodable, Equatable {
         }
 
         let title: String
-        let rows: [Row]
+        let items: [Item]
     }
 
-    let verdict: String
-    let tone: String // "good", "weak", "plain", "maybe"
-    let figure: String
-    let note: String
-    // A card held with other cards: what it's compared with.
+    struct NotCounted: Decodable, Equatable {
+        let shown: [String]
+        let more: [String]
+    }
+
+    // The engine's words over the credit picker.
+    struct Credits: Decodable, Equatable {
+        let title: String
+        let summary: String
+    }
+
+    let headline: String
+    let result: String
+    let resultNote: String
+    let kind: String // "worth", "even", "not"
+    let zero: Zero?
+    let parts: [Part]
+    let covered: Double
+    let fee: Double
+    let potential: Potential?
     let against: Against?
-    let bar: Bar
-    let legend: [Legend]
-    let spoken: String
-    // Against the other cards only, closed until tapped.
-    let breakdown: Breakdown?
-    // A card not held: its credits to try here, none of it saved.
-    let credits: CreditMarks?
-    // Nil when no spending level changes the figure.
-    let spending: Spending?
-    // What's counted, for the comparison shown.
+    let tap: Tap?
+    let rows: Rows
+    let notCounted: NotCounted?
+    let breakEven: String?
+    let credits: Credits?
     let counted: [String]
+    let legend: [Legend]
+    let feeLegend: FeeLegend
+    let spoken: String
+    // "and 4 more": the perks not shown, a tap away.
+    let more: String?
+    // A card not held: its credits to try here, none of it saved.
+    let marks: CreditMarks?
 }
 
 struct About: Decodable {

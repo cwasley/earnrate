@@ -3,8 +3,8 @@ import {
   answer,
   bestSetups,
   bigPurchase,
-  cardFeeWorth,
-  feeWorthView,
+  cardFeeCheck,
+  feeCheckView,
   compareCards,
   nextCard,
   widgets,
@@ -75,15 +75,15 @@ describe('no iPhone app screen shows a negative figure', () => {
       for (const card of sweptCards(catalog.cards)) {
         if ((card.annual_fee ?? 0) <= 0) continue
         for (const wallet of [alone(card.id), withOthers(card.id), undefined]) {
-          const worth = cardFeeWorth({ id: card.id, wallet, today: TODAY })
-          scan(`app fee worth ${card.id}`, worth, found)
+          const worth = cardFeeCheck({ id: card.id, wallet, today: TODAY })
+          scan(`app fee check ${card.id}`, worth, found)
           if (worth.basis === null) continue
-          for (const level of ['less', 'more'] as const)
+          for (const { id: level } of worth.basis.levels)
             for (const picked of [[], undefined])
-              for (const against of ['no-fee', 'others'] as const)
+              for (const against of ['baseline', 'cards'] as const)
                 scan(
-                  `app fee worth ${card.id} ${level} ${against}`,
-                  feeWorthView({ basis: worth.basis, level, picked, against }),
+                  `app fee check ${card.id} ${level} ${against}`,
+                  feeCheckView({ basis: worth.basis, level, picked, against }),
                   found,
                 )
         }

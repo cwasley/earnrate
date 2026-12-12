@@ -11,21 +11,25 @@ struct CardPageView: View {
     var offerFirst = false
 
     @State private var page: CardPage?
-    @State private var worth: FeeWorth?
+    @State private var fee: FeeCheck?
     // Whether the fee is worth it is extra: when it can't be worked out,
     // the section is left out rather than shown loading.
-    @State private var worthFailed = false
-    // The fee section after a tap, from what `worth` worked out; until
-    // then, `worth`'s own.
-    @State private var feeView: FeeView?
+    @State private var feeFailed = false
+    // The fee section after a tap, from what `fee` worked out; until then,
+    // `fee`'s own.
+    @State private var feeView: FeeCheckScreen?
     @State private var feeAsks = 0
-    @State private var level = "typical"
-    // "no-fee" or "others": a held card's comparison, never saved.
-    @State private var against = "no-fee"
-    @State private var whyOpen = false
-    // The credits tried on a card not held; nil is every one. Never saved.
+    // The level and the comparison tried here, never saved; nil is as the
+    // section opens.
+    @State private var level: String?
+    @State private var against: String?
+    // The credits tried on a card not held; nil is as the section opens.
+    // Never saved.
     @State private var whatIf: [String]?
+    // Every fold in the section starts closed.
     @State private var creditsOpen = false
+    @State private var rowsOpen = false
+    @State private var moreOpen = false
     @State private var failure: String?
     @State private var refusal: String?
     @State private var removal: Removal?
@@ -36,6 +40,7 @@ struct CardPageView: View {
     @State private var watchRefused = false
     @State private var scrolled = false
     private static let feeAnchor = "fee"
+    private static let feeEnd = "fee-end"
     // A heading scrolled to the very top sits under the bar; a quarter of
     // the way down it shows at every text size, as a digest tap's does.
     private static let headingAt = UnitPoint(x: 0.5, y: 0.25)
@@ -76,23 +81,45 @@ struct CardPageView: View {
                             try? await Task.sleep(for: .milliseconds(350))
                             proxy.scrollTo(Self.creditsAnchor, anchor: .top)
                         }
-                        // `#fee` scrolls to the fee section, `#use` opens its credits
-                        // too, `#pick=a,b` tries only those credits of a card not held,
-                        // `#others` compares it with the other cards, `#why` with
-                        // where it adds open.
-                        .onChange(of: worth?.section.view?.verdict) {
-                            guard worth != nil, !scrolled, let detail = model.screenshotDetail, detail.hasPrefix("\(id)#") else { return }
-                            let part = String(detail.dropFirst(id.count + 1))
-                            guard ["fee", "use", "others", "why"].contains(part) || part.hasPrefix("pick=") else { return }
+                        // `#fee` scrolls to the fee section. Joined by `&`: `use` opens
+                        // its credits, `why` what covers it, `more` the perks behind
+                        // "and N more"; `cards` or `baseline` picks what it's compared
+                        // with, `level=rarely` a level, `pick=a,b` only those credits
+                        // of a card not held.
+                        .onChange(of: fee?.section.view?.headline) {
+                            guard fee != nil, !scrolled, let detail = model.screenshotDetail, detail.hasPrefix("\(id)#") else { return }
+                            let parts = detail.dropFirst(id.count + 1).split(separator: "&").map(String.init)
+                            guard parts.contains("fee") else { return }
                             scrolled = true
-                            if part == "use" { creditsOpen = true }
-                            if part == "others" || part == "why" { against = "others" }
-                            if part == "why" { whyOpen = true }
-                            if part.hasPrefix("pick=") { whatIf = part.dropFirst(5).split(separator: ",").map(String.init) }
+                            for part in parts {
+                                switch part {
+                                case "use": creditsOpen = true
+                                case "why": rowsOpen = true
+                                case "more": moreOpen = true
+                                case "cards", "baseline": against = part
+                                default:
+                                    if part.hasPrefix("level=") { level = String(part.dropFirst(6)) }
+                                    if part.hasPrefix("pick=") { whatIf = part.dropFirst(5).split(separator: ",").map(String.init) }
+                                }
+                            }
+                            // As a fee reminder opens it; with `at=header` the headline
+                            // low, so the switch above it shows at every size; `at=tap`
+                            // (`credits`, `rows`, `perks`) that part under the bar; `low`
+                            // the section's end at the bottom.
+                            let at = parts.first { $0.hasPrefix("at=") }.map { String($0.dropFirst(3)) }
+                            let (target, place): (String, UnitPoint) = if parts.contains("low") {
+                                (Self.feeEnd, .bottom)
+                            } else if at == "header" {
+                                (Self.feeAnchor, UnitPoint(x: 0.5, y: 0.85))
+                            } else if let at {
+                                ("fee-\(at)", UnitPoint(x: 0.5, y: 0.12))
+                            } else {
+                                (Self.feeAnchor, Self.headingAt)
+                            }
                             Task {
                                 for pause in [350, 1200] {
                                     try? await Task.sleep(for: .milliseconds(pause))
-                                    proxy.scrollTo(Self.feeAnchor, anchor: Self.headingAt)
+                                    proxy.scrollTo(target, anchor: place)
                                 }
                             }
                         }
@@ -130,28 +157,30 @@ struct CardPageView: View {
             // on what was worked out, which they don't change. One worked out
             // before the card was added or removed is for the other kind of
             // card, so the section shows loading until the new one is in.
-            if let mode = worth?.mode, (mode == "not-held") == held {
-                worth = nil
+            if let was = fee?.held, was != held {
+                fee = nil
                 feeView = nil
+                whatIf = nil
+                against = nil
             } else {
                 await showFee()
             }
-            if let cached = model.cachedFeeWorth(id) {
-                worth = cached
+            if let cached = model.cachedFeeCheck(id) {
+                fee = cached
             } else {
                 do {
                     #if DEBUG
                     let clock = ContinuousClock()
                     let began = clock.now
-                    defer { print("fee worth for \(id) in \(began.duration(to: clock.now))") }
+                    defer { print("fee check for \(id) in \(began.duration(to: clock.now))") }
                     #endif
-                    let found = try await model.feeWorth(id)
+                    let found = try await model.feeCheck(id)
                     guard revision == model.revision else { return }
-                    worth = found
-                    worthFailed = false
+                    fee = found
+                    feeFailed = false
                 } catch {
                     guard revision == model.revision else { return }
-                    worthFailed = true
+                    feeFailed = true
                     return
                 }
             }
@@ -425,51 +454,25 @@ struct CardPageView: View {
         }
 
         // Worked out after the page shows; gone if the card has none.
-        if page.feeWorthLater && !worthFailed && (worth == nil || worth?.section.view != nil) {
+        if page.feeWorthLater && !feeFailed && (fee == nil || fee?.section.view != nil) {
+            let view = feeView ?? fee?.section.view
             Section {
-                if let worth, let view = feeView ?? worth.section.view {
-                    // Two rows that read as one: the first is short at every
-                    // text size, so a scroll to it can leave the heading in
-                    // view above (a tall row lands with its heading under
-                    // the bar).
-                    FeeHeadline(view: view)
-                        .listRowInsets(EdgeInsets(top: 15, leading: 20, bottom: 0, trailing: 20))
-                        .listRowSeparator(.hidden, edges: .bottom)
-                        .id(Self.feeAnchor)
-                    FeeSummary(view: view)
-                        .listRowInsets(EdgeInsets(top: 4, leading: 20, bottom: 15, trailing: 20))
-                        .listRowSeparator(.hidden, edges: .top)
-                    if let breakdown = view.breakdown {
-                        FeeBreakdown(breakdown: breakdown, expanded: $whyOpen)
-                    }
-                    if held {
-                        if let marks = page.creditUse {
-                            CreditUseDisclosure(id: id, marks: marks, expanded: $creditsOpen)
-                        }
-                    } else if let marks = view.credits {
-                        CreditUseDisclosure(id: id, marks: marks, expanded: $creditsOpen) { tile in
-                            var picked = whatIf ?? marks.tiles.map(\.id)
-                            if let at = picked.firstIndex(of: tile.id) { picked.remove(at: at) } else { picked.append(tile.id) }
-                            whatIf = picked
-                        }
-                    }
-                    if let spending = view.spending {
-                        FeeSpending(spending: spending, level: $level)
-                    }
+                if let fee, let view {
+                    feeRows(page, fee.section, view)
                 } else {
                     ProgressView()
                         .frame(maxWidth: .infinity)
                 }
             } header: {
                 VStack(alignment: .leading, spacing: 10) {
-                    SectionTitle(worth?.section.title ?? "Is the fee worth it?")
-                    if let choice = (feeView ?? worth?.section.view)?.against {
-                        FeeAgainst(against: choice, selected: $against)
+                    SectionTitle(fee?.section.title ?? "Is the fee worth it?")
+                    if let choice = view?.against {
+                        FeeCheckAgainst(against: choice, selected: Binding(get: { against ?? choice.selected }, set: { against = $0 }))
                     }
                 }
             }
 
-            if let section = worth?.section, let view = feeView ?? section.view, !view.counted.isEmpty {
+            if let section = fee?.section, let view, !view.counted.isEmpty {
                 Section {
                     DisclosureGroup(section.countedTitle) {
                         ForEach(view.counted, id: \.self) {
@@ -479,239 +482,67 @@ struct CardPageView: View {
                         }
                     }
                     .font(.subheadline)
+                    .id(Self.feeEnd)
                 }
             }
         }
     }
 
-    // The fee section for the spending level and credits picked, from what
-    // was worked out: a held card's credits as marked in the wallet, a card
-    // not held's as tried here. Should that fail, the section as `worth`
+    // The section's rows, short until someone digs: the headline, the bar
+    // and the result, then the tap, and the folds, every one closed.
+    @ViewBuilder private func feeRows(_ page: CardPage, _ section: FeeCheckSection, _ view: FeeCheckScreen) -> some View {
+        // Two rows that read as one: the first is short at every text size,
+        // so a scroll to it can leave the heading in view above (a tall row
+        // lands with its heading under the bar).
+        FeeCheckHeadline(view: view)
+            .listRowInsets(EdgeInsets(top: 16, leading: 20, bottom: 0, trailing: 20))
+            .listRowSeparator(.hidden, edges: .bottom)
+            .id(Self.feeAnchor)
+        FeeCheckSummary(view: view)
+            .listRowInsets(EdgeInsets(top: 12, leading: 20, bottom: 16, trailing: 20))
+            .listRowSeparator(.hidden, edges: .top)
+        if let tap = view.tap {
+            FeeCheckTap(tap: tap, selected: Binding(get: { level ?? tap.selected }, set: { level = $0 }))
+                .id("fee-tap")
+        }
+        if held {
+            if let marks = page.creditUse, let words = view.credits {
+                CreditUseDisclosure(id: id, marks: CreditMarks(title: words.title, summary: words.summary, tiles: marks.tiles, enroll: marks.enroll), expanded: $creditsOpen)
+                    .id("fee-credits")
+            }
+        } else if let marks = view.marks {
+            CreditUseDisclosure(id: id, marks: marks, expanded: $creditsOpen) { tile in
+                var picked = whatIf ?? marks.tiles.filter { $0.answer == "used" }.map(\.id)
+                if let at = picked.firstIndex(of: tile.id) { picked.remove(at: at) } else { picked.append(tile.id) }
+                whatIf = picked
+            }
+            .id("fee-credits")
+        }
+        if !view.rows.items.isEmpty {
+            FeeCheckRows(rows: view.rows, expanded: $rowsOpen)
+                .id("fee-rows")
+        }
+        if let notCounted = view.notCounted {
+            FeeCheckNotCounted(title: section.notCountedTitle, shown: notCounted.shown, more: view.more, rest: notCounted.more, expanded: $moreOpen)
+                .id("fee-perks")
+        }
+    }
+
+    // The fee section for the level, comparison and credits picked, from
+    // what was worked out: a held card's credits as marked in the wallet, a
+    // card not held's as tried here. Should that fail, the section as `fee`
     // opened, never one left from before.
     private func showFee() async {
-        guard let worth, let basis = worth.basis else {
+        guard let fee, let basis = fee.basis else {
             feeView = nil
             return
         }
         let picked = held ? (page?.creditUse?.tiles.filter { $0.answer == "used" }.map(\.id) ?? []) : whatIf
         feeAsks += 1
         let ask = feeAsks
-        let next = try? await model.feeWorthView(basis, level: level, picked: picked, against: against)
+        let next = try? await model.feeCheckView(basis, level: level, picked: picked, against: against)
         guard ask == feeAsks else { return }
         withAnimation(.snappy) { feeView = next }
-    }
-}
-
-// Whether the fee is worth it at a glance: the verdict, one yearly figure
-// and what it's against, then a bar of extra earning (blue) and the credits
-// counted (green) against a tick at the fee, the unfilled part credits not
-// counted, and what each is under it.
-private struct FeeHeadline: View {
-    let view: FeeView
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(view.verdict)
-                .font(.footnote.weight(.semibold))
-                .textCase(.uppercase)
-                .foregroundStyle(FeeSummary.color(view.tone))
-            Text(view.figure)
-                .font(.figure(.largeTitle))
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(view.verdict). \(view.figure)")
-    }
-}
-
-private struct FeeSummary: View {
-    let view: FeeView
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(view.note)
-                .font(.subheadline)
-                .foregroundStyle(Color.inkSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-            FeeBar(bar: view.bar)
-                .padding(.top, 10)
-            FeeLegend(legend: view.legend)
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(view.note)
-        .accessibilityValue(view.spoken)
-    }
-
-    static func color(_ tone: String) -> Color {
-        switch tone {
-        case "good": .positive
-        case "weak": .caution
-        case "plain": .inkSecondary
-        default: .maybe
-        }
-    }
-}
-
-private struct FeeBar: View {
-    let bar: FeeView.Bar
-
-    var body: some View {
-        GeometryReader { g in
-            let width = g.size.width
-            let top = max(bar.extra + bar.all, bar.mark, 1)
-            let x = { (dollars: Double) in width * min(max(dollars / top, 0), 1) }
-            let track = RoundedRectangle(cornerRadius: 6, style: .continuous)
-            ZStack(alignment: .leading) {
-                track.fill(.fill.tertiary)
-                HStack(spacing: 0) {
-                    Rectangle().fill(Color.blue).frame(width: x(bar.extra))
-                    Rectangle().fill(Color.positive).frame(width: x(bar.credits))
-                }
-                .frame(width: width, alignment: .leading)
-                .clipShape(track)
-                Capsule().fill(.primary)
-                    .frame(width: 2, height: 30)
-                    .offset(x: min(max(x(bar.mark) - 1, 0), width - 2))
-            }
-            .frame(height: 22)
-            .frame(maxHeight: .infinity)
-        }
-        .frame(height: 30)
-        .animation(.snappy, value: bar)
-        .accessibilityHidden(true)
-    }
-}
-
-// "■ Extra points $28   ■ Credits $240   Fee $325" on one line while it
-// fits, else one under another.
-private struct FeeLegend: View {
-    let legend: [FeeView.Legend]
-
-    var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 8) {
-                ForEach(Array(legend.enumerated()), id: \.element) { at, item in
-                    if at > 0 { Spacer(minLength: 0) }
-                    entry(item).fixedSize()
-                }
-            }
-            VStack(alignment: .leading, spacing: 4) {
-                ForEach(legend, id: \.self) {
-                    entry($0).fixedSize(horizontal: false, vertical: true)
-                }
-            }
-        }
-        .font(.caption)
-        .foregroundStyle(Color.inkSecondary)
-        .accessibilityHidden(true)
-    }
-
-    private func entry(_ item: FeeView.Legend) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 5) {
-            if let dot = Self.dot(item.kind) {
-                RoundedRectangle(cornerRadius: 2).fill(dot)
-                    .frame(width: 8, height: 8)
-            }
-            Text(item.label) + Text(" ") + Text(item.value).bold().foregroundStyle(.primary)
-        }
-    }
-
-    private static func dot(_ kind: String) -> Color? {
-        switch kind {
-        case "extra": .blue
-        case "credits": .positive
-        default: nil
-        }
-    }
-}
-
-// "Compared with": a no-fee card or the person's other cards, tried here,
-// never saved.
-private struct FeeAgainst: View {
-    let against: FeeView.Against
-    @Binding var selected: String
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(against.label)
-                .font(.footnote)
-                .foregroundStyle(Color.inkSecondary)
-                .textCase(nil)
-            Picker(against.label, selection: $selected) {
-                ForEach(against.options) { Text($0.name).tag($0.id) }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-        }
-        .sensoryFeedback(.selection, trigger: selected)
-    }
-}
-
-// Where a card held with others adds to them: a row a spending line, the
-// line and both rates, and the dollars it adds on the right.
-private struct FeeBreakdown: View {
-    @Environment(\.dynamicTypeSize) private var size
-    let breakdown: FeeView.Breakdown
-    @Binding var expanded: Bool
-
-    var body: some View {
-        // At the accessibility sizes the dollars go under the line, so no
-        // word is cut to make room beside it.
-        let layout = size.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
-            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
-        DisclosureGroup(isExpanded: $expanded) {
-            ForEach(breakdown.rows, id: \.self) { row in
-                layout {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(row.label)
-                            .font(.subheadline.weight(.semibold))
-                        if !row.detail.isEmpty {
-                            Text(row.detail)
-                                .font(.footnote)
-                                .foregroundStyle(Color.inkSecondary)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .fixedSize(horizontal: false, vertical: true)
-                    Text(row.value)
-                        .font(.subheadline.weight(row.zero ? .regular : .semibold))
-                        .foregroundStyle(row.zero ? Color.inkSecondary : Color.primary)
-                        .fixedSize()
-                }
-                .accessibilityElement(children: .combine)
-            }
-        } label: {
-            Text(breakdown.title)
-                .font(.subheadline)
-        }
-    }
-}
-
-// Less, Typical or More of the card's bonus spending: tried here, never
-// saved.
-private struct FeeSpending: View {
-    let spending: FeeView.Spending
-    @Binding var level: String
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(spending.label)
-                .font(.footnote)
-                .foregroundStyle(Color.inkSecondary)
-            Picker(spending.label, selection: $level) {
-                ForEach(spending.levels) { Text($0.name).tag($0.id) }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            Text(spending.hint)
-                .font(.caption)
-                .foregroundStyle(Color.inkSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .padding(.vertical, 4)
-        .sensoryFeedback(.selection, trigger: level)
     }
 }
 

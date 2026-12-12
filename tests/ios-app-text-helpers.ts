@@ -8,8 +8,8 @@ import {
   bonusRulesScreen,
   bonusWidget,
   brief,
-  cardFeeWorth,
-  feeWorthView,
+  cardFeeCheck,
+  feeCheckView,
   cardIndex,
   cardPage,
   cards,
@@ -322,23 +322,23 @@ export function screens(wallet: Wallets[string]): [string, unknown][] {
       }),
     ])
     if ((catalog.cards.find((c) => c.id === id)?.annual_fee ?? 0) > 0) {
-      const worth = cardFeeWorth({ id, wallet, today })
-      shown.push([`fee worth ${id}`, worth])
+      const worth = cardFeeCheck({ id, wallet, today })
+      shown.push([`fee check ${id}`, worth])
       if (worth.basis !== null)
-        for (const level of ['less', 'typical', 'more'] as const)
-          for (const against of ['no-fee', 'others'] as const)
+        for (const { id: level } of worth.basis.levels)
+          for (const against of ['baseline', 'cards'] as const)
             shown.push([
-              `fee worth ${id} ${level} ${against}`,
-              feeWorthView({ basis: worth.basis, level, picked: [], against }),
+              `fee check ${id} ${level} ${against}`,
+              feeCheckView({ basis: worth.basis, level, picked: [], against }),
             ])
-      const own = cardFeeWorth({ id, wallet, today, spending: OWN_SPENDING })
-      shown.push([`fee worth ${id}, own spending`, own])
+      const own = cardFeeCheck({ id, wallet, today, spending: OWN_SPENDING })
+      shown.push([`fee check ${id}, own spending`, own])
       if (own.basis !== null)
-        for (const level of ['less', 'typical', 'more'] as const)
-          for (const against of ['no-fee', 'others'] as const)
+        for (const { id: level } of own.basis.levels)
+          for (const against of ['baseline', 'cards'] as const)
             shown.push([
-              `fee worth ${id}, own spending, ${level} ${against}`,
-              feeWorthView({ basis: own.basis, level, picked: [], against }),
+              `fee check ${id}, own spending, ${level} ${against}`,
+              feeCheckView({ basis: own.basis, level, picked: [], against }),
             ])
     }
     for (const other of held.filter((o) => o !== id).slice(0, 3))
