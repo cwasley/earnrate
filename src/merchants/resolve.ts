@@ -131,12 +131,22 @@ function bookingWords(words: string): string[] {
 // travel activity"), what the data says it's for ("activities"), and a
 // site's own `what` (AAdvantage Hotels: hotels). `kinds` are the words for
 // a kind of booking anywhere: a booking's name that isn't also a store's
-// ("Hotel", not "Airbnb"), so a kind a site has no booking for goes to the
-// site itself.
+// ("Hotel", not "Airbnb"). Words one booking answers to are one kind
+// everywhere ("car" and "car rental", "attraction" and "activity"), so a
+// site's booking takes every word for its kind (`byKind`). A kind a site
+// has no booking for goes to the site itself only when it's `general`: it
+// books anything, or more than one kind.
+type SiteEntry = {
+  site: Merchant
+  things: Map<string, Merchant>
+  byKind: Map<string, Merchant>
+  general: boolean
+}
 type SiteIndex = {
   size: number
-  sites: Map<string, { site: Merchant; things: Map<string, Merchant> }>
+  sites: Map<string, SiteEntry>
   kinds: Set<string>
+  kindOf: (word: string) => string
 }
 const siteBookingIndexes = new WeakMap<Merchant[], SiteIndex>()
 function siteBookings(catalog: Catalog): SiteIndex {
@@ -150,39 +160,63 @@ function siteBookings(catalog: Catalog): SiteIndex {
       .filter((m) => m.kind !== 'booking')
       .flatMap((m) => [m.name, ...m.aliases].map(normalizeMerchantName)),
   )
-  const whatOf = (id: string) =>
-    catalog.travelSites?.find((s) => s.merchant === id)?.what
+  const entryOf = (id: string) =>
+    catalog.travelSites?.find((s) => s.merchant === id)
+  const parent = new Map<string, string>()
+  const kindOf = (word: string): string => {
+    const up = parent.get(word)
+    return up === undefined || up === word ? word : kindOf(up)
+  }
+  const sameKind = (words: string[]) => {
+    const [first, ...rest] = words.map(kindOf)
+    if (first !== undefined) for (const w of rest) parent.set(w, first)
+  }
   const sites: SiteIndex['sites'] = new Map()
   const kinds = new Set<string>()
   for (const site of merchants) {
     if (site.kind === 'booking') continue
-    const listed = catalog.travelSites?.some((s) => s.merchant === site.id)
-    if (!listed && (site.kind !== 'portal' || site.booked_via.length === 0))
+    const entry = entryOf(site.id)
+    if (!entry && (site.kind !== 'portal' || site.booked_via.length === 0))
       continue
     const keys = [site.name, ...site.aliases].map(normalizeMerchantName)
     const things = new Map<string, Merchant>()
     const add = (thing: string | undefined, to: Merchant, kind: boolean) => {
-      if (thing === undefined) return
-      for (const form of bookingWords(normalizeMerchantName(thing))) {
+      if (thing === undefined) return []
+      const forms = bookingWords(normalizeMerchantName(thing))
+      for (const form of forms) {
         if (!things.has(form)) things.set(form, to)
         if (kind && !stores.has(form)) kinds.add(form)
       }
+      return forms
     }
-    add(whatOf(site.id), site, false)
+    sameKind(add(entry?.what, site, false))
     for (const id of site.booked_via) {
       const booking = findMerchant(catalog, id)
       if (booking?.kind !== 'booking') continue
-      add(/^(.+?) through /i.exec(booking.name)?.[1], booking, true)
-      add(whatOf(id), booking, false)
+      const words = [
+        ...add(/^(.+?) through /i.exec(booking.name)?.[1], booking, true),
+        ...add(entryOf(id)?.what, booking, false),
+      ]
       for (const alias of booking.aliases.map(normalizeMerchantName)) {
         const key = keys.find((k) => alias.startsWith(`${k} `))
-        if (key) add(alias.slice(key.length + 1), booking, true)
+        if (key) words.push(...add(alias.slice(key.length + 1), booking, true))
       }
+      sameKind(words)
     }
-    for (const key of keys)
-      if (!sites.has(key)) sites.set(key, { site, things })
+    const at: SiteEntry = {
+      site,
+      things,
+      byKind: new Map(),
+      general: entry?.books.includes('travel') ?? false,
+    }
+    for (const key of keys) if (!sites.has(key)) sites.set(key, at)
   }
-  const index = { size, sites, kinds }
+  for (const at of new Set(sites.values())) {
+    for (const [word, to] of at.things)
+      if (!at.byKind.has(kindOf(word))) at.byKind.set(kindOf(word), to)
+    if (at.byKind.size > 1) at.general = true
+  }
+  const index = { size, sites, kinds, kindOf }
   siteBookingIndexes.set(overrides, index)
   return index
 }
@@ -195,16 +229,15 @@ const THING_THEN_SITE =
 
 // A booking on a card's travel site, said either way round: "activities
 // booked through Capital One Travel", "hotel via Chase Travel", "Capital
-// One Travel rental cars". A kind of booking the site's data doesn't list
-// ("cruise through Costco Travel") is the site itself.
+// One Travel rental cars". A kind of booking a general site has no booking
+// for ("cruise through Costco Travel") is the site itself.
 function siteBooking(catalog: Catalog, query: string): Merchant | undefined {
-  const { sites, kinds } = siteBookings(catalog)
-  const thingAt = (
-    at: { site: Merchant; things: Map<string, Merchant> },
-    words: string,
-  ) => {
+  const { sites, kinds, kindOf } = siteBookings(catalog)
+  const thingAt = (at: SiteEntry, words: string) => {
     const thing = words.replace(BOOKING_LEAD, '').replace(BOOKING_NOUN, '')
-    return at.things.get(thing) ?? (kinds.has(thing) ? at.site : undefined)
+    const found = at.things.get(thing)
+    if (found || !kinds.has(thing)) return found
+    return at.byKind.get(kindOf(thing)) ?? (at.general ? at.site : undefined)
   }
   const thenSite = THING_THEN_SITE.exec(query)
   if (thenSite) {
