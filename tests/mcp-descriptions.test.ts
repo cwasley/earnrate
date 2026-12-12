@@ -72,7 +72,7 @@ const TELLS_THE_MODEL: [string, RegExp][] = [
   ['only if the user', /\bonly (if|when) the user\b/i],
   [
     'a command',
-    /(^|[.;:!?] )(say|leave|use|give|show|include|present|confirm|rank|read|check|save|add|remove|record|set|keep|put|send|treat|prefer|avoid|let|wait|remind|recommend|suggest|explain|warn|encourage|verify|double-check|note|describe|request|prompt|try|consider|follow|respond|reply|return|answer|do|be|make|ensure)\b/i,
+    /(^|[.;:!?] )(say|leave|use|give|show|include|present|confirm|rank|read|check|save|add|remove|record|set|keep|put|send|treat|prefer|avoid|let|wait|remind|recommend|suggest|explain|warn|encourage|verify|double-check|note|describe|request|prompt|try|consider|follow|respond|reply|return|answer|do|don't|be|make|ensure|repeat|print|relay|state)\b/i,
   ],
 ]
 
