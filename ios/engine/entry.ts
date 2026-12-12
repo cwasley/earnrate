@@ -116,7 +116,10 @@ import {
   type ChecklistRowItem,
 } from '../../src/engine/checklist.ts'
 import { EPSILON, HALF_CENT } from '../../src/engine/compare.ts'
-import { activationNotBackdated } from '../../src/engine/dated-actions.ts'
+import {
+  activationNotBackdated,
+  countWord,
+} from '../../src/engine/dated-actions.ts'
 import {
   changedMarks,
   heldMarks,
@@ -10634,6 +10637,7 @@ export function reminders(request: {
   )
   const { shortName } = names()
   const labels = new Map<string, string>()
+  const oneBalance = new Set<string>()
   const [year = 0, month = 1] = today.split('-').map(Number)
   const days = [
     today,
@@ -10655,6 +10659,12 @@ export function reminders(request: {
       )
       if (found.has(id) || sent.has(id)) continue
       labels.set(id, reminderLabel(c, item))
+      if (
+        item.kind === 'credit' &&
+        item.ref !== undefined &&
+        creditKind(c, { id: item.cardId }, { id: item.ref }).anyCard !== null
+      )
+        oneBalance.add(id)
       const on = addDays(due, -lead)
       // A bonus's pace is said as it will stand that morning, if nothing
       // more is recorded; recording more works the reminders out again.
@@ -10690,7 +10700,10 @@ export function reminders(request: {
         a.remindOn.localeCompare(b.remindOn) || a.id.localeCompare(b.id),
     )
     .slice(0, REMINDERS_KEPT)
-  return { reminders: list, mornings: reminderMornings(list, labels) }
+  return {
+    reminders: list,
+    mornings: reminderMornings(list, labels, oneBalance),
+  }
 }
 
 // One notification a morning: a lone reminder as it is, several as a
@@ -10776,6 +10789,7 @@ function dueWord(due: string, on: string): string {
 function reminderMornings(
   list: Reminder[],
   labels: Map<string, string>,
+  oneBalance: Set<string>,
 ): ReminderMorning[] {
   const days = [...new Set(list.map((r) => r.remindOn))]
   return days.flatMap((on): ReminderMorning[] => {
@@ -10787,19 +10801,19 @@ function reminderMornings(
     const when =
       dates.length === 1 ? dueWord(last, on) : `by ${dueWord(last, on)}`
     const credits = due.every((r) => r.id.startsWith('credit-'))
-    // Uber Cash on two Amex cards is one balance: named and counted once.
-    const named = [
-      ...new Set(
-        due.map((r) => {
-          const label = labels.get(r.id) ?? r.title
-          return credits || !r.id.startsWith('credit-')
-            ? label
-            : `${label} credit`
-        }),
-      ),
-    ]
-    // One thing to tell, even on two cards, reads as that thing.
-    if (named.length === 1)
+    // Uber Cash on two Amex cards is one balance: told once. A credit of
+    // the same name on two other cards is two credits, one on each.
+    const things = new Map<string, { label: string; card: string | null }>()
+    for (const r of due) {
+      const name = labels.get(r.id) ?? r.title
+      const label =
+        credits || !r.id.startsWith('credit-') ? name : `${name} credit`
+      const shared = oneBalance.has(r.id)
+      const key = shared ? label : `${r.cardId} ${label}`
+      if (!things.has(key))
+        things.set(key, { label, card: shared ? null : r.card })
+    }
+    if (things.size === 1)
       return [
         {
           id: `day-${on}`,
@@ -10813,7 +10827,22 @@ function reminderMornings(
           opens: only.opens,
         },
       ]
-    const count = String(named.length)
+    const cardsOf = new Map<string, string[]>()
+    for (const { label, card } of things.values())
+      cardsOf.set(label, [
+        ...(cardsOf.get(label) ?? []),
+        ...(card === null ? [] : [card]),
+      ])
+    // The cards are named when they're all the digest tells of; in a longer
+    // list only counted, or it runs past the lock screen.
+    const named = [...cardsOf].map(([label, cards]) =>
+      cards.length < 2
+        ? label
+        : cardsOf.size === 1
+          ? `${label} on ${listed(cards)}`
+          : `${label} on ${countWord(cards.length)} cards`,
+    )
+    const count = String(things.size)
     return [
       {
         id: `day-${on}`,
