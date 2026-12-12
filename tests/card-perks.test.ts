@@ -389,6 +389,25 @@ describe('card_perks integrity', () => {
     ])
   })
 
+  test('a brand lists a card once', () => {
+    const listing = (cards: string[]) =>
+      catalogProblems(
+        withPerks([], {
+          brands: [{ merchant: 'southwest', kind: 'airline', cards }],
+        }),
+      )
+    expect(
+      listing([
+        'chase-southwest-plus',
+        'chase-southwest-priority',
+        'chase-southwest-plus',
+      ]),
+    ).toEqual(['perks brand southwest: chase-southwest-plus listed twice'])
+    expect(
+      listing(['chase-southwest-plus', 'chase-southwest-priority']),
+    ).toEqual([])
+  })
+
   test("a brand price is quoted, stating it, from the file's own source_urls, for a brand on file", () => {
     expect(
       catalogProblems(

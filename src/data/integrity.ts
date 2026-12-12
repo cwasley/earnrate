@@ -975,6 +975,8 @@ function cardPerksProblems(
     brands.add(b.merchant)
     if (!merchantIds.has(b.merchant))
       problems.push(`${where}: '${b.merchant}' is not a merchant`)
+    for (const id of duplicates(b.cards))
+      problems.push(`${where}: ${id} listed twice`)
     for (const id of b.cards) {
       if (!catalog.cards.some((c) => c.id === id))
         problems.push(`${where}: card '${id}' is not in the catalog`)
