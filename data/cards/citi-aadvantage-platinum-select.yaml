@@ -41,7 +41,7 @@ milestones:
     rewards:
       - a $125 American Airlines Flight Discount
     note: "Citi's cardmembership year runs from the billing cycle after the anniversary month, so it can be a few weeks off the anniversary date. The discount expires a year after it's issued."
-# Not modeled: free first checked bag, preferred boarding. Loyalty Points toward status aren't card earnings.
+# Not modeled: free first checked bag, preferred boarding, the Turo credit (per trip). Loyalty Points toward status aren't card earnings.
 todo:
   - Citi counts the $20,000 milestone over a cardmembership year that starts with the billing cycle after the anniversary month; `cardmember_year` uses the anniversary date, so progress can be a few weeks off.
   - Warehouse-club gas earns 2x if the club codes it as a gas station; earnrate's gas.superstore can't tell, so it's excluded. Moot at Costco, which takes only Visa.
