@@ -453,6 +453,30 @@ describe('answers say what their descriptions used to ask for', () => {
     expect(none.text).not.toContain(PROTECTIONS_ON_FILE_NOTE)
   })
 
+  test('setting memberships says what the new list replaced', async () => {
+    const client = await hosted()
+    const set = async (args: Record<string, unknown>) =>
+      text(await client.callTool({ name: 'set_memberships', arguments: args }))
+    expect(
+      await set({
+        memberships: ['amazon-prime', 'costco'],
+        skippedIssuers: ['chase'],
+      }),
+    ).not.toMatch(/It replaced/)
+    const replaced = await set({
+      memberships: ['bofa-rewards-preferred-plus'],
+      skippedIssuers: ['chase', 'citi'],
+    })
+    expect(replaced).toMatch(/It replaced: Amazon Prime and Costco[^.]*\./)
+    expect(replaced).toMatch(/It replaced: Chase\./)
+    expect(
+      await set({ memberships: ['bofa-rewards-preferred-plus'] }),
+    ).not.toMatch(/It replaced/)
+    expect(await set({ memberships: [] })).toMatch(
+      /^Memberships cleared\. It replaced: /,
+    )
+  })
+
   test('saving a card history says its dates are no reason to close a card', async () => {
     const client = await hosted()
     const saved = await client.callTool({

@@ -464,6 +464,17 @@ export function walletHandlers(
       ),
   }
 
+  // What a list that replaces the saved one replaced, when that changed it.
+  const replacedText = (
+    before: readonly string[],
+    after: readonly string[],
+    name: (id: string) => string,
+  ) =>
+    before.length === 0 ||
+    (before.length === after.length && before.every((id) => after.includes(id)))
+      ? ''
+      : ` It replaced: ${listed(before.map(name))}.`
+
   const HistoryInput = z.object({ pastCards: PastCardsInput })
   const setCardHistory: Handler<typeof HistoryInput> = {
     input: HistoryInput,
@@ -515,13 +526,19 @@ export function walletHandlers(
     run: async ({ memberships, skippedIssuers }) => {
       if (memberships === undefined && skippedIssuers === undefined)
         return fail('Give memberships, skippedIssuers or both.')
+      const before = await store.load().catch(() => null)
       let skipText = ''
       if (skippedIssuers !== undefined) {
         const skipped = await store.setSkippedIssuers(skippedIssuers)
-        skipText =
+        skipText = `${
           skippedIssuers.length > 0
             ? `Next-card answers now leave out ${listed(skippedIssuers.map((i) => issuerName(catalog, i)))}.`
             : 'Next-card answers include every bank again.'
+        }${replacedText(
+          before?.skipped_issuers ?? [],
+          skipped.ok ? (skipped.wallet.skipped_issuers ?? []) : skippedIssuers,
+          (i) => issuerName(catalog, i),
+        )}`
         if (memberships === undefined || !skipped.ok)
           return ctx.changed(skipped, skipText, { notes: false })
       }
@@ -543,7 +560,11 @@ export function walletHandlers(
           memberships.length > 0
             ? `Memberships set to ${listed(memberships.map((m) => membershipName(catalog, m)))}.`
             : 'Memberships cleared.'
-        }${skipText === '' ? '' : ` ${skipText}`}${unused.length > 0 ? ` ${listed(unused.map((m) => membershipName(catalog, m)))} ${unused.length === 1 ? "doesn't" : "don't"} change any saved card's rates yet; kept for cards that use ${unused.length === 1 ? 'it' : 'them'}.` : ''}`,
+        }${replacedText(
+          before?.memberships ?? [],
+          result.ok ? result.wallet.memberships : memberships,
+          (m) => membershipName(catalog, m),
+        )}${skipText === '' ? '' : ` ${skipText}`}${unused.length > 0 ? ` ${listed(unused.map((m) => membershipName(catalog, m)))} ${unused.length === 1 ? "doesn't" : "don't"} change any saved card's rates yet; kept for cards that use ${unused.length === 1 ? 'it' : 'them'}.` : ''}`,
         { notes: false },
       )
     },
