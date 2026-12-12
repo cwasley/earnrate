@@ -42,7 +42,7 @@ import {
 } from './text.ts'
 import { bonusPace } from './held-text.ts'
 import {
-  CHOOSE_AHEAD_DAYS,
+  chooseAskFrom,
   lateBusinessDays,
   lateStartRow,
   lateStartText,
@@ -306,7 +306,7 @@ export function checklistRows(
       const at = issuerOf(catalog, card.issuer)
       const title = `Choose next quarter's categories at ${at}`
       const then = `Then pick them here on ${shortDate(ahead.quarterStart)}.`
-      if (today >= addDays(ahead.by, -CHOOSE_AHEAD_DAYS) && today <= ahead.by)
+      if (today >= chooseAskFrom(ahead) && today <= ahead.by)
         items.push({
           kind: 'pick',
           cardId: card.id,

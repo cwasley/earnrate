@@ -49,6 +49,31 @@ export function nextChooseWindow(
   }
 }
 
+// The day the to-do starts asking to choose by a window's last day.
+export const chooseAskFrom = (window: ChooseWindow) =>
+  addDays(window.by, -CHOOSE_AHEAD_DAYS)
+
+// The days after `from`, up to `to`, on which the to-do starts asking to
+// choose a card's picks at the issuer: one a quarter, for a card with
+// windows on file.
+export function chooseAskDays(
+  catalog: Catalog,
+  cardId: string,
+  from: string,
+  to: string,
+): string[] {
+  const days: string[] = []
+  for (let day = from; day <= to;) {
+    const end = currentPeriodEnd('quarter', day, null)
+    if (end === null) break
+    const window = nextChooseWindow(catalog, cardId, day)
+    const ask = window === null ? null : chooseAskFrom(window)
+    if (ask !== null && ask > from && ask <= to) days.push(ask)
+    day = addDays(end, 1)
+  }
+  return days
+}
+
 // Business days a late pick takes to start, for a card with a window.
 export const lateBusinessDays = (catalog: Catalog, cardId: string) =>
   catalog.perks?.choose_ahead?.find((c) => c.card === cardId)

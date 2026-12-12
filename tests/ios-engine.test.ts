@@ -2226,12 +2226,14 @@ describe('reminders for picks at the bank and activations that count late', () =
   test("Cash+ is reminded three days before the bank's last day to choose next quarter's", () => {
     for (const picked of [false, true]) {
       const at = (day: string) => morningsOf(cashPlus(day, picked), day)
-      expect(at('2026-12-11')).toEqual([])
       const choose = [['2026-12-23', 'Choose your categories', 1]]
+      expect(at('2026-12-11')).toEqual(choose)
       expect(at('2026-12-20')).toEqual(choose)
       expect(at('2026-12-23')).toEqual(choose)
       expect(at('2026-12-27')).toEqual([])
-      expect(at('2027-01-02')).toEqual([])
+      expect(at('2027-01-02')).toEqual([
+        ['2027-03-23', 'Choose your categories', 1],
+      ])
       const [first] = reminders({
         wallet: cashPlus('2026-12-20', picked),
         today: '2026-12-20',
@@ -2399,6 +2401,10 @@ describe('reminders day by day, as the phone keeps them', () => {
   const nextDay = (day: string) =>
     new Date(Date.parse(`${day}T00:00:00Z`) + 864e5).toISOString().slice(0, 10)
   const everyDay = () => true
+  const onDays =
+    (...days: string[]) =>
+    (day: string) =>
+      days.includes(day)
   // The app opens before 9 am on `opened` days and books the mornings
   // again; a booked morning arrives at 9 am and its items count as arrived.
   const arrivals = (
@@ -2453,6 +2459,12 @@ describe('reminders day by day, as the phone keeps them', () => {
     'U.S. Bank Cash+',
     cashPlusText('Dec 26, 2026', 'Jan 1, 2027'),
   ]
+  const marCashPlus = [
+    '2027-03-23',
+    'Choose your categories',
+    'U.S. Bank Cash+',
+    cashPlusText('Mar 26, 2027', 'Apr 1, 2027'),
+  ]
   const four = {
     version: 1,
     cards: [
@@ -2467,6 +2479,12 @@ describe('reminders day by day, as the phone keeps them', () => {
     'Activate your bonus',
     'Chase Freedom Flex',
     "Activate Chase Freedom Flex's bonus at grocery stores, restaurants and American Red Cross by Dec 14, 2026.",
+  ]
+  const flexDec15 = [
+    '2026-12-15',
+    'Activate your Q1 2027 bonus',
+    'Chase Freedom Flex',
+    "Chase Freedom Flex's Q1 2027 bonus at grocery stores and on select streaming services opens for activation Dec 15, 2026; activate it by Mar 14, 2027.",
   ]
   const discoverDec29 = [
     '2026-12-29',
@@ -2488,6 +2506,49 @@ describe('reminders day by day, as the phone keeps them', () => {
       credits('2026-12-28', 'Thursday'),
       discoverDec29,
     ])
+  })
+
+  test('a phone opened Nov 5 and next on Dec 24 still hears of Cash+ on Dec 23', () => {
+    const opened = onDays('2026-11-05', '2026-12-24')
+    expect(arrivals(four, '2026-11-05', '2027-01-06', opened)).toEqual([
+      credits('2026-11-27', 'Monday'),
+      flexDec11,
+      flexDec15,
+      decCashPlus,
+      credits('2026-12-28', 'Thursday'),
+      discoverDec29,
+    ])
+    const cashPlus = { version: 1, cards: [{ id: 'usbank-cash-plus' }] }
+    for (const first of ['2026-11-05', '2026-11-28', '2026-12-11'])
+      expect(
+        arrivals(cashPlus, first, '2027-01-06', onDays(first, '2026-12-24')),
+      ).toEqual([decCashPlus])
+  })
+
+  test('a phone opened Mar 9 and next on Mar 30 still hears of Cash+ on Mar 23', () => {
+    const opened = onDays('2027-03-09', '2027-03-30')
+    expect(arrivals(four, '2027-03-09', '2027-04-05', opened)).toEqual([
+      [
+        '2027-03-11',
+        'Activate your bonus',
+        'Chase Freedom Flex',
+        "Activate Chase Freedom Flex's bonus at grocery stores and on select streaming services by Mar 14, 2027.",
+      ],
+      marCashPlus,
+      credits('2027-03-28', 'Wednesday'),
+    ])
+  })
+
+  test("Cash+ is never reminded after the bank's last day, nor for a wallet without it", () => {
+    const cashPlus = { version: 1, cards: [{ id: 'usbank-cash-plus' }] }
+    expect(
+      arrivals(cashPlus, '2026-12-27', '2027-03-31', onDays('2026-12-27')),
+    ).toEqual([])
+    const flex = { version: 1, cards: [{ id: 'chase-freedom-flex' }] }
+    for (const day of ['2026-11-05', '2026-12-11', '2027-03-09'])
+      expect(
+        reminders({ wallet: flex, today: day }).mornings.map((m) => m.title),
+      ).not.toContain('Choose your categories')
   })
 
   test("two cards' own credits of one name make a morning of two, naming both cards", () => {

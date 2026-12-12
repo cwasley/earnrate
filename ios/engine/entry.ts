@@ -118,6 +118,7 @@ import {
 import { EPSILON, HALF_CENT } from '../../src/engine/compare.ts'
 import {
   activationNotBackdated,
+  chooseAskDays,
   countWord,
 } from '../../src/engine/dated-actions.ts'
 import {
@@ -10639,18 +10640,31 @@ export function reminders(request: {
   const labels = new Map<string, string>()
   const oneBalance = new Set<string>()
   const [year = 0, month = 1] = today.split('-').map(Number)
-  const days = [
-    today,
-    ...Array.from({ length: REMINDER_MONTHS }, (_, i) =>
-      new Date(Date.UTC(year, month + i, 1)).toISOString().slice(0, 10),
-    ),
+  const days: { day: string; picksOf?: string }[] = [
+    { day: today },
+    ...Array.from({ length: REMINDER_MONTHS }, (_, i) => ({
+      day: new Date(Date.UTC(year, month + i, 1)).toISOString().slice(0, 10),
+    })),
   ]
+  // A row asking to choose picks at the bank shows only in the weeks before
+  // its last day, which the days above can step over.
+  const last = new Date(Date.UTC(year, month + REMINDER_MONTHS, 0))
+    .toISOString()
+    .slice(0, 10)
+  for (const card of wallet.cards)
+    for (const day of chooseAskDays(c, card.id, today, last))
+      days.push({ day, picksOf: card.id })
   const found = new Map<string, Reminder>()
   const spending = spendingOf(request.spending)
   const rows = (day: string) =>
     checklistRows(c, wallet, day, undefined, shortName, spending)
-  for (const day of days)
+  for (const { day, picksOf } of days)
     for (const item of rows(day)) {
+      if (
+        picksOf !== undefined &&
+        (item.kind !== 'pick' || item.cardId !== picksOf)
+      )
+        continue
       const lead = reminderLead(item)
       const due = reminderDue(item)
       if (lead === null || due === null || due < today) continue
