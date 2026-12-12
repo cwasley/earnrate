@@ -11,6 +11,7 @@ import { holderReleases, offerEndDateChange } from '../engine/changes.ts'
 import { cardChecked, offerChecked } from '../engine/checked.ts'
 import { offerRecords } from '../engine/offer-history.ts'
 import { CardSchema, type Card } from '../schema/card.ts'
+import { AppNewsSchema, type AppNews } from '../schema/app-news.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import { quotesHash, type SourceStatus } from '../schema/checks.ts'
 import { CategoriesFileSchema } from '../schema/category.ts'
@@ -81,9 +82,12 @@ export type AppChecks = Record<string, string | OfferChecks>
 // apps decode the file with Codable, which ignores keys it doesn't know, and
 // keep `checks` as sent; engines before build 65 keep only its string values
 // (`useChecks` in ios/engine/entry.ts), so they drop `offers`
-// (tests/ios-version-file.test.ts).
+// (tests/ios-version-file.test.ts). `news` (site/app-news.yaml) sits beside
+// `checks`, never inside it, and only when there's an announcement to send,
+// so the file and its ETag don't change without one.
 export type VersionFile = CatalogVersion & {
   checks?: AppChecks | undefined
+  news?: AppNews | undefined
 }
 export type CatalogFile = CatalogVersion & { data: CatalogSource }
 
@@ -136,6 +140,7 @@ export const parseCatalogVersion = (raw: unknown): VersionFile =>
           ]),
         )
         .optional(),
+      news: AppNewsSchema.optional(),
     }),
   )
 
@@ -166,6 +171,7 @@ export function appOfferChecks(catalog: Catalog): Record<string, string> {
 export function versionFile(
   version: CatalogVersion,
   catalog: Catalog,
+  news: AppNews = [],
 ): VersionFile {
   if (catalog.cards.some((c) => c.id === OFFER_CHECKS_KEY))
     throw new Error(`A card id can't be "${OFFER_CHECKS_KEY}".`)
@@ -183,6 +189,7 @@ export function versionFile(
     format: version.format,
     version: version.version,
     ...(Object.keys(checks).length > 0 ? { checks } : {}),
+    ...(news.length > 0 ? { news } : {}),
   }
 }
 
