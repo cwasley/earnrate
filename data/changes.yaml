@@ -9,6 +9,30 @@
     - cause: addition
       merchants: [southwest, american-airlines, jetblue, delta]
       summary: "What a first checked bag costs each way is recorded from each airline's own fee page in data/perks.yaml (Southwest $45, American $45 paid online, JetBlue $50 off-peak when added more than 24 hours before departure, Delta $45), with the airline, hotel or store each co-brand card carries, for a coming annual-fee section that counts a co-brand card's free bag. Nothing shown changes yet."
+    - cause: addition
+      cards:
+        [
+          chase-aeroplan,
+          chase-ihg-one-rewards-business,
+          chase-ihg-one-rewards-premier,
+          chase-ihg-one-rewards-premier-select,
+          chase-ink-business-preferred,
+          chase-marriott-bonvoy-boundless,
+          chase-sapphire-preferred,
+          chase-sapphire-reserve,
+          chase-southwest-performance-business,
+          chase-southwest-plus,
+          chase-southwest-premier,
+          chase-southwest-premier-business,
+          chase-southwest-priority,
+          chase-united-business,
+          chase-united-club,
+          chase-united-club-business,
+          chase-united-explorer,
+          chase-united-quest,
+        ]
+      field: annual_fee
+      summary: "What the card's fee buys besides credits and points (lounges, free checked bags, boarding, seats, status, transfer partners and the like) is recorded from its own page in data/perks.yaml, for a coming change to the annual-fee section, which will name them and count a free bag. Nothing shown changes yet."
 
 - version: '2026.12.11.3'
   date: 2026-12-11
