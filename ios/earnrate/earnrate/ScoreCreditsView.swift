@@ -83,27 +83,27 @@ struct ScoreCreditsView: View {
             ForEach(shown) { card in
                 cardSection(card)
             }
-            if loaded {
+            if loaded && size.isAccessibilitySize {
                 Section {
-                    Button {
-                        finish()
-                    } label: {
-                        Text(credits?.button ?? "Done")
-                            .font(.headline)
-                            .multilineTextAlignment(.center)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.glassProminent)
-                    .disabled(finishing)
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
-                    .endsList()
+                    finishButton
+                        .listRowBackground(Color.clear)
+                        .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                        .endsList()
                 }
             }
         }
         .listSectionSpacing(.compact)
         .canvasList()
+        // Pinned above the tab bar, except at the accessibility sizes, where
+        // its wrapped words would cover half the screen: there it ends the list.
+        .safeAreaInset(edge: .bottom) {
+            if loaded && !size.isAccessibilitySize {
+                finishButton
+                    .controlSize(.large)
+                    .padding(.horizontal, 20)
+                    .padding(.bottom, 8)
+            }
+        }
         .overlay {
             if !loaded { ProgressView() }
         }
@@ -131,6 +131,20 @@ struct ScoreCreditsView: View {
         // Back starts as the step leaves, before the score under it is in
         // sight, so the score waits for the rest and asks once.
         .onChange(of: model.walletPath) { leave() }
+    }
+
+    private var finishButton: some View {
+        Button {
+            finish()
+        } label: {
+            Text(credits?.button ?? "Done")
+                .font(.headline)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.glassProminent)
+        .disabled(finishing)
     }
 
     // Back does what Done does. Anything else that takes the step away marks

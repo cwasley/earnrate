@@ -116,6 +116,9 @@ const RankedCardSchema = z.object({
       until: z.string().nullable(),
       dollars: z.number().nullable(),
       setup: CreditSetupSchema,
+      // A travel site's credit that can't be tracked: the rate assumes it's
+      // already used this period, as the answer's headline says.
+      assumedUsed: z.literal(true).optional(),
     })
     .nullable(),
   leadsOnCredit: z.boolean(),

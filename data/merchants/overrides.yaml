@@ -427,7 +427,7 @@
     id: citi-travel-attractions,
     kind: booking,
     name: Attraction through Citi Travel,
-    aliases: [citi travel attraction],
+    aliases: [citi travel attraction, citi travel activity],
     category: travel,
   }
 - {

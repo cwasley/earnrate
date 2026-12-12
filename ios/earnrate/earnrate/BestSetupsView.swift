@@ -200,8 +200,11 @@ private struct SetupRowView: View {
         }
     }
 
+    // From XL up, one under another: beside the figure a pair's names have
+    // too little room and break inside a word.
     private var line: some View {
-        let layout = size.isAccessibilitySize
+        let stacked = size >= .xLarge
+        let layout = stacked
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
             : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
         return layout {
@@ -223,8 +226,8 @@ private struct SetupRowView: View {
                     .font(.footnote)
                     .foregroundStyle(Color.inkSecondary)
             }
-            if !size.isAccessibilitySize { Spacer(minLength: 8) }
-            VStack(alignment: size.isAccessibilitySize ? .leading : .trailing, spacing: 0) {
+            if !stacked { Spacer(minLength: 8) }
+            VStack(alignment: stacked ? .leading : .trailing, spacing: 0) {
                 HStack(alignment: .firstTextBaseline, spacing: 1) {
                     Text(row.net)
                         .font(.title3.weight(.semibold))
@@ -239,8 +242,8 @@ private struct SetupRowView: View {
                     Text(first)
                         .font(.caption)
                         .foregroundStyle(Color.inkSecondary)
-                        .multilineTextAlignment(size.isAccessibilitySize ? .leading : .trailing)
-                        .frame(width: firstWidth, alignment: size.isAccessibilitySize ? .leading : .trailing)
+                        .multilineTextAlignment(stacked ? .leading : .trailing)
+                        .frame(width: firstWidth, alignment: stacked ? .leading : .trailing)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }

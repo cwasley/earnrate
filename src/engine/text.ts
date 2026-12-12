@@ -49,12 +49,13 @@ export const backWords = (n: number) =>
       : `${pct(n)} back`
 // A row's figure: "2%", or "Costs 1%".
 export const returnFigure = (n: number) => capitalize(returnWords(n))
-// A row's dollars beside its figure: "$1.60", or "costs $1.36" where a
-// foreign fee outweighs what the card earns.
+// A row's dollars after its figure, with the space before them: "  $1.60",
+// or " ($1.36)" where a foreign fee outweighs what the card earns, so the
+// row reads "Costs 1.7% ($1.36)".
 export const rowDollars = (earned: number) =>
   roundCents(earned) < 0
-    ? `costs ${dollarsAndCents(-earned)}`
-    : dollarsAndCents(Math.abs(earned))
+    ? ` (${dollarsAndCents(-earned)})`
+    : `  ${dollarsAndCents(Math.abs(earned))}`
 // "earns 2%", or "costs 1%" once a foreign fee outweighs the rate.
 export const earnsWords = (n: number) =>
   costsBelowZero(n) ? returnWords(n) : `earns ${pct(n)}`
@@ -767,7 +768,13 @@ export const NONE_OF_YOURS = 'None of your cards work here.'
 export function verdictDetail(
   effectiveReturnPct: number,
   earned: number | null,
-  credit: (CreditDollarWords & { dollars: number | null }) | null,
+  credit:
+    | (CreditDollarWords & {
+        dollars: number | null
+        period: Credit['period']
+        assumedUsed?: true
+      })
+    | null,
 ): string {
   return [
     backWords(effectiveReturnPct),
@@ -775,8 +782,17 @@ export function verdictDetail(
       ? []
       : [`about ${dollarsAndCents(Math.abs(earned))}`]),
     ...(credit?.dollars ? [`plus ${creditPlus(credit, credit.dollars)}`] : []),
+    ...(credit?.assumedUsed ? [creditAssumedUsedText(credit)] : []),
   ].join(', ')
 }
+
+// After a headline's figure, for a travel site's credit earnrate can't
+// track, whose part of a booking may earn nothing: "assuming its Chase
+// Travel hotel credit is already used this cardmember year".
+export const creditAssumedUsedText = (
+  c: CreditCalled & { period: Credit['period'] },
+) =>
+  `assuming its ${creditCalled(c)} is already used ${CREDIT_THIS_PERIOD[c.period]}`
 
 // "Costco takes only Visa in-store. Can't use: Amex Gold.", one line per
 // reason, for the cards in a wallet an answer leaves out.
@@ -1472,7 +1488,19 @@ export type CreditCalled = {
   called?: string | null
   checkout?: boolean
 }
-export const creditCalled = (c: CreditCalled) => c.called ?? `${c.name} credit`
+export const creditCalled = (c: CreditCalled) =>
+  c.called ?? `${siteFirst(c.name)} credit`
+
+// A credit on one kind of booking at a travel site is named for the site:
+// "Chase Travel hotel credit", not "hotels through Chase Travel credit".
+const siteFirst = (name: string) => {
+  const m =
+    /^(hotels|flights|car rentals|cruises|activities|attractions|vacation rentals) through (.+)$/.exec(
+      name,
+    )
+  if (!m?.[1] || !m[2]) return name
+  return `${m[2]} ${m[1] === 'activities' ? 'activity' : m[1].replace(/s$/, '')}`
+}
 
 // "its Lululemon credit", or "your Uber Cash" for a balance every card on a
 // network spends.
