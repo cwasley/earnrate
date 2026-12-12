@@ -794,8 +794,8 @@ describe('Amex Gold held with the example wallet', () => {
     expect(v.against).toEqual({
       label: 'Compared with',
       options: [
-        { id: 'baseline', name: 'A no-fee 2% card' },
         { id: 'cards', name: 'Your other cards' },
+        { id: 'baseline', name: 'A no-fee 2% card' },
       ],
       selected: 'baseline',
     })

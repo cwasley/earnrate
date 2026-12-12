@@ -1335,6 +1335,27 @@ ul.fine-rules ul {
   margin-bottom: 0;
 }
 
+table.numbers {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+table.numbers th,
+table.numbers td {
+  text-align: left;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+
+table.numbers tr:last-child td {
+  border-bottom: none;
+}
+
 /* Links that would run on as a sentence, as chips (like the home page's). */
 .chip-links {
   display: flex;

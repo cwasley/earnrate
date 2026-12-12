@@ -1122,15 +1122,10 @@ export function feeCheckView(
         ? null
         : {
             label: FEE_CHECK_COMPARED,
-            options: b.cards.opens
-              ? [
-                  { id: 'cards', name: b.cards.name },
-                  { id: 'baseline', name: capitalize(flat) },
-                ]
-              : [
-                  { id: 'baseline', name: capitalize(flat) },
-                  { id: 'cards', name: b.cards.name },
-                ],
+            options: [
+              { id: 'cards', name: b.cards.name },
+              { id: 'baseline', name: capitalize(flat) },
+            ],
             selected: against,
           },
     tap,

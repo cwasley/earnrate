@@ -99,7 +99,12 @@ export function feeCheckPart(
   const text = fragment.replace(/^#/, '')
   for (const part of text.split('&')) {
     if (!part.startsWith('fee=')) continue
-    const id = decodeURIComponent(part.slice(4))
+    let id: string
+    try {
+      id = decodeURIComponent(part.slice(4))
+    } catch {
+      return null
+    }
     const card = catalog.cards.find((c) => c.id === id)
     return card && hasFeeCheck(catalog, card) ? card.id : null
   }
