@@ -133,6 +133,7 @@ import type {
 import { cardValuation, unpooledNotes, type Valuation } from './valuation.ts'
 import { isTaxPayment, taxFeeLines, taxPaidAtHome } from './tax-payments.ts'
 import {
+  creditOnlyAtSite,
   isTravelSite,
   namedByRule,
   noteAtBooking,
@@ -1117,6 +1118,11 @@ function toRanked(
       until: entry.credit.until,
       dollars: entry.creditDollars,
       setup: entry.credit.setup ?? ENROLLED,
+      ...(entry.credit.enrolled &&
+      entry.credit.left === null &&
+      creditOnlyAtSite(catalog, entry.credit.credit)
+        ? { assumedUsed: true }
+        : {}),
     },
     leadsOnCredit,
     capped: evaluation.best.cap !== null,

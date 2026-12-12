@@ -1,4 +1,5 @@
 import {
+  creditAssumedUsedText,
   askedScope,
   capitalize,
   lowerFirst,
@@ -73,7 +74,7 @@ function cardLines(
   const under = ' '.repeat(String(rankWidth).length + 4)
   cards.forEach((c) => {
     const earned =
-      (c.earned === null ? '' : `  ${rowDollars(c.earned)}`) +
+      (c.earned === null ? '' : rowDollars(c.earned)) +
       (c.milestoneBonus === null
         ? ''
         : ` + ${money(c.milestoneBonus.dollars)} spend bonus`) +
@@ -157,7 +158,9 @@ export function formatRecommendation(
         : `, plus a spend bonus worth about ${money(top.milestoneBonus.dollars)}`
     const credit = top.credit?.dollars
       ? `, plus ${creditPlus(top.credit, top.credit.dollars)}`
-      : ''
+      : top.credit?.assumedUsed
+        ? `, ${creditAssumedUsedText(top.credit)}`
+        : ''
     const confidence = rec.decision.confidence
     const why = rec.bonus ? ' for its welcome bonus' : ''
     // A credit at checkout that pays it all leaves nothing to earn on.

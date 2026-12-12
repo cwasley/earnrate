@@ -93,6 +93,10 @@ export type RankedCard = {
     // The issuer's word for turning it on: enroll, or activate (with the
     // membership it comes with, like DashPass).
     setup: CreditSetup
+    // A credit paid only on a travel site whose period earnrate can't track:
+    // the rate is counted as if it's used, since the part it pays may earn
+    // nothing, and the headline says so.
+    assumedUsed?: true
   } | null
   // Ranked ahead of the rates on its credit's dollars left (no amount given,
   // see `Recommendation.creditLead`): show `credit.left`, not a percent.

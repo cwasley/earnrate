@@ -94,9 +94,7 @@ test('a row that costs money abroad says its dollars are a cost', async () => {
     ],
   })
   expect(out).toMatch(/Prime Visa +2% {2}\$1\.60\n/)
-  expect(out).toMatch(
-    /Blue Cash Preferred Card +Costs 1\.7% {2}costs \$1\.36\n/,
-  )
+  expect(out).toMatch(/Blue Cash Preferred Card +Costs 1\.7% \(\$1\.36\)\n/)
   expect(out).not.toMatch(/Costs [\d.]+% {2}\$/)
 })
 

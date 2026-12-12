@@ -223,6 +223,17 @@ export function bestThrough(
   return { evaluation, site }
 }
 
+// A credit paid only on a card's travel site (its sites or their bookings,
+// by merchant kind, which the iPhone's catalog has too).
+export const creditOnlyAtSite = (catalog: Catalog, credit: Credit) =>
+  !credit.listed &&
+  (credit.match?.categories ?? []).length === 0 &&
+  (credit.match?.merchants ?? []).length > 0 &&
+  (credit.match?.merchants ?? []).every((id) => {
+    const kind = findMerchant(catalog, id)?.kind
+    return kind === 'portal' || kind === 'booking'
+  })
+
 // A card's statement credits that pay on a booking at this site booking,
 // for the line under a pick that needs its site. Never ranked on: they
 // don't lead an answer about a kind of travel.
