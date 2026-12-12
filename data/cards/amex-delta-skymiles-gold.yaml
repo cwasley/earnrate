@@ -176,7 +176,5 @@ evidence:
     url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/delta-skymiles-gold-american-express-card/25330-10-0#offer-terms
     quote: 'rideshare services: Uber, Lyft, Curb, and Alto'
 todo:
-  - The welcome offer's $250 statement credit (same $3,000 spend as the miles) isn't counted, since an offer is either miles or dollars.
-  - The welcome offer ends 11/04/2026; re-check the card page for the next one.
   - Not modeled (statement credits and perks, not miles per dollar) 20% back on Delta in-flight food and drinks, and TakeOff 15 (15% off Delta award flights).
   - 'Amex''s rewards terms count eligible purchases as "purchases for goods and services minus returns and other credits" and don''t say whether that takes out benefit statement credits. Its credits are modeled as earning the card''s rate on the whole purchase, with the credit on top.'

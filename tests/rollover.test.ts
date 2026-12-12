@@ -936,7 +936,7 @@ describe("next quarter's category picks, made when the to-do asks", () => {
     ])
   })
 
-  test("the pass gives U.S. Bank's last day, then says now, and this quarter's picks by the quarter's end", () => {
+  test("the pass gives U.S. Bank's last day, then says now, and this quarter's picks with no date, since late picks aren't backdated", () => {
     const front = (cards: PassWallet['cards'], date: string) => {
       const { pass } = passContents(
         catalog,
@@ -962,9 +962,12 @@ describe("next quarter's category picks, made when the to-do asks", () => {
     ]
     expect(front(q4, '2026-12-20')).toBe('Pick Cash+ categories by Dec 26')
     expect(front(q4, '2026-12-27')).toBe('Pick Cash+ categories now')
-    expect(front(q4, '2027-01-02')).toBe('Pick Cash+ categories by Mar 31')
+    expect(front(q4, '2027-01-02')).toBe('Pick Cash+ categories')
     expect(front([{ id: 'usbank-cash-plus' }], '2026-12-11')).toBe(
-      'Pick Cash+ categories by Dec 31',
+      'Pick Cash+ categories',
+    )
+    expect(front([{ id: 'amex-business-gold' }], '2026-12-11')).toBe(
+      'Pick Amex Business Gold categories by Dec 31',
     )
   })
 
@@ -1091,6 +1094,97 @@ describe("Discover's 5%, which counts only from the day it's activated", () => {
     expect(activateLine(discover([]), 'Kroger', '2027-01-05')).toEqual([
       "Activate this bonus with Discover (it's free) now to earn 5% cash back here through Mar 31, 2027: the 5% counts only from the day you activate.",
     ])
+  })
+
+  test("a first-year holder's lines say the doubled rate the purchase answer gives", () => {
+    const firstYear = WalletSchema.parse({
+      cards: [{ id: 'discover-it-cash-back', opened: '2026-10-01' }],
+    })
+    const [q1] = activations(firstYear, '2027-01-05')
+    expect(q1?.text).toBe(
+      "Activate Discover it Cash Back Credit Card's bonus at grocery stores, bakeries, home improvement, furniture stores and department stores now: the 10% counts only from the day you activate (activation is open through Mar 31, 2027).",
+    )
+    expect(q1?.row.amount).toBe('10% from the day you activate')
+    expect(
+      walletSummary(catalog, firstYear, '2027-01-05').cards[0]?.toActivate,
+    ).toEqual([
+      'grocery stores, bakeries, home improvement, furniture stores and department stores (Jan 1, 2027 to Mar 31, 2027, the 10% counts only from the day you activate)',
+    ])
+    expect(activateLine(firstYear, 'Kroger', '2027-01-05')).toEqual([
+      "Activate this bonus with Discover (it's free) now to earn 10% cash back here through Mar 31, 2027: the 10% counts only from the day you activate.",
+    ])
+    const ending = WalletSchema.parse({
+      cards: [
+        {
+          id: 'discover-it-cash-back',
+          opened: '2026-01-01',
+          activated: ['q4-2026-restaurants'],
+        },
+      ],
+    })
+    expect(activations(ending, '2026-12-20')[0]?.row.amount).toBe(
+      '5% from the day you activate',
+    )
+  })
+
+  describe('the to-do and wallet say the first-year rate only when it lasts the whole quarter', () => {
+    const holder = (opened: string | null) =>
+      WalletSchema.parse({
+        cards: [
+          {
+            id: 'discover-it-cash-back',
+            activated: ['q4-2026-restaurants'],
+            ...(opened === null ? {} : { opened }),
+          },
+        ],
+      })
+    const lines = (opened: string | null, date: string) => {
+      const wallet = holder(opened)
+      return [
+        activations(wallet, date)[0]?.row.amount,
+        walletSummary(catalog, wallet, date).cards[0]?.toActivate[0]?.match(
+          /the \d+% counts only from the day you activate/,
+        )?.[0],
+        activateLine(wallet, 'Kroger', date)?.[0]?.match(
+          /the \d+% counts only from the day you activate/,
+        )?.[0],
+      ]
+    }
+    const fromDay = (rate: string) =>
+      `the ${rate} counts only from the day you activate`
+
+    test.each([
+      ['2026-01-10', '2026-12-20', '5%', undefined],
+      ['2026-01-10', '2027-01-05', '5%', '10%'],
+      ['2026-01-10', '2027-01-15', '5%', '5%'],
+      ['2026-06-01', '2026-12-20', '10%', undefined],
+      ['2026-06-01', '2027-01-05', '10%', '10%'],
+      ['2026-06-01', '2027-01-15', '10%', '10%'],
+      [null, '2026-12-20', '5%', undefined],
+      [null, '2027-01-05', '5%', '5%'],
+      [null, '2027-01-15', '5%', '5%'],
+      ['2025-06-01', '2026-12-20', '5%', undefined],
+      ['2025-06-01', '2027-01-05', '5%', '5%'],
+      ['2025-06-01', '2027-01-15', '5%', '5%'],
+    ])(
+      'opened %s, on %s: %s for the quarter, the purchase answer %s',
+      (opened, date, quarter, purchase) => {
+        expect(lines(opened, date)).toEqual([
+          `${quarter} from the day you activate`,
+          fromDay(quarter),
+          purchase === undefined ? undefined : fromDay(purchase),
+        ])
+      },
+    )
+
+    test('Q4 2026, which ends before the first year does, keeps the doubled rate', () => {
+      const wallet = WalletSchema.parse({
+        cards: [{ id: 'discover-it-cash-back', opened: '2026-01-10' }],
+      })
+      const [q4] = activations(wallet, '2026-12-20')
+      expect(q4?.row.title).toContain('restaurants')
+      expect(q4?.row.amount).toBe('10% from the day you activate')
+    })
   })
 
   test('Freedom Flex keeps activate by Mar 14 in the wallet and the purchase answer', () => {

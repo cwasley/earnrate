@@ -120,10 +120,35 @@ rules:
     rate: 2.625
     requires: { membership: bofa-rewards-premier }
     note: 1.5x plus the 75% BofA Rewards Premier bonus.
-# Not modeled: the $100 airline incidental and $100 TSA PreCheck or Global
-# Entry statement credits.
+# Not modeled: the $100 TSA PreCheck or Global Entry statement credit, which
+# pays once every four years.
+# Statement credits. Listed, never applied to a purchase: earnrate can't
+# tell which airline charges are incidental fees.
+credits:
+  - id: airline-incidental
+    listed:
+      name: airline incidental
+      on: seat upgrades, baggage fees, in-flight services and airline lounge fees with select U.S. airlines
+    amount: 100
+    period: calendar_year
+    note: 'Incidental fees paid with the card to select U.S. airlines, on flights that start in the U.S.: seat upgrades, baggage fees, in-flight services and airline lounge fees. Credited to the statement automatically.'
 # Issuer text backing each rule; `yarn check-sources` checks it weekly.
 evidence:
+  - rule: airline-incidental
+    url: https://www.bankofamerica.com/credit-cards/products/premium-rewards-credit-card/
+    quote: 'Get up to $100 in Airline Incidental Statement Credits annually for qualifying purchases such as seat upgrades, baggage fees'
+  - rule: airline-incidental
+    url: https://www.bankofamerica.com/credit-cards/products/premium-rewards-credit-card/
+    quote: 'in-flight services, and airline lounge fees - automatically applied to your card statement'
+  - rule: airline-incidental
+    url: https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4079485&productoffercode=UN&locale=en_US
+    quote: 'You are eligible for a statement credit of up to $100 each calendar year'
+  - rule: airline-incidental
+    url: https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4079485&productoffercode=UN&locale=en_US
+    quote: 'if you make qualifying airline incidental fee transactions with select U.S.-domestic airline carriers'
+  - rule: airline-incidental
+    url: https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4079485&productoffercode=UN&locale=en_US
+    quote: 'purchases made on domestic-originated flights on certain U.S.-domestic airline carriers'
   - rule: travel-dining
     url: https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4079485&productoffercode=UN&locale=en_US
     quote: 'tourist attractions and exhibits like art galleries, amusement parks, carnivals, circuses, aquariums, zoos'

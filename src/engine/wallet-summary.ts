@@ -584,7 +584,7 @@ function toActivate(
   today: string,
 ): string[] {
   return activationsDue(catalog, card, held, today).map((a) => {
-    const fromDay = notBackdatedRate(catalog, card, a.ids)
+    const fromDay = notBackdatedRate(catalog, card, a, held, today)
     const window = activateWhen(
       a.activateFrom !== null && a.activateFrom > today ? a.activateFrom : null,
       fromDay === null ? a.activateBy : null,

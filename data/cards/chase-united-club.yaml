@@ -70,7 +70,7 @@ credits:
     period: month
     enroll: true
     valid_to: 2027-12-31
-    note: 'Needs an active Instacart+ membership, which Chase includes with the card. Each credit applies to one order.'
+    note: 'Needs Instacart+: free through 2027 with the card, then $99 a year.'
   - id: rideshare
     match: { categories: [transit.rideshare] }
     amount: 12
@@ -90,6 +90,12 @@ credits:
     note: 'Hotel stays prepaid through Renowned Hotels and Resorts for United cardmembers.'
 # Issuer text backing each rule; `yarn check-sources` checks it weekly.
 evidence:
+  - rule: instacart
+    url: https://creditcards.chase.com/travel-credit-cards/united/united-club
+    quote: 'through 12/31/27 or for a minimum of a one year term, whichever is longer'
+  - rule: instacart
+    url: https://creditcards.chase.com/travel-credit-cards/united/united-club
+    quote: 'after your complimentary term expires you will be charged $99/year'
   - rule: instacart
     url: https://creditcards.chase.com/travel-credit-cards/united/united-club
     quote: 'from 3/23/2025 through 12/31/2027'

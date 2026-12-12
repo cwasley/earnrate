@@ -57,6 +57,8 @@ milestones:
       - Centurion Lounge guest access for 2 guests
       - unlimited Delta Sky Club access
     note: 'Purchases by additional card members count. Both last the rest of that calendar year, all of the next and through the January 31 after. Sky Club visits still need a same-day Delta flight.'
+# Not modeled: the $250 Airbnb Experiences credit, which unlocks only after a
+# prepaid Airbnb Luxe booking through Amex Travel.
 # Merchant statement credits, on top of what the purchase earns.
 credits:
   - id: lululemon

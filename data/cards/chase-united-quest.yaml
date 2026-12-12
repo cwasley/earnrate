@@ -91,7 +91,7 @@ credits:
     period: month
     enroll: true
     valid_to: 2027-12-31
-    note: 'Needs an active Instacart+ membership, which Chase includes with the card. Each credit applies to one order.'
+    note: 'Needs Instacart+: free for 3 months, then 50% off through 2027.'
   - id: rideshare
     match: { categories: [transit.rideshare] }
     amount: 8
@@ -109,8 +109,30 @@ credits:
     amount: 150
     period: cardmember_year
     note: 'Hotel stays prepaid through Renowned Hotels and Resorts for United cardmembers.'
+  - id: united-travel-credit
+    listed:
+      name: United travel
+      on: United and United Express flights, as United TravelBank cash
+    amount: 200
+    period: cardmember_year
+    note: "Chase adds $200 in United TravelBank cash to the primary cardmember's MileagePlus account after the account opens and on each account anniversary, for a flight operated by United or United Express. It expires 12 months after it's issued."
 # Issuer text backing each rule; `yarn check-sources` checks it weekly.
 evidence:
+  - rule: instacart
+    url: https://creditcards.chase.com/travel-credit-cards/united/united-quest
+    quote: '50% off the then current annual Instacart+ Membership rate (currently $99/year) through 12/31/27'
+  - rule: united-travel-credit
+    url: https://creditcards.chase.com/travel-credit-cards/united/united-quest
+    quote: 'One $200 annual United TravelBank cash credit will automatically be added to the primary Cardmember'
+  - rule: united-travel-credit
+    url: https://creditcards.chase.com/travel-credit-cards/united/united-quest
+    quote: 'Receive after account opening and on each account anniversary'
+  - rule: united-travel-credit
+    url: https://creditcards.chase.com/travel-credit-cards/united/united-quest
+    quote: 'Unused TravelBank cash will expire 12 months after date of issue.'
+  - rule: instacart
+    url: https://creditcards.chase.com/travel-credit-cards/united/united-quest
+    quote: 'Complimentary Instacart+ membership for 3 months then 50% off'
   - rule: instacart
     url: https://creditcards.chase.com/travel-credit-cards/united/united-quest
     quote: 'from 3/23/2025 through 12/31/2027'

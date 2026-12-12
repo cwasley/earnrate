@@ -94,16 +94,21 @@ describe('a free night over a year', () => {
   test("is its cap at the point value, once a year, and said as 'up to'", () => {
     const year = allCreditsYear(catalog, cardOf(IHG), TODAY, {})
     expect(year).toMatchObject({
-      yearly: 370,
+      yearly: 520,
       nights: 250,
       nightIds: ['anniversary-night'],
-      names: ['Instacart', 'anniversary free night'],
+      names: [
+        'Instacart',
+        'the IHG Food & Beverage credit',
+        'the United TravelBank credit',
+        'anniversary free night',
+      ],
     })
     expect(creditsYearText(year)).toBe(
-      'up to $370 a year: Instacart and anniversary free night',
+      'up to $520 a year: Instacart, the IHG Food & Beverage credit, the United TravelBank credit and anniversary free night',
     )
     expect(ifCreditsUsedText(year, 120)).toBe(
-      "If you'd use all its statement credits and free night (up to $370 a year: Instacart and anniversary free night), it nets up to $120 a year.",
+      "If you'd use all its statement credits and free night (up to $520 a year: Instacart, the IHG Food & Beverage credit, the United TravelBank credit and anniversary free night), it nets up to $120 a year.",
     )
     expect(
       allCreditsYear(catalog, cardOf(IHG), TODAY, { 'ihg-points': 0.6 }).nights,
@@ -155,7 +160,7 @@ describe('a free night over a year', () => {
 describe('asking about a free night', () => {
   test('asks once per card, folded into its credits question', () => {
     expect(asks([{ id: IHG }]).map((i) => i.text)).toEqual([
-      "Do you use IHG One Rewards Premier Credit Card's anniversary free night? Once you say you do, it counts against the annual fee.",
+      "Do you use IHG One Rewards Premier Credit Card's IHG Food & Beverage credit and anniversary free night? Each one you say you use counts against the annual fee.",
     ])
     const brilliant = asks([{ id: 'amex-marriott-bonvoy-brilliant' }])
     expect(brilliant).toHaveLength(1)
@@ -163,10 +168,13 @@ describe('asking about a free night', () => {
       "Do you use Marriott Bonvoy Brilliant American Express Card's restaurants credit and anniversary free night? Each one you say you use counts against the annual fee.",
     )
     expect(brilliant[0]?.ref).toBe('dining,anniversary-night')
-    expect(asks([{ id: IHG, enrolled: ['anniversary-night'] }])).toEqual([])
-    expect(asks([{ id: IHG, skipped_credits: ['anniversary-night'] }])).toEqual(
-      [],
-    )
+    const answered = [
+      'anniversary-night',
+      'food-and-beverage',
+      'united-travelbank',
+    ]
+    expect(asks([{ id: IHG, enrolled: answered }])).toEqual([])
+    expect(asks([{ id: IHG, skipped_credits: answered }])).toEqual([])
   })
 
   test('the plain question text', () => {
@@ -215,7 +223,7 @@ describe('marking a free night used or not', () => {
       TODAY,
     )
     expect(wrong.ok || wrong.error).toMatch(
-      /has no credit 'nope'\. Its credits and free nights are: instacart, anniversary-night\./,
+      /has no credit 'nope'\. Its credits and free nights are: instacart, food-and-beverage, united-travelbank, anniversary-night\./,
     )
     const used = addToWallet(
       catalog,
@@ -247,7 +255,7 @@ describe('where a free night is listed', () => {
   test("the card page's fee math counts it with the credits, apart", () => {
     const { feeWorth } = feeWorthKit(catalog, TODAY)
     const worth = feeWorth(cardOf(IHG))
-    expect(worth?.credits).toMatchObject({ yearly: 370, nights: 250 })
+    expect(worth?.credits).toMatchObject({ yearly: 520, nights: 250 })
     expect(worth?.creditsBreakEven).not.toBeNull()
   })
 })
@@ -394,13 +402,13 @@ describe('what a free night is worth to you', () => {
     const { feeWorth } = feeWorthKit(catalog, TODAY, {}, own)
     const ihg = feeWorth(cardOf(IHG))
     expect(ihg?.credits).toMatchObject({
-      yearly: 420,
+      yearly: 570,
       nights: 0,
       ownNights: 300,
     })
     if (!ihg) throw new Error('no fee math')
     expect(feeWorthCredits(catalog, ihg)).toMatch(
-      /\(\$420 a year: Instacart and anniversary free night worth \$300 to you\)/,
+      /\(\$570 a year: Instacart, the IHG Food & Beverage credit, the United TravelBank credit and anniversary free night worth \$300 to you\)/,
     )
     const aspire = feeWorth(cardOf(ASPIRE))
     if (!aspire) throw new Error('no fee math')

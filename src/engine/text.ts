@@ -1924,6 +1924,17 @@ export const useCreditText = (card: string, c: CreditWords, left: number) =>
     ? `Use your ${money(c.periodAmount)} of ${c.called} from ${card}${c.until === null ? '' : ` by ${shortDate(c.until)}`}: ${money(left)} left.`
     : `Use your ${money(c.periodAmount)} ${creditCalled(c)} on ${card}${c.until === null ? '' : ` by ${shortDate(c.until)}`}: ${money(left)} left.`
 
+// A balance several held cards add to, told as one: "$45 Uber Cash left to
+// use by Dec 31, 2026: $35 from Amex Platinum and $10 from Amex Gold."
+export const useBalanceText = (
+  c: Pick<CreditWords, 'called' | 'until'>,
+  from: CreditSource[],
+) =>
+  `${creditLeftFigure(
+    roundCents(from.reduce((t, f) => t + f.left, 0)),
+    c.called,
+  )}${c.until === null ? '' : ` to use by ${shortDate(c.until)}`}: ${creditSources(from)}.`
+
 export const enrollCreditText = (
   card: string,
   names: string[],

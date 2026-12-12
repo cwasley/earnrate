@@ -57,6 +57,28 @@ describe('Apple Wallet card names', () => {
     expect(match(['apple-card'], 'Apple Card')).toBe('apple-card')
   })
 
+  test("the issuer's name for its card family is the one saved card of it", () => {
+    expect(match(['discover-it-cash-back'], 'Discover it')).toBe(
+      'discover-it-cash-back',
+    )
+    expect(match(['discover-it-cash-back', 'amex-gold'], 'DISCOVER IT')).toBe(
+      'discover-it-cash-back',
+    )
+    expect(match(['discover-it-miles'], 'Discover it')).toBe(
+      'discover-it-miles',
+    )
+    const two = ['discover-it-cash-back', 'discover-it-miles']
+    expect(matchWalletCard(catalog, ids(two), 'Discover it')).toEqual({
+      cardId: null,
+      candidates: two,
+    })
+    expect(match(['discover-it-cash-back'], 'Discover')).toBeNull()
+    expect(match(['discover-it-cash-back'], 'Discover Debit')).toBeNull()
+    expect(
+      match(['caltech-efcu-platinum-mastercard'], 'Caltech EFCU'),
+    ).toBeNull()
+  })
+
   test('an issuer alone, or two saved cards that fit, is never a guess', () => {
     const amex = ['amex-gold', 'amex-platinum']
     expect(matchWalletCard(catalog, ids(amex), 'American Express')).toEqual({

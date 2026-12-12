@@ -49,7 +49,7 @@
       ]
     },
     "https://www.americanexpress.com/us/content/rewards-info/retail.html": {
-      "checked": "2026-12-05",
+      "checked": "2026-12-11",
       "lines": [
         "df29fd27d91d1ea7"
       ]
@@ -169,7 +169,7 @@
       ]
     },
     "https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-gold-american-express-card/": {
-      "checked": "2026-11-17",
+      "checked": "2026-12-11",
       "lines": [
         "2d6db1f5a9edb39d",
         "3e477134c66f847f",
@@ -178,21 +178,21 @@
       ]
     },
     "https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/delta-skymiles-gold-american-express-card/25330-10-0": {
-      "checked": "2026-11-17",
+      "checked": "2026-12-11",
       "lines": [
         "0232396b0a8716b1",
-        "4567b6426d9a5fb9",
         "4db3311144b50bb6",
         "56f120e8a90bf874",
         "657e66482d5fbf9c",
         "9e5fa8fd9b4a79f5",
+        "9f821cd46075c5c9",
         "aa33b464ae841679",
         "f1e53528aba8b6a2",
         "fbda5ba221ced42f"
       ]
     },
     "https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-platinum-american-express-card/": {
-      "checked": "2026-11-17",
+      "checked": "2026-12-11",
       "lines": [
         "2d6db1f5a9edb39d",
         "3e477134c66f847f",
@@ -201,35 +201,35 @@
       ]
     },
     "https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/delta-skymiles-platinum-american-express-card/25330-10-0": {
-      "checked": "2026-11-17",
+      "checked": "2026-12-11",
       "lines": [
         "0232396b0a8716b1",
-        "4567b6426d9a5fb9",
         "4db3311144b50bb6",
         "56f120e8a90bf874",
         "657e66482d5fbf9c",
         "814a0c3bce413981",
         "9e5fa8fd9b4a79f5",
+        "9f821cd46075c5c9",
         "aa33b464ae841679",
         "f1e53528aba8b6a2",
         "fbda5ba221ced42f"
       ]
     },
     "https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-reserve-american-express-card/": {
-      "checked": "2026-11-05",
+      "checked": "2026-12-11",
       "lines": [
         "aa0d27cbf1b95c77",
         "bfa33e1a3b5807be"
       ]
     },
     "https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/delta-skymiles-reserve-american-express-card/25330-10-0": {
-      "checked": "2026-11-17",
+      "checked": "2026-12-11",
       "lines": [
         "0232396b0a8716b1",
-        "4567b6426d9a5fb9",
         "4db3311144b50bb6",
         "56f120e8a90bf874",
         "657e66482d5fbf9c",
+        "9f821cd46075c5c9",
         "aa33b464ae841679",
         "f1e53528aba8b6a2",
         "fbda5ba221ced42f"
@@ -386,7 +386,7 @@
       ]
     },
     "https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/amex-marriott-bonvoy-business-credit-card/": {
-      "checked": "2026-11-17",
+      "checked": "2026-12-11",
       "lines": [
         "1f6e49b615f94723",
         "77676e50771e7a40",
@@ -394,34 +394,34 @@
       ]
     },
     "https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/marriott-bonvoy-business-american-express-card/45094-9-0": {
-      "checked": "2026-11-17",
+      "checked": "2026-12-11",
       "lines": [
         "3913041596a193d5",
         "4db3311144b50bb6",
         "56f120e8a90bf874",
         "65423689bb5ba0b8",
         "6b61e98635960ebf",
-        "77fd22555713e1dd",
-        "f47a344cc88e78d9"
+        "76fc301f7d67aafb",
+        "77fd22555713e1dd"
       ]
     },
     "https://www.americanexpress.com/us/credit-cards/card/platinum/": {
-      "checked": "2026-12-02",
+      "checked": "2026-12-11",
       "lines": []
     },
     "https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/platinum-card/25330-10-0": {
-      "checked": "2026-12-02",
+      "checked": "2026-12-11",
       "lines": [
         "0232396b0a8716b1",
         "1e1c9e465bade44e",
         "2d20bc72efc9d0ef",
         "3e0d74aebc3b1eb1",
         "3eca04ec169b3cd0",
-        "4567b6426d9a5fb9",
         "4db3311144b50bb6",
         "56f120e8a90bf874",
         "95df37d3591f2d44",
         "9bc9670e154faa1d",
+        "9f821cd46075c5c9",
         "ed64edb053c61211"
       ]
     },
@@ -699,9 +699,10 @@
       ]
     },
     "https://www.bilt.com/card/palladium": {
-      "checked": "2026-11-10",
+      "checked": "2026-12-11",
       "lines": [
         "462727986f0d33a2",
+        "51c99526f95751e1",
         "53ce0b19e2d1cddb",
         "9104098de7a86483",
         "a1c992d5131ae69f",
@@ -912,7 +913,7 @@
       ]
     },
     "https://www.chase.com/personal/credit-cards/rewards-category-faq": {
-      "checked": "2026-12-08",
+      "checked": "2026-12-11",
       "lines": []
     },
     "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65070.html": {
@@ -937,7 +938,7 @@
       ]
     },
     "https://www.chase.com/personal/credit-cards/education/rewards-benefits/how-to-combine-chase-credit-card-points-in-household": {
-      "checked": "2026-12-09",
+      "checked": "2026-12-11",
       "lines": [
         "143c532e0f7f1e5a",
         "4d1bf77c451033bf"
@@ -999,18 +1000,19 @@
       ]
     },
     "https://creditcards.chase.com/business-credit-cards/IHG/business": {
-      "checked": "2026-12-01",
+      "checked": "2026-12-11",
       "lines": [
         "12bcf148c4a01c6e",
         "59c29fd1dce3a50a",
         "84cdd69d82f821c7",
         "a84a7edc4f0e4060",
         "abac929775c267af",
+        "f47bd5c2d556b8d7",
         "f81d8f58196adb33"
       ]
     },
     "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65355.html": {
-      "checked": "2026-12-01",
+      "checked": "2026-12-11",
       "lines": [
         "1661d1dd310f3cb0",
         "29f2aac9a943305c",
@@ -1021,7 +1023,7 @@
       ]
     },
     "https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/premier-select": {
-      "checked": "2026-11-28",
+      "checked": "2026-12-11",
       "lines": [
         "0b0cee3df4a6021f",
         "84cdd69d82f821c7",
@@ -1032,7 +1034,7 @@
       ]
     },
     "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65336.html": {
-      "checked": "2026-11-28",
+      "checked": "2026-12-11",
       "lines": [
         "1661d1dd310f3cb0",
         "444f2a7b16b80787",
@@ -1042,7 +1044,7 @@
       ]
     },
     "https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/premier": {
-      "checked": "2026-11-28",
+      "checked": "2026-12-11",
       "lines": [
         "0b0cee3df4a6021f",
         "5d0f74e3424560cc",
@@ -1053,7 +1055,7 @@
       ]
     },
     "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65294.html": {
-      "checked": "2026-11-28",
+      "checked": "2026-12-11",
       "lines": [
         "1661d1dd310f3cb0",
         "444f2a7b16b80787",
@@ -1085,7 +1087,7 @@
       ]
     },
     "https://creditcards.chase.com/business-credit-cards/ink/cash": {
-      "checked": "2026-11-28",
+      "checked": "2026-12-11",
       "lines": [
         "207a5e59bf1f68c0",
         "4b2522f997a15f72",
@@ -1095,7 +1097,7 @@
       ]
     },
     "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC63827.html": {
-      "checked": "2026-11-28",
+      "checked": "2026-12-11",
       "lines": [
         "29f2aac9a943305c",
         "444f2a7b16b80787",
@@ -1127,7 +1129,7 @@
       ]
     },
     "https://creditcards.chase.com/business-credit-cards/ink/unlimited": {
-      "checked": "2026-12-09",
+      "checked": "2026-12-11",
       "lines": [
         "2ce9844322f05c1b",
         "bfaa049f5a74f401",
@@ -1135,7 +1137,7 @@
       ]
     },
     "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC63749.html": {
-      "checked": "2026-12-09",
+      "checked": "2026-12-11",
       "lines": [
         "29f2aac9a943305c",
         "444f2a7b16b80787",
@@ -1172,10 +1174,11 @@
       ]
     },
     "https://creditcards.chase.com/travel-credit-cards/marriott-bonvoy/boundless": {
-      "checked": "2026-11-28",
+      "checked": "2026-12-11",
       "lines": [
         "6f5356f6ac907a07",
         "8fc14494f360b598",
+        "aa6de01ca9048e6f",
         "d4cf960985b2b58a",
         "df7008f0a540ed13",
         "e1aebf809e3f8623",
@@ -1183,7 +1186,7 @@
       ]
     },
     "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65195.html": {
-      "checked": "2026-11-28",
+      "checked": "2026-12-11",
       "lines": [
         "1661d1dd310f3cb0",
         "444f2a7b16b80787",
@@ -1247,11 +1250,11 @@
       ]
     },
     "https://creditcards.chase.com/southwest/performance-business-credit-card": {
-      "checked": "2026-11-28",
+      "checked": "2026-12-11",
       "lines": []
     },
     "https://creditcards.chase.com/business-credit-cards/southwest/performance-business": {
-      "checked": "2026-11-28",
+      "checked": "2026-12-11",
       "lines": [
         "127d5fcbb834e674",
         "327825ff4aff6921",
@@ -1261,7 +1264,7 @@
       ]
     },
     "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC61809.html": {
-      "checked": "2026-11-28",
+      "checked": "2026-12-11",
       "lines": [
         "1661d1dd310f3cb0",
         "29f2aac9a943305c",
@@ -1272,14 +1275,14 @@
       ]
     },
     "https://creditcards.chase.com/travel-credit-cards/southwest/plus": {
-      "checked": "2026-11-17",
+      "checked": "2026-12-11",
       "lines": [
         "1df3212c22205922",
         "d335efa354650248"
       ]
     },
     "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC64433.html": {
-      "checked": "2026-11-17",
+      "checked": "2026-12-11",
       "lines": [
         "1661d1dd310f3cb0",
         "444f2a7b16b80787",
@@ -1289,14 +1292,14 @@
       ]
     },
     "https://creditcards.chase.com/southwest/premier-business-credit-card": {
-      "checked": "2026-11-28",
+      "checked": "2026-12-11",
       "lines": [
         "0628c2f9c6f5dcc5",
         "e7686f35278d778a"
       ]
     },
     "https://creditcards.chase.com/business-credit-cards/southwest/premier-business": {
-      "checked": "2026-11-28",
+      "checked": "2026-12-11",
       "lines": [
         "7f32b4b910a3890d",
         "89163eb2524063a4",
@@ -1305,7 +1308,7 @@
       ]
     },
     "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC61808.html": {
-      "checked": "2026-11-28",
+      "checked": "2026-12-11",
       "lines": [
         "1661d1dd310f3cb0",
         "29f2aac9a943305c",
@@ -1316,14 +1319,14 @@
       ]
     },
     "https://creditcards.chase.com/travel-credit-cards/southwest/premier": {
-      "checked": "2026-11-17",
+      "checked": "2026-12-11",
       "lines": [
         "1e8f9a9dc6b709c5",
         "9502f678ac5d4486"
       ]
     },
     "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC64337.html": {
-      "checked": "2026-11-17",
+      "checked": "2026-12-11",
       "lines": [
         "1661d1dd310f3cb0",
         "444f2a7b16b80787",
@@ -1333,13 +1336,13 @@
       ]
     },
     "https://creditcards.chase.com/travel-credit-cards/southwest/priority": {
-      "checked": "2026-11-17",
+      "checked": "2026-12-11",
       "lines": [
         "50db4f32171a404f"
       ]
     },
     "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC64414.html": {
-      "checked": "2026-11-17",
+      "checked": "2026-12-11",
       "lines": [
         "1661d1dd310f3cb0",
         "444f2a7b16b80787",
@@ -1349,7 +1352,7 @@
       ]
     },
     "https://creditcards.chase.com/business-credit-cards/united/united-business-card": {
-      "checked": "2026-11-28",
+      "checked": "2026-12-11",
       "lines": [
         "00f9a2e44e685e2b",
         "6fdd517d9cbc7765",
@@ -1360,7 +1363,7 @@
       ]
     },
     "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65426.html": {
-      "checked": "2026-11-28",
+      "checked": "2026-12-11",
       "lines": [
         "07e263573004b121",
         "1661d1dd310f3cb0",
@@ -1371,7 +1374,7 @@
       ]
     },
     "https://creditcards.chase.com/business-credit-cards/united/united-club-business": {
-      "checked": "2026-11-17",
+      "checked": "2026-12-11",
       "lines": [
         "06eb7b1b2efbb4ce",
         "25232bf961299699",
@@ -1380,7 +1383,7 @@
       ]
     },
     "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65424.html": {
-      "checked": "2026-11-17",
+      "checked": "2026-12-11",
       "lines": [
         "07e263573004b121",
         "1661d1dd310f3cb0",
@@ -1391,7 +1394,7 @@
       ]
     },
     "https://creditcards.chase.com/travel-credit-cards/united/united-club": {
-      "checked": "2026-12-07",
+      "checked": "2026-12-11",
       "lines": [
         "12d6d7c814ea379b",
         "25232bf961299699",
@@ -1402,7 +1405,7 @@
       ]
     },
     "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC62957.html": {
-      "checked": "2026-12-07",
+      "checked": "2026-12-11",
       "lines": [
         "07e263573004b121",
         "1661d1dd310f3cb0",
@@ -1412,7 +1415,7 @@
       ]
     },
     "https://creditcards.chase.com/travel-credit-cards/united/united-explorer": {
-      "checked": "2026-12-07",
+      "checked": "2026-12-11",
       "lines": [
         "06e43184dedb5443",
         "07b9d3215a046aec",
@@ -1423,7 +1426,7 @@
       ]
     },
     "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC63218.html": {
-      "checked": "2026-12-07",
+      "checked": "2026-12-11",
       "lines": [
         "07e263573004b121",
         "1661d1dd310f3cb0",
@@ -1456,7 +1459,7 @@
       ]
     },
     "https://creditcards.chase.com/travel-credit-cards/united/united-quest": {
-      "checked": "2026-11-28",
+      "checked": "2026-12-11",
       "lines": [
         "25232bf961299699",
         "49780cb62c016d92",
@@ -1467,7 +1470,7 @@
       ]
     },
     "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65756.html": {
-      "checked": "2026-11-28",
+      "checked": "2026-12-11",
       "lines": [
         "07e263573004b121",
         "1661d1dd310f3cb0",
@@ -1498,7 +1501,7 @@
       ]
     },
     "https://www.citi.com/credit-cards/citi-aadvantage-platinum-elite-credit-card": {
-      "checked": "2026-12-05",
+      "checked": "2026-12-11",
       "lines": [
         "cfe799d2d1ef3950"
       ]

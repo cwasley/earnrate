@@ -117,6 +117,11 @@ import {
 } from '../../src/engine/checklist.ts'
 import { EPSILON, HALF_CENT } from '../../src/engine/compare.ts'
 import {
+  activationNotBackdated,
+  chooseAskDays,
+  countWord,
+} from '../../src/engine/dated-actions.ts'
+import {
   changedMarks,
   heldMarks,
   noneChange,
@@ -130,6 +135,7 @@ import {
   creditConfirmed,
   creditStates,
   creditTiles,
+  type CreditState,
   nightStates,
   unsaidCreditsYear,
   walletCreditsAt,
@@ -377,6 +383,7 @@ import {
   creditLeadText,
   creditLeftFigure,
   creditThenText,
+  useBalanceText,
   creditPlus,
   creditShort,
   currencyLabel,
@@ -10533,7 +10540,7 @@ const REMINDER_SETTING = {
   short: 'Activations, credits, bonus deadlines and fees.',
   privacy: 'Set on this phone, nothing sent',
   footer:
-    "earnrate reminds you a few days before an activation deadline or a credit you use runs out, two weeks before a welcome bonus's spending deadline, and a month before a card's annual fee.",
+    "earnrate reminds you a few days before you need to activate a bonus, choose categories at your bank or use a credit, two weeks before a welcome bonus's spending deadline, and a month before a card's annual fee.",
   denied: 'Notifications for earnrate are off in the Settings app.',
   openSettings: 'Open Settings',
 }
@@ -10544,6 +10551,10 @@ const REMINDER_OFFER = {
   no: 'No thanks',
 }
 
+// The date an item is reminded ahead of: its deadline, or the day a bonus
+// that counts only from activation starts.
+const reminderDue = (item: ChecklistRowItem) => item.row.starts ?? item.due
+
 // How many days ahead of its date each kind of item is reminded, or null
 // for kinds with no deadline to miss. An activation that hasn't opened yet
 // is reminded the day it opens.
@@ -10551,9 +10562,16 @@ function reminderLead(item: ChecklistRowItem): number | null {
   if (item.due === null) return null
   switch (item.kind) {
     case 'activate':
+      // At its deadline most of such a bonus is already lost.
+      if (activationNotBackdated(loaded(), item.cardId))
+        return item.row.starts === undefined ? null : 3
       return item.row.when?.startsWith('from ') === true ? 0 : 3
     case 'credit':
       return 3
+    // Only the bank's last day to choose next period's picks: this
+    // period's may already be chosen there, and a late row has no day left.
+    case 'pick':
+      return item.row.when?.startsWith('by ') === true ? 3 : null
     case 'bonus':
       return 14
     // The day it joins the to-do: time to call the issuer or switch
@@ -10586,6 +10604,12 @@ function renewalNotice(
 const REMINDER_MONTHS = 2
 const REMINDERS_KEPT = 24
 
+// An activation's title names its quarter only until the quarter starts, so
+// its id keeps only the places. Ids saved as arrived by earlier builds go
+// through this too, or a reminder that arrived would be sent again. The id
+// must still end with the due date: the app forgets arrived ids by it.
+const stableReminderId = (id: string) => id.replace(/-Activate .*?bonus: /, '-')
+
 // The dated to-do items worth a reminder: this month's, and those the next
 // months bring (next month's credits, next quarter's activation), soonest
 // reminder first.
@@ -10609,37 +10633,65 @@ export function reminders(request: {
     return { reminders: [], mornings: [] }
   const sent = new Set(
     Array.isArray(request.sent)
-      ? request.sent.filter((x): x is string => typeof x === 'string')
+      ? request.sent
+          .filter((x): x is string => typeof x === 'string')
+          .map(stableReminderId)
       : [],
   )
   const { shortName } = names()
   const labels = new Map<string, string>()
+  const oneBalance = new Map<string, CreditState>()
   const [year = 0, month = 1] = today.split('-').map(Number)
-  const days = [
-    today,
-    ...Array.from({ length: REMINDER_MONTHS }, (_, i) =>
-      new Date(Date.UTC(year, month + i, 1)).toISOString().slice(0, 10),
-    ),
+  const days: { day: string; picksOf?: string }[] = [
+    { day: today },
+    ...Array.from({ length: REMINDER_MONTHS }, (_, i) => ({
+      day: new Date(Date.UTC(year, month + i, 1)).toISOString().slice(0, 10),
+    })),
   ]
+  // A row asking to choose picks at the bank shows only in the weeks before
+  // its last day, which the days above can step over.
+  const last = new Date(Date.UTC(year, month + REMINDER_MONTHS, 0))
+    .toISOString()
+    .slice(0, 10)
+  for (const card of wallet.cards)
+    for (const day of chooseAskDays(c, card.id, today, last))
+      days.push({ day, picksOf: card.id })
   const found = new Map<string, Reminder>()
   const spending = spendingOf(request.spending)
   const rows = (day: string) =>
     checklistRows(c, wallet, day, undefined, shortName, spending)
-  for (const day of days)
+  for (const { day, picksOf } of days)
     for (const item of rows(day)) {
+      if (
+        picksOf !== undefined &&
+        (item.kind !== 'pick' || item.cardId !== picksOf)
+      )
+        continue
       const lead = reminderLead(item)
-      if (lead === null || item.due === null || item.due < today) continue
-      const id = `${item.kind}-${item.cardId}-${item.ref ?? item.row.title}-${item.due}`
+      const due = reminderDue(item)
+      if (lead === null || due === null || due < today) continue
+      const id = stableReminderId(
+        `${item.kind}-${item.cardId}-${item.ref ?? item.row.title}-${due}`,
+      )
       if (found.has(id) || sent.has(id)) continue
       labels.set(id, reminderLabel(c, item))
-      const on = addDays(item.due, -lead)
+      const card = c.cards.find((k) => k.id === item.cardId)
+      const held = wallet.cards.find((k) => k.id === item.cardId)
+      const pooled =
+        item.kind === 'credit' && card && held
+          ? creditStates(c, card, held, day).find(
+              (s) => s.credit.id === item.ref && s.anyCard !== null,
+            )
+          : undefined
+      if (pooled) oneBalance.set(id, pooled)
+      const on = addDays(due, -lead)
       // A bonus's pace is said as it will stand that morning, if nothing
       // more is recorded; recording more works the reminders out again.
       // A fee coming says only the fee and the day: whether to keep the
       // card is worked out on its page, with what it counts.
       const body =
         item.kind === 'renewal'
-          ? renewalNotice(c, wallet, item.cardId, item.row.card, item.due)
+          ? renewalNotice(c, wallet, item.cardId, item.row.card, due)
           : item.kind === 'bonus' && on > today
             ? (rows(on).find(
                 (i) => i.kind === 'bonus' && i.cardId === item.cardId,
@@ -10648,11 +10700,15 @@ export function reminders(request: {
       found.set(id, {
         id,
         cardId: item.cardId,
-        focus: focusOf(item.kind),
+        // As the to-do's row: a pick made at the bank isn't saved here yet.
+        focus:
+          item.kind === 'pick' && item.row.button === null
+            ? null
+            : focusOf(item.kind),
         title: reminderTitle(item),
         card: item.row.card,
         body,
-        due: item.due,
+        due,
         remindOn: on < today ? today : on,
         opens: opensOf(item),
       })
@@ -10663,7 +10719,10 @@ export function reminders(request: {
         a.remindOn.localeCompare(b.remindOn) || a.id.localeCompare(b.id),
     )
     .slice(0, REMINDERS_KEPT)
-  return { reminders: list, mornings: reminderMornings(list, labels) }
+  return {
+    reminders: list,
+    mornings: reminderMornings(list, labels, oneBalance),
+  }
 }
 
 // One notification a morning: a lone reminder as it is, several as a
@@ -10691,6 +10750,7 @@ function reminderTitle(item: ChecklistRowItem): string {
   const title = item.row.title
   if (item.kind === 'activate')
     return title.replace(/^Activate (.*?)bonus: .*$/, 'Activate your $1bonus')
+  if (item.kind === 'pick') return 'Choose your categories'
   if (
     item.kind === 'credit' &&
     (title.length > REMINDER_TITLE_ROOM || title.includes(','))
@@ -10721,6 +10781,8 @@ function reminderLabel(c: Catalog, item: ChecklistRowItem): string {
     }
     case 'activate':
       return `${item.row.card} activation`
+    case 'pick':
+      return `${item.row.card} categories`
     case 'bonus':
       return `${item.row.card} welcome bonus`
     case 'renewal':
@@ -10746,18 +10808,66 @@ function dueWord(due: string, on: string): string {
 function reminderMornings(
   list: Reminder[],
   labels: Map<string, string>,
+  oneBalance: Map<string, CreditState>,
 ): ReminderMorning[] {
   const days = [...new Set(list.map((r) => r.remindOn))]
   return days.flatMap((on): ReminderMorning[] => {
     const due = list.filter((r) => r.remindOn === on)
     const [only] = due
     if (only === undefined) return []
-    if (due.length === 1)
+    const dates = [...new Set(due.map((r) => r.due))].sort()
+    const last = dates.at(-1) ?? on
+    const when =
+      dates.length === 1 ? dueWord(last, on) : `by ${dueWord(last, on)}`
+    const credits = due.every((r) => r.id.startsWith('credit-'))
+    // Uber Cash on two Amex cards is one balance: told once. A credit of
+    // the same name on two other cards is two credits, one on each.
+    const things = new Map<string, { label: string; card: string | null }>()
+    for (const r of due) {
+      const name = labels.get(r.id) ?? r.title
+      const label =
+        credits || !r.id.startsWith('credit-') ? name : `${name} credit`
+      const shared = oneBalance.has(r.id)
+      const key = shared ? label : `${r.cardId} ${label}`
+      if (!things.has(key))
+        things.set(key, { label, card: shared ? null : r.card })
+    }
+    const pooled = due.flatMap((r) => {
+      const s = oneBalance.get(r.id)
+      return s?.left ? [{ r, s, left: s.left }] : []
+    })
+    const [pool] = pooled
+    // A balance two cards add to belongs to neither: its morning names it
+    // whole and opens the to-do, where each card's share is.
+    if (things.size === 1 && pool && pooled.length > 1)
       return [
         {
           id: `day-${on}`,
           on,
-          items: [only.id],
+          items: due.map((r) => r.id),
+          title: only.title,
+          card: null,
+          body: useBalanceText(
+            pool.s,
+            pooled
+              .sort((a, b) => b.left - a.left)
+              .map(({ r, left }) => ({
+                cardId: r.cardId,
+                label: r.card,
+                left,
+              })),
+          ),
+          cardId: null,
+          focus: null,
+          opens: 'todo',
+        },
+      ]
+    if (things.size === 1)
+      return [
+        {
+          id: `day-${on}`,
+          on,
+          items: due.map((r) => r.id),
           title: only.title,
           card: only.card,
           body: only.body,
@@ -10766,23 +10876,22 @@ function reminderMornings(
           opens: only.opens,
         },
       ]
-    const dates = [...new Set(due.map((r) => r.due))].sort()
-    const last = dates.at(-1) ?? on
-    const when =
-      dates.length === 1 ? dueWord(last, on) : `by ${dueWord(last, on)}`
-    const credits = due.every((r) => r.id.startsWith('credit-'))
-    // Uber Cash on two Amex cards is one balance: named and counted once.
-    const named = [
-      ...new Set(
-        due.map((r) => {
-          const label = labels.get(r.id) ?? r.title
-          return credits || !r.id.startsWith('credit-')
-            ? label
-            : `${label} credit`
-        }),
-      ),
-    ]
-    const count = String(named.length)
+    const cardsOf = new Map<string, string[]>()
+    for (const { label, card } of things.values())
+      cardsOf.set(label, [
+        ...(cardsOf.get(label) ?? []),
+        ...(card === null ? [] : [card]),
+      ])
+    // The cards are named when they're all the digest tells of; in a longer
+    // list only counted, or it runs past the lock screen.
+    const named = [...cardsOf].map(([label, cards]) =>
+      cards.length < 2
+        ? label
+        : cardsOf.size === 1
+          ? `${label} on ${listed(cards)}`
+          : `${label} on ${countWord(cards.length)} cards`,
+    )
+    const count = String(things.size)
     return [
       {
         id: `day-${on}`,
