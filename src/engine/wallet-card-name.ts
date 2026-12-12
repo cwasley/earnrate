@@ -52,7 +52,8 @@ export function matchWalletCard(
   wallet: Wallet,
   name: string,
 ): WalletCardMatch {
-  const asked = new Set(tokens(walletCardName(name)))
+  const words = tokens(walletCardName(name))
+  const asked = new Set(words)
   if (asked.size === 0) return { cardId: null, candidates: [] }
   const fits: string[] = []
   const sameIssuer: string[] = []
@@ -80,10 +81,21 @@ export function matchWalletCard(
       return product.length > 0 ? product : all
     }
     const named = names.some((n) => {
-      const words = own(n)
-      return words.length > 0 && words.every((w) => asked.has(w))
+      const product = own(n)
+      return product.length > 0 && product.every((w) => asked.has(w))
     })
-    if (named && [...asked].every((w) => known.has(w))) fits.push(held.id)
+    // The issuer's name for a family of its cards ("Discover it"): its whole
+    // name and more of its search words, the way the card's name starts.
+    // The issuer's name alone, or a short form of it ("Caltech EFCU"),
+    // never is: debit cards carry those too.
+    const bank = tokens(issuer?.name ?? card.issuer)
+    const full = tokens(card.name)
+    const family =
+      words.length > bank.length &&
+      bank.every((w, i) => words[i] === w) &&
+      words.every((w, i) => issuerWords.has(w) && full[i] === w)
+    if ((named || family) && [...asked].every((w) => known.has(w)))
+      fits.push(held.id)
     else if ([...asked].some((w) => issuerWords.has(w)))
       sameIssuer.push(held.id)
   }
