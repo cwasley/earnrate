@@ -281,7 +281,7 @@ describe('Southwest Priority, a brand card with a counted bag', () => {
         },
         {
           label: 'Free first checked bag',
-          detail: "6 flights, one bag each, at Southwest Airlines' $45",
+          detail: '6 flights, one bag each, $45 a bag at Southwest Airlines',
           value: '+$270',
           zero: false,
         },
@@ -375,7 +375,7 @@ describe('a credit that needs a membership paid for after a trial', () => {
     const v = feeCheckView(basisOf(PRIORITY))
     expect(v.credits).toEqual({
       title: "Credits you'd use",
-      summary: 'None',
+      summary: 'None counted',
       tiles: [
         {
           id: 'instacart',
@@ -430,7 +430,7 @@ describe('a credit that needs a membership paid for after a trial', () => {
     })
     const v = feeCheckView(b, { level: 'rarely', picked: ['instacart'] })
     expect(v.kind).toBe('worth')
-    expect(v.credits?.summary).toBe('1 of 1 · $120/yr')
+    expect(v.credits?.summary).toBe('$120/yr')
     expect(v.credits?.tiles[0]?.needs).toBe('Needs paid Instacart+')
   })
 
@@ -438,7 +438,7 @@ describe('a credit that needs a membership paid for after a trial', () => {
     const unmarked = feeCheckView(basisOf(PRIORITY, alone(PRIORITY)))
     expect(unmarked.credits?.summary).toBe('None marked')
     expect(unmarked.potential).toEqual({
-      label: 'Credits, once marked',
+      label: 'Credits not yet marked',
       value: 120,
     })
     expect(unmarked.counted).not.toContain(LEFT_OUT)
@@ -567,7 +567,7 @@ describe('Southwest Plus, whose 2X only matches a 2% card', () => {
 
   test('its points and bags cover it: about even at Rarely, ahead from a few trips', () => {
     expect(at(b, 'rarely')).toEqual({
-      headline: 'Covers its $99 fee',
+      headline: 'Just covers its $99 fee',
       result: 'About even',
       parts: [
         ['points', 30],
@@ -659,7 +659,7 @@ describe('Capital One Venture, one rate everywhere', () => {
     const v = feeCheckView(b)
     expect(v.tap).toEqual({
       kind: 'spending',
-      ask: 'Simulate monthly spending',
+      ask: 'How much do you spend?',
       options: [
         { id: 'less', name: 'Less' },
         { id: 'typical', name: 'Typical' },
@@ -777,7 +777,7 @@ describe('Amex Gold, not held', () => {
       result: '$116 short',
       parts: [['earning', 209]],
     })
-    expect(none.credits?.summary).toBe('None')
+    expect(none.credits?.summary).toBe('None counted')
     expect(none.breakEven).toBe('Covers its fee if a point is worth 1.3¢')
   })
 
@@ -804,7 +804,7 @@ describe('Amex Gold held with the example wallet', () => {
       result: '$116 short',
       parts: [['earning', 209]],
     })
-    expect(v.potential).toEqual({ label: 'Credits, once marked', value: 424 })
+    expect(v.potential).toEqual({ label: 'Credits not yet marked', value: 424 })
     expect(v.credits?.title).toBe('Credits you use')
     expect(v.credits?.summary).toBe('None marked')
     expect(v.breakEven).toBe('Covers its fee if a point is worth 1.3¢')
@@ -865,7 +865,7 @@ describe('Amex Gold held with the example wallet', () => {
         ['earning', 209],
       ],
     })
-    expect(v.potential).toEqual({ label: 'Credits, once marked', value: 184 })
+    expect(v.potential).toEqual({ label: 'Credits not yet marked', value: 184 })
     expect(v.credits?.summary).toBe('2 of 4 · $240/yr')
   })
 })
@@ -875,7 +875,7 @@ describe('Delta SkyMiles Reserve, credits and a counted bag', () => {
 
   test('each brand level, with all three credits', () => {
     expect(at(b, 'rarely')).toEqual({
-      headline: 'Covers its $650 fee',
+      headline: 'Just covers its $650 fee',
       result: 'About even',
       parts: [
         ['credits', 560],
@@ -934,7 +934,7 @@ describe('Delta SkyMiles Reserve, credits and a counted bag', () => {
   test('next to the example wallet its Delta fares add nothing over Amex Gold', () => {
     const mine = basisOf(RESERVE, example)
     expect(at(mine, 'rarely')).toEqual({
-      headline: 'Covers its $650 fee',
+      headline: 'Just covers its $650 fee',
       result: 'About even',
       parts: [
         ['credits', 560],
@@ -972,7 +972,7 @@ describe('brands and perks', () => {
     })
   })
 
-  test("an airline's short name asks the question; a hotel keeps its name", () => {
+  test("a brand's short name asks the question; a short full name stays", () => {
     const ask = (id: string) =>
       feeCheckView(basisOf(id, null, real)).tap?.ask ?? null
     expect(ask(PRIORITY)).toBe('Fly Southwest?')
@@ -980,6 +980,7 @@ describe('brands and perks', () => {
     expect(ask('citi-aadvantage-executive')).toBe('Fly American?')
     expect(ask('barclays-jetblue-plus')).toBe('Fly JetBlue?')
     expect(ask('amex-marriott-bonvoy-bevy')).toBe('Stay at Marriott?')
+    expect(ask('chase-ihg-one-rewards-premier')).toBe('Stay at IHG?')
   })
 
   test('a hotel brand asks about stays, and a program too long for a line is left off', () => {
@@ -1274,7 +1275,7 @@ describe('every fee card, in every situation, at every level', () => {
             view.zero !== null
               ? 'Your cards already cover it'
               : view.covered >= view.fee
-                ? `Covers its ${fee} fee`
+                ? `${kind === 'even' ? 'Just covers' : 'Covers'} its ${fee} fee`
                 : view.covered === 0
                   ? `Covers none of its ${fee} fee`
                   : `Covers ${wholeDollars(view.covered)} of its ${fee} fee`

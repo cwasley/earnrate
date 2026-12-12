@@ -1656,8 +1656,9 @@ card_perks:
 
 # Co-brand cards and the airline, hotel or store whose name they carry, one
 # brand a card. Atmos Rewards is Alaska's and Hawaiian's program; its cards
-# are filed under Alaska. `short_name` is what people call an airline whose
-# full name reads long in the fee section's question ("Fly Southwest?").
+# are filed under Alaska. `short_name` is what people call a brand whose
+# full name reads long in the fee section's question ("Fly Southwest?",
+# "Stay at IHG?").
 brands:
   - merchant: southwest
     kind: airline
@@ -1720,6 +1721,7 @@ brands:
       - amex-hilton-honors-business
   - merchant: ihg
     kind: hotel
+    short_name: IHG
     cards:
       - chase-ihg-one-rewards-premier
       - chase-ihg-one-rewards-premier-select

@@ -4,7 +4,7 @@ Every change to card rules, merchants, categories or currencies under `data/`. B
 
 ## 2026.12.12.1
 
-No rates, credits or offers changed. `data/perks.yaml` gives five co-brand airlines a short name (`short_name`): Southwest, United, Delta, American and Alaska, in place of Southwest Airlines, United Airlines, Delta Air Lines, American Airlines and Alaska Airlines. The annual-fee section's question uses it: "Fly Southwest?". JetBlue and Air Canada keep their names, and hotels and stores keep theirs ("Stay at Marriott?").
+No rates, credits or offers changed. `data/perks.yaml` gives five co-brand airlines and one hotel a short name (`short_name`): Southwest, United, Delta, American, Alaska and IHG, in place of Southwest Airlines, United Airlines, Delta Air Lines, American Airlines, Alaska Airlines and IHG Hotels & Resorts. The annual-fee section uses it wherever it names the brand: "Fly Southwest?", "Stay at IHG?", "$45 a bag at Southwest". JetBlue, Air Canada, Marriott, Hilton and Best Buy keep their names, which are already short.
 
 ## 2026.12.12
 

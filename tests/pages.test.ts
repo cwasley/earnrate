@@ -925,7 +925,9 @@ describe('the built static pages', () => {
       const fee = section(card.id)
       if (fee === '') continue
       shown++
-      expect(fee, card.id).toContain('<p class="fee-headline">Covers')
+      expect(fee, card.id).toMatch(
+        /<p class="fee-headline">(Just covers|Covers)/,
+      )
       expect(fee, card.id).toContain(`href="/rate#fee=${card.id}"`)
       expect(fee, card.id).not.toContain('<table')
       expect(fee, card.id).not.toMatch(/<details[^>]* open/)

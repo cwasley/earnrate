@@ -7,8 +7,9 @@
   date: 2026-12-12
   changes:
     - cause: wording
-      merchants: [southwest, united, delta, american-airlines, alaska-airlines]
-      summary: 'data/perks.yaml gives five airlines the short name people call them by (Southwest, United, Delta, American, Alaska), so the annual-fee section asks "Fly Southwest?" rather than "Fly Southwest Airlines?". No rates, credits or offers changed.'
+      merchants:
+        [southwest, united, delta, american-airlines, alaska-airlines, ihg]
+      summary: 'data/perks.yaml gives five airlines and IHG the short name people call them by (Southwest, United, Delta, American, Alaska, IHG), so the annual-fee section asks "Fly Southwest?" rather than "Fly Southwest Airlines?" and "Stay at IHG?" rather than "Stay at IHG Hotels & Resorts?". No rates, credits or offers changed.'
 
 - version: '2026.12.12'
   date: 2026-12-12
