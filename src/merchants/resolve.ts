@@ -238,18 +238,17 @@ const BOOKING_NOUN = /\s+(?:booking|bookings|reservation|reservations)$/
 const THING_THEN_SITE =
   /^(.+?)\s+(?:(?:booked|reserved|bought|purchased|paid|made)\s+)?(?:through|thru|via|on|with|using|from|at)\s+(?:the\s+)?(.+?)(?:\s+(?:site|website|portal|app))?$/
 
-const UNBOOKED = 'unbooked'
-
 // A booking on a card's travel site, said either way round: "activities
 // booked through Capital One Travel", "hotel via Chase Travel", "Capital
 // One Travel rental cars". A kind of booking a site has no booking for but
 // books ("cruise through Costco Travel") is the site itself. A site's name
-// then a kind it doesn't book ("Bilt Travel car") is UNBOOKED: neither the
-// site nor anything else, as with "car through Bilt Travel".
+// then a word for a booking elsewhere that this site doesn't have ("Bilt
+// Travel car", "Chase Travel airbnb") is answered as that word "through"
+// the site would be, so both forms are the same place.
 function siteBooking(
   catalog: Catalog,
   query: string,
-): Merchant | typeof UNBOOKED | undefined {
+): Merchant | { through: string } | undefined {
   const { sites, kinds, kindOf, covers, booked } = siteBookings(catalog)
   const bookingThing = (words: string) =>
     words.replace(BOOKING_LEAD, '').replace(BOOKING_NOUN, '')
@@ -268,16 +267,17 @@ function siteBooking(
   }
   const bare = query.replace(/^the\s+/, '')
   let best: { site: string; found: Merchant } | undefined
-  let unbooked = false
+  let through: string | undefined
   for (const [site, at] of sites) {
     if (!bare.startsWith(`${site} `) || site.length <= (best?.site.length ?? 0))
       continue
     const words = bare.slice(site.length + 1).replace(/^for\s+/, '')
     const found = thingAt(at, words)
     if (found) best = { site, found }
-    else if (booked.has(bookingThing(words))) unbooked = true
+    else if (booked.has(bookingThing(words)))
+      through = `${words} through ${site}`
   }
-  return best?.found ?? (unbooked ? UNBOOKED : undefined)
+  return best?.found ?? (through === undefined ? undefined : { through })
 }
 
 const unknownPlace = (
@@ -303,14 +303,23 @@ export function resolveMerchant(
   input: string,
   channel: Channel | null,
 ): MerchantResolution {
-  const query = normalizeMerchantName(input)
+  return resolveQuery(catalog, normalizeMerchantName(input), input, channel)
+}
+
+function resolveQuery(
+  catalog: Catalog,
+  query: string,
+  input: string,
+  channel: Channel | null,
+): MerchantResolution {
   const overrides = buildIndex(catalog.merchants.overrides)
   const seeds = buildIndex(catalog.merchants.seed)
   const booking =
     overrides.has(query) || seeds.has(query)
       ? undefined
       : siteBooking(catalog, query)
-  if (booking === UNBOOKED) return unknownPlace(input, channel)
+  if (booking && 'through' in booking)
+    return resolveQuery(catalog, booking.through, input, channel)
   if (booking) {
     const source = catalog.merchants.overrides.includes(booking)
       ? 'override'

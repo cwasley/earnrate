@@ -360,4 +360,46 @@ describe('every travel site, named with every word for a kind of booking', () =>
     expect(wrong).toEqual([])
     expect(checked).toBeGreaterThan(100)
   })
+
+  test('the bare form and the "through" form are the same place and category', () => {
+    const wrong: string[] = []
+    let checked = 0
+    const place = (text: string) => {
+      const r = resolvePlace(catalog, text, null)
+      return `${r.merchantId ?? 'no place'} (${r.category})`
+    }
+    for (const site of sites) {
+      for (const word of kindWords) {
+        checked++
+        const bare = place(`${site.name} ${word}`)
+        const through = place(`${word} through ${site.name}`)
+        if (bare !== through)
+          wrong.push(`${site.name} ${word}: ${bare}, through: ${through}`)
+      }
+    }
+    expect(wrong).toEqual([])
+    expect(checked).toBeGreaterThan(100)
+  })
+})
+
+describe('a store that is booked on one travel site, named with another', () => {
+  test.each([
+    'Chase Travel airbnb',
+    'Chase Travel airbnb stay',
+    'Capital One Travel airbnb',
+    'Citi Travel airbnb stays',
+  ])('%s is the store, as with "through"', (text) => {
+    const r = resolvePlace(catalog, text, null)
+    expect([r.merchantId, r.category, r.confidence]).toEqual([
+      'airbnb',
+      'travel',
+      'high',
+    ])
+  })
+
+  test('American Express Travel airbnb is its Airbnb booking', () => {
+    expect(
+      resolvePlace(catalog, 'American Express Travel airbnb', null).merchantId,
+    ).toBe('airbnb-amex-travel')
+  })
 })
