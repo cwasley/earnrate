@@ -8,7 +8,7 @@
   changes:
     - cause: addition
       categories: [travel.car_rental]
-      summary: "Chase Freedom Unlimited's rental car coverage is now on file from its own page: with the rental company's collision insurance declined and the whole rental paid with the card, it covers theft and collision damage, secondary to your personal insurance in the U.S. Answers for a car rental now name it, as they do Freedom Flex's, and it can settle a tie between cards that earn exactly the same."
+      summary: "Chase Freedom Unlimited's rental car coverage is now on file from its own page: with the rental company's collision insurance declined and the whole rental paid with the card, it's secondary to your personal insurance for rentals in the U.S. Answers for a car rental now name it, as they do Freedom Flex's, and it can settle a tie between cards that earn exactly the same."
     - cause: wording
       cards: [amex-gold, amex-platinum]
       summary: The Dec 2, 2026 note on Uber Cash no longer names one of earnrate's files; it now says earnrate treats Uber Cash as one balance taken off at checkout. Wording only, and no answer changes.
