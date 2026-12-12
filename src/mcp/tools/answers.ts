@@ -104,10 +104,11 @@ const limitedChannel = (catalog: Catalog, m: MerchantResolution) => {
 }
 
 // Says only the saved settings that were used: memberships or a valuation
-// profile asked for replace the saved ones.
+// profile asked for replace the saved ones. Without `how`, only that.
 const everyCardNote = (
   args: { memberships?: string[] | undefined; valuation?: string | undefined },
   saved: Awaited<ReturnType<Context['saved']>>,
+  how: 'Picked' | 'Ranked' | null = 'Picked',
 ) => {
   const applied = [
     ...(args.memberships === undefined && saved.memberships.length > 0
@@ -118,7 +119,9 @@ const everyCardNote = (
       : []),
   ]
   return [
-    fromEveryCardText('Picked', saved.heldCards.length > 0),
+    ...(how === null
+      ? []
+      : [fromEveryCardText(how, saved.heldCards.length > 0)]),
     ...(applied.length > 0
       ? [`Your saved ${applied.join(' and ')} still apply.`]
       : []),
@@ -273,7 +276,7 @@ export function registerAnswerTools(
             {
               type: 'text',
               text: [
-                `${retry}${formatExploration(allCards, catalog, true, PROTECTIONS_ON_FILE_NOTE)}`,
+                `${retry}${await ctx.savedSettingsLine({ memberships, valuation })}${formatExploration(allCards, catalog, true, PROTECTIONS_ON_FILE_NOTE)}`,
                 ...everyCard,
               ].join('\n'),
             },
@@ -501,8 +504,13 @@ export function registerAnswerTools(
             type: 'text',
             text:
               (wallet === null
-                ? ''
-                : await ctx.fromCards(args.cards, args, leaned)) +
+                ? await ctx.savedSettingsLine(args, {
+                    history: true,
+                    skipped: true,
+                  })
+                : await ctx.fromCards(args.cards, args, leaned, {
+                    history: true,
+                  })) +
               formatOffers(
                 trimmed,
                 (id) => currencyName(catalog, id),
@@ -599,10 +607,12 @@ export function registerAnswerTools(
         ...top,
         notes: [
           ...(top.notes ?? []),
-          ...(narrowsCards(chosen.filters)
-            ? []
-            : [fromEveryCardText('Ranked', saved.heldCards.length > 0)]),
-        ],
+          everyCardNote(
+            args,
+            saved,
+            narrowsCards(chosen.filters) ? null : 'Ranked',
+          ),
+        ].filter((n) => n !== ''),
       }
       return {
         content: [
@@ -729,7 +739,12 @@ export function registerAnswerTools(
       )
       const text = `${formatCatalogSimulation(result, catalog, false, { has: effectiveMemberships(catalog, options.memberships, []), today: options.start })}${await ctx.countedValuesLine(args, leaned)}`
       return {
-        content: [{ type: 'text', text: [...notes, text].join('\n\n') }],
+        content: [
+          {
+            type: 'text',
+            text: `${await ctx.savedSettingsLine(args)}${[...notes, text].join('\n\n')}`,
+          },
+        ],
         structuredContent: {
           notes,
           singles: result.singles.slice(0, TOP).map(withNetText),
@@ -813,7 +828,9 @@ export function registerAnswerTools(
             )
       const first =
         valued === null
-          ? ''
+          ? args.everyCard === true
+            ? ''
+            : await ctx.savedSettingsLine(args)
           : await ctx.fromCards(
               args.cards,
               args,

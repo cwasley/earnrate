@@ -474,7 +474,10 @@ describe('answers say what their descriptions used to ask for', () => {
       skippedIssuers: ['citi'],
     })
     expect(replaced).toMatch(/It removed: Amazon Prime and Costco[^.]*\./)
-    expect(replaced).toMatch(/It removed: Chase\./)
+    expect(replaced).toMatch(
+      /Next-card answers now leave out Citi, and include Chase again\./,
+    )
+    expect(replaced.split('It removed:')).toHaveLength(2)
     expect(
       await set({ memberships: ['bofa-rewards-preferred-plus'] }),
     ).not.toMatch(/It removed/)

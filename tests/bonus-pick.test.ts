@@ -160,7 +160,34 @@ test("a cheat sheet keeps each row's best card and names where the bonus card fi
     '2026-11-01',
   )
   expect(one.notes.find((n) => /Savor/.test(n))).toMatch(
-    /on dining and hotels, so those are the places to use it\./,
+    /on dining, hotels and spending abroad, so those are the places to use it\./,
+  )
+})
+
+test("the cheat sheet's bonus line names the rows in the table's order, Abroad included, and the few it isn't on when it's on most", () => {
+  const sheet = cheatSheet(
+    catalog,
+    WalletSchema.parse({
+      cards: [
+        { id: 'us-bank-cash-plus' },
+        {
+          id: 'chase-freedom-flex',
+          bonus: {
+            opened: '2026-11-01',
+            spent: 400,
+            spend: 500,
+            by: '2027-01-15',
+          },
+        },
+      ],
+    }),
+    '2026-12-12',
+  )
+  expect(sheet.rows.find((r) => r.label === 'Abroad')?.cardId).toBe(
+    'chase-freedom-flex',
+  )
+  expect(sheet.notes[0]).toBe(
+    "Working on Chase Freedom Flex's welcome bonus: $100 more by Jan 15, 2027. It is the listed card on every row but Costco, so those are the places to use it.",
   )
 })
 

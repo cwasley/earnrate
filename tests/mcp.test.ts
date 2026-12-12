@@ -645,7 +645,7 @@ describe('tools', () => {
       arguments: { cardId: 'citi-double-cash', anniversary: '03-14' },
     })
     expect(text(anniversary)).toMatch(
-      /anniversary 03-14\. It has no annual fee and none of its caps reset on the account anniversary, so earnrate doesn't use it\./,
+      /account anniversary Mar 14\. It has no annual fee and none of its caps reset on the account anniversary, so earnrate doesn't use it\./,
     )
     const feeCard = await client.callTool({
       name: 'update_card',

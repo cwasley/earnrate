@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from 'node:util'
 import { changeHeadline, fieldValue, subjectOf } from '../engine/changes.ts'
+import { changeSummaryProblems } from './integrity.ts'
 import { WelcomeOfferSchema } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import {
@@ -69,6 +70,7 @@ export function changeProblems(
     )
   if (versions[0] !== version)
     problems.push(`data/changes.yaml must start with ${version}`)
+  problems.push(...changeSummaryProblems(releases))
   for (let i = 1; i < releases.length; i++)
     if ((releases[i]?.date ?? '') > (releases[i - 1]?.date ?? ''))
       problems.push(`${versions[i] ?? ''}: releases must be newest first`)

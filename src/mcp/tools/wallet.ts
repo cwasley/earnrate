@@ -7,14 +7,17 @@ import {
   needsAnniversary,
 } from '../../engine/setup.ts'
 import {
+  ANNIVERSARY,
   choiceName,
   creditCalled,
   currencyLabel,
   FREE_NIGHT_NAME,
   listed,
   money,
+  monthDay,
   pastCardMonths,
   shortDate,
+  shortMonth,
   wholeDollars,
   words,
 } from '../../engine/text.ts'
@@ -126,9 +129,10 @@ function changes(
   else if (args.checkoutLabel !== undefined)
     out.push(`checkout name "${args.checkoutLabel}"`)
   if (args.anniversary !== undefined)
-    out.push(`anniversary ${args.anniversary}`)
+    out.push(`${ANNIVERSARY} ${monthDay(args.anniversary)}`)
   if (args.opened === null) out.push('opening date cleared')
-  else if (args.opened !== undefined) out.push(`opened ${args.opened}`)
+  else if (args.opened !== undefined)
+    out.push(`opened ${shortDate(args.opened)}`)
   if (args.activated !== undefined)
     out.push(
       args.activated.length === 0
@@ -196,11 +200,11 @@ function changes(
   if (args.bonusReceived === null) out.push('bonus month forgotten')
   else if (args.bonusReceived === 'none') out.push('never paid a welcome bonus')
   else if (args.bonusReceived !== undefined)
-    out.push(`welcome bonus posted in ${args.bonusReceived}`)
+    out.push(`welcome bonus posted in ${shortMonth(args.bonusReceived)}`)
   if (args.bonus === null) out.push('welcome bonus no longer tracked')
   else if (args.bonus !== undefined)
     out.push(
-      `welcome bonus tracked from ${args.bonus.opened}, ${money(args.bonus.spent ?? 0)} spent so far`,
+      `welcome bonus tracked from ${shortDate(args.bonus.opened)}, ${money(args.bonus.spent ?? 0)} spent so far`,
     )
   return out
 }
@@ -532,15 +536,20 @@ export function walletHandlers(
       let skipText = ''
       if (skippedIssuers !== undefined) {
         const skipped = await store.setSkippedIssuers(skippedIssuers)
-        skipText = `${
-          skippedIssuers.length > 0
-            ? `Next-card answers now leave out ${listed(skippedIssuers.map((i) => issuerName(catalog, i)))}.`
-            : 'Next-card answers include every bank again.'
-        }${replacedText(
-          before?.skipped_issuers ?? [],
-          skipped.ok ? (skipped.wallet.skipped_issuers ?? []) : skippedIssuers,
-          (i) => issuerName(catalog, i),
-        )}`
+        const now = skipped.ok
+          ? (skipped.wallet.skipped_issuers ?? [])
+          : skippedIssuers
+        // The banks back in say so in the same sentence: a separate "It
+        // removed:" reads as if they were memberships.
+        const back = listed(
+          (before?.skipped_issuers ?? [])
+            .filter((i) => !now.includes(i))
+            .map((i) => issuerName(catalog, i)),
+        )
+        skipText =
+          now.length > 0
+            ? `Next-card answers now leave out ${listed(now.map((i) => issuerName(catalog, i)))}${back === '' ? '' : `, and include ${back} again`}.`
+            : `Next-card answers include every bank again${back === '' ? '' : `, ${back} included`}.`
         if (memberships === undefined || !skipped.ok)
           return ctx.changed(skipped, skipText, { notes: false })
       }

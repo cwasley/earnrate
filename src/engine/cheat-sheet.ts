@@ -37,6 +37,7 @@ import {
   CREDITS_LEFT_OUT,
   feeText,
   heldName,
+  inOrder,
   listed,
   money,
   paymentNote,
@@ -355,6 +356,11 @@ export function cheatSheet(
   })
   const abroad = abroadRow(catalog, wallet, date)
   rows.push(abroad.row)
+  ranked.push({
+    phrase: ABROAD_PHRASE,
+    cards: abroad.ranked,
+    listed: abroad.row.cardId ?? undefined,
+  })
   const bonuses = wallet.cards.flatMap((held) => {
     const status = bonusStatus(catalog, wallet, held, date)
     if (status?.state !== 'open') return []
@@ -372,13 +378,21 @@ export function cheatSheet(
       else if (best - own < EPSILON) matches.push(phrase)
       else if (isClose(own, best)) near.push(phrase)
     }
+    // Rows in the table's order; on most rows, the few it isn't listed on.
+    const rest = ranked.map((r) => r.phrase).filter((p) => !named.includes(p))
+    const listedOn =
+      rest.length === 0
+        ? 'every row'
+        : rest.length <= 3 && named.length > rest.length * 2
+          ? `every row but ${inOrder(rest)}`
+          : inOrder(named)
     const where = [
-      ...(named.length > 0 ? [`is the listed card on ${listed(named)}`] : []),
+      ...(named.length > 0 ? [`is the listed card on ${listedOn}`] : []),
       ...(matches.length > 0
-        ? [`matches the listed card on ${listed(matches)}`]
+        ? [`matches the listed card on ${inOrder(matches)}`]
         : []),
       ...(near.length > 0
-        ? [`comes within a percentage point on ${listed(near)}`]
+        ? [`comes within a percentage point on ${inOrder(near)}`]
         : []),
     ]
     return [
@@ -464,6 +478,7 @@ function sheetAssumptions(
 }
 
 const ABROAD_LABEL = 'Abroad'
+const ABROAD_PHRASE = 'spending abroad'
 
 // Everyday spending outside the U.S., after each card's foreign transaction
 // fee.
@@ -471,7 +486,7 @@ function abroadRow(
   catalog: Catalog,
   wallet: Wallet,
   date: string,
-): { row: CheatSheetRow; top: RankedCard[] } {
+): { row: CheatSheetRow; top: RankedCard[]; ranked: RankedCard[] } {
   const merchant = categoryResolution(catalog, 'other', null)
   const rec = recommend(
     catalog,
@@ -509,6 +524,7 @@ function abroadRow(
           : (top?.warnings[0] ?? null),
     },
     top: top === undefined ? [] : [top],
+    ranked: rec.ranked,
   }
 }
 
@@ -598,7 +614,7 @@ export function catalogCheatSheet(
     },
     options,
   )
-  beaten.push({ phrase: 'spending abroad', r: abroadExplored })
+  beaten.push({ phrase: ABROAD_PHRASE, r: abroadExplored })
   const abroad = abroadExplored.ranked[0]
   rows.push({
     label: ABROAD_LABEL,

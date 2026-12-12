@@ -132,10 +132,14 @@ export function makeContext(deps: ServerDeps) {
 
   // Cards named in the conversation come first, then the saved wallet; with
   // neither (null), answers cover every card earnrate knows.
-  // Saved point values and memberships apply to every answer, not just ones
-  // from saved cards. A wallet that can't be read has none.
+  // Saved point values, memberships, skipped banks and card history apply to
+  // every answer, not just ones from saved cards. A wallet that can't be read
+  // has none.
   async function saved(): Promise<
-    Pick<Wallet, 'valuations' | 'memberships' | 'skipped_issuers'> & {
+    Pick<
+      Wallet,
+      'valuations' | 'memberships' | 'skipped_issuers' | 'past_cards'
+    > & {
       heldCards: WalletCard[]
     }
   > {
@@ -151,6 +155,9 @@ export function makeContext(deps: ServerDeps) {
         ),
         ...(wallet?.skipped_issuers
           ? { skipped_issuers: wallet.skipped_issuers }
+          : {}),
+        ...(wallet?.past_cards && wallet.past_cards.length > 0
+          ? { past_cards: wallet.past_cards }
           : {}),
         heldCards: wallet?.cards ?? [],
       }
@@ -176,11 +183,12 @@ export function makeContext(deps: ServerDeps) {
         deps.today(),
       )
       if (typeof named === 'string') return named
-      const { valuations, skipped_issuers } = await saved()
+      const { valuations, skipped_issuers, past_cards } = await saved()
       return {
         ...named,
         valuations,
         ...(skipped_issuers ? { skipped_issuers } : {}),
+        ...(past_cards ? { past_cards } : {}),
       }
     }
     const read = await readableWallet()
@@ -270,6 +278,7 @@ export function makeContext(deps: ServerDeps) {
     named: unknown[] | undefined,
     given: Given,
     leaned: Leaned,
+    { history = false } = {},
   ): Promise<string> {
     if (named === undefined || named.length === 0)
       return `From ${walletName}.\n`
@@ -279,7 +288,38 @@ export function makeContext(deps: ServerDeps) {
       stated.memberships,
       leaned.memberships,
     ).map((m) => membershipName(catalog, m))
-    return `For the cards named in this conversation.${members.length === 0 ? '' : ` Using your saved memberships (${listed(members)}).`}\n`
+    const past = history && ((await saved()).past_cards ?? []).length > 0
+    return `For the cards named in this conversation.${members.length === 0 ? '' : ` Using your saved memberships (${listed(members)}).`}${past ? ' Using your saved card history.' : ''}\n`
+  }
+
+  // The first line of an answer from every card, when settings saved in the
+  // wallet shaped it: which ones, and where they came from. Settings the call
+  // gave in their place don't count.
+  async function savedSettingsLine(
+    given: Given & { skippedIssuers?: unknown },
+    { history = false, skipped = false } = {},
+  ): Promise<string> {
+    const s = await saved()
+    const used = [
+      ...(history && (s.past_cards ?? []).length > 0 ? ['card history'] : []),
+      ...(given.memberships === undefined && s.memberships.length > 0
+        ? ['memberships']
+        : []),
+      ...(skipped &&
+      given.skippedIssuers === undefined &&
+      (s.skipped_issuers ?? []).length > 0
+        ? ['banks to leave out']
+        : []),
+      ...(given.valuation === undefined &&
+      savedValueIds(s.valuations).some((id) =>
+        catalog.currencies.some((c) => c.id === id),
+      )
+        ? ['point values']
+        : []),
+    ]
+    return used.length === 0
+      ? ''
+      : `From ${walletName}: your ${listed(used)}.\n`
   }
 
   // For an answer that gives no point values of its own (welcome offers,
@@ -329,6 +369,7 @@ export function makeContext(deps: ServerDeps) {
   return {
     walletName,
     fromCards,
+    savedSettingsLine,
     countedValuesLine,
     savedStated,
     leanedOn,

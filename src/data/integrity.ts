@@ -6,6 +6,7 @@ import {
   resolveMerchantById,
 } from '../merchants/resolve.ts'
 import type { Merchant } from '../schema/merchant.ts'
+import type { Release } from '../schema/changes.ts'
 import {
   categoryMatches,
   evaluateCard,
@@ -1123,6 +1124,25 @@ function cardPerksProblems(
         problems.push(`perks brand_prices ${e.rule}: a quote for no price`)
   }
   return problems
+}
+
+// People read change summaries (card pages' Recent changes, /changes,
+// search_cards), so none names a file, a path or a field in backticks or
+// snake_case: data/CHANGELOG.md is the place for those.
+const DEVELOPER_TEXT =
+  /\b(data|src|scripts|site|ios|remote|tests)\/|\w\.(ya?ml|tsx?|json|md)\b|`|\b[a-z]+_[a-z_]+\b/
+
+export function changeSummaryProblems(releases: Release[]): string[] {
+  return releases.flatMap((r) =>
+    r.changes.flatMap((c) => {
+      const found = c.summary?.match(DEVELOPER_TEXT)?.[0]
+      return found === undefined
+        ? []
+        : [
+            `${r.version}: a change summary says "${found}"; say what changed for a person, with no file, path or field name`,
+          ]
+    }),
+  )
 }
 
 export function catalogProblems(catalog: Catalog): string[] {
