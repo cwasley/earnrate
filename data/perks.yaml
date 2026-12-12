@@ -451,21 +451,26 @@ card_perks:
         evidence:
           - url: https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve
             quote: 'Enjoy complimentary access to Chase Sapphire Lounges by The Club and 1,300+ Priority Pass'
-      - kind: trusted-traveler-credit
+      - kind: transfer-partners
         order: 2
+        evidence:
+          - url: https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve
+            quote: 'Transfer your points to leading airline and hotel loyalty programs.'
+      - kind: trusted-traveler-credit
+        order: 3
         evidence:
           - url: https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve
             quote: 'Global Entry, TSA PreCheck, or NEXUS fee credit'
           - url: https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve
             quote: 'Receive one statement credit of up to $120 every four years'
       - kind: elite-status
-        order: 3
+        order: 4
         with: IHG Platinum Elite
         evidence:
           - url: https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve
             quote: 'Get complimentary IHG One Rewards Platinum Elite Status with your Sapphire Reserve card'
       - kind: hotel-collection
-        order: 4
+        order: 5
         with: The Edit
         evidence:
           - url: https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve
@@ -473,7 +478,7 @@ card_perks:
           - url: https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve
             quote: 'when you book through The Edit Hotel and Resort Collection'
       - kind: subscription
-        order: 5
+        order: 6
         with: Apple TV and Apple Music
         evidence:
           - url: https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve
@@ -493,8 +498,9 @@ card_perks:
         evidence:
           - url: https://creditcards.chase.com/travel-credit-cards/aircanada/aeroplan
             quote: 'automatic Aeroplan 25K Status without any spend requirement'
-      - kind: award-discount
+      - kind: special
         order: 3
+        label: 15% off Air Canada awards
         evidence:
           - url: https://creditcards.chase.com/travel-credit-cards/aircanada/aeroplan
             quote: "you'll save 15% on eligible Air Canada flight redemptions"
@@ -653,9 +659,9 @@ card_perks:
         evidence:
           - url: https://creditcards.chase.com/travel-credit-cards/southwest/priority
             quote: 'Enjoy unlimited upgrades to an Extra Legroom seat within 48 hours prior to departure'
-      - kind: seat-upgrade
+      - kind: special
         order: 3
-        with: Preferred seat
+        label: Free Preferred seat pick
         evidence:
           - url: https://creditcards.chase.com/travel-credit-cards/southwest/priority
             quote: 'Select a Preferred seat at booking, at no additional charge, when available'
@@ -684,9 +690,9 @@ card_perks:
         evidence:
           - url: https://creditcards.chase.com/business-credit-cards/southwest/performance-business
             quote: 'Enjoy unlimited upgrades to an Extra Legroom seat within 48 hours prior to departure'
-      - kind: seat-upgrade
+      - kind: special
         order: 3
-        with: Preferred seat
+        label: Free Preferred seat pick
         evidence:
           - url: https://creditcards.chase.com/business-credit-cards/southwest/performance-business
             quote: 'Select a Preferred seat at booking, at no additional charge, when available'
@@ -782,22 +788,28 @@ card_perks:
         evidence:
           - url: https://creditcards.chase.com/travel-credit-cards/united/united-quest
             quote: 'will be invited to board United-operated flights prior to general boarding'
-      - kind: trusted-traveler-credit
+      - kind: special
         order: 3
+        label: 10,000-mile award discount
+        evidence:
+          - url: https://creditcards.chase.com/travel-credit-cards/united/united-quest
+            quote: "you'll get a 10,000-mile discount to use toward an eligible award flight"
+          - url: https://creditcards.chase.com/travel-credit-cards/united/united-quest
+            quote: 'starting with your first anniversary and every anniversary thereafter'
+      - kind: trusted-traveler-credit
+        order: 4
         evidence:
           - url: https://creditcards.chase.com/travel-credit-cards/united/united-quest
             quote: 'Global Entry, TSA PreCheck or NEXUS fee credit'
           - url: https://creditcards.chase.com/travel-credit-cards/united/united-quest
             quote: 'receive a statement credit of up to $120 every 4 years'
       - kind: award-discount
-        order: 4
+        order: 5
         evidence:
-          - url: https://creditcards.chase.com/travel-credit-cards/united/united-quest
-            quote: "you'll get a 10,000-mile discount to use toward an eligible award flight"
           - url: https://creditcards.chase.com/travel-credit-cards/united/united-quest
             quote: 'Save 10% or more when booking flights with miles.'
       - kind: inflight-discount
-        order: 5
+        order: 6
         evidence:
           - url: https://creditcards.chase.com/travel-credit-cards/united/united-quest
             quote: '25% back on food, beverage and Wi-Fi purchases on board United'
