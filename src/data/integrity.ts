@@ -934,6 +934,19 @@ function feeBaselineProblems(catalog: Catalog): string[] {
   return problems
 }
 
+// Each whole figure in a text, with its `$` or `%`, in one form ("$1,000.00"
+// and "$1000" are both "$1000"): "15%" holds no "5%", "$100" no "$1".
+function figures(text: string): string[] {
+  return [
+    ...text.matchAll(
+      /(?<![\d,.])(\$?)(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?(%?)(?![\d,]*\d)/g,
+    ),
+  ].map(
+    ([, dollar, whole = '', fraction, percent]) =>
+      `${dollar ?? ''}${String(Number(whole.replaceAll(',', '') + (fraction ?? '')))}${percent ?? ''}`,
+  )
+}
+
 const words = (text: string) =>
   text
     .toLowerCase()
@@ -996,10 +1009,16 @@ function cardPerksProblems(
       const key = `${label} ${perk.with ?? ''}`
       if (shown.has(key)) problems.push(`${at}: shown twice`)
       shown.add(key)
-      if (perk.kind === 'special')
-        for (const figure of label.match(/\$?\d[\d,.]*%?/g) ?? [])
-          if (!quotes.includes(figure.replace(/[.,]$/, '')))
-            problems.push(`${at}: no quote has the label's ${figure}`)
+      if (perk.kind === 'special') {
+        const quoted = new Set(figures(quotes))
+        for (const figure of label.match(/\$?\d[\d,.]*%?/g) ?? []) {
+          const whole = figures(figure)
+          if (whole.length === 0 || !whole.every((f) => quoted.has(f)))
+            problems.push(
+              `${at}: no quote has the label's ${figure.replace(/[.,]$/, '')}`,
+            )
+        }
+      }
       if (perk.with !== undefined) {
         const said = new Set(words(quotes))
         const missing = words(perk.with).filter((w) => !said.has(w))
@@ -1041,9 +1060,10 @@ function cardPerksProblems(
       priced.add(rule)
       if (!brands.has(p.merchant))
         problems.push(`${where}: '${p.merchant}' isn't in brands`)
+      const [price = ''] = figures(money(p.each_way))
       if (
         !prices.evidence.some(
-          (e) => e.rule === rule && e.quote.includes(money(p.each_way)),
+          (e) => e.rule === rule && figures(e.quote).includes(price),
         )
       )
         problems.push(`${where}: no quote states ${money(p.each_way)}`)

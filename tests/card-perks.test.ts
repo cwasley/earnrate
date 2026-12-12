@@ -245,6 +245,33 @@ describe('card_perks integrity', () => {
     ])
   })
 
+  test("a label's figure matches a whole figure in a quote, not part of one", () => {
+    const special = (label: string, quote: string) =>
+      catalogProblems(
+        withPerks([
+          priority([
+            {
+              ...promo,
+              order: 1,
+              label,
+              evidence: [{ url: PRIORITY, quote }],
+            },
+          ]),
+        ]),
+      )
+    expect(special('5% off a fare', 'promo code for 15% off a fare')).toEqual([
+      "perks card_perks chase-southwest-priority 1 special: no quote has the label's 5%",
+    ])
+    expect(special('$1 off rides', 'up to $100 off rides')).toEqual([
+      "perks card_perks chase-southwest-priority 1 special: no quote has the label's $1",
+    ])
+    expect(special('15% off a fare', 'get 15% off a fare.')).toEqual([])
+    expect(special('$1,000 travel credit', 'a $1,000 travel credit')).toEqual(
+      [],
+    )
+    expect(special('$1,000 travel credit', 'a $1000 travel credit')).toEqual([])
+  })
+
   test('every word of a with is in a quote', () => {
     expect(
       catalogProblems(
@@ -366,6 +393,23 @@ describe('card_perks integrity', () => {
       'perks brand_prices delta.checked-bag: a quote for no price',
     ])
   })
+
+  test('a brand price matches a whole figure in its quote, not part of one', () => {
+    const quoted = (quote: string) =>
+      catalogProblems(
+        withPerks([], {
+          brand_prices: {
+            ...prices,
+            evidence: [{ rule: 'southwest.checked-bag', url: FEES, quote }],
+          },
+        }),
+      )
+    expect(quoted('1st and 2nd checked bags $450')).toEqual([
+      'perks brand_prices southwest.checked-bag: no quote states $45',
+    ])
+    expect(quoted('1st checked bag $45.')).toEqual([])
+    expect(quoted('1st checked bag $45.00')).toEqual([])
+  })
 })
 
 describe('every fee card has a card_perks entry', () => {
@@ -412,7 +456,7 @@ describe('fee_baseline', () => {
           channel: 'any',
           geography: 'worldwide',
           ...rule,
-        } as Rule,
+        },
       ],
     }))
   const baselineProblems = (catalog: Catalog) =>
