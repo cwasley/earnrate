@@ -54,7 +54,9 @@ import {
 import { ALL_CARDS_NOTE, fail, type Context } from '../context.ts'
 import {
   explorationPhrases,
+  OFFER_ANSWER_NOTES,
   planYearText,
+  PROTECTIONS_ON_FILE_NOTE,
   recommendationPhrases,
   sheetPhrases,
   walletNetText,
@@ -173,7 +175,7 @@ export function registerAnswerTools(
     {
       title: 'Best card for a purchase',
       description:
-        "Which credit card earns the most rewards for a purchase, and why. With no cards given and no saved wallet, it ranks every card earnrate knows (in `allCards`): a complete answer for anyone. With cards named in the conversation (`cards`) or a saved wallet, it picks the best of the user's own: `decision.cardId` is the pick and `decision.checkoutLabel` is how the card appears at checkout, with every usable card ranked with reasons, cards the merchant won't take, assumptions, warnings, and when a different point valuation would change the pick. For a business earnrate may not know, like a local restaurant, pass `category` when you can tell what kind of business it is. When the user is paying outside the U.S. or in another currency, pass `country`: abroad, each card is ranked after its foreign transaction fee. Pass `payment` only when the user says how they're paying, like Apple Pay or PayPal checkout. A statement credit (a card's `credit`, like Amex Platinum's lululemon credit) counts toward the pick only once it's enrolled in the wallet (or needs no enrolling) and has dollars left this period. With the amount given, its dollars count in the ranking; say them apart from the % back. Without it, a card whose credit here is ready leads on it: `creditLead.text` is the answer, and rows with `leadsOnCredit` give `credit.left` in dollars, never as a percentage. Say each `ifEnrolled` line right after the pick. Uber Cash isn't a statement credit: it comes off at checkout and any Amex card spends it, so `balance.text` says how much the user's cards have and which card to pay with; never present two cards' Uber Cash as rival picks. With an amount, `earned` is on `charged`, what the card is charged after it. Say each `perks` line (DashPass, which works only when paying with the card that has it) right under the pick. With no cards, `allCards.credits` lists cards with a credit at the store; present those first, and `allCards.perks` after the ranking. For a phone bill or a car rental, `protections` names the user's card with cell phone protection or rental car coverage and what it needs. A protection never changes the pick, except among cards that earn exactly the same, where the covered one is the pick. When the line names a card other than the pick, `protections[].trade` names it and `less`, the dollars it earns below the pick on this purchase (negative when it earns more, null with no amount), and the line says that trade: say it right after the pick and let the user choose. With no cards, `allCards.protections` lists the cards that have one. earnrate has these on file for only some cards, so never say a card has no coverage. For a kind of travel (hotels, flights, car rentals), each card's rate through its own travel site counts and `through` names the site: always pass on its `reminder` with the card, and the booked-direct line in `notes`. A named hotel, airline or rental company is ranked booked direct, with a `notes` line for booking it through a card's travel site instead when that earns more. Never needs or returns card numbers. The answer is information about card terms, not financial, credit or other professional advice.",
+        "Answers which credit card earns the most rewards for one purchase, and why. With no cards given and no saved wallet, it ranks every card earnrate knows (in `allCards`): a complete answer for anyone. With cards named in the conversation (`cards`) or a saved wallet, it picks the best of the user's own: `decision.cardId` is the pick and `decision.checkoutLabel` is how the card appears at checkout, with every usable card ranked with reasons, cards the merchant won't take, assumptions, warnings, and when a different point valuation would change the pick. It doesn't take or return card numbers. The answer is information about card terms, not financial, credit or other professional advice. `category` is the kind of business, for one earnrate may not know, like a local restaurant. `country` is where the purchase is made: abroad or in another currency, each card is ranked after its foreign transaction fee. `payment` is how the user said they're paying, like Apple Pay or PayPal checkout. For a phone bill or a car rental, `protections` names the user's card with cell phone protection or rental car coverage and what it needs; earnrate has these on file for only some cards, so a card it doesn't name may still have coverage. A protection changes the pick only among cards that earn exactly the same, where the covered one is the pick; a line naming another card says the trade, which is the user's to choose. For a kind of travel (hotels, flights, car rentals), each card's rate through its own travel site counts and `through` names the site: its `reminder` goes with the card, and `notes` has the booked-direct line. A named hotel, airline or rental company is ranked booked direct, with a `notes` line for booking it through a card's travel site instead when that earns more. A statement credit (a card's `credit`, like Amex Platinum's lululemon credit) counts toward the pick only once it's enrolled in the wallet (or needs no enrolling) and has dollars left this period. With the amount given, its dollars count in the ranking and are stated apart from the % back. Without it, a card whose credit here is ready leads on it: `creditLead.text` is the answer, and rows with `leadsOnCredit` give `credit.left` in dollars, not as a percentage. Each `ifEnrolled` line, for a card that would lead once its credit is enrolled, comes right after the pick. Uber Cash isn't a statement credit: it comes off at checkout and any Amex card spends it, so it is one balance across the user's cards, not a pick for each card, and `balance.text` says how much they have and which card to pay with. With an amount, `earned` is on `charged`, what the card is charged after it. Each `perks` line (DashPass, which works only when paying with the card that has it) comes right under the pick. With no cards, `allCards.credits` lists cards with a credit at the store, ahead of the ranking, `allCards.perks` follows it, and `allCards.protections` lists the cards that have a protection. `protections[].trade` names the other card and `less`, the dollars it earns below the pick on this purchase (negative when it earns more, null with no amount).",
       inputSchema: strictInput(
         'best_card_for_purchase',
         z.object({
@@ -271,7 +273,7 @@ export function registerAnswerTools(
             {
               type: 'text',
               text: [
-                `${retry}${formatExploration(allCards, catalog, true)}`,
+                `${retry}${formatExploration(allCards, catalog, true, PROTECTIONS_ON_FILE_NOTE)}`,
                 ...everyCard,
               ].join('\n'),
             },
@@ -305,7 +307,7 @@ export function registerAnswerTools(
         content: [
           {
             type: 'text',
-            text: `${retry}${noteOnly(rec) ? '' : await ctx.fromCards(cards, given, leaned)}${formatRecommendation(output, purchase, catalog, { all: true })}`,
+            text: `${retry}${noteOnly(rec) ? '' : await ctx.fromCards(cards, given, leaned)}${formatRecommendation(output, purchase, catalog, { all: true, protectionsNote: PROTECTIONS_ON_FILE_NOTE })}`,
           },
         ],
         structuredContent: output,
@@ -318,7 +320,7 @@ export function registerAnswerTools(
     {
       title: 'Look up a store',
       description:
-        'Shows how earnrate identifies a merchant: its spend category, likely MCC, which card networks it takes, confidence, and whether that came from curated data, Claude, or nowhere. Use it to explain or double-check a recommendation.',
+        'Shows how earnrate identifies a merchant: its spend category, likely MCC, which card networks it takes, confidence, and whether that came from curated data, Claude, or nowhere. It explains or double-checks the store behind a card answer.',
       inputSchema: strictInput(
         'resolve_merchant',
         z.object({
@@ -372,7 +374,7 @@ export function registerAnswerTools(
     )
     .optional()
     .describe(
-      "Monthly spending lines, each a category (grocery.supermarket, dining, gas, other) or a merchant (Amazon, Costco). Optional: leave out to use typical amounts, and don't press the user for numbers they haven't offered.",
+      'Monthly spending lines the user gave, each a category (grocery.supermarket, dining, gas, other) or a merchant (Amazon, Costco). Optional: without it, typical amounts are used.',
     )
   type GivenLine = NonNullable<z.infer<typeof SpendingLines>>[number]
 
@@ -405,7 +407,7 @@ export function registerAnswerTools(
     {
       title: 'Compare welcome offers',
       description:
-        "Ranks cards the user doesn't have by what they'd be worth over the first two years: what each adds to the user's cards (or, with none, earns) on their spending, plus the public welcome (sign-up) bonus in year one if its minimum spend fits in the window, less each year's annual fee. A card that needs a membership the user hasn't given (Verizon Visa) is left out of the ranking and named after it, in `membersOnly`. Each offer also shows the bonus alone (first-year value), year one and year two, and how many weeks of spending the minimum takes. Offers the bank rules out because of a card in the user's wallet, or because of its repeat-bonus rule and the cards the user has had (set_card_history), are marked likely not eligible, with the month the wait ends when known (eligibleFrom), and listed last; when the rule needs a month the user hasn't given, or the date is only approximate, the offer stays in the ranking and eligibilityNote says so (monthAsk names the card and month to ask for); issuers the user can't get cards from (skippedIssuers, or saved with set_memberships) are left out. Use it when the user asks which card to get next or which has the best sign-up bonus. With `compare`, it compares just the cards the user names (\"Sapphire Preferred or Venture X?\"), held or not, whatever the other filters. Spending is optional (typical amounts otherwise). Each offer's offerHigh line says the highest public offer earnrate has recorded for the card and whether this one is lower; it can miss offers that came and went between checks, so never call an offer a good deal. It covers only the cards earnrate knows, offers vary by person, and each offer's note gives the bank's eligibility rules; pass those caveats on. Never suggest applying through a link. The answer is information about card terms, not financial, credit or other professional advice.",
+        "Answers which card to get next, or which has the best sign-up bonus. It ranks cards the user doesn't have by what they'd be worth over the first two years: what each adds to the user's cards (or, with none, earns) on their spending, plus the public welcome (sign-up) bonus in year one if its minimum spend fits in the window, less each year's annual fee. A card that needs a membership the user hasn't given (Verizon Visa) is left out of the ranking and named after it, in `membersOnly`. Each offer also shows the bonus alone (first-year value), year one and year two, and how many weeks of spending the minimum takes. Offers the bank rules out because of a card in the user's wallet, or because of its repeat-bonus rule and the cards the user has had (the wallet's saved card history), are marked likely not eligible, with the month the wait ends when known (eligibleFrom), and listed last; when the rule needs a month the user hasn't given, or the date is only approximate, the offer stays in the ranking and eligibilityNote says so (monthAsk names the card and the month that would settle it); issuers the user can't get cards from (skippedIssuers, or the wallet's saved list) are left out. With `compare`, it compares just the cards the user names (\"Sapphire Preferred or Venture X?\"), held or not, whatever the other filters. Spending is optional (typical amounts otherwise). Each offer's offerHigh line says the highest public offer earnrate has recorded for the card and whether this one is lower; it can miss offers that came and went between checks, so it doesn't show whether an offer is a good deal. It covers only the cards earnrate knows, offers vary by person, and each offer's note gives the bank's eligibility rules: the answer's notes carry these caveats. It gives no application links. The answer is information about card terms, not financial, credit or other professional advice.",
       inputSchema: strictInput(
         'compare_welcome_offers',
         z.object({
@@ -414,19 +416,19 @@ export function registerAnswerTools(
           includeHeld: z
             .boolean()
             .optional()
-            .describe('Include cards already in the wallet.'),
+            .describe('true includes cards already in the wallet.'),
           compare: z
             .array(CardId)
             .min(1)
             .optional()
             .describe(
-              "Card ids from search_cards to compare, when the user names the cards they're choosing between. Only these are ranked. Leave out to rank every card.",
+              "Product ids of the cards to compare, for when the user names the cards they're choosing between. Only these are ranked; without it, every card is.",
             ),
           cards: NamedCards,
           memberships: NamedMemberships,
           spending: SpendingLines,
           skippedIssuers: SkippedIssuers.optional().describe(
-            "Issuers the user says they can't or won't get a new card from (for example Chase, over its 5/24 rule), for this answer. Replaces the saved list. Never assume it.",
+            "Issuers the user says they can't or won't get a new card from (for example Chase, over its 5/24 rule), for this answer. Replaces the saved list.",
           ),
         }),
       ),
@@ -471,6 +473,7 @@ export function registerAnswerTools(
       const eligible = comparison.offers.filter((o) => o.ineligible === null)
       const trimmed = {
         ...comparison,
+        notes: [...comparison.notes, ...OFFER_ANSWER_NOTES],
         // Offers ruled out by a card the user holds sort last; keep them in
         // view so the reason shows.
         offers: comparison.offers.filter(
@@ -539,7 +542,7 @@ export function registerAnswerTools(
     {
       title: 'Best cards for a purchase',
       description:
-        'Ranks every card earnrate knows that takes new applicants, not only the user\'s, for one purchase or category, each set up at its best (the right category pick, activated, cap unused), with its annual fee and what earning the rate takes. Use it for questions like "what\'s the best card for groceries?" or "which card should I get for Amazon?". It needs no wallet. For which of the user\'s own cards to use, call best_card_for_purchase instead. Mention the annual fee and any conditions alongside each card. Cards that need a membership the user hasn\'t given (Verizon Visa) are in `membersOnly`, not the ranking: name them after it, as the text does. For a store, cards with a statement credit there come first in `credits` ("$75 back each quarter, then 1x Amex Membership Rewards"): present them first, in dollars and never as a percentage, saying when the cardholder must enroll, then the ranking by rate. A credit with `called` (Uber Cash) is no statement credit: it comes off at checkout, and with `anyCard` any card on that network spends it. Say each `perks` line (DashPass) after the ranking, then each `protections` line (cell phone protection or rental car coverage, for a phone bill or a car rental). For a kind of travel (hotels, flights, car rentals), each card\'s rate through its own travel site counts: its `conditions` carry the reminder ("Only for hotels booked through Citi Travel."), so say it with the card, and say each `notes` line (the best card booked direct) after the ranking. A named hotel, airline or rental company is ranked booked direct, with a `notes` line for booking it through a card\'s travel site instead. The answer is information about card terms, not financial, credit or other professional advice.',
+        'Ranks every card earnrate knows that takes new applicants, not only the user\'s, for one purchase or category, each set up at its best (the right category pick, activated, cap unused), with its annual fee and what earning the rate takes. It answers questions like "what\'s the best card for groceries?" or "which card should I get for Amazon?". It needs no wallet, and doesn\'t pick among the user\'s own cards. Cards that need a membership the user hasn\'t given (Verizon Visa) are in `membersOnly`, not the ranking: the text names them after it. For a store, cards with a statement credit there come first in `credits` ("$75 back each quarter, then 1x Amex Membership Rewards"), ahead of the ranking by rate, each in dollars, not as a percentage, with whether it needs enrolling. A credit with `called` (Uber Cash) is no statement credit: it comes off at checkout, and with `anyCard` any card on that network spends it. Each `perks` line (DashPass) follows the ranking, then each `protections` line (cell phone protection or rental car coverage, for a phone bill or a car rental). For a kind of travel (hotels, flights, car rentals), each card\'s rate through its own travel site counts: its `conditions` carry the reminder ("Only for hotels booked through Citi Travel."), which applies to that card\'s rate, and each `notes` line (the best card booked direct) follows the ranking. A named hotel, airline or rental company is ranked booked direct, with a `notes` line for booking it through a card\'s travel site instead. The answer is information about card terms, not financial, credit or other professional advice.',
       inputSchema: strictInput(
         'best_cards_for',
         z.object({
@@ -618,7 +621,7 @@ export function registerAnswerTools(
     {
       title: 'Simulate a year of spending',
       description:
-        'Spends monthly amounts for a year across every card earnrate knows, and ranks single cards and two-card pairs by rewards minus annual fees. A card that needs a membership the user hasn\'t given (Verizon Visa; spending at Costco counts as Costco\'s) is left out of singles and pairs and named after them, in `membersOnly`. Spending is optional: without it, typical U.S. household amounts are used and the answer says so. With `cards` (named in the conversation) or compareToWallet (the saved wallet), it ranks the cards that would add the most to those cards instead. Use it for "which card fits my spending?" or "is it worth adding a card?". Flights and hotels count each card\'s rate through its own travel site where that earns more; each such line\'s `through` and a note name the site, so say it. It leaves out welcome bonuses. The answer is information about card terms, not financial, credit or other professional advice.',
+        'Spends monthly amounts for a year across every card earnrate knows, and ranks single cards and two-card pairs by rewards minus annual fees. A card that needs a membership the user hasn\'t given (Verizon Visa; spending at Costco counts as Costco\'s) is left out of singles and pairs and named after them, in `membersOnly`. Spending is optional: without it, typical U.S. household amounts are used and the answer says so. With `cards` (named in the conversation) or compareToWallet (the saved wallet), it ranks the cards that would add the most to those cards instead. It answers "which card fits my spending?" or "is it worth adding a card?". Flights and hotels count each card\'s rate through its own travel site where that earns more; each such line\'s `through` and a note name the site. It leaves out welcome bonuses. The answer is information about card terms, not financial, credit or other professional advice.',
       inputSchema: strictInput(
         'simulate_spending',
         z.object({
@@ -628,7 +631,7 @@ export function registerAnswerTools(
             .boolean()
             .optional()
             .describe(
-              "Rank the cards that would add the most to the user's saved wallet.",
+              "true ranks the cards that would add the most to the user's saved wallet.",
             ),
           ...CatalogFilters,
         }),
@@ -753,7 +756,7 @@ export function registerAnswerTools(
     {
       title: 'Cheat sheet',
       description:
-        "The card to use for each everyday kind of purchase right now: groceries, dining, gas, Amazon, Costco, flights and travel, hotels, streaming, drugstores and everything else. With no cards given and no saved wallet, it picks from every card earnrate knows (`scope: all cards`, each row noting the card's fee and conditions). With cards named in the conversation or a saved wallet, it picks from the user's own cards, with caps, picks and activations as they are. The kind, noAnnualFee, business and issuer filters apply only when it picks from every card. For one specific store, call best_card_for_purchase instead. Pass on the notes. The answer is information about card terms, not financial, credit or other professional advice.",
+        "The card to use for each everyday kind of purchase right now: groceries, dining, gas, Amazon, Costco, flights and travel, hotels, streaming, drugstores and everything else. With no cards given and no saved wallet, it picks from every card earnrate knows (`scope: all cards`, each row noting the card's fee and conditions). With cards named in the conversation or a saved wallet, it picks from the user's own cards, with caps, picks and activations as they are. The kind, noAnnualFee, business and issuer filters apply only when it picks from every card. It covers kinds of purchase, not one specific store. Its `notes` are part of the answer. The answer is information about card terms, not financial, credit or other professional advice.",
       inputSchema: strictInput(
         'cheat_sheet',
         z.object({
@@ -838,7 +841,7 @@ export function registerAnswerTools(
     'search_cards',
     {
       title: 'Search cards',
-      description: `Finds credit cards in earnrate's catalog by name or issuer, e.g. "sapphire", "amex gold" or "bofa". Returns each card's id (for add_card), network, annual fee (and any first-year waiver), foreign transaction fee, whether it's already in the wallet, what it needs set up (category picks and their options, memberships, activations and when they open), its yearly spend bonuses, first-year rates, credits (statement credits, and Uber Cash and other credits taken off at checkout) and yearly free nights (valued at their point cap, "up to"), each with the id update_card takes, perks it includes at a store (DashPass: listed with its activate-by date, never given a dollar value), and the points it gives every year with nothing to enroll in. When it finds ${String(DETAILED_UP_TO)} cards or fewer (or more, for the card named exactly, which comes first), also each card's earning rates (with a note on how they're counted where they'd read oddly), its published welcome offer and the highest public offer earnrate has recorded for it (offerHigh), its recent changes and, for a card with an annual fee, whether the fee is worth it: what covers the fee (its credits, its points, what it earns beyond a no-fee 2% card on typical U.S. spending, and a checked bag at the airline's own price), the result ("$136 ahead", "$134 short" or about even), for a points card that comes up short the point value that would cover the fee, and up to three perks it names but doesn't count. Call it for "is the <card> worth it?" or "is its annual fee worth it?" and quote that line. Leave the query out to list every card. US cards only. The answer is information about card terms, not financial, credit or other professional advice.`,
+      description: `Finds credit cards in earnrate's catalog by name or issuer, e.g. "sapphire", "amex gold" or "bofa". Returns each card's id (the product id a wallet saves it under), network, annual fee (and any first-year waiver), foreign transaction fee, whether it's already in the wallet, what it needs set up (category picks and their options, memberships, activations and when they open), its yearly spend bonuses, first-year rates, credits (statement credits, and Uber Cash and other credits taken off at checkout) and yearly free nights (valued at their point cap, "up to"), each with the id a saved card's settings use, perks it includes at a store (DashPass: listed with its activate-by date, not given a dollar value), and the points it gives every year with nothing to enroll in. When it finds ${String(DETAILED_UP_TO)} cards or fewer (or more, for the card named exactly, which comes first), also each card's earning rates (with a note on how they're counted where they'd read oddly), its published welcome offer and the highest public offer earnrate has recorded for it (offerHigh), its recent changes and, for a card with an annual fee, whether the fee is worth it: what covers the fee (its credits, its points, what it earns beyond a no-fee 2% card on typical U.S. spending, and a checked bag at the airline's own price), the result ("$136 ahead", "$134 short" or about even), for a points card that comes up short the point value that would cover the fee, and up to three perks it names but doesn't count. That line, as it stands, is the answer to "is the <card> worth it?" or "is its annual fee worth it?". With no query, it lists every card. US cards only. The answer is information about card terms, not financial, credit or other professional advice.`,
       inputSchema: strictInput(
         'search_cards',
         z.object({

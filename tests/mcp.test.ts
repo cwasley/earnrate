@@ -92,7 +92,7 @@ describe('tools', () => {
     )
     expect(about).not.toContain('how many dollars less')
     expect(about).toContain('negative when it earns more')
-    expect(about).toContain('never say a card has no coverage')
+    expect(about).toContain("a card it doesn't name may still have coverage")
   })
 
   test('named cards can carry credits enrolled in and an opening date', async () => {

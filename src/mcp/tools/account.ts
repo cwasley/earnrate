@@ -44,7 +44,7 @@ const ImportInput = z.object({
     .boolean()
     .optional()
     .describe(
-      'true to replace what the wallet already holds, after the user confirms.',
+      'true replaces what the wallet already holds, and states that the user confirmed that.',
     ),
 })
 
@@ -108,7 +108,7 @@ export function registerAccountTools(
     {
       title: 'Export the wallet',
       description:
-        'The saved wallet as a wallet.yaml file: card ids, checkout labels, picks, activations, opening dates and anniversaries, memberships, point values, cap usage, welcome-bonus progress, yearly spending toward spend bonuses, and statement credits enrolled in, used and not used. earnrate.dev imports it, and the earnrate command line reads it saved as ~/.earnrate/wallet.yaml. Never card numbers.',
+        'The saved wallet as a wallet.yaml file: card ids, checkout labels, picks, activations, opening dates and anniversaries, memberships, point values, cap usage, welcome-bonus progress, yearly spending toward spend bonuses, and statement credits enrolled in, used and not used. earnrate.dev imports it, and the earnrate command line reads it saved as ~/.earnrate/wallet.yaml. It holds no card numbers.',
       inputSchema: z.object({}),
       outputSchema: z.object({ yaml: z.string() }),
       annotations: {
@@ -134,7 +134,7 @@ export function registerAccountTools(
     {
       title: 'Import a wallet',
       description:
-        'Replaces the saved wallet with a wallet.yaml from the earnrate command line or earnrate.dev, when the user pastes or attaches one. Wallet files only: never statements or card numbers. If anything is already saved (cards, memberships or point values), it refuses unless replace is true: confirm with the user first.',
+        'Replaces the saved wallet with a wallet.yaml from the earnrate command line or earnrate.dev, when the user pastes or attaches one. It reads wallet files only, not statements or card numbers. If anything is already saved (cards, memberships or point values), it refuses unless `replace` is true, which states that the user confirmed replacing it.',
       inputSchema: strictInput('import_wallet', importWallet.input),
       outputSchema: WalletChangeSchema,
       annotations: {
@@ -153,19 +153,19 @@ export function registerAccountTools(
     {
       title: 'Delete the wallet',
       description:
-        "Deletes the saved wallet and its recovery code now and for good, and signs out every app connected to it, this one included. earnrate.dev and the earnrate command line keep their own wallets and aren't affected. Only when the user asks to delete it: show it with list_wallet, offer export_wallet, and pass confirm, cards and saved only after the user confirms. It refuses if the wallet no longer holds what list_wallet showed, so a retried call can't delete a different wallet.",
+        "Deletes the saved wallet and its recovery code now and for good, and signs out every app connected to it, this one included. earnrate.dev and the earnrate command line keep their own wallets and aren't affected. It is for when the user asks to delete it. `confirm`, `cards` and `saved` state what the user saw and confirmed deleting: it refuses if the wallet no longer holds that many cards and saved settings, so a retried request can't delete a different wallet. Afterwards nothing of it can be recovered, except from a wallet.yaml exported before.",
       inputSchema: strictInput(
         'delete_wallet',
         z.object({
           confirm: z
             .literal(true)
-            .describe('true, only after the user confirms the deletion.'),
+            .describe('true states that the user confirmed the deletion.'),
           cards: z
             .number()
             .int()
             .nonnegative()
             .describe(
-              'How many cards the wallet held when the user confirmed, from list_wallet: 0 for an empty wallet.',
+              'How many cards the wallet listing showed when the user confirmed: 0 for an empty wallet.',
             ),
           saved: z
             .number()
@@ -173,7 +173,7 @@ export function registerAccountTools(
             .nonnegative()
             .optional()
             .describe(
-              'How many memberships and point values list_wallet showed, counted together: 0 if none.',
+              'How many memberships and point values the wallet listing showed when the user confirmed, counted together: 0 if none.',
             ),
         }),
       ),
@@ -218,7 +218,7 @@ export function registerAccountTools(
     {
       title: 'Switch wallets',
       description:
-        "Disconnects this app from its saved wallet so the user can connect a different one with its recovery code, or start a new one, on earnrate's page. Nothing is deleted. It also signs out anyone else connected to this wallet through the same app (another account the recovery code was shared with): say so before calling it. Use it when the user wants another wallet. Never ask for the recovery code in the conversation.",
+        "Disconnects this app from its saved wallet so the user can connect a different one with its recovery code, or start a new one, on earnrate's page. Nothing is deleted. It also signs out anyone else connected to this wallet through the same app (another account the recovery code was shared with). It is for when the user wants another wallet. The recovery code is typed only on earnrate's page, not in the conversation.",
       inputSchema: z.object({}),
       outputSchema: z.object({ disconnected: z.boolean() }),
       annotations: {

@@ -52,27 +52,69 @@ export const SAVED_WALLET_TOOLS = [
   'switch_wallet',
 ]
 
-const SAVING: Record<ServerDeps['savedWallets'], string> = {
-  file: 'Only if they want earnrate to remember their cards, track spending caps or welcome bonuses, or record purchases, save a wallet with add_card and the other wallet tools.',
+// Guidance for the model lives here; tool descriptions only describe
+// (tests/mcp-descriptions.test.ts). Some clients keep only the first 2,048
+// characters of the instructions, current Claude Code 4,096: everything that
+// protects the user or picks a tool goes in the first PROTECTIVE_MAX, and the
+// optional tail after it.
+export const PROTECTIVE_MAX = 2000
+export const INSTRUCTIONS_MAX = 4096
+
+const NO_CARDS =
+  "earnrate picks the card that earns the most for a purchase. With no cards given, its answers cover every card it knows, and that's complete: never require the user's cards, or ask what they spend unless the answer needs it. Before paying with one of the user's cards, call best_card_for_purchase; earnrate never pays."
+
+const NOT_ADVICE =
+  'earnrate gives information about card terms, not financial, credit or other professional advice.'
+
+const NEVER_ASK: Record<ServerDeps['savedWallets'], string> = {
+  file: 'Never ask for card numbers, expiry dates or security codes.',
   account:
-    "The user signed in to earnrate when they connected it, to an anonymous saved wallet (no email or name). It may have no cards yet; answers then cover every card. Save cards with add_card only when the user agrees. The wallet can change outside this conversation when the user signs in again on earnrate's page, so read it with list_wallet rather than from memory. To use a different wallet or start a new one, call switch_wallet; the user then connects on earnrate's page with that wallet's recovery code. Never ask for the recovery code in the conversation; it's typed only on earnrate's page. To change the code, the user opens https://mcp.earnrate.dev/change-code. earnrate.dev and the earnrate command line keep their own separate wallets; export_wallet and import_wallet move one between them.",
+    "Never ask for card numbers, expiry dates or security codes, or the wallet's recovery code.",
 }
 
-const WHICH_WALLET: Record<ServerDeps['savedWallets'], string> = {
-  file: "This server's saved wallet is a file on the user's computer.",
+const TOOL_CHOICE =
+  "One store or purchase, or which of the user's cards to use: best_card_for_purchase. Everyday purchases: cheat_sheet. Every card for a store or category: best_cards_for. Whether a card's fee is worth it: search_cards, giving its fee line as written. Pass `country` when paying abroad or in another currency, `payment` only when the user says how they pay, `category` only when sure what an unknown store is. Give an answer's notes, conditions and warnings with it."
+
+const PERSONALIZING =
+  "If the user names cards, pass them as `cards` (ids from search_cards); nothing is saved. Offer once to save them; add_card only if they say yes. Ask rather than guess category picks, memberships, banks to skip, activations, enrolled credits or dates. What to do with their cards: list_wallet's to-do list."
+
+const CHANGES =
+  'Change the saved wallet only as the user asks. Read it with list_wallet, not from memory: it can change outside this chat. For a closed card, ask once before remove_card whether to keep it in their card history. set_card_history and set_memberships replace their whole list: read it first and send back what stays.'
+
+const ACCOUNT_CHANGES: Record<ServerDeps['savedWallets'], string> = {
+  file: '',
   account:
-    "This server's saved wallet is hosted by earnrate, not a file on the user's computer.",
+    " Before switch_wallet, say it signs out others on this wallet in the same app. import_wallet replaces what's saved: confirm first. delete_wallet only when asked: show list_wallet, offer export_wallet, and delete once they confirm.",
 }
 
-const instructions = (
+const TWO_SERVERS: Record<ServerDeps['savedWallets'], string> = {
+  file: "This wallet is a file on the user's computer. If the hosted earnrate connector (a separate wallet) is also connected, say which wallet an answer comes from and ask which to use before saving or recording.",
+  account:
+    "If the earnrate extension on the user's computer (a separate wallet) is also connected, say which wallet an answer comes from and ask which to use before saving or recording.",
+}
+
+const ANSWER_EXTRAS =
+  'compare_welcome_offers answers which card to get next; simulate_spending assumes typical amounts when none are given and says so.'
+
+const TAIL: Record<ServerDeps['savedWallets'], string> = {
+  file: `A saved wallet is only for a user who wants earnrate to remember their cards, track caps or welcome bonuses, or record purchases. ${ANSWER_EXTRAS}`,
+  account: `The user signed in when they connected earnrate, to an anonymous wallet (no email or name) that may be empty; answers then cover every card. For another wallet, switch_wallet; the user then connects on earnrate's page with that wallet's recovery code, typed only there. To change the code: https://mcp.earnrate.dev/change-code. earnrate.dev and the earnrate command line keep their own wallets; export_wallet and import_wallet move one between them. ${ANSWER_EXTRAS}`,
+}
+
+// The paragraphs a client must keep: what protects the user and picks a tool.
+export const protectiveInstructions = (
   savedWallets: ServerDeps['savedWallets'],
-) => `earnrate answers which credit card earns the most for a purchase, from each bank's own terms. Anyone can use it without entering anything: with no cards given, best_card_for_purchase, best_cards_for, cheat_sheet, simulate_spending and compare_welcome_offers answer from every card earnrate knows, and that's a complete answer. Never require the user's cards, and don't ask what they spend unless the answer depends on it; simulate_spending assumes typical amounts when none are given and says so. If you're about to pay for something with one of the user's cards, call best_card_for_purchase first to pick the card; earnrate only picks it, and never pays or sees card numbers. earnrate gives information about card terms, not financial, credit or other professional advice.
+) =>
+  [
+    `${NO_CARDS} ${NEVER_ASK[savedWallets]} ${NOT_ADVICE}`,
+    TOOL_CHOICE,
+    PERSONALIZING,
+    `${CHANGES}${ACCOUNT_CHANGES[savedWallets]}`,
+    TWO_SERVERS[savedWallets],
+  ].join('\n\n')
 
-Personalizing is optional. If the user names their cards, pass them as \`cards\` (ids from search_cards) for that answer; nothing is saved. After answering, offer once to save those cards so earnrate remembers them, and save them with add_card only if the user says yes. ${SAVING[savedWallets]} When a card needs category picks, memberships like Amazon Prime, or activations, ask the user rather than guessing. When the user asks what to do with their cards (this quarter, or what they're forgetting), call list_wallet: it starts with a to-do list.
-
-The wallet lists cards by product id, never card numbers; never ask for card numbers, expiry dates or security codes.
-
-${WHICH_WALLET[savedWallets]} The earnrate extension on the user's computer and the hosted earnrate connector keep separate wallets with the same tools. If both are connected, say which wallet an answer comes from, and ask the user which one to use before saving or recording anything.`
+const instructions = (savedWallets: ServerDeps['savedWallets']) =>
+  `${protectiveInstructions(savedWallets)}\n\n${TAIL[savedWallets]}`
 
 export function createEarnrateServer(deps: ServerDeps): McpServer {
   const server = new McpServer(
