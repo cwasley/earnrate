@@ -29,8 +29,9 @@ export type NewsMorning = {
 }
 
 // What the app keeps between calls, readable after the first unlock: the
-// announcements set to arrive and the ones that have, each with its `ends`
-// so it's forgotten once it can't come back.
+// announcements set to arrive and the ones that have. A sent one keeps the
+// latest `ends` seen for it and is forgotten a year after that, so an entry
+// whose `ends` moves later, or that is listed again, is never sent twice.
 export type NewsState = {
   booked: { id: string; day: string; ends: string }[]
   sent: { id: string; ends: string }[]
@@ -38,6 +39,9 @@ export type NewsState = {
 
 const isDay = (v: unknown): v is string =>
   typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)
+
+const yearAfter = (day: string) =>
+  String(Number(day.slice(0, 4)) + 1) + day.slice(4)
 
 function newsStateOf(raw: unknown): NewsState {
   const state = (raw ?? {}) as Partial<Record<keyof NewsState, unknown>>
@@ -63,13 +67,21 @@ function newsStateOf(raw: unknown): NewsState {
 }
 
 // Each entry on its own: one that doesn't parse is left out, the rest stay.
+// The first entry with an id wins.
 export function newsEntries(raw: unknown): NewsEntry[] {
   if (!Array.isArray(raw)) return []
+  const seen = new Set<string>()
   return raw.flatMap((x) => {
     const parsed = NewsEntrySchema.safeParse(x)
-    return parsed.success && parsed.data.starts <= parsed.data.ends
-      ? [parsed.data]
-      : []
+    if (
+      !parsed.success ||
+      parsed.data.starts > parsed.data.ends ||
+      (parsed.data.card !== undefined && parsed.data.path !== undefined) ||
+      seen.has(parsed.data.id)
+    )
+      return []
+    seen.add(parsed.data.id)
+    return [parsed.data]
   })
 }
 
@@ -115,14 +127,24 @@ export function newsMornings(request: {
   const before9 = typeof request.hour === 'number' && request.hour < NEWS_HOUR
   const arrived = (day: string) => day < today || (day === today && !before9)
   const state = newsStateOf(request.state)
-  const sent = [
+  const entries = newsEntries(request.news)
+  const listed = new Map(entries.map((e) => [e.id, e.ends]))
+  const latest = new Map<string, string>()
+  for (const s of [
     ...state.sent,
     ...state.booked
       .filter((b) => arrived(b.day))
       .map((b) => ({ id: b.id, ends: b.ends })),
-  ].filter(
-    (s, i, all) => s.ends >= today && all.findIndex((x) => x.id === s.id) === i,
-  )
+  ]) {
+    const ends = [latest.get(s.id), listed.get(s.id)].reduce<string>(
+      (a, b) => (b !== undefined && b > a ? b : a),
+      s.ends,
+    )
+    latest.set(s.id, ends)
+  }
+  const sent = [...latest]
+    .map(([id, ends]) => ({ id, ends }))
+    .filter((s) => yearAfter(s.ends) >= today)
   const done = new Set(sent.map((s) => s.id))
   const raw = noticeLogOf(request.log, today)
   let log: NoticeLog = {
@@ -134,7 +156,7 @@ export function newsMornings(request: {
   const cards = new Set(request.cards ?? [])
   const due =
     request.on === true
-      ? newsEntries(request.news)
+      ? entries
           .filter(
             (e) => e.ends >= today && !done.has(e.id) && matches(e, cards),
           )

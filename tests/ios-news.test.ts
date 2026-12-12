@@ -139,11 +139,60 @@ describe('announcement mornings', () => {
       expect(later.mornings).toEqual([])
       ;({ state, log } = later)
     }
-    // Once past its ends, the record of it is let go.
-    expect(run({ news, state, log, today: '2027-01-01' }).state).toEqual({
+    // A year past its ends, the record of it is let go.
+    expect(run({ news, state, log, today: '2027-12-31' }).state.sent).toEqual([
+      { id: '2026-12-18-a', ends: '2026-12-31' },
+    ])
+    expect(run({ news, state, log, today: '2028-01-01' }).state).toEqual({
       booked: [],
       sent: [],
     })
+  })
+
+  test('never sent twice when its ends moves later, or it is listed again', () => {
+    const x = entry({
+      id: '2026-12-14-x',
+      starts: '2026-12-14',
+      ends: '2026-12-15',
+    })
+    const booked = run({ news: [x], today: '2026-12-14' })
+    expect(days(booked)).toEqual(['2026-12-14'])
+    const arrived = run({
+      news: [x],
+      state: booked.state,
+      log: booked.log,
+      today: '2026-12-14',
+      hour: 9,
+    })
+    const moved = { ...x, ends: '2026-12-25' }
+    const later = run({
+      news: [moved],
+      state: arrived.state,
+      log: arrived.log,
+      today: '2026-12-16',
+    })
+    expect(later.mornings).toEqual([])
+    expect(later.state.sent).toEqual([{ id: x.id, ends: '2026-12-25' }])
+    const gone = run({ news: [], state: later.state, today: '2027-02-01' })
+    expect(gone.state.sent).toEqual(later.state.sent)
+    const back = run({
+      news: [{ ...x, starts: '2027-06-01', ends: '2027-06-20' }],
+      state: gone.state,
+      today: '2027-06-01',
+    })
+    expect(back.mornings).toEqual([])
+    expect(back.state.sent).toEqual([{ id: x.id, ends: '2027-06-20' }])
+  })
+
+  test('a duplicate id is booked once, as its first entry', () => {
+    const news = [
+      entry({ id: '2026-12-18-a', title: 'First' }),
+      entry({ id: '2026-12-18-a', title: 'Second' }),
+    ]
+    expect(newsEntries(news).map((e) => e.title)).toEqual(['First'])
+    const r = run({ news })
+    expect(r.mornings.map((m) => [m.title, m.on])).toEqual([['First', TODAY]])
+    expect(r.log.booked).toHaveLength(1)
   })
 
   test('a morning that passed without the app planning again counts as arrived', () => {
@@ -303,6 +352,7 @@ describe('announcement mornings', () => {
       { id: 'not-an-id', title: 'x', body: 'y', starts: TODAY, ends: TODAY },
       entry({ id: '2026-12-18-backwards', starts: '2026-12-25', ends: TODAY }),
       { ...entry({ id: '2026-12-18-away' }), path: 'https://example.com' },
+      entry({ id: '2026-12-18-both', card: 'amex-gold', path: '/abroad' }),
       'text',
       null,
       good,
