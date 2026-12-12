@@ -1012,7 +1012,12 @@ export function feeCheckView(
   )
 
   let pointValue: number | null = null
-  if (against === 'baseline' && call.kind === 'not' && b.points !== null) {
+  if (
+    against === 'baseline' &&
+    call.kind === 'not' &&
+    b.points !== null &&
+    unmarked < b.fee - covered
+  ) {
     const exact = pointValueFor(
       lv.baseline.curve,
       b.fee - credits - perks,

@@ -853,7 +853,6 @@ describe('Amex Gold held with the example wallet', () => {
     expect(v.potential).toEqual({ label: 'Credits not yet marked', value: 424 })
     expect(v.credits?.title).toBe('Credits you use')
     expect(v.credits?.summary).toBe('None marked')
-    expect(v.breakEven).toBe('Covers its fee if a point is worth 1.3¢')
     expect(at(b, 'less')).toEqual({
       headline: 'Covers $104 of its $325 fee',
       result: '$221 short',
@@ -865,6 +864,23 @@ describe('Amex Gold held with the example wallet', () => {
       result: '$93 ahead',
       parts: [['earning', 418]],
     })
+  })
+
+  test('no point value is given while its credits not yet marked would cover the $116', () => {
+    const v = feeCheckView(b)
+    expect(v.potential?.value).toBeGreaterThanOrEqual(116)
+    expect(v.breakEven).toBeNull()
+    expect(v.pointValue).toBeNull()
+    expect(feeCheckView(basisOf(GOLD)).breakEven).toBeNull()
+  })
+
+  test('a point value is still given where the credits not yet marked fall short', () => {
+    const PALLADIUM = 'bilt-palladium'
+    const v = feeCheckView(basisOf(PALLADIUM, alone(PALLADIUM), real))
+    expect(v.result).toMatch(/short$/)
+    expect(v.potential?.value).toBeLessThan(v.fee - v.covered)
+    expect(v.breakEven).toMatch(/^Covers its fee if a point is worth /)
+    expect(v.pointValue).not.toBeNull()
   })
 
   test('next to the other cards it adds only at restaurants', () => {
