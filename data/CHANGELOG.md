@@ -2,6 +2,25 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.11.2
+
+Credits and yearly benefits on issuers' pages that the card files didn't have, and notes the pages now contradict. Each page was read in headless Chromium on 2026-12-11. No earn rate, fee or welcome offer changed.
+
+**Chase.** United Quest (`chase-united-quest`) gets its $200 United travel credit: "One $200 annual United TravelBank cash credit will automatically be added to the primary Cardmember's MileagePlus account" after the account opens and on each anniversary, for a United- or United Express-operated flight ([card page](https://creditcards.chase.com/travel-credit-cards/united/united-quest)). The three IHG cards get their Food & Beverage Reward voucher, one each calendar quarter for food and drinks on an IHG room bill, expiring at the end of its quarter: $25 on IHG Business and Premier, $75 on Premier Select. IHG Premier and Premier Select also get $25 in United TravelBank cash around January 5 and July 5 after a one-time registration at ihg.com/united. All three are listed credits: they're TravelBank cash or a hotel voucher, not a credit on a purchase earnrate can match, so they count against the fee once the cardholder says they use them and never in a purchase answer.
+
+The Instacart notes on the three IHG cards, United Business, Explorer and Quest said Chase includes Instacart+ with the card. Each page gives 3 months free, then the membership renews at $99 a year (IHG), at 25% off through 2027 (United Business, Explorer) or at 50% off (Quest); the notes now say so. All five Southwest cards now offer a $10 monthly Instacart credit through 12/31/2027 that needs the same paid membership after 3 free months; a credit can't carry the price of the membership it needs, so it's a todo, not a credit. Marriott Bonvoy Boundless's todo describes Chase's current offer, 3 Free Night Awards (each up to 50,000 points) after $3,000 in 3 months, which a welcome offer can't hold. IHG Business's Expensify credit, still $100 a calendar year, is quoted from its offer details ("Enjoy up to $100 in statement credits towards Expensify purchases each calendar year"), since a link's hidden text now splits the sentence the source check looked for on the card page.
+
+| Card                                 | Field                        | Old → new                                 | Source                                                                                         |
+| ------------------------------------ | ---------------------------- | ----------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| chase-united-quest                   | credits.united-travel-credit | none → $200 a cardmember year             | [card page](https://creditcards.chase.com/travel-credit-cards/united/united-quest)             |
+| chase-ihg-one-rewards-business       | credits.food-and-beverage    | none → $25 a quarter                      | [card page](https://creditcards.chase.com/business-credit-cards/IHG/business)                  |
+| chase-ihg-one-rewards-premier        | credits.food-and-beverage    | none → $25 a quarter                      | [card page](https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/premier)        |
+| chase-ihg-one-rewards-premier-select | credits.food-and-beverage    | none → $75 a quarter                      | [card page](https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/premier-select) |
+| chase-ihg-one-rewards-premier        | credits.united-travelbank    | none → $25 a half year, after registering | [card page](https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/premier)        |
+| chase-ihg-one-rewards-premier-select | credits.united-travelbank    | none → $25 a half year, after registering | [card page](https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/premier-select) |
+
+With every credit counted, "Is the fee worth it?" for a card not held moves up by the new credits' yearly value and keeps its verdict, "Worth it if you use the credits": United Quest $175 → $375 ahead, IHG Business $292 → $392, IHG Premier $180 → $330 and IHG Premier Select $44 → $394.
+
 ## 2026.12.11.1
 
 Wording only; no rates, credits or offers changed. "Activity through Citi Travel" and "Citi Travel activities" find attractions booked through Citi Travel (`citi-travel-attractions`), which Citi's terms call attractions.

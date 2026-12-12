@@ -58,7 +58,21 @@ credits:
     period: month
     enroll: true
     valid_to: 2027-12-31
-    note: 'Needs an active Instacart+ membership, which Chase includes with the card.'
+    note: 'Needs an active Instacart+ membership: free for the first 3 months with the card, then $99 a year.'
+  - id: food-and-beverage
+    listed:
+      name: IHG Food & Beverage
+      on: food and drinks charged to an IHG hotel room bill
+    amount: 75
+    period: quarter
+    note: "A voucher of up to $75 each calendar quarter in the primary cardmember's IHG One Rewards account, for food, drinks and gratuities charged to their room bill at most IHG hotels. It's used once and expires at the end of its quarter; what's left of it is lost."
+  - id: united-travelbank
+    listed:
+      name: United TravelBank
+      on: United flights, as United TravelBank cash
+    amount: 25
+    period: half_year
+    note: "$25 in United TravelBank cash in the primary cardmember's MileagePlus account around January 5 and again around July 5, after a one-time registration at ihg.com/united. January's expires July 15 and July's the next January 15."
 # One a year after the account anniversary, valued at its point cap.
 free_nights:
   - id: anniversary-night
@@ -67,6 +81,30 @@ free_nights:
 todo:
   - "The issuer's terms don't say whether purchases a credit pays for earn rewards. Its credits are modeled as earning the card's rate on the whole purchase, with the credit on top."
 evidence:
+  - rule: food-and-beverage
+    url: https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/premier-select
+    quote: 'will receive one Food & Beverage Reward voucher of up to $75 each calendar quarter'
+  - rule: food-and-beverage
+    url: https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/premier-select
+    quote: 'to be redeemed for credit against eligible food and beverage on your room bill'
+  - rule: food-and-beverage
+    url: https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/premier-select
+    quote: 'Each voucher is valid for the quarter in which it was issued'
+  - rule: united-travelbank
+    url: https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/premier-select
+    quote: 'will receive one $25 United TravelBank cash deposit in their United MileagePlus account'
+  - rule: united-travelbank
+    url: https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/premier-select
+    quote: 'another $25 United TravelBank cash deposit on or about July 5'
+  - rule: united-travelbank
+    url: https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/premier-select
+    quote: 'Cardmembers must complete a one-time registration to receive this benefit.'
+  - rule: united-travelbank
+    url: https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/premier-select
+    quote: 'deposited between January 1 and June 30 will expire on July 15 of the same calendar year'
+  - rule: instacart
+    url: https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/premier-select
+    quote: 'You will receive one complimentary Instacart+ membership per eligible card account for three (3) months'
   - rule: instacart
     url: https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/premier-select
     quote: 'from 5/1/2025 through 12/31/2027'

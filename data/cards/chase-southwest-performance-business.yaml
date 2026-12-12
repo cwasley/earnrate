@@ -51,6 +51,8 @@ yearly_points:
   - id: anniversary-points
     points: 9000
     note: Every year on the account anniversary.
+todo:
+  - "Chase pays a $10 Instacart credit each month from 5/1/2025 through 12/31/2027, but only while the cardmember has an active Instacart+ membership: Chase gives 3 months of it free, then it renews at $99 a year. A credit can't carry the price of the membership it needs, so it isn't entered."
 # Issuer text backing each rule; `yarn check-sources` checks it weekly.
 evidence:
   - rule: annual_fee

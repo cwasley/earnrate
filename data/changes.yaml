@@ -3,6 +3,87 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.11.2'
+  date: 2026-12-11
+  changes:
+    - cause: addition
+      card: chase-united-quest
+      field: credits.united-travel-credit
+      was: null
+      now: { amount: 200, period: cardmember_year }
+      summary: $200 in United TravelBank cash after the account opens and on each account anniversary, for a flight operated by United or United Express. It's listed, since it's TravelBank cash rather than a credit on a purchase, and expires 12 months after it's issued.
+      source: https://creditcards.chase.com/travel-credit-cards/united/united-quest
+    - cause: addition
+      cards: [chase-ihg-one-rewards-business, chase-ihg-one-rewards-premier]
+      field: credits.food-and-beverage
+      was: null
+      now: { amount: 25, period: quarter }
+      summary: A Food & Beverage Reward voucher of up to $25 each calendar quarter, for food and drinks charged to the room bill at IHG hotels. It's listed, since it's a voucher used on a stay, and expires at the end of its quarter.
+    - cause: addition
+      card: chase-ihg-one-rewards-premier-select
+      field: credits.food-and-beverage
+      was: null
+      now: { amount: 75, period: quarter }
+      summary: A Food & Beverage Reward voucher of up to $75 each calendar quarter, for food and drinks charged to the room bill at IHG hotels. It's listed, since it's a voucher used on a stay, and expires at the end of its quarter.
+      source: https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/premier-select
+    - cause: addition
+      cards:
+        [chase-ihg-one-rewards-premier, chase-ihg-one-rewards-premier-select]
+      field: credits.united-travelbank
+      was: null
+      now: { amount: 25, period: half_year }
+      summary: $25 in United TravelBank cash around January 5 and again around July 5, after a one-time registration at ihg.com/united, listed, since it's TravelBank cash rather than a credit on a purchase.
+    - cause: wording
+      cards:
+        [
+          chase-ihg-one-rewards-business,
+          chase-ihg-one-rewards-premier,
+          chase-ihg-one-rewards-premier-select,
+        ]
+      field: credits.instacart.note
+      was: 'Needs an active Instacart+ membership, which Chase includes with the card.'
+      now: 'Needs an active Instacart+ membership: free for the first 3 months with the card, then $99 a year.'
+      summary: Chase includes only 3 months of Instacart+, then it renews at $99 a year; the note had said Chase includes the membership with the card.
+    - cause: wording
+      cards: [chase-united-business, chase-united-explorer]
+      field: credits.instacart.note
+      was: 'Needs an active Instacart+ membership, which Chase includes with the card.'
+      now: 'Needs an active Instacart+ membership: free for the first 3 months with the card, then 25% off the $99 yearly price through 2027.'
+      summary: Chase includes only 3 months of Instacart+, then 25% off its $99 yearly price through 2027; the note had said Chase includes the membership with the card.
+    - cause: wording
+      card: chase-united-quest
+      field: credits.instacart.note
+      was: 'Needs an active Instacart+ membership, which Chase includes with the card. Each credit applies to one order.'
+      now: 'Needs an active Instacart+ membership: free for the first 3 months with the card, then 50% off the $99 yearly price through 2027. Each credit applies to one order.'
+      summary: Chase includes only 3 months of Instacart+, then 50% off its $99 yearly price through 2027; the note had said Chase includes the membership with the card.
+    - cause: quote
+      cards:
+        [
+          chase-united-quest,
+          chase-united-business,
+          chase-united-explorer,
+          chase-ihg-one-rewards-business,
+          chase-ihg-one-rewards-premier,
+          chase-ihg-one-rewards-premier-select,
+        ]
+      field: evidence
+      summary: Quotes for the new TravelBank and Food & Beverage credits and for how long Chase's complimentary Instacart+ membership lasts. IHG Business's Expensify credit is quoted from its offer details, since a link's hidden text now splits the old quote on the card page.
+    - cause: wording
+      cards:
+        [
+          chase-southwest-plus,
+          chase-southwest-premier,
+          chase-southwest-priority,
+          chase-southwest-performance-business,
+          chase-southwest-premier-business,
+        ]
+      field: todo
+      summary: A todo records Chase's $10 monthly Instacart credit, which needs an Instacart+ membership that's free for only 3 months, then $99 a year. A credit can't carry the price of the membership it needs, so it isn't counted.
+    - cause: wording
+      card: chase-marriott-bonvoy-boundless
+      field: todo
+      summary: The todo describes Chase's current offer, 3 Free Night Awards (each up to 50,000 points) after $3,000 in purchases in the first 3 months, in place of the one-week 200,000-point offer seen Nov 8. A welcome offer holds only points or dollars, so it still isn't recorded.
+
 - version: '2026.12.11.1'
   date: 2026-12-11
   changes:

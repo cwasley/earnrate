@@ -57,7 +57,7 @@ credits:
     period: month
     enroll: true
     valid_to: 2027-12-31
-    note: 'Needs an active Instacart+ membership, which Chase includes with the card.'
+    note: 'Needs an active Instacart+ membership: free for the first 3 months with the card, then 25% off the $99 yearly price through 2027.'
   - id: rideshare
     match: { categories: [transit.rideshare] }
     amount: 5
@@ -71,6 +71,9 @@ credits:
     note: 'Flights booked directly with JSX.'
 # Issuer text backing each rule; `yarn check-sources` checks it weekly.
 evidence:
+  - rule: instacart
+    url: https://creditcards.chase.com/travel-credit-cards/united/united-explorer
+    quote: 'Complimentary Instacart+ membership for 3 months then 25% off'
   - rule: instacart
     url: https://creditcards.chase.com/travel-credit-cards/united/united-explorer
     quote: 'from 3/23/2025 through 12/31/2027'
