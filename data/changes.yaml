@@ -86,6 +86,10 @@
       card: barclays-jetblue-plus
       field: annual_fee
       summary: "What the card's fee buys besides points and credits (a free first checked bag, 10% of points back on award flights, 50% off inflight purchases) is recorded from its own page in data/perks.yaml, for a coming change to the annual-fee section, which will name them and count the bag at JetBlue's $50. Nothing shown changes yet."
+    - cause: addition
+      card: wells-fargo-autograph-journey
+      field: annual_fee
+      summary: "What the card's fee buys besides points and credits (transfer partners and the Visa Signature Luxury Hotel Collection) is recorded from its own page in data/perks.yaml, for a coming change to the annual-fee section, which will name them. Nothing shown changes yet."
 
 - version: '2026.12.11.3'
   date: 2026-12-11

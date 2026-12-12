@@ -1507,6 +1507,20 @@ card_perks:
         evidence:
           - url: https://cards.barclaycardus.com/banking/cards/jetblue-plus-card/
             quote: '50% savings on eligible inflight purchases on JetBlue-operated flights'
+  - card: wells-fargo-autograph-journey
+    perks:
+      - kind: transfer-partners
+        order: 1
+        evidence:
+          - url: https://creditcards.wellsfargo.com/autograph-journey-visa-credit-card/
+            quote: 'Transfer your points directly to select travel loyalty programs, in any amount.'
+      - kind: hotel-collection
+        order: 2
+        evidence:
+          - url: https://creditcards.wellsfargo.com/autograph-journey-visa-credit-card/
+            quote: 'Visa Signature Luxury Hotel Collection'
+          - url: https://creditcards.wellsfargo.com/autograph-journey-visa-credit-card/
+            quote: 'Enjoy a premium collection of benefits at a selection of the'
 
 # Co-brand cards and the airline, hotel or store whose name they carry, one
 # brand a card. Atmos Rewards is Alaska's and Hawaiian's program; its cards
