@@ -272,16 +272,41 @@ describe('card_perks integrity', () => {
     expect(special('$1,000 travel credit', 'a $1000 travel credit')).toEqual([])
   })
 
-  test('every word of a with is in a quote', () => {
-    expect(
+  test('every word of a with is in one quote', () => {
+    const quoted = (w: string, ...quotes: string[]) =>
       catalogProblems(
         withPerks([
-          priority([{ ...legroom, order: 1, with: 'Extra Legroom Plus' }]),
+          priority([
+            {
+              ...legroom,
+              order: 1,
+              with: w,
+              evidence: quotes.map((quote) => ({ url: PRIORITY, quote })),
+            },
+          ]),
         ]),
+      )
+    expect(
+      quoted('Extra Legroom Plus', 'upgrade to an Extra Legroom seat'),
+    ).toEqual([
+      "perks card_perks chase-southwest-priority 1 seat-upgrade: no one quote has every word of with 'Extra Legroom Plus', the closest lacks: plus",
+    ])
+    expect(
+      quoted(
+        'Extra Legroom',
+        'upgrade to an Extra seat',
+        'Legroom seats when available',
       ),
     ).toEqual([
-      "perks card_perks chase-southwest-priority 1 seat-upgrade: with 'Extra Legroom Plus' has words no quote has: plus",
+      "perks card_perks chase-southwest-priority 1 seat-upgrade: no one quote has every word of with 'Extra Legroom', the closest lacks: legroom",
     ])
+    expect(
+      quoted(
+        'Extra Legroom',
+        'upgrade to a better seat',
+        'upgrade to an Extra Legroom seat',
+      ),
+    ).toEqual([])
   })
 
   test('the same label and with is shown once', () => {

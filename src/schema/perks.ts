@@ -166,7 +166,7 @@ const PerkEvidence = z.strictObject({
 })
 
 // Shown in `order` (1..n per card). `with` names the program ("Extra
-// Legroom"), every word of it in a quote. `brand` (a `brands` merchant with
+// Legroom"), every word of it in one quote. `brand` (a `brands` merchant with
 // a `brand_prices` row for the kind) makes a counted kind counted; without
 // it the perk is named only.
 const PerkFields = {

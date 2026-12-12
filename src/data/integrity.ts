@@ -955,7 +955,7 @@ const words = (text: string) =>
 
 // data/perks.yaml's card_perks, brands and brand_prices: each card listed
 // once and its perks shown in order 1..n; a label only on `special` (at most
-// two a card), every figure of it in a quote; every word of `with` in a
+// two a card), every figure of it in a quote; every word of `with` in one
 // quote; a brand (which makes a perk counted) only on a counted kind, for a
 // brand that lists the card and has a price for it; each brand price quoted
 // from the brand's own page.
@@ -1020,11 +1020,16 @@ function cardPerksProblems(
         }
       }
       if (perk.with !== undefined) {
-        const said = new Set(words(quotes))
-        const missing = words(perk.with).filter((w) => !said.has(w))
-        if (missing.length > 0)
+        const wanted = words(perk.with)
+        const [closest = []] = perk.evidence
+          .map((e) => {
+            const said = new Set(words(e.quote))
+            return wanted.filter((w) => !said.has(w))
+          })
+          .sort((a, b) => a.length - b.length)
+        if (closest.length > 0)
           problems.push(
-            `${at}: with '${perk.with}' has words no quote has: ${missing.join(', ')}`,
+            `${at}: no one quote has every word of with '${perk.with}', the closest lacks: ${closest.join(', ')}`,
           )
       }
       if (perk.brand !== undefined) {
