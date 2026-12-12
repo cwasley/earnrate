@@ -529,15 +529,20 @@ export function walletHandlers(
       let skipText = ''
       if (skippedIssuers !== undefined) {
         const skipped = await store.setSkippedIssuers(skippedIssuers)
-        skipText = `${
-          skippedIssuers.length > 0
-            ? `Next-card answers now leave out ${listed(skippedIssuers.map((i) => issuerName(catalog, i)))}.`
-            : 'Next-card answers include every bank again.'
-        }${replacedText(
-          before?.skipped_issuers ?? [],
-          skipped.ok ? (skipped.wallet.skipped_issuers ?? []) : skippedIssuers,
-          (i) => issuerName(catalog, i),
-        )}`
+        const now = skipped.ok
+          ? (skipped.wallet.skipped_issuers ?? [])
+          : skippedIssuers
+        // The banks back in say so in the same sentence: a separate "It
+        // removed:" reads as if they were memberships.
+        const back = listed(
+          (before?.skipped_issuers ?? [])
+            .filter((i) => !now.includes(i))
+            .map((i) => issuerName(catalog, i)),
+        )
+        skipText =
+          now.length > 0
+            ? `Next-card answers now leave out ${listed(now.map((i) => issuerName(catalog, i)))}${back === '' ? '' : `, and include ${back} again`}.`
+            : `Next-card answers include every bank again${back === '' ? '' : `, ${back} included`}.`
         if (memberships === undefined || !skipped.ok)
           return ctx.changed(skipped, skipText, { notes: false })
       }

@@ -877,6 +877,27 @@ describe('ids for the agent', () => {
       /^Memberships set to Amazon Prime\. Next-card answers leave out: Chase\./,
     )
   })
+
+  test('set_memberships names the banks back in the banks sentence, never a second "It removed:"', async () => {
+    const client = await local()
+    await call(client, 'set_memberships', {
+      memberships: ['amazon-prime', 'costco'],
+      skippedIssuers: ['capital-one', 'chase'],
+    })
+    expect(
+      await call(client, 'set_memberships', { skippedIssuers: ['chase'] }),
+    ).toMatch(
+      /^Next-card answers now leave out Chase, and include Capital One again\.\n/,
+    )
+    const cleared = await call(client, 'set_memberships', {
+      memberships: ['bofa-rewards-preferred-plus'],
+      skippedIssuers: [],
+    })
+    expect(cleared).toMatch(
+      /^Memberships set to BofA Rewards Preferred Plus\. It removed: Amazon Prime and Costco membership\. Next-card answers include every bank again, Chase included\./,
+    )
+    expect(cleared.split('It removed:')).toHaveLength(2)
+  })
 })
 
 describe('wallet replies', () => {
