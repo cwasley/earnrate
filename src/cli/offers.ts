@@ -102,6 +102,7 @@ export async function runOffers(argv: string[], io: Io): Promise<number> {
           ...(saved.skipped_issuers
             ? { skipped_issuers: saved.skipped_issuers }
             : {}),
+          ...(saved.past_cards ? { past_cards: saved.past_cards } : {}),
           cards: [],
         }))
       : found

@@ -200,6 +200,7 @@ export async function cardsToUse(
       ...(saved.skipped_issuers
         ? { skipped_issuers: saved.skipped_issuers }
         : {}),
+      ...(saved.past_cards ? { past_cards: saved.past_cards } : {}),
     }
   }
   try {
@@ -221,20 +222,24 @@ export async function cardsToUse(
 
 export const NO_WALLET_HINT = `These are every card earnrate knows. For the best of your own cards, name them with --cards amex-gold,chase-prime-visa, or save them: ${CLI_NAME} add <card-id> (${CLI_NAME} cards finds ids).`
 
-// The point values and memberships saved in the wallet, which every answer
-// uses unless --valuation or --member says otherwise, and its cards, which
+// The point values, memberships, skipped banks and card history saved in the
+// wallet, which every answer uses (cards or not) unless --valuation or
+// --member says otherwise, and its cards, which
 // cards ranked from every card combine their points through. No wallet, or
 // one that can't be read, has none.
 export async function savedSettings(
   io: Io,
   catalog: Catalog,
 ): Promise<
-  Pick<Wallet, 'valuations' | 'memberships' | 'skipped_issuers'> & {
+  Pick<
+    Wallet,
+    'valuations' | 'memberships' | 'skipped_issuers' | 'past_cards'
+  > & {
     heldCards: WalletCard[]
   }
 > {
   try {
-    const { valuations, memberships, skipped_issuers, cards } =
+    const { valuations, memberships, skipped_issuers, past_cards, cards } =
       await loadWallet(walletPath(io.env))
     return {
       valuations,
@@ -245,6 +250,7 @@ export async function savedSettings(
         cards.map((c) => c.id),
       ),
       ...(skipped_issuers ? { skipped_issuers } : {}),
+      ...(past_cards && past_cards.length > 0 ? { past_cards } : {}),
       heldCards: cards,
     }
   } catch {
