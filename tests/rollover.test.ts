@@ -1093,6 +1093,37 @@ describe("Discover's 5%, which counts only from the day it's activated", () => {
     ])
   })
 
+  test("a first-year holder's lines say the doubled rate the purchase answer gives", () => {
+    const firstYear = WalletSchema.parse({
+      cards: [{ id: 'discover-it-cash-back', opened: '2026-10-01' }],
+    })
+    const [q1] = activations(firstYear, '2027-01-05')
+    expect(q1?.text).toBe(
+      "Activate Discover it Cash Back Credit Card's bonus at grocery stores, bakeries, home improvement, furniture stores and department stores now: the 10% counts only from the day you activate (activation is open through Mar 31, 2027).",
+    )
+    expect(q1?.row.amount).toBe('10% from the day you activate')
+    expect(
+      walletSummary(catalog, firstYear, '2027-01-05').cards[0]?.toActivate,
+    ).toEqual([
+      'grocery stores, bakeries, home improvement, furniture stores and department stores (Jan 1, 2027 to Mar 31, 2027, the 10% counts only from the day you activate)',
+    ])
+    expect(activateLine(firstYear, 'Kroger', '2027-01-05')).toEqual([
+      "Activate this bonus with Discover (it's free) now to earn 10% cash back here through Mar 31, 2027: the 10% counts only from the day you activate.",
+    ])
+    const ending = WalletSchema.parse({
+      cards: [
+        {
+          id: 'discover-it-cash-back',
+          opened: '2026-01-01',
+          activated: ['q4-2026-restaurants'],
+        },
+      ],
+    })
+    expect(activations(ending, '2026-12-20')[0]?.row.amount).toBe(
+      '5% from the day you activate',
+    )
+  })
+
   test('Freedom Flex keeps activate by Mar 14 in the wallet and the purchase answer', () => {
     const flex = WalletSchema.parse({
       cards: [{ id: 'chase-freedom-flex', activated: [] }],

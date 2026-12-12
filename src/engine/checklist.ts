@@ -205,9 +205,9 @@ export function checklistRows(
         a.activateBy ??
         (a.from !== null && a.from > today ? a.from : a.to)
       // Activating late loses the days before: say to do it early.
-      const rate = notBackdatedRate(catalog, card, a.ids)
+      const ahead = a.from !== null && a.from > today ? a.from : null
+      const rate = notBackdatedRate(catalog, card, a.ids, held, ahead ?? today)
       if (rate !== null) {
-        const ahead = a.from !== null && a.from > today ? a.from : null
         const counts = countsFromActivationText(rate)
         const open =
           a.activateBy === null
