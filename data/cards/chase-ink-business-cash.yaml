@@ -73,7 +73,7 @@ credits:
     period: month
     enroll: true
     valid_to: 2027-12-31
-    note: 'Needs Instacart+: free for 3 months with the card, then $99 a year.'
+    note: 'Needs Instacart+ (Business account): 3 months free, then $99 a year.'
 todo:
   - "The issuer's terms don't say whether purchases a credit pays for earn rewards. Its credits are modeled as earning the card's rate on the whole purchase, with the credit on top."
 # Issuer text backing each rule; `yarn check-sources` checks it weekly.

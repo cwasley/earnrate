@@ -91,7 +91,7 @@
       cards: [chase-ink-business-cash, chase-ink-business-unlimited]
       field: credits.instacart.note
       was: 'The credits apply in an Instacart Business account. Needs an active Instacart+ membership, which Chase includes with the card.'
-      now: 'Needs Instacart+: free for 3 months with the card, then $99 a year.'
+      now: 'Needs Instacart+ (Business account): 3 months free, then $99 a year.'
       summary: Chase includes only 3 months of Instacart+, then it renews at $99 a year; the note had said Chase includes the membership with the card.
     - cause: quote
       cards:
