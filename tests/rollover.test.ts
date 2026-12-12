@@ -936,7 +936,7 @@ describe("next quarter's category picks, made when the to-do asks", () => {
     ])
   })
 
-  test("the pass gives U.S. Bank's last day, then says now, and this quarter's picks by the quarter's end", () => {
+  test("the pass gives U.S. Bank's last day, then says now, and this quarter's picks with no date, since late picks aren't backdated", () => {
     const front = (cards: PassWallet['cards'], date: string) => {
       const { pass } = passContents(
         catalog,
@@ -962,9 +962,12 @@ describe("next quarter's category picks, made when the to-do asks", () => {
     ]
     expect(front(q4, '2026-12-20')).toBe('Pick Cash+ categories by Dec 26')
     expect(front(q4, '2026-12-27')).toBe('Pick Cash+ categories now')
-    expect(front(q4, '2027-01-02')).toBe('Pick Cash+ categories by Mar 31')
+    expect(front(q4, '2027-01-02')).toBe('Pick Cash+ categories')
     expect(front([{ id: 'usbank-cash-plus' }], '2026-12-11')).toBe(
-      'Pick Cash+ categories by Dec 31',
+      'Pick Cash+ categories',
+    )
+    expect(front([{ id: 'amex-business-gold' }], '2026-12-11')).toBe(
+      'Pick Amex Business Gold categories by Dec 31',
     )
   })
 
