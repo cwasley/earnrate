@@ -376,4 +376,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
 
 Not legal advice; this is a good-faith structure.
 
-earnrate isn't financial advice. Issuers change their terms, and every answer names the rule it used, so check the card's issuer page (linked in its file) before a big purchase.
+earnrate's answers are information about card terms, not financial, credit or other professional advice. Issuers change their terms, and every answer names the rule it used, so check the card's issuer page (linked in its file) before a big purchase.

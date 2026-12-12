@@ -43,10 +43,10 @@ describe('wallet setup', () => {
     expect(first).toContain('never pays')
   })
 
-  test('the server says earnrate gives information, not financial advice', async () => {
+  test('the server says earnrate gives information, not professional advice', async () => {
     const client = await connect(await walletCopy())
     expect(client.getInstructions()).toContain(
-      'earnrate gives information, not financial advice.',
+      'earnrate gives information about card terms, not financial, credit or other professional advice.',
     )
   })
 
