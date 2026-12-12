@@ -42,19 +42,19 @@
         ]
       field: credits.instacart.note
       was: 'Needs an active Instacart+ membership, which Chase includes with the card.'
-      now: 'Needs an active Instacart+ membership: free for the first 3 months with the card, then $99 a year.'
+      now: 'Needs Instacart+: free for 3 months with the card, then $99 a year.'
       summary: Chase includes only 3 months of Instacart+, then it renews at $99 a year; the note had said Chase includes the membership with the card.
     - cause: wording
       cards: [chase-united-business, chase-united-explorer]
       field: credits.instacart.note
       was: 'Needs an active Instacart+ membership, which Chase includes with the card.'
-      now: 'Needs an active Instacart+ membership: free for the first 3 months with the card, then 25% off the $99 yearly price through 2027.'
+      now: 'Needs Instacart+: free for 3 months, then 25% off through 2027.'
       summary: Chase includes only 3 months of Instacart+, then 25% off its $99 yearly price through 2027; the note had said Chase includes the membership with the card.
     - cause: wording
       card: chase-united-quest
       field: credits.instacart.note
       was: 'Needs an active Instacart+ membership, which Chase includes with the card. Each credit applies to one order.'
-      now: 'Needs an active Instacart+ membership: free for the first 3 months with the card, then 50% off the $99 yearly price through 2027. Each credit applies to one order.'
+      now: 'Needs Instacart+: free for 3 months, then 50% off through 2027.'
       summary: Chase includes only 3 months of Instacart+, then 50% off its $99 yearly price through 2027; the note had said Chase includes the membership with the card.
     - cause: quote
       cards:
@@ -85,13 +85,13 @@
       cards: [chase-united-club, chase-united-club-business]
       field: credits.instacart.note
       was: 'Needs an active Instacart+ membership, which Chase includes with the card. Each credit applies to one order.'
-      now: 'Needs an active Instacart+ membership: free through 2027 with the card (at least a year from activating), then $99 a year. Each credit applies to one order.'
+      now: 'Needs Instacart+: free through 2027 with the card, then $99 a year.'
       summary: Chase's Instacart+ membership is free through 2027, or for a year if that's longer, then renews at $99 a year; the note now says so in the same words as the other cards'.
     - cause: wording
       cards: [chase-ink-business-cash, chase-ink-business-unlimited]
       field: credits.instacart.note
       was: 'The credits apply in an Instacart Business account. Needs an active Instacart+ membership, which Chase includes with the card.'
-      now: 'The credits apply in an Instacart Business account. Needs an active Instacart+ membership: free for the first 3 months with the card, then $99 a year.'
+      now: 'Needs Instacart+: free for 3 months with the card, then $99 a year.'
       summary: Chase includes only 3 months of Instacart+, then it renews at $99 a year; the note had said Chase includes the membership with the card.
     - cause: quote
       cards:

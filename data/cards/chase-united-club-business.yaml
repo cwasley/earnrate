@@ -53,7 +53,7 @@ credits:
     period: month
     enroll: true
     valid_to: 2027-12-31
-    note: 'Needs an active Instacart+ membership: free through 2027 with the card (at least a year from activating), then $99 a year. Each credit applies to one order.'
+    note: 'Needs Instacart+: free through 2027 with the card, then $99 a year.'
   - id: rideshare
     match: { categories: [transit.rideshare] }
     amount: 12

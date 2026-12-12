@@ -58,7 +58,7 @@ credits:
     period: month
     enroll: true
     valid_to: 2027-12-31
-    note: 'Needs an active Instacart+ membership: free for the first 3 months with the card, then $99 a year.'
+    note: 'Needs Instacart+: free for 3 months with the card, then $99 a year.'
   - id: food-and-beverage
     listed:
       name: IHG Food & Beverage

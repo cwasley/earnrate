@@ -594,7 +594,7 @@ describe('answers', () => {
       { merchant: 'instacart' },
     )
     expect(enrolled).toContain(
-      'Needs an active Instacart+ membership: free for the first 3 months with the card, then 25% off the $99 yearly price through 2027.',
+      'Needs Instacart+: free for 3 months, then 25% off through 2027.',
     )
     expect(enrolled).not.toContain('activate')
     const search = await call(await local(), 'search_cards', {

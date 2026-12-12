@@ -4,7 +4,7 @@ Every change to card rules, merchants, categories or currencies under `data/`. B
 
 ## 2026.12.11.4
 
-Credits and yearly benefits on issuers' pages that the card files didn't have, and notes the pages now contradict. Each page was read in headless Chromium on 2026-12-11. No earn rate, fee or welcome offer changed.
+Credits and yearly benefits on issuers' pages that the card files didn't have, and notes the pages now contradict. Each page was read on 2026-12-11 with the source checker, except Bank of America's, read in Chrome. No earn rate, fee or welcome offer changed.
 
 **Chase.** United Quest (`chase-united-quest`) gets its $200 United travel credit: "One $200 annual United TravelBank cash credit will automatically be added to the primary Cardmember's MileagePlus account" after the account opens and on each anniversary, for a United- or United Express-operated flight ([card page](https://creditcards.chase.com/travel-credit-cards/united/united-quest)). The three IHG cards get their Food & Beverage Reward voucher, one each calendar quarter for food and drinks on the room bill at participating IHG hotels, for a room booked in the primary cardmember's name; each voucher is used once and expires at the end of its quarter: $25 on IHG Business and Premier, $75 on Premier Select. IHG Premier and Premier Select also get $25 in United TravelBank cash around January 5 and July 5 after a one-time registration at ihg.com/united, which the to-do asks for and the credit's note says is done with IHG. All three are listed credits: they're TravelBank cash or a hotel voucher, not a credit on a purchase earnrate can match, so they count against the fee once the cardholder says they use them and never in a purchase answer.
 
