@@ -17,6 +17,7 @@ import { SourceStatusSchema } from '../src/schema/checks.ts'
 import {
   GUARDED_BUILDS,
   shownDatesProblem,
+  STALE_BANNER,
   STALE_DATES_VAR,
   STALE_DATES_WARN,
 } from './shown-dates.ts'
@@ -35,8 +36,7 @@ async function guard(): Promise<void> {
   if (problem === null) {
     console.log('No card shows a date before the last weekly source check.')
   } else if (process.env[STALE_DATES_VAR] === STALE_DATES_WARN) {
-    const banner = `!!! ${STALE_DATES_VAR}=${STALE_DATES_WARN}: building with dates older than the last weekly source check !!!`
-    console.error([banner, problem, banner].join('\n'))
+    console.error([STALE_BANNER, problem, STALE_BANNER].join('\n'))
     if (process.env.GITHUB_ACTIONS === 'true')
       console.log(
         `::warning title=Shown dates older than the weekly check::${problem.replaceAll('\n', '%0A')}`,

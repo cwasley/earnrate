@@ -1,0 +1,185 @@
+// yarn deploy [remote] [site] [pass] [--skip-ci]
+// Deploys the chosen Workers (all three by default) from main, and only
+// after a preflight: a clean tree, HEAD at origin/main, that commit's CI
+// green, and the check-date guard. Then the live check, and one summary.
+import { spawn } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
+import { runningText } from '../src/mcp/running.ts'
+import { packageVersion } from '../src/version.ts'
+import { dataVersion } from './build-stamp.ts'
+import {
+  branchCheck,
+  checksOverride,
+  CI_COMMAND,
+  ciCheck,
+  ciSkipped,
+  datesCheck,
+  deployEach,
+  originCheck,
+  parseDeployArgs,
+  succeeded,
+  summaryLines,
+  treeCheck,
+  USAGE,
+  type Check,
+  type Live,
+  type Ran,
+} from './deploy-preflight.ts'
+
+const ROOT = fileURLToPath(new URL('..', import.meta.url))
+
+// capture: nothing shown. tee: shown, and stderr kept. show: the terminal is
+// the command's own (wrangler may ask something).
+type How = 'capture' | 'tee' | 'show'
+
+export type DeployDeps = {
+  run: (
+    command: string,
+    args: string[],
+    how?: How,
+    env?: Record<string, string>,
+  ) => Promise<Ran>
+  env: Record<string, string | undefined>
+  say: (line: string) => void
+  versions: () => Promise<{ version: string; dataVersion: string }>
+}
+
+const MARK: Record<Check['outcome'], string> = {
+  ok: 'ok   ',
+  warn: 'WARN ',
+  stop: 'STOP ',
+}
+
+export async function deploy(argv: string[], deps: DeployDeps) {
+  const { run, env, say } = deps
+  const args = parseDeployArgs(argv)
+  if ('error' in args) {
+    say(`${args.error}\n${USAGE}`)
+    return 2
+  }
+  const git = async (...a: string[]) => (await run('git', a)).stdout
+  const warnings: string[] = []
+  const passes = (check: Check) => {
+    say(`  ${MARK[check.outcome]} ${check.text}`)
+    if (check.outcome === 'warn') warnings.push(check.text)
+    return check.outcome !== 'stop'
+  }
+  const refuse = (unchecked: string[]) => {
+    for (const name of unchecked) say(`  -     ${name}: not checked.`)
+    say('\nNothing was deployed.')
+    return 1
+  }
+
+  say(`Preflight for ${args.workers.join(', ')}`)
+  const tree = passes(treeCheck(await run('git', ['status', '--porcelain'])))
+  const branch = passes(branchCheck(await git('branch', '--show-current')))
+  const fetch = await run('git', ['fetch', 'origin', 'main'])
+  const head = (await git('rev-parse', 'HEAD')).trim()
+  const origin = passes(
+    originCheck({
+      fetch,
+      head,
+      origin: await git('rev-parse', 'origin/main'),
+      counts: await git(
+        'rev-list',
+        '--left-right',
+        '--count',
+        'HEAD...origin/main',
+      ),
+    }),
+  )
+  if (!tree || !branch || !origin) return refuse(['CI', 'Checked dates'])
+
+  const ci = args.skipCi
+    ? ciSkipped(head)
+    : ciCheck(await run('gh', CI_COMMAND(head)), head)
+  if (!passes(ci)) return refuse(['Checked dates'])
+
+  const dates =
+    checksOverride(env.EARNRATE_CHECKS) ??
+    datesCheck(
+      // fetch-checks.ts runs its guard only for a build it knows by this
+      // name, and `node scripts/deploy.ts` has none.
+      await run(process.execPath, ['scripts/fetch-checks.ts'], 'tee', {
+        npm_lifecycle_event: 'deploy',
+      }),
+    )
+  if (!passes(dates)) return refuse([])
+
+  const { version, dataVersion } = await deps.versions()
+  const commit = (await git('rev-parse', '--short', 'HEAD')).trim()
+  const deployed = await deployEach(args.workers, async (worker) => {
+    say(`\nDeploying ${worker}: yarn ${worker}:deploy`)
+    return (await run('yarn', [`${worker}:deploy`], 'show')).code
+  })
+
+  let live: Live = 'remote not chosen'
+  if (args.workers.includes('remote')) {
+    live = 'remote not deployed'
+    if (deployed.some((d) => d.worker === 'remote' && d.state === 'deployed')) {
+      const running = runningText(version, { commit, dataVersion })
+      say(`\nLive check: node scripts/live-check.ts --running '${running}'`)
+      const checked = await run(
+        process.execPath,
+        ['scripts/live-check.ts', '--running', running],
+        'show',
+      )
+      live = checked.code === 0 ? 'passed' : 'failed'
+    }
+  }
+
+  const summary = {
+    commit: `${commit} (${head})`,
+    version,
+    dataVersion,
+    deployed,
+    live,
+    warnings,
+  }
+  say(`\n${summaryLines(summary).join('\n')}`)
+  return succeeded(summary) ? 0 : 1
+}
+
+const realRun: DeployDeps['run'] = (command, args, how = 'capture', env = {}) =>
+  new Promise((resolve) => {
+    const child = spawn(command, args, {
+      cwd: ROOT,
+      env: { ...process.env, ...env },
+      stdio:
+        how === 'show'
+          ? 'inherit'
+          : ['ignore', how === 'tee' ? 'inherit' : 'pipe', 'pipe'],
+    })
+    let stdout = ''
+    let stderr = ''
+    child.stdout?.on('data', (chunk: Buffer) => {
+      stdout += chunk.toString()
+    })
+    child.stderr?.on('data', (chunk: Buffer) => {
+      stderr += chunk.toString()
+      if (how === 'tee') process.stderr.write(chunk)
+    })
+    child.on('error', (e: NodeJS.ErrnoException) => {
+      resolve({
+        code: e.code === 'ENOENT' ? null : 1,
+        stdout,
+        stderr: e.message,
+      })
+    })
+    child.on('close', (code) => {
+      resolve({ code: code ?? 1, stdout, stderr })
+    })
+  })
+
+if (import.meta.main)
+  process.exitCode = await deploy(process.argv.slice(2), {
+    run: realRun,
+    env: process.env,
+    say: (line) => {
+      console.log(line)
+    },
+    versions: async () => ({
+      version: await packageVersion(),
+      dataVersion: await dataVersion(ROOT),
+    }),
+  })
