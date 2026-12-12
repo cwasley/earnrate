@@ -521,7 +521,8 @@ struct ProtectionDisclosure: View {
                 Text(row.line)
                     .font(.footnote)
                     .foregroundStyle(Color.inkSecondary)
-                if let trade = row.trade {
+                // The opened sentence says the trade again.
+                if !open, let trade = row.trade {
                     Text(trade)
                         .font(.footnote)
                         .foregroundStyle(Color.inkSecondary)
