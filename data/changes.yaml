@@ -32,7 +32,7 @@
       field: credits.united-travelbank
       was: null
       now: { amount: 25, period: half_year }
-      summary: $25 in United TravelBank cash around January 5 and again around July 5, after a one-time registration at ihg.com/united, listed, since it's TravelBank cash rather than a credit on a purchase.
+      summary: $25 in United TravelBank cash around January 5 and again around July 5, after a one-time registration with IHG at ihg.com/united, which the to-do asks for. It's listed, since it's TravelBank cash rather than a credit on a purchase.
     - cause: wording
       cards:
         [

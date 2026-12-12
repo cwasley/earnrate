@@ -160,7 +160,7 @@ describe('a free night over a year', () => {
 describe('asking about a free night', () => {
   test('asks once per card, folded into its credits question', () => {
     expect(asks([{ id: IHG }]).map((i) => i.text)).toEqual([
-      "Do you use IHG One Rewards Premier Credit Card's anniversary free night, IHG Food & Beverage and United TravelBank credits? Each one you say you use counts against the annual fee.",
+      "Do you use IHG One Rewards Premier Credit Card's IHG Food & Beverage credit and anniversary free night? Each one you say you use counts against the annual fee.",
     ])
     const brilliant = asks([{ id: 'amex-marriott-bonvoy-brilliant' }])
     expect(brilliant).toHaveLength(1)

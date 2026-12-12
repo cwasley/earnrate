@@ -79,7 +79,8 @@ credits:
       on: United flights, as United TravelBank cash
     amount: 25
     period: half_year
-    note: "$25 in United TravelBank cash in the primary cardmember's MileagePlus account around January 5 and again around July 5, after a one-time registration at ihg.com/united. January's expires July 15 and July's the next January 15."
+    enroll: true
+    note: "Register once at ihg.com/united, signed in to your IHG One Rewards account: you register with IHG, not Chase. Then $25 in United TravelBank cash goes to the primary cardmember's MileagePlus account around January 5 and again around July 5. January's expires July 15 and July's the next January 15."
 # One a year after the account anniversary, valued at its point cap.
 free_nights:
   - id: anniversary-night
@@ -104,6 +105,12 @@ evidence:
   - rule: united-travelbank
     url: https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/premier
     quote: 'Cardmembers must complete a one-time registration to receive this benefit.'
+  - rule: united-travelbank
+    url: https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/premier
+    quote: 'Registration is available at ihg.com/united'
+  - rule: united-travelbank
+    url: https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/premier
+    quote: "The registration must be made through the Cardmember's IHG One Rewards account."
   - rule: united-travelbank
     url: https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/premier
     quote: 'deposited between January 1 and June 30 will expire on July 15 of the same calendar year'
