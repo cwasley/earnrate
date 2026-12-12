@@ -893,7 +893,7 @@
   name: Verizon store
   aliases: [verizon store, verizon accessories]
   category: electronics
-  note: Phones, devices and accessories bought from Verizon in store, online or by phone. The monthly bill is `verizon`.
+  note: Phones, devices and accessories bought from Verizon in store, online or by phone. The monthly phone bill counts as Verizon, not this store.
 - { id: t-mobile, name: T-Mobile, aliases: [tmobile], category: phone }
 - {
     id: socal-edison,

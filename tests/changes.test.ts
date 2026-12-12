@@ -2,6 +2,7 @@ import path from 'node:path'
 import { readFile } from 'node:fs/promises'
 import { describe, expect, test } from 'vitest'
 import { changeProblems, matches } from '../src/data/change-integrity.ts'
+import { changeSummaryProblems } from '../src/data/integrity.ts'
 import { loadCatalog, loadChanges } from '../src/data/load.ts'
 import {
   changeHeadline,
@@ -46,11 +47,34 @@ test('no change summary writes a date as YYYY-MM-DD', () => {
 })
 
 test('change summaries say bank and category code, not issuer or MCC', () => {
-  expect(
-    summaries.filter((s) =>
-      /\bissuers?\b|\bMCCs?\b/i.test(s.replace('data/issuers.yaml', '')),
-    ),
-  ).toEqual([])
+  expect(summaries.filter((s) => /\bissuers?\b|\bMCCs?\b/i.test(s))).toEqual([])
+})
+
+test('no change summary names a file, a path or a field', () => {
+  expect(changeSummaryProblems(releases)).toEqual([])
+  const said = (summary: string) =>
+    changeSummaryProblems([
+      {
+        version: '2026.12.12',
+        date: '2026-12-12',
+        changes: [{ cause: 'wording', cards: ['amex-gold'], summary }],
+      },
+    ])
+  for (const bad of [
+    'data/perks.yaml now says so.',
+    'Recorded in perks.yaml.',
+    'See src/engine/text.ts.',
+    'Marked `in_popup`.',
+    'Marked in_collapsed after each was seen.',
+    'Kept in changes.json.',
+  ])
+    expect(said(bad), bad).toHaveLength(1)
+  for (const fine of [
+    'earnrate now treats Uber Cash as one balance.',
+    'Read on irs.gov and business.bankofamerica.com.',
+    'The U.S. Bank Travel Center, e.g. hotels.',
+  ])
+    expect(said(fine), fine).toEqual([])
 })
 
 test('store notes say bank and category code, not issuer or MCC', () => {

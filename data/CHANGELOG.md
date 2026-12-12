@@ -2,6 +2,10 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.12.3
+
+A wording correction, with no answer changes: change summaries are read by people (card pages' Recent changes, `/changes`, `search_cards`), and 28 of them named a file or a field. Each now says what changed for a person instead: `data/perks.yaml` (the Dec 2, 2026 Uber Cash correction on Amex Gold and Platinum, which `search_cards` showed, the perks and checked-bag records of 2026.12.11.2 to 2026.12.12.2, the Instacart+, U.S. Bank pick window, Discover activation and DashPass notes), `data/travel-sites.yaml`, `data/protections.yaml`, `data/place-words.yaml`, `data/apple-poi.yaml`, `data/tax-payments.yaml`, `data/issuers.yaml` and `data/memberships.yaml`, and the field names `fee_baseline`, `not_in`, `geography`/`us_only`, `in_popup` and `in_collapsed`. A new integrity check (`changeSummaryProblems` in `src/data/integrity.ts`) refuses a summary with a path, a file extension, backticks or a snake_case name. The Verizon store's note (`verizon-store`) said "The monthly bill is `verizon`."; it now says "The monthly phone bill counts as Verizon, not this store."
+
 ## 2026.12.12.2
 
 Quotes refreshed on six cards whose issuer pages were reworded, each page read on 2026-12-12 with the source checker. No rate, fee, credit or offer changed, and no answer changes.
