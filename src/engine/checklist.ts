@@ -282,14 +282,16 @@ export function checklistRows(
         text: automatic
           ? `Set ${possessive(name)} ${what} for this ${first.period.replace('_', ' ')}: ${issuerOf(catalog, card.issuer)} gives the bonus where you spend the most, and earnrate counts it only where you say.`
           : chooseLate
-            ? `Pick ${possessive(name)} ${what} for this quarter. If you haven't chosen them at ${issuerOf(catalog, card.issuer)}, choose them there now: ${lateStartText(late)}, so until then they earn the everyday rate.`
+            ? `Pick ${possessive(name)} ${what} for this quarter; until then they earn the everyday rate. If you haven't chosen them at ${issuerOf(catalog, card.issuer)} yet, choose them there now: ${lateStartText(late)}.`
             : `Pick ${possessive(name)} ${what} for this ${first.period.replace('_', ' ')}; until then they earn the everyday rate.`,
         due,
+        // Most people chose at the issuer on time and only need to say so
+        // here, so the short row stays neutral.
         row: row(
           `${automatic ? 'Set' : 'Pick'} ${what}`,
           automatic ? 'Set' : 'Pick',
-          chooseLate ? 'now' : `this ${first.period.replace('_', ' ')}`,
-          chooseLate ? lateStartRow(late) : null,
+          `this ${first.period.replace('_', ' ')}`,
+          null,
         ),
       })
     }
