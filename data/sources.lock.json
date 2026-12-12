@@ -855,7 +855,7 @@
       ]
     },
     "https://www.capitalone.com/credit-cards/venture-x/": {
-      "checked": "2026-12-11",
+      "checked": "2026-12-12",
       "lines": [
         "219c07631a88a8fa",
         "80cbc7d5b721ec63",
@@ -1375,7 +1375,7 @@
       ]
     },
     "https://creditcards.chase.com/business-credit-cards/united/united-club-business": {
-      "checked": "2026-12-11",
+      "checked": "2026-12-12",
       "lines": [
         "06eb7b1b2efbb4ce",
         "25232bf961299699",
@@ -1384,7 +1384,7 @@
       ]
     },
     "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65424.html": {
-      "checked": "2026-12-11",
+      "checked": "2026-12-12",
       "lines": [
         "07e263573004b121",
         "1661d1dd310f3cb0",
@@ -1534,18 +1534,17 @@
       "lines": []
     },
     "https://www.citi.com/credit-cards/citi-double-cash-credit-card": {
-      "checked": "2026-12-05",
+      "checked": "2026-12-12",
       "lines": [
         "3b761d6e62c6b637",
-        "47537a8ae25b346a",
-        "4aebf50d1abd755b",
         "5558a377e6d86730",
-        "c28ea5b959f9b6e8",
+        "67e0b96a1457ad02",
+        "ce883f0cdeea6f9c",
         "de1821cc5be14173"
       ]
     },
     "https://www.thankyou.com/dcterms": {
-      "checked": "2026-12-05",
+      "checked": "2026-12-12",
       "lines": []
     },
     "https://www.citi.com/credit-cards/citi-best-buy-credit-cards": {
@@ -2144,21 +2143,20 @@
       ]
     },
     "https://www.capitalone.com/credit-cards/ventureone/": {
-      "checked": "2026-11-22",
+      "checked": "2026-12-12",
       "lines": [
-        "0d445009a39999be",
-        "173cc0744563f575",
-        "27b0edfbcf03255b",
         "4b0f75ac43076dd7",
-        "7f7b9bbc2aea0c87",
-        "8b9b3f83a495a08c",
-        "a4a6317d59dab69f",
-        "cafebb6131879e13",
-        "cfa3686b87388cc1"
+        "52daf37ebe6c29e6",
+        "544d1c28b2e0a096",
+        "7f25c5d3d3bdf992",
+        "8c5e01dbaaa354b4",
+        "8faf9feefdf97c8a",
+        "bc99428108c59b80",
+        "dbed80b419703cec"
       ]
     },
     "https://disclosures.capitalone.com/disclosure.42723.en-US.html": {
-      "checked": "2026-11-22",
+      "checked": "2026-12-12",
       "lines": [
         "4b2ffcd689217804",
         "7046b01a8155a603",
@@ -2254,44 +2252,42 @@
       ]
     },
     "https://robinhood.com/creditcard/": {
-      "checked": "2026-11-22",
-      "lines": [
-        "59704c96d48dc40e"
-      ]
+      "checked": "2026-12-12",
+      "lines": []
     },
     "https://api.robinhood.com/creditcard/legal/interest-fees": {
-      "checked": "2026-11-22",
+      "checked": "2026-12-12",
       "lines": [
         "95365c0337d5cac5"
       ]
     },
     "https://robinhood.com/us/en/support/articles/robinhood-gold-card-rewards/": {
-      "checked": "2026-11-22",
+      "checked": "2026-12-12",
       "lines": [
-        "4f501c9f693b3f84",
+        "26be203d99e9de80",
+        "34441f9be1395560",
         "5c26fccd9fa1b92a",
-        "7595d4d3c02b5d97",
-        "7931cb69625f32c6",
+        "6ab4cc0a33c56836",
         "7dc22d1708251aab",
         "82ca34414207fbbb",
+        "a3f1db5952c9705e",
         "b4e482637e4ffeac",
         "ed96ade47c646828",
         "ee184c06761d1e43"
       ]
     },
     "https://robinhood.com/us/en/support/articles/robinhood-gold-card-waitlist/": {
-      "checked": "2026-11-22",
+      "checked": "2026-12-12",
       "lines": [
-        "1e9b0686852bb1aa",
+        "2349e65e36abc3bf",
         "4835ddcd8df524f9",
-        "5535b3dfaea92920",
-        "76463490b0e48e2b",
+        "7b33be2fd82451e7",
         "e280a11f15e824de",
         "f12573c8893d86d0"
       ]
     },
     "https://robinhood.com/us/en/support/articles/robinhood-gold-card-faq/": {
-      "checked": "2026-11-22",
+      "checked": "2026-12-12",
       "lines": [
         "0d854f16aeb1f870"
       ]
@@ -2334,14 +2330,18 @@
       ]
     },
     "https://www.capitalone.com/credit-cards/quicksilverone/": {
-      "checked": "2026-12-03",
+      "checked": "2026-12-12",
       "lines": [
-        "8ad45b99c238d5d8",
-        "ff6a6770944552db"
+        "0b6e4b03eb961a5d",
+        "1fe001e3ac6029cb",
+        "27001d379f83a940",
+        "4b0f75ac43076dd7",
+        "8c5e01dbaaa354b4",
+        "fb967eba1293b53a"
       ]
     },
     "https://disclosures.capitalone.com/disclosure.42136.en-US.html": {
-      "checked": "2026-12-11",
+      "checked": "2026-12-12",
       "lines": [
         "0b52ec90430e79fd",
         "7e1d3afd16ff405b",
@@ -2468,7 +2468,7 @@
       ]
     },
     "https://disclosures.capitalone.com/disclosure.43203.en-US.html": {
-      "checked": "2026-12-11",
+      "checked": "2026-12-12",
       "lines": [
         "b4d5d7100d10cb8f",
         "c69e5c49f35e5fe6",
