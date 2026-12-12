@@ -13,6 +13,7 @@ import {
 } from '../src/engine/card-details.ts'
 import { loadWallet } from '../src/data/load.ts'
 import { feeCheckBasis, feeCheckView } from '../src/engine/fee-check.ts'
+import { monthDay } from '../src/engine/text.ts'
 import type { Recommendation } from '../src/engine/types.ts'
 import type { WalletSummary } from '../src/engine/wallet-summary.ts'
 import { PROMPTS } from '../src/mcp/prompts.ts'
@@ -481,6 +482,18 @@ describe('tools', () => {
       },
     })
     expect(text(result)).toMatch(/amex-gold is listed twice in cards/)
+  })
+
+  test('list_wallet words a saved anniversary as a date, never as MM-DD', async () => {
+    const client = await connect(
+      await walletCopy("cards:\n  - id: amex-gold\n    anniversary: '03-14'\n"),
+    )
+    const list = text(
+      await client.callTool({ name: 'list_wallet', arguments: {} }),
+    )
+    expect(list).toContain('\n  Account anniversary: Mar 14.\n')
+    expect(list).not.toMatch(/03-14|Renewal date/)
+    expect(monthDay('02-29')).toBe('Feb 29')
   })
 
   test('a cardmember-year cap is recorded for this cardmember year', async () => {

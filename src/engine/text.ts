@@ -115,6 +115,9 @@ export const monthYear = (date: string) =>
 // From YYYY-MM: "Jan 2023".
 export const shortMonth = (month: string) =>
   dateWords(`${month}-01`, { month: 'short', year: 'numeric' })
+// From MM-DD: "Mar 14". Read in a leap year, so 02-29 stays Feb 29.
+export const monthDay = (day: string) =>
+  dateWords(`2024-${day}`, { month: 'short', day: 'numeric' })
 
 // When a bonus can be activated: " between Dec 15, 2026 and Mar 14, 2027",
 // " from Dec 15, 2026", " by Mar 14, 2027", or ''.
