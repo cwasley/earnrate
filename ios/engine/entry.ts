@@ -4573,6 +4573,13 @@ export type WalletSettings = {
     privacy: string
     footer: string
   }
+  // Off unless turned on (`newsMornings` in news.ts).
+  announcements: {
+    title: string
+    label: string
+    short: string
+    privacy: string
+  }
   points: {
     title: string
     transfer: Toggle | null
@@ -4644,6 +4651,7 @@ export function walletSettings(request: {
     spending: mySpendingRow(request.spending),
     reminders: REMINDER_SETTING,
     cardChanges: CARD_CHANGES_SETTING,
+    announcements: ANNOUNCEMENTS_SETTING,
     points:
       ids.length === 0
         ? null
@@ -5152,6 +5160,13 @@ const CARD_CHANGES_SETTING = {
   privacy: 'Worked out on this phone',
   footer:
     "earnrate checks each time it gets new card data, and tells you only about changes to cards you've saved, made since you saved them.",
+}
+
+const ANNOUNCEMENTS_SETTING = {
+  title: 'News from earnrate',
+  label: 'Tell me about big card news',
+  short: 'A new card or a short-lived offer, a few times a year at most.',
+  privacy: 'Picked on this phone, nothing sent',
 }
 
 const changeCount = (n: number) =>
@@ -10931,9 +10946,10 @@ export type NoticeLog = {
   booked: { id: string; day: string; reminder?: true }[]
 }
 
-export type NoticeKind = 'nudge' | 'change' | 'offer' | 'question' | 'note'
+export type NoticeKind =
+  'nudge' | 'change' | 'offer' | 'question' | 'note' | 'news'
 
-function noticeLogOf(raw: unknown, today: string): NoticeLog {
+export function noticeLogOf(raw: unknown, today: string): NoticeLog {
   const log = (raw ?? {}) as Partial<NoticeLog>
   const day = typeof log.day === 'string' ? log.day : null
   const booked = Array.isArray(log.booked)
@@ -10952,7 +10968,7 @@ function noticeLogOf(raw: unknown, today: string): NoticeLog {
   }
 }
 
-const noticesOn = (log: NoticeLog, day: string) =>
+export const noticesOn = (log: NoticeLog, day: string) =>
   log.booked.filter((b) => b.day === day).length +
   (log.day === day ? log.sent : 0)
 
@@ -11014,6 +11030,8 @@ export function noticeMornings(request: {
     },
   }
 }
+
+import { newsMornings } from './news.ts'
 
 // ---------------------------------------------------------------------------
 // Add to Apple Wallet: exactly the form the site's button posts to
@@ -11367,6 +11385,7 @@ const engine = {
   reminders: call(reminders),
   notice: call(notice),
   noticeMornings: call(noticeMornings),
+  newsMornings: call(newsMornings),
   watchOffer: call(watchOffer),
   offerNews: call(offerNews),
   cardNews: call(cardNews),

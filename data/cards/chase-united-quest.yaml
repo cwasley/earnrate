@@ -91,7 +91,7 @@ credits:
     period: month
     enroll: true
     valid_to: 2027-12-31
-    note: 'Needs Instacart+: free for 3 months, then 50% off through 2027.'
+    note: 'Needs Instacart+: 3 months free, then 50% off $99 a year through 2027.'
   - id: rideshare
     match: { categories: [transit.rideshare] }
     amount: 8

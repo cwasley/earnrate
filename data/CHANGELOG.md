@@ -4,7 +4,9 @@ Every change to card rules, merchants, categories or currencies under `data/`. B
 
 ## 2026.12.12
 
-No rates, credits or offers changed. `data/perks.yaml` gives five co-brand airlines a short name (`short_name`): Southwest, United, Delta, American and Alaska, in place of Southwest Airlines, United Airlines, Delta Air Lines, American Airlines and Alaska Airlines. The annual-fee section's question uses it: "Fly Southwest?". JetBlue and Air Canada keep their names, and hotels and stores keep theirs ("Stay at Marriott?").
+U.S. Bank Cash+ (`usbank-cash-plus`) now earns its 5% on prepaid hotels and car rentals booked in the U.S. Bank Travel Center. Its rule pays on the whole Travel Center ("additional 4% cash back for every $1 in eligible Net Purchases spent on prepaid air, car and hotel reservations", [card page](https://www.usbank.com/credit-cards/cash-plus-visa-signature-credit-card.html)), but the Travel Center's hotel and car rental bookings weren't linked to it, so asked about one of them, earnrate counted Cash+ at 1% and could pick another card (Sapphire Preferred at 2%). The two bookings (`usbank-travel-center-hotels`, `usbank-travel-center-car-rentals`) are now part of the Travel Center (`brand_of`), as Chase Travel's are, and their notes say the prepaid rule is U.S. Bank's, not only Altitude Connect's. No rate or quote changed; Altitude Connect and Smartly already named the two bookings.
+
+The Instacart credit notes on United Business, Explorer and Quest now give Instacart+'s yearly price, as the other cards' notes do: "Needs Instacart+: 3 months free, then 25% off $99 a year through 2027." (50% on Quest). The figures are the cards' existing quotes ("25% off the then current annual Instacart+ Membership rate (currently $99/year) through 12/31/27"); no credit or quote changed.
 
 ## 2026.12.11.6
 

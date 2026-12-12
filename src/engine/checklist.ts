@@ -30,6 +30,7 @@ import {
   aMoney,
   money,
   shortDate,
+  siteFirst,
   renewalText,
   useCreditText,
   wholeDollars,
@@ -455,7 +456,7 @@ export function checklistRows(
     if (toAsk.length + nightsToAsk.length > 0) {
       const asked = toAsk.map((c) => {
         const credit = card.credits.find((x) => x.id === c.id)
-        return credit ? creditLabel(catalog, credit) : c.name
+        return siteFirst(credit ? creditLabel(catalog, credit) : c.name)
       })
       items.push({
         kind: 'enroll',

@@ -43,10 +43,10 @@ describe('wallet setup', () => {
     expect(first).toContain('never pays')
   })
 
-  test('the server says earnrate gives information, not financial advice', async () => {
+  test('the server says earnrate gives information, not professional advice', async () => {
     const client = await connect(await walletCopy())
     expect(client.getInstructions()).toContain(
-      'earnrate gives information, not financial advice.',
+      'earnrate gives information about card terms, not financial, credit or other professional advice.',
     )
   })
 
@@ -825,7 +825,7 @@ describe('wallet setup', () => {
       intro: { state: 'active', until: '2027-03-03', days: 365 },
     })
     expect(text(wallet)).toMatch(
-      /Opened 2026-03-04: first-year rates through Mar 3, 2027\./,
+      /Opened Mar 4, 2026: first-year rates through Mar 3, 2027\./,
     )
     const best = await client.callTool({
       name: 'best_card_for_purchase',

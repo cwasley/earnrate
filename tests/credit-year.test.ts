@@ -11,7 +11,7 @@ import {
   creditStates,
   usedCreditsYear,
 } from '../src/engine/credits.ts'
-import { checklist } from '../src/engine/checklist.ts'
+import { checklist, checklistRows } from '../src/engine/checklist.ts'
 import { cardInfo } from '../src/engine/setup.ts'
 import { ALL_PERSONAL_CARDS } from '../src/engine/explore.ts'
 import { effectiveMemberships } from '../src/engine/memberships.ts'
@@ -540,5 +540,24 @@ describe('asking about credits that need no enrolling', () => {
     expect(
       asks({ credit_usage: { 'uber-cash': { period: '2026-10', used: 10 } } }),
     ).toEqual([])
+  })
+
+  test('a credit on one kind of travel-site booking is named for the site', () => {
+    const ask = (id: string) =>
+      checklistRows(
+        catalog,
+        WalletSchema.parse({ cards: [{ id }] }),
+        TODAY,
+      ).filter((i) => i.text.startsWith('Do you use'))
+    const [preferred] = ask('chase-sapphire-preferred')
+    expect(preferred?.text).toBe(
+      "Do you use Chase Sapphire Preferred Card's Chase Travel hotel credit? Once you say you do, it counts against the annual fee.",
+    )
+    expect(preferred?.row.title).toBe(
+      'Do you use the Chase Travel hotel credit?',
+    )
+    expect(ask('citi-strata-elite')[0]?.text).toBe(
+      "Do you use Citi Strata Elite Card's Blacklane, Citi Travel hotel and Splurge credits? Each one you say you use counts against the annual fee.",
+    )
   })
 })
