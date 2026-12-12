@@ -207,7 +207,7 @@ const at = (
 describe('Southwest Priority, a brand card with a counted bag', () => {
   const b = basisOf(PRIORITY)
 
-  test('each brand level adds the brand spending at 4% against 2% and two bags a trip', () => {
+  test('each brand level adds the brand spending at 4% against 2% and two bags a trip, its Instacart credit untapped', () => {
     expect(at(b, 'rarely')).toEqual({
       headline: 'Covers $171 of its $229 fee',
       result: '$58 short',
@@ -394,6 +394,46 @@ describe('a credit that needs a membership paid for after a trial', () => {
     expect(v.sentence).toMatch(/, using none of its credits\.$/)
   })
 
+  test('tapped on, it counts $120 a year at every brand level', () => {
+    const b = basisOf(PRIORITY)
+    const on = (level: FeeCheckLevelId) =>
+      at(b, level, undefined, ['instacart'])
+    expect(on('rarely')).toEqual({
+      headline: 'Covers its $229 fee',
+      result: '$62 ahead',
+      parts: [
+        ['credits', 120],
+        ['points', 75],
+        ['earning', 6],
+        ['perks', 90],
+      ],
+    })
+    expect(on('few')).toEqual({
+      headline: 'Covers its $229 fee',
+      result: '$256 ahead',
+      parts: [
+        ['credits', 120],
+        ['points', 75],
+        ['earning', 20],
+        ['perks', 270],
+      ],
+    })
+    expect(on('often')).toEqual({
+      headline: 'Covers its $229 fee',
+      result: '$566 ahead',
+      parts: [
+        ['credits', 120],
+        ['points', 75],
+        ['earning', 60],
+        ['perks', 540],
+      ],
+    })
+    const v = feeCheckView(b, { level: 'rarely', picked: ['instacart'] })
+    expect(v.kind).toBe('worth')
+    expect(v.credits?.summary).toBe('1 of 1 · $120/yr')
+    expect(v.credits?.tiles[0]?.needs).toBe('Needs paid Instacart+')
+  })
+
   test('held, the credit counts as the person marked it', () => {
     const unmarked = feeCheckView(basisOf(PRIORITY, alone(PRIORITY)))
     expect(unmarked.credits?.summary).toBe('None marked')
@@ -449,6 +489,79 @@ describe('a credit that needs a membership paid for after a trial', () => {
       expect(tiles.length).toBeGreaterThan(0)
       expect(tiles.every((t) => t.picked && t.needs === null)).toBe(true)
     }
+  })
+})
+
+describe('Southwest Premier Business, as a Southwest brand card with no counted perks', () => {
+  const PREMIER_BIZ = 'chase-southwest-premier-business'
+  const catalog = withPerks({
+    card_perks: CARD_PERKS,
+    brands: BRANDS.map((x) =>
+      x.merchant === 'southwest'
+        ? { ...x, cards: [...x.cards, PREMIER_BIZ] }
+        : x,
+    ),
+    brand_prices: PRICES,
+  })
+  const b = basisOf(PREMIER_BIZ, null, catalog)
+
+  test('with Instacart untapped, its points and 3% at Southwest fall short at every level', () => {
+    expect(at(b, 'rarely')).toEqual({
+      headline: 'Covers $63 of its $149 fee',
+      result: '$86 short',
+      parts: [
+        ['points', 60],
+        ['earning', 3],
+      ],
+    })
+    expect(at(b, 'few')).toEqual({
+      headline: 'Covers $70 of its $149 fee',
+      result: '$79 short',
+      parts: [
+        ['points', 60],
+        ['earning', 10],
+      ],
+    })
+    expect(at(b, 'often')).toEqual({
+      headline: 'Covers $90 of its $149 fee',
+      result: '$59 short',
+      parts: [
+        ['points', 60],
+        ['earning', 30],
+      ],
+    })
+  })
+
+  test('with Instacart tapped on, it covers its fee at every level', () => {
+    const on = (level: FeeCheckLevelId) =>
+      at(b, level, undefined, ['instacart'])
+    expect(on('rarely')).toEqual({
+      headline: 'Covers its $149 fee',
+      result: '$34 ahead',
+      parts: [
+        ['credits', 120],
+        ['points', 60],
+        ['earning', 3],
+      ],
+    })
+    expect(on('few')).toEqual({
+      headline: 'Covers its $149 fee',
+      result: '$41 ahead',
+      parts: [
+        ['credits', 120],
+        ['points', 60],
+        ['earning', 10],
+      ],
+    })
+    expect(on('often')).toEqual({
+      headline: 'Covers its $149 fee',
+      result: '$61 ahead',
+      parts: [
+        ['credits', 120],
+        ['points', 60],
+        ['earning', 30],
+      ],
+    })
   })
 })
 
