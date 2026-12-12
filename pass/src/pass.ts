@@ -171,7 +171,7 @@ export function passContents(
         }
         return `Activate ${card}${by}`
       case 'pick':
-        return `Pick ${card} categories${by}`
+        return `Pick ${card} categories${item.row.when === 'now' ? ' now' : by}`
       case 'rotation':
         return `${card}: next quarter not posted yet`
       default:

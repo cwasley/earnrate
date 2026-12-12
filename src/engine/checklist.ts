@@ -41,6 +41,13 @@ import {
   periodKeyWords,
 } from './text.ts'
 import { bonusPace } from './held-text.ts'
+import {
+  CHOOSE_AHEAD_DAYS,
+  lateBusinessDays,
+  lateStartRow,
+  lateStartText,
+  nextChooseWindow,
+} from './dated-actions.ts'
 import { milestonePays } from './milestones.ts'
 import { renewalCheck, renewalDue, type Spending } from './renewal.ts'
 import { effectiveMemberships, pickRate } from './memberships.ts'
@@ -217,25 +224,57 @@ export function checklistRows(
         c.period !== 'until_changed',
     )
     const [first] = unpicked
+    // Picks made at the issuer in a window before each quarter: the window's
+    // last day, and once it's past, that late picks start later.
+    const ahead = nextChooseWindow(catalog, card.id, today)
+    const late = lateBusinessDays(catalog, card.id)
     if (first) {
       const due =
         first.period === 'until_changed'
           ? null
           : currentPeriodEnd(first.period, today, null)
+      const what = pickWhat(unpicked.map((c) => choiceName(c.id)))
+      const automatic = unpicked.every((c) => c.automatic)
+      const chooseLate =
+        !automatic && first.period === 'quarter' && late !== null
       items.push({
         kind: 'pick',
         cardId: card.id,
-        text: unpicked.every((c) => c.automatic)
-          ? `Set ${possessive(name)} ${pickWhat(unpicked.map((c) => choiceName(c.id)))} for this ${first.period.replace('_', ' ')}: ${issuerOf(catalog, card.issuer)} gives the bonus where you spend the most, and earnrate counts it only where you say.`
-          : `Pick ${possessive(name)} ${pickWhat(unpicked.map((c) => choiceName(c.id)))} for this ${first.period.replace('_', ' ')}; until then they earn the everyday rate.`,
+        text: automatic
+          ? `Set ${possessive(name)} ${what} for this ${first.period.replace('_', ' ')}: ${issuerOf(catalog, card.issuer)} gives the bonus where you spend the most, and earnrate counts it only where you say.`
+          : chooseLate
+            ? `Pick ${possessive(name)} ${what} for this quarter. If you haven't chosen them at ${issuerOf(catalog, card.issuer)}, choose them there now: ${lateStartText(late)}, so until then they earn the everyday rate.`
+            : `Pick ${possessive(name)} ${what} for this ${first.period.replace('_', ' ')}; until then they earn the everyday rate.`,
         due,
         row: row(
-          `${unpicked.every((c) => c.automatic) ? 'Set' : 'Pick'} ${pickWhat(unpicked.map((c) => choiceName(c.id)))}`,
-          unpicked.every((c) => c.automatic) ? 'Set' : 'Pick',
-          `this ${first.period.replace('_', ' ')}`,
+          `${automatic ? 'Set' : 'Pick'} ${what}`,
+          automatic ? 'Set' : 'Pick',
+          chooseLate ? 'now' : `this ${first.period.replace('_', ' ')}`,
+          chooseLate ? lateStartRow(late) : null,
         ),
       })
-    } else {
+    }
+    if (ahead !== null) {
+      const at = issuerOf(catalog, card.issuer)
+      const title = `Choose next quarter's categories at ${at}`
+      const then = `Then pick them here on ${shortDate(ahead.quarterStart)}.`
+      if (today >= addDays(ahead.by, -CHOOSE_AHEAD_DAYS) && today <= ahead.by)
+        items.push({
+          kind: 'pick',
+          cardId: card.id,
+          text: `Choose ${possessive(name)} categories for next quarter at ${at} by ${shortDate(ahead.by)}, its last day to choose them. ${then}`,
+          due: ahead.by,
+          row: row(title, null, `by ${near(ahead.by)}`),
+        })
+      else if (today > ahead.by)
+        items.push({
+          kind: 'pick',
+          cardId: card.id,
+          text: `${possessive(at)} last day to choose ${possessive(name)} categories for next quarter was ${shortDate(ahead.by)}. If you haven't chosen them, choose them there now: ${lateStartText(ahead.lateBusinessDays)}. ${then}`,
+          due: addDays(ahead.quarterStart, -1),
+          row: row(title, null, 'now', lateStartRow(ahead.lateBusinessDays)),
+        })
+    } else if (!first) {
       // Picks made at the issuer: near the period's end, a reminder to make
       // next period's there. No button, since a pick saved in earnrate now
       // would replace this period's.

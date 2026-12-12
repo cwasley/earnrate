@@ -317,3 +317,35 @@ activate:
     credits: [rideshare]
     verb: opt in
     each: year
+
+# Quarterly picks made at the issuer in a window before the quarter starts:
+# each quarter's window as the issuer's table gives it (MM-DD, in the
+# quarter before). Picks made after the last day start some business days
+# later and aren't backdated, so the to-do gives the last day and says so.
+choose_ahead:
+  - card: usbank-cash-plus
+    windows:
+      - { quarter: 1, from: 11-17, by: 12-26 }
+      - { quarter: 2, from: 02-15, by: 03-26 }
+      - { quarter: 3, from: 05-17, by: 06-25 }
+      - { quarter: 4, from: 08-17, by: 09-25 }
+    late_business_days: 3
+    evidence:
+      - url: https://www.usbank.com/customer-service/knowledge-base/KB0198361.html
+        quote: 'Categories can be chosen up to 45 calendar days before each quarter begins.'
+      - url: https://www.usbank.com/customer-service/knowledge-base/KB0198361.html
+        quote: 'Quarter Selection starts Last day to choose Selection ends'
+      - url: https://www.usbank.com/customer-service/knowledge-base/KB0198361.html
+        quote: 'Quarter 1 (Q1): January 1 through March 31 November 17 of the previous quarter (Q4) December 26 of Q4'
+      - url: https://www.usbank.com/customer-service/knowledge-base/KB0198361.html
+        quote: 'Quarter 2 (Q2): April 1 through June 30 February 15 of the previous quarter (Q1) March 26 of Q1'
+      - url: https://www.usbank.com/customer-service/knowledge-base/KB0198361.html
+        quote: 'Quarter 3 (Q3): July 1 through September 30 May 17 of the previous quarter (Q2) June 25 of Q2'
+      - url: https://www.usbank.com/customer-service/knowledge-base/KB0198361.html
+        quote: 'Quarter 4 (Q4): October 1 through December 31 August 17 of the previous quarter (Q3) September 25 of Q3'
+      - url: https://www.usbank.com/customer-service/knowledge-base/KB0198361.html
+        quote: 'Bonus earnings are not retroactive.'
+      - url: https://www.usbank.com/customer-service/knowledge-base/KB0198361.html
+        quote: 'It’ll take three business days for bonus earnings to become effective.'
+      - url: https://www.usbank.com/customer-service/knowledge-base/KB0198361.html
+        quote: "Categories activated for a quarter won't reactivate for the next quarter if none are selected."

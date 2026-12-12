@@ -2,6 +2,10 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.11.1
+
+No rates or offers changed. **U.S. Bank Cash+** (`usbank-cash-plus`): U.S. Bank's [category help page](https://www.usbank.com/customer-service/knowledge-base/KB0198361.html) (read 2026-12-11, now one of the card's sources) gives each quarter's window for choosing categories ("Categories can be chosen up to 45 calendar days before each quarter begins"): for January to March it opens November 17 and the last day to choose is December 26, then February 15 to March 26, May 17 to June 25 and August 17 to September 25. Chosen later, "Bonus earnings are not retroactive" and "It’ll take three business days for bonus earnings to become effective". `data/perks.yaml` records the windows (`choose_ahead`), so the to-do asks from 14 days before the last day (Dec 12 for Q1) and gives that day, not the quarter's end, and once it's past says picks made now start three business days later and aren't backdated.
+
 ## 2026.12.11
 
 No rates, fees, credits or offers changed. Capital One's card pages for Quicksilver, Savor and Venture X now open newer offer terms from "Important disclosures" (the page's offer id): Quicksilver's [disclosure 42998](https://disclosures.capitalone.com/disclosure.42998.en-US.html) in place of 42159, Savor's [disclosure 43007](https://disclosures.capitalone.com/disclosure.43007.en-US.html) in place of 42167, and Venture X's [disclosure 43203](https://disclosures.capitalone.com/disclosure.43203.en-US.html) in place of 42201 (each read 2026-12-11). Each card's source and its terms quotes move to the new document, where every quote reads word for word as before. Besides each rewards section's redemption list, which adds ACH, the new terms differ from the old only in their contact consent and, for Quicksilver and Venture X, an address's spacing.

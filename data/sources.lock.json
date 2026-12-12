@@ -1891,9 +1891,10 @@
       ]
     },
     "https://www.usbank.com/credit-cards/cash-plus-visa-signature-credit-card.html": {
-      "checked": "2026-11-17",
+      "checked": "2026-12-11",
       "lines": [
         "00842af7ccbbf061",
+        "017ba064b0a05736",
         "0b6d4028a18f85c0",
         "292edede8041b0c8",
         "30affcb4efc57d09",
@@ -1902,6 +1903,8 @@
         "6233707aaf9a0f81",
         "8e86f22c1316d8d4",
         "9768c8c9fda82b06",
+        "aa076b5873ad1f2e",
+        "b6ea2c4150b1a09d",
         "bf87ae461a3f8a55",
         "c30612b3cb3bccd2",
         "d73f9bdb39676987",
@@ -1913,22 +1916,22 @@
       ]
     },
     "https://cashplus.usbank.com/cash-plus/samplemerchants": {
-      "checked": "2026-11-17",
+      "checked": "2026-12-11",
       "lines": []
     },
     "https://onboarding.usbank.com/gateway/partner/credit-card/begin?locationCode=8069&offerId=WRH8D23H2R&sourceCode=88256&page=terms": {
-      "checked": "2026-11-17",
+      "checked": "2026-12-11",
       "lines": [
         "0b6d4028a18f85c0",
         "28f3a7958b0f39c6",
         "2edb34d356e8170c",
+        "3d711607f17c641a",
         "589eeefe89014904",
         "5a47c1a905448b75",
         "6726af04a091eae3",
         "8e86f22c1316d8d4",
         "cb8ec330be1ecde0",
         "d73f9bdb39676987",
-        "d9a7afe29ad71d77",
         "d9c519994d4edffe",
         "e42820a6c68e5130"
       ]
@@ -2463,6 +2466,13 @@
         "c69e5c49f35e5fe6",
         "e3e0ab75646e565d",
         "ef734273944f45f8"
+      ]
+    },
+    "https://www.usbank.com/customer-service/knowledge-base/KB0198361.html": {
+      "checked": "2026-12-11",
+      "lines": [
+        "6887a3ca5ca59da5",
+        "9ad789974a287cce"
       ]
     }
   }

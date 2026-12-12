@@ -3,6 +3,15 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.11.1'
+  date: 2026-12-11
+  changes:
+    - cause: addition
+      card: usbank-cash-plus
+      field: choices
+      summary: U.S. Bank's window for choosing each quarter's categories is recorded from its help page (data/perks.yaml), so the to-do gives the last day to choose (Dec 26 for January to March) and, once it's past, says picks made then start three business days later and aren't backdated. The help page is now one of the card's sources.
+      source: https://www.usbank.com/customer-service/knowledge-base/KB0198361.html
+
 - version: '2026.12.11'
   date: 2026-12-11
   changes:

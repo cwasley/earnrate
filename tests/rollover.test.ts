@@ -26,6 +26,7 @@ import type { Card } from '../src/schema/card.ts'
 import { WalletSchema, type Wallet } from '../src/schema/wallet.ts'
 import * as credits from '../src/engine/credits.ts'
 import * as entry from '../ios/engine/entry.ts'
+import { passContents, type PassWallet } from '../pass/src/pass.ts'
 import {
   reminders,
   useCatalog,
@@ -601,12 +602,18 @@ describe('category picks across the new year', () => {
   test('the to-do asks for picks on Jan 1, for this quarter, and before then only to choose them at U.S. Bank', () => {
     const picks = (date: string) =>
       checklistRows(catalog, wallet, date).filter((i) => i.kind === 'pick')
-    expect(picks('2026-12-16')).toEqual([])
-    expect(picks('2026-12-17').map((i) => i.row.button)).toEqual([null])
+    expect(picks('2026-12-11')).toEqual([])
+    expect(picks('2026-12-12').map((i) => i.row.button)).toEqual([null])
     expect(picks(DEC_31).map((i) => i.row.button)).toEqual([null])
     expect(picks(JAN_1)[0]?.text).toBe(
-      "Pick U.S. Bank Cash+ Visa Signature Card's 5% and 2% categories for this quarter; until then they earn the everyday rate.",
+      "Pick U.S. Bank Cash+ Visa Signature Card's 5% and 2% categories for this quarter. If you haven't chosen them at U.S. Bank, choose them there now: they start three business days after you choose and aren't backdated, so until then they earn the everyday rate.",
     )
+    expect(picks(JAN_1)[0]?.row).toMatchObject({
+      title: 'Pick 5% and 2% categories',
+      when: 'now',
+      amount: 'starts 3 business days after choosing',
+      button: 'Pick',
+    })
     expect(picks(JAN_1)[0]?.due).toBe('2027-03-31')
   })
 })
@@ -822,22 +829,23 @@ describe("next quarter's category picks, made when the to-do asks", () => {
     ],
   })
 
-  test("on Dec 20 the to-do says to choose next quarter's picks at U.S. Bank, with no button, and picks saved then are Q4's", () => {
+  test("on Dec 20 the to-do says to choose next quarter's picks at U.S. Bank by its last day, with no button, and picks saved then are Q4's", () => {
     const asks = (date: string) =>
       checklistRows(catalog, wallet, date).filter((i) => i.kind === 'pick')
-    expect(asks('2026-12-16')).toEqual([])
+    expect(asks('2026-12-11')).toEqual([])
     const [ask, ...more] = asks('2026-12-20')
     expect(more).toEqual([])
     expect(ask?.text).toBe(
-      "Choose U.S. Bank Cash+ Visa Signature Card's categories for next quarter at U.S. Bank by Dec 31, 2026. Then pick them here on Jan 1, 2027.",
+      "Choose U.S. Bank Cash+ Visa Signature Card's categories for next quarter at U.S. Bank by Dec 26, 2026, its last day to choose them. Then pick them here on Jan 1, 2027.",
     )
     expect(ask?.row).toMatchObject({
       title: "Choose next quarter's categories at U.S. Bank",
-      when: 'by Dec 31',
+      when: 'by Dec 26',
+      amount: null,
       button: null,
     })
-    expect(ask?.due).toBe(DEC_31)
-    expect(asks('2027-01-01')[0]?.row.when).toBe('this quarter')
+    expect(ask?.due).toBe('2026-12-26')
+    expect(asks('2027-01-01')[0]?.row.when).toBe('now')
     const change = updateInWallet(
       catalog,
       wallet,
@@ -878,6 +886,74 @@ describe("next quarter's category picks, made when the to-do asks", () => {
       (t) => t.title === "Choose next quarter's categories at U.S. Bank",
     )
     expect(row).toMatchObject({ button: null, focus: null })
+  })
+
+  test("after U.S. Bank's last day the row says picks made now start three business days later and aren't backdated", () => {
+    const [late, ...more] = checklistRows(catalog, wallet, '2026-12-27').filter(
+      (i) => i.kind === 'pick',
+    )
+    expect(more).toEqual([])
+    expect(late?.text).toBe(
+      "U.S. Bank's last day to choose U.S. Bank Cash+ Visa Signature Card's categories for next quarter was Dec 26, 2026. If you haven't chosen them, choose them there now: they start three business days after you choose and aren't backdated. Then pick them here on Jan 1, 2027.",
+    )
+    expect(late?.row).toMatchObject({
+      title: "Choose next quarter's categories at U.S. Bank",
+      when: 'now',
+      amount: 'starts 3 business days after choosing',
+      button: null,
+    })
+    expect(late?.due).toBe(DEC_31)
+  })
+
+  test("without this quarter's picks saved, next quarter's row shows beside this quarter's", () => {
+    const none = WalletSchema.parse({ cards: [{ id: 'usbank-cash-plus' }] })
+    const rows = (date: string) =>
+      checklistRows(catalog, none, date)
+        .filter((i) => i.kind === 'pick')
+        .map((i) => [i.row.title, i.row.when])
+    expect(rows('2026-12-11')).toEqual([['Pick 5% and 2% categories', 'now']])
+    expect(rows('2026-12-20')).toEqual([
+      ["Choose next quarter's categories at U.S. Bank", 'by Dec 26'],
+      ['Pick 5% and 2% categories', 'now'],
+    ])
+    expect(rows('2026-12-27')).toEqual([
+      ['Pick 5% and 2% categories', 'now'],
+      ["Choose next quarter's categories at U.S. Bank", 'now'],
+    ])
+    expect(rows('2027-01-15')).toEqual([['Pick 5% and 2% categories', 'now']])
+    expect(rows('2027-03-12')).toEqual([
+      ["Choose next quarter's categories at U.S. Bank", 'by Mar 26'],
+      ['Pick 5% and 2% categories', 'now'],
+    ])
+  })
+
+  test("the pass gives U.S. Bank's last day, then says now", () => {
+    const front = (cards: PassWallet['cards'], date: string) => {
+      const { pass } = passContents(
+        catalog,
+        { memberships: [], cards },
+        date,
+        { passTypeIdentifier: 'pass.test', teamIdentifier: 'TEAM' },
+        'serial-cash-plus',
+      )
+      const card = pass.storeCard as { secondaryFields: { value: string }[] }
+      return card.secondaryFields[0]?.value
+    }
+    const q4 = [
+      {
+        id: 'usbank-cash-plus',
+        chosen: {
+          period: '2026-Q4',
+          picks: { 'five-percent': ['fast-food', 'cell-phone'] },
+        },
+      },
+    ]
+    expect(front(q4, '2026-12-20')).toBe('Pick Cash+ categories by Dec 26')
+    expect(front(q4, '2026-12-27')).toBe('Pick Cash+ categories now')
+    expect(front(q4, '2027-01-02')).toBe('Pick Cash+ categories now')
+    expect(front([{ id: 'usbank-cash-plus' }], '2026-12-11')).toBe(
+      'Pick Cash+ categories now',
+    )
   })
 
   test('a card the issuer picks for itself gets no row before the period starts', () => {
