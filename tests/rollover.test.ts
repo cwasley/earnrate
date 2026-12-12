@@ -1127,6 +1127,66 @@ describe("Discover's 5%, which counts only from the day it's activated", () => {
     )
   })
 
+  describe('the to-do and wallet say the first-year rate only when it lasts the whole quarter', () => {
+    const holder = (opened: string | null) =>
+      WalletSchema.parse({
+        cards: [
+          {
+            id: 'discover-it-cash-back',
+            activated: ['q4-2026-restaurants'],
+            ...(opened === null ? {} : { opened }),
+          },
+        ],
+      })
+    const lines = (opened: string | null, date: string) => {
+      const wallet = holder(opened)
+      return [
+        activations(wallet, date)[0]?.row.amount,
+        walletSummary(catalog, wallet, date).cards[0]?.toActivate[0]?.match(
+          /the \d+% counts only from the day you activate/,
+        )?.[0],
+        activateLine(wallet, 'Kroger', date)?.[0]?.match(
+          /the \d+% counts only from the day you activate/,
+        )?.[0],
+      ]
+    }
+    const fromDay = (rate: string) =>
+      `the ${rate} counts only from the day you activate`
+
+    test.each([
+      ['2026-01-10', '2026-12-20', '5%', undefined],
+      ['2026-01-10', '2027-01-05', '5%', '10%'],
+      ['2026-01-10', '2027-01-15', '5%', '5%'],
+      ['2026-06-01', '2026-12-20', '10%', undefined],
+      ['2026-06-01', '2027-01-05', '10%', '10%'],
+      ['2026-06-01', '2027-01-15', '10%', '10%'],
+      [null, '2026-12-20', '5%', undefined],
+      [null, '2027-01-05', '5%', '5%'],
+      [null, '2027-01-15', '5%', '5%'],
+      ['2025-06-01', '2026-12-20', '5%', undefined],
+      ['2025-06-01', '2027-01-05', '5%', '5%'],
+      ['2025-06-01', '2027-01-15', '5%', '5%'],
+    ])(
+      'opened %s, on %s: %s for the quarter, the purchase answer %s',
+      (opened, date, quarter, purchase) => {
+        expect(lines(opened, date)).toEqual([
+          `${quarter} from the day you activate`,
+          fromDay(quarter),
+          purchase === undefined ? undefined : fromDay(purchase),
+        ])
+      },
+    )
+
+    test('Q4 2026, which ends before the first year does, keeps the doubled rate', () => {
+      const wallet = WalletSchema.parse({
+        cards: [{ id: 'discover-it-cash-back', opened: '2026-01-10' }],
+      })
+      const [q4] = activations(wallet, '2026-12-20')
+      expect(q4?.row.title).toContain('restaurants')
+      expect(q4?.row.amount).toBe('10% from the day you activate')
+    })
+  })
+
   test('Freedom Flex keeps activate by Mar 14 in the wallet and the purchase answer', () => {
     const flex = WalletSchema.parse({
       cards: [{ id: 'chase-freedom-flex', activated: [] }],

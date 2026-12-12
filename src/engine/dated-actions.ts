@@ -85,19 +85,23 @@ export const notBackdatedNote = (catalog: Catalog, card: Card, rate: number) =>
     : null
 
 // The rate ("5%") an activation group pays only from the day it's
-// activated, as the holder earns it on `on` (a first-year boost included),
-// or null when activating by the deadline counts the whole period (Chase)
-// or nothing on file says otherwise.
+// activated, or null when activating by the deadline counts the whole
+// period (Chase) or nothing on file says otherwise. A first-year boost
+// counts only when it lasts from the day the bonus counts (today, or the
+// period's first day) through the period's last day.
 export function notBackdatedRate(
   catalog: Catalog,
   card: Card,
-  ruleIds: string[],
+  group: { ids: string[]; from: string | null; to: string | null },
   held: WalletCard,
-  on: string,
+  today: string,
 ): string | null {
-  const windows = introWindows(card, held, on)
+  const on = group.from !== null && group.from > today ? group.from : today
+  const windows = introWindows(card, held, on).filter(
+    (w) => group.to === null || w.until >= group.to,
+  )
   const rates = card.rules
-    .filter((r) => ruleIds.includes(r.id))
+    .filter((r) => group.ids.includes(r.id))
     .map((r) => withIntro(r.rate, r.id, windows))
   if (!activationNotBackdated(catalog, card.id) || rates.length === 0)
     return null
