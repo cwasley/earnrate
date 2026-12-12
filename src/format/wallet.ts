@@ -123,7 +123,7 @@ export function formatWalletSummary(summary: WalletSummary): string {
     if (c.anniversary !== null) lines.push(`  Renewal date: ${c.anniversary}.`)
     if (c.intro?.state === 'active' && c.intro.until !== null)
       lines.push(
-        `  Opened ${c.opened ?? ''}: ${introAdjective(c.intro.days)} rates through ${shortDate(c.intro.until)}.`,
+        `  Opened ${c.opened === null ? '' : shortDate(c.opened)}: ${introAdjective(c.intro.days)} rates through ${shortDate(c.intro.until)}.`,
       )
     else if (c.intro?.state === 'no-date')
       lines.push(
