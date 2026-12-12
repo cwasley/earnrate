@@ -45,11 +45,17 @@ credits:
     period: month
     enroll: true
     valid_to: 2027-12-31
-    note: 'The credits apply in an Instacart Business account. Needs an active Instacart+ membership, which Chase includes with the card.'
+    note: 'The credits apply in an Instacart Business account. Needs an active Instacart+ membership: free for the first 3 months with the card, then $99 a year.'
 todo:
   - "The issuer's terms don't say whether purchases a credit pays for earn rewards. Its credits are modeled as earning the card's rate on the whole purchase, with the credit on top."
 # Issuer text backing each rule; `yarn check-sources` checks it weekly.
 evidence:
+  - rule: instacart
+    url: https://creditcards.chase.com/business-credit-cards/ink/unlimited
+    quote: 'You will receive one complimentary Instacart+ membership per eligible card account for 3 months'
+  - rule: instacart
+    url: https://creditcards.chase.com/business-credit-cards/ink/unlimited
+    quote: 'auto renews at $99/year after complimentary period'
   - rule: instacart
     url: https://creditcards.chase.com/business-credit-cards/ink/unlimited
     quote: 'from 5/1/2025 through 12/31/2027'

@@ -87,6 +87,9 @@ free_nights:
     points: 50000
     note: 'Each year after the account anniversary; use it within 12 months. Points from the IHG account can top it up at a hotel above the cap.'
 evidence:
+  - rule: instacart
+    url: https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/premier
+    quote: 'billed at $99/year or the then current annual Instacart+ membership rate'
   - rule: food-and-beverage
     url: https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/premier
     quote: 'will receive one Food & Beverage Reward voucher of up to $25 each calendar quarter'

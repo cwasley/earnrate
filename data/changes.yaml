@@ -68,7 +68,7 @@
         ]
       field: evidence
       summary: Quotes for the new TravelBank and Food & Beverage credits and for how long Chase's complimentary Instacart+ membership lasts. IHG Business's Expensify quote stops before "each calendar year", since a link's hidden text now splits that sentence on the card page; the terms quote still gives the yearly $100.
-    - cause: wording
+    - cause: addition
       cards:
         [
           chase-southwest-plus,
@@ -77,8 +77,37 @@
           chase-southwest-performance-business,
           chase-southwest-premier-business,
         ]
-      field: todo
-      summary: A todo records Chase's $10 monthly Instacart credit, which needs an Instacart+ membership that's free for only 3 months, then $99 a year. A credit can't carry the price of the membership it needs, so it isn't counted.
+      field: credits.instacart
+      was: null
+      now: { amount: 10, period: month, valid_to: 2027-12-31 }
+      summary: A $10 Instacart credit each month through 12/31/2027, once Instacart+ is activated with the card. The membership is free for the first 3 months, then $99 a year; the note says so, as on the IHG and United cards.
+    - cause: wording
+      cards: [chase-united-club, chase-united-club-business]
+      field: credits.instacart.note
+      was: 'Needs an active Instacart+ membership, which Chase includes with the card. Each credit applies to one order.'
+      now: 'Needs an active Instacart+ membership: free through 2027 with the card (at least a year from activating), then $99 a year. Each credit applies to one order.'
+      summary: Chase's Instacart+ membership is free through 2027, or for a year if that's longer, then renews at $99 a year; the note now says so in the same words as the other cards'.
+    - cause: wording
+      cards: [chase-ink-business-cash, chase-ink-business-unlimited]
+      field: credits.instacart.note
+      was: 'The credits apply in an Instacart Business account. Needs an active Instacart+ membership, which Chase includes with the card.'
+      now: 'The credits apply in an Instacart Business account. Needs an active Instacart+ membership: free for the first 3 months with the card, then $99 a year.'
+      summary: Chase includes only 3 months of Instacart+, then it renews at $99 a year; the note had said Chase includes the membership with the card.
+    - cause: quote
+      cards:
+        [
+          chase-southwest-plus,
+          chase-southwest-premier,
+          chase-southwest-priority,
+          chase-southwest-performance-business,
+          chase-southwest-premier-business,
+          chase-united-club,
+          chase-united-club-business,
+          chase-ink-business-cash,
+          chase-ink-business-unlimited,
+        ]
+      field: evidence
+      summary: Quotes for the Southwest cards' Instacart credit and for how long Chase's complimentary Instacart+ membership lasts and what it costs after.
     - cause: wording
       card: chase-marriott-bonvoy-boundless
       field: todo

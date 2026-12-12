@@ -297,6 +297,21 @@ activate:
   - card: chase-united-quest
     credits: [instacart]
     with: Instacart+
+  - card: chase-southwest-plus
+    credits: [instacart]
+    with: Instacart+
+  - card: chase-southwest-premier
+    credits: [instacart]
+    with: Instacart+
+  - card: chase-southwest-priority
+    credits: [instacart]
+    with: Instacart+
+  - card: chase-southwest-performance-business
+    credits: [instacart]
+    with: Instacart+
+  - card: chase-southwest-premier-business
+    credits: [instacart]
+    with: Instacart+
   - card: chase-united-explorer
     credits: [rideshare]
     verb: opt in

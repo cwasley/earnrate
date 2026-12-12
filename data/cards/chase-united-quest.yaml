@@ -118,6 +118,9 @@ credits:
     note: "Chase adds $200 in United TravelBank cash to the primary cardmember's MileagePlus account after the account opens and on each account anniversary, for a flight operated by United or United Express. It expires 12 months after it's issued."
 # Issuer text backing each rule; `yarn check-sources` checks it weekly.
 evidence:
+  - rule: instacart
+    url: https://creditcards.chase.com/travel-credit-cards/united/united-quest
+    quote: '50% off the then current annual Instacart+ Membership rate (currently $99/year) through 12/31/27'
   - rule: united-travel-credit
     url: https://creditcards.chase.com/travel-credit-cards/united/united-quest
     quote: 'One $200 annual United TravelBank cash credit will automatically be added to the primary Cardmember'

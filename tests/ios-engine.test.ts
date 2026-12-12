@@ -6041,23 +6041,23 @@ describe('the app says it in figures, with the sentences a tap away', () => {
       cards: [
         { id: 'amex-gold' },
         { id: 'citi-double-cash' },
-        { id: 'chase-southwest-performance-business' },
+        { id: 'capital-one-venture' },
       ],
     }
     for (const id of [
       'amex-platinum',
       'citi-double-cash',
-      'chase-southwest-performance-business',
+      'capital-one-venture',
     ])
       expect(cardPage({ id, wallet, today }).creditUse, id).toBeNull()
-    const southwest = cardFeeWorth({
-      id: 'chase-southwest-performance-business',
+    const venture = cardFeeWorth({
+      id: 'capital-one-venture',
       wallet,
       today,
     })
-    expect(southwest.basis?.credits).toEqual([])
-    expect(southwest.view?.credits).toBeNull()
-    expect(southwest.view?.legend.map((x) => x.kind)).not.toContain('credits')
+    expect(venture.basis?.credits).toEqual([])
+    expect(venture.view?.credits).toBeNull()
+    expect(venture.view?.legend.map((x) => x.kind)).not.toContain('credits')
   })
 
   test("a kind of purchase shows its category as a chip, with what doesn't count a tap away", () => {

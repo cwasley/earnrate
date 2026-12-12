@@ -82,6 +82,9 @@ free_nights:
 todo:
   - "The issuer's terms don't say whether purchases a credit pays for earn rewards. Its credits are modeled as earning the card's rate on the whole purchase, with the credit on top."
 evidence:
+  - rule: instacart
+    url: https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/premier-select
+    quote: 'billed at $99/year or the then current annual Instacart+ membership rate'
   - rule: food-and-beverage
     url: https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/premier-select
     quote: 'will receive one Food & Beverage Reward voucher of up to $75 each calendar quarter'

@@ -86,6 +86,9 @@ credits:
 evidence:
   - rule: instacart
     url: https://creditcards.chase.com/business-credit-cards/united/united-business-card
+    quote: '25% off the then current annual Instacart+ Membership rate (currently $99/year) through 12/31/27'
+  - rule: instacart
+    url: https://creditcards.chase.com/business-credit-cards/united/united-business-card
     quote: 'Complimentary Instacart+ membership for 3 months then 25% off'
   - rule: instacart
     url: https://creditcards.chase.com/business-credit-cards/united/united-business-card
