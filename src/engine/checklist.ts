@@ -47,6 +47,7 @@ import {
   lateStartRow,
   lateStartText,
   nextChooseWindow,
+  notBackdatedRate,
 } from './dated-actions.ts'
 import { milestonePays } from './milestones.ts'
 import { renewalCheck, renewalDue, type Spending } from './renewal.ts'
@@ -188,23 +189,60 @@ export function checklistRows(
           : null
       const quarter =
         a.from !== null && a.to !== null ? quarterName(a.from, a.to) : null
+      const title = `Activate ${quarter !== null && (opens !== null || (a.from !== null && a.from > today)) ? `${quarter} ` : ''}bonus: ${listedFew(a.parts)}`
+      const opensText =
+        opens === null
+          ? null
+          : activationOpensText(name, a.where, opens, {
+              from: a.from,
+              to: a.to,
+              by: a.activateBy,
+            })
+      const due =
+        opens ??
+        a.activateBy ??
+        (a.from !== null && a.from > today ? a.from : a.to)
+      // Activating late loses the days before: say to do it early.
+      const rate = notBackdatedRate(catalog, card, a.ids)
+      if (rate !== null) {
+        const ahead = a.from !== null && a.from > today ? a.from : null
+        const counts = `the ${rate} counts only from the day you activate`
+        const open =
+          a.activateBy === null
+            ? ''
+            : ` (activation is open through ${shortDate(a.activateBy)})`
+        items.push({
+          kind: 'activate',
+          cardId: card.id,
+          text:
+            opensText !== null
+              ? `${opensText} ${capitalize(counts)}.`
+              : ahead !== null
+                ? `Activate ${possessive(name)} bonus ${a.where} before it starts ${shortDate(ahead)}: ${counts}${open}.`
+                : `Activate ${possessive(name)} bonus ${a.where} now: ${counts}${open}.`,
+          due,
+          row: row(
+            title,
+            'Activate',
+            opens !== null
+              ? `from ${near(opens)}`
+              : ahead !== null
+                ? `before ${near(ahead)}`
+                : 'now',
+            `${rate} from the day you activate`,
+          ),
+        })
+        continue
+      }
       items.push({
         kind: 'activate',
         cardId: card.id,
         text:
-          opens === null
-            ? `Activate ${possessive(name)} bonus ${a.where}${a.activateBy === null ? '' : ` by ${shortDate(a.activateBy)}`}${starts}.`
-            : activationOpensText(name, a.where, opens, {
-                from: a.from,
-                to: a.to,
-                by: a.activateBy,
-              }),
-        due:
-          opens ??
-          a.activateBy ??
-          (a.from !== null && a.from > today ? a.from : a.to),
+          opensText ??
+          `Activate ${possessive(name)} bonus ${a.where}${a.activateBy === null ? '' : ` by ${shortDate(a.activateBy)}`}${starts}.`,
+        due,
         row: row(
-          `Activate ${quarter !== null && (opens !== null || (a.from !== null && a.from > today)) ? `${quarter} ` : ''}bonus: ${listedFew(a.parts)}`,
+          title,
           'Activate',
           opens !== null
             ? `from ${near(opens)}`

@@ -349,3 +349,12 @@ choose_ahead:
         quote: 'It’ll take three business days for bonus earnings to become effective.'
       - url: https://www.usbank.com/customer-service/knowledge-base/KB0198361.html
         quote: "Categories activated for a quarter won't reactivate for the next quarter if none are selected."
+
+# Activated bonuses that pay only from the day they're activated, not back to
+# the period's first day, so the to-do says to activate early. Chase's
+# rotating bonus, activated by its deadline, counts the whole quarter.
+activation_not_backdated:
+  - card: discover-it-cash-back
+    evidence:
+      - url: https://www.discover.com/credit-cards/cash-back/cashback-calendar.html
+        quote: 'the date on which you activate 5%, whichever is later'

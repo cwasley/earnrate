@@ -817,6 +817,19 @@ function perksProblems(
     if (!days.test(quotes))
       problems.push(`${where}: no quote gives the ${String(n)} business days`)
   }
+  for (const c of perks.activation_not_backdated ?? []) {
+    const where = `perks activation_not_backdated ${c.card}`
+    const card = catalog.cards.find((x) => x.id === c.card)
+    if (!card) {
+      problems.push(`${where}: card '${c.card}' is not in the catalog`)
+      continue
+    }
+    evidence(where, c.card, c.evidence)
+    if (!card.rules.some((r) => r.requires?.activation === true))
+      problems.push(`${where}: no rule needs activating`)
+    if (!c.evidence.some((e) => /\bactivat/i.test(e.quote)))
+      problems.push(`${where}: no quote is about activating`)
+  }
   return problems
 }
 

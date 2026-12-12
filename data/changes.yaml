@@ -11,6 +11,11 @@
       field: choices
       summary: U.S. Bank's window for choosing each quarter's categories is recorded from its help page (data/perks.yaml), so the to-do gives the last day to choose (Dec 26 for January to March) and, once it's past, says picks made then start three business days later and aren't backdated. The help page is now one of the card's sources.
       source: https://www.usbank.com/customer-service/knowledge-base/KB0198361.html
+    - cause: wording
+      card: discover-it-cash-back
+      field: rules.q1-2027-grocery
+      summary: The to-do says to activate the rotating 5% before the quarter starts, or now once it has, since Discover pays it only from the day you activate (data/perks.yaml marks the card's activations as not backdated), in place of giving the quarter's last day as the deadline.
+      source: https://www.discover.com/credit-cards/cash-back/cashback-calendar.html
 
 - version: '2026.12.11'
   date: 2026-12-11

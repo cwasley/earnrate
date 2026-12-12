@@ -169,6 +169,10 @@ export function passContents(
                 )
           return `Activate ${possessive(card)}${quarter === null ? '' : ` ${quarter}`} bonus`
         }
+        // A bonus that counts only from the day it's activated: its row
+        // says now, or before the day it starts.
+        if (item.row.when === 'now' || item.row.when.startsWith('before '))
+          return `Activate ${card} ${item.row.when.replace(/, \d{4}$/, '')}`
         return `Activate ${card}${by}`
       case 'pick':
         return `Pick ${card} categories${item.row.when === 'now' ? ' now' : by}`

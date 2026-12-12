@@ -85,6 +85,14 @@ export const ChooseAheadSchema = z.strictObject({
   evidence: z.array(Evidence).min(1),
 })
 
+// A card whose activated bonuses pay only from the day they're activated,
+// not back to the period's first day (Discover's rotating 5%), unlike
+// Chase's, where activating by the deadline counts the whole quarter.
+export const NotBackdatedSchema = z.strictObject({
+  card: KebabId,
+  evidence: z.array(Evidence).min(1),
+})
+
 export const PerksFileSchema = z.strictObject({
   checkout: z.array(CheckoutCreditSchema).default([]),
   perks: z.array(StorePerkSchema).default([]),
@@ -92,6 +100,7 @@ export const PerksFileSchema = z.strictObject({
   // Optional, not defaulted: an iPhone app's stored bundle from before a
   // section existed has no key for it.
   choose_ahead: z.array(ChooseAheadSchema).optional(),
+  activation_not_backdated: z.array(NotBackdatedSchema).optional(),
 })
 
 export type CheckoutCredit = z.output<typeof CheckoutCreditSchema>

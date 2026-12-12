@@ -1020,3 +1020,68 @@ test('a used-up quarterly cap names its quarter in words', () => {
   expect(text).toContain('is used up for Q4 2026')
   expect(text).not.toContain('2026-Q4')
 })
+
+describe("Discover's 5%, which counts only from the day it's activated", () => {
+  const discover = (activated: string[]) =>
+    WalletSchema.parse({ cards: [{ id: 'discover-it-cash-back', activated }] })
+  const activations = (wallet: Wallet, date: string) =>
+    checklistRows(catalog, wallet, date).filter((i) => i.kind === 'activate')
+
+  test('before the quarter, the to-do says to activate before it starts, since 5% counts only from then', () => {
+    const [q1, ...more] = activations(
+      discover(['q4-2026-restaurants']),
+      '2026-12-20',
+    )
+    expect(more).toEqual([])
+    expect(q1?.text).toBe(
+      "Activate Discover it Cash Back Credit Card's bonus at grocery stores, bakeries, home improvement, furniture stores and department stores before it starts Jan 1, 2027: the 5% counts only from the day you activate (activation is open through Mar 31, 2027).",
+    )
+    expect(q1?.row).toMatchObject({
+      title: 'Activate Q1 2027 bonus: grocery stores, bakeries and 3 more',
+      when: 'before Jan 1, 2027',
+      amount: '5% from the day you activate',
+      button: 'Activate',
+    })
+  })
+
+  test('in the quarter, it says now', () => {
+    const [q1] = activations(discover([]), '2027-01-15')
+    expect(q1?.text).toBe(
+      "Activate Discover it Cash Back Credit Card's bonus at grocery stores, bakeries, home improvement, furniture stores and department stores now: the 5% counts only from the day you activate (activation is open through Mar 31, 2027).",
+    )
+    expect(q1?.row.when).toBe('now')
+    expect(q1?.due).toBe('2027-03-31')
+  })
+
+  test("Freedom Flex, whose activation by Chase's deadline counts the whole quarter, keeps its deadline", () => {
+    const flex = WalletSchema.parse({ cards: [{ id: 'chase-freedom-flex' }] })
+    const [q1] = activations(flex, '2026-12-20').filter((i) =>
+      i.row.title.startsWith('Activate Q1 2027'),
+    )
+    expect(q1?.text).toMatch(/ by Mar 14, 2027 \(it starts Jan 1, 2027\)\.$/)
+    expect(q1?.row.when).toBe('by Mar 14, 2027')
+    expect(q1?.row.amount).toBeNull()
+  })
+
+  test('the pass says now, or before the day it starts', () => {
+    const front = (activated: string[], date: string) => {
+      const { pass } = passContents(
+        catalog,
+        {
+          memberships: [],
+          cards: [{ id: 'discover-it-cash-back', activated }],
+        },
+        date,
+        { passTypeIdentifier: 'pass.test', teamIdentifier: 'TEAM' },
+        'serial-discover',
+      )
+      const card = pass.storeCard as { secondaryFields: { value: string }[] }
+      return card.secondaryFields[0]?.value
+    }
+    expect(front([], '2026-12-20')).toBe('Activate Discover it Cash Back now')
+    expect(front(['q4-2026-restaurants'], '2026-12-20')).toBe(
+      'Activate Discover it Cash Back before Jan 1',
+    )
+    expect(front([], '2027-01-15')).toBe('Activate Discover it Cash Back now')
+  })
+})
