@@ -369,12 +369,12 @@
       "offers": {
         "passed": "2026-12-12",
         "hash": "edd1b669a4bc6554",
-        "by": "automatic"
+        "by": "hand"
       },
       "full": {
         "passed": "2026-12-12",
-        "hash": "9ecd9d1893d67e2d",
-        "by": "automatic"
+        "hash": "050f5e9df53a0275",
+        "by": "hand"
       }
     },
     "bread-cashback-amex": {
@@ -419,9 +419,9 @@
     },
     "capital-one-quicksilverone": {
       "full": {
-        "passed": "2026-12-08",
-        "hash": "2f0fd0167302e740",
-        "by": "automatic"
+        "passed": "2026-12-12",
+        "hash": "d4d009dc2c4fde0b",
+        "by": "hand"
       }
     },
     "capital-one-rei-co-op-mastercard": {
@@ -488,11 +488,11 @@
       "offers": {
         "passed": "2026-12-12",
         "hash": "11cd88a46efde9de",
-        "by": "automatic"
+        "by": "hand"
       },
       "full": {
-        "passed": "2026-12-11",
-        "hash": "9e7b83ab457808ea",
+        "passed": "2026-12-12",
+        "hash": "1cec98bbc66c5fdf",
         "by": "hand"
       }
     },
@@ -512,12 +512,12 @@
       "offers": {
         "passed": "2026-12-12",
         "hash": "20481b157720dfa3",
-        "by": "automatic"
+        "by": "hand"
       },
       "full": {
-        "passed": "2026-12-08",
-        "hash": "8e5a08c5cc7d66fa",
-        "by": "automatic"
+        "passed": "2026-12-12",
+        "hash": "1bacdd0e07558e3e",
+        "by": "hand"
       }
     },
     "chase-aeroplan": {
@@ -790,12 +790,12 @@
       "offers": {
         "passed": "2026-12-12",
         "hash": "5f713a78b312a488",
-        "by": "automatic"
+        "by": "hand"
       },
       "full": {
-        "passed": "2026-12-08",
-        "hash": "798e7d9a49d0dde6",
-        "by": "automatic"
+        "passed": "2026-12-12",
+        "hash": "aa10dda7174dc857",
+        "by": "hand"
       }
     },
     "chase-united-explorer": {
@@ -919,12 +919,12 @@
       "offers": {
         "passed": "2026-12-12",
         "hash": "06132cbb2275fb57",
-        "by": "automatic"
+        "by": "hand"
       },
       "full": {
-        "passed": "2026-12-08",
-        "hash": "b1b440298320b894",
-        "by": "automatic"
+        "passed": "2026-12-12",
+        "hash": "467c737bedc0b091",
+        "by": "hand"
       }
     },
     "citi-my-best-buy-visa": {
@@ -1072,9 +1072,9 @@
     },
     "robinhood-gold-card": {
       "full": {
-        "passed": "2026-12-08",
-        "hash": "fef7b5bf2f21d8e5",
-        "by": "automatic"
+        "passed": "2026-12-12",
+        "hash": "daca4ee7a0643890",
+        "by": "hand"
       }
     },
     "sams-club-mastercard": {
