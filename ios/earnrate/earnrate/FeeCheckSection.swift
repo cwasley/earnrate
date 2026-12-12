@@ -1,0 +1,360 @@
+import SwiftUI
+
+// "Is the fee worth it?" on a card page, as `src/engine/fee-check.ts` says
+// it: what covers the fee, a bar filling toward a tick at the fee, how far
+// ahead or short, then the taps and what's folded away. Every word is the
+// engine's.
+
+// "Covers $95 of its $229 fee", or "Your cards already cover it".
+struct FeeCheckHeadline: View {
+    let view: FeeCheckScreen
+
+    var body: some View {
+        Text(view.headline)
+            .font(.figure(.title2))
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+// The bar and its legend, then "$136 ahead next to a no-fee 2% card" (or,
+// when the person's cards already cover it, why its fee adds nothing), then
+// the point value that would cover the fee.
+struct FeeCheckSummary: View {
+    let view: FeeCheckScreen
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 10) {
+                FeeCheckBar(view: view)
+                FeeCheckLegend(legend: view.legend, fee: view.feeLegend)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(view.spoken)
+            if let zero = view.zero {
+                Text(zero.note)
+                    .font(.body)
+                    .foregroundStyle(Color.inkSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                (Text(view.result).font(.figure(.title3)).foregroundStyle(Self.color(view.kind))
+                    + Text(" ") + Text(view.resultNote).foregroundStyle(Color.inkSecondary))
+                    .font(.body)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if let line = view.breakEven {
+                // Not a Label: in a list row a Label moves the row's
+                // separator in to its text.
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Image(systemName: "centsign.circle")
+                        .accessibilityHidden(true)
+                    Text(line)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .font(.subheadline)
+                .foregroundStyle(Color.inkSecondary)
+            }
+        }
+    }
+
+    static func color(_ kind: String) -> Color {
+        switch kind {
+        case "worth": .positive
+        case "not": .caution
+        default: .primary
+        }
+    }
+}
+
+// What covers the fee in four colors, from the left, then a held card's
+// credits not marked used as a dashed stretch, against a tick at the fee.
+// The bar runs a little past the larger of the two, so the tick never sits
+// on the end.
+struct FeeCheckBar: View {
+    let view: FeeCheckScreen
+
+    var body: some View {
+        GeometryReader { g in
+            let width = g.size.width
+            let potential = view.potential?.value ?? 0
+            let top = max(view.covered + potential, view.fee, 1) * 1.04
+            let x = { (dollars: Double) in width * min(max(dollars / top, 0), 1) }
+            let track = RoundedRectangle(cornerRadius: 6, style: .continuous)
+            ZStack(alignment: .leading) {
+                track.fill(.fill.tertiary)
+                HStack(spacing: 0) {
+                    ForEach(view.parts, id: \.self) { part in
+                        Rectangle().fill(FeeCheckLegend.color(part.kind)).frame(width: x(part.value))
+                    }
+                    if potential > 0 {
+                        RoundedRectangle(cornerRadius: 3)
+                            .strokeBorder(Color.positive, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
+                            .frame(width: x(potential))
+                    }
+                }
+                .frame(width: width, alignment: .leading)
+                .clipShape(track)
+                Capsule().fill(.primary)
+                    .frame(width: 3, height: 32)
+                    .offset(x: min(max(x(view.fee) - 1.5, 0), width - 3))
+            }
+            .frame(height: 24)
+            .frame(maxHeight: .infinity)
+        }
+        .frame(height: 32)
+        .animation(.snappy, value: view.parts)
+        .accessibilityHidden(true)
+    }
+}
+
+// What covers the fee, one to a line on the left, and the fee on the right
+// with clear space between them. At the accessibility sizes one column,
+// the fee last, so the two never meet.
+struct FeeCheckLegend: View {
+    @Environment(\.dynamicTypeSize) private var size
+    // As tall as the text's capitals, sitting on its baseline.
+    @ScaledMetric(relativeTo: .subheadline) private var swatchSize: CGFloat = 10
+    let legend: [FeeCheckScreen.Legend]
+    let fee: FeeCheckScreen.FeeLegend
+
+    var body: some View {
+        Group {
+            if size.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 6) {
+                    items
+                    entry(nil, fee.label, fee.value)
+                }
+            } else {
+                HStack(alignment: .top, spacing: 24) {
+                    VStack(alignment: .leading, spacing: 6) { items }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    entry(nil, fee.label, fee.value)
+                        .fixedSize()
+                }
+            }
+        }
+        .font(.subheadline)
+        .foregroundStyle(Color.inkSecondary)
+    }
+
+    @ViewBuilder private var items: some View {
+        ForEach(legend, id: \.self) { item in
+            entry(item.kind, item.label, item.value)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func entry(_ kind: String?, _ label: String, _ value: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            if let kind { swatch(kind) }
+            Text(label) + Text(" ") + Text(value).bold().foregroundStyle(.primary)
+        }
+    }
+
+    @ViewBuilder private func swatch(_ kind: String) -> some View {
+        if kind == "potential" {
+            RoundedRectangle(cornerRadius: 2)
+                .strokeBorder(Color.positive, style: StrokeStyle(lineWidth: 1.2, dash: [2, 1.5]))
+                .frame(width: swatchSize, height: swatchSize)
+        } else {
+            RoundedRectangle(cornerRadius: 2).fill(Self.color(kind))
+                .frame(width: swatchSize, height: swatchSize)
+        }
+    }
+
+    static func color(_ kind: String) -> Color {
+        switch kind {
+        case "credits": .positive
+        case "points": .accentColor
+        case "perks": .purple
+        default: .blue
+        }
+    }
+}
+
+// A choice of two or three, tried here and never saved: a segmented
+// control while every choice fits its segment whole, else a list with a
+// check beside the one picked, so no choice is cut short.
+struct FeeChoice: View {
+    let label: String
+    let options: [FeeCheckScreen.Option]
+    @Binding var selected: String
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            // Segments are equal: each as wide as the widest choice.
+            HStack(spacing: 0) {
+                ForEach(options) { _ in
+                    ZStack {
+                        ForEach(options) { Text($0.name).fixedSize() }
+                    }
+                    .padding(.horizontal, 6)
+                }
+            }
+            .font(.subheadline.weight(.semibold))
+            .hidden()
+            .frame(maxWidth: .infinity)
+            .overlay {
+                Picker(label, selection: $selected) {
+                    ForEach(options) { Text($0.name).tag($0.id) }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+            }
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(Array(options.enumerated()), id: \.element.id) { at, option in
+                    if at > 0 { Divider() }
+                    Button {
+                        selected = option.id
+                    } label: {
+                        HStack(alignment: .firstTextBaseline, spacing: 12) {
+                            // Its own font: in a section header the list would
+                            // take the header's.
+                            Text(option.name)
+                                .font(.body.weight(option.id == selected ? .semibold : .regular))
+                                .foregroundStyle(Color.primary)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .fixedSize(horizontal: false, vertical: true)
+                            if option.id == selected {
+                                Image(systemName: "checkmark")
+                                    .foregroundStyle(.tint)
+                            }
+                        }
+                        .padding(.vertical, 10)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(option.id == selected ? .isSelected : [])
+                }
+            }
+        }
+        .sensoryFeedback(.selection, trigger: selected)
+    }
+}
+
+// "Fly Southwest?" (Rarely, A few trips, Often) or "Simulate monthly
+// spending" (Less, Typical, More), and what the one picked means.
+struct FeeCheckTap: View {
+    let tap: FeeCheckScreen.Tap
+    @Binding var selected: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(tap.ask)
+                .font(.subheadline)
+                .foregroundStyle(Color.inkSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            FeeChoice(label: tap.ask, options: tap.options, selected: $selected)
+            Text(tap.hint)
+                .font(.footnote)
+                .foregroundStyle(Color.inkSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.vertical, 4)
+    }
+}
+
+// "Compared with": the person's cards or a no-fee 2% card.
+struct FeeCheckAgainst: View {
+    let against: FeeCheckScreen.Against
+    @Binding var selected: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(against.label)
+                .font(.footnote)
+                .foregroundStyle(Color.inkSecondary)
+            FeeChoice(label: against.label, options: against.options, selected: $selected)
+        }
+        .textCase(nil)
+    }
+}
+
+// What covers it, a row a line: the line and both rates, and the dollars
+// on the right (under it at the accessibility sizes, so no word is cut).
+struct FeeCheckRows: View {
+    @Environment(\.dynamicTypeSize) private var size
+    let rows: FeeCheckScreen.Rows
+    @Binding var expanded: Bool
+
+    var body: some View {
+        let layout = size.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
+        DisclosureGroup(isExpanded: $expanded) {
+            ForEach(rows.items, id: \.self) { row in
+                layout {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(row.label)
+                            .font(.subheadline.weight(.semibold))
+                        if !row.detail.isEmpty {
+                            Text(row.detail)
+                                .font(.footnote)
+                                .foregroundStyle(Color.inkSecondary)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    Text(row.value)
+                        .font(.subheadline.weight(row.zero ? .regular : .semibold))
+                        .foregroundStyle(row.zero ? Color.inkSecondary : Color.primary)
+                        .fixedSize()
+                }
+                .accessibilityElement(children: .combine)
+            }
+        } label: {
+            Text(rows.title)
+                .font(.subheadline)
+        }
+    }
+}
+
+// Perks the card has that aren't counted, named: three at most, then "and
+// 4 more", the rest of them a tap away, spaced as the lines above it.
+struct FeeCheckNotCounted: View {
+    let title: String
+    let shown: [String]
+    let more: String?
+    let rest: [String]
+    @Binding var expanded: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title)
+                .font(.footnote)
+                .foregroundStyle(Color.inkSecondary)
+                .accessibilityAddTraits(.isHeader)
+            lines(shown)
+            if let more {
+                Button {
+                    withAnimation(.snappy) { expanded.toggle() }
+                } label: {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text(more)
+                            .font(.subheadline.weight(.semibold))
+                        Image(systemName: "chevron.right")
+                            .font(.footnote.weight(.semibold))
+                            .rotationEffect(.degrees(expanded ? 90 : 0))
+                            .accessibilityHidden(true)
+                    }
+                    .foregroundStyle(.tint)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityValue(expanded ? "Shown" : "")
+                if expanded { lines(rest) }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, 2)
+    }
+
+    private func lines(_ lines: [String]) -> some View {
+        ForEach(lines, id: \.self) {
+            Text($0)
+                .font(.subheadline)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}

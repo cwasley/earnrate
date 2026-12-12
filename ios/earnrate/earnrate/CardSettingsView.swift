@@ -405,7 +405,7 @@ struct CreditMarkTaps {
             guard let answer = ahead[tile.id], answer != tile.answer else { return tile }
             // The engine's words for the answer, from a tile that has it.
             let state = tiles.first { $0.answer == answer }?.state ?? Self.stateWords[answer ?? ""] ?? ""
-            return CreditMarks.Tile(id: tile.id, name: tile.name, worth: tile.worth, answer: answer, state: state)
+            return CreditMarks.Tile(id: tile.id, name: tile.name, worth: tile.worth, answer: answer, state: state, note: tile.note)
         }
     }
 
@@ -622,7 +622,7 @@ struct CreditMarkTile: View {
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(tile.name)
-        .accessibilityValue([tile.worth, tile.state].compactMap { $0 }.joined(separator: ", "))
+        .accessibilityValue([tile.worth, tile.note, tile.state].compactMap { $0 }.joined(separator: ", "))
         .accessibilityAddTraits(used ? [.isButton, .isSelected] : .isButton)
     }
 
@@ -640,6 +640,11 @@ struct CreditMarkTile: View {
             if let worth = tile.worth {
                 Text(worth)
                     .font(.footnote)
+                    .foregroundStyle(Color.inkSecondary)
+            }
+            if let note = tile.note {
+                Text(note)
+                    .font(.caption)
                     .foregroundStyle(Color.inkSecondary)
             }
             if skipped {

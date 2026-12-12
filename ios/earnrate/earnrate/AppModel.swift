@@ -605,7 +605,7 @@ enum AppTab: Hashable {
             ("next card", "nextCard", ["filters": filters, "all": false, "wallet": wallet]),
             ("best setups", "bestSetups", ["filters": filters, "wallet": wallet]),
             ("card page", "cardPage", ["id": "amex-gold", "feeWorth": false, "wallet": wallet]),
-            ("fee worth", "cardFeeWorth", ["id": "amex-gold", "wallet": wallet]),
+            ("fee check", "cardFeeCheck", ["id": "amex-gold", "wallet": wallet]),
         ]
         let clock = ContinuousClock()
         // The score on the saved wallet (`yarn ios:sim open … --wallet nine`
@@ -835,26 +835,28 @@ enum AppTab: Hashable {
         try await request("cards", ["query": query], wallet: true)
     }
 
-    // Without whether the fee is worth it, which feeWorth works out.
+    // Without whether the fee is worth it, which feeCheck works out.
     func cardPage(_ id: String) async throws -> CardPage {
         try await request("cardPage", ["id": id, "feeWorth": false], wallet: true)
     }
 
-    func cachedFeeWorth(_ id: String) -> FeeWorth? {
-        done["fee|\(id)"].flatMap { try? FeeWorth($0) }
+    func cachedFeeCheck(_ id: String) -> FeeCheck? {
+        done["fee|\(id)"].flatMap { try? FeeCheck($0) }
     }
 
-    // Every spending level worked out: slow, so on the second engine.
-    func feeWorth(_ id: String) async throws -> FeeWorth {
-        try FeeWorth(try await slow("fee|\(id)", "cardFeeWorth", ["id": id]))
+    // Every level worked out: slow, so on the second engine.
+    func feeCheck(_ id: String) async throws -> FeeCheck {
+        try FeeCheck(try await slow("fee|\(id)", "cardFeeCheck", ["id": id]))
     }
 
-    // The fee section after a tap, from what feeWorth worked out: quick.
-    // `picked` nil is every credit of a card not held.
-    func feeWorthView(_ basis: Data, level: String, picked: [String]?, against: String) async throws -> FeeView {
-        var fields: [String: Any] = ["basis": try JSONSerialization.jsonObject(with: basis), "level": level, "against": against]
+    // The fee section after a tap, from what feeCheck worked out: quick.
+    // Each of `level`, `picked` and `against` left nil is as the section opens.
+    func feeCheckView(_ basis: Data, level: String?, picked: [String]?, against: String?) async throws -> FeeCheckScreen {
+        var fields: [String: Any] = ["basis": try JSONSerialization.jsonObject(with: basis)]
+        if let level { fields["level"] = level }
         if let picked { fields["picked"] = picked }
-        return try await request("feeWorthView", fields)
+        if let against { fields["against"] = against }
+        return try await request("feeCheckView", fields)
     }
 
     // `asked` keeps the questions first asked on screen once answered.

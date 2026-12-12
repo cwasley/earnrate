@@ -1477,7 +1477,9 @@ describe('phase 1d: lighter next cards, card pages, card data updates', () => {
     const worth = cardFeeCheck({ id: 'amex-gold', today })
     expect(worth.countedTitle).toBe("What's counted")
     expect(worth.notCountedTitle).toBe('Not counted')
-    expect(worth.view?.counted[0]).toMatch(/^Compared with a no-fee card that earns 2%/)
+    expect(worth.view?.counted[0]).toMatch(
+      /^Compared with a no-fee card that earns 2%/,
+    )
   })
 
   test('a downloaded catalog is used only when it reads and is newer, and keeps the bundled perks, protections, travel sites and tax processors', async () => {
