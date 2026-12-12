@@ -189,6 +189,27 @@ describe('a kind of booking a site books, in another word than its own', () => {
     },
   )
 
+  test.each([
+    'cruise through U.S. Bank Travel Center',
+    'activity through U.S. Bank Travel Center',
+  ])(
+    '%s, a kind the site data does not book, is an unknown place',
+    (merchant) => {
+      const resolution = resolvePlace(catalog, merchant, null)
+      expect(resolution.merchantId).toBeNull()
+      expect(resolution.confidence).toBe('low')
+      expect(everyCard(merchant)).toEqual([null, 'citi-double-cash', 2])
+    },
+  )
+
+  test('a flight through U.S. Bank Travel Center, which its own data books, is the site', () => {
+    expect(everyCard('flight through U.S. Bank Travel Center')).toEqual([
+      'usbank-travel-center',
+      'usbank-cash-plus',
+      5,
+    ])
+  })
+
   test('with only the Venture X, a car through Capital One Travel is its car rental booking', () => {
     const merchant = 'car through Capital One Travel'
     const purchase = {
@@ -304,5 +325,28 @@ describe('every travel site, named with every word for a kind of booking', () =>
       }
     }
     expect(wrong).toEqual([])
+  })
+
+  test("a site is never itself for a kind its own books don't cover", () => {
+    const wrong: string[] = []
+    let checked = 0
+    for (const site of sites) {
+      const books = entry(site.id)?.books ?? []
+      if (books.includes('travel')) continue
+      for (const word of kindWords) {
+        const of = new Set(
+          all
+            .filter((k) => k.words.has(word))
+            .flatMap((k) => [...k.books].filter((b) => b !== 'travel')),
+        )
+        if (of.size > 0 && [...of].every((c) => books.includes(c))) continue
+        checked++
+        const text = `${word} through ${site.name}`
+        if (resolvePlace(catalog, text, null).merchantId === site.id)
+          wrong.push(text)
+      }
+    }
+    expect(wrong).toEqual([])
+    expect(checked).toBeGreaterThan(100)
   })
 })
