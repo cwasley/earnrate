@@ -137,6 +137,7 @@ export function feeCheckAnswer(view: FeeCheckView): FeeCheckAnswer {
     notCounted: view.notCounted,
     text: [
       view.sentence,
+      view.ifMarked ?? '',
       view.breakEven === null ? '' : `${view.breakEven}.`,
       view.notCounted === null ? '' : notCountedText(view.notCounted),
       ...view.said,

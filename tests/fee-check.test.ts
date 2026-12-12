@@ -874,6 +874,23 @@ describe('Amex Gold held with the example wallet', () => {
     expect(feeCheckView(basisOf(GOLD)).breakEven).toBeNull()
   })
 
+  test('in words it says what its credits not yet marked would make it', () => {
+    const v = feeCheckView(b)
+    expect(v.ifMarked).toBe(
+      'Counting its $424 in credits, it would be $308 ahead. Say which of its credits you use to count them.',
+    )
+    expect(feeCheckView(b, { picked: b.credits.map((x) => x.id) }).result).toBe(
+      '$308 ahead',
+    )
+    expect(feeCheckView(basisOf(GOLD)).ifMarked).toBeNull()
+    const preferred = 'chase-sapphire-preferred'
+    const held = feeCheckView(basisOf(preferred, example, real))
+    expect(held.kind).toBe('even')
+    expect(held.ifMarked).toMatch(
+      /^Counting its \$\d+ in credits, it would be \$\d+ ahead\. Say which of its credits you use to count them\.$/,
+    )
+  })
+
   test('a point value is still given where the credits not yet marked fall short', () => {
     const PALLADIUM = 'bilt-palladium'
     const v = feeCheckView(basisOf(PALLADIUM, alone(PALLADIUM), real))
@@ -929,6 +946,7 @@ describe('Amex Gold held with the example wallet', () => {
     })
     expect(v.potential).toEqual({ label: 'Credits not yet marked', value: 184 })
     expect(v.credits?.summary).toBe('2 of 4 · $240/yr')
+    expect(v.ifMarked).toBeNull()
   })
 })
 

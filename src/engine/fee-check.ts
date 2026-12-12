@@ -211,6 +211,10 @@ export type FeeCheckView = {
   // `counted` for an answer in words (`LevelBasis.said`).
   said: string[]
   sentence: string
+  // A held card whose credits not yet marked would change the result, in
+  // the answer's words: "Counting its $424 in credits, it would be $308
+  // ahead. Say which of its credits you use to count them."
+  ifMarked: string | null
 }
 
 const LEVEL_NAMES: Record<SpendingLevel, string> = {
@@ -249,6 +253,7 @@ const PART_LABELS = {
   adds: 'Adds to your cards',
 }
 const UNMARKED = 'Credits not yet marked'
+const IF_MARKED_ASK = 'Say which of its credits you use to count them.'
 const SPEND_BONUS = 'Spend bonus'
 const ZERO_LINE = 'Your cards already cover it'
 
@@ -1148,6 +1153,19 @@ export function feeCheckView(
               : `covers ${wholeDollars(covered)} of its ${fee} fee`
         } ${resultNote}, ${call.kind === 'even' ? 'about even' : result}${using}.`
 
+  const marked =
+    unmarkedIds.length === 0
+      ? null
+      : feeCheckView(b, {
+          level: lv.id,
+          against,
+          picked: [...picked, ...unmarkedIds],
+        })
+  const ifMarked =
+    marked === null || marked.kind === call.kind
+      ? null
+      : `Counting its ${chosen.length === 0 ? '' : 'other '}${wholeDollars(unmarked)} in credits, it would be ${marked.kind === 'even' ? 'about even' : marked.result}. ${IF_MARKED_ASK}`
+
   const view: FeeCheckView = {
     headline,
     result,
@@ -1182,6 +1200,7 @@ export function feeCheckView(
       (against === 'cards' ? b.counted.cards : null) ?? b.counted.baseline,
     said: (against === 'cards' ? lv.said.cards : null) ?? lv.said.baseline,
     sentence,
+    ifMarked,
   }
   if (b.perks.length === 0) return view
 
