@@ -3,6 +3,7 @@ import CoreLocation
 import CryptoKit
 import Foundation
 import Observation
+import UserNotifications
 import WidgetKit
 
 enum AppTab: Hashable {
@@ -36,6 +37,7 @@ enum AppTab: Hashable {
         case here // Card for here, from Siri, the Action button or the control
         case settings(String, SettingsFocus?)
         case web(URL) // an earnrate.dev link (Universal Links)
+        case newsCard(String, URL) // an announcement's card, or its page on the site when the phone's data hasn't the card
         case watched(String) // a store nudge, by its place's id
         case purchases // the Apple Pay purchases logged
         case changes // What changed on the saved cards
@@ -134,6 +136,7 @@ enum AppTab: Hashable {
     private(set) var notificationsAllowed = false
     private(set) var cardChangesOn = CardChanges.on
     private(set) var cardChangesChosen = CardChanges.chosen
+    private(set) var announcementsOn = Announcements.on
     // Goes up each time RootView may ask iOS for its rating prompt.
     private(set) var ratingRequests = 0
     // Goes up when a tap from outside the app closes every sheet, so what
@@ -267,6 +270,10 @@ enum AppTab: Hashable {
             if let taps = UserDefaults.standard.string(forKey: "EarnrateLogPurchase") {
                 Task { await debugLogPurchases(taps) }
             }
+            // `-EarnrateNewsOn YES`: announcements on, as the switch turns them on.
+            if UserDefaults.standard.bool(forKey: "EarnrateNewsOn") {
+                Task { await setAnnouncements(true) }
+            }
             #endif
             if !arriving && !UserDefaults.standard.bool(forKey: Self.welcomedKey) && !hasCards {
                 showingWelcome = true
@@ -386,6 +393,22 @@ enum AppTab: Hashable {
             }
         case "web" where parts.count == 2:
             if let url = URL(string: parts[1]) { go(.web(url)) }
+        case "news-tap":
+            // Taps the announcement `-EarnrateNewsSoon` sets, a few seconds
+            // after it arrives (`yarn ios:sim news`).
+            Task {
+                let center = UNUserNotificationCenter.current()
+                center.removeDeliveredNotifications(withIdentifiers: [Announcements.soon])
+                for _ in 0..<120 {
+                    if let shown = await center.deliveredNotifications().first(where: { $0.request.identifier == Announcements.soon }),
+                       let news = shown.request.content.userInfo["news"] as? [String: String] {
+                        try? await Task.sleep(for: .seconds(6))
+                        Announcements.open(news)
+                        return
+                    }
+                    try? await Task.sleep(for: .milliseconds(500))
+                }
+            }
         case "credits-back":
             // The credits step over the score, then Back, 4 seconds in.
             tab = .wallet
@@ -450,7 +473,8 @@ enum AppTab: Hashable {
     // version and, only when that's newer than the data here, downloads
     // it, checks it with a fresh engine and stores it. Offline, or with
     // data the engine can't read, nothing changes. New data is then checked
-    // against the offers being watched.
+    // against the offers being watched. Announcements are set again after
+    // every look, a 304 included.
     func checkForData() async {
         guard case .ready(let engine) = phase, !checkingData else { return }
         checkingData = true
@@ -458,6 +482,7 @@ enum AppTab: Hashable {
         let before = dataVersion
         guard let (fresh, stored, version) = await Self.downloadNewer(engine) else {
             await useChecks()
+            await Announcements.plan(engine: engine)
             return
         }
         guard case .ready = phase else { return }
@@ -471,6 +496,7 @@ enum AppTab: Hashable {
         try? await refreshWallet()
         await OfferWatch.check(fresh)
         await CardChanges.check(fresh, after: before, version: version.version)
+        await Announcements.plan(engine: fresh)
     }
 
     // The check days stored with the last version file, on the engines
@@ -495,12 +521,16 @@ enum AppTab: Hashable {
             return
         }
         guard let engine = try? await EngineLoader.open().0,
-              let before = try? await engine.info().version,
-              let (fresh, _, version) = await Self.downloadNewer(engine)
+              let before = try? await engine.info().version
         else { return }
+        guard let (fresh, _, version) = await Self.downloadNewer(engine) else {
+            await Announcements.plan(engine: engine)
+            return
+        }
         if !isReady { EngineLoader.reset() }
         await OfferWatch.check(fresh)
         await CardChanges.check(fresh, after: before, version: version.version)
+        await Announcements.plan(engine: fresh)
     }
 
     // A newer release from earnrate.dev, checked and stored, with an engine
@@ -518,8 +548,9 @@ enum AppTab: Hashable {
             let fetcher = CardDataFetcher(base: base)
             let latest = try await fetcher.latest(etag: defaults.string(forKey: CardData.etagKey))
             defaults.set(Date.now, forKey: dataCheckedKey)
-            guard case .version(let release, let etag, let checks) = latest else { return nil }
+            guard case .version(let release, let etag, let checks, let news) = latest else { return nil }
             CardData.saveChecks(checks)
+            CardData.saveNews(news)
             // The ETag is kept once this release is dealt with, so a check
             // that fails partway is tried again. A release this engine
             // refused once isn't downloaded again.
@@ -1636,6 +1667,9 @@ enum AppTab: Hashable {
         case .web(let url):
             let route = routes
             Task { await openWeb(url, route: route) }
+        case .newsCard(let id, let url):
+            let route = routes
+            Task { await openWeb(url, route: route, card: id) }
         case .purchases:
             tab = .wallet
             setWalletPath([.purchases])
@@ -1687,10 +1721,10 @@ enum AppTab: Hashable {
     // cards open a sheet that adds nothing until it's tapped. Any other
     // page opens in the app's web view, never UIApplication.open: iOS
     // sends an app's own universal links to Safari.
-    private func openWeb(_ url: URL, route tap: Int) async {
+    private func openWeb(_ url: URL, route tap: Int, card: String? = nil) async {
         let found: WebRoute? = try? await request("openLink", ["url": url.absoluteString])
         guard routes == tap else { return }
-        guard let route = found else {
+        guard let route = found, card == nil || (route.kind == "card" && route.id == card) else {
             await afterSheetsClose()
             guard routes == tap else { return }
             showWeb(url)
@@ -1862,6 +1896,23 @@ enum AppTab: Hashable {
         notificationsAllowed = allowed
     }
 
+    // Announcements on or off: on asks to allow notifications if the phone
+    // never has, and refused, the switch goes back off.
+    func setAnnouncements(_ on: Bool) async {
+        guard on else {
+            announcementsOn = false
+            await Announcements.setOn(false)
+            await Announcements.plan()
+            return
+        }
+        let allowed = await ReminderSchedule.allow()
+        notificationsDenied = !allowed
+        notificationsAllowed = allowed
+        announcementsOn = allowed
+        await Announcements.setOn(allowed)
+        if allowed { await Announcements.plan() }
+    }
+
     func whatChanged() async throws -> WhatChanged {
         try await request("whatChanged", [:], wallet: true)
     }
@@ -1996,6 +2047,7 @@ enum AppTab: Hashable {
               !Task.isCancelled
         else { return }
         await ReminderSchedule.replace(with: list.mornings)
+        await Announcements.plan()
     }
 
     // Every store once per card data release; the saved cards each time,

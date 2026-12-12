@@ -90,7 +90,7 @@
           encrypted so that only your recovery code or the apps you connect can
           open it. Here's where your data goes, and where it doesn't.
         </p>
-        <p class="updated">Updated December 11, 2026.</p>
+        <p class="updated">Updated December 12, 2026.</p>
       </header>
 
       <section aria-labelledby="leaves">
@@ -628,10 +628,11 @@
         <p>
           To keep its card data current between app updates, the app checks
           earnrate.dev when you open it, at most once a day. While you watch an
-          offer, or have saved cards and card change notices on, iOS may also
-          let it make the same check in the background, still at most once a
-          day. It downloads a small file with the card data's version, and, when
-          there's a newer release, the card data itself (under
+          offer, or have saved cards and card change notices on, or
+          announcements on, iOS may also let it make the same check in the
+          background, still at most once a day. It downloads a small file with
+          the card data's version, and, when there's a newer release, the card
+          data itself (under
           <code>earnrate.dev/app/</code>), once per release, which it checks
           before using. Those requests carry nothing about you, your cards or
           your searches, and no cookies. Cloudflare handles your IP address to
@@ -685,7 +686,11 @@
           tells you in a notification, worked out on the phone. For that it
           keeps which cards you've saved and the day each was saved in its own
           storage, readable after the phone's first unlock so the check can run
-          while it's locked. You can turn these off in the app's settings.
+          while it's locked. Announcements (News from earnrate, off until you
+          turn them on) come in the same small file as the card data's version:
+          the app picks the ones for you on the phone, from the cards you've
+          saved, and shows them as notifications at 9 in the morning, sending
+          nothing back. You can turn these off in the app's settings.
         </p>
         <p id="bills-abroad">
           Bills keeps the bills you pick, and the amount you pick for each, only
@@ -706,8 +711,9 @@
           for a later day, and a store nudge or a note that another card would
           have earned more isn't shown at all. A question about an Apple Pay
           purchase (which card it was, or what kind of place) always comes, and
-          counts; so does each morning's reminder. None of this is sent
-          anywhere.
+          counts; so does each morning's reminder. An announcement counts too,
+          takes a morning without a reminder, and comes at most once a morning.
+          None of this is sent anywhere.
         </p>
         <p id="score">
           The earnrate score is worked out on the phone, from your cards and the
@@ -966,7 +972,10 @@
           to earnrate.dev/rate; its My spending is kept on the phone too.
           earnrate.dev works the score out in your browser and counts when a
           score shows, by name only, and a short report link now also stores
-          your score and its rank, which its preview and page show.
+          your score and its rank, which its preview and page show. December 12,
+          2026: the iPhone app's announcements, off until you turn them on,
+          picked on the phone from the card data check's file and your saved
+          cards, with what it has shown kept on the phone and sent nowhere.
         </p>
       </section>
 

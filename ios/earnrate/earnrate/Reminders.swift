@@ -110,8 +110,8 @@ enum ReminderSchedule {
 
 // Shows a reminder or store nudge that arrives with the app open; a tapped
 // reminder opens the card's settings (an annual fee's, its page at whether
-// the fee is worth it), a tapped nudge the store's answer, and a tapped card
-// change What changed.
+// the fee is worth it), a tapped nudge the store's answer, a tapped card
+// change What changed, and a tapped announcement its card or page.
 // Store nudges start watching here, at every launch, so an arrival that
 // launched the app in the background reaches them.
 final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
@@ -123,6 +123,12 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification, withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
         completionHandler([.banner, .list, .sound])
+        #if DEBUG
+        // Tells `yarn ios:sim news` the announcement is on screen.
+        if notification.request.identifier == "newsSoon" {
+            try? Data().write(to: URL.cachesDirectory.appending(path: "news-soon-shown"))
+        }
+        #endif
     }
 
     // Not the async form: its completion handler runs on a background
@@ -135,6 +141,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         let changes = info["changes"] != nil
         let applePay = info["applePay"] != nil
         let offer = info["offer"] as? String
+        let news = info["news"] as? [String: String]
         let cardId = info["cardId"] as? String
         let focus = info["focus"] as? String
         let keep = info["opens"] as? String == Reminders.Opens.keep.rawValue
@@ -152,6 +159,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
                 AppModel.shared.go(.purchases)
             } else if let offer {
                 AppModel.shared.go(.offer(offer))
+            } else if let news {
+                Announcements.open(news)
             } else if todo {
                 AppModel.shared.go(.todo)
             } else if let cardId, keep {

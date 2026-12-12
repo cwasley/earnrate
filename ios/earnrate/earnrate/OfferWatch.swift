@@ -65,12 +65,12 @@ enum OfferWatch {
         }
     }
 
-    // A refresh some hours out while any offer is watched or saved cards
-    // may change (CardChanges); none otherwise. iOS decides when, or
-    // whether, it runs.
+    // A refresh some hours out while any offer is watched, saved cards
+    // may change (CardChanges) or announcements are on; none otherwise. iOS
+    // decides when, or whether, it runs.
     static func scheduleRefresh() {
         let scheduler = BGTaskScheduler.shared
-        guard !watched.isEmpty || CardChanges.wantsRefresh else {
+        guard !watched.isEmpty || CardChanges.wantsRefresh || Announcements.on else {
             scheduler.cancel(taskRequestWithIdentifier: refreshTask)
             return
         }

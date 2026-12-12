@@ -10,12 +10,22 @@ import {
   utimesSync,
   writeFileSync,
 } from 'node:fs'
-import { homedir } from 'node:os'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { homedir, tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
-import { loadWallet } from '../src/data/load.ts'
+import { loadCatalog, loadWallet } from '../src/data/load.ts'
+import { localToday } from '../src/engine/periods.ts'
+import {
+  appNewsProblems,
+  currentNews,
+  idsIn,
+  type AppNews,
+} from '../src/schema/app-news.ts'
 import { WalletSchema, type Wallet } from '../src/schema/wallet.ts'
+import { APP_NEWS_FILE, readAppNews, sitePathExists } from './app-news.ts'
 
 // Drives the iPhone app in the Simulator: one Debug build reused by every
 // step, the app's containers backed up and put back, appearance and text
@@ -526,12 +536,13 @@ async function putWallet(udid: string, w: Wallet | null): Promise<void> {
 export type Opened = { pid: number | null; error: string | null }
 
 // Launches the app fresh on `open` (null: no debug screen), after putting
-// the wallet in place when one is given.
+// the wallet in place when one is given; `args` are more launch arguments.
 // The launch itself stops the app if it's running: one simctl call, not two.
 export async function open(
   udid: string,
   screen: string | null,
   w?: Wallet | null,
+  args: string[] = [],
 ): Promise<Opened> {
   if (w !== undefined) await putWallet(udid, w)
   try {
@@ -542,6 +553,7 @@ export async function open(
         udid,
         BUNDLE,
         ...(screen === null ? [] : ['-EarnrateOpen', screen]),
+        ...args,
       ],
       60_000,
     )
@@ -572,6 +584,133 @@ export async function shot(udid: string, file: string): Promise<void> {
 
 const pause = (seconds: number) =>
   new Promise((resolve) => setTimeout(resolve, seconds * 1000))
+
+// --- announcements ------------------------------------------------------------
+
+// Written by the Debug app when `-EarnrateNewsSoon`'s announcement shows
+// (AppDelegate's willPresent).
+const NEWS_SHOWN = 'Library/Caches/news-soon-shown'
+
+// One entry of site/app-news.yaml (or a draft `file`), checked as the
+// site build checks it: `id`, or the first still current.
+export async function newsEntry(options: {
+  file?: string | undefined
+  id?: string | undefined
+  anyCard?: boolean
+}): Promise<AppNews[number]> {
+  const news = await readAppNews(options.file)
+  const today = localToday()
+  const entry = options.id
+    ? news.find((n) => n.id === options.id)
+    : currentNews(news, today)[0]
+  if (!entry)
+    throw new Error(
+      options.id
+        ? `No entry ${options.id} in ${options.file ?? APP_NEWS_FILE}.`
+        : `No entry in ${options.file ?? APP_NEWS_FILE} ends today or later: add one, or pass --file <draft.yaml>.`,
+    )
+  if (entry.ends < today)
+    throw new Error(`${entry.id} ended on ${entry.ends}: nothing would show.`)
+  const catalog = await loadCatalog()
+  const out = path.join(ROOT, 'site-dist')
+  if (!existsSync(out))
+    console.log(
+      'site-dist is not built: the page an entry links to is not checked.',
+    )
+  const problems = appNewsProblems(
+    [entry],
+    {
+      cards: new Set(catalog.cards.map((c) => c.id)),
+      ids: idsIn(catalog),
+      hasPath: existsSync(out) ? sitePathExists(out) : () => true,
+    },
+    today,
+  ).filter((p) => !(options.anyCard && p.includes('names an unknown card')))
+  if (problems.length > 0) throw new Error(problems.join('\n'))
+  return entry
+}
+
+// Shows one announcement on a simulator now, not at 9 am: serves a version
+// file holding only it from this Mac, launches the Debug app on it with
+// announcements on and the first morning ten seconds out, screenshots the
+// start (the prompt to allow notifications, the first time), the
+// notification, and where its tap lands, then puts the phone back.
+export async function previewNews(
+  udid: string,
+  options: {
+    entry: AppNews[number]
+    out: string
+    label: string
+    appearance?: string | undefined
+    size?: string | undefined
+    wallet?: Wallet | null
+  },
+): Promise<boolean> {
+  const bundled = JSON.parse(
+    readFileSync(
+      path.join(ROOT, 'ios/earnrate/earnrate/Engine/catalog-version.json'),
+      'utf8',
+    ),
+  ) as { format: number; version: string }
+  const body = JSON.stringify({ ...bundled, news: [options.entry] })
+  const server = createServer((req, res) => {
+    const found = req.url === '/app/catalog-version.json'
+    res.writeHead(found ? 200 : 404, { 'content-type': 'application/json' })
+    res.end(found ? body : '')
+  })
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const base = `http://127.0.0.1:${String((server.address() as AddressInfo).port)}/`
+  const wasBooted = await boot(udid)
+  const saved = path.join(tmpdir(), `earnrate-news-${String(process.pid)}`)
+  await backup(udid, saved)
+  const file = (what: string) =>
+    path.resolve(options.out, `${options.label}-${what}.png`)
+  try {
+    await install(udid)
+    await look(udid, { appearance: options.appearance, size: options.size })
+    const data = await container(udid, 'data')
+    if (!data) throw new Error('earnrate is not installed on this simulator.')
+    const shown = path.join(data, NEWS_SHOWN)
+    rmSync(shown, { force: true })
+    const opened = await open(udid, 'news-tap', options.wallet, [
+      '-EarnrateCardData',
+      base,
+      '-EarnrateNewsOn',
+      'YES',
+      '-EarnrateNewsSoon',
+      'YES',
+    ])
+    if (opened.error) throw new Error(opened.error)
+    // Before the announcement's ten seconds are up.
+    await pause(8)
+    await shot(udid, file('start'))
+    console.log(file('start'))
+    let waited = 0
+    while (!existsSync(shown) && waited < 60) {
+      await pause(0.5)
+      waited += 0.5
+    }
+    if (!existsSync(shown)) {
+      console.log(
+        `No announcement arrived. If ${file('start')} shows the prompt, allow notifications for earnrate on this simulator and run it again; otherwise the entry's "for" may leave out the cards in the wallet used.`,
+      )
+      return false
+    }
+    await pause(1.2)
+    await shot(udid, file('arrived'))
+    console.log(file('arrived'))
+    // The app taps it 6 seconds after it arrives; a page takes a moment.
+    await pause(11)
+    await shot(udid, file('tap'))
+    console.log(file('tap'))
+    return true
+  } finally {
+    server.close()
+    await restore(udid, saved)
+    rmSync(saved, { recursive: true, force: true })
+    if (!wasBooted) await shutdown(udid)
+  }
+}
 
 // --- crash reports ------------------------------------------------------------
 
@@ -808,6 +947,9 @@ const VALUED = new Set([
   'phones',
   'screens',
   'wait',
+  'file',
+  'id',
+  'label',
 ])
 
 function stamp(): string {
@@ -832,6 +974,10 @@ const HELP = `Usage: node scripts/ios-sim.ts <command> …   (<phone>: 17e, 18pm
   screens                         list the smoke run's screens
   shoot <phone> <screen…> --out <dir> [--size …] [--appearance …] [--wallet …] [--wait 4]
                                   all of it: build if stale, back up, reset, open each screen, screenshot, restore
+  news <phone> [--file <draft.yaml>] [--id <entry>] [--any-card] [--out <dir>] [--label news] [--size …] [--appearance …] [--wallet …]
+                                  an announcement now, not at 9 am: the first current entry of site/app-news.yaml (or --id,
+                                  or a draft file), checked as the build checks it (--any-card: a card the phone's data
+                                  hasn't got yet), shown and tapped; screenshots <label>-start, -arrived and -tap
   smoke [--out <dir>] [--phones 17e,18pm] [--sizes default,xxxl,ax5] [--screens a,b] [--no-build] [--keep-booted]
                                   launch every screen at each size on each phone; exits 1 on a launch that
                                   dies or a new earnrate crash report from these phones`
@@ -943,6 +1089,25 @@ async function main(): Promise<number> {
         if (!wasBooted) await shutdown(udid)
       }
       return 0
+    }
+    case 'news': {
+      const entry = await newsEntry({
+        file: f.get('file'),
+        id: f.get('id'),
+        anyCard: f.has('any-card'),
+      })
+      const udid = await phone()
+      build()
+      const given = f.get('wallet')
+      const ok = await previewNews(udid, {
+        entry,
+        out: path.resolve(f.get('out') ?? path.join(REVIEW, 'news', stamp())),
+        label: f.get('label') ?? 'news',
+        appearance: f.get('appearance'),
+        size: f.get('size'),
+        ...(given ? { wallet: await wallet(given) } : {}),
+      })
+      return ok ? 0 : 1
     }
     case 'smoke': {
       const pick = f.get('screens')?.split(',')

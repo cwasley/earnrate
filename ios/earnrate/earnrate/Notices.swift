@@ -2,7 +2,7 @@ import Foundation
 import UserNotifications
 
 // The daily limit on earnrate's notifications, across reminders, card
-// changes, offer watches, store nudges and Apple Pay notes. The engine
+// changes, offer watches, store nudges, Apple Pay notes and announcements. The engine
 // decides (`notice` in ios/engine/entry.ts); its log is kept here in app
 // storage, readable after the first unlock, since a background refresh or
 // an arrival usually comes while the phone is locked. Nothing is sent
@@ -65,6 +65,15 @@ enum Notices {
         }
     }
 
+    // An engine call that takes the log and returns it changed (announcement
+    // mornings), in line with every other decision. `use` gets the answer
+    // first; the log is saved only after it, and only when it returns true.
+    static func logged(_ name: String, _ fields: [String: Any], engine: Engine? = nil, use: @escaping @MainActor (Data) async -> Bool) async {
+        await serially {
+            _ = await call(name, fields, engine: engine, use: use)
+        }
+    }
+
     // Posts `content` as the limit allows.
     static func post(_ kind: Kind, id: String, content: UNMutableNotificationContent, engine: Engine? = nil) async {
         let trigger: UNNotificationTrigger?
@@ -96,7 +105,7 @@ enum Notices {
 
     // The log goes in and comes back changed; it's saved only once the
     // engine answers.
-    private static func call(_ name: String, _ fields: [String: Any], engine: Engine?) async -> Data? {
+    private static func call(_ name: String, _ fields: [String: Any], engine: Engine?, use: (@MainActor (Data) async -> Bool)? = nil) async -> Data? {
         var fields = fields
         let defaults = UserDefaults.standard
         if let saved = defaults.string(forKey: key),
@@ -110,8 +119,9 @@ enum Notices {
         } else {
             data = try? await AppModel.shared.raw(name, fields, wallet: false)
         }
-        guard let data,
-              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+        guard let data else { return nil }
+        if let use, !(await use(data)) { return data }
+        guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let log = object["log"],
               let logData = try? JSONSerialization.data(withJSONObject: log)
         else { return data }
