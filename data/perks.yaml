@@ -368,3 +368,17 @@ change_months:
     evidence:
       - url: https://www.bilt.com/card/obsidian
         quote: 'After that window, you can change your 3X category once per year during the month of January.'
+
+# The plain no-fee card a fee card is weighed against: `rate` percent on
+# everything. Each card listed earns exactly that on every purchase at its
+# currency's default value, with no fee, no membership, open to apply for and
+# no rule at another rate (the integrity check holds it to its card file).
+# Only cards anyone can get: Fidelity Rewards pays 2% only into a funded
+# Fidelity account and SoFi Unlimited 2% is invite-only (and earns 3% through
+# SoFi Travel). Citi Double Cash isn't one either: Citi Travel hotels, car
+# rentals and attractions earn 5%.
+fee_baseline:
+  rate: 2
+  cards:
+    - wells-fargo-active-cash
+    - bread-cashback-amex
