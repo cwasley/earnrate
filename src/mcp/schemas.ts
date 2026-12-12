@@ -76,7 +76,7 @@ const RankedCardSchema = z.object({
   effectiveReturnPct: z
     .number()
     .describe(
-      'Below zero when a foreign fee outweighs the rate: show `returnText` beside it, never this number with a minus.',
+      'Below zero when a foreign fee outweighs the rate. `returnText` is the same figure in words, with no minus sign ("Costs 1%").',
     ),
   // What the answer's text shows for it: "4%", "Costs 1%".
   returnText: z.string().optional(),
@@ -84,7 +84,7 @@ const RankedCardSchema = z.object({
     .number()
     .nullable()
     .describe(
-      'Below zero when the card costs more than it earns: show `returnText`, never a minus.',
+      'Below zero when the card costs more than it earns. The answer\'s text gives these dollars with no minus sign, after `returnText` ("Costs 1.7% ($1.36)").',
     ),
   // What the card is charged, with an amount: less a credit taken off at
   // checkout (credit.checkout), which earns nothing.
@@ -187,7 +187,7 @@ const RecommendationSchema = z.object({
       effectiveReturnPct: z
         .number()
         .describe(
-          'Below zero when a foreign fee outweighs the rate: show `returnText` beside it, never this number with a minus.',
+          'Below zero when a foreign fee outweighs the rate. `returnText` is the same figure in words, with no minus sign ("Costs 1%").',
         ),
       // The headline's figure: "4% back", "Costs 1%".
       returnText: z.string().optional(),
@@ -625,13 +625,19 @@ export const OfferComparisonSchema = z.object({
             .nullable(),
           yearOne: z
             .number()
-            .describe('Below zero when it costs: show `yearText`.'),
+            .describe(
+              'Below zero when it costs. `yearText` gives these figures in words, with no minus sign.',
+            ),
           yearTwo: z
             .number()
-            .describe('Below zero when it costs: show `yearText`.'),
+            .describe(
+              'Below zero when it costs. `yearText` gives these figures in words, with no minus sign.',
+            ),
           twoYears: z
             .number()
-            .describe('Below zero when it costs: show `yearText`.'),
+            .describe(
+              'Below zero when it costs. `yearText` gives these figures in words, with no minus sign.',
+            ),
           // The three as the answer's text says them: "About $1,690 ahead
           // over the first two years ($1,290 the first year, then $394 a
           // year)".
@@ -854,7 +860,7 @@ const ExploreEntrySchema = RankedCardSchema.extend({
       effectiveReturnPct: z
         .number()
         .describe(
-          'Below zero when a foreign fee outweighs the rate: show `returnText` beside it, never this number with a minus.',
+          'Below zero when a foreign fee outweighs the rate. `returnText` is the same figure in words, with no minus sign ("Costs 1%").',
         ),
       returnText: z.string().optional(),
     }),
@@ -945,7 +951,7 @@ const SimulationSchema = z.object({
   net: z
     .number()
     .describe(
-      'Below zero when the fees outweigh the rewards: show `netText` beside it, never this number with a minus.',
+      'Below zero when the fees outweigh the rewards. `netText` is the same figure in words, with no minus sign.',
     ),
   // What the answer's text shows for `net`: "$590", "Costs $590", or for
   // the wallet "It costs $599 after fees".
@@ -1030,7 +1036,9 @@ export const SpendingSimulationSchema = z.object({
       annualFee: z.number(),
       gain: z
         .number()
-        .describe('What it adds a year after its fee: show `gainText`.'),
+        .describe(
+          'What it adds a year after its fee. `gainText` is the same figure in words.',
+        ),
       // What the answer's text shows: "+$120 a year".
       gainText: z.string().optional(),
       credits: z.number(), // its statement credits and free nights, a year: not in gain
@@ -1062,7 +1070,7 @@ export const CheatSheetSchema = z.object({
         .number()
         .nullable()
         .describe(
-          'Below zero when a foreign fee outweighs the rate: show `returnText` beside it, never this number with a minus.',
+          'Below zero when a foreign fee outweighs the rate. `returnText` is the same figure in words, with no minus sign ("Costs 1%").',
         ),
       // What the sheet's text shows: "4%", "Costs 1%".
       returnText: z.string().nullable().optional(),
