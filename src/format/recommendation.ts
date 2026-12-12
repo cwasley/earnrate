@@ -1,4 +1,5 @@
 import {
+  creditAssumedUsedText,
   askedScope,
   capitalize,
   lowerFirst,
@@ -157,7 +158,9 @@ export function formatRecommendation(
         : `, plus a spend bonus worth about ${money(top.milestoneBonus.dollars)}`
     const credit = top.credit?.dollars
       ? `, plus ${creditPlus(top.credit, top.credit.dollars)}`
-      : ''
+      : top.credit?.assumedUsed
+        ? `, ${creditAssumedUsedText(top.credit)}`
+        : ''
     const confidence = rec.decision.confidence
     const why = rec.bonus ? ' for its welcome bonus' : ''
     // A credit at checkout that pays it all leaves nothing to earn on.

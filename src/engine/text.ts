@@ -768,7 +768,13 @@ export const NONE_OF_YOURS = 'None of your cards work here.'
 export function verdictDetail(
   effectiveReturnPct: number,
   earned: number | null,
-  credit: (CreditDollarWords & { dollars: number | null }) | null,
+  credit:
+    | (CreditDollarWords & {
+        dollars: number | null
+        period: Credit['period']
+        assumedUsed?: true
+      })
+    | null,
 ): string {
   return [
     backWords(effectiveReturnPct),
@@ -776,8 +782,17 @@ export function verdictDetail(
       ? []
       : [`about ${dollarsAndCents(Math.abs(earned))}`]),
     ...(credit?.dollars ? [`plus ${creditPlus(credit, credit.dollars)}`] : []),
+    ...(credit?.assumedUsed ? [creditAssumedUsedText(credit)] : []),
   ].join(', ')
 }
+
+// After a headline's figure, for a travel site's credit earnrate can't
+// track, whose part of a booking may earn nothing: "assuming its Chase
+// Travel hotel credit is already used this cardmember year".
+export const creditAssumedUsedText = (
+  c: CreditCalled & { period: Credit['period'] },
+) =>
+  `assuming its ${creditCalled(c)} is already used ${CREDIT_THIS_PERIOD[c.period]}`
 
 // "Costco takes only Visa in-store. Can't use: Amex Gold.", one line per
 // reason, for the cards in a wallet an answer leaves out.
@@ -1473,7 +1488,19 @@ export type CreditCalled = {
   called?: string | null
   checkout?: boolean
 }
-export const creditCalled = (c: CreditCalled) => c.called ?? `${c.name} credit`
+export const creditCalled = (c: CreditCalled) =>
+  c.called ?? `${siteFirst(c.name)} credit`
+
+// A credit on one kind of booking at a travel site is named for the site:
+// "Chase Travel hotel credit", not "hotels through Chase Travel credit".
+const siteFirst = (name: string) => {
+  const m =
+    /^(hotels|flights|car rentals|cruises|activities|attractions|vacation rentals) through (.+)$/.exec(
+      name,
+    )
+  if (!m?.[1] || !m[2]) return name
+  return `${m[2]} ${m[1] === 'activities' ? 'activity' : m[1].replace(/s$/, '')}`
+}
 
 // "its Lululemon credit", or "your Uber Cash" for a balance every card on a
 // network spends.

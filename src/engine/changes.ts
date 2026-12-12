@@ -18,6 +18,7 @@ import { creditName, rulePreposition, ruleWhat } from './rule-text.ts'
 import {
   bareRate,
   creditBack,
+  creditCalled,
   currencyName,
   dateRange,
   earnText,
@@ -331,7 +332,7 @@ export function changeWhat(
         was) as Credit
       const back = (v: unknown) =>
         v === null ? 'none' : creditBack(v as Credit)
-      return `${creditName(catalog, credit)} credit: ${back(was)} → ${back(now)}`
+      return `${creditCalled({ name: creditName(catalog, credit) })}: ${back(was)} → ${back(now)}`
     }
   }
   throw refuse()

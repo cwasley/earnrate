@@ -8,6 +8,7 @@ import {
 } from '../../engine/setup.ts'
 import {
   choiceName,
+  creditCalled,
   currencyLabel,
   FREE_NIGHT_NAME,
   listed,
@@ -101,7 +102,7 @@ function changes(
     const name = called(id)
     if (name !== null) return `the ${name}`
     return found
-      ? `the ${creditName(catalog, found)} credit`
+      ? `the ${creditCalled({ name: creditName(catalog, found) })}`
       : `the ${words(id)} credit`
   }
   // "the Dunkin' and Resy credits"; Uber Cash goes by its own name.
