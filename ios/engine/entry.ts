@@ -135,6 +135,7 @@ import {
   creditConfirmed,
   creditStates,
   creditTiles,
+  type CreditState,
   nightStates,
   unsaidCreditsYear,
   walletCreditsAt,
@@ -382,6 +383,7 @@ import {
   creditLeadText,
   creditLeftFigure,
   creditThenText,
+  useBalanceText,
   creditPlus,
   creditShort,
   currencyLabel,
@@ -10638,7 +10640,7 @@ export function reminders(request: {
   )
   const { shortName } = names()
   const labels = new Map<string, string>()
-  const oneBalance = new Set<string>()
+  const oneBalance = new Map<string, CreditState>()
   const [year = 0, month = 1] = today.split('-').map(Number)
   const days: { day: string; picksOf?: string }[] = [
     { day: today },
@@ -10673,12 +10675,15 @@ export function reminders(request: {
       )
       if (found.has(id) || sent.has(id)) continue
       labels.set(id, reminderLabel(c, item))
-      if (
-        item.kind === 'credit' &&
-        item.ref !== undefined &&
-        creditKind(c, { id: item.cardId }, { id: item.ref }).anyCard !== null
-      )
-        oneBalance.add(id)
+      const card = c.cards.find((k) => k.id === item.cardId)
+      const held = wallet.cards.find((k) => k.id === item.cardId)
+      const pooled =
+        item.kind === 'credit' && card && held
+          ? creditStates(c, card, held, day).find(
+              (s) => s.credit.id === item.ref && s.anyCard !== null,
+            )
+          : undefined
+      if (pooled) oneBalance.set(id, pooled)
       const on = addDays(due, -lead)
       // A bonus's pace is said as it will stand that morning, if nothing
       // more is recorded; recording more works the reminders out again.
@@ -10803,7 +10808,7 @@ function dueWord(due: string, on: string): string {
 function reminderMornings(
   list: Reminder[],
   labels: Map<string, string>,
-  oneBalance: Set<string>,
+  oneBalance: Map<string, CreditState>,
 ): ReminderMorning[] {
   const days = [...new Set(list.map((r) => r.remindOn))]
   return days.flatMap((on): ReminderMorning[] => {
@@ -10827,6 +10832,36 @@ function reminderMornings(
       if (!things.has(key))
         things.set(key, { label, card: shared ? null : r.card })
     }
+    const pooled = due.flatMap((r) => {
+      const s = oneBalance.get(r.id)
+      return s?.left ? [{ r, s, left: s.left }] : []
+    })
+    const [pool] = pooled
+    // A balance two cards add to belongs to neither: its morning names it
+    // whole and opens the to-do, where each card's share is.
+    if (things.size === 1 && pool && pooled.length > 1)
+      return [
+        {
+          id: `day-${on}`,
+          on,
+          items: due.map((r) => r.id),
+          title: only.title,
+          card: null,
+          body: useBalanceText(
+            pool.s,
+            pooled
+              .sort((a, b) => b.left - a.left)
+              .map(({ r, left }) => ({
+                cardId: r.cardId,
+                label: r.card,
+                left,
+              })),
+          ),
+          cardId: null,
+          focus: null,
+          opens: 'todo',
+        },
+      ]
     if (things.size === 1)
       return [
         {

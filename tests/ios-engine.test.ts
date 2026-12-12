@@ -2337,14 +2337,8 @@ describe('reminders for picks at the bank and activations that count late', () =
     })
     const [first] = mornings
     expect(first?.items).toHaveLength(2)
-    const item = list.find((r) => r.id === first?.items[0])
-    expect(first).toMatchObject({
-      title: 'Use Uber Cash',
-      card: item?.card,
-      body: item?.body,
-      cardId: item?.cardId,
-      opens: item?.opens,
-    })
+    expect(first?.items.every((id) => list.some((r) => r.id === id))).toBe(true)
+    expect(first).toMatchObject({ title: 'Use Uber Cash', card: null })
     const all = [
       'usbank-cash-plus',
       'discover-it-cash-back',
@@ -2555,6 +2549,73 @@ describe('reminders day by day, as the phone keeps them', () => {
     expect(walletSettings({ wallet: four }).reminders.footer).toBe(
       "earnrate reminds you a few days before you need to activate a bonus, choose categories at your bank or use a credit, two weeks before a welcome bonus's spending deadline, and a month before a card's annual fee.",
     )
+  })
+
+  const uberOn = (...ids: string[]) => ({
+    version: 1,
+    cards: ids.map((id) => ({
+      id,
+      enrolled: id === 'amex-gold' ? ['uber-cash', 'dunkin'] : ['uber-cash'],
+    })),
+  })
+  const onlyUber = (...ids: string[]) => ({
+    version: 1,
+    cards: ids.map((id) => ({ id, enrolled: ['uber-cash'] })),
+  })
+
+  test('Uber Cash on two Amex cards is one morning that tells the whole balance', () => {
+    expect(
+      arrivals(
+        onlyUber('amex-gold', 'amex-platinum'),
+        '2026-12-28',
+        '2026-12-28',
+        everyDay,
+      ),
+    ).toEqual([
+      [
+        '2026-12-28',
+        'Use Uber Cash',
+        null,
+        '$45 Uber Cash left to use by Dec 31, 2026: $35 from Amex Platinum and $10 from Amex Gold.',
+      ],
+    ])
+    const [morning] = reminders({
+      wallet: onlyUber('amex-gold', 'amex-platinum'),
+      today: '2026-12-28',
+    }).mornings
+    expect(morning).toMatchObject({ cardId: null, opens: 'todo' })
+    expect(morning?.items).toHaveLength(2)
+  })
+
+  test('Uber Cash on one Amex card reads as its own reminder', () => {
+    expect(
+      arrivals(onlyUber('amex-gold'), '2026-12-28', '2026-12-28', everyDay),
+    ).toEqual([
+      [
+        '2026-12-28',
+        'Use Uber Cash',
+        'Amex Gold',
+        'Use your $10 of Uber Cash from Amex Gold by Dec 31, 2026: $10 left.',
+      ],
+    ])
+  })
+
+  test('Uber Cash beside another credit is one name in the digest', () => {
+    expect(
+      arrivals(
+        uberOn('amex-gold', 'amex-platinum'),
+        '2026-12-28',
+        '2026-12-28',
+        everyDay,
+      ),
+    ).toEqual([
+      [
+        '2026-12-28',
+        '2 credits run out Thursday',
+        null,
+        "Dunkin' and Uber Cash",
+      ],
+    ])
   })
 
   test("two cards' own credits of one name make a morning of two, naming both cards", () => {
