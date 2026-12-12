@@ -147,6 +147,23 @@ describe('is the annual fee worth it', () => {
     expect(cardDetails(catalog, many, null, TODAY)).toBeNull()
   }, 30_000)
 
+  test('a held card with no credits marked says in the same breath what they would make it', () => {
+    const saved = {
+      valuations: {},
+      memberships: [],
+      cards: [WalletCardSchema.parse({ id: 'amex-gold' })],
+    }
+    const [gold] = cardDetails(catalog, ['amex-gold'], saved, TODAY) ?? []
+    const f = gold?.feeWorth
+    if (!f) throw new Error('no fee answer')
+    expect(f.result).toMatch(/short$/)
+    expect(f.pointValueToCover).toBeNull()
+    expect(f.text).toMatch(
+      /, not counting its credits yet\. Counting its \$\d+ in credits, it would be \$\d+ ahead\. Say which ones you use and they'll be counted\. /,
+    )
+    expect(f.text).not.toMatch(/Covers its fee if a point/)
+  }, 30_000)
+
   test('a rate only on big purchases still leaves the base rate listed', () => {
     const [details] =
       cardDetails(catalog, ['amex-business-platinum'], null, TODAY) ?? []

@@ -1466,7 +1466,7 @@ describe('search_cards: is the annual fee worth it', () => {
     expect(answer).toContain('    earns: ')
     expect(answer).toContain(`is the fee worth it? ${v.sentence}`)
     expect(answer).toMatch(
-      /is the fee worth it\? At typical spending the Amex Gold covers \$\d+ of its \$325 fee next to a no-fee 2% card, \$\d+ short, with no credits marked used\./,
+      /is the fee worth it\? At typical spending the Amex Gold covers \$\d+ of its \$325 fee next to a no-fee 2% card, \$\d+ short, not counting its credits yet\./,
     )
   }, 30_000)
 
