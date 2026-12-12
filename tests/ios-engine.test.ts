@@ -2279,6 +2279,120 @@ describe('reminders for picks at the bank and activations that count late', () =
     expect(only).toMatchObject({ due: '2027-01-01', remindOn: '2026-12-29' })
     expect(only?.body).toMatch(/before it starts Jan 1/)
   })
+
+  test("Freedom Flex's activation reminders keep their mornings", () => {
+    expect(morningsOf(flex, '2026-12-11')).toEqual([
+      ['2026-12-11', 'Activate your bonus', 1],
+      ['2026-12-15', 'Activate your Q1 2027 bonus', 1],
+      ['2027-03-11', 'Activate your bonus', 1],
+    ])
+    for (const day of ['2026-12-15', '2026-12-20'])
+      expect(morningsOf(flex, day)).toEqual([
+        ['2027-03-11', 'Activate your Q1 2027 bonus', 1],
+      ])
+    expect(morningsOf(flex, '2027-03-11')).toEqual([
+      ['2027-03-11', 'Activate your bonus', 1],
+    ])
+  })
+
+  test('one activation is one reminder while its title names the quarter and after', () => {
+    const before = reminders({ wallet: flex, today: '2026-12-15' }).reminders
+    const after = reminders({ wallet: flex, today: '2027-03-11' }).reminders
+    expect(before).toHaveLength(1)
+    expect(before.map((r) => r.id)).toEqual(after.map((r) => r.id))
+    // An id an earlier build saved as arrived still counts as arrived.
+    expect(
+      reminders({
+        wallet: flex,
+        today: '2026-12-12',
+        sent: [
+          'activate-chase-freedom-flex-Activate bonus: grocery stores, restaurants and 1 more-2026-12-14',
+        ],
+      }).mornings.map((m) => m.on),
+    ).toEqual(['2026-12-15', '2027-03-11'])
+    expect(
+      reminders({
+        wallet: flex,
+        today: '2027-03-11',
+        sent: [
+          'activate-chase-freedom-flex-Activate Q1 2027 bonus: grocery stores and 1 more-2027-03-14',
+        ],
+      }).mornings,
+    ).toEqual([])
+  })
+
+  test('a morning with one thing to tell reads as that thing, never "1 things due"', () => {
+    const wallet = {
+      version: 1,
+      cards: [
+        { id: 'amex-gold', enrolled: ['uber-cash'] },
+        { id: 'amex-platinum', enrolled: ['uber-cash'] },
+      ],
+    }
+    const { reminders: list, mornings } = reminders({
+      wallet,
+      today: '2026-11-20',
+    })
+    const [first] = mornings
+    expect(first?.items).toHaveLength(2)
+    const item = list.find((r) => r.id === first?.items[0])
+    expect(first).toMatchObject({
+      title: 'Use Uber Cash',
+      card: item?.card,
+      body: item?.body,
+      cardId: item?.cardId,
+      opens: item?.opens,
+    })
+    const all = [
+      'usbank-cash-plus',
+      'discover-it-cash-back',
+      'chase-freedom-flex',
+      'amex-gold',
+      'amex-platinum',
+    ]
+    for (const today of [
+      '2026-11-20',
+      '2026-12-11',
+      '2026-12-15',
+      '2026-12-20',
+    ])
+      for (const m of reminders({
+        wallet: { version: 1, cards: all.map((id) => ({ id })) },
+        today,
+      }).mornings)
+        expect(m.title).not.toMatch(/^1 /)
+  })
+
+  test('the new reminders keep to one morning a day, within four a day', () => {
+    const wallet = {
+      version: 1,
+      cards: [
+        { id: 'usbank-cash-plus' },
+        { id: 'discover-it-cash-back' },
+        { id: 'chase-freedom-flex' },
+        { id: 'amex-gold', enrolled: ['uber-cash', 'dunkin'] },
+      ],
+    }
+    const today = '2026-12-20'
+    const { mornings } = reminders({ wallet, today })
+    expect(mornings.map((m) => m.on)).toContain('2026-12-23')
+    expect(mornings.map((m) => m.on)).toContain('2026-12-29')
+    expect(new Set(mornings.map((m) => m.on)).size).toBe(mornings.length)
+    let log = noticeMornings({
+      log: undefined,
+      today,
+      mornings: mornings.map((m) => ({ id: `reminder.${m.id}`, day: m.on })),
+    }).log
+    for (const day of ['2026-12-23', '2026-12-29']) {
+      expect(log.booked.filter((b) => b.day === day)).toHaveLength(1)
+      for (let i = 0; i < NOTICES_A_DAY - 1; i++) {
+        const sent = notice({ log, today: day, kind: 'nudge' })
+        expect(sent.send).toBe('now')
+        log = sent.log
+      }
+      expect(notice({ log, today: day, kind: 'nudge' }).send).toBe('drop')
+    }
+  })
 })
 
 describe('the answer options and the wallet extras', () => {

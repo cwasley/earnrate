@@ -10598,6 +10598,12 @@ function renewalNotice(
 const REMINDER_MONTHS = 2
 const REMINDERS_KEPT = 24
 
+// An activation's title names its quarter only until the quarter starts, so
+// its id keeps only the places. Ids saved as arrived by earlier builds go
+// through this too, or a reminder that arrived would be sent again. The id
+// must still end with the due date: the app forgets arrived ids by it.
+const stableReminderId = (id: string) => id.replace(/-Activate .*?bonus: /, '-')
+
 // The dated to-do items worth a reminder: this month's, and those the next
 // months bring (next month's credits, next quarter's activation), soonest
 // reminder first.
@@ -10621,7 +10627,9 @@ export function reminders(request: {
     return { reminders: [], mornings: [] }
   const sent = new Set(
     Array.isArray(request.sent)
-      ? request.sent.filter((x): x is string => typeof x === 'string')
+      ? request.sent
+          .filter((x): x is string => typeof x === 'string')
+          .map(stableReminderId)
       : [],
   )
   const { shortName } = names()
@@ -10642,7 +10650,9 @@ export function reminders(request: {
       const lead = reminderLead(item)
       const due = reminderDue(item)
       if (lead === null || due === null || due < today) continue
-      const id = `${item.kind}-${item.cardId}-${item.ref ?? item.row.title}-${due}`
+      const id = stableReminderId(
+        `${item.kind}-${item.cardId}-${item.ref ?? item.row.title}-${due}`,
+      )
       if (found.has(id) || sent.has(id)) continue
       labels.set(id, reminderLabel(c, item))
       const on = addDays(due, -lead)
@@ -10772,20 +10782,6 @@ function reminderMornings(
     const due = list.filter((r) => r.remindOn === on)
     const [only] = due
     if (only === undefined) return []
-    if (due.length === 1)
-      return [
-        {
-          id: `day-${on}`,
-          on,
-          items: [only.id],
-          title: only.title,
-          card: only.card,
-          body: only.body,
-          cardId: only.cardId,
-          focus: only.focus,
-          opens: only.opens,
-        },
-      ]
     const dates = [...new Set(due.map((r) => r.due))].sort()
     const last = dates.at(-1) ?? on
     const when =
@@ -10802,6 +10798,21 @@ function reminderMornings(
         }),
       ),
     ]
+    // One thing to tell, even on two cards, reads as that thing.
+    if (named.length === 1)
+      return [
+        {
+          id: `day-${on}`,
+          on,
+          items: due.map((r) => r.id),
+          title: only.title,
+          card: only.card,
+          body: only.body,
+          cardId: only.cardId,
+          focus: only.focus,
+          opens: only.opens,
+        },
+      ]
     const count = String(named.length)
     return [
       {
