@@ -54,8 +54,29 @@ yearly_points:
   - id: anniversary-points
     points: 6000
     note: Every year on the account anniversary.
+# Merchant statement credits, on top of what the purchase earns.
+credits:
+  - id: instacart
+    match: { merchants: [instacart] }
+    amount: 10
+    period: month
+    enroll: true
+    valid_to: 2027-12-31
+    note: 'Needs Instacart+: free for 3 months with the card, then $99 a year.'
 # Issuer text backing each rule; `yarn check-sources` checks it weekly.
 evidence:
+  - rule: instacart
+    url: https://creditcards.chase.com/travel-credit-cards/southwest/premier
+    quote: 'you can receive one $10 credit in your Instacart account each month you have an active Instacart+ membership'
+  - rule: instacart
+    url: https://creditcards.chase.com/travel-credit-cards/southwest/premier
+    quote: 'from 5/1/2025 through 12/31/2027'
+  - rule: instacart
+    url: https://creditcards.chase.com/travel-credit-cards/southwest/premier
+    quote: 'You will receive one complimentary Instacart+ membership per eligible card account for three (3) months'
+  - rule: instacart
+    url: https://creditcards.chase.com/travel-credit-cards/southwest/premier
+    quote: 'billed at $99/year or the then current annual Instacart+ membership rate'
   - rule: annual_fee
     url: https://creditcards.chase.com/travel-credit-cards/southwest/premier
     quote: '$149 applied to first billing statement.'

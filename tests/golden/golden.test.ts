@@ -2850,7 +2850,13 @@ describe('#38 yearly free nights', () => {
   goldenTest(
     "#38c a night the cardholder doesn't use counts nowhere and isn't asked about",
     () => {
-      const w = ihg({ skipped_credits: ['anniversary-night'] })
+      const w = ihg({
+        skipped_credits: [
+          'anniversary-night',
+          'food-and-beverage',
+          'united-travelbank',
+        ],
+      })
       expect(renewal(w)?.text).not.toMatch(/free night/)
       expect(
         checklist(catalog, w, TODAY).some((i) =>
@@ -2881,9 +2887,9 @@ describe('#38 yearly free nights', () => {
         (o) => o.cardId === 'chase-ihg-one-rewards-premier',
       )
       expect(it?.freeNights).toBe(250)
-      expect(it?.credits).toBe(120)
+      expect(it?.credits).toBe(270)
       expect(it?.firstYearValueIfCreditsUsed).toBeCloseTo(
-        (it?.firstYearValue ?? 0) + 120,
+        (it?.firstYearValue ?? 0) + 270,
       )
       expect(it?.plan?.yearTwo).toBeCloseTo((it?.plan?.extraRewards ?? 0) - 150)
     },

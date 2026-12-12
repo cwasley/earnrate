@@ -39,6 +39,7 @@ todo:
   - Rent and mortgage paid through Bilt earn 0.5X-1.25X depending on the cycle's everyday spend as a share of the housing payment (25%/50%/75%/100% give 0.5X/0.75X/1X/1.25X; below 25% a flat 250 points). earnrate has no spend-ratio rule, so answers for rent and mortgage give only the category's note, which states it.
   - Bilt Neighborhood Dining restaurants add a per-restaurant bonus (usually +2-3X, up to 5X total). It varies by restaurant, so it isn't modeled.
   - Point Accelerator (spend $200 Bilt Cash for +1X on the next $5,000, up to five times a year) isn't modeled.
+  - The card page gives $200 in Bilt Cash at account opening, then each January 1st, lasting 12 months. Bilt Cash is a second currency and the page never says what a dollar of it is worth (redemptions may have per-category limits), so it isn't counted as a credit. Valuing it is the maintainer's call.
   - "The issuer's terms don't say whether purchases a credit pays for earn rewards. Its credits are modeled as earning the card's rate on the whole purchase, with the credit on top."
 # Merchant statement credits, on top of what the purchase earns.
 credits:

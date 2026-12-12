@@ -53,7 +53,7 @@ credits:
     period: month
     enroll: true
     valid_to: 2027-12-31
-    note: 'Needs an active Instacart+ membership, which Chase includes with the card. Each credit applies to one order.'
+    note: 'Needs Instacart+: free through 2027 with the card, then $99 a year.'
   - id: rideshare
     match: { categories: [transit.rideshare] }
     amount: 12
@@ -82,6 +82,12 @@ credits:
     note: "FareLock bought with the card on a flight operated by United or United Express. FareLock holds a fare for a fee; the fee isn't refunded or taken off the ticket price."
 # Issuer text backing each rule; `yarn check-sources` checks it weekly.
 evidence:
+  - rule: instacart
+    url: https://creditcards.chase.com/business-credit-cards/united/united-club-business
+    quote: 'through 12/31/27 or for a minimum of a one year term, whichever is longer'
+  - rule: instacart
+    url: https://creditcards.chase.com/business-credit-cards/united/united-club-business
+    quote: 'after your complimentary term expires you will be charged $99/year'
   - rule: instacart
     url: https://creditcards.chase.com/business-credit-cards/united/united-club-business
     quote: 'from 3/23/2025 through 12/31/2027'
