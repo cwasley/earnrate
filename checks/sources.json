@@ -3,7 +3,7 @@
   "cards": {
     "alliant-cashback-visa-signature": {
       "full": {
-        "passed": "2026-12-08",
+        "passed": "2026-12-12",
         "hash": "021c945608b50009",
         "by": "automatic"
       }
@@ -238,183 +238,183 @@
     },
     "apple-card": {
       "full": {
-        "passed": "2026-12-08",
+        "passed": "2026-12-12",
         "hash": "1d9824961049c11c",
         "by": "automatic"
       }
     },
     "bank-of-america-atmos-rewards-ascent": {
       "offers": {
-        "passed": "2026-12-10",
+        "passed": "2026-12-12",
         "hash": "f7af872401f70d0a",
         "by": "browser"
       },
       "full": {
-        "passed": "2026-12-08",
-        "hash": "e7bb3933001e1b91",
+        "passed": "2026-12-12",
+        "hash": "d3ac1dfedbbe645d",
         "by": "browser"
       }
     },
     "bank-of-america-atmos-rewards-business": {
       "offers": {
-        "passed": "2026-12-10",
+        "passed": "2026-12-12",
         "hash": "4e35705c93e34499",
         "by": "browser"
       },
       "full": {
-        "passed": "2026-12-08",
-        "hash": "2b6bd867c0541422",
+        "passed": "2026-12-12",
+        "hash": "8e71849003193303",
         "by": "browser"
       }
     },
     "bank-of-america-atmos-rewards-summit": {
       "offers": {
-        "passed": "2026-12-10",
+        "passed": "2026-12-12",
         "hash": "12fd2135ec429f2a",
         "by": "browser"
       },
       "full": {
-        "passed": "2026-12-08",
-        "hash": "ee00c65e651ee4fd",
+        "passed": "2026-12-12",
+        "hash": "b068db2eb6c5f07b",
         "by": "browser"
       }
     },
     "bank-of-america-customized-cash-rewards": {
       "offers": {
-        "passed": "2026-12-10",
+        "passed": "2026-12-12",
         "hash": "e24ba692da64a737",
         "by": "browser"
       },
       "full": {
-        "passed": "2026-12-08",
+        "passed": "2026-12-12",
         "hash": "1a285c094313babf",
         "by": "browser"
       }
     },
     "bank-of-america-premium-rewards": {
       "offers": {
-        "passed": "2026-12-10",
+        "passed": "2026-12-12",
         "hash": "aebaa43dddf744d9",
         "by": "browser"
       },
       "full": {
-        "passed": "2026-12-08",
-        "hash": "30ad7369349e7af3",
+        "passed": "2026-12-12",
+        "hash": "b81981c70a453bf8",
         "by": "browser"
       }
     },
     "bank-of-america-travel-rewards": {
       "offers": {
-        "passed": "2026-12-10",
+        "passed": "2026-12-12",
         "hash": "e20c0d138f39228b",
         "by": "browser"
       },
       "full": {
-        "passed": "2026-12-08",
+        "passed": "2026-12-12",
         "hash": "bca1a1a81754cd36",
         "by": "browser"
       }
     },
     "bank-of-america-unlimited-cash-rewards": {
       "offers": {
-        "passed": "2026-12-10",
+        "passed": "2026-12-12",
         "hash": "288db8e53add917b",
         "by": "browser"
       },
       "full": {
-        "passed": "2026-12-08",
+        "passed": "2026-12-12",
         "hash": "c6df46f63bfd1762",
         "by": "browser"
       }
     },
     "barclays-jetblue-plus": {
       "offers": {
-        "passed": "2026-12-10",
+        "passed": "2026-12-12",
         "hash": "d3d0b13c41e92ab5",
         "by": "automatic"
       },
       "full": {
-        "passed": "2026-12-08",
-        "hash": "987cb676ea17a4e3",
+        "passed": "2026-12-12",
+        "hash": "e12c0ad5bd5ebd50",
         "by": "automatic"
       }
     },
     "barclays-wyndham-rewards-earner": {
       "offers": {
-        "passed": "2026-12-10",
+        "passed": "2026-12-12",
         "hash": "2dfa1267031b783f",
         "by": "automatic"
       },
       "full": {
-        "passed": "2026-12-08",
+        "passed": "2026-12-12",
         "hash": "21dd87bd629f8981",
         "by": "automatic"
       }
     },
     "bilt-blue": {
       "full": {
-        "passed": "2026-12-08",
+        "passed": "2026-12-12",
         "hash": "d5bc92dacbcf2f9b",
         "by": "automatic"
       }
     },
     "bilt-obsidian": {
       "full": {
-        "passed": "2026-12-08",
-        "hash": "ab275e21b930ce25",
+        "passed": "2026-12-12",
+        "hash": "0806371d625f9f3a",
         "by": "automatic"
       }
     },
     "bilt-palladium": {
       "offers": {
-        "passed": "2026-12-10",
+        "passed": "2026-12-12",
         "hash": "edd1b669a4bc6554",
         "by": "automatic"
       },
       "full": {
-        "passed": "2026-12-08",
-        "hash": "edcfa399bc486bd8",
+        "passed": "2026-12-12",
+        "hash": "9ecd9d1893d67e2d",
         "by": "automatic"
       }
     },
     "bread-cashback-amex": {
       "full": {
-        "passed": "2026-12-08",
+        "passed": "2026-12-12",
         "hash": "0341fb4589207ae5",
         "by": "automatic"
       }
     },
     "caltech-efcu-platinum-mastercard": {
       "full": {
-        "passed": "2026-12-08",
+        "passed": "2026-12-12",
         "hash": "86466b95d2554966",
         "by": "automatic"
       }
     },
     "capital-one-kohls-card": {
       "full": {
-        "passed": "2026-12-08",
+        "passed": "2026-12-12",
         "hash": "9a02f2a2938128bb",
         "by": "automatic"
       }
     },
     "capital-one-kohls-rewards-visa": {
       "full": {
-        "passed": "2026-12-08",
+        "passed": "2026-12-12",
         "hash": "67098afa974c7e9b",
         "by": "automatic"
       }
     },
     "capital-one-quicksilver": {
       "offers": {
-        "passed": "2026-12-11",
+        "passed": "2026-12-12",
         "hash": "aaa7d84c8c3240ae",
-        "by": "hand"
+        "by": "automatic"
       },
       "full": {
-        "passed": "2026-12-11",
+        "passed": "2026-12-12",
         "hash": "53abde5cfb402f37",
-        "by": "hand"
+        "by": "automatic"
       }
     },
     "capital-one-quicksilverone": {
@@ -426,69 +426,69 @@
     },
     "capital-one-rei-co-op-mastercard": {
       "offers": {
-        "passed": "2026-12-10",
+        "passed": "2026-12-12",
         "hash": "e15618d3606a240c",
         "by": "automatic"
       },
       "full": {
-        "passed": "2026-12-08",
+        "passed": "2026-12-12",
         "hash": "e936c8150af7e068",
         "by": "automatic"
       }
     },
     "capital-one-savor": {
       "offers": {
-        "passed": "2026-12-11",
+        "passed": "2026-12-12",
         "hash": "3f558d93977df84e",
-        "by": "hand"
+        "by": "automatic"
       },
       "full": {
-        "passed": "2026-12-11",
+        "passed": "2026-12-12",
         "hash": "44b6c4a056c76787",
-        "by": "hand"
+        "by": "automatic"
       }
     },
     "capital-one-spark-cash": {
       "offers": {
-        "passed": "2026-12-10",
+        "passed": "2026-12-12",
         "hash": "9d24eabea92ab04d",
         "by": "automatic"
       },
       "full": {
-        "passed": "2026-12-08",
+        "passed": "2026-12-12",
         "hash": "121d17dfc8f585cb",
         "by": "automatic"
       }
     },
     "capital-one-spark-cash-plus": {
       "offers": {
-        "passed": "2026-12-10",
+        "passed": "2026-12-12",
         "hash": "0f92449912053d3e",
         "by": "automatic"
       },
       "full": {
-        "passed": "2026-12-08",
+        "passed": "2026-12-12",
         "hash": "61e807f2a0471752",
         "by": "automatic"
       }
     },
     "capital-one-venture": {
       "offers": {
-        "passed": "2026-12-11",
+        "passed": "2026-12-12",
         "hash": "f1c04acde50de1d8",
-        "by": "hand"
+        "by": "automatic"
       },
       "full": {
-        "passed": "2026-12-11",
-        "hash": "dfda5b064b76d7b5",
-        "by": "hand"
+        "passed": "2026-12-12",
+        "hash": "04c61df4d37f6f8d",
+        "by": "automatic"
       }
     },
     "capital-one-venture-x": {
       "offers": {
-        "passed": "2026-12-11",
+        "passed": "2026-12-12",
         "hash": "11cd88a46efde9de",
-        "by": "hand"
+        "by": "automatic"
       },
       "full": {
         "passed": "2026-12-11",
@@ -498,19 +498,19 @@
     },
     "capital-one-venture-x-business": {
       "offers": {
-        "passed": "2026-12-10",
+        "passed": "2026-12-12",
         "hash": "401e3d1649a10319",
         "by": "automatic"
       },
       "full": {
-        "passed": "2026-12-08",
-        "hash": "c8314b5b677358b4",
+        "passed": "2026-12-12",
+        "hash": "2e37628f14fe87ee",
         "by": "automatic"
       }
     },
     "capital-one-ventureone": {
       "offers": {
-        "passed": "2026-12-10",
+        "passed": "2026-12-12",
         "hash": "20481b157720dfa3",
         "by": "automatic"
       },
@@ -522,155 +522,155 @@
     },
     "chase-aeroplan": {
       "offers": {
-        "passed": "2026-12-10",
+        "passed": "2026-12-12",
         "hash": "45d241d6ac36da86",
         "by": "automatic"
       },
       "full": {
-        "passed": "2026-12-08",
-        "hash": "265ff6a80032c270",
+        "passed": "2026-12-12",
+        "hash": "39af4e5d54cbca1d",
         "by": "automatic"
       }
     },
     "chase-freedom-flex": {
       "offers": {
-        "passed": "2026-12-10",
+        "passed": "2026-12-12",
         "hash": "8f0b37dbf2e0ac99",
         "by": "automatic"
       },
       "full": {
-        "passed": "2026-12-08",
+        "passed": "2026-12-12",
         "hash": "934d7e223f0dcb2a",
         "by": "automatic"
       }
     },
     "chase-freedom-rise": {
       "full": {
-        "passed": "2026-12-08",
+        "passed": "2026-12-12",
         "hash": "13e720fa112147f6",
         "by": "automatic"
       }
     },
     "chase-freedom-unlimited": {
       "offers": {
-        "passed": "2026-12-10",
+        "passed": "2026-12-12",
         "hash": "c86e6cfb5b5b98b7",
         "by": "automatic"
       },
       "full": {
-        "passed": "2026-12-08",
+        "passed": "2026-12-12",
         "hash": "81fdfdeba35a7e6a",
         "by": "automatic"
       }
     },
     "chase-ihg-one-rewards": {
       "offers": {
-        "passed": "2026-12-10",
+        "passed": "2026-12-12",
         "hash": "9eda02822214a054",
         "by": "automatic"
       },
       "full": {
-        "passed": "2026-12-08",
+        "passed": "2026-12-12",
         "hash": "aff8a27b86570d60",
         "by": "automatic"
       }
     },
     "chase-ihg-one-rewards-business": {
       "offers": {
-        "passed": "2026-12-10",
+        "passed": "2026-12-12",
         "hash": "e6e56e7e15a2d39d",
         "by": "automatic"
       },
       "full": {
-        "passed": "2026-12-08",
-        "hash": "6a7df80e1e610947",
+        "passed": "2026-12-12",
+        "hash": "ee3ffc8e16e79edc",
         "by": "automatic"
       }
     },
     "chase-ihg-one-rewards-premier": {
       "offers": {
-        "passed": "2026-12-10",
+        "passed": "2026-12-12",
         "hash": "04b7a5b6bc9a57e2",
         "by": "automatic"
       },
       "full": {
-        "passed": "2026-12-08",
-        "hash": "9bcb0d743bcb3e82",
+        "passed": "2026-12-12",
+        "hash": "1a85f21d6167c00c",
         "by": "automatic"
       }
     },
     "chase-ihg-one-rewards-premier-select": {
       "offers": {
-        "passed": "2026-12-10",
+        "passed": "2026-12-12",
         "hash": "57138b7a45cefedf",
         "by": "automatic"
       },
       "full": {
-        "passed": "2026-12-08",
-        "hash": "67156209e2ebad52",
+        "passed": "2026-12-12",
+        "hash": "4a41c6410f184480",
         "by": "automatic"
       }
     },
     "chase-ink-business-cash": {
       "offers": {
-        "passed": "2026-12-10",
+        "passed": "2026-12-12",
         "hash": "cf7e83714e424d6d",
         "by": "automatic"
       },
       "full": {
-        "passed": "2026-12-08",
-        "hash": "34e4795b3a0ecc41",
+        "passed": "2026-12-12",
+        "hash": "527f87ccb69db9b8",
         "by": "automatic"
       }
     },
     "chase-ink-business-preferred": {
       "offers": {
-        "passed": "2026-12-10",
+        "passed": "2026-12-12",
         "hash": "c4f0d7f3937d513b",
         "by": "automatic"
       },
       "full": {
-        "passed": "2026-12-08",
-        "hash": "dd29067cad78a9e4",
+        "passed": "2026-12-12",
+        "hash": "a802b6eb00eb6bfa",
         "by": "automatic"
       }
     },
     "chase-ink-business-unlimited": {
       "offers": {
-        "passed": "2026-12-11",
+        "passed": "2026-12-12",
         "hash": "9d1afd53c28c5b14",
-        "by": "hand"
+        "by": "automatic"
       },
       "full": {
-        "passed": "2026-12-11",
-        "hash": "d616f8612ddd91c8",
-        "by": "hand"
+        "passed": "2026-12-12",
+        "hash": "37df57312e865a03",
+        "by": "automatic"
       }
     },
     "chase-marriott-bonvoy-bold": {
       "offers": {
-        "passed": "2026-12-10",
+        "passed": "2026-12-12",
         "hash": "6155528cfb3028bb",
         "by": "automatic"
       },
       "full": {
-        "passed": "2026-12-08",
+        "passed": "2026-12-12",
         "hash": "01b3705a3d1d2e7a",
         "by": "automatic"
       }
     },
     "chase-marriott-bonvoy-boundless": {
       "full": {
-        "passed": "2026-12-08",
-        "hash": "5b4de5a584112107",
+        "passed": "2026-12-12",
+        "hash": "4a7a31fbe6cf7fb4",
         "by": "automatic"
       }
     },
     "chase-prime-visa": {
       "offers": {
-        "passed": "2026-12-11",
+        "passed": "2026-12-12",
         "hash": "19155a34d3fb6cb2",
-        "by": "hand"
+        "by": "automatic"
       },
       "full": {
         "passed": "2026-12-11",
@@ -680,115 +680,115 @@
     },
     "chase-sapphire-preferred": {
       "offers": {
-        "passed": "2026-12-10",
+        "passed": "2026-12-12",
         "hash": "8adbd78a514a2b85",
         "by": "automatic"
       },
       "full": {
-        "passed": "2026-12-08",
-        "hash": "85bef90fe3aa5e00",
+        "passed": "2026-12-12",
+        "hash": "8539508f9ab8f641",
         "by": "automatic"
       }
     },
     "chase-sapphire-reserve": {
       "offers": {
-        "passed": "2026-12-10",
+        "passed": "2026-12-12",
         "hash": "42ab5392cf644e08",
         "by": "automatic"
       },
       "full": {
-        "passed": "2026-12-08",
-        "hash": "ef18ba517af738ad",
+        "passed": "2026-12-12",
+        "hash": "65208500585711a2",
         "by": "automatic"
       }
     },
     "chase-southwest-performance-business": {
       "offers": {
-        "passed": "2026-12-10",
+        "passed": "2026-12-12",
         "hash": "f4dcc7fac7a98481",
         "by": "automatic"
       },
       "full": {
-        "passed": "2026-12-08",
-        "hash": "f10df9972a1f126c",
+        "passed": "2026-12-12",
+        "hash": "8fd5c200729b8a6a",
         "by": "automatic"
       }
     },
     "chase-southwest-plus": {
       "offers": {
-        "passed": "2026-12-10",
+        "passed": "2026-12-12",
         "hash": "d7ec72b2f69136ff",
         "by": "automatic"
       },
       "full": {
-        "passed": "2026-12-08",
-        "hash": "327c707859b8a1cd",
+        "passed": "2026-12-12",
+        "hash": "6a3207385991120f",
         "by": "automatic"
       }
     },
     "chase-southwest-premier": {
       "offers": {
-        "passed": "2026-12-10",
+        "passed": "2026-12-12",
         "hash": "1b6f6adbe46a5223",
         "by": "automatic"
       },
       "full": {
-        "passed": "2026-12-08",
-        "hash": "d0c55dd6ed104301",
+        "passed": "2026-12-12",
+        "hash": "83569f318f26a9ee",
         "by": "automatic"
       }
     },
     "chase-southwest-premier-business": {
       "offers": {
-        "passed": "2026-12-10",
+        "passed": "2026-12-12",
         "hash": "3c57be86283162f9",
         "by": "automatic"
       },
       "full": {
-        "passed": "2026-12-08",
-        "hash": "94685a2cb2d9010c",
+        "passed": "2026-12-12",
+        "hash": "4c2355d2ccc0d740",
         "by": "automatic"
       }
     },
     "chase-southwest-priority": {
       "offers": {
-        "passed": "2026-12-10",
+        "passed": "2026-12-12",
         "hash": "98dbbc3ea66faa28",
         "by": "automatic"
       },
       "full": {
-        "passed": "2026-12-08",
-        "hash": "860e3eb037da5302",
+        "passed": "2026-12-12",
+        "hash": "101c74f4f4ab463b",
         "by": "automatic"
       }
     },
     "chase-united-business": {
       "offers": {
-        "passed": "2026-12-10",
+        "passed": "2026-12-12",
         "hash": "cf6c670f4978c83a",
         "by": "automatic"
       },
       "full": {
-        "passed": "2026-12-08",
-        "hash": "648e00baf757ed90",
+        "passed": "2026-12-12",
+        "hash": "0a0717e17041dca3",
         "by": "automatic"
       }
     },
     "chase-united-club": {
       "offers": {
-        "passed": "2026-12-10",
+        "passed": "2026-12-12",
         "hash": "25735d7a031ac477",
         "by": "automatic"
       },
       "full": {
-        "passed": "2026-12-08",
-        "hash": "5123995efc2dbc36",
+        "passed": "2026-12-12",
+        "hash": "85278c7f08278093",
         "by": "automatic"
       }
     },
     "chase-united-club-business": {
       "offers": {
-        "passed": "2026-12-10",
+        "passed": "2026-12-12",
         "hash": "5f713a78b312a488",
         "by": "automatic"
       },
@@ -800,124 +800,124 @@
     },
     "chase-united-explorer": {
       "offers": {
-        "passed": "2026-12-10",
+        "passed": "2026-12-12",
         "hash": "b02a81e6cfcf22bd",
         "by": "automatic"
       },
       "full": {
-        "passed": "2026-12-08",
-        "hash": "4e68fc0b8ea695cb",
+        "passed": "2026-12-12",
+        "hash": "70c7b14400011152",
         "by": "automatic"
       }
     },
     "chase-united-gateway": {
       "offers": {
-        "passed": "2026-12-10",
+        "passed": "2026-12-12",
         "hash": "daa6fbb5f16d6ed8",
         "by": "automatic"
       },
       "full": {
-        "passed": "2026-12-08",
+        "passed": "2026-12-12",
         "hash": "ff989a391e18d395",
         "by": "automatic"
       }
     },
     "chase-united-quest": {
       "offers": {
-        "passed": "2026-12-10",
+        "passed": "2026-12-12",
         "hash": "ad77048b1826034f",
         "by": "automatic"
       },
       "full": {
-        "passed": "2026-12-08",
-        "hash": "09171777f2d7036e",
+        "passed": "2026-12-12",
+        "hash": "913bb3ce24ebbe87",
         "by": "automatic"
       }
     },
     "citi-aadvantage-business": {
       "offers": {
-        "passed": "2026-12-10",
+        "passed": "2026-12-12",
         "hash": "b42f14a112be9fba",
         "by": "automatic"
       },
       "full": {
-        "passed": "2026-12-08",
-        "hash": "3f27ebe8560cb231",
+        "passed": "2026-12-12",
+        "hash": "ccadb83a181838be",
         "by": "automatic"
       }
     },
     "citi-aadvantage-executive": {
       "offers": {
-        "passed": "2026-12-10",
+        "passed": "2026-12-12",
         "hash": "53486e7e003051bf",
         "by": "automatic"
       },
       "full": {
-        "passed": "2026-12-08",
-        "hash": "52d034c7a213738f",
+        "passed": "2026-12-12",
+        "hash": "74a1e687a77f7055",
         "by": "automatic"
       }
     },
     "citi-aadvantage-globe": {
       "offers": {
-        "passed": "2026-12-10",
+        "passed": "2026-12-12",
         "hash": "750e7dec7b259ea0",
         "by": "automatic"
       },
       "full": {
-        "passed": "2026-12-08",
-        "hash": "d894d7caea403872",
+        "passed": "2026-12-12",
+        "hash": "ef8812a364717a21",
         "by": "automatic"
       }
     },
     "citi-aadvantage-mileup": {
       "offers": {
-        "passed": "2026-12-10",
+        "passed": "2026-12-12",
         "hash": "0b8f6b68b105858b",
         "by": "automatic"
       },
       "full": {
-        "passed": "2026-12-08",
+        "passed": "2026-12-12",
         "hash": "11d5184dbb123586",
         "by": "automatic"
       }
     },
     "citi-aadvantage-platinum-select": {
       "offers": {
-        "passed": "2026-12-10",
+        "passed": "2026-12-12",
         "hash": "5b8a13bfcc6be77e",
         "by": "automatic"
       },
       "full": {
-        "passed": "2026-12-08",
-        "hash": "b15b559ac83275a6",
+        "passed": "2026-12-12",
+        "hash": "357a222d87cde32f",
         "by": "automatic"
       }
     },
     "citi-costco-anywhere-visa": {
       "full": {
-        "passed": "2026-12-08",
+        "passed": "2026-12-12",
         "hash": "c8abb9c69c7246a2",
         "by": "automatic"
       }
     },
     "citi-costco-anywhere-visa-business": {
       "full": {
-        "passed": "2026-12-08",
+        "passed": "2026-12-12",
         "hash": "fa3ff716e45eca32",
         "by": "automatic"
       }
     },
     "citi-custom-cash": {
       "full": {
-        "passed": "2026-12-08",
+        "passed": "2026-12-12",
         "hash": "32a63678f21fc68b",
         "by": "automatic"
       }
     },
     "citi-double-cash": {
       "offers": {
-        "passed": "2026-12-10",
+        "passed": "2026-12-12",
         "hash": "06132cbb2275fb57",
         "by": "automatic"
       },
@@ -929,112 +929,112 @@
     },
     "citi-my-best-buy-visa": {
       "full": {
-        "passed": "2026-12-08",
+        "passed": "2026-12-12",
         "hash": "1b7dd493a9b42865",
         "by": "automatic"
       }
     },
     "citi-strata": {
       "offers": {
-        "passed": "2026-12-10",
+        "passed": "2026-12-12",
         "hash": "1c2b44386f9bad6f",
         "by": "automatic"
       },
       "full": {
-        "passed": "2026-12-08",
+        "passed": "2026-12-12",
         "hash": "f7aac139a7fa4c0a",
         "by": "automatic"
       }
     },
     "citi-strata-elite": {
       "offers": {
-        "passed": "2026-12-10",
+        "passed": "2026-12-12",
         "hash": "3fa4157bd9e2c368",
         "by": "automatic"
       },
       "full": {
-        "passed": "2026-12-08",
-        "hash": "916b1ef28a00d116",
+        "passed": "2026-12-12",
+        "hash": "dcdd3b0538d8a766",
         "by": "automatic"
       }
     },
     "citi-strata-premier": {
       "offers": {
-        "passed": "2026-12-10",
+        "passed": "2026-12-12",
         "hash": "2643dffd9347be34",
         "by": "automatic"
       },
       "full": {
-        "passed": "2026-12-08",
-        "hash": "a579b6b07a84f853",
+        "passed": "2026-12-12",
+        "hash": "609b9ea245ed744e",
         "by": "automatic"
       }
     },
     "discover-it-cash-back": {
       "offers": {
-        "passed": "2026-12-10",
+        "passed": "2026-12-12",
         "hash": "e36a9be42d1c96bd",
         "by": "automatic"
       },
       "full": {
-        "passed": "2026-12-08",
-        "hash": "1c094cc239ac7b4e",
+        "passed": "2026-12-12",
+        "hash": "1b517a6c427299bf",
         "by": "automatic"
       }
     },
     "discover-it-chrome": {
       "full": {
-        "passed": "2026-12-08",
+        "passed": "2026-12-12",
         "hash": "9c4459a47b9dfa88",
         "by": "automatic"
       }
     },
     "discover-it-miles": {
       "full": {
-        "passed": "2026-12-08",
+        "passed": "2026-12-12",
         "hash": "b7909da4e3a0071a",
         "by": "automatic"
       }
     },
     "fidelity-rewards-visa-signature": {
       "full": {
-        "passed": "2026-12-08",
+        "passed": "2026-12-12",
         "hash": "197c46d0270dc650",
         "by": "browser"
       }
     },
     "navy-federal-cash-rewards": {
       "offers": {
-        "passed": "2026-12-10",
+        "passed": "2026-12-12",
         "hash": "f33d756608ccbb4d",
         "by": "automatic"
       },
       "full": {
-        "passed": "2026-12-08",
+        "passed": "2026-12-12",
         "hash": "0bad42b480a212e0",
         "by": "automatic"
       }
     },
     "navy-federal-cash-rewards-plus": {
       "offers": {
-        "passed": "2026-12-10",
+        "passed": "2026-12-12",
         "hash": "f33d756608ccbb4d",
         "by": "automatic"
       },
       "full": {
-        "passed": "2026-12-08",
+        "passed": "2026-12-12",
         "hash": "1ffdc4b7f7943d3c",
         "by": "automatic"
       }
     },
     "navy-federal-more-rewards-amex": {
       "offers": {
-        "passed": "2026-12-10",
+        "passed": "2026-12-12",
         "hash": "19059e96a04dac3f",
         "by": "automatic"
       },
       "full": {
-        "passed": "2026-12-08",
+        "passed": "2026-12-12",
         "hash": "7564e4f907567cb5",
         "by": "automatic"
       }
@@ -1048,19 +1048,19 @@
     },
     "penfed-power-cash-rewards": {
       "offers": {
-        "passed": "2026-12-10",
+        "passed": "2026-12-12",
         "hash": "32bca09aea55466e",
         "by": "browser"
       },
       "full": {
-        "passed": "2026-12-08",
+        "passed": "2026-12-12",
         "hash": "fa553e3748229940",
         "by": "browser"
       }
     },
     "pnc-cash-rewards-visa": {
       "offers": {
-        "passed": "2026-12-10",
+        "passed": "2026-12-12",
         "hash": "302caddad678cabb",
         "by": "browser"
       },
@@ -1079,45 +1079,45 @@
     },
     "sams-club-mastercard": {
       "full": {
-        "passed": "2026-12-08",
+        "passed": "2026-12-12",
         "hash": "0afead574f2edbc6",
         "by": "browser"
       }
     },
     "sofi-unlimited-2": {
       "full": {
-        "passed": "2026-12-08",
+        "passed": "2026-12-12",
         "hash": "a697bb76230a7094",
         "by": "automatic"
       }
     },
     "td-bank-nordstrom-credit-card": {
       "offers": {
-        "passed": "2026-12-10",
+        "passed": "2026-12-12",
         "hash": "05e90df78f86e320",
         "by": "automatic"
       },
       "full": {
-        "passed": "2026-12-08",
+        "passed": "2026-12-12",
         "hash": "6e91192cd566c415",
         "by": "browser"
       }
     },
     "td-bank-nordstrom-visa": {
       "offers": {
-        "passed": "2026-12-10",
+        "passed": "2026-12-12",
         "hash": "05e90df78f86e320",
         "by": "automatic"
       },
       "full": {
-        "passed": "2026-12-08",
+        "passed": "2026-12-12",
         "hash": "ce2b0400ada6de08",
         "by": "browser"
       }
     },
     "td-bank-target-circle-card": {
       "offers": {
-        "passed": "2026-12-10",
+        "passed": "2026-12-12",
         "hash": "60451b0909ee8bb8",
         "by": "automatic"
       },
@@ -1129,99 +1129,99 @@
     },
     "usbank-altitude-connect": {
       "offers": {
-        "passed": "2026-12-10",
+        "passed": "2026-12-12",
         "hash": "77b77ada97086aa7",
         "by": "automatic"
       },
       "full": {
-        "passed": "2026-12-08",
+        "passed": "2026-12-12",
         "hash": "fe986df3844fa172",
         "by": "automatic"
       }
     },
     "usbank-altitude-go": {
       "offers": {
-        "passed": "2026-12-10",
+        "passed": "2026-12-12",
         "hash": "49c2c8db5a5aae4b",
         "by": "automatic"
       },
       "full": {
-        "passed": "2026-12-08",
+        "passed": "2026-12-12",
         "hash": "8ec14d458ad77189",
         "by": "automatic"
       }
     },
     "usbank-cash-plus": {
       "offers": {
-        "passed": "2026-12-10",
+        "passed": "2026-12-12",
         "hash": "97b00cc5456ed98f",
         "by": "automatic"
       },
       "full": {
-        "passed": "2026-12-08",
-        "hash": "0f30ee6b7917cada",
+        "passed": "2026-12-12",
+        "hash": "9c43572401e3059f",
         "by": "automatic"
       }
     },
     "usbank-smartly": {
       "full": {
-        "passed": "2026-12-08",
+        "passed": "2026-12-12",
         "hash": "e9ed87df11def37a",
         "by": "automatic"
       }
     },
     "venmo-credit-card": {
       "full": {
-        "passed": "2026-12-08",
+        "passed": "2026-12-12",
         "hash": "b1e28b55085a4d16",
         "by": "browser"
       }
     },
     "verizon-visa-card": {
       "offers": {
-        "passed": "2026-12-10",
+        "passed": "2026-12-12",
         "hash": "e7bddbf095dcc3fa",
         "by": "automatic"
       },
       "full": {
-        "passed": "2026-12-08",
+        "passed": "2026-12-12",
         "hash": "95cdbc629b944278",
         "by": "automatic"
       }
     },
     "wells-fargo-active-cash": {
       "offers": {
-        "passed": "2026-12-10",
+        "passed": "2026-12-12",
         "hash": "ce270f25253c76ad",
         "by": "automatic"
       },
       "full": {
-        "passed": "2026-12-08",
+        "passed": "2026-12-12",
         "hash": "51e62ba266a50c9a",
         "by": "automatic"
       }
     },
     "wells-fargo-autograph": {
       "offers": {
-        "passed": "2026-12-10",
+        "passed": "2026-12-12",
         "hash": "b3005a70bb73a8fa",
         "by": "automatic"
       },
       "full": {
-        "passed": "2026-12-08",
+        "passed": "2026-12-12",
         "hash": "568b1702912453db",
         "by": "automatic"
       }
     },
     "wells-fargo-autograph-journey": {
       "offers": {
-        "passed": "2026-12-10",
+        "passed": "2026-12-12",
         "hash": "24e4c25c3bf8cafd",
         "by": "automatic"
       },
       "full": {
-        "passed": "2026-12-08",
-        "hash": "b0430dbe66029131",
+        "passed": "2026-12-12",
+        "hash": "60cd3369aee1c065",
         "by": "automatic"
       }
     }
