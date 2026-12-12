@@ -246,7 +246,7 @@ describe(
       expect(Math.round(s.net)).toBe(1041)
     })
 
-    test('three hotel cards, Sapphire Preferred and Freedom Unlimited, every credit used: no card row, since Blue Cash Preferred would take it from 96 to 94', () => {
+    test('three hotel cards, Sapphire Preferred and Freedom Unlimited, every credit used: no card row, since Blue Cash Preferred would take it from 96 to 95', () => {
       const input = answered(catalog, plain(HOTEL_FIVE), 'all')
       const s = score(input)
       expect(s.score).toBe(96)
@@ -257,7 +257,7 @@ describe(
         cardId: 'amex-blue-cash-preferred',
         done: { picks: {}, activated: [] },
       })
-      expect(score(after).score).toBe(94)
+      expect(score(after).score).toBe(95)
     })
 
     test('Blue Cash Everyday + Cash+ + Active Cash with ThankYou points at 1.9¢: Strata Premier adds 28, since Double Cash then pools into it', () => {

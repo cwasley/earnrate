@@ -1077,7 +1077,10 @@ describe('wallet setup', () => {
     ])
     const before = await client.callTool({ name: 'list_wallet', arguments: {} })
     expect(text(before)).toMatch(
-      /Do you use IHG One Rewards Premier's anniversary free night\?/,
+      /Do you use IHG One Rewards Premier's IHG Food & Beverage credit and anniversary free night\?/,
+    )
+    expect(text(before)).toMatch(
+      /Set up IHG One Rewards Premier's United TravelBank credit/,
     )
     expect(text(before)).toMatch(
       /Its anniversary free night \(up to \$250\) isn't counted until you say you use it/,
@@ -1096,7 +1099,7 @@ describe('wallet setup', () => {
       expect.objectContaining({ id: 'anniversary-night', confirmed: true }),
     ])
     expect(ihg?.usedCredits).toBe(250)
-    expect(text(after)).not.toMatch(/Do you use/)
+    expect(text(after)).not.toMatch(/Do you use[^?\n]*free night/)
     expect(text(after)).toMatch(
       /plus up to \$250 for its anniversary free night: about \$\d+ a year ahead after the fee, but only with the free night at its full value\./,
     )

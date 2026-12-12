@@ -34,6 +34,7 @@ import {
   FREE_NIGHT_NAME,
   inOrder,
   listed,
+  MEMBERSHIP_AS_FEE,
   midSentence,
   num,
   perksNoun,
@@ -869,9 +870,7 @@ export function feeWorthAnswer(
       : `; ${currencyName(catalog, rival.currency)} at your ${num(currencyValuation(catalog, { valuations }, rival.currency).centsPerUnit)}¢ each`
   const mix = feeWorthMix(w)
   const membership =
-    w.at(STEP).card.membershipFees > 0
-      ? ', the membership it needs counted like a fee'
-      : ''
+    w.at(STEP).card.membershipFees > 0 ? `, ${MEMBERSHIP_AS_FEE}` : ''
   const yearly = yearlyPointsCounted(catalog, card)
   const assumes = `${feeWorthAssumesSpending(w, mix)}, the same every month for a year; ${value}${rivalValue}; the regular annual fee${membership}${yearly === null ? '' : `; ${yearly}`}; no welcome bonus or first-year rates. Compared with the best of ${String(w.rivals)} no-fee ${card.business ? 'business' : 'personal'} cards that need no membership.`
   return {

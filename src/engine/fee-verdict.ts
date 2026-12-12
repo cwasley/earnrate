@@ -26,6 +26,7 @@ import {
   feeYearFigure,
   feeYearResult,
   inOrder,
+  MEMBERSHIP_AS_FEE,
   midSentence,
   num,
   roundCents,
@@ -429,7 +430,7 @@ function whatsCounted(
         ? `Its ${FREE_NIGHT_NAME} isn't counted until you say what it's worth to you.`
         : `Its ${FREE_NIGHT_NAME} isn't counted: with no point cap, what it's worth depends on the hotel.`,
     yearly === null ? '' : `It counts ${yearly}.`,
-    `The regular ${wholeDollars(card.annual_fee ?? 0)} annual fee${membership ? ', and the membership it needs counted like a fee' : ''}; no welcome bonus or first-year rates.`,
+    `The regular ${wholeDollars(card.annual_fee ?? 0)} annual fee${membership ? `, and ${MEMBERSHIP_AS_FEE}` : ''}; no welcome bonus or first-year rates.`,
     EARNING_ONLY,
   ].filter((s) => s !== '')
 }

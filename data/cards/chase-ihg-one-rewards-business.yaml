@@ -72,18 +72,55 @@ credits:
     period: month
     enroll: true
     valid_to: 2027-12-31
-    note: 'Needs an active Instacart+ membership, which Chase includes with the card.'
+    note: 'Needs Instacart+: free for 3 months with the card, then $99 a year.'
   - id: expensify
     match: { merchants: [expensify] }
     amount: 100
     period: calendar_year
     note: 'Bought directly from Expensify on expensify.com or in its app, applied automatically.'
+  - id: food-and-beverage
+    listed:
+      name: IHG Food & Beverage
+      on: food and drinks charged to an IHG hotel room bill
+    amount: 25
+    period: quarter
+    note: "A voucher of up to $25 each calendar quarter in the primary cardmember's IHG One Rewards account, for food, drinks and gratuities charged to their room bill at participating IHG Hotels & Resorts (all IHG brands except IHG Army Hotels, some Six Senses hotels and a few partner resorts). The room must be booked in the primary cardmember's name. Each voucher can be used only once, even on a bill under $25: what's left of it is lost. It expires at the end of its quarter."
 # One a year after the account anniversary, valued at its point cap.
 free_nights:
   - id: anniversary-night
     points: 50000
     note: 'Each year on the account anniversary; use it within 12 months. Points from the IHG account can top it up at a hotel above the cap.'
 evidence:
+  - rule: instacart
+    url: https://creditcards.chase.com/business-credit-cards/IHG/business
+    quote: 'billed at $99/year or the then current annual Instacart+ membership rate'
+  - rule: food-and-beverage
+    url: https://creditcards.chase.com/business-credit-cards/IHG/business
+    quote: 'will receive one Food & Beverage Reward voucher of up to $25 each calendar quarter'
+  - rule: food-and-beverage
+    url: https://creditcards.chase.com/business-credit-cards/IHG/business
+    quote: 'to be redeemed for credit against eligible food and beverage on your room bill'
+  - rule: food-and-beverage
+    url: https://creditcards.chase.com/business-credit-cards/IHG/business
+    quote: 'Each voucher is valid for the quarter in which it was issued'
+  - rule: food-and-beverage
+    url: https://creditcards.chase.com/business-credit-cards/IHG/business
+    quote: 'on your room bill at participating IHG Hotels & Resorts'
+  - rule: food-and-beverage
+    url: https://creditcards.chase.com/business-credit-cards/IHG/business
+    quote: "The room reservation must be made under the primary cardmember's name"
+  - rule: food-and-beverage
+    url: https://creditcards.chase.com/business-credit-cards/IHG/business
+    quote: 'Each voucher can only be used once, even if your applicable charges total less than $25.'
+  - rule: food-and-beverage
+    url: https://creditcards.chase.com/business-credit-cards/IHG/business
+    quote: 'Participating IHG Hotels & Resorts include all IHG brands except IHG Army Hotels and select Six Senses locations.'
+  - rule: food-and-beverage
+    url: https://creditcards.chase.com/business-credit-cards/IHG/business
+    quote: 'also not available at Iberostar Beachfront Resorts, Royal Resorts by Holiday Inn Club Vacations'
+  - rule: instacart
+    url: https://creditcards.chase.com/business-credit-cards/IHG/business
+    quote: 'You will receive one complimentary Instacart+ membership per eligible card account for three (3) months'
   - rule: diamond-status
     url: https://creditcards.chase.com/business-credit-cards/IHG/business
     quote: 'Starting January 1, 2027, after spending $50,000 with your IHG One Rewards Business Credit Card'
@@ -164,7 +201,7 @@ evidence:
     quote: 'up to a maximum accumulation of $100 in a calendar year'
   - rule: expensify
     url: https://creditcards.chase.com/business-credit-cards/IHG/business
-    quote: 'Up to $100 in statement credits for Expensify purchases each calendar year.'
+    quote: 'Up to $100 in statement credits for Expensify purchases'
   - rule: anniversary-night
     url: https://creditcards.chase.com/business-credit-cards/IHG/business
     quote: 'with a point redemption value of 50,000 points or less'

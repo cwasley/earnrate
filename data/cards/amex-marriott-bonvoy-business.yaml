@@ -127,7 +127,5 @@ evidence:
     url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/marriott-bonvoy-business-american-express-card/45094-9-0#offer-terms
     quote: 'Basic Card Members will receive one Free Night Award from Marriott Bonvoy'
 todo:
-  - The welcome offer ends 11/04/2026; re-check the card page for the next one.
-  - The welcome offer's Free Night Award isn't valued; a welcome offer holds only points.
   - Not modeled (perks, not points per dollar) 15 Elite Night Credits a year, complimentary Gold Elite status and the 7% Amex Business Card Rate discount.
   - The terms don't say whether gas at superstores or warehouse clubs counts as a U.S. gas station, so it isn't excluded.

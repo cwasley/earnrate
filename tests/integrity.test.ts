@@ -559,6 +559,60 @@ test("an opt-in credit's verb and yearly wait are backed by its card's quotes", 
   ])
 })
 
+test('a membership paid for after its trial is marked for every credit whose quotes say so, and only those', async () => {
+  const real = await loadCatalog()
+  const marked = (real.perks?.activate ?? [])
+    .filter((a) => a.paid_after_trial === true)
+    .flatMap((a) => a.credits.map((c) => `${a.card} ${c} ${a.with ?? ''}`))
+    .sort()
+  expect(marked).toEqual([
+    'chase-ihg-one-rewards-business instacart Instacart+',
+    'chase-ihg-one-rewards-premier instacart Instacart+',
+    'chase-ihg-one-rewards-premier-select instacart Instacart+',
+    'chase-ink-business-cash instacart Instacart+',
+    'chase-ink-business-unlimited instacart Instacart+',
+    'chase-southwest-performance-business instacart Instacart+',
+    'chase-southwest-plus instacart Instacart+',
+    'chase-southwest-premier instacart Instacart+',
+    'chase-southwest-premier-business instacart Instacart+',
+    'chase-southwest-priority instacart Instacart+',
+    'chase-united-business instacart Instacart+',
+    'chase-united-explorer instacart Instacart+',
+    'chase-united-quest instacart Instacart+',
+  ])
+})
+
+test("paid_after_trial needs the membership, a quote with its yearly price, and isn't left off a trial", async () => {
+  const real = await loadCatalog()
+  const perks = real.perks ?? { checkout: [], perks: [], activate: [] }
+  const broken: Catalog = {
+    ...real,
+    perks: {
+      ...perks,
+      activate: perks.activate.map((a) => {
+        const has = (card: string, credit: string) =>
+          a.card === card && a.credits.includes(credit)
+        if (has('chase-southwest-priority', 'instacart'))
+          return { card: a.card, credits: a.credits, with: a.with }
+        if (has('chase-sapphire-reserve', 'stubhub'))
+          return { ...a, paid_after_trial: true as const }
+        if (has('chase-sapphire-preferred', 'doordash-non-restaurant'))
+          return { ...a, paid_after_trial: true as const }
+        return a
+      }),
+    },
+  }
+  expect(
+    catalogProblems(broken).filter((p) => p.startsWith('perks activate')),
+  ).toEqual([
+    "perks activate chase-sapphire-reserve: no quote for 'stubhub' gives the membership's yearly price",
+    "perks activate chase-sapphire-reserve: no quote for 'peloton-credit' gives the membership's yearly price",
+    'perks activate chase-sapphire-reserve: paid_after_trial needs the membership (with)',
+    "perks activate chase-sapphire-preferred: no quote for 'doordash-non-restaurant' gives the membership's yearly price",
+    "perks activate chase-southwest-priority: a quote for 'instacart' gives Instacart+ free only for some months: mark it paid_after_trial",
+  ])
+})
+
 test("a rental coverage's U.S.-only terms and the countries it leaves out are backed by its quotes", async () => {
   const real = await loadCatalog()
   const protections = real.protections ?? { cell_phone: [], car_rental: [] }
