@@ -1382,6 +1382,79 @@ card_perks:
         evidence:
           - url: https://www.citi.com/credit-cards/citi-strata-premier-credit-card
             quote: 'Points transfer to American Airlines, JetBlue, Virgin Atlantic, Cathay, EVA Air'
+  - card: capital-one-quicksilverone
+    perks: []
+  - card: capital-one-spark-cash
+    perks: []
+  - card: capital-one-spark-cash-plus
+    perks: []
+  - card: capital-one-venture
+    perks:
+      - kind: transfer-partners
+        order: 1
+        evidence:
+          - url: https://www.capitalone.com/credit-cards/venture/
+            quote: 'Transfer your miles to your choice of 15+ travel loyalty programs'
+      - kind: trusted-traveler-credit
+        order: 2
+        evidence:
+          - url: https://www.capitalone.com/credit-cards/venture/
+            quote: 'Receive up to a $120 credit for Global Entry or TSA PreCheck'
+      - kind: hotel-collection
+        order: 3
+        with: Lifestyle Collection
+        evidence:
+          - url: https://www.capitalone.com/credit-cards/venture/
+            quote: 'Receive a $50 experience credit to use during every Lifestyle Collection stay.'
+      - kind: rental-car-status
+        order: 4
+        with: Hertz Five Star
+        evidence:
+          - url: https://www.capitalone.com/credit-cards/venture/
+            quote: 'complimentary Hertz Five Star status'
+  - card: capital-one-venture-x
+    perks:
+      - kind: lounge
+        order: 1
+        evidence:
+          - url: https://www.capitalone.com/credit-cards/venture-x/
+            quote: 'Venture X primary cardholders can enjoy access to Capital One Lounge and Landing locations.'
+          - url: https://www.capitalone.com/credit-cards/venture-x/
+            quote: 'access to 1,300+ participating lounges worldwide from Priority Pass'
+      - kind: transfer-partners
+        order: 2
+        evidence:
+          - url: https://www.capitalone.com/credit-cards/venture-x/
+            quote: 'transfer miles to your choice of 15+ travel loyalty programs'
+      - kind: trusted-traveler-credit
+        order: 3
+        evidence:
+          - url: https://www.capitalone.com/credit-cards/venture-x/
+            quote: 'Receive up to a $120 credit for Global Entry or TSA PreCheck'
+  - card: capital-one-venture-x-business
+    perks:
+      - kind: lounge
+        order: 1
+        evidence:
+          - url: https://www.capitalone.com/small-business/credit-cards/venture-x-business/
+            quote: 'enjoy access to Capital One Lounges and explore a network of 1,300+ lounges worldwide'
+      - kind: trusted-traveler-credit
+        order: 2
+        evidence:
+          - url: https://www.capitalone.com/small-business/credit-cards/venture-x-business/
+            quote: 'Receive up to a $120 statement credit on Global Entry or TSA PreCheck'
+      - kind: hotel-collection
+        order: 3
+        with: Premier Collection
+        evidence:
+          - url: https://www.capitalone.com/small-business/credit-cards/venture-x-business/
+            quote: 'from the Premier Collection with a $100 experience credit and other premium benefits on every booking'
+      - kind: rental-car-status
+        order: 4
+        with: Hertz
+        evidence:
+          - url: https://www.capitalone.com/small-business/credit-cards/venture-x-business/
+            quote: "Hertz President's Circle status"
 
 # Co-brand cards and the airline, hotel or store whose name they carry, one
 # brand a card. Atmos Rewards is Alaska's and Hawaiian's program; its cards
