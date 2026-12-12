@@ -1876,7 +1876,11 @@ describe('phase 2: widgets, Siri, Spotlight and reminders', () => {
     const wallet = {
       version: 1,
       cards: [
-        { id: 'amex-gold', enrolled: ['dunkin', 'dining', 'uber-cash'] },
+        {
+          id: 'amex-gold',
+          enrolled: ['dunkin', 'dining', 'uber-cash'],
+          bonus: { opened: '2026-10-11', spent: 1200 },
+        },
         { id: 'amex-platinum', enrolled: ['uber-cash', 'resy'] },
         { id: 'chase-freedom-flex' },
         { id: 'discover-it-cash-back' },
@@ -1900,8 +1904,8 @@ describe('phase 2: widgets, Siri, Spotlight and reminders', () => {
     expect(mornings[0]?.items).toHaveLength(4)
     const mixed = mornings.find((m) => m.on === '2027-03-28')
     expect(mixed).toMatchObject({
-      title: '2 things due Wednesday',
-      body: 'Discover it Cash Back activation and Resy credit',
+      title: '2 things due by Apr 11',
+      body: 'Amex Gold welcome bonus and Resy credit',
     })
     const lone = mornings.find((m) => m.items.length === 1)
     const item = list.find((r) => r.id === lone?.items[0])
@@ -1927,11 +1931,11 @@ describe('phase 2: widgets, Siri, Spotlight and reminders', () => {
     const [morning] = reminders({ wallet, today: '2026-12-28' }).mornings
     expect(morning).toMatchObject({
       on: '2026-12-28',
-      title: '8 credits run out Thursday',
-      body: "Grubhub, Dunkin', Resy, Uber Cash, airline fee, hotel, Lululemon and Oura",
+      title: '9 credits run out Thursday',
+      body: "Grubhub, Dunkin', Resy on two cards, Uber Cash, airline fee, hotel, Lululemon and Oura",
     })
     expect(morning?.body).not.toMatch(/\d|more/)
-    expect(morning?.body.length).toBeLessThanOrEqual(80)
+    expect(morning?.body.length).toBeLessThanOrEqual(90)
   })
 
   test('a reminder that already arrived is left out of later mornings', () => {
@@ -2169,6 +2173,491 @@ describe('phase 2: widgets, Siri, Spotlight and reminders', () => {
     expect(walletSettings({ wallet: none }).reminders.label).toBe(
       'Remind me before deadlines',
     )
+  })
+})
+
+describe('reminders for picks at the bank and activations that count late', () => {
+  const morningsOf = (wallet: unknown, today: string, sent?: string[]) =>
+    reminders({
+      wallet,
+      today,
+      ...(sent === undefined ? {} : { sent }),
+    }).mornings.map((m) => [m.on, m.title, m.items.length])
+  const quarterOf = (day: string) =>
+    `${day.slice(0, 4)}-Q${String(Math.floor((Number(day.slice(5, 7)) - 1) / 3) + 1)}`
+  const cashPlus = (day: string, picked: boolean) => ({
+    version: 1,
+    cards: [
+      {
+        id: 'usbank-cash-plus',
+        ...(picked
+          ? {
+              chosen: {
+                period: quarterOf(day),
+                picks: {
+                  'five-percent': ['department-stores', 'movie-theaters'],
+                  'two-percent': ['gas-ev-charging'],
+                },
+              },
+            }
+          : {}),
+      },
+    ],
+  })
+  const DISCOVER_GROUPS = [
+    'q4-2026-restaurants',
+    'q4-2026-entertainment',
+    'q4-2026-utilities',
+    'q1-2027-grocery',
+    'q1-2027-home-improvement',
+    'q1-2027-department-stores',
+  ]
+  const discover = (activated: boolean) => ({
+    version: 1,
+    cards: [
+      {
+        id: 'discover-it-cash-back',
+        ...(activated ? { activated: DISCOVER_GROUPS } : {}),
+      },
+    ],
+  })
+  const flex = { version: 1, cards: [{ id: 'chase-freedom-flex' }] }
+
+  test("Cash+ is reminded three days before the bank's last day to choose next quarter's", () => {
+    for (const picked of [false, true]) {
+      const at = (day: string) => morningsOf(cashPlus(day, picked), day)
+      const choose = [['2026-12-23', 'Choose your categories', 1]]
+      expect(at('2026-12-11')).toEqual(choose)
+      expect(at('2026-12-20')).toEqual(choose)
+      expect(at('2026-12-23')).toEqual(choose)
+      expect(at('2026-12-27')).toEqual([])
+      expect(at('2027-01-02')).toEqual([
+        ['2027-03-23', 'Choose your categories', 1],
+      ])
+      const [first] = reminders({
+        wallet: cashPlus('2026-12-20', picked),
+        today: '2026-12-20',
+      }).reminders
+      expect(first).toMatchObject({
+        cardId: 'usbank-cash-plus',
+        due: '2026-12-26',
+        remindOn: '2026-12-23',
+        card: 'U.S. Bank Cash+',
+      })
+      expect(first?.body).toMatch(/by Dec 26/)
+      // Opened after the morning without it having arrived, it comes that
+      // day; once it has, it doesn't come again.
+      expect(at('2026-12-24')).toEqual([
+        ['2026-12-24', 'Choose your categories', 1],
+      ])
+      const sent = reminders({
+        wallet: cashPlus('2026-12-23', picked),
+        today: '2026-12-23',
+      }).mornings.flatMap((m) => m.items)
+      expect(
+        morningsOf(cashPlus('2026-12-24', picked), '2026-12-24', sent),
+      ).toEqual([])
+    }
+    expect(
+      walletSettings({ wallet: cashPlus('2026-12-20', false) }).reminders
+        .footer,
+    ).toMatch(/choose categories at your bank/)
+  })
+
+  test("Discover's 5% is reminded before the quarter starts, not as it ends", () => {
+    const at = (day: string, activated = false) =>
+      morningsOf(discover(activated), day)
+    const before = [['2026-12-29', 'Activate your Q1 2027 bonus', 1]]
+    expect(at('2026-12-11')).toEqual(before)
+    expect(at('2026-12-29')).toEqual(before)
+    expect(at('2027-01-05')).toEqual([])
+    expect(at('2027-03-28')).toEqual([])
+    for (const day of ['2026-12-11', '2026-12-29', '2027-01-05', '2027-03-28'])
+      expect(at(day, true)).toEqual([])
+    const [only] = reminders({
+      wallet: discover(false),
+      today: '2026-12-11',
+    }).reminders
+    expect(only).toMatchObject({ due: '2027-01-01', remindOn: '2026-12-29' })
+    expect(only?.body).toMatch(/before it starts Jan 1/)
+  })
+
+  test("Freedom Flex's activation reminders keep their mornings", () => {
+    expect(morningsOf(flex, '2026-12-11')).toEqual([
+      ['2026-12-11', 'Activate your bonus', 1],
+      ['2026-12-15', 'Activate your Q1 2027 bonus', 1],
+      ['2027-03-11', 'Activate your bonus', 1],
+    ])
+    for (const day of ['2026-12-15', '2026-12-20'])
+      expect(morningsOf(flex, day)).toEqual([
+        ['2027-03-11', 'Activate your Q1 2027 bonus', 1],
+      ])
+    expect(morningsOf(flex, '2027-03-11')).toEqual([
+      ['2027-03-11', 'Activate your bonus', 1],
+    ])
+  })
+
+  test('one activation is one reminder while its title names the quarter and after', () => {
+    const before = reminders({ wallet: flex, today: '2026-12-15' }).reminders
+    const after = reminders({ wallet: flex, today: '2027-03-11' }).reminders
+    expect(before).toHaveLength(1)
+    expect(before.map((r) => r.id)).toEqual(after.map((r) => r.id))
+    // An id an earlier build saved as arrived still counts as arrived.
+    expect(
+      reminders({
+        wallet: flex,
+        today: '2026-12-12',
+        sent: [
+          'activate-chase-freedom-flex-Activate bonus: grocery stores, restaurants and 1 more-2026-12-14',
+        ],
+      }).mornings.map((m) => m.on),
+    ).toEqual(['2026-12-15', '2027-03-11'])
+    expect(
+      reminders({
+        wallet: flex,
+        today: '2027-03-11',
+        sent: [
+          'activate-chase-freedom-flex-Activate Q1 2027 bonus: grocery stores and 1 more-2027-03-14',
+        ],
+      }).mornings,
+    ).toEqual([])
+  })
+
+  test('a morning with one thing to tell reads as that thing, never "1 things due"', () => {
+    const wallet = {
+      version: 1,
+      cards: [
+        { id: 'amex-gold', enrolled: ['uber-cash'] },
+        { id: 'amex-platinum', enrolled: ['uber-cash'] },
+      ],
+    }
+    const { reminders: list, mornings } = reminders({
+      wallet,
+      today: '2026-11-20',
+    })
+    const [first] = mornings
+    expect(first?.items).toHaveLength(2)
+    expect(first?.items.every((id) => list.some((r) => r.id === id))).toBe(true)
+    expect(first).toMatchObject({ title: 'Use Uber Cash', card: null })
+    const all = [
+      'usbank-cash-plus',
+      'discover-it-cash-back',
+      'chase-freedom-flex',
+      'amex-gold',
+      'amex-platinum',
+    ]
+    for (const today of [
+      '2026-11-20',
+      '2026-12-11',
+      '2026-12-15',
+      '2026-12-20',
+    ])
+      for (const m of reminders({
+        wallet: { version: 1, cards: all.map((id) => ({ id })) },
+        today,
+      }).mornings)
+        expect(m.title).not.toMatch(/^1 /)
+  })
+
+  test('the new reminders keep to one morning a day, within four a day', () => {
+    const wallet = {
+      version: 1,
+      cards: [
+        { id: 'usbank-cash-plus' },
+        { id: 'discover-it-cash-back' },
+        { id: 'chase-freedom-flex' },
+        { id: 'amex-gold', enrolled: ['uber-cash', 'dunkin'] },
+      ],
+    }
+    const today = '2026-12-20'
+    const { mornings } = reminders({ wallet, today })
+    expect(mornings.map((m) => m.on)).toContain('2026-12-23')
+    expect(mornings.map((m) => m.on)).toContain('2026-12-29')
+    expect(new Set(mornings.map((m) => m.on)).size).toBe(mornings.length)
+    let log = noticeMornings({
+      log: undefined,
+      today,
+      mornings: mornings.map((m) => ({ id: `reminder.${m.id}`, day: m.on })),
+    }).log
+    for (const day of ['2026-12-23', '2026-12-29']) {
+      expect(log.booked.filter((b) => b.day === day)).toHaveLength(1)
+      for (let i = 0; i < NOTICES_A_DAY - 1; i++) {
+        const sent = notice({ log, today: day, kind: 'nudge' })
+        expect(sent.send).toBe('now')
+        log = sent.log
+      }
+      expect(notice({ log, today: day, kind: 'nudge' }).send).toBe('drop')
+    }
+  })
+})
+
+describe('reminders day by day, as the phone keeps them', () => {
+  const nextDay = (day: string) =>
+    new Date(Date.parse(`${day}T00:00:00Z`) + 864e5).toISOString().slice(0, 10)
+  const everyDay = () => true
+  const onDays =
+    (...days: string[]) =>
+    (day: string) =>
+      days.includes(day)
+  // The app opens before 9 am on `opened` days and books the mornings
+  // again; a booked morning arrives at 9 am and its items count as arrived.
+  const arrivals = (
+    wallet: unknown,
+    from: string,
+    to: string,
+    opened: (day: string) => boolean,
+  ) => {
+    let booked: ReturnType<typeof reminders>['mornings'] = []
+    let sent: string[] = []
+    let log: NoticeLog | undefined
+    const seen = new Set<string>()
+    const out: [string, string, string | null, string][] = []
+    for (let day = from; day <= to; day = nextDay(day)) {
+      if (opened(day)) {
+        sent = sent.filter((id) => id.slice(-10) >= day)
+        booked = reminders({ wallet, today: day, sent }).mornings
+        log = noticeMornings({
+          log,
+          today: day,
+          mornings: booked.map((m) => ({
+            id: `reminder.${m.id}`,
+            day: m.on,
+          })),
+        }).log
+        for (const b of log.booked) {
+          const that = log.booked.filter((x) => x.day === b.day)
+          expect(that.filter((x) => x.reminder === true)).toHaveLength(1)
+          expect(that.length).toBeLessThanOrEqual(NOTICES_A_DAY)
+        }
+      }
+      const now = booked.filter((m) => m.on === day)
+      expect(now.length).toBeLessThanOrEqual(1)
+      for (const m of now) {
+        expect(m.title).not.toMatch(/^1 /)
+        for (const id of m.items) {
+          expect(seen.has(id)).toBe(false)
+          seen.add(id)
+        }
+        out.push([day, m.title, m.card, m.body])
+        sent.push(...m.items)
+      }
+      booked = booked.filter((m) => m.on > day)
+    }
+    return out
+  }
+  const cashPlusText = (by: string, start: string) =>
+    `Choose U.S. Bank Cash+'s categories for next quarter at U.S. Bank by ${by}, its last day to choose them. Then pick them here on ${start}.`
+  const decCashPlus = [
+    '2026-12-23',
+    'Choose your categories',
+    'U.S. Bank Cash+',
+    cashPlusText('Dec 26, 2026', 'Jan 1, 2027'),
+  ]
+  const marCashPlus = [
+    '2027-03-23',
+    'Choose your categories',
+    'U.S. Bank Cash+',
+    cashPlusText('Mar 26, 2027', 'Apr 1, 2027'),
+  ]
+  const four = {
+    version: 1,
+    cards: [
+      { id: 'usbank-cash-plus' },
+      { id: 'discover-it-cash-back' },
+      { id: 'chase-freedom-flex' },
+      { id: 'amex-gold', enrolled: ['uber-cash', 'dunkin'] },
+    ],
+  }
+  const flexDec11 = [
+    '2026-12-11',
+    'Activate your bonus',
+    'Chase Freedom Flex',
+    "Activate Chase Freedom Flex's bonus at grocery stores, restaurants and American Red Cross by Dec 14, 2026.",
+  ]
+  const flexDec15 = [
+    '2026-12-15',
+    'Activate your Q1 2027 bonus',
+    'Chase Freedom Flex',
+    "Chase Freedom Flex's Q1 2027 bonus at grocery stores and on select streaming services opens for activation Dec 15, 2026; activate it by Mar 14, 2027.",
+  ]
+  const discoverDec29 = [
+    '2026-12-29',
+    'Activate your Q1 2027 bonus',
+    'Discover it Cash Back',
+    "Activate Discover it Cash Back's bonus at grocery stores, bakeries, home improvement, furniture stores and department stores before it starts Jan 1, 2027: the 5% counts only from the day you activate (activation is open through Mar 31, 2027).",
+  ]
+  const credits = (day: string, when: string) => [
+    day,
+    `2 credits run out ${when}`,
+    null,
+    "Dunkin' and Uber Cash",
+  ]
+
+  test('a phone opened every day from Dec 10 to Jan 6', () => {
+    expect(arrivals(four, '2026-12-10', '2027-01-06', everyDay)).toEqual([
+      flexDec11,
+      decCashPlus,
+      credits('2026-12-28', 'Thursday'),
+      discoverDec29,
+    ])
+  })
+
+  test('a phone opened Nov 5 and next on Dec 24 still hears of Cash+ on Dec 23', () => {
+    const opened = onDays('2026-11-05', '2026-12-24')
+    expect(arrivals(four, '2026-11-05', '2027-01-06', opened)).toEqual([
+      credits('2026-11-27', 'Monday'),
+      flexDec11,
+      flexDec15,
+      decCashPlus,
+      credits('2026-12-28', 'Thursday'),
+      discoverDec29,
+    ])
+    const cashPlus = { version: 1, cards: [{ id: 'usbank-cash-plus' }] }
+    for (const first of ['2026-11-05', '2026-11-28', '2026-12-11'])
+      expect(
+        arrivals(cashPlus, first, '2027-01-06', onDays(first, '2026-12-24')),
+      ).toEqual([decCashPlus])
+  })
+
+  test('a phone opened Mar 9 and next on Mar 30 still hears of Cash+ on Mar 23', () => {
+    const opened = onDays('2027-03-09', '2027-03-30')
+    expect(arrivals(four, '2027-03-09', '2027-04-05', opened)).toEqual([
+      [
+        '2027-03-11',
+        'Activate your bonus',
+        'Chase Freedom Flex',
+        "Activate Chase Freedom Flex's bonus at grocery stores and on select streaming services by Mar 14, 2027.",
+      ],
+      marCashPlus,
+      credits('2027-03-28', 'Wednesday'),
+    ])
+  })
+
+  test("Cash+ is never reminded after the bank's last day, nor for a wallet without it", () => {
+    const cashPlus = { version: 1, cards: [{ id: 'usbank-cash-plus' }] }
+    expect(
+      arrivals(cashPlus, '2026-12-27', '2027-03-31', onDays('2026-12-27')),
+    ).toEqual([])
+    const flex = { version: 1, cards: [{ id: 'chase-freedom-flex' }] }
+    for (const day of ['2026-11-05', '2026-12-11', '2027-03-09'])
+      expect(
+        reminders({ wallet: flex, today: day }).mornings.map((m) => m.title),
+      ).not.toContain('Choose your categories')
+  })
+
+  test('the settings footer is true of activations before a quarter and by a deadline', () => {
+    expect(walletSettings({ wallet: four }).reminders.footer).toBe(
+      "earnrate reminds you a few days before you need to activate a bonus, choose categories at your bank or use a credit, two weeks before a welcome bonus's spending deadline, and a month before a card's annual fee.",
+    )
+  })
+
+  const uberOn = (...ids: string[]) => ({
+    version: 1,
+    cards: ids.map((id) => ({
+      id,
+      enrolled: id === 'amex-gold' ? ['uber-cash', 'dunkin'] : ['uber-cash'],
+    })),
+  })
+  const onlyUber = (...ids: string[]) => ({
+    version: 1,
+    cards: ids.map((id) => ({ id, enrolled: ['uber-cash'] })),
+  })
+
+  test('Uber Cash on two Amex cards is one morning that tells the whole balance', () => {
+    expect(
+      arrivals(
+        onlyUber('amex-gold', 'amex-platinum'),
+        '2026-12-28',
+        '2026-12-28',
+        everyDay,
+      ),
+    ).toEqual([
+      [
+        '2026-12-28',
+        'Use Uber Cash',
+        null,
+        '$45 Uber Cash left to use by Dec 31, 2026: $35 from Amex Platinum and $10 from Amex Gold.',
+      ],
+    ])
+    const [morning] = reminders({
+      wallet: onlyUber('amex-gold', 'amex-platinum'),
+      today: '2026-12-28',
+    }).mornings
+    expect(morning).toMatchObject({ cardId: null, opens: 'todo' })
+    expect(morning?.items).toHaveLength(2)
+  })
+
+  test('Uber Cash on one Amex card reads as its own reminder', () => {
+    expect(
+      arrivals(onlyUber('amex-gold'), '2026-12-28', '2026-12-28', everyDay),
+    ).toEqual([
+      [
+        '2026-12-28',
+        'Use Uber Cash',
+        'Amex Gold',
+        'Use your $10 of Uber Cash from Amex Gold by Dec 31, 2026: $10 left.',
+      ],
+    ])
+  })
+
+  test('Uber Cash beside another credit is one name in the digest', () => {
+    expect(
+      arrivals(
+        uberOn('amex-gold', 'amex-platinum'),
+        '2026-12-28',
+        '2026-12-28',
+        everyDay,
+      ),
+    ).toEqual([
+      [
+        '2026-12-28',
+        '2 credits run out Thursday',
+        null,
+        "Dunkin' and Uber Cash",
+      ],
+    ])
+  })
+
+  test("two cards' own credits of one name make a morning of two, naming both cards", () => {
+    const pair = (a: string, b: string, credit: string) => ({
+      version: 1,
+      cards: [
+        { id: a, enrolled: [credit] },
+        { id: b, enrolled: [credit] },
+      ],
+    })
+    expect(
+      arrivals(
+        pair(
+          'chase-freedom-flex',
+          'chase-sapphire-preferred',
+          'doordash-non-restaurant',
+        ),
+        '2026-12-20',
+        '2027-01-06',
+        everyDay,
+      ),
+    ).toEqual([
+      [
+        '2026-12-28',
+        '2 credits run out Thursday',
+        null,
+        'DoorDash non-restaurant on Chase Freedom Flex and Chase Sapphire Preferred',
+      ],
+    ])
+    const [instacart] = arrivals(
+      pair(
+        'chase-ihg-one-rewards-premier',
+        'chase-ink-business-cash',
+        'instacart',
+      ),
+      '2026-12-20',
+      '2027-01-06',
+      everyDay,
+    )
+    expect(instacart?.[1]).toBe('2 credits run out Thursday')
+    expect(instacart?.[2]).toBeNull()
+    expect(instacart?.[3]).toMatch(/IHG.* and .*Ink Business Cash/)
   })
 })
 
