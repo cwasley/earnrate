@@ -2009,6 +2009,22 @@ export function askCreditText(card: string, names: string[], nights = 0) {
 // A free night given each cardmember year, valued at its point cap.
 export const FREE_NIGHT_NAME = 'anniversary free night'
 
+export const MEMBERSHIP_AS_FEE = 'the membership it needs counted like a fee'
+
+// A credit whose membership is free only for a trial, then paid for: its
+// tile's line, "Needs paid Instacart+", and why it starts untapped.
+export const paidMembershipNeeds = (membership: string) =>
+  `Needs paid ${membership}`
+export const paidMembershipLeftOut = (
+  credits: { name: string; membership: string }[],
+) =>
+  `Left out until you tap ${credits.length === 1 ? 'it' : 'them'}: ${inOrder(
+    credits.map(
+      (c) =>
+        `${c.name}, which needs ${c.membership}, free for a trial and then paid for`,
+    ),
+  )}.`
+
 // "an anniversary free night each year, up to 40,000 IHG One Rewards points",
 // or "with no point cap" for any standard room.
 export const freeNightText = (

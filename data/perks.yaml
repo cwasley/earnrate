@@ -245,7 +245,10 @@ perks:
 # Credits Chase says to activate, not enroll in, so answers use its word;
 # `with` names the membership activated with the card that the credits come
 # with. The cards' own notes say so ("Activate once on chase.com", "once
-# DashPass is activated with the card").
+# DashPass is activated with the card"). `paid_after_trial` where the card
+# gives that membership free only for a trial and it's paid for after
+# (Instacart+ for 3 months, then $99 a year or a discount off it); United
+# Club's is free through 2027, as long as its credit lasts.
 activate:
   - card: chase-sapphire-reserve
     credits: [stubhub, peloton-credit]
@@ -270,21 +273,27 @@ activate:
   - card: chase-ihg-one-rewards-business
     credits: [instacart]
     with: Instacart+
+    paid_after_trial: true
   - card: chase-ihg-one-rewards-premier
     credits: [instacart]
     with: Instacart+
+    paid_after_trial: true
   - card: chase-ihg-one-rewards-premier-select
     credits: [instacart]
     with: Instacart+
+    paid_after_trial: true
   - card: chase-ink-business-cash
     credits: [instacart]
     with: Instacart+
+    paid_after_trial: true
   - card: chase-ink-business-unlimited
     credits: [instacart]
     with: Instacart+
+    paid_after_trial: true
   - card: chase-united-business
     credits: [instacart]
     with: Instacart+
+    paid_after_trial: true
   - card: chase-united-club
     credits: [instacart]
     with: Instacart+
@@ -294,24 +303,31 @@ activate:
   - card: chase-united-explorer
     credits: [instacart]
     with: Instacart+
+    paid_after_trial: true
   - card: chase-united-quest
     credits: [instacart]
     with: Instacart+
+    paid_after_trial: true
   - card: chase-southwest-plus
     credits: [instacart]
     with: Instacart+
+    paid_after_trial: true
   - card: chase-southwest-premier
     credits: [instacart]
     with: Instacart+
+    paid_after_trial: true
   - card: chase-southwest-priority
     credits: [instacart]
     with: Instacart+
+    paid_after_trial: true
   - card: chase-southwest-performance-business
     credits: [instacart]
     with: Instacart+
+    paid_after_trial: true
   - card: chase-southwest-premier-business
     credits: [instacart]
     with: Instacart+
+    paid_after_trial: true
   - card: chase-united-explorer
     credits: [rideshare]
     verb: opt in
