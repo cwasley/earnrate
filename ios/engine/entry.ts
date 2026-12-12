@@ -4571,6 +4571,7 @@ export type WalletSettings = {
     label: string
     short: string
     privacy: string
+    footer: string
   }
   points: {
     title: string
@@ -5159,6 +5160,8 @@ const ANNOUNCEMENTS_SETTING = {
   label: 'Tell me about big card news',
   short: 'A new card or a short-lived offer, a few times a year at most.',
   privacy: 'Picked on this phone, nothing sent',
+  footer:
+    'earnrate sends every phone the same short list with its card data. Your phone picks what fits your cards on its own.',
 }
 
 const changeCount = (n: number) =>
@@ -7981,6 +7984,9 @@ export type WidgetRow = {
   shortLine: string
   // The travel site the rate needs, for "5% · Chase Travel"; null when none.
   via: string | null
+  // The site without its issuer's name ("Travel"), for where the card's
+  // name and the whole site don't fit on one line; null when no shorter.
+  viaShort: string | null
   art: CardArt | null
 }
 
@@ -8000,15 +8006,26 @@ export type WidgetSheet = {
 function narrowName(c: Catalog, cardId: string): string {
   const card = cardOf(cardId)
   const name = card.short_name ?? names().shortName(cardId)
-  const issuer = c.issuers.find((i) => i.id === card.issuer)
+  const rest = withoutIssuer(c, cardId, name)
+  if (rest === null) return name
+  const first = rest.split(' ')[0] ?? ''
+  return rest.includes(' ') && first !== first.toLowerCase() ? rest : name
+}
+
+// `name` after the card's issuer's name or a word people search it by
+// ("Chase Travel" is "Travel" for a Chase card); null when it doesn't
+// start with one.
+function withoutIssuer(
+  c: Catalog,
+  cardId: string,
+  name: string,
+): string | null {
+  const issuer = c.issuers.find((i) => i.id === cardOf(cardId).issuer)
   const lower = name.toLowerCase()
-  for (const word of [issuer?.name ?? '', ...(issuer?.search ?? [])]) {
-    if (word === '' || !lower.startsWith(`${word.toLowerCase()} `)) continue
-    const rest = name.slice(word.length + 1)
-    const first = rest.split(' ')[0] ?? ''
-    return rest.includes(' ') && first !== first.toLowerCase() ? rest : name
-  }
-  return name
+  for (const word of [issuer?.name ?? '', ...(issuer?.search ?? [])])
+    if (word !== '' && lower.startsWith(`${word.toLowerCase()} `))
+      return name.slice(word.length + 1)
+  return null
 }
 
 // What the widgets say with no cards saved, in full and for the Lock Screen.
@@ -8079,6 +8096,10 @@ export function widgets(request: { wallet?: unknown; today?: string }): {
           short,
           shortLine: `${row.label} · ${said === '' ? short : `${short} ${said}`}`,
           via: row.via ?? null,
+          viaShort:
+            row.via === undefined || row.cardId === null
+              ? null
+              : withoutIssuer(c, row.cardId, row.via),
           art: row.cardId === null ? null : artOf(row.cardId),
         }
       }),

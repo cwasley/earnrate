@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-// Reminders, card changes, store nudges, memberships and point values: most people never
+// Reminders, card changes, announcements, store nudges, memberships and point values: most people never
 // change them, so they live behind the gear.
 struct WalletSettingsSheet: View {
     @Environment(AppModel.self) private var model
@@ -65,6 +65,18 @@ struct WalletSettingsSheet: View {
                         Text(settings.cardChanges.title).foregroundStyle(Color.inkSecondary)
                     } footer: {
                         SettingFooter(line: settings.cardChanges.short, privacy: settings.cardChanges.privacy, more: settings.cardChanges.footer)
+                    }
+                    .surfaceRows()
+                    Section {
+                        // Off until turned on; refused notifications turn it
+                        // back off, and the line under reminders says why.
+                        SwiftUI.Toggle(settings.announcements.label, isOn: Binding(get: { model.announcementsOn }, set: { on in
+                            Task { await model.setAnnouncements(on) }
+                        }))
+                    } header: {
+                        Text(settings.announcements.title).foregroundStyle(Color.inkSecondary)
+                    } footer: {
+                        SettingFooter(line: settings.announcements.short, privacy: settings.announcements.privacy, more: settings.announcements.footer)
                     }
                     .surfaceRows()
                     if let nudges = model.home?.nudges {
@@ -142,6 +154,19 @@ struct WalletSettingsSheet: View {
                         if Task.isCancelled { return }
                     }
                     path = [.applePay]
+                }
+                // `settings:news` opens at full height, `settings:news-on`
+                // and `settings:news-off` then turn announcements on or off
+                // as the switch does.
+                if detail.hasPrefix("news") {
+                    detent = .large
+                    while settings == nil {
+                        try? await Task.sleep(for: .milliseconds(300))
+                        if Task.isCancelled { return }
+                    }
+                    try? await Task.sleep(for: .seconds(1))
+                    if detail == "news-on" { await model.setAnnouncements(true) }
+                    if detail == "news-off" { await model.setAnnouncements(false) }
                 }
             }
             #endif

@@ -24,19 +24,27 @@ const swiftc =
 
 // The app's own fetcher (CardData.swift), compiled on its own, asks a local
 // server for catalog-version.json and prints what it made of it.
-const HARNESS = `import Foundation
+const harness = (news: boolean) => `import Foundation
 
 let base = URL(string: CommandLine.arguments[1])!
 do {
     let latest = try await CardDataFetcher(base: base).latest(etag: nil)
-    if case .version(let version, _, let checks) = latest {
+    if case .version(let version, _, let checks${news ? ', let news' : ''}) = latest {
         print("version \\(version.version)")
-        print("checks \\(checks.map { String(decoding: $0, as: UTF8.self) } ?? "none")")
+        print("checks \\(checks.map { String(decoding: $0, as: UTF8.self) } ?? "none")")${
+          news
+            ? `
+        print("news \\(news.map { String(decoding: $0, as: UTF8.self) } ?? "none")")`
+            : ''
+        }
     }
 } catch {
     print("refused \\(error)")
 }
 `
+const HARNESS = harness(true)
+// Builds before 1.5.2 had no news in their fetcher's answer.
+const SHIPPED_HARNESS = harness(false)
 
 // What yarn site:build writes once a source check has passed: the shape
 // build 49's reader keeps.
@@ -167,22 +175,24 @@ afterAll(async () => {
 const fetchVersion = async (name: string, fetcher = 'fetch') =>
   (await run(path.join(dir, fetcher), [`${base}/${name}/`])).stdout.trim()
 
+const sortedValue = (v: unknown): unknown =>
+  typeof v === 'object' && v !== null ? sorted(v) : v
 const sorted = (o: object): object =>
-  Object.fromEntries(
-    Object.entries(o)
-      .sort(([a], [b]) => (a < b ? -1 : 1))
-      .map(([k, v]) => [
-        k,
-        typeof v === 'object' && v !== null ? sorted(v as object) : v,
-      ]),
-  )
-const builtRead = () =>
+  Array.isArray(o)
+    ? o.map(sortedValue)
+    : Object.fromEntries(
+        Object.entries(o)
+          .sort(([a], [b]) => (a < b ? -1 : 1))
+          .map(([k, v]) => [k, sortedValue(v)]),
+      )
+const shippedRead = () =>
   `version 2026.12.05.6\nchecks ${JSON.stringify(sorted(built.checks ?? {}))}`
+const builtRead = (news = 'none') => `${shippedRead()}\nnews ${news}`
 
 describe.skipIf(!swiftc)("the app's card data check", () => {
   test('reads a version file with check days, and keeps them', async () => {
     expect(await fetchVersion('with')).toBe(
-      'version 2026.12.05.6\nchecks {"amex-platinum":"2026-12-01"}',
+      'version 2026.12.05.6\nchecks {"amex-platinum":"2026-12-01"}\nnews none',
     )
   })
 
@@ -198,14 +208,16 @@ describe.skipIf(!swiftc)("the app's card data check", () => {
     expect(await fetchVersion('built')).toBe(builtRead())
   })
 
-  test('reads one with news beside the checks, keeping the checks as sent and none of the news', async () => {
+  test('reads one with news beside the checks, keeping the checks as sent and the news apart', async () => {
     expect(Object.keys(withNews)).toEqual([
       'format',
       'version',
       'checks',
       'news',
     ])
-    expect(await fetchVersion('news')).toBe(builtRead())
+    expect(await fetchVersion('news')).toBe(
+      builtRead(JSON.stringify(sorted(withNews.news ?? []))),
+    )
   })
 
   test('iPhone 1.3 reads one with news too', async () => {
@@ -224,12 +236,14 @@ describe.skipIf(!swiftc)("the app's card data check", () => {
 
   test('reads one without them as before', async () => {
     expect(await fetchVersion('without')).toBe(
-      'version 2026.12.05.6\nchecks none',
+      'version 2026.12.05.6\nchecks none\nnews none',
     )
   })
 
   test('reads one whose checks it can make nothing of, and keeps none', async () => {
-    expect(await fetchVersion('odd')).toBe('version 2026.12.05.6\nchecks none')
+    expect(await fetchVersion('odd')).toBe(
+      'version 2026.12.05.6\nchecks none\nnews none',
+    )
   })
 })
 
@@ -307,7 +321,7 @@ describe.skipIf(!shipped || !swiftc)('apps already shipped', () => {
       await mkdir(src)
       await writeFile(path.join(src, 'CardData.swift'), files[0] ?? '')
       await writeFile(path.join(src, 'Engine.swift'), files[1] ?? '')
-      await writeFile(path.join(src, 'main.swift'), HARNESS)
+      await writeFile(path.join(src, 'main.swift'), SHIPPED_HARNESS)
       const name = `fetch-${commit}`
       await run(
         'xcrun',
@@ -332,7 +346,7 @@ describe.skipIf(!shipped || !swiftc)('apps already shipped', () => {
     "%s's CardData.swift reads a version file with news as it reads one without",
     async (commit) => {
       expect(await fetchVersion('news', shippedFetcher.get(commit) ?? '')).toBe(
-        builtRead(),
+        shippedRead(),
       )
     },
   )
