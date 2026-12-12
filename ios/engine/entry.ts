@@ -116,6 +116,7 @@ import {
   type ChecklistRowItem,
 } from '../../src/engine/checklist.ts'
 import { EPSILON, HALF_CENT } from '../../src/engine/compare.ts'
+import { activationNotBackdated } from '../../src/engine/dated-actions.ts'
 import {
   changedMarks,
   heldMarks,
@@ -10544,6 +10545,10 @@ const REMINDER_OFFER = {
   no: 'No thanks',
 }
 
+// The date an item is reminded ahead of: its deadline, or the day a bonus
+// that counts only from activation starts.
+const reminderDue = (item: ChecklistRowItem) => item.row.starts ?? item.due
+
 // How many days ahead of its date each kind of item is reminded, or null
 // for kinds with no deadline to miss. An activation that hasn't opened yet
 // is reminded the day it opens.
@@ -10551,6 +10556,9 @@ function reminderLead(item: ChecklistRowItem): number | null {
   if (item.due === null) return null
   switch (item.kind) {
     case 'activate':
+      // At its deadline most of such a bonus is already lost.
+      if (activationNotBackdated(loaded(), item.cardId))
+        return item.row.starts === undefined ? null : 3
       return item.row.when?.startsWith('from ') === true ? 0 : 3
     case 'credit':
       return 3
@@ -10632,18 +10640,19 @@ export function reminders(request: {
   for (const day of days)
     for (const item of rows(day)) {
       const lead = reminderLead(item)
-      if (lead === null || item.due === null || item.due < today) continue
-      const id = `${item.kind}-${item.cardId}-${item.ref ?? item.row.title}-${item.due}`
+      const due = reminderDue(item)
+      if (lead === null || due === null || due < today) continue
+      const id = `${item.kind}-${item.cardId}-${item.ref ?? item.row.title}-${due}`
       if (found.has(id) || sent.has(id)) continue
       labels.set(id, reminderLabel(c, item))
-      const on = addDays(item.due, -lead)
+      const on = addDays(due, -lead)
       // A bonus's pace is said as it will stand that morning, if nothing
       // more is recorded; recording more works the reminders out again.
       // A fee coming says only the fee and the day: whether to keep the
       // card is worked out on its page, with what it counts.
       const body =
         item.kind === 'renewal'
-          ? renewalNotice(c, wallet, item.cardId, item.row.card, item.due)
+          ? renewalNotice(c, wallet, item.cardId, item.row.card, due)
           : item.kind === 'bonus' && on > today
             ? (rows(on).find(
                 (i) => i.kind === 'bonus' && i.cardId === item.cardId,
@@ -10660,7 +10669,7 @@ export function reminders(request: {
         title: reminderTitle(item),
         card: item.row.card,
         body,
-        due: item.due,
+        due,
         remindOn: on < today ? today : on,
         opens: opensOf(item),
       })

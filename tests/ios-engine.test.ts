@@ -1876,7 +1876,11 @@ describe('phase 2: widgets, Siri, Spotlight and reminders', () => {
     const wallet = {
       version: 1,
       cards: [
-        { id: 'amex-gold', enrolled: ['dunkin', 'dining', 'uber-cash'] },
+        {
+          id: 'amex-gold',
+          enrolled: ['dunkin', 'dining', 'uber-cash'],
+          bonus: { opened: '2026-10-11', spent: 1200 },
+        },
         { id: 'amex-platinum', enrolled: ['uber-cash', 'resy'] },
         { id: 'chase-freedom-flex' },
         { id: 'discover-it-cash-back' },
@@ -1900,8 +1904,8 @@ describe('phase 2: widgets, Siri, Spotlight and reminders', () => {
     expect(mornings[0]?.items).toHaveLength(4)
     const mixed = mornings.find((m) => m.on === '2027-03-28')
     expect(mixed).toMatchObject({
-      title: '2 things due Wednesday',
-      body: 'Discover it Cash Back activation and Resy credit',
+      title: '2 things due by Apr 11',
+      body: 'Amex Gold welcome bonus and Resy credit',
     })
     const lone = mornings.find((m) => m.items.length === 1)
     const item = list.find((r) => r.id === lone?.items[0])
@@ -2256,6 +2260,24 @@ describe('reminders for picks at the bank and activations that count late', () =
       walletSettings({ wallet: cashPlus('2026-12-20', false) }).reminders
         .footer,
     ).toMatch(/last day to choose categories/)
+  })
+
+  test("Discover's 5% is reminded before the quarter starts, not as it ends", () => {
+    const at = (day: string, activated = false) =>
+      morningsOf(discover(activated), day)
+    const before = [['2026-12-29', 'Activate your Q1 2027 bonus', 1]]
+    expect(at('2026-12-11')).toEqual(before)
+    expect(at('2026-12-29')).toEqual(before)
+    expect(at('2027-01-05')).toEqual([])
+    expect(at('2027-03-28')).toEqual([])
+    for (const day of ['2026-12-11', '2026-12-29', '2027-01-05', '2027-03-28'])
+      expect(at(day, true)).toEqual([])
+    const [only] = reminders({
+      wallet: discover(false),
+      today: '2026-12-11',
+    }).reminders
+    expect(only).toMatchObject({ due: '2027-01-01', remindOn: '2026-12-29' })
+    expect(only?.body).toMatch(/before it starts Jan 1/)
   })
 })
 

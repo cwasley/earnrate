@@ -100,6 +100,9 @@ export type ChecklistRow = {
   button: string | null // what the row's button says: "Mark used"
   url?: string // where the button goes, when it's a link
   note?: true // earnrate's own corrections: nothing to do
+  // YYYY-MM-DD: a bonus that pays only from the day it's activated starts
+  // then, so activating after it loses days. Set only while it's ahead.
+  starts?: string
 }
 
 export type ChecklistRowItem = ChecklistItem & { row: ChecklistRow }
@@ -223,16 +226,19 @@ export function checklistRows(
                 ? `Activate ${possessive(name)} bonus ${a.where} before it starts ${shortDate(ahead)}: ${counts}${open}.`
                 : `Activate ${possessive(name)} bonus ${a.where} now: ${counts}${open}.`,
           due,
-          row: row(
-            title,
-            'Activate',
-            opens !== null
-              ? `from ${near(opens)}`
-              : ahead !== null
-                ? `before ${near(ahead)}`
-                : 'now',
-            `${rate} from the day you activate`,
-          ),
+          row: {
+            ...row(
+              title,
+              'Activate',
+              opens !== null
+                ? `from ${near(opens)}`
+                : ahead !== null
+                  ? `before ${near(ahead)}`
+                  : 'now',
+              `${rate} from the day you activate`,
+            ),
+            ...(ahead === null ? {} : { starts: ahead }),
+          },
         })
         continue
       }
