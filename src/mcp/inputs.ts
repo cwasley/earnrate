@@ -38,14 +38,14 @@ export const Merchant = z
   .string()
   .min(1)
   .describe(
-    'Merchant name or web address as the user would say it or see it, e.g. "Whole Foods" or "delta.com", or a kind of place, e.g. "restaurants" or "gas station".',
+    'Merchant name or web address as the user would name it or see it, e.g. "Whole Foods" or "delta.com", or a kind of place, e.g. "restaurants" or "gas station".',
   )
 
 export const ChannelInput = z
   .enum(['online', 'in_store'])
   .optional()
   .describe(
-    'How the purchase is made. Omit if unknown; the answer says what it assumed.',
+    'How the purchase is made. Optional: without it, the answer says what it assumed.',
   )
 
 export const DateInput = IsoDate.optional().describe(
@@ -57,11 +57,11 @@ export const CountryInput = z
   .regex(COUNTRY_CODE, 'Use a two-letter country code, like US or FR.')
   .optional()
   .describe(
-    'Where the purchase is made, as a two-letter country code (FR, GB, JP). Pass it when the user is paying abroad or in another currency: abroad, cards are ranked after their foreign transaction fees. Default US.',
+    'Where the purchase is made, as a two-letter country code (FR, GB, JP), for a purchase abroad or in another currency: abroad, cards are ranked after their foreign transaction fees. Default US.',
   )
 
 export const PaymentInput = PaymentMethod.optional().describe(
-  "How the purchase is paid, only when the user says: card (the card itself or its number), apple-pay, google-pay or paypal (PayPal checkout). Optional; omit it when unknown, and never assume Apple Pay. Some rates need one (Apple Card's 2% with Apple Pay, PayPal Cashback's 3% through PayPal checkout), and the answer's assumptions say when paying another way would change the pick.",
+  "How the user says the purchase is paid: card (the card itself or its number), apple-pay, google-pay or paypal (PayPal checkout). Optional: without it, no way of paying is assumed, so a rate that needs one isn't counted (Apple Card's 2% with Apple Pay, PayPal Cashback's 3% through PayPal checkout), and the answer's assumptions say when paying another way would change the pick.",
 )
 
 const MonthInput = YearMonth.describe('A month, YYYY-MM.')
@@ -69,7 +69,7 @@ const MonthInput = YearMonth.describe('A month, YYYY-MM.')
 export const CardId = z
   .string()
   .min(1)
-  .describe('The card id from search_cards, e.g. chase-sapphire-preferred.')
+  .describe("A card's product id, e.g. chase-sapphire-preferred.")
 
 // The filters every catalog-wide answer takes.
 const OfferFilters = {
@@ -90,24 +90,24 @@ const OfferFilters = {
 }
 
 const NamedCard = strictShape('A card in cards', {
-  cardId: z.string().min(1).describe('A card id from search_cards.'),
+  cardId: z.string().min(1).describe("A card's product id, e.g. amex-gold."),
   picks: z
     .record(z.string(), z.array(z.string()).min(1))
     .optional()
     .describe(
-      "Bonus categories the user picked, for cards that have them: choice id → option ids, from search_cards. Ask; don't guess.",
+      "Bonus categories the user picked, for cards that have them: choice id → option ids, as the card's search result lists them.",
     ),
   activated: z
     .array(z.string())
     .optional()
     .describe(
-      'Bonuses the user has activated with the bank, as rule ids from search_cards.',
+      "Bonuses the user has activated with the bank, as rule ids from the card's search result.",
     ),
   enrolled: z
     .array(z.string())
     .optional()
     .describe(
-      "Statement credits the user has enrolled in with the bank, and free nights they use, as ids from search_cards. A credit that needs enrolling counts only when it's here. Ask; never assume.",
+      "Statement credits the user says they have enrolled in with the bank, and free nights the user says they use, as ids from the card's search result. A credit that needs enrolling counts only when it's here.",
     ),
   skippedCredits: z
     .array(z.string())
@@ -137,19 +137,19 @@ const cardFields = {
     .record(z.string(), z.array(z.string()))
     .optional()
     .describe(
-      'For cards where the cardholder picks bonus categories: choice id → option ids, from search_cards, e.g. {"five-percent": ["tv-internet-streaming", "fast-food"]}. Saved for the current period; [] clears a choice\'s picks. Ask the user; don\'t guess.',
+      'For cards where the cardholder picks bonus categories, the user\'s picks: choice id → option ids, as the card\'s search result lists them, e.g. {"five-percent": ["tv-internet-streaming", "fast-food"]}. Saved for the current period; [] clears a choice\'s picks.',
     ),
   anniversary: z
     .string()
     .regex(/^\d{2}-\d{2}$/)
     .optional()
     .describe(
-      "The account's anniversary as MM-DD: for cards whose cap resets on it, and for a fee card's renewal check (whether it still pays for itself before the fee comes due). Optional; the opening date stands in. Ask; don't guess.",
+      "The account's anniversary as MM-DD, as the user gives it: for cards whose cap resets on it, and for a fee card's renewal check (whether it still pays for itself before the fee comes due). Optional; the opening date stands in.",
     ),
   opened: IsoDate.nullable()
     .optional()
     .describe(
-      'Optional: the day the account opened, YYYY-MM-DD. Only for cards with a first-year rate (search_cards lists it), which applies only while a purchase falls in the window; without a date the card is ranked at its standard rates. Ask the user; never guess or assume a card is new. null removes it.',
+      "Optional: the day the account opened, YYYY-MM-DD, as the user gives it. Only for cards with a first-year rate (the card's search result lists it), which applies only while a purchase falls in the window; without a date the card is ranked at its standard rates and isn't treated as new. null removes it.",
     ),
   activated: z
     .array(z.string())
@@ -161,25 +161,25 @@ const cardFields = {
     .record(z.string(), z.number().nonnegative())
     .optional()
     .describe(
-      'Dollars already spent this period on a capped bonus, for a card the user starts tracking partway through: cap key (as list_wallet shows it) → dollars, e.g. {"five-percent-quarterly": 400}. Ask; recorded purchases add to it from then on.',
+      'Dollars the user says are already spent this period on a capped bonus, for a card they start tracking partway through: cap key (as the wallet listing shows it) → dollars, e.g. {"five-percent-quarterly": 400}. Recorded purchases add to it from then on.',
     ),
   milestoneSpent: z
     .record(z.string(), z.number().nonnegative())
     .optional()
     .describe(
-      'Dollars already spent on the card this year, for its spend bonuses (bonuses after a yearly spending total, as search_cards lists them): milestone id → dollars, e.g. {"spend-15k": 9000}. Every purchase on the card counts, so give each milestone the same total. Ask; recorded purchases add to it from then on.',
+      'Dollars the user says are already spent on the card this year, for its spend bonuses (bonuses after a yearly spending total, as the card\'s search result lists them): milestone id → dollars, e.g. {"spend-15k": 9000}. Every purchase on the card counts, so each milestone takes the same total. Recorded purchases add to it from then on.',
     ),
   enrolled: z
     .array(z.string())
     .optional()
     .describe(
-      'Statement credit ids the user has enrolled in with the bank, or, for a credit that needs no enrolling, says they use, and free night ids they say they use (search_cards and list_wallet list each card\'s credits and free nights, e.g. "lululemon" on Amex Platinum, "anniversary-night" on IHG Premier). A credit that needs enrolling counts in answers only once it\'s here, and any credit or free night counts against the annual fee only once it\'s here (or, for a credit, has been used). Replaces the current list. Ask; never assume.',
+      'Statement credit ids the user says they have enrolled in with the bank, or, for a credit that needs no enrolling, the user says they use, and free night ids the user says they use (the card\'s search result and the wallet listing give each card\'s credit and free night ids, e.g. "lululemon" on Amex Platinum, "anniversary-night" on IHG Premier). A credit that needs enrolling counts in answers only once it\'s here, and any credit or free night counts against the annual fee only once it\'s here (or, for a credit, has been used). Replaces the current list.',
     ),
   creditUsed: z
     .record(z.string(), z.number().nonnegative())
     .optional()
     .describe(
-      'Dollars of a statement credit already received this period: credit id → dollars, e.g. {"lululemon": 40}. Ask; recorded purchases add to it from then on.',
+      'Dollars of a statement credit the user says they already received this period: credit id → dollars, e.g. {"lululemon": 40}. Recorded purchases add to it from then on.',
     ),
   skippedCredits: z
     .array(z.string())
@@ -191,7 +191,7 @@ const cardFields = {
     .record(z.string(), z.number().positive().nullable())
     .optional()
     .describe(
-      'What a yearly free night is worth to the user, in dollars, only if they say: free night id → dollars, e.g. {"anniversary-night": 300}. The night then counts at that instead of its point cap, and a night with no point cap counts only this way. Setting one marks the night used, even when enrolled in the same call leaves it out (only skippedCredits naming it says otherwise). null clears it; other nights keep theirs.',
+      'What the user says a yearly free night is worth to them, in dollars: free night id → dollars, e.g. {"anniversary-night": 300}. The night then counts at that instead of its point cap, and a night with no point cap counts only this way. Setting one marks the night used, even when enrolled in the same request leaves it out (only skippedCredits naming it says otherwise). null clears it; other nights keep theirs.',
     ),
   bonus: strictShape('bonus', {
     opened: IsoDate.describe('The day the account opened, YYYY-MM-DD.'),
@@ -217,17 +217,17 @@ const cardFields = {
     .nullable()
     .optional()
     .describe(
-      "A welcome bonus the user is working toward, so purchases recorded on this card count toward it and answers can favor it. Ask when they opened the account; spending needed and the deadline default to the card's published offer. null stops tracking it.",
+      "A welcome bonus the user is working toward, so purchases recorded on this card count toward it and answers can favor it. It needs the day the user opened the account; spending needed and the deadline default to the card's published offer. null stops tracking it.",
     ),
   bonusReceived: z
     .union([MonthInput, z.literal('none')])
     .nullable()
     .optional()
     .describe(
-      'The month the welcome bonus posted, YYYY-MM, or "none" if the card never paid one, only if the user says. Issuers count repeat-bonus waits from it. null forgets it.',
+      'The month the welcome bonus posted, YYYY-MM, or "none" if the card paid no bonus, only if the user says. Issuers count repeat-bonus waits from it. null forgets it.',
     ),
   added: IsoDate.optional().describe(
-    'Leave this out: adding a card saves today. earnrate.dev gives it when putting back a card it removed.',
+    "The day the card was added. Not needed: adding a card saves today's date. Only earnrate.dev gives it, when putting back a card it removed.",
   ),
 }
 export const CardChange = z.object({ cardId: CardId, ...cardFields })
@@ -242,15 +242,15 @@ export const PastCardsInput = z
         .union([MonthInput, z.literal('none')])
         .optional()
         .describe(
-          'YYYY-MM its welcome bonus posted, or "none" if it never paid one.',
+          'YYYY-MM its welcome bonus posted, or "none" if it paid no bonus.',
         ),
       bonusMet: MonthInput.optional().describe(
-        "YYYY-MM a tracked bonus's spending was reached, as list_wallet gives it (bonusMet). Pass it back unchanged; never ask for it.",
+        "YYYY-MM a tracked bonus's spending was reached: the value the wallet listing gives (bonusMet), unchanged. Recorded purchases set it; it isn't something the user is asked for.",
       ),
     }),
   )
   .describe(
-    'Cards the user used to have and no longer holds, with the months they know. Only the card is needed; months make the dates exact. Replaces the saved list, so include the ones to keep; [] clears it.',
+    'Cards the user used to have and no longer holds, with the months they know. Only the card is needed; months make the dates exact. Replaces the saved list: a card left out of it is dropped from the history, and [] clears it.',
   )
 
 export const pastCardInput = (
@@ -306,7 +306,7 @@ export function makeInputs(catalog: Catalog) {
     .enum(categoryIds)
     .optional()
     .describe(
-      `Only for a merchant earnrate may not know, and only if you're confident what kind of business it is: its spending category, e.g. grocery.supermarket for a supermarket, dining for a restaurant, gas for a gas station. Ignored when earnrate knows the merchant. Leave it out if unsure. Categories: ${categoryList}.`,
+      `The spending category of a merchant earnrate may not know, for when the kind of business is certain: e.g. grocery.supermarket for a supermarket, dining for a restaurant, gas for a gas station. Optional, and ignored when earnrate knows the merchant. Categories: ${categoryList}.`,
     )
   // record_purchase can't skip an unknown merchant's caps, so it asks.
   const RecordCategoryInput = CategoryInput.describe(
@@ -320,7 +320,7 @@ export function makeInputs(catalog: Catalog) {
     .array(NamedCard)
     .optional()
     .describe(
-      "Cards the user named in this conversation, to answer for just those cards without saving anything. Leave out to use the user's saved wallet if they have one; with neither, the answer covers every card earnrate knows.",
+      "Cards the user named in this conversation, to answer for just those cards without saving anything. Without it, the answer uses the user's saved wallet if they have one; with neither, it covers every card earnrate knows.",
     )
   const NamedMemberships = Memberships.optional().describe(
     "Memberships the user has, such as amazon-prime or costco, when they're named in the conversation rather than saved.",

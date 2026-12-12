@@ -11,6 +11,16 @@ import {
 } from '../engine/text.ts'
 import type { Recommendation } from '../engine/types.ts'
 
+// The last notes of a welcome-offer answer: what it doesn't judge or link to.
+export const OFFER_ANSWER_NOTES = [
+  "A history line can't show whether an offer is a good deal: it covers only the public offers earnrate recorded.",
+  "earnrate doesn't apply for cards or link to applications: to apply, go to the bank's own site.",
+]
+
+// After saving a card history: what its dates are, and aren't, for.
+export const HISTORY_DATES_NOTE =
+  "A date from a bank's repeat-bonus rule is when its bonus can be earned again, not a reason to close a card."
+
 // The phrase beside each figure in structured content that can fall below
 // zero, from the same functions the text answers use, so a client shows
 // "Costs 1%" rather than printing -1 itself.
