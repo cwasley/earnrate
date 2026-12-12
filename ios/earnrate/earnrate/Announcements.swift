@@ -44,33 +44,36 @@ enum Announcements {
     // data (a 304 or no new release included), after the reminders are set,
     // and when the switch changes. Before the phone's first unlock since it
     // started, the records can't be read, and planning then would book
-    // everything already sent again: it waits for a later run.
+    // everything already sent again: it waits for a later run. The records
+    // are read inside the notice line, so each plan starts from the last.
     static func plan(engine: Engine? = nil, now: Date = .now) async {
-        let news: Any
-        let state: Any?
-        switch CardData.stored(CardData.storedNews) {
-        case .locked: return
-        case .none: news = [Any]()
-        case .data(let data): news = (try? JSONSerialization.jsonObject(with: data)) ?? [Any]()
-        }
-        switch CardData.stored(stateFile) {
-        case .locked: return
-        case .none:
-            // No record yet: one can't be told from an unreadable one while locked.
-            guard UIApplication.shared.isProtectedDataAvailable else { return }
-            state = nil
-        case .data(let data): state = try? JSONSerialization.jsonObject(with: data)
-        }
-        let allowed = await CardChanges.allowed()
-        var fields: [String: Any] = [
-            "news": news,
-            "today": Day.text(now),
-            "hour": Calendar.current.component(.hour, from: now),
-            "cards": CardChanges.cards.map(\.id),
-            "on": on && allowed,
-        ]
-        if let state { fields["state"] = state }
-        await Notices.logged("newsMornings", fields, engine: engine) { data in
+        await Notices.logged("newsMornings", engine: engine, fields: {
+            let news: Any
+            let state: Any?
+            switch CardData.stored(CardData.storedNews) {
+            case .locked: return nil
+            case .none: news = [Any]()
+            case .data(let data): news = (try? JSONSerialization.jsonObject(with: data)) ?? [Any]()
+            }
+            switch CardData.stored(stateFile) {
+            case .locked: return nil
+            case .none:
+                // No record yet: one can't be told from an unreadable one while locked.
+                guard UIApplication.shared.isProtectedDataAvailable else { return nil }
+                state = nil
+            case .data(let data): state = try? JSONSerialization.jsonObject(with: data)
+            }
+            let allowed = await CardChanges.allowed()
+            var fields: [String: Any] = [
+                "news": news,
+                "today": Day.text(now),
+                "hour": Calendar.current.component(.hour, from: now),
+                "cards": CardChanges.cards.map(\.id),
+                "on": on && allowed,
+            ]
+            if let state { fields["state"] = state }
+            return fields
+        }) { data in
             guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
                   let state = object["state"],
                   let stateData = try? JSONSerialization.data(withJSONObject: state),

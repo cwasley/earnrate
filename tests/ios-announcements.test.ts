@@ -89,7 +89,7 @@ describe('planning announcements', () => {
     const plan = body(await swift('Announcements.swift'), 'static func plan(')
     expect(plan.match(/case \.locked: return/g)).toHaveLength(2)
     expect(plan).toMatch(
-      /case \.none:[^]*?guard UIApplication\.shared\.isProtectedDataAvailable else \{ return \}/,
+      /case \.none:[^]*?guard UIApplication\.shared\.isProtectedDataAvailable else \{ return nil \}/,
     )
     const stored = body(
       await swift('CardData.swift'),
@@ -116,7 +116,9 @@ describe('planning announcements', () => {
     const kept = plan.indexOf('CardData.keep(stateData, at: stateFile)')
     expect(set).toBeGreaterThan(-1)
     expect(kept).toBeGreaterThan(set)
-    expect(plan).toContain('await Notices.logged("newsMornings"')
+    expect(plan).toContain(
+      'await Notices.logged("newsMornings", engine: engine, fields: {',
+    )
     expect(source).not.toContain('noticeLog')
     const notices = await swift('Notices.swift')
     const logged = body(notices, 'static func logged(')
@@ -165,6 +167,21 @@ describe('planning announcements', () => {
     const download = body(model, 'private static func downloadNewer(')
     expect(download).toMatch(
       /CardData\.saveChecks\(checks\)\s*CardData\.saveNews\(news\)/,
+    )
+  })
+
+  test('reads its records inside the notice line, so each plan starts from the last', async () => {
+    const plan = body(await swift('Announcements.swift'), 'static func plan(')
+    const logged = plan.indexOf('await Notices.logged(')
+    expect(logged).toBeGreaterThan(-1)
+    for (const read of [
+      'CardData.stored(CardData.storedNews)',
+      'CardData.stored(stateFile)',
+      'await CardChanges.allowed()',
+    ])
+      expect(plan.indexOf(read)).toBeGreaterThan(logged)
+    expect(body(await swift('Notices.swift'), 'static func logged(')).toMatch(
+      /await serially \{\s*guard let fields = await fields\(\) else \{ return \}\s*_ = await call\(name, fields/,
     )
   })
 })

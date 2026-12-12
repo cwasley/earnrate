@@ -66,10 +66,12 @@ enum Notices {
     }
 
     // An engine call that takes the log and returns it changed (announcement
-    // mornings), in line with every other decision. `use` gets the answer
-    // first; the log is saved only after it, and only when it returns true.
-    static func logged(_ name: String, _ fields: [String: Any], engine: Engine? = nil, use: @escaping @MainActor (Data) async -> Bool) async {
+    // mornings), in line with every other decision. `fields` is read in
+    // line too (nil: no call); `use` gets the answer first; the log is saved
+    // only after it, and only when it returns true.
+    static func logged(_ name: String, engine: Engine? = nil, fields: @escaping @MainActor () async -> [String: Any]?, use: @escaping @MainActor (Data) async -> Bool) async {
         await serially {
+            guard let fields = await fields() else { return }
             _ = await call(name, fields, engine: engine, use: use)
         }
     }
