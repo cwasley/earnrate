@@ -909,6 +909,48 @@ describe('a spend bonus, next to a no-fee 2% card', () => {
   })
 })
 
+describe('a card with a fee and a membership it needs', () => {
+  const costco = real.memberships.find((m) => m.id === 'costco')
+  const needsCostco: Catalog = {
+    ...fixture,
+    cards: fixture.cards.map((c) =>
+      c.id === VENTURE ? { ...c, requires_membership: 'costco' } : c,
+    ),
+  }
+  const member: Wallet = { ...example, memberships: ['costco'], cards: [] }
+  const feeLine = (v: FeeCheckView) =>
+    v.counted.find((s) => s.startsWith('The regular'))
+
+  test('the fixture uses a membership with a yearly cost on file', () => {
+    expect(costco?.annual_fee).toBe(65)
+  })
+
+  test('not said to be held, the membership is counted like a fee', () => {
+    const v = feeCheckView(basisOf(VENTURE, null, needsCostco))
+    expect(figures(v)).toEqual({
+      headline: 'Covers $22 of its $160 fee',
+      result: '$138 short',
+      parts: [['earning', 22]],
+    })
+    expect(v.fee).toBe(160)
+    expect(feeLine(v)).toBe(
+      'The regular $95 annual fee, and the membership it needs counted like a fee; no welcome bonus or first-year rates.',
+    )
+  })
+
+  test('with the membership saved, only the annual fee is counted', () => {
+    const v = feeCheckView(basisOf(VENTURE, member, needsCostco))
+    expect(figures(v)).toEqual({
+      headline: 'Covers $22 of its $95 fee',
+      result: '$73 short',
+      parts: [['earning', 22]],
+    })
+    expect(feeLine(v)).toBe(
+      'The regular $95 annual fee; no welcome bonus or first-year rates.',
+    )
+  })
+})
+
 describe('every fee card, in every situation, at every level', () => {
   const catalog = merged()
   const feeCards = catalog.cards.filter(

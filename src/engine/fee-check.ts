@@ -30,6 +30,7 @@ import {
   type SpendingLevel,
 } from './fee-worth.ts'
 import { creditWorth } from './held-text.ts'
+import { membershipCosts, paidMemberships } from './memberships.ts'
 import { liveMilestones } from './milestones.ts'
 import { renewalDue, type Spending } from './renewal.ts'
 import {
@@ -49,6 +50,7 @@ import {
   FREE_NIGHT_NAME,
   inOrder,
   listed,
+  MEMBERSHIP_AS_FEE,
   num,
   pct,
   possessive,
@@ -534,7 +536,17 @@ export function feeCheckBasis(
   const base = yours ? spending.lines : typicalSpendLines(catalog)
   const monthly = sum(base.map((l) => l.monthly))
   const name = shortCardName(card.name)
-  const fee = Math.round(card.annual_fee)
+  const paid = paidMemberships(catalog, {
+    memberships: wallet?.memberships ?? [],
+    heldCards: (wallet?.cards ?? [])
+      .filter((h) => h.id !== card.id)
+      .map((h) => h.id),
+    merchantIds: base.map((l) => l.merchant.merchantId),
+  })
+  const membershipFee = sum(
+    membershipCosts(catalog, [card], paid).map((m) => m.annualFee),
+  )
+  const fee = Math.round(card.annual_fee + membershipFee)
   const valuation = currencyValuation(catalog, { valuations }, card.currency)
   const cents = valuation.centsPerUnit
   const currency = currencyName(catalog, card.currency)
@@ -767,7 +779,7 @@ export function feeCheckBasis(
       ({ perk, price }) =>
         `${perkLabel(perk)}: ${brand?.name ?? ''} charges ${wholeDollars(price.each_way)} each way, counted on every flight.`,
     ),
-    `The regular ${wholeDollars(fee)} annual fee; no welcome bonus or first-year rates.`,
+    `The regular ${wholeDollars(card.annual_fee)} annual fee${membershipFee > 0 ? `, and ${MEMBERSHIP_AS_FEE}` : ''}; no welcome bonus or first-year rates.`,
     entry === undefined ? EARNING_ONLY : '',
   ]
   const named = inOrderShown.filter((p) => priced(p) === undefined)

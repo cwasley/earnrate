@@ -1998,6 +1998,8 @@ export function askCreditText(card: string, names: string[], nights = 0) {
 // A free night given each cardmember year, valued at its point cap.
 export const FREE_NIGHT_NAME = 'anniversary free night'
 
+export const MEMBERSHIP_AS_FEE = 'the membership it needs counted like a fee'
+
 // "an anniversary free night each year, up to 40,000 IHG One Rewards points",
 // or "with no point cap" for any standard room.
 export const freeNightText = (
