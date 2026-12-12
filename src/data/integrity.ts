@@ -864,8 +864,8 @@ function perksProblems(
   return problems
 }
 
-// Off until data/perks.yaml has a card_perks entry for every fee card.
-const EVERY_FEE_CARD_HAS_PERKS: boolean = false
+// Every fee card needs a card_perks entry in data/perks.yaml.
+const EVERY_FEE_CARD_HAS_PERKS: boolean = true
 
 // Fee cards with no card_perks entry (an empty `perks: []` counts).
 export function missingCardPerks(catalog: Catalog): string[] {
