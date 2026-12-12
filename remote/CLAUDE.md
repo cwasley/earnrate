@@ -9,7 +9,7 @@
 
 ## Build and deploy
 
-- `yarn remote:build` writes `remote/catalog.gen.json` (the card data, imported as `earnrate:bundle`), `yarn remote:check` bundles it without deploying (CI runs it) and `yarn remote:deploy` deploys it; redeploy it with the site after data changes.
+- `yarn remote:build` writes `remote/catalog.gen.json` (the card data, imported as `earnrate:bundle`, with the version, short commit and data version `list_wallet` reports), `yarn remote:check` bundles it without deploying (CI runs it) and `yarn remote:deploy` deploys it; deploy it with `yarn deploy` (`scripts/CLAUDE.md`, Deploying), with the site after data changes.
 
 ## Logs, counts and limits
 

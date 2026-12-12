@@ -448,7 +448,7 @@ describe('tools', () => {
   test('list_wallet names the running version, and a cap reply its after-cap rate', async () => {
     const client = await connect(await walletCopy())
     const list = await client.callTool({ name: 'list_wallet', arguments: {} })
-    expect(text(list)).toMatch(/^This is .*Running earnrate 0\.0\.0-test\./)
+    expect(text(list)).toMatch(/^This is .*Running earnrate 0\.0\.0-test\.$/m)
     const first = await client.callTool({
       name: 'record_purchase',
       arguments: {

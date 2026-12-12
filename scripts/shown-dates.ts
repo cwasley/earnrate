@@ -14,11 +14,18 @@ export const GUARDED_BUILDS: ReadonlySet<string> = new Set([
   'remote:build',
   'remote:deploy',
   'ios:engine',
+  'deploy',
 ])
 
 // The variable that lets a build ship anyway, and the value that does it.
 export const STALE_DATES_VAR = 'EARNRATE_STALE_DATES'
 export const STALE_DATES_WARN = 'warn'
+// What the guard prints when it ran and every date held, and what it prints
+// around the stale cards when the override ships them. `yarn deploy` reads
+// both, to tell a pass from a warning from a guard that never ran.
+export const GUARD_PASSED =
+  'No card shows a date before the last weekly source check.'
+export const STALE_BANNER = `!!! ${STALE_DATES_VAR}=${STALE_DATES_WARN}: building with dates older than the last weekly source check !!!`
 
 // The failure's message, or null when every date holds.
 export function shownDatesProblem(catalog: CheckCatalog): string | null {

@@ -218,7 +218,7 @@ describe('remote connector', () => {
     const listed = await client.callTool({ name: 'list_wallet', arguments: {} })
     expect(text(listed)).toMatch(/saved wallet has no cards yet/)
     expect(text(listed)).toMatch(
-      /^This is your hosted earnrate wallet\. It was started (just now|\d+ minutes? ago)\./,
+      /^This is your hosted earnrate wallet\. It was started (just now|\d+ minutes? ago)\. Running earnrate 0\.0\.0-test \(a1b2c3d, data 2026\.12\.12\.2\)\.$/m,
     )
     const all = await client.callTool({
       name: 'best_card_for_purchase',

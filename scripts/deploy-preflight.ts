@@ -1,0 +1,300 @@
+// What `yarn deploy` decides before it deploys, as pure functions over what
+// git, gh and the check-date guard said, so tests never shell out.
+import { GUARD_PASSED, STALE_BANNER } from './shown-dates.ts'
+
+export const WORKERS = ['remote', 'site', 'pass'] as const
+export type Worker = (typeof WORKERS)[number]
+
+// A finished command. `code` is null when the program isn't installed.
+export type Ran = { code: number | null; stdout: string; stderr: string }
+
+export type Check = { outcome: 'ok' | 'warn' | 'stop'; text: string }
+
+const ok = (text: string): Check => ({ outcome: 'ok', text })
+const stop = (text: string): Check => ({ outcome: 'stop', text })
+
+const count = (n: number, noun: string) =>
+  `${String(n)} ${noun}${n === 1 ? '' : 's'}`
+export const firstLine = (text: string) => text.trim().split('\n')[0] ?? ''
+
+export const USAGE =
+  'Usage: yarn deploy [remote] [site] [pass] [--skip-ci]\nNo names deploys all three, in that order.'
+
+export type DeployArgs = { workers: Worker[]; skipCi: boolean }
+
+export function parseDeployArgs(
+  argv: string[],
+): DeployArgs | { error: string } {
+  const unknown = argv.filter(
+    (a) => a !== '--skip-ci' && !(WORKERS as readonly string[]).includes(a),
+  )
+  if (unknown.length > 0)
+    return { error: `Not a Worker or a flag: ${unknown.join(', ')}` }
+  const named = WORKERS.filter((w) => argv.includes(w))
+  return {
+    workers: named.length === 0 ? [...WORKERS] : named,
+    skipCi: argv.includes('--skip-ci'),
+  }
+}
+
+// `git status --porcelain`: ignored files never appear in it.
+export function treeCheck(status: Ran): Check {
+  if (status.code !== 0)
+    return stop(
+      `git status failed, so the working tree can't be read: ${firstLine(status.stderr) || 'no message'}`,
+    )
+  const lines = status.stdout.split('\n').filter((l) => l.trim() !== '')
+  if (lines.length === 0) return ok('The working tree is clean.')
+  const shown = lines.slice(0, 5).map((l) => `        ${l}`)
+  const more =
+    lines.length > 5 ? [`        and ${String(lines.length - 5)} more`] : []
+  return stop(
+    [
+      `The working tree has ${count(lines.length, 'uncommitted change')}. Commit or stash them: a deploy ships exactly what CI checked.`,
+      ...shown,
+      ...more,
+    ].join('\n'),
+  )
+}
+
+// `git branch --show-current`, empty on a detached HEAD.
+export function branchCheck(branch: string): Check {
+  const name = branch.trim()
+  if (name === 'main') return ok('On main.')
+  return stop(
+    name === ''
+      ? 'HEAD is detached, not on main. Deploys go from main: git switch main'
+      : `On ${name}, not main. Deploys go from main: git switch main`,
+  )
+}
+
+export type OriginFacts = {
+  fetch: Ran // FETCH_MAIN
+  head: string // git rev-parse HEAD
+  origin: string // git rev-parse origin/main
+  counts: string // git rev-list --left-right --count HEAD...origin/main
+}
+
+// Names origin/main as the ref to move: a bare `git fetch origin main` leaves
+// it where it was in a clone whose fetch refspec doesn't cover main.
+export const FETCH_MAIN = [
+  'fetch',
+  'origin',
+  '+refs/heads/main:refs/remotes/origin/main',
+]
+
+export function originCheck(facts: OriginFacts): Check {
+  if (facts.fetch.code !== 0)
+    return stop(
+      `Fetching origin's main failed, so origin/main may be out of date: ${firstLine(facts.fetch.stderr) || 'no message'}`,
+    )
+  const head = facts.head.trim()
+  if (head !== '' && head === facts.origin.trim())
+    return ok(`HEAD is origin/main (${head.slice(0, 7)}).`)
+  const [ahead = 0, behind = 0] = facts.counts.trim().split(/\s+/).map(Number)
+  if (ahead > 0 && behind > 0)
+    return stop(
+      `HEAD and origin/main have diverged (${count(ahead, 'commit')} only here, ${count(behind, 'commit')} only on origin). Deploys go from origin/main's commit.`,
+    )
+  if (behind > 0)
+    return stop(
+      `HEAD is ${count(behind, 'commit')} behind origin/main. Run: git pull`,
+    )
+  if (ahead > 0)
+    return stop(
+      `HEAD has ${count(ahead, 'commit')} that origin/main doesn't. Push, then wait for CI.`,
+    )
+  return stop('HEAD is not origin/main.')
+}
+
+export const CI_COMMAND = (sha: string) => [
+  'run',
+  'list',
+  '--workflow',
+  'ci.yml',
+  '--commit',
+  sha,
+  '--limit',
+  '20',
+  '--json',
+  'status,conclusion,url,createdAt',
+]
+
+type CiRun = {
+  status: string
+  conclusion: string | null
+  url: string
+  createdAt: string
+}
+
+function ciRuns(stdout: string): CiRun[] | null {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(stdout)
+  } catch {
+    return null
+  }
+  if (!Array.isArray(parsed)) return null
+  const runs = parsed as (Partial<CiRun> | null)[]
+  return runs.every(
+    (r) =>
+      typeof r?.status === 'string' &&
+      typeof r.url === 'string' &&
+      typeof r.createdAt === 'string',
+  )
+    ? (runs as CiRun[])
+    : null
+}
+
+const SKIP_HINT =
+  'Only for an urgent fix, --skip-ci deploys without this check.'
+
+// The newest ci.yml run for the commit (a re-run keeps its run and takes its
+// newest attempt's state).
+export function ciCheck(gh: Ran, sha: string): Check {
+  const short = sha.trim().slice(0, 7)
+  if (gh.code === null)
+    return stop(
+      `gh isn't installed, so CI for ${short} can't be read. Install the GitHub CLI (brew install gh), then: gh auth login`,
+    )
+  if (gh.code !== 0) {
+    const signedOut =
+      gh.code === 4 || /gh auth login|HTTP 401|Bad credentials/i.test(gh.stderr)
+    return stop(
+      signedOut
+        ? `gh is signed out, so CI for ${short} can't be read. Run: gh auth login`
+        : `gh couldn't read CI for ${short}: ${firstLine(gh.stderr) || `exit ${String(gh.code)}`}`,
+    )
+  }
+  const runs = ciRuns(gh.stdout)
+  if (runs === null)
+    return stop(`gh's answer about CI for ${short} wasn't a list of runs.`)
+  const latest = runs.toSorted((a, b) =>
+    b.createdAt.localeCompare(a.createdAt),
+  )[0]
+  if (latest === undefined)
+    return stop(
+      `No CI run for ${short} yet. A push to main starts one; wait for it. ${SKIP_HINT}`,
+    )
+  if (latest.status !== 'completed')
+    return stop(
+      `CI is still running for ${short} (${latest.status}): ${latest.url}\n        Wait for it to finish. ${SKIP_HINT}`,
+    )
+  if (latest.conclusion !== 'success')
+    return stop(
+      `CI did not pass for ${short} (${latest.conclusion ?? 'no conclusion'}): ${latest.url}\n        Fix main first. ${SKIP_HINT}`,
+    )
+  return ok(`CI passed for ${short}: ${latest.url}`)
+}
+
+export function ciSkipped(sha: string): Check {
+  return {
+    outcome: 'warn',
+    text: `--skip-ci: CI FOR ${sha.trim().slice(0, 7)} WAS NOT CHECKED. It may be red or still running.`,
+  }
+}
+
+// EARNRATE_CHECKS swaps or drops the checked dates a build ships, and an
+// empty one skips the guard: fine for tests, never for a deploy.
+export function checksOverride(value: string | undefined): Check | null {
+  if (value === undefined) return null
+  return stop(
+    `EARNRATE_CHECKS is set (${value === '' ? 'empty' : value}), so the builds wouldn't use origin's checked dates. Unset it to deploy.`,
+  )
+}
+
+// scripts/fetch-checks.ts run as a guarded build; its own output is shown
+// as it runs. It exits 0 without running the guard when origin has no
+// source-checks branch, which a build allows and a deploy should hear about.
+export function datesCheck(guard: Ran): Check {
+  if (guard.code !== 0)
+    return stop(
+      'The check-date guard (scripts/fetch-checks.ts) stopped the deploy: its message is above.',
+    )
+  if (guard.stderr.includes(STALE_BANNER))
+    return {
+      outcome: 'warn',
+      text: 'EARNRATE_STALE_DATES=warn: SHIPPING DATES OLDER THAN THE LAST WEEKLY SOURCE CHECK (cards above). Record their check right after.',
+    }
+  if (guard.stdout.includes(GUARD_PASSED))
+    return ok('The check-date guard passed.')
+  return {
+    outcome: 'warn',
+    text: 'THE CHECK-DATE GUARD DID NOT RUN (scripts/fetch-checks.ts says why above), so no date was held to the last weekly source check.',
+  }
+}
+
+export type Deployed = {
+  worker: Worker
+  state: 'deployed' | 'failed' | 'not run'
+  code?: number | null
+}
+
+export async function deployEach(
+  workers: readonly Worker[],
+  deployOne: (worker: Worker) => Promise<number | null>,
+): Promise<Deployed[]> {
+  const results: Deployed[] = []
+  let stopped = false
+  for (const worker of workers) {
+    if (stopped) {
+      results.push({ worker, state: 'not run' })
+      continue
+    }
+    const code = await deployOne(worker)
+    if (code === 0) results.push({ worker, state: 'deployed' })
+    else {
+      results.push({ worker, state: 'failed', code })
+      stopped = true
+    }
+  }
+  return results
+}
+
+export type Live =
+  'passed' | 'failed' | 'remote not chosen' | 'remote not deployed'
+
+export type Summary = {
+  commit: string
+  version: string
+  dataVersion: string
+  deployed: Deployed[]
+  live: Live
+  warnings: string[]
+}
+
+const LIVE_TEXT: Record<Live, string> = {
+  passed: 'passed',
+  failed: 'FAILED (its report is above)',
+  'remote not chosen': "not run (remote wasn't part of this deploy)",
+  'remote not deployed': "not run (remote wasn't deployed)",
+}
+
+function deployedText(d: Deployed, all: Deployed[]): string {
+  if (d.state === 'deployed') return 'deployed'
+  const failed = all.find((x) => x.state === 'failed')?.worker ?? ''
+  if (d.state === 'not run') return `NOT DEPLOYED (stopped after ${failed})`
+  // A deploy command can fail after wrangler finished (the site's ends with
+  // an IndexNow ping), so a failure isn't proof the old build is still live.
+  return `FAILED (yarn ${d.worker}:deploy ${d.code === null ? "couldn't start" : `exited ${String(d.code)}`}); its output above says how far it got`
+}
+
+export function summaryLines(s: Summary): string[] {
+  const row = (label: string, value: string) => `  ${label.padEnd(12)}${value}`
+  return [
+    'Summary',
+    row('commit', s.commit),
+    row('earnrate', s.version),
+    row('data', s.dataVersion),
+    ...s.deployed.map((d) => row(d.worker, deployedText(d, s.deployed))),
+    row('live check', LIVE_TEXT[s.live]),
+    ...s.warnings.map((w) => row('warning', w)),
+  ]
+}
+
+export function succeeded(s: Summary): boolean {
+  return (
+    s.deployed.every((d) => d.state === 'deployed') &&
+    (s.live === 'passed' || s.live === 'remote not chosen')
+  )
+}
