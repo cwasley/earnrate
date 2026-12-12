@@ -62,9 +62,17 @@ const TELLS_THE_MODEL: [string, RegExp][] = [
   ['confirm with', /\bconfirm with\b/i],
   ["don't", /\b(don't|do not) (ask|say|guess|assume|press|suggest)\b/i],
   ['make sure', /\b(make|be) sure\b/i],
+  ['the model', /\bthe (model|assistant)\b/i],
+  ['ensure', /\bensure\b/i],
+  ['double-check', /\bdouble-check\b/i],
+  [
+    'before doing',
+    /\bbefore (calling|using|removing|deleting|saving|replacing|switching|answering)\b/i,
+  ],
+  ['only if the user', /\bonly (if|when) the user\b/i],
   [
     'a command',
-    /(^|[.;:!?] )(say|leave|use|give|show|include|present|confirm|rank|read|check|save|add|remove|record|set|keep|put|send|treat|prefer|avoid|let|wait)\b/i,
+    /(^|[.;:!?] )(say|leave|use|give|show|include|present|confirm|rank|read|check|save|add|remove|record|set|keep|put|send|treat|prefer|avoid|let|wait|remind|recommend|suggest|explain|warn|encourage|verify|double-check|note|describe|request|prompt|try|consider|follow|respond|reply|return|answer|do|be|make|ensure)\b/i,
   ],
 ]
 
@@ -112,29 +120,43 @@ function fieldTexts(
   ]
 }
 
+type Tool = {
+  name: string
+  description?: string
+  title?: string
+  annotations?: { title?: string }
+  inputSchema: unknown
+  outputSchema?: unknown
+}
+
+// Every text a client shows the model for a tool.
+const toolFindings = (tool: Tool): string[] =>
+  [
+    ['description', tool.description ?? ''] as [string, string],
+    ['title', tool.title ?? ''] as [string, string],
+    ['annotations.title', tool.annotations?.title ?? ''] as [string, string],
+    ...fieldTexts(tool.inputSchema as Schema, 'input'),
+    ...fieldTexts(tool.outputSchema as Schema | undefined, 'output'),
+  ].flatMap(([where, words]) =>
+    tellsTheModel(words, where.endsWith('title')).map(
+      (hit) => `${tool.name} ${where}: ${hit}`,
+    ),
+  )
+
 describe('tool descriptions only describe', () => {
   test.each([
     ['local', local, 15],
     ['hosted', hosted, 19],
   ] as const)(
-    'no %s tool description, title, hint or input field names another tool or tells the model what to do',
+    'no %s tool description, title, hint, input or output field names another tool or tells the model what to do',
     async (_, start, count) => {
       const client = await start()
       const { tools } = await client.listTools()
       expect(tools).toHaveLength(count)
-      const found: string[] = []
-      for (const tool of tools) {
-        const texts: [string, string][] = [
-          ['description', tool.description ?? ''],
-          ['title', tool.title ?? ''],
-          ['annotations.title', tool.annotations?.title ?? ''],
-          ...fieldTexts(tool.inputSchema as Schema, 'input'),
-        ]
-        for (const [where, words] of texts)
-          for (const hit of tellsTheModel(words, where.endsWith('title')))
-            found.push(`${tool.name} ${where}: ${hit}`)
-      }
-      expect(found).toEqual([])
+      expect(
+        tools.flatMap((t) => fieldTexts(t.outputSchema as Schema, 'output')),
+      ).not.toEqual([])
+      expect(tools.flatMap(toolFindings)).toEqual([])
     },
   )
 
@@ -152,6 +174,12 @@ describe('tool descriptions only describe', () => {
       'Mention the annual fee alongside each card.',
       'Include cards already in the wallet.',
       'the id update_card takes',
+      'Remind the user to activate quarterly bonuses.',
+      'Before removing, double-check with the user.',
+      'Recommend in-store if unsure.',
+      'It takes the card the model picked.',
+      'Ensure the card is saved.',
+      'Spending as of today, only if the user says.',
     ]
     for (const words of before)
       expect(tellsTheModel(words), words).not.toEqual([])
@@ -160,6 +188,73 @@ describe('tool descriptions only describe', () => {
       tellsTheModel(
         'It answers questions like "which card should I get for Amazon?".',
       ),
+    ).toEqual([])
+  })
+
+  test('the check reads input and output fields, and catches commands a strict reader flags', () => {
+    const planted: Tool[] = [
+      {
+        name: 'planted_description',
+        description: 'Remind the user to activate quarterly bonuses.',
+        inputSchema: {},
+      },
+      {
+        name: 'planted_description_two',
+        description:
+          'Removes a card. Before removing, double-check with the user.',
+        inputSchema: {},
+      },
+      {
+        name: 'planted_input',
+        inputSchema: {
+          properties: {
+            channel: { description: 'Recommend in-store if unsure.' },
+          },
+        },
+      },
+      {
+        name: 'planted_output',
+        inputSchema: {},
+        outputSchema: {
+          properties: {
+            rows: {
+              items: {
+                properties: {
+                  net: {
+                    description:
+                      'Show `netText` beside it, never this number with a minus.',
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    ]
+    for (const tool of planted)
+      expect(toolFindings(tool), tool.name).not.toEqual([])
+    expect(
+      toolFindings({
+        name: 'described',
+        description:
+          'Returns the saved wallet. It explains the store behind an answer.',
+        inputSchema: {
+          properties: {
+            met: {
+              description:
+                'The month the spending was reached, YYYY-MM, as the user gives it.',
+            },
+          },
+        },
+        outputSchema: {
+          properties: {
+            net: {
+              description:
+                'Below zero when the fees outweigh the rewards. `netText` is the same figure in words, with no minus sign.',
+            },
+          },
+        },
+      }),
     ).toEqual([])
   })
 
