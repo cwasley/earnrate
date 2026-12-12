@@ -21,6 +21,8 @@ The Instacart notes on the three IHG cards, United Business, Explorer and Quest 
 
 With every credit counted, "Is the fee worth it?" for a card not held moves up by the new credits' yearly value and keeps its verdict, "Worth it if you use the credits": United Quest $175 → $375 ahead, IHG Business $292 → $392, IHG Premier $180 → $330 and IHG Premier Select $44 → $394.
 
+**American Express.** The todos on the Delta SkyMiles Gold, Platinum and Reserve and Marriott Bonvoy Business no longer say the welcome offer ends 11/04/2026, or that it has a $250 or $300 statement credit, two Delta Comfort Flight Certificates or a Free Night Award earnrate doesn't count: the card pages now show only "As high as" 80,000, 90,000 and 125,000 bonus miles and "Earn 75,000 Marriott Bonvoy Bonus Points", with no end date, as the data already records. The Platinum Card's $250 Airbnb Experiences credit, in its terms, unlocks only after a prepaid Airbnb Luxe booking through Amex Travel, so like Business Platinum's it isn't entered; a comment in the card file says so.
+
 ## 2026.12.11.1
 
 Wording only; no rates, credits or offers changed. "Activity through Citi Travel" and "Citi Travel activities" find attractions booked through Citi Travel (`citi-travel-attractions`), which Citi's terms call attractions.

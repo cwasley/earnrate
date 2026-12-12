@@ -83,6 +83,16 @@
       card: chase-marriott-bonvoy-boundless
       field: todo
       summary: The todo describes Chase's current offer, 3 Free Night Awards (each up to 50,000 points) after $3,000 in purchases in the first 3 months, in place of the one-week 200,000-point offer seen Nov 8. A welcome offer holds only points or dollars, so it still isn't recorded.
+    - cause: wording
+      cards:
+        [
+          amex-delta-skymiles-gold,
+          amex-delta-skymiles-platinum,
+          amex-delta-skymiles-reserve,
+          amex-marriott-bonvoy-business,
+        ]
+      field: todo
+      summary: The todos no longer say the welcome offer ends 11/04/2026 or has a part earnrate doesn't count (a $250 or $300 statement credit on the Delta Gold and Platinum, two Delta Comfort Flight Certificates on the Reserve, a Free Night Award on Marriott Bonvoy Business). Amex's card pages now show only the miles or points, with no end date; the offers recorded are unchanged.
 
 - version: '2026.12.11.1'
   date: 2026-12-11
