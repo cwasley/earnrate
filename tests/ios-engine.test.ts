@@ -2261,7 +2261,7 @@ describe('reminders for picks at the bank and activations that count late', () =
     expect(
       walletSettings({ wallet: cashPlus('2026-12-20', false) }).reminders
         .footer,
-    ).toMatch(/last day to choose categories/)
+    ).toMatch(/choose categories at your bank/)
   })
 
   test("Discover's 5% is reminded before the quarter starts, not as it ends", () => {
@@ -2549,6 +2549,12 @@ describe('reminders day by day, as the phone keeps them', () => {
       expect(
         reminders({ wallet: flex, today: day }).mornings.map((m) => m.title),
       ).not.toContain('Choose your categories')
+  })
+
+  test('the settings footer is true of activations before a quarter and by a deadline', () => {
+    expect(walletSettings({ wallet: four }).reminders.footer).toBe(
+      "earnrate reminds you a few days before you need to activate a bonus, choose categories at your bank or use a credit, two weeks before a welcome bonus's spending deadline, and a month before a card's annual fee.",
+    )
   })
 
   test("two cards' own credits of one name make a morning of two, naming both cards", () => {

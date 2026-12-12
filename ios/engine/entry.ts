@@ -10538,7 +10538,7 @@ const REMINDER_SETTING = {
   short: 'Activations, credits, bonus deadlines and fees.',
   privacy: 'Set on this phone, nothing sent',
   footer:
-    "earnrate reminds you a few days before an activation deadline, a bank's last day to choose categories, or a credit you use runs out, two weeks before a welcome bonus's spending deadline, and a month before a card's annual fee.",
+    "earnrate reminds you a few days before you need to activate a bonus, choose categories at your bank or use a credit, two weeks before a welcome bonus's spending deadline, and a month before a card's annual fee.",
   denied: 'Notifications for earnrate are off in the Settings app.',
   openSettings: 'Open Settings',
 }
