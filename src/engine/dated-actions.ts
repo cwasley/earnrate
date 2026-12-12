@@ -65,6 +65,23 @@ export const lateStartText = (days: number) =>
 export const lateStartRow = (days: number) =>
   `starts ${String(days)} business ${days === 1 ? 'day' : 'days'} after choosing`
 
+// Whether the card's activated bonuses pay only from the day they're
+// activated, not from the period's first day (Discover, not Chase).
+export const activationNotBackdated = (catalog: Catalog, cardId: string) =>
+  catalog.perks?.activation_not_backdated?.some((c) => c.card === cardId) ===
+  true
+
+// "the 5% counts only from the day you activate"
+export const countsFromActivationText = (rate: string) =>
+  `the ${rate} counts only from the day you activate`
+
+// The same for one rule's rate as an answer gives it (a first-year boost
+// included), or null when activating by the deadline counts the period.
+export const notBackdatedNote = (catalog: Catalog, card: Card, rate: number) =>
+  activationNotBackdated(catalog, card.id)
+    ? countsFromActivationText(bareRate(rate, card.currency))
+    : null
+
 // The rate ("5%") an activation group pays only from the day it's
 // activated, or null when activating by the deadline counts the whole
 // period (Chase) or nothing on file says otherwise.
@@ -73,13 +90,11 @@ export function notBackdatedRate(
   card: Card,
   ruleIds: string[],
 ): string | null {
-  const onFile = catalog.perks?.activation_not_backdated?.some(
-    (c) => c.card === card.id,
-  )
   const rates = card.rules
     .filter((r) => ruleIds.includes(r.id))
     .map((r) => r.rate)
-  if (onFile !== true || rates.length === 0) return null
+  if (!activationNotBackdated(catalog, card.id) || rates.length === 0)
+    return null
   return bareRate(Math.max(...rates), card.currency)
 }
 

@@ -47,6 +47,7 @@ import {
   lateStartRow,
   lateStartText,
   changeMonthsNow,
+  countsFromActivationText,
   nextChooseWindow,
   notBackdatedRate,
 } from './dated-actions.ts'
@@ -207,7 +208,7 @@ export function checklistRows(
       const rate = notBackdatedRate(catalog, card, a.ids)
       if (rate !== null) {
         const ahead = a.from !== null && a.from > today ? a.from : null
-        const counts = `the ${rate} counts only from the day you activate`
+        const counts = countsFromActivationText(rate)
         const open =
           a.activateBy === null
             ? ''

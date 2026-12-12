@@ -1350,7 +1350,7 @@ describe('#28 first-year rates', () => {
       )
       expectSome(
         unactivated.warnings,
-        /^Activate this bonus with Discover \(it's free\) by Dec 31, 2026 to earn 10% cash back here/,
+        /^Activate this bonus with Discover \(it's free\) now to earn 10% cash back here through Dec 31, 2026: the 10% counts only from the day you activate\.$/,
       )
     },
   )

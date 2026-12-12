@@ -22,6 +22,7 @@ import {
   type CardEvaluation,
 } from './evaluate.ts'
 import { introWindows, openedOn, withIntro } from './intro.ts'
+import { notBackdatedNote } from './dated-actions.ts'
 import {
   effectiveMemberships,
   membershipName,
@@ -1050,9 +1051,15 @@ function warningsFor(
       rule.activate_from !== undefined && rule.activate_from > today
         ? rule.activate_from
         : undefined
-    const when = activateWhen(later ?? null, rule.activate_by ?? null)
+    const fromDay = notBackdatedNote(
+      catalog,
+      card,
+      withIntro(rule.rate, rule.id, windows),
+    )
+    const by = fromDay === null ? (rule.activate_by ?? null) : null
+    const when = activateWhen(later ?? null, by)
     warnings.push(
-      `Activate this bonus with ${issuerName(catalog, card)} (it's free)${when} to earn ${rate} here${rule.valid_to === undefined ? '' : ` through ${shortDate(rule.valid_to)}`}.`,
+      `Activate this bonus with ${issuerName(catalog, card)} (it's free)${fromDay !== null && when === '' ? ' now' : when} to earn ${rate} here${rule.valid_to === undefined ? '' : ` through ${shortDate(rule.valid_to)}`}${fromDay === null ? '' : `: ${fromDay}`}.`,
     )
   }
   for (const rule of evaluation.activateNext) {

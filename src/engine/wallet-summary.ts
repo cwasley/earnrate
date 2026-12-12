@@ -36,6 +36,7 @@ import { choicePeriod, daysBetween, inEffect, periodEnd } from './periods.ts'
 import { STALE_AFTER_DAYS } from './recommend.ts'
 import { rotationGap } from './rotation.ts'
 import { activationName, activationRules } from './setup.ts'
+import { countsFromActivationText, notBackdatedRate } from './dated-actions.ts'
 import {
   backText,
   CAP_PERIODS,
@@ -583,16 +584,18 @@ function toActivate(
   today: string,
 ): string[] {
   return activationsDue(catalog, card, held, today).map((a) => {
+    const fromDay = notBackdatedRate(catalog, card, a.ids)
     const window = activateWhen(
       a.activateFrom !== null && a.activateFrom > today ? a.activateFrom : null,
-      a.activateBy,
+      fromDay === null ? a.activateBy : null,
     )
     const deadline = window === '' ? '' : `activate${window}`
     const dates =
       a.from !== null && a.to !== null
         ? `${shortDate(a.from)} to ${shortDate(a.to)}`
         : ''
-    const when = [dates, deadline].filter((x) => x !== '').join(', ')
+    const counts = fromDay === null ? '' : countsFromActivationText(fromDay)
+    const when = [dates, deadline, counts].filter((x) => x !== '').join(', ')
     return `${a.what}${when === '' ? '' : ` (${when})`}`
   })
 }

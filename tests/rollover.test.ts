@@ -22,6 +22,7 @@ import { renewalDue } from '../src/engine/renewal.ts'
 import { rotationGap } from '../src/engine/rotation.ts'
 import { updateInWallet } from '../src/engine/wallet-change.ts'
 import { walletSummary } from '../src/engine/wallet-summary.ts'
+import { formatWalletSummary } from '../src/format/wallet.ts'
 import type { Card } from '../src/schema/card.ts'
 import { WalletSchema, type Wallet } from '../src/schema/wallet.ts'
 import * as credits from '../src/engine/credits.ts'
@@ -1072,6 +1073,41 @@ describe("Discover's 5%, which counts only from the day it's activated", () => {
     expect(q1?.text).toMatch(/ by Mar 14, 2027 \(it starts Jan 1, 2027\)\.$/)
     expect(q1?.row.when).toBe('by Mar 14, 2027')
     expect(q1?.row.amount).toBeNull()
+  })
+
+  const activateLine = (wallet: Wallet, merchant: string, date: string) =>
+    answer(wallet, merchant, date)
+      .ranked.find((r) => r.cardId === wallet.cards[0]?.id)
+      ?.warnings.filter((w) => w.startsWith('Activate'))
+
+  test('the wallet and the purchase answer say the 5% counts from the day you activate, not activate by Mar 31', () => {
+    const summary = walletSummary(catalog, discover([]), '2027-01-05')
+    expect(summary.cards[0]?.toActivate).toEqual([
+      'grocery stores, bakeries, home improvement, furniture stores and department stores (Jan 1, 2027 to Mar 31, 2027, the 5% counts only from the day you activate)',
+    ])
+    expect(formatWalletSummary(summary)).toContain(
+      '  Not activated yet: grocery stores, bakeries, home improvement, furniture stores and department stores (Jan 1, 2027 to Mar 31, 2027, the 5% counts only from the day you activate). Activating once with Discover covers each group.',
+    )
+    expect(activateLine(discover([]), 'Kroger', '2027-01-05')).toEqual([
+      "Activate this bonus with Discover (it's free) now to earn 5% cash back here through Mar 31, 2027: the 5% counts only from the day you activate.",
+    ])
+  })
+
+  test('Freedom Flex keeps activate by Mar 14 in the wallet and the purchase answer', () => {
+    const flex = WalletSchema.parse({
+      cards: [{ id: 'chase-freedom-flex', activated: [] }],
+    })
+    expect(
+      walletSummary(catalog, flex, '2027-01-05').cards[0]?.toActivate,
+    ).toEqual([
+      'grocery stores and select streaming services (Jan 1, 2027 to Mar 31, 2027, activate by Mar 14, 2027)',
+    ])
+    expect(activateLine(flex, 'Kroger', '2027-01-05')).toEqual([
+      "Activate this bonus with Chase (it's free) by Mar 14, 2027 to earn 5% cash back here through Mar 31, 2027.",
+    ])
+    expect(activateLine(flex, 'Kroger', '2026-12-20')).toEqual([
+      "Activate its next bonus here with Chase (it's free) by Mar 14, 2027 to earn 5% cash back from Jan 1, 2027 through Mar 31, 2027.",
+    ])
   })
 
   test('the pass says now, or before the day it starts', () => {
