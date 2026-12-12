@@ -57,11 +57,9 @@ export function withSiteClient(kv: unknown): unknown {
 // Other apps register themselves; none may claim the site's callback hosts.
 export const onSiteHost = (uri: unknown) => {
   try {
-    return (
-      typeof uri === 'string' &&
-      (new URL(uri).hostname === 'earnrate.dev' ||
-        new URL(uri).hostname.endsWith('.earnrate.dev'))
-    )
+    if (typeof uri !== 'string') return false
+    const host = new URL(uri).hostname.replace(/\.+$/, '')
+    return host === 'earnrate.dev' || host.endsWith('.earnrate.dev')
   } catch {
     return false
   }

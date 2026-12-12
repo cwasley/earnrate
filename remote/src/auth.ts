@@ -1,6 +1,5 @@
 import {
   AuthorizationError,
-  CimdFetchError,
   OAuthAuthorizationServer,
   type AuthRequest,
   type OAuthHelpers,
@@ -292,7 +291,8 @@ export function makeAuth<Env extends AuthEnv>(
 
   // A client metadata document never passes the registration endpoint, so
   // its redirect URIs meet the earnrate.dev rule here, before the sign-in
-  // page is shown. The size limits guard stored registrations, which
+  // page is shown. The request's own redirect is checked too: a document can
+  // differ between reads. The size limits guard stored registrations, which
   // documents aren't.
   async function parseChecked(
     oauth: OAuthHelpers,
@@ -301,7 +301,7 @@ export function makeAuth<Env extends AuthEnv>(
     const parsed = await oauth.parseAuthRequest(request)
     if (parsed.clientId === SITE_CLIENT_ID) return parsed
     const client = await oauth.lookupClient(parsed.clientId)
-    if (client?.redirectUris.some(onSiteHost))
+    if (onSiteHost(parsed.redirectUri) || client?.redirectUris.some(onSiteHost))
       throw new AuthorizationError('invalid_request', SITE_REDIRECT)
     return parsed
   }
@@ -435,11 +435,6 @@ export function makeAuth<Env extends AuthEnv>(
         step = s
       })
     } catch (e) {
-      if (e instanceof CimdFetchError)
-        return html(
-          errorPage("earnrate couldn't read that app's details."),
-          400,
-        )
       if (!(e instanceof AuthorizationError)) throw new SignInFailure(step, e)
       if (e.redirectTo) return Response.redirect(e.redirectTo, 302)
       return html(errorPage(e.description), 400)

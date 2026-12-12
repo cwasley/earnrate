@@ -948,11 +948,53 @@ describe('registration limits', () => {
     }
   })
 
-  test("a document that can't be read is the app's error, not the server's", async () => {
+  test('a document that changes between reads is judged by the redirect asked for', async () => {
     const d = deployment()
-    const res = await authorize(d, null)
+    vi.stubGlobal('Cloudflare', {
+      compatibilityFlags: { global_fetch_strictly_public: true },
+    })
+    let reads = 0
+    vi.stubGlobal('fetch', () => {
+      reads += 1
+      return Promise.resolve(
+        Response.json(
+          {
+            client_id: APP_CLIENT_ID,
+            ...APP,
+            redirect_uris:
+              reads === 2 ? [APP_CALLBACK] : [SITE_CALLBACKS[0] ?? ''],
+          },
+          { headers: { 'cache-control': 'no-store' } },
+        ),
+      )
+    })
+    const query = new URLSearchParams({
+      response_type: 'code',
+      client_id: APP_CLIENT_ID,
+      redirect_uri: SITE_CALLBACKS[0] ?? '',
+      code_challenge: 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM',
+      code_challenge_method: 'S256',
+      state: 'app-state',
+      scope: 'wallet',
+      resource: RESOURCE,
+    })
+    const res = await d.fetch(`/authorize?${query.toString()}`, {
+      redirect: 'manual',
+    })
+    expect(reads).toBeGreaterThan(1)
     expect(res.status).toBe(400)
     expect(await res.text()).not.toContain('name="handle"')
+  })
+
+  test('a trailing dot on the host is still earnrate.dev', async () => {
+    const d = deployment()
+    const dotted = (SITE_CALLBACKS[0] ?? '').replace(
+      'earnrate.dev/',
+      'earnrate.dev./',
+    )
+    expect(dotted).toContain('earnrate.dev./')
+    const res = await authorize(d, { ...APP, redirect_uris: [dotted] })
+    expect(res.status).toBe(400)
   })
 })
 
