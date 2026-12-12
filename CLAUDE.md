@@ -74,7 +74,7 @@ Every PR pays the same fixed cost (checks, CI, a review), so pay it once per bat
 - A different agent checks each agent PR's diff, started when the PR opens so it runs beside CI.
 - Several green PRs at once (Collin, 2026-12-11): when they touch different files, merge them one after another without bringing each up to date first (no `gh pr update-branch`, no second CI run). Main's own CI run after each merge checks the combination, so never deploy, release or cut a build from main until its latest run is green. PRs that touch the same files, or a data change beside code that reads that data, still go one at a time: merge, update the next, wait for CI.
 - Once per build or release, not per merge: wide test, smoke run, rc and Desktop test (every npm version), `check:no-minus`, `SURFACES.md`, handoff. The new-user walk is for a feature merge.
-- A changed card pick, rate or dollar figure ships to every surface in one round; a wrong rate reaches the site, hosted server and pass that day. Other data fixes share a daily data release and deploy. Pure wording rides the next npm release.
+- Surfaces may ship at different times (Collin, 2026-12-12): a feature goes out on whichever surface is ready, and none waits for another. Every gap is tagged the day it opens: a line in `SURFACES.md`'s parity list saying which surfaces are ahead and which are behind, removed when the last one has it. A fix to a wrong card pick, rate or dollar figure is not a feature: it still reaches the site, hosted server and pass that day. Other data fixes share a daily data release and deploy. Pure wording rides the next npm release.
 
 ## Test-and-fix rounds (Collin, 2026-12-07)
 
