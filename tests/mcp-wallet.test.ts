@@ -38,7 +38,7 @@ describe('wallet setup', () => {
     const client = await connect(await walletCopy())
     const first = client.getInstructions()?.split('\n\n')[0] ?? ''
     expect(first).toContain(
-      'call best_card_for_purchase first to pick the card',
+      "Before paying with one of the user's cards, call best_card_for_purchase",
     )
     expect(first).toContain('never pays')
   })

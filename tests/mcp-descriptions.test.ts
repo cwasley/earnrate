@@ -5,7 +5,9 @@ import { JsonWalletStore } from '../src/data/store.ts'
 import { HISTORY_DATES_NOTE, OFFER_ANSWER_NOTES } from '../src/mcp/phrases.ts'
 import {
   ANSWER_TOOLS,
-  INSTRUCTIONS_KEPT,
+  INSTRUCTIONS_MAX,
+  PROTECTIVE_MAX,
+  protectiveInstructions,
   SAVED_WALLET_TOOLS,
 } from '../src/mcp/server.ts'
 import { memoryBackend, ROOT, text } from './helpers.ts'
@@ -190,72 +192,89 @@ describe('tool descriptions only describe', () => {
 })
 
 describe('server instructions', () => {
-  const EVERYWHERE = [
-    "Never require the user's cards",
-    "don't ask what they spend unless the answer depends on it",
-    'call best_card_for_purchase first to pick the card',
-    'never pays or sees card numbers',
+  // Everything that protects the user, each by a phrase that names it.
+  const PROTECTIVE = [
     'Never ask for card numbers, expiry dates or security codes',
-    'earnrate gives information about card terms, not financial, credit or other professional advice.',
-    'pass them as `cards` (ids from search_cards)',
-    'save them with add_card only if the user says yes',
-    'enrolled credits or dates, ask the user rather than guessing',
-    'call list_wallet: it starts with a to-do list',
-    "which of the user's cards to use, call best_card_for_purchase",
-    'cheat_sheet is for everyday kinds of purchase',
-    'best_cards_for ranks every card for a store or category',
-    'call search_cards and give its fee line as written',
-    'Pass `country` when the user is paying abroad or in another currency',
-    "`payment` only when they say how they're paying",
-    '`category` only when sure what kind of business an unknown store is',
-    "Give an answer's notes, conditions and warnings with it.",
-    'Before remove_card on a card the user closed, ask once whether to keep it in their card history',
-    'set_card_history and set_memberships replace their whole list: read it with list_wallet first',
-    'say which wallet an answer comes from',
-    'ask the user which one to use before saving or recording anything',
+    'Change the saved wallet only as the user asks.',
+    'Read it with list_wallet, not from memory: it can change outside this chat.',
+    'ask once before remove_card whether to keep it in their card history',
+    'set_card_history and set_memberships replace their whole list: read it first',
+    'say which wallet an answer comes from and ask which to use before saving or recording',
   ]
-  const HOSTED_ONLY = [
-    "Never ask for the wallet's recovery code either: it's typed only on earnrate's page.",
-    'read it with list_wallet rather than from memory',
-    'call switch_wallet, after telling the user it also signs out anyone else connected to this wallet',
+  const HOSTED_PROTECTIVE = [
+    "or the wallet's recovery code.",
+    'Before switch_wallet, say it signs out others on this wallet',
+    "import_wallet replaces what's saved: confirm first.",
+    'delete_wallet only when asked: show list_wallet, offer export_wallet, and delete once they confirm.',
+  ]
+  // What picks a tool or an input, and the rest of the first block.
+  const GUIDANCE = [
+    "never require the user's cards, or ask what they spend unless the answer needs it",
+    "Before paying with one of the user's cards, call best_card_for_purchase; earnrate never pays.",
+    'earnrate gives information about card terms, not financial, credit or other professional advice.',
+    "which of the user's cards to use: best_card_for_purchase",
+    'Everyday purchases: cheat_sheet',
+    'Every card for a store or category: best_cards_for',
+    "Whether a card's fee is worth it: search_cards, giving its fee line as written",
+    'Pass `country` when paying abroad or in another currency',
+    '`payment` only when the user says how they pay',
+    '`category` only when sure what an unknown store is',
+    "Give an answer's notes, conditions and warnings with it.",
+    'pass them as `cards` (ids from search_cards)',
+    'add_card only if they say yes',
+    'Ask rather than guess category picks, memberships, banks to skip, activations, enrolled credits or dates',
+    "list_wallet's to-do list",
+  ]
+  const TAIL_EVERYWHERE = [
+    'compare_welcome_offers answers which card to get next',
+    'simulate_spending assumes typical amounts when none are given and says so',
+  ]
+  const HOSTED_TAIL = [
+    "connects on earnrate's page with that wallet's recovery code, typed only there",
     'https://mcp.earnrate.dev/change-code',
-    "import_wallet replaces what's saved, so confirm with the user first",
-    'Call delete_wallet only when the user asks to delete the wallet',
-    'offer export_wallet',
-    "hosted by earnrate, not a file on the user's computer",
+    'export_wallet and import_wallet move one between them',
   ]
   const LOCAL_ONLY = [
-    'save it with add_card and the other wallet tools',
-    "This server's saved wallet is a file on the user's computer.",
+    "This wallet is a file on the user's computer.",
+    'If the hosted earnrate connector (a separate wallet) is also connected',
+    'A saved wallet is only for a user who wants earnrate to remember their cards',
+  ]
+  const HOSTED_ONLY = [
+    ...HOSTED_PROTECTIVE,
+    ...HOSTED_TAIL,
+    "If the earnrate extension on the user's computer (a separate wallet) is also connected",
   ]
 
-  test('the local server keeps every piece of guidance', async () => {
-    const instructions = (await local()).getInstructions() ?? ''
-    for (const phrase of [...EVERYWHERE, ...LOCAL_ONLY])
-      expect(instructions, phrase).toContain(phrase)
-    for (const phrase of HOSTED_ONLY)
-      expect(instructions, phrase).not.toContain(phrase)
-  })
-
-  test('the hosted server keeps every piece of guidance, and its own', async () => {
-    const instructions = (await hosted()).getInstructions() ?? ''
-    for (const phrase of [...EVERYWHERE, ...HOSTED_ONLY])
-      expect(instructions, phrase).toContain(phrase)
-    for (const phrase of LOCAL_ONLY)
-      expect(instructions, phrase).not.toContain(phrase)
-  })
-
   test.each([
-    ['local', local],
-    ['hosted', hosted],
+    [
+      'local',
+      local,
+      'file',
+      [...PROTECTIVE, ...GUIDANCE],
+      LOCAL_ONLY,
+      HOSTED_ONLY,
+    ],
+    [
+      'hosted',
+      hosted,
+      'account',
+      [...PROTECTIVE, ...HOSTED_PROTECTIVE, ...GUIDANCE],
+      HOSTED_ONLY,
+      LOCAL_ONLY,
+    ],
   ] as const)(
-    'the first three paragraphs of the %s instructions fit where a client cuts them off',
-    async (_, start) => {
+    'the %s instructions keep what protects the user and picks a tool where a client cuts them off',
+    async (_, start, savedWallets, first, own, others) => {
       const instructions = (await start()).getInstructions() ?? ''
-      const first = instructions.split('\n\n').slice(0, 3).join('\n\n')
-      expect(first.length).toBeLessThanOrEqual(INSTRUCTIONS_KEPT)
-      expect(first).toContain('ask the user rather than guessing')
-      expect(first).toContain('conditions and warnings with it')
+      const block = protectiveInstructions(savedWallets)
+      expect(instructions.startsWith(`${block}\n\n`)).toBe(true)
+      expect(block.length).toBeLessThanOrEqual(PROTECTIVE_MAX)
+      for (const phrase of first) expect(block, phrase).toContain(phrase)
+      expect(instructions.length).toBeLessThanOrEqual(INSTRUCTIONS_MAX)
+      for (const phrase of [...TAIL_EVERYWHERE, ...own])
+        expect(instructions, phrase).toContain(phrase)
+      for (const phrase of others)
+        expect(instructions, phrase).not.toContain(phrase)
     },
   )
 })
