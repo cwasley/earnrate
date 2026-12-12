@@ -122,9 +122,9 @@ function fieldTexts(
 
 type Tool = {
   name: string
-  description?: string
-  title?: string
-  annotations?: { title?: string }
+  description?: string | undefined
+  title?: string | undefined
+  annotations?: { title?: string | undefined } | undefined
   inputSchema: unknown
   outputSchema?: unknown
 }
