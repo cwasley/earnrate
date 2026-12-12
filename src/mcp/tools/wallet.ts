@@ -13,6 +13,7 @@ import {
   FREE_NIGHT_NAME,
   listed,
   money,
+  monthDay,
   pastCardMonths,
   shortDate,
   wholeDollars,
@@ -126,7 +127,7 @@ function changes(
   else if (args.checkoutLabel !== undefined)
     out.push(`checkout name "${args.checkoutLabel}"`)
   if (args.anniversary !== undefined)
-    out.push(`anniversary ${args.anniversary}`)
+    out.push(`anniversary ${monthDay(args.anniversary)}`)
   if (args.opened === null) out.push('opening date cleared')
   else if (args.opened !== undefined) out.push(`opened ${args.opened}`)
   if (args.activated !== undefined)
