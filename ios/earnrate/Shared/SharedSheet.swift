@@ -15,6 +15,9 @@ nonisolated struct WidgetSnapshot: Codable {
         // The travel site the rate needs ("Chase Travel"). Optional so a
         // file written by an earlier build still reads.
         let via: String?
+        // The site without its issuer ("Travel"), for a line where the card's
+        // name and the whole site don't fit. Optional like `via`.
+        let viaShort: String?
         let art: CardArt?
         var id: String { label }
     }

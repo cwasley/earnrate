@@ -114,21 +114,30 @@ private struct SheetHeading: View {
             .accessibilityHidden(true)
     }
 
+    // Gives way whole, never cut inside a word: the scope, then the
+    // wordmark, then the quarter.
     private var full: some View {
+        ViewThatFits(in: .horizontal) {
+            heading(quarter: "\(sheet.quarter) · \(sheet.scope)", mark: true)
+            heading(quarter: sheet.quarter, mark: true)
+            heading(quarter: sheet.quarter, mark: false)
+            Text(sheet.title)
+                .font(.subheadline.bold())
+                .lineLimit(1)
+        }
+    }
+
+    private func heading(quarter: String, mark: Bool) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
             Text(sheet.title)
                 .font(.subheadline.bold())
-            // The scope gives way whole, never cut inside a word.
-            ViewThatFits(in: .horizontal) {
-                Text("\(sheet.quarter) · \(sheet.scope)")
-                    .fixedSize(horizontal: true, vertical: false)
-                Text(sheet.quarter)
-                    .lineLimit(1)
-            }
-            .font(.caption2)
-            .foregroundStyle(Color.inkSecondary)
+                .fixedSize()
+            Text(quarter)
+                .font(.caption2)
+                .foregroundStyle(Color.inkSecondary)
+                .fixedSize()
             Spacer(minLength: 4)
-            wordmark
+            if mark { wordmark.fixedSize() }
         }
     }
 }
@@ -158,12 +167,15 @@ private struct SheetRow: View {
                         .foregroundStyle(row.rate.isCost ? Color.caution : Color("AccentColor"))
                 }
             }
-            // A name with a travel site gives up the card's picture before
-            // a word ("Freedom… · Chase Travel").
+            // A name with a travel site gives up the card's picture, then
+            // the site's issuer ("Freedom Flex · Travel"), and only then a
+            // word of the card's name.
             ViewThatFits(in: .horizontal) {
-                nameLine(art: true, whole: true)
-                nameLine(art: row.via == nil, whole: true)
-                nameLine(art: true, whole: false)
+                nameLine(art: true, whole: true, site: row.via)
+                nameLine(art: row.via == nil, whole: true, site: row.via)
+                nameLine(art: true, whole: true, site: row.viaShort ?? row.via)
+                nameLine(art: row.via == nil, whole: true, site: row.viaShort ?? row.via)
+                nameLine(art: true, whole: false, site: row.viaShort ?? row.via)
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(row.via.map { "\(row.name), through \($0)" } ?? row.name)
@@ -174,18 +186,18 @@ private struct SheetRow: View {
     // One name rule and one size for every row: no scaling here. The travel
     // site stays whole; past `whole`, the name gives way to it a word at a
     // time.
-    private func nameLine(art: Bool, whole: Bool) -> some View {
+    private func nameLine(art: Bool, whole: Bool, site: String?) -> some View {
         HStack(spacing: 5) {
             if art, !compact, let drawing = row.art {
                 CardDrawing(art: drawing)
                     .frame(width: 16)
             }
             if whole {
-                Text(row.via.map { "\(row.short ?? row.name) · \($0)" } ?? row.short ?? row.name)
+                Text(site.map { "\(row.short ?? row.name) · \($0)" } ?? row.short ?? row.name)
                     .lineLimit(1)
                     .fixedSize()
             } else {
-                WordFitName([row.short ?? row.name], via: row.via)
+                WordFitName([row.short ?? row.name], via: site)
             }
         }
         .font(.caption2)
@@ -216,14 +228,17 @@ private struct CardName: View {
             Text(named(row.short ?? row.name))
                 .lineLimit(1)
                 .fixedSize(horizontal: true, vertical: false)
-            WordFitName([row.short ?? row.name], via: row.via)
+            Text(named(row.short ?? row.name, site: row.viaShort ?? row.via))
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
+            WordFitName([row.short ?? row.name], via: row.viaShort ?? row.via)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(row.via.map { "\(row.name), through \($0)" } ?? row.name)
     }
 
-    private func named(_ name: String) -> String {
-        row.via.map { "\(name) · \($0)" } ?? name
+    private func named(_ name: String, site: String? = nil) -> String {
+        (site ?? row.via).map { "\(name) · \($0)" } ?? name
     }
 }
 
@@ -305,7 +320,8 @@ enum InlineLines {
     static func of(_ row: WidgetSnapshot.Row) -> [String] {
         let short = row.shortLine ?? row.line
         let via = row.via.map { " · \($0)" } ?? ""
-        var lines = [row.line + via, short + via, row.line, short]
+        let site = (row.viaShort ?? row.via).map { " · \($0)" } ?? ""
+        var lines = [row.line + via, short + via, short + site, row.line, short]
         let words = short.split(separator: " ").map(String.init)
         let floor = row.label.split(separator: " ").count + 1
         if words.count > floor + 1 {

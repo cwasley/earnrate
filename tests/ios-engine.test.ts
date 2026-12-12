@@ -6455,6 +6455,44 @@ describe('travel answers count each card’s travel site', () => {
       ).toBe(answer({ query: 'Flights', wallet, today }).pick?.cardId)
     },
   )
+
+  test.for([
+    [['chase-freedom-flex', 'citi-double-cash'], 'Chase Travel', 'Travel'],
+    [['capital-one-venture-x'], 'Capital One Travel', 'Travel'],
+    [['citi-strata-premier'], 'Citi Travel', 'Travel'],
+    [['amex-platinum'], 'Amex Travel', 'Travel'],
+    [['usbank-cash-plus'], 'U.S. Bank Travel Center', 'Travel Center'],
+  ] as const)(
+    "a widget row's travel site %j shortens to the site without its issuer, never the card's name",
+    ([cards, via, short]) => {
+      const rows =
+        widgets({ wallet: walletWith([...cards]), today }).sheets[0]?.rows ?? []
+      const row = rows.find((r) => r.via === via)
+      expect(row?.viaShort).toBe(short)
+      expect(rows.filter((r) => r.via === null).map((r) => r.viaShort)).toEqual(
+        rows.filter((r) => r.via === null).map(() => null),
+      )
+    },
+  )
+
+  test("the cheat sheet widget shortens the site before it cuts the card's name", async () => {
+    const source = await readFile(
+      'ios/earnrate/Shared/SheetViews.swift',
+      'utf8',
+    )
+    const lines =
+      /ViewThatFits\(in: \.horizontal\) \{\s*(nameLine[\s\S]*?)\n\s*\}/
+        .exec(source)?.[1]
+        ?.split('\n')
+        .map((l) => l.trim())
+    expect(lines).toEqual([
+      'nameLine(art: true, whole: true, site: row.via)',
+      'nameLine(art: row.via == nil, whole: true, site: row.via)',
+      'nameLine(art: true, whole: true, site: row.viaShort ?? row.via)',
+      'nameLine(art: row.via == nil, whole: true, site: row.viaShort ?? row.via)',
+      'nameLine(art: true, whole: false, site: row.viaShort ?? row.via)',
+    ])
+  })
 })
 
 describe('the app says it in figures, with the sentences a tap away', () => {
