@@ -99,7 +99,7 @@ evidence:
     quote: 'Earn 75,000 bonus miles once you spend $4,000 on purchases within the first 3 months from account opening'
   - rule: repeat
     url: https://www.capitalone.com/credit-cards/venture-x/
-    quote: 'received a new cardmember bonus for this product in the past 48 months'
+    quote: 'received a new cardmember bonus for the Capital One Venture X card in the past 48 months'
   - rule: foreign_transaction_fee
     url: https://www.capitalone.com/credit-cards/venture-x/
     quote: 'No Foreign Transaction Fees'

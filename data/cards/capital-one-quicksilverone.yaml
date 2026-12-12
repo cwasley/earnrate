@@ -60,10 +60,10 @@ evidence:
     quote: 'Tickets purchased through the Capital One cardholder exclusive pre-sales'
   - rule: annual_fee
     url: https://www.capitalone.com/credit-cards/quicksilverone/
-    quote: 'Annual Fee $39'
+    quote: '$39 annual fee'
   - rule: annual_fee
     url: https://disclosures.capitalone.com/disclosure.42136.en-US.html
     quote: 'Annual Fee $39.'
   - rule: foreign_transaction_fee
     url: https://www.capitalone.com/credit-cards/quicksilverone/
-    quote: 'You won’t pay a transaction fee when making a purchase outside of the United States.'
+    quote: 'Plus, there are no hidden or foreign transaction fees.'

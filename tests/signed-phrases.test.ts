@@ -147,12 +147,13 @@ describe('a phrase beside each signed figure in structured content', () => {
     const { out, text } = await call('search_cards', {
       query: 'amex gold',
     })
-    const worth = (out.cards as { feeWorth: { headline: string } | null }[])[0]
-      ?.feeWorth
+    const worth = (
+      out.cards as { feeWorth: { headline: string; result: string } | null }[]
+    )[0]?.feeWorth
     expect(worth?.headline).toMatch(
-      /^Nets about \$[\d,]+ a year more than the best no-fee card if you use its credits$/,
+      /^Covers (?:its|\$[\d,]+ of its) \$325 fee$/,
     )
-    said(worth?.headline.replace(/ if you use its credits$/, ''), text)
-    said('if you use its credits', text)
+    said(worth?.headline.replace(/^Covers /, 'covers '), text)
+    said(worth?.result, text)
   })
 })

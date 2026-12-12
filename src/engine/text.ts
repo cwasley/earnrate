@@ -2024,6 +2024,13 @@ export const paidMembershipLeftOut = (
         `${c.name}, which needs ${c.membership}, free for a trial and then paid for`,
     ),
   )}.`
+// The same in an answer in words, where there's nothing to tap.
+export const paidMembershipNotCounted = (c: {
+  name: string
+  yearly: number
+  membership: string
+}) =>
+  `The ${wholeDollars(c.yearly)} ${c.name} credit isn't counted: it needs a paid ${c.membership} membership.`
 
 // "an anniversary free night each year, up to 40,000 IHG One Rewards points",
 // or "with no point cap" for any standard room.

@@ -263,6 +263,20 @@ describe('Southwest Priority, a brand card with a counted bag', () => {
     )
   })
 
+  test('in words it names the one brand level used; on screen, all three', () => {
+    const v = feeCheckView(b)
+    expect(v.counted).toContain(
+      'Southwest Airlines spending comes on top: $300, $1,000 or $3,000 a year.',
+    )
+    expect(v.said).toContain(
+      'Southwest Airlines spending comes on top: $1,000 a year, about right for a few trips a year.',
+    )
+    expect(feeCheckView(b, { level: 'often' }).said).toContain(
+      'Southwest Airlines spending comes on top: $3,000 a year, about right for flying it often.',
+    )
+    expect(v.said.join(' ')).not.toMatch(/\$300|\btap/)
+  })
+
   test('the rows say what covers it and add up to the bar', () => {
     expect(feeCheckView(b).rows).toEqual({
       title: 'What covers it',
@@ -281,7 +295,7 @@ describe('Southwest Priority, a brand card with a counted bag', () => {
         },
         {
           label: 'Free first checked bag',
-          detail: "6 flights, one bag each, at Southwest Airlines' $45",
+          detail: '6 flights, one bag each, $45 a bag at Southwest Airlines',
           value: '+$270',
           zero: false,
         },
@@ -375,7 +389,7 @@ describe('a credit that needs a membership paid for after a trial', () => {
     const v = feeCheckView(basisOf(PRIORITY))
     expect(v.credits).toEqual({
       title: "Credits you'd use",
-      summary: 'None',
+      summary: 'None counted',
       tiles: [
         {
           id: 'instacart',
@@ -392,6 +406,21 @@ describe('a credit that needs a membership paid for after a trial', () => {
       false,
     )
     expect(v.sentence).toMatch(/, using none of its credits\.$/)
+  })
+
+  test('in words, the credit is named by what it needs, with nothing to tap', () => {
+    const NEEDS =
+      "The $120 Instacart credit isn't counted: it needs a paid Instacart+ membership."
+    for (const wallet of [null, example, alone(PRIORITY)]) {
+      const v = feeCheckView(basisOf(PRIORITY, wallet))
+      expect(v.said).toContain(NEEDS)
+      expect(v.said.join(' ')).not.toMatch(/\btap/i)
+    }
+    const marked: Wallet = {
+      ...example,
+      cards: [{ ...holding(PRIORITY), enrolled: ['instacart'] }],
+    }
+    expect(feeCheckView(basisOf(PRIORITY, marked)).said).not.toContain(NEEDS)
   })
 
   test('tapped on, it counts $120 a year at every brand level', () => {
@@ -430,17 +459,18 @@ describe('a credit that needs a membership paid for after a trial', () => {
     })
     const v = feeCheckView(b, { level: 'rarely', picked: ['instacart'] })
     expect(v.kind).toBe('worth')
-    expect(v.credits?.summary).toBe('1 of 1 · $120/yr')
+    expect(v.credits?.summary).toBe('$120/yr')
     expect(v.credits?.tiles[0]?.needs).toBe('Needs paid Instacart+')
   })
 
   test('held, the credit counts as the person marked it', () => {
     const unmarked = feeCheckView(basisOf(PRIORITY, alone(PRIORITY)))
     expect(unmarked.credits?.summary).toBe('None marked')
-    expect(unmarked.potential).toEqual({
-      label: 'Credits, once marked',
-      value: 120,
+    expect(unmarked.credits?.tiles[0]).toMatchObject({
+      picked: false,
+      needs: 'Needs paid Instacart+',
     })
+    expect(unmarked.potential).toBeNull()
     expect(unmarked.counted).not.toContain(LEFT_OUT)
     const marked: Wallet = {
       ...example,
@@ -457,8 +487,21 @@ describe('a credit that needs a membership paid for after a trial', () => {
         ['perks', 270],
       ],
     })
-    expect(v.credits?.tiles[0]).toMatchObject({
-      picked: true,
+    expect(v.credits?.tiles[0]).toMatchObject({ picked: true, needs: null })
+  })
+
+  test('held with nothing marked, its credits not yet marked leave out Instacart', () => {
+    const IHG = 'chase-ihg-one-rewards-premier'
+    const b = basisOf(IHG, alone(IHG))
+    const v = feeCheckView(b)
+    const others = b.credits.filter((x) => x.id !== 'instacart')
+    expect(others.length).toBeGreaterThan(0)
+    expect(v.potential).toEqual({
+      label: 'Credits not yet marked',
+      value: Math.round(others.reduce((s, x) => s + x.yearly, 0)),
+    })
+    expect(v.credits?.tiles.find((t) => t.id === 'instacart')).toMatchObject({
+      picked: false,
       needs: 'Needs paid Instacart+',
     })
   })
@@ -570,7 +613,7 @@ describe('Southwest Plus, whose 2X only matches a 2% card', () => {
 
   test('its points and bags cover it: about even at Rarely, ahead from a few trips', () => {
     expect(at(b, 'rarely')).toEqual({
-      headline: 'Covers its $99 fee',
+      headline: 'Just covers its $99 fee',
       result: 'About even',
       parts: [
         ['points', 30],
@@ -662,7 +705,7 @@ describe('Capital One Venture, one rate everywhere', () => {
     const v = feeCheckView(b)
     expect(v.tap).toEqual({
       kind: 'spending',
-      ask: 'Simulate monthly spending',
+      ask: 'How much do you spend?',
       options: [
         { id: 'less', name: 'Less' },
         { id: 'typical', name: 'Typical' },
@@ -780,7 +823,7 @@ describe('Amex Gold, not held', () => {
       result: '$116 short',
       parts: [['earning', 209]],
     })
-    expect(none.credits?.summary).toBe('None')
+    expect(none.credits?.summary).toBe('None counted')
     expect(none.breakEven).toBe('Covers its fee if a point is worth 1.3¢')
   })
 
@@ -792,13 +835,13 @@ describe('Amex Gold, not held', () => {
 describe('Amex Gold held with the example wallet', () => {
   const b = basisOf(GOLD, example)
 
-  test('it opens next to a no-fee 2% card with no credits marked used', () => {
+  test('it opens next to a no-fee 2% card not counting its credits yet', () => {
     const v = feeCheckView(b)
     expect(v.against).toEqual({
       label: 'Compared with',
       options: [
-        { id: 'baseline', name: 'A no-fee 2% card' },
         { id: 'cards', name: 'Your other cards' },
+        { id: 'baseline', name: 'A no-fee 2% card' },
       ],
       selected: 'baseline',
     })
@@ -807,10 +850,9 @@ describe('Amex Gold held with the example wallet', () => {
       result: '$116 short',
       parts: [['earning', 209]],
     })
-    expect(v.potential).toEqual({ label: 'Credits, once marked', value: 424 })
+    expect(v.potential).toEqual({ label: 'Credits not yet marked', value: 424 })
     expect(v.credits?.title).toBe('Credits you use')
     expect(v.credits?.summary).toBe('None marked')
-    expect(v.breakEven).toBe('Covers its fee if a point is worth 1.3¢')
     expect(at(b, 'less')).toEqual({
       headline: 'Covers $104 of its $325 fee',
       result: '$221 short',
@@ -822,6 +864,82 @@ describe('Amex Gold held with the example wallet', () => {
       result: '$93 ahead',
       parts: [['earning', 418]],
     })
+  })
+
+  test('no point value is given while its credits not yet marked would cover the $116', () => {
+    const v = feeCheckView(b)
+    expect(v.potential?.value).toBeGreaterThanOrEqual(116)
+    expect(v.breakEven).toBeNull()
+    expect(v.pointValue).toBeNull()
+    expect(feeCheckView(basisOf(GOLD)).breakEven).toBeNull()
+  })
+
+  test('in words it says what its credits not yet marked would make it', () => {
+    const v = feeCheckView(b)
+    expect(v.ifMarked).toBe(
+      "Counting its $424 in credits, it would be $308 ahead. Say which ones you use and they'll be counted.",
+    )
+    expect(feeCheckView(b, { picked: b.credits.map((x) => x.id) }).result).toBe(
+      '$308 ahead',
+    )
+    expect(feeCheckView(basisOf(GOLD)).ifMarked).toBeNull()
+    const preferred = 'chase-sapphire-preferred'
+    const held = feeCheckView(basisOf(preferred, example, real))
+    expect(held.kind).toBe('even')
+    expect(held.ifMarked).toMatch(
+      /^Counting its \$\d+ in credits, it would be \$\d+ ahead\. Say which ones you use and they'll be counted\.$/,
+    )
+  })
+
+  test('a point value is still given where the credits not yet marked fall short, and it says what they would make it', () => {
+    const PALLADIUM = 'bilt-palladium'
+    const v = feeCheckView(basisOf(PALLADIUM, alone(PALLADIUM), real))
+    expect(v.result).toMatch(/short$/)
+    expect(v.potential?.value).toBeLessThan(v.fee - v.covered)
+    expect(v.breakEven).toMatch(/^Covers its fee if a point is worth /)
+    expect(v.pointValue).not.toBeNull()
+    expect(v.ifMarked).toBe(
+      "Counting its $400 in credits, it would be $73 short. Say which ones you use and they'll be counted.",
+    )
+  })
+
+  test('a held card with no credits says nothing about counting them', () => {
+    const v = feeCheckView(basisOf(VENTURE, alone(VENTURE)))
+    expect(v.credits).toBeNull()
+    expect(v.potential).toBeNull()
+    expect(v.ifMarked).toBeNull()
+  })
+
+  test('credits answered not used are not "not yet marked"', () => {
+    const skipping = (skipped: string[]): Wallet => ({
+      ...example,
+      cards: example.cards.map((c) =>
+        c.id === GOLD ? { ...c, skipped_credits: skipped } : c,
+      ),
+    })
+    const all = feeCheckView(
+      basisOf(GOLD, skipping(['dunkin', 'uber-cash', 'dining', 'resy'])),
+    )
+    expect(figures(all)).toEqual({
+      headline: 'Covers $209 of its $325 fee',
+      result: '$116 short',
+      parts: [['earning', 209]],
+    })
+    expect(all.potential).toBeNull()
+    expect(all.ifMarked).toBeNull()
+    expect(all.breakEven).toBe('Covers its fee if a point is worth 1.3¢')
+    expect(all.sentence).toMatch(/, \$116 short, not counting its credits\.$/)
+
+    const two = feeCheckView(basisOf(GOLD, skipping(['dunkin', 'uber-cash'])))
+    expect(two.potential).toEqual({
+      label: 'Credits not yet marked',
+      value: 220,
+    })
+    expect(two.ifMarked).toBe(
+      "Counting its $220 in credits, it would be $104 ahead. Say which ones you use and they'll be counted.",
+    )
+    expect(two.breakEven).toBeNull()
+    expect(two.sentence).toMatch(/, not counting its credits yet\.$/)
   })
 
   test('next to the other cards it adds only at restaurants', () => {
@@ -868,8 +986,11 @@ describe('Amex Gold held with the example wallet', () => {
         ['earning', 209],
       ],
     })
-    expect(v.potential).toEqual({ label: 'Credits, once marked', value: 184 })
+    expect(v.potential).toEqual({ label: 'Credits not yet marked', value: 184 })
     expect(v.credits?.summary).toBe('2 of 4 · $240/yr')
+    expect(v.ifMarked).toBe(
+      "Counting its other $184 in credits, it would be $308 ahead. Say which ones you use and they'll be counted.",
+    )
   })
 })
 
@@ -878,7 +999,7 @@ describe('Delta SkyMiles Reserve, credits and a counted bag', () => {
 
   test('each brand level, with all three credits', () => {
     expect(at(b, 'rarely')).toEqual({
-      headline: 'Covers its $650 fee',
+      headline: 'Just covers its $650 fee',
       result: 'About even',
       parts: [
         ['credits', 560],
@@ -937,7 +1058,7 @@ describe('Delta SkyMiles Reserve, credits and a counted bag', () => {
   test('next to the example wallet its Delta fares add nothing over Amex Gold', () => {
     const mine = basisOf(RESERVE, example)
     expect(at(mine, 'rarely')).toEqual({
-      headline: 'Covers its $650 fee',
+      headline: 'Just covers its $650 fee',
       result: 'About even',
       parts: [
         ['credits', 560],
@@ -973,6 +1094,17 @@ describe('brands and perks', () => {
       shown: ['Free first checked bag', 'Priority boarding'],
       more: [],
     })
+  })
+
+  test("a brand's short name asks the question; a short full name stays", () => {
+    const ask = (id: string) =>
+      feeCheckView(basisOf(id, null, real)).tap?.ask ?? null
+    expect(ask(PRIORITY)).toBe('Fly Southwest?')
+    expect(ask(RESERVE)).toBe('Fly Delta?')
+    expect(ask('citi-aadvantage-executive')).toBe('Fly American?')
+    expect(ask('barclays-jetblue-plus')).toBe('Fly JetBlue?')
+    expect(ask('amex-marriott-bonvoy-bevy')).toBe('Stay at Marriott?')
+    expect(ask('chase-ihg-one-rewards-premier')).toBe('Stay at IHG?')
   })
 
   test('a hotel brand asks about stays, and a program too long for a line is left off', () => {
@@ -1267,7 +1399,7 @@ describe('every fee card, in every situation, at every level', () => {
             view.zero !== null
               ? 'Your cards already cover it'
               : view.covered >= view.fee
-                ? `Covers its ${fee} fee`
+                ? `${kind === 'even' ? 'Just covers' : 'Covers'} its ${fee} fee`
                 : view.covered === 0
                   ? `Covers none of its ${fee} fee`
                   : `Covers ${wholeDollars(view.covered)} of its ${fee} fee`

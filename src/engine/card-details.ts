@@ -3,12 +3,11 @@ import type { Card } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import { WalletCardSchema, type Wallet } from '../schema/wallet.ts'
 import {
-  feeWorthAnswer,
-  feeWorthKit,
-  TRANSFER_VALUES,
-  type FeeWorthAnswer,
-} from './fee-worth.ts'
-import { feeVerdict } from './fee-verdict.ts'
+  feeCheckBasis,
+  feeCheckView,
+  type FeeCheckKind,
+  type FeeCheckView,
+} from './fee-check.ts'
 import {
   changeHeadline,
   changeSeen,
@@ -22,6 +21,7 @@ import { addDays, inEffect } from './periods.ts'
 import {
   currencyLabel,
   currencyName,
+  listed,
   num,
   possessive,
   shortDate,
@@ -52,9 +52,25 @@ export const noPublishedOffer = (issuer: string) =>
 export const NO_OFFER_HISTORY = "earnrate hasn't recorded a public offer for it"
 export const NO_RECENT_CHANGES = `none in the last ${String(HOLDER_NEWS_DAYS)} days`
 
+// "Is the fee worth it?" as the card page's section answers it, with no
+// dropdown open: what covers the fee, how far ahead or short that leaves it
+// and the perks named but not counted, then the same in a sentence with
+// what it counts.
+export type FeeCheckAnswer = {
+  annualFee: number // whole dollars, a membership it needs included
+  headline: string // "Covers $95 of its $229 fee"
+  result: string // "$136 ahead", "$134 short", "About even"
+  kind: FeeCheckKind
+  // Cents a point would have to be worth to cover the fee, for a points
+  // card that comes up short at earnrate's value.
+  pointValueToCover: number | null
+  notCounted: { shown: string[]; more: string[] } | null
+  text: string
+}
+
 export type CardDetails = {
   earning: string[] // its rates now, best first, as the wallet list says them
-  feeWorth: FeeWorthAnswer | null // null without an annual fee
+  feeWorth: FeeCheckAnswer | null // null without an annual fee
   // The issuer's changes and earnrate's corrections in the last
   // HOLDER_NEWS_DAYS, newest first, as the to-do list points to them.
   changes: string[]
@@ -99,11 +115,41 @@ function recentChanges(
     )
 }
 
+// "Not counted: Seat upgrades (Extra Legroom), Priority boarding and 1
+// more."
+function notCountedText(n: { shown: string[]; more: string[] }): string {
+  const shown = n.shown.map((line) =>
+    line.replace(/^([^:]+): (.+)$/, '$1 ($2)'),
+  )
+  const more = n.more.length === 0 ? [] : [`${String(n.more.length)} more`]
+  if (shown.length === 0) return ''
+  return `Not counted: ${listed([...shown, ...more])}.`
+}
+
+// The section as an answer gives it: the sentence, then what it counts.
+export function feeCheckAnswer(view: FeeCheckView): FeeCheckAnswer {
+  return {
+    annualFee: view.fee,
+    headline: view.headline,
+    result: view.zero?.note ?? view.result,
+    kind: view.kind,
+    pointValueToCover: view.pointValue,
+    notCounted: view.notCounted,
+    text: [
+      view.sentence,
+      view.ifMarked ?? '',
+      view.breakEven === null ? '' : `${view.breakEven}.`,
+      view.notCounted === null ? '' : notCountedText(view.notCounted),
+      ...view.said,
+    ]
+      .filter((t) => t !== '')
+      .join(' '),
+  }
+}
+
 // Rates count the saved memberships (and one the card itself needs); the
-// fee math counts the saved point values and what the person says a held
-// card's free night is worth to them, and is run again at transfer value
-// for points that transfer, as the card page does, unless the wallet sets
-// their value. The fee math is the slow part: `feeWorth: false` leaves it
+// fee section counts the saved cards, point values and credits marked used,
+// as the card page's does. It's the slow part: `feeWorth: false` leaves it
 // out, for a page that shows it once it's worked out.
 export function cardDetails(
   catalog: Catalog,
@@ -119,9 +165,6 @@ export function cardDetails(
 ): CardDetails[] | null {
   if (ids.length > DETAILED_UP_TO) return null
   const valuations = saved?.valuations ?? {}
-  const heldCards = saved?.cards ?? []
-  const { feeWorth } = feeWorthKit(catalog, today, valuations, heldCards)
-  let transferred: ReturnType<typeof feeWorthKit> | null = null
   return ids.map((id) => {
     const card = catalog.cards.find((c) => c.id === id)
     if (!card) throw new Error(`unknown card '${id}'`)
@@ -132,32 +175,11 @@ export function cardDetails(
       memberships: saved?.memberships ?? [],
       cards: [held],
     }
-    const worth = options.feeWorth === false ? null : feeWorth(card)
-    const cents = TRANSFER_VALUES[card.currency]
-    const transfer =
-      worth === null ||
-      cents === undefined ||
-      valuations[card.currency] !== undefined
+    const basis =
+      options.feeWorth === false
         ? null
-        : {
-            worth: (transferred ??= feeWorthKit(
-              catalog,
-              today,
-              { ...valuations, ...TRANSFER_VALUES },
-              heldCards,
-            )).feeWorth(card),
-            cents,
-          }
-    const verdict =
-      worth === null
-        ? null
-        : feeVerdict(
-            catalog,
-            worth,
-            today,
-            valuations,
-            saved?.cards.find((c) => c.id === id) ?? null,
-          )
+        : feeCheckBasis(catalog, card, today, { wallet: saved })
+    const view = basis === null ? null : feeCheckView(basis)
     const value =
       options.valued === true && card.currency !== 'cash'
         ? currencyValuation(catalog, wallet, card.currency)
@@ -172,17 +194,7 @@ export function cardDetails(
         today,
         value?.centsPerUnit ?? null,
       ),
-      feeWorth:
-        worth === null || verdict === null
-          ? null
-          : feeWorthAnswer(
-              catalog,
-              worth,
-              valuations,
-              verdict.sentence,
-              transfer,
-              verdict.headline,
-            ),
+      feeWorth: view === null ? null : feeCheckAnswer(view),
       changes: recentChanges(
         catalog,
         card,

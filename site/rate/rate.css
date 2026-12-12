@@ -174,11 +174,6 @@
     0.7em no-repeat;
 }
 
-.tag.rate-skel-tag {
-  color: transparent;
-  background: var(--line);
-}
-
 .rate-skel-art {
   width: 32px;
   height: 20px;
@@ -315,73 +310,29 @@ svg.rate-bar {
   border-bottom: 0;
 }
 
-.rate-fees :is(p, .rate-skel) {
+.rate-fees > li > :is(p, .rate-skel) {
   margin: 6px 0 0;
 }
 
-/* What a card with a fee adds, after its fee and with every credit: up to
-   three figures side by side, each with its label above. */
-.rate-fee-figures {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(90px, 1fr));
-  gap: 4px 12px;
-  margin: 8px 0 0;
+/* The fee section's switches, as the app draws them. */
+.fee-switch {
+  margin-bottom: 8px;
 }
 
-/* A label that wraps keeps its figure level with the others. */
-.rate-fee-figures > div {
-  display: flex;
-  flex-direction: column;
+/* Inside a panel, a card's fee section needs no box of its own. */
+.rate-part .fee-check {
+  padding: 0;
+  border: 0;
+  background: none;
 }
 
-.rate-fee-figures dt {
-  font-size: 13px;
-  line-height: 1.3;
-  color: var(--muted);
-}
-
-/* The figures read as a sum: earns, less the fee, is its share. The
-   operators are silent to screen readers, which read "Fee", not "minus Fee";
-   the first declaration is for browsers without alt text in `content`. */
-.rate-fee-figures > div:nth-child(2) dt::before {
-  content: '− ';
-  content: '− ' / '';
-}
-
-.rate-fee-figures > div:nth-child(3):not(:has(.rate-fee-after)) dt::before {
-  content: '= ';
-  content: '= ' / '';
-}
-
-/* "Your other cards would earn $216 of that" reads as one line under the
-   two figures. */
-.rate-fee-figures > div:has(.rate-fee-after) {
-  grid-column: 1 / -1;
-}
-
-.rate-fee-figures dd {
-  margin: auto 0 0;
-  font-size: 20px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.rate-fee-after {
-  font-size: 15px;
-  font-weight: 400;
-}
-
-/* The art beside the name, and the verdict under the name. */
+/* The art beside the name, then the card's fee section. */
 .rate-fee-head {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: 6px 10px;
-}
-
-.rate-fee-head .tag {
-  grid-column: 2;
-  justify-self: start;
+  margin-bottom: 12px;
 }
 
 .rate-fee-label {
@@ -406,30 +357,6 @@ svg.rate-bar {
   font-weight: 400;
 }
 
-/* The verdict and its one figure, side by side under the name. */
-.rate-fee-verdict {
-  grid-column: 2;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 10px;
-}
-
-.rate-fee-verdict strong {
-  font-variant-numeric: tabular-nums;
-}
-
-.rate-fee-more {
-  margin: 8px 0 0 50px;
-}
-
-.rate-fee-more > summary {
-  cursor: pointer;
-  color: var(--accent);
-  font-size: 15px;
-  font-weight: 600;
-}
-
 .tag {
   font-size: 13px;
   font-weight: 600;
@@ -437,11 +364,6 @@ svg.rate-bar {
   padding: 2px 10px;
   background: var(--accent-soft);
   color: var(--accent-strong);
-}
-
-.tag[data-tone='warn'] {
-  background: var(--warn-bg);
-  color: var(--warn-text);
 }
 
 .rate-gaps .rate-skel {

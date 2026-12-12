@@ -21,7 +21,7 @@ requires_membership: robinhood-gold
 evidence:
   - rule: base_rate
     url: https://robinhood.com/creditcard/
-    quote: 'earn 3% cash back on all categories'
+    quote: '3% cash back on every purchase'
   - rule: base_rate
     url: https://robinhood.com/us/en/support/articles/robinhood-gold-card-rewards/
     quote: 'By default, cardholders earn 3x points on purchases.'
@@ -36,7 +36,7 @@ evidence:
     quote: 'the card is only available to Robinhood Gold members which requires an annual subscription ($50)'
   - rule: requires_membership
     url: https://robinhood.com/creditcard/
-    quote: 'Robinhood Gold membership is a requirement for the Robinhood Gold Card.'
+    quote: 'Robinhood Gold membership ($50/year) is a requirement for the Robinhood Gold Card.'
   - rule: foreign_transaction_fee
     url: https://api.robinhood.com/creditcard/legal/interest-fees
     quote: '3% of the U.S. dollar amount of each transaction made in a foreign currency.'

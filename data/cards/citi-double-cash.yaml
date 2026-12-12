@@ -55,7 +55,7 @@ evidence:
     quote: 'You can combine them into one ThankYou Account'
   - rule: citi-travel-hotels-cars-attractions
     url: https://www.citi.com/credit-cards/citi-double-cash-credit-card
-    quote: 'Plus, earn a total of 5% on select travel'
+    quote: 'Plus, earn a total of 5% on select Citi Travel® bookings'
   - rule: citi-travel-hotels-cars-attractions
     url: https://www.citi.com/credit-cards/citi-double-cash-credit-card
     quote: 'this totals 5 ThankYou Points per dollar'

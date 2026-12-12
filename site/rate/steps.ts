@@ -7,13 +7,16 @@ import type { Spending } from '../../src/engine/renewal.ts'
 import type { Addition } from '../../src/engine/simulate.ts'
 import type { Voice } from '../../src/engine/text.ts'
 import {
+  feeCheckBasis,
+  type FeeCheckBasis,
+} from '../../src/engine/fee-check.ts'
+import {
   reportBest,
-  reportFeeCards,
   reportGaps,
   reportNext,
   reportStart,
+  reportWallet,
   type BestCards,
-  type FeeVerdict,
   type Gap,
   type ReportInput,
 } from '../../src/engine/wallet-report.ts'
@@ -38,12 +41,15 @@ export type Job = {
   // not used; null when the score isn't worked out (a short link that
   // stored one).
   score: ScoreInput | null
+  // A card not among them to weigh against them, from a card page's "Your
+  // cards" link (`#fee=<id>`); null without one.
+  check?: string | null
 }
 
 export type Part =
   | { part: 'best'; value: BestCards }
   | { part: 'score'; value: WalletScore | null }
-  | { part: 'fee'; cardId: string; value: FeeVerdict | null }
+  | { part: 'fee'; cardId: string; value: FeeCheckBasis | null }
   | { part: 'next'; value: Addition | null }
   | { part: 'gaps'; value: Gap[] }
   | { part: 'done' }
@@ -152,12 +158,15 @@ function scoreOptions(
 }
 
 export function steps(catalog: Catalog, job: Job): (() => Part)[] {
-  const { input, today, spending, voice, score } = job
-  const fees = input.cards
-    .map((c) => c.id)
-    .filter(
-      (id) => (catalog.cards.find((c) => c.id === id)?.annual_fee ?? 0) > 0,
-    )
+  const { input, today, spending, score } = job
+  const ids = input.cards.map((c) => c.id)
+  const fees = [
+    ...(job.check && !ids.includes(job.check) ? [job.check] : []),
+    ...ids,
+  ].filter(
+    (id) => (catalog.cards.find((c) => c.id === id)?.annual_fee ?? 0) > 0,
+  )
+  let wallet: ReturnType<typeof reportWallet>['wallet'] | null = null
   let next: Addition | null = null
   let best: BestCards | null = null
   return [
@@ -183,13 +192,17 @@ export function steps(catalog: Catalog, job: Job): (() => Part)[] {
             ),
           }),
         ]),
-    ...fees.map((cardId) => (): Part => ({
-      part: 'fee',
-      cardId,
-      value:
-        reportFeeCards(catalog, input, today, spending, cardId, voice)[0] ??
-        null,
-    })),
+    ...fees.map((cardId) => (): Part => {
+      wallet ??= reportWallet(catalog, input, today, spending).wallet
+      const card = catalog.cards.find((c) => c.id === cardId)
+      return {
+        part: 'fee',
+        cardId,
+        value: card
+          ? feeCheckBasis(catalog, card, today, { wallet, spending })
+          : null,
+      }
+    }),
     () => ({
       part: 'gaps',
       value: reportGaps(

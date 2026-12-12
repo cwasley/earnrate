@@ -16,7 +16,7 @@ import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import { loadCatalog } from '../src/data/load.ts'
 import { localToday } from '../src/engine/periods.ts'
 import { rotationGapText } from '../src/engine/rotation.ts'
-import { simulateSingles, type ResolvedLine } from '../src/engine/simulate.ts'
+import { simulateSingles } from '../src/engine/simulate.ts'
 import {
   dateRange,
   earnText,
@@ -59,12 +59,7 @@ import {
   offerRecords,
 } from '../src/engine/offer-history.ts'
 import { offerHistorySection } from '../scripts/pages/offer-history.ts'
-import {
-  cheaperCards,
-  cheaperCardsTable,
-  cheaperCardsText,
-} from '../scripts/pages/cheaper-cards.ts'
-import { CardSchema, type Card } from '../src/schema/card.ts'
+import { CardSchema } from '../src/schema/card.ts'
 import type { Catalog } from '../src/schema/catalog.ts'
 import {
   addDays,
@@ -917,9 +912,7 @@ describe('the built static pages', () => {
     ).toContain('<li><a href="/year-end/">')
   })
 
-  test("a fee card's annual-fee section ends with cheaper cards, this card first", () => {
-    const head =
-      '<th>Card</th><th>Annual fee</th><th>Nets a year before credits</th>'
+  test("a fee card's annual-fee section is what covers its fee, every dropdown closed, with no table of other cards", () => {
     const section = (id: string) => {
       const html = readFileSync(path.join(out, 'cards', `${id}.html`), 'utf8')
       const start = html.indexOf('<h2 id="annual-fee">')
@@ -930,17 +923,24 @@ describe('the built static pages', () => {
     let shown = 0
     for (const card of catalog.cards) {
       const fee = section(card.id)
-      if (!fee.includes(head)) continue
+      if (fee === '') continue
       shown++
-      const table = fee.slice(fee.indexOf(head))
-      expect(table, card.id).toMatch(
-        new RegExp(`^${head}</tr></thead><tbody><tr><td><strong>`),
+      expect(fee, card.id).toMatch(
+        /<p class="fee-headline">(Just covers|Covers)/,
       )
+      expect(fee, card.id).toContain(`href="/rate#fee=${card.id}"`)
+      expect(fee, card.id).not.toContain('<table')
+      expect(fee, card.id).not.toMatch(/<details[^>]* open/)
     }
-    expect(shown).toBeGreaterThan(0)
-    expect(section('amex-gold')).toContain(head)
-    expect(section('amex-platinum')).toContain(head)
+    expect(shown).toBeGreaterThan(40)
+    expect(section('amex-gold')).toContain('Covers its $325 fee')
     expect(section('citi-double-cash')).toBe('')
+    const priority = section('chase-southwest-priority')
+    expect(priority).toContain('Fly Southwest?')
+    expect(
+      priority.match(/<input type="radio" name="fee-level"/g),
+    ).toHaveLength(3)
+    expect(priority).toMatch(/value="few" checked/)
   })
 
   test("a card page dates its offer from the offer's last reading", () => {
@@ -2207,84 +2207,6 @@ describe('is the annual fee worth it', () => {
     if (!worth) return
     for (const m of [STEP, 1000, MAX_MONTHLY])
       expect(lead(worth, m), worth.card.id).toBeLessThanOrEqual(0)
-  }, 60_000)
-})
-
-describe('cheaper cards in the annual-fee section', () => {
-  const kit = feeWorthKit(catalog, today)
-  const byId = (id: string) => {
-    const card = catalog.cards.find((c) => c.id === id)
-    if (!card) throw new Error(`no card ${id}`)
-    return card
-  }
-  const answer = (id: string) => {
-    const worth = kit.feeWorth(byId(id))
-    if (!worth) throw new Error(`no fee section for ${id}`)
-    const cheaper = cheaperCards(catalog, worth, today)
-    if (!cheaper) throw new Error(`no cheaper cards for ${id}`)
-    return cheaper
-  }
-  const nets = (card: Card, lines: ResolvedLine[]) => {
-    const [sim] = simulateSingles(catalog, [card], lines, {
-      filters: { ...ALL_PERSONAL_CARDS, business: card.business },
-      memberships: [],
-      valuations: {},
-      start: today,
-    })
-    return (sim?.rewards ?? 0) - (card.annual_fee ?? 0)
-  }
-
-  test("the Amex Gold's table is the engine's, on the section's typical spending", () => {
-    const gold = byId('amex-gold')
-    const c = answer('amex-gold')
-    expect(c.lines.length).toBeGreaterThan(0)
-    expect(c.own.net).toBeCloseTo(nets(gold, c.lines), 0)
-    expect(c.rows.length).toBeGreaterThan(0)
-    expect(c.rows.length).toBeLessThanOrEqual(3)
-    expect(c.cents).not.toBeNull()
-    expect(c.own.transferNet).not.toBeNull()
-    const html = unescape(cheaperCardsTable(ctx, c) + cheaperCardsText(ctx, c))
-    expect(html).toContain(
-      `<tr><td><strong>${ctx.shortName('amex-gold')}</strong></td><td>${wholeDollars(gold.annual_fee ?? 0)}</td><td>${wholeDollars(c.own.net)}, or ${wholeDollars(c.own.transferNet ?? 0)} at ${String(c.cents)}¢</td></tr>`,
-    )
-    let last = Infinity
-    for (const r of c.rows) {
-      const card = byId(r.cardId)
-      expect(r.fee).toBeLessThan(gold.annual_fee ?? 0)
-      expect(card.business).toBe(false)
-      expect(card.requires_membership).toBeUndefined()
-      expect(r.net).toBeCloseTo(nets(card, c.lines), 0)
-      expect(r.net).toBeLessThanOrEqual(last)
-      last = r.net
-      expect(html).toContain(`<a href="/cards/${r.cardId}">`)
-    }
-    expect(html).toMatch(
-      /Use all \$[\d,]+ of its statement credits and it nets about/,
-    )
-  }, 60_000)
-
-  test('a premium card that nets below zero still gets the table, with its credits', () => {
-    const c = answer('amex-platinum')
-    expect(c.own.net).toBeLessThan(0)
-    const html = unescape(cheaperCardsTable(ctx, c) + cheaperCardsText(ctx, c))
-    const transfer = c.own.transferNet ?? 0
-    expect(transfer).toBeLessThan(0)
-    expect(html).toContain(
-      `<td><span data-cost>Costs ${wholeDollars(-c.own.net)}, or ${wholeDollars(-transfer)} at ${String(c.cents)}¢</span></td>`,
-    )
-    expect(html).toContain('a cheaper card nets more')
-    const withCredits = c.own.net + c.k.unsaid.yearly
-    expect(html).toContain(
-      Math.round(withCredits) < 0
-        ? `it still costs about ${wholeDollars(-withCredits)}.`
-        : `it nets about ${wholeDollars(withCredits)}.`,
-    )
-    expect(html).not.toMatch(/[−-]\u2060?\$/)
-  }, 60_000)
-
-  test("a business card's cheaper cards are business cards", () => {
-    for (const r of answer('amex-business-gold').rows)
-      expect(byId(r.cardId).business, r.cardId).toBe(true)
   }, 60_000)
 })
 

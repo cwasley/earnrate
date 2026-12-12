@@ -198,10 +198,13 @@ export const CardPerksSchema = z.strictObject({
 })
 
 // A merchant whose co-brand cards get a tap for how much the person uses
-// it, in place of Less/More.
+// it, in place of Less/More. `short_name` is what people call it when the
+// merchant's name reads long in the tap's question ("Fly Southwest?"):
+// shorter than that name, and made only of its words.
 export const BrandSchema = z.strictObject({
   merchant: KebabId,
   kind: z.enum(['airline', 'hotel', 'store']),
+  short_name: z.string().min(1).optional(),
   cards: z.array(KebabId).min(1),
 })
 

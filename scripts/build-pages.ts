@@ -143,9 +143,9 @@ import {
   howItCodes,
   howStoresCodePage,
 } from './pages/coding.ts'
-import { feeWorthKit, TRANSFER_VALUES } from '../src/engine/fee-worth.ts'
+import { TRANSFER_VALUES } from '../src/engine/fee-worth.ts'
 import { feeWorthSection } from './pages/fee-worth.ts'
-import { cheaperCards } from './pages/cheaper-cards.ts'
+import { hasFeeCheck } from '../src/engine/fee-check.ts'
 import { offerHistorySection } from './pages/offer-history.ts'
 import { button, pageActions, textLink, type Visitor } from './pages/actions.ts'
 import { categoryIndexed, storeHref, storeIndexing } from './pages/indexing.ts'
@@ -2032,9 +2032,11 @@ function renderCard(
   const names = [...new Set([card.name, name, card.short_name ?? name])]
   // "Fidelity Rewards rates", not "Fidelity Rewards rewards rates".
   const rates = /rewards$/i.test(name) ? 'rates' : 'rewards rates'
-  const worth = feeWorth(card)
   // A card with a fee whose page weighs it answers "is it worth it".
-  const fee = worth && card.annual_fee ? wholeDollars(card.annual_fee) : null
+  const fee =
+    hasFeeCheck(catalog, card) && card.annual_fee
+      ? wholeDollars(card.annual_fee)
+      : null
   const title = fitTitle([
     ...(fee
       ? [
@@ -2156,11 +2158,7 @@ function renderCard(
       ${milestonesText(card)}
       ${rotates ? `<p>Its categories quarter by quarter, with deadlines: <a href="/quarterly/">this quarter's bonus categories</a>.</p>` : ''}
       ${yearEnd.get(card.id)?.credits === false ? (yearEnd.get(card.id)?.html ?? '') : ''}
-      ${
-        worth
-          ? feeWorthSection(ctx, worth, cheaperCards(catalog, worth, today))
-          : ''
-      }
+      ${feeWorthSection(ctx, card)}
       ${introRatesText(card)}
       ${creditsText(card)}
       ${perksSection(card)}
@@ -2255,7 +2253,6 @@ const images: OgImage[] = [
     line: 'Next to one flat-rate card and the best two cards for the same spending',
   },
 ]
-const { feeWorth } = feeWorthKit(catalog, today)
 const quarterly = new Set(quarterlyCardIds(catalog))
 const yearEnd = yearEndLinks(ctx)
 const sideOf = (c: Comparison, side: 'a' | 'b') => ({
@@ -2898,9 +2895,14 @@ const filesDate = (files: string[]) => latest(files.map(changedOn))
 const merchantsDate = filesDate(
   dataFiles.filter((f) => f.startsWith('data/merchants/')),
 )
-const noFeeFiles = catalog.cards
-  .filter((c) => c.annual_fee === 0)
-  .map((c) => `data/cards/${c.id}.yaml`)
+// The annual-fee section weighs a card against the baseline cards, with
+// its perks and brand from perks.yaml.
+const feeCheckFiles = [
+  'data/perks.yaml',
+  ...(catalog.perks?.fee_baseline?.cards ?? []).map(
+    (id) => `data/cards/${id}.yaml`,
+  ),
+]
 // What a travel site books decides where a card's rule there counts.
 const sitesDate = changed('data/travel-sites.yaml')
 const namesSite = (c: Card) =>
@@ -2910,8 +2912,7 @@ const cardDate = (c: Card) =>
     changedOn(`data/cards/${c.id}.yaml`),
     changed('data/currencies.yaml'),
     ...(namesSite(c) ? [sitesDate] : []),
-    // Its annual-fee section compares it with every no-fee card.
-    ...(c.annual_fee ? noFeeFiles.map(changedOn) : []),
+    ...(hasFeeCheck(catalog, c) ? feeCheckFiles.map(changedOn) : []),
   ])
 const compareDate = (p: ComparePair) =>
   latest([

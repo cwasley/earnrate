@@ -2,6 +2,23 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.12.2
+
+Quotes refreshed on six cards whose issuer pages were reworded, each page read on 2026-12-12 with the source checker. No rate, fee, credit or offer changed, and no answer changes.
+
+- QuicksilverOne (`capital-one-quicksilverone`): the annual fee is quoted as "$39 annual fee" and the foreign transaction fee as "Plus, there are no hidden or foreign transaction fees." ([card page](https://www.capitalone.com/credit-cards/quicksilverone/)).
+- VentureOne (`capital-one-ventureone`): "Earn unlimited 1.25X miles per dollar on every purchase, every day.", "Earn 5X miles on hotels, vacation rentals and rental cars booked through Capital One Travel.", "Eligible cardholders will earn 5 miles per dollar spent on Capital One Entertainment purchases." and the same no-foreign-fee sentence ([card page](https://www.capitalone.com/credit-cards/ventureone/)).
+- Venture X (`capital-one-venture-x`): the repeat-bonus rule is quoted as "received a new cardmember bonus for the Capital One Venture X card in the past 48 months" ([card page](https://www.capitalone.com/credit-cards/venture-x/)).
+- Double Cash (`citi-double-cash`): "Plus, earn a total of 5% on select Citi Travel® bookings" ([card page](https://www.citi.com/credit-cards/citi-double-cash-credit-card)).
+- Robinhood Gold Card (`robinhood-gold-card`): "3% cash back on every purchase" and "Robinhood Gold membership ($50/year) is a requirement for the Robinhood Gold Card." ([card page](https://robinhood.com/creditcard/)); the $50 matches the membership's recorded price.
+- United Club Business (`chase-united-club-business`): its lounge quote in `data/perks.yaml` is now "Your card includes United Club", stopping before the service mark, which the page shows as ℠ on some loads and SM on others ([card page](https://creditcards.chase.com/business-credit-cards/united/united-club-business)).
+
+## 2026.12.12.1
+
+No rates, credits or offers changed. `data/perks.yaml` gives five co-brand airlines and one hotel a short name (`short_name`): Southwest, United, Delta, American, Alaska and IHG, in place of Southwest Airlines, United Airlines, Delta Air Lines, American Airlines, Alaska Airlines and IHG Hotels & Resorts. The annual-fee section uses it wherever it names the brand: "Fly Southwest?", "Stay at IHG?", "$45 a bag at Southwest". JetBlue, Air Canada, Marriott, Hilton and Best Buy keep their names, which are already short.
+
+Bilt Palladium (`bilt-palladium`) names its yearly Bilt Cash among the perks the annual-fee section lists, second after Priority Pass: "$200 Bilt Cash a year", from its [card page](https://www.bilt.com/card/palladium): "$200 Bilt Cash deposited automatically at account opening, then each January 1st". It still isn't counted toward the fee, since the page doesn't say what a dollar of Bilt Cash is worth.
+
 ## 2026.12.12
 
 U.S. Bank Cash+ (`usbank-cash-plus`) now earns its 5% on prepaid hotels and car rentals booked in the U.S. Bank Travel Center. Its rule pays on the whole Travel Center ("additional 4% cash back for every $1 in eligible Net Purchases spent on prepaid air, car and hotel reservations", [card page](https://www.usbank.com/credit-cards/cash-plus-visa-signature-credit-card.html)), but the Travel Center's hotel and car rental bookings weren't linked to it, so asked about one of them, earnrate counted Cash+ at 1% and could pick another card (Sapphire Preferred at 2%). The two bookings (`usbank-travel-center-hotels`, `usbank-travel-center-car-rentals`) are now part of the Travel Center (`brand_of`), as Chase Travel's are, and their notes say the prepaid rule is U.S. Bank's, not only Altitude Connect's. No rate or quote changed; Altitude Connect and Smartly already named the two bookings.

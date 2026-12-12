@@ -76,6 +76,7 @@ jobs:
       - run: yarn site:build
       - run: yarn remote:check
       - run: yarn monitor:check
+      - run: yarn pass:check
       - run: yarn mcpb:pack
       - run: yarn smoke:mcpb
 
