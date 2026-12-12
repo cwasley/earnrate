@@ -380,6 +380,17 @@ car_rental:
       - url: https://creditcards.chase.com/cash-back-credit-cards/freedom/flex
         quote: 'In the U.S., coverage is secondary to your personal insurance.'
         in_popup: true
+  - card: chase-freedom-unlimited
+    coverage: secondary
+    geography: us_only
+    note: "That's for rentals in the U.S."
+    evidence:
+      - url: https://creditcards.chase.com/cash-back-credit-cards/freedom/unlimited
+        quote: "Decline the rental company's collision insurance and charge the entire rental cost to your card."
+        in_popup: true
+      - url: https://creditcards.chase.com/cash-back-credit-cards/freedom/unlimited
+        quote: 'In the U.S., coverage is secondary to your personal insurance.'
+        in_popup: true
   - card: chase-ink-business-cash
     coverage: primary
     max: 60000
