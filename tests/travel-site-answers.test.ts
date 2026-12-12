@@ -93,6 +93,8 @@ describe('a kind of booking named with a travel site', () => {
     ['activity through Citi Travel', 'citi-travel-attractions'],
     ['Citi Travel activities', 'citi-travel-attractions'],
     ['hotels booked through Chase Travel', 'chase-travel-hotels'],
+    ['Chase Travel cars', 'chase-travel-car-rentals'],
+    ['Capital One Travel rental cars', 'capital-one-travel-car-rentals'],
   ])('%s is the booking the site data lists', (text, id) => {
     expect(resolved(text)).toBe(id)
   })
@@ -192,6 +194,8 @@ describe('a kind of booking a site books, in another word than its own', () => {
   test.each([
     'cruise through U.S. Bank Travel Center',
     'activity through U.S. Bank Travel Center',
+    'U.S. Bank Travel Center cruise',
+    'Bilt Travel car',
   ])(
     '%s, a kind the site data does not book, is an unknown place',
     (merchant) => {
@@ -319,9 +323,12 @@ describe('every travel site, named with every word for a kind of booking', () =>
       for (const word of kindWords) {
         if (all.some((k) => k.words.has(word) && own[0] && same(k, own[0])))
           continue
-        const text = `${word} through ${site.name}`
-        if (resolvePlace(catalog, text, null).merchantId === site.id)
-          wrong.push(text)
+        for (const text of [
+          `${word} through ${site.name}`,
+          `${site.name} ${word}`,
+        ])
+          if (resolvePlace(catalog, text, null).merchantId === site.id)
+            wrong.push(text)
       }
     }
     expect(wrong).toEqual([])
@@ -340,10 +347,14 @@ describe('every travel site, named with every word for a kind of booking', () =>
             .flatMap((k) => [...k.books].filter((b) => b !== 'travel')),
         )
         if (of.size > 0 && [...of].every((c) => books.includes(c))) continue
-        checked++
-        const text = `${word} through ${site.name}`
-        if (resolvePlace(catalog, text, null).merchantId === site.id)
-          wrong.push(text)
+        for (const text of [
+          `${word} through ${site.name}`,
+          `${site.name} ${word}`,
+        ]) {
+          checked++
+          if (resolvePlace(catalog, text, null).merchantId === site.id)
+            wrong.push(text)
+        }
       }
     }
     expect(wrong).toEqual([])
