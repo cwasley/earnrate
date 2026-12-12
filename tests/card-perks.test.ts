@@ -87,6 +87,15 @@ describe('the perk kinds', () => {
     expect(new Set(labels).size).toBe(labels.length)
   })
 
+  test('labels say what every card of the kind gives', () => {
+    expect(PERK_LABELS.companion).toBe('Companion fare or pass')
+    expect(PERK_LABELS['transfer-partners']).toBe('Points transfer to partners')
+    expect(PERK_LABELS['trusted-traveler-credit']).toBe(
+      'Global Entry fee credit',
+    )
+    expect(PERK_LABELS.subscription).toBe('Free membership or trial')
+  })
+
   test('only a checked bag is counted, and it may show in the top three', () => {
     expect(COUNTED_PERK_KINDS).toEqual(['checked-bag'])
     expect(TOP_PERK_KINDS.has('checked-bag')).toBe(true)

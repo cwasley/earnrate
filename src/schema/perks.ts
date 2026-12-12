@@ -116,17 +116,17 @@ export const FeeBaselineSchema = z.strictObject({
 export const PERK_LABELS = {
   lounge: 'Airport lounge access',
   'checked-bag': 'Free first checked bag',
-  companion: 'Companion ticket each year',
+  companion: 'Companion fare or pass',
   'elite-status': 'Elite status',
   'seat-upgrade': 'Seat upgrades',
   'priority-boarding': 'Priority boarding',
-  'transfer-partners': 'Transfer points to airlines',
-  'trusted-traveler-credit': 'Global Entry or TSA PreCheck',
+  'transfer-partners': 'Points transfer to partners',
+  'trusted-traveler-credit': 'Global Entry fee credit',
   'hotel-collection': 'Extras at luxury hotels',
   'rental-car-status': 'Rental car status',
   'inflight-discount': 'Money off inflight purchases',
   'award-discount': 'Discount on award travel',
-  subscription: 'Free subscription',
+  subscription: 'Free membership or trial',
 } as const
 
 export type NamedPerkKind = keyof typeof PERK_LABELS
