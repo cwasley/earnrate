@@ -811,7 +811,7 @@ describe('wallet setup', () => {
         picks: { 'three-percent': ['dining'] },
       },
     })
-    expect(text(set)).toMatch(/opened 2026-03-04/)
+    expect(text(set)).toMatch(/opened Mar 4, 2026/)
     expect(await readFile(file, 'utf8')).toContain(
       '  - id: amex-gold # mine\n  - id: bank-of-america-customized-cash-rewards\n    added: 2026-10-24\n    opened: 2026-03-04\n',
     )

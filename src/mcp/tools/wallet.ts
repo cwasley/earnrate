@@ -7,14 +7,17 @@ import {
   needsAnniversary,
 } from '../../engine/setup.ts'
 import {
+  ANNIVERSARY,
   choiceName,
   creditCalled,
   currencyLabel,
   FREE_NIGHT_NAME,
   listed,
   money,
+  monthDay,
   pastCardMonths,
   shortDate,
+  shortMonth,
   wholeDollars,
   words,
 } from '../../engine/text.ts'
@@ -125,9 +128,10 @@ function changes(
   else if (args.checkoutLabel !== undefined)
     out.push(`checkout name "${args.checkoutLabel}"`)
   if (args.anniversary !== undefined)
-    out.push(`anniversary ${args.anniversary}`)
+    out.push(`${ANNIVERSARY} ${monthDay(args.anniversary)}`)
   if (args.opened === null) out.push('opening date cleared')
-  else if (args.opened !== undefined) out.push(`opened ${args.opened}`)
+  else if (args.opened !== undefined)
+    out.push(`opened ${shortDate(args.opened)}`)
   if (args.activated !== undefined)
     out.push(
       args.activated.length === 0
@@ -195,11 +199,11 @@ function changes(
   if (args.bonusReceived === null) out.push('bonus month forgotten')
   else if (args.bonusReceived === 'none') out.push('never paid a welcome bonus')
   else if (args.bonusReceived !== undefined)
-    out.push(`welcome bonus posted in ${args.bonusReceived}`)
+    out.push(`welcome bonus posted in ${shortMonth(args.bonusReceived)}`)
   if (args.bonus === null) out.push('welcome bonus no longer tracked')
   else if (args.bonus !== undefined)
     out.push(
-      `welcome bonus tracked from ${args.bonus.opened}, ${money(args.bonus.spent ?? 0)} spent so far`,
+      `welcome bonus tracked from ${shortDate(args.bonus.opened)}, ${money(args.bonus.spent ?? 0)} spent so far`,
     )
   return out
 }
