@@ -555,12 +555,12 @@
       "offers": {
         "passed": "2026-12-12",
         "hash": "c86e6cfb5b5b98b7",
-        "by": "automatic"
+        "by": "hand"
       },
       "full": {
         "passed": "2026-12-12",
-        "hash": "81fdfdeba35a7e6a",
-        "by": "automatic"
+        "hash": "8bae536738c7b1d4",
+        "by": "hand"
       }
     },
     "chase-ihg-one-rewards": {
