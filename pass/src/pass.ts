@@ -140,8 +140,11 @@ export function passContents(
   // rotating categories not out yet); credits and caps need the wallet.
   // An activation that hasn't opened yet stays on, with the day it opens:
   // the pass lasts the quarter, so it's still there once activation opens.
+  // A pick that can be changed only this month has nothing to do by a day.
   const todo = checklistRows(catalog, wallet, date).filter(
-    (i) => i.kind === 'activate' || i.kind === 'pick' || i.kind === 'rotation',
+    (i) =>
+      (i.kind === 'activate' || i.kind === 'pick' || i.kind === 'rotation') &&
+      i.ref?.endsWith('.change-months') !== true,
   )
   const monthDay = (day: string) => shortDate(day).replace(/, \d{4}$/, '')
   const first = todo[0]
@@ -169,9 +172,13 @@ export function passContents(
                 )
           return `Activate ${possessive(card)}${quarter === null ? '' : ` ${quarter}`} bonus`
         }
+        // A bonus that counts only from the day it's activated: its row
+        // says now, or before the day it starts.
+        if (item.row.when === 'now' || item.row.when.startsWith('before '))
+          return `Activate ${card} ${item.row.when.replace(/, \d{4}$/, '')}`
         return `Activate ${card}${by}`
       case 'pick':
-        return `Pick ${card} categories${by}`
+        return `Pick ${card} categories${item.row.when === 'now' ? ' now' : by}`
       case 'rotation':
         return `${card}: next quarter not posted yet`
       default:

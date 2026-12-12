@@ -62,13 +62,60 @@ export const ActivatedCreditsSchema = z.strictObject({
   each: z.literal('year').optional(),
 })
 
+const MonthDay = z.string().regex(/^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/)
+
+// A card whose quarterly picks are made at the issuer in a window before the
+// quarter (U.S. Bank Cash+): for each quarter of the year, the day the window
+// opens and the last day to choose (MM-DD, as the issuer's table gives them,
+// both before the quarter starts). Picks made after the last day start
+// `late_business_days` business days after they're made and aren't
+// backdated.
+export const ChooseAheadSchema = z.strictObject({
+  card: KebabId,
+  windows: z
+    .array(
+      z.strictObject({
+        quarter: z.number().int().min(1).max(4),
+        from: MonthDay,
+        by: MonthDay,
+      }),
+    )
+    .length(4),
+  late_business_days: z.number().int().positive(),
+  evidence: z.array(Evidence).min(1),
+})
+
+// A card whose activated bonuses pay only from the day they're activated,
+// not back to the period's first day (Discover's rotating 5%), unlike
+// Chase's, where activating by the deadline counts the whole quarter.
+export const NotBackdatedSchema = z.strictObject({
+  card: KebabId,
+  evidence: z.array(Evidence).min(1),
+})
+
+// A pick that stays until it's changed but that the issuer lets the
+// cardholder change only in some months (Bilt Obsidian's 3X category, in
+// January), by month number.
+export const ChangeMonthsSchema = z.strictObject({
+  card: KebabId,
+  choice: KebabId,
+  months: z.array(z.number().int().min(1).max(12)).min(1),
+  evidence: z.array(Evidence).min(1),
+})
+
 export const PerksFileSchema = z.strictObject({
   checkout: z.array(CheckoutCreditSchema).default([]),
   perks: z.array(StorePerkSchema).default([]),
   activate: z.array(ActivatedCreditsSchema).default([]),
+  // Optional, not defaulted: an iPhone app's stored bundle from before a
+  // section existed has no key for it.
+  choose_ahead: z.array(ChooseAheadSchema).optional(),
+  activation_not_backdated: z.array(NotBackdatedSchema).optional(),
+  change_months: z.array(ChangeMonthsSchema).optional(),
 })
 
 export type CheckoutCredit = z.output<typeof CheckoutCreditSchema>
 export type StorePerk = z.output<typeof StorePerkSchema>
 export type PerkCard = z.output<typeof PerkCardSchema>
+export type ChooseAhead = z.output<typeof ChooseAheadSchema>
 export type Perks = z.output<typeof PerksFileSchema>

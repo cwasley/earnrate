@@ -3,6 +3,32 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.11.2'
+  date: 2026-12-11
+  changes:
+    - cause: addition
+      card: usbank-cash-plus
+      field: choices
+      summary: U.S. Bank's window for choosing each quarter's categories is recorded from its help page (data/perks.yaml), so the to-do gives the last day to choose (Dec 26 for January to March) and, once it's past, says picks made then start three business days later and aren't backdated. The help page is now one of the card's sources.
+      source: https://www.usbank.com/customer-service/knowledge-base/KB0198361.html
+    - cause: wording
+      card: discover-it-cash-back
+      field: rules
+      summary: The to-do says to activate the rotating 5% before the quarter starts, or now once it has, and the wallet's card line and purchase answers say it counts only from the day you activate, since Discover pays it only from then (data/perks.yaml marks every one of the card's activations as not backdated), in place of giving the quarter's last day as the deadline.
+      source: https://www.discover.com/credit-cards/cash-back/cashback-calendar.html
+    - cause: correction
+      card: bilt-obsidian
+      field: choices.three-x-category.period
+      was: calendar_year
+      now: until_changed
+      summary: A saved 3X category is kept until you change it, which Bilt allows only in January, instead of lapsing back to dining on Jan 1.
+      source: https://www.bilt.com/card/obsidian
+    - cause: quote
+      card: bilt-obsidian
+      field: evidence
+      summary: The grocery pick quotes Bilt's 30-day switch after account opening and its once-a-year change in January.
+      source: https://www.bilt.com/card/obsidian
+
 - version: '2026.12.11.1'
   date: 2026-12-11
   changes:

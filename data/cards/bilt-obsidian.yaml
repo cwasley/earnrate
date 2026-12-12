@@ -17,10 +17,11 @@ annual_fee: 95
 foreign_transaction_fee: 0
 choices:
   # Dining is the default. It can be switched once in the first 30 days, then
-  # only in January.
+  # only in January, and a pick stays until it's changed (data/perks.yaml's
+  # change_months says when).
   - id: three-x-category
     pick: 1
-    period: calendar_year
+    period: until_changed
     default: [dining]
     options:
       dining: [dining]
@@ -90,6 +91,12 @@ evidence:
   - rule: grocery
     url: https://www.bilt.com/card/obsidian
     quote: 'If you choose grocery, the 3X rate applies up to $25,000 in grocery purchases per calendar year.'
+  - rule: grocery
+    url: https://www.bilt.com/card/obsidian
+    quote: 'Within 30 days of account opening, you can switch to grocery instead in the Bilt app.'
+  - rule: grocery
+    url: https://www.bilt.com/card/obsidian
+    quote: 'After that window, you can change your 3X category once per year during the month of January.'
   - rule: lyft
     url: https://www.bilt.com/card/obsidian
     quote: 'you earn 3X total on Lyft'

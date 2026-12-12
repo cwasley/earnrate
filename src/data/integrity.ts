@@ -768,6 +768,90 @@ function perksProblems(
     if (perk && !perk.cards.some((c) => c.card === a.card))
       problems.push(`${where}: ${a.card} doesn't include ${perk.name}`)
   }
+  for (const c of perks.choose_ahead ?? []) {
+    const where = `perks choose_ahead ${c.card}`
+    const card = catalog.cards.find((x) => x.id === c.card)
+    if (!card) {
+      problems.push(`${where}: card '${c.card}' is not in the catalog`)
+      continue
+    }
+    evidence(where, c.card, c.evidence)
+    if (
+      !card.choices.some(
+        (x) => x.period === 'quarter' && !x.automatic && !x.default,
+      )
+    )
+      problems.push(`${where}: no quarterly pick made at the issuer`)
+    const quarters = new Set(c.windows.map((w) => w.quarter))
+    if (quarters.size !== 4) problems.push(`${where}: a quarter twice`)
+    const quotes = c.evidence.map((e) => e.quote).join(' ')
+    const said = (mmdd: string) => {
+      const day = new Date(`2025-${mmdd}T00:00:00Z`).toLocaleDateString(
+        'en-US',
+        { month: 'long', day: 'numeric', timeZone: 'UTC' },
+      )
+      return quotes.includes(day)
+    }
+    for (const w of c.windows) {
+      for (const day of [w.from, w.by])
+        if (!said(day))
+          problems.push(
+            `${where}: no quote names Q${String(w.quarter)}'s ${day}`,
+          )
+      // The engine dates a window in the quarter before its own.
+      const before = ((w.quarter + 2) % 4) * 3
+      const inBefore = (mmdd: string) => {
+        const month = Number(mmdd.slice(0, 2))
+        return month > before && month <= before + 3
+      }
+      if (!inBefore(w.from) || !inBefore(w.by) || w.from > w.by)
+        problems.push(
+          `${where}: Q${String(w.quarter)}'s window isn't in the quarter before it`,
+        )
+    }
+    const words = ['one', 'two', 'three', 'four', 'five', 'six', 'seven']
+    const n = c.late_business_days
+    const days = new RegExp(
+      `\\b(${String(n)}|${words[n - 1] ?? String(n)}) business days?\\b`,
+    )
+    if (!days.test(quotes))
+      problems.push(`${where}: no quote gives the ${String(n)} business days`)
+  }
+  for (const c of perks.activation_not_backdated ?? []) {
+    const where = `perks activation_not_backdated ${c.card}`
+    const card = catalog.cards.find((x) => x.id === c.card)
+    if (!card) {
+      problems.push(`${where}: card '${c.card}' is not in the catalog`)
+      continue
+    }
+    evidence(where, c.card, c.evidence)
+    if (!card.rules.some((r) => r.requires?.activation === true))
+      problems.push(`${where}: no rule needs activating`)
+    if (!c.evidence.some((e) => /\bactivat/i.test(e.quote)))
+      problems.push(`${where}: no quote is about activating`)
+  }
+  for (const c of perks.change_months ?? []) {
+    const where = `perks change_months ${c.card} ${c.choice}`
+    const card = catalog.cards.find((x) => x.id === c.card)
+    if (!card) {
+      problems.push(`${where}: card '${c.card}' is not in the catalog`)
+      continue
+    }
+    evidence(where, c.card, c.evidence)
+    const choice = card.choices.find((x) => x.id === c.choice)
+    if (!choice)
+      problems.push(`${where}: ${c.card} has no choice '${c.choice}'`)
+    else if (choice.period !== 'until_changed')
+      problems.push(`${where}: only a pick kept until changed has months`)
+    for (const m of c.months) {
+      const month = new Date(Date.UTC(2025, m - 1, 1)).toLocaleDateString(
+        'en-US',
+        { month: 'long', timeZone: 'UTC' },
+      )
+      if (!c.evidence.some((e) => e.quote.includes(month)))
+        problems.push(`${where}: no quote names ${month}`)
+    }
+  }
   return problems
 }
 
