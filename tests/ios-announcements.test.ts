@@ -46,6 +46,12 @@ describe('the announcements switch', () => {
     expect(model.match(/setAnnouncements\(/g)).toHaveLength(1)
   })
 
+  test('has the same (i) beside its privacy line as the switches beside it, from the engine', async () => {
+    expect(await swift('WalletSettingsSheet.swift')).toContain(
+      'SettingFooter(line: settings.announcements.short, privacy: settings.announcements.privacy, more: settings.announcements.privacy)',
+    )
+  })
+
   test('asks to allow notifications when turned on, and goes back off when refused', async () => {
     const set = body(
       await swift('AppModel.swift'),
