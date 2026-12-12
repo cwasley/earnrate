@@ -1535,12 +1535,18 @@ card_perks:
             quote: 'complimentary for you and two guests at over 1,300 locations worldwide'
       - kind: special
         order: 2
+        label: $200 Bilt Cash a year
+        evidence:
+          - url: https://www.bilt.com/card/palladium
+            quote: '$200 Bilt Cash deposited automatically at account opening, then each January 1st'
+      - kind: special
+        order: 3
         label: No fee on rent or mortgage
         evidence:
           - url: https://www.bilt.com/card/palladium
             quote: 'Make rent and mortgage payments with no transaction fee through Bilt, always.'
       - kind: transfer-partners
-        order: 3
+        order: 4
         evidence:
           - url: https://www.bilt.com/card/palladium
             quote: 'With 25 transfer partners and counting'

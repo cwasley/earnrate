@@ -10,6 +10,10 @@
       merchants:
         [southwest, united, delta, american-airlines, alaska-airlines, ihg]
       summary: 'data/perks.yaml gives five airlines and IHG the short name people call them by (Southwest, United, Delta, American, Alaska, IHG), so the annual-fee section asks "Fly Southwest?" rather than "Fly Southwest Airlines?" and "Stay at IHG?" rather than "Stay at IHG Hotels & Resorts?". No rates, credits or offers changed.'
+    - cause: addition
+      card: bilt-palladium
+      field: annual_fee
+      summary: "The annual-fee section names Bilt Palladium's $200 in Bilt Cash a year among its perks, quoted from its own page. It still isn't counted toward the fee: the page doesn't say what a dollar of Bilt Cash is worth."
 
 - version: '2026.12.12'
   date: 2026-12-12
