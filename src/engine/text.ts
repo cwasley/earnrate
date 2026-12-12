@@ -1493,7 +1493,7 @@ export const creditCalled = (c: CreditCalled) =>
 
 // A credit on one kind of booking at a travel site is named for the site:
 // "Chase Travel hotel credit", not "hotels through Chase Travel credit".
-const siteFirst = (name: string) => {
+export const siteFirst = (name: string) => {
   const m =
     /^(hotels|flights|car rentals|cruises|activities|attractions|vacation rentals) through (.+)$/.exec(
       name,

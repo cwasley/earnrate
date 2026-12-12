@@ -3,6 +3,40 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.12'
+  date: 2026-12-12
+  changes:
+    - cause: wording
+      merchants: [usbank-travel-center-hotels]
+      field: note
+      was: Prepaid hotels only for the Altitude Connect bonus.
+      now: Prepaid hotels only for the U.S. Bank bonuses.
+      summary: Cash+ and Smartly also pay only on prepaid bookings there, not only Altitude Connect.
+    - cause: wording
+      merchants: [usbank-travel-center-car-rentals]
+      field: note
+      was: Prepaid car rentals only for the Altitude Connect bonus.
+      now: Prepaid car rentals only for the U.S. Bank bonuses.
+      summary: Cash+ and Smartly also pay only on prepaid bookings there, not only Altitude Connect.
+    - cause: correction
+      merchants: [usbank-travel-center-car-rentals, usbank-travel-center-hotels]
+      field: brand_of
+      was: null
+      now: usbank-travel-center
+      summary: U.S. Bank Cash+ now earns its 5% on prepaid hotels and car rentals booked in the U.S. Bank Travel Center, as its terms say ("prepaid air, car and hotel reservations"). Asked about one of those bookings, earnrate counted Cash+ at 1% and could pick another card; it counted the 5% on the Travel Center and on flights booked there.
+    - cause: wording
+      cards: [chase-united-business, chase-united-explorer]
+      field: credits.instacart.note
+      was: 'Needs Instacart+: free for 3 months, then 25% off through 2027.'
+      now: 'Needs Instacart+: 3 months free, then 25% off $99 a year through 2027.'
+      summary: The Instacart credit's note gives the membership's yearly price, as the other cards' notes do.
+    - cause: wording
+      card: chase-united-quest
+      field: credits.instacart.note
+      was: 'Needs Instacart+: free for 3 months, then 50% off through 2027.'
+      now: 'Needs Instacart+: 3 months free, then 50% off $99 a year through 2027.'
+      summary: The Instacart credit's note gives the membership's yearly price, as the other cards' notes do.
+
 - version: '2026.12.11.6'
   date: 2026-12-11
   changes:
