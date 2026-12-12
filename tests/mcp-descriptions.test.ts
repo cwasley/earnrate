@@ -2,7 +2,11 @@ import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { afterEach, describe, expect, test } from 'vitest'
 import { JsonWalletStore } from '../src/data/store.ts'
-import { HISTORY_DATES_NOTE, OFFER_ANSWER_NOTES } from '../src/mcp/phrases.ts'
+import {
+  HISTORY_DATES_NOTE,
+  OFFER_ANSWER_NOTES,
+  PROTECTIONS_ON_FILE_NOTE,
+} from '../src/mcp/phrases.ts'
 import {
   ANSWER_TOOLS,
   INSTRUCTIONS_MAX,
@@ -294,6 +298,45 @@ describe('answers say what their descriptions used to ask for', () => {
     )
     expect(text(result)).toMatch(/not every card on the market/)
     expect(text(result)).not.toMatch(/https?:\/\//)
+  })
+
+  test("a purchase answer with protections lines says earnrate's list covers only some cards", async () => {
+    const client = await hosted()
+    const ask = async (args: Record<string, unknown>) => {
+      const result = await client.callTool({
+        name: 'best_card_for_purchase',
+        arguments: args,
+      })
+      const out = result.structuredContent as {
+        protections: { text: string }[]
+        allCards: { protections: { text: string }[] } | null
+      }
+      return {
+        lines: [...out.protections, ...(out.allCards?.protections ?? [])].map(
+          (p) => p.text,
+        ),
+        text: text(result),
+      }
+    }
+    const answers = [
+      await ask({ merchant: 'Hertz' }),
+      await ask({
+        merchant: 'Hertz',
+        cards: [
+          { cardId: 'amex-gold' },
+          { cardId: 'chase-sapphire-preferred' },
+        ],
+      }),
+    ]
+    for (const { lines, text: words } of answers) {
+      expect(lines).not.toEqual([])
+      expect(words).toContain(
+        `${lines.at(-1) ?? '-'}\n${PROTECTIONS_ON_FILE_NOTE}`,
+      )
+    }
+    const none = await ask({ merchant: 'DoorDash' })
+    expect(none.lines).toEqual([])
+    expect(none.text).not.toContain(PROTECTIONS_ON_FILE_NOTE)
   })
 
   test('saving a card history says its dates are no reason to close a card', async () => {

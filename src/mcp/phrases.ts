@@ -21,6 +21,11 @@ export const OFFER_ANSWER_NOTES = [
 export const HISTORY_DATES_NOTE =
   "A date from a bank's repeat-bonus rule is when its bonus can be earned again, not a reason to close a card."
 
+// After a purchase answer's protections lines: earnrate's list isn't every
+// card's.
+export const PROTECTIONS_ON_FILE_NOTE =
+  'earnrate has these protections on file for only some cards, so a card not named here may still have one.'
+
 // The phrase beside each figure in structured content that can fall below
 // zero, from the same functions the text answers use, so a client shows
 // "Costs 1%" rather than printing -1 itself.

@@ -56,6 +56,7 @@ import {
   explorationPhrases,
   OFFER_ANSWER_NOTES,
   planYearText,
+  PROTECTIONS_ON_FILE_NOTE,
   recommendationPhrases,
   sheetPhrases,
   walletNetText,
@@ -272,7 +273,7 @@ export function registerAnswerTools(
             {
               type: 'text',
               text: [
-                `${retry}${formatExploration(allCards, catalog, true)}`,
+                `${retry}${formatExploration(allCards, catalog, true, PROTECTIONS_ON_FILE_NOTE)}`,
                 ...everyCard,
               ].join('\n'),
             },
@@ -306,7 +307,7 @@ export function registerAnswerTools(
         content: [
           {
             type: 'text',
-            text: `${retry}${noteOnly(rec) ? '' : await ctx.fromCards(cards, given, leaned)}${formatRecommendation(output, purchase, catalog, { all: true })}`,
+            text: `${retry}${noteOnly(rec) ? '' : await ctx.fromCards(cards, given, leaned)}${formatRecommendation(output, purchase, catalog, { all: true, protectionsNote: PROTECTIONS_ON_FILE_NOTE })}`,
           },
         ],
         structuredContent: output,

@@ -110,7 +110,13 @@ export function formatRecommendation(
     all = false,
     style = plain,
     notices = [],
-  }: { all?: boolean; style?: Style; notices?: string[] } = {},
+    protectionsNote = null,
+  }: {
+    all?: boolean
+    style?: Style
+    notices?: string[]
+    protectionsNote?: string | null
+  } = {},
 ): string {
   const scope = askedScope(catalog, rec.merchant)
   const lines = [header(catalog, rec, purchase), ...(scope ? [scope] : []), '']
@@ -189,6 +195,8 @@ export function formatRecommendation(
   for (const p of rec.perks) lines.push(p.text)
   for (const e of rec.ifEnrolled) lines.push(e.text)
   for (const p of rec.protections) lines.push(p.text)
+  if (protectionsNote !== null && rec.protections.length > 0)
+    lines.push(protectionsNote)
 
   const bonusPick = rec.bonus?.cardId ?? null
   const ranked = rec.ranked.map((c, i) => ({ ...c, rank: i + 1 }))

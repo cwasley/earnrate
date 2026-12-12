@@ -61,6 +61,7 @@ export function formatExploration(
   r: Exploration,
   catalog: Catalog,
   all: boolean,
+  protectionsNote: string | null = null,
 ): string {
   const m = r.merchant
   const title =
@@ -129,7 +130,12 @@ export function formatExploration(
   if (members.length > 0) lines.push('', ...members)
   if (perks.length > 0) lines.push('', ...perks)
   const protections = r.protections.map((p) => p.text)
-  if (protections.length > 0) lines.push('', ...protections)
+  if (protections.length > 0)
+    lines.push(
+      '',
+      ...protections,
+      ...(protectionsNote === null ? [] : [protectionsNote]),
+    )
   for (const w of r.warnings) lines.push('', `! ${w}`)
   lines.push('', ...r.assumptions.filter((a) => a !== scope))
   return `${lines.join('\n')}\n`
