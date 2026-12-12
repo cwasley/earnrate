@@ -104,6 +104,11 @@
       card: bilt-palladium
       field: evidence
       summary: Quotes for the Bilt Cash credit.
+    - cause: wording
+      card: bank-of-america-premium-rewards
+      field: todo
+      summary: A todo records the card page's $100 yearly Airline Incidental Statement Credit, read in a browser, and why it isn't counted yet. The page says "annually" without saying whether that's a calendar or cardmember year.
+      source: https://www.bankofamerica.com/credit-cards/products/premium-rewards-credit-card/
 
 - version: '2026.12.11.1'
   date: 2026-12-11

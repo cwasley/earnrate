@@ -120,8 +120,8 @@ rules:
     rate: 2.625
     requires: { membership: bofa-rewards-premier }
     note: 1.5x plus the 75% BofA Rewards Premier bonus.
-# Not modeled: the $100 airline incidental and $100 TSA PreCheck or Global
-# Entry statement credits.
+# Not modeled: the $100 TSA PreCheck or Global Entry statement credit, which
+# pays once every four years.
 # Issuer text backing each rule; `yarn check-sources` checks it weekly.
 evidence:
   - rule: travel-dining
@@ -188,4 +188,5 @@ evidence:
     url: https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4079485&productoffercode=UN&locale=en_US
     quote: 'Foreign Transaction None'
 todo:
+  - 'The $100 Airline Incidental Statement Credit isn''t entered yet. The card page (read in Chrome on Dec 11, 2026; it refuses the source check) says "Get up to $100 in Airline Incidental Statement Credits annually for qualifying purchases such as seat upgrades, baggage fees, in-flight services, and airline lounge fees - automatically applied to your card statement", but "annually" doesn''t say whether the $100 resets each calendar year or each cardmember year. Once the terms page says which, add it as a listed credit (only some of an airline''s sales) with that period.'
   - 'The BofA Rewards rules use proposed membership ids: bofa-rewards-member, bofa-rewards-preferred-plus, bofa-rewards-preferred-honors and bofa-rewards-premier. Cardholders who joined Preferred Rewards before May 26, 2026 may have an "extended card benefit" that Bank of America doesn''t define.'

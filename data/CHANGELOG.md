@@ -33,6 +33,8 @@ With every credit counted, "Is the fee worth it?" for a card not held moves up b
 
 "Is the fee worth it?" for a Palladium not held moves from "Not worth it" (costs about $117 a year) to "Worth it if you use the credits" ($83 ahead with all $600 of its credits).
 
+**Bank of America.** Premium Rewards' card page, which refuses the source check and was read in Chrome, offers "up to $100 in Airline Incidental Statement Credits annually" for seat upgrades, baggage fees, in-flight services and airline lounge fees. It isn't counted yet: "annually" doesn't say whether the $100 resets each calendar year or each cardmember year, and the terms page that would say hasn't been read. The card's todo records it, and its comment now names only the TSA PreCheck or Global Entry credit, which pays once every four years.
+
 ## 2026.12.11.1
 
 Wording only; no rates, credits or offers changed. "Activity through Citi Travel" and "Citi Travel activities" find attractions booked through Citi Travel (`citi-travel-attractions`), which Citi's terms call attractions.
