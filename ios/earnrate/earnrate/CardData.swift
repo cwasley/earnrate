@@ -112,20 +112,27 @@ nonisolated enum CardData {
         return .data(data)
     }
 
-    static func keep(_ data: Data?, at url: URL) {
+    // Whether the file now holds `data` (or, for nil, is gone).
+    @discardableResult
+    static func keep(_ data: Data?, at url: URL) -> Bool {
         if let data {
-            try? data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
-        } else {
-            try? FileManager.default.removeItem(at: url)
+            return (try? data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])) != nil
         }
+        guard FileManager.default.fileExists(atPath: url.path) else { return true }
+        return (try? FileManager.default.removeItem(at: url)) != nil
     }
 
     // The `news` of the last catalog-version.json earnrate.dev sent (see
     // Announcements); a file without it removes it.
     static var storedNews: URL { URL.applicationSupportDirectory.appending(path: "news.json") }
 
+    // Whether the last version file's `news` was kept. Until it is (an app
+    // updated from 1.5.1, which kept the ETag but not the news, or a save
+    // that failed), the ETag isn't sent, so a 304 can't leave it unsaved.
+    static let newsSavedKey = "cardDataNewsSaved"
+
     static func saveNews(_ news: Data?) {
-        keep(news, at: storedNews)
+        UserDefaults.standard.set(keep(news, at: storedNews), forKey: newsSavedKey)
     }
 
     // The `checks` object of a catalog-version.json as it came, if it has

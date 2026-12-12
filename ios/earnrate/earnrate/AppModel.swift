@@ -546,7 +546,8 @@ enum AppTab: Hashable {
         do {
             let current = try await engine.info()
             let fetcher = CardDataFetcher(base: base)
-            let latest = try await fetcher.latest(etag: defaults.string(forKey: CardData.etagKey))
+            let sent = defaults.bool(forKey: CardData.newsSavedKey) ? defaults.string(forKey: CardData.etagKey) : nil
+            let latest = try await fetcher.latest(etag: sent)
             defaults.set(Date.now, forKey: dataCheckedKey)
             guard case .version(let release, let etag, let checks, let news) = latest else { return nil }
             CardData.saveChecks(checks)

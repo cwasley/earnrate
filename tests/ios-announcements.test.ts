@@ -169,6 +169,31 @@ describe('planning announcements', () => {
   })
 })
 
+describe('keeping the news', () => {
+  test('sends no saved ETag until the news has been kept, so an update from 1.5.1 gets the file whole', async () => {
+    const data = await swift('CardData.swift')
+    expect(body(data, 'static func saveNews(')).toContain(
+      'UserDefaults.standard.set(keep(news, at: storedNews), forKey: newsSavedKey)',
+    )
+    const keep = body(data, 'static func keep(')
+    expect(keep).toContain(
+      'return (try? data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])) != nil',
+    )
+    expect(keep).toContain(
+      'guard FileManager.default.fileExists(atPath: url.path) else { return true }',
+    )
+    const download = body(
+      await swift('AppModel.swift'),
+      'private static func downloadNewer(',
+    )
+    expect(download).toContain(
+      'let sent = defaults.bool(forKey: CardData.newsSavedKey) ? defaults.string(forKey: CardData.etagKey) : nil',
+    )
+    expect(download).toContain('fetcher.latest(etag: sent)')
+    expect(download.match(/fetcher\.latest\(/g)).toHaveLength(1)
+  })
+})
+
 describe('a tapped announcement', () => {
   test('opens its card, its page on the site when the phone lacks the card, or its path', async () => {
     const tap = await swift('Reminders.swift')
