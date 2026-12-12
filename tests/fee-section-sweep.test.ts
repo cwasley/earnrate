@@ -21,6 +21,7 @@ import {
   feeTopHtml,
   feeWorthSection,
 } from '../scripts/pages/fee-worth.ts'
+import { closedWordsMax } from './fee-if-marked-words.ts'
 import { EXAMPLE_WALLET } from './helpers.ts'
 import { scan, type Finding } from './no-minus-helpers.ts'
 
@@ -197,6 +198,13 @@ describe('the fee section on every surface', () => {
             const words = blocks.join(' ').split(/\s+/).length
             if (words > FEE_CHECK_WORDS_MAX)
               say(`${String(words)} words with every dropdown closed`)
+            const onRate =
+              words +
+              (view.ifMarkedLine === null
+                ? 0
+                : view.ifMarkedLine.split(/\s+/).length)
+            if (onRate > closedWordsMax(card.id, view.ifMarkedLine))
+              say(`${String(onRate)} words on /rate with every dropdown closed`)
             for (const line of [...blocks, ...feeCheckCollapsed(view)])
               if (line.length > FEE_CHECK_LINE_MAX) say(`long line: ${line}`)
           }

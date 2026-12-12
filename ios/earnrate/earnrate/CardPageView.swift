@@ -102,8 +102,8 @@ struct CardPageView: View {
                                     if part.hasPrefix("pick=") { whatIf = part.dropFirst(5).split(separator: ",").map(String.init) }
                                 }
                             }
-                            // As a fee reminder opens it; with `at=header` the headline
-                            // low, so the switch above it shows at every size; `at=tap`
+                            // As a fee reminder opens it; with `at=header` the tile's
+                            // first row low, so the heading above it shows; `at=tap`
                             // (`credits`, `rows`, `perks`) that part under the bar; `low`
                             // the section's end at the bottom.
                             let at = parts.first { $0.hasPrefix("at=") }.map { String($0.dropFirst(3)) }
@@ -464,12 +464,7 @@ struct CardPageView: View {
                         .frame(maxWidth: .infinity)
                 }
             } header: {
-                VStack(alignment: .leading, spacing: 10) {
-                    SectionTitle(fee?.section.title ?? "Is the fee worth it?")
-                    if let choice = view?.against {
-                        FeeCheckAgainst(against: choice, selected: Binding(get: { against ?? choice.selected }, set: { against = $0 }))
-                    }
-                }
+                SectionTitle(fee?.section.title ?? "Is the fee worth it?")
             }
 
             if let section = fee?.section, let view, !view.counted.isEmpty {
@@ -488,16 +483,27 @@ struct CardPageView: View {
         }
     }
 
-    // The section's rows, short until someone digs: the headline, the bar
-    // and the result, then the tap, and the folds, every one closed.
+    // The section's rows, short until someone digs: what it's compared
+    // with, the headline, the bar and the result, then the tap, and the
+    // folds, every one closed.
     @ViewBuilder private func feeRows(_ page: CardPage, _ section: FeeCheckSection, _ view: FeeCheckScreen) -> some View {
-        // Two rows that read as one: the first is short at every text size,
-        // so a scroll to it can leave the heading in view above (a tall row
-        // lands with its heading under the bar).
-        FeeCheckHeadline(view: view)
-            .listRowInsets(EdgeInsets(top: 16, leading: 20, bottom: 0, trailing: 20))
-            .listRowSeparator(.hidden, edges: .bottom)
-            .id(Self.feeAnchor)
+        // Rows that read as one: the first is short at every text size, so a
+        // scroll to it can leave the heading in view above (a tall row lands
+        // with its heading under the bar).
+        if let choice = view.against {
+            FeeCheckAgainst(against: choice, selected: Binding(get: { against ?? choice.selected }, set: { against = $0 }))
+                .listRowInsets(EdgeInsets(top: 16, leading: 20, bottom: 0, trailing: 20))
+                .listRowSeparator(.hidden, edges: .bottom)
+                .id(Self.feeAnchor)
+            FeeCheckHeadline(view: view)
+                .listRowInsets(EdgeInsets(top: 20, leading: 20, bottom: 0, trailing: 20))
+                .listRowSeparator(.hidden)
+        } else {
+            FeeCheckHeadline(view: view)
+                .listRowInsets(EdgeInsets(top: 16, leading: 20, bottom: 0, trailing: 20))
+                .listRowSeparator(.hidden, edges: .bottom)
+                .id(Self.feeAnchor)
+        }
         FeeCheckSummary(view: view)
             .listRowInsets(EdgeInsets(top: 12, leading: 20, bottom: 16, trailing: 20))
             .listRowSeparator(.hidden, edges: .top)

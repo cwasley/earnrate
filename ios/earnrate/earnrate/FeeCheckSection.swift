@@ -19,8 +19,9 @@ struct FeeCheckHeadline: View {
 }
 
 // The bar and its legend, then "$136 ahead next to a no-fee 2% card" (or,
-// when the person's cards already cover it, why its fee adds nothing), then
-// the point value that would cover the fee.
+// when the person's cards already cover it, why its fee adds nothing) and
+// what a held card's credits not yet marked would make it, then the point
+// value that would cover the fee.
 struct FeeCheckSummary: View {
     let view: FeeCheckScreen
 
@@ -32,16 +33,24 @@ struct FeeCheckSummary: View {
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(view.spoken)
-            if let zero = view.zero {
-                Text(zero.note)
-                    .font(.body)
-                    .foregroundStyle(Color.inkSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            } else {
-                (Text(view.result).font(.figure(.title3)).foregroundStyle(Self.color(view.kind))
-                    + Text(" ") + Text(view.resultNote).foregroundStyle(Color.inkSecondary))
-                    .font(.body)
-                    .fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 4) {
+                if let zero = view.zero {
+                    Text(zero.note)
+                        .font(.body)
+                        .foregroundStyle(Color.inkSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    (Text(view.result).font(.figure(.title3)).foregroundStyle(Self.color(view.kind))
+                        + Text(" ") + Text(view.resultNote).foregroundStyle(Color.inkSecondary))
+                        .font(.body)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if let line = view.ifMarkedLine {
+                    Text(line)
+                        .font(.subheadline)
+                        .foregroundStyle(Color.inkSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             if let line = view.breakEven {
                 // Not a Label: in a list row a Label moves the row's
@@ -263,7 +272,8 @@ struct FeeCheckTap: View {
     }
 }
 
-// "Compared with": the person's cards or a no-fee 2% card.
+// "Compared with": the person's cards or a no-fee 2% card, the first row
+// of the section's tile.
 struct FeeCheckAgainst: View {
     let against: FeeCheckScreen.Against
     @Binding var selected: String
@@ -273,9 +283,11 @@ struct FeeCheckAgainst: View {
             Text(against.label)
                 .font(.footnote)
                 .foregroundStyle(Color.inkSecondary)
+            // The segmented control stands taller than the text that sizes
+            // it; without this a list row cuts off its bottom edge.
             FeeChoice(label: against.label, options: against.options, selected: $selected)
+                .padding(.vertical, 6)
         }
-        .textCase(nil)
     }
 }
 

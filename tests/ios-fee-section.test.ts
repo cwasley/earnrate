@@ -233,4 +233,34 @@ describe('a held card', () => {
     })
     expect(v.headline).toBe('Your cards already cover it')
   })
+
+  test('a held card with credits not yet marked says what they would make it, without the ask, and a card not held does not', () => {
+    const held = sure(cardFeeCheck({ id: GOLD, wallet: example, today }).view)
+    expect(held.result).toBe('$116 short')
+    expect(held.ifMarkedLine).toBe(
+      'Counting its $424 in credits, it would be $308 ahead.',
+    )
+    const notHeld = sure(
+      cardFeeCheck({
+        id: GOLD,
+        wallet: {
+          ...example,
+          cards: example.cards.filter((h) => h.id !== GOLD),
+        },
+        today,
+      }).view,
+    )
+    expect(notHeld.ifMarkedLine).toBeNull()
+    expect(sure(cardFeeCheck({ id: GOLD, today }).view).ifMarkedLine).toBeNull()
+    const marked = sure(
+      cardFeeCheck({
+        id: GOLD,
+        wallet: holding(example, GOLD, {
+          enrolled: ['dunkin', 'uber-cash', 'dining', 'resy'],
+        }),
+        today,
+      }).view,
+    )
+    expect(marked.ifMarkedLine).toBeNull()
+  })
 })

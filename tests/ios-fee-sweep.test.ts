@@ -16,6 +16,7 @@ import {
 import { shortCardName, wholeDollars } from '../src/engine/text.ts'
 import { morePerks } from '../src/format/fee-bar.ts'
 import type { Wallet } from '../src/schema/wallet.ts'
+import { closedWordsMax } from './fee-if-marked-words.ts'
 import { EXAMPLE_WALLET } from './helpers.ts'
 import { scan, type Finding } from './no-minus-helpers.ts'
 
@@ -54,14 +55,15 @@ const words = (lines: string[]) =>
 
 // What the phone shows with every fold closed, as `FeeCheckSection.swift`
 // lays it out: the headline, the legend and the fee, the result (or why the
-// fee adds nothing), the point value, the tap's question and what the level
-// means, and the perks named.
+// fee adds nothing) and a held card's credits not yet marked, the point
+// value, the tap's question and what the level means, and the perks named.
 function closedText(v: FeeCheckScreen, notCountedTitle: string): string[] {
   return [
     v.headline,
     ...v.legend.map((x) => `${x.label} ${x.value}`),
     `${v.feeLegend.label} ${v.feeLegend.value}`,
     v.zero === null ? `${v.result} ${v.resultNote}` : v.zero.note,
+    ...(v.ifMarkedLine === null ? [] : [v.ifMarkedLine]),
     ...(v.breakEven === null ? [] : [v.breakEven]),
     ...(v.tap === null ? [] : [v.tap.ask, v.tap.hint]),
     ...(v.notCounted === null ? [] : [notCountedTitle, ...v.notCounted.shown]),
@@ -146,11 +148,16 @@ describe("the iPhone's fee section, for every fee card", () => {
               say(`"${String(v.more)}" for ${String(more)} more`)
 
             const lines = closedText(v, section.notCountedTitle)
-            if (words(lines) !== words(feeCheckCollapsed(v)))
+            const budgeted = lines.filter((l) => l !== v.ifMarkedLine)
+            if (words(budgeted) !== words(feeCheckCollapsed(v)))
               say("the phone's closed text is not the engine's")
-            if (words(lines) > FEE_CHECK_WORDS_MAX)
-              say(`${String(words(lines))} words with everything closed`)
-            for (const line of lines)
+            if (words(budgeted) > FEE_CHECK_WORDS_MAX)
+              say(`${String(words(budgeted))} words with everything closed`)
+            if (words(lines) > closedWordsMax(card.id, v.ifMarkedLine))
+              say(
+                `${String(words(lines))} words with everything closed, with "${String(v.ifMarkedLine)}"`,
+              )
+            for (const line of budgeted)
               if (line.length > FEE_CHECK_LINE_MAX) say(`long line: ${line}`)
 
             if (v.credits !== null && basis.held !== (v.marks === null))
