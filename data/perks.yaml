@@ -1474,6 +1474,18 @@ card_perks:
         evidence:
           - url: https://www.capitalone.com/credit-cards/venture-x/
             quote: 'Receive up to a $120 credit for Global Entry or TSA PreCheck'
+      - kind: hotel-collection
+        order: 4
+        with: Premier Collection
+        evidence:
+          - url: https://www.capitalone.com/credit-cards/venture-x/
+            quote: 'from the Premier Collection with a $100 experience credit and other premium benefits on every booking'
+      - kind: rental-car-status
+        order: 5
+        with: Hertz
+        evidence:
+          - url: https://www.capitalone.com/credit-cards/venture-x/
+            quote: "Hertz President's Circle status"
   - card: capital-one-venture-x-business
     perks:
       - kind: lounge
@@ -1481,19 +1493,24 @@ card_perks:
         evidence:
           - url: https://www.capitalone.com/small-business/credit-cards/venture-x-business/
             quote: 'enjoy access to Capital One Lounges and explore a network of 1,300+ lounges worldwide'
-      - kind: trusted-traveler-credit
+      - kind: transfer-partners
         order: 2
+        evidence:
+          - url: https://www.capitalone.com/small-business/credit-cards/venture-x-business/
+            quote: 'you may be able to transfer miles to one of our 15+ partners'
+      - kind: trusted-traveler-credit
+        order: 3
         evidence:
           - url: https://www.capitalone.com/small-business/credit-cards/venture-x-business/
             quote: 'Receive up to a $120 statement credit on Global Entry or TSA PreCheck'
       - kind: hotel-collection
-        order: 3
+        order: 4
         with: Premier Collection
         evidence:
           - url: https://www.capitalone.com/small-business/credit-cards/venture-x-business/
             quote: 'from the Premier Collection with a $100 experience credit and other premium benefits on every booking'
       - kind: rental-car-status
-        order: 4
+        order: 5
         with: Hertz
         evidence:
           - url: https://www.capitalone.com/small-business/credit-cards/venture-x-business/
