@@ -4,7 +4,7 @@ Every change to card rules, merchants, categories or currencies under `data/`. B
 
 ## 2026.12.11.3
 
-No rates, credits or offers changed, and nothing shown changes yet. `data/perks.yaml` records the plain no-fee cards that earn 2% on everything (`fee_baseline`): Wells Fargo Active Cash, Fidelity Rewards Visa Signature, SoFi Unlimited 2% and Bread Cashback, each held by the integrity check to its own card file (no fee, no membership, one rate at the currency's default value). A coming change to card pages' annual-fee section weighs fee cards against that 2%. Citi Double Cash isn't one: hotels, car rentals and attractions booked through Citi Travel earn 5%.
+No rates, credits or offers changed, and nothing shown changes yet. `data/perks.yaml` records the plain no-fee cards anyone can apply for that earn 2% on everything (`fee_baseline`): Wells Fargo Active Cash and Bread Cashback, each held by the integrity check to its own card file (no fee, no membership, open to applications, no rule at any other rate, at the currency's default value). A coming change to card pages' annual-fee section weighs fee cards against that 2%. Not included: Fidelity Rewards Visa Signature pays 2% only into a funded Fidelity account; SoFi Unlimited 2% is invite-only and earns 3% through SoFi Travel; Citi Double Cash earns 5% on hotels, car rentals and attractions booked through Citi Travel.
 
 ## 2026.12.11.2
 

@@ -391,20 +391,48 @@ describe('fee_baseline', () => {
   const baseline = (cards: string[], rate = 2): Catalog =>
     withPerks([], { fee_baseline: { rate, cards } })
 
-  test('the cards on file each earn exactly 2% with no fee or membership', () => {
-    expect(real.perks?.fee_baseline?.rate).toBe(2)
-    expect(real.perks?.fee_baseline?.cards.length).toBeGreaterThan(0)
+  type Card = Catalog['cards'][number]
+  type Rule = Card['rules'][number]
+  const ACTIVE_CASH = 'wells-fargo-active-cash'
+  const changed = (change: (c: Card) => Card): Catalog => {
+    const catalog = baseline([ACTIVE_CASH])
+    catalog.cards = catalog.cards.map((c) =>
+      c.id === ACTIVE_CASH ? change(c) : c,
+    )
+    return catalog
+  }
+  const withRule = (rule: Partial<Rule>): Catalog =>
+    changed((c) => ({
+      ...c,
+      rules: [
+        {
+          id: 'dining',
+          match: { categories: ['dining'] },
+          rate: 2,
+          channel: 'any',
+          geography: 'worldwide',
+          ...rule,
+        } as Rule,
+      ],
+    }))
+  const baselineProblems = (catalog: Catalog) =>
+    catalogProblems(catalog).filter((p) => p.startsWith('perks fee_baseline'))
+
+  test('the cards on file are the plain 2% cards anyone can apply for', () => {
+    expect(real.perks?.fee_baseline).toEqual({
+      rate: 2,
+      cards: ['wells-fargo-active-cash', 'bread-cashback-amex'],
+    })
     expect(catalogProblems(real)).toEqual([])
   })
 
-  test('refuses a fee, a membership, a higher rate anywhere and another rate', () => {
+  test('refuses a fee, a membership, closed applications, a store card and another rate', () => {
     expect(
       catalogProblems(
         baseline([
           'wells-fargo-active-cash',
           'amex-gold',
           'navy-federal-cash-rewards-plus',
-          'citi-double-cash',
           'chase-freedom-rise',
           'no-card',
           'wells-fargo-active-cash',
@@ -414,36 +442,90 @@ describe('fee_baseline', () => {
       'perks fee_baseline: wells-fargo-active-cash listed twice',
       'perks fee_baseline amex-gold: has an annual fee, or none on file',
       'perks fee_baseline navy-federal-cash-rewards-plus: needs a membership',
-      "perks fee_baseline citi-double-cash: doesn't earn one rate on everything",
       'perks fee_baseline chase-freedom-rise: earns 1.5%, not 2%',
       "perks fee_baseline no-card: card 'no-card' is not in the catalog",
     ])
+    expect(
+      baselineProblems(
+        changed((c) => ({ ...c, applications_closed: '2026-01-01' })),
+      ),
+    ).toEqual([
+      'perks fee_baseline wells-fargo-active-cash: is closed to applications',
+    ])
+    expect(
+      baselineProblems(
+        changed((c) => ({ ...c, network: 'store', only_at: ['target'] })),
+      ),
+    ).toEqual([
+      'perks fee_baseline wells-fargo-active-cash: works only at its store',
+    ])
+  })
+
+  test('refuses a higher rate at a merchant or a travel site', () => {
+    expect(baselineProblems(baseline(['sofi-unlimited-2']))).toEqual([
+      'perks fee_baseline sofi-unlimited-2: rule sofi-travel earns 3%, not 2%',
+    ])
+    expect(
+      baselineProblems(baseline(['citi-double-cash'])).length,
+    ).toBeGreaterThan(0)
+  })
+
+  test('refuses a lower rate anywhere', () => {
+    expect(
+      baselineProblems(
+        withRule({ id: 'gas', match: { categories: ['gas'] }, rate: 1 }),
+      ),
+    ).toEqual([
+      'perks fee_baseline wells-fargo-active-cash: rule gas earns 1%, not 2%',
+    ])
+  })
+
+  test('a rule at the same rate passes', () => {
+    expect(baselineProblems(withRule({}))).toEqual([])
   })
 
   test('a rule that earns more only for a while still counts', () => {
-    const catalog = baseline(['wells-fargo-active-cash'])
-    catalog.cards = catalog.cards.map((c) =>
-      c.id === 'wells-fargo-active-cash'
-        ? {
-            ...c,
-            rules: [
-              {
-                id: 'dining-promo',
-                match: { categories: ['dining'] },
-                rate: 3,
-                valid_from: '2099-01-01',
-                valid_to: '2099-12-31',
-              } as (typeof c.rules)[number],
-            ],
-          }
-        : c,
-    )
     expect(
-      catalogProblems(catalog).filter((p) =>
-        p.startsWith('perks fee_baseline'),
+      baselineProblems(
+        withRule({
+          rate: 3,
+          valid_from: '2099-01-01',
+          valid_to: '2099-12-31',
+        }),
       ),
     ).toEqual([
-      "perks fee_baseline wells-fargo-active-cash: doesn't earn one rate on everything",
+      'perks fee_baseline wells-fargo-active-cash: rule dining earns 3%, not 2%',
+    ])
+  })
+
+  test('refuses a cap that drops the rate, an intro rate and category picks', () => {
+    expect(
+      baselineProblems(
+        withRule({ cap: { amount: 500, period: 'month', then_rate: 1 } }),
+      ),
+    ).toEqual([
+      'perks fee_baseline wells-fargo-active-cash: rule dining earns 1% past its cap, not 2%',
+    ])
+    expect(
+      baselineProblems(
+        changed((c) => ({
+          ...c,
+          intro_rates: [{ id: 'first-year', days: 365, add: 1 }],
+        })),
+      ),
+    ).toEqual([
+      'perks fee_baseline wells-fargo-active-cash: has an intro rate (first-year)',
+    ])
+    expect(
+      baselineProblems(
+        changed((c) => ({
+          ...c,
+          choices: real.cards.find((x) => x.id === 'citi-custom-cash')
+            ?.choices as Card['choices'],
+        })),
+      ),
+    ).toEqual([
+      'perks fee_baseline wells-fargo-active-cash: has category picks',
     ])
   })
 })

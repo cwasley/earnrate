@@ -16,7 +16,6 @@ import { NAMED_LISTS, namedKey, quoteNames } from '../engine/named.ts'
 import { isAnniversary } from '../engine/periods.ts'
 import type { Channel } from '../engine/types.ts'
 import { MONTH_NAMES, money } from '../engine/text.ts'
-import { flatRateCard } from '../engine/wallet-report.ts'
 import {
   COUNTED_PERK_KINDS,
   perkLabel,
@@ -876,15 +875,19 @@ export function missingCardPerks(catalog: Catalog): string[] {
     .map((c) => `perks card_perks: fee card ${c.id} has no entry`)
 }
 
-// Each baseline card is one anyone can get with no fee and no membership
-// that earns exactly `rate` on everything, whatever the date, at its
-// currency's default value.
+// Each baseline card is one open to applications, with no fee and no
+// membership, that earns exactly `rate` on every purchase at its currency's
+// default value: no rule of any kind (a merchant's, a travel site's, a dated
+// one) at another rate, no cap that drops it, no intro rate, no picks. Card
+// files can't say a rate needs another account or the card an invitation, so
+// the list itself is kept to cards anyone can apply for.
 function feeBaselineProblems(catalog: Catalog): string[] {
   const baseline = catalog.perks?.fee_baseline
   if (!baseline) return []
   const problems: string[] = []
   for (const id of duplicates(baseline.cards))
     problems.push(`perks fee_baseline: ${id} listed twice`)
+  const want = String(baseline.rate)
   for (const id of baseline.cards) {
     const where = `perks fee_baseline ${id}`
     const card = catalog.cards.find((c) => c.id === id)
@@ -892,28 +895,41 @@ function feeBaselineProblems(catalog: Catalog): string[] {
       problems.push(`${where}: card '${id}' is not in the catalog`)
       continue
     }
-    const undated = {
-      ...card,
-      rules: card.rules.map(
-        ({ valid_from: _from, valid_to: _to, ...rule }) => rule,
-      ),
-    }
-    const value = catalog.currencies.find(
-      (c) => c.id === card.currency,
-    )?.value_cents
+    const value =
+      catalog.currencies.find((c) => c.id === card.currency)?.value_cents ?? 0
+    const pct = (rate: number) => rate * value
+    const off = (rate: number) => Math.abs(pct(rate) - baseline.rate) > 1e-9
     if (card.annual_fee !== 0)
       problems.push(`${where}: has an annual fee, or none on file`)
     else if (card.requires_membership !== undefined)
       problems.push(`${where}: needs a membership`)
-    else if (!flatRateCard(catalog, undated, '2000-01-01'))
-      problems.push(`${where}: doesn't earn one rate on everything`)
-    else if (
-      value === undefined ||
-      Math.abs(card.base_rate * value - baseline.rate) > 1e-9
-    )
+    else if (card.applications_closed !== undefined)
+      problems.push(`${where}: is closed to applications`)
+    else if (card.network === 'store')
+      problems.push(`${where}: works only at its store`)
+    else if (off(card.base_rate))
       problems.push(
-        `${where}: earns ${String(card.base_rate * (value ?? 0))}%, not ${String(baseline.rate)}%`,
+        `${where}: earns ${String(pct(card.base_rate))}%, not ${want}%`,
       )
+    else {
+      if (card.choices.length > 0) problems.push(`${where}: has category picks`)
+      for (const intro of card.intro_rates)
+        problems.push(`${where}: has an intro rate (${intro.id})`)
+      for (const rule of card.rules) {
+        if (off(rule.rate))
+          problems.push(
+            `${where}: rule ${rule.id} earns ${String(pct(rule.rate))}%, not ${want}%`,
+          )
+        const cap =
+          typeof rule.cap === 'string'
+            ? card.caps.find((c) => c.id === rule.cap)
+            : rule.cap
+        if (cap && off(cap.then_rate))
+          problems.push(
+            `${where}: rule ${rule.id} earns ${String(pct(cap.then_rate))}% past its cap, not ${want}%`,
+          )
+      }
+    }
   }
   return problems
 }

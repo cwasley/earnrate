@@ -7,15 +7,9 @@
   date: 2026-12-11
   changes:
     - cause: addition
-      cards:
-        [
-          wells-fargo-active-cash,
-          fidelity-rewards-visa-signature,
-          sofi-unlimited-2,
-          bread-cashback-amex,
-        ]
+      cards: [wells-fargo-active-cash, bread-cashback-amex]
       field: base_rate
-      summary: These four are recorded in data/perks.yaml as the plain no-fee cards that earn 2% on everything (fee_baseline), the yardstick a coming change to card pages' annual-fee section will weigh fee cards against. Each one's own rates already say it, and nothing shown changes yet. Citi Double Cash isn't one, since hotels, car rentals and attractions booked through Citi Travel earn 5%.
+      summary: These two are recorded in data/perks.yaml as the plain no-fee cards anyone can apply for that earn 2% on everything (fee_baseline), the yardstick a coming change to card pages' annual-fee section will weigh fee cards against. Each one's own rates already say it, and nothing shown changes yet. Fidelity Rewards Visa Signature isn't one (its 2% needs a funded Fidelity account), nor SoFi Unlimited 2% (invite-only, 3% through SoFi Travel), nor Citi Double Cash (5% on hotels, car rentals and attractions booked through Citi Travel).
 
 - version: '2026.12.11.2'
   date: 2026-12-11
