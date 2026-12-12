@@ -272,7 +272,8 @@ struct FeeCheckTap: View {
     }
 }
 
-// "Compared with": the person's cards or a no-fee 2% card.
+// "Compared with": the person's cards or a no-fee 2% card, the first row
+// of the section's tile.
 struct FeeCheckAgainst: View {
     let against: FeeCheckScreen.Against
     @Binding var selected: String
@@ -282,9 +283,11 @@ struct FeeCheckAgainst: View {
             Text(against.label)
                 .font(.footnote)
                 .foregroundStyle(Color.inkSecondary)
+            // The segmented control stands taller than the text that sizes
+            // it; without this a list row cuts off its bottom edge.
             FeeChoice(label: against.label, options: against.options, selected: $selected)
+                .padding(.vertical, 6)
         }
-        .textCase(nil)
     }
 }
 
