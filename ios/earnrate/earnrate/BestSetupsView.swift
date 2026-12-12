@@ -200,10 +200,10 @@ private struct SetupRowView: View {
         }
     }
 
-    // From XXL up, one under another: beside the figure a pair's names have
+    // From XL up, one under another: beside the figure a pair's names have
     // too little room and break inside a word.
     private var line: some View {
-        let stacked = size >= .xxLarge
+        let stacked = size >= .xLarge
         let layout = stacked
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
             : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
