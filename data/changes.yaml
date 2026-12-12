@@ -78,6 +78,10 @@
         ]
       field: annual_fee
       summary: "What the card's fee buys besides credits and points (lounges, transfer partners, the Global Entry or TSA PreCheck credit, hotel collections and rental car status) is recorded from its own page in data/perks.yaml, for a coming change to the annual-fee section, which will name them. Nothing shown changes yet."
+    - cause: addition
+      cards: [bilt-obsidian, bilt-palladium]
+      field: annual_fee
+      summary: "What the card's fee buys besides points and credits (rent and mortgage payments with no transaction fee, transfer partners and, on Palladium, Priority Pass) is recorded from its own page in data/perks.yaml, for a coming change to the annual-fee section, which will name them. Nothing shown changes yet."
 
 - version: '2026.12.11.3'
   date: 2026-12-11
