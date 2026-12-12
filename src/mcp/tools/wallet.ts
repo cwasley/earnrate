@@ -13,6 +13,7 @@ import {
   FREE_NIGHT_NAME,
   listed,
   money,
+  monthDay,
   pastCardMonths,
   shortDate,
   wholeDollars,
@@ -126,7 +127,7 @@ function changes(
   else if (args.checkoutLabel !== undefined)
     out.push(`checkout name "${args.checkoutLabel}"`)
   if (args.anniversary !== undefined)
-    out.push(`anniversary ${args.anniversary}`)
+    out.push(`anniversary ${monthDay(args.anniversary)}`)
   if (args.opened === null) out.push('opening date cleared')
   else if (args.opened !== undefined) out.push(`opened ${args.opened}`)
   if (args.activated !== undefined)
@@ -532,15 +533,18 @@ export function walletHandlers(
       let skipText = ''
       if (skippedIssuers !== undefined) {
         const skipped = await store.setSkippedIssuers(skippedIssuers)
-        skipText = `${
+        const now = skipped.ok
+          ? (skipped.wallet.skipped_issuers ?? [])
+          : skippedIssuers
+        const back = listed(
+          (before?.skipped_issuers ?? [])
+            .filter((i) => !now.includes(i))
+            .map((i) => issuerName(catalog, i)),
+        )
+        skipText =
           skippedIssuers.length > 0
-            ? `Next-card answers now leave out ${listed(skippedIssuers.map((i) => issuerName(catalog, i)))}.`
-            : 'Next-card answers include every bank again.'
-        }${replacedText(
-          before?.skipped_issuers ?? [],
-          skipped.ok ? (skipped.wallet.skipped_issuers ?? []) : skippedIssuers,
-          (i) => issuerName(catalog, i),
-        )}`
+            ? `Next-card answers now leave out ${listed(now.map((i) => issuerName(catalog, i)))}${back === '' ? '' : `, and include ${back} again`}.`
+            : `Next-card answers include every bank again${back === '' ? '' : `, ${back} included`}.`
         if (memberships === undefined || !skipped.ok)
           return ctx.changed(skipped, skipText, { notes: false })
       }

@@ -13,6 +13,7 @@ import {
 } from '../src/engine/card-details.ts'
 import { loadWallet } from '../src/data/load.ts'
 import { feeCheckBasis, feeCheckView } from '../src/engine/fee-check.ts'
+import { monthDay } from '../src/engine/text.ts'
 import type { Recommendation } from '../src/engine/types.ts'
 import type { WalletSummary } from '../src/engine/wallet-summary.ts'
 import { PROMPTS } from '../src/mcp/prompts.ts'
@@ -483,6 +484,18 @@ describe('tools', () => {
     expect(text(result)).toMatch(/amex-gold is listed twice in cards/)
   })
 
+  test('list_wallet words a saved anniversary as a date, never as MM-DD', async () => {
+    const client = await connect(
+      await walletCopy("cards:\n  - id: amex-gold\n    anniversary: '03-14'\n"),
+    )
+    const list = text(
+      await client.callTool({ name: 'list_wallet', arguments: {} }),
+    )
+    expect(list).toContain('\n  Account anniversary: Mar 14.\n')
+    expect(list).not.toMatch(/03-14|Renewal date/)
+    expect(monthDay('02-29')).toBe('Feb 29')
+  })
+
   test('a cardmember-year cap is recorded for this cardmember year', async () => {
     const client = await connect(
       await walletCopy(
@@ -645,7 +658,7 @@ describe('tools', () => {
       arguments: { cardId: 'citi-double-cash', anniversary: '03-14' },
     })
     expect(text(anniversary)).toMatch(
-      /anniversary 03-14\. It has no annual fee and none of its caps reset on the account anniversary, so earnrate doesn't use it\./,
+      /anniversary Mar 14\. It has no annual fee and none of its caps reset on the account anniversary, so earnrate doesn't use it\./,
     )
     const feeCard = await client.callTool({
       name: 'update_card',
@@ -1527,6 +1540,28 @@ describe('card history on a hosted wallet', () => {
       arguments: { ...over, replace: true },
     })
     expect(text(replaced)).toMatch(/^Replaced what was saved/)
+  })
+
+  test('welcome offer answers count the saved card history when no cards are saved', async () => {
+    const client = await serve({
+      savedWallets: 'account',
+      store: new JsonWalletStore(catalog, memoryBackend(), 'your saved wallet'),
+    })
+    await client.callTool({
+      name: 'set_card_history',
+      arguments: { pastCards: [{ cardId: 'chase-sapphire-preferred' }] },
+    })
+    const compare = ['chase-sapphire-preferred', 'chase-sapphire-reserve']
+    const result = await client.callTool({
+      name: 'compare_welcome_offers',
+      arguments: { compare },
+    })
+    const { offers } = result.structuredContent as {
+      offers: { cardId: string; ineligible: string | null }[]
+    }
+    expect(offers.map((o) => o.cardId)).toEqual([...compare].reverse())
+    expect(offers[1]?.ineligible).toContain("you've had this card before")
+    expect(text(result)).toContain('likely not eligible')
   })
 
   test('set_card_history keeps a card held now and says offers treat it as held', async () => {

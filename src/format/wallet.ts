@@ -21,11 +21,13 @@ import type { Wallet } from '../schema/wallet.ts'
 import { cardText } from './card-text.ts'
 import {
   CAP_PERIODS,
+  ANNIVERSARY,
   capitalize,
   listed,
   introAdjective,
   introSince,
   money,
+  monthDay,
   NETWORK_NAMES,
   capNamed,
   idsLine,
@@ -120,7 +122,8 @@ export function formatWalletSummary(summary: WalletSummary): string {
     for (const credit of c.credits) lines.push(`  Credit: ${credit.text}`)
     for (const night of c.freeNights) lines.push(`  Free night: ${night.text}`)
     if (c.usedCreditsText !== null) lines.push(`  ${c.usedCreditsText}`)
-    if (c.anniversary !== null) lines.push(`  Renewal date: ${c.anniversary}.`)
+    if (c.anniversary !== null)
+      lines.push(`  ${capitalize(ANNIVERSARY)}: ${monthDay(c.anniversary)}.`)
     if (c.intro?.state === 'active' && c.intro.until !== null)
       lines.push(
         `  Opened ${c.opened === null ? '' : shortDate(c.opened)}: ${introAdjective(c.intro.days)} rates through ${shortDate(c.intro.until)}.`,

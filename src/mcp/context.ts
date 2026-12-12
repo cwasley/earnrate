@@ -132,10 +132,15 @@ export function makeContext(deps: ServerDeps) {
 
   // Cards named in the conversation come first, then the saved wallet; with
   // neither (null), answers cover every card earnrate knows.
-  // Saved point values and memberships apply to every answer, not just ones
-  // from saved cards. A wallet that can't be read has none.
+  // Saved point values, memberships and skipped issuers are about the
+  // person, so they apply to every answer, not just ones from saved cards.
+  // The card history goes only to answers with no cards: cards named for one
+  // answer may be someone else's. A wallet that can't be read has none.
   async function saved(): Promise<
-    Pick<Wallet, 'valuations' | 'memberships' | 'skipped_issuers'> & {
+    Pick<
+      Wallet,
+      'valuations' | 'memberships' | 'skipped_issuers' | 'past_cards'
+    > & {
       heldCards: WalletCard[]
     }
   > {
@@ -152,6 +157,7 @@ export function makeContext(deps: ServerDeps) {
         ...(wallet?.skipped_issuers
           ? { skipped_issuers: wallet.skipped_issuers }
           : {}),
+        ...(wallet?.past_cards ? { past_cards: wallet.past_cards } : {}),
         heldCards: wallet?.cards ?? [],
       }
     } catch {
