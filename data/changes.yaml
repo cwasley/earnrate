@@ -127,11 +127,17 @@
       field: todo
       summary: A todo records the card page's $200 in Bilt Cash at account opening, then each January 1st. Bilt Cash is a second currency whose dollar value the page doesn't state, so it isn't counted against the fee.
       source: https://www.bilt.com/card/palladium
-    - cause: wording
+    - cause: addition
       card: bank-of-america-premium-rewards
-      field: todo
-      summary: A todo records the card page's $100 yearly Airline Incidental Statement Credit, read in a browser, and why it isn't counted yet. The page says "annually" without saying whether that's a calendar or cardmember year.
-      source: https://www.bankofamerica.com/credit-cards/products/premium-rewards-credit-card/
+      field: credits.airline-incidental
+      was: null
+      now: { amount: 100, period: calendar_year }
+      summary: Up to $100 each calendar year in airline incidental fees (seat upgrades, baggage fees, in-flight services, airline lounge fees) with select U.S. airlines, credited automatically. It's listed, since earnrate can't tell an airline's incidental charges from its fares.
+      source: https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4079485&productoffercode=UN&locale=en_US
+    - cause: quote
+      card: bank-of-america-premium-rewards
+      field: evidence
+      summary: Quotes for the airline incidental credit from the card page and the terms, both read in Chrome since they refuse the source check.
 
 - version: '2026.12.11.2'
   date: 2026-12-11

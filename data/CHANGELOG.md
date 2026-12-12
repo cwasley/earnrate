@@ -34,7 +34,13 @@ With every credit counted, "Is the fee worth it?" for a card not held moves up b
 
 **Bilt.** Palladium's (`bilt-palladium`) todo records the $200 in Bilt Cash its [card page](https://www.bilt.com/card/palladium) gives at account opening, then each January 1st. It isn't counted against the fee: Bilt Cash is a second currency, and the page doesn't say what a dollar of it is worth.
 
-**Bank of America.** Premium Rewards' card page, which refuses the source check and was read in Chrome, offers "up to $100 in Airline Incidental Statement Credits annually" for seat upgrades, baggage fees, in-flight services and airline lounge fees. It isn't counted yet: "annually" doesn't say whether the $100 resets each calendar year or each cardmember year, and the terms page that would say hasn't been read. The card's todo records it, and its comment now names only the TSA PreCheck or Global Entry credit, which pays once every four years.
+**Bank of America.** Premium Rewards (`bank-of-america-premium-rewards`) gets its airline incidental credit: "up to $100 in Airline Incidental Statement Credits annually" for seat upgrades, baggage fees, in-flight services and airline lounge fees ([card page](https://www.bankofamerica.com/credit-cards/products/premium-rewards-credit-card/)), "up to $100 each calendar year" with "select U.S.-domestic airline carriers" ([terms](https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4079485&productoffercode=UN&locale=en_US)). Both pages refuse the source check and were read in Chrome. It's a listed credit, since earnrate can't tell an airline's incidental charges from its fares. The card's comment now names only the TSA PreCheck or Global Entry credit, which pays once every four years.
+
+| Card                            | Field                      | Old → new                   | Source                                                                                                                        |
+| ------------------------------- | -------------------------- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| bank-of-america-premium-rewards | credits.airline-incidental | none → $100 a calendar year | [terms](https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4079485&productoffercode=UN&locale=en_US) |
+
+"Is the fee worth it?" for a Premium Rewards not held stays "Not worth it" and costs about $172 → $72 a year with the credit counted.
 
 ## 2026.12.11.2
 

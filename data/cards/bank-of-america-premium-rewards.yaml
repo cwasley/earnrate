@@ -122,8 +122,33 @@ rules:
     note: 1.5x plus the 75% BofA Rewards Premier bonus.
 # Not modeled: the $100 TSA PreCheck or Global Entry statement credit, which
 # pays once every four years.
+# Statement credits. Listed, never applied to a purchase: earnrate can't
+# tell which airline charges are incidental fees.
+credits:
+  - id: airline-incidental
+    listed:
+      name: airline incidental
+      on: seat upgrades, baggage fees, in-flight services and airline lounge fees with select U.S. airlines
+    amount: 100
+    period: calendar_year
+    note: 'Incidental fees paid with the card to select U.S. airlines, on flights that start in the U.S.: seat upgrades, baggage fees, in-flight services and airline lounge fees. Credited to the statement automatically.'
 # Issuer text backing each rule; `yarn check-sources` checks it weekly.
 evidence:
+  - rule: airline-incidental
+    url: https://www.bankofamerica.com/credit-cards/products/premium-rewards-credit-card/
+    quote: 'Get up to $100 in Airline Incidental Statement Credits annually for qualifying purchases such as seat upgrades, baggage fees'
+  - rule: airline-incidental
+    url: https://www.bankofamerica.com/credit-cards/products/premium-rewards-credit-card/
+    quote: 'in-flight services, and airline lounge fees - automatically applied to your card statement'
+  - rule: airline-incidental
+    url: https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4079485&productoffercode=UN&locale=en_US
+    quote: 'You are eligible for a statement credit of up to $100 each calendar year'
+  - rule: airline-incidental
+    url: https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4079485&productoffercode=UN&locale=en_US
+    quote: 'if you make qualifying airline incidental fee transactions with select U.S.-domestic airline carriers'
+  - rule: airline-incidental
+    url: https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4079485&productoffercode=UN&locale=en_US
+    quote: 'purchases made on domestic-originated flights on certain U.S.-domestic airline carriers'
   - rule: travel-dining
     url: https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4079485&productoffercode=UN&locale=en_US
     quote: 'tourist attractions and exhibits like art galleries, amusement parks, carnivals, circuses, aquariums, zoos'
@@ -188,5 +213,4 @@ evidence:
     url: https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4079485&productoffercode=UN&locale=en_US
     quote: 'Foreign Transaction None'
 todo:
-  - 'The $100 Airline Incidental Statement Credit isn''t entered yet. The card page (read in Chrome on Dec 11, 2026; it refuses the source check) says "Get up to $100 in Airline Incidental Statement Credits annually for qualifying purchases such as seat upgrades, baggage fees, in-flight services, and airline lounge fees - automatically applied to your card statement", but "annually" doesn''t say whether the $100 resets each calendar year or each cardmember year. Once the terms page says which, add it as a listed credit (only some of an airline''s sales) with that period.'
   - 'The BofA Rewards rules use proposed membership ids: bofa-rewards-member, bofa-rewards-preferred-plus, bofa-rewards-preferred-honors and bofa-rewards-premier. Cardholders who joined Preferred Rewards before May 26, 2026 may have an "extended card benefit" that Bank of America doesn''t define.'
