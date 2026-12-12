@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process'
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { promisify } from 'node:util'
@@ -47,6 +47,7 @@ describe("the iPhone app's card data download", () => {
     expect(parsed.catalog).toEqual(rest)
     expect(billPrices?.prices.length).toBeGreaterThan(0)
     expect(perks?.perks.length).toBeGreaterThan(0)
+    expect(perks?.fee_baseline?.cards.length).toBeGreaterThan(0)
     expect(protections?.car_rental.length).toBeGreaterThan(0)
     expect(travelSites?.length).toBeGreaterThan(0)
     expect(taxPayments?.processors.length).toBeGreaterThan(0)
@@ -54,7 +55,9 @@ describe("the iPhone app's card data download", () => {
 
   test("leaves out data/perks.yaml, whose fields an installed app's schemas don't know", () => {
     expect(Object.keys(file.data)).not.toContain('perks')
-    expect(JSON.stringify(file.data)).not.toMatch(/"any_card"|"pay_with_card"/)
+    expect(JSON.stringify(file.data)).not.toMatch(
+      /"any_card"|"pay_with_card"|"fee_baseline"|"card_perks"|"brand_prices"/,
+    )
   })
 
   test('leaves out data/protections.yaml the same way', () => {
@@ -139,10 +142,16 @@ describe("the iPhone app's card data download", () => {
 
   test('yarn site:build writes it and its version to /app/, cached briefly', async () => {
     const out = await mkdtemp(path.join(tmpdir(), 'earnrate-app-'))
+    const news = path.join(out, 'no-news.yaml')
+    await writeFile(news, '[]\n')
     try {
       await run(process.execPath, ['scripts/build-app-catalog.ts'], {
         cwd: ROOT,
-        env: { ...process.env, EARNRATE_PAGES_OUT: out },
+        env: {
+          ...process.env,
+          EARNRATE_PAGES_OUT: out,
+          EARNRATE_APP_NEWS: news,
+        },
       })
       const written = JSON.parse(
         await readFile(path.join(out, catalogFilePath(file.version)), 'utf8'),

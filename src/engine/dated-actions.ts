@@ -1,5 +1,7 @@
 import type { Card } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
+import type { WalletCard } from '../schema/wallet.ts'
+import { introWindows, withIntro } from './intro.ts'
 import { addDays, currentPeriodEnd, periodEnd } from './periods.ts'
 import { bareRate, listed } from './text.ts'
 
@@ -109,15 +111,23 @@ export const notBackdatedNote = (catalog: Catalog, card: Card, rate: number) =>
 
 // The rate ("5%") an activation group pays only from the day it's
 // activated, or null when activating by the deadline counts the whole
-// period (Chase) or nothing on file says otherwise.
+// period (Chase) or nothing on file says otherwise. A first-year boost
+// counts only when it lasts from the day the bonus counts (today, or the
+// period's first day) through the period's last day.
 export function notBackdatedRate(
   catalog: Catalog,
   card: Card,
-  ruleIds: string[],
+  group: { ids: string[]; from: string | null; to: string | null },
+  held: WalletCard,
+  today: string,
 ): string | null {
+  const on = group.from !== null && group.from > today ? group.from : today
+  const windows = introWindows(card, held, on).filter(
+    (w) => group.to === null || w.until >= group.to,
+  )
   const rates = card.rules
-    .filter((r) => ruleIds.includes(r.id))
-    .map((r) => r.rate)
+    .filter((r) => group.ids.includes(r.id))
+    .map((r) => withIntro(r.rate, r.id, windows))
   if (!activationNotBackdated(catalog, card.id) || rates.length === 0)
     return null
   return bareRate(Math.max(...rates), card.currency)

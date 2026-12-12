@@ -3,6 +3,7 @@
 // returns. Rates come only from the engine, never from the request.
 import { z } from 'zod'
 import { cheatSheet } from '../../src/engine/cheat-sheet.ts'
+import { lateBusinessDays } from '../../src/engine/dated-actions.ts'
 import { currentPeriodEnd } from '../../src/engine/periods.ts'
 import {
   activationNotOpen,
@@ -178,6 +179,13 @@ export function passContents(
           return `Activate ${card} ${item.row.when.replace(/, \d{4}$/, '')}`
         return `Activate ${card}${by}`
       case 'pick':
+        // This period's picks on a card whose issuer doesn't backdate late
+        // ones (Cash+): a date would read as time still left to choose.
+        if (
+          item.row.button === 'Pick' &&
+          lateBusinessDays(catalog, item.cardId) !== null
+        )
+          return `Pick ${card} categories`
         return `Pick ${card} categories${item.row.when === 'now' ? ' now' : by}`
       case 'rotation':
         return `${card}: next quarter not posted yet`
