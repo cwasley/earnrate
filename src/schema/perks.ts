@@ -103,6 +103,130 @@ export const ChangeMonthsSchema = z.strictObject({
   evidence: z.array(Evidence).min(1),
 })
 
+// The no-fee card a fee card is weighed against: it earns `rate` percent on
+// everything. Each card listed is one on file that earns exactly that.
+export const FeeBaselineSchema = z.strictObject({
+  rate: z.number().positive(),
+  cards: z.array(KebabId).min(1),
+})
+
+// What a card's fee buys besides credits and points, as a person would say
+// it, one fixed label per kind. Insurance, purchase protection and account
+// features have no kind on purpose, so they can't be entered.
+export const PERK_LABELS = {
+  lounge: 'Airport lounge access',
+  'checked-bag': 'Free first checked bag',
+  companion: 'Companion fare or pass',
+  'elite-status': 'Elite status',
+  'seat-upgrade': 'Seat upgrades',
+  'priority-boarding': 'Priority boarding',
+  'transfer-partners': 'Points transfer to partners',
+  'trusted-traveler-credit': 'Global Entry fee credit',
+  'hotel-collection': 'Extras at luxury hotels',
+  'rental-car-status': 'Rental car status',
+  'inflight-discount': 'Money off inflight purchases',
+  'award-discount': 'Discount on award travel',
+  subscription: 'Free membership or trial',
+} as const
+
+export type NamedPerkKind = keyof typeof PERK_LABELS
+const NAMED_PERK_KINDS = Object.keys(PERK_LABELS) as [
+  NamedPerkKind,
+  ...NamedPerkKind[],
+]
+
+export const PERK_LABEL_MAX = 28
+export const PERK_WITH_MAX = 24
+// A card's `special` perks, outside the kinds above, each with its own label.
+export const SPECIAL_PERKS_MAX = 2
+
+// The kinds a fee section may show among its first three. The rest are
+// only behind "and N more".
+export const TOP_PERK_KINDS: ReadonlySet<PerkKind> = new Set<PerkKind>([
+  'lounge',
+  'checked-bag',
+  'companion',
+  'elite-status',
+  'seat-upgrade',
+  'priority-boarding',
+  'transfer-partners',
+  'trusted-traveler-credit',
+  'special',
+])
+
+// The kinds a fee section may count in dollars, each only through a brand
+// with a `brand_prices` row for it (`perkPrice`). Every other perk is named.
+export const COUNTED_PERK_KINDS = ['checked-bag'] as const
+export type CountedPerkKind = (typeof COUNTED_PERK_KINDS)[number]
+
+const PerkEvidence = z.strictObject({
+  url: z.url(),
+  quote: z.string().min(1),
+  in_popup: z.literal(true).optional(),
+})
+
+// Shown in `order` (1..n per card). `with` names the program ("Extra
+// Legroom"), every word of it in one quote. `brand` (a `brands` merchant with
+// a `brand_prices` row for the kind) makes a counted kind counted; without
+// it the perk is named only.
+const PerkFields = {
+  order: z.number().int().positive(),
+  with: z.string().min(1).max(PERK_WITH_MAX).optional(),
+  brand: KebabId.optional(),
+  evidence: z.array(PerkEvidence).min(1),
+}
+
+export const CardPerkSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.enum(NAMED_PERK_KINDS), ...PerkFields }),
+  // Every figure in its label is in a quote.
+  z.strictObject({
+    kind: z.literal('special'),
+    label: z.string().min(1).max(PERK_LABEL_MAX),
+    ...PerkFields,
+  }),
+])
+
+// Every fee card has an entry, `perks: []` when nothing is worth naming.
+export const CardPerksSchema = z.strictObject({
+  card: KebabId,
+  perks: z.array(CardPerkSchema),
+})
+
+// A merchant whose co-brand cards get a tap for how much the person uses
+// it, in place of Less/More.
+export const BrandSchema = z.strictObject({
+  merchant: KebabId,
+  kind: z.enum(['airline', 'hotel', 'store']),
+  cards: z.array(KebabId).min(1),
+})
+
+// What a brand charges for what a counted perk replaces, from its own page,
+// shaped like data/bill-prices.yaml: each price has a quote stating it,
+// `rule: <merchant>.<kind>`, from one of `source_urls`.
+export const BrandPricesSchema = z.strictObject({
+  last_verified: IsoDate,
+  verified_by: z.string().min(1),
+  source_urls: z.array(z.url()).min(1),
+  prices: z
+    .array(
+      z.strictObject({
+        merchant: KebabId,
+        kind: z.enum(COUNTED_PERK_KINDS),
+        each_way: z.number().positive(), // dollars
+      }),
+    )
+    .min(1),
+  evidence: z
+    .array(
+      z.strictObject({
+        rule: z.string().regex(/^[a-z0-9-]+\.[a-z0-9-]+$/),
+        url: z.url(),
+        quote: z.string().min(1),
+      }),
+    )
+    .min(1),
+})
+
 export const PerksFileSchema = z.strictObject({
   checkout: z.array(CheckoutCreditSchema).default([]),
   perks: z.array(StorePerkSchema).default([]),
@@ -112,10 +236,36 @@ export const PerksFileSchema = z.strictObject({
   choose_ahead: z.array(ChooseAheadSchema).optional(),
   activation_not_backdated: z.array(NotBackdatedSchema).optional(),
   change_months: z.array(ChangeMonthsSchema).optional(),
+  fee_baseline: FeeBaselineSchema.optional(),
+  card_perks: z.array(CardPerksSchema).optional(),
+  brands: z.array(BrandSchema).optional(),
+  brand_prices: BrandPricesSchema.optional(),
 })
 
 export type CheckoutCredit = z.output<typeof CheckoutCreditSchema>
 export type StorePerk = z.output<typeof StorePerkSchema>
 export type PerkCard = z.output<typeof PerkCardSchema>
 export type ChooseAhead = z.output<typeof ChooseAheadSchema>
+export type FeeBaseline = z.output<typeof FeeBaselineSchema>
+export type CardPerk = z.output<typeof CardPerkSchema>
+export type PerkKind = CardPerk['kind']
+export type CardPerks = z.output<typeof CardPerksSchema>
+export type Brand = z.output<typeof BrandSchema>
+export type BrandPrices = z.output<typeof BrandPricesSchema>
+export type BrandPrice = BrandPrices['prices'][number]
 export type Perks = z.output<typeof PerksFileSchema>
+
+export const perkLabel = (perk: CardPerk): string =>
+  perk.kind === 'special' ? perk.label : PERK_LABELS[perk.kind]
+
+// The brand's price for what a counted perk replaces, each way, or undefined
+// for a perk that's named only.
+export function perkPrice(
+  perks: Pick<Perks, 'brand_prices'>,
+  perk: CardPerk,
+): BrandPrice | undefined {
+  if (perk.brand === undefined) return undefined
+  return perks.brand_prices?.prices.find(
+    (p) => p.merchant === perk.brand && p.kind === perk.kind,
+  )
+}

@@ -115,9 +115,11 @@ const catalog = withPerkEvidence(await loadCatalog())
 // Pages that aren't a card's, checked the same way; `--cards` takes their ids.
 const tax = await loadTaxPayments()
 const prices = catalog.billPrices
+const brandPrices = catalog.perks?.brand_prices
 const others: OtherSource[] = [
   { id: 'tax-payments', ...tax },
   ...(prices ? [{ id: 'bill-prices', ...prices }] : []),
+  ...(brandPrices ? [{ id: 'brand-prices', ...brandPrices }] : []),
 ]
 const idList = (value: string | undefined) =>
   value === undefined

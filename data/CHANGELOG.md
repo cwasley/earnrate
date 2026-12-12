@@ -2,7 +2,7 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
-## 2026.12.11.3
+## 2026.12.11.4
 
 Credits and yearly benefits on issuers' pages that the card files didn't have, and notes the pages now contradict. Each page was read in headless Chromium on 2026-12-11. No earn rate, fee or welcome offer changed.
 
@@ -41,6 +41,10 @@ With every credit counted, "Is the fee worth it?" for a card not held moves up b
 | bank-of-america-premium-rewards | credits.airline-incidental | none → $100 a calendar year | [terms](https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4079485&productoffercode=UN&locale=en_US) |
 
 "Is the fee worth it?" for a Premium Rewards not held stays "Not worth it" and costs about $172 → $72 a year with the credit counted.
+
+## 2026.12.11.3
+
+No rates, credits or offers changed, and nothing shown changes yet. `data/perks.yaml` records the plain no-fee cards anyone can apply for that earn 2% on everything (`fee_baseline`): Wells Fargo Active Cash and Bread Cashback, each held by the integrity check to its own card file (no fee, no membership, open to applications, no rule at any other rate, at the currency's default value). A coming change to card pages' annual-fee section weighs fee cards against that 2%. Not included: Fidelity Rewards Visa Signature pays 2% only into a funded Fidelity account; SoFi Unlimited 2% is invite-only and earns 3% through SoFi Travel; Citi Double Cash earns 5% on hotels, car rentals and attractions booked through Citi Travel.
 
 ## 2026.12.11.2
 
