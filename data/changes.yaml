@@ -3,6 +3,13 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.11.4'
+  date: 2026-12-11
+  changes:
+    - cause: addition
+      merchants: [southwest, american-airlines, jetblue, delta]
+      summary: "What a first checked bag costs each way is recorded from each airline's own fee page in data/perks.yaml (Southwest $45, American $45 paid online, JetBlue $50 off-peak when added more than 24 hours before departure, Delta $45), with the airline, hotel or store each co-brand card carries, for a coming annual-fee section that counts a co-brand card's free bag. Nothing shown changes yet."
+
 - version: '2026.12.11.3'
   date: 2026-12-11
   changes:

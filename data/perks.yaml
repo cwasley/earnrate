@@ -382,3 +382,113 @@ fee_baseline:
   cards:
     - wells-fargo-active-cash
     - bread-cashback-amex
+
+# Co-brand cards and the airline, hotel or store whose name they carry, one
+# brand a card. Atmos Rewards is Alaska's and Hawaiian's program; its cards
+# are filed under Alaska.
+brands:
+  - merchant: southwest
+    kind: airline
+    cards:
+      - chase-southwest-plus
+      - chase-southwest-premier
+      - chase-southwest-priority
+      - chase-southwest-premier-business
+      - chase-southwest-performance-business
+  - merchant: united
+    kind: airline
+    cards:
+      - chase-united-explorer
+      - chase-united-quest
+      - chase-united-club
+      - chase-united-business
+      - chase-united-club-business
+  - merchant: delta
+    kind: airline
+    cards:
+      - amex-delta-skymiles-gold
+      - amex-delta-skymiles-platinum
+      - amex-delta-skymiles-reserve
+  - merchant: american-airlines
+    kind: airline
+    cards:
+      - citi-aadvantage-platinum-select
+      - citi-aadvantage-business
+      - citi-aadvantage-globe
+      - citi-aadvantage-executive
+  - merchant: jetblue
+    kind: airline
+    cards: [barclays-jetblue-plus]
+  - merchant: alaska-airlines
+    kind: airline
+    cards:
+      - bank-of-america-atmos-rewards-ascent
+      - bank-of-america-atmos-rewards-summit
+      - bank-of-america-atmos-rewards-business
+  - merchant: air-canada
+    kind: airline
+    cards: [chase-aeroplan]
+  - merchant: marriott
+    kind: hotel
+    cards:
+      - chase-marriott-bonvoy-boundless
+      - amex-marriott-bonvoy-bevy
+      - amex-marriott-bonvoy-brilliant
+      - amex-marriott-bonvoy-business
+  - merchant: hilton
+    kind: hotel
+    cards:
+      - amex-hilton-honors-surpass
+      - amex-hilton-honors-aspire
+      - amex-hilton-honors-business
+  - merchant: ihg
+    kind: hotel
+    cards:
+      - chase-ihg-one-rewards-premier
+      - chase-ihg-one-rewards-premier-select
+      - chase-ihg-one-rewards-business
+  - merchant: best-buy
+    kind: store
+    cards: [citi-my-best-buy-visa]
+
+# What an airline charges for a first checked bag, each way, from its own
+# page: the price a card's free bag saves. Only airlines whose page states
+# one price: United's has only a calculator, Air Canada's wasn't read, and
+# Alaska's two fee tables don't say which routes each covers. American's is
+# the price paid online, JetBlue's the off-peak one for a bag added more
+# than 24 hours before departure (its lowest: $55 at peak, more later).
+brand_prices:
+  last_verified: 2026-12-11
+  verified_by: claude
+  source_urls:
+    - https://www.southwest.com/html/customer-service/travel-fees.html
+    - https://www.aa.com/i18n/travel-info/baggage/checked-baggage-policy.jsp
+    - https://www.jetblue.com/legal/fees
+    - https://www.delta.com/us/en/baggage/overview
+  prices:
+    - { merchant: southwest, kind: checked-bag, each_way: 45 }
+    - { merchant: american-airlines, kind: checked-bag, each_way: 45 }
+    - { merchant: jetblue, kind: checked-bag, each_way: 50 }
+    - { merchant: delta, kind: checked-bag, each_way: 45 }
+  evidence:
+    - rule: southwest.checked-bag
+      url: https://www.southwest.com/html/customer-service/travel-fees.html
+      quote: 'Unless otherwise specified, fees are represented for one-way travel'
+    - rule: southwest.checked-bag
+      url: https://www.southwest.com/html/customer-service/travel-fees.html
+      quote: 'Basic Fare Free $45 $55'
+    - rule: american-airlines.checked-bag
+      url: https://www.aa.com/i18n/travel-info/baggage/checked-baggage-policy.jsp
+      quote: '1st checked bag fee is $50 ($45 if you pay online)'
+    - rule: american-airlines.checked-bag
+      url: https://www.aa.com/i18n/travel-info/baggage/checked-baggage-policy.jsp
+      quote: 'Checked bag fees are charged per person and each direction of travel.'
+    - rule: jetblue.checked-bag
+      url: https://www.jetblue.com/legal/fees
+      quote: 'Within the U.S., Latin America, Caribbean and Canada:'
+    - rule: jetblue.checked-bag
+      url: https://www.jetblue.com/legal/fees
+      quote: '1st Bag: $50 (incl $10 savings)'
+    - rule: delta.checked-bag
+      url: https://www.delta.com/us/en/baggage/overview
+      quote: '$45 USD For your first standard checked bag under 50 lbs.'
