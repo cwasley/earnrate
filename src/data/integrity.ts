@@ -830,6 +830,28 @@ function perksProblems(
     if (!c.evidence.some((e) => /\bactivat/i.test(e.quote)))
       problems.push(`${where}: no quote is about activating`)
   }
+  for (const c of perks.change_months ?? []) {
+    const where = `perks change_months ${c.card} ${c.choice}`
+    const card = catalog.cards.find((x) => x.id === c.card)
+    if (!card) {
+      problems.push(`${where}: card '${c.card}' is not in the catalog`)
+      continue
+    }
+    evidence(where, c.card, c.evidence)
+    const choice = card.choices.find((x) => x.id === c.choice)
+    if (!choice)
+      problems.push(`${where}: ${c.card} has no choice '${c.choice}'`)
+    else if (choice.period !== 'until_changed')
+      problems.push(`${where}: only a pick kept until changed has months`)
+    for (const m of c.months) {
+      const month = new Date(Date.UTC(2025, m - 1, 1)).toLocaleDateString(
+        'en-US',
+        { month: 'long', timeZone: 'UTC' },
+      )
+      if (!c.evidence.some((e) => e.quote.includes(month)))
+        problems.push(`${where}: no quote names ${month}`)
+    }
+  }
   return problems
 }
 

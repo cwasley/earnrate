@@ -1085,3 +1085,103 @@ describe("Discover's 5%, which counts only from the day it's activated", () => {
     expect(front([], '2027-01-15')).toBe('Activate Discover it Cash Back now')
   })
 })
+
+describe("Bilt Obsidian's 3X pick, kept until it's changed in January", () => {
+  const grocery = WalletSchema.parse({
+    cards: [
+      {
+        id: 'bilt-obsidian',
+        chosen: { period: '2026', picks: { 'three-x-category': ['grocery'] } },
+      },
+    ],
+  })
+  const none = WalletSchema.parse({ cards: [{ id: 'bilt-obsidian' }] })
+  const picks = (wallet: Wallet, date: string) =>
+    checklistRows(catalog, wallet, date).filter((i) => i.kind === 'pick')
+
+  test("a grocery pick saved in 2026 still earns 3X at the supermarket in 2027, and dining doesn't", () => {
+    expect(rateOf(grocery, 'Kroger', '2027-01-02', 'bilt-obsidian')).toBe(3)
+    expect(rateOf(grocery, 'Chipotle', '2027-01-02', 'bilt-obsidian')).toBe(1)
+    expect(
+      answer(grocery, 'Kroger', '2027-01-02').ranked.find(
+        (r) => r.cardId === 'bilt-obsidian',
+      )?.warnings ?? [],
+    ).not.toContainEqual(expect.stringMatching(/not the current period/))
+  })
+
+  test('in January only, one row with nothing to tap says January is the only month to change it', () => {
+    expect(picks(grocery, '2026-12-20')).toEqual([])
+    expect(picks(grocery, '2027-02-01')).toEqual([])
+    const [jan, ...more] = picks(grocery, '2027-01-15')
+    expect(more).toEqual([])
+    expect(jan?.text).toBe(
+      "January is the only month Bilt Obsidian Card's 3x category can be changed. It's supermarkets here, kept until you change it; if you change it, change it here too.",
+    )
+    expect(jan?.row).toMatchObject({
+      title: '3x category changes only in January',
+      when: null,
+      amount: 'now supermarkets',
+      button: null,
+    })
+    expect(jan?.due).toBeNull()
+  })
+
+  test('with no pick saved, the assumed pick row says it in January instead of a second row', () => {
+    const [dec] = picks(none, '2026-12-20')
+    expect(dec?.text).not.toMatch(/January/)
+    const [jan, ...more] = picks(none, '2027-01-02')
+    expect(more).toEqual([])
+    expect(jan?.text).toMatch(
+      /; set it if you picked something else\. January is the only month it can be changed\.$/,
+    )
+  })
+
+  test("the pass's front line leaves the January row off and the iPhone row opens nothing", () => {
+    const { pass } = passContents(
+      catalog,
+      {
+        memberships: [],
+        cards: [
+          {
+            id: 'bilt-obsidian',
+            chosen: {
+              period: '2026',
+              picks: { 'three-x-category': ['grocery'] },
+            },
+          },
+        ],
+      },
+      '2027-01-15',
+      { passTypeIdentifier: 'pass.test', teamIdentifier: 'TEAM' },
+      'serial-bilt',
+    )
+    const card = pass.storeCard as {
+      secondaryFields: { label: string; value: string }[]
+    }
+    expect(card.secondaryFields).toEqual([
+      expect.objectContaining({
+        label: 'To do',
+        value: "Activate Bilt Obsidian's bonus",
+      }),
+    ])
+    const home = walletHome({
+      wallet: {
+        cards: [
+          {
+            id: 'bilt-obsidian',
+            chosen: {
+              period: '2026',
+              picks: { 'three-x-category': ['grocery'] },
+            },
+          },
+        ],
+      },
+      today: '2027-01-15',
+    }) as unknown as {
+      todo: { title: string; button: string | null; focus: string | null }[]
+    }
+    expect(
+      home.todo.find((t) => t.title === '3x category changes only in January'),
+    ).toMatchObject({ button: null, focus: null })
+  })
+})

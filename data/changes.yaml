@@ -16,6 +16,18 @@
       field: rules.q1-2027-grocery
       summary: The to-do says to activate the rotating 5% before the quarter starts, or now once it has, since Discover pays it only from the day you activate (data/perks.yaml marks the card's activations as not backdated), in place of giving the quarter's last day as the deadline.
       source: https://www.discover.com/credit-cards/cash-back/cashback-calendar.html
+    - cause: correction
+      card: bilt-obsidian
+      field: choices.three-x-category.period
+      was: calendar_year
+      now: until_changed
+      summary: A saved 3X category is kept until you change it, which Bilt allows only in January, instead of lapsing back to dining on Jan 1.
+      source: https://www.bilt.com/card/obsidian
+    - cause: quote
+      card: bilt-obsidian
+      field: evidence
+      summary: The grocery pick quotes Bilt's 30-day switch after account opening and its once-a-year change in January.
+      source: https://www.bilt.com/card/obsidian
 
 - version: '2026.12.11'
   date: 2026-12-11

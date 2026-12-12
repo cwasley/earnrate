@@ -358,3 +358,13 @@ activation_not_backdated:
     evidence:
       - url: https://www.discover.com/credit-cards/cash-back/cashback-calendar.html
         quote: 'the date on which you activate 5%, whichever is later'
+
+# Picks kept until they're changed, which the issuer lets the cardholder
+# change only in some months (by number), so the to-do says so then.
+change_months:
+  - card: bilt-obsidian
+    choice: three-x-category
+    months: [1]
+    evidence:
+      - url: https://www.bilt.com/card/obsidian
+        quote: 'After that window, you can change your 3X category once per year during the month of January.'

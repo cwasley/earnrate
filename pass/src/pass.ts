@@ -140,8 +140,11 @@ export function passContents(
   // rotating categories not out yet); credits and caps need the wallet.
   // An activation that hasn't opened yet stays on, with the day it opens:
   // the pass lasts the quarter, so it's still there once activation opens.
+  // A pick that can be changed only this month has nothing to do by a day.
   const todo = checklistRows(catalog, wallet, date).filter(
-    (i) => i.kind === 'activate' || i.kind === 'pick' || i.kind === 'rotation',
+    (i) =>
+      (i.kind === 'activate' || i.kind === 'pick' || i.kind === 'rotation') &&
+      i.ref?.endsWith('.change-months') !== true,
   )
   const monthDay = (day: string) => shortDate(day).replace(/, \d{4}$/, '')
   const first = todo[0]

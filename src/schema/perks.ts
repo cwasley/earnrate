@@ -93,6 +93,16 @@ export const NotBackdatedSchema = z.strictObject({
   evidence: z.array(Evidence).min(1),
 })
 
+// A pick that stays until it's changed but that the issuer lets the
+// cardholder change only in some months (Bilt Obsidian's 3X category, in
+// January), by month number.
+export const ChangeMonthsSchema = z.strictObject({
+  card: KebabId,
+  choice: KebabId,
+  months: z.array(z.number().int().min(1).max(12)).min(1),
+  evidence: z.array(Evidence).min(1),
+})
+
 export const PerksFileSchema = z.strictObject({
   checkout: z.array(CheckoutCreditSchema).default([]),
   perks: z.array(StorePerkSchema).default([]),
@@ -101,6 +111,7 @@ export const PerksFileSchema = z.strictObject({
   // section existed has no key for it.
   choose_ahead: z.array(ChooseAheadSchema).optional(),
   activation_not_backdated: z.array(NotBackdatedSchema).optional(),
+  change_months: z.array(ChangeMonthsSchema).optional(),
 })
 
 export type CheckoutCredit = z.output<typeof CheckoutCreditSchema>

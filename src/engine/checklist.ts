@@ -46,6 +46,7 @@ import {
   lateBusinessDays,
   lateStartRow,
   lateStartText,
+  changeMonthsNow,
   nextChooseWindow,
   notBackdatedRate,
 } from './dated-actions.ts'
@@ -341,8 +342,37 @@ export function checklistRows(
       }
     }
 
-    // A pick earnrate assumes because none was saved: worth confirming.
+    // A kept pick the issuer lets the cardholder change only in some months:
+    // in one of them, a row with nothing to tap, folded into the assumed
+    // pick's row when there's one.
+    const changeable = changeMonthsNow(catalog, card.id, today)
     const assumed = card.choices.filter((c) => c.default && !picked(c.id))
+    for (const c of changeable) {
+      const choice = card.choices.find((x) => x.id === c.choice)
+      const picks = s.chosen?.picks[c.choice]
+      if (!choice || assumed.includes(choice) || picks === undefined) continue
+      const what = choiceName(choice.id)
+      const now = listed(
+        picks.map((o) => optionName(catalog, card, c.choice, o)),
+      )
+      items.push({
+        kind: 'pick',
+        cardId: card.id,
+        ref: `${c.choice}.change-months`,
+        text: `${c.months} is the only month ${possessive(name)} ${what} can be changed. It's ${now} here, kept until you change it; if you change it, change it here too.`,
+        due: null,
+        row: row(
+          `${capitalize(what)} changes only in ${c.months}`,
+          null,
+          null,
+          `now ${now}`,
+        ),
+      })
+    }
+    const changeNote = changeable.find((c) =>
+      assumed.some((a) => a.id === c.choice),
+    )
+    // A pick earnrate assumes because none was saved: worth confirming.
     if (assumed.length > 0) {
       const rates = assumed.map((c) =>
         pickRate(catalog, card, c.id, has, today),
@@ -356,7 +386,7 @@ export function checklistRows(
       items.push({
         kind: 'pick',
         cardId: card.id,
-        text: `${possessive(name)} ${which} pick${tiers.length === 0 ? '' : `, ${listed(tiers)},`} is assumed to be ${listed(assumed.flatMap((c) => (c.default ?? []).map((o) => optionName(catalog, card, c.id, o))))}; set it if ${assumed.every((c) => c.automatic) ? 'you expect another to have the most spending' : 'you picked something else'}.`,
+        text: `${possessive(name)} ${which} pick${tiers.length === 0 ? '' : `, ${listed(tiers)},`} is assumed to be ${listed(assumed.flatMap((c) => (c.default ?? []).map((o) => optionName(catalog, card, c.id, o))))}; set it if ${assumed.every((c) => c.automatic) ? 'you expect another to have the most spending' : 'you picked something else'}.${changeNote === undefined ? '' : ` ${changeNote.months} is the only month it can be changed.`}`,
         due: null,
         row: row(
           `Check ${which} pick`,

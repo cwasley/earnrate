@@ -1,11 +1,12 @@
 import type { Card } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import { addDays, currentPeriodEnd, periodEnd } from './periods.ts'
-import { bareRate } from './text.ts'
+import { bareRate, listed } from './text.ts'
 
 // When a card's dated actions count, from data/perks.yaml: the issuer's
-// window for choosing next quarter's picks, and activations that pay only
-// from the day they're made. Node-free.
+// window for choosing next quarter's picks, activations that pay only from
+// the day they're made, and the months a kept pick can be changed in.
+// Node-free.
 
 // How long before the issuer's last day to choose the to-do starts asking.
 export const CHOOSE_AHEAD_DAYS = 14
@@ -72,12 +73,34 @@ export function notBackdatedRate(
   card: Card,
   ruleIds: string[],
 ): string | null {
-  const listed = catalog.perks?.activation_not_backdated?.some(
+  const onFile = catalog.perks?.activation_not_backdated?.some(
     (c) => c.card === card.id,
   )
   const rates = card.rules
     .filter((r) => ruleIds.includes(r.id))
     .map((r) => r.rate)
-  if (listed !== true || rates.length === 0) return null
+  if (onFile !== true || rates.length === 0) return null
   return bareRate(Math.max(...rates), card.currency)
+}
+
+// Picks kept until changed that the issuer lets the cardholder change only
+// in some months, when today is in one: the choice and those months in
+// words ("January").
+export function changeMonthsNow(
+  catalog: Catalog,
+  cardId: string,
+  today: string,
+): { choice: string; months: string }[] {
+  const month = Number(today.slice(5, 7))
+  const monthName = (m: number) =>
+    new Date(Date.UTC(2025, m - 1, 1)).toLocaleDateString('en-US', {
+      month: 'long',
+      timeZone: 'UTC',
+    })
+  return (catalog.perks?.change_months ?? [])
+    .filter((c) => c.card === cardId && c.months.includes(month))
+    .map((c) => ({
+      choice: c.choice,
+      months: listed(c.months.map(monthName)),
+    }))
 }
