@@ -1,7 +1,7 @@
 import { expect } from 'vitest'
 import { feeVerdict } from '../src/engine/fee-verdict.ts'
 import { loadCatalog } from '../src/data/load.ts'
-import { feeWorthAnswer, feeWorthKit } from '../src/engine/fee-worth.ts'
+import { feeWorthKit } from '../src/engine/fee-worth.ts'
 import {
   keepOrReplace,
   keepOrReplaceText,
@@ -79,7 +79,6 @@ export function keepAndFeeWorth(catalog: Catalog, id: string): void {
   if (w !== null) {
     const v = feeVerdict(catalog, w, TODAY)
     scan(`fee worth ${id}`, v, found)
-    scan(`fee worth ${id}`, feeWorthAnswer(catalog, w, {}, v.sentence), found)
   }
   check(from)
 }
