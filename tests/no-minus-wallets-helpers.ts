@@ -25,7 +25,6 @@ import {
 } from '../src/engine/wallet-report.ts'
 import type { Catalog } from '../src/schema/catalog.ts'
 import { WalletSchema } from '../src/schema/wallet.ts'
-import { feeFigure, shareFigures } from '../site/rate/fee-figures.ts'
 import {
   amountText,
   comparisonRows,
@@ -136,7 +135,6 @@ export function reportAndRate(catalog: Catalog, id: string): void {
       )
     const shares = cardShares(catalog, r)
     for (const s of shares) {
-      scan(`/rate share ${where}`, shareFigures(s), found)
       scan(
         `/rate share ${where}`,
         shareCreditsShort(
@@ -151,7 +149,6 @@ export function reportAndRate(catalog: Catalog, id: string): void {
       for (const g of r.gaps)
         scan(`/rate gap ${where}`, gapText(catalog, g, voice), found)
       for (const v of r.feeCards) {
-        scan(`/rate fee ${where}`, feeFigure(v.net), found)
         scan(`/rate fee ${where}`, feeCardCreditsShort(v, voice), found)
         const s = shares.find((x) => x.cardId === v.cardId)
         if (s) {
@@ -160,7 +157,6 @@ export function reportAndRate(catalog: Catalog, id: string): void {
             feeCardKeepShort(catalog, s, v, voice),
             found,
           )
-          scan(`/rate fee ${where}`, shareFigures(s, v, voice), found)
         }
       }
     }
