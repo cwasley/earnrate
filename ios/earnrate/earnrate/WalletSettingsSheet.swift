@@ -155,6 +155,19 @@ struct WalletSettingsSheet: View {
                     }
                     path = [.applePay]
                 }
+                // `settings:news` opens at full height, `settings:news-on`
+                // and `settings:news-off` then turn announcements on or off
+                // as the switch does.
+                if detail.hasPrefix("news") {
+                    detent = .large
+                    while settings == nil {
+                        try? await Task.sleep(for: .milliseconds(300))
+                        if Task.isCancelled { return }
+                    }
+                    try? await Task.sleep(for: .seconds(1))
+                    if detail == "news-on" { await model.setAnnouncements(true) }
+                    if detail == "news-off" { await model.setAnnouncements(false) }
+                }
             }
             #endif
             .listSectionSpacing(24)
