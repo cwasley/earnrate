@@ -53,6 +53,19 @@
         ]
       field: annual_fee
       summary: "What the card's fee buys besides credits and points (lounges, free checked bags, status, companion certificates, transfer partners and the like) is recorded from its own page in data/perks.yaml, for a coming change to the annual-fee section, which will name them and count a free bag. Nothing shown changes yet."
+    - cause: addition
+      cards:
+        [
+          citi-aadvantage-business,
+          citi-aadvantage-executive,
+          citi-aadvantage-globe,
+          citi-aadvantage-platinum-select,
+          citi-my-best-buy-visa,
+          citi-strata-elite,
+          citi-strata-premier,
+        ]
+      field: annual_fee
+      summary: "What the card's fee buys besides credits and points (Admirals Club and Priority Pass lounges, free checked bags, boarding, the companion certificate, transfer partners and the like) is recorded from its own page in data/perks.yaml, for a coming change to the annual-fee section, which will name them and count a free bag. Nothing shown changes yet."
 
 - version: '2026.12.11.3'
   date: 2026-12-11

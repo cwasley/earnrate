@@ -1245,6 +1245,143 @@ card_perks:
         evidence:
           - url: https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/amex-marriott-bonvoy-business-credit-card/
             quote: 'Receive a 7% discount on eligible bookings at hotels'
+  - card: citi-aadvantage-platinum-select
+    perks:
+      - kind: checked-bag
+        order: 1
+        brand: american-airlines
+        evidence:
+          - url: https://www.citi.com/credit-cards/citi-aadvantage-platinum-elite-credit-card
+            quote: 'Your first checked bag is free on domestic American Airlines itineraries'
+      - kind: priority-boarding
+        order: 2
+        evidence:
+          - url: https://www.citi.com/credit-cards/citi-aadvantage-platinum-elite-credit-card
+            quote: 'Enjoy preferred boarding on American Airlines flights for you and up to 4'
+      - kind: inflight-discount
+        order: 3
+        evidence:
+          - url: https://www.citi.com/credit-cards/citi-aadvantage-platinum-elite-credit-card
+            quote: '25% savings on inflight food and beverage purchases'
+  - card: citi-aadvantage-business
+    perks:
+      - kind: checked-bag
+        order: 1
+        brand: american-airlines
+        evidence:
+          - url: https://www.citi.com/credit-cards/citi-aadvantage-business-credit-card
+            quote: 'First checked bag free on domestic American Airlines itineraries'
+      - kind: priority-boarding
+        order: 2
+        evidence:
+          - url: https://www.citi.com/credit-cards/citi-aadvantage-business-credit-card
+            quote: 'Preferred boarding on American Airlines flights'
+      - kind: inflight-discount
+        order: 3
+        evidence:
+          - url: https://www.citi.com/credit-cards/citi-aadvantage-business-credit-card
+            quote: '25% savings on inflight food, beverages and Wi-Fi purchases'
+  - card: citi-aadvantage-executive
+    perks:
+      - kind: lounge
+        order: 1
+        with: Admirals Club
+        evidence:
+          - url: https://www.citi.com/credit-cards/citi-aadvantage-executive-world-legend-mastercard
+            quote: 'the only card with Admirals Club membership'
+          - url: https://www.citi.com/credit-cards/citi-aadvantage-executive-world-legend-mastercard
+            quote: 'Membership includes unlimited visits for you (and up to 2 guests or immediate family members)'
+      - kind: checked-bag
+        order: 2
+        brand: american-airlines
+        evidence:
+          - url: https://www.citi.com/credit-cards/citi-aadvantage-executive-world-legend-mastercard
+            quote: 'First checked bag free on domestic American Airlines itineraries'
+      - kind: trusted-traveler-credit
+        order: 3
+        evidence:
+          - url: https://www.citi.com/credit-cards/citi-aadvantage-executive-world-legend-mastercard
+            quote: 'up to $120 Global Entry or TSA PreCheck application fee credit'
+          - url: https://www.citi.com/credit-cards/citi-aadvantage-executive-world-legend-mastercard
+            quote: 'Receive a statement credit, up to $120 every 4 years'
+      - kind: elite-status
+        order: 4
+        with: Omni Champion
+        evidence:
+          - url: https://www.citi.com/credit-cards/citi-aadvantage-executive-world-legend-mastercard
+            quote: 'eligible to enroll in Omni Hotels and Resorts Champion Status'
+      - kind: rental-car-status
+        order: 5
+        with: Avis
+        evidence:
+          - url: https://www.citi.com/credit-cards/citi-aadvantage-executive-world-legend-mastercard
+            quote: "eligible to enroll in complimentary Avis President's Club status"
+  - card: citi-aadvantage-globe
+    perks:
+      - kind: companion
+        order: 1
+        evidence:
+          - url: https://www.citi.com/credit-cards/citi-aadvantage-globe-mastercard
+            quote: 'Earn an American Airlines Companion Certificate starting in your second cardmembership year'
+      - kind: special
+        order: 2
+        label: 4 Admirals Club passes
+        evidence:
+          - url: https://www.citi.com/credit-cards/citi-aadvantage-globe-mastercard
+            quote: 'Every calendar year, receive 4 Admirals Club Globe Passes'
+      - kind: checked-bag
+        order: 3
+        brand: american-airlines
+        evidence:
+          - url: https://www.citi.com/credit-cards/citi-aadvantage-globe-mastercard
+            quote: 'First checked bag free on domestic American Airlines itineraries'
+      - kind: priority-boarding
+        order: 4
+        evidence:
+          - url: https://www.citi.com/credit-cards/citi-aadvantage-globe-mastercard
+            quote: 'Preferred boarding on American Airlines flights'
+      - kind: trusted-traveler-credit
+        order: 5
+        evidence:
+          - url: https://www.citi.com/credit-cards/citi-aadvantage-globe-mastercard
+            quote: 'up to $120 Global Entry or TSA PreCheck application fee credit'
+          - url: https://www.citi.com/credit-cards/citi-aadvantage-globe-mastercard
+            quote: 'Receive a statement credit, up to $120 every 4 years'
+  - card: citi-my-best-buy-visa
+    perks: []
+  - card: citi-strata-elite
+    perks:
+      - kind: lounge
+        order: 1
+        with: Priority Pass
+        evidence:
+          - url: https://www.citi.com/credit-cards/citi-strata-elite-credit-card
+            quote: 'Priority Pass Select Membership'
+          - url: https://www.citi.com/credit-cards/citi-strata-elite-credit-card
+            quote: 'Enjoy complimentary access to 1,500+ airport lounges worldwide.'
+      - kind: transfer-partners
+        order: 2
+        evidence:
+          - url: https://www.citi.com/credit-cards/citi-strata-elite-credit-card
+            quote: 'Points transfer to American Airlines, JetBlue, Virgin Atlantic, Cathay, EVA Air'
+      - kind: special
+        order: 3
+        label: 4 Admirals Club passes
+        evidence:
+          - url: https://www.citi.com/credit-cards/citi-strata-elite-credit-card
+            quote: 'Every calendar year, receive 4 Admirals Club Citi Strata Elite Passes'
+      - kind: trusted-traveler-credit
+        order: 4
+        evidence:
+          - url: https://www.citi.com/credit-cards/citi-strata-elite-credit-card
+            quote: 'up to $120 Global Entry or TSA PreCheck application fee credit'
+  - card: citi-strata-premier
+    perks:
+      - kind: transfer-partners
+        order: 1
+        evidence:
+          - url: https://www.citi.com/credit-cards/citi-strata-premier-credit-card
+            quote: 'Points transfer to American Airlines, JetBlue, Virgin Atlantic, Cathay, EVA Air'
 
 # Co-brand cards and the airline, hotel or store whose name they carry, one
 # brand a card. Atmos Rewards is Alaska's and Hawaiian's program; its cards
