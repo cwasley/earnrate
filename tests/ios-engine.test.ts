@@ -2172,6 +2172,93 @@ describe('phase 2: widgets, Siri, Spotlight and reminders', () => {
   })
 })
 
+describe('reminders for picks at the bank and activations that count late', () => {
+  const morningsOf = (wallet: unknown, today: string, sent?: string[]) =>
+    reminders({
+      wallet,
+      today,
+      ...(sent === undefined ? {} : { sent }),
+    }).mornings.map((m) => [m.on, m.title, m.items.length])
+  const quarterOf = (day: string) =>
+    `${day.slice(0, 4)}-Q${String(Math.floor((Number(day.slice(5, 7)) - 1) / 3) + 1)}`
+  const cashPlus = (day: string, picked: boolean) => ({
+    version: 1,
+    cards: [
+      {
+        id: 'usbank-cash-plus',
+        ...(picked
+          ? {
+              chosen: {
+                period: quarterOf(day),
+                picks: {
+                  'five-percent': ['department-stores', 'movie-theaters'],
+                  'two-percent': ['gas-ev-charging'],
+                },
+              },
+            }
+          : {}),
+      },
+    ],
+  })
+  const DISCOVER_GROUPS = [
+    'q4-2026-restaurants',
+    'q4-2026-entertainment',
+    'q4-2026-utilities',
+    'q1-2027-grocery',
+    'q1-2027-home-improvement',
+    'q1-2027-department-stores',
+  ]
+  const discover = (activated: boolean) => ({
+    version: 1,
+    cards: [
+      {
+        id: 'discover-it-cash-back',
+        ...(activated ? { activated: DISCOVER_GROUPS } : {}),
+      },
+    ],
+  })
+  const flex = { version: 1, cards: [{ id: 'chase-freedom-flex' }] }
+
+  test("Cash+ is reminded three days before the bank's last day to choose next quarter's", () => {
+    for (const picked of [false, true]) {
+      const at = (day: string) => morningsOf(cashPlus(day, picked), day)
+      expect(at('2026-12-11')).toEqual([])
+      const choose = [['2026-12-23', 'Choose your categories', 1]]
+      expect(at('2026-12-20')).toEqual(choose)
+      expect(at('2026-12-23')).toEqual(choose)
+      expect(at('2026-12-27')).toEqual([])
+      expect(at('2027-01-02')).toEqual([])
+      const [first] = reminders({
+        wallet: cashPlus('2026-12-20', picked),
+        today: '2026-12-20',
+      }).reminders
+      expect(first).toMatchObject({
+        cardId: 'usbank-cash-plus',
+        due: '2026-12-26',
+        remindOn: '2026-12-23',
+        card: 'U.S. Bank Cash+',
+      })
+      expect(first?.body).toMatch(/by Dec 26/)
+      // Opened after the morning without it having arrived, it comes that
+      // day; once it has, it doesn't come again.
+      expect(at('2026-12-24')).toEqual([
+        ['2026-12-24', 'Choose your categories', 1],
+      ])
+      const sent = reminders({
+        wallet: cashPlus('2026-12-23', picked),
+        today: '2026-12-23',
+      }).mornings.flatMap((m) => m.items)
+      expect(
+        morningsOf(cashPlus('2026-12-24', picked), '2026-12-24', sent),
+      ).toEqual([])
+    }
+    expect(
+      walletSettings({ wallet: cashPlus('2026-12-20', false) }).reminders
+        .footer,
+    ).toMatch(/last day to choose categories/)
+  })
+})
+
 describe('the answer options and the wallet extras', () => {
   test('how you pay re-ranks as the site does, and a hint sets it', () => {
     const wallet = walletWith(['citi-double-cash', 'apple-card'])

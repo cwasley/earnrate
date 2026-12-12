@@ -10533,7 +10533,7 @@ const REMINDER_SETTING = {
   short: 'Activations, credits, bonus deadlines and fees.',
   privacy: 'Set on this phone, nothing sent',
   footer:
-    "earnrate reminds you a few days before an activation deadline or a credit you use runs out, two weeks before a welcome bonus's spending deadline, and a month before a card's annual fee.",
+    "earnrate reminds you a few days before an activation deadline, a bank's last day to choose categories, or a credit you use runs out, two weeks before a welcome bonus's spending deadline, and a month before a card's annual fee.",
   denied: 'Notifications for earnrate are off in the Settings app.',
   openSettings: 'Open Settings',
 }
@@ -10554,6 +10554,10 @@ function reminderLead(item: ChecklistRowItem): number | null {
       return item.row.when?.startsWith('from ') === true ? 0 : 3
     case 'credit':
       return 3
+    // Only the bank's last day to choose next period's picks: this
+    // period's may already be chosen there, and a late row has no day left.
+    case 'pick':
+      return item.row.when?.startsWith('by ') === true ? 3 : null
     case 'bonus':
       return 14
     // The day it joins the to-do: time to call the issuer or switch
@@ -10648,7 +10652,11 @@ export function reminders(request: {
       found.set(id, {
         id,
         cardId: item.cardId,
-        focus: focusOf(item.kind),
+        // As the to-do's row: a pick made at the bank isn't saved here yet.
+        focus:
+          item.kind === 'pick' && item.row.button === null
+            ? null
+            : focusOf(item.kind),
         title: reminderTitle(item),
         card: item.row.card,
         body,
@@ -10691,6 +10699,7 @@ function reminderTitle(item: ChecklistRowItem): string {
   const title = item.row.title
   if (item.kind === 'activate')
     return title.replace(/^Activate (.*?)bonus: .*$/, 'Activate your $1bonus')
+  if (item.kind === 'pick') return 'Choose your categories'
   if (
     item.kind === 'credit' &&
     (title.length > REMINDER_TITLE_ROOM || title.includes(','))
@@ -10721,6 +10730,8 @@ function reminderLabel(c: Catalog, item: ChecklistRowItem): string {
     }
     case 'activate':
       return `${item.row.card} activation`
+    case 'pick':
+      return `${item.row.card} categories`
     case 'bonus':
       return `${item.row.card} welcome bonus`
     case 'renewal':
