@@ -49,12 +49,13 @@ export const backWords = (n: number) =>
       : `${pct(n)} back`
 // A row's figure: "2%", or "Costs 1%".
 export const returnFigure = (n: number) => capitalize(returnWords(n))
-// A row's dollars beside its figure: "$1.60", or "costs $1.36" where a
-// foreign fee outweighs what the card earns.
+// A row's dollars after its figure, with the space before them: "  $1.60",
+// or " ($1.36)" where a foreign fee outweighs what the card earns, so the
+// row reads "Costs 1.7% ($1.36)".
 export const rowDollars = (earned: number) =>
   roundCents(earned) < 0
-    ? `costs ${dollarsAndCents(-earned)}`
-    : dollarsAndCents(Math.abs(earned))
+    ? ` (${dollarsAndCents(-earned)})`
+    : `  ${dollarsAndCents(Math.abs(earned))}`
 // "earns 2%", or "costs 1%" once a foreign fee outweighs the rate.
 export const earnsWords = (n: number) =>
   costsBelowZero(n) ? returnWords(n) : `earns ${pct(n)}`

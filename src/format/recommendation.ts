@@ -73,7 +73,7 @@ function cardLines(
   const under = ' '.repeat(String(rankWidth).length + 4)
   cards.forEach((c) => {
     const earned =
-      (c.earned === null ? '' : `  ${rowDollars(c.earned)}`) +
+      (c.earned === null ? '' : rowDollars(c.earned)) +
       (c.milestoneBonus === null
         ? ''
         : ` + ${money(c.milestoneBonus.dollars)} spend bonus`) +
