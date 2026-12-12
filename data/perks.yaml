@@ -1004,13 +1004,7 @@ card_perks:
   - card: amex-blue-cash-preferred
     perks: []
   - card: amex-business-gold
-    perks:
-      - kind: hotel-collection
-        order: 1
-        with: The Hotel Collection
-        evidence:
-          - url: https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/american-express-business-gold-card-amex/
-            quote: 'With The Hotel Collection, receive a suite of benefits'
+    perks: []
   - card: amex-business-platinum
     perks:
       - kind: lounge
@@ -1042,9 +1036,12 @@ card_perks:
             quote: 'Fee Credit for Global Entry or TSA PreCheck'
           - url: https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/american-express-business-platinum-credit-card-amex/
             quote: 'receive either a $120 statement credit for a Global Entry application fee'
-      - kind: award-discount
+      - kind: special
         order: 6
+        label: 35% points back on flights
         evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/american-express-business-platinum-credit-card-amex/
+            quote: 'Use Pay with Points for a flight with your selected qualifying airline through Amex Travel'
           - url: https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/american-express-business-platinum-credit-card-amex/
             quote: 'get 35% of those points back, up to 1,000,000 points back each calendar year'
       - kind: hotel-collection
@@ -1058,12 +1055,6 @@ card_perks:
         evidence:
           - url: https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/american-express-business-platinum-credit-card-amex/
             quote: 'complimentary premium status for select car rental programs'
-      - kind: subscription
-        order: 9
-        with: ZO
-        evidence:
-          - url: https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/american-express-business-platinum-credit-card-amex/
-            quote: 'Enjoy a complimentary American Express ZO Membership from Tishman Speyer'
   - card: amex-hilton-honors-aspire
     perks:
       - kind: elite-status
@@ -1072,12 +1063,14 @@ card_perks:
         evidence:
           - url: https://www.americanexpress.com/us/credit-cards/card/hilton-honors-aspire/
             quote: 'Enjoy complimentary Diamond status with your Card'
-      - kind: special
+      - kind: hotel-collection
         order: 2
-        label: $100 Waldorf/Conrad credit
+        with: Waldorf Astoria, Conrad
         evidence:
           - url: https://www.americanexpress.com/us/credit-cards/card/hilton-honors-aspire/
             quote: 'Receive up to a $100 credit for qualifying charges at Waldorf Astoria Hotels & Resorts and Conrad Hotels'
+          - url: https://www.americanexpress.com/us/credit-cards/card/hilton-honors-aspire/
+            quote: 'when you book a 2 night minimum stay with your card'
       - kind: rental-car-status
         order: 3
         with: National
@@ -1207,10 +1200,10 @@ card_perks:
             quote: 'you can receive $2,500 Medallion Qualification Dollars each Medallion Qualification Year'
       - kind: seat-upgrade
         order: 4
-        with: Upgrade priority
+        with: Complimentary Upgrade
         evidence:
           - url: https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-reserve-american-express-card/
-            quote: 'you may receive upgrade priority over others with your same Medallion tier'
+            quote: 'Card Members with an eligible ticket will be added to the Complimentary Upgrade list, after Delta SkyMiles Medallion Members'
       - kind: checked-bag
         order: 5
         brand: delta
@@ -1243,12 +1236,6 @@ card_perks:
         evidence:
           - url: https://www.americanexpress.com/us/credit-cards/card/marriott-bonvoy-bevy/
             quote: 'With complimentary Marriott Bonvoy Gold Elite status'
-      - kind: special
-        order: 2
-        label: 1,000 points per paid stay
-        evidence:
-          - url: https://www.americanexpress.com/us/credit-cards/card/marriott-bonvoy-bevy/
-            quote: 'Earn 1,000 Marriott Bonvoy bonus points per paid eligible stay booked directly'
   - card: amex-marriott-bonvoy-brilliant
     perks:
       - kind: elite-status
@@ -1268,12 +1255,14 @@ card_perks:
         evidence:
           - url: https://www.americanexpress.com/us/credit-cards/card/marriott-bonvoy-brilliant/
             quote: 'receive either a $120 statement credit for Global Entry'
-      - kind: special
+      - kind: hotel-collection
         order: 4
-        label: $100 Ritz/St. Regis credit
+        with: Ritz-Carlton, St. Regis
         evidence:
           - url: https://www.americanexpress.com/us/credit-cards/card/marriott-bonvoy-brilliant/
             quote: 'receive up to a $100 property credit for qualifying charges at The Ritz-Carlton or St. Regis'
+          - url: https://www.americanexpress.com/us/credit-cards/card/marriott-bonvoy-brilliant/
+            quote: 'when you book direct using a special rate for a 2 night minimum stay'
   - card: amex-marriott-bonvoy-business
     perks:
       - kind: elite-status
