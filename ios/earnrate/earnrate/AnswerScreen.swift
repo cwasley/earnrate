@@ -864,13 +864,12 @@ private struct CreditRowView: View {
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.tint)
                 }
+                Text(credit.amount)
+                    .font(.headline)
                 Text(credit.text)
                     .font(.subheadline)
                     .foregroundStyle(Color.inkSecondary)
             }
-            Spacer(minLength: 8)
-            Text(credit.amount)
-                .font(.headline)
         }
         .accessibilityElement(children: .combine)
     }
