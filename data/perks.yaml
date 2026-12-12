@@ -1563,13 +1563,6 @@ card_perks:
         evidence:
           - url: https://creditcards.wellsfargo.com/autograph-journey-visa-credit-card/
             quote: 'Transfer your points directly to select travel loyalty programs, in any amount.'
-      - kind: hotel-collection
-        order: 2
-        evidence:
-          - url: https://creditcards.wellsfargo.com/autograph-journey-visa-credit-card/
-            quote: 'Visa Signature Luxury Hotel Collection'
-          - url: https://creditcards.wellsfargo.com/autograph-journey-visa-credit-card/
-            quote: 'Enjoy a premium collection of benefits at a selection of the'
   # Bank of America's card pages refuse the source checker; these were read
   # in a browser on 2026-12-11 and need a hand check.
   - card: bank-of-america-atmos-rewards-ascent

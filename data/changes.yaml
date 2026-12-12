@@ -89,7 +89,7 @@
     - cause: addition
       card: wells-fargo-autograph-journey
       field: annual_fee
-      summary: "What the card's fee buys besides points and credits (transfer partners and the Visa Signature Luxury Hotel Collection) is recorded from its own page in data/perks.yaml, for a coming change to the annual-fee section, which will name them. Nothing shown changes yet."
+      summary: "What the card's fee buys besides points and credits (transfer partners) is recorded from its own page in data/perks.yaml, for a coming change to the annual-fee section, which will name them. Nothing shown changes yet."
     - cause: addition
       cards:
         [
