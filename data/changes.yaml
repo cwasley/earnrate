@@ -13,8 +13,8 @@
       source: https://www.usbank.com/customer-service/knowledge-base/KB0198361.html
     - cause: wording
       card: discover-it-cash-back
-      field: rules.q1-2027-grocery
-      summary: The to-do says to activate the rotating 5% before the quarter starts, or now once it has, since Discover pays it only from the day you activate (data/perks.yaml marks the card's activations as not backdated), in place of giving the quarter's last day as the deadline.
+      field: rules
+      summary: The to-do says to activate the rotating 5% before the quarter starts, or now once it has, and the wallet's card line and purchase answers say it counts only from the day you activate, since Discover pays it only from then (data/perks.yaml marks every one of the card's activations as not backdated), in place of giving the quarter's last day as the deadline.
       source: https://www.discover.com/credit-cards/cash-back/cashback-calendar.html
     - cause: correction
       card: bilt-obsidian
