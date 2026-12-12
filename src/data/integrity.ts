@@ -15,7 +15,14 @@ import { idealHolding } from '../engine/explore.ts'
 import { NAMED_LISTS, namedKey, quoteNames } from '../engine/named.ts'
 import { isAnniversary } from '../engine/periods.ts'
 import type { Channel } from '../engine/types.ts'
-import { MONTH_NAMES } from '../engine/text.ts'
+import { MONTH_NAMES, money } from '../engine/text.ts'
+import { flatRateCard } from '../engine/wallet-report.ts'
+import {
+  COUNTED_PERK_KINDS,
+  perkLabel,
+  perkPrice,
+  SPECIAL_PERKS_MAX,
+} from '../schema/perks.ts'
 import { WALLET_VERSION, type Wallet } from '../schema/wallet.ts'
 
 function duplicates(ids: string[]): string[] {
@@ -851,6 +858,183 @@ function perksProblems(
       if (!c.evidence.some((e) => e.quote.includes(month)))
         problems.push(`${where}: no quote names ${month}`)
     }
+  }
+  problems.push(...feeBaselineProblems(catalog))
+  problems.push(...cardPerksProblems(catalog, merchantIds))
+  if (EVERY_FEE_CARD_HAS_PERKS) problems.push(...missingCardPerks(catalog))
+  return problems
+}
+
+// Off until data/perks.yaml has a card_perks entry for every fee card.
+const EVERY_FEE_CARD_HAS_PERKS: boolean = false
+
+// Fee cards with no card_perks entry (an empty `perks: []` counts).
+export function missingCardPerks(catalog: Catalog): string[] {
+  const listed = new Set((catalog.perks?.card_perks ?? []).map((c) => c.card))
+  return catalog.cards
+    .filter((c) => (c.annual_fee ?? 0) > 0 && !listed.has(c.id))
+    .map((c) => `perks card_perks: fee card ${c.id} has no entry`)
+}
+
+// Each baseline card is one anyone can get with no fee and no membership
+// that earns exactly `rate` on everything, whatever the date, at its
+// currency's default value.
+function feeBaselineProblems(catalog: Catalog): string[] {
+  const baseline = catalog.perks?.fee_baseline
+  if (!baseline) return []
+  const problems: string[] = []
+  for (const id of duplicates(baseline.cards))
+    problems.push(`perks fee_baseline: ${id} listed twice`)
+  for (const id of baseline.cards) {
+    const where = `perks fee_baseline ${id}`
+    const card = catalog.cards.find((c) => c.id === id)
+    if (!card) {
+      problems.push(`${where}: card '${id}' is not in the catalog`)
+      continue
+    }
+    const undated = {
+      ...card,
+      rules: card.rules.map(
+        ({ valid_from: _from, valid_to: _to, ...rule }) => rule,
+      ),
+    }
+    const value = catalog.currencies.find(
+      (c) => c.id === card.currency,
+    )?.value_cents
+    if (card.annual_fee !== 0)
+      problems.push(`${where}: has an annual fee, or none on file`)
+    else if (card.requires_membership !== undefined)
+      problems.push(`${where}: needs a membership`)
+    else if (!flatRateCard(catalog, undated, '2000-01-01'))
+      problems.push(`${where}: doesn't earn one rate on everything`)
+    else if (
+      value === undefined ||
+      Math.abs(card.base_rate * value - baseline.rate) > 1e-9
+    )
+      problems.push(
+        `${where}: earns ${String(card.base_rate * (value ?? 0))}%, not ${String(baseline.rate)}%`,
+      )
+  }
+  return problems
+}
+
+const words = (text: string) =>
+  text
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}+&']+/u)
+    .filter(Boolean)
+
+// data/perks.yaml's card_perks, brands and brand_prices: each card listed
+// once and its perks shown in order 1..n; a label only on `special` (at most
+// two a card), every figure of it in a quote; every word of `with` in a
+// quote; a brand (which makes a perk counted) only on a counted kind, for a
+// brand that lists the card and has a price for it; each brand price quoted
+// from the brand's own page.
+function cardPerksProblems(
+  catalog: Catalog,
+  merchantIds: ReadonlySet<string>,
+): string[] {
+  const perks = catalog.perks
+  if (!perks) return []
+  const problems: string[] = []
+  const counted = new Set<string>(COUNTED_PERK_KINDS)
+  const brandOf = new Map<string, string>()
+  const brands = new Set<string>()
+  for (const b of perks.brands ?? []) {
+    const where = `perks brand ${b.merchant}`
+    if (brands.has(b.merchant)) problems.push(`${where}: listed twice`)
+    brands.add(b.merchant)
+    if (!merchantIds.has(b.merchant))
+      problems.push(`${where}: '${b.merchant}' is not a merchant`)
+    for (const id of b.cards) {
+      if (!catalog.cards.some((c) => c.id === id))
+        problems.push(`${where}: card '${id}' is not in the catalog`)
+      const other = brandOf.get(id)
+      if (other !== undefined && other !== b.merchant)
+        problems.push(`${where}: ${id} is already ${other}'s`)
+      brandOf.set(id, b.merchant)
+    }
+  }
+  const seen = new Set<string>()
+  for (const entry of perks.card_perks ?? []) {
+    const where = `perks card_perks ${entry.card}`
+    if (seen.has(entry.card)) problems.push(`${where}: listed twice`)
+    seen.add(entry.card)
+    if (!catalog.cards.some((c) => c.id === entry.card)) {
+      problems.push(`${where}: card '${entry.card}' is not in the catalog`)
+      continue
+    }
+    const orders = entry.perks.map((p) => p.order).sort((a, b) => a - b)
+    if (orders.some((o, i) => o !== i + 1))
+      problems.push(`${where}: order should run 1 to ${String(orders.length)}`)
+    if (
+      entry.perks.filter((p) => p.kind === 'special').length > SPECIAL_PERKS_MAX
+    )
+      problems.push(`${where}: more than two special perks`)
+    const shown = new Set<string>()
+    for (const perk of entry.perks) {
+      const at = `${where} ${String(perk.order)} ${perk.kind}`
+      problems.push(...quoteProblems(catalog, at, entry.card, perk.evidence))
+      const quotes = perk.evidence.map((e) => e.quote).join(' ')
+      const label = perkLabel(perk)
+      const key = `${label} ${perk.with ?? ''}`
+      if (shown.has(key)) problems.push(`${at}: shown twice`)
+      shown.add(key)
+      if (perk.kind === 'special')
+        for (const figure of label.match(/\$?\d[\d,.]*%?/g) ?? [])
+          if (!quotes.includes(figure.replace(/[.,]$/, '')))
+            problems.push(`${at}: no quote has the label's ${figure}`)
+      if (perk.with !== undefined) {
+        const said = new Set(words(quotes))
+        const missing = words(perk.with).filter((w) => !said.has(w))
+        if (missing.length > 0)
+          problems.push(
+            `${at}: with '${perk.with}' has words no quote has: ${missing.join(', ')}`,
+          )
+      }
+      if (perk.brand !== undefined) {
+        if (!counted.has(perk.kind))
+          problems.push(`${at}: only a counted kind takes a brand`)
+        else if (brandOf.get(entry.card) !== perk.brand)
+          problems.push(
+            `${at}: brand '${perk.brand}' isn't a brand that lists ${entry.card}`,
+          )
+        else if (!perkPrice(perks, perk))
+          problems.push(
+            `${at}: brand '${perk.brand}' has no brand_prices row for ${perk.kind}`,
+          )
+      }
+    }
+  }
+  const prices = perks.brand_prices
+  if (prices) {
+    const pages = new Set(prices.source_urls.map((u) => u.split('#')[0]))
+    for (const e of prices.evidence) {
+      const where = `perks brand_prices ${e.rule}`
+      if (!pages.has(e.url.split('#')[0]))
+        problems.push(`${where}: ${e.url} isn't in its source_urls`)
+      const n = e.quote.trim().split(/\s+/).length
+      if (n < 3 || n > 20)
+        problems.push(`${where}: quote should be 3-20 words, not ${String(n)}`)
+    }
+    const priced = new Set<string>()
+    for (const p of prices.prices) {
+      const rule = `${p.merchant}.${p.kind}`
+      const where = `perks brand_prices ${rule}`
+      if (priced.has(rule)) problems.push(`${where}: listed twice`)
+      priced.add(rule)
+      if (!brands.has(p.merchant))
+        problems.push(`${where}: '${p.merchant}' isn't in brands`)
+      if (
+        !prices.evidence.some(
+          (e) => e.rule === rule && e.quote.includes(money(p.each_way)),
+        )
+      )
+        problems.push(`${where}: no quote states ${money(p.each_way)}`)
+    }
+    for (const e of prices.evidence)
+      if (!priced.has(e.rule))
+        problems.push(`perks brand_prices ${e.rule}: a quote for no price`)
   }
   return problems
 }

@@ -61,6 +61,10 @@ const ALLOWED: Record<string, { reads: number; why: string }> = {
     why: 'names the fields in prose, explaining how cards are checked; reads no date',
   },
   'src/schema/bill-prices.ts': { reads: 1, why: 'the field itself' },
+  'src/schema/perks.ts': {
+    reads: 1,
+    why: "brand_prices' field itself: a brand's page, not a card",
+  },
 }
 
 const DIRS = [

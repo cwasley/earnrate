@@ -47,6 +47,7 @@ describe("the iPhone app's card data download", () => {
     expect(parsed.catalog).toEqual(rest)
     expect(billPrices?.prices.length).toBeGreaterThan(0)
     expect(perks?.perks.length).toBeGreaterThan(0)
+    expect(perks?.fee_baseline?.cards.length).toBeGreaterThan(0)
     expect(protections?.car_rental.length).toBeGreaterThan(0)
     expect(travelSites?.length).toBeGreaterThan(0)
     expect(taxPayments?.processors.length).toBeGreaterThan(0)
@@ -54,7 +55,9 @@ describe("the iPhone app's card data download", () => {
 
   test("leaves out data/perks.yaml, whose fields an installed app's schemas don't know", () => {
     expect(Object.keys(file.data)).not.toContain('perks')
-    expect(JSON.stringify(file.data)).not.toMatch(/"any_card"|"pay_with_card"/)
+    expect(JSON.stringify(file.data)).not.toMatch(
+      /"any_card"|"pay_with_card"|"fee_baseline"|"card_perks"|"brand_prices"/,
+    )
   })
 
   test('leaves out data/protections.yaml the same way', () => {
