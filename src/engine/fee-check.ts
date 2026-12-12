@@ -519,6 +519,13 @@ function perkLine(perk: CardPerk): string {
 const pointUnit = (currency: string) =>
   /miles$/i.test(currency) ? 'mile' : 'point'
 
+// Whether a card has the section: a fee, open to applications, and a
+// baseline card on file to weigh it against.
+export const hasFeeCheck = (catalog: Catalog, card: Card): boolean =>
+  Boolean(card.annual_fee) &&
+  card.applications_closed === undefined &&
+  catalog.perks?.fee_baseline !== undefined
+
 // Null for a card with no fee section. `wallet` is the person's saved cards
 // (leave out one with problems); `spending` their own amounts in place of
 // the typical month.
@@ -530,7 +537,7 @@ export function feeCheckBasis(
 ): FeeCheckBasis | null {
   const perks = catalog.perks
   const baseline = perks?.fee_baseline
-  if (!card.annual_fee || card.applications_closed !== undefined) return null
+  if (!card.annual_fee || !hasFeeCheck(catalog, card)) return null
   if (perks === undefined || baseline === undefined) return null
   const { rate } = baseline
   const wallet = given.wallet ?? null

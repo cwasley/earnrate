@@ -3,6 +3,7 @@ import { loadCatalog } from '../src/data/load.ts'
 import { cardDetails, DETAILED_UP_TO } from '../src/engine/card-details.ts'
 import { ALL_PERSONAL_CARDS } from '../src/engine/explore.ts'
 import { feeVerdict } from '../src/engine/fee-verdict.ts'
+import { feeCheckBasis, feeCheckView } from '../src/engine/fee-check.ts'
 import {
   feeWorthCredits,
   feeWorthKit,
@@ -33,17 +34,24 @@ const cardOf = (id: string) => {
 const plain = (html: string) => html.replace(/<[^>]+>/g, '')
 
 describe('is the annual fee worth it', () => {
-  test('the card page and the answers say the same verdict', () => {
+  test('the card page and the answers say the same thing', () => {
     const ctx = pageContext(catalog, { today: TODAY, dataVersion: 'test' })
-    const { feeWorth } = feeWorthKit(catalog, TODAY)
     for (const id of ['amex-gold', 'chase-sapphire-preferred']) {
-      const worth = feeWorth(cardOf(id))
-      if (!worth) throw new Error(id)
-      const v = feeVerdict(catalog, worth, TODAY)
-      const page = plain(feeWorthSection(ctx, worth)).replaceAll('&#39;', "'")
-      for (const part of [v.verdict, v.figure, v.typical, ...v.counted])
+      const basis = feeCheckBasis(catalog, cardOf(id), TODAY)
+      if (!basis) throw new Error(id)
+      const v = feeCheckView(basis)
+      const page = plain(feeWorthSection(ctx, cardOf(id))).replaceAll(
+        '&#39;',
+        "'",
+      )
+      for (const part of [v.headline, v.result, v.resultNote, ...v.counted])
         expect(page).toContain(part)
       const details = cardDetails(catalog, [id], null, TODAY)?.[0]
+      expect(details?.feeWorth).toMatchObject({
+        headline: v.headline,
+        result: v.result,
+        kind: v.kind,
+      })
       expect(details?.feeWorth?.text.startsWith(v.sentence)).toBe(true)
     }
   }, 30_000)
