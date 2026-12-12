@@ -187,7 +187,7 @@ test("the cheat sheet's bonus line names the rows in the table's order, Abroad i
     'chase-freedom-flex',
   )
   expect(sheet.notes[0]).toBe(
-    "Working on Chase Freedom Flex's welcome bonus: $100 more by Jan 15, 2027. It is the listed card on every row but Costco, so those are the places to use it.",
+    "Working on Chase Freedom Flex's welcome bonus: $100 more by Jan 15, 2027. It is the listed card on every row but Costco, so use it everywhere else.",
   )
 })
 

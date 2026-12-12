@@ -549,7 +549,9 @@ export function walletHandlers(
         skipText =
           now.length > 0
             ? `Next-card answers now leave out ${listed(now.map((i) => issuerName(catalog, i)))}${back === '' ? '' : `, and include ${back} again`}.`
-            : `Next-card answers include every bank again${back === '' ? '' : `, ${back} included`}.`
+            : back === ''
+              ? 'Next-card answers include every bank.'
+              : `Next-card answers include every bank again, ${back} included.`
         if (memberships === undefined || !skipped.ok)
           return ctx.changed(skipped, skipText, { notes: false })
       }

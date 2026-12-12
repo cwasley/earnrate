@@ -519,7 +519,7 @@ export function registerAnswerTools(
                 (args.cards?.length ?? 0) > 0,
               ) +
               (more > 0
-                ? `\nThe top ${String(TOP)} of ${String(comparison.offers.length)} offers${trimmed.offers.length > TOP ? `, plus ${String(trimmed.offers.length - TOP)} likely not eligible` : ''}. Narrow them with kind, noAnnualFee or business.\n`
+                ? `\nThe top ${String(TOP)} of ${String(comparison.offers.length)} offers${trimmed.offers.length > TOP ? `, plus ${String(trimmed.offers.length - TOP)} likely not eligible` : ''}. Narrow them by kind of card, to cards with no annual fee, or to business cards.\n`
                 : '') +
               (await ctx.countedValuesLine(args, leaned)),
           },

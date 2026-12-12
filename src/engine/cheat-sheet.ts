@@ -380,12 +380,18 @@ export function cheatSheet(
     }
     // Rows in the table's order; on most rows, the few it isn't listed on.
     const rest = ranked.map((r) => r.phrase).filter((p) => !named.includes(p))
+    const most = rest.length <= 3 && named.length > rest.length * 2
     const listedOn =
       rest.length === 0
         ? 'every row'
-        : rest.length <= 3 && named.length > rest.length * 2
+        : most
           ? `every row but ${inOrder(rest)}`
           : inOrder(named)
+    const places = named.length + matches.length + near.length
+    const useIt =
+      named.length > 0 && matches.length + near.length === 0 && most
+        ? `use it everywhere${rest.length === 0 ? '' : ' else'}`
+        : `${places === 1 ? "that's the place" : 'those are the places'} to use it`
     const where = [
       ...(named.length > 0 ? [`is the listed card on ${listedOn}`] : []),
       ...(matches.length > 0
@@ -398,7 +404,7 @@ export function cheatSheet(
     return [
       `Working on ${possessive(name)} welcome bonus: ${money(status.remaining ?? 0)} more by ${shortDate(status.deadline ?? date)}. ${
         where.length > 0
-          ? `It ${where.join(' and ')}, so ${named.length + matches.length + near.length === 1 ? "that's the place" : 'those are the places'} to use it.`
+          ? `It ${where.join(' and ')}, so ${useIt}.`
           : 'It trails the listed cards everywhere, so use it on everyday spending only as needed to reach the bonus.'
       }`,
     ]
