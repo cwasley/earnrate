@@ -55,7 +55,7 @@
       ]
     },
     "https://www.americanexpress.com/us/credit-cards/card/blue-cash-preferred/": {
-      "checked": "2026-11-17",
+      "checked": "2026-12-11",
       "lines": [
         "06f0ff4aa405d916",
         "1ba4e0ef0ccc7c50",
@@ -69,7 +69,7 @@
       ]
     },
     "https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/blue-cash-preferred-credit-card/25330-10-0": {
-      "checked": "2026-11-17",
+      "checked": "2026-12-11",
       "lines": [
         "0232396b0a8716b1",
         "49179b7362a6540b",
@@ -82,17 +82,17 @@
       ]
     },
     "https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/american-express-business-gold-card-amex/": {
-      "checked": "2026-11-28",
+      "checked": "2026-12-11",
       "lines": [
         "c22bf8ba7f51c6a2"
       ]
     },
     "https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/businessgold-card/64573-9-0": {
-      "checked": "2026-11-28",
+      "checked": "2026-12-11",
       "lines": [
         "3e0d74aebc3b1eb1",
+        "3e8ee8dcebd9d164",
         "45c7e9de37ed451e",
-        "4667c5936ad52572",
         "4db3311144b50bb6",
         "56f120e8a90bf874",
         "60d9e3ffba1ddca5",
@@ -103,7 +103,7 @@
       ]
     },
     "https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/american-express-business-platinum-credit-card-amex/": {
-      "checked": "2026-11-28",
+      "checked": "2026-12-11",
       "lines": [
         "0c6233fd6738c274",
         "2ed7d4bf99732756",
@@ -116,7 +116,7 @@
       ]
     },
     "https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/business-platinum-charge-card/64281-9-0": {
-      "checked": "2026-11-28",
+      "checked": "2026-12-11",
       "lines": [
         "00e15a095514ede5",
         "01c94a93deb9a84c",
@@ -128,8 +128,8 @@
         "335cc59da7580d4d",
         "39ca04851d77c412",
         "3e0d74aebc3b1eb1",
+        "3e8ee8dcebd9d164",
         "4536c56251f29b8a",
-        "4667c5936ad52572",
         "4db3311144b50bb6",
         "56f120e8a90bf874",
         "60d9e3ffba1ddca5",
@@ -236,7 +236,7 @@
       ]
     },
     "https://www.americanexpress.com/us/credit-cards/card/gold-card/": {
-      "checked": "2026-12-02",
+      "checked": "2026-12-11",
       "lines": [
         "31ba20d70d984bc1",
         "61db2ce75727ce33",
@@ -245,18 +245,18 @@
       ]
     },
     "https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/gold-card/25330-10-0": {
-      "checked": "2026-12-02",
+      "checked": "2026-12-11",
       "lines": [
         "0232396b0a8716b1",
         "3e0d74aebc3b1eb1",
-        "4567b6426d9a5fb9",
         "56f120e8a90bf874",
+        "9f821cd46075c5c9",
         "e28759f646589f9c",
         "ed64edb053c61211"
       ]
     },
     "https://www.americanexpress.com/us/credit-cards/card/hilton-honors-aspire/": {
-      "checked": "2026-11-09",
+      "checked": "2026-12-11",
       "lines": [
         "0e819ee249ea7c2a",
         "7b383311d0d512d3",
@@ -268,35 +268,35 @@
       ]
     },
     "https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/hilton-honors-aspire-credit-card/25330-10-0": {
-      "checked": "2026-11-17",
+      "checked": "2026-12-11",
       "lines": [
         "0232396b0a8716b1",
-        "4567b6426d9a5fb9",
         "4db3311144b50bb6",
-        "56f120e8a90bf874"
+        "56f120e8a90bf874",
+        "9f821cd46075c5c9"
       ]
     },
     "https://www.americanexpress.com/us/content/rewards-info/travel.html": {
-      "checked": "2026-11-17",
+      "checked": "2026-12-11",
       "lines": []
     },
     "https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/hilton-honors/": {
-      "checked": "2026-11-17",
+      "checked": "2026-12-11",
       "lines": [
         "349aab33d16be4eb",
         "c9c49a10782f54d4"
       ]
     },
     "https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/hilton-honors-american-express-business-credit-card/45094-9-0": {
-      "checked": "2026-11-17",
+      "checked": "2026-12-11",
       "lines": [
         "4db3311144b50bb6",
         "56f120e8a90bf874",
-        "f47a344cc88e78d9"
+        "76fc301f7d67aafb"
       ]
     },
     "https://www.americanexpress.com/us/credit-cards/card/hilton-honors-surpass/": {
-      "checked": "2026-11-28",
+      "checked": "2026-12-11",
       "lines": [
         "09120127f2f4ec23",
         "0e819ee249ea7c2a",
@@ -309,12 +309,12 @@
       ]
     },
     "https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/hilton-honors-surpass-credit-card/25330-10-0": {
-      "checked": "2026-11-28",
+      "checked": "2026-12-11",
       "lines": [
         "0232396b0a8716b1",
-        "4567b6426d9a5fb9",
         "4db3311144b50bb6",
-        "56f120e8a90bf874"
+        "56f120e8a90bf874",
+        "9f821cd46075c5c9"
       ]
     },
     "https://www.americanexpress.com/us/credit-cards/card/hilton-honors/": {
@@ -340,7 +340,7 @@
       ]
     },
     "https://www.americanexpress.com/us/credit-cards/card/marriott-bonvoy-bevy/": {
-      "checked": "2026-11-28",
+      "checked": "2026-12-11",
       "lines": [
         "2e13c510d03ff34e",
         "5b7daa94d59f5a9c",
@@ -355,17 +355,17 @@
       ]
     },
     "https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/marriott-bonvoy-bevy-card/25330-10-0": {
-      "checked": "2026-11-28",
+      "checked": "2026-12-11",
       "lines": [
         "0232396b0a8716b1",
-        "4567b6426d9a5fb9",
         "4db3311144b50bb6",
         "56f120e8a90bf874",
-        "65423689bb5ba0b8"
+        "65423689bb5ba0b8",
+        "9f821cd46075c5c9"
       ]
     },
     "https://www.americanexpress.com/us/credit-cards/card/marriott-bonvoy-brilliant/": {
-      "checked": "2026-11-28",
+      "checked": "2026-12-11",
       "lines": [
         "2e13c510d03ff34e",
         "7d65dbc128aaffc9",
@@ -376,12 +376,12 @@
       ]
     },
     "https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/marriott-bonvoy-brilliant-card/25330-10-0": {
-      "checked": "2026-11-28",
+      "checked": "2026-12-11",
       "lines": [
         "0232396b0a8716b1",
-        "4567b6426d9a5fb9",
         "4db3311144b50bb6",
         "56f120e8a90bf874",
+        "9f821cd46075c5c9",
         "b5da77398f17c2f5"
       ]
     },
@@ -450,7 +450,7 @@
       ]
     },
     "https://www.bankofamerica.com/credit-cards/products/alaska-airlines-credit-card/": {
-      "checked": "2026-11-05",
+      "checked": "2026-12-11",
       "lines": [
         "0091556655f3f462",
         "3040fd8e982a10ec",
@@ -461,7 +461,7 @@
       ]
     },
     "https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4081060&productoffercode=RS&locale=en_US": {
-      "checked": "2026-11-05",
+      "checked": "2026-12-11",
       "lines": [
         "3db0b99019b278ea",
         "45f48f31c96d2825",
@@ -495,7 +495,7 @@
       ]
     },
     "https://www.bankofamerica.com/credit-cards/products/alaska-airlines-infinite-credit-card/": {
-      "checked": "2026-11-05",
+      "checked": "2026-12-11",
       "lines": [
         "3040fd8e982a10ec",
         "530f43079864f83a",
@@ -505,7 +505,7 @@
       ]
     },
     "https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4081112&productoffercode=S2&locale=en_US": {
-      "checked": "2026-11-05",
+      "checked": "2026-12-11",
       "lines": [
         "45f48f31c96d2825",
         "4ab969fb06388416",
@@ -558,7 +558,7 @@
       ]
     },
     "https://www.bankofamerica.com/bofa-rewards/increasing-bofa-rewards-with-credit-cards/": {
-      "checked": "2026-11-05",
+      "checked": "2026-12-11",
       "lines": [
         "01b154683aed8eda",
         "1b9584e7bc1d61ac",
@@ -568,7 +568,7 @@
       ]
     },
     "https://www.bankofamerica.com/credit-cards/products/premium-rewards-credit-card/": {
-      "checked": "2026-11-05",
+      "checked": "2026-12-11",
       "lines": [
         "115a6db08ee046c4",
         "26bb5ab3f73e608e",
@@ -578,7 +578,7 @@
       ]
     },
     "https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4079485&productoffercode=UN&locale=en_US": {
-      "checked": "2026-11-05",
+      "checked": "2026-12-11",
       "lines": [
         "45f48f31c96d2825",
         "af29bb483066e7d7",
@@ -620,14 +620,14 @@
       ]
     },
     "https://cards.barclaycardus.com/banking/cards/jetblue-plus-card/": {
-      "checked": "2026-11-17",
+      "checked": "2026-12-11",
       "lines": [
         "34831fccb972883f",
         "749128751b4a132b"
       ]
     },
     "https://www.barclaycardus.com/applycontent/TnCs.jsp?tc48255": {
-      "checked": "2026-11-17",
+      "checked": "2026-12-11",
       "lines": [
         "178db1c2e1019edd",
         "181cd25987d30b34",
@@ -818,7 +818,7 @@
       ]
     },
     "https://www.capitalone.com/small-business/credit-cards/spark-cash-plus/": {
-      "checked": "2026-12-01",
+      "checked": "2026-12-11",
       "lines": [
         "2b1a946f503b7064",
         "87af96444529bc13",
@@ -827,7 +827,7 @@
       ]
     },
     "https://disclosures.capitalone.com/disclosure.41737.en-US.html": {
-      "checked": "2026-12-01",
+      "checked": "2026-12-11",
       "lines": [
         "50c2d54fdd6014d6",
         "6944597d56228dd0",
@@ -836,7 +836,7 @@
       ]
     },
     "https://www.capitalone.com/small-business/credit-cards/venture-x-business/": {
-      "checked": "2026-11-17",
+      "checked": "2026-12-11",
       "lines": [
         "20f095d5d7cbf2a0",
         "2b1a946f503b7064",
@@ -846,7 +846,7 @@
       ]
     },
     "https://disclosures.capitalone.com/disclosure.42243.en-US.html": {
-      "checked": "2026-11-17",
+      "checked": "2026-12-11",
       "lines": [
         "480eb3fe2cafb4bf",
         "b0e93cb41f424ddc",
@@ -872,7 +872,7 @@
       ]
     },
     "https://www.capitalone.com/credit-cards/venture/": {
-      "checked": "2026-12-10",
+      "checked": "2026-12-11",
       "lines": [
         "4b0f75ac43076dd7",
         "5bedb96fb44ca784",
@@ -896,7 +896,7 @@
       ]
     },
     "https://creditcards.chase.com/travel-credit-cards/aircanada/aeroplan": {
-      "checked": "2026-12-01",
+      "checked": "2026-12-11",
       "lines": [
         "045cff53b6976deb",
         "1427a0313d2d1042",
@@ -907,6 +907,7 @@
         "62ccb3a97362c17a",
         "77a048be026aa331",
         "91cbc2433ad66957",
+        "9a3f7a23c12debca",
         "9feaab1ef91be730",
         "a900b0b412beb502",
         "e9c470409462e562"
@@ -917,7 +918,7 @@
       "lines": []
     },
     "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65070.html": {
-      "checked": "2026-12-01",
+      "checked": "2026-12-11",
       "lines": [
         "07e263573004b121",
         "1661d1dd310f3cb0",
@@ -1110,7 +1111,7 @@
       ]
     },
     "https://creditcards.chase.com/business-credit-cards/ink/business-preferred": {
-      "checked": "2026-12-02",
+      "checked": "2026-12-11",
       "lines": [
         "31889854f5e20444",
         "96aab39b6978a389",
@@ -1118,7 +1119,7 @@
       ]
     },
     "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC63764.html": {
-      "checked": "2026-12-02",
+      "checked": "2026-12-11",
       "lines": [
         "1661d1dd310f3cb0",
         "29f2aac9a943305c",
@@ -1217,13 +1218,13 @@
       ]
     },
     "https://creditcards.chase.com/rewards-credit-cards/sapphire/preferred": {
-      "checked": "2026-12-07",
+      "checked": "2026-12-11",
       "lines": [
         "f3bb77a579cdd25f"
       ]
     },
     "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65222.html": {
-      "checked": "2026-12-07",
+      "checked": "2026-12-11",
       "lines": [
         "0ab32a7b5346dc8f",
         "1661d1dd310f3cb0",
@@ -1233,14 +1234,14 @@
       ]
     },
     "https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve": {
-      "checked": "2026-12-07",
+      "checked": "2026-12-11",
       "lines": [
         "2b2df50c7248b432",
         "faddb298329961b5"
       ]
     },
     "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC64842.html": {
-      "checked": "2026-12-07",
+      "checked": "2026-12-11",
       "lines": [
         "1661d1dd310f3cb0",
         "444f2a7b16b80787",
@@ -1480,17 +1481,17 @@
       ]
     },
     "https://www.citi.com/credit-cards/citi-aadvantage-business-credit-card": {
-      "checked": "2026-11-17",
+      "checked": "2026-12-11",
       "lines": [
         "bd408fed829740c9"
       ]
     },
     "https://www.citi.com/credit-cards/citi-aadvantage-executive-world-legend-mastercard": {
-      "checked": "2026-11-17",
+      "checked": "2026-12-11",
       "lines": []
     },
     "https://www.citi.com/credit-cards/citi-aadvantage-globe-mastercard": {
-      "checked": "2026-11-17",
+      "checked": "2026-12-11",
       "lines": []
     },
     "https://www.citi.com/credit-cards/aadvantage-mile-up-credit-card": {
@@ -1548,7 +1549,7 @@
       "lines": []
     },
     "https://www.citi.com/credit-cards/citi-best-buy-credit-cards": {
-      "checked": "2026-11-07",
+      "checked": "2026-12-11",
       "lines": [
         "19f3b7e14332659b",
         "2e3d05e98bd148b9",
@@ -1557,7 +1558,7 @@
       ]
     },
     "https://www.citi.com/credit-cards/citi-strata-elite-credit-card": {
-      "checked": "2026-11-17",
+      "checked": "2026-12-11",
       "lines": [
         "345e2953751d3064",
         "60d4f69954950949",
@@ -1565,11 +1566,11 @@
       ]
     },
     "https://www.thankyou.com/terms": {
-      "checked": "2026-11-17",
+      "checked": "2026-12-11",
       "lines": []
     },
     "https://www.citi.com/credit-cards/citi-strata-premier-credit-card": {
-      "checked": "2026-11-17",
+      "checked": "2026-12-11",
       "lines": [
         "678ee2632a0c3c58",
         "bd07ce94d6d0ee03",
@@ -2068,13 +2069,15 @@
       ]
     },
     "https://creditcards.wellsfargo.com/autograph-journey-visa-credit-card/": {
-      "checked": "2026-11-28",
+      "checked": "2026-12-11",
       "lines": [
+        "26fd925d239c8a1d",
+        "331978af3d9014b6",
         "ec4ade0ea696641b"
       ]
     },
     "https://www.wellsfargo.com/credit-cards/autograph-journey-visa/terms/": {
-      "checked": "2026-11-28",
+      "checked": "2026-12-11",
       "lines": [
         "5cff0c2c84f78cd5",
         "bd3e1fe145104712"
@@ -2117,7 +2120,7 @@
       ]
     },
     "https://www.capitalone.com/small-business/credit-cards/spark-cash/": {
-      "checked": "2026-11-22",
+      "checked": "2026-12-11",
       "lines": [
         "45bea403affd3b9d",
         "921656c1285bda13",
@@ -2126,7 +2129,7 @@
       ]
     },
     "https://disclosures.capitalone.com/disclosure.41743.en-US.html": {
-      "checked": "2026-11-22",
+      "checked": "2026-12-11",
       "lines": [
         "50c2d54fdd6014d6",
         "6944597d56228dd0",
@@ -2135,7 +2138,7 @@
       ]
     },
     "https://www.capitalone.com/small-business/credit-cards/cash-back/": {
-      "checked": "2026-11-22",
+      "checked": "2026-12-11",
       "lines": [
         "2b1a946f503b7064"
       ]
@@ -2302,7 +2305,7 @@
       "lines": []
     },
     "https://www.capitalone.com/learn-grow/money-management/foreign-transaction-fees/": {
-      "checked": "2026-12-01",
+      "checked": "2026-12-11",
       "lines": [
         "05ee306f7544c1a4",
         "30a180ef9f27727b",
@@ -2338,7 +2341,7 @@
       ]
     },
     "https://disclosures.capitalone.com/disclosure.42136.en-US.html": {
-      "checked": "2026-12-03",
+      "checked": "2026-12-11",
       "lines": [
         "0b52ec90430e79fd",
         "7e1d3afd16ff405b",
@@ -2433,7 +2436,7 @@
       ]
     },
     "https://disclosures.capitalone.com/disclosure.43015.en-US.html": {
-      "checked": "2026-12-10",
+      "checked": "2026-12-11",
       "lines": [
         "5ff9f14132ccb0de",
         "a76f70c114a65f72",
@@ -2478,6 +2481,48 @@
       "lines": [
         "6887a3ca5ca59da5",
         "9ad789974a287cce"
+      ]
+    },
+    "https://business.bankofamerica.com/en/credit-cards/atmos-rewards": {
+      "checked": "2026-12-11",
+      "lines": [
+        "24d5c364ecfd4838",
+        "7f32b4b910a3890d",
+        "8769342b7f1d11fd",
+        "baab9605ab16b230"
+      ]
+    },
+    "https://www.bankofamerica.com/smallbusiness/credit-cards/terms-and-conditions/?campaignid=4082063&productoffercode=K8&locale=en_US": {
+      "checked": "2026-12-11",
+      "lines": [
+        "07ff23d2b9f0c7d9",
+        "2e35ef7ea4110317",
+        "635fc709aa80615f",
+        "769021ebabff615c",
+        "837f35348b9e3d51",
+        "9d27bf2189a5932c",
+        "a4ba8c1ae7ace09c",
+        "aa8b308d1df956a0",
+        "b982517434b78ccf",
+        "cc8020e78ece264e"
+      ]
+    },
+    "https://www.southwest.com/html/customer-service/travel-fees.html": {
+      "checked": "2026-12-11",
+      "lines": []
+    },
+    "https://www.aa.com/i18n/travel-info/baggage/checked-baggage-policy.jsp": {
+      "checked": "2026-12-11",
+      "lines": []
+    },
+    "https://www.jetblue.com/legal/fees": {
+      "checked": "2026-12-11",
+      "lines": []
+    },
+    "https://www.delta.com/us/en/baggage/overview": {
+      "checked": "2026-12-11",
+      "lines": [
+        "6a825faacc20228e"
       ]
     }
   }

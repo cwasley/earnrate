@@ -27,6 +27,12 @@ beforeAll(async () => {
   real = await loadCatalog()
 })
 
+// A test catalog lists only the cards it's about.
+const listedProblems = (catalog: Catalog): string[] => {
+  const missing = new Set(missingCardPerks(catalog))
+  return catalogProblems(catalog).filter((p) => !missing.has(p))
+}
+
 const bag: CardPerk = {
   kind: 'checked-bag',
   order: 1,
@@ -173,12 +179,12 @@ describe('card_perks integrity', () => {
 
   test('a counted bag, a named upgrade and a special pass', () => {
     expect(
-      catalogProblems(withPerks([priority([bag, legroom, promo])])),
+      listedProblems(withPerks([priority([bag, legroom, promo])])),
     ).toEqual([])
   })
 
   test('an empty entry passes', () => {
-    expect(catalogProblems(withPerks([priority([])]))).toEqual([])
+    expect(listedProblems(withPerks([priority([])]))).toEqual([])
   })
 
   test("a quote is 3 to 20 words from the card's own source_urls", () => {
@@ -194,7 +200,7 @@ describe('card_perks integrity', () => {
         },
       ]),
     ])
-    expect(catalogProblems(broken)).toEqual([
+    expect(listedProblems(broken)).toEqual([
       "perks card_perks chase-southwest-priority 1 seat-upgrade: https://www.southwest.com/ isn't in chase-southwest-priority's source_urls",
       'perks card_perks chase-southwest-priority 1 seat-upgrade: quote should be 3-20 words, not 2',
     ])
@@ -202,12 +208,12 @@ describe('card_perks integrity', () => {
 
   test('order runs 1 to n with no repeats', () => {
     expect(
-      catalogProblems(withPerks([priority([bag, { ...legroom, order: 1 }])])),
+      listedProblems(withPerks([priority([bag, { ...legroom, order: 1 }])])),
     ).toEqual([
       'perks card_perks chase-southwest-priority: order should run 1 to 2',
     ])
     expect(
-      catalogProblems(withPerks([priority([bag, { ...legroom, order: 3 }])])),
+      listedProblems(withPerks([priority([bag, { ...legroom, order: 3 }])])),
     ).toEqual([
       'perks card_perks chase-southwest-priority: order should run 1 to 2',
     ])
@@ -215,7 +221,7 @@ describe('card_perks integrity', () => {
 
   test('a card is listed once, and only a card on file', () => {
     expect(
-      catalogProblems(
+      listedProblems(
         withPerks([priority([]), priority([]), { card: 'no-card', perks: [] }]),
       ),
     ).toEqual([
@@ -231,7 +237,7 @@ describe('card_perks integrity', () => {
       label: `15% off fare ${'x'.repeat(order)}`,
     }))
     expect(
-      catalogProblems(withPerks([priority(specials)])).filter(
+      listedProblems(withPerks([priority(specials)])).filter(
         (p) => !p.includes("label's"),
       ),
     ).toEqual([
@@ -241,7 +247,7 @@ describe('card_perks integrity', () => {
 
   test("every figure in a special's label is in a quote", () => {
     expect(
-      catalogProblems(
+      listedProblems(
         withPerks([
           priority([
             { ...promo, order: 1, label: '$25 off a $250 Southwest fare' },
@@ -256,7 +262,7 @@ describe('card_perks integrity', () => {
 
   test("a label's figure matches a whole figure in a quote, not part of one", () => {
     const special = (label: string, quote: string) =>
-      catalogProblems(
+      listedProblems(
         withPerks([
           priority([
             {
@@ -283,7 +289,7 @@ describe('card_perks integrity', () => {
 
   test('every word of a with is in one quote', () => {
     const quoted = (w: string, ...quotes: string[]) =>
-      catalogProblems(
+      listedProblems(
         withPerks([
           priority([
             {
@@ -320,7 +326,7 @@ describe('card_perks integrity', () => {
 
   test('the same label and with is shown once', () => {
     expect(
-      catalogProblems(
+      listedProblems(
         withPerks([priority([legroom, { ...legroom, order: 1 }])]),
       ),
     ).toEqual([
@@ -330,7 +336,7 @@ describe('card_perks integrity', () => {
 
   test('only a counted kind takes a brand', () => {
     expect(
-      catalogProblems(
+      listedProblems(
         withPerks([priority([{ ...legroom, order: 1, brand: 'southwest' }])]),
       ),
     ).toEqual([
@@ -340,7 +346,7 @@ describe('card_perks integrity', () => {
 
   test("a counted bag's brand lists the card and has a price row", () => {
     expect(
-      catalogProblems(
+      listedProblems(
         withPerks([priority([bag])], {
           brands: [
             {
@@ -355,9 +361,7 @@ describe('card_perks integrity', () => {
       "perks card_perks chase-southwest-priority 1 checked-bag: brand 'southwest' isn't a brand that lists chase-southwest-priority",
     ])
     expect(
-      catalogProblems(
-        withPerks([priority([bag])], { brand_prices: undefined }),
-      ),
+      listedProblems(withPerks([priority([bag])], { brand_prices: undefined })),
     ).toEqual([
       "perks card_perks chase-southwest-priority 1 checked-bag: brand 'southwest' has no brand_prices row for checked-bag",
     ])
@@ -366,7 +370,7 @@ describe('card_perks integrity', () => {
   test('a bag with no brand is named, not counted, and passes', () => {
     const { brand: _brand, ...named } = bag
     expect(
-      catalogProblems(
+      listedProblems(
         withPerks([priority([named])], { brand_prices: undefined }),
       ),
     ).toEqual([])
@@ -374,7 +378,7 @@ describe('card_perks integrity', () => {
 
   test('a brand is a merchant on file, listed once, and a card has one brand', () => {
     expect(
-      catalogProblems(
+      listedProblems(
         withPerks([], {
           brands: [
             {
@@ -400,7 +404,7 @@ describe('card_perks integrity', () => {
 
   test('a brand lists a card once', () => {
     const listing = (cards: string[]) =>
-      catalogProblems(
+      listedProblems(
         withPerks([], {
           brands: [{ merchant: 'southwest', kind: 'airline', cards }],
         }),
@@ -419,7 +423,7 @@ describe('card_perks integrity', () => {
 
   test("a brand price is quoted, stating it, from the file's own source_urls, for a brand on file", () => {
     expect(
-      catalogProblems(
+      listedProblems(
         withPerks([], {
           brands: [],
           brand_prices: {
@@ -449,7 +453,7 @@ describe('card_perks integrity', () => {
 
   test('a brand price matches a whole figure in its quote, not part of one', () => {
     const quoted = (quote: string) =>
-      catalogProblems(
+      listedProblems(
         withPerks([], {
           brand_prices: {
             ...prices,
@@ -513,7 +517,7 @@ describe('fee_baseline', () => {
       ],
     }))
   const baselineProblems = (catalog: Catalog) =>
-    catalogProblems(catalog).filter((p) => p.startsWith('perks fee_baseline'))
+    listedProblems(catalog).filter((p) => p.startsWith('perks fee_baseline'))
 
   test('the cards on file are the plain 2% cards anyone can apply for', () => {
     expect(real.perks?.fee_baseline).toEqual({
@@ -525,7 +529,7 @@ describe('fee_baseline', () => {
 
   test('refuses a fee, a membership, closed applications, a store card and another rate', () => {
     expect(
-      catalogProblems(
+      listedProblems(
         baseline([
           'wells-fargo-active-cash',
           'amex-gold',

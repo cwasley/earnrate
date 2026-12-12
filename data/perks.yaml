@@ -413,3 +413,1353 @@ fee_baseline:
   cards:
     - wells-fargo-active-cash
     - bread-cashback-amex
+
+# What each fee card's fee buys besides credits and points, in the order the
+# annual-fee section names them, the first three among the kinds it may show
+# first. Each label is fixed by its kind (src/schema/perks.ts) except a
+# `special` one, every figure of which is in its quote. Insurance, purchase
+# protection and account features are left out on purpose, as are status
+# points earned by spending, which work like an earning rate. A card with
+# nothing worth naming has `perks: []`. Only a checked bag with a `brand`
+# that has a `brand_prices` row is counted in dollars; the rest are named.
+card_perks:
+  - card: chase-sapphire-preferred
+    perks:
+      - kind: transfer-partners
+        order: 1
+        evidence:
+          - url: https://creditcards.chase.com/rewards-credit-cards/sapphire/preferred
+            quote: 'you can transfer your points to leading frequent travel programs'
+            in_popup: true
+      - kind: trusted-traveler-credit
+        order: 2
+        evidence:
+          - url: https://creditcards.chase.com/rewards-credit-cards/sapphire/preferred
+            quote: 'Global Entry or TSA PreCheck or NEXUS Application Fee Credit'
+          - url: https://creditcards.chase.com/rewards-credit-cards/sapphire/preferred
+            quote: 'Receive one statement credit of up to $120 every four years'
+      - kind: subscription
+        order: 3
+        with: Apple TV
+        evidence:
+          - url: https://creditcards.chase.com/rewards-credit-cards/sapphire/preferred
+            quote: 'Get a year of complimentary Apple TV when activated by December 31, 2026'
+  - card: chase-sapphire-reserve
+    perks:
+      - kind: lounge
+        order: 1
+        evidence:
+          - url: https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve
+            quote: 'Enjoy complimentary access to Chase Sapphire Lounges by The Club and 1,300+ Priority Pass'
+      - kind: transfer-partners
+        order: 2
+        evidence:
+          - url: https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve
+            quote: 'Transfer your points to leading airline and hotel loyalty programs.'
+            in_popup: true
+      - kind: trusted-traveler-credit
+        order: 3
+        evidence:
+          - url: https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve
+            quote: 'Global Entry, TSA PreCheck, or NEXUS fee credit'
+          - url: https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve
+            quote: 'Receive one statement credit of up to $120 every four years'
+      - kind: elite-status
+        order: 4
+        with: IHG Platinum Elite
+        evidence:
+          - url: https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve
+            quote: 'Get complimentary IHG One Rewards Platinum Elite Status with your Sapphire Reserve card'
+      - kind: hotel-collection
+        order: 5
+        with: The Edit
+        evidence:
+          - url: https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve
+            quote: 'an exclusive suite of benefits including a $100 property credit, daily breakfast for two'
+          - url: https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve
+            quote: 'when you book through The Edit Hotel and Resort Collection'
+      - kind: subscription
+        order: 6
+        with: Apple TV and Apple Music
+        evidence:
+          - url: https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve
+            quote: 'Get complimentary subscriptions to Apple TV and Apple Music for a minimum of one year'
+  - card: chase-aeroplan
+    perks:
+      - kind: checked-bag
+        order: 1
+        evidence:
+          - url: https://creditcards.chase.com/travel-credit-cards/aircanada/aeroplan
+            quote: 'cardmembers and up to eight people traveling on the same reservation'
+          - url: https://creditcards.chase.com/travel-credit-cards/aircanada/aeroplan
+            quote: 'all enjoy free first checked bags on Air Canada flights'
+      - kind: elite-status
+        order: 2
+        with: Aeroplan 25K
+        evidence:
+          - url: https://creditcards.chase.com/travel-credit-cards/aircanada/aeroplan
+            quote: 'automatic Aeroplan 25K Status without any spend requirement'
+      - kind: special
+        order: 3
+        label: 15% off Air Canada awards
+        evidence:
+          - url: https://creditcards.chase.com/travel-credit-cards/aircanada/aeroplan
+            quote: "you'll save 15% on eligible Air Canada flight redemptions"
+  - card: chase-ihg-one-rewards-business
+    perks:
+      - kind: elite-status
+        order: 1
+        with: Platinum Elite
+        evidence:
+          - url: https://creditcards.chase.com/business-credit-cards/IHG/business
+            quote: 'you are upgraded to IHG One Rewards Platinum Elite status'
+      - kind: special
+        order: 2
+        label: Fourth reward night free
+        evidence:
+          - url: https://creditcards.chase.com/business-credit-cards/IHG/business
+            quote: 'Redeem three nights, get fourth reward night free'
+      - kind: trusted-traveler-credit
+        order: 3
+        evidence:
+          - url: https://creditcards.chase.com/business-credit-cards/IHG/business
+            quote: 'Global Entry, TSA PreCheck or NEXUS fee credit'
+          - url: https://creditcards.chase.com/business-credit-cards/IHG/business
+            quote: 'receive a statement credit of up to $120 every four years'
+  - card: chase-ihg-one-rewards-premier
+    perks:
+      - kind: elite-status
+        order: 1
+        with: Gold Elite
+        evidence:
+          - url: https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/premier
+            quote: 'Automatic Gold Elite Status as long as you remain an IHG One Rewards Premier cardmember'
+      - kind: special
+        order: 2
+        label: Fourth reward night free
+        evidence:
+          - url: https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/premier
+            quote: 'Redeem three nights, get fourth reward night free'
+      - kind: trusted-traveler-credit
+        order: 3
+        evidence:
+          - url: https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/premier
+            quote: 'Global Entry, TSA PreCheck or NEXUS fee credit'
+          - url: https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/premier
+            quote: 'receive a statement credit of up to $120 every four years'
+  - card: chase-ihg-one-rewards-premier-select
+    perks:
+      - kind: elite-status
+        order: 1
+        with: Platinum Elite
+        evidence:
+          - url: https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/premier-select
+            quote: 'Automatic Platinum Elite Status as long as you remain an IHG One Rewards Premier Select cardmember'
+      - kind: special
+        order: 2
+        label: Fourth reward night free
+        evidence:
+          - url: https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/premier-select
+            quote: 'Redeem three nights, get fourth reward night free'
+      - kind: trusted-traveler-credit
+        order: 3
+        evidence:
+          - url: https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/premier-select
+            quote: 'Global Entry, TSA PreCheck or NEXUS fee credit'
+          - url: https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/premier-select
+            quote: 'receive a statement credit of up to $120 every four years'
+  - card: chase-ink-business-preferred
+    perks:
+      - kind: transfer-partners
+        order: 1
+        evidence:
+          - url: https://creditcards.chase.com/business-credit-cards/ink/business-preferred
+            quote: 'Transfer your Chase Ultimate Rewards points to participating frequent travel programs.'
+            in_popup: true
+  - card: chase-marriott-bonvoy-boundless
+    perks:
+      - kind: elite-status
+        order: 1
+        with: Silver Elite
+        evidence:
+          - url: https://creditcards.chase.com/travel-credit-cards/marriott-bonvoy/boundless
+            quote: 'automatic Silver Elite Status, and 15 Elite Night Credits'
+  - card: chase-southwest-plus
+    perks:
+      - kind: checked-bag
+        order: 1
+        brand: southwest
+        evidence:
+          - url: https://creditcards.chase.com/travel-credit-cards/southwest/plus
+            quote: 'First checked bag free for Cardmembers and up to 8 additional passengers'
+      - kind: priority-boarding
+        order: 2
+        with: Group 5
+        evidence:
+          - url: https://creditcards.chase.com/travel-credit-cards/southwest/plus
+            quote: 'will board with Group 5 giving them earlier access to overhead bins'
+      - kind: special
+        order: 3
+        label: Seat pick 48 hours out
+        with: Standard seat
+        evidence:
+          - url: https://creditcards.chase.com/travel-credit-cards/southwest/plus
+            quote: 'Select a Standard seat within 48 hours prior to departure, when available'
+      - kind: special
+        order: 4
+        label: 10% flight discount yearly
+        evidence:
+          - url: https://creditcards.chase.com/travel-credit-cards/southwest/plus
+            quote: 'Receive a 10% promo code each year on your Cardmember anniversary'
+      - kind: inflight-discount
+        order: 5
+        evidence:
+          - url: https://creditcards.chase.com/travel-credit-cards/southwest/plus
+            quote: '25% back on inflight purchases'
+  - card: chase-southwest-premier
+    perks:
+      - kind: checked-bag
+        order: 1
+        brand: southwest
+        evidence:
+          - url: https://creditcards.chase.com/travel-credit-cards/southwest/premier
+            quote: 'First checked bag free for Cardmembers and up to 8 additional passengers'
+      - kind: special
+        order: 2
+        label: Seat pick 48 hours out
+        with: Preferred seat
+        evidence:
+          - url: https://creditcards.chase.com/travel-credit-cards/southwest/premier
+            quote: 'Select a Preferred seat within 48 hours prior to departure, when available'
+      - kind: special
+        order: 3
+        label: 15% flight discount yearly
+        evidence:
+          - url: https://creditcards.chase.com/travel-credit-cards/southwest/premier
+            quote: 'Receive a 15% promo code each year on your Cardmember anniversary'
+      - kind: priority-boarding
+        order: 4
+        with: Group 5
+        evidence:
+          - url: https://creditcards.chase.com/travel-credit-cards/southwest/premier
+            quote: 'will board with Group 5 giving them earlier access to overhead bins'
+      - kind: inflight-discount
+        order: 5
+        evidence:
+          - url: https://creditcards.chase.com/travel-credit-cards/southwest/premier
+            quote: '25% back on inflight purchases'
+  - card: chase-southwest-priority
+    perks:
+      - kind: checked-bag
+        order: 1
+        brand: southwest
+        evidence:
+          - url: https://creditcards.chase.com/travel-credit-cards/southwest/priority
+            quote: 'First checked bag free for Cardmembers and up to 8 additional passengers'
+      - kind: seat-upgrade
+        order: 2
+        with: Extra Legroom
+        evidence:
+          - url: https://creditcards.chase.com/travel-credit-cards/southwest/priority
+            quote: 'Enjoy unlimited upgrades to an Extra Legroom seat within 48 hours prior to departure'
+      - kind: special
+        order: 3
+        label: Seat pick at booking
+        with: Preferred seat
+        evidence:
+          - url: https://creditcards.chase.com/travel-credit-cards/southwest/priority
+            quote: 'Select a Preferred seat at booking, at no additional charge, when available'
+      - kind: priority-boarding
+        order: 4
+        with: Group 5
+        evidence:
+          - url: https://creditcards.chase.com/travel-credit-cards/southwest/priority
+            quote: 'will board with Group 5 giving them earlier access to overhead bins'
+      - kind: inflight-discount
+        order: 5
+        evidence:
+          - url: https://creditcards.chase.com/travel-credit-cards/southwest/priority
+            quote: '25% back on inflight purchases'
+  - card: chase-southwest-performance-business
+    perks:
+      - kind: checked-bag
+        order: 1
+        brand: southwest
+        evidence:
+          - url: https://creditcards.chase.com/business-credit-cards/southwest/performance-business
+            quote: 'Cardmembers and up to 8 additional passengers in the same reservation can check their first bag at no additional cost'
+      - kind: seat-upgrade
+        order: 2
+        with: Extra Legroom
+        evidence:
+          - url: https://creditcards.chase.com/business-credit-cards/southwest/performance-business
+            quote: 'Enjoy unlimited upgrades to an Extra Legroom seat within 48 hours prior to departure'
+      - kind: special
+        order: 3
+        label: Seat pick at booking
+        with: Preferred seat
+        evidence:
+          - url: https://creditcards.chase.com/business-credit-cards/southwest/performance-business
+            quote: 'Select a Preferred seat at booking, at no additional charge, when available'
+      - kind: trusted-traveler-credit
+        order: 4
+        evidence:
+          - url: https://creditcards.chase.com/southwest/performance-business-credit-card
+            quote: 'up to $120 Global Entry, TSA PreCheck or NEXUS fee credit'
+      - kind: priority-boarding
+        order: 5
+        with: Group 5
+        evidence:
+          - url: https://creditcards.chase.com/business-credit-cards/southwest/performance-business
+            quote: 'will board no later than Group 5'
+      - kind: inflight-discount
+        order: 6
+        evidence:
+          - url: https://creditcards.chase.com/business-credit-cards/southwest/performance-business
+            quote: '25% back on inflight purchases'
+  - card: chase-southwest-premier-business
+    perks:
+      - kind: checked-bag
+        order: 1
+        brand: southwest
+        evidence:
+          - url: https://creditcards.chase.com/business-credit-cards/southwest/premier-business
+            quote: 'Cardmembers and up to 8 additional passengers in the same reservation can check their first bag at no additional cost'
+      - kind: special
+        order: 2
+        label: Seat pick 48 hours out
+        with: Preferred seat
+        evidence:
+          - url: https://creditcards.chase.com/business-credit-cards/southwest/premier-business
+            quote: 'Select a Standard or Preferred seat within 48 hours prior to departure, when available'
+      - kind: special
+        order: 3
+        label: 15% flight discount yearly
+        evidence:
+          - url: https://creditcards.chase.com/business-credit-cards/southwest/premier-business
+            quote: 'Receive a 15% promo code each year on your cardmember anniversary'
+      - kind: priority-boarding
+        order: 4
+        with: Group 5
+        evidence:
+          - url: https://creditcards.chase.com/business-credit-cards/southwest/premier-business
+            quote: 'will board no later than Group 5 giving them earlier access to overhead bins'
+      - kind: inflight-discount
+        order: 5
+        evidence:
+          - url: https://creditcards.chase.com/business-credit-cards/southwest/premier-business
+            quote: '25% back on inflight purchases'
+  - card: chase-united-explorer
+    perks:
+      - kind: checked-bag
+        order: 1
+        evidence:
+          - url: https://creditcards.chase.com/travel-credit-cards/united/united-explorer
+            quote: 'the primary Cardmember and one companion can each check a first standard bag for free'
+      - kind: special
+        order: 2
+        label: 2 United Club passes a year
+        evidence:
+          - url: https://creditcards.chase.com/travel-credit-cards/united/united-explorer
+            quote: '2 United Club one-time passes per year'
+      - kind: priority-boarding
+        order: 3
+        evidence:
+          - url: https://creditcards.chase.com/travel-credit-cards/united/united-explorer
+            quote: 'will be invited to board United-operated flights prior to general boarding'
+      - kind: trusted-traveler-credit
+        order: 4
+        evidence:
+          - url: https://creditcards.chase.com/travel-credit-cards/united/united-explorer
+            quote: 'Up to $120 as a statement credit for Global Entry, TSA PreCheck or NEXUS every 4 years'
+      - kind: award-discount
+        order: 5
+        evidence:
+          - url: https://creditcards.chase.com/travel-credit-cards/united/united-explorer
+            quote: 'Save 10% or more when booking flights with miles.'
+      - kind: inflight-discount
+        order: 6
+        evidence:
+          - url: https://creditcards.chase.com/travel-credit-cards/united/united-explorer
+            quote: '25% back on food, beverage and Wi-Fi purchases on board United'
+  - card: chase-united-quest
+    perks:
+      - kind: checked-bag
+        order: 1
+        evidence:
+          - url: https://creditcards.chase.com/travel-credit-cards/united/united-quest
+            quote: 'the primary Cardmember and one companion can each check a first and second standard bags for free'
+      - kind: priority-boarding
+        order: 2
+        evidence:
+          - url: https://creditcards.chase.com/travel-credit-cards/united/united-quest
+            quote: 'will be invited to board United-operated flights prior to general boarding'
+      - kind: special
+        order: 3
+        label: 10,000-mile award discount
+        evidence:
+          - url: https://creditcards.chase.com/travel-credit-cards/united/united-quest
+            quote: "you'll get a 10,000-mile discount to use toward an eligible award flight"
+          - url: https://creditcards.chase.com/travel-credit-cards/united/united-quest
+            quote: 'starting with your first anniversary and every anniversary thereafter'
+      - kind: trusted-traveler-credit
+        order: 4
+        evidence:
+          - url: https://creditcards.chase.com/travel-credit-cards/united/united-quest
+            quote: 'Global Entry, TSA PreCheck or NEXUS fee credit'
+          - url: https://creditcards.chase.com/travel-credit-cards/united/united-quest
+            quote: 'receive a statement credit of up to $120 every 4 years'
+      - kind: award-discount
+        order: 5
+        evidence:
+          - url: https://creditcards.chase.com/travel-credit-cards/united/united-quest
+            quote: 'Save 10% or more when booking flights with miles.'
+      - kind: inflight-discount
+        order: 6
+        evidence:
+          - url: https://creditcards.chase.com/travel-credit-cards/united/united-quest
+            quote: '25% back on food, beverage and Wi-Fi purchases on board United'
+  - card: chase-united-club
+    perks:
+      - kind: lounge
+        order: 1
+        with: United Club
+        evidence:
+          - url: https://creditcards.chase.com/travel-credit-cards/united/united-club
+            quote: 'Your card includes United ClubSM card membership'
+          - url: https://creditcards.chase.com/travel-credit-cards/united/united-club
+            quote: 'United Club card membership is subject to United Club terms and conditions'
+      - kind: checked-bag
+        order: 2
+        evidence:
+          - url: https://creditcards.chase.com/travel-credit-cards/united/united-club
+            quote: 'the primary Cardmember and one companion can each check a first and second standard bags for free'
+      - kind: priority-boarding
+        order: 3
+        with: Premier Access
+        evidence:
+          - url: https://creditcards.chase.com/travel-credit-cards/united/united-club
+            quote: 'Premier Access travel services - receive preferential treatment to ease your way through the airport'
+      - kind: trusted-traveler-credit
+        order: 4
+        evidence:
+          - url: https://creditcards.chase.com/travel-credit-cards/united/united-club
+            quote: 'Global Entry, TSA PreCheck or NEXUS fee credit'
+          - url: https://creditcards.chase.com/travel-credit-cards/united/united-club
+            quote: 'receive a statement credit of up to $120 every 4 years'
+      - kind: rental-car-status
+        order: 5
+        with: Avis
+        evidence:
+          - url: https://creditcards.chase.com/travel-credit-cards/united/united-club
+            quote: "Avis President's Club membership"
+      - kind: subscription
+        order: 6
+        with: Instacart+
+        evidence:
+          - url: https://creditcards.chase.com/travel-credit-cards/united/united-club
+            quote: 'through 12/31/27 or for a minimum of a one year term'
+          - url: https://creditcards.chase.com/travel-credit-cards/united/united-club
+            quote: 'activate your complimentary Chase Instacart+ membership'
+      - kind: award-discount
+        order: 7
+        evidence:
+          - url: https://creditcards.chase.com/travel-credit-cards/united/united-club
+            quote: 'Save 10% or more when booking flights with miles.'
+      - kind: inflight-discount
+        order: 8
+        evidence:
+          - url: https://creditcards.chase.com/travel-credit-cards/united/united-club
+            quote: '25% back on food, beverage and Wi-Fi purchases on board United'
+  - card: chase-united-business
+    perks:
+      - kind: checked-bag
+        order: 1
+        evidence:
+          - url: https://creditcards.chase.com/business-credit-cards/united/united-business-card
+            quote: 'one traveling companion can each check a first standard bag for free'
+      - kind: special
+        order: 2
+        label: 2 United Club passes a year
+        evidence:
+          - url: https://creditcards.chase.com/business-credit-cards/united/united-business-card
+            quote: '2 United Club one-time passes per year'
+      - kind: priority-boarding
+        order: 3
+        evidence:
+          - url: https://creditcards.chase.com/business-credit-cards/united/united-business-card
+            quote: 'will be invited to board United-operated flights prior to general boarding'
+      - kind: award-discount
+        order: 4
+        evidence:
+          - url: https://creditcards.chase.com/business-credit-cards/united/united-business-card
+            quote: 'Save 10% or more when booking flights with miles.'
+      - kind: inflight-discount
+        order: 5
+        evidence:
+          - url: https://creditcards.chase.com/business-credit-cards/united/united-business-card
+            quote: '25% back on United inflight and Club premium drink purchases'
+  - card: chase-united-club-business
+    perks:
+      - kind: lounge
+        order: 1
+        with: United Club
+        evidence:
+          - url: https://creditcards.chase.com/business-credit-cards/united/united-club-business
+            quote: 'Your card includes United ClubSM card membership'
+          - url: https://creditcards.chase.com/business-credit-cards/united/united-club-business
+            quote: 'United Club card membership is subject to United Club terms and conditions'
+      - kind: checked-bag
+        order: 2
+        evidence:
+          - url: https://creditcards.chase.com/business-credit-cards/united/united-club-business
+            quote: 'the primary Cardmember and one companion can each check a first and second standard bags for free'
+      - kind: priority-boarding
+        order: 3
+        with: Premier Access
+        evidence:
+          - url: https://creditcards.chase.com/business-credit-cards/united/united-club-business
+            quote: 'Premier Access travel services - receive preferential treatment to ease your way through the airport'
+      - kind: rental-car-status
+        order: 4
+        with: Avis
+        evidence:
+          - url: https://creditcards.chase.com/business-credit-cards/united/united-club-business
+            quote: "is eligible to enroll in Avis President's Club"
+      - kind: subscription
+        order: 5
+        with: Instacart+
+        evidence:
+          - url: https://creditcards.chase.com/business-credit-cards/united/united-club-business
+            quote: 'through 12/31/27 or for a minimum of a one year term'
+          - url: https://creditcards.chase.com/business-credit-cards/united/united-club-business
+            quote: 'activate your complimentary Chase Instacart+ membership'
+      - kind: award-discount
+        order: 6
+        evidence:
+          - url: https://creditcards.chase.com/business-credit-cards/united/united-club-business
+            quote: 'Save 10% or more when booking flights with miles.'
+      - kind: inflight-discount
+        order: 7
+        evidence:
+          - url: https://creditcards.chase.com/business-credit-cards/united/united-club-business
+            quote: '25% back on food, beverage and Wi-Fi purchases on board United'
+  - card: amex-platinum
+    perks:
+      - kind: lounge
+        order: 1
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/platinum/
+            quote: 'with access to Centurion Lounges, 10 Delta Sky Club visits when flying on an eligible Delta flight'
+          - url: https://www.americanexpress.com/us/credit-cards/card/platinum/
+            quote: 'Priority Pass membership (enrollment required), and other select partner lounges'
+      - kind: transfer-partners
+        order: 2
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/platinum/
+            quote: 'the opportunity to transfer points to 20 airline and hotel travel partners'
+      - kind: elite-status
+        order: 3
+        with: Hilton Honors Gold
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/platinum/
+            quote: 'eligible to enroll in complimentary Hilton Honors Gold Status'
+      - kind: elite-status
+        order: 4
+        with: Marriott Gold Elite
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/platinum/
+            quote: 'With Marriott Bonvoy Gold Elite status, you can receive upgrades to enhanced rooms'
+      - kind: trusted-traveler-credit
+        order: 5
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/platinum/
+            quote: 'Fee Credit for Global Entry or TSA PreCheck'
+          - url: https://www.americanexpress.com/us/credit-cards/card/platinum/
+            quote: 'statement credit every 4 years after you apply for Global Entry ($120)'
+      - kind: hotel-collection
+        order: 6
+        with: Fine Hotels + Resorts
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/platinum/
+            quote: 'book Fine Hotels + Resorts through AmexTravel.com, you can receive a suite of benefits'
+      - kind: rental-car-status
+        order: 7
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/platinum/
+            quote: 'complimentary premium status for select car rental programs'
+  - card: amex-gold
+    perks:
+      - kind: transfer-partners
+        order: 1
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/gold-card/
+            quote: 'the opportunity to transfer points to 20 airline and hotel travel partners'
+      - kind: hotel-collection
+        order: 2
+        with: The Hotel Collection
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/gold-card/
+            quote: 'Book two nights or more with The Hotel Collection'
+      - kind: rental-car-status
+        order: 3
+        with: Hertz Five Star
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/gold-card/
+            quote: 'eligible for a complimentary upgrade to Hertz Five Star status'
+  - card: amex-blue-cash-preferred
+    perks: []
+  - card: amex-business-gold
+    perks: []
+  - card: amex-business-platinum
+    perks:
+      - kind: lounge
+        order: 1
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/american-express-business-platinum-credit-card-amex/
+            quote: 'with access to Centurion Lounges, 10 complimentary Delta Sky Club visits when flying on an eligible Delta flight'
+      - kind: transfer-partners
+        order: 2
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/american-express-business-platinum-credit-card-amex/
+            quote: 'Transfer to partners like Marriott Bonvoy, Hilton Honors, British Airways, Delta Air Lines'
+      - kind: elite-status
+        order: 3
+        with: Hilton Honors Gold
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/american-express-business-platinum-credit-card-amex/
+            quote: 'With Hilton Honors Gold status, you can enjoy benefits at hotels'
+      - kind: elite-status
+        order: 4
+        with: Marriott Gold Elite
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/american-express-business-platinum-credit-card-amex/
+            quote: 'you can receive Marriott Bonvoy Gold Elite status without meeting any stay requirements'
+      - kind: trusted-traveler-credit
+        order: 5
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/american-express-business-platinum-credit-card-amex/
+            quote: 'Fee Credit for Global Entry or TSA PreCheck'
+          - url: https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/american-express-business-platinum-credit-card-amex/
+            quote: 'receive either a $120 statement credit for a Global Entry application fee'
+      - kind: special
+        order: 6
+        label: 35% back on Pay with Points
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/american-express-business-platinum-credit-card-amex/
+            quote: 'Use Pay with Points for a flight with your selected qualifying airline through Amex Travel'
+          - url: https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/american-express-business-platinum-credit-card-amex/
+            quote: 'get 35% of those points back, up to 1,000,000 points back each calendar year'
+      - kind: hotel-collection
+        order: 7
+        with: Fine Hotels + Resorts
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/american-express-business-platinum-credit-card-amex/
+            quote: 'with Fine Hotels + Resorts unlock a complimentary suite of benefits worth an average total value of $550 per stay'
+      - kind: rental-car-status
+        order: 8
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/american-express-business-platinum-credit-card-amex/
+            quote: 'complimentary premium status for select car rental programs'
+  - card: amex-hilton-honors-aspire
+    perks:
+      - kind: elite-status
+        order: 1
+        with: Diamond
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/hilton-honors-aspire/
+            quote: 'Enjoy complimentary Diamond status with your Card'
+      - kind: hotel-collection
+        order: 2
+        with: Waldorf Astoria, Conrad
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/hilton-honors-aspire/
+            quote: 'Receive up to a $100 credit for qualifying charges at Waldorf Astoria Hotels & Resorts and Conrad Hotels'
+          - url: https://www.americanexpress.com/us/credit-cards/card/hilton-honors-aspire/
+            quote: 'when you book a 2 night minimum stay with your card'
+      - kind: rental-car-status
+        order: 3
+        with: National
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/hilton-honors-aspire/
+            quote: 'can enjoy complimentary National Car Rental Emerald Club Executive status'
+  - card: amex-hilton-honors-surpass
+    perks:
+      - kind: elite-status
+        order: 1
+        with: Hilton Honors Gold
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/hilton-honors-surpass/
+            quote: 'Enjoy complimentary Hilton Honors Gold Status with your Hilton Honors Surpass'
+      - kind: rental-car-status
+        order: 2
+        with: National
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/hilton-honors-surpass/
+            quote: 'Enjoy complimentary Emerald Club Executive status from National'
+  - card: amex-hilton-honors-business
+    perks:
+      - kind: elite-status
+        order: 1
+        with: Hilton Honors Gold
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/hilton-honors/
+            quote: 'Enjoy even more perks as a Hilton Honors Gold member'
+      - kind: rental-car-status
+        order: 2
+        with: National
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/hilton-honors/
+            quote: 'can enjoy complimentary National Car Rental Emerald Club Executive status'
+  - card: amex-delta-skymiles-gold
+    perks:
+      - kind: checked-bag
+        order: 1
+        brand: delta
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-gold-american-express-card/
+            quote: 'Enjoy your first checked bag free on Delta flights worldwide'
+      - kind: priority-boarding
+        order: 2
+        with: Zone 5
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-gold-american-express-card/
+            quote: 'Receive Zone 5 Priority Boarding on Delta flights'
+      - kind: award-discount
+        order: 3
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-gold-american-express-card/
+            quote: 'Take 15% off anytime you book Award Travel with miles on Delta flights'
+      - kind: inflight-discount
+        order: 4
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-gold-american-express-card/
+            quote: 'Receive a 20% savings in the form of a statement credit'
+  - card: amex-delta-skymiles-platinum
+    perks:
+      - kind: companion
+        order: 1
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-platinum-american-express-card/
+            quote: 'Enjoy a Companion Certificate on a Delta Main domestic, Caribbean, or Central American'
+      - kind: special
+        order: 2
+        label: $2,500 toward Medallion
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-platinum-american-express-card/
+            quote: 'Receive $2,500 Medallion Qualification Dollars each Medallion Qualification Year'
+      - kind: checked-bag
+        order: 3
+        brand: delta
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-platinum-american-express-card/
+            quote: 'Enjoy your first checked bag free on Delta flights worldwide'
+      - kind: trusted-traveler-credit
+        order: 4
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-platinum-american-express-card/
+            quote: 'Fee Credit for Global Entry or TSA PreCheck'
+          - url: https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-platinum-american-express-card/
+            quote: 'receive either a $120 statement credit for a Global Entry application fee'
+      - kind: special
+        order: 5
+        label: On the upgrade list
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-platinum-american-express-card/
+            quote: 'with an eligible ticket will be added to the Complimentary Upgrade list'
+      - kind: priority-boarding
+        order: 6
+        with: Zone 5
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-platinum-american-express-card/
+            quote: 'Receive Zone 5 Priority Boarding on Delta flights'
+      - kind: award-discount
+        order: 7
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-platinum-american-express-card/
+            quote: 'Take 15% off anytime you book Award Travel with miles on Delta flights'
+      - kind: inflight-discount
+        order: 8
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-platinum-american-express-card/
+            quote: 'Receive a 20% savings in the form of a statement credit'
+  - card: amex-delta-skymiles-reserve
+    perks:
+      - kind: lounge
+        order: 1
+        with: Delta Sky Club
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-reserve-american-express-card/
+            quote: 'enjoy 15 Visits each Medallion Year to the Delta Sky Club when flying Delta'
+          - url: https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-reserve-american-express-card/
+            quote: 'receive complimentary access to The Centurion Lounge in the U.S.'
+      - kind: companion
+        order: 2
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-reserve-american-express-card/
+            quote: 'Enjoy a Companion Certificate on a Delta First, Delta Comfort, or Delta Main round-trip'
+      - kind: special
+        order: 3
+        label: $2,500 toward Medallion
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-reserve-american-express-card/
+            quote: 'you can receive $2,500 Medallion Qualification Dollars each Medallion Qualification Year'
+      - kind: special
+        order: 4
+        label: On the upgrade list
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-reserve-american-express-card/
+            quote: 'Card Members with an eligible ticket will be added to the Complimentary Upgrade list, after Delta SkyMiles Medallion Members'
+      - kind: checked-bag
+        order: 5
+        brand: delta
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-reserve-american-express-card/
+            quote: 'Enjoy your first checked bag free on Delta flights worldwide'
+      - kind: trusted-traveler-credit
+        order: 6
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-reserve-american-express-card/
+            quote: 'Fee Credit for Global Entry or TSA PreCheck'
+          - url: https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-reserve-american-express-card/
+            quote: 'statement credit every 4 years after you apply for Global Entry ($120)'
+      - kind: priority-boarding
+        order: 7
+        with: Zone 5
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-reserve-american-express-card/
+            quote: 'Receive Zone 5 Priority Boarding on Delta flights'
+      - kind: award-discount
+        order: 8
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-reserve-american-express-card/
+            quote: 'Take 15% off anytime you book Award Travel with miles on Delta flights'
+  - card: amex-marriott-bonvoy-bevy
+    perks:
+      - kind: elite-status
+        order: 1
+        with: Gold Elite
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/marriott-bonvoy-bevy/
+            quote: 'With complimentary Marriott Bonvoy Gold Elite status'
+  - card: amex-marriott-bonvoy-brilliant
+    perks:
+      - kind: elite-status
+        order: 1
+        with: Platinum Elite
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/marriott-bonvoy-brilliant/
+            quote: 'With Marriott Bonvoy Platinum Elite status, you can receive room upgrades'
+      - kind: lounge
+        order: 2
+        with: Priority Pass
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/marriott-bonvoy-brilliant/
+            quote: 'enroll in Priority Pass, with an unlimited number of visits to over 1,300 airport lounges'
+      - kind: trusted-traveler-credit
+        order: 3
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/marriott-bonvoy-brilliant/
+            quote: 'receive either a $120 statement credit for Global Entry'
+      - kind: hotel-collection
+        order: 4
+        with: Ritz-Carlton, St. Regis
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/marriott-bonvoy-brilliant/
+            quote: 'receive up to a $100 property credit for qualifying charges at The Ritz-Carlton or St. Regis'
+          - url: https://www.americanexpress.com/us/credit-cards/card/marriott-bonvoy-brilliant/
+            quote: 'when you book direct using a special rate for a 2 night minimum stay'
+  - card: amex-marriott-bonvoy-business
+    perks:
+      - kind: elite-status
+        order: 1
+        with: Gold Elite
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/amex-marriott-bonvoy-business-credit-card/
+            quote: 'With complimentary Marriott Bonvoy Gold Elite status'
+      - kind: special
+        order: 2
+        label: 7% off Marriott room rates
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/amex-marriott-bonvoy-business-credit-card/
+            quote: 'Receive a 7% discount on eligible bookings at hotels'
+  - card: citi-aadvantage-platinum-select
+    perks:
+      - kind: checked-bag
+        order: 1
+        brand: american-airlines
+        evidence:
+          - url: https://www.citi.com/credit-cards/citi-aadvantage-platinum-elite-credit-card
+            quote: 'Your first checked bag is free on domestic American Airlines itineraries'
+      - kind: priority-boarding
+        order: 2
+        evidence:
+          - url: https://www.citi.com/credit-cards/citi-aadvantage-platinum-elite-credit-card
+            quote: 'Enjoy preferred boarding on American Airlines flights for you and up to 4'
+      - kind: inflight-discount
+        order: 3
+        evidence:
+          - url: https://www.citi.com/credit-cards/citi-aadvantage-platinum-elite-credit-card
+            quote: '25% savings on inflight food and beverage purchases'
+  - card: citi-aadvantage-business
+    perks:
+      - kind: checked-bag
+        order: 1
+        brand: american-airlines
+        evidence:
+          - url: https://www.citi.com/credit-cards/citi-aadvantage-business-credit-card
+            quote: 'First checked bag free on domestic American Airlines itineraries'
+      - kind: priority-boarding
+        order: 2
+        evidence:
+          - url: https://www.citi.com/credit-cards/citi-aadvantage-business-credit-card
+            quote: 'Preferred boarding on American Airlines flights'
+      - kind: inflight-discount
+        order: 3
+        evidence:
+          - url: https://www.citi.com/credit-cards/citi-aadvantage-business-credit-card
+            quote: '25% savings on inflight food, beverages and Wi-Fi purchases'
+  - card: citi-aadvantage-executive
+    perks:
+      - kind: lounge
+        order: 1
+        with: Admirals Club
+        evidence:
+          - url: https://www.citi.com/credit-cards/citi-aadvantage-executive-world-legend-mastercard
+            quote: 'the only card with Admirals Club membership'
+          - url: https://www.citi.com/credit-cards/citi-aadvantage-executive-world-legend-mastercard
+            quote: 'Membership includes unlimited visits for you (and up to 2 guests or immediate family members)'
+      - kind: checked-bag
+        order: 2
+        brand: american-airlines
+        evidence:
+          - url: https://www.citi.com/credit-cards/citi-aadvantage-executive-world-legend-mastercard
+            quote: 'First checked bag free on domestic American Airlines itineraries'
+      - kind: trusted-traveler-credit
+        order: 3
+        evidence:
+          - url: https://www.citi.com/credit-cards/citi-aadvantage-executive-world-legend-mastercard
+            quote: 'up to $120 Global Entry or TSA PreCheck application fee credit'
+          - url: https://www.citi.com/credit-cards/citi-aadvantage-executive-world-legend-mastercard
+            quote: 'Receive a statement credit, up to $120 every 4 years'
+      - kind: elite-status
+        order: 4
+        with: Omni Champion
+        evidence:
+          - url: https://www.citi.com/credit-cards/citi-aadvantage-executive-world-legend-mastercard
+            quote: 'eligible to enroll in Omni Hotels and Resorts Champion Status'
+      - kind: rental-car-status
+        order: 5
+        with: Avis
+        evidence:
+          - url: https://www.citi.com/credit-cards/citi-aadvantage-executive-world-legend-mastercard
+            quote: "eligible to enroll in complimentary Avis President's Club status"
+  - card: citi-aadvantage-globe
+    perks:
+      - kind: companion
+        order: 1
+        evidence:
+          - url: https://www.citi.com/credit-cards/citi-aadvantage-globe-mastercard
+            quote: 'Earn an American Airlines Companion Certificate starting in your second cardmembership year'
+      - kind: special
+        order: 2
+        label: 4 Admirals Club passes
+        evidence:
+          - url: https://www.citi.com/credit-cards/citi-aadvantage-globe-mastercard
+            quote: 'Every calendar year, receive 4 Admirals Club Globe Passes'
+      - kind: checked-bag
+        order: 3
+        brand: american-airlines
+        evidence:
+          - url: https://www.citi.com/credit-cards/citi-aadvantage-globe-mastercard
+            quote: 'First checked bag free on domestic American Airlines itineraries'
+      - kind: priority-boarding
+        order: 4
+        evidence:
+          - url: https://www.citi.com/credit-cards/citi-aadvantage-globe-mastercard
+            quote: 'Preferred boarding on American Airlines flights'
+      - kind: trusted-traveler-credit
+        order: 5
+        evidence:
+          - url: https://www.citi.com/credit-cards/citi-aadvantage-globe-mastercard
+            quote: 'up to $120 Global Entry or TSA PreCheck application fee credit'
+          - url: https://www.citi.com/credit-cards/citi-aadvantage-globe-mastercard
+            quote: 'Receive a statement credit, up to $120 every 4 years'
+  - card: citi-my-best-buy-visa
+    perks: []
+  - card: citi-strata-elite
+    perks:
+      - kind: lounge
+        order: 1
+        with: Priority Pass
+        evidence:
+          - url: https://www.citi.com/credit-cards/citi-strata-elite-credit-card
+            quote: 'Priority Pass Select Membership'
+          - url: https://www.citi.com/credit-cards/citi-strata-elite-credit-card
+            quote: 'Enjoy complimentary access to 1,500+ airport lounges worldwide.'
+      - kind: transfer-partners
+        order: 2
+        evidence:
+          - url: https://www.citi.com/credit-cards/citi-strata-elite-credit-card
+            quote: 'Points transfer to American Airlines, JetBlue, Virgin Atlantic, Cathay, EVA Air'
+      - kind: special
+        order: 3
+        label: 4 Admirals Club passes
+        evidence:
+          - url: https://www.citi.com/credit-cards/citi-strata-elite-credit-card
+            quote: 'Every calendar year, receive 4 Admirals Club Citi Strata Elite Passes'
+      - kind: trusted-traveler-credit
+        order: 4
+        evidence:
+          - url: https://www.citi.com/credit-cards/citi-strata-elite-credit-card
+            quote: 'up to $120 Global Entry or TSA PreCheck application fee credit'
+  - card: citi-strata-premier
+    perks:
+      - kind: transfer-partners
+        order: 1
+        evidence:
+          - url: https://www.citi.com/credit-cards/citi-strata-premier-credit-card
+            quote: 'Points transfer to American Airlines, JetBlue, Virgin Atlantic, Cathay, EVA Air'
+  - card: capital-one-quicksilverone
+    perks: []
+  - card: capital-one-spark-cash
+    perks: []
+  - card: capital-one-spark-cash-plus
+    perks: []
+  - card: capital-one-venture
+    perks:
+      - kind: transfer-partners
+        order: 1
+        evidence:
+          - url: https://www.capitalone.com/credit-cards/venture/
+            quote: 'Transfer your miles to your choice of 15+ travel loyalty programs'
+      - kind: trusted-traveler-credit
+        order: 2
+        evidence:
+          - url: https://www.capitalone.com/credit-cards/venture/
+            quote: 'Receive up to a $120 credit for Global Entry or TSA PreCheck'
+      - kind: hotel-collection
+        order: 3
+        with: Lifestyle Collection
+        evidence:
+          - url: https://www.capitalone.com/credit-cards/venture/
+            quote: 'Receive a $50 experience credit to use during every Lifestyle Collection stay.'
+      - kind: rental-car-status
+        order: 4
+        with: Hertz Five Star
+        evidence:
+          - url: https://www.capitalone.com/credit-cards/venture/
+            quote: 'complimentary Hertz Five Star status'
+  - card: capital-one-venture-x
+    perks:
+      - kind: lounge
+        order: 1
+        evidence:
+          - url: https://www.capitalone.com/credit-cards/venture-x/
+            quote: 'Venture X primary cardholders can enjoy access to Capital One Lounge and Landing locations.'
+          - url: https://www.capitalone.com/credit-cards/venture-x/
+            quote: 'access to 1,300+ participating lounges worldwide from Priority Pass'
+      - kind: transfer-partners
+        order: 2
+        evidence:
+          - url: https://www.capitalone.com/credit-cards/venture-x/
+            quote: 'transfer miles to your choice of 15+ travel loyalty programs'
+      - kind: trusted-traveler-credit
+        order: 3
+        evidence:
+          - url: https://www.capitalone.com/credit-cards/venture-x/
+            quote: 'Receive up to a $120 credit for Global Entry or TSA PreCheck'
+      - kind: hotel-collection
+        order: 4
+        with: Premier Collection
+        evidence:
+          - url: https://www.capitalone.com/credit-cards/venture-x/
+            quote: 'Premier Collection hotel experience credit will be applied at checkout by hotel to qualifying charges up to $100'
+      - kind: rental-car-status
+        order: 5
+        with: Hertz
+        evidence:
+          - url: https://www.capitalone.com/credit-cards/venture-x/
+            quote: 'Eligible cardholders must enroll in the Hertz Gold+ Rewards status upgrade'
+  - card: capital-one-venture-x-business
+    perks:
+      - kind: lounge
+        order: 1
+        evidence:
+          - url: https://www.capitalone.com/small-business/credit-cards/venture-x-business/
+            quote: 'enjoy access to Capital One Lounges and explore a network of 1,300+ lounges worldwide'
+      - kind: transfer-partners
+        order: 2
+        evidence:
+          - url: https://www.capitalone.com/small-business/credit-cards/venture-x-business/
+            quote: 'you may be able to transfer miles to one of our 15+ partners'
+      - kind: trusted-traveler-credit
+        order: 3
+        evidence:
+          - url: https://www.capitalone.com/small-business/credit-cards/venture-x-business/
+            quote: 'Receive up to a $120 statement credit on Global Entry or TSA PreCheck'
+      - kind: hotel-collection
+        order: 4
+        with: Premier Collection
+        evidence:
+          - url: https://www.capitalone.com/small-business/credit-cards/venture-x-business/
+            quote: 'from the Premier Collection with a $100 experience credit and other premium benefits on every booking'
+      - kind: rental-car-status
+        order: 5
+        with: Hertz
+        evidence:
+          - url: https://www.capitalone.com/small-business/credit-cards/venture-x-business/
+            quote: "Hertz President's Circle status"
+  - card: bilt-obsidian
+    perks:
+      - kind: special
+        order: 1
+        label: No fee on rent or mortgage
+        evidence:
+          - url: https://www.bilt.com/card/obsidian
+            quote: 'Make rent and mortgage payments with no transaction fee through Bilt, always.'
+      - kind: transfer-partners
+        order: 2
+        evidence:
+          - url: https://www.bilt.com/card/obsidian
+            quote: 'With 25 transfer partners and counting'
+  - card: bilt-palladium
+    perks:
+      - kind: lounge
+        order: 1
+        with: Priority Pass
+        evidence:
+          - url: https://www.bilt.com/card/palladium
+            quote: 'Priority Pass membership (worth $469 per year)'
+          - url: https://www.bilt.com/card/palladium
+            quote: 'complimentary for you and two guests at over 1,300 locations worldwide'
+      - kind: special
+        order: 2
+        label: No fee on rent or mortgage
+        evidence:
+          - url: https://www.bilt.com/card/palladium
+            quote: 'Make rent and mortgage payments with no transaction fee through Bilt, always.'
+      - kind: transfer-partners
+        order: 3
+        evidence:
+          - url: https://www.bilt.com/card/palladium
+            quote: 'With 25 transfer partners and counting'
+  - card: barclays-jetblue-plus
+    perks:
+      - kind: checked-bag
+        order: 1
+        brand: jetblue
+        evidence:
+          - url: https://cards.barclaycardus.com/banking/cards/jetblue-plus-card/
+            quote: 'free first checked bag for the primary cardmember and up to 3 eligible travel companions on the same itinerary'
+      - kind: award-discount
+        order: 2
+        evidence:
+          - url: https://cards.barclaycardus.com/banking/cards/jetblue-plus-card/
+            quote: 'get 10% of your points back after you redeem for and travel on a JetBlue-operated award flight'
+      - kind: inflight-discount
+        order: 3
+        evidence:
+          - url: https://cards.barclaycardus.com/banking/cards/jetblue-plus-card/
+            quote: '50% savings on eligible inflight purchases on JetBlue-operated flights'
+  - card: wells-fargo-autograph-journey
+    perks:
+      - kind: transfer-partners
+        order: 1
+        evidence:
+          - url: https://creditcards.wellsfargo.com/autograph-journey-visa-credit-card/
+            quote: 'Transfer your points directly to select travel loyalty programs, in any amount.'
+  # Bank of America's card pages refuse the source checker; these were read
+  # in a browser on 2026-12-11 and need a hand check.
+  - card: bank-of-america-atmos-rewards-ascent
+    perks:
+      - kind: checked-bag
+        order: 1
+        evidence:
+          - url: https://www.bankofamerica.com/credit-cards/products/alaska-airlines-credit-card/
+            quote: 'Free checked bag and preferred boarding for you and up to 6 guests'
+      - kind: priority-boarding
+        order: 2
+        evidence:
+          - url: https://www.bankofamerica.com/credit-cards/products/alaska-airlines-credit-card/
+            quote: 'Free checked bag and preferred boarding for you and up to 6 guests'
+      - kind: special
+        order: 3
+        label: $100 off Alaska Lounge+
+        evidence:
+          - url: https://www.bankofamerica.com/credit-cards/products/alaska-airlines-credit-card/
+            quote: 'Get $100 off an annual Alaska Lounge+ Membership purchased with your card.'
+      - kind: inflight-discount
+        order: 4
+        evidence:
+          - url: https://www.bankofamerica.com/credit-cards/products/alaska-airlines-credit-card/
+            quote: 'Enjoy 20% back on Alaska Airlines and Hawaiian Airlines inflight purchases'
+  - card: bank-of-america-atmos-rewards-summit
+    perks:
+      - kind: companion
+        order: 1
+        evidence:
+          - url: https://www.bankofamerica.com/credit-cards/products/alaska-airlines-infinite-credit-card/
+            quote: 'Receive a 25,000-point Global Companion Award on every account anniversary.'
+      - kind: special
+        order: 2
+        label: 8 Alaska Lounge passes
+        evidence:
+          - url: https://www.bankofamerica.com/credit-cards/products/alaska-airlines-infinite-credit-card/
+            quote: 'Receive 8 Alaska Lounge passes every calendar year (2 per quarter).'
+      - kind: checked-bag
+        order: 3
+        evidence:
+          - url: https://www.bankofamerica.com/credit-cards/products/alaska-airlines-infinite-credit-card/
+            quote: 'Free checked bag and preferred boarding for you and up to 6 guests on the same reservation'
+      - kind: priority-boarding
+        order: 4
+        evidence:
+          - url: https://www.bankofamerica.com/credit-cards/products/alaska-airlines-infinite-credit-card/
+            quote: 'Free checked bag and preferred boarding for you and up to 6 guests on the same reservation'
+      - kind: trusted-traveler-credit
+        order: 5
+        evidence:
+          - url: https://www.bankofamerica.com/credit-cards/products/alaska-airlines-infinite-credit-card/
+            quote: 'Receive up to a $120 Airport Security Statement Credit every four years'
+          - url: https://www.bankofamerica.com/credit-cards/products/alaska-airlines-infinite-credit-card/
+            quote: 'TSA PreCheck or Global Entry truster traveler programs'
+      - kind: hotel-collection
+        order: 6
+        evidence:
+          - url: https://www.bankofamerica.com/credit-cards/products/alaska-airlines-infinite-credit-card/
+            quote: 'Enjoy benefits at premium hotels, including late checkouts, free breakfast daily for two, automatic upgrades and more.'
+      - kind: rental-car-status
+        order: 7
+        evidence:
+          - url: https://www.bankofamerica.com/credit-cards/products/alaska-airlines-infinite-credit-card/
+            quote: 'Get VIP amenities, complimentary status upgrades and discounts with Avis, Hertz and National.'
+  - card: bank-of-america-atmos-rewards-business
+    perks:
+      - kind: checked-bag
+        order: 1
+        evidence:
+          - url: https://business.bankofamerica.com/en/credit-cards/atmos-rewards
+            quote: 'Fly with a free checked bag and preferred boarding for you and up to six guests'
+      - kind: priority-boarding
+        order: 2
+        evidence:
+          - url: https://business.bankofamerica.com/en/credit-cards/atmos-rewards
+            quote: 'Fly with a free checked bag and preferred boarding for you and up to six guests'
+  - card: bank-of-america-premium-rewards
+    perks:
+      - kind: trusted-traveler-credit
+        order: 1
+        evidence:
+          - url: https://www.bankofamerica.com/credit-cards/products/premium-rewards-credit-card/
+            quote: 'Get up to $100 in Airport Security Statement Credits for TSA PreCheck or Global Entry application fees'
+
+# Co-brand cards and the airline, hotel or store whose name they carry, one
+# brand a card. Atmos Rewards is Alaska's and Hawaiian's program; its cards
+# are filed under Alaska.
+brands:
+  - merchant: southwest
+    kind: airline
+    cards:
+      - chase-southwest-plus
+      - chase-southwest-premier
+      - chase-southwest-priority
+      - chase-southwest-premier-business
+      - chase-southwest-performance-business
+  - merchant: united
+    kind: airline
+    cards:
+      - chase-united-explorer
+      - chase-united-quest
+      - chase-united-club
+      - chase-united-business
+      - chase-united-club-business
+  - merchant: delta
+    kind: airline
+    cards:
+      - amex-delta-skymiles-gold
+      - amex-delta-skymiles-platinum
+      - amex-delta-skymiles-reserve
+  - merchant: american-airlines
+    kind: airline
+    cards:
+      - citi-aadvantage-platinum-select
+      - citi-aadvantage-business
+      - citi-aadvantage-globe
+      - citi-aadvantage-executive
+  - merchant: jetblue
+    kind: airline
+    cards: [barclays-jetblue-plus]
+  - merchant: alaska-airlines
+    kind: airline
+    cards:
+      - bank-of-america-atmos-rewards-ascent
+      - bank-of-america-atmos-rewards-summit
+      - bank-of-america-atmos-rewards-business
+  - merchant: air-canada
+    kind: airline
+    cards: [chase-aeroplan]
+  - merchant: marriott
+    kind: hotel
+    cards:
+      - chase-marriott-bonvoy-boundless
+      - amex-marriott-bonvoy-bevy
+      - amex-marriott-bonvoy-brilliant
+      - amex-marriott-bonvoy-business
+  - merchant: hilton
+    kind: hotel
+    cards:
+      - amex-hilton-honors-surpass
+      - amex-hilton-honors-aspire
+      - amex-hilton-honors-business
+  - merchant: ihg
+    kind: hotel
+    cards:
+      - chase-ihg-one-rewards-premier
+      - chase-ihg-one-rewards-premier-select
+      - chase-ihg-one-rewards-business
+  - merchant: best-buy
+    kind: store
+    cards: [citi-my-best-buy-visa]
+
+# What an airline charges for a first checked bag, each way, from its own
+# page: the price a card's free bag saves. Only airlines whose page states
+# one price: United's has only a calculator, Air Canada's wasn't read, and
+# Alaska's two fee tables don't say which routes each covers. American's is
+# the price paid online, JetBlue's the off-peak one for a bag added more
+# than 24 hours before departure (its lowest: $55 at peak, more later).
+brand_prices:
+  last_verified: 2026-12-11
+  verified_by: claude
+  source_urls:
+    - https://www.southwest.com/html/customer-service/travel-fees.html
+    - https://www.aa.com/i18n/travel-info/baggage/checked-baggage-policy.jsp
+    - https://www.jetblue.com/legal/fees
+    - https://www.delta.com/us/en/baggage/overview
+  prices:
+    - { merchant: southwest, kind: checked-bag, each_way: 45 }
+    - { merchant: american-airlines, kind: checked-bag, each_way: 45 }
+    - { merchant: jetblue, kind: checked-bag, each_way: 50 }
+    - { merchant: delta, kind: checked-bag, each_way: 45 }
+  evidence:
+    - rule: southwest.checked-bag
+      url: https://www.southwest.com/html/customer-service/travel-fees.html
+      quote: 'Unless otherwise specified, fees are represented for one-way travel'
+    - rule: southwest.checked-bag
+      url: https://www.southwest.com/html/customer-service/travel-fees.html
+      quote: 'Basic Fare Free $45 $55'
+    - rule: american-airlines.checked-bag
+      url: https://www.aa.com/i18n/travel-info/baggage/checked-baggage-policy.jsp
+      quote: '1st checked bag fee is $50 ($45 if you pay online)'
+    - rule: american-airlines.checked-bag
+      url: https://www.aa.com/i18n/travel-info/baggage/checked-baggage-policy.jsp
+      quote: 'Checked bag fees are charged per person and each direction of travel.'
+    - rule: jetblue.checked-bag
+      url: https://www.jetblue.com/legal/fees
+      quote: 'Within the U.S., Latin America, Caribbean and Canada:'
+    - rule: jetblue.checked-bag
+      url: https://www.jetblue.com/legal/fees
+      quote: '1st Bag: $50 (incl $10 savings)'
+    - rule: delta.checked-bag
+      url: https://www.delta.com/us/en/baggage/overview
+      quote: '$45 USD For your first standard checked bag under 50 lbs.'

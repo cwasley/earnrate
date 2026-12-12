@@ -3,6 +3,104 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.11.6'
+  date: 2026-12-11
+  changes:
+    - cause: addition
+      merchants: [southwest, american-airlines, jetblue, delta]
+      summary: "What a first checked bag costs each way is recorded from each airline's own fee page in data/perks.yaml (Southwest $45, American $45 paid online, JetBlue $50 off-peak when added more than 24 hours before departure, Delta $45), with the airline, hotel or store each co-brand card carries, for a coming annual-fee section that counts a co-brand card's free bag. Nothing shown changes yet."
+    - cause: addition
+      cards:
+        [
+          chase-aeroplan,
+          chase-ihg-one-rewards-business,
+          chase-ihg-one-rewards-premier,
+          chase-ihg-one-rewards-premier-select,
+          chase-ink-business-preferred,
+          chase-marriott-bonvoy-boundless,
+          chase-sapphire-preferred,
+          chase-sapphire-reserve,
+          chase-southwest-performance-business,
+          chase-southwest-plus,
+          chase-southwest-premier,
+          chase-southwest-premier-business,
+          chase-southwest-priority,
+          chase-united-business,
+          chase-united-club,
+          chase-united-club-business,
+          chase-united-explorer,
+          chase-united-quest,
+        ]
+      field: annual_fee
+      summary: "What the card's fee buys besides credits and points (lounges, free checked bags, boarding, seats, status, transfer partners and the like) is recorded from its own page in data/perks.yaml, for a coming change to the annual-fee section, which will name them and count a free bag. Nothing shown changes yet."
+    - cause: addition
+      cards:
+        [
+          amex-blue-cash-preferred,
+          amex-business-gold,
+          amex-business-platinum,
+          amex-delta-skymiles-gold,
+          amex-delta-skymiles-platinum,
+          amex-delta-skymiles-reserve,
+          amex-gold,
+          amex-hilton-honors-aspire,
+          amex-hilton-honors-business,
+          amex-hilton-honors-surpass,
+          amex-marriott-bonvoy-bevy,
+          amex-marriott-bonvoy-brilliant,
+          amex-marriott-bonvoy-business,
+          amex-platinum,
+        ]
+      field: annual_fee
+      summary: "What the card's fee buys besides credits and points (lounges, free checked bags, status, companion certificates, transfer partners and the like) is recorded from its own page in data/perks.yaml, for a coming change to the annual-fee section, which will name them and count a free bag. Nothing shown changes yet."
+    - cause: addition
+      cards:
+        [
+          citi-aadvantage-business,
+          citi-aadvantage-executive,
+          citi-aadvantage-globe,
+          citi-aadvantage-platinum-select,
+          citi-my-best-buy-visa,
+          citi-strata-elite,
+          citi-strata-premier,
+        ]
+      field: annual_fee
+      summary: "What the card's fee buys besides credits and points (Admirals Club and Priority Pass lounges, free checked bags, boarding, the companion certificate, transfer partners and the like) is recorded from its own page in data/perks.yaml, for a coming change to the annual-fee section, which will name them and count a free bag. Nothing shown changes yet."
+    - cause: addition
+      cards:
+        [
+          capital-one-quicksilverone,
+          capital-one-spark-cash,
+          capital-one-spark-cash-plus,
+          capital-one-venture,
+          capital-one-venture-x,
+          capital-one-venture-x-business,
+        ]
+      field: annual_fee
+      summary: "What the card's fee buys besides credits and points (lounges, transfer partners, the Global Entry or TSA PreCheck credit, hotel collections and rental car status) is recorded from its own page in data/perks.yaml, for a coming change to the annual-fee section, which will name them. Nothing shown changes yet."
+    - cause: addition
+      cards: [bilt-obsidian, bilt-palladium]
+      field: annual_fee
+      summary: "What the card's fee buys besides points and credits (rent and mortgage payments with no transaction fee, transfer partners and, on Palladium, Priority Pass) is recorded from its own page in data/perks.yaml, for a coming change to the annual-fee section, which will name them. Nothing shown changes yet."
+    - cause: addition
+      card: barclays-jetblue-plus
+      field: annual_fee
+      summary: "What the card's fee buys besides points and credits (a free first checked bag, 10% of points back on award flights, 50% off inflight purchases) is recorded from its own page in data/perks.yaml, for a coming change to the annual-fee section, which will name them and count the bag at JetBlue's $50. Nothing shown changes yet."
+    - cause: addition
+      card: wells-fargo-autograph-journey
+      field: annual_fee
+      summary: "What the card's fee buys besides points and credits (transfer partners) is recorded from its own page in data/perks.yaml, for a coming change to the annual-fee section, which will name them. Nothing shown changes yet."
+    - cause: addition
+      cards:
+        [
+          bank-of-america-atmos-rewards-ascent,
+          bank-of-america-atmos-rewards-business,
+          bank-of-america-atmos-rewards-summit,
+          bank-of-america-premium-rewards,
+        ]
+      field: annual_fee
+      summary: "What the card's fee buys besides points and credits (free checked bags and boarding on Alaska and Hawaiian, the Summit's companion award and lounge passes, the TSA PreCheck or Global Entry credit and the like) is recorded from its own page, read in a browser, in data/perks.yaml, for a coming change to the annual-fee section, which will name them. Nothing shown changes yet."
+
 - version: '2026.12.11.5'
   date: 2026-12-11
   changes:
