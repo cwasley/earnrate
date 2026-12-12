@@ -701,6 +701,12 @@ function travelSitesProblems(
   return problems
 }
 
+// "$99/year", "$99 a year": what a membership costs once its trial ends.
+const PRICE_A_YEAR = /\$\d+(?:\.\d{2})?\s*(?:\/\s*|a |per )year\b/i
+// "complimentary Instacart+ membership ... for three (3) months".
+const FREE_FOR_MONTHS =
+  /\bcomplimentary\b.*\bfor (?:\d+|[a-z]+(?: \(\d+\))?) months\b/i
+
 // data/perks.yaml: every card, credit and store it names exists, a
 // checkout credit is matched (never listed), and each quote is 3-20 words
 // from one of its card's source_urls, so the source check reads it.
@@ -768,8 +774,25 @@ function perksProblems(
         problems.push(`${where}: no quote for '${id}' says to opt in`)
       if (a.each === 'year' && !quotes.some((q) => /\byear(ly)?\b/i.test(q)))
         problems.push(`${where}: no quote for '${id}' says it's each year`)
+      if (
+        a.paid_after_trial === true &&
+        !quotes.some((q) => PRICE_A_YEAR.test(q))
+      )
+        problems.push(
+          `${where}: no quote for '${id}' gives the membership's yearly price`,
+        )
+      if (
+        a.with !== undefined &&
+        a.paid_after_trial !== true &&
+        quotes.some((q) => FREE_FOR_MONTHS.test(q))
+      )
+        problems.push(
+          `${where}: a quote for '${id}' gives ${a.with} free only for some months: mark it paid_after_trial`,
+        )
       activated.add(`${a.card} ${id}`)
     }
+    if (a.paid_after_trial === true && a.with === undefined)
+      problems.push(`${where}: paid_after_trial needs the membership (with)`)
     const perk = perks.perks.find((p) => p.name === a.with)
     if (perk && !perk.cards.some((c) => c.card === a.card))
       problems.push(`${where}: ${a.card} doesn't include ${perk.name}`)

@@ -54,6 +54,23 @@ export function creditSetup(
     : { verb: 'enroll', with: null }
 }
 
+// The membership a credit needs that's free only for a trial and then paid
+// for (`paid_after_trial` in data/perks.yaml), by its name; null for every
+// other credit.
+export function paidMembershipFor(
+  catalog: Catalog,
+  cardId: string,
+  creditId: string,
+): string | null {
+  const found = catalog.perks?.activate.find(
+    (a) =>
+      a.card === cardId &&
+      a.credits.includes(creditId) &&
+      a.paid_after_trial === true,
+  )
+  return found?.with ?? null
+}
+
 export function creditKind(
   catalog: Catalog,
   card: Pick<Card, 'id'>,

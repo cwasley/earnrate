@@ -367,6 +367,91 @@ describe('Southwest Priority, a brand card with a counted bag', () => {
   })
 })
 
+describe('a credit that needs a membership paid for after a trial', () => {
+  const LEFT_OUT =
+    'Left out until you tap it: Instacart, which needs Instacart+, free for a trial and then paid for.'
+
+  test('not held, Southwest Priority starts with its Instacart credit untapped and says what it needs', () => {
+    const v = feeCheckView(basisOf(PRIORITY))
+    expect(v.credits).toEqual({
+      title: "Credits you'd use",
+      summary: 'None',
+      tiles: [
+        {
+          id: 'instacart',
+          name: 'Instacart',
+          worth: '$120/yr',
+          picked: false,
+          needs: 'Needs paid Instacart+',
+        },
+      ],
+    })
+    expect(v.parts.some((p) => p.kind === 'credits')).toBe(false)
+    expect(v.counted).toContain(LEFT_OUT)
+    expect(v.counted.some((s) => s.startsWith('Credits at face value'))).toBe(
+      false,
+    )
+    expect(v.sentence).toMatch(/, using none of its credits\.$/)
+  })
+
+  test('held, the credit counts as the person marked it', () => {
+    const unmarked = feeCheckView(basisOf(PRIORITY, alone(PRIORITY)))
+    expect(unmarked.credits?.summary).toBe('None marked')
+    expect(unmarked.potential).toEqual({
+      label: 'Credits, once marked',
+      value: 120,
+    })
+    expect(unmarked.counted).not.toContain(LEFT_OUT)
+    const marked: Wallet = {
+      ...example,
+      cards: [{ ...holding(PRIORITY), enrolled: ['instacart'] }],
+    }
+    const v = feeCheckView(basisOf(PRIORITY, marked))
+    expect(figures(v)).toEqual({
+      headline: 'Covers its $229 fee',
+      result: '$256 ahead',
+      parts: [
+        ['credits', 120],
+        ['points', 75],
+        ['earning', 20],
+        ['perks', 270],
+      ],
+    })
+    expect(v.credits?.tiles[0]).toMatchObject({
+      picked: true,
+      needs: 'Needs paid Instacart+',
+    })
+  })
+
+  test("IHG Premier's other credits start picked, and only Instacart waits", () => {
+    const v = feeCheckView(basisOf('chase-ihg-one-rewards-premier'))
+    const tiles = v.credits?.tiles ?? []
+    expect(tiles.filter((t) => !t.picked).map((t) => [t.id, t.needs])).toEqual([
+      ['instacart', 'Needs paid Instacart+'],
+    ])
+    expect(tiles.filter((t) => t.picked).length).toBeGreaterThan(0)
+    expect(tiles.filter((t) => t.picked).every((t) => t.needs === null)).toBe(
+      true,
+    )
+    expect(v.counted).toContain(LEFT_OUT)
+    expect(v.counted.some((s) => s.startsWith('Credits at face value'))).toBe(
+      true,
+    )
+  })
+
+  test('a membership the card gives free while its credits last is no reason to wait', () => {
+    for (const id of [
+      'chase-united-club',
+      'chase-united-club-business',
+      'chase-sapphire-reserve',
+    ]) {
+      const tiles = feeCheckView(basisOf(id)).credits?.tiles ?? []
+      expect(tiles.length).toBeGreaterThan(0)
+      expect(tiles.every((t) => t.picked && t.needs === null)).toBe(true)
+    }
+  })
+})
+
 describe('Southwest Plus, whose 2X only matches a 2% card', () => {
   const b = basisOf(PLUS)
 
@@ -997,7 +1082,9 @@ describe('every fee card, in every situation, at every level', () => {
           const view = feeCheckView(basis, { level, against, picked })
           const chosen =
             picked ??
-            basis.credits.filter((x) => !basis.held || x.used).map((x) => x.id)
+            basis.credits
+              .filter((x) => (basis.held ? x.used : x.membership === null))
+              .map((x) => x.id)
           out.push({
             where: `${basis.cardId} ${level} ${against} ${picked === undefined ? 'as opened' : String(picked.length)}`,
             view,

@@ -3,6 +3,29 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.11.5'
+  date: 2026-12-11
+  changes:
+    - cause: addition
+      cards:
+        [
+          chase-ihg-one-rewards-business,
+          chase-ihg-one-rewards-premier,
+          chase-ihg-one-rewards-premier-select,
+          chase-ink-business-cash,
+          chase-ink-business-unlimited,
+          chase-southwest-performance-business,
+          chase-southwest-plus,
+          chase-southwest-premier,
+          chase-southwest-premier-business,
+          chase-southwest-priority,
+          chase-united-business,
+          chase-united-explorer,
+          chase-united-quest,
+        ]
+      field: credits.instacart
+      summary: data/perks.yaml now records that the Instacart+ membership these Instacart credits need is free with the card only for 3 months and then paid for ($99 a year, or 25% or 50% off it on the United cards), as each card's note and quotes say. The coming annual-fee section starts such a credit untapped for a card you don't hold. United Club and Club Business aren't marked, since their Instacart+ is free through 2027, as long as the credit lasts. No amount changed.
+
 - version: '2026.12.11.4'
   date: 2026-12-11
   changes:

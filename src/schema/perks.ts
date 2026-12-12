@@ -52,14 +52,19 @@ export const StorePerkSchema = z.strictObject({
 // answers use that word, or `verb` when it says another ("opt in"). With
 // `with`, what's activated is a membership the credits come with, activated
 // with the card (DashPass, Instacart+). `each: year` when the issuer wants it
-// done again every year. A `verb` or `each` is backed by a quote among the
-// card's evidence for each credit that says it.
+// done again every year. `paid_after_trial` when the card gives that
+// membership free only for a trial and it must then be paid for while the
+// credits last (Instacart+ after 3 months), unlike one free as long as the
+// credits are (DashPass on Sapphire). A `verb`, `each` or
+// `paid_after_trial` is backed by a quote among the card's evidence for each
+// credit that says it.
 export const ActivatedCreditsSchema = z.strictObject({
   card: KebabId,
   credits: z.array(KebabId).min(1),
   with: z.string().min(1).optional(),
   verb: z.literal('opt in').optional(),
   each: z.literal('year').optional(),
+  paid_after_trial: z.literal(true).optional(),
 })
 
 const MonthDay = z.string().regex(/^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/)

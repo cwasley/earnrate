@@ -87,8 +87,9 @@ const before: Before =
     ? oldSide(catalog, today)
     : (JSON.parse(readFileSync(values.before, 'utf8')) as Before)
 
-// The old "Worth it if you use the credits" counted every credit, as the
-// new section opens for a card not held.
+// The old "Worth it if you use the credits" counted every credit; the new
+// section opens a card not held with every credit but one whose membership
+// is paid for after a trial.
 const oldKind = (kind: string): FeeCheckKind =>
   kind === 'if-credits' ? 'worth' : (kind as FeeCheckKind)
 
@@ -162,7 +163,7 @@ console.log(
   [
     `# Fee section, before and after (${today})`,
     '',
-    `Before: feeVerdict, against the best no-fee card, every credit counted${readFrom}. After: feeCheckView, next to a no-fee card at the baseline rate, every credit counted, at Less, Typical and More or at the brand's three levels. A flip is a level whose result moves between ahead, about even and short; "Worth it if you use the credits" counts as ahead.`,
+    `Before: feeVerdict, against the best no-fee card, every credit counted${readFrom}. After: feeCheckView, next to a no-fee card at the baseline rate, every credit counted but one that needs a membership paid for after a free trial (it starts untapped), at Less, Typical and More or at the brand's three levels. A flip is a level whose result moves between ahead, about even and short; "Worth it if you use the credits" counts as ahead.`,
     '',
     `${String(rows.length)} fee cards. ${String(flipped)} have a flip at some level, ${String(flippedAtOpen)} at the level the section opens on. Level flips: ${kinds === '' ? 'none' : kinds}.`,
     '',

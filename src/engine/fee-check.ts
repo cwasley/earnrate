@@ -15,6 +15,7 @@ import {
 import { WalletCardSchema, type Wallet } from '../schema/wallet.ts'
 import { resolveMerchantById } from '../merchants/resolve.ts'
 import { EPSILON, HALF_CENT } from './compare.ts'
+import { paidMembershipFor } from './checkout.ts'
 import { allCreditsYear, creditChoices } from './credits.ts'
 import { idealHolding } from './explore.ts'
 import { feeCall } from './fee-verdict.ts'
@@ -52,6 +53,8 @@ import {
   listed,
   MEMBERSHIP_AS_FEE,
   num,
+  paidMembershipLeftOut,
+  paidMembershipNeeds,
   pct,
   possessive,
   shortCardName,
@@ -122,13 +125,15 @@ export type FeeCheckBasis = {
   tap: { kind: 'spending' | 'brand'; ask: string; level: FeeCheckLevelId }
   levels: LevelBasis[]
   // The card's credits and free nights with a dollar value. `used`: the
-  // person holds the card and has marked it used.
+  // person holds the card and has marked it used. `membership`: one it
+  // needs that's free only for a trial, then paid for ("Instacart+").
   credits: {
     id: string
     name: string
     worth: string | null
     yearly: number
     used: boolean
+    membership: string | null
   }[]
   // Perks named, never counted, in the order shown. `top`: may be among the
   // first three.
@@ -161,6 +166,7 @@ export type FeeCheckCredits = {
     name: string
     worth: string | null
     picked: boolean
+    needs: string | null // "Needs paid Instacart+"
   }[]
 }
 
@@ -739,10 +745,13 @@ export function feeCheckBasis(
             worth: creditWorth(x),
             yearly: x.yearly,
             used: held !== null && x.answer === 'used',
+            membership: paidMembershipFor(catalog, card.id, x.id),
           },
         ],
   )
 
+  const starting = credits.filter((x) => x.membership === null)
+  const leftOut = credits.filter((x) => x.membership !== null)
   const year = allCreditsYear(catalog, card, today, valuations, held)
   const onlyIf = year.creditIds.length === 0 ? '' : creditsOnlyIf(year, true)
   const yearly = yearlyPointsCounted(catalog, card)
@@ -772,7 +781,17 @@ export function feeCheckBasis(
       ? ''
       : held !== null
         ? "Credits at face value, only the ones you've marked used."
-        : `Credits at face value: ${inOrder(credits.map((x) => `${x.name} ${wholeDollars(x.yearly)}`))}.${onlyIf === '' ? '' : ` ${onlyIf}`}`,
+        : starting.length === 0
+          ? ''
+          : `Credits at face value: ${inOrder(starting.map((x) => `${x.name} ${wholeDollars(x.yearly)}`))}.${onlyIf === '' ? '' : ` ${onlyIf}`}`,
+    held !== null || leftOut.length === 0
+      ? ''
+      : paidMembershipLeftOut(
+          leftOut.map((x) => ({
+            name: x.name,
+            membership: x.membership ?? '',
+          })),
+        ),
     year.unvaluedNightIds.length === 0
       ? ''
       : held !== null
@@ -871,8 +890,9 @@ export function feeCheckCollapsed(v: FeeCheckView): string[] {
 
 // The section after a tap: a level (Less, Typical or More, or how much the
 // brand is used), the credits picked and what it's compared with. Left
-// out, each is as the section opens: a held card's credits as marked and
-// every credit of a card not held.
+// out, each is as the section opens: a held card's credits as marked, and
+// every credit of a card not held but one whose membership is paid for
+// after a trial.
 export function feeCheckView(
   b: FeeCheckBasis,
   request: {
@@ -898,7 +918,9 @@ export function feeCheckView(
 
   const picked =
     request.picked ??
-    b.credits.filter((x) => !b.held || x.used).map((x) => x.id)
+    b.credits
+      .filter((x) => (b.held ? x.used : x.membership === null))
+      .map((x) => x.id)
   const chosen = b.credits.filter((x) => picked.includes(x.id))
   const n = b.credits.length
   const credits = Math.round(sum(chosen.map((x) => x.yearly)))
@@ -1045,6 +1067,8 @@ export function feeCheckView(
             name: x.name,
             worth: x.worth,
             picked: picked.includes(x.id),
+            needs:
+              x.membership === null ? null : paidMembershipNeeds(x.membership),
           })),
         }
 

@@ -2,6 +2,10 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.11.5
+
+No rates, credits or offers changed. `data/perks.yaml` marks the Instacart credits whose Instacart+ membership the card gives free only for a trial (`paid_after_trial`): IHG Business, Premier and Premier Select, Ink Business Cash and Unlimited, all five Southwest cards, and United Business, Explorer and Quest. Each card's own page gives the membership free for 3 months, then it renews at $99 a year, or at 25% off (United Business, Explorer) or 50% off (Quest) through 2027; the quotes are the ones already in each card file. United Club and Club Business aren't marked: their Instacart+ is free through 2027, when the credit ends. The coming annual-fee section starts a marked credit untapped for a card you don't hold and says it needs paid Instacart+.
+
 ## 2026.12.11.4
 
 Credits and yearly benefits on issuers' pages that the card files didn't have, and notes the pages now contradict. Each page was read on 2026-12-11 with the source checker, except Bank of America's, read in Chrome. No earn rate, fee or welcome offer changed.
