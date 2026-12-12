@@ -24,8 +24,8 @@ import {
   bills,
   bonusRulesScreen,
   brief,
-  cardFeeWorth,
-  feeWorthView,
+  cardFeeCheck,
+  feeCheckView,
   cardIndex,
   cardPage,
   applePayText,
@@ -950,11 +950,11 @@ describe('the iPhone app bridge', () => {
         (t) => t.cardId === id && t.opens === 'keep',
       ),
     ).toMatchObject({ when: 'around Jan 1, 2027' })
-    const renewing = cardFeeWorth({ id, wallet: dated, today: day }).basis
+    const renewing = cardFeeCheck({ id, wallet: dated, today: day }).basis
     expect(
       renewing === null
         ? []
-        : feeWorthView({ basis: renewing, against: 'others' }).counted,
+        : feeCheckView({ basis: renewing, against: 'cards' }).counted,
     ).toContain('The year counted starts at its renewal, Jan 1, 2027.')
 
     const cleared = ok(
@@ -1455,7 +1455,7 @@ describe('phase 1d: lighter next cards, card pages, card data updates', () => {
     expect(quick.feeWorth).toBeNull()
     expect(quick.feeWorthLater).toBe(true)
     expect(quick.earning).toEqual(cardPage({ id: 'amex-gold', today }).earning)
-    expect(cardFeeWorth({ id: 'amex-gold', today }).view).not.toBeNull()
+    expect(cardFeeCheck({ id: 'amex-gold', today }).view).not.toBeNull()
     expect(
       cardPage({ id: 'citi-double-cash', today, feeWorth: false })
         .feeWorthLater,
@@ -1474,11 +1474,10 @@ describe('phase 1d: lighter next cards, card pages, card data updates', () => {
   })
 
   test("what's counted in the fee section of a card not held is the site's", () => {
-    const worth = cardFeeWorth({ id: 'amex-gold', today })
+    const worth = cardFeeCheck({ id: 'amex-gold', today })
     expect(worth.countedTitle).toBe("What's counted")
-    expect(worth.counted[0]).toMatch(
-      /^Compared with the [A-Z][\w ]+, the best of \d+ no-fee personal cards/,
-    )
+    expect(worth.notCountedTitle).toBe('Not counted')
+    expect(worth.view?.counted[0]).toMatch(/^Compared with a no-fee card that earns 2%/)
   })
 
   test('a downloaded catalog is used only when it reads and is newer, and keeps the bundled perks, protections, travel sites and tax processors', async () => {
@@ -2879,16 +2878,14 @@ describe('the answer options and the wallet extras', () => {
     expect(cardPage({ id: 'amex-gold', wallet, today })).not.toHaveProperty(
       'keep',
     )
-    const worth = cardFeeWorth({ id: 'amex-gold', wallet, today })
-    expect(worth.basis?.mode).toBe('held')
-    expect(worth.view?.against?.selected).toBe('no-fee')
+    const worth = cardFeeCheck({ id: 'amex-gold', wallet, today })
+    expect(worth.basis?.held).toBe(true)
+    expect(worth.view?.against?.selected).toBe('baseline')
     const others =
       worth.basis === null
         ? null
-        : feeWorthView({ basis: worth.basis, against: 'others' })
-    expect(others?.note).toBe(
-      'a year after its $325 fee, beyond what your other cards earn',
-    )
+        : feeCheckView({ basis: worth.basis, against: 'cards' })
+    expect(others?.resultNote).toBe('next to your other cards')
     expect(others?.counted[0]).toMatch(/^What it adds is what your cards earn/)
   })
 
@@ -6460,23 +6457,18 @@ describe('travel answers count each card’s travel site', () => {
 
 describe('the app says it in figures, with the sentences a tap away', () => {
   test('a card not held, or held alone, says what its fee figure is against', () => {
-    const alone = cardFeeWorth({
+    const alone = cardFeeCheck({
       id: 'amex-gold',
       today,
       wallet: { version: 1, cards: [{ id: 'amex-gold' }] },
     })
-    expect(alone.basis?.mode).toBe('alone')
-    expect(alone.view?.verdict).not.toMatch(/for you/)
+    expect(alone.basis?.held).toBe(true)
     expect(alone.view?.against).toBeNull()
-    expect(alone.view?.note).toMatch(
-      /^a year after its \$325 fee, vs\. the [A-Z][\w ]+$/,
-    )
-    const notHeld = cardFeeWorth({ id: 'amex-gold', today })
-    expect(notHeld.basis?.mode).toBe('not-held')
-    expect(notHeld.view?.note).toMatch(
-      /^a year after its \$325 fee, using all 4 credits, vs\. the [A-Z][\w ]+$/,
-    )
-    expect(cardFeeWorth({ id: 'citi-double-cash', today })).toMatchObject({
+    expect(alone.view?.resultNote).toBe('next to a no-fee 2% card')
+    const notHeld = cardFeeCheck({ id: 'amex-gold', today })
+    expect(notHeld.basis?.held).toBe(false)
+    expect(notHeld.view?.sentence).toMatch(/, using all 4 credits \(/)
+    expect(cardFeeCheck({ id: 'citi-double-cash', today })).toMatchObject({
       basis: null,
       view: null,
     })
@@ -6517,7 +6509,7 @@ describe('the app says it in figures, with the sentences a tap away', () => {
     expect(
       cardSettings({ id: 'amex-gold', wallet: saved, today }).credits?.tiles,
     ).toEqual(after.creditUse?.tiles)
-    const legend = cardFeeWorth({ id: 'amex-gold', wallet: saved, today }).view
+    const legend = cardFeeCheck({ id: 'amex-gold', wallet: saved, today }).view
       ?.legend
     expect(legend?.find((x) => x.kind === 'credits')?.value).toBe(
       wholeDollars(yearly ?? 0),
@@ -6539,13 +6531,14 @@ describe('the app says it in figures, with the sentences a tap away', () => {
       'capital-one-venture',
     ])
       expect(cardPage({ id, wallet, today }).creditUse, id).toBeNull()
-    const venture = cardFeeWorth({
+    const venture = cardFeeCheck({
       id: 'capital-one-venture',
       wallet,
       today,
     })
     expect(venture.basis?.credits).toEqual([])
     expect(venture.view?.credits).toBeNull()
+    expect(venture.view?.marks).toBeNull()
     expect(venture.view?.legend.map((x) => x.kind)).not.toContain('credits')
   })
 

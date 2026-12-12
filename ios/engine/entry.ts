@@ -84,24 +84,17 @@ import {
   type CompareRow,
 } from '../../src/engine/card-vs-card.ts'
 import {
-  EARNING_ONLY,
-  feeLevels,
-  feeWorthKit,
-  type FeeBonus,
-  type FeeLevel,
-  type FeeLine,
-  type FeeRate,
-  type FeeSide,
-  type FeeYear,
-  type SpendingLevel,
-} from '../../src/engine/fee-worth.ts'
-import {
-  FEE_VERDICT_TITLE,
-  feeCall,
-  feeCallVerdict,
-  feeVerdict,
-  WHATS_COUNTED,
-} from '../../src/engine/fee-verdict.ts'
+  FEE_CHECK_COUNTED,
+  FEE_CHECK_NOT_COUNTED,
+  FEE_CHECK_TITLE,
+  feeCheckBasis,
+  feeCheckView as engineFeeCheckView,
+  type FeeCheckAgainst,
+  type FeeCheckBasis,
+  type FeeCheckLevelId,
+  type FeeCheckPartKind,
+  type FeeCheckView,
+} from '../../src/engine/fee-check.ts'
 import {
   catalogCheatSheet,
   cheatSheet,
@@ -310,7 +303,6 @@ import { bookPurchase, type BookedPurchase } from '../../src/engine/record.ts'
 import {
   anniversaryOf,
   RENEWAL_BEFORE,
-  renewalDue,
   renewalFee,
   type Spending,
 } from '../../src/engine/renewal.ts'
@@ -372,7 +364,6 @@ import {
   categoryTitle,
   categoryTitleMid,
   callerCategoryWarning,
-  CAP_PERIODS,
   CREDIT_GROUP,
   CREDIT_PERIODS,
   CREDIT_THIS_PERIOD,
@@ -395,10 +386,8 @@ import {
   EVERY_CARD_TOO,
   FOR_WELCOME_BONUS,
   foreignFeeText,
-  feeYearFigure,
   FREE_NIGHT_NAME,
   ifCreditsUsedText,
-  inOrder,
   listed,
   leftOutLines,
   minimumSpendText,
@@ -520,7 +509,6 @@ import { currentPicks } from '../../src/engine/link-codes.ts'
 import type { Catalog } from '../../src/schema/catalog.ts'
 import { IsoDate } from '../../src/schema/common.ts'
 import {
-  WalletCardSchema,
   WalletSchema,
   type PastCard,
   type Wallet,
@@ -4147,6 +4135,9 @@ export type CreditMarks = {
     worth: string | null
     answer: 'used' | 'skipped' | null
     state: string // "Used", "Not used", "Not answered", for VoiceOver
+    // Under the amount: what a credit of a card not held needs ("Needs paid
+    // Instacart+").
+    note?: string | null
   }[]
   enroll: string | null
 }
@@ -5743,562 +5734,139 @@ export function compareCards(request: {
 // Next card: the welcome-offer ranking for the saved cards (or none), and
 // Best setups.
 
-// "Is the fee worth it?" on a card page: a verdict, one yearly figure, a bar
-// of what the card earns beyond the alternative and the credits counted
-// against its fee, the credits to tap and Less / Typical / More spending.
-// The slow part (`cardFeeWorth`) works out every spending level once; each
-// tap after that is `feeWorthView`, arithmetic on what it worked out.
+// "Is the fee worth it?" on a card page: what covers the fee, as a bar in
+// four colors toward a tick at the fee, then how far ahead or short. The
+// slow part (`cardFeeCheck`) works out every level once; each tap after that
+// (a level, the brand tap, "Compared with", a credit) is `feeCheckView`,
+// arithmetic on what it worked out. Every word is the engine's
+// (`src/engine/fee-check.ts`).
 
-// How the card is weighed: held with other cards, against the best no-fee
-// card or, a tap away, by what it adds to them; held alone, or not held,
-// against the best no-fee card. Only a card not held has credits to try,
-// which change nothing saved.
-export type FeeMode = 'held' | 'alone' | 'not-held'
-export type FeeAgainst = 'no-fee' | 'others'
-
-export type FeeBasis = {
-  mode: FeeMode
-  name: string // short, as the page's title: "Amex Gold"
-  fee: number // whole dollars
-  extraLabel: string // "Extra points", "Extra cash back"
-  lessLabel: string // "Fewer points", "Less cash back": earning less
-  // What Less and More scale, mid-sentence: "groceries, dining and travel",
-  // or ALL_SPENDING.
-  spending: string
-  // On the person's own amounts (My spending), so the middle level is
-  // "Yours", not "Typical".
-  yours: boolean
-  // The card's credits with a dollar value, as its credit tiles list them.
-  credits: { id: string; name: string; worth: string | null; yearly: number }[]
-  // Each spending level against the best no-fee card there.
-  levels: (Omit<FeeLevel, 'lines' | 'bonuses'> & { versus: string })[]
-  // A card held with others: each level against them, with where it adds
-  // in whole dollars that add up to its `extra`.
-  others: OthersLevel[] | null
-  counted: string[]
-  othersCounted: string[] | null
+// The bar's legend: what covers the fee, then a held card's credits not
+// marked used, with their dollars written out.
+export type FeeCheckLegend = {
+  kind: FeeCheckPartKind | 'potential'
+  label: string
+  value: string // "$75"
 }
 
-export type OthersLevel = {
-  level: SpendingLevel
-  monthly: number
-  extra: number
-  rows: { label: string; detail: string; added: number }[]
+export type FeeCheckScreen = FeeCheckView & {
+  legend: FeeCheckLegend[]
+  feeLegend: { label: string; value: string } // "Fee", "$229"
+  spoken: string // the bar and its legend, for VoiceOver
+  // "and 4 more" opens the perks not shown.
+  more: string | null
+  // A card not held: its credits as tiles to try, none of it saved. A held
+  // card's are the page's `creditUse`, which marks them in the wallet.
+  marks: CreditMarks | null
 }
 
-export type FeeView = {
-  verdict: string
-  tone: 'good' | 'weak' | 'plain' | 'maybe'
-  figure: string // "$43 ahead", "Costs about $57"
-  note: string // "a year after its $325 fee, beyond what your other cards earn"
-  // A card held with others: what it's compared with, a tap to change.
-  against: {
-    label: string
-    options: { id: FeeAgainst; name: string }[]
-    selected: FeeAgainst
-  } | null
-  // Dollars a year, whole: extra earning, then the credits counted, on a
-  // bar as long as extra earning and every credit, or `mark` if that's
-  // more. A tick marks `mark`: the fee, and what the card earns less than
-  // the alternative when it does.
-  bar: { extra: number; credits: number; all: number; mark: number }
-  // Under the bar: `extra` and `credits` beside their colors, `less` (what
-  // it earns less) and `fee` at the tick.
-  legend: {
-    kind: 'extra' | 'less' | 'credits' | 'fee'
-    label: string
-    value: string
-  }[]
-  spoken: string
-  // Against the person's other cards: where the card adds, a line at a
-  // time, closed until tapped.
-  breakdown: {
-    title: string // "Where Amex Gold adds to your cards"
-    rows: { label: string; detail: string; value: string; zero: boolean }[]
-  } | null
-  // A card not held: its credits to try, none of it saved. A held card's
-  // are the page's `creditUse`, which marks them in the wallet.
-  credits: CreditMarks | null
-  // Null when no level changes the figure.
-  spending: {
-    label: string
-    levels: { id: SpendingLevel; name: string }[]
-    level: SpendingLevel
-    hint: string // "Typical: about $870 a month on groceries, dining and travel", "Yours: about …"
-  } | null
-  counted: string[] // what's counted, for this comparison
-}
-
-export type FeeSection = {
+export type FeeCheckSection = {
   title: string
-  basis: FeeBasis | null // null: the card has no fee section
-  view: FeeView | null
+  basis: FeeCheckBasis | null // null: the card has no fee section
+  view: FeeCheckScreen | null
   countedTitle: string
-  counted: string[]
+  notCountedTitle: string
 }
 
-const LEVEL_NAMES: Record<SpendingLevel, string> = {
-  less: 'Less',
-  typical: 'Typical',
-  more: 'More',
-}
+const FEE_LABEL = 'Fee'
+const WOULD_USE = { used: 'Would use', not: "Wouldn't use" }
 
-const levelName = (b: FeeBasis, level: SpendingLevel) =>
-  level === 'typical' && b.yours ? 'Yours' : LEVEL_NAMES[level]
-
-const SPENDING_LABEL = 'Simulate monthly spending'
-const ALL_SPENDING = 'everything'
-const AGAINST: NonNullable<FeeView['against']> = {
-  label: 'Compared with',
-  options: [
-    { id: 'no-fee', name: 'A no-fee card' },
-    { id: 'others', name: 'Your other cards' },
-  ],
-  selected: 'no-fee',
-}
-const ADDS = 'Adds'
-const OTHERS_WIN = 'Where your other cards already win'
-// Lines the card adds nothing to: what it earns there is earned anyway.
-const alreadyEarn = (cards: number) =>
-  `already ${cards > 1 ? 'earn' : 'earns'} the same`
-// What it adds beyond the lines: a spend milestone the year's spending
-// reaches, or the points a card gives every year.
-const YEARLY_ROW = { label: 'Points every year', detail: 'Whatever you spend' }
-const SPEND_BONUS = 'Spend bonus'
-
-// A rate to a tenth: "6.8%", "3%".
-const tenths = (r: number) => pct(Math.round(r * 10) / 10)
-// "about 3.3%" for an average, so a blend never reads as one card's rate.
-const rateWords = (r: FeeRate) =>
-  r.split ? `about ${tenths(r.rate)}` : tenths(r.rate)
-
-// Whole dollars that add up to the whole-dollar `total`: each rounded,
-// then the dollar or two rounding lost or gained moved to the rows it
-// moves least.
-function wholeRows(values: number[], total: number): number[] {
-  const whole = values.map((v) => Math.round(v))
-  let left = Math.round(total) - whole.reduce((s, n) => s + n, 0)
-  const step = Math.sign(left)
-  const order = values
-    .map((v, i) => ({ i, off: (v - (whole[i] ?? 0)) * step }))
-    .sort((a, b) => b.off - a.off)
-  for (let k = 0; left !== 0 && order.length > 0; k++) {
-    const at = order[k % order.length]?.i ?? 0
-    whole[at] = (whole[at] ?? 0) + step
-    left -= step
-  }
-  return whole
-}
-
-const heldWithOthers = (c: Catalog, wallet: Wallet, id: string) =>
-  wallet.cards.some((h) => h.id !== id && c.cards.some((x) => x.id === h.id))
-
-// The typical month's own words for its kinds of travel: said once, as
-// "travel".
-const TRAVEL_WORDS = new Set(['Flights', 'Hotels', 'Other travel'])
-
-// "groceries, dining and travel": the card's bonus lines in the typical
-// month's words, mid-sentence, "Amazon" with its capital; with everything
-// else among them, ALL_SPENDING.
-function bonusSpendingWords(c: Catalog, w: FeeYear): string {
-  const typical = typicalSpendLines(c)
-  const words = w.lines.map((l) => {
-    const what =
-      TYPICAL_MONTHLY_SPEND[typical.findIndex((t) => t.label === l.label)]
-        ?.what ?? l.label
-    const word = TRAVEL_WORDS.has(what)
-      ? 'travel'
-      : what.replace(/ \(.*\)$/, '')
-    return l.merchant.source !== 'category' &&
-      l.label === l.merchant.resolvedName
-      ? word
-      : midSentence(word)
-  })
-  const said = [...new Set(words)]
-  return w.everywhere || said.includes('everything else')
-    ? ALL_SPENDING
-    : inOrder(said)
-}
-
-// Whether Less and More change the figure: what the card earns, whole
-// dollars, isn't the same at every level.
-const levelsMatter = (levels: readonly { extra: number }[]) =>
-  new Set(levels.map((l) => Math.round(l.extra))).size > 1
-
-// What the held card adds beyond the person's other cards: what that
-// counts and on what. `spending` is what Less and More change, null when
-// they're not shown.
-function heldCounted(
-  c: Catalog,
-  card: Card,
-  wallet: Wallet,
-  spending: string | null,
-  own: Spending,
-  start: string,
-  today: string,
-): string[] {
-  const { centsPerUnit } = currencyValuation(c, wallet, card.currency)
-  const saved =
-    card.currency !== 'cash' && wallet.valuations[card.currency] !== undefined
-  const monthly = (own.typical ? typicalSpendLines(c) : own.lines).reduce(
-    (s, l) => s + l.monthly,
-    0,
-  )
-  return [
-    'What it adds is what your cards earn a year with it, less what your other cards would earn on the same spending without it, each purchase on the card that earns the most.',
-    `${own.typical ? `The spending is a typical month of about ${wholeDollars(monthly)}` : `The spending is yours, about ${wholeDollars(monthly)} a month`}, the same every month.${spending === null ? '' : spending === ALL_SPENDING ? ' Less and More change all of it.' : ` Less and More change only ${spending}.`}`,
-    card.currency === 'cash'
-      ? 'Cash back at face value.'
-      : `${currencyName(c, card.currency)} at ${num(centsPerUnit)}¢ each, ${saved ? 'your saved value' : "earnrate's default"}.`,
-    "Credits at face value, only the ones you've marked used.",
-    start === today
-      ? ''
-      : `The year counted starts at its renewal, ${shortDate(start)}.`,
-    `The regular ${wholeDollars(card.annual_fee ?? 0)} annual fee; no welcome bonus or first-year rates.`,
-    EARNING_ONLY,
-  ].filter((s) => s !== '')
-}
-
-function feeView(
-  b: FeeBasis,
-  level: SpendingLevel,
-  picked: readonly string[],
-  against: FeeAgainst,
-): FeeView {
-  const vs = b.levels.find((l) => l.level === level) ?? b.levels[1]
-  if (vs === undefined) throw new Error('No spending levels.')
-  const others =
-    against === 'others'
-      ? (b.others?.find((l) => l.level === level) ?? null)
-      : null
-  const at = others ?? vs
-  const chosen = b.credits.filter((x) => picked.includes(x.id))
-  const sum = (xs: { yearly: number }[]) =>
-    Math.round(xs.reduce((s, x) => s + x.yearly, 0))
-  // Whole dollars, so the legend adds up to the figure.
-  const extra = Math.round(at.extra)
-  const credits = sum(chosen)
-  const all = sum(b.credits)
-  const held = b.mode !== 'not-held'
-  const n = b.credits.length
-  const every = !held && n > 0 && chosen.length === n
-  const call = feeCall(extra, credits, b.fee, every)
-  const { kind, ifCredits, net } = call
-  const verdict = feeCallVerdict(call, n, others !== null)
-  const fee = wholeDollars(b.fee)
-  const which =
-    held || n === 0
-      ? ''
-      : every
-        ? n === 1
-          ? ', using its credit'
-          : `, using all ${String(n)} credits`
-        : chosen.length === 0
-          ? ', with none of its credits'
-          : ', with the credits you picked'
-  const note =
-    others === null
-      ? `a year after its ${fee} fee${which}, vs. ${vs.versus}`
-      : extra === 0
-        ? `a year after its ${fee} fee. Your other cards already earn as much where it earns its bonus.`
-        : `a year after its ${fee} fee, beyond what your other cards earn`
-  const shown = Math.max(extra, 0)
-  const legend: FeeView['legend'] = [
-    extra < 0
-      ? { kind: 'less', label: b.lessLabel, value: wholeDollars(-extra) }
-      : {
-          kind: 'extra',
-          label: others === null ? b.extraLabel : ADDS,
-          value: wholeDollars(extra),
-        },
-    ...(n === 0
+function feeCheckScreen(v: FeeCheckView, held: boolean): FeeCheckScreen {
+  const legend: FeeCheckLegend[] = [
+    ...v.parts.map((p) => ({
+      kind: p.kind,
+      label: p.label,
+      value: wholeDollars(p.value),
+    })),
+    ...(v.potential === null
       ? []
       : [
           {
-            kind: 'credits' as const,
-            label: 'Credits',
-            value: wholeDollars(credits),
+            kind: 'potential' as const,
+            label: v.potential.label,
+            value: wholeDollars(v.potential.value),
           },
         ]),
-    { kind: 'fee', label: 'Fee', value: fee },
   ]
-  const scaled = others === null ? b.levels : (b.others ?? [])
+  const feeLegend = { label: FEE_LABEL, value: wholeDollars(v.fee) }
+  const more = v.notCounted?.more.length ?? 0
   return {
-    verdict,
-    tone: ifCredits
-      ? 'maybe'
-      : kind === 'not'
-        ? 'weak'
-        : kind === 'even'
-          ? 'plain'
-          : 'good',
-    figure: feeYearFigure(net),
-    note,
-    against: b.others === null ? null : { ...AGAINST, selected: against },
-    bar: { extra: shown, credits, all, mark: b.fee + shown - extra },
+    ...v,
     legend,
-    spoken: legend.map((x) => `${x.label} ${x.value}`).join(', '),
-    breakdown:
-      others === null
+    feeLegend,
+    spoken: [...legend, feeLegend]
+      .map((x) => `${x.label} ${x.value}`)
+      .join(', '),
+    more: more === 0 ? null : `and ${String(more)} more`,
+    marks:
+      v.credits === null || held
         ? null
         : {
-            title:
-              extra === 0 ? OTHERS_WIN : `Where ${b.name} adds to your cards`,
-            rows: others.rows.map((r) => ({
-              label: r.label,
-              detail: r.detail,
-              value:
-                r.added > 0
-                  ? `+${wholeDollars(r.added)}`
-                  : r.added < 0
-                    ? `Costs ${wholeDollars(-r.added)}`
-                    : '$0',
-              zero: r.added === 0,
+            title: v.credits.title,
+            summary: v.credits.summary,
+            tiles: v.credits.tiles.map((t) => ({
+              id: t.id,
+              name: t.name,
+              worth: t.worth,
+              answer: t.picked ? 'used' : null,
+              state: t.picked ? WOULD_USE.used : WOULD_USE.not,
+              note: t.needs,
             })),
+            enroll: null,
           },
-    credits:
-      held || n === 0
-        ? null
-        : whatIfMarks(
-            b,
-            chosen.map((x) => x.id),
-          ),
-    spending: levelsMatter(scaled)
-      ? {
-          label: SPENDING_LABEL,
-          levels: scaled.map((l) => ({
-            id: l.level,
-            name: levelName(b, l.level),
-          })),
-          level: at.level,
-          hint: `${levelName(b, at.level)}: about ${wholeDollars(at.monthly)} a month on ${b.spending}`,
-        }
-      : null,
-    counted: (others === null ? null : b.othersCounted) ?? b.counted,
-  }
-}
-
-// A card not held: its credits as the held card's tiles, picked or not.
-function whatIfMarks(b: FeeBasis, picked: string[]): CreditMarks {
-  const on = b.credits.filter((x) => picked.includes(x.id))
-  const yearly = wholeDollars(on.reduce((s, x) => s + x.yearly, 0))
-  const n = b.credits.length
-  return {
-    title: "Credits you'd use",
-    summary:
-      on.length === 0
-        ? 'None'
-        : on.length === n && n > 1
-          ? `All ${String(n)} · ${yearly}/yr`
-          : `${String(on.length)} of ${String(n)} · ${yearly}/yr`,
-    tiles: b.credits.map((x) => {
-      const used = picked.includes(x.id)
-      return {
-        id: x.id,
-        name: x.name,
-        worth: x.worth,
-        answer: used ? 'used' : null,
-        state: used ? 'Would use' : "Wouldn't use",
-      }
-    }),
-    enroll: null,
   }
 }
 
 // Whether a card's annual fee is worth it, the slow part of its page: every
-// spending level worked out, and the section as it opens, at Typical with
-// a held card's credits as marked in the wallet and every credit of a card
-// not held.
-export function cardFeeWorth(request: {
+// level worked out, from the phone's wallet and own spending, and the
+// section as it opens. A wallet with problems counts only this card, as
+// held alone, so nothing is compared with cards it can't read.
+export function cardFeeCheck(request: {
   id: string
   wallet?: unknown
   today?: string
   spending?: unknown
-}): FeeSection {
+}): FeeCheckSection {
   const c = loaded()
   const today = request.today ?? localToday()
   const card = cardOf(request.id)
   const saved = walletOf(request.wallet)
-  const valuations = saved?.valuations ?? {}
-  const heldCards = saved?.cards ?? []
-  const none: FeeSection = {
-    title: FEE_VERDICT_TITLE,
-    basis: null,
-    view: null,
-    countedTitle: WHATS_COUNTED,
-    counted: [],
-  }
-  const own = spendingOf(request.spending)
-  const base = own.typical ? null : own
-  const w = feeWorthKit(c, today, valuations, heldCards, base).feeYear(card)
-  if (w === null) return none
-  const held = heldCards.find((h) => h.id === card.id) ?? null
-  const mode: FeeMode =
-    held === null
-      ? 'not-held'
-      : saved !== null &&
-          heldWithOthers(c, saved, card.id) &&
-          walletProblems(saved, c).length === 0
-        ? 'held'
-        : 'alone'
-  const choices = creditChoices(
-    c,
-    card,
-    held ?? WalletCardSchema.parse({ id: card.id }),
-    today,
-    valuations,
-  )
-  const versus = (id: string | undefined) => {
-    const leader = c.cards.find((x) => x.id === id)
-    return leader === undefined
-      ? 'the best no-fee card'
-      : `the ${shortCardName(leader.name)}`
-  }
-  const spending = bonusSpendingWords(c, w)
-  const start = held === null ? today : (renewalDue(held, today) ?? today)
-  const others =
-    mode === 'held' && saved !== null
-      ? feeLevels(c, w, today, saved, base).map((l) => othersLevel(card, l))
-      : null
-  const counted = feeVerdict(c, w, today, valuations, held).counted
-  const basis: FeeBasis = {
-    mode,
-    name: names().shortName(card.id),
-    fee: Math.round(card.annual_fee ?? 0),
-    extraLabel: card.currency === 'cash' ? 'Extra cash back' : 'Extra points',
-    lessLabel: card.currency === 'cash' ? 'Less cash back' : 'Fewer points',
-    spending,
-    yours: base !== null,
-    credits: choices.flatMap((x) =>
-      x.yearly === null || x.yearly <= 0
-        ? []
-        : [{ id: x.id, name: x.name, worth: creditWorth(x), yearly: x.yearly }],
-    ),
-    levels: feeLevels(c, w, today).map((l) => ({
-      level: l.level,
-      monthly: l.monthly,
-      extra: l.extra,
-      versus: versus(w.at(l.monthly).best.cards[0]?.cardId),
-    })),
-    others,
-    counted,
-    othersCounted:
-      others === null || saved === null
-        ? null
-        : heldCounted(
-            c,
-            card,
-            saved,
-            levelsMatter(others) ? spending : null,
-            own,
-            start,
-            today,
-          ),
-  }
-  const picked =
-    held === null
-      ? basis.credits.map((x) => x.id)
-      : choices.filter((x) => x.answer === 'used').map((x) => x.id)
+  const wallet =
+    saved === null || walletProblems(saved, c).length === 0
+      ? saved
+      : { ...saved, cards: saved.cards.filter((h) => h.id === card.id) }
+  const basis = feeCheckBasis(c, card, today, {
+    wallet,
+    spending: spendingOf(request.spending),
+  })
   return {
-    title: FEE_VERDICT_TITLE,
+    title: FEE_CHECK_TITLE,
     basis,
-    view: feeView(basis, 'typical', picked, 'no-fee'),
-    countedTitle: WHATS_COUNTED,
-    counted,
+    view:
+      basis === null
+        ? null
+        : feeCheckScreen(engineFeeCheckView(basis), basis.held),
+    countedTitle: FEE_CHECK_COUNTED,
+    notCountedTitle: FEE_CHECK_NOT_COUNTED,
   }
 }
 
-// A level against the person's other cards: what the card adds there, a
-// row a line, in whole dollars that add up to the figure, the lines it
-// adds to first.
-function othersLevel(card: Card, l: FeeLevel): OthersLevel {
-  const lines = l.lines ?? []
-  const whole = wholeRows(
-    [...lines, ...l.bonuses].map((x) => x.added),
-    l.extra,
-  )
-  const { shortName: name } = names()
-  // "$15,000 in a calendar year", with the card's name when it's another's;
-  // one the card costs, "IHG One Rewards Premier misses its $15,000 spend
-  // bonus".
-  const bonusRow = (b: FeeBonus, added: number) => {
-    const what =
-      b.milestone === null
-        ? YEARLY_ROW.detail
-        : `${wholeDollars(b.milestone.spend)} in ${CAP_PERIODS[b.milestone.period]}`
-    return {
-      label: b.milestone === null ? YEARLY_ROW.label : SPEND_BONUS,
-      detail:
-        added < 0 && b.milestone !== null
-          ? `${name(b.cardId)} misses its ${wholeDollars(b.milestone.spend)} spend bonus`
-          : b.cardId === card.id
-            ? what
-            : `${name(b.cardId)}: ${what}`,
-    }
-  }
-  const cardNames = (s: FeeSide) => inOrder(s.cardIds.map(name))
-  // "3% on Chase Sapphire Preferred", "about 3.3% on Chase Sapphire
-  // Preferred and Chase Freedom Flex"
-  const onCards = (s: FeeSide) => `${rateWords(s)} on ${cardNames(s)}`
-  const versus = (own: FeeRate, rival: FeeSide | null) =>
-    rival === null
-      ? `${rateWords(own)} here`
-      : `${rateWords(own)} vs. ${onCards(rival)}`
-  const detail = (x: FeeLine, added: number) => {
-    const own = rateWords(x.own)
-    // Only on the spending it takes: the line's average would set its rate
-    // against another card's higher one.
-    if (added > 0 && x.part !== null)
-      return `${versus(x.part.own, x.part.rival)}, on ${wholeDollars(x.part.spend)} a year`
-    if (added !== 0) return versus(x.own, x.rival)
-    const other = x.winner?.cardIds.includes(card.id) ? x.rival : x.winner
-    if (other === null) return ''
-    if (other.rate <= x.own.rate || tenths(other.rate) === tenths(x.own.rate))
-      return `${cardNames(other)} ${alreadyEarn(other.cardIds.length)}`
-    const theirs = other.split
-      ? onCards(other)
-      : `${cardNames(other)} ${tenths(other.rate)}`
-    const its = x.own.split
-      ? `its average of about ${tenths(x.own.rate)}`
-      : `its ${own}`
-    return `${theirs} vs. ${its}`
-  }
-  const rows = [
-    ...lines.map((x, i) => {
-      const added = whole[i] ?? 0
-      return { label: x.label, detail: detail(x, added), added }
-    }),
-    ...l.bonuses.map((b, i) => {
-      const added = whole[lines.length + i] ?? 0
-      return { ...bonusRow(b, added), added }
-    }),
-  ]
-  return {
-    level: l.level,
-    monthly: l.monthly,
-    extra: l.extra,
-    rows: [
-      ...rows.filter((r) => r.added > 0).sort((a, b) => b.added - a.added),
-      ...rows.filter((r) => r.added < 0).sort((a, b) => a.added - b.added),
-      ...rows.filter((r) => r.added === 0),
-    ],
-  }
-}
-
-// The section after a tap: a spending level, or the credits picked (a held
-// card's as marked in the wallet, a card not held's as tried here).
-export function feeWorthView(request: {
-  basis: FeeBasis
-  level?: SpendingLevel | undefined
+// The section after a tap: a level, the credits picked (a held card's as
+// marked in the wallet, a card not held's as tried here) and what it's
+// compared with. Left out, each is as the section opens.
+export function feeCheckView(request: {
+  basis: FeeCheckBasis
+  level?: FeeCheckLevelId | undefined
   picked?: string[] | undefined
-  against?: FeeAgainst | undefined
-}): FeeView {
-  const b = request.basis
-  return feeView(
-    b,
-    request.level ?? 'typical',
-    request.picked ?? (b.mode === 'not-held' ? b.credits.map((x) => x.id) : []),
-    request.against ?? 'no-fee',
+  against?: FeeCheckAgainst | undefined
+}): FeeCheckScreen {
+  return feeCheckScreen(
+    engineFeeCheckView(request.basis, {
+      level: request.level,
+      picked: request.picked,
+      against: request.against,
+    }),
+    request.basis.held,
   )
 }
 
@@ -11334,8 +10902,8 @@ const engine = {
   catalogInfo: () => JSON.stringify(catalogInfo()),
   about: call(about),
   ratingMoment: call(ratingMoment),
-  cardFeeWorth: call(cardFeeWorth),
-  feeWorthView: call(feeWorthView),
+  cardFeeCheck: call(cardFeeCheck),
+  feeCheckView: call(feeCheckView),
   home: call(home),
   suggest: call(suggest),
   answer: call(answer),
