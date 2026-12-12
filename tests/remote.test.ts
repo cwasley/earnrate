@@ -844,6 +844,118 @@ describe('ChatGPT', () => {
   })
 })
 
+describe('registration limits', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  const APP_CLIENT_ID = 'https://app.example/oauth/client.json'
+  const APP_CALLBACK = 'https://app.example/callback'
+  const APP = {
+    client_name: 'Example App',
+    redirect_uris: [APP_CALLBACK],
+    token_endpoint_auth_method: 'none',
+    grant_types: ['authorization_code', 'refresh_token'],
+    response_types: ['code'],
+  }
+  const ON_SITE: [string, Partial<typeof APP>][] = [
+    [
+      'a callback on earnrate.dev',
+      { redirect_uris: [SITE_CALLBACKS[0] ?? ''] },
+    ],
+    [
+      'a callback on preview.earnrate.dev',
+      { redirect_uris: [SITE_CALLBACKS[1] ?? ''] },
+    ],
+  ]
+  const TOO_BIG: [string, Partial<typeof APP>][] = [
+    [
+      'more than ten callbacks',
+      {
+        redirect_uris: Array.from(
+          { length: 11 },
+          (_, i) => `${APP_CALLBACK}/${String(i)}`,
+        ),
+      },
+    ],
+    ['a name over 100 characters', { client_name: 'x'.repeat(101) }],
+  ]
+
+  const register = (d: ReturnType<typeof deployment>, metadata: typeof APP) =>
+    d.fetch('/oauth/register', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(metadata),
+    })
+
+  const authorize = (
+    d: ReturnType<typeof deployment>,
+    metadata: typeof APP | null,
+  ) => {
+    vi.stubGlobal('Cloudflare', {
+      compatibilityFlags: { global_fetch_strictly_public: true },
+    })
+    vi.stubGlobal('fetch', (input: string | URL | Request) => {
+      const url = input instanceof Request ? input.url : String(input)
+      return Promise.resolve(
+        url === APP_CLIENT_ID && metadata
+          ? Response.json({ client_id: APP_CLIENT_ID, ...metadata })
+          : new Response('not found', { status: 404 }),
+      )
+    })
+    const query = new URLSearchParams({
+      response_type: 'code',
+      client_id: APP_CLIENT_ID,
+      redirect_uri: metadata?.redirect_uris[0] ?? APP_CALLBACK,
+      code_challenge: 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM',
+      code_challenge_method: 'S256',
+      state: 'app-state',
+      scope: 'wallet',
+      resource: RESOURCE,
+    })
+    return d.fetch(`/authorize?${query.toString()}`, { redirect: 'manual' })
+  }
+
+  test('an app that registers itself is held to every limit', async () => {
+    const d = deployment()
+    expect((await register(d, APP)).status).toBe(201)
+    for (const [what, change] of [...ON_SITE, ...TOO_BIG]) {
+      const res = await register(d, { ...APP, ...change })
+      expect(res.status, what).toBe(400)
+      expect(await res.json(), what).toMatchObject({
+        error: 'invalid_client_metadata',
+      })
+    }
+  })
+
+  test("an app with a client metadata document can't use earnrate's own callbacks", async () => {
+    const d = deployment()
+    const allowed = await authorize(d, APP)
+    expect(allowed.status).toBe(200)
+    expect(await allowed.text()).toContain('name="handle"')
+    for (const [what, change] of ON_SITE) {
+      const res = await authorize(d, { ...APP, ...change })
+      expect(res.status, what).toBe(400)
+      expect(await res.text(), what).not.toContain('name="handle"')
+    }
+  })
+
+  test('the storage limits are for stored registrations only', async () => {
+    const d = deployment()
+    for (const [what, change] of TOO_BIG) {
+      const res = await authorize(d, { ...APP, ...change })
+      expect(res.status, what).toBe(200)
+    }
+  })
+
+  test("a document that can't be read is the app's error, not the server's", async () => {
+    const d = deployment()
+    const res = await authorize(d, null)
+    expect(res.status).toBe(400)
+    expect(await res.text()).not.toContain('name="handle"')
+  })
+})
+
 describe('rate limits', () => {
   const OPENAI_IP = '203.0.113.50' // any shared address that isn't Anthropic's
   const ANTHROPIC_IP = '160.79.105.20'

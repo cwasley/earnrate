@@ -1,5 +1,6 @@
 import {
   AuthorizationError,
+  CimdFetchError,
   OAuthAuthorizationServer,
   type AuthRequest,
   type OAuthHelpers,
@@ -49,6 +50,10 @@ async function readForm(request: Request): Promise<URLSearchParams> {
   return new URLSearchParams(text ?? '')
 }
 
+const SITE_REDIRECT = {
+  description: "Redirect URIs on earnrate.dev are earnrate's own.",
+}
+
 // Registrations are stored for months; anything bigger than an app needs
 // is refused so they can't fill storage.
 function registrationProblem(metadata: Record<string, unknown>) {
@@ -60,8 +65,7 @@ function registrationProblem(metadata: Record<string, unknown>) {
     return { description: 'Too many redirect URIs.' }
   if (typeof name === 'string' && name.length > 100)
     return { description: 'The client name is too long.' }
-  if (Array.isArray(uris) && uris.some(onSiteHost))
-    return { description: "Redirect URIs on earnrate.dev are earnrate's own." }
+  if (Array.isArray(uris) && uris.some(onSiteHost)) return SITE_REDIRECT
   return undefined
 }
 
@@ -286,6 +290,22 @@ export function makeAuth<Env extends AuthEnv>(
     await server.getOAuthApi(withClients(env)).revokeGrant(grantId, walletId)
   }
 
+  // A client metadata document never passes the registration endpoint, so
+  // its redirect URIs meet the earnrate.dev rule here, before the sign-in
+  // page is shown. The size limits guard stored registrations, which
+  // documents aren't.
+  async function parseChecked(
+    oauth: OAuthHelpers,
+    request: Request,
+  ): Promise<AuthRequest> {
+    const parsed = await oauth.parseAuthRequest(request)
+    if (parsed.clientId === SITE_CLIENT_ID) return parsed
+    const client = await oauth.lookupClient(parsed.clientId)
+    if (client?.redirectUris.some(onSiteHost))
+      throw new AuthorizationError('invalid_request', SITE_REDIRECT)
+    return parsed
+  }
+
   function connect(
     oauth: OAuthHelpers,
     request: AuthRequest,
@@ -312,7 +332,8 @@ export function makeAuth<Env extends AuthEnv>(
     error: string,
   ): Promise<Response> {
     const oauth = server.getOAuthApi(withClients(env))
-    const again = await oauth.parseAuthRequest(
+    const again = await parseChecked(
+      oauth,
       new Request(request.url, { method: 'GET' }),
     )
     return html(
@@ -333,7 +354,7 @@ export function makeAuth<Env extends AuthEnv>(
     const oauth = server.getOAuthApi(withClients(env))
     if (request.method === 'GET') {
       at('page')
-      const parsed = await oauth.parseAuthRequest(request)
+      const parsed = await parseChecked(oauth, request)
       const details = verified(
         parsed.clientId,
         await oauth.describeConsent(parsed),
@@ -414,6 +435,11 @@ export function makeAuth<Env extends AuthEnv>(
         step = s
       })
     } catch (e) {
+      if (e instanceof CimdFetchError)
+        return html(
+          errorPage("earnrate couldn't read that app's details."),
+          400,
+        )
       if (!(e instanceof AuthorizationError)) throw new SignInFailure(step, e)
       if (e.redirectTo) return Response.redirect(e.redirectTo, 302)
       return html(errorPage(e.description), 400)
