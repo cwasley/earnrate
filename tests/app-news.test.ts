@@ -17,9 +17,10 @@ import {
   appNewsProblems,
   currentNews,
   idsIn,
+  NewsEntrySchema,
   type NewsEntry,
 } from '../src/schema/app-news.ts'
-import { readAppNews } from '../scripts/app-news.ts'
+import { readAppNews, sitePathExists } from '../scripts/app-news.ts'
 import { ROOT } from './helpers.ts'
 
 const run = promisify(execFile)
@@ -126,17 +127,54 @@ describe('the announcement rules', () => {
     'Good at travel.car_rental now',
     'Works with Apple Pay',
     'APPLE news',
+    'Earn \u2010$5 back',
+    'Earn \u2011$5 back',
+    'Earn \u2012$5 back',
+    'Earn \u2013$5 back',
+    'Earn \u2014$5 back',
+    'Down \u207B5 points',
+    'Points - 5',
+    'Points \u2013 $5',
   ])('the text %j fails', (text) => {
     expect(problems([entry({ title: text.slice(0, 30) })])).toHaveLength(1)
     expect(problems([entry({ body: text })])).toHaveLength(1)
   })
 
-  test.for(['Dec 20 – Jan 5 only', '3–5 business days', 'Up to $95 back'])(
-    'the text %j passes',
-    (text) => {
-      expect(problems([entry({ body: text })])).toEqual([])
+  test.for(['/abroad', '/welcome-offers', '/a/b-c/'])(
+    'the path %j passes the schema',
+    (p) => {
+      expect(NewsEntrySchema.safeParse({ ...entry(), path: p }).success).toBe(
+        true,
+      )
     },
   )
+
+  test.for([
+    '/../package.json',
+    '/a/../b',
+    '/%2e%2e/package.json',
+    '/a%2Fb',
+    '/a%5cb',
+    '/a\\b',
+    '/abroad?x=1',
+    '/abroad#top',
+  ])('the path %j fails the schema', (p) => {
+    expect(NewsEntrySchema.safeParse({ ...entry(), path: p }).success).toBe(
+      false,
+    )
+  })
+
+  test.for([
+    'Dec 20 – Jan 5 only',
+    '3–5 business days',
+    'Up to $95 back',
+    'A short-lived, no-fee offer',
+    'Dec 20 to Jan 5',
+    'Dec 20 - Jan 5',
+    'Valid 20 - 25 days',
+  ])('the text %j passes', (text) => {
+    expect(problems([entry({ body: text })])).toEqual([])
+  })
 
   test('more than 2 announcements starting in any 30 days fails', () => {
     const at = (id: string, starts: string) =>
@@ -264,4 +302,53 @@ describe('yarn site:build sends the current announcements', () => {
     const dir = dirs.at(-1) ?? ''
     expect(existsSync(path.join(dir, 'out', CATALOG_VERSION_FILE))).toBe(false)
   }, 60_000)
+})
+
+describe('sitePathExists', () => {
+  const dirs: string[] = []
+  afterEach(async () => {
+    for (const d of dirs.splice(0))
+      await rm(d, { recursive: true, force: true })
+  })
+
+  const site = async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), 'earnrate-site-'))
+    dirs.push(dir)
+    const out = path.join(dir, 'out')
+    await mkdir(path.join(out, 'cards', 'gold'), { recursive: true })
+    await mkdir(path.join(out, 'app'), { recursive: true })
+    await mkdir(path.join(out, 'og'), { recursive: true })
+    await writeFile(path.join(out, 'abroad.html'), '')
+    await writeFile(path.join(out, 'cards', 'index.html'), '')
+    await writeFile(path.join(out, 'cards', 'gold', 'index.html'), '')
+    await writeFile(path.join(out, 'og', 'a.png'), '')
+    await writeFile(path.join(dir, 'secret.html'), '')
+    return out
+  }
+
+  test.for([
+    '/',
+    '/abroad',
+    '/cards',
+    '/cards/',
+    '/cards/gold',
+    '/cards/gold/',
+  ])('the page %j exists', async (p) => {
+    expect(sitePathExists(await site())(p)).toBe(true)
+  })
+
+  test.for([
+    '/app',
+    '/og',
+    '/og/a.png',
+    '/Abroad',
+    '/CARDS/gold',
+    '/cards/Gold',
+    '/../secret',
+    '/../secret.html',
+    '/%2e%2e/secret',
+    '/nope',
+  ])('the page %j does not exist', async (p) => {
+    expect(sitePathExists(await site())(p)).toBe(false)
+  })
 })

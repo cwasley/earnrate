@@ -1,6 +1,6 @@
 // Reads site/app-news.yaml and checks it for scripts/build-app-catalog.ts,
 // which sends its current entries as `news` in catalog-version.json.
-import { existsSync } from 'node:fs'
+import { readdirSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -24,22 +24,38 @@ export async function readAppNews(file = APP_NEWS_FILE): Promise<AppNews> {
   return parsePart('site/app-news.yaml', raw, AppNewsSchema)
 }
 
-// A page in the built site `out` or in the site's own files, as
-// tests/pages.test.ts looks for one; yarn site:build builds the pages first.
+// A page of the built site `out`: an .html file or a folder's index.html,
+// matched by exact name even on a case-insensitive disk.
 export const sitePathExists =
   (out: string) =>
   (href: string): boolean => {
-    const p = decodeURIComponent(href.split(/[?#]/)[0] ?? '')
+    const p = decodeURIComponent(href)
     if (p === '/') return true
-    const candidates = p.endsWith('/')
-      ? [path.join(out, p, 'index.html')]
-      : [
-          path.join(out, `${p}.html`),
-          path.join(out, p),
-          path.join(ROOT, 'site', `${p}.html`),
-          path.join(ROOT, 'site/public', p),
-        ]
-    return candidates.some((c) => existsSync(c))
+    const parts = p.split('/').slice(1)
+    const folder = parts.at(-1) === ''
+    if (folder) parts.pop()
+    if (parts.some((s) => s === '' || s === '.' || s === '..')) return false
+    const hasEntry = (dir: string, name: string, wantDir: boolean) => {
+      try {
+        return readdirSync(dir, { withFileTypes: true }).some(
+          (e) => e.name === name && (wantDir ? e.isDirectory() : e.isFile()),
+        )
+      } catch {
+        return false
+      }
+    }
+    let dir = out
+    for (const s of parts.slice(0, -1)) {
+      if (!hasEntry(dir, s, true)) return false
+      dir = path.join(dir, s)
+    }
+    const last = parts.at(-1) as string
+    if (folder || hasEntry(dir, last, true))
+      return (
+        hasEntry(dir, last, true) &&
+        hasEntry(path.join(dir, last), 'index.html', false)
+      )
+    return hasEntry(dir, `${last}.html`, false)
   }
 
 // The entries to send on `today`, or a throw naming every rule broken.

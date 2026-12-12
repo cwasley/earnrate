@@ -24,6 +24,10 @@ const NewsId = z
 const SitePath = z
   .string()
   .regex(/^\/(?!\/)\S*$/, 'expected an earnrate.dev path like /abroad')
+  .refine(
+    (p) => !/[?#\\]|%2e|%2f|%5c/i.test(p) && !p.split('/').includes('..'),
+    'a path takes no .., encoded dot or slash, backslash, query or fragment',
+  )
 
 export const NewsEntrySchema = z.strictObject({
   id: NewsId,
@@ -66,7 +70,11 @@ export function idsIn(value: unknown, out = new Set<string>()): Set<string> {
   return out
 }
 
-const MINUS = /[−﹣－]|\$[-‒–—]\d|(?<![\p{L}\p{N}%])[-‒–—]\$?\d/u
+const DASH = '[-\\u2010-\\u2014]'
+const MINUS = new RegExp(
+  `[−﹣－⁻]|\\$\\s?${DASH}\\d|(?<![\\p{L}\\p{N}%])${DASH}\\$?\\d|(?<=[^\\p{N}%\\s]\\s+)${DASH}\\s+\\$?\\d`,
+  'u',
+)
 const TOKEN = /(?<![\w/.#=:@-])[a-z0-9]+(?:[-_.][a-z0-9]+)+(?![\w/@-])/g
 
 function textProblems(entry: NewsEntry, ids: ReadonlySet<string>): string[] {
