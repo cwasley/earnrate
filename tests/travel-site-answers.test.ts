@@ -77,3 +77,38 @@ describe("a travel site's own credit in an answer about a booking there", () => 
     expect(rec.ranked[0]?.credit?.assumedUsed).toBeUndefined()
   })
 })
+
+describe('a kind of booking named with a travel site', () => {
+  const resolved = (text: string) =>
+    resolvePlace(catalog, text, null).merchantId
+
+  test.each([
+    ['hotel through AAdvantage Hotels', 'aadvantage-hotels'],
+    ['rental car through AAdvantage Cars', 'aadvantage-cars'],
+    ['activity through Citi Travel', 'citi-travel-attractions'],
+    ['Citi Travel activities', 'citi-travel-attractions'],
+    ['hotels booked through Chase Travel', 'chase-travel-hotels'],
+  ])('%s is the booking the site data lists', (text, id) => {
+    expect(resolved(text)).toBe(id)
+  })
+
+  test.each([
+    ['hotel through Bank of America Travel Center', 'bofa-travel-center'],
+    ['hotel through SoFi Travel', 'sofi-travel'],
+    ['hotel through TrueBlue Travel', 'trueblue-travel'],
+    ['cruise through Costco Travel', 'costco-travel'],
+    ['cruise booked on Chase Travel', 'chase-travel'],
+    ['cruises through Chase Travel', 'chase-travel'],
+    ['vacation rentals through Chase Travel', 'chase-travel'],
+    ['Chase Travel cruise', 'chase-travel'],
+  ])('%s, a kind with no booking of its own there, is the site', (text, id) => {
+    expect(resolved(text)).toBe(id)
+  })
+
+  test.each([
+    ['pizza through Chase Travel', null],
+    ['airbnb through Chase Travel', 'airbnb'],
+  ])('%s is not taken for a booking there', (text, id) => {
+    expect(resolved(text)).toBe(id)
+  })
+})

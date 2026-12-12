@@ -124,41 +124,67 @@ function bookingWords(words: string): string[] {
   return orders.flatMap(numberForms)
 }
 
-// Each travel site's names, to what's booked there and the booking it is:
-// built from the data's `kind: portal` merchants, their `booked_via`, each
-// booking's name ("Activity through Capital One Travel") and, where the
-// data says it, what the booking is for ("activities").
-const siteBookingIndexes = new WeakMap<
-  Merchant[],
-  { size: number; sites: Map<string, Map<string, Merchant>> }
->()
-function siteBookings(catalog: Catalog): Map<string, Map<string, Merchant>> {
+// Each travel site's names, to the site and what's booked there: built from
+// the data's travel sites (`data/travel-sites.yaml`, and `kind: portal`
+// merchants with `booked_via`), each booking's name ("Activity through
+// Capital One Travel"), its aliases that start with the site's name ("citi
+// travel activity"), what the data says it's for ("activities"), and a
+// site's own `what` (AAdvantage Hotels: hotels). `kinds` are the words for
+// a kind of booking anywhere: a booking's name that isn't also a store's
+// ("Hotel", not "Airbnb"), so a kind a site has no booking for goes to the
+// site itself.
+type SiteIndex = {
+  size: number
+  sites: Map<string, { site: Merchant; things: Map<string, Merchant> }>
+  kinds: Set<string>
+}
+const siteBookingIndexes = new WeakMap<Merchant[], SiteIndex>()
+function siteBookings(catalog: Catalog): SiteIndex {
   const { overrides, seed } = catalog.merchants
   const size = overrides.length + seed.length
   const known = siteBookingIndexes.get(overrides)
-  if (known?.size === size) return known.sites
-  const sites = new Map<string, Map<string, Merchant>>()
-  for (const portal of [...overrides, ...seed]) {
-    if (portal.kind !== 'portal' || portal.booked_via.length === 0) continue
+  if (known?.size === size) return known
+  const merchants = [...overrides, ...seed]
+  const stores = new Set(
+    merchants
+      .filter((m) => m.kind !== 'booking')
+      .flatMap((m) => [m.name, ...m.aliases].map(normalizeMerchantName)),
+  )
+  const whatOf = (id: string) =>
+    catalog.travelSites?.find((s) => s.merchant === id)?.what
+  const sites: SiteIndex['sites'] = new Map()
+  const kinds = new Set<string>()
+  for (const site of merchants) {
+    if (site.kind === 'booking') continue
+    const listed = catalog.travelSites?.some((s) => s.merchant === site.id)
+    if (!listed && (site.kind !== 'portal' || site.booked_via.length === 0))
+      continue
+    const keys = [site.name, ...site.aliases].map(normalizeMerchantName)
     const things = new Map<string, Merchant>()
-    for (const id of portal.booked_via) {
-      const booking = findMerchant(catalog, id)
-      if (booking?.kind !== 'booking') continue
-      const named = /^(.+?) through /i.exec(booking.name)?.[1]
-      const what = catalog.travelSites?.find((s) => s.merchant === id)?.what
-      for (const thing of [named, what]) {
-        if (thing === undefined) continue
-        for (const form of bookingWords(normalizeMerchantName(thing)))
-          if (!things.has(form)) things.set(form, booking)
+    const add = (thing: string | undefined, to: Merchant, kind: boolean) => {
+      if (thing === undefined) return
+      for (const form of bookingWords(normalizeMerchantName(thing))) {
+        if (!things.has(form)) things.set(form, to)
+        if (kind && !stores.has(form)) kinds.add(form)
       }
     }
-    for (const key of [portal.name, ...portal.aliases]) {
-      const site = normalizeMerchantName(key)
-      if (!sites.has(site)) sites.set(site, things)
+    add(whatOf(site.id), site, false)
+    for (const id of site.booked_via) {
+      const booking = findMerchant(catalog, id)
+      if (booking?.kind !== 'booking') continue
+      add(/^(.+?) through /i.exec(booking.name)?.[1], booking, true)
+      add(whatOf(id), booking, false)
+      for (const alias of booking.aliases.map(normalizeMerchantName)) {
+        const key = keys.find((k) => alias.startsWith(`${k} `))
+        if (key) add(alias.slice(key.length + 1), booking, true)
+      }
     }
+    for (const key of keys)
+      if (!sites.has(key)) sites.set(key, { site, things })
   }
-  siteBookingIndexes.set(overrides, { size, sites })
-  return sites
+  const index = { size, sites, kinds }
+  siteBookingIndexes.set(overrides, index)
+  return index
 }
 
 const BOOKING_LEAD =
@@ -169,24 +195,30 @@ const THING_THEN_SITE =
 
 // A booking on a card's travel site, said either way round: "activities
 // booked through Capital One Travel", "hotel via Chase Travel", "Capital
-// One Travel rental cars". Only kinds of booking the site's data lists.
+// One Travel rental cars". A kind of booking the site's data doesn't list
+// ("cruise through Costco Travel") is the site itself.
 function siteBooking(catalog: Catalog, query: string): Merchant | undefined {
-  const sites = siteBookings(catalog)
-  const thingIn = (things: Map<string, Merchant>, words: string) =>
-    things.get(words.replace(BOOKING_LEAD, '').replace(BOOKING_NOUN, ''))
+  const { sites, kinds } = siteBookings(catalog)
+  const thingAt = (
+    at: { site: Merchant; things: Map<string, Merchant> },
+    words: string,
+  ) => {
+    const thing = words.replace(BOOKING_LEAD, '').replace(BOOKING_NOUN, '')
+    return at.things.get(thing) ?? (kinds.has(thing) ? at.site : undefined)
+  }
   const thenSite = THING_THEN_SITE.exec(query)
   if (thenSite) {
-    const things = sites.get(thenSite[2] ?? '')
-    const found = things && thingIn(things, thenSite[1] ?? '')
+    const at = sites.get(thenSite[2] ?? '')
+    const found = at && thingAt(at, thenSite[1] ?? '')
     if (found) return found
   }
   const bare = query.replace(/^the\s+/, '')
   let best: { site: string; found: Merchant } | undefined
-  for (const [site, things] of sites) {
+  for (const [site, at] of sites) {
     if (!bare.startsWith(`${site} `) || site.length <= (best?.site.length ?? 0))
       continue
-    const found = thingIn(
-      things,
+    const found = thingAt(
+      at,
       bare.slice(site.length + 1).replace(/^for\s+/, ''),
     )
     if (found) best = { site, found }
