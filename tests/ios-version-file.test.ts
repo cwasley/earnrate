@@ -10,6 +10,7 @@ import { transform } from 'esbuild'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import { versionFile } from '../src/data/catalog-file.ts'
 import { loadCatalog } from '../src/data/load.ts'
+import type { Catalog } from '../src/schema/catalog.ts'
 import { checkedEvidence, quotesHash } from '../src/schema/checks.ts'
 import { ROOT } from './helpers.ts'
 
@@ -39,35 +40,42 @@ do {
 
 // What yarn site:build writes once a source check has passed: the shape
 // build 49's reader keeps.
-const built = versionFile(
-  { format: 1, version: '2026.12.05.6' },
-  {
-    ...catalog,
-    checks: {
-      version: 1,
-      cards: Object.fromEntries(
-        catalog.cards.slice(0, 3).map((c) => [
-          c.id,
-          {
-            full: {
-              passed: '2099-01-01',
-              hash: quotesHash(
-                { evidence: checkedEvidence(catalog, c) },
-                'full',
-              ),
-              by: 'automatic' as const,
-            },
-            offers: {
-              passed: '2099-01-02',
-              hash: quotesHash(c, 'offers'),
-              by: 'automatic' as const,
-            },
+const checked: Catalog = {
+  ...catalog,
+  checks: {
+    version: 1,
+    cards: Object.fromEntries(
+      catalog.cards.slice(0, 3).map((c) => [
+        c.id,
+        {
+          full: {
+            passed: '2099-01-01',
+            hash: quotesHash({ evidence: checkedEvidence(catalog, c) }, 'full'),
+            by: 'automatic' as const,
           },
-        ]),
-      ),
-    },
+          offers: {
+            passed: '2099-01-02',
+            hash: quotesHash(c, 'offers'),
+            by: 'automatic' as const,
+          },
+        },
+      ]),
+    ),
   },
-)
+}
+const built = versionFile({ format: 1, version: '2026.12.05.6' }, checked)
+// The same with an announcement (site/app-news.yaml) beside the checks.
+const withNews = versionFile({ format: 1, version: '2026.12.05.6' }, checked, [
+  {
+    id: '2026-12-20-new-card',
+    title: 'A new card worth a look',
+    body: 'The best card for groceries changed this week.',
+    starts: '2026-12-20',
+    ends: '2027-01-05',
+    card: catalog.cards[0]?.id ?? '',
+    for: { lacks: [catalog.cards[0]?.id ?? ''] },
+  },
+])
 
 // iPhone 1.3 (build 45, on the App Store) decodes the version file with this
 // struct and nothing else; Codable skips keys it doesn't declare.
@@ -94,6 +102,7 @@ const FILES: Record<string, unknown> = {
     version: '2026.12.05.6',
     checks: { 'amex-platinum': '2026-12-01' },
   },
+  news: withNews,
   without: { format: 1, version: '2026.12.05.6' },
   odd: { format: 1, version: '2026.12.05.6', checks: ['amex-platinum'] },
 }
@@ -109,6 +118,7 @@ beforeAll(async () => {
   await mkdir(path.join(dir, 'old'))
   await writeFile(path.join(dir, 'old', 'main.swift'), APP_1_3)
   await writeFile(path.join(dir, 'built.json'), JSON.stringify(built))
+  await writeFile(path.join(dir, 'news.json'), JSON.stringify(withNews))
   await run(
     'xcrun',
     [
@@ -154,8 +164,20 @@ afterAll(async () => {
   if (dir !== '') await rm(dir, { recursive: true, force: true })
 })
 
-const fetchVersion = async (name: string) =>
-  (await run(path.join(dir, 'fetch'), [`${base}/${name}/`])).stdout.trim()
+const fetchVersion = async (name: string, fetcher = 'fetch') =>
+  (await run(path.join(dir, fetcher), [`${base}/${name}/`])).stdout.trim()
+
+const sorted = (o: object): object =>
+  Object.fromEntries(
+    Object.entries(o)
+      .sort(([a], [b]) => (a < b ? -1 : 1))
+      .map(([k, v]) => [
+        k,
+        typeof v === 'object' && v !== null ? sorted(v as object) : v,
+      ]),
+  )
+const builtRead = () =>
+  `version 2026.12.05.6\nchecks ${JSON.stringify(sorted(built.checks ?? {}))}`
 
 describe.skipIf(!swiftc)("the app's card data check", () => {
   test('reads a version file with check days, and keeps them', async () => {
@@ -173,18 +195,24 @@ describe.skipIf(!swiftc)("the app's card data check", () => {
     expect(
       Object.keys(typeof offers === 'object' ? offers.days : {}),
     ).toHaveLength(2)
-    const sorted = (o: object): object =>
-      Object.fromEntries(
-        Object.entries(o)
-          .sort(([a], [b]) => (a < b ? -1 : 1))
-          .map(([k, v]) => [
-            k,
-            typeof v === 'object' && v !== null ? sorted(v as object) : v,
-          ]),
-      )
-    expect(await fetchVersion('built')).toBe(
-      `version 2026.12.05.6\nchecks ${JSON.stringify(sorted(built.checks ?? {}))}`,
-    )
+    expect(await fetchVersion('built')).toBe(builtRead())
+  })
+
+  test('reads one with news beside the checks, keeping the checks as sent and none of the news', async () => {
+    expect(Object.keys(withNews)).toEqual([
+      'format',
+      'version',
+      'checks',
+      'news',
+    ])
+    expect(await fetchVersion('news')).toBe(builtRead())
+  })
+
+  test('iPhone 1.3 reads one with news too', async () => {
+    const { stdout } = await run(path.join(dir, 'decode-1.3'), [
+      path.join(dir, 'news.json'),
+    ])
+    expect(stdout.trim()).toBe('version 2026.12.05.6')
   })
 
   test('iPhone 1.3 reads that file too, ignoring the checks and offer days', async () => {
@@ -248,4 +276,64 @@ describe.skipIf(!shipped)('engines already shipped', () => {
       ),
     )
   })
+})
+
+const shippedFile = async (commit: string, file: string) =>
+  (
+    await run('git', ['show', `${commit}:ios/earnrate/earnrate/${file}`], {
+      cwd: ROOT,
+      maxBuffer: 64 * 1024 * 1024,
+    })
+  ).stdout
+
+// CardData.swift and Engine.swift as those builds shipped them, each distinct
+// pair compiled once with the fetcher harness.
+const shippedFetcher = new Map<string, string>()
+
+describe.skipIf(!shipped || !swiftc)('apps already shipped', () => {
+  beforeAll(async () => {
+    const byPair = new Map<string, string>()
+    for (const commit of SHIPPED) {
+      const files = await Promise.all(
+        ['CardData.swift', 'Engine.swift'].map((f) => shippedFile(commit, f)),
+      )
+      const pair = files.join('\u0000')
+      const done = byPair.get(pair)
+      if (done !== undefined) {
+        shippedFetcher.set(commit, done)
+        continue
+      }
+      const src = path.join(dir, commit)
+      await mkdir(src)
+      await writeFile(path.join(src, 'CardData.swift'), files[0] ?? '')
+      await writeFile(path.join(src, 'Engine.swift'), files[1] ?? '')
+      await writeFile(path.join(src, 'main.swift'), HARNESS)
+      const name = `fetch-${commit}`
+      await run(
+        'xcrun',
+        [
+          'swiftc',
+          '-swift-version',
+          '5',
+          '-o',
+          path.join(dir, name),
+          ...['CardData.swift', 'Engine.swift', 'main.swift'].map((f) =>
+            path.join(src, f),
+          ),
+        ],
+        { timeout: 120_000 },
+      )
+      byPair.set(pair, name)
+      shippedFetcher.set(commit, name)
+    }
+  }, 360_000)
+
+  test.each(SHIPPED)(
+    "%s's CardData.swift reads a version file with news as it reads one without",
+    async (commit) => {
+      expect(await fetchVersion('news', shippedFetcher.get(commit) ?? '')).toBe(
+        builtRead(),
+      )
+    },
+  )
 })
