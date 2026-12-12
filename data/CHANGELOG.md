@@ -2,6 +2,10 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.11.3
+
+No rates, credits or offers changed, and nothing shown changes yet. `data/perks.yaml` records the plain no-fee cards that earn 2% on everything (`fee_baseline`): Wells Fargo Active Cash, Fidelity Rewards Visa Signature, SoFi Unlimited 2% and Bread Cashback, each held by the integrity check to its own card file (no fee, no membership, one rate at the currency's default value). A coming change to card pages' annual-fee section weighs fee cards against that 2%. Citi Double Cash isn't one: hotels, car rentals and attractions booked through Citi Travel earn 5%.
+
 ## 2026.12.11.2
 
 No rates or offers changed. **U.S. Bank Cash+** (`usbank-cash-plus`): U.S. Bank's [category help page](https://www.usbank.com/customer-service/knowledge-base/KB0198361.html) (read 2026-12-11, now one of the card's sources) gives each quarter's window for choosing categories ("Categories can be chosen up to 45 calendar days before each quarter begins"): for January to March it opens November 17 and the last day to choose is December 26, then February 15 to March 26, May 17 to June 25 and August 17 to September 25. Chosen later, "Bonus earnings are not retroactive" and "It’ll take three business days for bonus earnings to become effective". `data/perks.yaml` records the windows (`choose_ahead`), so the to-do asks from 14 days before the last day (Dec 12 for Q1) and gives that day, not the quarter's end, and once it's past says picks made now start three business days later and aren't backdated.

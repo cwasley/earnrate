@@ -3,6 +3,20 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.11.3'
+  date: 2026-12-11
+  changes:
+    - cause: addition
+      cards:
+        [
+          wells-fargo-active-cash,
+          fidelity-rewards-visa-signature,
+          sofi-unlimited-2,
+          bread-cashback-amex,
+        ]
+      field: base_rate
+      summary: These four are recorded in data/perks.yaml as the plain no-fee cards that earn 2% on everything (fee_baseline), the yardstick a coming change to card pages' annual-fee section will weigh fee cards against. Each one's own rates already say it, and nothing shown changes yet. Citi Double Cash isn't one, since hotels, car rentals and attractions booked through Citi Travel earn 5%.
+
 - version: '2026.12.11.2'
   date: 2026-12-11
   changes:
