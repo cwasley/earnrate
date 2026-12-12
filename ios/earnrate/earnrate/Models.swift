@@ -1832,6 +1832,9 @@ struct FeeCheckScreen: Decodable, Equatable {
     let rows: Rows
     let notCounted: NotCounted?
     let breakEven: String?
+    // A held card's credits not yet marked, counted: "Counting its $424 in
+    // credits, it would be $308 ahead."
+    let ifMarkedLine: String?
     let credits: Credits?
     let counted: [String]
     let legend: [Legend]

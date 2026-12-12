@@ -218,6 +218,9 @@ export type FeeCheckView = {
   // "Counting its $424 in credits, it would be $308 ahead. Say which ones
   // you use and they'll be counted."
   ifMarked: string | null
+  // The same without the ask, as a screen shows it under the result, where
+  // the credit picker sits right below.
+  ifMarkedLine: string | null
 }
 
 const LEVEL_NAMES: Record<SpendingLevel, string> = {
@@ -1177,10 +1180,12 @@ export function feeCheckView(
           against,
           picked: [...picked, ...unmarkedIds],
         })
-  const ifMarked =
+  const ifMarkedLine =
     marked === null || unmarked <= 0
       ? null
-      : `Counting its ${chosen.length === 0 ? '' : 'other '}${wholeDollars(unmarked)} in credits, it would be ${marked.kind === 'even' ? 'about even' : marked.result}. ${IF_MARKED_ASK}`
+      : `Counting its ${chosen.length === 0 ? '' : 'other '}${wholeDollars(unmarked)} in credits, it would be ${marked.kind === 'even' ? 'about even' : marked.result}.`
+  const ifMarked =
+    ifMarkedLine === null ? null : `${ifMarkedLine} ${IF_MARKED_ASK}`
 
   const view: FeeCheckView = {
     headline,
@@ -1217,6 +1222,7 @@ export function feeCheckView(
     said: (against === 'cards' ? lv.said.cards : null) ?? lv.said.baseline,
     sentence,
     ifMarked,
+    ifMarkedLine,
   }
   if (b.perks.length === 0) return view
 

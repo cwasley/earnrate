@@ -190,6 +190,9 @@ function Top({ v }: { v: FeeCheckView }) {
           {v.zero.note}
         </p>
       )}
+      {v.ifMarkedLine === null ? null : (
+        <p class="fee-note">{v.ifMarkedLine}</p>
+      )}
       {v.breakEven === null ? null : <p class="fee-note">{v.breakEven}</p>}
     </>
   )
