@@ -1,59 +1,120 @@
-// "Is the annual fee worth it?" on a card page: feeVerdict's answer (a
-// verdict, one yearly figure and its meter, and for a card whose credits
-// decide it a row each for using none, some or all of them), with what's
-// counted one tap away.
+// "Is the fee worth it?" on a card page: `feeCheckView` next to a no-fee
+// card at `fee_baseline`'s rate, one view per level (Less, Typical, More,
+// or how much the card's brand is used), each built here and switched with
+// radio buttons and :has(), with no script. Every dropdown starts closed.
+// A static page can't know the visitor's cards, so "Your cards" is a link
+// to /rate.
+import type { Card } from '../../src/schema/card.ts'
 import {
-  BREAK_EVEN,
-  feeVerdict,
-  WHATS_COUNTED,
-  type FeeVerdict,
-} from '../../src/engine/fee-verdict.ts'
-import type { FeeWorth } from '../../src/engine/fee-worth.ts'
+  FEE_CHECK_COMPARED,
+  FEE_CHECK_COUNTED,
+  FEE_CHECK_NOT_COUNTED,
+  FEE_CHECK_TITLE,
+  feeCheckBasis,
+  feeCheckView,
+  type FeeCheckBasis,
+  type FeeCheckView,
+} from '../../src/engine/fee-check.ts'
+import { feeBar, feeLegend, morePerks } from '../../src/format/fee-bar.ts'
 import { wholeDollars } from '../../src/engine/text.ts'
-import {
-  cheaperCardsNote,
-  cheaperCardsTable,
-  cheaperCardsText,
-  type CheaperCards,
-} from './cheaper-cards.ts'
 import type { PageContext } from './context.ts'
 import { esc } from './site.ts'
 
-const pct = (part: number, whole: number) =>
-  `${String(Math.round((Math.min(part, whole) / whole) * 1000) / 10)}%`
+// Where a card page sends "Your cards": /rate, with the card to weigh.
+export const yourCardsHref = (cardId: string) => `/rate#fee=${cardId}`
 
-function meterHtml(m: NonNullable<FeeVerdict['meter']>): string {
-  const mark = pct(m.mark, m.max)
-  return `<div class="worth-meter" aria-hidden="true"><div class="worth-even-row"><span class="worth-even" style="--at:${mark}">${esc(BREAK_EVEN)}</span></div><div class="worth-track">${m.fill > 0 ? `<div class="worth-fill" style="width:${pct(m.fill, m.max)}"></div>` : ''}<div class="worth-mark" style="left:${mark}"></div></div><div class="worth-scale"><span>${esc(wholeDollars(0))}</span><span>${esc(m.maxLabel)}</span></div></div>`
+const YOUR_CARDS = 'Your cards'
+
+function barHtml(v: FeeCheckView): string {
+  const bar = feeBar(v)
+  return `<div class="fee-bar" aria-hidden="true"><div class="fee-track">${bar.segments.map((s) => `<span data-part="${s.kind}" style="width:${String(s.width)}%"></span>`).join('')}</div><i class="fee-tick" style="--at:${String(bar.tick)}%"></i></div>`
 }
 
-export function feeWorthSection(
-  ctx: PageContext,
-  w: FeeWorth,
-  cheaper: CheaperCards | null = null,
-): string {
-  const v = feeVerdict(ctx.catalog, w, ctx.today)
-  const rows =
-    v.rows.length === 0
+// What the section says above its tap at one level.
+export function feeTopHtml(v: FeeCheckView): string {
+  const legend = feeLegend(v)
+    .map(
+      (l) =>
+        `<li><i data-part="${l.kind}"></i>${esc(l.label)} <strong>${esc(wholeDollars(l.value))}</strong></li>`,
+    )
+    .join('')
+  const result =
+    v.zero === null
+      ? `<p class="fee-result" data-kind="${v.kind}"><strong>${esc(v.result)}</strong> ${esc(v.resultNote)}</p>`
+      : `<p class="fee-result" data-kind="zero">${esc(v.zero.note)}</p>`
+  return `<p class="fee-headline">${esc(v.headline)}</p>${barHtml(v)}<div class="fee-legend"><ul>${legend}</ul><p>Fee <strong>${esc(wholeDollars(v.fee))}</strong></p></div>${result}${v.breakEven === null ? '' : `<p class="fee-note">${esc(v.breakEven)}</p>`}`
+}
+
+// The dropdowns under the tap, and the perks named.
+export function feeRestHtml(v: FeeCheckView): string {
+  const rows = `<details class="fee-more"><summary>${esc(v.rows.title)}</summary><dl class="fee-rows">${v.rows.items
+    .map(
+      (r) =>
+        `<div${r.zero ? ' data-zero' : ''}><dt>${esc(r.label)}${r.detail === '' ? '' : `<span>${esc(r.detail)}</span>`}</dt><dd>${esc(r.value)}</dd></div>`,
+    )
+    .join('')}</dl></details>`
+  const credits =
+    v.credits === null
       ? ''
-      : `<dl class="facts worth-rows">${v.rows.map((r) => `<div><dt>${esc(r.label)}</dt><dd class="${r.tone}">${esc(r.value)}</dd></div>`).join('')}</dl>`
-  return `<h2 id="annual-fee">Is the annual fee worth it?</h2>
-      <div class="worth">
-      <p class="worth-verdict ${v.tone}">${esc(v.verdict)}</p>
-      <p class="worth-figure">${esc(v.figure)}</p>
-      <p class="worth-note">${esc(v.figureNote)}</p>
-      ${v.creditsLine === null ? '' : `<p class="worth-note">${esc(v.creditsLine)}</p>`}
-      ${v.meter === null ? '' : meterHtml(v.meter)}
-      ${rows}
-      <p class="muted worth-typical">${esc(v.typical)}</p>
-      </div>${
-        cheaper === null
-          ? ''
-          : `
-      <p>Against cheaper cards, on typical spending:</p>
-      ${cheaperCardsTable(ctx, cheaper)}`
-      }
-      <details class="fine"><summary>${esc(WHATS_COUNTED)}</summary>${v.counted.map((t) => `<p>${esc(t)}</p>`).join('')}
-      ${cheaper === null ? '' : `${cheaperCardsText(ctx, cheaper)}<p class="muted">${esc(cheaperCardsNote(w.card))}</p>`}
-      </details>`
+      : `<details class="fee-more"><summary>${esc(v.credits.title)} <span class="fee-sum">${esc(v.credits.summary)}</span></summary><ul class="fee-credits">${v.credits.tiles
+          .map(
+            (t) =>
+              `<li${t.picked ? ' data-picked' : ''}><span>${esc(t.name)}${t.worth === null ? '' : ` <strong>${esc(t.worth)}</strong>`}</span><span class="fee-tile-note">${esc(t.picked ? 'Counted' : (t.needs ?? 'Not counted'))}</span></li>`,
+          )
+          .join('')}</ul></details>`
+  const n = v.notCounted
+  const perks =
+    n === null || n.shown.length + n.more.length === 0
+      ? ''
+      : `<div class="fee-perks"><p class="fee-perks-title">${esc(FEE_CHECK_NOT_COUNTED)}</p>${n.shown.length === 0 ? '' : `<ul>${n.shown.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>`}${n.more.length === 0 ? '' : `<details class="fee-more"><summary>${esc(morePerks(n.shown.length, n.more.length))}</summary><ul>${n.more.map((p) => `<li>${esc(p)}</li>`).join('')}</ul></details>`}</div>`
+  return `${rows}${credits}${perks}`
+}
+
+export function feeCheckViews(
+  basis: FeeCheckBasis,
+): { id: string; view: FeeCheckView; first: boolean }[] {
+  const first = feeCheckView(basis)
+  if (first.tap === null)
+    return [{ id: basis.tap.level, view: first, first: true }]
+  return first.tap.options.map((o) => ({
+    id: o.id,
+    view: feeCheckView(basis, { level: o.id }),
+    first: o.id === first.tap?.selected,
+  }))
+}
+
+export function feeWorthSection(ctx: PageContext, card: Card): string {
+  const basis = feeCheckBasis(ctx.catalog, card, ctx.today)
+  if (basis === null) return ''
+  const views = feeCheckViews(basis)
+  const tap = (views.find((x) => x.first) ?? views[0])?.view.tap ?? null
+  const at = (id: string, first: boolean) =>
+    ` data-level="${esc(id)}"${first ? ' data-first' : ''}`
+  const each = (render: (v: FeeCheckView) => string, tag = 'div') =>
+    views
+      .map(
+        ({ id, view, first }) =>
+          `<${tag} class="fee-level"${at(id, first)}>${render(view)}</${tag}>`,
+      )
+      .join('')
+  const baseline = views[0]?.view.resultNote.replace(/^next to /, '') ?? ''
+  const against = `<p class="fee-label">${esc(FEE_CHECK_COMPARED)}</p><div class="seg fee-against"><a href="${esc(yourCardsHref(card.id))}">${esc(YOUR_CARDS)}</a><span aria-current="true">${esc(baseline.charAt(0).toUpperCase() + baseline.slice(1))}</span></div>`
+  const tapHtml =
+    tap === null
+      ? ''
+      : `<div class="fee-tap"><p class="fee-label" id="fee-ask">${esc(tap.ask)}</p><div class="seg" role="radiogroup" aria-labelledby="fee-ask">${tap.options
+          .map(
+            (o) =>
+              `<label><input type="radio" name="fee-level" value="${esc(o.id)}"${o.id === tap.selected ? ' checked' : ''} />${esc(o.name)}</label>`,
+          )
+          .join('')}</div>${each((v) => esc(v.tap?.hint ?? ''), 'p')}</div>`
+  const counted = views[0]?.view.counted ?? []
+  return `<h2 id="annual-fee">${esc(FEE_CHECK_TITLE)}</h2>
+      ${against}
+      <div class="fee-check">
+      ${each(feeTopHtml)}
+      ${tapHtml}
+      ${each(feeRestHtml)}
+      </div>
+      <details class="fine"><summary>${esc(FEE_CHECK_COUNTED)}</summary>${counted.map((t) => `<p>${esc(t)}</p>`).join('')}</details>`
 }

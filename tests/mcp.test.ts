@@ -7,10 +7,12 @@ import { WALLET_ENV_VAR } from '../src/brand.ts'
 import { FileWalletStore } from '../src/data/file-store.ts'
 import { offerHigh } from '../src/engine/offer-history.ts'
 import { JsonWalletStore } from '../src/data/store.ts'
-import { DETAILS_LEFT_OUT } from '../src/engine/card-details.ts'
-import { WalletCardSchema } from '../src/schema/wallet.ts'
-import { feeVerdict } from '../src/engine/fee-verdict.ts'
-import { feeWorthKit, TRANSFER_VALUES } from '../src/engine/fee-worth.ts'
+import {
+  DETAILS_LEFT_OUT,
+  type FeeCheckAnswer,
+} from '../src/engine/card-details.ts'
+import { loadWallet } from '../src/data/load.ts'
+import { feeCheckBasis, feeCheckView } from '../src/engine/fee-check.ts'
 import type { Recommendation } from '../src/engine/types.ts'
 import type { WalletSummary } from '../src/engine/wallet-summary.ts'
 import { PROMPTS } from '../src/mcp/prompts.ts'
@@ -1424,14 +1426,7 @@ describe('search_cards: is the annual fee worth it', () => {
     cards: {
       id: string
       earning: string[] | null
-      feeWorth: {
-        breakEven: number | null
-        creditsBreakEven: number | null
-        centsPerUnit: number
-        savedValue: boolean
-        transfer: { cents: number; breakEven: number | null } | null
-        text: string
-      } | null
+      feeWorth: FeeCheckAnswer | null
     }[]
   }
   const search = async (wallet: string, query?: string) => {
@@ -1450,38 +1445,29 @@ describe('search_cards: is the annual fee worth it', () => {
     return c
   }
 
-  test("a fee card's rates and the card page's break-even", async () => {
-    const { text: answer, result } = await search(
-      await walletCopy(),
-      'amex gold',
-    )
-    const worth = feeWorthKit(catalog, TODAY).feeWorth(card('amex-gold'))
-    const breakEven = worth?.breakEven ?? null
-    expect(breakEven).not.toBeNull()
+  test("a fee card's rates and the card page's fee section", async () => {
+    const file = await walletCopy()
+    const { text: answer, result } = await search(file, 'amex gold')
+    const basis = feeCheckBasis(catalog, card('amex-gold'), TODAY, {
+      wallet: await loadWallet(file),
+    })
+    if (basis === null) throw new Error('no fee section')
+    const v = feeCheckView(basis)
     const found = gold(result)
     expect(found?.earning?.join('; ')).toMatch(/4x .* at restaurants/)
     expect(found?.feeWorth).toMatchObject({
-      breakEven,
-      creditsBreakEven: worth?.creditsBreakEven,
-      centsPerUnit: 1,
-      savedValue: false,
+      annualFee: 325,
+      headline: v.headline,
+      result: v.result,
+      kind: v.kind,
+      pointValueToCover: v.pointValue,
+      notCounted: v.notCounted,
     })
     expect(answer).toContain('    earns: ')
-    const held = WalletCardSchema.parse({ id: 'amex-gold' })
-    expect(answer).toContain(
-      `is the fee worth it? ${worth === null ? '' : feeVerdict(catalog, worth, TODAY, {}, held).sentence} This counts only what the card earns`,
-    )
+    expect(answer).toContain(`is the fee worth it? ${v.sentence}`)
     expect(answer).toMatch(
-      /is the fee worth it\? With no credits marked used, at typical spending the Amex Gold costs about \$\d+ a year more than the best no-fee card, the .+, after its \$325 fee\./,
+      /is the fee worth it\? At typical spending the Amex Gold covers \$\d+ of its \$325 fee next to a no-fee 2% card, \$\d+ short, with no credits marked used\./,
     )
-    const transferred = feeWorthKit(catalog, TODAY, TRANSFER_VALUES).feeWorth(
-      card('amex-gold'),
-    )
-    expect(transferred?.breakEven).not.toBeNull()
-    expect(found?.feeWorth?.transfer).toEqual({
-      cents: 1.7,
-      breakEven: transferred?.breakEven,
-    })
   }, 30_000)
 
   test('a no-fee card gets its rates but no fee line', async () => {
@@ -1500,18 +1486,10 @@ describe('search_cards: is the annual fee worth it', () => {
       await walletCopy('valuations:\n  MR: 2\ncards: []\n'),
       'amex gold',
     )
-    const worth = feeWorthKit(catalog, TODAY, { MR: 2 }).feeWorth(
-      card('amex-gold'),
+    expect(gold(result)?.feeWorth?.text).toContain(
+      'Amex Membership Rewards at 2¢ each, your saved value.',
     )
-    expect(gold(result)?.feeWorth).toMatchObject({
-      breakEven: worth?.breakEven,
-      centsPerUnit: 2,
-      savedValue: true,
-    })
-    expect(gold(result)?.feeWorth?.text).toMatch(
-      /at 2¢ each \(the saved point value\)/,
-    )
-    expect(gold(result)?.feeWorth?.transfer).toBeNull()
+    expect(gold(result)?.feeWorth?.pointValueToCover).toBeNull()
   }, 30_000)
 
   test('a search that finds many cards leaves the details out', async () => {

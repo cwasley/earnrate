@@ -402,6 +402,29 @@ describe('card_perks integrity', () => {
     ])
   })
 
+  test("a brand's short name is shorter than its name and made of its words", () => {
+    const named = (short_name: string) =>
+      listedProblems(
+        withPerks([], {
+          brands: [
+            {
+              merchant: 'southwest',
+              kind: 'airline',
+              short_name,
+              cards: ['chase-southwest-plus'],
+            },
+          ],
+        }),
+      )
+    expect(named('Southwest')).toEqual([])
+    expect(named('Southwest Airlines')).toEqual([
+      "perks brand southwest: short_name 'Southwest Airlines' isn't shorter than 'Southwest Airlines'",
+    ])
+    expect(named('SWA')).toEqual([
+      "perks brand southwest: short_name 'SWA' isn't made of the words of 'Southwest Airlines'",
+    ])
+  })
+
   test('a brand lists a card once', () => {
     const listing = (cards: string[]) =>
       listedProblems(

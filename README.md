@@ -176,7 +176,7 @@ Some credits pay only on a purchase of a certain size (Citi Strata Premier's $10
 
 Annual-fee math counts the credits you use on cards you hold, a full period's worth each period: simulating spending with your own cards says "Amex Gold's fee counts $204 a year of credits you use: Dunkin' and Uber." For a card you don't hold, the ranking leaves its credits out, since they're worth it only if you'd spend at those places anyway, and shows what it would net if you used them all beside it: in `simulate`, `offers`, the annual-fee math on each card's page and the site's Best setups tab. The cheat sheet picks by rate alone and leaves credits out.
 
-"Is the annual fee worth it?" has the same answer in `earnrate cards` and the card search in Claude or ChatGPT as on the card's page: the monthly spending in the card's bonus categories at which it nets more than the best no-fee card, then the same with all its credits used, at your point values (and for Amex and Chase points without a value of yours, again at what transferring them can be worth, 1.7¢). A search that finds 3 cards or fewer gives it with each card's rates; search for the card by name.
+"Is the annual fee worth it?" has the same answer in `earnrate cards` and the card search in Claude or ChatGPT as on the card's page: what covers the card's fee (its credits, its points, what it earns beyond a no-fee 2% card on typical spending, and a checked bag at the airline's own price), the result ("$136 ahead", "$134 short" or about even), for a points card that comes up short the point value that would cover the fee, and up to three perks it names but doesn't count. A search that finds 3 cards or fewer gives it with each card's rates; search for the card by name.
 
 ### Free nights
 

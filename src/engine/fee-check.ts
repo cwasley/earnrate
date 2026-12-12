@@ -56,7 +56,6 @@ import {
   paidMembershipLeftOut,
   paidMembershipNeeds,
   pct,
-  possessive,
   shortCardName,
   shortDate,
   sitesCountedText,
@@ -213,7 +212,7 @@ const LEVEL_NAMES: Record<SpendingLevel, string> = {
   typical: 'Typical',
   more: 'More',
 }
-const SPENDING_ASK = 'Simulate monthly spending'
+const SPENDING_ASK = 'How much do you spend?'
 const BRAND_ASKS: Record<Brand['kind'], (name: string) => string> = {
   airline: (name) => `Fly ${name}?`,
   hotel: (name) => `Stay at ${name}?`,
@@ -238,7 +237,7 @@ const PART_LABELS = {
   earning: 'Extra earning',
   adds: 'Adds to your cards',
 }
-const UNMARKED = 'Credits, once marked'
+const UNMARKED = 'Credits not yet marked'
 const SPEND_BONUS = 'Spend bonus'
 const ZERO_LINE = 'Your cards already cover it'
 
@@ -254,6 +253,9 @@ const rateWords = (r: FeeRate) =>
 
 const roundTrips = (n: number) =>
   `${String(n)} round ${n === 1 ? 'trip' : 'trips'}`
+const shortBrand = (b: { name: string; short_name?: string | undefined }) =>
+  b.short_name ?? b.name
+
 const BAGS =
   BRAND_BAGS_A_TRIP === 1 ? 'one bag' : `${String(BRAND_BAGS_A_TRIP)} bags`
 
@@ -519,6 +521,13 @@ function perkLine(perk: CardPerk): string {
 const pointUnit = (currency: string) =>
   /miles$/i.test(currency) ? 'mile' : 'point'
 
+// Whether a card has the section: a fee, open to applications, and a
+// baseline card on file to weigh it against.
+export const hasFeeCheck = (catalog: Catalog, card: Card): boolean =>
+  Boolean(card.annual_fee) &&
+  card.applications_closed === undefined &&
+  catalog.perks?.fee_baseline !== undefined
+
 // Null for a card with no fee section. `wallet` is the person's saved cards
 // (leave out one with problems); `spending` their own amounts in place of
 // the typical month.
@@ -530,7 +539,7 @@ export function feeCheckBasis(
 ): FeeCheckBasis | null {
   const perks = catalog.perks
   const baseline = perks?.fee_baseline
-  if (!card.annual_fee || card.applications_closed !== undefined) return null
+  if (!card.annual_fee || !hasFeeCheck(catalog, card)) return null
   if (perks === undefined || baseline === undefined) return null
   const { rate } = baseline
   const wallet = given.wallet ?? null
@@ -677,13 +686,13 @@ export function feeCheckBasis(
             : `About ${wholeDollars(yearly)} a year`,
         lead:
           counted.length > 0
-            ? `With ${roundTrips(trips)} and ${wholeDollars(yearly)} a year at ${brand.name},`
-            : `With ${wholeDollars(yearly)} a year at ${brand.name},`,
+            ? `With ${roundTrips(trips)} and ${wholeDollars(yearly)} a year at ${shortBrand(brand)},`
+            : `With ${wholeDollars(yearly)} a year at ${shortBrand(brand)},`,
         baseline: baselineSide(catalog, card, run, rate, cents, today),
         cards: typical === undefined ? null : cardsSide(catalog, card, typical),
         perks: counted.map(({ perk, price }) => ({
           label: perkLabel(perk),
-          detail: `${String(flights)} flights, ${BAGS} each, at ${possessive(brand.name)} ${wholeDollars(price.each_way)}`,
+          detail: `${String(flights)} flights, ${BAGS} each, ${wholeDollars(price.each_way)} a bag at ${shortBrand(brand)}`,
           value: flights * BRAND_BAGS_A_TRIP * price.each_way,
         })),
       })
@@ -772,7 +781,7 @@ export function feeCheckBasis(
     `${yours ? `The spending is yours, about ${wholeDollars(monthly)} a month` : `The spending is a typical month of about ${wholeDollars(monthly)}`}, the same every month.`,
     brand === null
       ? ''
-      : `${brand.name} spending comes on top: ${inOrder(
+      : `${shortBrand(brand)} spending comes on top: ${inOrder(
           BRAND_IDS.map((id) => wholeDollars(BRAND_LEVELS[id].yearly)),
           'or',
         )} a year.`,
@@ -800,7 +809,7 @@ export function feeCheckBasis(
     yearly === null ? '' : `It counts ${yearly}.`,
     ...counted.map(
       ({ perk, price }) =>
-        `${perkLabel(perk)}: ${brand?.name ?? ''} charges ${wholeDollars(price.each_way)} each way, counted on every flight.`,
+        `${perkLabel(perk)}: ${brand === null ? '' : shortBrand(brand)} charges ${wholeDollars(price.each_way)} a bag each way, counted on every flight.`,
     ),
     `The regular ${wholeDollars(card.annual_fee)} annual fee${membershipFee > 0 ? `, and ${MEMBERSHIP_AS_FEE}` : ''}; no welcome bonus or first-year rates.`,
     entry === undefined ? EARNING_ONLY : '',
@@ -829,7 +838,7 @@ export function feeCheckBasis(
         ? { kind: 'spending', ask: SPENDING_ASK, level: 'typical' }
         : {
             kind: 'brand',
-            ask: BRAND_ASKS[brand.kind](brand.name),
+            ask: BRAND_ASKS[brand.kind](shortBrand(brand)),
             level: 'few',
           },
     levels,
@@ -940,7 +949,9 @@ export function feeCheckView(
     zero !== null
       ? zero.line
       : covered >= b.fee
-        ? `Covers its ${fee} fee`
+        ? call.kind === 'even'
+          ? `Just covers its ${fee} fee`
+          : `Covers its ${fee} fee`
         : covered === 0
           ? `Covers none of its ${fee} fee`
           : `Covers ${wholeDollars(covered)} of its ${fee} fee`
@@ -1058,17 +1069,22 @@ export function feeCheckView(
             chosen.length === 0
               ? b.held
                 ? 'None marked'
-                : 'None'
-              : chosen.length === n && n > 1
-                ? `All ${String(n)} · ${yr}/yr`
-                : count,
+                : 'None counted'
+              : n === 1
+                ? `${yr}/yr`
+                : chosen.length === n
+                  ? `All ${String(n)} · ${yr}/yr`
+                  : count,
           tiles: b.credits.map((x) => ({
             id: x.id,
             name: x.name,
             worth: x.worth,
             picked: picked.includes(x.id),
+            // Marked used, the person has the membership it needs.
             needs:
-              x.membership === null ? null : paidMembershipNeeds(x.membership),
+              x.membership === null || x.used
+                ? null
+                : paidMembershipNeeds(x.membership),
           })),
         }
 
@@ -1112,15 +1128,10 @@ export function feeCheckView(
         ? null
         : {
             label: FEE_CHECK_COMPARED,
-            options: b.cards.opens
-              ? [
-                  { id: 'cards', name: b.cards.name },
-                  { id: 'baseline', name: capitalize(flat) },
-                ]
-              : [
-                  { id: 'baseline', name: capitalize(flat) },
-                  { id: 'cards', name: b.cards.name },
-                ],
+            options: [
+              { id: 'cards', name: b.cards.name },
+              { id: 'baseline', name: capitalize(flat) },
+            ],
             selected: against,
           },
     tap,
