@@ -217,6 +217,20 @@ describe('keeping the news', () => {
   })
 })
 
+describe('the preview', () => {
+  test('takes back the announcement it booked before putting the phone back', async () => {
+    const script = await readFile(path.join(ROOT, 'scripts/ios-sim.ts'), 'utf8')
+    expect(script).toMatch(
+      /\} finally \{\s*await clearNews\(udid, base\)\s*server\.close\(\)\s*await restore\(udid, saved\)/,
+    )
+    expect(script).toContain("await open(udid, 'news-clear'")
+    const clear = body(await swift('AppModel.swift'), 'case "news-clear":')
+    expect(clear).toMatch(
+      /await setAnnouncements\(false\)[^}]*removePendingNotificationRequests\(withIdentifiers: \[Announcements\.soon\]\)[^}]*removeDeliveredNotifications\(withIdentifiers: \[Announcements\.soon\]\)\s*try\? Data\(\)\.write\(to: URL\.cachesDirectory\.appending\(path: "news-cleared"\)\)/,
+    )
+  })
+})
+
 describe('a tapped announcement', () => {
   test('opens its card, its page on the site when the phone lacks the card, or its path', async () => {
     const tap = await swift('Reminders.swift')

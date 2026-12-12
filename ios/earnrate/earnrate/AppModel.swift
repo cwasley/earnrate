@@ -409,6 +409,16 @@ enum AppTab: Hashable {
                     try? await Task.sleep(for: .milliseconds(500))
                 }
             }
+        case "news-clear":
+            // Off, so no plan books the previewed announcement again, before
+            // `yarn ios:sim news` puts the phone's records back; then tells it.
+            Task {
+                await setAnnouncements(false)
+                let center = UNUserNotificationCenter.current()
+                center.removePendingNotificationRequests(withIdentifiers: [Announcements.soon])
+                center.removeDeliveredNotifications(withIdentifiers: [Announcements.soon])
+                try? Data().write(to: URL.cachesDirectory.appending(path: "news-cleared"))
+            }
         case "credits-back":
             // The credits step over the score, then Back, 4 seconds in.
             tab = .wallet

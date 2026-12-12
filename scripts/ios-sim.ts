@@ -588,8 +588,35 @@ const pause = (seconds: number) =>
 // --- announcements ------------------------------------------------------------
 
 // Written by the Debug app when `-EarnrateNewsSoon`'s announcement shows
-// (AppDelegate's willPresent).
+// (AppDelegate's willPresent), and when `news-clear` has taken back what
+// the preview set.
 const NEWS_SHOWN = 'Library/Caches/news-soon-shown'
+const NEWS_CLEARED = 'Library/Caches/news-cleared'
+
+// A pending notification lives outside the app's containers, so `restore`
+// can't take back the 9 am announcement the preview booked: the app turns
+// announcements off (removing it) first, then `restore` puts back the
+// records that booked it.
+async function clearNews(udid: string, base: string): Promise<void> {
+  const data = await container(udid, 'data')
+  if (!data) return
+  const cleared = path.join(data, NEWS_CLEARED)
+  rmSync(cleared, { force: true })
+  const opened = await open(udid, 'news-clear', undefined, [
+    '-EarnrateCardData',
+    base,
+  ])
+  let waited = 0
+  while (!opened.error && !existsSync(cleared) && waited < 30) {
+    await pause(0.5)
+    waited += 0.5
+  }
+  await terminate(udid)
+  if (!existsSync(cleared))
+    console.log(
+      `The preview's announcement may still be waiting for 9 am on ${udid}: ${opened.error ?? 'the app did not confirm it was taken back'}. Turn News from earnrate off and on in Settings to clear it.`,
+    )
+}
 
 // One entry of site/app-news.yaml (or a draft `file`), checked as the
 // site build checks it: `id`, or the first still current.
@@ -634,7 +661,8 @@ export async function newsEntry(options: {
 // file holding only it from this Mac, launches the Debug app on it with
 // announcements on and the first morning ten seconds out, screenshots the
 // start (the prompt to allow notifications, the first time), the
-// notification, and where its tap lands, then puts the phone back.
+// notification, and where its tap lands, then takes the announcement back
+// and puts the phone back.
 export async function previewNews(
   udid: string,
   options: {
@@ -705,6 +733,7 @@ export async function previewNews(
     console.log(file('tap'))
     return true
   } finally {
+    await clearNews(udid, base)
     server.close()
     await restore(udid, saved)
     rmSync(saved, { recursive: true, force: true })
