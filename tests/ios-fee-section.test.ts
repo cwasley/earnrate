@@ -180,7 +180,7 @@ describe('credits', () => {
     ).not.toBeNull()
     expect(v.legend.at(-1)).toEqual({
       kind: 'potential',
-      label: 'Credits, once marked',
+      label: 'Credits not yet marked',
       value: '$424',
     })
     const marked = feeCheckView({
@@ -193,13 +193,13 @@ describe('credits', () => {
 })
 
 describe('a held card', () => {
-  test('held with other cards it opens on the no-fee 2% card, a tap from "Your other cards"', () => {
+  test('held with other cards it opens on the no-fee 2% card, listed after "Your other cards"', () => {
     const v = sure(
       cardFeeCheck({ id: GOLD, wallet: holding(example, GOLD), today }).view,
     )
     expect(v.against?.options.map((o) => o.name)).toEqual([
-      'A no-fee 2% card',
       'Your other cards',
+      'A no-fee 2% card',
     ])
     expect(v.against?.selected).toBe('baseline')
   })

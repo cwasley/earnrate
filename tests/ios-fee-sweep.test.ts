@@ -14,6 +14,7 @@ import {
   feeCheckCollapsed,
 } from '../src/engine/fee-check.ts'
 import { shortCardName, wholeDollars } from '../src/engine/text.ts'
+import { morePerks } from '../src/format/fee-bar.ts'
 import type { Wallet } from '../src/schema/wallet.ts'
 import { EXAMPLE_WALLET } from './helpers.ts'
 import { scan, type Finding } from './no-minus-helpers.ts'
@@ -141,7 +142,7 @@ describe("the iPhone's fee section, for every fee card", () => {
             const shown = v.notCounted?.shown ?? []
             if (shown.length > FEE_CHECK_PERKS_MAX) say('more than 3 perks')
             const more = v.notCounted?.more.length ?? 0
-            if (v.more !== (more === 0 ? null : `and ${String(more)} more`))
+            if (v.more !== (more === 0 ? null : morePerks(shown.length, more)))
               say(`"${String(v.more)}" for ${String(more)} more`)
 
             const lines = closedText(v, section.notCountedTitle)

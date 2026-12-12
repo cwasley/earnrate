@@ -95,6 +95,7 @@ import {
   type FeeCheckPartKind,
   type FeeCheckView,
 } from '../../src/engine/fee-check.ts'
+import { morePerks } from '../../src/format/fee-bar.ts'
 import {
   catalogCheatSheet,
   cheatSheet,
@@ -5797,7 +5798,7 @@ function feeCheckScreen(v: FeeCheckView, held: boolean): FeeCheckScreen {
     spoken: [...legend, feeLegend]
       .map((x) => `${x.label} ${x.value}`)
       .join(', '),
-    more: more === 0 ? null : `and ${String(more)} more`,
+    more: more === 0 ? null : morePerks(v.notCounted?.shown.length ?? 0, more),
     marks:
       v.credits === null || held
         ? null
