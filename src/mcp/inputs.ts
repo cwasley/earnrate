@@ -205,13 +205,13 @@ const cardFields = {
       .positive()
       .optional()
       .describe(
-        "Dollars of spending the bonus needs, only if the user's offer differs from the published one.",
+        'Dollars of spending the bonus needs, for an offer that differs from the published one (the published one is used otherwise).',
       ),
     by: IsoDate.optional().describe(
-      "The deadline, YYYY-MM-DD, only if the user's offer differs from the published one.",
+      'The deadline, YYYY-MM-DD, for an offer that differs from the published one (the published one is used otherwise).',
     ),
     met: MonthInput.optional().describe(
-      'The month the spending was reached, YYYY-MM, only if the user says; recorded purchases set it.',
+      'The month the spending was reached, YYYY-MM, as the user gives it; recorded purchases set it.',
     ),
   })
     .nullable()
@@ -224,7 +224,7 @@ const cardFields = {
     .nullable()
     .optional()
     .describe(
-      'The month the welcome bonus posted, YYYY-MM, or "none" if the card paid no bonus, only if the user says. Issuers count repeat-bonus waits from it. null forgets it.',
+      'The month the welcome bonus posted, YYYY-MM, or "none" if the card paid no bonus, as the user gives it. Issuers count repeat-bonus waits from it. null forgets it.',
     ),
   added: IsoDate.optional().describe(
     "The day the card was added. Not needed: adding a card saves today's date. Only earnrate.dev gives it, when putting back a card it removed.",
