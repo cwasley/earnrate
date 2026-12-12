@@ -4937,7 +4937,7 @@ export type CardPage = {
   protections: ProtectionRow[]
   feeWorth: string | null
   // Left out with `feeWorth: false` for a card that may have one, which
-  // the app then asks cardFeeWorth for.
+  // the app then asks cardFeeCheck for.
   feeWorthLater: boolean
   // A held fee card's credits to mark used, folded away in its fee section.
   creditUse: CreditMarks | null
@@ -4992,7 +4992,7 @@ function creditUse(
 
 // A card's page: what the site's card page and search_cards say about it.
 // Whether its fee is worth it takes seconds without a JIT, so the app asks
-// for the page without it and fills it in from cardFeeWorth.
+// for the page without it and fills it in from cardFeeCheck.
 export function cardPage(request: {
   id: string
   wallet?: unknown
@@ -5820,8 +5820,9 @@ function feeCheckScreen(v: FeeCheckView, held: boolean): FeeCheckScreen {
 
 // Whether a card's annual fee is worth it, the slow part of its page: every
 // level worked out, from the phone's wallet and own spending, and the
-// section as it opens. A wallet with problems counts only this card, as
-// held alone, so nothing is compared with cards it can't read.
+// section as it opens. A wallet with problems keeps only this card: held,
+// it counts as held alone; not held, as with no cards. Either way nothing is
+// compared with cards it can't read, so there's no "Compared with" switch.
 export function cardFeeCheck(request: {
   id: string
   wallet?: unknown

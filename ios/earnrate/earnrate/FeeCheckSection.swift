@@ -163,13 +163,21 @@ struct FeeCheckLegend: View {
         }
     }
 
+    // Perks and extra earning in the card pages' colors (`--fee-perks`,
+    // `--fee-earning` in site/public/pages.css); credits and points in the
+    // app's own green and accent, which are close to the pages' ones.
     static func color(_ kind: String) -> Color {
         switch kind {
         case "credits": .positive
         case "points": .accentColor
-        case "perks": .purple
-        default: .blue
+        case "perks": themed(light: "#9a4fd6", dark: "#b977f0")
+        default: themed(light: "#2f7fd8", dark: "#4f9cf0")
         }
+    }
+
+    private static func themed(light: String, dark: String) -> Color {
+        let light = UIColor(Color(hex: light)), dark = UIColor(Color(hex: dark))
+        return Color(UIColor { $0.userInterfaceStyle == .dark ? dark : light })
     }
 }
 
@@ -233,8 +241,8 @@ struct FeeChoice: View {
     }
 }
 
-// "Fly Southwest?" (Rarely, A few trips, Often) or "Simulate monthly
-// spending" (Less, Typical, More), and what the one picked means.
+// "Fly Southwest?" (Rarely, A few trips, Often) or "How much do you
+// spend?" (Less, Typical, More), and what the one picked means.
 struct FeeCheckTap: View {
     let tap: FeeCheckScreen.Tap
     @Binding var selected: String
