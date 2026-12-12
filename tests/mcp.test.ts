@@ -1529,6 +1529,34 @@ describe('card history on a hosted wallet', () => {
     expect(text(replaced)).toMatch(/^Replaced what was saved/)
   })
 
+  test('welcome offer answers count the saved card history, with no cards saved or with cards named for one answer', async () => {
+    const client = await serve({
+      savedWallets: 'account',
+      store: new JsonWalletStore(catalog, memoryBackend(), 'your saved wallet'),
+    })
+    await client.callTool({
+      name: 'set_card_history',
+      arguments: { pastCards: [{ cardId: 'chase-sapphire-preferred' }] },
+    })
+    const compare = ['chase-sapphire-preferred', 'chase-sapphire-reserve']
+    const ranked = async (more: object) => {
+      const result = await client.callTool({
+        name: 'compare_welcome_offers',
+        arguments: { compare, ...more },
+      })
+      const { offers } = result.structuredContent as {
+        offers: { cardId: string; ineligible: string | null }[]
+      }
+      return { answer: text(result), offers }
+    }
+    for (const more of [{}, { cards: [{ cardId: 'citi-double-cash' }] }]) {
+      const { answer, offers } = await ranked(more)
+      expect(offers.map((o) => o.cardId)).toEqual([...compare].reverse())
+      expect(offers[1]?.ineligible).toContain("you've had this card before")
+      expect(answer).toContain('likely not eligible')
+    }
+  })
+
   test('set_card_history keeps a card held now and says offers treat it as held', async () => {
     const client = await serve({
       savedWallets: 'account',
