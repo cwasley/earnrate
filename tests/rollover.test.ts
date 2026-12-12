@@ -22,10 +22,12 @@ import { renewalDue } from '../src/engine/renewal.ts'
 import { rotationGap } from '../src/engine/rotation.ts'
 import { updateInWallet } from '../src/engine/wallet-change.ts'
 import { walletSummary } from '../src/engine/wallet-summary.ts'
+import { formatWalletSummary } from '../src/format/wallet.ts'
 import type { Card } from '../src/schema/card.ts'
 import { WalletSchema, type Wallet } from '../src/schema/wallet.ts'
 import * as credits from '../src/engine/credits.ts'
 import * as entry from '../ios/engine/entry.ts'
+import { passContents, type PassWallet } from '../pass/src/pass.ts'
 import {
   reminders,
   useCatalog,
@@ -601,13 +603,23 @@ describe('category picks across the new year', () => {
   test('the to-do asks for picks on Jan 1, for this quarter, and before then only to choose them at U.S. Bank', () => {
     const picks = (date: string) =>
       checklistRows(catalog, wallet, date).filter((i) => i.kind === 'pick')
-    expect(picks('2026-12-16')).toEqual([])
-    expect(picks('2026-12-17').map((i) => i.row.button)).toEqual([null])
+    expect(picks('2026-12-11')).toEqual([])
+    expect(picks('2026-12-12').map((i) => i.row.button)).toEqual([null])
     expect(picks(DEC_31).map((i) => i.row.button)).toEqual([null])
-    expect(picks(JAN_1)[0]?.text).toBe(
-      "Pick U.S. Bank Cash+ Visa Signature Card's 5% and 2% categories for this quarter; until then they earn the everyday rate.",
-    )
-    expect(picks(JAN_1)[0]?.due).toBe('2027-03-31')
+    for (const day of [JAN_1, '2027-01-02']) {
+      const [pick, ...more] = picks(day)
+      expect(more).toEqual([])
+      expect(pick?.text).toBe(
+        "Pick U.S. Bank Cash+ Visa Signature Card's 5% and 2% categories for this quarter; until then they earn the everyday rate. If you haven't chosen them at U.S. Bank yet, choose them there now: they start three business days after you choose and aren't backdated.",
+      )
+      expect(pick?.row).toMatchObject({
+        title: 'Pick 5% and 2% categories',
+        when: 'this quarter',
+        amount: null,
+        button: 'Pick',
+      })
+      expect(pick?.due).toBe('2027-03-31')
+    }
   })
 })
 
@@ -822,21 +834,22 @@ describe("next quarter's category picks, made when the to-do asks", () => {
     ],
   })
 
-  test("on Dec 20 the to-do says to choose next quarter's picks at U.S. Bank, with no button, and picks saved then are Q4's", () => {
+  test("on Dec 20 the to-do says to choose next quarter's picks at U.S. Bank by its last day, with no button, and picks saved then are Q4's", () => {
     const asks = (date: string) =>
       checklistRows(catalog, wallet, date).filter((i) => i.kind === 'pick')
-    expect(asks('2026-12-16')).toEqual([])
+    expect(asks('2026-12-11')).toEqual([])
     const [ask, ...more] = asks('2026-12-20')
     expect(more).toEqual([])
     expect(ask?.text).toBe(
-      "Choose U.S. Bank Cash+ Visa Signature Card's categories for next quarter at U.S. Bank by Dec 31, 2026. Then pick them here on Jan 1, 2027.",
+      "Choose U.S. Bank Cash+ Visa Signature Card's categories for next quarter at U.S. Bank by Dec 26, 2026, its last day to choose them. Then pick them here on Jan 1, 2027.",
     )
     expect(ask?.row).toMatchObject({
       title: "Choose next quarter's categories at U.S. Bank",
-      when: 'by Dec 31',
+      when: 'by Dec 26',
+      amount: null,
       button: null,
     })
-    expect(ask?.due).toBe(DEC_31)
+    expect(ask?.due).toBe('2026-12-26')
     expect(asks('2027-01-01')[0]?.row.when).toBe('this quarter')
     const change = updateInWallet(
       catalog,
@@ -878,6 +891,81 @@ describe("next quarter's category picks, made when the to-do asks", () => {
       (t) => t.title === "Choose next quarter's categories at U.S. Bank",
     )
     expect(row).toMatchObject({ button: null, focus: null })
+  })
+
+  test("after U.S. Bank's last day the row says picks made now start three business days later and aren't backdated", () => {
+    const [late, ...more] = checklistRows(catalog, wallet, '2026-12-27').filter(
+      (i) => i.kind === 'pick',
+    )
+    expect(more).toEqual([])
+    expect(late?.text).toBe(
+      "U.S. Bank's last day to choose U.S. Bank Cash+ Visa Signature Card's categories for next quarter was Dec 26, 2026. If you haven't chosen them, choose them there now: they start three business days after you choose and aren't backdated. Then pick them here on Jan 1, 2027.",
+    )
+    expect(late?.row).toMatchObject({
+      title: "Choose next quarter's categories at U.S. Bank",
+      when: 'now',
+      amount: 'starts 3 business days after choosing',
+      button: null,
+    })
+    expect(late?.due).toBe(DEC_31)
+  })
+
+  test("without this quarter's picks saved, next quarter's row shows beside this quarter's", () => {
+    const none = WalletSchema.parse({ cards: [{ id: 'usbank-cash-plus' }] })
+    const rows = (date: string) =>
+      checklistRows(catalog, none, date)
+        .filter((i) => i.kind === 'pick')
+        .map((i) => [i.row.title, i.row.when])
+    expect(rows('2026-12-11')).toEqual([
+      ['Pick 5% and 2% categories', 'this quarter'],
+    ])
+    expect(rows('2026-12-20')).toEqual([
+      ["Choose next quarter's categories at U.S. Bank", 'by Dec 26'],
+      ['Pick 5% and 2% categories', 'this quarter'],
+    ])
+    expect(rows('2026-12-27')).toEqual([
+      ['Pick 5% and 2% categories', 'this quarter'],
+      ["Choose next quarter's categories at U.S. Bank", 'now'],
+    ])
+    expect(rows('2027-01-15')).toEqual([
+      ['Pick 5% and 2% categories', 'this quarter'],
+    ])
+    expect(rows('2027-03-12')).toEqual([
+      ["Choose next quarter's categories at U.S. Bank", 'by Mar 26'],
+      ['Pick 5% and 2% categories', 'this quarter'],
+    ])
+  })
+
+  test("the pass gives U.S. Bank's last day, then says now, and this quarter's picks by the quarter's end", () => {
+    const front = (cards: PassWallet['cards'], date: string) => {
+      const { pass } = passContents(
+        catalog,
+        { memberships: [], cards },
+        date,
+        { passTypeIdentifier: 'pass.test', teamIdentifier: 'TEAM' },
+        'serial-cash-plus',
+      )
+      const card = pass.storeCard as { secondaryFields: { value: string }[] }
+      return card.secondaryFields[0]?.value
+    }
+    const q4 = [
+      {
+        id: 'usbank-cash-plus',
+        chosen: {
+          period: '2026-Q4',
+          picks: {
+            'five-percent': ['fast-food', 'cell-phone'],
+            'two-percent': ['grocery-stores'],
+          },
+        },
+      },
+    ]
+    expect(front(q4, '2026-12-20')).toBe('Pick Cash+ categories by Dec 26')
+    expect(front(q4, '2026-12-27')).toBe('Pick Cash+ categories now')
+    expect(front(q4, '2027-01-02')).toBe('Pick Cash+ categories by Mar 31')
+    expect(front([{ id: 'usbank-cash-plus' }], '2026-12-11')).toBe(
+      'Pick Cash+ categories by Dec 31',
+    )
   })
 
   test('a card the issuer picks for itself gets no row before the period starts', () => {
@@ -943,4 +1031,204 @@ test('a used-up quarterly cap names its quarter in words', () => {
   const text = JSON.stringify(answer(wallet, 'Kroger', DEC_15))
   expect(text).toContain('is used up for Q4 2026')
   expect(text).not.toContain('2026-Q4')
+})
+
+describe("Discover's 5%, which counts only from the day it's activated", () => {
+  const discover = (activated: string[]) =>
+    WalletSchema.parse({ cards: [{ id: 'discover-it-cash-back', activated }] })
+  const activations = (wallet: Wallet, date: string) =>
+    checklistRows(catalog, wallet, date).filter((i) => i.kind === 'activate')
+
+  test('before the quarter, the to-do says to activate before it starts, since 5% counts only from then', () => {
+    const [q1, ...more] = activations(
+      discover(['q4-2026-restaurants']),
+      '2026-12-20',
+    )
+    expect(more).toEqual([])
+    expect(q1?.text).toBe(
+      "Activate Discover it Cash Back Credit Card's bonus at grocery stores, bakeries, home improvement, furniture stores and department stores before it starts Jan 1, 2027: the 5% counts only from the day you activate (activation is open through Mar 31, 2027).",
+    )
+    expect(q1?.row).toMatchObject({
+      title: 'Activate Q1 2027 bonus: grocery stores, bakeries and 3 more',
+      when: 'before Jan 1, 2027',
+      amount: '5% from the day you activate',
+      button: 'Activate',
+    })
+  })
+
+  test('in the quarter, it says now', () => {
+    const [q1] = activations(discover([]), '2027-01-15')
+    expect(q1?.text).toBe(
+      "Activate Discover it Cash Back Credit Card's bonus at grocery stores, bakeries, home improvement, furniture stores and department stores now: the 5% counts only from the day you activate (activation is open through Mar 31, 2027).",
+    )
+    expect(q1?.row.when).toBe('now')
+    expect(q1?.due).toBe('2027-03-31')
+  })
+
+  test("Freedom Flex, whose activation by Chase's deadline counts the whole quarter, keeps its deadline", () => {
+    const flex = WalletSchema.parse({ cards: [{ id: 'chase-freedom-flex' }] })
+    const [q1] = activations(flex, '2026-12-20').filter((i) =>
+      i.row.title.startsWith('Activate Q1 2027'),
+    )
+    expect(q1?.text).toMatch(/ by Mar 14, 2027 \(it starts Jan 1, 2027\)\.$/)
+    expect(q1?.row.when).toBe('by Mar 14, 2027')
+    expect(q1?.row.amount).toBeNull()
+  })
+
+  const activateLine = (wallet: Wallet, merchant: string, date: string) =>
+    answer(wallet, merchant, date)
+      .ranked.find((r) => r.cardId === wallet.cards[0]?.id)
+      ?.warnings.filter((w) => w.startsWith('Activate'))
+
+  test('the wallet and the purchase answer say the 5% counts from the day you activate, not activate by Mar 31', () => {
+    const summary = walletSummary(catalog, discover([]), '2027-01-05')
+    expect(summary.cards[0]?.toActivate).toEqual([
+      'grocery stores, bakeries, home improvement, furniture stores and department stores (Jan 1, 2027 to Mar 31, 2027, the 5% counts only from the day you activate)',
+    ])
+    expect(formatWalletSummary(summary)).toContain(
+      '  Not activated yet: grocery stores, bakeries, home improvement, furniture stores and department stores (Jan 1, 2027 to Mar 31, 2027, the 5% counts only from the day you activate). Activating once with Discover covers each group.',
+    )
+    expect(activateLine(discover([]), 'Kroger', '2027-01-05')).toEqual([
+      "Activate this bonus with Discover (it's free) now to earn 5% cash back here through Mar 31, 2027: the 5% counts only from the day you activate.",
+    ])
+  })
+
+  test('Freedom Flex keeps activate by Mar 14 in the wallet and the purchase answer', () => {
+    const flex = WalletSchema.parse({
+      cards: [{ id: 'chase-freedom-flex', activated: [] }],
+    })
+    expect(
+      walletSummary(catalog, flex, '2027-01-05').cards[0]?.toActivate,
+    ).toEqual([
+      'grocery stores and select streaming services (Jan 1, 2027 to Mar 31, 2027, activate by Mar 14, 2027)',
+    ])
+    expect(activateLine(flex, 'Kroger', '2027-01-05')).toEqual([
+      "Activate this bonus with Chase (it's free) by Mar 14, 2027 to earn 5% cash back here through Mar 31, 2027.",
+    ])
+    expect(activateLine(flex, 'Kroger', '2026-12-20')).toEqual([
+      "Activate its next bonus here with Chase (it's free) by Mar 14, 2027 to earn 5% cash back from Jan 1, 2027 through Mar 31, 2027.",
+    ])
+  })
+
+  test('the pass says now, or before the day it starts', () => {
+    const front = (activated: string[], date: string) => {
+      const { pass } = passContents(
+        catalog,
+        {
+          memberships: [],
+          cards: [{ id: 'discover-it-cash-back', activated }],
+        },
+        date,
+        { passTypeIdentifier: 'pass.test', teamIdentifier: 'TEAM' },
+        'serial-discover',
+      )
+      const card = pass.storeCard as { secondaryFields: { value: string }[] }
+      return card.secondaryFields[0]?.value
+    }
+    expect(front([], '2026-12-20')).toBe('Activate Discover it Cash Back now')
+    expect(front(['q4-2026-restaurants'], '2026-12-20')).toBe(
+      'Activate Discover it Cash Back before Jan 1',
+    )
+    expect(front([], '2027-01-15')).toBe('Activate Discover it Cash Back now')
+  })
+})
+
+describe("Bilt Obsidian's 3X pick, kept until it's changed in January", () => {
+  const grocery = WalletSchema.parse({
+    cards: [
+      {
+        id: 'bilt-obsidian',
+        chosen: { period: '2026', picks: { 'three-x-category': ['grocery'] } },
+      },
+    ],
+  })
+  const none = WalletSchema.parse({ cards: [{ id: 'bilt-obsidian' }] })
+  const picks = (wallet: Wallet, date: string) =>
+    checklistRows(catalog, wallet, date).filter((i) => i.kind === 'pick')
+
+  test("a grocery pick saved in 2026 still earns 3X at the supermarket in 2027, and dining doesn't", () => {
+    expect(rateOf(grocery, 'Kroger', '2027-01-02', 'bilt-obsidian')).toBe(3)
+    expect(rateOf(grocery, 'Chipotle', '2027-01-02', 'bilt-obsidian')).toBe(1)
+    expect(
+      answer(grocery, 'Kroger', '2027-01-02').ranked.find(
+        (r) => r.cardId === 'bilt-obsidian',
+      )?.warnings ?? [],
+    ).not.toContainEqual(expect.stringMatching(/not the current period/))
+  })
+
+  test('in January only, one row with nothing to tap says January is the only month to change it', () => {
+    expect(picks(grocery, '2026-12-20')).toEqual([])
+    expect(picks(grocery, '2027-02-01')).toEqual([])
+    const [jan, ...more] = picks(grocery, '2027-01-15')
+    expect(more).toEqual([])
+    expect(jan?.text).toBe(
+      "January is the only month Bilt Obsidian Card's 3x category can be changed. It's supermarkets here, kept until you change it; if you change it, change it here too.",
+    )
+    expect(jan?.row).toMatchObject({
+      title: '3x category changes only in January',
+      when: null,
+      amount: 'now supermarkets',
+      button: null,
+    })
+    expect(jan?.due).toBeNull()
+  })
+
+  test('with no pick saved, the assumed pick row says it in January instead of a second row', () => {
+    const [dec] = picks(none, '2026-12-20')
+    expect(dec?.text).not.toMatch(/January/)
+    const [jan, ...more] = picks(none, '2027-01-02')
+    expect(more).toEqual([])
+    expect(jan?.text).toMatch(
+      /; set it if you picked something else\. January is the only month it can be changed\.$/,
+    )
+  })
+
+  test("the pass's front line leaves the January row off and the iPhone row opens nothing", () => {
+    const { pass } = passContents(
+      catalog,
+      {
+        memberships: [],
+        cards: [
+          {
+            id: 'bilt-obsidian',
+            chosen: {
+              period: '2026',
+              picks: { 'three-x-category': ['grocery'] },
+            },
+          },
+        ],
+      },
+      '2027-01-15',
+      { passTypeIdentifier: 'pass.test', teamIdentifier: 'TEAM' },
+      'serial-bilt',
+    )
+    const card = pass.storeCard as {
+      secondaryFields: { label: string; value: string }[]
+    }
+    expect(card.secondaryFields).toEqual([
+      expect.objectContaining({
+        label: 'To do',
+        value: "Activate Bilt Obsidian's bonus",
+      }),
+    ])
+    const home = walletHome({
+      wallet: {
+        cards: [
+          {
+            id: 'bilt-obsidian',
+            chosen: {
+              period: '2026',
+              picks: { 'three-x-category': ['grocery'] },
+            },
+          },
+        ],
+      },
+      today: '2027-01-15',
+    }) as unknown as {
+      todo: { title: string; button: string | null; focus: string | null }[]
+    }
+    expect(
+      home.todo.find((t) => t.title === '3x category changes only in January'),
+    ).toMatchObject({ button: null, focus: null })
+  })
 })

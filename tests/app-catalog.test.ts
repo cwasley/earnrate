@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process'
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { promisify } from 'node:util'
@@ -139,10 +139,16 @@ describe("the iPhone app's card data download", () => {
 
   test('yarn site:build writes it and its version to /app/, cached briefly', async () => {
     const out = await mkdtemp(path.join(tmpdir(), 'earnrate-app-'))
+    const news = path.join(out, 'no-news.yaml')
+    await writeFile(news, '[]\n')
     try {
       await run(process.execPath, ['scripts/build-app-catalog.ts'], {
         cwd: ROOT,
-        env: { ...process.env, EARNRATE_PAGES_OUT: out },
+        env: {
+          ...process.env,
+          EARNRATE_PAGES_OUT: out,
+          EARNRATE_APP_NEWS: news,
+        },
       })
       const written = JSON.parse(
         await readFile(path.join(out, catalogFilePath(file.version)), 'utf8'),

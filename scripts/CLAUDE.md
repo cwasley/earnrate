@@ -20,4 +20,4 @@
 - `rightcard-benchmark.ts` (`node scripts/rightcard-benchmark.ts [--rightcard <dir>]`): the golden cases and merchant coverage list run through earnrate and, with `--rightcard`, a rightcard-mcp installed in `<dir>` over stdio, printed as Markdown for `docs/benchmark.md`, whose verdicts are written by hand. Without `--rightcard` only earnrate's columns are filled.
 - `check-fast.ts`, `validate-slot.ts`, `worktree-setup.sh`: the root `CLAUDE.md` (Tooling). `data-renumber.ts`: `data/CLAUDE.md`.
 - `check-dates.ts`, `fetch-checks.ts`, `push-source-checks.sh`, `smoke-checked.ts`: `src/sources/CLAUDE.md` (checked dates).
-- `live-check.ts`: `remote/CLAUDE.md`. `build-app-catalog.ts`: `ios/CLAUDE.md`. `build-mcpb.ts`, `smoke-mcpb.ts`: `src/mcp/CLAUDE.md`. `pack-chatgpt.ts`: `chatgpt/CLAUDE.md`. `typical-audit.ts`: `src/engine/CLAUDE.md`.
+- `live-check.ts`: `remote/CLAUDE.md`. `build-app-catalog.ts`, `app-news.ts`: `ios/CLAUDE.md`. `build-mcpb.ts`, `smoke-mcpb.ts`: `src/mcp/CLAUDE.md`. `pack-chatgpt.ts`: `chatgpt/CLAUDE.md`. `typical-audit.ts`: `src/engine/CLAUDE.md`.

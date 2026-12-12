@@ -41,6 +41,16 @@ import {
   periodKeyWords,
 } from './text.ts'
 import { bonusPace } from './held-text.ts'
+import {
+  CHOOSE_AHEAD_DAYS,
+  lateBusinessDays,
+  lateStartRow,
+  lateStartText,
+  changeMonthsNow,
+  countsFromActivationText,
+  nextChooseWindow,
+  notBackdatedRate,
+} from './dated-actions.ts'
 import { milestonePays } from './milestones.ts'
 import { renewalCheck, renewalDue, type Spending } from './renewal.ts'
 import { effectiveMemberships, pickRate } from './memberships.ts'
@@ -181,23 +191,60 @@ export function checklistRows(
           : null
       const quarter =
         a.from !== null && a.to !== null ? quarterName(a.from, a.to) : null
+      const title = `Activate ${quarter !== null && (opens !== null || (a.from !== null && a.from > today)) ? `${quarter} ` : ''}bonus: ${listedFew(a.parts)}`
+      const opensText =
+        opens === null
+          ? null
+          : activationOpensText(name, a.where, opens, {
+              from: a.from,
+              to: a.to,
+              by: a.activateBy,
+            })
+      const due =
+        opens ??
+        a.activateBy ??
+        (a.from !== null && a.from > today ? a.from : a.to)
+      // Activating late loses the days before: say to do it early.
+      const rate = notBackdatedRate(catalog, card, a.ids)
+      if (rate !== null) {
+        const ahead = a.from !== null && a.from > today ? a.from : null
+        const counts = countsFromActivationText(rate)
+        const open =
+          a.activateBy === null
+            ? ''
+            : ` (activation is open through ${shortDate(a.activateBy)})`
+        items.push({
+          kind: 'activate',
+          cardId: card.id,
+          text:
+            opensText !== null
+              ? `${opensText} ${capitalize(counts)}.`
+              : ahead !== null
+                ? `Activate ${possessive(name)} bonus ${a.where} before it starts ${shortDate(ahead)}: ${counts}${open}.`
+                : `Activate ${possessive(name)} bonus ${a.where} now: ${counts}${open}.`,
+          due,
+          row: row(
+            title,
+            'Activate',
+            opens !== null
+              ? `from ${near(opens)}`
+              : ahead !== null
+                ? `before ${near(ahead)}`
+                : 'now',
+            `${rate} from the day you activate`,
+          ),
+        })
+        continue
+      }
       items.push({
         kind: 'activate',
         cardId: card.id,
         text:
-          opens === null
-            ? `Activate ${possessive(name)} bonus ${a.where}${a.activateBy === null ? '' : ` by ${shortDate(a.activateBy)}`}${starts}.`
-            : activationOpensText(name, a.where, opens, {
-                from: a.from,
-                to: a.to,
-                by: a.activateBy,
-              }),
-        due:
-          opens ??
-          a.activateBy ??
-          (a.from !== null && a.from > today ? a.from : a.to),
+          opensText ??
+          `Activate ${possessive(name)} bonus ${a.where}${a.activateBy === null ? '' : ` by ${shortDate(a.activateBy)}`}${starts}.`,
+        due,
         row: row(
-          `Activate ${quarter !== null && (opens !== null || (a.from !== null && a.from > today)) ? `${quarter} ` : ''}bonus: ${listedFew(a.parts)}`,
+          title,
           'Activate',
           opens !== null
             ? `from ${near(opens)}`
@@ -217,25 +264,59 @@ export function checklistRows(
         c.period !== 'until_changed',
     )
     const [first] = unpicked
+    // Picks made at the issuer in a window before each quarter: the window's
+    // last day, and once it's past, that late picks start later.
+    const ahead = nextChooseWindow(catalog, card.id, today)
+    const late = lateBusinessDays(catalog, card.id)
     if (first) {
       const due =
         first.period === 'until_changed'
           ? null
           : currentPeriodEnd(first.period, today, null)
+      const what = pickWhat(unpicked.map((c) => choiceName(c.id)))
+      const automatic = unpicked.every((c) => c.automatic)
+      const chooseLate =
+        !automatic && first.period === 'quarter' && late !== null
       items.push({
         kind: 'pick',
         cardId: card.id,
-        text: unpicked.every((c) => c.automatic)
-          ? `Set ${possessive(name)} ${pickWhat(unpicked.map((c) => choiceName(c.id)))} for this ${first.period.replace('_', ' ')}: ${issuerOf(catalog, card.issuer)} gives the bonus where you spend the most, and earnrate counts it only where you say.`
-          : `Pick ${possessive(name)} ${pickWhat(unpicked.map((c) => choiceName(c.id)))} for this ${first.period.replace('_', ' ')}; until then they earn the everyday rate.`,
+        text: automatic
+          ? `Set ${possessive(name)} ${what} for this ${first.period.replace('_', ' ')}: ${issuerOf(catalog, card.issuer)} gives the bonus where you spend the most, and earnrate counts it only where you say.`
+          : chooseLate
+            ? `Pick ${possessive(name)} ${what} for this quarter; until then they earn the everyday rate. If you haven't chosen them at ${issuerOf(catalog, card.issuer)} yet, choose them there now: ${lateStartText(late)}.`
+            : `Pick ${possessive(name)} ${what} for this ${first.period.replace('_', ' ')}; until then they earn the everyday rate.`,
         due,
+        // Most people chose at the issuer on time and only need to say so
+        // here, so the short row stays neutral.
         row: row(
-          `${unpicked.every((c) => c.automatic) ? 'Set' : 'Pick'} ${pickWhat(unpicked.map((c) => choiceName(c.id)))}`,
-          unpicked.every((c) => c.automatic) ? 'Set' : 'Pick',
+          `${automatic ? 'Set' : 'Pick'} ${what}`,
+          automatic ? 'Set' : 'Pick',
           `this ${first.period.replace('_', ' ')}`,
+          null,
         ),
       })
-    } else {
+    }
+    if (ahead !== null) {
+      const at = issuerOf(catalog, card.issuer)
+      const title = `Choose next quarter's categories at ${at}`
+      const then = `Then pick them here on ${shortDate(ahead.quarterStart)}.`
+      if (today >= addDays(ahead.by, -CHOOSE_AHEAD_DAYS) && today <= ahead.by)
+        items.push({
+          kind: 'pick',
+          cardId: card.id,
+          text: `Choose ${possessive(name)} categories for next quarter at ${at} by ${shortDate(ahead.by)}, its last day to choose them. ${then}`,
+          due: ahead.by,
+          row: row(title, null, `by ${near(ahead.by)}`),
+        })
+      else if (today > ahead.by)
+        items.push({
+          kind: 'pick',
+          cardId: card.id,
+          text: `${possessive(at)} last day to choose ${possessive(name)} categories for next quarter was ${shortDate(ahead.by)}. If you haven't chosen them, choose them there now: ${lateStartText(ahead.lateBusinessDays)}. ${then}`,
+          due: addDays(ahead.quarterStart, -1),
+          row: row(title, null, 'now', lateStartRow(ahead.lateBusinessDays)),
+        })
+    } else if (!first) {
       // Picks made at the issuer: near the period's end, a reminder to make
       // next period's there. No button, since a pick saved in earnrate now
       // would replace this period's.
@@ -264,8 +345,37 @@ export function checklistRows(
       }
     }
 
-    // A pick earnrate assumes because none was saved: worth confirming.
+    // A kept pick the issuer lets the cardholder change only in some months:
+    // in one of them, a row with nothing to tap, folded into the assumed
+    // pick's row when there's one.
+    const changeable = changeMonthsNow(catalog, card.id, today)
     const assumed = card.choices.filter((c) => c.default && !picked(c.id))
+    for (const c of changeable) {
+      const choice = card.choices.find((x) => x.id === c.choice)
+      const picks = s.chosen?.picks[c.choice]
+      if (!choice || assumed.includes(choice) || picks === undefined) continue
+      const what = choiceName(choice.id)
+      const now = listed(
+        picks.map((o) => optionName(catalog, card, c.choice, o)),
+      )
+      items.push({
+        kind: 'pick',
+        cardId: card.id,
+        ref: `${c.choice}.change-months`,
+        text: `${c.months} is the only month ${possessive(name)} ${what} can be changed. It's ${now} here, kept until you change it; if you change it, change it here too.`,
+        due: null,
+        row: row(
+          `${capitalize(what)} changes only in ${c.months}`,
+          null,
+          null,
+          `now ${now}`,
+        ),
+      })
+    }
+    const changeNote = changeable.find((c) =>
+      assumed.some((a) => a.id === c.choice),
+    )
+    // A pick earnrate assumes because none was saved: worth confirming.
     if (assumed.length > 0) {
       const rates = assumed.map((c) =>
         pickRate(catalog, card, c.id, has, today),
@@ -279,7 +389,7 @@ export function checklistRows(
       items.push({
         kind: 'pick',
         cardId: card.id,
-        text: `${possessive(name)} ${which} pick${tiers.length === 0 ? '' : `, ${listed(tiers)},`} is assumed to be ${listed(assumed.flatMap((c) => (c.default ?? []).map((o) => optionName(catalog, card, c.id, o))))}; set it if ${assumed.every((c) => c.automatic) ? 'you expect another to have the most spending' : 'you picked something else'}.`,
+        text: `${possessive(name)} ${which} pick${tiers.length === 0 ? '' : `, ${listed(tiers)},`} is assumed to be ${listed(assumed.flatMap((c) => (c.default ?? []).map((o) => optionName(catalog, card, c.id, o))))}; set it if ${assumed.every((c) => c.automatic) ? 'you expect another to have the most spending' : 'you picked something else'}.${changeNote === undefined ? '' : ` ${changeNote.months} is the only month it can be changed.`}`,
         due: null,
         row: row(
           `Check ${which} pick`,

@@ -1,0 +1,14 @@
+# Announcements the iPhone app shows as a notification at 9 am, sent with
+# the site (`news` in app/catalog-version.json), not a data release. Never
+# delete an entry or reuse its id; `yarn site:build` sends only those whose
+# `ends` is today or later and fails on any rule src/schema/app-news.ts
+# checks. Each entry:
+#
+#   - id: 2026-12-20-short-slug
+#     title: 30 characters at most
+#     body: 120 characters at most
+#     starts: 2026-12-20 # at least 2 days out when added
+#     ends: 2027-01-05 # at most 30 days after starts
+#     card: chase-sapphire-preferred # or path: /welcome-offers, or neither
+#     for: { holds: [card ids], lacks: [card ids] } # optional
+[]
