@@ -1,6 +1,6 @@
 // What `yarn deploy` decides before it deploys, as pure functions over what
 // git, gh and the check-date guard said, so tests never shell out.
-import { STALE_BANNER } from './shown-dates.ts'
+import { GUARD_PASSED, STALE_BANNER } from './shown-dates.ts'
 
 export const WORKERS = ['remote', 'site', 'pass'] as const
 export type Worker = (typeof WORKERS)[number]
@@ -15,7 +15,7 @@ const stop = (text: string): Check => ({ outcome: 'stop', text })
 
 const count = (n: number, noun: string) =>
   `${String(n)} ${noun}${n === 1 ? '' : 's'}`
-const firstLine = (text: string) => text.trim().split('\n')[0] ?? ''
+export const firstLine = (text: string) => text.trim().split('\n')[0] ?? ''
 
 export const USAGE =
   'Usage: yarn deploy [remote] [site] [pass] [--skip-ci]\nNo names deploys all three, in that order.'
@@ -69,16 +69,24 @@ export function branchCheck(branch: string): Check {
 }
 
 export type OriginFacts = {
-  fetch: Ran // git fetch origin main
+  fetch: Ran // FETCH_MAIN
   head: string // git rev-parse HEAD
   origin: string // git rev-parse origin/main
   counts: string // git rev-list --left-right --count HEAD...origin/main
 }
 
+// Names origin/main as the ref to move: a bare `git fetch origin main` leaves
+// it where it was in a clone whose fetch refspec doesn't cover main.
+export const FETCH_MAIN = [
+  'fetch',
+  'origin',
+  '+refs/heads/main:refs/remotes/origin/main',
+]
+
 export function originCheck(facts: OriginFacts): Check {
   if (facts.fetch.code !== 0)
     return stop(
-      `git fetch origin main failed, so origin/main may be out of date: ${firstLine(facts.fetch.stderr) || 'no message'}`,
+      `Fetching origin's main failed, so origin/main may be out of date: ${firstLine(facts.fetch.stderr) || 'no message'}`,
     )
   const head = facts.head.trim()
   if (head !== '' && head === facts.origin.trim())
@@ -119,6 +127,25 @@ type CiRun = {
   createdAt: string
 }
 
+function ciRuns(stdout: string): CiRun[] | null {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(stdout)
+  } catch {
+    return null
+  }
+  if (!Array.isArray(parsed)) return null
+  const runs = parsed as (Partial<CiRun> | null)[]
+  return runs.every(
+    (r) =>
+      typeof r?.status === 'string' &&
+      typeof r.url === 'string' &&
+      typeof r.createdAt === 'string',
+  )
+    ? (runs as CiRun[])
+    : null
+}
+
 const SKIP_HINT =
   'Only for an urgent fix, --skip-ci deploys without this check.'
 
@@ -139,12 +166,9 @@ export function ciCheck(gh: Ran, sha: string): Check {
         : `gh couldn't read CI for ${short}: ${firstLine(gh.stderr) || `exit ${String(gh.code)}`}`,
     )
   }
-  let runs: CiRun[]
-  try {
-    runs = JSON.parse(gh.stdout) as CiRun[]
-  } catch {
-    return stop(`gh's answer about CI for ${short} wasn't JSON.`)
-  }
+  const runs = ciRuns(gh.stdout)
+  if (runs === null)
+    return stop(`gh's answer about CI for ${short} wasn't a list of runs.`)
   const latest = runs.toSorted((a, b) =>
     b.createdAt.localeCompare(a.createdAt),
   )[0]
@@ -180,7 +204,8 @@ export function checksOverride(value: string | undefined): Check | null {
 }
 
 // scripts/fetch-checks.ts run as a guarded build; its own output is shown
-// as it runs.
+// as it runs. It exits 0 without running the guard when origin has no
+// source-checks branch, which a build allows and a deploy should hear about.
 export function datesCheck(guard: Ran): Check {
   if (guard.code !== 0)
     return stop(
@@ -191,7 +216,12 @@ export function datesCheck(guard: Ran): Check {
       outcome: 'warn',
       text: 'EARNRATE_STALE_DATES=warn: SHIPPING DATES OLDER THAN THE LAST WEEKLY SOURCE CHECK (cards above). Record their check right after.',
     }
-  return ok('The check-date guard passed.')
+  if (guard.stdout.includes(GUARD_PASSED))
+    return ok('The check-date guard passed.')
+  return {
+    outcome: 'warn',
+    text: 'THE CHECK-DATE GUARD DID NOT RUN (scripts/fetch-checks.ts says why above), so no date was held to the last weekly source check.',
+  }
 }
 
 export type Deployed = {
@@ -200,7 +230,6 @@ export type Deployed = {
   code?: number | null
 }
 
-// One after another, stopping at the first failure.
 export async function deployEach(
   workers: readonly Worker[],
   deployOne: (worker: Worker) => Promise<number | null>,

@@ -15,6 +15,7 @@ import { promisify } from 'node:util'
 import { loadCatalog } from '../src/data/load.ts'
 import { SourceStatusSchema } from '../src/schema/checks.ts'
 import {
+  GUARD_PASSED,
   GUARDED_BUILDS,
   shownDatesProblem,
   STALE_BANNER,
@@ -34,7 +35,7 @@ async function guard(): Promise<void> {
   if (!guarded) return
   const problem = shownDatesProblem(await loadCatalog())
   if (problem === null) {
-    console.log('No card shows a date before the last weekly source check.')
+    console.log(GUARD_PASSED)
   } else if (process.env[STALE_DATES_VAR] === STALE_DATES_WARN) {
     console.error([STALE_BANNER, problem, STALE_BANNER].join('\n'))
     if (process.env.GITHUB_ACTIONS === 'true')

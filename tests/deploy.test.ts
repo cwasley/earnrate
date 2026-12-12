@@ -12,7 +12,11 @@ import {
   type Ran,
 } from '../scripts/deploy-preflight.ts'
 import { deploy } from '../scripts/deploy.ts'
-import { GUARDED_BUILDS, STALE_BANNER } from '../scripts/shown-dates.ts'
+import {
+  GUARD_PASSED,
+  GUARDED_BUILDS,
+  STALE_BANNER,
+} from '../scripts/shown-dates.ts'
 import { ROOT } from './helpers.ts'
 
 const SHA = 'a1b2c3d4e5f60718293a4b5c6d7e8f9012345678'
@@ -41,15 +45,13 @@ const gh = (...runs: unknown[]) => ran(JSON.stringify(runs))
 const WORLD: Record<string, Ran> = {
   'git status --porcelain': ran(''),
   'git branch --show-current': ran('main\n'),
-  'git fetch origin main': ran(''),
+  'git fetch origin': ran(''),
   'git rev-parse HEAD': ran(`${SHA}\n`),
   'git rev-parse origin/main': ran(`${SHA}\n`),
   'git rev-list': ran('0\t0\n'),
   'git rev-parse --short HEAD': ran('a1b2c3d\n'),
   'gh run list': gh(ciRun('completed', 'success')),
-  'node scripts/fetch-checks.ts': ran(
-    'No card shows a date before the last weekly source check.\n',
-  ),
+  'node scripts/fetch-checks.ts': ran(`${GUARD_PASSED}\n`),
   'yarn remote:deploy': ran(),
   'yarn site:deploy': ran(),
   'yarn pass:deploy': ran(),
@@ -62,15 +64,15 @@ async function attempt(
   env: Record<string, string> = {},
 ) {
   const world = { ...WORLD, ...changes }
-  const calls: { line: string; env: Record<string, string> }[] = []
+  const calls: { line: string; how: string; env: Record<string, string> }[] = []
   const said: string[] = []
   const code = await deploy(argv, {
-    run: (command, args, _how, childEnv = {}) => {
+    run: (command, args, how = 'capture', childEnv = {}) => {
       const line = [
         command === process.execPath ? 'node' : command,
         ...args,
       ].join(' ')
-      calls.push({ line, env: childEnv })
+      calls.push({ line, how, env: childEnv })
       const key = Object.keys(world)
         .filter((k) => line === k || line.startsWith(`${k} `))
         .sort((a, b) => b.length - a.length)[0]
@@ -125,6 +127,19 @@ describe('yarn deploy stops before deploying', () => {
     })
   })
 
+  test('when any other git command fails, naming it', async () => {
+    const r = await attempt([], {
+      'git rev-parse HEAD': ran('HEAD\n', 128, 'fatal: bad revision\nmore'),
+    })
+    expect(r.code).toBe(1)
+    expect(r.deploys).toEqual([])
+    expect(r.askedCi).toBe(false)
+    expect(r.out).toContain(
+      '  STOP  git rev-parse HEAD failed: fatal: bad revision',
+    )
+    expect(r.out).toMatch(/Nothing was deployed\.$/)
+  })
+
   test('on a branch other than main, or a detached HEAD', async () => {
     const r = await attempt([], {
       'git branch --show-current': ran('fee-answer-fix-round\n'),
@@ -159,18 +174,23 @@ describe('yarn deploy stops before deploying', () => {
     )
   })
 
-  test('when the fetch fails, even if the old origin/main matches', () => {
-    expect(
-      originCheck({
-        fetch: ran('', 128, 'fatal: unable to access origin\nmore'),
-        head: SHA,
-        origin: SHA,
-        counts: '0\t0',
-      }),
-    ).toEqual({
-      outcome: 'stop',
-      text: 'git fetch origin main failed, so origin/main may be out of date: fatal: unable to access origin',
+  test('when the fetch fails, even if the old origin/main matches', async () => {
+    const r = await attempt([], {
+      'git fetch origin': ran('', 128, 'fatal: unable to access origin\nmore'),
     })
+    expect(r.code).toBe(1)
+    expect(r.deploys).toEqual([])
+    expect(r.askedCi).toBe(false)
+    expect(r.out).toContain(
+      "  STOP  Fetching origin's main failed, so origin/main may be out of date: fatal: unable to access origin",
+    )
+  })
+
+  test('after a fetch that names origin/main as the ref to move', async () => {
+    const r = await attempt(['pass'])
+    expect(r.calls.map((c) => c.line)).toContain(
+      'git fetch origin +refs/heads/main:refs/remotes/origin/main',
+    )
   })
 
   test('when CI is red, with the run', async () => {
@@ -217,6 +237,24 @@ describe('yarn deploy stops before deploying', () => {
     })
   })
 
+  test('when gh is missing, without a stack trace', async () => {
+    const r = await attempt([], { 'gh run list': ran('', null) })
+    expect(r.code).toBe(1)
+    expect(r.deploys).toEqual([])
+    expect(r.ranGuard).toBe(false)
+    expect(r.out).toContain("  STOP  gh isn't installed")
+    expect(r.out).toMatch(/Nothing was deployed\.$/)
+  })
+
+  test('when gh answers something that is not a list of runs', () => {
+    const odd = {
+      outcome: 'stop',
+      text: "gh's answer about CI for a1b2c3d wasn't a list of runs.",
+    }
+    for (const stdout of ['<html>', '{}', 'null', '"x"', '[null]', '[{}]'])
+      expect(ciCheck(ran(stdout), SHA), stdout).toEqual(odd)
+  })
+
   test('when gh is missing or signed out, saying what to do', () => {
     expect(ciCheck(ran('', null), SHA).text).toBe(
       "gh isn't installed, so CI for a1b2c3d can't be read. Install the GitHub CLI (brew install gh), then: gh auth login",
@@ -233,7 +271,6 @@ describe('yarn deploy stops before deploying', () => {
       outcome: 'stop',
       text: "gh couldn't read CI for a1b2c3d: HTTP 502: Bad gateway",
     })
-    expect(ciCheck(ran('<html>'), SHA).outcome).toBe('stop')
   })
 
   test('when a card would show a stale date', async () => {
@@ -322,6 +359,7 @@ describe('yarn deploy, once the preflight passes', () => {
     const r = await attempt(['pass'])
     const guard = r.calls.find((c) => c.line.includes('fetch-checks.ts'))
     expect(guard?.env.npm_lifecycle_event).toBe('deploy')
+    expect(guard?.how).toBe('tee')
     expect(GUARDED_BUILDS.has('deploy')).toBe(true)
     const pkg = JSON.parse(
       await readFile(path.join(ROOT, 'package.json'), 'utf8'),
@@ -371,9 +409,20 @@ describe('yarn deploy, once the preflight passes', () => {
       'EARNRATE_STALE_DATES=warn: SHIPPING DATES OLDER THAN THE LAST WEEKLY SOURCE CHECK (cards above). Record their check right after.'
     expect(r.out).toContain(`  WARN  ${warned}`)
     expect(r.out).toContain(`  warning     ${warned}`)
-    expect(
-      datesCheck(ran('', 0, 'EARNRATE_STALE_DATES is unset')).outcome,
-    ).toBe('ok')
+  })
+
+  test('says so, in the summary too, when the guard never ran', async () => {
+    const r = await attempt(['pass'], {
+      'node scripts/fetch-checks.ts': ran(
+        'No source-checks branch on origin yet: pages show review dates.\n',
+      ),
+    })
+    expect(r.code).toBe(0)
+    const unrun =
+      'THE CHECK-DATE GUARD DID NOT RUN (scripts/fetch-checks.ts says why above), so no date was held to the last weekly source check.'
+    expect(r.out).toContain(`  WARN  ${unrun}`)
+    expect(r.out).toContain(`  warning     ${unrun}`)
+    expect(datesCheck(ran(`${GUARD_PASSED}\n`)).outcome).toBe('ok')
   })
 
   test('stops at the first deploy that fails, and says which went out', async () => {

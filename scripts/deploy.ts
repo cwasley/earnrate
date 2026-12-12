@@ -15,6 +15,8 @@ import {
   ciSkipped,
   datesCheck,
   deployEach,
+  FETCH_MAIN,
+  firstLine,
   originCheck,
   parseDeployArgs,
   succeeded,
@@ -28,8 +30,8 @@ import {
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 
-// capture: nothing shown. tee: shown, and stderr kept. show: the terminal is
-// the command's own (wrangler may ask something).
+// capture: nothing shown. tee: shown and kept. show: the terminal is the
+// command's own (wrangler may ask something).
 type How = 'capture' | 'tee' | 'show'
 
 export type DeployDeps = {
@@ -44,6 +46,8 @@ export type DeployDeps = {
   versions: () => Promise<{ version: string; dataVersion: string }>
 }
 
+class GitFailed extends Error {}
+
 const MARK: Record<Check['outcome'], string> = {
   ok: 'ok   ',
   warn: 'WARN ',
@@ -57,7 +61,14 @@ export async function deploy(argv: string[], deps: DeployDeps) {
     say(`${args.error}\n${USAGE}`)
     return 2
   }
-  const git = async (...a: string[]) => (await run('git', a)).stdout
+  const git = async (...a: string[]) => {
+    const done = await run('git', a)
+    if (done.code !== 0)
+      throw new GitFailed(
+        `git ${a.join(' ')} failed: ${firstLine(done.stderr) || 'no message'}`,
+      )
+    return done.stdout
+  }
   const warnings: string[] = []
   const passes = (check: Check) => {
     say(`  ${MARK[check.outcome]} ${check.text}`)
@@ -71,24 +82,33 @@ export async function deploy(argv: string[], deps: DeployDeps) {
   }
 
   say(`Preflight for ${args.workers.join(', ')}`)
-  const tree = passes(treeCheck(await run('git', ['status', '--porcelain'])))
-  const branch = passes(branchCheck(await git('branch', '--show-current')))
-  const fetch = await run('git', ['fetch', 'origin', 'main'])
-  const head = (await git('rev-parse', 'HEAD')).trim()
-  const origin = passes(
-    originCheck({
-      fetch,
-      head,
-      origin: await git('rev-parse', 'origin/main'),
-      counts: await git(
-        'rev-list',
-        '--left-right',
-        '--count',
-        'HEAD...origin/main',
-      ),
-    }),
-  )
-  if (!tree || !branch || !origin) return refuse(['CI', 'Checked dates'])
+  let head: string
+  let commit: string
+  try {
+    const tree = passes(treeCheck(await run('git', ['status', '--porcelain'])))
+    const branch = passes(branchCheck(await git('branch', '--show-current')))
+    const fetched = await run('git', FETCH_MAIN)
+    head = (await git('rev-parse', 'HEAD')).trim()
+    commit = (await git('rev-parse', '--short', 'HEAD')).trim()
+    const origin = passes(
+      originCheck({
+        fetch: fetched,
+        head,
+        origin: await git('rev-parse', 'origin/main'),
+        counts: await git(
+          'rev-list',
+          '--left-right',
+          '--count',
+          'HEAD...origin/main',
+        ),
+      }),
+    )
+    if (!tree || !branch || !origin) return refuse(['CI', 'Checked dates'])
+  } catch (e) {
+    if (!(e instanceof GitFailed)) throw e
+    passes({ outcome: 'stop', text: e.message })
+    return refuse(['CI', 'Checked dates'])
+  }
 
   const ci = args.skipCi
     ? ciSkipped(head)
@@ -107,7 +127,6 @@ export async function deploy(argv: string[], deps: DeployDeps) {
   if (!passes(dates)) return refuse([])
 
   const { version, dataVersion } = await deps.versions()
-  const commit = (await git('rev-parse', '--short', 'HEAD')).trim()
   const deployed = await deployEach(args.workers, async (worker) => {
     say(`\nDeploying ${worker}: yarn ${worker}:deploy`)
     return (await run('yarn', [`${worker}:deploy`], 'show')).code
@@ -145,15 +164,13 @@ const realRun: DeployDeps['run'] = (command, args, how = 'capture', env = {}) =>
     const child = spawn(command, args, {
       cwd: ROOT,
       env: { ...process.env, ...env },
-      stdio:
-        how === 'show'
-          ? 'inherit'
-          : ['ignore', how === 'tee' ? 'inherit' : 'pipe', 'pipe'],
+      stdio: how === 'show' ? 'inherit' : ['ignore', 'pipe', 'pipe'],
     })
     let stdout = ''
     let stderr = ''
     child.stdout?.on('data', (chunk: Buffer) => {
       stdout += chunk.toString()
+      if (how === 'tee') process.stdout.write(chunk)
     })
     child.stderr?.on('data', (chunk: Buffer) => {
       stderr += chunk.toString()
@@ -171,7 +188,7 @@ const realRun: DeployDeps['run'] = (command, args, how = 'capture', env = {}) =>
     })
   })
 
-if (import.meta.main)
+if (process.argv[1] === fileURLToPath(import.meta.url))
   process.exitCode = await deploy(process.argv.slice(2), {
     run: realRun,
     env: process.env,
