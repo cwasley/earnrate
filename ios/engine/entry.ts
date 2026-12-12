@@ -5161,7 +5161,7 @@ const ANNOUNCEMENTS_SETTING = {
   short: 'A new card or a short-lived offer, a few times a year at most.',
   privacy: 'Picked on this phone, nothing sent',
   footer:
-    'earnrate sends every phone the same short list with its card data. Your phone picks what fits your cards, and nothing about what you see goes back.',
+    'earnrate sends every phone the same short list with its card data. Your phone picks what fits your cards on its own.',
 }
 
 const changeCount = (n: number) =>
