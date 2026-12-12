@@ -18,13 +18,13 @@
       field: credits.food-and-beverage
       was: null
       now: { amount: 25, period: quarter }
-      summary: A Food & Beverage Reward voucher of up to $25 each calendar quarter, for food and drinks charged to the room bill at IHG hotels. It's listed, since it's a voucher used on a stay, and expires at the end of its quarter.
+      summary: A Food & Beverage Reward voucher of up to $25 each calendar quarter, for food and drinks charged to the room bill at participating IHG hotels, on a room booked in the primary cardmember's name. It's listed, since it's a voucher used on a stay; each voucher is used once and expires at the end of its quarter.
     - cause: addition
       card: chase-ihg-one-rewards-premier-select
       field: credits.food-and-beverage
       was: null
       now: { amount: 75, period: quarter }
-      summary: A Food & Beverage Reward voucher of up to $75 each calendar quarter, for food and drinks charged to the room bill at IHG hotels. It's listed, since it's a voucher used on a stay, and expires at the end of its quarter.
+      summary: A Food & Beverage Reward voucher of up to $75 each calendar quarter, for food and drinks charged to the room bill at participating IHG hotels, on a room booked in the primary cardmember's name. It's listed, since it's a voucher used on a stay; each voucher is used once and expires at the end of its quarter.
       source: https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/premier-select
     - cause: addition
       cards:

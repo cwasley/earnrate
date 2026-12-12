@@ -84,7 +84,7 @@ credits:
       on: food and drinks charged to an IHG hotel room bill
     amount: 25
     period: quarter
-    note: "A voucher of up to $25 each calendar quarter in the primary cardmember's IHG One Rewards account, for food, drinks and gratuities charged to their room bill at most IHG hotels. It's used once and expires at the end of its quarter; what's left of it is lost."
+    note: "A voucher of up to $25 each calendar quarter in the primary cardmember's IHG One Rewards account, for food, drinks and gratuities charged to their room bill at participating IHG Hotels & Resorts (all IHG brands except IHG Army Hotels, some Six Senses hotels and a few partner resorts). The room must be booked in the primary cardmember's name. Each voucher can be used only once, even on a bill under $25: what's left of it is lost. It expires at the end of its quarter."
 # One a year after the account anniversary, valued at its point cap.
 free_nights:
   - id: anniversary-night
@@ -103,6 +103,21 @@ evidence:
   - rule: food-and-beverage
     url: https://creditcards.chase.com/business-credit-cards/IHG/business
     quote: 'Each voucher is valid for the quarter in which it was issued'
+  - rule: food-and-beverage
+    url: https://creditcards.chase.com/business-credit-cards/IHG/business
+    quote: 'on your room bill at participating IHG Hotels & Resorts'
+  - rule: food-and-beverage
+    url: https://creditcards.chase.com/business-credit-cards/IHG/business
+    quote: "The room reservation must be made under the primary cardmember's name"
+  - rule: food-and-beverage
+    url: https://creditcards.chase.com/business-credit-cards/IHG/business
+    quote: 'Each voucher can only be used once, even if your applicable charges total less than $25.'
+  - rule: food-and-beverage
+    url: https://creditcards.chase.com/business-credit-cards/IHG/business
+    quote: 'Participating IHG Hotels & Resorts include all IHG brands except IHG Army Hotels and select Six Senses locations.'
+  - rule: food-and-beverage
+    url: https://creditcards.chase.com/business-credit-cards/IHG/business
+    quote: 'also not available at Iberostar Beachfront Resorts, Royal Resorts by Holiday Inn Club Vacations'
   - rule: instacart
     url: https://creditcards.chase.com/business-credit-cards/IHG/business
     quote: 'You will receive one complimentary Instacart+ membership per eligible card account for three (3) months'
