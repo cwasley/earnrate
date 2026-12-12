@@ -128,14 +128,17 @@ export type FeeCheckBasis = {
   tap: { kind: 'spending' | 'brand'; ask: string; level: FeeCheckLevelId }
   levels: LevelBasis[]
   // The card's credits and free nights with a dollar value. `used`: the
-  // person holds the card and has marked it used. `membership`: one it
-  // needs that's free only for a trial, then paid for ("Instacart+").
+  // person holds the card and has marked it used; `skipped`: they hold it
+  // and said they don't use it, so it's never "not yet marked".
+  // `membership`: one it needs that's free only for a trial, then paid for
+  // ("Instacart+").
   credits: {
     id: string
     name: string
     worth: string | null
     yearly: number
     used: boolean
+    skipped: boolean
     membership: string | null
   }[]
   // Perks named, never counted, in the order shown. `top`: may be among the
@@ -211,9 +214,9 @@ export type FeeCheckView = {
   // `counted` for an answer in words (`LevelBasis.said`).
   said: string[]
   sentence: string
-  // A held card whose credits not yet marked would change the result, in
-  // the answer's words: "Counting its $424 in credits, it would be $308
-  // ahead. Say which of its credits you use to count them."
+  // A held card's credits not yet marked, counted, in the answer's words:
+  // "Counting its $424 in credits, it would be $308 ahead. Say which ones
+  // you use and they'll be counted."
   ifMarked: string | null
 }
 
@@ -233,10 +236,18 @@ const BRAND_NAMES: Record<Brand['kind'], Record<BrandLevel, string>> = {
   hotel: { rarely: 'Rarely', few: 'A few stays', often: 'Often' },
   store: { rarely: 'Rarely', few: 'Sometimes', often: 'Often' },
 }
-const BRAND_GUESSES: Record<BrandLevel, string> = {
-  rarely: 'a low guess',
-  few: 'a middle guess',
-  often: 'a high guess',
+// An answer in words names the level by its label: "a few trips a year",
+// "shopping there sometimes".
+const BRAND_DOING: Record<Brand['kind'], string> = {
+  airline: 'flying it',
+  hotel: 'staying there',
+  store: 'shopping there',
+}
+const brandLevelSaid = (kind: Brand['kind'], id: BrandLevel) => {
+  const label = BRAND_NAMES[kind][id].toLowerCase()
+  return label.startsWith('a ')
+    ? `${label} a year`
+    : `${BRAND_DOING[kind]} ${label}`
 }
 const BRAND_IDS = Object.keys(BRAND_LEVELS) as BrandLevel[]
 const SPENDING_IDS = Object.keys(SPENDING_LEVELS) as SpendingLevel[]
@@ -253,7 +264,7 @@ const PART_LABELS = {
   adds: 'Adds to your cards',
 }
 const UNMARKED = 'Credits not yet marked'
-const IF_MARKED_ASK = 'Say which of its credits you use to count them.'
+const IF_MARKED_ASK = "Say which ones you use and they'll be counted."
 const SPEND_BONUS = 'Spend bonus'
 const ZERO_LINE = 'Your cards already cover it'
 
@@ -770,6 +781,7 @@ export function feeCheckBasis(
             worth: creditWorth(x),
             yearly: x.yearly,
             used: held !== null && x.answer === 'used',
+            skipped: held !== null && x.answer === 'skipped',
             membership: paidMembershipFor(catalog, card.id, x.id),
           },
         ],
@@ -799,7 +811,7 @@ export function feeCheckBasis(
     brand === null
       ? ''
       : said !== null && said in BRAND_LEVELS
-        ? `${shortBrand(brand)} spending comes on top: ${wholeDollars(BRAND_LEVELS[said as BrandLevel].yearly)} a year, ${BRAND_GUESSES[said as BrandLevel]}.`
+        ? `${shortBrand(brand)} spending comes on top: ${wholeDollars(BRAND_LEVELS[said as BrandLevel].yearly)} a year, about right for ${brandLevelSaid(brand.kind, said as BrandLevel)}.`
         : `${shortBrand(brand)} spending comes on top: ${inOrder(
             BRAND_IDS.map((id) => wholeDollars(BRAND_LEVELS[id].yearly)),
             'or',
@@ -1007,7 +1019,9 @@ export function feeCheckView(
   // One whose membership is paid for after a trial waits until it's marked.
   const unmarkedIds = b.held
     ? b.credits
-        .filter((x) => !picked.includes(x.id) && x.membership === null)
+        .filter(
+          (x) => !picked.includes(x.id) && !x.skipped && x.membership === null,
+        )
         .map((x) => x.id)
     : []
   const unmarked = Math.round(
@@ -1133,7 +1147,9 @@ export function feeCheckView(
       ? ''
       : b.held
         ? chosen.length === 0
-          ? ', with no credits marked used'
+          ? unmarked > 0
+            ? ', not counting its credits yet'
+            : ', not counting its credits'
           : `, with the credits you've marked used (${yr} a year)`
         : chosen.length === 0
           ? ', using none of its credits'
@@ -1162,7 +1178,7 @@ export function feeCheckView(
           picked: [...picked, ...unmarkedIds],
         })
   const ifMarked =
-    marked === null || marked.kind === call.kind
+    marked === null || unmarked <= 0
       ? null
       : `Counting its ${chosen.length === 0 ? '' : 'other '}${wholeDollars(unmarked)} in credits, it would be ${marked.kind === 'even' ? 'about even' : marked.result}. ${IF_MARKED_ASK}`
 

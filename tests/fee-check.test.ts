@@ -269,10 +269,10 @@ describe('Southwest Priority, a brand card with a counted bag', () => {
       'Southwest Airlines spending comes on top: $300, $1,000 or $3,000 a year.',
     )
     expect(v.said).toContain(
-      'Southwest Airlines spending comes on top: $1,000 a year, a middle guess.',
+      'Southwest Airlines spending comes on top: $1,000 a year, about right for a few trips a year.',
     )
     expect(feeCheckView(b, { level: 'often' }).said).toContain(
-      'Southwest Airlines spending comes on top: $3,000 a year, a high guess.',
+      'Southwest Airlines spending comes on top: $3,000 a year, about right for flying it often.',
     )
     expect(v.said.join(' ')).not.toMatch(/\$300|\btap/)
   })
@@ -835,7 +835,7 @@ describe('Amex Gold, not held', () => {
 describe('Amex Gold held with the example wallet', () => {
   const b = basisOf(GOLD, example)
 
-  test('it opens next to a no-fee 2% card with no credits marked used', () => {
+  test('it opens next to a no-fee 2% card not counting its credits yet', () => {
     const v = feeCheckView(b)
     expect(v.against).toEqual({
       label: 'Compared with',
@@ -877,7 +877,7 @@ describe('Amex Gold held with the example wallet', () => {
   test('in words it says what its credits not yet marked would make it', () => {
     const v = feeCheckView(b)
     expect(v.ifMarked).toBe(
-      'Counting its $424 in credits, it would be $308 ahead. Say which of its credits you use to count them.',
+      "Counting its $424 in credits, it would be $308 ahead. Say which ones you use and they'll be counted.",
     )
     expect(feeCheckView(b, { picked: b.credits.map((x) => x.id) }).result).toBe(
       '$308 ahead',
@@ -887,17 +887,59 @@ describe('Amex Gold held with the example wallet', () => {
     const held = feeCheckView(basisOf(preferred, example, real))
     expect(held.kind).toBe('even')
     expect(held.ifMarked).toMatch(
-      /^Counting its \$\d+ in credits, it would be \$\d+ ahead\. Say which of its credits you use to count them\.$/,
+      /^Counting its \$\d+ in credits, it would be \$\d+ ahead\. Say which ones you use and they'll be counted\.$/,
     )
   })
 
-  test('a point value is still given where the credits not yet marked fall short', () => {
+  test('a point value is still given where the credits not yet marked fall short, and it says what they would make it', () => {
     const PALLADIUM = 'bilt-palladium'
     const v = feeCheckView(basisOf(PALLADIUM, alone(PALLADIUM), real))
     expect(v.result).toMatch(/short$/)
     expect(v.potential?.value).toBeLessThan(v.fee - v.covered)
     expect(v.breakEven).toMatch(/^Covers its fee if a point is worth /)
     expect(v.pointValue).not.toBeNull()
+    expect(v.ifMarked).toBe(
+      "Counting its $400 in credits, it would be $73 short. Say which ones you use and they'll be counted.",
+    )
+  })
+
+  test('a held card with no credits says nothing about counting them', () => {
+    const v = feeCheckView(basisOf(VENTURE, alone(VENTURE)))
+    expect(v.credits).toBeNull()
+    expect(v.potential).toBeNull()
+    expect(v.ifMarked).toBeNull()
+  })
+
+  test('credits answered not used are not "not yet marked"', () => {
+    const skipping = (skipped: string[]): Wallet => ({
+      ...example,
+      cards: example.cards.map((c) =>
+        c.id === GOLD ? { ...c, skipped_credits: skipped } : c,
+      ),
+    })
+    const all = feeCheckView(
+      basisOf(GOLD, skipping(['dunkin', 'uber-cash', 'dining', 'resy'])),
+    )
+    expect(figures(all)).toEqual({
+      headline: 'Covers $209 of its $325 fee',
+      result: '$116 short',
+      parts: [['earning', 209]],
+    })
+    expect(all.potential).toBeNull()
+    expect(all.ifMarked).toBeNull()
+    expect(all.breakEven).toBe('Covers its fee if a point is worth 1.3¢')
+    expect(all.sentence).toMatch(/, \$116 short, not counting its credits\.$/)
+
+    const two = feeCheckView(basisOf(GOLD, skipping(['dunkin', 'uber-cash'])))
+    expect(two.potential).toEqual({
+      label: 'Credits not yet marked',
+      value: 220,
+    })
+    expect(two.ifMarked).toBe(
+      "Counting its $220 in credits, it would be $104 ahead. Say which ones you use and they'll be counted.",
+    )
+    expect(two.breakEven).toBeNull()
+    expect(two.sentence).toMatch(/, not counting its credits yet\.$/)
   })
 
   test('next to the other cards it adds only at restaurants', () => {
@@ -946,7 +988,9 @@ describe('Amex Gold held with the example wallet', () => {
     })
     expect(v.potential).toEqual({ label: 'Credits not yet marked', value: 184 })
     expect(v.credits?.summary).toBe('2 of 4 · $240/yr')
-    expect(v.ifMarked).toBeNull()
+    expect(v.ifMarked).toBe(
+      "Counting its other $184 in credits, it would be $308 ahead. Say which ones you use and they'll be counted.",
+    )
   })
 })
 

@@ -159,7 +159,7 @@ describe('is the annual fee worth it', () => {
     expect(f.result).toMatch(/short$/)
     expect(f.pointValueToCover).toBeNull()
     expect(f.text).toMatch(
-      /, with no credits marked used\. Counting its \$\d+ in credits, it would be \$\d+ ahead\. Say which of its credits you use to count them\. /,
+      /, not counting its credits yet\. Counting its \$\d+ in credits, it would be \$\d+ ahead\. Say which ones you use and they'll be counted\. /,
     )
     expect(f.text).not.toMatch(/Covers its fee if a point/)
   }, 30_000)
