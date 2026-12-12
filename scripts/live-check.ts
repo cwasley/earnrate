@@ -2,6 +2,9 @@
 // deleted at the end. Server error counts need CLOUDFLARE_API_TOKEN and
 // CLOUDFLARE_ACCOUNT_ID.
 //   node scripts/live-check.ts [--quick] [--report report.md]
+//     [--running '0.2.45 (a1b2c3d, data 2026.12.12.2)']
+// --running is what list_wallet must say the server runs: `yarn deploy`
+// passes the build it just deployed.
 
 import { writeFile } from 'node:fs/promises'
 import { parseArgs } from 'node:util'
@@ -12,7 +15,11 @@ const SERVER = 'https://mcp.earnrate.dev'
 const CALLBACK = 'http://127.0.0.1:53682/callback'
 
 const { values } = parseArgs({
-  options: { report: { type: 'string' }, quick: { type: 'boolean' } },
+  options: {
+    report: { type: 'string' },
+    quick: { type: 'boolean' },
+    running: { type: 'string' },
+  },
 })
 
 type Result = { name: string; ok: boolean; detail: string }
@@ -333,6 +340,13 @@ async function server() {
       /amex-gold/.test(wallet.text),
       wallet.text.slice(0, 80),
     )
+    if (values.running !== undefined)
+      check(
+        `the server runs earnrate ${values.running}`,
+        wallet.text.includes(`Running earnrate ${values.running}.`),
+        /Running earnrate .*/.exec(wallet.text)?.[0] ??
+          'list_wallet names no version',
+      )
 
     const mine = await tool(token, 'best_card_for_purchase', {
       merchant: 'Whole Foods',
@@ -388,6 +402,12 @@ async function server() {
 try {
   await site()
   await gate()
+  if (values.quick && values.running !== undefined)
+    check(
+      `the server runs earnrate ${values.running}`,
+      false,
+      "--quick never signs in, so it can't ask",
+    )
   if (!values.quick) {
     await browser()
     await server()

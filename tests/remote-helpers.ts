@@ -5,6 +5,7 @@ import { TODAY } from './golden/fixtures.ts'
 
 export const ORIGIN = 'https://mcp.earnrate.dev'
 export const catalog = await loadCatalog()
+export const BUILD = { commit: 'a1b2c3d', dataVersion: '2026.12.12.2' }
 
 export function memoryStorage(): VaultStorage & {
   values: Map<string, unknown>
@@ -72,7 +73,7 @@ export function deployment({ kvLag = false } = {}) {
   const storages = new Map<string, ReturnType<typeof memoryStorage>>()
   const vaults = new Map<string, WalletVault>()
   const worker = makeWorker<Env>(
-    { catalog, version: '0.0.0-test' },
+    { catalog, version: '0.0.0-test', build: BUILD },
     (_env, walletId) => {
       let vault = vaults.get(walletId)
       if (!vault) {

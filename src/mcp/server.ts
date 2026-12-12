@@ -7,6 +7,7 @@ import type { Catalog } from '../schema/catalog.ts'
 import { makeContext } from './context.ts'
 import { makeInputs } from './inputs.ts'
 import { registerPrompts } from './prompts.ts'
+import type { BuildStamp } from './running.ts'
 import { registerAccountTools } from './tools/account.ts'
 import { registerAnswerTools } from './tools/answers.ts'
 import { registerWalletTools } from './tools/wallet.ts'
@@ -22,6 +23,7 @@ export type ServerDeps = {
   today: () => string // YYYY-MM-DD
   llm: LlmSession | null // shared across connections, so the call limit holds
   version: string
+  build?: BuildStamp
   // Unrecognized stores, logged on the user's computer; the hosted server
   // has none.
   missed?: MissLog | null

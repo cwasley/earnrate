@@ -5,6 +5,7 @@ import {
   createEarnrateServer,
   SAVED_WALLET_TOOLS,
 } from '../../src/mcp/server.ts'
+import type { BuildStamp } from '../../src/mcp/running.ts'
 import { walletApi } from '../../src/mcp/wallet-api.ts'
 import type { Catalog } from '../../src/schema/catalog.ts'
 import { signedOutStore, VaultWalletStore } from './account-store.ts'
@@ -51,7 +52,7 @@ export type Env = AuthEnv & {
   OPENAI_APPS_CHALLENGE?: string
 }
 
-export type Bundle = { catalog: Catalog; version: string }
+export type Bundle = { catalog: Catalog; version: string; build?: BuildStamp }
 
 // Quarters, caps and rule dates follow the user's calendar; with no user
 // location, U.S. Eastern is the closest single choice.
@@ -237,6 +238,7 @@ export function makeWorker<E extends Env>(
         today,
         llm: null,
         version: bundle.version,
+        ...(bundle.build === undefined ? {} : { build: bundle.build }),
       }),
     { maxRequestBodySize: MAX_BODY },
   )

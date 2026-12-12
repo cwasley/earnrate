@@ -62,6 +62,7 @@ import {
   WalletChangeSchema,
   WalletSummarySchema,
 } from '../schemas.ts'
+import { runningText } from '../running.ts'
 import type { ServerDeps } from '../server.ts'
 
 const WRITE = { readOnlyHint: false, openWorldHint: false }
@@ -251,7 +252,9 @@ export function walletHandlers(
       if (typeof found === 'string') return fail(found)
       const { start, summary } = found
       const running =
-        deps.version === '' ? '' : ` Running earnrate ${deps.version}.`
+        deps.version === ''
+          ? ''
+          : ` Running earnrate ${runningText(deps.version, deps.build)}.`
       const when =
         summary.started === null
           ? `This is ${ctx.walletName}.${running}\n`
