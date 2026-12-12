@@ -119,13 +119,15 @@
   name: Hotel through U.S. Bank Travel Center
   aliases: [us bank travel center hotel, us bank travel center hotels]
   category: travel
-  note: Prepaid hotels only for the Altitude Connect bonus.
+  brand_of: usbank-travel-center
+  note: Prepaid hotels only for the U.S. Bank bonuses.
 - id: usbank-travel-center-car-rentals
   kind: booking
   name: Car rental through U.S. Bank Travel Center
   aliases: [us bank travel center car rental, us bank travel center car]
   category: travel
-  note: Prepaid car rentals only for the Altitude Connect bonus.
+  brand_of: usbank-travel-center
+  note: Prepaid car rentals only for the U.S. Bank bonuses.
 - id: bofa-travel-center
   kind: portal
   name: Bank of America Travel Center

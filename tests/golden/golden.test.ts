@@ -5616,6 +5616,31 @@ describe('#48 a kind of travel counts each card’s own travel site', () => {
       )
     },
   )
+
+  goldenTest.each([
+    'hotel through U.S. Bank Travel Center',
+    'U.S. Bank Travel Center hotel',
+    'car rental through U.S. Bank Travel Center',
+    'U.S. Bank Travel Center car rental',
+    'flight through U.S. Bank Travel Center',
+  ])(
+    '#48q %s: Cash+ 5% on its prepaid air, hotel and car rule, over Sapphire Preferred',
+    (merchant) => {
+      const r = recommend(
+        catalog,
+        wallet(['usbank-cash-plus', 'chase-sapphire-preferred']),
+        on(merchant, { amount: 100 }),
+        resolvePlace(catalog, merchant, null),
+      )
+      expect(r.decision?.cardId).toBe('usbank-cash-plus')
+      const cashPlus = entry(r, 'usbank-cash-plus')
+      expect([cashPlus.effectiveReturnPct, cashPlus.matchedRule]).toEqual([
+        5,
+        'travel-center',
+      ])
+      expect(entry(r, 'chase-sapphire-preferred').effectiveReturnPct).toBe(2)
+    },
+  )
 })
 
 describe('#49 a kind of place typed with another category given', () => {
