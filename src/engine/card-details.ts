@@ -139,7 +139,7 @@ export function feeCheckAnswer(view: FeeCheckView): FeeCheckAnswer {
       view.sentence,
       view.breakEven === null ? '' : `${view.breakEven}.`,
       view.notCounted === null ? '' : notCountedText(view.notCounted),
-      ...view.counted,
+      ...view.said,
     ]
       .filter((t) => t !== '')
       .join(' '),

@@ -55,6 +55,7 @@ import {
   num,
   paidMembershipLeftOut,
   paidMembershipNeeds,
+  paidMembershipNotCounted,
   pct,
   shortCardName,
   shortDate,
@@ -110,6 +111,9 @@ type LevelBasis = {
   baseline: Side & { curve: Curve }
   cards: Side | null
   perks: { label: string; detail: string; value: number }[] // counted here
+  // What's counted as an answer in words says it, where nothing can be
+  // tapped: the one brand level used, and a credit left out by what it needs.
+  said: { baseline: string[]; cards: string[] | null }
 }
 
 export type FeeCheckBasis = {
@@ -204,6 +208,8 @@ export type FeeCheckView = {
   pointValue: number | null // that value, in cents
   credits: FeeCheckCredits | null
   counted: string[]
+  // `counted` for an answer in words (`LevelBasis.said`).
+  said: string[]
   sentence: string
 }
 
@@ -222,6 +228,11 @@ const BRAND_NAMES: Record<Brand['kind'], Record<BrandLevel, string>> = {
   airline: { rarely: 'Rarely', few: 'A few trips', often: 'Often' },
   hotel: { rarely: 'Rarely', few: 'A few stays', often: 'Often' },
   store: { rarely: 'Rarely', few: 'Sometimes', often: 'Often' },
+}
+const BRAND_GUESSES: Record<BrandLevel, string> = {
+  rarely: 'a low guess',
+  few: 'a middle guess',
+  often: 'a high guess',
 }
 const BRAND_IDS = Object.keys(BRAND_LEVELS) as BrandLevel[]
 const SPENDING_IDS = Object.keys(SPENDING_LEVELS) as SpendingLevel[]
@@ -663,7 +674,7 @@ export function feeCheckBasis(
     })
   }
 
-  const levels: LevelBasis[] = []
+  const levels: Omit<LevelBasis, 'said'>[] = []
   if (brand !== null) {
     for (const id of BRAND_IDS) {
       const { trips, yearly } = BRAND_LEVELS[id]
@@ -774,17 +785,20 @@ export function feeCheckBasis(
     ),
   )
   const start = held === null ? today : (renewalDue(held, today) ?? today)
-  const shared = [
+  // `said`: the level an answer in words is at; null for the screen's lines.
+  const shared = (said: FeeCheckLevelId | null) => [
     card.currency === 'cash'
       ? 'Cash back at face value.'
       : `${currency} at ${num(cents)}¢ each, ${saved ? 'your saved value' : "earnrate's default"}.`,
     `${yours ? `The spending is yours, about ${wholeDollars(monthly)} a month` : `The spending is a typical month of about ${wholeDollars(monthly)}`}, the same every month.`,
     brand === null
       ? ''
-      : `${shortBrand(brand)} spending comes on top: ${inOrder(
-          BRAND_IDS.map((id) => wholeDollars(BRAND_LEVELS[id].yearly)),
-          'or',
-        )} a year.`,
+      : said !== null && said in BRAND_LEVELS
+        ? `${shortBrand(brand)} spending comes on top: ${wholeDollars(BRAND_LEVELS[said as BrandLevel].yearly)} a year, ${BRAND_GUESSES[said as BrandLevel]}.`
+        : `${shortBrand(brand)} spending comes on top: ${inOrder(
+            BRAND_IDS.map((id) => wholeDollars(BRAND_LEVELS[id].yearly)),
+            'or',
+          )} a year.`,
     sites,
     credits.length === 0
       ? ''
@@ -793,14 +807,25 @@ export function feeCheckBasis(
         : starting.length === 0
           ? ''
           : `Credits at face value: ${inOrder(starting.map((x) => `${x.name} ${wholeDollars(x.yearly)}`))}.${onlyIf === '' ? '' : ` ${onlyIf}`}`,
-    held !== null || leftOut.length === 0
-      ? ''
-      : paidMembershipLeftOut(
-          leftOut.map((x) => ({
-            name: x.name,
-            membership: x.membership ?? '',
-          })),
-        ),
+    said !== null
+      ? leftOut
+          .filter((x) => !x.used)
+          .map((x) =>
+            paidMembershipNotCounted({
+              name: x.name,
+              yearly: x.yearly,
+              membership: x.membership ?? '',
+            }),
+          )
+          .join(' ')
+      : held !== null || leftOut.length === 0
+        ? ''
+        : paidMembershipLeftOut(
+            leftOut.map((x) => ({
+              name: x.name,
+              membership: x.membership ?? '',
+            })),
+          ),
     year.unvaluedNightIds.length === 0
       ? ''
       : held !== null
@@ -811,11 +836,29 @@ export function feeCheckBasis(
       ({ perk, price }) =>
         `${perkLabel(perk)}: ${brand === null ? '' : shortBrand(brand)} charges ${wholeDollars(price.each_way)} a bag each way, counted on every flight.`,
     ),
-    `The regular ${wholeDollars(card.annual_fee)} annual fee${membershipFee > 0 ? `, and ${MEMBERSHIP_AS_FEE}` : ''}; no welcome bonus or first-year rates.`,
+    `The regular ${wholeDollars(card.annual_fee ?? 0)} annual fee${membershipFee > 0 ? `, and ${MEMBERSHIP_AS_FEE}` : ''}; no welcome bonus or first-year rates.`,
     entry === undefined ? EARNING_ONLY : '',
   ]
   const named = inOrderShown.filter((p) => priced(p) === undefined)
   const [legendKind] = counted.map((x) => x.price.kind)
+  const countedFor = (said: FeeCheckLevelId | null) => ({
+    baseline: [
+      `Compared with a no-fee card that earns ${pct(rate)} on everything. Spending counts only where this card earns more.`,
+      ...shared(said),
+    ].filter((s) => s !== ''),
+    cards:
+      withCard === null
+        ? null
+        : [
+            held !== null
+              ? 'What it adds is what your cards earn a year with it, less what your other cards would earn on the same spending without it, each purchase on the card that earns the most.'
+              : 'What it adds is what your cards would earn a year with it, less what they earn now on the same spending, each purchase on the card that earns the most.',
+            ...shared(said),
+            start === today
+              ? ''
+              : `The year counted starts at its renewal, ${shortDate(start)}.`,
+          ].filter((s) => s !== ''),
+  })
 
   return {
     cardId: card.id,
@@ -841,7 +884,7 @@ export function feeCheckBasis(
             ask: BRAND_ASKS[brand.kind](shortBrand(brand)),
             level: 'few',
           },
-    levels,
+    levels: levels.map((l) => ({ ...l, said: countedFor(l.id) })),
     credits,
     perks: named.map((p) => ({
       line: perkLine(p),
@@ -856,24 +899,7 @@ export function feeCheckBasis(
             top: valuation.range[1],
             unit: pointUnit(currency),
           },
-    counted: {
-      baseline: [
-        `Compared with a no-fee card that earns ${pct(rate)} on everything. Spending counts only where this card earns more.`,
-        ...shared,
-      ].filter((s) => s !== ''),
-      cards:
-        withCard === null
-          ? null
-          : [
-              held !== null
-                ? 'What it adds is what your cards earn a year with it, less what your other cards would earn on the same spending without it, each purchase on the card that earns the most.'
-                : 'What it adds is what your cards would earn a year with it, less what they earn now on the same spending, each purchase on the card that earns the most.',
-              ...shared,
-              start === today
-                ? ''
-                : `The year counted starts at its renewal, ${shortDate(start)}.`,
-            ].filter((s) => s !== ''),
-    },
+    counted: countedFor(null),
   }
 }
 
@@ -1145,6 +1171,7 @@ export function feeCheckView(
     credits: creditPicker,
     counted:
       (against === 'cards' ? b.counted.cards : null) ?? b.counted.baseline,
+    said: (against === 'cards' ? lv.said.cards : null) ?? lv.said.baseline,
     sentence,
   }
   if (b.perks.length === 0) return view

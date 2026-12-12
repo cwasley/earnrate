@@ -263,6 +263,20 @@ describe('Southwest Priority, a brand card with a counted bag', () => {
     )
   })
 
+  test('in words it names the one brand level used; on screen, all three', () => {
+    const v = feeCheckView(b)
+    expect(v.counted).toContain(
+      'Southwest Airlines spending comes on top: $300, $1,000 or $3,000 a year.',
+    )
+    expect(v.said).toContain(
+      'Southwest Airlines spending comes on top: $1,000 a year, a middle guess.',
+    )
+    expect(feeCheckView(b, { level: 'often' }).said).toContain(
+      'Southwest Airlines spending comes on top: $3,000 a year, a high guess.',
+    )
+    expect(v.said.join(' ')).not.toMatch(/\$300|\btap/)
+  })
+
   test('the rows say what covers it and add up to the bar', () => {
     expect(feeCheckView(b).rows).toEqual({
       title: 'What covers it',
@@ -392,6 +406,21 @@ describe('a credit that needs a membership paid for after a trial', () => {
       false,
     )
     expect(v.sentence).toMatch(/, using none of its credits\.$/)
+  })
+
+  test('in words, the credit is named by what it needs, with nothing to tap', () => {
+    const NEEDS =
+      "The $120 Instacart credit isn't counted: it needs a paid Instacart+ membership."
+    for (const wallet of [null, example, alone(PRIORITY)]) {
+      const v = feeCheckView(basisOf(PRIORITY, wallet))
+      expect(v.said).toContain(NEEDS)
+      expect(v.said.join(' ')).not.toMatch(/\btap/i)
+    }
+    const marked: Wallet = {
+      ...example,
+      cards: [{ ...holding(PRIORITY), enrolled: ['instacart'] }],
+    }
+    expect(feeCheckView(basisOf(PRIORITY, marked)).said).not.toContain(NEEDS)
   })
 
   test('tapped on, it counts $120 a year at every brand level', () => {
