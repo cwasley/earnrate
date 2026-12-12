@@ -829,7 +829,7 @@ export function feeCheckBasis(
         ? { kind: 'spending', ask: SPENDING_ASK, level: 'typical' }
         : {
             kind: 'brand',
-            ask: BRAND_ASKS[brand.kind](brand.name),
+            ask: BRAND_ASKS[brand.kind](brand.short_name ?? brand.name),
             level: 'few',
           },
     levels,

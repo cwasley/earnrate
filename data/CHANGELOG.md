@@ -2,6 +2,10 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.12
+
+No rates, credits or offers changed. `data/perks.yaml` gives five co-brand airlines a short name (`short_name`): Southwest, United, Delta, American and Alaska, in place of Southwest Airlines, United Airlines, Delta Air Lines, American Airlines and Alaska Airlines. The annual-fee section's question uses it: "Fly Southwest?". JetBlue and Air Canada keep their names, and hotels and stores keep theirs ("Stay at Marriott?").
+
 ## 2026.12.11.6
 
 No rates, credits or offers changed, and nothing shown changes yet. `data/perks.yaml` records the airline, hotel or store each co-brand card carries (`brands`) and, from each airline's own fee page (read 2026-12-11), what a first checked bag costs each way (`brand_prices`): Southwest $45 ([travel fees](https://www.southwest.com/html/customer-service/travel-fees.html): "Basic Fare Free $45 $55", one way), American $45 paid online ([checked bag policy](https://www.aa.com/i18n/travel-info/baggage/checked-baggage-policy.jsp): "1st checked bag fee is $50 ($45 if you pay online)"), JetBlue $50, its off-peak price for a bag added more than 24 hours before departure ([fees](https://www.jetblue.com/legal/fees): "1st Bag: $50 (incl $10 savings)"; $55 at peak), and Delta $45 ([baggage overview](https://www.delta.com/us/en/baggage/overview)). United's page has only a fee calculator, and Alaska's doesn't say which of its two fee tables covers which routes, so those cards' bags will be named, not counted. A coming change to card pages' annual-fee section counts a co-brand card's free bag at that price.

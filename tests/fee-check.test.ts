@@ -972,6 +972,16 @@ describe('brands and perks', () => {
     })
   })
 
+  test("an airline's short name asks the question; a hotel keeps its name", () => {
+    const ask = (id: string) =>
+      feeCheckView(basisOf(id, null, real)).tap?.ask ?? null
+    expect(ask(PRIORITY)).toBe('Fly Southwest?')
+    expect(ask(RESERVE)).toBe('Fly Delta?')
+    expect(ask('citi-aadvantage-executive')).toBe('Fly American?')
+    expect(ask('barclays-jetblue-plus')).toBe('Fly JetBlue?')
+    expect(ask('amex-marriott-bonvoy-bevy')).toBe('Stay at Marriott?')
+  })
+
   test('a hotel brand asks about stays, and a program too long for a line is left off', () => {
     const v = feeCheckView(basisOf(BOUNDLESS))
     expect(v.tap?.kind).toBe('brand')

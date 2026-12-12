@@ -1656,10 +1656,12 @@ card_perks:
 
 # Co-brand cards and the airline, hotel or store whose name they carry, one
 # brand a card. Atmos Rewards is Alaska's and Hawaiian's program; its cards
-# are filed under Alaska.
+# are filed under Alaska. `short_name` is what people call an airline whose
+# full name reads long in the fee section's question ("Fly Southwest?").
 brands:
   - merchant: southwest
     kind: airline
+    short_name: Southwest
     cards:
       - chase-southwest-plus
       - chase-southwest-premier
@@ -1668,6 +1670,7 @@ brands:
       - chase-southwest-performance-business
   - merchant: united
     kind: airline
+    short_name: United
     cards:
       - chase-united-explorer
       - chase-united-quest
@@ -1676,12 +1679,14 @@ brands:
       - chase-united-club-business
   - merchant: delta
     kind: airline
+    short_name: Delta
     cards:
       - amex-delta-skymiles-gold
       - amex-delta-skymiles-platinum
       - amex-delta-skymiles-reserve
   - merchant: american-airlines
     kind: airline
+    short_name: American
     cards:
       - citi-aadvantage-platinum-select
       - citi-aadvantage-business
@@ -1692,6 +1697,7 @@ brands:
     cards: [barclays-jetblue-plus]
   - merchant: alaska-airlines
     kind: airline
+    short_name: Alaska
     cards:
       - bank-of-america-atmos-rewards-ascent
       - bank-of-america-atmos-rewards-summit
