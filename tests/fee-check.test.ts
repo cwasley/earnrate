@@ -951,6 +951,21 @@ describe('a card with a fee and a membership it needs', () => {
   })
 })
 
+describe('rows worth the same', () => {
+  test("Sapphire Preferred's flights and hotels show the same figure, and the larger never sorts below", () => {
+    const v = feeCheckView(basisOf('chase-sapphire-preferred'))
+    expect(v.rows.items.map((r) => [r.label, r.value])).toEqual([
+      ['Restaurants', '+$30'],
+      ['Flights through Chase Travel', '+$22'],
+      ['Hotels through Chase Travel', '+$21'],
+      ['Gas stations', '+$18'],
+      ['Streaming services', '+$5'],
+      ['Everything else', '$0'],
+    ])
+    expect(v.parts.find((p) => p.kind === 'earning')?.value).toBe(96)
+  })
+})
+
 describe('every fee card, in every situation, at every level', () => {
   const catalog = merged()
   const feeCards = catalog.cards.filter(

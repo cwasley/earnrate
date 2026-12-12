@@ -253,14 +253,18 @@ const BAGS =
 
 // Whole dollars that add up to the whole-dollar `total`: each rounded, then
 // the dollar or two rounding lost or gained moved to the rows it moves
-// least.
+// least. Among rows it moves as little, a dollar gained goes to the first
+// and a dollar lost comes from the last, so a row never shows less than
+// an equal one below it.
 function wholeRows(values: number[], total: number): number[] {
   const whole = values.map((v) => Math.round(v))
   let left = Math.round(total) - sum(whole)
   const step = Math.sign(left)
   const order = values
     .map((v, i) => ({ i, off: (v - (whole[i] ?? 0)) * step }))
-    .sort((a, b) => b.off - a.off)
+    .sort((a, b) =>
+      Math.abs(b.off - a.off) > EPSILON ? b.off - a.off : (a.i - b.i) * step,
+    )
   for (let k = 0; left !== 0 && order.length > 0; k++) {
     const at = order[k % order.length]?.i ?? 0
     whole[at] = (whole[at] ?? 0) + step
