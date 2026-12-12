@@ -3,6 +3,35 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.12.2'
+  date: 2026-12-12
+  changes:
+    - cause: quote
+      cards: [capital-one-quicksilverone, capital-one-ventureone]
+      field: evidence
+      summary: Capital One reworded both card pages. The quotes for the annual fee, the foreign transaction fee and, on VentureOne, the 1.25X base rate, the 5X on Capital One Travel hotels, vacation rentals and rental cars and the 5X on Capital One Entertainment now quote the new wording. No rate or fee changed, and no answer changes.
+      source: https://www.capitalone.com/credit-cards/ventureone/
+    - cause: quote
+      card: capital-one-venture-x
+      field: evidence
+      summary: The repeat-bonus quote now names "the Capital One Venture X card" where the page said "this product"; the wait is still 48 months from the last bonus. No answer changes.
+      source: https://www.capitalone.com/credit-cards/venture-x/
+    - cause: quote
+      card: citi-double-cash
+      field: evidence
+      summary: The card page now says "5% on select Citi Travel® bookings"; the quote follows. Still 3% extra on hotels, car rentals and attractions booked through Citi Travel. No answer changes.
+      source: https://www.citi.com/credit-cards/citi-double-cash-credit-card
+    - cause: quote
+      card: robinhood-gold-card
+      field: evidence
+      summary: The card page now says "3% cash back on every purchase" and gives the Gold membership's price ($50/year) in the sentence requiring it; the quotes follow. Same 3% and the same $50 membership. No answer changes.
+      source: https://robinhood.com/creditcard/
+    - cause: quote
+      card: chase-united-club-business
+      field: evidence
+      summary: The lounge quote in data/perks.yaml stops before the service mark after "United Club", which the card page now shows as ℠ on some loads and SM on others. The card still includes United Club membership. No answer changes.
+      source: https://creditcards.chase.com/business-credit-cards/united/united-club-business
+
 - version: '2026.12.12.1'
   date: 2026-12-12
   changes:

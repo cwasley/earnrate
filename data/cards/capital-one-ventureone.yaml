@@ -53,13 +53,13 @@ todo:
 evidence:
   - rule: base_rate
     url: https://www.capitalone.com/credit-cards/ventureone/
-    quote: 'Earn unlimited 1.25 miles per dollar on every purchase'
+    quote: 'Earn unlimited 1.25X miles per dollar on every purchase, every day.'
   - rule: base_rate
     url: https://disclosures.capitalone.com/disclosure.42723.en-US.html
     quote: 'You will earn 1.25 miles per dollar on net purchases'
   - rule: capital-one-travel
     url: https://www.capitalone.com/credit-cards/ventureone/
-    quote: 'Earn unlimited 5 miles per dollar on hotels, vacation rentals and rental cars booked through Capital One Travel'
+    quote: 'Earn 5X miles on hotels, vacation rentals and rental cars booked through Capital One Travel.'
   - rule: capital-one-travel
     url: https://disclosures.capitalone.com/disclosure.42723.en-US.html
     quote: '(hotels, vacation rentals, rental cars and activities only) made through Capital One Travel'
@@ -68,7 +68,7 @@ evidence:
     quote: 'such as hotel incidentals, upgrades or other expenses, will not earn 5 miles per dollar'
   - rule: capital-one-entertainment
     url: https://www.capitalone.com/credit-cards/ventureone/
-    quote: 'Eligible VentureOne cardholders will earn 5 miles per dollar spent on Capital One Entertainment purchases.'
+    quote: 'Eligible cardholders will earn 5 miles per dollar spent on Capital One Entertainment purchases.'
   - rule: capital-one-entertainment
     url: https://disclosures.capitalone.com/disclosure.42723.en-US.html
     quote: 'Tickets purchased through the Capital One cardholder exclusive pre-sales'
@@ -86,4 +86,4 @@ evidence:
     quote: 'the Capital One Venture card, or the Capital One Venture X card in the past 48 months'
   - rule: foreign_transaction_fee
     url: https://www.capitalone.com/credit-cards/ventureone/
-    quote: 'transaction fee when making purchases outside of the United States'
+    quote: 'Plus, there are no hidden or foreign transaction fees.'

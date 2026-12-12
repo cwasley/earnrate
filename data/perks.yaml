@@ -906,7 +906,7 @@ card_perks:
         with: United Club
         evidence:
           - url: https://creditcards.chase.com/business-credit-cards/united/united-club-business
-            quote: 'Your card includes United ClubSM card membership'
+            quote: 'Your card includes United Club'
           - url: https://creditcards.chase.com/business-credit-cards/united/united-club-business
             quote: 'United Club card membership is subject to United Club terms and conditions'
       - kind: checked-bag
