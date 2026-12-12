@@ -1129,6 +1129,18 @@ export const TYPICAL_MONTHLY_SPEND: { what: string; monthly: number }[] = [
   { what: 'Everything else', monthly: 525 },
 ]
 
+// How much someone uses a co-brand card's own brand, on top of the typical
+// month: round trips and dollars spent there a year, and the checked bags
+// taken on each trip (paid for each way). Placeholders the maintainer
+// picked (2026-12-11), not measured: change them here and nowhere else.
+export const BRAND_LEVELS = {
+  rarely: { trips: 1, yearly: 300 },
+  few: { trips: 3, yearly: 1000 },
+  often: { trips: 6, yearly: 3000 },
+} as const
+export type BrandLevel = keyof typeof BRAND_LEVELS
+export const BRAND_BAGS_A_TRIP: number = 1
+
 // A spending line from everyday words: a category when one matches
 // ("groceries", "other travel"), otherwise a merchant ("Amazon").
 export function spendLineFor(
