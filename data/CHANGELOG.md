@@ -25,6 +25,14 @@ With every credit counted, "Is the fee worth it?" for a card not held moves up b
 
 **Citi.** AAdvantage Platinum Select's comment names its Turo credit as not modeled: it pays per completed trip, which a credit's period can't hold, as on the Globe. The Executive's Lyft credit, paid only after 3 rides in a month, stays out for the same kind of reason.
 
+**Bilt.** Palladium (`bilt-palladium`) gets its $200 in Bilt Cash, "deposited automatically at account opening, then each January 1st" and good for 12 months, which the page says can go to Lyft rides, Bilt Travel hotel bookings, Grubhub, Walgreens and more ([card page](https://www.bilt.com/card/palladium)). It's a listed credit, spent from the Bilt account rather than credited on a purchase.
+
+| Card           | Field             | Old → new                   | Source                                           |
+| -------------- | ----------------- | --------------------------- | ------------------------------------------------ |
+| bilt-palladium | credits.bilt-cash | none → $200 a calendar year | [card page](https://www.bilt.com/card/palladium) |
+
+"Is the fee worth it?" for a Palladium not held moves from "Not worth it" (costs about $117 a year) to "Worth it if you use the credits" ($83 ahead with all $600 of its credits).
+
 ## 2026.12.11.1
 
 Wording only; no rates, credits or offers changed. "Activity through Citi Travel" and "Citi Travel activities" find attractions booked through Citi Travel (`citi-travel-attractions`), which Citi's terms call attractions.
