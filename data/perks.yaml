@@ -895,6 +895,356 @@ card_perks:
         evidence:
           - url: https://creditcards.chase.com/business-credit-cards/united/united-club-business
             quote: '25% back on food, beverage and Wi-Fi purchases on board United'
+  - card: amex-platinum
+    perks:
+      - kind: lounge
+        order: 1
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/platinum/
+            quote: 'with access to Centurion Lounges, 10 Delta Sky Club visits when flying on an eligible Delta flight'
+          - url: https://www.americanexpress.com/us/credit-cards/card/platinum/
+            quote: 'Priority Pass membership (enrollment required), and other select partner lounges'
+      - kind: transfer-partners
+        order: 2
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/platinum/
+            quote: 'the opportunity to transfer points to 20 airline and hotel travel partners'
+      - kind: elite-status
+        order: 3
+        with: Hilton Honors Gold
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/platinum/
+            quote: 'eligible to enroll in complimentary Hilton Honors Gold Status'
+      - kind: elite-status
+        order: 4
+        with: Marriott Gold Elite
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/platinum/
+            quote: 'With Marriott Bonvoy Gold Elite status, you can receive upgrades to enhanced rooms'
+      - kind: trusted-traveler-credit
+        order: 5
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/platinum/
+            quote: 'Fee Credit for Global Entry or TSA PreCheck'
+          - url: https://www.americanexpress.com/us/credit-cards/card/platinum/
+            quote: 'statement credit every 4 years after you apply for Global Entry ($120)'
+      - kind: hotel-collection
+        order: 6
+        with: Fine Hotels + Resorts
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/platinum/
+            quote: 'book Fine Hotels + Resorts through AmexTravel.com, you can receive a suite of benefits'
+      - kind: rental-car-status
+        order: 7
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/platinum/
+            quote: 'complimentary premium status for select car rental programs'
+  - card: amex-gold
+    perks:
+      - kind: transfer-partners
+        order: 1
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/gold-card/
+            quote: 'the opportunity to transfer points to 20 airline and hotel travel partners'
+      - kind: hotel-collection
+        order: 2
+        with: The Hotel Collection
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/gold-card/
+            quote: 'Book two nights or more with The Hotel Collection'
+      - kind: rental-car-status
+        order: 3
+        with: Hertz Five Star
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/gold-card/
+            quote: 'eligible for a complimentary upgrade to Hertz Five Star status'
+  - card: amex-blue-cash-preferred
+    perks: []
+  - card: amex-business-gold
+    perks:
+      - kind: hotel-collection
+        order: 1
+        with: The Hotel Collection
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/american-express-business-gold-card-amex/
+            quote: 'With The Hotel Collection, receive a suite of benefits'
+  - card: amex-business-platinum
+    perks:
+      - kind: lounge
+        order: 1
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/american-express-business-platinum-credit-card-amex/
+            quote: 'with access to Centurion Lounges, 10 complimentary Delta Sky Club visits when flying on an eligible Delta flight'
+      - kind: transfer-partners
+        order: 2
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/american-express-business-platinum-credit-card-amex/
+            quote: 'Transfer to partners like Marriott Bonvoy, Hilton Honors, British Airways, Delta Air Lines'
+      - kind: elite-status
+        order: 3
+        with: Marriott Gold Elite
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/american-express-business-platinum-credit-card-amex/
+            quote: 'you can receive Marriott Bonvoy Gold Elite status without meeting any stay requirements'
+      - kind: elite-status
+        order: 4
+        with: Hilton Honors Gold
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/american-express-business-platinum-credit-card-amex/
+            quote: 'With Hilton Honors Gold status, you can enjoy benefits at hotels'
+      - kind: trusted-traveler-credit
+        order: 5
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/american-express-business-platinum-credit-card-amex/
+            quote: 'Fee Credit for Global Entry or TSA PreCheck'
+          - url: https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/american-express-business-platinum-credit-card-amex/
+            quote: 'receive either a $120 statement credit for a Global Entry application fee'
+      - kind: award-discount
+        order: 6
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/american-express-business-platinum-credit-card-amex/
+            quote: 'get 35% of those points back, up to 1,000,000 points back each calendar year'
+      - kind: hotel-collection
+        order: 7
+        with: Fine Hotels + Resorts
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/american-express-business-platinum-credit-card-amex/
+            quote: 'with Fine Hotels + Resorts unlock a complimentary suite of benefits worth an average total value of $550 per stay'
+      - kind: rental-car-status
+        order: 8
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/american-express-business-platinum-credit-card-amex/
+            quote: 'complimentary premium status for select car rental programs'
+      - kind: subscription
+        order: 9
+        with: ZO
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/american-express-business-platinum-credit-card-amex/
+            quote: 'Enjoy a complimentary American Express ZO Membership from Tishman Speyer'
+  - card: amex-hilton-honors-aspire
+    perks:
+      - kind: elite-status
+        order: 1
+        with: Diamond
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/hilton-honors-aspire/
+            quote: 'Enjoy complimentary Diamond status with your Card'
+      - kind: special
+        order: 2
+        label: $100 Waldorf/Conrad credit
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/hilton-honors-aspire/
+            quote: 'Receive up to a $100 credit for qualifying charges at Waldorf Astoria Hotels & Resorts and Conrad Hotels'
+      - kind: rental-car-status
+        order: 3
+        with: National
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/hilton-honors-aspire/
+            quote: 'can enjoy complimentary National Car Rental Emerald Club Executive status'
+  - card: amex-hilton-honors-surpass
+    perks:
+      - kind: elite-status
+        order: 1
+        with: Hilton Honors Gold
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/hilton-honors-surpass/
+            quote: 'Enjoy complimentary Hilton Honors Gold Status with your Hilton Honors Surpass'
+      - kind: rental-car-status
+        order: 2
+        with: National
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/hilton-honors-surpass/
+            quote: 'Enjoy complimentary Emerald Club Executive status from National'
+  - card: amex-hilton-honors-business
+    perks:
+      - kind: elite-status
+        order: 1
+        with: Hilton Honors Gold
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/hilton-honors/
+            quote: 'Enjoy even more perks as a Hilton Honors Gold member'
+      - kind: rental-car-status
+        order: 2
+        with: National
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/hilton-honors/
+            quote: 'can enjoy complimentary National Car Rental Emerald Club Executive status'
+  - card: amex-delta-skymiles-gold
+    perks:
+      - kind: checked-bag
+        order: 1
+        brand: delta
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-gold-american-express-card/
+            quote: 'Enjoy your first checked bag free on Delta flights worldwide'
+      - kind: priority-boarding
+        order: 2
+        with: Zone 5
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-gold-american-express-card/
+            quote: 'Receive Zone 5 Priority Boarding on Delta flights'
+      - kind: award-discount
+        order: 3
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-gold-american-express-card/
+            quote: 'Take 15% off anytime you book Award Travel with miles on Delta flights'
+      - kind: inflight-discount
+        order: 4
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-gold-american-express-card/
+            quote: 'Receive a 20% savings in the form of a statement credit'
+  - card: amex-delta-skymiles-platinum
+    perks:
+      - kind: companion
+        order: 1
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-platinum-american-express-card/
+            quote: 'Enjoy a Companion Certificate on a Delta Main domestic, Caribbean, or Central American'
+      - kind: special
+        order: 2
+        label: $2,500 toward Medallion
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-platinum-american-express-card/
+            quote: 'Receive $2,500 Medallion Qualification Dollars each Medallion Qualification Year'
+      - kind: checked-bag
+        order: 3
+        brand: delta
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-platinum-american-express-card/
+            quote: 'Enjoy your first checked bag free on Delta flights worldwide'
+      - kind: trusted-traveler-credit
+        order: 4
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-platinum-american-express-card/
+            quote: 'Fee Credit for Global Entry or TSA PreCheck'
+          - url: https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-platinum-american-express-card/
+            quote: 'receive either a $120 statement credit for a Global Entry application fee'
+      - kind: seat-upgrade
+        order: 5
+        with: Complimentary Upgrade
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-platinum-american-express-card/
+            quote: 'with an eligible ticket will be added to the Complimentary Upgrade list'
+      - kind: priority-boarding
+        order: 6
+        with: Zone 5
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-platinum-american-express-card/
+            quote: 'Receive Zone 5 Priority Boarding on Delta flights'
+      - kind: award-discount
+        order: 7
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-platinum-american-express-card/
+            quote: 'Take 15% off anytime you book Award Travel with miles on Delta flights'
+      - kind: inflight-discount
+        order: 8
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-platinum-american-express-card/
+            quote: 'Receive a 20% savings in the form of a statement credit'
+  - card: amex-delta-skymiles-reserve
+    perks:
+      - kind: lounge
+        order: 1
+        with: Delta Sky Club
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-reserve-american-express-card/
+            quote: 'enjoy 15 Visits each Medallion Year to the Delta Sky Club when flying Delta'
+          - url: https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-reserve-american-express-card/
+            quote: 'receive complimentary access to The Centurion Lounge in the U.S.'
+      - kind: companion
+        order: 2
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-reserve-american-express-card/
+            quote: 'Enjoy a Companion Certificate on a Delta First, Delta Comfort, or Delta Main round-trip'
+      - kind: special
+        order: 3
+        label: $2,500 toward Medallion
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-reserve-american-express-card/
+            quote: 'you can receive $2,500 Medallion Qualification Dollars each Medallion Qualification Year'
+      - kind: seat-upgrade
+        order: 4
+        with: Upgrade priority
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-reserve-american-express-card/
+            quote: 'you may receive upgrade priority over others with your same Medallion tier'
+      - kind: checked-bag
+        order: 5
+        brand: delta
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-reserve-american-express-card/
+            quote: 'Enjoy your first checked bag free on Delta flights worldwide'
+      - kind: trusted-traveler-credit
+        order: 6
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-reserve-american-express-card/
+            quote: 'Fee Credit for Global Entry or TSA PreCheck'
+          - url: https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-reserve-american-express-card/
+            quote: 'statement credit every 4 years after you apply for Global Entry ($120)'
+      - kind: priority-boarding
+        order: 7
+        with: Zone 5
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-reserve-american-express-card/
+            quote: 'Receive Zone 5 Priority Boarding on Delta flights'
+      - kind: award-discount
+        order: 8
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-reserve-american-express-card/
+            quote: 'Take 15% off anytime you book Award Travel with miles on Delta flights'
+  - card: amex-marriott-bonvoy-bevy
+    perks:
+      - kind: elite-status
+        order: 1
+        with: Gold Elite
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/marriott-bonvoy-bevy/
+            quote: 'With complimentary Marriott Bonvoy Gold Elite status'
+      - kind: special
+        order: 2
+        label: 1,000 points per paid stay
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/marriott-bonvoy-bevy/
+            quote: 'Earn 1,000 Marriott Bonvoy bonus points per paid eligible stay booked directly'
+  - card: amex-marriott-bonvoy-brilliant
+    perks:
+      - kind: elite-status
+        order: 1
+        with: Platinum Elite
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/marriott-bonvoy-brilliant/
+            quote: 'With Marriott Bonvoy Platinum Elite status, you can receive room upgrades'
+      - kind: lounge
+        order: 2
+        with: Priority Pass
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/marriott-bonvoy-brilliant/
+            quote: 'enroll in Priority Pass, with an unlimited number of visits to over 1,300 airport lounges'
+      - kind: trusted-traveler-credit
+        order: 3
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/marriott-bonvoy-brilliant/
+            quote: 'receive either a $120 statement credit for Global Entry'
+      - kind: special
+        order: 4
+        label: $100 Ritz/St. Regis credit
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/card/marriott-bonvoy-brilliant/
+            quote: 'receive up to a $100 property credit for qualifying charges at The Ritz-Carlton or St. Regis'
+  - card: amex-marriott-bonvoy-business
+    perks:
+      - kind: elite-status
+        order: 1
+        with: Gold Elite
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/amex-marriott-bonvoy-business-credit-card/
+            quote: 'With complimentary Marriott Bonvoy Gold Elite status'
+      - kind: special
+        order: 2
+        label: 7% off Marriott room rates
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/amex-marriott-bonvoy-business-credit-card/
+            quote: 'Receive a 7% discount on eligible bookings at hotels'
 
 # Co-brand cards and the airline, hotel or store whose name they carry, one
 # brand a card. Atmos Rewards is Alaska's and Hawaiian's program; its cards
