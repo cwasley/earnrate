@@ -456,6 +456,7 @@ card_perks:
         evidence:
           - url: https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve
             quote: 'Transfer your points to leading airline and hotel loyalty programs.'
+            in_popup: true
       - kind: trusted-traveler-credit
         order: 3
         evidence:
@@ -1468,13 +1469,13 @@ card_perks:
         with: Premier Collection
         evidence:
           - url: https://www.capitalone.com/credit-cards/venture-x/
-            quote: 'from the Premier Collection with a $100 experience credit and other premium benefits on every booking'
+            quote: 'Premier Collection hotel experience credit will be applied at checkout by hotel to qualifying charges up to $100'
       - kind: rental-car-status
         order: 5
         with: Hertz
         evidence:
           - url: https://www.capitalone.com/credit-cards/venture-x/
-            quote: "Hertz President's Circle status"
+            quote: 'Eligible cardholders must enroll in the Hertz Gold+ Rewards status upgrade'
   - card: capital-one-venture-x-business
     perks:
       - kind: lounge
