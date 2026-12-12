@@ -453,7 +453,7 @@ describe('answers say what their descriptions used to ask for', () => {
     expect(none.text).not.toContain(PROTECTIONS_ON_FILE_NOTE)
   })
 
-  test('setting memberships says what the new list replaced', async () => {
+  test('setting memberships says what the new list removed', async () => {
     const client = await hosted()
     const set = async (args: Record<string, unknown>) =>
       text(await client.callTool({ name: 'set_memberships', arguments: args }))
@@ -462,18 +462,24 @@ describe('answers say what their descriptions used to ask for', () => {
         memberships: ['amazon-prime', 'costco'],
         skippedIssuers: ['chase'],
       }),
-    ).not.toMatch(/It replaced/)
+    ).not.toMatch(/It removed/)
+    expect(
+      await set({
+        memberships: ['amazon-prime', 'costco', 'bofa-rewards-preferred-plus'],
+        skippedIssuers: ['chase', 'citi'],
+      }),
+    ).not.toMatch(/It removed/)
     const replaced = await set({
       memberships: ['bofa-rewards-preferred-plus'],
-      skippedIssuers: ['chase', 'citi'],
+      skippedIssuers: ['citi'],
     })
-    expect(replaced).toMatch(/It replaced: Amazon Prime and Costco[^.]*\./)
-    expect(replaced).toMatch(/It replaced: Chase\./)
+    expect(replaced).toMatch(/It removed: Amazon Prime and Costco[^.]*\./)
+    expect(replaced).toMatch(/It removed: Chase\./)
     expect(
       await set({ memberships: ['bofa-rewards-preferred-plus'] }),
-    ).not.toMatch(/It replaced/)
+    ).not.toMatch(/It removed/)
     expect(await set({ memberships: [] })).toMatch(
-      /^Memberships cleared\. It replaced: /,
+      /^Memberships cleared\. It removed: /,
     )
   })
 

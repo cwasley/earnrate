@@ -464,16 +464,15 @@ export function walletHandlers(
       ),
   }
 
-  // What a list that replaces the saved one replaced, when that changed it.
+  // What a list that replaces the saved one dropped from it.
   const replacedText = (
     before: readonly string[],
     after: readonly string[],
     name: (id: string) => string,
-  ) =>
-    before.length === 0 ||
-    (before.length === after.length && before.every((id) => after.includes(id)))
-      ? ''
-      : ` It replaced: ${listed(before.map(name))}.`
+  ) => {
+    const gone = before.filter((id) => !after.includes(id))
+    return gone.length === 0 ? '' : ` It removed: ${listed(gone.map(name))}.`
+  }
 
   const HistoryInput = z.object({ pastCards: PastCardsInput })
   const setCardHistory: Handler<typeof HistoryInput> = {
@@ -509,7 +508,7 @@ export function walletHandlers(
         result,
         pastCards.length === 0
           ? `Card history cleared${before.length === 0 ? '; there was none' : `; it had ${listed(before.map(was))}`}.`
-          : `Card history set to ${listed(result.ok ? (result.wallet.past_cards ?? []).map(was) : pastCards.map((p) => ctx.cardName(p.cardId)))}.${replaced} compare_welcome_offers now checks each bank's repeat-bonus rule against it. ${HISTORY_DATES_NOTE}${held === null ? '' : `\n${held}`}`,
+          : `Card history set to ${listed(result.ok ? (result.wallet.past_cards ?? []).map(was) : pastCards.map((p) => ctx.cardName(p.cardId)))}.${replaced} Welcome offer answers now check each bank's repeat-bonus rule against it. ${HISTORY_DATES_NOTE}${held === null ? '' : `\n${held}`}`,
         { notes: false },
       )
     },
