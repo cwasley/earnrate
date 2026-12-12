@@ -1489,6 +1489,24 @@ card_perks:
         evidence:
           - url: https://www.bilt.com/card/palladium
             quote: 'With 25 transfer partners and counting'
+  - card: barclays-jetblue-plus
+    perks:
+      - kind: checked-bag
+        order: 1
+        brand: jetblue
+        evidence:
+          - url: https://cards.barclaycardus.com/banking/cards/jetblue-plus-card/
+            quote: 'free first checked bag for the primary cardmember and up to 3 eligible travel companions on the same itinerary'
+      - kind: award-discount
+        order: 2
+        evidence:
+          - url: https://cards.barclaycardus.com/banking/cards/jetblue-plus-card/
+            quote: 'get 10% of your points back after you redeem for and travel on a JetBlue-operated award flight'
+      - kind: inflight-discount
+        order: 3
+        evidence:
+          - url: https://cards.barclaycardus.com/banking/cards/jetblue-plus-card/
+            quote: '50% savings on eligible inflight purchases on JetBlue-operated flights'
 
 # Co-brand cards and the airline, hotel or store whose name they carry, one
 # brand a card. Atmos Rewards is Alaska's and Hawaiian's program; its cards
