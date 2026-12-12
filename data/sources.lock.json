@@ -907,6 +907,7 @@
         "62ccb3a97362c17a",
         "77a048be026aa331",
         "91cbc2433ad66957",
+        "9a3f7a23c12debca",
         "9feaab1ef91be730",
         "a900b0b412beb502",
         "e9c470409462e562"
@@ -2071,7 +2072,8 @@
       "checked": "2026-12-11",
       "lines": [
         "26fd925d239c8a1d",
-        "331978af3d9014b6"
+        "331978af3d9014b6",
+        "ec4ade0ea696641b"
       ]
     },
     "https://www.wellsfargo.com/credit-cards/autograph-journey-visa/terms/": {
@@ -2332,14 +2334,10 @@
       ]
     },
     "https://www.capitalone.com/credit-cards/quicksilverone/": {
-      "checked": "2026-12-11",
+      "checked": "2026-12-03",
       "lines": [
-        "0b6e4b03eb961a5d",
-        "1fe001e3ac6029cb",
-        "27001d379f83a940",
-        "4b0f75ac43076dd7",
-        "8c5e01dbaaa354b4",
-        "fb967eba1293b53a"
+        "8ad45b99c238d5d8",
+        "ff6a6770944552db"
       ]
     },
     "https://disclosures.capitalone.com/disclosure.42136.en-US.html": {
