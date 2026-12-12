@@ -168,7 +168,7 @@ describe('tool descriptions only describe', () => {
     const { tools } = await client.listTools()
     expect(
       tools
-        .filter((t) => t.description?.endsWith(NOT_ADVICE))
+        .filter((t) => t.description?.includes(NOT_ADVICE))
         .map((t) => t.name)
         .sort(),
     ).toEqual([
@@ -179,6 +179,25 @@ describe('tool descriptions only describe', () => {
       'search_cards',
       'simulate_spending',
     ])
+  })
+
+  test('best_card_for_purchase puts card numbers, not-advice, its inputs, coverage and travel where a client cuts a description off', async () => {
+    const client = await local()
+    const { tools } = await client.listTools()
+    const description =
+      tools.find((t) => t.name === 'best_card_for_purchase')?.description ?? ''
+    const kept = description.slice(0, PROTECTIVE_MAX)
+    for (const phrase of [
+      "It doesn't take or return card numbers.",
+      NOT_ADVICE,
+      '`category` is the kind of business',
+      '`country` is where the purchase is made',
+      '`payment` is how the user said they',
+      "so a card it doesn't name may still have coverage",
+      "a line naming another card says the trade, which is the user's to choose",
+      'A named hotel, airline or rental company is ranked booked direct',
+    ])
+      expect(kept, phrase).toContain(phrase)
   })
 
   test("the Desktop bundle's tool descriptions name no other tool and give no commands", async () => {
