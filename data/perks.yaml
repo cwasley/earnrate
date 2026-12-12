@@ -600,7 +600,8 @@ card_perks:
             quote: 'will board with Group 5 giving them earlier access to overhead bins'
       - kind: special
         order: 3
-        label: Free seat pick 48 hours out
+        label: Seat pick 48 hours out
+        with: Standard seat
         evidence:
           - url: https://creditcards.chase.com/travel-credit-cards/southwest/plus
             quote: 'Select a Standard seat within 48 hours prior to departure, when available'
@@ -623,8 +624,9 @@ card_perks:
         evidence:
           - url: https://creditcards.chase.com/travel-credit-cards/southwest/premier
             quote: 'First checked bag free for Cardmembers and up to 8 additional passengers'
-      - kind: seat-upgrade
+      - kind: special
         order: 2
+        label: Seat pick 48 hours out
         with: Preferred seat
         evidence:
           - url: https://creditcards.chase.com/travel-credit-cards/southwest/premier
@@ -662,7 +664,8 @@ card_perks:
             quote: 'Enjoy unlimited upgrades to an Extra Legroom seat within 48 hours prior to departure'
       - kind: special
         order: 3
-        label: Free Preferred seat pick
+        label: Seat pick at booking
+        with: Preferred seat
         evidence:
           - url: https://creditcards.chase.com/travel-credit-cards/southwest/priority
             quote: 'Select a Preferred seat at booking, at no additional charge, when available'
@@ -684,7 +687,7 @@ card_perks:
         brand: southwest
         evidence:
           - url: https://creditcards.chase.com/business-credit-cards/southwest/performance-business
-            quote: 'up to 8 additional passengers in the same reservation can check their first bag at no additional cost'
+            quote: 'Cardmembers and up to 8 additional passengers in the same reservation can check their first bag at no additional cost'
       - kind: seat-upgrade
         order: 2
         with: Extra Legroom
@@ -693,7 +696,8 @@ card_perks:
             quote: 'Enjoy unlimited upgrades to an Extra Legroom seat within 48 hours prior to departure'
       - kind: special
         order: 3
-        label: Free Preferred seat pick
+        label: Seat pick at booking
+        with: Preferred seat
         evidence:
           - url: https://creditcards.chase.com/business-credit-cards/southwest/performance-business
             quote: 'Select a Preferred seat at booking, at no additional charge, when available'
@@ -720,9 +724,10 @@ card_perks:
         brand: southwest
         evidence:
           - url: https://creditcards.chase.com/business-credit-cards/southwest/premier-business
-            quote: 'up to 8 additional passengers in the same reservation can check their first bag at no additional cost'
-      - kind: seat-upgrade
+            quote: 'Cardmembers and up to 8 additional passengers in the same reservation can check their first bag at no additional cost'
+      - kind: special
         order: 2
+        label: Seat pick 48 hours out
         with: Preferred seat
         evidence:
           - url: https://creditcards.chase.com/business-credit-cards/southwest/premier-business
@@ -1020,16 +1025,16 @@ card_perks:
             quote: 'Transfer to partners like Marriott Bonvoy, Hilton Honors, British Airways, Delta Air Lines'
       - kind: elite-status
         order: 3
-        with: Marriott Gold Elite
-        evidence:
-          - url: https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/american-express-business-platinum-credit-card-amex/
-            quote: 'you can receive Marriott Bonvoy Gold Elite status without meeting any stay requirements'
-      - kind: elite-status
-        order: 4
         with: Hilton Honors Gold
         evidence:
           - url: https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/american-express-business-platinum-credit-card-amex/
             quote: 'With Hilton Honors Gold status, you can enjoy benefits at hotels'
+      - kind: elite-status
+        order: 4
+        with: Marriott Gold Elite
+        evidence:
+          - url: https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/american-express-business-platinum-credit-card-amex/
+            quote: 'you can receive Marriott Bonvoy Gold Elite status without meeting any stay requirements'
       - kind: trusted-traveler-credit
         order: 5
         evidence:
@@ -1039,7 +1044,7 @@ card_perks:
             quote: 'receive either a $120 statement credit for a Global Entry application fee'
       - kind: special
         order: 6
-        label: 35% points back on flights
+        label: 35% back on Pay with Points
         evidence:
           - url: https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/american-express-business-platinum-credit-card-amex/
             quote: 'Use Pay with Points for a flight with your selected qualifying airline through Amex Travel'
@@ -1156,9 +1161,9 @@ card_perks:
             quote: 'Fee Credit for Global Entry or TSA PreCheck'
           - url: https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-platinum-american-express-card/
             quote: 'receive either a $120 statement credit for a Global Entry application fee'
-      - kind: seat-upgrade
+      - kind: special
         order: 5
-        with: Complimentary Upgrade
+        label: On the upgrade list
         evidence:
           - url: https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-platinum-american-express-card/
             quote: 'with an eligible ticket will be added to the Complimentary Upgrade list'
@@ -1199,9 +1204,9 @@ card_perks:
         evidence:
           - url: https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-reserve-american-express-card/
             quote: 'you can receive $2,500 Medallion Qualification Dollars each Medallion Qualification Year'
-      - kind: seat-upgrade
+      - kind: special
         order: 4
-        with: Complimentary Upgrade
+        label: On the upgrade list
         evidence:
           - url: https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-reserve-american-express-card/
             quote: 'Card Members with an eligible ticket will be added to the Complimentary Upgrade list, after Delta SkyMiles Medallion Members'
