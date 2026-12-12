@@ -466,10 +466,11 @@ describe('a credit that needs a membership paid for after a trial', () => {
   test('held, the credit counts as the person marked it', () => {
     const unmarked = feeCheckView(basisOf(PRIORITY, alone(PRIORITY)))
     expect(unmarked.credits?.summary).toBe('None marked')
-    expect(unmarked.potential).toEqual({
-      label: 'Credits not yet marked',
-      value: 120,
+    expect(unmarked.credits?.tiles[0]).toMatchObject({
+      picked: false,
+      needs: 'Needs paid Instacart+',
     })
+    expect(unmarked.potential).toBeNull()
     expect(unmarked.counted).not.toContain(LEFT_OUT)
     const marked: Wallet = {
       ...example,
@@ -487,6 +488,22 @@ describe('a credit that needs a membership paid for after a trial', () => {
       ],
     })
     expect(v.credits?.tiles[0]).toMatchObject({ picked: true, needs: null })
+  })
+
+  test('held with nothing marked, its credits not yet marked leave out Instacart', () => {
+    const IHG = 'chase-ihg-one-rewards-premier'
+    const b = basisOf(IHG, alone(IHG))
+    const v = feeCheckView(b)
+    const others = b.credits.filter((x) => x.id !== 'instacart')
+    expect(others.length).toBeGreaterThan(0)
+    expect(v.potential).toEqual({
+      label: 'Credits not yet marked',
+      value: Math.round(others.reduce((s, x) => s + x.yearly, 0)),
+    })
+    expect(v.credits?.tiles.find((t) => t.id === 'instacart')).toMatchObject({
+      picked: false,
+      needs: 'Needs paid Instacart+',
+    })
   })
 
   test("IHG Premier's other credits start picked, and only Instacart waits", () => {

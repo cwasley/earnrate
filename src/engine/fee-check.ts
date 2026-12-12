@@ -999,13 +999,17 @@ export function feeCheckView(
   const some = every.filter((p) => p.value > 0)
   const parts =
     some.length > 0 ? some : every.filter((p) => p.kind === 'earning')
-  const unmarked = b.held
-    ? Math.round(
-        sum(
-          b.credits.filter((x) => !picked.includes(x.id)).map((x) => x.yearly),
-        ),
-      )
-    : 0
+  // One whose membership is paid for after a trial waits until it's marked.
+  const unmarkedIds = b.held
+    ? b.credits
+        .filter((x) => !picked.includes(x.id) && x.membership === null)
+        .map((x) => x.id)
+    : []
+  const unmarked = Math.round(
+    sum(
+      b.credits.filter((x) => unmarkedIds.includes(x.id)).map((x) => x.yearly),
+    ),
+  )
 
   let pointValue: number | null = null
   if (against === 'baseline' && call.kind === 'not' && b.points !== null) {
