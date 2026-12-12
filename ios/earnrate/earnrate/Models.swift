@@ -1092,6 +1092,7 @@ struct WalletSettings: Decodable {
         let label: String
         let short: String
         let privacy: String
+        let footer: String
     }
 
     struct ReminderSetting: Decodable {

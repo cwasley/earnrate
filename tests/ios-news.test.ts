@@ -400,6 +400,8 @@ describe('the setting', () => {
       label: 'Tell me about big card news',
       short: 'A new card or a short-lived offer, a few times a year at most.',
       privacy: 'Picked on this phone, nothing sent',
+      footer:
+        'earnrate sends every phone the same short list with its card data. Your phone picks what fits your cards, and nothing about what you see goes back.',
     })
     const ids: Finding[] = []
     const minus: Finding[] = []

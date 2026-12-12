@@ -46,9 +46,12 @@ describe('the announcements switch', () => {
     expect(model.match(/setAnnouncements\(/g)).toHaveLength(1)
   })
 
-  test('has the same (i) beside its privacy line as the switches beside it, from the engine', async () => {
+  test('has the same (i) beside its privacy line as the switches beside it, with its own footer from the engine', async () => {
     expect(await swift('WalletSettingsSheet.swift')).toContain(
-      'SettingFooter(line: settings.announcements.short, privacy: settings.announcements.privacy, more: settings.announcements.privacy)',
+      'SettingFooter(line: settings.announcements.short, privacy: settings.announcements.privacy, more: settings.announcements.footer)',
+    )
+    expect(await swift('Models.swift')).toMatch(
+      /struct AnnouncementsSetting: Decodable \{[^}]*let footer: String\n/,
     )
   })
 
