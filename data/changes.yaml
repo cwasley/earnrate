@@ -90,6 +90,16 @@
       card: wells-fargo-autograph-journey
       field: annual_fee
       summary: "What the card's fee buys besides points and credits (transfer partners and the Visa Signature Luxury Hotel Collection) is recorded from its own page in data/perks.yaml, for a coming change to the annual-fee section, which will name them. Nothing shown changes yet."
+    - cause: addition
+      cards:
+        [
+          bank-of-america-atmos-rewards-ascent,
+          bank-of-america-atmos-rewards-business,
+          bank-of-america-atmos-rewards-summit,
+          bank-of-america-premium-rewards,
+        ]
+      field: annual_fee
+      summary: "What the card's fee buys besides points and credits (free checked bags and boarding on Alaska and Hawaiian, the Summit's companion award and lounge passes, the TSA PreCheck or Global Entry credit and the like) is recorded from its own page, read in a browser, in data/perks.yaml, for a coming change to the annual-fee section, which will name them. Nothing shown changes yet."
 
 - version: '2026.12.11.3'
   date: 2026-12-11

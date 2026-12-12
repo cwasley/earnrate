@@ -1521,6 +1521,90 @@ card_perks:
             quote: 'Visa Signature Luxury Hotel Collection'
           - url: https://creditcards.wellsfargo.com/autograph-journey-visa-credit-card/
             quote: 'Enjoy a premium collection of benefits at a selection of the'
+  # Bank of America's card pages refuse the source checker; these were read
+  # in a browser on 2026-12-11 and need a hand check.
+  - card: bank-of-america-atmos-rewards-ascent
+    perks:
+      - kind: checked-bag
+        order: 1
+        evidence:
+          - url: https://www.bankofamerica.com/credit-cards/products/alaska-airlines-credit-card/
+            quote: 'Free checked bag and preferred boarding for you and up to 6 guests'
+      - kind: priority-boarding
+        order: 2
+        evidence:
+          - url: https://www.bankofamerica.com/credit-cards/products/alaska-airlines-credit-card/
+            quote: 'Free checked bag and preferred boarding for you and up to 6 guests'
+      - kind: special
+        order: 3
+        label: $100 off Alaska Lounge+
+        evidence:
+          - url: https://www.bankofamerica.com/credit-cards/products/alaska-airlines-credit-card/
+            quote: 'Get $100 off an annual Alaska Lounge+ Membership purchased with your card.'
+      - kind: inflight-discount
+        order: 4
+        evidence:
+          - url: https://www.bankofamerica.com/credit-cards/products/alaska-airlines-credit-card/
+            quote: 'Enjoy 20% back on Alaska Airlines and Hawaiian Airlines inflight purchases'
+  - card: bank-of-america-atmos-rewards-summit
+    perks:
+      - kind: companion
+        order: 1
+        evidence:
+          - url: https://www.bankofamerica.com/credit-cards/products/alaska-airlines-infinite-credit-card/
+            quote: 'Receive a 25,000-point Global Companion Award on every account anniversary.'
+      - kind: special
+        order: 2
+        label: 8 Alaska Lounge passes
+        evidence:
+          - url: https://www.bankofamerica.com/credit-cards/products/alaska-airlines-infinite-credit-card/
+            quote: 'Receive 8 Alaska Lounge passes every calendar year (2 per quarter).'
+      - kind: checked-bag
+        order: 3
+        evidence:
+          - url: https://www.bankofamerica.com/credit-cards/products/alaska-airlines-infinite-credit-card/
+            quote: 'Free checked bag and preferred boarding for you and up to 6 guests on the same reservation'
+      - kind: priority-boarding
+        order: 4
+        evidence:
+          - url: https://www.bankofamerica.com/credit-cards/products/alaska-airlines-infinite-credit-card/
+            quote: 'Free checked bag and preferred boarding for you and up to 6 guests on the same reservation'
+      - kind: trusted-traveler-credit
+        order: 5
+        evidence:
+          - url: https://www.bankofamerica.com/credit-cards/products/alaska-airlines-infinite-credit-card/
+            quote: 'Receive up to a $120 Airport Security Statement Credit every four years'
+          - url: https://www.bankofamerica.com/credit-cards/products/alaska-airlines-infinite-credit-card/
+            quote: 'TSA PreCheck or Global Entry truster traveler programs'
+      - kind: hotel-collection
+        order: 6
+        evidence:
+          - url: https://www.bankofamerica.com/credit-cards/products/alaska-airlines-infinite-credit-card/
+            quote: 'Enjoy benefits at premium hotels, including late checkouts, free breakfast daily for two, automatic upgrades and more.'
+      - kind: rental-car-status
+        order: 7
+        evidence:
+          - url: https://www.bankofamerica.com/credit-cards/products/alaska-airlines-infinite-credit-card/
+            quote: 'Get VIP amenities, complimentary status upgrades and discounts with Avis, Hertz and National.'
+  - card: bank-of-america-atmos-rewards-business
+    perks:
+      - kind: checked-bag
+        order: 1
+        evidence:
+          - url: https://business.bankofamerica.com/en/credit-cards/atmos-rewards
+            quote: 'Fly with a free checked bag and preferred boarding for you and up to six guests'
+      - kind: priority-boarding
+        order: 2
+        evidence:
+          - url: https://business.bankofamerica.com/en/credit-cards/atmos-rewards
+            quote: 'Fly with a free checked bag and preferred boarding for you and up to six guests'
+  - card: bank-of-america-premium-rewards
+    perks:
+      - kind: trusted-traveler-credit
+        order: 1
+        evidence:
+          - url: https://www.bankofamerica.com/credit-cards/products/premium-rewards-credit-card/
+            quote: 'Get up to $100 in Airport Security Statement Credits for TSA PreCheck or Global Entry application fees'
 
 # Co-brand cards and the airline, hotel or store whose name they carry, one
 # brand a card. Atmos Rewards is Alaska's and Hawaiian's program; its cards
