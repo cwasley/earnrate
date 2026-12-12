@@ -1,0 +1,223 @@
+import { useId, useMemo, useState } from 'preact/hooks'
+import {
+  FEE_CHECK_COUNTED,
+  FEE_CHECK_NOT_COUNTED,
+  feeCheckView,
+  type FeeCheckAgainst,
+  type FeeCheckBasis,
+  type FeeCheckLevelId,
+  type FeeCheckView,
+} from '../../src/engine/fee-check.ts'
+import { wholeDollars } from '../../src/engine/text.ts'
+import { feeBar, feeLegend, morePerks } from '../../src/format/fee-bar.ts'
+import { Check } from '../app/QuickCards.tsx'
+
+// "Is the fee worth it?" for one card, as the card pages draw it (their
+// CSS, pages.css), with the taps live: what it's compared with, the level
+// or brand tap, and the credits counted. Taps are a what-if: nothing is
+// saved. `fixed` (a report someone shared) leaves out the switch and the
+// credits, which speak to the person whose cards they are.
+export function FeeCheck({
+  basis,
+  fixed = false,
+  opensOn,
+}: {
+  basis: FeeCheckBasis
+  fixed?: boolean
+  opensOn?: FeeCheckAgainst
+}) {
+  const name = useId()
+  const [level, setLevel] = useState<FeeCheckLevelId | undefined>(undefined)
+  const [against, setAgainst] = useState<FeeCheckAgainst | undefined>(
+    fixed ? 'baseline' : opensOn,
+  )
+  const [picked, setPicked] = useState<string[] | undefined>(undefined)
+  const v = useMemo(
+    () => feeCheckView(basis, { level, against, picked }),
+    [basis, level, against, picked],
+  )
+  const chosen = v.credits?.tiles.filter((t) => t.picked).map((t) => t.id)
+  return (
+    <>
+      {v.against === null || fixed ? null : (
+        <>
+          <p class="fee-label" aria-hidden="true">
+            {v.against.label}
+          </p>
+          <div
+            class="segments fee-switch"
+            role="radiogroup"
+            aria-label={v.against.label}
+          >
+            {v.against.options.map((o) => (
+              <label key={o.id}>
+                <input
+                  type="radio"
+                  name={`${name}-against`}
+                  checked={v.against?.selected === o.id}
+                  onChange={() => setAgainst(o.id)}
+                />
+                {o.name}
+              </label>
+            ))}
+          </div>
+        </>
+      )}
+      <div class="fee-check">
+        <Top v={v} />
+        {v.tap === null ? null : (
+          <div class="fee-tap">
+            <p class="fee-label" aria-hidden="true">
+              {v.tap.ask}
+            </p>
+            <div
+              class="segments fee-switch"
+              role="radiogroup"
+              aria-label={v.tap.ask}
+            >
+              {v.tap.options.map((o) => (
+                <label key={o.id}>
+                  <input
+                    type="radio"
+                    name={`${name}-tap`}
+                    checked={v.tap?.selected === o.id}
+                    onChange={() => setLevel(o.id)}
+                  />
+                  {o.name}
+                </label>
+              ))}
+            </div>
+            <p>{v.tap.hint}</p>
+          </div>
+        )}
+        <details class="fee-more">
+          <summary>{v.rows.title}</summary>
+          <dl class="fee-rows">
+            {v.rows.items.map((r) => (
+              <div key={r.label} data-zero={r.zero ? '' : undefined}>
+                <dt>
+                  {r.label}
+                  {r.detail === '' ? null : <span>{r.detail}</span>}
+                </dt>
+                <dd>{r.value}</dd>
+              </div>
+            ))}
+          </dl>
+        </details>
+        {v.credits === null || fixed ? null : (
+          <details class="fee-more">
+            <summary>
+              {v.credits.title} <span class="fee-sum">{v.credits.summary}</span>
+            </summary>
+            <ul class="credit-tiles fee-tiles">
+              {v.credits.tiles.map((t) => (
+                <li key={t.id} class="credit-tile">
+                  <button
+                    type="button"
+                    class="credit-use"
+                    aria-pressed={t.picked}
+                    onClick={() =>
+                      setPicked(
+                        t.picked
+                          ? (chosen ?? []).filter((id) => id !== t.id)
+                          : [...(chosen ?? []), t.id],
+                      )
+                    }
+                  >
+                    <span class="credit-name">{t.name.replace(/-/g, '‑')}</span>
+                    {t.worth === null ? null : (
+                      <span class="credit-value">{t.worth}</span>
+                    )}
+                    {t.needs === null ? null : (
+                      <span class="fee-tile-note">{t.needs}</span>
+                    )}
+                    <Check />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
+        <Perks v={v} />
+      </div>
+      <details class="fine">
+        <summary>{FEE_CHECK_COUNTED}</summary>
+        {v.counted.map((t) => (
+          <p key={t}>{t}</p>
+        ))}
+      </details>
+    </>
+  )
+}
+
+// What the section says before anything is opened.
+function Top({ v }: { v: FeeCheckView }) {
+  const bar = feeBar(v)
+  return (
+    <>
+      <p class="fee-headline">{v.headline}</p>
+      <div class="fee-bar" aria-hidden="true">
+        <div class="fee-track">
+          {bar.segments.map((s) => (
+            <span
+              key={s.kind}
+              data-part={s.kind}
+              style={{ width: `${String(s.width)}%` }}
+            />
+          ))}
+        </div>
+        <i class="fee-tick" style={{ '--at': `${String(bar.tick)}%` }} />
+      </div>
+      <div class="fee-legend">
+        <ul>
+          {feeLegend(v).map((l) => (
+            <li key={l.kind}>
+              <i data-part={l.kind} />
+              {l.label} <strong>{wholeDollars(l.value)}</strong>
+            </li>
+          ))}
+        </ul>
+        <p>
+          Fee <strong>{wholeDollars(v.fee)}</strong>
+        </p>
+      </div>
+      {v.zero === null ? (
+        <p class="fee-result" data-kind={v.kind}>
+          <strong>{v.result}</strong> {v.resultNote}
+        </p>
+      ) : (
+        <p class="fee-result" data-kind="zero">
+          {v.zero.note}
+        </p>
+      )}
+      {v.breakEven === null ? null : <p class="fee-note">{v.breakEven}</p>}
+    </>
+  )
+}
+
+function Perks({ v }: { v: FeeCheckView }) {
+  const n = v.notCounted
+  if (n === null || n.shown.length + n.more.length === 0) return null
+  return (
+    <div class="fee-perks">
+      <p class="fee-perks-title">{FEE_CHECK_NOT_COUNTED}</p>
+      {n.shown.length === 0 ? null : (
+        <ul>
+          {n.shown.map((p) => (
+            <li key={p}>{p}</li>
+          ))}
+        </ul>
+      )}
+      {n.more.length === 0 ? null : (
+        <details class="fee-more">
+          <summary>{morePerks(n.shown.length, n.more.length)}</summary>
+          <ul>
+            {n.more.map((p) => (
+              <li key={p}>{p}</li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </div>
+  )
+}

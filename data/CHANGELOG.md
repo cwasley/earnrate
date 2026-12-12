@@ -2,7 +2,7 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
-## 2026.12.12.1
+## 2026.12.12.2
 
 Quotes refreshed on six cards whose issuer pages were reworded, each page read on 2026-12-12 with the source checker. No rate, fee, credit or offer changed, and no answer changes.
 
@@ -12,6 +12,12 @@ Quotes refreshed on six cards whose issuer pages were reworded, each page read o
 - Double Cash (`citi-double-cash`): "Plus, earn a total of 5% on select Citi Travel® bookings" ([card page](https://www.citi.com/credit-cards/citi-double-cash-credit-card)).
 - Robinhood Gold Card (`robinhood-gold-card`): "3% cash back on every purchase" and "Robinhood Gold membership ($50/year) is a requirement for the Robinhood Gold Card." ([card page](https://robinhood.com/creditcard/)); the $50 matches the membership's recorded price.
 - United Club Business (`chase-united-club-business`): its lounge quote in `data/perks.yaml` is now "Your card includes United Club", stopping before the service mark, which the page shows as ℠ on some loads and SM on others ([card page](https://creditcards.chase.com/business-credit-cards/united/united-club-business)).
+
+## 2026.12.12.1
+
+No rates, credits or offers changed. `data/perks.yaml` gives five co-brand airlines and one hotel a short name (`short_name`): Southwest, United, Delta, American, Alaska and IHG, in place of Southwest Airlines, United Airlines, Delta Air Lines, American Airlines, Alaska Airlines and IHG Hotels & Resorts. The annual-fee section uses it wherever it names the brand: "Fly Southwest?", "Stay at IHG?", "$45 a bag at Southwest". JetBlue, Air Canada, Marriott, Hilton and Best Buy keep their names, which are already short.
+
+Bilt Palladium (`bilt-palladium`) names its yearly Bilt Cash among the perks the annual-fee section lists, second after Priority Pass: "$200 Bilt Cash a year", from its [card page](https://www.bilt.com/card/palladium): "$200 Bilt Cash deposited automatically at account opening, then each January 1st". It still isn't counted toward the fee, since the page doesn't say what a dollar of Bilt Cash is worth.
 
 ## 2026.12.12
 

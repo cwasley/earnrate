@@ -23,19 +23,13 @@ import {
   bestNote,
   breakdownText,
   cardShares,
-  feeCardBadge,
-  feeCardCreditsShort,
-  feeCardKeepShort,
   flatNote,
   gapText,
-  insteadShort,
   lineName,
   nextText,
   pairBeats,
   reportStart,
   type BestCards,
-  type CardShare,
-  type FeeVerdict,
   type Gap,
   type ReportInput,
   type ReportStart,
@@ -102,7 +96,11 @@ import {
   withCreditsPer,
   type CompareRow,
 } from './picture-text.ts'
-import { countedText, feeFigure, shareFigures } from './fee-figures.ts'
+import {
+  FEE_CHECK_TITLE,
+  type FeeCheckBasis,
+} from '../../src/engine/fee-check.ts'
+import { FeeCheck } from './FeeCheck.tsx'
 import { SaveImage } from './SaveImage.tsx'
 import { REPORT_FRAME } from './frame.ts'
 import { runReport } from './run.ts'
@@ -135,6 +133,7 @@ import {
 } from './steps.ts'
 import type { LinkScore } from '../report-check.ts'
 import {
+  feeCheckPart,
   reportSource,
   savedRows,
   storedSource,
@@ -266,7 +265,7 @@ type Parts = {
   // The report start the best cards were worked out with, so the comparison
   // shows one result at a time.
   bestStart: ReportStart | null
-  fees: Map<string, FeeVerdict | null>
+  fees: Map<string, FeeCheckBasis | null>
   next: Addition | null | undefined
   gaps: Gap[] | null
   score: WalletScore | null | undefined
@@ -319,10 +318,11 @@ function useParts(
   start: ReportStart,
   voice: Voice,
   score: ScoreInput | null,
+  check: string | null = null,
 ) {
   const job = useMemo(
-    () => ({ input, spending, today, voice, score }),
-    [input, spending, today, voice, score],
+    () => ({ input, spending, today, voice, score, check }),
+    [input, spending, today, voice, score, check],
   )
   const startNow = useRef(start)
   startNow.current = start
@@ -463,25 +463,37 @@ function Comparison({
   )
 }
 
-// Each card's part of the figure at the top: a card with a fee as what it
-// earns here, its fee and what it nets, with whether it earns its place;
-// one without as what it earns; then the total, which is the figure. The
-// figures show at once, from the report's start; the verdicts follow.
+// Each card in the report: a card with a fee as its fee section, next to
+// a no-fee card or the other cards, and one without as what it earns. A
+// report someone shared shows each section next to the no-fee card only.
 function FeeCards({
   start,
   fees,
   busy,
   voice,
+  check,
 }: {
   start: ReportStart
-  fees: Map<string, FeeVerdict | null>
+  fees: Map<string, FeeCheckBasis | null>
   busy: Busy
   voice: Voice
+  check: string | null
 }) {
   const shares = useMemo(() => cardShares(catalog, start), [start])
   const withFee = shares.filter(
     (s) => (cards.get(s.cardId)?.annual_fee ?? 0) > 0,
   )
+  // A card page's "Your cards" link for a card held: once its section is
+  // ready, it's brought into view.
+  const ready = check !== null && Boolean(fees.get(check))
+  const shown = useRef(false)
+  useEffect(() => {
+    if (!ready || shown.current) return
+    shown.current = true
+    document
+      .querySelector(`[data-fee-card="${check}"]`)
+      ?.scrollIntoView({ block: 'start' })
+  }, [ready, check])
   if (withFee.length === 0) return null
   const noFee = shares.filter((s) => !withFee.includes(s))
   return (
@@ -497,36 +509,19 @@ function FeeCards({
       <ul class="rate-fees">
         {withFee.map((s) => {
           const id = s.cardId
-          const v = fees.get(id)
+          const basis = fees.get(id)
           return (
-            <li key={id} aria-busy={busy(`fee:${id}`)}>
-              <div class="rate-fee-head">
-                <CardArt id={id} width={40} />
-                <span>
-                  <strong>{shortName(id)}</strong>
-                  <span class="muted small rate-fee-label">
-                    {feeLabel(id).replace(/ a year/g, ' a year')}
-                  </span>
-                </span>
-                {v ? (
-                  <span class="rate-fee-verdict">
-                    <span
-                      class="tag"
-                      data-tone={v.paysForItself ? undefined : 'warn'}
-                    >
-                      {feeCardBadge(v)}
-                    </span>
-                    <strong>
-                      <Words text={feeFigure(v.net)} />
-                    </strong>
-                  </span>
-                ) : v === undefined ? (
-                  <span class="tag rate-skel-tag" aria-hidden="true">
-                    Doesn't pay for itself
-                  </span>
-                ) : null}
-              </div>
-              <FeeLines share={s} start={start} v={v} voice={voice} />
+            <li key={id} aria-busy={busy(`fee:${id}`)} data-fee-card={id}>
+              <FeeHead id={id} />
+              {basis ? (
+                <FeeCheck
+                  basis={basis}
+                  fixed={voice === 'neutral'}
+                  {...(check === id ? { opensOn: 'cards' as const } : {})}
+                />
+              ) : basis === undefined ? (
+                <Lines n={4} />
+              ) : null}
             </li>
           )
         })}
@@ -548,61 +543,41 @@ function FeeCards({
   )
 }
 
-// Behind a tap: earns, less its fee, less what the other cards would earn;
-// then a cheaper card that does better, the credits counted, and what the
-// ones not answered would add.
-function FeeLines({
-  share,
-  start,
-  v,
-  voice,
-}: {
-  share: CardShare
-  start: ReportStart
-  v: FeeVerdict | null | undefined
-  voice: Voice
-}) {
-  const counted = start.counted.find((c) => c.cardId === share.cardId)
-  const notes = [
-    countedText(counted?.names ?? []),
-    v ? feeCardCreditsShort(v, voice) : '',
-  ].filter((t) => t !== '')
-  // With other cards, the figures already say what the other cards would
-  // earn and the tag's figure what it adds, so only a better card is named.
-  const keep = !v
-    ? ''
-    : v.alone
-      ? feeCardKeepShort(catalog, share, v, voice)
-      : v.outcome === 'ahead'
-        ? insteadShort(catalog, v)
-        : ''
+function FeeHead({ id }: { id: string }) {
   return (
-    <details class="rate-fee-more">
-      <summary>How it adds up</summary>
-      <dl class="rate-fee-figures">
-        {shareFigures(share, v, voice).map((f) => (
-          <div key={f.label}>
-            <dt>{f.label}</dt>
-            <dd>
-              <Words text={f.value} />
-              {f.after ? <span class="rate-fee-after"> {f.after}</span> : null}
-            </dd>
-          </div>
-        ))}
-      </dl>
-      {v === undefined ? (
-        <Lines n={2} />
-      ) : keep === '' ? null : (
-        <p>
-          <Words text={keep} />
-        </p>
+    <div class="rate-fee-head">
+      <CardArt id={id} width={40} />
+      <span>
+        <strong>{shortName(id)}</strong>
+        <span class="muted small rate-fee-label">{feeLabel(id)}</span>
+      </span>
+    </div>
+  )
+}
+
+// A card not among the visitor's, from a card page's "Your cards" link:
+// what it would add to them, first.
+function CheckCard({
+  id,
+  basis,
+  busy,
+}: {
+  id: string
+  basis: FeeCheckBasis | null | undefined
+  busy: boolean
+}) {
+  return (
+    <section class="panel rate-part rate-check" aria-busy={busy}>
+      <h2>{FEE_CHECK_TITLE}</h2>
+      <FeeHead id={id} />
+      {basis ? (
+        <FeeCheck basis={basis} />
+      ) : basis === undefined ? (
+        <Lines n={4} />
+      ) : (
+        <p>It has no annual fee to weigh.</p>
       )}
-      {notes.length === 0 ? null : (
-        <p class="muted small">
-          <Words text={notes.join(' ')} />
-        </p>
-      )}
-    </details>
+    </section>
   )
 }
 
@@ -879,6 +854,7 @@ function Report({
   voice,
   thanks,
   nothing = null,
+  check = null,
   scoreAfter,
   stored = null,
   today,
@@ -900,6 +876,8 @@ function Report({
   // Why there's nothing to rate: the only spending is a kind no card is
   // ranked on, like rent.
   nothing?: string | null
+  // A card a card page's "Your cards" link asked about (`#fee=<id>`).
+  check?: string | null
 }) {
   const { best, bestStart, fees, next, gaps } = parts
   const assumes = useMemo(
@@ -973,6 +951,14 @@ function Report({
       )}
       {editors ?? <p class="muted rate-basis">{basisText(start, voice)}</p>}
       <div class="rate-blocks">
+        {check === null ||
+        start.cards.some((c) => c.cardId === check) ? null : (
+          <CheckCard
+            id={check}
+            basis={fees.get(check)}
+            busy={busy(`fee:${check}`)}
+          />
+        )}
         {answers}
         <Comparison
           start={bestStart ?? start}
@@ -981,7 +967,13 @@ function Report({
           voice={voice}
         />
         {share}
-        <FeeCards start={start} fees={fees} busy={busy} voice={voice} />
+        <FeeCards
+          start={start}
+          fees={fees}
+          busy={busy}
+          voice={voice}
+          check={check}
+        />
         <Next next={next} busy={busy('next')} after={thanks} />
         <Gaps gaps={gaps} busy={busy('gaps')} voice={voice} />
         {closing}
@@ -1484,12 +1476,14 @@ function Rated({
   rows: savedRows,
   save,
   mine,
+  check,
 }: {
   initial: ReportInput
   scoreBase: ScoreInput
   rows: Row[] | null
   save: Saver | null
   mine: LinkUpdater
+  check: string | null
 }) {
   const today = useMemo(() => localToday(), [])
   const rowsFrom = (saved: Row[] | null) =>
@@ -1544,7 +1538,15 @@ function Rated({
     () => ownScoreInput(scoreBase, input, picks),
     [scoreBase, input, picks],
   )
-  const { parts, busy } = useParts(linked, spending, today, start, 'you', score)
+  const { parts, busy } = useParts(
+    linked,
+    spending,
+    today,
+    start,
+    'you',
+    score,
+    check,
+  )
   const shownScore = parts.score ?? null
   const edited =
     Object.keys(picks).length > 0 || (include && !sameRows(rows, firstRows))
@@ -1566,6 +1568,7 @@ function Rated({
       parts={parts}
       busy={busy}
       voice="you"
+      check={check}
       thanks={<TipThanks gain={parts.next?.gain} per="year" />}
       nothing={
         spending.typical ? null : nothingCounted(catalog, spending.lines)
@@ -1787,6 +1790,7 @@ function CardFinder({
 // out again if it's tapped again.
 function Pick({
   wallet,
+  check,
   added,
   error,
   onAdd,
@@ -1794,6 +1798,7 @@ function Pick({
   onRate,
 }: {
   wallet: Wallet | null
+  check: string | null
   added: string[]
   error: string | null
   onAdd: (id: string) => void
@@ -1811,6 +1816,11 @@ function Pick({
         Tap the cards you have, then see what they earn after fees and how that
         compares. They're saved to My wallet.
       </p>
+      {check === null ? null : (
+        <p class="callout small">
+          Then see what the {shortName(check)} would add to them.
+        </p>
+      )}
       <QuickCards
         wallet={wallet}
         added={added}
@@ -1855,10 +1865,12 @@ function Mine({
   first,
   save,
   mine,
+  check,
 }: {
   first: Extract<Source, { kind: 'own' | 'pick' }>
   save: Saver | null
   mine: LinkUpdater
+  check: string | null
 }) {
   const [wallet, setWallet] = useState<Wallet | null>(() => OWN_WALLET.read())
   const [rows, setRows] = useState<Row[] | null>(first.rows)
@@ -1930,6 +1942,7 @@ function Mine({
     return (
       <Pick
         wallet={wallet}
+        check={check}
         added={added}
         error={error}
         onAdd={(id) => {
@@ -1969,6 +1982,7 @@ function Mine({
         rows={steadyRows}
         save={saveAnswer}
         mine={mine}
+        check={check}
       />
     </>
   )
@@ -1980,6 +1994,7 @@ export function Rate() {
   // A short link (/r/<id>) is read from earnrate.dev by its id; anything
   // else from the address, then this browser's saved wallet.
   const [stored] = useState(() => storedId(location.pathname))
+  const [check, setCheck] = useState(() => feeCheckPart(catalog, location.hash))
   const [source, setSource] = useState<Source>(() =>
     stored !== null
       ? { kind: 'loading' }
@@ -1998,6 +2013,7 @@ export function Rate() {
       const next = reportSource(catalog, location.hash, readSaved)
       if (next.kind === 'shared' || next.kind === 'bad') track('report-opened')
       setSource(next)
+      setCheck(feeCheckPart(catalog, location.hash))
       scrollTo({ top: 0 })
     }
     addEventListener('hashchange', onHash)
@@ -2051,6 +2067,7 @@ export function Rate() {
           first={source}
           save={answerSaver(source, OWN_WALLET)}
           mine={mine}
+          check={check}
         />
       ) : null}
     </>

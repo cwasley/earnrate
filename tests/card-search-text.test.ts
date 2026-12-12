@@ -219,30 +219,27 @@ test('rules matched only by store codes are named, not read out as codes', () =>
   )
 })
 
-test('whether the fee is worth it names the no-fee card it was compared with', () => {
+test('whether the fee is worth it is weighed against a no-fee 2% card, never a named one', () => {
   for (const id of ['bilt-obsidian', 'amex-blue-cash-preferred'])
     expect(search(id)).toMatch(
-      /is the fee worth it\? At typical spending the .+ (?:than|with) the best no-fee card, the [A-Z][^,]+, after its \$\d+ fee/,
+      /is the fee worth it\? At typical spending the .+ covers (?:its|none of its|\$\d+ of its) \$\d+ fee next to a no-fee 2% card, /,
     )
 }, 20_000)
 
-test("the no-fee card that overtakes is named, and the person's own value for its points is in the assumptions", () => {
-  const card = catalog.cards.find((c) => c.id === 'chase-united-business')
-  if (!card) throw new Error('no United Business')
-  const wallet = WalletSchema.parse({
-    valuations: { UR: 1.7, MR: 1.7 },
-    cards: [],
-  })
+test("the person's own value for the card's points is in what it counts", () => {
+  const card = catalog.cards.find((c) => c.id === 'amex-gold')
+  if (!card) throw new Error('no Amex Gold')
+  const wallet = WalletSchema.parse({ valuations: { MR: 1.7 }, cards: [] })
   const [details] = cardDetails(catalog, [card.id], wallet, TODAY) ?? []
   const text = formatCardInfo(
     catalog,
     cardInfo(catalog, card, null, TODAY),
     details,
   )
-  expect(text).toMatch(
-    /United MileagePlus miles at 1¢ each \(earnrate's default\); Amex Membership Rewards at your 1\.7¢ each;/,
+  expect(text).toContain(
+    'Amex Membership Rewards at 1.7¢ each, your saved value.',
   )
-  expect(search(card.id)).not.toMatch(/at your/)
+  expect(search(card.id)).toContain("at 1¢ each, earnrate's default.")
 }, 20_000)
 
 test("a card's note on how its rates count comes with them", () => {

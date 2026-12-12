@@ -10,7 +10,6 @@ import { wholeDollars } from '../src/engine/text.ts'
 import {
   bestNote,
   breakdownText,
-  cardShares,
   feeCardCreditsShort,
   feeCardLead,
   feeCardShort,
@@ -36,12 +35,6 @@ import {
   upToRoom,
   upToText,
 } from '../site/rate/picture-text.ts'
-import {
-  countedText,
-  feeFigure,
-  otherCardsEarn,
-  shareFigures,
-} from '../site/rate/fee-figures.ts'
 import { TODAY } from './golden/fixtures.ts'
 
 const catalog = await loadCatalog()
@@ -298,79 +291,5 @@ describe("the report's headline and comparison", () => {
       ),
     ).toBe("Counts this quarter's activations as done: Chase Freedom Flex.")
     expect(activationsText(catalog, cards(['bilt-blue']), TODAY)).toBe('')
-  })
-
-  test('a card with a fee shows one figure, what it adds or how far short of its fee it falls, with no minus', () => {
-    expect(feeFigure(2103.2)).toBe('Adds $2,103 after its fee')
-    expect(feeFigure(-107)).toBe('$107 short of its fee')
-    expect(feeFigure(0.2)).toBe('About what its fee costs')
-  })
-
-  test('behind its tap, a card with a fee is three figures that add up, its part of the headline: what it earns here, its fee as a fee with no minus, and its share, a share below zero as a cost', () => {
-    for (const given of [input(), answered(own)]) {
-      const start = reportStart(catalog, given, TODAY, typical)
-      const shares = cardShares(catalog, start)
-      for (const s of shares) {
-        const figures = shareFigures(s, null)
-        expect(figures.map((f) => f.label)).toEqual([
-          'Earns',
-          'Fee',
-          'Its share',
-        ])
-        expect(figures.map((f) => f.value)).toEqual([
-          wholeDollars(s.earned),
-          wholeDollars(s.fee),
-          Math.round(s.net) < 0
-            ? `Costs ${wholeDollars(-s.net)}`
-            : wholeDollars(s.net),
-        ])
-        expect(shareFigures(s).map((f) => f.label)).toEqual(['Earns', 'Fee'])
-      }
-      expect(wholeDollars(shares.reduce((n, s) => n + s.net, 0))).toBe(
-        wholeDollars(start.net),
-      )
-      for (const c of start.counted)
-        expect(countedText(c.names)).toMatch(/^Counts .+\.$/)
-    }
-    expect(countedText([])).toBe('')
-    expect(countedText(['A', 'B', 'C', 'D'])).toBe('Counts 4 credits.')
-  })
-
-  test('with other cards, the third figure is what they would earn of it, and earns less fee less that is the figure beside its tag', () => {
-    const given = input()
-    const start = reportStart(catalog, given, TODAY, typical)
-    const verdicts = reportFeeCards(catalog, given, TODAY, typical)
-    expect(verdicts.length).toBeGreaterThan(0)
-    for (const v of verdicts) {
-      const s = cardShares(catalog, start).find((x) => x.cardId === v.cardId)
-      if (!s) throw new Error(v.cardId)
-      expect(v.alone).toBe(false)
-      const kept = otherCardsEarn(s, v)
-      expect(kept).toBeGreaterThanOrEqual(0)
-      expect(s.earned - s.fee - kept).toBe(Math.round(v.net))
-      const [, , third] = shareFigures(s, v)
-      expect(third).toEqual({
-        label: 'Your other cards would earn',
-        value: kept > 0 ? wholeDollars(kept) : 'None',
-        after: 'of that',
-      })
-      expect(shareFigures(s, v, 'neutral')[2]?.label).toBe(
-        'The other cards would earn',
-      )
-    }
-  })
-
-  test('a card held alone keeps its share as the third figure', () => {
-    const given: ReportInput = {
-      cards: [{ id: 'chase-sapphire-reserve', picks: {} }],
-      memberships: [],
-      valuations: {},
-    }
-    const start = reportStart(catalog, given, TODAY, typical)
-    const [v] = reportFeeCards(catalog, given, TODAY, typical)
-    const [s] = cardShares(catalog, start)
-    if (!v || !s) throw new Error('no verdict')
-    expect(v.alone).toBe(true)
-    expect(shareFigures(s, v)[2]?.label).toBe('Its share')
   })
 })

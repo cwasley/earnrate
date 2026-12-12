@@ -135,109 +135,318 @@ a {
   font-weight: 600;
 }
 
-/* A card page's "Is the annual fee worth it?": a verdict, one figure, a
-   meter to the break-even mark and, when credits decide it, three rows. */
-.worth {
-  margin: 16px 0;
-  padding: 14px 16px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--surface);
+/* A card page's "Is the fee worth it?": what covers the fee, as a bar
+   filling toward the fee's tick, a legend stacked on the left with the fee
+   on the right, and the result. One block per level, picked with radio
+   buttons and :has() (see .fee-level below). */
+:root {
+  --fee-credits: #2f8a3a;
+  --fee-points: #d9874a;
+  --fee-earning: #2f7fd8;
+  --fee-perks: #9a4fd6;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fee-credits: #5fc46a;
+    --fee-points: #e8a877;
+    --fee-earning: #4f9cf0;
+    --fee-perks: #b977f0;
+  }
 }
 
-.worth p {
-  margin: 0;
+.fee-label {
+  margin: 0 0 6px;
+  color: var(--muted);
+  font-size: 15px;
 }
 
-.worth-verdict {
-  font-size: 14px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+.fee-against a,
+.fee-against span {
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 14.5px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.fee-against a {
+  color: var(--muted);
+}
+.fee-against span {
+  background: var(--accent-soft);
   color: var(--accent);
 }
 
-.worth-figure {
-  font-size: 32px;
+.fee-check {
+  margin: 4px 0 12px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.fee-check p {
+  margin: 0;
+}
+
+.fee-headline {
+  font-size: 24px;
   font-weight: 700;
-  line-height: 1.2;
+  line-height: 1.25;
 }
 
-.worth-meter {
-  margin: 12px 0 4px;
-}
-
-.worth-track {
+.fee-bar {
   position: relative;
-  height: 8px;
-  border-radius: 4px;
+  margin: 14px 0 10px;
+}
+.fee-track {
+  display: flex;
+  height: 14px;
+  border-radius: 7px;
   background: var(--line);
+  overflow: hidden;
 }
-
-.worth-fill {
+.fee-track span {
   height: 100%;
-  border-radius: 4px;
-  background: var(--good);
 }
-
-.worth-mark {
+/* The fee's mark, a little taller than the bar and kept inside its ends. */
+.fee-tick {
   position: absolute;
-  top: -5px;
-  width: 2px;
-  height: 18px;
-  margin-left: -1px;
+  top: -3px;
+  bottom: -3px;
+  width: 3px;
+  border-radius: 2px;
+  left: clamp(0px, calc(var(--at) - 1.5px), calc(100% - 3px));
   background: var(--text);
 }
 
-.worth-scale {
+[data-part='credits'] {
+  background: var(--fee-credits);
+}
+[data-part='points'] {
+  background: var(--fee-points);
+}
+[data-part='earning'] {
+  background: var(--fee-earning);
+}
+[data-part='perks'] {
+  background: var(--fee-perks);
+}
+[data-part='potential'] {
+  box-shadow: inset 0 0 0 2px var(--fee-credits);
+}
+
+/* The fee keeps its own column, and the legend wraps before reaching it. */
+.fee-legend {
   display: flex;
+  gap: 24px;
   justify-content: space-between;
-  margin-top: 4px;
-  font-size: 14px;
-  color: var(--muted);
+  align-items: flex-start;
+  font-size: 15px;
 }
-
-/* Above the track, so it can't land on the scale's end figures. Shifted by
-   its own width times the mark's place: at either end it stays inside. */
-.worth-even-row {
+.fee-legend ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fee-legend li {
   position: relative;
-  height: 1.5em;
-  margin-bottom: 6px;
-  font-size: 14px;
-  color: var(--muted);
+  padding-left: 18px;
 }
-
-.worth-even {
+.fee-legend li i {
   position: absolute;
-  left: var(--at);
-  transform: translateX(calc(-1 * var(--at)));
+  left: 0;
+  top: 0.45em;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+.fee-legend p {
+  flex: none;
   white-space: nowrap;
 }
 
-.worth .worth-rows {
-  margin: 12px 0;
-  border: 0;
-  background: none;
+.fee-check .fee-result {
+  margin-top: 12px;
+  font-size: 18px;
+}
+.fee-result strong {
+  font-size: 21px;
+}
+.fee-result[data-kind='worth'] strong {
+  color: var(--good);
+}
+.fee-result[data-kind='not'] strong {
+  color: var(--weak);
+}
+.fee-result[data-kind='zero'] {
+  color: var(--muted);
 }
 
-.worth .worth-rows > div {
-  padding: 10px 0;
+.fee-check .fee-note {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 15px;
 }
 
-.worth-rows dt {
-  color: var(--text);
+.fee-tap {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.fee-tap .seg {
+  margin-bottom: 6px;
+}
+.fee-tap > p:not(.fee-label) {
+  color: var(--muted);
+  font-size: 15px;
 }
 
-.worth-typical {
-  font-size: 14px;
+.fee-check details.fee-more {
+  margin-top: 10px;
+  padding-top: 4px;
+  border-top: 1px solid var(--line);
+}
+.fee-perks details.fee-more {
+  margin-top: 4px;
+  padding-top: 0;
+  border-top: 0;
+}
+details.fee-more > summary {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  cursor: pointer;
+  list-style: none;
+  font-weight: 600;
+}
+details.fee-more > summary::-webkit-details-marker {
+  display: none;
+}
+details.fee-more > summary::after {
+  content: '+';
+  color: var(--muted);
+}
+details.fee-more[open] > summary::after {
+  content: '–';
+}
+.fee-perks details.fee-more > summary {
+  justify-content: flex-start;
+  color: var(--accent);
+}
+.fee-sum {
+  margin-left: auto;
+  color: var(--muted);
+  font-weight: 400;
 }
 
-.worth .good {
+.fee-rows {
+  margin: 6px 0 0;
+}
+.fee-rows > div {
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+  padding: 6px 0;
+}
+.fee-rows dt {
+  font-weight: 600;
+}
+.fee-rows dt span {
+  display: block;
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 400;
+}
+.fee-rows dd {
+  flex: none;
+  margin: 0;
+  font-weight: 600;
+}
+.fee-rows [data-zero] dd {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.fee-credits,
+.fee-perks ul {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.fee-credits li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  justify-content: space-between;
+  padding: 4px 0;
+}
+.fee-tile-note {
+  color: var(--muted);
+  font-size: 15px;
+}
+.fee-credits li[data-picked] .fee-tile-note {
   color: var(--good);
 }
 
-.worth .weak {
-  color: var(--weak);
+.fee-perks {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.fee-perks-title {
+  color: var(--muted);
+  font-size: 15px;
+}
+.fee-perks li {
+  padding: 2px 0;
+}
+
+/* One level shows at a time: the one checked, or the first. */
+.fee-level:not([data-first]) {
+  display: none;
+}
+.fee-check:has(input[value='less']:checked)
+  .fee-level:not([data-level='less']) {
+  display: none;
+}
+.fee-check:has(input[value='less']:checked) .fee-level[data-level='less'] {
+  display: block;
+}
+.fee-check:has(input[value='typical']:checked)
+  .fee-level:not([data-level='typical']) {
+  display: none;
+}
+.fee-check:has(input[value='typical']:checked)
+  .fee-level[data-level='typical'] {
+  display: block;
+}
+.fee-check:has(input[value='more']:checked)
+  .fee-level:not([data-level='more']) {
+  display: none;
+}
+.fee-check:has(input[value='more']:checked) .fee-level[data-level='more'] {
+  display: block;
+}
+.fee-check:has(input[value='rarely']:checked)
+  .fee-level:not([data-level='rarely']) {
+  display: none;
+}
+.fee-check:has(input[value='rarely']:checked) .fee-level[data-level='rarely'] {
+  display: block;
+}
+.fee-check:has(input[value='few']:checked) .fee-level:not([data-level='few']) {
+  display: none;
+}
+.fee-check:has(input[value='few']:checked) .fee-level[data-level='few'] {
+  display: block;
+}
+.fee-check:has(input[value='often']:checked)
+  .fee-level:not([data-level='often']) {
+  display: none;
+}
+.fee-check:has(input[value='often']:checked) .fee-level[data-level='often'] {
+  display: block;
 }
 
 /* A page's next step: one button and, beside it, a plain link. */

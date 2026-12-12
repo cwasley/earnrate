@@ -2,6 +2,7 @@
 // alone, or from what a short link saved: with either, nothing of the
 // visitor's own is read, so their saved wallet is never shown, mixed in or
 // changed.
+import { hasFeeCheck } from '../../src/engine/fee-check.ts'
 import type { Catalog } from '../../src/schema/catalog.ts'
 import type { Wallet } from '../../src/schema/wallet.ts'
 import { PAST_TYPICAL, sameRows } from '../app/spending-rows.ts'
@@ -87,4 +88,25 @@ export function savedRows(raw: string | null): Row[] | null {
   } catch {
     return null
   }
+}
+
+// The card a card page's "Your cards" link asks about (`#fee=<id>`): one
+// with a fee section, or null.
+export function feeCheckPart(
+  catalog: Catalog,
+  fragment: string,
+): string | null {
+  const text = fragment.replace(/^#/, '')
+  for (const part of text.split('&')) {
+    if (!part.startsWith('fee=')) continue
+    let id: string
+    try {
+      id = decodeURIComponent(part.slice(4))
+    } catch {
+      return null
+    }
+    const card = catalog.cards.find((c) => c.id === id)
+    return card && hasFeeCheck(catalog, card) ? card.id : null
+  }
+  return null
 }

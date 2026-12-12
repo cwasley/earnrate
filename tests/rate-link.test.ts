@@ -14,6 +14,7 @@ import {
   type ReportLink,
 } from '../site/rate/link.ts'
 import {
+  feeCheckPart,
   GONE,
   reportSource,
   savedRows,
@@ -271,6 +272,20 @@ describe('report links', () => {
         () => alphabet[Math.floor(random() * alphabet.length)],
       ).join('')
       expect(() => decodeReport(catalog, `w=1/${text}`)).not.toThrow()
+    }
+  })
+
+  test("a card page's fee link opens that card, and a damaged one is read as no link", () => {
+    expect(feeCheckPart(catalog, '#fee=amex-gold')).toBe('amex-gold')
+    for (const bad of [
+      '#fee=%E0%A4%A',
+      '#fee=%',
+      '#fee=no-such-card',
+      '#fee=',
+      '#',
+    ]) {
+      expect(() => feeCheckPart(catalog, bad), bad).not.toThrow()
+      expect(feeCheckPart(catalog, bad), bad).toBeNull()
     }
   })
 

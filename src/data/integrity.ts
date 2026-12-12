@@ -998,6 +998,26 @@ function cardPerksProblems(
     brands.add(b.merchant)
     if (!merchantIds.has(b.merchant))
       problems.push(`${where}: '${b.merchant}' is not a merchant`)
+    if (b.short_name !== undefined) {
+      const full =
+        [...catalog.merchants.seed, ...catalog.merchants.overrides].find(
+          (m) => m.id === b.merchant,
+        )?.name ?? ''
+      const words = new Set(full.toLowerCase().split(/\s+/))
+      if (b.short_name.length >= full.length)
+        problems.push(
+          `${where}: short_name '${b.short_name}' isn't shorter than '${full}'`,
+        )
+      else if (
+        !b.short_name
+          .toLowerCase()
+          .split(/\s+/)
+          .every((w) => words.has(w))
+      )
+        problems.push(
+          `${where}: short_name '${b.short_name}' isn't made of the words of '${full}'`,
+        )
+    }
     for (const id of duplicates(b.cards))
       problems.push(`${where}: ${id} listed twice`)
     for (const id of b.cards) {

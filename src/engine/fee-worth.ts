@@ -34,7 +34,6 @@ import {
   FREE_NIGHT_NAME,
   inOrder,
   listed,
-  MEMBERSHIP_AS_FEE,
   midSentence,
   num,
   perksNoun,
@@ -809,93 +808,4 @@ function creditsSentences(
           : `If you'd use ${esc(perks)} (${esc(year)}), the fee pays off from about ${strong(`${esc(wholeDollars(w.creditsBreakEven))} a month`)}${pastThat}.`
   const onlyIf = creditsOnlyIf(w.credits, true)
   return onlyIf === '' ? sentence : `${sentence} ${esc(onlyIf)}`
-}
-
-// "Assumes typical U.S. spending (the typical mix of its bonus categories:
-// …)": whose spending the assumes sentence starts with.
-export const feeWorthAssumesSpending = (w: FeeWorth, mix: string) =>
-  w.yours
-    ? `Assumes your spending (${w.everywhere ? `none of your categories earns it a bonus, so your whole mix: ${mix}` : `your mix of its bonus categories: ${mix}`})`
-    : `Assumes typical U.S. spending (${w.everywhere ? `no typical category earns it a bonus, so earnrate's whole typical mix: ${mix}` : `the typical mix of its bonus categories: ${mix}`})`
-
-export type FeeWorthAnswer = {
-  annualFee: number
-  mix: { label: string; share: number }[] // share in percent
-  everywhere: boolean
-  breakEven: number | null
-  stopsAt: number | null
-  creditsYearly: number | null
-  creditsBreakEven: number | null
-  creditsStopAt: number | null
-  centsPerUnit: number
-  savedValue: boolean // the wallet's point value, not earnrate's default
-  rivals: number
-  // At transfer value, for points that transfer and have no saved value.
-  transfer: { cents: number; breakEven: number | null } | null
-  text: string
-  headline?: string // feeVerdict's
-}
-
-// The card page's verdict as plain text, with what it assumes, for answers:
-// `sentence` is feeVerdict's.
-export function feeWorthAnswer(
-  catalog: Catalog,
-  w: FeeWorth,
-  valuations: Wallet['valuations'],
-  sentence: string,
-  transfer: { worth: FeeWorth | null; cents: number } | null = null,
-  headline: string | null = null,
-): FeeWorthAnswer {
-  const { card } = w
-  const { centsPerUnit } = currencyValuation(
-    catalog,
-    { valuations },
-    card.currency,
-  )
-  const savedValue =
-    card.currency !== 'cash' && valuations[card.currency] !== undefined
-  const value =
-    card.currency === 'cash'
-      ? 'cash back at face value'
-      : `${currencyName(catalog, card.currency)} at ${num(centsPerUnit)}¢ each (${savedValue ? 'the saved point value' : "earnrate's default"})`
-  // The person's own value for the overtaking card's points, which can be
-  // what puts it ahead.
-  const rival = overtaker(catalog, w) ?? w.leader
-  const rivalValue =
-    rival === null ||
-    rival.currency === 'cash' ||
-    rival.currency === card.currency ||
-    valuations[rival.currency] === undefined
-      ? ''
-      : `; ${currencyName(catalog, rival.currency)} at your ${num(currencyValuation(catalog, { valuations }, rival.currency).centsPerUnit)}¢ each`
-  const mix = feeWorthMix(w)
-  const membership =
-    w.at(STEP).card.membershipFees > 0 ? `, ${MEMBERSHIP_AS_FEE}` : ''
-  const yearly = yearlyPointsCounted(catalog, card)
-  const assumes = `${feeWorthAssumesSpending(w, mix)}, the same every month for a year; ${value}${rivalValue}; the regular annual fee${membership}${yearly === null ? '' : `; ${yearly}`}; no welcome bonus or first-year rates. Compared with the best of ${String(w.rivals)} no-fee ${card.business ? 'business' : 'personal'} cards that need no membership.`
-  return {
-    annualFee: card.annual_fee ?? 0,
-    mix: w.lines.map((l, i) => ({
-      label: l.label,
-      share: wholeShares(w.lines)[i] ?? 0,
-    })),
-    everywhere: w.everywhere,
-    breakEven: w.breakEven,
-    stopsAt: w.stopsAt,
-    creditsYearly: w.credits?.yearly ?? null,
-    creditsBreakEven: w.creditsBreakEven,
-    creditsStopAt: w.creditsStopAt,
-    centsPerUnit,
-    savedValue,
-    rivals: w.rivals,
-    transfer:
-      transfer === null
-        ? null
-        : {
-            cents: transfer.cents,
-            breakEven: transfer.worth?.breakEven ?? null,
-          },
-    text: [sentence, EARNING_ONLY, assumes].join(' '),
-    ...(headline === null ? {} : { headline }),
-  }
 }
