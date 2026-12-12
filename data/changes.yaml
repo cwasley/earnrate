@@ -67,7 +67,7 @@
           chase-ihg-one-rewards-premier-select,
         ]
       field: evidence
-      summary: Quotes for the new TravelBank and Food & Beverage credits and for how long Chase's complimentary Instacart+ membership lasts. IHG Business's Expensify credit is quoted from its offer details, since a link's hidden text now splits the old quote on the card page.
+      summary: Quotes for the new TravelBank and Food & Beverage credits and for how long Chase's complimentary Instacart+ membership lasts. IHG Business's Expensify quote stops before "each calendar year", since a link's hidden text now splits that sentence on the card page; the terms quote still gives the yearly $100.
     - cause: wording
       cards:
         [
