@@ -457,10 +457,7 @@ describe('a credit that needs a membership paid for after a trial', () => {
         ['perks', 270],
       ],
     })
-    expect(v.credits?.tiles[0]).toMatchObject({
-      picked: true,
-      needs: 'Needs paid Instacart+',
-    })
+    expect(v.credits?.tiles[0]).toMatchObject({ picked: true, needs: null })
   })
 
   test("IHG Premier's other credits start picked, and only Instacart waits", () => {

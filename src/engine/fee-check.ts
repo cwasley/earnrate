@@ -1067,8 +1067,11 @@ export function feeCheckView(
             name: x.name,
             worth: x.worth,
             picked: picked.includes(x.id),
+            // Marked used, the person has the membership it needs.
             needs:
-              x.membership === null ? null : paidMembershipNeeds(x.membership),
+              x.membership === null || x.used
+                ? null
+                : paidMembershipNeeds(x.membership),
           })),
         }
 
