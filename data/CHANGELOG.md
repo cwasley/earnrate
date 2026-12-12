@@ -25,13 +25,7 @@ With every credit counted, "Is the fee worth it?" for a card not held moves up b
 
 **Citi.** AAdvantage Platinum Select's comment names its Turo credit as not modeled: it pays per completed trip, which a credit's period can't hold, as on the Globe. The Executive's Lyft credit, paid only after 3 rides in a month, stays out for the same kind of reason.
 
-**Bilt.** Palladium (`bilt-palladium`) gets its $200 in Bilt Cash, "deposited automatically at account opening, then each January 1st" and good for 12 months, which the page says can go to Lyft rides, Bilt Travel hotel bookings, Grubhub, Walgreens and more ([card page](https://www.bilt.com/card/palladium)). It's a listed credit, spent from the Bilt account rather than credited on a purchase.
-
-| Card           | Field             | Old → new                   | Source                                           |
-| -------------- | ----------------- | --------------------------- | ------------------------------------------------ |
-| bilt-palladium | credits.bilt-cash | none → $200 a calendar year | [card page](https://www.bilt.com/card/palladium) |
-
-"Is the fee worth it?" for a Palladium not held moves from "Not worth it" (costs about $117 a year) to "Worth it if you use the credits" ($83 ahead with all $600 of its credits).
+**Bilt.** Palladium's (`bilt-palladium`) todo records the $200 in Bilt Cash its [card page](https://www.bilt.com/card/palladium) gives at account opening, then each January 1st. It isn't counted against the fee: Bilt Cash is a second currency, and the page doesn't say what a dollar of it is worth.
 
 **Bank of America.** Premium Rewards' card page, which refuses the source check and was read in Chrome, offers "up to $100 in Airline Incidental Statement Credits annually" for seat upgrades, baggage fees, in-flight services and airline lounge fees. It isn't counted yet: "annually" doesn't say whether the $100 resets each calendar year or each cardmember year, and the terms page that would say hasn't been read. The card's todo records it, and its comment now names only the TSA PreCheck or Global Entry credit, which pays once every four years.
 

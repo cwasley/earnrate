@@ -93,17 +93,11 @@
         ]
       field: todo
       summary: The todos no longer say the welcome offer ends 11/04/2026 or has a part earnrate doesn't count (a $250 or $300 statement credit on the Delta Gold and Platinum, two Delta Comfort Flight Certificates on the Reserve, a Free Night Award on Marriott Bonvoy Business). Amex's card pages now show only the miles or points, with no end date; the offers recorded are unchanged.
-    - cause: addition
+    - cause: wording
       card: bilt-palladium
-      field: credits.bilt-cash
-      was: null
-      now: { amount: 200, period: calendar_year }
-      summary: $200 in Bilt Cash when the card is approved and then each January 1, for Lyft rides, Bilt Travel hotel bookings, Grubhub, Walgreens and more. It's listed, since it's spent from the Bilt account rather than credited on a purchase, and lasts 12 months.
+      field: todo
+      summary: A todo records the card page's $200 in Bilt Cash at account opening, then each January 1st. Bilt Cash is a second currency whose dollar value the page doesn't state, so it isn't counted against the fee.
       source: https://www.bilt.com/card/palladium
-    - cause: quote
-      card: bilt-palladium
-      field: evidence
-      summary: Quotes for the Bilt Cash credit.
     - cause: wording
       card: bank-of-america-premium-rewards
       field: todo
