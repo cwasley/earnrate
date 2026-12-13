@@ -38,24 +38,28 @@ struct WalletSettingsSheet: View {
                     }
                     .surfaceRows()
                     // With notifications off in the Settings app, all three
-                    // show off and keep the person's choices for when they're
-                    // back; the one line under them says why.
+                    // show off, can't be tapped and keep the person's choices
+                    // for when they're back; the one line under them says
+                    // why. A tap there would ask, be refused and save off.
                     Section {
                         SwiftUI.Toggle(isOn: Binding(get: { model.remindersOn && model.notificationsAllowed }, set: { on in
                             Task { await model.setReminders(on) }
                         })) {
                             NotifyLabel(title: settings.reminders.label, line: settings.reminders.short)
                         }
+                        .disabled(model.notificationsDenied)
                         SwiftUI.Toggle(isOn: Binding(get: { model.cardChangesOn && model.notificationsAllowed }, set: { on in
                             Task { await model.setCardChanges(on) }
                         })) {
                             NotifyLabel(title: settings.cardChanges.label, line: settings.cardChanges.short)
                         }
+                        .disabled(model.notificationsDenied)
                         SwiftUI.Toggle(isOn: Binding(get: { model.announcementsOn && model.notificationsAllowed }, set: { on in
                             Task { await model.setAnnouncements(on) }
                         })) {
                             NotifyLabel(title: settings.announcements.label, line: settings.announcements.short)
                         }
+                        .disabled(model.notificationsDenied)
                         if model.notificationsDenied {
                             Text(settings.reminders.denied)
                                 .foregroundStyle(Color.caution)

@@ -221,6 +221,26 @@ describe('the Notify me switches', () => {
     }
   })
 
+  test('with notifications off, a kept choice survives: the switches show off and cannot be tapped', async () => {
+    const sheet = await swift('WalletSettingsSheet.swift')
+    for (const [kept, set] of [
+      ['remindersOn', 'setReminders'],
+      ['cardChangesOn', 'setCardChanges'],
+      ['announcementsOn', 'setAnnouncements'],
+    ] as const)
+      expect(sheet).toMatch(
+        new RegExp(
+          `SwiftUI\\.Toggle\\(isOn: Binding\\(get: \\{ model\\.${kept} && model\\.notificationsAllowed \\}, set: \\{ on in\\s*Task \\{ await model\\.${set}\\(on\\) \\}\\s*\\}\\)\\) \\{[^}]*\\}\\s*\\.disabled\\(model\\.notificationsDenied\\)`,
+        ),
+      )
+    const model = await swift('AppModel.swift')
+    const check = model.slice(
+      model.indexOf('func checkNotifications('),
+      model.indexOf('\n    }\n', model.indexOf('func checkNotifications(')),
+    )
+    expect(check).not.toMatch(/setOn|remindersKey|UserDefaults/)
+  })
+
   test('the notifications-off line shows once, under the three switches', async () => {
     const sheet = await swift('WalletSettingsSheet.swift')
     expect(sheet.match(/Text\(settings\.reminders\.denied\)/g)).toHaveLength(1)
