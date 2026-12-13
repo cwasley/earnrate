@@ -978,6 +978,7 @@ export function feeCheckCollapsed(v: FeeCheckView): string[] {
   return [
     v.headline,
     ...(v.zero === null ? [] : [v.zero.note]),
+    `${FEE_CHECK_EARNS} ${wholeDollars(v.covered)}`,
     ...v.parts.map((p) => `${p.label} ${wholeDollars(p.value)}`),
     ...(v.potential === null
       ? []

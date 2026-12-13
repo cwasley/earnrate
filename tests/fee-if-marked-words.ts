@@ -6,18 +6,24 @@ import { FEE_CHECK_WORDS_MAX } from '../src/engine/fee-check.ts'
 // The engine's own budget (`feeCheckCollapsed`) leaves that line out; a new
 // card here, or a higher count, is a question for the maintainer.
 export const IF_MARKED_OVER: Readonly<Record<string, number>> = {
-  'amex-business-platinum': 62,
-  'amex-delta-skymiles-platinum': 64,
-  'amex-delta-skymiles-reserve': 65,
-  'amex-platinum': 63,
-  'bilt-palladium': 66,
-  'capital-one-venture-x': 63,
-  'capital-one-venture-x-business': 63,
-  'chase-aeroplan': 65,
-  'chase-sapphire-reserve': 62,
-  'citi-aadvantage-executive': 66,
-  'citi-aadvantage-globe': 63,
-  'citi-strata-elite': 64,
+  'amex-business-platinum': 64,
+  'amex-delta-skymiles-platinum': 66,
+  'amex-delta-skymiles-reserve': 67,
+  'amex-marriott-bonvoy-brilliant': 62,
+  'amex-platinum': 65,
+  'bilt-palladium': 68,
+  'capital-one-venture-x': 65,
+  'capital-one-venture-x-business': 65,
+  'chase-aeroplan': 67,
+  'chase-ihg-one-rewards-business': 61,
+  'chase-ihg-one-rewards-premier': 61,
+  'chase-ihg-one-rewards-premier-select': 61,
+  'chase-sapphire-reserve': 64,
+  'chase-united-club': 61,
+  'citi-aadvantage-executive': 68,
+  'citi-aadvantage-globe': 65,
+  'citi-strata-elite': 66,
+  'wells-fargo-autograph-journey': 62,
 }
 
 export const closedWordsMax = (

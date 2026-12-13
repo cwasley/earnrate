@@ -1154,7 +1154,7 @@ describe('brands and perks', () => {
       level: 'rarely',
     })
     const lines = feeCheckCollapsed(v)
-    expect(lines.join(' ').split(/\s+/)).toHaveLength(53)
+    expect(lines.join(' ').split(/\s+/)).toHaveLength(55)
     expect(v.notCounted).toEqual({
       shown: ['A b c d e f g h i j k l m n'],
       more: ['Airport lounge access: a b c d e f g', 'Companion fare or pass'],

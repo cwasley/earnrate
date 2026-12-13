@@ -76,8 +76,7 @@ function closedBlocks(view: FeeCheckView): string[] {
     .filter((t) => t !== '')
 }
 
-// The "Earns" total over the first bar is the legend's sum and sits
-// outside the word budget.
+// The "Earns" total over the first bar, counted in the word budget.
 const earnsLine = (view: FeeCheckView) =>
   `${FEE_CHECK_EARNS} ${wholeDollars(view.covered)}`
 
@@ -154,7 +153,6 @@ describe('the fee section on every surface', () => {
               scan(`${where} site`, shownBlocks, minus)
               if (!shownBlocks.includes(earnsLine(view)))
                 say('the page does not show what it earns')
-              const blocks = shownBlocks.filter((b) => b !== earnsLine(view))
               scan(`${where} answer`, answer, minus)
 
               const total = view.parts.reduce((s, p) => s + p.value, 0)
@@ -162,7 +160,7 @@ describe('the fee section on every surface', () => {
               const legend = view.parts.map(
                 (p) => `${p.label} ${wholeDollars(p.value)}`,
               )
-              if (legend.some((l) => !blocks.some((b) => b === l)))
+              if (legend.some((l) => !shownBlocks.some((b) => b === l)))
                 say('the page legend is not the parts')
 
               const kind = kindOf(view.covered - view.fee)
@@ -170,7 +168,7 @@ describe('the fee section on every surface', () => {
                 say(`${view.result} is not ${kind}`)
               if (
                 view.zero === null &&
-                !blocks.includes(`${view.result} ${view.resultNote}`)
+                !shownBlocks.includes(`${view.result} ${view.resultNote}`)
               )
                 say('the page does not show the result')
               if (!answer.text.startsWith(view.sentence))
@@ -187,7 +185,7 @@ describe('the fee section on every surface', () => {
               )
                 say('a point value beside unmarked credits that cover the gap')
 
-              const text = [...blocks, answer.text].join(' ')
+              const text = [...shownBlocks, answer.text].join(' ')
               const named = rivals.find((n) => text.includes(n))
               if (named !== undefined) say(`names ${named}`)
 
@@ -216,7 +214,7 @@ describe('the fee section on every surface', () => {
               if (perkRows.some((r) => r.label !== PERK_LABELS['checked-bag']))
                 say('a perk row other than a checked bag')
 
-              const words = blocks.join(' ').split(/\s+/).length
+              const words = shownBlocks.join(' ').split(/\s+/).length
               if (words > FEE_CHECK_WORDS_MAX)
                 say(`${String(words)} words with every dropdown closed`)
               const onRate =
@@ -228,7 +226,7 @@ describe('the fee section on every surface', () => {
                 say(
                   `${String(onRate)} words on /rate with every dropdown closed`,
                 )
-              for (const line of [...blocks, ...feeCheckCollapsed(view)])
+              for (const line of [...shownBlocks, ...feeCheckCollapsed(view)])
                 if (line.length > FEE_CHECK_LINE_MAX) say(`long line: ${line}`)
             }
       }
