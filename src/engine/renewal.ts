@@ -5,10 +5,14 @@ import { ALL_PERSONAL_CARDS, matchesFilters } from './explore.ts'
 import { nightStates, usedCreditsYear } from './credits.ts'
 import { daysBetween, isAnniversary } from './periods.ts'
 import {
+  addedLikeWithLike,
+  directBookingFor,
+  directBookingText,
   projectedWallet,
   simulateSingles,
   simulateWallet,
   typicalSpendLines,
+  type DirectBooking,
   type ResolvedLine,
   type Simulation,
 } from './simulate.ts'
@@ -101,13 +105,18 @@ export type Renewal = {
   nightsUnvalued: number
   net: number // rewardsAdded + credits - fee
   walletRewards: number // what the wallet earns a year with the card
+  // Said with rewardsAdded when it books a travel line direct for every
+  // card (`addedLikeWithLike`): "Counts flights booked direct, …".
+  direct: string | null
   against: string | null // the no-fee card compared with, for a card held alone
   typical: boolean
 }
 
 // The year after `due` with the card and without it: the wallet's other
 // cards picking up its spending, or, held alone, the best no-fee card
-// (`against`). What it adds is `withCard.rewards` less `without.rewards`.
+// (`against`). What it adds is `withCard.rewards` less `without.rewards`,
+// like with like beside other cards (`direct`, `addedLikeWithLike`); `whole`
+// is the wallet with it, each card at its best, for whole-wallet figures.
 // `parts`: each line's cards and rates (`LineResult.parts`).
 export function renewalRuns(
   catalog: Catalog,
@@ -120,6 +129,8 @@ export function renewalRuns(
   withCard: Simulation
   without: Simulation | null
   against: string | null
+  direct: DirectBooking | null
+  whole: Simulation
 } {
   const projected = projectedWallet(wallet, catalog, due)
   const ids = projected.cards.map((c) => c.id)
@@ -136,15 +147,55 @@ export function renewalRuns(
   let without = null
   let against: string | null = null
   if (others.length > 0) {
-    without = simulateWallet(
+    const rest = { ...projected, cards: others }
+    const restIds = ids.filter((id) => id !== card.id)
+    const on = (lines: ResolvedLine[]) => ({
+      withCard: simulateWallet(
+        catalog,
+        projected,
+        lines,
+        due,
+        ids,
+        'you',
+        parts,
+      ),
+      without: simulateWallet(catalog, rest, lines, due, restIds, 'you', parts),
+    })
+    const today = {
+      withCard,
+      without: simulateWallet(
+        catalog,
+        rest,
+        spending.lines,
+        due,
+        restIds,
+        'you',
+        parts,
+      ),
+    }
+    const added = addedLikeWithLike(
       catalog,
-      { ...projected, cards: others },
       spending.lines,
-      due,
-      ids.filter((id) => id !== card.id),
-      'you',
-      parts,
+      today.without,
+      today.withCard,
+      on,
+      (way) =>
+        directBookingFor(
+          catalog,
+          rest,
+          spending.lines,
+          way,
+          today.without,
+          due,
+        ),
     )
+    return {
+      withCard: added.withCard,
+      without: added.without,
+      against: null,
+      direct: added.direct,
+      whole: today.withCard,
+    }
   } else {
     const noFee = catalog.cards.filter(
       (c) =>
@@ -170,7 +221,7 @@ export function renewalRuns(
       against = bestCard ? shortCardName(bestCard.name) : null
     }
   }
-  return { withCard, without, against }
+  return { withCard, without, against, direct: null, whole: withCard }
 }
 
 export const rewardsAddedBy = (runs: {
@@ -191,7 +242,7 @@ export function renewalCheck(
 ): Renewal {
   const held = wallet.cards.find((c) => c.id === card.id)
   const runs = renewalRuns(catalog, wallet, card, due, spending)
-  const { withCard, against } = runs
+  const { against } = runs
   // From the saved card: projectedWallet drops credit usage, which is how
   // a credit that needs no enrolling is confirmed in use.
   const used = held
@@ -220,7 +271,8 @@ export function renewalCheck(
       notCounted.length > 0 && notCounted.every((n) => n.own !== null),
     nightsUnvalued: nights.filter((n) => !n.skipped && n.worth === null).length,
     net: roundCents(rewardsAdded + credits - fee),
-    walletRewards: withCard.rewards,
+    walletRewards: runs.whole.rewards,
+    direct: runs.direct === null ? null : directBookingText(runs.direct),
     against,
     typical: spending.typical,
   }

@@ -21,6 +21,7 @@ import {
   simulateSingles,
   typicalSpend,
   typicalSpendLines,
+  type DirectBooking,
   type LinePart,
   type LineResult,
   type LineSite,
@@ -415,6 +416,9 @@ export type FeeLevel = {
   // for the cent or two rounding leaves.
   lines: FeeLine[] | null
   bonuses: FeeBonus[]
+  // With `wallet`, travel lines booked direct for every card to count it
+  // like with like (`renewalRuns`).
+  direct: DirectBooking | null
 }
 
 // What takes a line and what it returns there, in percent: an average when
@@ -574,6 +578,7 @@ export function feeLevels(
         extra: roundCents(card.net - best.net + (w.card.annual_fee ?? 0)),
         lines: null,
         bonuses: [],
+        direct: null,
       }
     const runs = renewalRuns(
       catalog,
@@ -621,6 +626,7 @@ export function feeLevels(
       extra,
       lines,
       bonuses: bonusesAdded(catalog, runs.withCard, runs.without),
+      direct: runs.direct,
     }
   })
 }

@@ -24,6 +24,7 @@ import {
   feeLevels,
   SPENDING_LEVELS,
   type FeeBonus,
+  type FeeLevel,
   type FeeLine,
   type FeeRate,
   type FeeSide,
@@ -37,7 +38,7 @@ import { renewalDue, type Spending } from './renewal.ts'
 import {
   BRAND_BAGS_A_TRIP,
   BRAND_LEVELS,
-  countsTravelSites,
+  directBookingText,
   simulateSingles,
   typicalSpendLines,
   type BrandLevel,
@@ -111,6 +112,10 @@ type LevelBasis = {
   lead: string // the sentence's start: "At typical spending"
   baseline: Side & { curve: Curve }
   cards: Side | null
+  // Next to the person's cards, when a travel line is booked direct for
+  // every card: what's said ("Counts flights booked direct, …") and the
+  // card's own site bookings still counted, in place of the basis's.
+  direct: { text: string; sites: string; was: string } | null
   perks: { label: string; detail: string; value: number }[] // counted here
   // What's counted as an answer in words says it, where nothing can be
   // tapped: the one brand level used, and a credit left out by what it needs.
@@ -665,25 +670,13 @@ export function feeCheckBasis(
       (typicalRun.lines.find((l) => l.label === line.label)?.returnPct ?? 0) >
       card.base_rate * cents + EPSILON,
   )
-  // A travel line the card itself books direct is booked direct for every
-  // card, so another card's rate through its travel site never covers it;
-  // one it books through its own site lets every card use its site.
-  const bookedDirect = (line: ResolvedLine): ResolvedLine =>
-    countsTravelSites(catalog, line) &&
-    !(typicalRun.lines.find((l) => l.label === line.label)?.through ?? []).some(
-      (t) => t.cardId === card.id,
-    )
-      ? { ...line, direct: true }
-      : line
   // `feeLevels` scales every line of `lines` by each of SPENDING_LEVELS.
   const nextToCards = (
-    given: ResolvedLine[],
-    shownGiven: ResolvedLine[],
+    lines: ResolvedLine[],
+    shown: ResolvedLine[],
     runs: (factor: number) => Simulation,
   ) => {
     if (withCard === null) return null
-    const lines = given.map(bookedDirect)
-    const shown = shownGiven.map(bookedDirect)
     const w: FeeYear = {
       card,
       lines: shown,
@@ -706,6 +699,25 @@ export function feeCheckBasis(
     })
   }
 
+  // The card's own site bookings counted, but on lines booked direct.
+  const sitesOn = (direct: string[]) =>
+    sitesCountedText(
+      typicalRun.lines.flatMap((l) =>
+        direct.includes(l.label)
+          ? []
+          : (l.through ?? [])
+              .filter((t) => t.cardId === card.id)
+              .map((t) => ({ what: t.what, site: t.site, prepaid: t.prepaid })),
+      ),
+    )
+  const directOf = (level: FeeLevel | undefined) =>
+    level?.direct == null
+      ? null
+      : {
+          text: directBookingText(level.direct),
+          sites: sitesOn(level.direct.lines),
+          was: sitesOn([]),
+        }
   const levels: Omit<LevelBasis, 'said'>[] = []
   if (brand !== null) {
     for (const id of BRAND_IDS) {
@@ -733,6 +745,7 @@ export function feeCheckBasis(
             : `With ${wholeDollars(yearly)} a year at ${shortBrand(brand)},`,
         baseline: baselineSide(catalog, card, run, rate, cents, today),
         cards: typical === undefined ? null : cardsSide(catalog, card, typical),
+        direct: directOf(typical),
         perks: counted.map(({ perk, price }) => ({
           label: perkLabel(perk),
           detail: `${String(flights)} flights, ${BAGS} each, ${wholeDollars(price.each_way)} a bag at ${shortBrand(brand)}`,
@@ -775,6 +788,7 @@ export function feeCheckBasis(
           today,
         ),
         cards: level === undefined ? null : cardsSide(catalog, card, level),
+        direct: directOf(level),
         perks: [],
       })
     }
@@ -810,16 +824,10 @@ export function feeCheckBasis(
   const yearly = yearlyPointsCounted(catalog, card)
   const saved =
     card.currency !== 'cash' && valuations[card.currency] !== undefined
-  const sites = sitesCountedText(
-    typicalRun.lines.flatMap((l) =>
-      (l.through ?? [])
-        .filter((t) => t.cardId === card.id)
-        .map((t) => ({ what: t.what, site: t.site, prepaid: t.prepaid })),
-    ),
-  )
+  const sites = sitesOn([])
   const start = held === null ? today : (renewalDue(held, today) ?? today)
   // `said`: the level an answer in words is at; null for the screen's lines.
-  const shared = (said: FeeCheckLevelId | null) => [
+  const shared = (said: FeeCheckLevelId | null, siteLine = sites) => [
     card.currency === 'cash'
       ? 'Cash back at face value.'
       : `${currency} at ${num(cents)}¢ each, ${saved ? 'your saved value' : "earnrate's default"}.`,
@@ -832,7 +840,7 @@ export function feeCheckBasis(
             BRAND_IDS.map((id) => wholeDollars(BRAND_LEVELS[id].yearly)),
             'or',
           )} a year.`,
-    sites,
+    siteLine,
     credits.length === 0
       ? ''
       : held !== null
@@ -874,6 +882,8 @@ export function feeCheckBasis(
   ]
   const named = inOrderShown.filter((p) => priced(p) === undefined)
   const [legendKind] = counted.map((x) => x.price.kind)
+  const saidDirect = (said: FeeCheckLevelId | null) =>
+    said === null ? null : (levels.find((l) => l.id === said)?.direct ?? null)
   const countedFor = (said: FeeCheckLevelId | null) => ({
     baseline: [
       `Compared with a no-fee card that earns ${pct(rate)} on everything. Spending counts only where this card earns more.`,
@@ -886,10 +896,11 @@ export function feeCheckBasis(
             held !== null
               ? 'What it adds is what your cards earn a year with it, less what your other cards would earn on the same spending without it, each purchase on the card that earns the most.'
               : 'What it adds is what your cards would earn a year with it, less what they earn now on the same spending, each purchase on the card that earns the most.',
-            ...shared(said),
+            ...shared(said, saidDirect(said)?.sites),
             start === today
               ? ''
               : `The year counted starts at its renewal, ${shortDate(start)}.`,
+            saidDirect(said)?.text ?? '',
           ].filter((s) => s !== ''),
   })
 
@@ -934,6 +945,26 @@ export function feeCheckBasis(
           },
     counted: countedFor(null),
   }
+}
+
+// What's counted next to the person's cards at a level that books a travel
+// line direct for every card: the card's own site bookings on the other
+// lines, and the line that says so last.
+function directCounted(
+  counted: string[],
+  direct: LevelBasis['direct'],
+): string[] {
+  if (direct === null) return counted
+  return [
+    ...counted.flatMap((line) =>
+      direct.was !== '' && line === direct.was
+        ? direct.sites === ''
+          ? []
+          : [direct.sites]
+        : [line],
+    ),
+    direct.text,
+  ]
 }
 
 // The section as shown with every dropdown closed, a line at a time: what
@@ -1237,7 +1268,9 @@ export function feeCheckView(
     pointValue,
     credits: creditPicker,
     counted:
-      (against === 'cards' ? b.counted.cards : null) ?? b.counted.baseline,
+      against === 'cards' && b.counted.cards !== null
+        ? directCounted(b.counted.cards, lv.direct)
+        : b.counted.baseline,
     said: (against === 'cards' ? lv.said.cards : null) ?? lv.said.baseline,
     sentence,
     ifMarked,
