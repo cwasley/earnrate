@@ -77,7 +77,7 @@ export function feeRestHtml(v: FeeCheckView): string {
   const perks =
     n === null || n.shown.length + n.more.length === 0
       ? ''
-      : `<div class="fee-perks"><p class="fee-perks-title">${esc(FEE_CHECK_NOT_COUNTED)}</p>${n.shown.length === 0 ? '' : `<ul>${n.shown.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>`}${n.more.length === 0 ? '' : `<details class="fee-more"><summary><span>${esc(morePerks(n.shown.length, n.more.length))}</span><span>${esc(FEE_CHECK_FEWER)}</span></summary><ul>${n.more.map((p) => `<li>${esc(p)}</li>`).join('')}</ul></details>`}</div>`
+      : `<div class="fee-perks"><p class="fee-perks-title">${esc(FEE_CHECK_NOT_COUNTED)}</p>${n.shown.length === 0 ? '' : `<ul>${n.shown.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>`}${n.more.length === 0 ? '' : `<ul class="fee-perks-rest">${n.more.map((p) => `<li>${esc(p)}</li>`).join('')}</ul><details class="fee-more"><summary><span>${esc(morePerks(n.shown.length, n.more.length))}</span><span>${esc(FEE_CHECK_FEWER)}</span></summary></details>`}</div>`
   return `${rows}${credits}${perks}`
 }
 

@@ -354,17 +354,14 @@ details.fee-more[open] > summary::after {
   justify-content: flex-start;
   color: var(--accent);
 }
-/* "and N more" turns into the rest of the perks, with "Show fewer" at the
-   list's end: the summary moves below them once open. */
-.fee-perks details.fee-more[open] {
-  position: relative;
-  margin-top: 0;
-  padding-bottom: max(44px, 1.6em);
+/* "and N more" turns into the rest of the perks, with "Show fewer" after
+   them. The rest sit before the details in the page, not inside it, so
+   reading and focus order match what's drawn. */
+.fee-perks-rest {
+  display: none;
 }
-.fee-perks details.fee-more[open] > summary {
-  position: absolute;
-  bottom: 0;
-  left: 0;
+.fee-perks:has(> details.fee-more[open]) > .fee-perks-rest {
+  display: block;
 }
 .fee-perks details.fee-more > summary > span + span,
 .fee-perks details.fee-more[open] > summary > span:first-child {
@@ -387,7 +384,7 @@ details.fee-more[open] > summary::after {
   margin: 4px 0 0 2px;
   transform: rotate(-135deg);
 }
-.fee-perks details.fee-more > ul {
+.fee-perks ul + ul.fee-perks-rest {
   margin-top: 0;
 }
 .fee-sum {

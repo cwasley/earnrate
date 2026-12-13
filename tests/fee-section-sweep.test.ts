@@ -70,7 +70,11 @@ function closedBlocks(view: FeeCheckView): string[] {
     view.tap === null ? '' : `<p>${view.tap.ask}</p><p>${view.tap.hint}</p>`,
     feeRestHtml(view),
   ].join('')
-  return unescape(html.replace(/<details[^>]*>[^]*?<\/details>/g, ''))
+  return unescape(
+    html
+      .replace(/<details[^>]*>[^]*?<\/details>/g, '')
+      .replace(/<ul class="fee-perks-rest">[^]*?<\/ul>/g, ''),
+  )
     .split(/<\/?(?:p|li)[^>]*>/)
     .map((t) => t.replace(/<[^>]+>/g, '').trim())
     .filter((t) => t !== '')

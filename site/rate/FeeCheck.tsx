@@ -229,17 +229,19 @@ function Perks({ v }: { v: FeeCheckView }) {
         </ul>
       )}
       {n.more.length === 0 ? null : (
-        <details class="fee-more">
-          <summary>
-            <span>{morePerks(n.shown.length, n.more.length)}</span>
-            <span>{FEE_CHECK_FEWER}</span>
-          </summary>
-          <ul>
+        <>
+          <ul class="fee-perks-rest">
             {n.more.map((p) => (
               <li key={p}>{p}</li>
             ))}
           </ul>
-        </details>
+          <details class="fee-more">
+            <summary>
+              <span>{morePerks(n.shown.length, n.more.length)}</span>
+              <span>{FEE_CHECK_FEWER}</span>
+            </summary>
+          </details>
+        </>
       )}
     </div>
   )
