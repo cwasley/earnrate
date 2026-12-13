@@ -40,15 +40,15 @@ describe('the announcements switch', () => {
     for (const file of files)
       expect(await swift(file)).not.toContain('setAnnouncements')
     expect(await swift('WalletSettingsSheet.swift')).toMatch(
-      /settings\.announcements\.label, isOn: Binding\(get: \{ model\.announcementsOn \}, set: \{ on in\s*Task \{ await model\.setAnnouncements\(on\) \}/,
+      /isOn: Binding\(get: \{ model\.announcementsOn \}, set: \{ on in\s*Task \{ await model\.setAnnouncements\(on\) \}\s*\}\)\) \{\s*NotifyLabel\(title: settings\.announcements\.label/,
     )
     const model = withoutDebug(await swift('AppModel.swift'))
     expect(model.match(/setAnnouncements\(/g)).toHaveLength(1)
   })
 
-  test('has the same (i) beside its privacy line as the switches beside it, with its own footer from the engine', async () => {
+  test('shares the Notify me footnote, its own footer behind the (i) with the other two', async () => {
     expect(await swift('WalletSettingsSheet.swift')).toContain(
-      'SettingFooter(line: settings.announcements.short, privacy: settings.announcements.privacy, more: settings.announcements.footer)',
+      'SettingFooter(privacy: settings.notify.privacy, more: [settings.reminders.footer, settings.cardChanges.footer, settings.announcements.footer])',
     )
     expect(await swift('Models.swift')).toMatch(
       /struct AnnouncementsSetting: Decodable \{[^}]*let footer: String\n/,

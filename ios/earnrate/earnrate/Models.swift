@@ -1068,6 +1068,7 @@ struct WalletSettings: Decodable {
     let othersTitle: String
     let otherToggles: [OnOff]
     let otherMenus: [TierMenu]
+    let notify: NotifySettings
     let reminders: ReminderSetting
     let cardChanges: CardChangesSetting
     let announcements: AnnouncementsSetting
@@ -1079,27 +1080,26 @@ struct WalletSettings: Decodable {
         let value: String
     }
 
-    struct CardChangesSetting: Decodable {
+    struct NotifySettings: Decodable {
         let title: String
+        let privacy: String
+    }
+
+    struct CardChangesSetting: Decodable {
         let label: String
         let short: String
-        let privacy: String
         let footer: String
     }
 
     struct AnnouncementsSetting: Decodable {
-        let title: String
         let label: String
         let short: String
-        let privacy: String
         let footer: String
     }
 
     struct ReminderSetting: Decodable {
-        let title: String
         let label: String
         let short: String
-        let privacy: String
         let footer: String
         let denied: String
         let openSettings: String

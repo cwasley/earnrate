@@ -4574,30 +4574,25 @@ export type WalletSettings = {
   othersTitle: string
   otherToggles: Toggle[]
   otherMenus: Menu[]
-  // Each setting's footer is one short line and where it's worked out;
-  // `footer`, where there's more to say, is a tap away.
+  // The three notification switches share one group and one footnote; each
+  // `footer` is behind the footnote's (i).
+  notify: { title: string; privacy: string }
   reminders: {
-    title: string
     label: string
     short: string
-    privacy: string
     footer: string
     denied: string // when the phone has notifications off for earnrate
     openSettings: string
   }
   cardChanges: {
-    title: string
     label: string
     short: string
-    privacy: string
     footer: string
   }
   // Off unless turned on (`newsMornings` in news.ts).
   announcements: {
-    title: string
     label: string
     short: string
-    privacy: string
     footer: string
   }
   points: {
@@ -4669,6 +4664,7 @@ export function walletSettings(request: {
     otherToggles: toggles.filter((t) => !relevant(t.id)),
     otherMenus: menus.filter((m) => !tiersUsed(m)),
     spending: mySpendingRow(request.spending),
+    notify: NOTIFY_SETTINGS,
     reminders: REMINDER_SETTING,
     cardChanges: CARD_CHANGES_SETTING,
     announcements: ANNOUNCEMENTS_SETTING,
@@ -5174,19 +5170,15 @@ const WHAT_CHANGED = {
 }
 
 const CARD_CHANGES_SETTING = {
-  title: 'Card changes',
-  label: 'Tell me when my cards change',
-  short: 'When a bank changes a rate, fee or credit.',
-  privacy: 'Worked out on this phone',
+  label: 'When my cards change',
+  short: 'A rate, fee or credit',
   footer:
     "earnrate checks each time it gets new card data, and tells you only about changes to cards you've saved, made since you saved them.",
 }
 
 const ANNOUNCEMENTS_SETTING = {
-  title: 'News from earnrate',
-  label: 'Tell me about big card news',
-  short: 'A new card or a short-lived offer, a few times a year at most.',
-  privacy: 'Picked on this phone, nothing sent',
+  label: 'Big card news',
+  short: 'A new card or a short-lived offer, a few times a year',
   footer:
     'earnrate sends every phone the same short list with its card data. Your phone picks what fits your cards on its own.',
 }
@@ -10206,11 +10198,14 @@ export type Reminder = {
   opens: TodoRow['opens']
 }
 
-const REMINDER_SETTING = {
-  title: 'Reminders',
-  label: 'Remind me before deadlines',
-  short: 'Activations, credits, bonus deadlines and fees.',
+const NOTIFY_SETTINGS = {
+  title: 'Notify me',
   privacy: 'Set on this phone, nothing sent',
+}
+
+const REMINDER_SETTING = {
+  label: 'Before deadlines',
+  short: 'Activations, credits, bonuses and fees',
   footer:
     "earnrate reminds you a few days before you need to activate a bonus, choose categories at your bank or use a credit, two weeks before a welcome bonus's spending deadline, and a month before a card's annual fee.",
   denied: 'Notifications for earnrate are off in the Settings app.',

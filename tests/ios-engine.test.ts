@@ -2189,7 +2189,7 @@ describe('phase 2: widgets, Siri, Spotlight and reminders', () => {
     const none = walletWith(['citi-double-cash'])
     expect(walletHome({ wallet: none, today }).reminderOffer).toBeNull()
     expect(walletSettings({ wallet: none }).reminders.label).toBe(
-      'Remind me before deadlines',
+      'Before deadlines',
     )
   })
 })
