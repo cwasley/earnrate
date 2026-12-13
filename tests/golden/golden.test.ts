@@ -2933,7 +2933,7 @@ describe('#39 cards that need a membership, when every card is ranked', () => {
         'With a Verizon wireless or Fios account, Verizon Visa Card earns 4%.',
       )
       expect(text).toContain(
-        'No memberships like Amazon Prime. Cards that need one are listed on their own.',
+        "No memberships like Amazon Prime. A card's rate with one is named under it, and cards that need one are listed on their own.",
       )
       expect(text.indexOf('With a Verizon')).toBeGreaterThan(
         text.indexOf(' 1. '),

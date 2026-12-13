@@ -27,6 +27,10 @@ export const ANNIVERSARY = 'account anniversary'
 export const addAnniversaryText = (what: string) =>
   `Add this card's ${ANNIVERSARY} so ${what} can be tracked.`
 
+// Said with welcome offers for cards named for one answer, when the saved
+// cards the person has had decided who's eligible.
+export const SAVED_HISTORY_USED = 'Using your saved card history.'
+
 export const num = (n: number) => String(Number(n.toFixed(2)))
 export const pct = (n: number) => `${num(n).replace(/^-/, '−')}%`
 // The gap between two percent rates. Never bare "points": earnrate's points
@@ -857,17 +861,20 @@ export const unknownStoreTapText = (name: string) =>
 // A store's name inside a sentence. A travel site booking the data says
 // is for a kind of thing ("activities") reads lowercase there ("earnrate
 // knows activity through Capital One Travel"); a brand ("Airbnb through
-// Amex Travel") and every store keep their capitals.
+// Amex Travel"), a site named for what it books ("AAdvantage Hotels") and
+// every store keep their capitals.
 export function nameInSentence(
   catalog: Pick<Catalog, 'travelSites'> | undefined,
   merchant: Pick<MerchantResolution, 'resolvedName'> & {
     merchantId?: string | null
   },
 ): string {
-  const what = catalog?.travelSites?.find(
+  const site = catalog?.travelSites?.find(
     (s) => s.merchant === merchant.merchantId,
-  )?.what
-  return what !== undefined && /^[a-z]/.test(what)
+  )
+  return site?.what !== undefined &&
+    /^[a-z]/.test(site.what) &&
+    site.site !== merchant.resolvedName
     ? lowerFirst(merchant.resolvedName)
     : merchant.resolvedName
 }

@@ -4,7 +4,7 @@ import { loadCatalog, walletPath } from '../data/load.ts'
 import { compareOffers } from '../engine/offers.ts'
 import { isValuationProfile, withValuationProfile } from '../engine/profiles.ts'
 import { findCatalogCard } from '../engine/wallet-change.ts'
-import { currencyName } from '../engine/text.ts'
+import { currencyName, SAVED_HISTORY_USED } from '../engine/text.ts'
 import { formatOffers } from '../format/offers.ts'
 import { cardList, optionErrorText, valuationProblem } from './args.ts'
 import {
@@ -139,13 +139,16 @@ export async function runOffers(argv: string[], io: Io): Promise<number> {
     io.stdout(`${JSON.stringify(comparison, null, 2)}\n`)
     return 0
   }
+  const named = (cardList(values.cards)?.length ?? 0) > 0
+  if (named && (wallet.past_cards ?? []).length > 0)
+    io.stdout(`${SAVED_HISTORY_USED}\n`)
   io.stdout(
     formatOffers(
       comparison,
       (id) => currencyName(catalog, id),
       values.all ?? false,
       catalog,
-      (cardList(values.cards)?.length ?? 0) > 0,
+      named,
     ),
   )
   return 0
