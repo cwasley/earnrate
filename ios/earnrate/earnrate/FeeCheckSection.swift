@@ -235,6 +235,10 @@ struct FeeChoice: View {
             .font(.subheadline.weight(.semibold))
             .hidden()
             .frame(maxWidth: .infinity)
+            // The segmented control stands taller than the text that sizes
+            // it; without this it covers the gaps around it, and a list row
+            // cuts off its bottom edge.
+            .padding(.vertical, 6)
             .overlay {
                 Picker(label, selection: $selected) {
                     ForEach(options) { Text($0.name).tag($0.id) }
@@ -306,10 +310,7 @@ struct FeeCheckAgainst: View {
             Text(against.label)
                 .font(.footnote)
                 .foregroundStyle(Color.inkSecondary)
-            // The segmented control stands taller than the text that sizes
-            // it; without this a list row cuts off its bottom edge.
             FeeChoice(label: against.label, options: against.options, selected: $selected)
-                .padding(.vertical, 6)
         }
     }
 }
