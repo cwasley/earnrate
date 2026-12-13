@@ -510,12 +510,52 @@ describe('a brand or a kind of booking named with a travel site or agency', () =
     expect([r.merchantId, r.bookedThrough]).toEqual([id, undefined])
   })
 
-  test.each([
-    'Carnival through Capital One Travel',
-    'cruise through U.S. Bank Travel Center',
-  ])('%s, a kind the site does not book, is an unknown place', (text) => {
-    const r = resolvePlace(catalog, text, null)
+  test('a kind of booking the site does not book is an unknown place', () => {
+    const r = resolvePlace(
+      catalog,
+      'cruise through U.S. Bank Travel Center',
+      null,
+    )
     expect([r.merchantId, r.confidence]).toEqual([null, 'low'])
+  })
+
+  test('a brand whose kind the site does not book is the site, booked through it', () => {
+    const e = everyCard('Carnival through Capital One Travel')
+    expect([
+      e.merchant.merchantId,
+      e.merchant.resolvedName,
+      e.merchant.bookedThrough,
+    ]).toEqual([
+      'capital-one-travel',
+      'Carnival Cruise Line through Capital One Travel',
+      { brand: 'Carnival Cruise Line', site: 'Capital One Travel' },
+    ])
+    expect(e.assumptions).toContain(
+      'Booked through Capital One Travel, not with Carnival Cruise Line.',
+    )
+    expect(e.assumptions).not.toContain('Assumes a hotel booking.')
+  })
+
+  test('every hotel, airline, rental or cruise brand through every site is never an unknown store', () => {
+    const brands = [
+      ...catalog.merchants.overrides,
+      ...catalog.merchants.seed,
+    ].filter(
+      (m) =>
+        m.kind === undefined &&
+        /^travel\.(hotels|flights|car_rental|cruise)/.test(m.category),
+    )
+    const sites = [...new Set((catalog.travelSites ?? []).map((s) => s.site))]
+    const unknown: string[] = []
+    for (const site of sites)
+      for (const brand of brands) {
+        const text = `${brand.name} through ${site}`
+        const r = resolvePlace(catalog, text, null)
+        if (r.merchantId === null && r.bookedThrough === undefined)
+          unknown.push(text)
+      }
+    expect(brands.length * sites.length).toBeGreaterThan(100)
+    expect(unknown).toEqual([])
   })
 
   test.each([
