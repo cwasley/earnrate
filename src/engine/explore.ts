@@ -720,7 +720,8 @@ function tieLeader(open: ExploreEntry[], others: OtherRanking[]): number {
 
 // "If you book flights through Capital One Travel, Chase Sapphire Preferred
 // earns 2%.": the other kinds of booking at the site where another card
-// earns more than the pick.
+// earns more than the pick, or the best card earns another rate than the
+// headline's, so the lines never leave a kind to be read at the wrong rate.
 function otherBookingNotes(
   top: ExploreEntry | undefined,
   others: OtherRanking[],
@@ -729,18 +730,24 @@ function otherBookingNotes(
   return otherBookingLines(
     others.flatMap(({ other, ranked }) => {
       const best = ranked[0]
+      if (!best) return []
       const picked = ranked.find((e) => e.cardId === top.cardId)
-      return best &&
+      const beats =
         best.effectiveReturnPct > (picked?.effectiveReturnPct ?? 0) + EPSILON
-        ? [
-            {
-              other,
-              card: shortCardName(best.cardName),
-              cardId: best.cardId,
-              pct: best.effectiveReturnPct,
-            },
-          ]
-        : []
+      if (
+        !beats &&
+        Math.abs(best.effectiveReturnPct - top.effectiveReturnPct) <= EPSILON
+      )
+        return []
+      const lead = beats || !picked ? best : picked
+      return [
+        {
+          other,
+          card: shortCardName(lead.cardName),
+          cardId: lead.cardId,
+          pct: lead.effectiveReturnPct,
+        },
+      ]
     }),
   )
 }

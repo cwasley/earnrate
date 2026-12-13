@@ -1792,7 +1792,8 @@ export function recommend(
     }
   }
   // A bare site answered as one kind of its bookings: each other kind (and
-  // anything else there) where another card earns more than the pick.
+  // anything else there) where another card earns more than the pick, or
+  // where the best card earns another rate than the headline's.
   const otherBest: Parameters<typeof otherBookingLines>[0] = []
   for (const other of assumedKind?.others ?? []) {
     if (!winner) break
@@ -1806,16 +1807,21 @@ export function recommend(
     ).entries
     const best = there[0]
     const picked = there.find((e) => e.card.id === winner.card.id)
-    if (
-      best &&
+    const beats =
+      best !== undefined &&
       best.effectiveReturnPct > (picked?.effectiveReturnPct ?? 0) + EPSILON
-    ) {
+    const lead = beats || !picked ? best : picked
+    if (
+      lead &&
+      (beats || Math.abs(lead.rateReturnPct - winner.rateReturnPct) > EPSILON)
+    )
       otherBest.push({
         other,
-        card: displayName(best),
-        cardId: best.card.id,
-        pct: best.rateReturnPct,
+        card: displayName(lead),
+        cardId: lead.card.id,
+        pct: lead.rateReturnPct,
       })
+    if (best && beats) {
       bookedAs.push({
         merchantId: other.merchant.merchantId ?? '',
         name: other.merchant.resolvedName,

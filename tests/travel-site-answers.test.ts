@@ -1,8 +1,13 @@
 import { describe, expect, test } from 'vitest'
-import { loadCatalog } from '../src/data/load.ts'
+import { loadCatalog, loadWallet } from '../src/data/load.ts'
 import { ALL_PERSONAL_CARDS, exploreCards } from '../src/engine/explore.ts'
 import { recommend } from '../src/engine/recommend.ts'
-import { verdictDetail } from '../src/engine/text.ts'
+import { shortCardName, verdictDetail } from '../src/engine/text.ts'
+import {
+  assumedBooking,
+  type OtherBooking,
+} from '../src/engine/travel-sites.ts'
+import type { MerchantResolution } from '../src/engine/types.ts'
 import { formatRecommendation } from '../src/format/recommendation.ts'
 import {
   normalizeMerchantName,
@@ -11,8 +16,10 @@ import {
 } from '../src/merchants/resolve.ts'
 import type { Merchant } from '../src/schema/merchant.ts'
 import type { Wallet, WalletCard } from '../src/schema/wallet.ts'
+import { EXAMPLE_WALLET } from './helpers.ts'
 
 const catalog = await loadCatalog()
+const example = await loadWallet(EXAMPLE_WALLET)
 const date = '2026-12-11'
 
 const wallet = (cards: (string | Partial<WalletCard>)[]): Wallet => ({
@@ -655,4 +662,149 @@ describe('a bare travel site whose bookings earn differently assumes a hotel boo
       expect(e.assumptions).not.toContain('Assumes a hotel booking.')
     },
   )
+})
+
+describe("a bare travel site's lines give every kind of booking there its card and rate", () => {
+  const kindWords = [
+    'hotel',
+    'flight',
+    'car rental',
+    'cruise',
+    'vacation rental',
+    'activity',
+  ]
+  const wallets: [string, Wallet | null][] = [
+    ['no cards', null],
+    [
+      'Venture X and Altitude Connect',
+      wallet(['capital-one-venture-x', 'usbank-altitude-connect']),
+    ],
+    ['the example wallet', example],
+  ]
+  type Pick = { name: string; pct: number }[]
+  const answerAt = (
+    held: Wallet | null,
+    merchant: MerchantResolution,
+  ): { picks: Pick; notes: string[] } => {
+    const purchase = {
+      merchant: merchant.input,
+      amount: null,
+      channel: null,
+      date,
+      country: 'US',
+    }
+    if (held === null) {
+      const e = exploreCards(
+        catalog,
+        { ...purchase, category: null },
+        {
+          filters: ALL_PERSONAL_CARDS,
+          memberships: [],
+          valuations: {},
+          travelSites: true,
+        },
+        merchant,
+      )
+      return {
+        picks: e.ranked.map((r) => ({
+          name: shortCardName(r.cardName),
+          pct: r.effectiveReturnPct,
+        })),
+        notes: e.notes ?? [],
+      }
+    }
+    const rec = recommend(catalog, held, purchase, merchant, {
+      today: date,
+      travelSites: true,
+    })
+    return {
+      picks: rec.ranked.map((r) => ({
+        name: r.checkoutLabel ?? shortCardName(r.cardName),
+        pct: r.effectiveReturnPct,
+      })),
+      notes: rec.notes,
+    }
+  }
+  const LINE = /^If you book (.+) through (.+), (.+) earns ([\d.]+)%\.$/
+  const sites = catalog.merchants.overrides.filter((m) => m.kind === 'portal')
+
+  test.each(wallets)('with %s', (_, held) => {
+    const wrong: string[] = []
+    let checked = 0
+    for (const site of sites) {
+      const bare = resolvePlace(catalog, site.name, null)
+      const assumed = assumedBooking(catalog, bare)
+      if (!assumed) continue
+      const headline = answerAt(held, bare)
+      const [top] = headline.picks
+      if (!top) continue
+      const lines = headline.notes.flatMap((n) => {
+        const m = LINE.exec(n)
+        return m
+          ? [
+              {
+                whats: (m[1] ?? '').split(/, | or /),
+                name: m[3] ?? '',
+                pct: Number(m[4]),
+              },
+            ]
+          : []
+      })
+      const inferred = (other: OtherBooking) => {
+        const what = `${other.site.prepaid === true ? 'prepaid ' : ''}${other.site.what ?? ''}`
+        return lines.find((l) => l.whats.includes(what)) ?? top
+      }
+      const typed = new Map<string, MerchantResolution[]>()
+      for (const word of kindWords) {
+        const r = resolvePlace(catalog, `${word} through ${site.name}`, null)
+        typed.set(r.merchantId ?? '', [
+          ...(typed.get(r.merchantId ?? '') ?? []),
+          r,
+        ])
+      }
+      for (const other of assumed.others) {
+        const asked = typed.get(other.merchant.merchantId ?? '') ?? [
+          other.merchant,
+        ]
+        const said = inferred(other)
+        for (const r of asked) {
+          const { picks } = answerAt(held, r)
+          const [best] = picks
+          const named = picks.find((p) => p.name === said.name)
+          checked++
+          if (
+            !best ||
+            Math.abs(best.pct - said.pct) > 1e-9 ||
+            Math.abs((named?.pct ?? -1) - best.pct) > 1e-9
+          )
+            wrong.push(
+              `${r.input}: lines say ${said.name} ${String(said.pct)}%, answer ${best?.name ?? '-'} ${String(best?.pct ?? '-')}%`,
+            )
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(10)
+    expect(wrong).toEqual([])
+  })
+
+  test.each([
+    [
+      'Capital One Travel',
+      [
+        'If you book flights or vacation rentals through Capital One Travel, Capital One Venture X Rewards earns 5%.',
+        'If you book activities through Capital One Travel, Capital One VentureOne Rewards earns 5%.',
+        'If you book anything else through Capital One Travel, U.S. Bank Altitude Connect earns 4%.',
+      ],
+    ],
+    [
+      'Citi Travel',
+      [
+        'If you book flights through Citi Travel, Citi Strata Elite earns 6%.',
+        'If you book anything else through Citi Travel, U.S. Bank Altitude Connect earns 4%.',
+      ],
+    ],
+  ])('%s, every card, names flights at their own rate', (site, expected) => {
+    const notes = everyCard(site).notes ?? []
+    expect(notes.filter((n) => n.startsWith('If you book '))).toEqual(expected)
+  })
 })
