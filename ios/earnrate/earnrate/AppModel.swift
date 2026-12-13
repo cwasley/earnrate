@@ -138,7 +138,6 @@ enum AppTab: Hashable {
     // The phone lets earnrate notify, so card changes can be told.
     private(set) var notificationsAllowed = false
     private(set) var cardChangesOn = CardChanges.on
-    private(set) var cardChangesChosen = CardChanges.chosen
     private(set) var announcementsOn = Announcements.on
     // Goes up each time RootView may ask iOS for its rating prompt.
     private(set) var ratingRequests = 0
@@ -1843,8 +1842,7 @@ enum AppTab: Hashable {
             return
         }
         let allowed = await ReminderSchedule.allow()
-        notificationsDenied = !allowed
-        notificationsAllowed = allowed
+        noteNotifications(allowed)
         remindersOn = allowed
         UserDefaults.standard.set(allowed, forKey: Self.remindersKey)
         if allowed { await scheduleReminders() }
@@ -1856,12 +1854,9 @@ enum AppTab: Hashable {
             OfferWatch.remove(id)
             return true
         }
-        guard await ReminderSchedule.allow() else {
-            notificationsDenied = true
-            return false
-        }
-        notificationsDenied = false
-        notificationsAllowed = true
+        let allowed = await ReminderSchedule.allow()
+        noteNotifications(allowed)
+        guard allowed else { return false }
         guard let offer: WatchedOffer = try? await request("watchOffer", ["id": id]) else { return false }
         OfferWatch.add(offer)
         return true
@@ -1919,18 +1914,24 @@ enum AppTab: Hashable {
     func checkNotifications() async {
         notificationsDenied = await ReminderSchedule.denied()
         notificationsAllowed = await CardChanges.allowed()
+        cardChangesOn = CardChanges.on
+    }
+
+    // After an ask to allow notifications, which may have kept card changes
+    // off (`CardChanges.keepOffUnlessChosen`).
+    private func noteNotifications(_ allowed: Bool) {
+        notificationsDenied = !allowed
+        notificationsAllowed = allowed
+        cardChangesOn = CardChanges.on
     }
 
     // Card change notifications on or off. On, the phone asks to allow
     // notifications if it never has, as turning on reminders does.
     func setCardChanges(_ on: Bool) async {
         cardChangesOn = on
-        cardChangesChosen = true
         CardChanges.setOn(on)
         guard on else { return }
-        let allowed = await ReminderSchedule.allow()
-        notificationsDenied = !allowed
-        notificationsAllowed = allowed
+        noteNotifications(await ReminderSchedule.allow())
     }
 
     // Announcements on or off: on asks to allow notifications if the phone
@@ -1943,8 +1944,7 @@ enum AppTab: Hashable {
             return
         }
         let allowed = await ReminderSchedule.allow()
-        notificationsDenied = !allowed
-        notificationsAllowed = allowed
+        noteNotifications(allowed)
         announcementsOn = allowed
         await Announcements.setOn(allowed)
         if allowed { await Announcements.plan() }

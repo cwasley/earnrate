@@ -99,7 +99,7 @@ describe('the announcements switch', () => {
     const allow = set.indexOf('let allowed = await ReminderSchedule.allow()')
     expect(allow).toBeGreaterThan(-1)
     const after = set.slice(allow)
-    expect(after).toContain('notificationsDenied = !allowed')
+    expect(after).toContain('noteNotifications(allowed)')
     expect(after).toContain('announcementsOn = allowed')
     expect(after).toContain('await Announcements.setOn(allowed)')
   })

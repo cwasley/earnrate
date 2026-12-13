@@ -18,16 +18,21 @@ enum CardChanges {
         let since: String // YYYY-MM-DD
     }
 
-    // On unless turned off in Settings; it never asks to allow
-    // notifications by itself.
+    // On unless turned off in Settings or kept off by the first ask to
+    // allow notifications; it never asks by itself.
     static var on: Bool {
         UserDefaults.standard.object(forKey: onKey) as? Bool ?? true
     }
 
-    // Whether the person has set the switch themselves; on by default only
-    // shows as on once notifications are allowed.
+    // Whether the switch has been set, by the person or by that first ask.
     static var chosen: Bool {
         UserDefaults.standard.object(forKey: onKey) != nil
+    }
+
+    // Before the first ask to allow notifications: allowing them for
+    // another switch mustn't turn this one on with them.
+    static func keepOffUnlessChosen() {
+        if !chosen { setOn(false) }
     }
 
     static func setOn(_ on: Bool) {

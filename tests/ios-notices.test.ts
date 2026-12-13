@@ -180,6 +180,49 @@ describe('the Notify me switches', () => {
     expect(changes).toMatch(/forKey: onKey\) as\? Bool \?\? true/)
   })
 
+  test('allowing notifications for one switch never turns card changes on with it', async () => {
+    const reminders = await swift('Reminders.swift')
+    const allow = reminders.slice(
+      reminders.indexOf('static func allow() async -> Bool'),
+    )
+    expect(allow).toMatch(
+      /case \.notDetermined:\s*CardChanges\.keepOffUnlessChosen\(\)\s*return \(try\? await center\.requestAuthorization/,
+    )
+    const changes = await swift('CardChanges.swift')
+    expect(changes).toMatch(
+      /static func keepOffUnlessChosen\(\) \{\s*if !chosen \{ setOn\(false\) \}/,
+    )
+    expect(changes).toMatch(
+      /static var chosen: Bool \{\s*UserDefaults\.standard\.object\(forKey: onKey\) != nil/,
+    )
+    const model = await swift('AppModel.swift')
+    const fn = (start: string) => {
+      const from = model.indexOf(start)
+      expect(from).toBeGreaterThan(-1)
+      return model.slice(from, model.indexOf('\n    }\n', from))
+    }
+    const setCardChanges = fn('func setCardChanges(')
+    expect(setCardChanges.indexOf('CardChanges.setOn(on)')).toBeLessThan(
+      setCardChanges.indexOf('ReminderSchedule.allow()'),
+    )
+    expect(fn('private func noteNotifications(')).toContain(
+      'cardChangesOn = CardChanges.on',
+    )
+    expect(fn('func checkNotifications(')).toContain(
+      'cardChangesOn = CardChanges.on',
+    )
+    for (const start of [
+      'func setReminders(',
+      'func setAnnouncements(',
+      'func watchOffer(',
+    ]) {
+      const body = fn(start)
+      expect(body).toContain('ReminderSchedule.allow()')
+      expect(body).toContain('noteNotifications(')
+      expect(body).not.toContain('CardChanges.setOn')
+    }
+  })
+
   test('the notifications-off line shows once, under the three switches', async () => {
     const sheet = await swift('WalletSettingsSheet.swift')
     expect(sheet.match(/Text\(settings\.reminders\.denied\)/g)).toHaveLength(1)
