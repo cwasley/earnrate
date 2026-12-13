@@ -96,13 +96,22 @@ describe("the card page's fee section", () => {
     expect(seen.size).toBe(6)
   })
 
-  test('the screen is the engine\'s view, with only the legend, what it gives back, the fee, VoiceOver\'s words, "and N more" and the tiles added', () => {
+  test('the screen is the engine\'s view, with only the legend, what it gives back, the fee, VoiceOver\'s words, "and N more", "Show fewer" and the tiles added', () => {
     const basis = sure(
       cardFeeCheck({ id: RESERVE, wallet: example, today }).basis,
     )
     for (const level of ['rarely', 'few', 'often'] as const) {
       const v = feeCheckView({ basis, level })
-      const { legend, givesBack, feeLegend, spoken, more, marks, ...rest } = v
+      const {
+        legend,
+        givesBack,
+        feeLegend,
+        spoken,
+        more,
+        fewer,
+        marks,
+        ...rest
+      } = v
       expect(rest).toEqual(engineView(basis, { level }))
       expect(legend.map((x) => dollars(x.value))).toEqual([
         ...v.parts.map((p) => p.value),
@@ -117,6 +126,7 @@ describe("the card page's fee section", () => {
         [...legend, feeLegend].map((x) => `${x.label} ${x.value}`).join(', '),
       )
       expect(more).toBe(`and ${String(v.notCounted?.more.length ?? 0)} more`)
+      expect(fewer).toBe('Show fewer')
       expect(marks?.tiles.map((t) => t.id)).toEqual(
         v.credits?.tiles.map((t) => t.id),
       )

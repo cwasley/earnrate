@@ -350,11 +350,13 @@ struct FeeCheckRows: View {
 }
 
 // Perks the card has that aren't counted, named: three at most, then "and
-// 4 more", the rest of them a tap away, spaced as the lines above it.
+// 4 more". A tap puts the rest of them in its place, with "Show fewer" at
+// the end of the list, spaced as the lines above it.
 struct FeeCheckNotCounted: View {
     let title: String
     let shown: [String]
     let more: String?
+    let fewer: String
     let rest: [String]
     @Binding var expanded: Bool
 
@@ -366,27 +368,34 @@ struct FeeCheckNotCounted: View {
                 .accessibilityAddTraits(.isHeader)
             lines(shown)
             if let more {
-                Button {
-                    withAnimation(.snappy) { expanded.toggle() }
-                } label: {
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text(more)
-                            .font(.subheadline.weight(.semibold))
-                        Image(systemName: "chevron.right")
-                            .font(.footnote.weight(.semibold))
-                            .rotationEffect(.degrees(expanded ? 90 : 0))
-                            .accessibilityHidden(true)
-                    }
-                    .foregroundStyle(.tint)
-                    .contentShape(Rectangle())
+                if expanded {
+                    lines(rest)
+                    toggle(fewer, chevron: "chevron.up")
+                } else {
+                    toggle(more, chevron: "chevron.down")
                 }
-                .buttonStyle(.plain)
-                .accessibilityValue(expanded ? "Shown" : "")
-                if expanded { lines(rest) }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, 2)
+    }
+
+    private func toggle(_ label: String, chevron: String) -> some View {
+        Button {
+            withAnimation(.snappy) { expanded.toggle() }
+        } label: {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(label)
+                    .font(.subheadline.weight(.semibold))
+                    .fixedSize(horizontal: false, vertical: true)
+                Image(systemName: chevron)
+                    .font(.footnote.weight(.semibold))
+                    .accessibilityHidden(true)
+            }
+            .foregroundStyle(.tint)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     private func lines(_ lines: [String]) -> some View {

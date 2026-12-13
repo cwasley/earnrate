@@ -531,7 +531,7 @@ struct CardPageView: View {
                 .id("fee-rows")
         }
         if let notCounted = view.notCounted {
-            FeeCheckNotCounted(title: section.notCountedTitle, shown: notCounted.shown, more: view.more, rest: notCounted.more, expanded: $moreOpen)
+            FeeCheckNotCounted(title: section.notCountedTitle, shown: notCounted.shown, more: view.more, fewer: view.fewer, rest: notCounted.more, expanded: $moreOpen)
                 .id("fee-perks")
         }
     }

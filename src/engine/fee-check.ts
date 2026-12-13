@@ -74,6 +74,8 @@ export const FEE_CHECK_COMPARED = 'Compared with'
 // Over the two bars: what the card gives back, then its fee.
 export const FEE_CHECK_GIVES_BACK = 'Gives back'
 export const FEE_CHECK_FEE = 'Fee'
+// Under the perks opened from "and N more", the way back.
+export const FEE_CHECK_FEWER = 'Show fewer'
 // The section with every dropdown closed: no more words than this, and no
 // line longer than this many characters (`feeCheckCollapsed`).
 export const FEE_CHECK_WORDS_MAX = 60

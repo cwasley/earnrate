@@ -1,6 +1,7 @@
 import { useId, useMemo, useState } from 'preact/hooks'
 import {
   FEE_CHECK_COUNTED,
+  FEE_CHECK_FEWER,
   FEE_CHECK_NOT_COUNTED,
   feeCheckView,
   type FeeCheckAgainst,
@@ -229,7 +230,10 @@ function Perks({ v }: { v: FeeCheckView }) {
       )}
       {n.more.length === 0 ? null : (
         <details class="fee-more">
-          <summary>{morePerks(n.shown.length, n.more.length)}</summary>
+          <summary>
+            <span>{morePerks(n.shown.length, n.more.length)}</span>
+            <span>{FEE_CHECK_FEWER}</span>
+          </summary>
           <ul>
             {n.more.map((p) => (
               <li key={p}>{p}</li>

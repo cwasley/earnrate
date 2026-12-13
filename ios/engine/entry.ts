@@ -86,6 +86,7 @@ import {
 import {
   FEE_CHECK_COUNTED,
   FEE_CHECK_FEE,
+  FEE_CHECK_FEWER,
   FEE_CHECK_GIVES_BACK,
   FEE_CHECK_NOT_COUNTED,
   FEE_CHECK_TITLE,
@@ -5788,8 +5789,9 @@ export type FeeCheckScreen = FeeCheckView & {
   givesBack: { label: string; value: string }
   feeLegend: { label: string; value: string }
   spoken: string // the bars' legend and the fee, for VoiceOver
-  // "and 4 more" opens the perks not shown.
+  // "and 4 more" opens the perks not shown; "Show fewer" ends them.
   more: string | null
+  fewer: string
   // A card not held: its credits as tiles to try, none of it saved. A held
   // card's are the page's `creditUse`, which marks them in the wallet.
   marks: CreditMarks | null
@@ -5833,6 +5835,7 @@ function feeCheckScreen(v: FeeCheckView, held: boolean): FeeCheckScreen {
       .map((x) => `${x.label} ${x.value}`)
       .join(', '),
     more: more === 0 ? null : morePerks(v.notCounted?.shown.length ?? 0, more),
+    fewer: FEE_CHECK_FEWER,
     marks:
       v.credits === null || held
         ? null

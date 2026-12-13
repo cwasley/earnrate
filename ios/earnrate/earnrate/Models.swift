@@ -1851,8 +1851,9 @@ struct FeeCheckScreen: Decodable, Equatable {
     let givesBack: FeeLegend
     let feeLegend: FeeLegend
     let spoken: String
-    // "and 4 more": the perks not shown, a tap away.
+    // "and 4 more": the perks not shown, a tap away; "Show fewer" folds them.
     let more: String?
+    let fewer: String
     // A card not held: its credits to try here, none of it saved.
     let marks: CreditMarks?
 }
