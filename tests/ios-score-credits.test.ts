@@ -159,7 +159,56 @@ test('adding cards ends on the credits step or the score', async () => {
   expect(land).toMatch(
     /model\.tab = \.wallet\s*if let landing = landing\(added, before, unanswered\) \{ model\.walletPath = landing \}/,
   )
-  expect(flow).toContain('SetupView(ids: added, finish: finishLabel)')
+  expect(flow).toContain(
+    'SetupView(ids: added, finish: finishLabel, working: closing)',
+  )
+})
+
+test('only the step just before the score says so; one with the credits step after it says Next', async () => {
+  const flow = await swift('AddCardsFlow.swift')
+  expect(flow).toContain(
+    'private var finishLabel: String? { firstCards ? (creditsNext ? "Next" : scoreOpen()) : nil }',
+  )
+  const next = block(flow, 'private var creditsNext: Bool')
+  expect(next).toContain(
+    'guard firstCards, scoreOpen() != nil else { return false }',
+  )
+  expect(next).toContain(
+    '(cardsToAnswer(added, unanswered) ?? []).contains(where: held.contains)',
+  )
+  expect(flow).toContain(
+    'private var leadsOn: Bool { setup?.asksAnything == true || creditsNext }',
+  )
+  expect(flow).toContain('Button(leadsOn ? "Next" : "Done") { next() }')
+  expect(flow).toContain(
+    '.finishBar(added.isEmpty || leadsOn ? nil : finishLabel, working: closing) { next() }',
+  )
+})
+
+test("the first cards' credits step opens with its words: the first score is worked out under the last step's busy button, not on a blank step", async () => {
+  const flow = await swift('AddCardsFlow.swift')
+  const done = block(flow, 'private func done()')
+  expect(done).toContain('guard !closing else { return }')
+  expect(done).toContain(
+    'let wordsFirst = creditsNext && model.creditWords == nil',
+  )
+  expect(done).toMatch(
+    /let closes = model\.sheetCloses\s*if wordsFirst \{ await firstScore\(\) \}\s*guard model\.sheetCloses == closes else \{ return \}\s*await land/,
+  )
+  const first = block(flow, 'private func firstScore()')
+  expect(first).toMatch(
+    /for _ in 0\.\.<100 where model\.savingCredits > 0 \{[\s\S]*\}\s*_ = try\? await model\.walletScore\(\)/,
+  )
+  const bar = block(flow, 'private struct FinishBar')
+  expect(bar).toContain('.opacity(working ? 0 : 1)')
+  expect(bar).toContain('if working { ProgressView().tint(.white) }')
+  expect(bar).toContain('.allowsHitTesting(!working)')
+  const setup = block(flow, 'struct SetupView')
+  expect(setup).toContain('.disabled(working)')
+  expect(setup).toContain('.finishBar(finish, working: working) { done() }')
+  expect(flow).toMatch(
+    /CardPicker\(added: \$added, before: before\)\s*\.disabled\(closing\)/,
+  )
 })
 
 test('a swipe down with cards added ends where Close does, unless a tap from outside the app closed the sheet', async () => {

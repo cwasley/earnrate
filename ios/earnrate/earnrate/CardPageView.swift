@@ -570,19 +570,22 @@ private struct CreditTiles: View {
 // row as `tileWidth` allows, up to three and no more than there are, fewer
 // when a label's longest word (in `font`) wouldn't fit a tile's line once
 // `reserve` (the tile's padding and anything beside the label) is taken.
+// `columns` keeps that many to a row where they fit, however few the tiles.
 struct CreditGrid<Item: Identifiable, Tile: View>: View {
     let items: [Item]
     let words: [String]
     let font: Font
     let tileWidth: CGFloat
     let reserve: CGFloat
+    var columns = 1
     @ViewBuilder let tile: (Item) -> Tile
     @State private var width: CGFloat = 0
     @State private var longestWord: CGFloat = 0
     private let spacing: CGFloat = 8
 
     private var perRow: Int {
-        var n = max(1, min(3, items.count, Int((width + spacing) / (tileWidth + spacing))))
+        let fit = Int((width + spacing) / (tileWidth + spacing))
+        var n = max(1, min(3, items.count, fit), min(columns, fit))
         while n > 1 && columnWidth(n) - reserve < longestWord {
             n -= 1
         }
