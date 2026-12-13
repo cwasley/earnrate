@@ -113,12 +113,12 @@ export function feeWorthSection(ctx: PageContext, card: Card): string {
   const tapHtml =
     tap === null
       ? ''
-      : `<div class="fee-tap"><p class="fee-label" id="fee-ask">${esc(tap.ask)}</p><div class="seg" role="radiogroup" aria-labelledby="fee-ask">${tap.options
+      : `<div class="fee-tap"><div class="fee-ask"><p class="fee-label" id="fee-ask">${esc(tap.ask)}</p>${each((v) => esc(v.tap?.short ?? ''), 'p')}</div><div class="seg" role="radiogroup" aria-labelledby="fee-ask">${tap.options
           .map(
             (o) =>
               `<label><input type="radio" name="fee-level" value="${esc(o.id)}"${o.id === tap.selected ? ' checked' : ''} />${esc(o.name)}</label>`,
           )
-          .join('')}</div>${each((v) => esc(v.tap?.hint ?? ''), 'p')}</div>`
+          .join('')}</div></div>`
   const counted = views[0]?.view.counted ?? []
   return `<h2 id="annual-fee">${esc(FEE_CHECK_TITLE)}</h2>
       ${against}

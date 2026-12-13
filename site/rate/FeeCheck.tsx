@@ -73,13 +73,14 @@ export function FeeCheck({
         <Top v={v} />
         {v.tap === null ? null : (
           <div class="fee-tap">
-            <p class="fee-label" aria-hidden="true">
-              {v.tap.ask}
-            </p>
+            <div class="fee-ask" aria-hidden="true">
+              <p class="fee-label">{v.tap.ask}</p>
+              <p>{v.tap.short}</p>
+            </div>
             <div
               class="segments fee-switch"
               role="radiogroup"
-              aria-label={v.tap.ask}
+              aria-label={`${v.tap.ask} ${v.tap.short}`}
             >
               {v.tap.options.map((o) => (
                 <label key={o.id}>
@@ -93,7 +94,6 @@ export function FeeCheck({
                 </label>
               ))}
             </div>
-            <p>{v.tap.hint}</p>
           </div>
         )}
         <details class="fee-more">

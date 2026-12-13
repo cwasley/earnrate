@@ -1784,6 +1784,7 @@ struct FeeCheckScreen: Decodable, Equatable {
         let options: [Option]
         let selected: String
         let hint: String
+        let short: String // what the choice means, beside the question
     }
 
     // What covers the fee, in whole dollars, in the bar's order.

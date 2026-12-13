@@ -49,6 +49,20 @@ test("each fee bar's amount follows its label and wraps under it in full, and th
   )
 })
 
+test("a fee picker's meaning sits beside its question while both fit, else under it, wrapping in full", async () => {
+  const section = await swift('earnrate', 'FeeCheckSection.swift')
+  const tap = section.slice(
+    section.indexOf('struct FeeCheckTap'),
+    section.indexOf('struct FeeCheckAgainst'),
+  )
+  expect(tap).toMatch(
+    /ViewThatFits\(in: \.horizontal\) \{\s*HStack\(alignment: \.firstTextBaseline, spacing: 12\) \{\s*ask\.fixedSize\(\)\s*Spacer\(minLength: 0\)\s*meaning\.fixedSize\(\)\s*\}\s*VStack\(alignment: \.leading, spacing: 2\) \{\s*ask\.fixedSize\(horizontal: false, vertical: true\)\s*meaning\.fixedSize\(horizontal: false, vertical: true\)/,
+  )
+  expect(tap).toContain(
+    'FeeChoice(label: "\\(tap.ask) \\(tap.short)", options: tap.options, selected: $selected)',
+  )
+})
+
 test('a popover shows its scroll bar on opening, so a cut sentence reads as more to scroll', async () => {
   const components = await swift('earnrate', 'Components.swift')
   const popover = components.slice(

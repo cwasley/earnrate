@@ -67,7 +67,7 @@ const unescape = (s: string) =>
 function closedBlocks(view: FeeCheckView): string[] {
   const html = [
     feeTopHtml(view),
-    view.tap === null ? '' : `<p>${view.tap.ask}</p><p>${view.tap.hint}</p>`,
+    view.tap === null ? '' : `<p>${view.tap.ask}</p><p>${view.tap.short}</p>`,
     feeRestHtml(view),
   ].join('')
   return unescape(

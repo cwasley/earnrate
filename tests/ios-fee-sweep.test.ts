@@ -67,7 +67,7 @@ function closedText(v: FeeCheckScreen, notCountedTitle: string): string[] {
     v.zero === null ? `${v.result} ${v.resultNote}` : v.zero.note,
     ...(v.ifMarkedLine === null ? [] : [v.ifMarkedLine]),
     ...(v.breakEven === null ? [] : [v.breakEven]),
-    ...(v.tap === null ? [] : [v.tap.ask, v.tap.hint]),
+    ...(v.tap === null ? [] : [v.tap.ask, v.tap.short]),
     ...(v.notCounted === null ? [] : [notCountedTitle, ...v.notCounted.shown]),
   ]
 }

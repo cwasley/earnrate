@@ -312,12 +312,22 @@ a {
   padding-top: 14px;
   border-top: 1px solid var(--line);
 }
-.fee-tap .seg {
+/* The question, with what the choice means at its right, or under it
+   when they don't fit on one line. */
+.fee-ask {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  align-items: baseline;
+  justify-content: space-between;
   margin-bottom: 6px;
-}
-.fee-tap > p:not(.fee-label) {
-  color: var(--muted);
   font-size: 15px;
+}
+.fee-ask .fee-label {
+  margin: 0;
+}
+.fee-ask > p:not(.fee-label) {
+  font-weight: 600;
 }
 
 .fee-check details.fee-more {

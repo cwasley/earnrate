@@ -278,24 +278,39 @@ struct FeeChoice: View {
 }
 
 // "Fly Southwest?" (Rarely, A few trips, Often) or "How much do you
-// spend?" (Less, Typical, More), and what the one picked means.
+// spend?" (Less, Typical, More): the question with what the one picked
+// means at its right ("$1,990 a month"), under it when they don't fit on
+// one line, then the picker.
 struct FeeCheckTap: View {
     let tap: FeeCheckScreen.Tap
     @Binding var selected: String
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(tap.ask)
-                .font(.subheadline)
-                .foregroundStyle(Color.inkSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-            FeeChoice(label: tap.ask, options: tap.options, selected: $selected)
-            Text(tap.hint)
-                .font(.footnote)
-                .foregroundStyle(Color.inkSecondary)
-                .fixedSize(horizontal: false, vertical: true)
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    ask.fixedSize()
+                    Spacer(minLength: 0)
+                    meaning.fixedSize()
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    ask.fixedSize(horizontal: false, vertical: true)
+                    meaning.fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .font(.subheadline)
+            .accessibilityElement(children: .combine)
+            FeeChoice(label: "\(tap.ask) \(tap.short)", options: tap.options, selected: $selected)
         }
         .padding(.vertical, 4)
+    }
+
+    private var ask: some View {
+        Text(tap.ask).foregroundStyle(Color.inkSecondary)
+    }
+
+    private var meaning: some View {
+        Text(tap.short).fontWeight(.semibold).foregroundStyle(.primary)
     }
 }
 

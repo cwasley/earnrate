@@ -252,14 +252,21 @@ describe('Southwest Priority, a brand card with a counted bag', () => {
       ],
       selected: 'few',
       hint: '3 round trips, $1,000 a year, one bag',
+      short: '3 trips, $1,000 a year',
     })
     expect(v.parts.map((p) => p.label)).toEqual([
       'Points every year',
       'Extra earning',
       'Checked bags',
     ])
-    expect(feeCheckView(b, { level: 'rarely' }).tap?.hint).toBe(
-      '1 round trip, $300 a year, one bag',
+    const rarely = feeCheckView(b, { level: 'rarely' })
+    expect(rarely.tap?.hint).toBe('1 round trip, $300 a year, one bag')
+    expect(rarely.tap?.short).toBe('1 trip, $300 a year')
+    expect(rarely.counted).toContain(
+      'A trip is a round trip, with one bag checked each way.',
+    )
+    expect(rarely.said).not.toContain(
+      'A trip is a round trip, with one bag checked each way.',
     )
   })
 
@@ -713,6 +720,7 @@ describe('Capital One Venture, one rate everywhere', () => {
       ],
       selected: 'typical',
       hint: 'About $1,990 a month on everything',
+      short: '$1,990 a month',
     })
     expect(v.rows).toEqual({
       title: 'Where it earns more',
@@ -1096,6 +1104,8 @@ describe('brands and perks', () => {
     const v = feeCheckView(basisOf(EXPLORER))
     expect(v.tap?.ask).toBe('Fly United Airlines?')
     expect(v.tap?.hint).toBe('About $1,000 a year')
+    expect(v.tap?.short).toBe('$1,000 a year')
+    expect(v.counted.join(' ')).not.toContain('round trip')
     expect(v.parts.some((p) => p.kind === 'perks')).toBe(false)
     expect(v.notCounted).toEqual({
       shown: ['Free first checked bag', 'Priority boarding'],
@@ -1154,7 +1164,7 @@ describe('brands and perks', () => {
       level: 'rarely',
     })
     const lines = feeCheckCollapsed(v)
-    expect(lines.join(' ').split(/\s+/)).toHaveLength(55)
+    expect(lines.join(' ').split(/\s+/)).toHaveLength(52)
     expect(v.notCounted).toEqual({
       shown: ['A b c d e f g h i j k l m n'],
       more: ['Airport lounge access: a b c d e f g', 'Companion fare or pass'],
@@ -1183,6 +1193,14 @@ describe('brands and perks', () => {
     const v = feeCheckView(b)
     expect(v.tap?.options.map((o) => o.name)).toEqual(['Less', 'Yours', 'More'])
     expect(v.tap?.hint).toBe('About $3,980 a month on everything')
+    expect(v.tap?.short).toBe('$3,980 a month')
+    const spent = v.counted.findIndex((l) => l.startsWith('The spending is '))
+    expect(v.counted[spent + 1]).toBe(
+      'Less and More are half and twice that, on everything.',
+    )
+    expect(v.said).not.toContain(
+      'Less and More are half and twice that, on everything.',
+    )
     expect(figures(v)).toEqual(at(basisOf(VENTURE), 'more'))
     expect(v.sentence).toMatch(/^On your spending the Capital One Venture /)
   })
