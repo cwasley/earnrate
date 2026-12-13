@@ -1185,7 +1185,6 @@ function protectionRows(
   ranked: RankedCard[] = [],
   pickId: string | null = null,
 ): ProtectionRow[] {
-  const c = loaded()
   const { shortName } = names()
   return notes.map((p) => {
     const mixed = p.cards.some((x) => x.coverage !== p.coverage)
@@ -1225,24 +1224,19 @@ function protectionList(
 ): string[] {
   const c = loaded()
   const { shortName } = names()
-  let skipped = false
-  const lines = p.cards.flatMap((x, i) => {
+  const entries = p.cards.map((x, i) => {
     // The first card's note already ends the text above the list.
     const own = protectionNote(c, p.kind, x.cardId)
     const note = i === 0 && own !== null && p.text.includes(own) ? null : own
     const terms = protectionTerms(p.kind, x)
     const unsaid = mixed && x.coverage === null
-    if (
+    const said =
       i === 0 &&
       pickId !== null &&
       terms === '' &&
       note === null &&
       !unsaid &&
       p.text.includes(shortName(x.cardId))
-    ) {
-      skipped = true
-      return []
-    }
     // A card whose coverage type isn't on file says so, never reading as
     // one with no coverage. The type goes before a note, which can lean on
     // it ("secondary. That's for rentals in the U.S.").
@@ -1253,11 +1247,17 @@ function protectionList(
       ...(x.coverage !== null && (mixed || note !== null) ? [x.coverage] : []),
       terms,
     ].filter((y) => y !== '')
-    return [`${parts.join(' · ')}${note === null ? '' : `. ${note}`}`]
+    return {
+      said,
+      line: `${parts.join(' · ')}${note === null ? '' : `. ${note}`}`,
+    }
   })
-  return lines.length === 0
-    ? []
-    : [skipped ? 'Your other cards with it:' : 'Cards with it:', ...lines]
+  const lines = entries.filter((e) => !e.said).map((e) => e.line)
+  if (lines.length === 0) return []
+  const lead = entries.some((e) => e.said)
+    ? 'Your other cards with it:'
+    : 'Cards with it:'
+  return [lead, ...lines]
 }
 
 const ASSUMES_TITLE = 'What this assumes'
@@ -8062,7 +8062,7 @@ function withoutIssuer(
 
 function afterIssuer(issuer: Catalog['issuers'][number], name: string) {
   const lower = name.toLowerCase()
-  for (const word of [issuer.name, ...(issuer.search ?? [])])
+  for (const word of [issuer.name, ...issuer.search])
     if (word !== '' && lower.startsWith(`${word.toLowerCase()} `))
       return name.slice(word.length + 1)
   return null
