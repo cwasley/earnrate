@@ -164,8 +164,12 @@ describe('the fee section on every surface', () => {
               const legend = view.parts.map(
                 (p) => `${p.label} ${wholeDollars(p.value)}`,
               )
-              if (legend.some((l) => !shownBlocks.some((b) => b === l)))
-                say('the page legend is not the parts')
+              if (
+                legend.some(
+                  (l) => shownBlocks.includes(l) !== !l.endsWith(' $0'),
+                )
+              )
+                say('the page legend is not the parts that are more than $0')
 
               const kind = kindOf(view.covered - view.fee)
               if (view.kind !== kind || answer.kind !== kind)

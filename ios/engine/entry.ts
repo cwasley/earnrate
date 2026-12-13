@@ -98,7 +98,7 @@ import {
   type FeeCheckPartKind,
   type FeeCheckView,
 } from '../../src/engine/fee-check.ts'
-import { morePerks } from '../../src/format/fee-bar.ts'
+import { feeLegend as legendOf, morePerks } from '../../src/format/fee-bar.ts'
 import {
   catalogCheatSheet,
   cheatSheet,
@@ -5809,22 +5809,10 @@ export type FeeCheckSection = {
 const WOULD_USE = { used: 'Would use', not: "Wouldn't use" }
 
 function feeCheckScreen(v: FeeCheckView, held: boolean): FeeCheckScreen {
-  const legend: FeeCheckLegend[] = [
-    ...v.parts.map((p) => ({
-      kind: p.kind,
-      label: p.label,
-      value: wholeDollars(p.value),
-    })),
-    ...(v.potential === null
-      ? []
-      : [
-          {
-            kind: 'potential' as const,
-            label: v.potential.label,
-            value: wholeDollars(v.potential.value),
-          },
-        ]),
-  ]
+  const legend: FeeCheckLegend[] = legendOf(v).map((l) => ({
+    ...l,
+    value: wholeDollars(l.value),
+  }))
   const earns = { label: FEE_CHECK_EARNS, value: wholeDollars(v.covered) }
   const feeLegend = { label: FEE_CHECK_FEE, value: wholeDollars(v.fee) }
   const more = v.notCounted?.more.length ?? 0

@@ -159,6 +159,7 @@ export function FeeCheck({
 // What the section says before anything is opened.
 function Top({ v }: { v: FeeCheckView }) {
   const { earns, fee } = feeBar(v)
+  const legend = feeLegend(v)
   return (
     <>
       <p class="fee-headline">{v.headline}</p>
@@ -182,14 +183,16 @@ function Top({ v }: { v: FeeCheckView }) {
           </div>
         </div>
       </div>
-      <ul class="fee-legend">
-        {feeLegend(v).map((l) => (
-          <li key={l.kind}>
-            <i data-part={l.kind} />
-            {l.label} <strong>{wholeDollars(l.value)}</strong>
-          </li>
-        ))}
-      </ul>
+      {legend.length > 0 && (
+        <ul class="fee-legend">
+          {legend.map((l) => (
+            <li key={l.kind}>
+              <i data-part={l.kind} />
+              {l.label} <strong>{wholeDollars(l.value)}</strong>
+            </li>
+          ))}
+        </ul>
+      )}
       {v.zero === null ? (
         <p class="fee-result" data-kind={v.kind}>
           <strong>{v.result}</strong> {v.resultNote}

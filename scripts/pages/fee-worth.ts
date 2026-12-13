@@ -53,7 +53,7 @@ export function feeTopHtml(v: FeeCheckView): string {
     v.zero === null
       ? `<p class="fee-result" data-kind="${v.kind}"><strong>${esc(v.result)}</strong> ${esc(v.resultNote)}</p>`
       : `<p class="fee-result" data-kind="zero">${esc(v.zero.note)}</p>`
-  return `<p class="fee-headline">${esc(v.headline)}</p>${barsHtml(v)}<ul class="fee-legend">${legend}</ul>${result}${v.breakEven === null ? '' : `<p class="fee-note">${esc(v.breakEven)}</p>`}`
+  return `<p class="fee-headline">${esc(v.headline)}</p>${barsHtml(v)}${legend === '' ? '' : `<ul class="fee-legend">${legend}</ul>`}${result}${v.breakEven === null ? '' : `<p class="fee-note">${esc(v.breakEven)}</p>`}`
 }
 
 // The dropdowns under the tap, and the perks named.
