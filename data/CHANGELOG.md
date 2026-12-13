@@ -4,7 +4,7 @@ Every change to card rules, merchants, categories or currencies under `data/`. B
 
 ## 2026.12.12.4
 
-Three names for travel sites earnrate already knows, which answers took for unknown stores: "AAdvantage hotel" finds AAdvantage Hotels (`aadvantage-hotels`), "AAdvantage car rental" finds AAdvantage Cars (`aadvantage-cars`), and "Bank of America travel" finds the Bank of America Travel Center (`bofa-travel-center`), so "AAdvantage hotel booking" and "Bank of America travel portal" do too. No rate, credit or offer changed.
+Three names for travel sites earnrate already knows, which answers took for unknown stores: "AAdvantage hotel" finds AAdvantage Hotels (`aadvantage-hotels`), so "AAdvantage hotel booking" does too, "AAdvantage car rental" finds AAdvantage Cars (`aadvantage-cars`), and "Bank of America travel portal" finds the Bank of America Travel Center (`bofa-travel-center`). "Bank of America travel" alone isn't a name for it, since it starts the Bank of America Travel Rewards card's name. No rate, credit or offer changed.
 
 ## 2026.12.12.3
 

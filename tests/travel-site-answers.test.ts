@@ -525,6 +525,13 @@ describe('a brand or a kind of booking named with a travel site or agency', () =
   ])('%s is %s', (text, id) => {
     expect(resolvePlace(catalog, text, null).merchantId).toBe(id)
   })
+
+  test.each([
+    'Bank of America Travel Rewards',
+    'Bank of America travel insurance',
+  ])('%s is not the Bank of America Travel Center', (text) => {
+    expect(resolvePlace(catalog, text, null).merchantId).toBeNull()
+  })
 })
 
 describe('every card, for a brand or kind booked through a site', () => {
