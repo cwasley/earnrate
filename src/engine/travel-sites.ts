@@ -21,6 +21,9 @@ import {
 } from './evaluate.ts'
 import { creditWhere } from './rule-text.ts'
 import {
+  airlineBillsText,
+  assumedBookingText,
+  bookedThroughText,
   creditBack,
   creditTermsAfter,
   money,
@@ -268,4 +271,47 @@ export function siteCreditLines(
     ),
     assumption: siteCreditAssumption(name, money(credit.amount)),
   }
+}
+
+// Issuers pay an airline card's airline rate on what the airline bills,
+// which a ticket bought through a travel site may or may not be.
+const AIRLINES = 'travel.flights'
+
+const ruleNames = (catalog: Catalog, ids: readonly string[]) =>
+  catalog.cards.some((card) =>
+    card.rules.some((r) =>
+      (r.match.merchants ?? []).some((id) => ids.includes(id)),
+    ),
+  )
+
+// What an answer took from a booking typed with its site: the kind assumed
+// for a bare site, or the brand left out ("Booked through Chase Travel, not
+// with Hilton, …"), and for an airline that it may bill the ticket itself.
+export function bookedThroughAssumptions(
+  catalog: Catalog,
+  merchant: MerchantResolution,
+): string[] {
+  const booked = merchant.bookedThrough
+  if (booked === undefined) return []
+  if (booked.assumed) {
+    const what =
+      merchant.merchantId === null
+        ? undefined
+        : travelSiteOf(catalog, merchant.merchantId)?.what
+    return what === undefined ? [] : [assumedBookingText(what)]
+  }
+  if (booked.brand === null) return []
+  const brand = [
+    ...catalog.merchants.overrides,
+    ...catalog.merchants.seed,
+  ].find((m) => m.name === booked.brand && m.kind === undefined)
+  if (brand === undefined)
+    return [bookedThroughText(booked.site, booked.brand, false)]
+  const own = ruleNames(catalog, merchantFamily(catalog, brand.id))
+  return [
+    bookedThroughText(booked.site, booked.brand, own),
+    ...(own && brand.category === AIRLINES
+      ? [airlineBillsText(booked.brand)]
+      : []),
+  ]
 }

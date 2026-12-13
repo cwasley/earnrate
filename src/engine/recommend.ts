@@ -134,6 +134,7 @@ import type {
 import { cardValuation, unpooledNotes, type Valuation } from './valuation.ts'
 import { isTaxPayment, taxFeeLines, taxPaidAtHome } from './tax-payments.ts'
 import {
+  bookedThroughAssumptions,
   creditOnlyAtSite,
   isTravelSite,
   namedByRule,
@@ -1454,6 +1455,7 @@ function assumptionsFor(
   )
   const place = placeAssumption(merchant, isForeign(purchase))
   if (place !== null) assumptions.push(place)
+  assumptions.push(...bookedThroughAssumptions(catalog, merchant))
   if (isForeign(purchase)) assumptions.push(FOREIGN_ASSUMPTION)
   if (entries.some((e) => e.through !== null))
     assumptions.push(TRAVEL_SITES_ASSUMPTION)

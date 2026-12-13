@@ -313,6 +313,31 @@ export const siteInsteadText = (
 ): string =>
   `${prepaid ? 'Prepaid' : 'Booked'} through ${site} instead, ${card} earns ${pct(returnPct)}.`
 
+// A brand booked through a travel site or agency, ranked as the booking:
+// what was left out. With `ownCards` (a card names the brand), what that
+// means for them.
+export const bookedThroughText = (
+  site: string,
+  brand: string,
+  ownCards: boolean,
+): string =>
+  ownCards
+    ? `Booked through ${site}, not with ${brand}, so ${possessive(brand)} own cards earn their everyday rate.`
+    : `Booked through ${site}, not with ${brand}.`
+
+// An airline's ticket bought through a travel site may still be billed by
+// the airline, and issuers pay their airline rate on what the airline bills.
+export const airlineBillsText = (airline: string): string =>
+  `If ${airline} bills the ticket itself, its own cards may still earn their airline rate.`
+
+// A bare travel site answered as one kind of its bookings: "Assumes a hotel
+// booking."
+export const assumedBookingText = (what: string): string =>
+  `Assumes a ${what.replace(/s$/, '')} booking.`
+
+// What a bare travel site's own rate covers, beside its kinds of booking.
+export const ANYTHING_ELSE = 'anything else'
+
 // For a travel site: one of its bookings that earns more than the site
 // does. "If you book hotels through Capital One Travel, Venture X earns
 // 10%." `name` is for a booking data/travel-sites.yaml doesn't describe.
@@ -865,10 +890,15 @@ export const unknownStoreTapText = (name: string) =>
 // every store keep their capitals.
 export function nameInSentence(
   catalog: Pick<Catalog, 'travelSites'> | undefined,
-  merchant: Pick<MerchantResolution, 'resolvedName'> & {
+  merchant: Pick<MerchantResolution, 'resolvedName' | 'bookedThrough'> & {
     merchantId?: string | null
   },
 ): string {
+  const booked = merchant.bookedThrough
+  if (booked !== undefined && !booked.assumed)
+    return booked.brand === null
+      ? lowerFirst(merchant.resolvedName)
+      : merchant.resolvedName
   const site = catalog?.travelSites?.find(
     (s) => s.merchant === merchant.merchantId,
   )

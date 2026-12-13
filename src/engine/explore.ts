@@ -85,7 +85,11 @@ import type {
 import { cardValuation, pooledNotes, unpooledNotes } from './valuation.ts'
 import { byAcceptance, EPSILON } from './compare.ts'
 import { namedBy } from './named.ts'
-import { siteCreditLines, travelSiteOf } from './travel-sites.ts'
+import {
+  bookedThroughAssumptions,
+  siteCreditLines,
+  travelSiteOf,
+} from './travel-sites.ts'
 import { supportingQuote } from './quotes.ts'
 import { taxFeeLines, taxPaidAtHome, type TaxNet } from './tax-payments.ts'
 
@@ -1007,6 +1011,7 @@ function exploreAssumptions(
   )
   const place = placeAssumption(merchant, isForeign(purchase))
   if (place !== null) assumptions.push(place)
+  assumptions.push(...bookedThroughAssumptions(catalog, merchant))
   if (isForeign(purchase)) assumptions.push(FOREIGN_ASSUMPTION)
   if (ranked.slice(0, SHOWN).some((e) => e.through !== undefined))
     assumptions.push(TRAVEL_SITES_ASSUMPTION)
