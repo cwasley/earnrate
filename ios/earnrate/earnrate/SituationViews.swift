@@ -5,8 +5,8 @@ import SwiftUI
 // protections. Rows and figures; the rule, assumptions and conditions are
 // a tap away.
 
-// International travel: the switch that ranks answers for paying abroad,
-// the person's best card abroad after foreign fees, which of theirs charge
+// International travel: the person's best card abroad after foreign fees,
+// the switch that ranks answers for paying abroad, which of theirs charge
 // one, and every card that doesn't.
 struct TravelView: View {
     @Environment(AppModel.self) private var model
@@ -59,25 +59,7 @@ struct TravelView: View {
 
     private func list(_ t: Travel) -> some View {
         List {
-            Section {
-                Toggle(isOn: abroad) {
-                    Label {
-                        Text(t.modeLabel)
-                    } icon: {
-                        if let flag = AbroadMode.shared.on ? AbroadMode.shared.flag : nil {
-                            Text(flag)
-                        } else {
-                            Image(systemName: "globe")
-                                .foregroundStyle(.tint)
-                        }
-                    }
-                }
-            } footer: {
-                if AbroadMode.shared.on, let text = model.home?.abroad.until, let until = AbroadMode.shared.untilLine(text) {
-                    Text(until).foregroundStyle(Color.inkSecondary)
-                }
-            }
-            .surfaceRows()
+            if t.best == nil { mode(t) }
 
             if let best = t.best {
                 Section {
@@ -89,6 +71,8 @@ struct TravelView: View {
                     SectionTitle(t.bestTitle)
                 }
                 .surfaceRows()
+
+                mode(t)
 
                 if !t.yours.isEmpty {
                     Section {
@@ -128,6 +112,33 @@ struct TravelView: View {
         }
         .listSectionSpacing(.compact)
         .cardBackdrop((t.best ?? t.picks.first).map { [$0.card.art] } ?? [])
+    }
+
+    // Under the best card; first only when there's none to show.
+    private func mode(_ t: Travel) -> some View {
+        Section {
+            Toggle(isOn: abroad) {
+                Label {
+                    Text(t.modeLabel)
+                } icon: {
+                    if let flag = AbroadMode.shared.on ? AbroadMode.shared.flag : nil {
+                        Text(flag)
+                    } else {
+                        Image(systemName: "globe")
+                            .foregroundStyle(.tint)
+                    }
+                }
+            }
+        } footer: {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(t.modeLine)
+                if AbroadMode.shared.on, let text = model.home?.abroad.until, let until = AbroadMode.shared.untilLine(text) {
+                    Text(until)
+                }
+            }
+            .foregroundStyle(Color.inkSecondary)
+        }
+        .surfaceRows()
     }
 
     private func toggle(_ id: String) {

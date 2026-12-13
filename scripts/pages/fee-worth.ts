@@ -31,14 +31,14 @@ export const yourCardsHref = (cardId: string) => `/rate#fee=${cardId}`
 
 const YOUR_CARDS = 'Your cards'
 
-// What it gives back over its fee: two bars on one scale.
+// What it earns over its fee: two bars on one scale.
 function barsHtml(v: FeeCheckView): string {
-  const { givesBack, fee } = feeBar(v)
+  const { earns, fee } = feeBar(v)
   const head = (r: FeeBarRow) =>
     `<p><span>${esc(r.label)}</span> <strong>${esc(r.value)}</strong></p>`
   const span = (kind: string, width: number) =>
     `<span data-part="${kind}" style="width:${String(width)}%"></span>`
-  return `<div class="fee-bars"><div>${head(givesBack)}<div class="fee-bar" aria-hidden="true">${givesBack.segments.map((s) => span(s.kind, s.width)).join('')}</div></div><div>${head(fee)}<div class="fee-bar" aria-hidden="true">${span('fee', fee.width)}</div></div></div>`
+  return `<div class="fee-bars"><div>${head(earns)}<div class="fee-bar" aria-hidden="true">${earns.segments.map((s) => span(s.kind, s.width)).join('')}</div></div><div>${head(fee)}<div class="fee-bar" aria-hidden="true">${span('fee', fee.width)}</div></div></div>`
 }
 
 // What the section says above its tap at one level.
@@ -77,7 +77,7 @@ export function feeRestHtml(v: FeeCheckView): string {
   const perks =
     n === null || n.shown.length + n.more.length === 0
       ? ''
-      : `<div class="fee-perks"><p class="fee-perks-title">${esc(FEE_CHECK_NOT_COUNTED)}</p>${n.shown.length === 0 ? '' : `<ul>${n.shown.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>`}${n.more.length === 0 ? '' : `<details class="fee-more"><summary><span>${esc(morePerks(n.shown.length, n.more.length))}</span><span>${esc(FEE_CHECK_FEWER)}</span></summary><ul>${n.more.map((p) => `<li>${esc(p)}</li>`).join('')}</ul></details>`}</div>`
+      : `<div class="fee-perks"><p class="fee-perks-title">${esc(FEE_CHECK_NOT_COUNTED)}</p>${n.shown.length === 0 ? '' : `<ul>${n.shown.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>`}${n.more.length === 0 ? '' : `<ul class="fee-perks-rest">${n.more.map((p) => `<li>${esc(p)}</li>`).join('')}</ul><details class="fee-more"><summary><span>${esc(morePerks(n.shown.length, n.more.length))}</span><span>${esc(FEE_CHECK_FEWER)}</span></summary></details>`}</div>`
   return `${rows}${credits}${perks}`
 }
 
@@ -113,12 +113,12 @@ export function feeWorthSection(ctx: PageContext, card: Card): string {
   const tapHtml =
     tap === null
       ? ''
-      : `<div class="fee-tap"><p class="fee-label" id="fee-ask">${esc(tap.ask)}</p><div class="seg" role="radiogroup" aria-labelledby="fee-ask">${tap.options
+      : `<div class="fee-tap"><div class="fee-ask"><p class="fee-label" id="fee-ask">${esc(tap.ask)}</p>${each((v) => esc(v.tap?.short ?? ''), 'p')}</div><div class="seg" role="radiogroup" aria-labelledby="fee-ask">${tap.options
           .map(
             (o) =>
               `<label><input type="radio" name="fee-level" value="${esc(o.id)}"${o.id === tap.selected ? ' checked' : ''} />${esc(o.name)}</label>`,
           )
-          .join('')}</div>${each((v) => esc(v.tap?.hint ?? ''), 'p')}</div>`
+          .join('')}</div></div>`
   const counted = views[0]?.view.counted ?? []
   return `<h2 id="annual-fee">${esc(FEE_CHECK_TITLE)}</h2>
       ${against}

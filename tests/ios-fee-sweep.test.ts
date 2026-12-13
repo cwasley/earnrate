@@ -54,20 +54,20 @@ const words = (lines: string[]) =>
     .filter((w) => w !== '').length
 
 // What the phone shows with every fold closed, as `FeeCheckSection.swift`
-// lays it out: the headline, the fee over its bar, the legend, the result
-// (or why the fee adds nothing) and a held card's credits not yet marked,
-// the point value, the tap's question and what the level means, and the
-// perks named. The "Gives back" total over the other bar is the legend's
-// sum and sits outside the word budget.
+// lays it out: the headline, what it earns and the fee over their bars,
+// the legend, the result (or why the fee adds nothing) and a held card's
+// credits not yet marked, the point value, the tap's question and what the
+// level means, and the perks named.
 function closedText(v: FeeCheckScreen, notCountedTitle: string): string[] {
   return [
     v.headline,
+    `${v.earns.label} ${v.earns.value}`,
     `${v.feeLegend.label} ${v.feeLegend.value}`,
     ...v.legend.map((x) => `${x.label} ${x.value}`),
     v.zero === null ? `${v.result} ${v.resultNote}` : v.zero.note,
     ...(v.ifMarkedLine === null ? [] : [v.ifMarkedLine]),
     ...(v.breakEven === null ? [] : [v.breakEven]),
-    ...(v.tap === null ? [] : [v.tap.ask, v.tap.hint]),
+    ...(v.tap === null ? [] : [v.tap.ask, v.tap.short]),
     ...(v.notCounted === null ? [] : [notCountedTitle, ...v.notCounted.shown]),
   ]
 }
@@ -126,8 +126,8 @@ describe("the iPhone's fee section, for every fee card", () => {
                 say('the legend is not the parts')
               if (v.feeLegend.value !== wholeDollars(v.fee))
                 say('the fee legend is not the fee')
-              if (v.givesBack.value !== wholeDollars(v.covered))
-                say('gives back is not the total')
+              if (v.earns.value !== wholeDollars(v.covered))
+                say('earns is not the total')
 
               const net = v.covered - v.fee
               const kind =

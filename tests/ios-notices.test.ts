@@ -160,40 +160,112 @@ describe('where a notification tap lands', () => {
   })
 })
 
-describe('the card-changes switch', () => {
-  test('shows on by default only while notifications are allowed, and on by choice when they are off', async () => {
+describe('the Notify me switches', () => {
+  test('all show off while notifications are off, keeping the choices', async () => {
     const sheet = await swift('WalletSettingsSheet.swift')
-    const toggle =
-      /settings\.cardChanges\.label, isOn: Binding\(get: \{ ([^}]*) \}/.exec(
-        sheet,
-      )
-    expect(toggle?.[1]).toBe(
-      'model.cardChangesOn && (model.notificationsAllowed || model.cardChangesChosen)',
-    )
+    const getters = [
+      ...sheet.matchAll(
+        /SwiftUI\.Toggle\(isOn: Binding\(get: \{ ([^}]*) \}, set: \{ on in\s*Task \{ await model\.(set\w+)\(on\) \}/g,
+      ),
+    ].map((m) => [m[1], m[2]])
+    expect(getters).toEqual([
+      ['model.remindersOn && model.notificationsAllowed', 'setReminders'],
+      ['model.cardChangesOn && model.notificationsAllowed', 'setCardChanges'],
+      [
+        'model.announcementsOn && model.notificationsAllowed',
+        'setAnnouncements',
+      ],
+    ])
     const changes = await swift('CardChanges.swift')
-    expect(changes).toMatch(
-      /static var chosen: Bool \{\s*UserDefaults\.standard\.object\(forKey: onKey\) != nil/,
-    )
     expect(changes).toMatch(/forKey: onKey\) as\? Bool \?\? true/)
-    const model = await swift('AppModel.swift')
-    const set = model.slice(model.indexOf('func setCardChanges('))
-    expect(set.slice(0, set.indexOf('\n    }\n'))).toContain(
-      'cardChangesChosen = true',
-    )
   })
 
-  test('the notifications-off line shows once on the settings sheet', async () => {
+  test('card changes stay on by default, and other switches never write them', async () => {
+    const reminders = await swift('Reminders.swift')
+    const allow = reminders.slice(
+      reminders.indexOf('static func allow() async -> Bool'),
+      reminders.indexOf('\n    }\n', reminders.indexOf('static func allow()')),
+    )
+    expect(allow).toContain('case .notDetermined:')
+    expect(allow).not.toContain('CardChanges')
+    const changes = await swift('CardChanges.swift')
+    expect(changes).toMatch(/forKey: onKey\) as\? Bool \?\? true/)
+    expect(
+      changes.match(/UserDefaults\.standard\.set\([^)]*forKey: onKey/g),
+    ).toHaveLength(1)
+    const model = await swift('AppModel.swift')
+    const fn = (start: string) => {
+      const from = model.indexOf(start)
+      expect(from).toBeGreaterThan(-1)
+      return model.slice(from, model.indexOf('\n    }\n', from))
+    }
+    const setCardChanges = fn('func setCardChanges(')
+    expect(setCardChanges.indexOf('CardChanges.setOn(on)')).toBeLessThan(
+      setCardChanges.indexOf('ReminderSchedule.allow()'),
+    )
+    expect(fn('private func noteNotifications(')).toContain(
+      'cardChangesOn = CardChanges.on',
+    )
+    expect(fn('func checkNotifications(')).toContain(
+      'cardChangesOn = CardChanges.on',
+    )
+    expect(fn('func setReminders(')).toContain(
+      'if await switchReminders(on) { await scheduleReminders() }',
+    )
+    for (const start of [
+      'private func switchReminders(',
+      'func setAnnouncements(',
+      'func watchOffer(',
+    ]) {
+      const body = fn(start)
+      expect(body).toContain('ReminderSchedule.allow()')
+      expect(body).toContain('noteNotifications(')
+      expect(body).not.toContain('CardChanges.setOn')
+    }
+  })
+
+  test('with notifications off, a kept choice survives: the switches show off and cannot be tapped', async () => {
+    const sheet = await swift('WalletSettingsSheet.swift')
+    for (const [kept, set] of [
+      ['remindersOn', 'setReminders'],
+      ['cardChangesOn', 'setCardChanges'],
+      ['announcementsOn', 'setAnnouncements'],
+    ] as const)
+      expect(sheet).toMatch(
+        new RegExp(
+          `SwiftUI\\.Toggle\\(isOn: Binding\\(get: \\{ model\\.${kept} && model\\.notificationsAllowed \\}, set: \\{ on in\\s*Task \\{ await model\\.${set}\\(on\\) \\}\\s*\\}\\)\\) \\{[^}]*\\}\\s*\\.disabled\\(model\\.notificationsDenied\\)`,
+        ),
+      )
+    const model = await swift('AppModel.swift')
+    const check = model.slice(
+      model.indexOf('func checkNotifications('),
+      model.indexOf('\n    }\n', model.indexOf('func checkNotifications(')),
+    )
+    expect(check).not.toMatch(/setOn|remindersKey|UserDefaults/)
+  })
+
+  test('the notifications-off line shows once, under the three switches', async () => {
     const sheet = await swift('WalletSettingsSheet.swift')
     expect(sheet.match(/Text\(settings\.reminders\.denied\)/g)).toHaveLength(1)
     expect(
       sheet.match(/Button\(settings\.reminders\.openSettings\)/g),
     ).toHaveLength(1)
-    const reminders = sheet.slice(
-      sheet.indexOf('settings.reminders.label'),
-      sheet.indexOf('settings.cardChanges.label'),
+    const group = sheet.slice(
+      sheet.indexOf('settings.announcements.label'),
+      sheet.indexOf('settings.notify.title'),
     )
-    expect(reminders).toMatch(
+    expect(group).toMatch(
       /if model\.notificationsDenied \{\s*Text\(settings\.reminders\.denied\)/,
+    )
+  })
+
+  test('the sheet reads whether notifications are allowed before drawing the switches, and again on coming back to the app', async () => {
+    const sheet = await swift('WalletSettingsSheet.swift')
+    expect(sheet).toMatch(
+      /\.task\(id: "\\\(model\.revision\)\|\\\(attempt\)"\) \{\s*await model\.checkNotifications\(\)\s*do \{\s*settings = try await model\.walletSettings\(\)/,
+    )
+    expect(sheet).toMatch(
+      /\.onChange\(of: scenePhase\) \{ _, phase in\s*guard phase == \.active else \{ return \}\s*Task \{ await model\.checkNotifications\(\) \}/,
     )
   })
 })

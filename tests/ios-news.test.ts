@@ -394,12 +394,18 @@ describe('announcement mornings', () => {
 
 describe('the setting', () => {
   test('says what was agreed, and passes the app text rules', () => {
-    const { announcements } = walletSettings({})
+    const { announcements, notify, reminders, cardChanges } = walletSettings({})
+    expect(notify).toEqual({
+      title: 'Notify me',
+      privacy: 'Set on this phone, nothing sent',
+    })
+    expect([reminders, cardChanges].map((x) => [x.label, x.short])).toEqual([
+      ['Before deadlines', 'Activations, credits, bonuses and fees'],
+      ['When my cards change', 'A rate, fee or credit'],
+    ])
     expect(announcements).toEqual({
-      title: 'News from earnrate',
-      label: 'Tell me about big card news',
-      short: 'A new card or a short-lived offer, a few times a year at most.',
-      privacy: 'Picked on this phone, nothing sent',
+      label: 'Big card news',
+      short: 'A new card or a short-lived offer, a few times a year',
       footer:
         'earnrate sends every phone the same short list with its card data. Your phone picks what fits your cards on its own.',
     })

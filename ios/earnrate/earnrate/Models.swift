@@ -928,9 +928,18 @@ struct WalletHome: Decodable {
     }
 
     struct ReminderOffer: Decodable, Hashable {
+        struct News: Decodable, Hashable {
+            let ask: String
+            let line: String
+            let yes: String
+            let no: String
+        }
+
         let text: String
         let yes: String
         let no: String
+        let on: String
+        let news: News
     }
 
     static let empty = WalletHome(
@@ -1068,6 +1077,7 @@ struct WalletSettings: Decodable {
     let othersTitle: String
     let otherToggles: [OnOff]
     let otherMenus: [TierMenu]
+    let notify: NotifySettings
     let reminders: ReminderSetting
     let cardChanges: CardChangesSetting
     let announcements: AnnouncementsSetting
@@ -1079,27 +1089,26 @@ struct WalletSettings: Decodable {
         let value: String
     }
 
-    struct CardChangesSetting: Decodable {
+    struct NotifySettings: Decodable {
         let title: String
+        let privacy: String
+    }
+
+    struct CardChangesSetting: Decodable {
         let label: String
         let short: String
-        let privacy: String
         let footer: String
     }
 
     struct AnnouncementsSetting: Decodable {
-        let title: String
         let label: String
         let short: String
-        let privacy: String
         let footer: String
     }
 
     struct ReminderSetting: Decodable {
-        let title: String
         let label: String
         let short: String
-        let privacy: String
         let footer: String
         let denied: String
         let openSettings: String
@@ -1491,6 +1500,7 @@ struct Travel: Decodable {
 
     let title: String
     let modeLabel: String
+    let modeLine: String
     let bestTitle: String
     let best: Row?
     let allCharge: String?
@@ -1774,6 +1784,7 @@ struct FeeCheckScreen: Decodable, Equatable {
         let options: [Option]
         let selected: String
         let hint: String
+        let short: String // what the choice means, beside the question
     }
 
     // What covers the fee, in whole dollars, in the bar's order.
@@ -1847,8 +1858,8 @@ struct FeeCheckScreen: Decodable, Equatable {
     let credits: Credits?
     let counted: [String]
     let legend: [Legend]
-    // Over the two bars: "Gives back" and its total, then "Fee" and the fee.
-    let givesBack: FeeLegend
+    // Over the two bars: "Earns" and its total, then "Fee" and the fee.
+    let earns: FeeLegend
     let feeLegend: FeeLegend
     let spoken: String
     // "and 4 more": the perks not shown, a tap away; "Show fewer" folds them.

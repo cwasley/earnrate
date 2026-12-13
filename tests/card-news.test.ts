@@ -255,7 +255,7 @@ describe('the What changed list', () => {
     expect(walletHome({ today }).changes).toBeNull()
     expect(whatChanged({ today }).changes).toEqual([])
     expect(walletSettings({ wallet }).cardChanges.label).toBe(
-      'Tell me when my cards change',
+      'When my cards change',
     )
     expect(
       appCardNews({

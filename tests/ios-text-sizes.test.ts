@@ -30,15 +30,14 @@ test("the welcome-bonus Lock Screen line gives way a whole word at a time and do
   expect(bonus).not.toMatch(/inline\(first\)\.dynamicTypeSize/)
 })
 
-test("the fee bars' amounts take their own line at accessibility sizes, and the legend goes one to a line when it doesn't fit", async () => {
+test("each fee bar's amount follows its label and wraps under it in full, and the legend goes one to a line when it doesn't fit", async () => {
   const section = await swift('earnrate', 'FeeCheckSection.swift')
   const bars = section.slice(
     section.indexOf('struct FeeCheckBars'),
     section.indexOf('struct FeeCheckBar<'),
   )
-  expect(bars).toContain('size.isAccessibilitySize')
-  expect(bars).toContain(
-    'Text(row.value)\n                .bold()\n                .fixedSize()',
+  expect(bars).toMatch(
+    /\(Text\(row\.label\)[^\n]*\n\s*\+ Text\(" "\) \+ Text\(row\.value\)\.bold\(\)[^\n]*\)\n\s*\.font\(\.subheadline\)\n\s*\.frame\(maxWidth: \.infinity, alignment: \.leading\)\n\s*\.fixedSize\(horizontal: false, vertical: true\)/,
   )
   const legend = section.slice(
     section.indexOf('struct FeeCheckLegend'),
@@ -47,6 +46,20 @@ test("the fee bars' amounts take their own line at accessibility sizes, and the 
   expect(legend).toContain('ViewThatFits(in: .horizontal)')
   expect(legend).toContain(
     'entry(item)\n                        .fixedSize(horizontal: false, vertical: true)',
+  )
+})
+
+test("a fee picker's meaning sits beside its question while both fit, else under it, wrapping in full", async () => {
+  const section = await swift('earnrate', 'FeeCheckSection.swift')
+  const tap = section.slice(
+    section.indexOf('struct FeeCheckTap'),
+    section.indexOf('struct FeeCheckAgainst'),
+  )
+  expect(tap).toMatch(
+    /ViewThatFits\(in: \.horizontal\) \{\s*HStack\(alignment: \.firstTextBaseline, spacing: 12\) \{\s*ask\.fixedSize\(\)\s*Spacer\(minLength: 0\)\s*meaning\.fixedSize\(\)\s*\}\s*VStack\(alignment: \.leading, spacing: 2\) \{\s*ask\.fixedSize\(horizontal: false, vertical: true\)\s*meaning\.fixedSize\(horizontal: false, vertical: true\)/,
+  )
+  expect(tap).toContain(
+    'FeeChoice(label: "\\(tap.ask) \\(tap.short)", options: tap.options, selected: $selected)',
   )
 })
 

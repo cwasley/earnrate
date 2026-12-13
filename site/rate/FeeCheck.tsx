@@ -73,13 +73,14 @@ export function FeeCheck({
         <Top v={v} />
         {v.tap === null ? null : (
           <div class="fee-tap">
-            <p class="fee-label" aria-hidden="true">
-              {v.tap.ask}
-            </p>
+            <div class="fee-ask" aria-hidden="true">
+              <p class="fee-label">{v.tap.ask}</p>
+              <p>{v.tap.short}</p>
+            </div>
             <div
               class="segments fee-switch"
               role="radiogroup"
-              aria-label={v.tap.ask}
+              aria-label={`${v.tap.ask} ${v.tap.short}`}
             >
               {v.tap.options.map((o) => (
                 <label key={o.id}>
@@ -93,7 +94,6 @@ export function FeeCheck({
                 </label>
               ))}
             </div>
-            <p>{v.tap.hint}</p>
           </div>
         )}
         <details class="fee-more">
@@ -158,15 +158,15 @@ export function FeeCheck({
 
 // What the section says before anything is opened.
 function Top({ v }: { v: FeeCheckView }) {
-  const { givesBack, fee } = feeBar(v)
+  const { earns, fee } = feeBar(v)
   return (
     <>
       <p class="fee-headline">{v.headline}</p>
       <div class="fee-bars">
         <div>
-          <BarHead row={givesBack} />
+          <BarHead row={earns} />
           <div class="fee-bar" aria-hidden="true">
-            {givesBack.segments.map((s) => (
+            {earns.segments.map((s) => (
               <span
                 key={s.kind}
                 data-part={s.kind}
@@ -229,17 +229,19 @@ function Perks({ v }: { v: FeeCheckView }) {
         </ul>
       )}
       {n.more.length === 0 ? null : (
-        <details class="fee-more">
-          <summary>
-            <span>{morePerks(n.shown.length, n.more.length)}</span>
-            <span>{FEE_CHECK_FEWER}</span>
-          </summary>
-          <ul>
+        <>
+          <ul class="fee-perks-rest">
             {n.more.map((p) => (
               <li key={p}>{p}</li>
             ))}
           </ul>
-        </details>
+          <details class="fee-more">
+            <summary>
+              <span>{morePerks(n.shown.length, n.more.length)}</span>
+              <span>{FEE_CHECK_FEWER}</span>
+            </summary>
+          </details>
+        </>
       )}
     </div>
   )

@@ -1,12 +1,13 @@
 import SwiftUI
 import UIKit
 
-// Reminders, card changes, announcements, store nudges, memberships and point values: most people never
+// Notifications, store nudges, memberships and point values: most people never
 // change them, so they live behind the gear.
 struct WalletSettingsSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var scenePhase
     @State private var settings: WalletSettings?
     @State private var failure: String?
     @State private var attempt = 0
@@ -36,10 +37,29 @@ struct WalletSettingsSheet: View {
                         .navigationLinkIndicatorVisibility(.hidden)
                     }
                     .surfaceRows()
+                    // With notifications off in the Settings app, all three
+                    // show off, can't be tapped and keep the person's choices
+                    // for when they're back; the one line under them says
+                    // why. A tap there would ask, be refused and save off.
                     Section {
-                        SwiftUI.Toggle(settings.reminders.label, isOn: Binding(get: { model.remindersOn }, set: { on in
+                        SwiftUI.Toggle(isOn: Binding(get: { model.remindersOn && model.notificationsAllowed }, set: { on in
                             Task { await model.setReminders(on) }
-                        }))
+                        })) {
+                            NotifyLabel(title: settings.reminders.label, line: settings.reminders.short)
+                        }
+                        .disabled(model.notificationsDenied)
+                        SwiftUI.Toggle(isOn: Binding(get: { model.cardChangesOn && model.notificationsAllowed }, set: { on in
+                            Task { await model.setCardChanges(on) }
+                        })) {
+                            NotifyLabel(title: settings.cardChanges.label, line: settings.cardChanges.short)
+                        }
+                        .disabled(model.notificationsDenied)
+                        SwiftUI.Toggle(isOn: Binding(get: { model.announcementsOn && model.notificationsAllowed }, set: { on in
+                            Task { await model.setAnnouncements(on) }
+                        })) {
+                            NotifyLabel(title: settings.announcements.label, line: settings.announcements.short)
+                        }
+                        .disabled(model.notificationsDenied)
                         if model.notificationsDenied {
                             Text(settings.reminders.denied)
                                 .foregroundStyle(Color.caution)
@@ -48,35 +68,9 @@ struct WalletSettingsSheet: View {
                             }
                         }
                     } header: {
-                        Text(settings.reminders.title).foregroundStyle(Color.inkSecondary)
+                        Text(settings.notify.title).foregroundStyle(Color.inkSecondary)
                     } footer: {
-                        SettingFooter(line: settings.reminders.short, privacy: settings.reminders.privacy, more: settings.reminders.footer)
-                    }
-                    .surfaceRows()
-                    Section {
-                        // On by default shows as on only while notifications
-                        // are allowed; turned on by the person, it keeps its
-                        // state when they're off. The notifications-off line
-                        // under reminders covers this switch too: once a sheet.
-                        SwiftUI.Toggle(settings.cardChanges.label, isOn: Binding(get: { model.cardChangesOn && (model.notificationsAllowed || model.cardChangesChosen) }, set: { on in
-                            Task { await model.setCardChanges(on) }
-                        }))
-                    } header: {
-                        Text(settings.cardChanges.title).foregroundStyle(Color.inkSecondary)
-                    } footer: {
-                        SettingFooter(line: settings.cardChanges.short, privacy: settings.cardChanges.privacy, more: settings.cardChanges.footer)
-                    }
-                    .surfaceRows()
-                    Section {
-                        // Off until turned on; refused notifications turn it
-                        // back off, and the line under reminders says why.
-                        SwiftUI.Toggle(settings.announcements.label, isOn: Binding(get: { model.announcementsOn }, set: { on in
-                            Task { await model.setAnnouncements(on) }
-                        }))
-                    } header: {
-                        Text(settings.announcements.title).foregroundStyle(Color.inkSecondary)
-                    } footer: {
-                        SettingFooter(line: settings.announcements.short, privacy: settings.announcements.privacy, more: settings.announcements.footer)
+                        SettingFooter(privacy: settings.notify.privacy, more: [settings.reminders.footer, settings.cardChanges.footer, settings.announcements.footer])
                     }
                     .surfaceRows()
                     if let nudges = model.home?.nudges {
@@ -155,10 +149,10 @@ struct WalletSettingsSheet: View {
                     }
                     path = [.applePay]
                 }
-                // `settings:news` opens at full height, `settings:news-on`
-                // and `settings:news-off` then turn announcements on or off
-                // as the switch does.
-                if detail.hasPrefix("news") {
+                // `settings:news` and `settings:notify-off` open at full
+                // height, `settings:news-on` and `settings:news-off` then turn
+                // announcements on or off as the switch does.
+                if detail.hasPrefix("news") || detail == "notify-off" {
                     detent = .large
                     while settings == nil {
                         try? await Task.sleep(for: .milliseconds(300))
@@ -180,6 +174,7 @@ struct WalletSettingsSheet: View {
                 }
             }
             .task(id: "\(model.revision)|\(attempt)") {
+                await model.checkNotifications()
                 do {
                     settings = try await model.walletSettings()
                     failure = nil
@@ -187,8 +182,12 @@ struct WalletSettingsSheet: View {
                     settings = nil
                     failure = error.localizedDescription
                 }
-                await model.checkNotifications()
                 await StoreNudges.shared.refreshAccess()
+            }
+            // Back from the Settings app with the sheet still open.
+            .onChange(of: scenePhase) { _, phase in
+                guard phase == .active else { return }
+                Task { await model.checkNotifications() }
             }
             .navigationDestination(for: Page.self) { page in
                 switch page {
@@ -223,6 +222,21 @@ struct WalletSettingsSheet: View {
         .presentationDetents([.medium, .large], selection: $detent)
         // Solid at every height: over the deck, glass let card colors show through the footnotes.
         .presentationBackground(Color.canvas)
+    }
+}
+
+// A notification switch's name, and what it's for under it.
+private struct NotifyLabel: View {
+    let title: String
+    let line: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+            Text(line)
+                .font(.subheadline)
+                .foregroundStyle(Color.inkSecondary)
+        }
     }
 }
 
@@ -288,7 +302,17 @@ private struct PointValueRow: View {
 struct SettingFooter: View {
     var line: String? = nil
     let privacy: String
-    var more: String? = nil
+    var more: [String] = []
+
+    init(line: String? = nil, privacy: String, more: String?) {
+        self.init(line: line, privacy: privacy, more: more.map { [$0] } ?? [])
+    }
+
+    init(line: String? = nil, privacy: String, more: [String] = []) {
+        self.line = line
+        self.privacy = privacy
+        self.more = more
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -296,8 +320,8 @@ struct SettingFooter: View {
                 Text(line).foregroundStyle(Color.inkSecondary)
             }
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                if let more {
-                    InfoButton(lines: [more], label: privacy)
+                if !more.isEmpty {
+                    InfoButton(lines: more, label: privacy)
                         .font(.footnote)
                 }
                 Text(privacy)

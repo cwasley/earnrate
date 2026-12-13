@@ -135,7 +135,7 @@ a {
   font-weight: 600;
 }
 
-/* A card page's "Is the fee worth it?": what it gives back and its fee as
+/* A card page's "Is the fee worth it?": what it earns and its fee as
    two bars on one scale, a legend under them, and the result. One block
    per level, picked with radio buttons and :has() (see .fee-level below). */
 :root {
@@ -209,18 +209,14 @@ a {
   line-height: 1.25;
 }
 
-/* What it gives back over its fee: each row's words, then its bar, the
-   two bars on one scale. */
+/* What it earns over its fee: each row's label and amount, then its bar,
+   the two bars on one scale, rounded only at each bar's two ends. */
 .fee-bars {
   display: grid;
   gap: 12px;
   margin: 14px 0 12px;
 }
 .fee-bars p {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 12px;
-  justify-content: space-between;
   margin-bottom: 6px;
   color: var(--muted);
   font-size: 15px;
@@ -259,9 +255,11 @@ a {
 [data-part='fee'] {
   background: var(--muted);
 }
+/* Credits not yet marked: fainter than the parts, as "if you use them". */
 [data-part='potential'] {
   box-sizing: border-box;
   border: 1.5px dashed var(--fee-credits);
+  opacity: 0.5;
 }
 
 .fee-legend {
@@ -314,12 +312,22 @@ a {
   padding-top: 14px;
   border-top: 1px solid var(--line);
 }
-.fee-tap .seg {
+/* The question, with what the choice means at its right, or under it
+   when they don't fit on one line. */
+.fee-ask {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  align-items: baseline;
+  justify-content: space-between;
   margin-bottom: 6px;
-}
-.fee-tap > p:not(.fee-label) {
-  color: var(--muted);
   font-size: 15px;
+}
+.fee-ask .fee-label {
+  margin: 0;
+}
+.fee-ask > p:not(.fee-label) {
+  font-weight: 600;
 }
 
 .fee-check details.fee-more {
@@ -356,17 +364,14 @@ details.fee-more[open] > summary::after {
   justify-content: flex-start;
   color: var(--accent);
 }
-/* "and N more" turns into the rest of the perks, with "Show fewer" at the
-   list's end: the summary moves below them once open. */
-.fee-perks details.fee-more[open] {
-  position: relative;
-  margin-top: 0;
-  padding-bottom: max(44px, 1.6em);
+/* "and N more" turns into the rest of the perks, with "Show fewer" after
+   them. The rest sit before the details in the page, not inside it, so
+   reading and focus order match what's drawn. */
+.fee-perks-rest {
+  display: none;
 }
-.fee-perks details.fee-more[open] > summary {
-  position: absolute;
-  bottom: 0;
-  left: 0;
+.fee-perks:has(> details.fee-more[open]) > .fee-perks-rest {
+  display: block;
 }
 .fee-perks details.fee-more > summary > span + span,
 .fee-perks details.fee-more[open] > summary > span:first-child {
@@ -389,7 +394,7 @@ details.fee-more[open] > summary::after {
   margin: 4px 0 0 2px;
   transform: rotate(-135deg);
 }
-.fee-perks details.fee-more > ul {
+.fee-perks ul + ul.fee-perks-rest {
   margin-top: 0;
 }
 .fee-sum {

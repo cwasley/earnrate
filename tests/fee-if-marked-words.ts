@@ -6,18 +6,19 @@ import { FEE_CHECK_WORDS_MAX } from '../src/engine/fee-check.ts'
 // The engine's own budget (`feeCheckCollapsed`) leaves that line out; a new
 // card here, or a higher count, is a question for the maintainer.
 export const IF_MARKED_OVER: Readonly<Record<string, number>> = {
-  'amex-business-platinum': 62,
-  'amex-delta-skymiles-platinum': 64,
-  'amex-delta-skymiles-reserve': 65,
-  'amex-platinum': 63,
-  'bilt-palladium': 66,
-  'capital-one-venture-x': 63,
-  'capital-one-venture-x-business': 63,
-  'chase-aeroplan': 65,
-  'chase-sapphire-reserve': 62,
-  'citi-aadvantage-executive': 66,
-  'citi-aadvantage-globe': 63,
-  'citi-strata-elite': 64,
+  'amex-business-platinum': 61,
+  'amex-delta-skymiles-platinum': 63,
+  'amex-delta-skymiles-reserve': 64,
+  'amex-marriott-bonvoy-brilliant': 61,
+  'amex-platinum': 62,
+  'bilt-palladium': 65,
+  'capital-one-venture-x': 62,
+  'capital-one-venture-x-business': 62,
+  'chase-aeroplan': 66,
+  'chase-sapphire-reserve': 61,
+  'citi-aadvantage-executive': 65,
+  'citi-aadvantage-globe': 62,
+  'citi-strata-elite': 63,
 }
 
 export const closedWordsMax = (

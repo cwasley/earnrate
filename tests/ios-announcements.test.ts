@@ -28,7 +28,7 @@ describe('the announcements switch', () => {
     )
   })
 
-  test('is turned on only in Settings, never during onboarding', async () => {
+  test('is turned on only in Settings or by Tell me after Remind me, never during onboarding', async () => {
     const files = [
       'AddCardsFlow.swift',
       'WalletTab.swift',
@@ -40,15 +40,51 @@ describe('the announcements switch', () => {
     for (const file of files)
       expect(await swift(file)).not.toContain('setAnnouncements')
     expect(await swift('WalletSettingsSheet.swift')).toMatch(
-      /settings\.announcements\.label, isOn: Binding\(get: \{ model\.announcementsOn \}, set: \{ on in\s*Task \{ await model\.setAnnouncements\(on\) \}/,
+      /isOn: Binding\(get: \{ model\.announcementsOn && model\.notificationsAllowed \}, set: \{ on in\s*Task \{ await model\.setAnnouncements\(on\) \}\s*\}\)\) \{\s*NotifyLabel\(title: settings\.announcements\.label/,
     )
     const model = withoutDebug(await swift('AppModel.swift'))
-    expect(model.match(/setAnnouncements\(/g)).toHaveLength(1)
+    expect(model.match(/setAnnouncements\(/g)).toHaveLength(2)
+    expect(body(model, 'func answerNewsOffer(')).toContain(
+      'if yes { Task { await setAnnouncements(true) } }',
+    )
+    expect(model.match(/answerNewsOffer\(/g)).toHaveLength(1)
+    expect(withoutDebug(await swift('WalletTab.swift'))).toMatch(
+      /model\.answerNewsOffer\(true\)[\s\S]*model\.answerNewsOffer\(false\)/,
+    )
   })
 
-  test('has the same (i) beside its privacy line as the switches beside it, with its own footer from the engine', async () => {
+  test('is offered once, only right after Remind me was allowed, while news is off', async () => {
+    const model = await swift('AppModel.swift')
+    const shows = withoutDebug(body(model, 'var showsNewsOffer: Bool'))
+    expect(shows).toContain(
+      'return newsOfferPending && !newsOfferAnswered && remindersOn && notificationsAllowed && !announcementsOn',
+    )
+    expect(model).toContain('private(set) var newsOfferPending = false\n')
+    const accept = body(model, 'func acceptReminderOffer()')
+    expect(accept).toMatch(
+      /let on = await switchReminders\(true\)\s*newsOfferPending = remindersOn && !announcementsOn && !newsOfferAnswered\s*if on \{ await scheduleReminders\(\) \}/,
+    )
+    expect(accept).not.toContain('ReminderSchedule.allow')
+    const answer = body(model, 'func answerNewsOffer(')
+    expect(
+      answer.indexOf(
+        'UserDefaults.standard.set(true, forKey: Self.newsOfferKey)',
+      ),
+    ).toBeLessThan(answer.indexOf('setAnnouncements'))
+    expect(model).toContain(
+      'newsOfferAnswered = UserDefaults.standard.bool(forKey: Self.newsOfferKey)',
+    )
+    const wallet = withoutDebug(await swift('WalletTab.swift'))
+    expect(wallet).toMatch(
+      /if model\.showsReminderOffer, let offer = home\.reminderOffer \{\s*ReminderOfferRow\(offer: offer\)\s*\} else if model\.showsNewsOffer, let offer = home\.reminderOffer \{\s*NewsOfferRow\(offer: offer\)/,
+    )
+    expect(wallet).toContain('Task { await model.acceptReminderOffer() }')
+    expect(wallet).not.toContain('model.setReminders(true)')
+  })
+
+  test('shares the Notify me footnote, its own footer behind the (i) with the other two', async () => {
     expect(await swift('WalletSettingsSheet.swift')).toContain(
-      'SettingFooter(line: settings.announcements.short, privacy: settings.announcements.privacy, more: settings.announcements.footer)',
+      'SettingFooter(privacy: settings.notify.privacy, more: [settings.reminders.footer, settings.cardChanges.footer, settings.announcements.footer])',
     )
     expect(await swift('Models.swift')).toMatch(
       /struct AnnouncementsSetting: Decodable \{[^}]*let footer: String\n/,
@@ -63,7 +99,7 @@ describe('the announcements switch', () => {
     const allow = set.indexOf('let allowed = await ReminderSchedule.allow()')
     expect(allow).toBeGreaterThan(-1)
     const after = set.slice(allow)
-    expect(after).toContain('notificationsDenied = !allowed')
+    expect(after).toContain('noteNotifications(allowed)')
     expect(after).toContain('announcementsOn = allowed')
     expect(after).toContain('await Announcements.setOn(allowed)')
   })

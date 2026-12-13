@@ -2183,13 +2183,20 @@ describe('phase 2: widgets, Siri, Spotlight and reminders', () => {
 
   test('the offer to remind shows only with a deadline in the to-do', () => {
     const dated = walletWith(['chase-freedom-flex'])
-    expect(walletHome({ wallet: dated, today }).reminderOffer?.yes).toBe(
-      'Remind me',
-    )
+    expect(walletHome({ wallet: dated, today }).reminderOffer).toMatchObject({
+      yes: 'Remind me',
+      on: 'Reminders on',
+      news: {
+        ask: 'Also tell me about big card news?',
+        line: 'A new card or a short-lived offer, a few times a year at most.',
+        yes: 'Tell me',
+        no: 'No thanks',
+      },
+    })
     const none = walletWith(['citi-double-cash'])
     expect(walletHome({ wallet: none, today }).reminderOffer).toBeNull()
     expect(walletSettings({ wallet: none }).reminders.label).toBe(
-      'Remind me before deadlines',
+      'Before deadlines',
     )
   })
 })
@@ -6159,6 +6166,10 @@ describe('Next card situations', () => {
     )
     expect(t.picks.every((r) => !r.why.includes('..'))).toBe(true)
     expect(t.how.join(' ')).toMatch(/foreign transaction fee/)
+    expect([t.modeLabel, t.modeLine]).toEqual([
+      "I'm abroad now",
+      'Then every answer in the app counts foreign fees.',
+    ])
 
     const power = travel({
       wallet: walletWith(['chase-sapphire-preferred', 'citi-double-cash']),

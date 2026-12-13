@@ -130,12 +130,14 @@ enum AppTab: Hashable {
     private(set) var nudgeDismissed: Bool
     private(set) var remindersOn: Bool
     private(set) var reminderOfferAnswered: Bool
+    private(set) var newsOfferAnswered: Bool
+    // Only for the visit where Remind me in the to-do turned reminders on.
+    private(set) var newsOfferPending = false
     // The phone has notifications off for earnrate, so reminders can't be.
     private(set) var notificationsDenied = false
     // The phone lets earnrate notify, so card changes can be told.
     private(set) var notificationsAllowed = false
     private(set) var cardChangesOn = CardChanges.on
-    private(set) var cardChangesChosen = CardChanges.chosen
     private(set) var announcementsOn = Announcements.on
     // Goes up each time RootView may ask iOS for its rating prompt.
     private(set) var ratingRequests = 0
@@ -184,6 +186,7 @@ enum AppTab: Hashable {
     nonisolated private static let dataCheckedKey = "cardDataChecked"
     private static let remindersKey = "remindersOn"
     private static let reminderOfferKey = "reminderOfferAnswered"
+    private static let newsOfferKey = "newsOfferAnswered"
     private static let indexedKey = "spotlightIndexedPlaces"
     private static let firstOpenedKey = "firstOpenedDay"
     private static let lastOpenedKey = "lastOpenedDay"
@@ -200,13 +203,26 @@ enum AppTab: Hashable {
     // Not until the saved wallet has loaded, or it flashes for people with cards.
     var showsNudge: Bool { walletLoaded && !hasCards && !nudgeDismissed }
 
-    var showsReminderOffer: Bool { walletHome.reminderOffer != nil && !remindersOn && !reminderOfferAnswered }
+    var showsReminderOffer: Bool {
+        #if DEBUG
+        if screenshotDetail == "news-offer" { return false }
+        #endif
+        return walletHome.reminderOffer != nil && !remindersOn && !reminderOfferAnswered
+    }
+
+    var showsNewsOffer: Bool {
+        #if DEBUG
+        if screenshotDetail == "news-offer" { return walletHome.reminderOffer != nil && !newsOfferAnswered }
+        #endif
+        return newsOfferPending && !newsOfferAnswered && remindersOn && notificationsAllowed && !announcementsOn
+    }
 
     private init() {
         recents = UserDefaults.standard.stringArray(forKey: Self.recentsKey) ?? []
         nudgeDismissed = UserDefaults.standard.bool(forKey: Self.nudgeKey)
         remindersOn = UserDefaults.standard.bool(forKey: Self.remindersKey)
         reminderOfferAnswered = UserDefaults.standard.bool(forKey: Self.reminderOfferKey)
+        newsOfferAnswered = UserDefaults.standard.bool(forKey: Self.newsOfferKey)
         filters = UserDefaults.standard.data(forKey: Self.filtersKey)
             .flatMap { try? JSONDecoder().decode(NextFilters.self, from: $0) } ?? NextFilters()
         // Versions before 1.4 kept no word on whether the reward kind was
@@ -296,8 +312,9 @@ enum AppTab: Hashable {
     // `-EarnrateOpen next`, `big` (Big purchase), `travel` (Abroad), `protection:phone` or `protection:rental`, `store`, `here` (Card for here), `purchases` (Apple Pay purchases), `answer:Whole Foods`, `card:amex-gold`,
     // `compare:amex-gold,chase-sapphire-preferred` (from the first card's page),
     // `wallet:sheet` (scrolled to the cheat sheet), `wallet:deck` (each
-    // card brought forward in turn) or `wallet:worth` (the year's figure's
-    // (i) open), `credits-back` (Back from the score's credits step),
+    // card brought forward in turn), `wallet:worth` (the year's figure's
+    // (i) open) or `wallet:news-offer` (the to-do's big card news offer),
+    // `credits-back` (Back from the score's credits step),
     // `score-race` (a credit marked and put back before its score's card
     // part lands),
     // `settings` (the wallet's settings),
@@ -1822,19 +1839,23 @@ enum AppTab: Hashable {
     // Reminders on or off. Turning them on is when the phone asks to allow
     // notifications; refused, they stay off.
     func setReminders(_ on: Bool) async {
+        if await switchReminders(on) { await scheduleReminders() }
+    }
+
+    // The switch alone, without planning the reminders: true when they're on.
+    private func switchReminders(_ on: Bool) async -> Bool {
         answerReminderOffer()
         guard on else {
             remindersOn = false
             UserDefaults.standard.set(false, forKey: Self.remindersKey)
             await ReminderSchedule.clear()
-            return
+            return false
         }
         let allowed = await ReminderSchedule.allow()
-        notificationsDenied = !allowed
-        notificationsAllowed = allowed
+        noteNotifications(allowed)
         remindersOn = allowed
         UserDefaults.standard.set(allowed, forKey: Self.remindersKey)
-        if allowed { await scheduleReminders() }
+        return allowed
     }
 
     // Watching an offer needs notifications; refused, it stays off.
@@ -1843,12 +1864,9 @@ enum AppTab: Hashable {
             OfferWatch.remove(id)
             return true
         }
-        guard await ReminderSchedule.allow() else {
-            notificationsDenied = true
-            return false
-        }
-        notificationsDenied = false
-        notificationsAllowed = true
+        let allowed = await ReminderSchedule.allow()
+        noteNotifications(allowed)
+        guard allowed else { return false }
         guard let offer: WatchedOffer = try? await request("watchOffer", ["id": id]) else { return false }
         OfferWatch.add(offer)
         return true
@@ -1889,22 +1907,57 @@ enum AppTab: Hashable {
         UserDefaults.standard.set(true, forKey: Self.reminderOfferKey)
     }
 
+    // Remind me in the to-do. Allowed, it offers big card news once, with
+    // no second ask to allow notifications.
+    // "Reminders on" shows before they're planned, which takes a moment.
+    func acceptReminderOffer() async {
+        let on = await switchReminders(true)
+        newsOfferPending = remindersOn && !announcementsOn && !newsOfferAnswered
+        if on { await scheduleReminders() }
+    }
+
+    func answerNewsOffer(_ yes: Bool) {
+        newsOfferAnswered = true
+        UserDefaults.standard.set(true, forKey: Self.newsOfferKey)
+        if yes { Task { await setAnnouncements(true) } }
+    }
+
     // Whether notifications were turned off in the Settings app since.
     func checkNotifications() async {
+        #if DEBUG
+        // `-EarnrateOpen settings:notify-off`: as with notifications off in the Settings app.
+        if screenshotDetail == "notify-off" {
+            notificationsDenied = true
+            notificationsAllowed = false
+            return
+        }
+        // `-EarnrateOpen settings:news`: as once notifications are allowed.
+        if screenshotDetail == "news" {
+            notificationsDenied = false
+            notificationsAllowed = true
+            cardChangesOn = CardChanges.on
+            return
+        }
+        #endif
         notificationsDenied = await ReminderSchedule.denied()
         notificationsAllowed = await CardChanges.allowed()
+        cardChangesOn = CardChanges.on
+    }
+
+    // After an ask to allow notifications.
+    private func noteNotifications(_ allowed: Bool) {
+        notificationsDenied = !allowed
+        notificationsAllowed = allowed
+        cardChangesOn = CardChanges.on
     }
 
     // Card change notifications on or off. On, the phone asks to allow
     // notifications if it never has, as turning on reminders does.
     func setCardChanges(_ on: Bool) async {
         cardChangesOn = on
-        cardChangesChosen = true
         CardChanges.setOn(on)
         guard on else { return }
-        let allowed = await ReminderSchedule.allow()
-        notificationsDenied = !allowed
-        notificationsAllowed = allowed
+        noteNotifications(await ReminderSchedule.allow())
     }
 
     // Announcements on or off: on asks to allow notifications if the phone
@@ -1917,8 +1970,7 @@ enum AppTab: Hashable {
             return
         }
         let allowed = await ReminderSchedule.allow()
-        notificationsDenied = !allowed
-        notificationsAllowed = allowed
+        noteNotifications(allowed)
         announcementsOn = allowed
         await Announcements.setOn(allowed)
         if allowed { await Announcements.plan() }

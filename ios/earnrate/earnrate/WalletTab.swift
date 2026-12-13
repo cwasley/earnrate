@@ -274,6 +274,9 @@ private struct WalletList: View {
                     }
                     if model.showsReminderOffer, let offer = home.reminderOffer {
                         ReminderOfferRow(offer: offer)
+                    } else if model.showsNewsOffer, let offer = home.reminderOffer {
+                        NewsOfferRow(offer: offer)
+                            .id(Self.newsOfferId)
                     }
                 } header: {
                     Text(home.todoTitle)
@@ -313,6 +316,7 @@ private struct WalletList: View {
     private static let sheetId = "sheet"
     private static let todoId = "todo"
     private static let worthId = "worth"
+    private static let newsOfferId = "news-offer"
 
     private func currentScore() -> WalletScore? {
         #if DEBUG
@@ -330,6 +334,14 @@ private struct WalletList: View {
         case "worth":
             try? await Task.sleep(for: .milliseconds(1500))
             proxy.scrollTo(Self.worthId, anchor: .bottom)
+        case "news-offer":
+            for _ in 0..<40 where !model.showsNewsOffer || home.reminderOffer == nil {
+                try? await Task.sleep(for: .milliseconds(250))
+            }
+            for pause in [800, 800] {
+                try? await Task.sleep(for: .milliseconds(pause))
+                proxy.scrollTo(Self.newsOfferId, anchor: .center)
+            }
         case "deck":
             for step in 1...8 {
                 try? await Task.sleep(for: .milliseconds(1100))
@@ -618,19 +630,64 @@ private struct ReminderOfferRow: View {
                 Image(systemName: "bell")
                     .foregroundStyle(.tint)
             }
-            HStack(spacing: 8) {
-                Button(offer.yes) {
-                    Task { await model.setReminders(true) }
-                }
-                .buttonStyle(AccentButtonStyle())
-                Button(offer.no) {
-                    withAnimation { model.answerReminderOffer() }
-                }
-                .font(.subheadline.weight(.semibold))
-                .buttonStyle(.borderless)
+            OfferButtons(yes: offer.yes, no: offer.no) {
+                Task { await model.acceptReminderOffer() }
+            } onNo: {
+                withAnimation { model.answerReminderOffer() }
             }
         }
         .padding(.vertical, 4)
+    }
+}
+
+// Right after Remind me was allowed, in its place: reminders are on, and
+// big card news is offered once. Either answer puts it away for good.
+private struct NewsOfferRow: View {
+    @Environment(AppModel.self) private var model
+    let offer: WalletHome.ReminderOffer
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("\(Image(systemName: "checkmark")) \(offer.on)")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Color.positive)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(offer.news.ask)
+                    .font(.subheadline)
+                Text(offer.news.line)
+                    .font(.footnote)
+                    .foregroundStyle(Color.inkSecondary)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            OfferButtons(yes: offer.news.yes, no: offer.news.no) {
+                withAnimation { model.answerNewsOffer(true) }
+            } onNo: {
+                withAnimation { model.answerNewsOffer(false) }
+            }
+        }
+        .padding(.vertical, 4)
+    }
+}
+
+// Side by side, stacked at the accessibility sizes.
+private struct OfferButtons: View {
+    let yes: String
+    let no: String
+    let onYes: () -> Void
+    let onNo: () -> Void
+    @Environment(\.dynamicTypeSize) private var size
+
+    var body: some View {
+        let layout = size.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(spacing: 8))
+        layout {
+            Button(yes, action: onYes)
+                .buttonStyle(AccentButtonStyle())
+            Button(no, action: onNo)
+                .font(.subheadline.weight(.semibold))
+                .buttonStyle(.borderless)
+        }
     }
 }
 

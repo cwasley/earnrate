@@ -71,8 +71,8 @@ export const FEE_CHECK_TITLE = 'Is the fee worth it?'
 export const FEE_CHECK_COUNTED = "What's counted"
 export const FEE_CHECK_NOT_COUNTED = 'Not counted'
 export const FEE_CHECK_COMPARED = 'Compared with'
-// Over the two bars: what the card gives back, then its fee.
-export const FEE_CHECK_GIVES_BACK = 'Gives back'
+// Over the two bars: what the card earns, then its fee.
+export const FEE_CHECK_EARNS = 'Earns'
 export const FEE_CHECK_FEE = 'Fee'
 // Under the perks opened from "and N more", the way back.
 export const FEE_CHECK_FEWER = 'Show fewer'
@@ -114,6 +114,7 @@ type LevelBasis = {
   id: FeeCheckLevelId
   name: string // "Typical", "A few trips"
   hint: string // "About $1,990 a month on everything"
+  short: string // the same beside its question: "$1,990 a month"
   lead: string // the sentence's start: "At typical spending"
   baseline: Side & { curve: Curve }
   cards: Side | null
@@ -214,6 +215,10 @@ export type FeeCheckView = {
     options: { id: FeeCheckLevelId; name: string }[]
     selected: FeeCheckLevelId
     hint: string
+    // What the choice means, shortened to sit on its question's line:
+    // "$1,990 a month", "3 trips, $1,000 a year". What it leaves out is in
+    // "What's counted".
+    short: string
   } | null
   rows: { title: string; items: FeeCheckRow[] }
   // Null for a card with no perks to name.
@@ -294,6 +299,7 @@ const rateWords = (r: FeeRate) =>
 
 const roundTrips = (n: number) =>
   `${String(n)} round ${n === 1 ? 'trip' : 'trips'}`
+const tripCount = (n: number) => `${String(n)} ${n === 1 ? 'trip' : 'trips'}`
 const shortBrand = (b: { name: string; short_name?: string | undefined }) =>
   b.short_name ?? b.name
 
@@ -744,6 +750,10 @@ export function feeCheckBasis(
           counted.length > 0
             ? `${roundTrips(trips)}, ${wholeDollars(yearly)} a year, ${BAGS}`
             : `About ${wholeDollars(yearly)} a year`,
+        short:
+          counted.length > 0
+            ? `${tripCount(trips)}, ${wholeDollars(yearly)} a year`
+            : `${wholeDollars(yearly)} a year`,
         lead:
           counted.length > 0
             ? `With ${roundTrips(trips)} and ${wholeDollars(yearly)} a year at ${shortBrand(brand)},`
@@ -783,6 +793,7 @@ export function feeCheckBasis(
         id,
         name: id === 'typical' && yours ? 'Yours' : LEVEL_NAMES[id],
         hint: `About ${wholeDollars(monthly * factor)} a month on everything`,
+        short: `${wholeDollars(monthly * factor)} a month`,
         lead: leads[id],
         baseline: baselineSide(
           catalog,
@@ -952,6 +963,31 @@ export function feeCheckBasis(
   }
 }
 
+// What the tap's short meanings leave out ("on everything", "round",
+// "one bag"), said in "What's counted" under the line on spending it
+// changes. Only on screen: an answer in words keeps its own lines.
+function withTapNote(
+  b: FeeCheckBasis,
+  tapShown: boolean,
+  lines: string[],
+): string[] {
+  const note =
+    b.tap.kind === 'spending'
+      ? 'Less and More are half and twice that, on everything.'
+      : b.perksLabel === ''
+        ? ''
+        : `A trip is a round trip, with ${BAGS} checked each way.`
+  if (!tapShown || note === '') return lines
+  const at = lines.findIndex((l) =>
+    b.tap.kind === 'spending'
+      ? l.startsWith('The spending is ')
+      : l.includes(' spending comes on top: '),
+  )
+  return at < 0
+    ? [...lines, note]
+    : [...lines.slice(0, at + 1), note, ...lines.slice(at + 1)]
+}
+
 // What's counted next to the person's cards at a level that books a travel
 // line direct for every card: the card's own site bookings on the other
 // lines, and the line that says so last.
@@ -978,6 +1014,7 @@ export function feeCheckCollapsed(v: FeeCheckView): string[] {
   return [
     v.headline,
     ...(v.zero === null ? [] : [v.zero.note]),
+    `${FEE_CHECK_EARNS} ${wholeDollars(v.covered)}`,
     ...v.parts.map((p) => `${p.label} ${wholeDollars(p.value)}`),
     ...(v.potential === null
       ? []
@@ -985,7 +1022,7 @@ export function feeCheckCollapsed(v: FeeCheckView): string[] {
     `${FEE_CHECK_FEE} ${wholeDollars(v.fee)}`,
     ...(v.zero === null ? [`${v.result} ${v.resultNote}`] : []),
     ...(v.breakEven === null ? [] : [v.breakEven]),
-    ...(v.tap === null ? [] : [v.tap.ask, v.tap.hint]),
+    ...(v.tap === null ? [] : [v.tap.ask, v.tap.short]),
     ...(v.notCounted === null
       ? []
       : [FEE_CHECK_NOT_COUNTED, ...v.notCounted.shown]),
@@ -1135,6 +1172,7 @@ export function feeCheckView(
           options: b.levels.map((l) => ({ id: l.id, name: l.name })),
           selected: lv.id,
           hint: lv.hint,
+          short: lv.short,
         }
       : null
 
@@ -1272,10 +1310,13 @@ export function feeCheckView(
         : `Covers its fee if a ${b.points.unit} is worth ${num(pointValue)}¢`,
     pointValue,
     credits: creditPicker,
-    counted:
+    counted: withTapNote(
+      b,
+      tap !== null,
       against === 'cards' && b.counted.cards !== null
         ? directCounted(b.counted.cards, lv.direct)
         : b.counted.baseline,
+    ),
     said: (against === 'cards' ? lv.said.cards : null) ?? lv.said.baseline,
     sentence,
     ifMarked,

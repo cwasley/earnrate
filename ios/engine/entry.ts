@@ -87,7 +87,7 @@ import {
   FEE_CHECK_COUNTED,
   FEE_CHECK_FEE,
   FEE_CHECK_FEWER,
-  FEE_CHECK_GIVES_BACK,
+  FEE_CHECK_EARNS,
   FEE_CHECK_NOT_COUNTED,
   FEE_CHECK_TITLE,
   feeCheckBasis,
@@ -3178,7 +3178,7 @@ export type TodoRow = {
   cards: { cardId: string; name: string; art: CardArt }[]
 }
 
-// Rows alike but for the card ("Set up DoorDash non-restaurant credit" on
+// Rows alike but for the card ("Set up DoorDash groceries credit" on
 // three Chase cards) as one row, where the first of them was.
 function groupTodo(rows: (TodoRow & { name: string })[]): TodoRow[] {
   const key = (r: TodoRow & { name: string }) =>
@@ -3298,7 +3298,14 @@ export type WalletHome = {
   problems: string[]
   // Asked once, beside the to-do, when something in it has a deadline a
   // reminder could fall before.
-  reminderOffer: { text: string; yes: string; no: string } | null
+  reminderOffer: {
+    text: string
+    yes: string
+    no: string
+    on: string
+    // Asked once under `on`, right after Remind me was tapped and allowed.
+    news: { ask: string; line: string; yes: string; no: string }
+  } | null
   // The What changed list's row, while there are saved cards.
   changes: { title: string; count: string } | null
   // The earnrate score's link, shown before the slow score arrives; null
@@ -4577,30 +4584,25 @@ export type WalletSettings = {
   othersTitle: string
   otherToggles: Toggle[]
   otherMenus: Menu[]
-  // Each setting's footer is one short line and where it's worked out;
-  // `footer`, where there's more to say, is a tap away.
+  // The three notification switches share one group and one footnote; each
+  // `footer` is behind the footnote's (i).
+  notify: { title: string; privacy: string }
   reminders: {
-    title: string
     label: string
     short: string
-    privacy: string
     footer: string
     denied: string // when the phone has notifications off for earnrate
     openSettings: string
   }
   cardChanges: {
-    title: string
     label: string
     short: string
-    privacy: string
     footer: string
   }
   // Off unless turned on (`newsMornings` in news.ts).
   announcements: {
-    title: string
     label: string
     short: string
-    privacy: string
     footer: string
   }
   points: {
@@ -4672,6 +4674,7 @@ export function walletSettings(request: {
     otherToggles: toggles.filter((t) => !relevant(t.id)),
     otherMenus: menus.filter((m) => !tiersUsed(m)),
     spending: mySpendingRow(request.spending),
+    notify: NOTIFY_SETTINGS,
     reminders: REMINDER_SETTING,
     cardChanges: CARD_CHANGES_SETTING,
     announcements: ANNOUNCEMENTS_SETTING,
@@ -5177,19 +5180,15 @@ const WHAT_CHANGED = {
 }
 
 const CARD_CHANGES_SETTING = {
-  title: 'Card changes',
-  label: 'Tell me when my cards change',
-  short: 'When a bank changes a rate, fee or credit.',
-  privacy: 'Worked out on this phone',
+  label: 'When my cards change',
+  short: 'A rate, fee or credit',
   footer:
     "earnrate checks each time it gets new card data, and tells you only about changes to cards you've saved, made since you saved them.",
 }
 
 const ANNOUNCEMENTS_SETTING = {
-  title: 'News from earnrate',
-  label: 'Tell me about big card news',
-  short: 'A new card or a short-lived offer, a few times a year at most.',
-  privacy: 'Picked on this phone, nothing sent',
+  label: 'Big card news',
+  short: 'A new card or a short-lived offer, a few times a year',
   footer:
     'earnrate sends every phone the same short list with its card data. Your phone picks what fits your cards on its own.',
 }
@@ -5768,7 +5767,7 @@ export function compareCards(request: {
 // Next card: the welcome-offer ranking for the saved cards (or none), and
 // Best setups.
 
-// "Is the fee worth it?" on a card page: what it gives back in four colors
+// "Is the fee worth it?" on a card page: what it earns in four colors
 // over its fee, two bars on one scale, then how far ahead or short. The
 // slow part (`cardFeeCheck`) works out every level once; each tap after that
 // (a level, the brand tap, "Compared with", a credit) is `feeCheckView`,
@@ -5785,10 +5784,10 @@ export type FeeCheckLegend = {
 
 export type FeeCheckScreen = FeeCheckView & {
   legend: FeeCheckLegend[]
-  // Over the two bars: "Gives back", "$459", then "Fee", "$229".
-  givesBack: { label: string; value: string }
+  // Over the two bars: "Earns", "$459", then "Fee", "$229".
+  earns: { label: string; value: string }
   feeLegend: { label: string; value: string }
-  spoken: string // the bars' legend and the fee, for VoiceOver
+  spoken: string // what it earns, the legend and the fee, for VoiceOver
   // "and 4 more" opens the perks not shown; "Show fewer" ends them.
   more: string | null
   fewer: string
@@ -5824,14 +5823,15 @@ function feeCheckScreen(v: FeeCheckView, held: boolean): FeeCheckScreen {
           },
         ]),
   ]
+  const earns = { label: FEE_CHECK_EARNS, value: wholeDollars(v.covered) }
   const feeLegend = { label: FEE_CHECK_FEE, value: wholeDollars(v.fee) }
   const more = v.notCounted?.more.length ?? 0
   return {
     ...v,
     legend,
-    givesBack: { label: FEE_CHECK_GIVES_BACK, value: wholeDollars(v.covered) },
+    earns,
     feeLegend,
-    spoken: [...legend, feeLegend]
+    spoken: [earns, ...legend, feeLegend]
       .map((x) => `${x.label} ${x.value}`)
       .join(', '),
     more: more === 0 ? null : morePerks(v.notCounted?.shown.length ?? 0, more),
@@ -6616,6 +6616,7 @@ export type TravelRow = {
 export type Travel = {
   title: string
   modeLabel: string // the switch that ranks answers for paying abroad
+  modeLine: string
   bestTitle: string
   best: TravelRow | null // the person's best card abroad
   allCharge: string | null // every saved card charges a fee
@@ -6631,7 +6632,8 @@ export type Travel = {
 
 const TRAVEL = {
   title: TRAVEL_TITLE,
-  modeLabel: 'Rank answers for paying abroad',
+  modeLabel: "I'm abroad now",
+  modeLine: 'Then every answer in the app counts foreign fees.',
   bestTitle: 'Your best card abroad',
   allCharge: 'All of your cards charge a foreign fee',
   yoursTitle: 'Your other cards abroad',
@@ -6723,6 +6725,7 @@ export function travel(request: { wallet?: unknown; today?: string }): Travel {
   return {
     title: TRAVEL.title,
     modeLabel: TRAVEL.modeLabel,
+    modeLine: TRAVEL.modeLine,
     bestTitle: TRAVEL.bestTitle,
     best: best ?? null,
     allCharge:
@@ -10210,11 +10213,14 @@ export type Reminder = {
   opens: TodoRow['opens']
 }
 
-const REMINDER_SETTING = {
-  title: 'Reminders',
-  label: 'Remind me before deadlines',
-  short: 'Activations, credits, bonus deadlines and fees.',
+const NOTIFY_SETTINGS = {
+  title: 'Notify me',
   privacy: 'Set on this phone, nothing sent',
+}
+
+const REMINDER_SETTING = {
+  label: 'Before deadlines',
+  short: 'Activations, credits, bonuses and fees',
   footer:
     "earnrate reminds you a few days before you need to activate a bonus, choose categories at your bank or use a credit, two weeks before a welcome bonus's spending deadline, and a month before a card's annual fee.",
   denied: 'Notifications for earnrate are off in the Settings app.',
@@ -10225,6 +10231,13 @@ const REMINDER_OFFER = {
   text: 'Get a reminder before deadlines like these.',
   yes: 'Remind me',
   no: 'No thanks',
+  on: 'Reminders on',
+  news: {
+    ask: 'Also tell me about big card news?',
+    line: 'A new card or a short-lived offer, a few times a year at most.',
+    yes: 'Tell me',
+    no: 'No thanks',
+  },
 }
 
 // The date an item is reminded ahead of: its deadline, or the day a bonus
