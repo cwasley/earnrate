@@ -134,7 +134,10 @@ import type {
 import { cardValuation, unpooledNotes, type Valuation } from './valuation.ts'
 import { isTaxPayment, taxFeeLines, taxPaidAtHome } from './tax-payments.ts'
 import {
+  assumedBooking,
+  bookedThroughAssumptions,
   creditOnlyAtSite,
+  otherBookingLines,
   isTravelSite,
   namedByRule,
   noteAtBooking,
@@ -1454,6 +1457,7 @@ function assumptionsFor(
   )
   const place = placeAssumption(merchant, isForeign(purchase))
   if (place !== null) assumptions.push(place)
+  assumptions.push(...bookedThroughAssumptions(catalog, merchant))
   if (isForeign(purchase)) assumptions.push(FOREIGN_ASSUMPTION)
   if (entries.some((e) => e.through !== null))
     assumptions.push(TRAVEL_SITES_ASSUMPTION)
@@ -1573,7 +1577,13 @@ export function recommend(
   ),
   options: RecommendOptions = {},
 ): Recommendation {
-  const merchant = byAmount(catalog, given, asked.amount)
+  const assumedKind =
+    options.travelSites === true ? assumedBooking(catalog, given) : null
+  const merchant = byAmount(
+    catalog,
+    assumedKind?.booking ?? given,
+    asked.amount,
+  )
   const purchase = taxPaidAtHome(
     placedPurchase(asked, merchant),
     merchant.category,
@@ -1781,6 +1791,46 @@ export function recommend(
       })
     }
   }
+  // A bare site answered as one kind of its bookings: each other kind (and
+  // anything else there) where another card earns more than the pick, or
+  // where the best card earns another rate than the headline's.
+  const otherBest: Parameters<typeof otherBookingLines>[0] = []
+  for (const other of assumedKind?.others ?? []) {
+    if (!winner) break
+    const there = rankEntries(
+      catalog,
+      wallet,
+      purchase,
+      other.merchant,
+      other.merchant.category,
+      options,
+    ).entries
+    const best = there[0]
+    const picked = there.find((e) => e.card.id === winner.card.id)
+    const beats =
+      best !== undefined &&
+      best.effectiveReturnPct > (picked?.effectiveReturnPct ?? 0) + EPSILON
+    const lead = beats || !picked ? best : picked
+    if (
+      lead &&
+      (beats || Math.abs(lead.rateReturnPct - winner.rateReturnPct) > EPSILON)
+    )
+      otherBest.push({
+        other,
+        card: displayName(lead),
+        cardId: lead.card.id,
+        pct: lead.rateReturnPct,
+      })
+    if (best && beats) {
+      bookedAs.push({
+        merchantId: other.merchant.merchantId ?? '',
+        name: other.merchant.resolvedName,
+        cardId: best.card.id,
+        effectiveReturnPct: best.rateReturnPct,
+      })
+    }
+  }
+  notes.push(...otherBookingLines(otherBest))
   const sites = siteMode(
     catalog,
     merchant,

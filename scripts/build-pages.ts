@@ -175,7 +175,11 @@ import {
   viaSite,
   viaSites,
 } from './pages/travel-sites.ts'
-import { countedForKinds, siteCreditLines } from '../src/engine/travel-sites.ts'
+import {
+  bookedThroughAssumptions,
+  countedForKinds,
+  siteCreditLines,
+} from '../src/engine/travel-sites.ts'
 import { EVERYDAY_PURCHASES } from '../src/engine/cheat-sheet.ts'
 import {
   comparePairs,
@@ -798,8 +802,9 @@ function membersOnly(r: Exploration): string {
 
 // Under a ranking that counts travel sites, the cards that earn the most
 // booked direct; for a hotel, airline or rental company, the site booking
-// that would earn more; for a travel site, its bookings that do. From the
-// engine's lines, except the booked-direct one, which the list replaces.
+// that would earn more; for a travel site, its bookings that do, after the
+// kind of booking it's ranked as. From the engine's lines, except the
+// booked-direct one, which the list replaces.
 function travelSiteLines(page: Page, r: Exploration): string {
   const [top] = ranked(r)
   const direct = directResults.get(page.slug)
@@ -822,7 +827,10 @@ function travelSiteLines(page: Page, r: Exploration): string {
     const c = siteCredit(e)
     return c ? [c.note, ...(i === 0 ? [c.assumption] : [])] : []
   })
-  return `${list}${first ? line(first) : ''}${rest.length > 1 ? finePrint(rest.map(line), `${String(rest.length)} more kinds of booking`) : rest.map(line).join('')}${credits.length > 0 ? finePrint([`<ul>${credits.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>`], 'Travel-site credits') : ''}`
+  const assumed = r.merchant.bookedThrough?.assumed
+    ? bookedThroughAssumptions(catalog, r.merchant)
+    : []
+  return `${list}${assumed.map(line).join('')}${first ? line(first) : ''}${rest.length > 1 ? finePrint(rest.map(line), `${String(rest.length)} more kinds of booking`) : rest.map(line).join('')}${credits.length > 0 ? finePrint([`<ul>${credits.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>`], 'Travel-site credits') : ''}`
 }
 
 function renderPage(page: Page, all: Page[], r: Exploration): string {
