@@ -2660,7 +2660,7 @@ describe('reminders day by day, as the phone keeps them', () => {
         '2026-12-28',
         '2 credits run out Thursday',
         null,
-        'DoorDash non-restaurant on Chase Freedom Flex and Chase Sapphire Preferred',
+        'DoorDash on Chase Freedom Flex and Chase Sapphire Preferred',
       ],
     ])
     const [instacart] = arrivals(

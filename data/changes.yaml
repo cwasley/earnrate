@@ -3,6 +3,23 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.13'
+  date: 2026-12-13
+  changes:
+    - cause: wording
+      cards:
+        [
+          chase-sapphire-preferred,
+          chase-freedom-unlimited,
+          chase-freedom-flex,
+          chase-freedom-rise,
+          chase-ink-business-preferred,
+        ]
+      field: credits.doordash-non-restaurant.listed.name
+      was: DoorDash non-restaurant
+      now: DoorDash
+      summary: The $10 DoorDash promo is called DoorDash, so reminders read "Remember to enroll in DoorDash with Chase." What it pays on still says one non-restaurant DoorDash order. Sapphire Reserve keeps the longer name beside its $15 DoorDash credit. No amount or answer pick changes.
+
 - version: '2026.12.12.4'
   date: 2026-12-12
   changes:

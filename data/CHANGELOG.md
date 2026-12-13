@@ -2,6 +2,10 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.13
+
+Chase's $10 non-restaurant DoorDash promo is called "DoorDash" rather than "DoorDash non-restaurant" on the five cards where it's the only DoorDash credit: Sapphire Preferred (`chase-sapphire-preferred`), Freedom Unlimited (`chase-freedom-unlimited`), Freedom Flex (`chase-freedom-flex`), Freedom Rise (`chase-freedom-rise`) and Ink Business Preferred (`chase-ink-business-preferred`). The old name read badly in sentences such as the reminder "Remember to enroll in DoorDash non-restaurant with Chase." What it pays on still says "one non-restaurant DoorDash order, such as groceries or retail". All five change together so a wallet with several of them still gets one DoorDash row in the to-do. The credit's id is unchanged, so saved answers about it keep working. Sapphire Reserve (`chase-sapphire-reserve`) keeps the longer name, since it also has a $15 DoorDash credit. No amount, period, date or source changed.
+
 ## 2026.12.12.4
 
 Three names for travel sites earnrate already knows, which answers took for unknown stores: "AAdvantage hotel" finds AAdvantage Hotels (`aadvantage-hotels`), so "AAdvantage hotel booking" does too, "AAdvantage car rental" finds AAdvantage Cars (`aadvantage-cars`), and "Bank of America travel portal" finds the Bank of America Travel Center (`bofa-travel-center`). "Bank of America travel" alone isn't a name for it, since it starts the Bank of America Travel Rewards card's name. No rate, credit or offer changed.
