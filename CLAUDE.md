@@ -41,20 +41,14 @@ Each area's rules sit in a `CLAUDE.md` in its folder, which Claude Code loads wh
 - `src/sources/CLAUDE.md`: the source checker (points to `data/CLAUDE.md`).
 - `src/mcp/CLAUDE.md`: the MCP server, `strictInput`, stdio, and the tool and prompt lists in `mcpb/manifest.json` (also `mcpb/CLAUDE.md`). `chatgpt/CLAUDE.md`: the ChatGPT package.
 - `site/CLAUDE.md`: earnrate.dev: what may leave the browser and its four exceptions (Apple Wallet form, usage counting, wallet sync, report links), `/statement`, `/rate`, `/sheet`, selector privacy, preview, service worker, card art.
-- `scripts/CLAUDE.md`: the static pages (`scripts/build-pages.ts`, `scripts/pages/`): indexing, titles, `lastmod`, IndexNow, preview images, comparisons.
+- `scripts/CLAUDE.md`: the static pages (`scripts/build-pages.ts`, `scripts/pages/`): indexing, titles, `lastmod`, IndexNow, preview images, comparisons. Also releasing and deploying.
 - `remote/CLAUDE.md`: the hosted server: sign-in, vaults, the synced-wallet API, logs and counts, rate limits, the live check. `monitor/CLAUDE.md`: the check dispatcher.
 - `ios/CLAUDE.md`: how the iPhone app gets card data, the JavaScriptCore `URL` shim.
 - `pass/CLAUDE.md`: the Apple Wallet pass signer at `pass.earnrate.dev`.
 
 ## Releasing
 
-1. Run `yarn check:no-minus` (the no-minus sweeps over every card; `yarn validate` sweeps a named set). Bump `version` in `package.json`, both versions in `server.json` and the one in `mcpb/manifest.json` (tests keep them in step), commit and push. The plugin has its own version: it holds no earnrate code, only the hosted server's address, so bump `plugin/.claude-plugin/plugin.json` only when files under `plugin/` change. The plugin directory scans each push that changes it; with auto-publish on, a version that passes its checks goes live. The connector listing needs nothing for server changes, except a listing edit (reviewer-approved) when tool names change.
-2. Create a GitHub release tagged `v<version>`. `.github/workflows/release.yml` validates, checks the tag, and runs `npm stage publish --provenance` through npm trusted publishing (no npm token in the repo), then builds `earnrate.mcpb` (the Claude Desktop one-click install, `yarn mcpb:pack`), smoke-tests it and attaches it to the release.
-3. Collin approves the staged version on npmjs.com (Staged Packages) with 2FA. Nothing is live until then.
-4. Once `npm view earnrate version` shows it, `gh workflow run registry.yml` updates the MCP registry entry, including the hosted server in `remotes` (`.github/workflows/registry.yml`: GitHub OIDC, no token). Fallback on the laptop: `mcp-publisher login github`, then `mcp-publisher publish`.
-5. Run `yarn deploy remote` (`scripts/CLAUDE.md`, Deploying; it ends with the live check): the hosted server's `list_wallet` says "Running earnrate <version> (<commit>, data <version>)" from its build, so until then it names the previous release. The Claude plugin (`plugin/`) and the ChatGPT package (`chatgpt/`) keep their own versions.
-
-A data release (any change under `data/`) also needs the site, the hosted server and the pass signer redeployed: see `data/CLAUDE.md`.
+The steps are in `scripts/CLAUDE.md` (Releasing): `yarn check:no-minus`, the version in four files, a GitHub release that stages the npm package for Collin's 2FA approval, the registry workflow, then `yarn deploy remote`. Nothing is live until he approves. A data release (any change under `data/`) also needs the site, the hosted server and the pass signer redeployed: see `data/CLAUDE.md`.
 
 ## Working agreement
 
@@ -73,7 +67,7 @@ Every PR pays the same fixed cost (checks, CI, a review), so pay it once per bat
 - Small change (wording, layout, style or one card's data; one area; under ~150 lines; no ranking math, schema, wallet, sync, sign-in, privacy or MCP tool list): the agent runs the covering tests and `yarn check:fast`, plus `yarn ios:sim shoot` at default and largest text for an iPhone screen. Anything else also runs `yarn validate` once.
 - A different agent checks each agent PR's diff, started when the PR opens so it runs beside CI.
 - Several green PRs at once (Collin, 2026-12-11): when they touch different files, merge them one after another without bringing each up to date first (no `gh pr update-branch`, no second CI run). Main's own CI run after each merge checks the combination, so never deploy, release or cut a build from main until its latest run is green. PRs that touch the same files, or a data change beside code that reads that data, still go one at a time: merge, update the next, wait for CI.
-- Once per build or release, not per merge: wide test, smoke run, rc and Desktop test (every npm version), `check:no-minus`, `SURFACES.md`, handoff. The new-user walk is for a feature merge.
+- Once per build or release, not per merge: wide test, smoke run, rc and Desktop test (every npm version), `check:no-minus`, `SURFACES.md` (in `~/Desktop/earnrate_review/`), handoff. The new-user walk is for a feature merge.
 - Surfaces may ship at different times (Collin, 2026-12-12): a feature goes out on whichever surface is ready, and none waits for another. Every gap is tagged the day it opens: a line in `SURFACES.md`'s parity list saying which surfaces are ahead and which are behind, removed when the last one has it. A fix to a wrong card pick, rate or dollar figure is not a feature: it still reaches the site, hosted server and pass that day. Other data fixes share a daily data release and deploy. Pure wording rides the next npm release.
 
 ## Test-and-fix rounds (Collin, 2026-12-07)

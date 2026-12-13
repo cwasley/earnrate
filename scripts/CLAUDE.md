@@ -14,6 +14,16 @@
 - The home page's counts, sample cheat sheet and quoted answer are filled in at build time by `scripts/landing.ts` (the `<!--earnrate:…-->` placeholders in `site/index.html`), and `node scripts/make-images.ts` redraws the icons, `favicon.ico`, the Desktop bundle icon and the social preview.
 - earnrate.dev's own rules (what may leave the browser, counting, selector privacy) are in `site/CLAUDE.md`.
 
+## Releasing
+
+1. Run `yarn check:no-minus` (the no-minus sweeps over every card; `yarn validate` sweeps a named set). Bump `version` in `package.json`, both versions in `server.json` and the one in `mcpb/manifest.json` (tests keep them in step), commit and push. The plugin has its own version: it holds no earnrate code, only the hosted server's address, so bump `plugin/.claude-plugin/plugin.json` only when files under `plugin/` change. The plugin directory scans each push that changes it; with auto-publish on, a version that passes its checks goes live. The connector listing needs nothing for server changes, except a listing edit (reviewer-approved) when tool names change.
+2. Create a GitHub release tagged `v<version>`. `.github/workflows/release.yml` validates, checks the tag, and runs `npm stage publish --provenance` through npm trusted publishing (no npm token in the repo), then builds `earnrate.mcpb` (the Claude Desktop one-click install, `yarn mcpb:pack`), smoke-tests it and attaches it to the release.
+3. Collin approves the staged version on npmjs.com (Staged Packages) with 2FA. Nothing is live until then.
+4. Once `npm view earnrate version` shows it, `gh workflow run registry.yml` updates the MCP registry entry, including the hosted server in `remotes` (`.github/workflows/registry.yml`: GitHub OIDC, no token). Fallback on the laptop: `mcp-publisher login github`, then `mcp-publisher publish`.
+5. Run `yarn deploy remote` (Deploying, below; it ends with the live check): the hosted server's `list_wallet` says "Running earnrate <version> (<commit>, data <version>)" from its build, so until then it names the previous release. The Claude plugin (`plugin/`) and the ChatGPT package (`chatgpt/`) keep their own versions.
+
+A data release (any change under `data/`) also needs the site, the hosted server and the pass signer redeployed: see `data/CLAUDE.md`.
+
 ## Deploying
 
 - `yarn deploy [remote] [site] [pass]` (`scripts/deploy.ts`; no names means all three, always in that order) is how the hosted server, the site and the pass signer go out. It runs `yarn remote:deploy`, `yarn site:deploy` and `yarn pass:deploy`, which still work alone but check nothing: use one directly only when the preflight itself is what's broken. `monitor/` isn't part of it (`yarn monitor:deploy`).
