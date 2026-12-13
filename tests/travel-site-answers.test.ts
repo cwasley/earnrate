@@ -6,6 +6,7 @@ import { verdictDetail } from '../src/engine/text.ts'
 import { formatRecommendation } from '../src/format/recommendation.ts'
 import {
   normalizeMerchantName,
+  resolveMerchantById,
   resolvePlace,
 } from '../src/merchants/resolve.ts'
 import type { Merchant } from '../src/schema/merchant.ts'
@@ -402,4 +403,256 @@ describe('a store that is booked on one travel site, named with another', () => 
       resolvePlace(catalog, 'American Express Travel airbnb', null).merchantId,
     ).toBe('airbnb-amex-travel')
   })
+})
+
+const everyCard = (merchant: string) =>
+  exploreCards(
+    catalog,
+    { merchant, category: null, amount: null, channel: null, date },
+    {
+      filters: ALL_PERSONAL_CARDS,
+      memberships: [],
+      valuations: {},
+      travelSites: true,
+    },
+  )
+
+describe('a brand or a kind of booking named with a travel site or agency', () => {
+  const resolution = (text: string) => {
+    const r = resolvePlace(catalog, text, null)
+    return [r.merchantId, r.resolvedName, r.bookedThrough ?? null]
+  }
+
+  test.each([
+    'Hilton through Chase Travel',
+    'Hilton on Chase Travel',
+    'Hilton via Chase Travel',
+    'Hilton booked through Chase Travel',
+    'Chase Travel Hilton',
+  ])('%s is a hotel booking through Chase Travel', (text) => {
+    expect(resolution(text)).toEqual([
+      'chase-travel-hotels',
+      'Hilton through Chase Travel',
+      { brand: 'Hilton', site: 'Chase Travel' },
+    ])
+  })
+
+  test.each([
+    [
+      'Hilton through Capital One Travel',
+      'capital-one-travel-hotels',
+      'Hilton',
+    ],
+    ['Capital One Travel Hilton', 'capital-one-travel-hotels', 'Hilton'],
+    ['Hertz via Capital One Travel', 'capital-one-travel-car-rentals', 'Hertz'],
+  ])('%s is %s', (text, id, brand) => {
+    const r = resolvePlace(catalog, text, null)
+    expect([r.merchantId, r.bookedThrough]).toEqual([
+      id,
+      { brand, site: 'Capital One Travel' },
+    ])
+  })
+
+  test('Delta through Chase Travel is a flight booking there', () => {
+    expect(resolution('Delta through Chase Travel')).toEqual([
+      'chase-travel-flights',
+      'Delta Air Lines through Chase Travel',
+      { brand: 'Delta Air Lines', site: 'Chase Travel' },
+    ])
+  })
+
+  test.each(['Marriott through Expedia', 'Expedia Marriott'])(
+    '%s is Expedia, keeping Marriott',
+    (text) => {
+      expect(resolution(text)).toEqual([
+        'expedia',
+        'Marriott through Expedia',
+        { brand: 'Marriott', site: 'Expedia' },
+      ])
+    },
+  )
+
+  test.each([
+    ['hotel through Expedia', 'expedia', 'Hotel through Expedia'],
+    ['hotel on Expedia', 'expedia', 'Hotel through Expedia'],
+    ['flight through Expedia', 'expedia', 'Flight through Expedia'],
+    ['Expedia hotel', 'expedia', 'Hotel through Expedia'],
+    ['hotel through Hotels.com', 'hotels-com', 'Hotel through Hotels.com'],
+    ['hotel through Booking.com', 'booking-com', 'Hotel through Booking.com'],
+  ])(
+    '%s is the agency, as sure as the agency named alone',
+    (text, id, name) => {
+      const r = resolvePlace(catalog, text, null)
+      expect([r.merchantId, r.resolvedName, r.confidence]).toEqual([
+        id,
+        name,
+        resolveMerchantById(catalog, id, null)?.confidence,
+      ])
+      expect(r.bookedThrough?.brand).toBeNull()
+    },
+  )
+
+  test.each([
+    ['Starbucks through Expedia', 'starbucks'],
+    ['pizza through Chase Travel', null],
+    ['Hilton', 'hilton'],
+    ['Hilton with Chase Travel credit', 'hilton'],
+    ['airbnb through Chase Travel', 'airbnb'],
+  ])('%s is answered as before', (text, id) => {
+    const r = resolvePlace(catalog, text, null)
+    expect([r.merchantId, r.bookedThrough]).toEqual([id, undefined])
+  })
+
+  test.each([
+    'Carnival through Capital One Travel',
+    'cruise through U.S. Bank Travel Center',
+  ])('%s, a kind the site does not book, is an unknown place', (text) => {
+    const r = resolvePlace(catalog, text, null)
+    expect([r.merchantId, r.confidence]).toEqual([null, 'low'])
+  })
+
+  test.each([
+    ['AAdvantage hotel booking', 'aadvantage-hotels'],
+    ['AAdvantage car rental', 'aadvantage-cars'],
+    ['Bank of America travel portal', 'bofa-travel-center'],
+  ])('%s is %s', (text, id) => {
+    expect(resolvePlace(catalog, text, null).merchantId).toBe(id)
+  })
+})
+
+describe('every card, for a brand or kind booked through a site', () => {
+  const top = (merchant: string) => {
+    const e = everyCard(merchant)
+    const t = e.ranked[0]
+    return [e.merchant.merchantId, t?.cardId, t?.effectiveReturnPct]
+  }
+
+  test('Hilton through Chase Travel ranks the Chase Travel hotel booking, not Hilton', () => {
+    const e = everyCard('Hilton through Chase Travel')
+    expect(top('Hilton through Chase Travel')).toEqual([
+      'chase-travel-hotels',
+      'chase-sapphire-reserve',
+      8,
+    ])
+    const aspire = e.ranked.find(
+      (r) => r.cardId === 'amex-hilton-honors-aspire',
+    )
+    expect(aspire?.effectiveReturnPct).toBeLessThanOrEqual(2)
+    expect(e.assumptions).toContain(
+      "Booked through Chase Travel, not with Hilton, so Hilton's own cards earn their everyday rate.",
+    )
+    expect((e.notes ?? []).join(' ')).not.toMatch(/instead/)
+  })
+
+  test.each([
+    ['Hilton through Capital One Travel', 'capital-one-travel-hotels'],
+    ['Capital One Travel Hilton', 'capital-one-travel-hotels'],
+    ['Hertz via Capital One Travel', 'capital-one-travel-car-rentals'],
+  ])('%s: Venture X 10%%', (merchant, id) => {
+    expect(top(merchant)).toEqual([id, 'capital-one-venture-x', 10])
+  })
+
+  test('Delta through Chase Travel: Sapphire Reserve 8%, and Delta may bill the ticket', () => {
+    const e = everyCard('Delta through Chase Travel')
+    expect(top('Delta through Chase Travel')).toEqual([
+      'chase-travel-flights',
+      'chase-sapphire-reserve',
+      8,
+    ])
+    expect(e.assumptions).toContain(
+      'If Delta Air Lines bills the ticket itself, its own cards may still earn their airline rate.',
+    )
+  })
+
+  test.each(['Marriott through Expedia', 'Expedia Marriott'])(
+    '%s: Altitude Connect 4%%, with no other site named',
+    (merchant) => {
+      const e = everyCard(merchant)
+      expect(top(merchant)).toEqual(['expedia', 'usbank-altitude-connect', 4])
+      expect(e.assumptions).toContain(
+        "Booked through Expedia, not with Marriott, so Marriott's own cards earn their everyday rate.",
+      )
+      expect((e.notes ?? []).join(' ')).not.toMatch(/instead/)
+    },
+  )
+
+  test.each([
+    ['hotel through Expedia', 'expedia'],
+    ['hotel on Expedia', 'expedia'],
+    ['flight through Expedia', 'expedia'],
+    ['Expedia hotel', 'expedia'],
+    ['hotel through Hotels.com', 'hotels-com'],
+    ['hotel on Hotels.com', 'hotels-com'],
+    ['hotel through Booking.com', 'booking-com'],
+  ])('%s: the agency, Altitude Connect 4%%', (merchant, id) => {
+    const e = everyCard(merchant)
+    expect(top(merchant)).toEqual([id, 'usbank-altitude-connect', 4])
+    expect(e.merchant.confidence).not.toBe('low')
+  })
+
+  test('a bare brand still says what its best site booking earns', () => {
+    const e = everyCard('Hilton')
+    expect(top('Hilton')[1]).toBe('amex-hilton-honors-aspire')
+    expect((e.notes ?? []).join(' ')).toMatch(/instead/)
+  })
+
+  test.each([
+    ['AAdvantage hotel booking', 'aadvantage-hotels', 12],
+    ['AAdvantage car rental', 'aadvantage-cars', 12],
+  ])('%s is %s, 12%%', (merchant, id, pct) => {
+    const [place, , rate] = top(merchant)
+    expect([place, rate]).toEqual([id, pct])
+  })
+})
+
+describe('a bare travel site whose bookings earn differently assumes a hotel booking', () => {
+  test.each([
+    [
+      'Capital One Travel',
+      'capital-one-travel-hotels',
+      'capital-one-venture-x',
+      10,
+    ],
+    ['Amex Travel', 'amex-travel-hotels', 'amex-platinum', 5],
+    ['Citi Travel', 'citi-travel-hotels', 'citi-strata-elite', 12],
+  ])('%s, every card: %s, %s', (merchant, id, card, pct) => {
+    const e = everyCard(merchant)
+    const t = e.ranked[0]
+    expect([e.merchant.merchantId, t?.cardId, t?.effectiveReturnPct]).toEqual([
+      id,
+      card,
+      pct,
+    ])
+    expect(e.assumptions).toContain('Assumes a hotel booking.')
+  })
+
+  test('Amex Travel names the cards that earn more on its other bookings', () => {
+    const notes = (everyCard('Amex Travel').notes ?? []).join(' ')
+    expect(notes).toMatch(
+      /If you book prepaid car rentals through Amex Travel, U\.S\. Bank Altitude Connect earns 4%\./,
+    )
+    expect(notes).not.toMatch(/flights through Amex Travel/)
+  })
+
+  test('Capital One Travel names the card for anything else booked there', () => {
+    const notes = everyCard('Capital One Travel').notes ?? []
+    expect(notes).toContain(
+      'If you book anything else through Capital One Travel, U.S. Bank Altitude Connect earns 4%.',
+    )
+  })
+
+  test.each([
+    ['Chase Travel', 'chase-travel', 'chase-sapphire-reserve', 8],
+    ['Expedia', 'expedia', 'usbank-altitude-connect', 4],
+  ])(
+    '%s, which earns the same on every booking, is unchanged',
+    (merchant, id, card, pct) => {
+      const e = everyCard(merchant)
+      const t = e.ranked[0]
+      expect([e.merchant.merchantId, t?.cardId, t?.effectiveReturnPct]).toEqual(
+        [id, card, pct],
+      )
+      expect(e.assumptions).not.toContain('Assumes a hotel booking.')
+    },
+  )
 })
