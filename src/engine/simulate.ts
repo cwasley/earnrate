@@ -1102,7 +1102,7 @@ export function directBookingFor(
     const rate = siteRate(catalog, wallet, line, card, start)
     return [
       {
-        card: shortCardName(card.name),
+        card: card.short_name ?? shortCardName(card.name),
         rate: rate === null ? 'rate' : bareRate(rate, card.currency),
         site: t.site,
       },
@@ -1110,13 +1110,23 @@ export function directBookingFor(
   })
   return {
     lines: lines.map((l) => l.label),
-    whats: [...new Set(through.map(({ t }) => t.what))],
+    whats: whatsInOrder(through.map(({ t }) => t.what)),
     sites,
   }
 }
 
-// "Chase Freedom Flex's 5% through Chase Travel doesn't apply", a card's
-// rates at one site together: "Venture X's 5x and 10x through …".
+const WHATS_FIRST = ['flights', 'hotels']
+const whatsInOrder = (whats: string[]) =>
+  [...new Set(whats)].sort(
+    (a, b) =>
+      (WHATS_FIRST.indexOf(a) + 1 || 99) - (WHATS_FIRST.indexOf(b) + 1 || 99),
+  )
+const rateValue = (rate: string) => Number.parseFloat(rate)
+
+// "the 5% Freedom Flex earns through Chase Travel doesn't apply", a card's
+// rates at one site together, lowest first: "the 5x and 10x Capital One
+// Venture X earns through …". No possessive: names like "Spark Cash Plus"
+// and "BofA Travel Rewards" can't take one cleanly.
 function doesntApply(sites: DirectBooking['sites']): string {
   const groups: { card: string; site: string; rates: string[] }[] = []
   for (const s of sites) {
@@ -1124,16 +1134,22 @@ function doesntApply(sites: DirectBooking['sites']): string {
     if (!g) groups.push({ card: s.card, site: s.site, rates: [s.rate] })
     else if (!g.rates.includes(s.rate)) g.rates.push(s.rate)
   }
+  const rates = (rs: string[]) =>
+    !rs.includes('rate')
+      ? inOrder([...rs].sort((a, b) => rateValue(a) - rateValue(b)))
+      : rs.length > 1
+        ? 'rates'
+        : 'rate'
   const each = groups.map(
-    (g) => `${possessive(g.card)} ${inOrder(g.rates)} through ${g.site}`,
+    (g) => `the ${rates(g.rates)} ${g.card} earns through ${g.site}`,
   )
   const one = groups.length === 1 && (groups[0]?.rates.length ?? 0) === 1
   return `where ${inOrder(each)} ${one ? "doesn't" : "don't"} apply`
 }
 
 // Said wherever a figure for one card booked a line direct: "Counts flights
-// booked direct, where Freedom Flex's 5% through Chase Travel doesn't
-// apply."
+// booked direct, where the 5% Freedom Flex earns through Chase Travel
+// doesn't apply."
 export const directBookingText = (d: DirectBooking): string =>
   `Counts ${inOrder(d.whats)} booked direct, ${doesntApply(d.sites)}.`
 
@@ -1141,7 +1157,7 @@ export const directBookingText = (d: DirectBooking): string =>
 // none is.
 export function directBookingListText(ds: DirectBooking[]): string | null {
   if (ds.length === 0) return null
-  const whats = [...new Set(ds.flatMap((d) => d.whats))]
+  const whats = whatsInOrder(ds.flatMap((d) => d.whats))
   const sites = ds.flatMap((d) => d.sites)
   return `For a card that adds more that way, counts ${inOrder(whats)} booked direct, ${doesntApply(sites)}.`
 }

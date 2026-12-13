@@ -9,6 +9,8 @@ import {
   rewardsAddedBy,
 } from '../src/engine/renewal.ts'
 import {
+  directBookingListText,
+  directBookingText,
   simulateAdditions,
   typicalSpendLines,
   type ResolvedLine,
@@ -21,7 +23,9 @@ import { EXAMPLE_WALLET } from './helpers.ts'
 
 const TODAY = '2026-12-12'
 const FLEX_SENTENCE =
-  "Counts flights booked direct, where Chase Freedom Flex's 5% through Chase Travel doesn't apply."
+  "Counts flights booked direct, where the 5% Freedom Flex earns through Chase Travel doesn't apply."
+const FLEX_LIST =
+  "For a card that adds more that way, counts flights and hotels booked direct, where the 5% Freedom Flex earns through Chase Travel doesn't apply."
 
 let catalog: Catalog
 let lines: ResolvedLine[]
@@ -62,6 +66,8 @@ beforeAll(async () => {
   wallets.activeCash = of(['wells-fargo-active-cash'])
   wallets.cspFlex = of(['chase-sapphire-preferred', 'chase-freedom-flex'])
   wallets.goldBcp = of(['amex-gold', 'amex-blue-cash-preferred'])
+  wallets.ventureX = of(['capital-one-venture-x'])
+  wallets.flexVentureX = of(['chase-freedom-flex', 'capital-one-venture-x'])
   wallets.example = await loadWallet(EXAMPLE_WALLET)
 }, 60_000)
 
@@ -77,7 +83,7 @@ describe(
       expect(direct?.lines).toEqual(['Flights'])
       expect(direct?.whats).toEqual(['flights'])
       expect(direct?.sites).toEqual([
-        { card: 'Chase Freedom Flex', rate: '5%', site: 'Chase Travel' },
+        { card: 'Freedom Flex', rate: '5%', site: 'Chase Travel' },
       ])
     })
 
@@ -134,9 +140,7 @@ describe(
         has: [],
         today: TODAY,
       })
-      expect(text).toContain(
-        "For a card that adds more that way, counts flights and hotels booked direct, where Chase Freedom Flex's 5% through Chase Travel doesn't apply.",
-      )
+      expect(text).toContain(FLEX_LIST)
       const offers = compareOffers(
         catalog,
         wallets.flex as Wallet,
@@ -149,8 +153,59 @@ describe(
         TODAY,
       )
       expect(offers.notes.filter((n) => n.includes('booked direct'))).toEqual([
-        "For a card that adds more that way, counts flights and hotels booked direct, where Chase Freedom Flex's 5% through Chase Travel doesn't apply.",
+        FLEX_LIST,
       ])
+    })
+
+    test.each([
+      [
+        'flex',
+        'amex-platinum',
+        "Counts flights booked direct, where the 5% Freedom Flex earns through Chase Travel doesn't apply.",
+      ],
+      [
+        'ventureX',
+        'amex-gold',
+        "Counts flights booked direct, where the 5x Capital One Venture X earns through Capital One Travel doesn't apply.",
+      ],
+      [
+        'ventureX',
+        'chase-aeroplan',
+        "Counts flights and hotels booked direct, where the 5x and 10x Capital One Venture X earns through Capital One Travel don't apply.",
+      ],
+      [
+        'flexVentureX',
+        'chase-aeroplan',
+        "Counts flights and hotels booked direct, where the 5% Freedom Flex earns through Chase Travel and the 10x Capital One Venture X earns through Capital One Travel don't apply.",
+      ],
+    ])(
+      'beside %s, %s says which held card rates booking direct leaves out',
+      (name, cardId, sentence) => {
+        const d = additions(name).direct.find((x) => x.cardId === cardId)
+        if (!d) throw new Error(`${cardId} not booked direct beside ${name}`)
+        expect(directBookingText(d)).toBe(sentence)
+      },
+    )
+
+    test("under a list, flights come before hotels and a card's rates go up", () => {
+      expect(directBookingListText(additions('ventureX').direct)).toBe(
+        "For a card that adds more that way, counts flights and hotels booked direct, where the 5x and 10x Capital One Venture X earns through Capital One Travel don't apply.",
+      )
+    })
+
+    test.each([
+      'Capital One Venture X',
+      'Spark Cash Plus',
+      'BofA Travel Rewards',
+    ])('no card name takes a possessive: %s', (card) => {
+      const sentence = directBookingText({
+        lines: ['Hotels'],
+        whats: ['hotels'],
+        sites: [{ card, rate: '10x', site: 'Some Travel' }],
+      })
+      expect(sentence).toBe(
+        `Counts hotels booked direct, where the 10x ${card} earns through Some Travel doesn't apply.`,
+      )
     })
 
     test.each([
