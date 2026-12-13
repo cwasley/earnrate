@@ -3,6 +3,14 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.12.4'
+  date: 2026-12-12
+  changes:
+    - cause: addition
+      merchants: [aadvantage-hotels, aadvantage-cars, bofa-travel-center]
+      field: aliases
+      summary: '"AAdvantage hotel booking", "AAdvantage car rental" and "Bank of America travel portal" find AAdvantage Hotels, AAdvantage Cars and the Bank of America Travel Center, which answers took for unknown stores. No rates, credits or offers changed.'
+
 - version: '2026.12.12.3'
   date: 2026-12-12
   changes:

@@ -2,6 +2,10 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.12.4
+
+Three names for travel sites earnrate already knows, which answers took for unknown stores: "AAdvantage hotel" finds AAdvantage Hotels (`aadvantage-hotels`), "AAdvantage car rental" finds AAdvantage Cars (`aadvantage-cars`), and "Bank of America travel" finds the Bank of America Travel Center (`bofa-travel-center`), so "AAdvantage hotel booking" and "Bank of America travel portal" do too. No rate, credit or offer changed.
+
 ## 2026.12.12.3
 
 Chase Freedom Unlimited (`chase-freedom-unlimited`) has rental car coverage on file in `data/protections.yaml`: secondary, for rentals in the U.S. (`geography: us_only`), the same as Freedom Flex. Both quotes are from its [card page](https://creditcards.chase.com/cash-back-credit-cards/freedom/unlimited), in the "Service & protection" drawer (`in_popup`, seen there open on 2026-12-12): "Decline the rental company's collision insurance and charge the entire rental cost to your card." and "In the U.S., coverage is secondary to your personal insurance." Answers for a car rental name it, and like any protection it only settles an exact tie.
