@@ -47,6 +47,11 @@ export type MerchantResolution = {
   // How it's paid, typed after what's bought: "in store", "in app". The
   // answer then takes `channel` as given.
   channelWords?: string
+  // A booking made through a travel site or agency: "Hilton through Chase
+  // Travel" is ranked as that site's hotel booking and `brand` names the
+  // hotel left out; "hotel through Expedia" keeps the agency, with no brand.
+  // `assumed`: a bare site's answer took this kind of booking on itself.
+  bookedThrough?: { brand: string | null; site: string; assumed?: true }
 }
 
 export type RankedCard = {

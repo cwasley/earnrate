@@ -49,12 +49,12 @@
   category: travel
 - id: aadvantage-hotels
   name: AAdvantage Hotels
-  aliases: [american airlines hotels]
+  aliases: [american airlines hotels, aadvantage hotel]
   domains: [aadvantagehotels.com]
   category: travel
 - id: aadvantage-cars
   name: AAdvantage Cars
-  aliases: [american airlines cars]
+  aliases: [american airlines cars, aadvantage car rental]
   domains: [aadvantagecars.com]
   category: travel
 - id: amex-travel
@@ -132,7 +132,12 @@
   kind: portal
   name: Bank of America Travel Center
   aliases:
-    [bank of america travel center, bofa travel center, boa travel center]
+    [
+      bank of america travel center,
+      bofa travel center,
+      boa travel center,
+      bank of america travel portal,
+    ]
   category: travel
 - id: sofi-travel
   kind: portal

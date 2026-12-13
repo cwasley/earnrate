@@ -4,6 +4,7 @@
 import {
   findMerchant,
   merchantFamily,
+  normalizeMerchantName,
   resolveMerchantById,
 } from '../merchants/resolve.ts'
 import type { Card, Credit } from '../schema/card.ts'
@@ -21,6 +22,11 @@ import {
 } from './evaluate.ts'
 import { creditWhere } from './rule-text.ts'
 import {
+  airlineBillsText,
+  ANYTHING_ELSE,
+  assumedBookingText,
+  bookedAsKindsText,
+  bookedThroughText,
   creditBack,
   creditTermsAfter,
   money,
@@ -268,4 +274,146 @@ export function siteCreditLines(
     ),
     assumption: siteCreditAssumption(name, money(credit.amount)),
   }
+}
+
+// The kind of booking a bare travel site's answer assumes, the one each such
+// site pays its top rate on (Collin's call, 2026-12-12).
+const ASSUMED_KIND = 'travel.hotels'
+
+// Issuers pay an airline card's airline rate on what the airline bills,
+// which a ticket bought through a travel site may or may not be.
+const AIRLINES = 'travel.flights'
+
+// A site's other ways to book, beside the one assumed, for the lines that
+// say what earns more there: `site` words them as `bookedAsText` does.
+export type OtherBooking = {
+  merchant: MerchantResolution
+  site: Pick<TravelSite, 'site' | 'what' | 'prepaid'>
+}
+
+// One line per card and rate over the other bookings where a card earns
+// more than the pick, in the site's order.
+export function otherBookingLines(
+  found: { other: OtherBooking; card: string; cardId: string; pct: number }[],
+): string[] {
+  const groups = new Map<string, typeof found>()
+  for (const f of found) {
+    const key = `${f.cardId} ${f.pct.toFixed(4)}`
+    groups.set(key, [...(groups.get(key) ?? []), f])
+  }
+  return [...groups.values()].flatMap((g) => {
+    const [first] = g
+    return first
+      ? [
+          bookedAsKindsText(
+            g.map((f) => f.other.site),
+            first.card,
+            first.pct,
+          ),
+        ]
+      : []
+  })
+}
+
+const ruleNames = (catalog: Catalog, ids: readonly string[]) =>
+  catalog.cards.some((card) =>
+    card.rules.some((r) =>
+      (r.match.merchants ?? []).some((id) => ids.includes(id)),
+    ),
+  )
+
+// Words that may follow a site's name with it still named alone.
+const SITE_WORDS =
+  /\s+(?:site|website|portal|app|booking|bookings|reservation|reservations)$/
+
+// Whether what was typed is the site's name alone ("Capital One Travel
+// portal"), not with other words after it ("Capital One Travel insurance").
+function namedAlone(site: Merchant, input: string): boolean {
+  const typed = normalizeMerchantName(input)
+    .replace(/^the\s+/, '')
+    .replace(SITE_WORDS, '')
+  return [site.name, ...site.aliases, ...site.domains].some(
+    (n) => normalizeMerchantName(n) === typed,
+  )
+}
+
+// A travel site asked about by its name alone, where a card's rule names
+// one of its bookings (so what's booked changes what a card earns):
+// answered as its hotel booking. The site's other bookings and the site
+// itself (with no bookings of its own, so it isn't assumed again) come back
+// to say what earns more on them. Sites that pay one rate on everything
+// (no rule names a booking) stay as they are.
+export function assumedBooking(
+  catalog: Catalog,
+  merchant: MerchantResolution,
+): { booking: MerchantResolution; others: OtherBooking[] } | null {
+  const id = merchant.merchantId
+  if (id === null || merchant.bookedThrough || merchant.bookedVia.length === 0)
+    return null
+  const site = findMerchant(catalog, id)
+  if (site?.kind !== 'portal' || !namedAlone(site, merchant.input)) return null
+  const kind = merchant.bookedVia.find((b) =>
+    travelSiteOf(catalog, b)?.books.includes(ASSUMED_KIND),
+  )
+  const entry = kind === undefined ? null : travelSiteOf(catalog, kind)
+  if (kind === undefined || entry === null) return null
+  if (!ruleNames(catalog, merchant.bookedVia)) return null
+  const at = resolveMerchantById(catalog, kind, merchant.channel)
+  if (!at) return null
+  const kept = {
+    input: merchant.input,
+    ...(merchant.place ? { place: merchant.place } : {}),
+    ...(merchant.channelWords ? { channelWords: merchant.channelWords } : {}),
+  }
+  const others = merchant.bookedVia.flatMap((b): OtherBooking[] => {
+    const site = travelSiteOf(catalog, b)
+    const there = resolveMerchantById(catalog, b, merchant.channel)
+    return b === kind || !site || !there ? [] : [{ merchant: there, site }]
+  })
+  return {
+    booking: {
+      ...at,
+      ...kept,
+      bookedThrough: { brand: null, site: entry.site, assumed: true },
+    },
+    others: [
+      ...others,
+      {
+        merchant: { ...merchant, bookedVia: [] },
+        site: { site: entry.site, what: ANYTHING_ELSE },
+      },
+    ],
+  }
+}
+
+// What an answer took from a booking typed with its site: the kind assumed
+// for a bare site, or the brand left out ("Booked through Chase Travel, not
+// with Hilton, …"), and for an airline that it may bill the ticket itself.
+export function bookedThroughAssumptions(
+  catalog: Catalog,
+  merchant: MerchantResolution,
+): string[] {
+  const booked = merchant.bookedThrough
+  if (booked === undefined) return []
+  if (booked.assumed) {
+    const what =
+      merchant.merchantId === null
+        ? undefined
+        : travelSiteOf(catalog, merchant.merchantId)?.what
+    return what === undefined ? [] : [assumedBookingText(what)]
+  }
+  if (booked.brand === null) return []
+  const brand = [
+    ...catalog.merchants.overrides,
+    ...catalog.merchants.seed,
+  ].find((m) => m.name === booked.brand && m.kind === undefined)
+  if (brand === undefined)
+    return [bookedThroughText(booked.site, booked.brand, false)]
+  const own = ruleNames(catalog, merchantFamily(catalog, brand.id))
+  return [
+    bookedThroughText(booked.site, booked.brand, own),
+    ...(own && brand.category === AIRLINES
+      ? [airlineBillsText(booked.brand)]
+      : []),
+  ]
 }

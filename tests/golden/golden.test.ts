@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest'
-import { loadCatalog } from '../../src/data/load.ts'
+import { loadCatalog, loadWallet } from '../../src/data/load.ts'
+import { EXAMPLE_WALLET } from '../helpers.ts'
 import { walletProblems } from '../../src/data/integrity.ts'
 import { ABROAD, recommend } from '../../src/engine/recommend.ts'
 import { cardInfo } from '../../src/engine/setup.ts'
@@ -6670,6 +6671,133 @@ describe('#53 a protection says the trade in dollars, and settles an exact tie',
       expect(note).not.toBe('')
       expect(note).not.toContain('cell phone protection')
       expect(rec.protections[0]?.trade).toBeNull()
+    },
+  )
+})
+
+const nine = await loadWallet(EXAMPLE_WALLET)
+
+describe('#54 a brand or kind booked through a travel site, and a bare travel site', () => {
+  const DATE = '2026-12-12'
+  const held = (cards: string[]) =>
+    WalletSchema.parse({ cards: cards.map((id) => ({ id })) })
+  const vxac = held(['capital-one-venture-x', 'usbank-altitude-connect'])
+  const answer = (wallet: Wallet, merchant: string, travelSites = true) => {
+    const p = purchase(merchant, { date: DATE })
+    return recommend(
+      catalog,
+      wallet,
+      p,
+      resolvePlace(catalog, merchant, null),
+      {
+        today: DATE,
+        travelSites,
+      },
+    )
+  }
+  const pick = (r: ReturnType<typeof answer>) => {
+    const t = r.ranked.find((x) => x.cardId === r.decision?.cardId)
+    return [r.merchant.merchantId, t?.cardId, t?.effectiveReturnPct]
+  }
+
+  goldenTest(
+    '#54a Hilton through Chase Travel with Aspire and Double Cash: Double Cash 2%',
+    () => {
+      const r = answer(
+        held(['amex-hilton-honors-aspire', 'citi-double-cash']),
+        'Hilton through Chase Travel',
+      )
+      expect(pick(r)).toEqual(['chase-travel-hotels', 'citi-double-cash', 2])
+      expect(r.assumptions).toContain(
+        'Booked through Chase Travel, not with Hilton, so a card that earns more at Hilton may earn only its everyday rate here.',
+      )
+    },
+  )
+
+  goldenTest(
+    '#54b Marriott through Expedia, nine cards: Sapphire Preferred 2%',
+    () => {
+      expect(pick(answer(nine, 'Marriott through Expedia'))).toEqual([
+        'expedia',
+        'chase-sapphire-preferred',
+        2,
+      ])
+    },
+  )
+
+  goldenTest.each([
+    [
+      'Hilton through Chase Travel',
+      'chase-travel-hotels',
+      'usbank-altitude-connect',
+      4,
+    ],
+    ['Marriott through Expedia', 'expedia', 'usbank-altitude-connect', 4],
+    ['hotel through Expedia', 'expedia', 'usbank-altitude-connect', 4],
+    ['hotel through Hotels.com', 'hotels-com', 'usbank-altitude-connect', 4],
+    ['Expedia hotel', 'expedia', 'usbank-altitude-connect', 4],
+    [
+      'Capital One Travel',
+      'capital-one-travel-hotels',
+      'capital-one-venture-x',
+      10,
+    ],
+    ['Amex Travel', 'amex-travel-hotels', 'usbank-altitude-connect', 4],
+    ['Citi Travel', 'citi-travel-hotels', 'usbank-altitude-connect', 4],
+    ['Chase Travel', 'chase-travel', 'usbank-altitude-connect', 4],
+    ['Expedia', 'expedia', 'usbank-altitude-connect', 4],
+  ])(
+    '#54c Venture X and Altitude Connect, %s: %s, %s %d percent',
+    (merchant, id, card, pct) => {
+      expect(pick(answer(vxac, merchant))).toEqual([id, card, pct])
+    },
+  )
+
+  goldenTest.each([
+    ['Capital One Travel', 'capital-one-travel-hotels', 'capital-one-savor', 5],
+    ['Amex Travel', 'amex-travel-hotels', 'amex-gold', 5],
+    ['Citi Travel', 'citi-travel-hotels', 'citi-double-cash', 5],
+    ['Chase Travel', 'chase-travel', 'chase-freedom-flex', 5],
+    ['Expedia', 'expedia', 'chase-sapphire-preferred', 2],
+    ['hotel through Expedia', 'expedia', 'chase-sapphire-preferred', 2],
+    ['hotel through Hotels.com', 'hotels-com', 'chase-sapphire-preferred', 2],
+    ['Expedia hotel', 'expedia', 'chase-sapphire-preferred', 2],
+  ])('#54d nine cards, %s: %s, %s %d percent', (merchant, id, card, pct) => {
+    expect(pick(answer(nine, merchant))).toEqual([id, card, pct])
+  })
+
+  goldenTest(
+    '#54e Capital One Travel, nine cards: assumes a hotel booking and names one card for the rest',
+    () => {
+      const r = answer(nine, 'Capital One Travel')
+      expect(r.assumptions).toContain('Assumes a hotel booking.')
+      expect(r.notes).toContain(
+        'If you book flights, activities or anything else through Capital One Travel, Sapphire Preferred earns 2%.',
+      )
+      expect(r.notes.join(' ')).not.toMatch(/hotels through Capital One Travel/)
+    },
+  )
+
+  goldenTest('#54f Chase Travel and Expedia assume no kind of booking', () => {
+    for (const merchant of ['Chase Travel', 'Expedia'])
+      for (const wallet of [nine, vxac])
+        expect(answer(wallet, merchant).assumptions).not.toContain(
+          'Assumes a hotel booking.',
+        )
+  })
+
+  goldenTest(
+    '#54g recorded or asked without travel sites, Capital One Travel stays the bare site',
+    () => {
+      const r = answer(vxac, 'Capital One Travel', false)
+      expect(r.merchant.merchantId).toBe('capital-one-travel')
+      expect(
+        r.ranked.find((x) => x.cardId === 'capital-one-venture-x')?.rate,
+      ).toBe(2)
+      expect(r.assumptions).not.toContain('Assumes a hotel booking.')
+      expect(
+        resolveMerchant(catalog, 'Capital One Travel', null).merchantId,
+      ).toBe('capital-one-travel')
     },
   )
 })
