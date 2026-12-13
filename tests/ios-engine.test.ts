@@ -6472,8 +6472,9 @@ describe('travel answers count each card’s travel site', () => {
       'Capital One Business Travel',
       'Travel',
     ],
+    [['discover-it-cash-back'], 'Capital One Travel', 'Travel'],
   ] as const)(
-    "a widget row's travel site %j shortens to the site without its issuer or a word the card's name ends with, never the card's name",
+    "a widget row's travel site %j shortens to the site without its bank or a word the card's name ends with, never the card's name",
     ([cards, via, short]) => {
       const rows =
         widgets({ wallet: walletWith([...cards]), today }).sheets[0]?.rows ?? []

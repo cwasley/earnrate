@@ -8021,11 +8021,28 @@ function withoutIssuer(
   name: string,
 ): string | null {
   const issuer = c.issuers.find((i) => i.id === cardOf(cardId).issuer)
+  return issuer === undefined ? null : afterIssuer(issuer, name)
+}
+
+function afterIssuer(issuer: Catalog['issuers'][number], name: string) {
   const lower = name.toLowerCase()
-  for (const word of [issuer?.name ?? '', ...(issuer?.search ?? [])])
+  for (const word of [issuer.name, ...(issuer.search ?? [])])
     if (word !== '' && lower.startsWith(`${word.toLowerCase()} `))
       return name.slice(word.length + 1)
   return null
+}
+
+// A travel site without the name of the bank whose site it is, the card's
+// own or another's ("Capital One Travel" is "Travel" for a Discover card
+// too); null when no bank's name starts it.
+function withoutBank(c: Catalog, cardId: string, site: string): string | null {
+  return (
+    withoutIssuer(c, cardId, site) ??
+    c.issuers.reduce<string | null>(
+      (found, i) => found ?? afterIssuer(i, site),
+      null,
+    )
+  )
 }
 
 // A travel site's short name beside `shown`, the card's name on a widget,
@@ -8109,7 +8126,7 @@ export function widgets(request: { wallet?: unknown; today?: string }): {
           viaShort:
             row.via === undefined || row.cardId === null
               ? null
-              : siteBeside(short, withoutIssuer(c, row.cardId, row.via)),
+              : siteBeside(short, withoutBank(c, row.cardId, row.via)),
           art: row.cardId === null ? null : artOf(row.cardId),
         }
       }),
