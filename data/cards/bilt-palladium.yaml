@@ -12,6 +12,8 @@ verified_by: claude
 source_urls:
   - https://www.bilt.com/card/palladium
   - https://www.bilt.com/card
+  # What Bilt Travel books (data/travel-sites.yaml), not a card rate.
+  - https://support.biltrewards.com/hc/en-us/articles/51040634049165-Renting-a-car-through-Bilt
 base_rate: 2
 annual_fee: 495
 foreign_transaction_fee: 0

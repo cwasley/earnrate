@@ -3,6 +3,18 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.13.1'
+  date: 2026-12-13
+  changes:
+    - cause: correction
+      merchants: [capital-one-travel, citi-travel, bilt-travel]
+      summary: Capital One Travel, Citi Travel and Bilt Travel now say what each sells, from the banks' own pages, flights, hotels and car rentals, as the U.S. Bank Travel Center already did. None of those pages says cruises, so a cruise line booked through one of them ("Carnival through Capital One Travel") is now an unknown store answered as a guess, as "cruise through Citi Travel" already was. It had been answered as the site itself, as a sure answer. Car rentals booked through Bilt Travel are now Bilt Travel, a sure answer, as "Hertz through Bilt Travel" already was. Hotels, flights and the bare sites answer as before.
+    - cause: quote
+      card: bilt-palladium
+      field: evidence
+      summary: Bilt's help article on renting a car through Bilt is now one of the Palladium's sources, for the quote that Bilt Travel books rental cars ("Bilt Members can now book rental cars through the Travel tab in the Bilt app."). It names no card rate, and no card rate changed.
+      source: https://support.biltrewards.com/hc/en-us/articles/51040634049165-Renting-a-car-through-Bilt
+
 - version: '2026.12.13'
   date: 2026-12-13
   changes:
