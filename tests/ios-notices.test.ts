@@ -209,8 +209,11 @@ describe('the Notify me switches', () => {
     expect(fn('func checkNotifications(')).toContain(
       'cardChangesOn = CardChanges.on',
     )
+    expect(fn('func setReminders(')).toContain(
+      'if await switchReminders(on) { await scheduleReminders() }',
+    )
     for (const start of [
-      'func setReminders(',
+      'private func switchReminders(',
       'func setAnnouncements(',
       'func watchOffer(',
     ]) {

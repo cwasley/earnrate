@@ -62,7 +62,7 @@ describe('the announcements switch', () => {
     expect(model).toContain('private(set) var newsOfferPending = false\n')
     const accept = body(model, 'func acceptReminderOffer()')
     expect(accept).toMatch(
-      /await setReminders\(true\)\s*newsOfferPending = remindersOn && !announcementsOn && !newsOfferAnswered/,
+      /let on = await switchReminders\(true\)\s*newsOfferPending = remindersOn && !announcementsOn && !newsOfferAnswered\s*if on \{ await scheduleReminders\(\) \}/,
     )
     expect(accept).not.toContain('ReminderSchedule.allow')
     const answer = body(model, 'func answerNewsOffer(')

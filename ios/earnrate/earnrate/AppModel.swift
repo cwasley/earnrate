@@ -1839,18 +1839,23 @@ enum AppTab: Hashable {
     // Reminders on or off. Turning them on is when the phone asks to allow
     // notifications; refused, they stay off.
     func setReminders(_ on: Bool) async {
+        if await switchReminders(on) { await scheduleReminders() }
+    }
+
+    // The switch alone, without planning the reminders: true when they're on.
+    private func switchReminders(_ on: Bool) async -> Bool {
         answerReminderOffer()
         guard on else {
             remindersOn = false
             UserDefaults.standard.set(false, forKey: Self.remindersKey)
             await ReminderSchedule.clear()
-            return
+            return false
         }
         let allowed = await ReminderSchedule.allow()
         noteNotifications(allowed)
         remindersOn = allowed
         UserDefaults.standard.set(allowed, forKey: Self.remindersKey)
-        if allowed { await scheduleReminders() }
+        return allowed
     }
 
     // Watching an offer needs notifications; refused, it stays off.
@@ -1904,9 +1909,11 @@ enum AppTab: Hashable {
 
     // Remind me in the to-do. Allowed, it offers big card news once, with
     // no second ask to allow notifications.
+    // "Reminders on" shows before they're planned, which takes a moment.
     func acceptReminderOffer() async {
-        await setReminders(true)
+        let on = await switchReminders(true)
         newsOfferPending = remindersOn && !announcementsOn && !newsOfferAnswered
+        if on { await scheduleReminders() }
     }
 
     func answerNewsOffer(_ yes: Bool) {
