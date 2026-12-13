@@ -3222,7 +3222,7 @@ describe('#40 keep or replace a fee card', () => {
       const marked = ask(reserve({ enrolled: RESERVE_CREDITS }))
       expect(k.unsaid.yearly).toBe(marked.renewal.credits)
       expect(keepOrReplaceUnsaid(k)).toBe(
-        `The Chase Sapphire Reserve's credits you haven't marked as used (${wholeDollars(k.unsaid.yearly)} a year: travel, StubHub, Lyft, Peloton membership, DoorDash, the DoorDash non-restaurant credit and the dining credit) aren't counted; with them all, it would add about ${wholeDollars(marked.added)} a year after its fee.`,
+        `The Chase Sapphire Reserve's credits you haven't marked as used (${wholeDollars(k.unsaid.yearly)} a year: travel, StubHub, Lyft, Peloton membership, DoorDash, the DoorDash groceries credit and the dining credit) aren't counted; with them all, it would add about ${wholeDollars(marked.added)} a year after its fee.`,
       )
     },
   )

@@ -9,6 +9,7 @@
     - cause: wording
       cards:
         [
+          chase-sapphire-reserve,
           chase-sapphire-preferred,
           chase-freedom-unlimited,
           chase-freedom-flex,
@@ -17,8 +18,8 @@
         ]
       field: credits.doordash-non-restaurant.listed.name
       was: DoorDash non-restaurant
-      now: DoorDash
-      summary: The $10 DoorDash promo is called DoorDash, so reminders read "Remember to enroll in DoorDash with Chase." What it pays on still says one non-restaurant DoorDash order. Sapphire Reserve keeps the longer name beside its $15 DoorDash credit. No amount or answer pick changes.
+      now: DoorDash groceries
+      summary: The $10 DoorDash promo on a non-restaurant order is called DoorDash groceries, so reminders read "Remember to enroll in DoorDash groceries with Chase." Not plain DoorDash, which is Sapphire Reserve's $15 credit on any DoorDash order; reminders group credits by name, so the two stay apart. What it pays on still says one non-restaurant DoorDash order. No amount or answer pick changes.
 
 - version: '2026.12.12.4'
   date: 2026-12-12

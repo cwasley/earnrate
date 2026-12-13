@@ -19,7 +19,7 @@ foreign_transaction_fee: 3
 credits:
   - id: doordash-non-restaurant
     listed:
-      name: DoorDash
+      name: DoorDash groceries
       on: one non-restaurant DoorDash order, such as groceries or retail
     amount: 10
     period: quarter
