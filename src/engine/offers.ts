@@ -9,6 +9,7 @@ import type { Spending } from './renewal.ts'
 import {
   countedLines,
   countsTravelSites,
+  directBookingListText,
   simulateAdditions,
   typicalSpendLines,
   type MembersOnly,
@@ -286,7 +287,7 @@ export function compareOffers(
   )
   const only = filters.only ?? null
   const tried = (business: boolean) => {
-    const { additions, membersOnly } = simulateAdditions(
+    const { additions, membersOnly, direct } = simulateAdditions(
       catalog,
       only === null ? wallet : { ...wallet, skipped_issuers: [] },
       spending.lines,
@@ -307,13 +308,15 @@ export function compareOffers(
       },
       only === null ? undefined : (card) => only.includes(card.id),
     )
-    return [...additions, ...membersOnly]
+    return { all: [...additions, ...membersOnly], direct }
   }
-  const added = new Map(
-    [
-      ...tried(filters.business),
-      ...(only === null ? [] : tried(!filters.business)),
-    ].map((a) => [a.cardId, a]),
+  const runs = [
+    tried(filters.business),
+    ...(only === null ? [] : [tried(!filters.business)]),
+  ]
+  const added = new Map(runs.flatMap((r) => r.all).map((a) => [a.cardId, a]))
+  const bookedDirect = new Map(
+    runs.flatMap((r) => r.direct).map((d) => [d.cardId, d]),
   )
   const paid = paidMemberships(catalog, {
     memberships: wallet.memberships,
@@ -357,7 +360,9 @@ export function compareOffers(
       ? (() => {
           const reached = minimum === null || minimum.reachable
           // Yearly points come after each anniversary, so not in year one.
-          const anniversary = addition.simulation.yearlyPoints
+          const anniversary = (
+            bookedDirect.get(card.id)?.simulation ?? addition.simulation
+          ).yearlyPoints
             .filter((y) => y.cardId === card.id)
             .reduce((sum, y) => sum + y.value, 0)
           const yearOne = roundCents(
@@ -419,6 +424,12 @@ export function compareOffers(
 
   const cardName = (id: string) =>
     catalog.cards.find((c) => c.id === id)?.name ?? id
+  // Only where a card ranked ahead was counted that way.
+  const direct = directBookingListText(
+    offers.flatMap((o) =>
+      (o.plan?.twoYears ?? 0) > 0 ? (bookedDirect.get(o.cardId) ?? []) : [],
+    ),
+  )
   const notes = [
     only === null
       ? `Compares the ${String(catalog.cards.length)} cards earnrate knows, not every card on the market.`
@@ -432,6 +443,7 @@ export function compareOffers(
         .filter((l) => countsTravelSites(catalog, l))
         .map((l) => l.label),
     ),
+    ...(direct === null ? [] : [direct]),
     CREDITS_APART,
     ...(skipped.size > 0 && only === null
       ? [

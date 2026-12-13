@@ -17,10 +17,12 @@ import {
 } from './renewal.ts'
 import { creditWhere } from './rule-text.ts'
 import {
+  countsTravelSites,
   resolveSpendLines,
   simulateSingles,
   typicalSpend,
   typicalSpendLines,
+  type DirectBooking,
   type LinePart,
   type LineResult,
   type LineSite,
@@ -415,6 +417,9 @@ export type FeeLevel = {
   // for the cent or two rounding leaves.
   lines: FeeLine[] | null
   bonuses: FeeBonus[]
+  // With `wallet`, travel lines booked direct for every card to count it
+  // like with like (`renewalRuns`).
+  direct: DirectBooking | null
 }
 
 // What takes a line and what it returns there, in percent: an average when
@@ -574,44 +579,76 @@ export function feeLevels(
         extra: roundCents(card.net - best.net + (w.card.annual_fee ?? 0)),
         lines: null,
         bonuses: [],
+        direct: null,
       }
+    const scaledLines = typical.map((l) =>
+      w.everywhere || bonus.has(l.label)
+        ? { ...l, monthly: l.monthly * factor }
+        : l,
+    )
     const runs = renewalRuns(
       catalog,
       wallet,
       w.card,
       start,
-      {
-        lines: typical.map((l) =>
-          w.everywhere || bonus.has(l.label)
-            ? { ...l, monthly: l.monthly * factor }
-            : l,
-        ),
-        typical: base === null || base.typical,
-      },
+      { lines: scaledLines, typical: base === null || base.typical },
       true,
     )
     const extra = rewardsAddedBy(runs)
-    const lines = runs.withCard.lines.flatMap((on): FeeLine[] => {
-      const off = runs.without?.lines.find((l) => l.label === on.label)
-      const added = roundCents(on.earned - (off?.earned ?? 0))
-      const isBonus = bonus.has(on.label)
-      if (!isBonus && Math.abs(added) < HALF_CENT) return []
+    const feeLine = (
+      on: LineResult,
+      off: LineResult | undefined,
+    ): Omit<FeeLine, 'bonus'> => {
       const winner = lineSide(on)
       const alone = card.lines.find((l) => l.label === on.label)
+      return {
+        label: on.label,
+        added: roundCents(on.earned - (off?.earned ?? 0)),
+        own:
+          winner?.cardIds[0] === w.card.id
+            ? lineRate(on)
+            : alone === undefined
+              ? { rate: 0, split: false }
+              : lineRate(alone),
+        winner,
+        rival: lineSide(off),
+        part: partTaken(w.card.id, on, off),
+      }
+    }
+    // Every travel line the card itself doesn't take through its own site,
+    // booked direct for every card. Where that way gives a line the same
+    // figure, the line is described that way, so a rate only a site pays
+    // isn't named on a line both ways give nothing.
+    const directWay = runs.tried(
+      scaledLines.map((l) =>
+        countsTravelSites(catalog, l) &&
+        !(card.lines.find((x) => x.label === l.label)?.through ?? []).some(
+          (t) => t.cardId === w.card.id,
+        )
+          ? { ...l, direct: true }
+          : l,
+      ),
+    )
+    const takenDirect = new Set(runs.direct?.lines ?? [])
+    const lines = runs.withCard.lines.flatMap((on): FeeLine[] => {
+      const off = runs.without?.lines.find((l) => l.label === on.label)
+      const line = feeLine(on, off)
+      const isBonus = bonus.has(on.label)
+      if (!isBonus && Math.abs(line.added) < HALF_CENT) return []
+      const directOn = takenDirect.has(on.label)
+        ? undefined
+        : directWay?.withCard.lines.find((l) => l.label === on.label)
+      const direct =
+        directOn === undefined
+          ? null
+          : feeLine(
+              directOn,
+              directWay?.without.lines.find((l) => l.label === on.label),
+            )
       return [
         {
-          label: on.label,
+          ...(direct !== null && direct.added === line.added ? direct : line),
           bonus: isBonus,
-          added,
-          own:
-            winner?.cardIds[0] === w.card.id
-              ? lineRate(on)
-              : alone === undefined
-                ? { rate: 0, split: false }
-                : lineRate(alone),
-          winner,
-          rival: lineSide(off),
-          part: partTaken(w.card.id, on, off),
         },
       ]
     })
@@ -621,6 +658,7 @@ export function feeLevels(
       extra,
       lines,
       bonuses: bonusesAdded(catalog, runs.withCard, runs.without),
+      direct: runs.direct,
     }
   })
 }

@@ -145,7 +145,7 @@ describe(
       expect(Math.round(ordinary.yardstick)).toBe(729)
       expect(ordinary.yardstickKind).toBe('add')
       expect(ordinary.rows.cards).toEqual({
-        points: 8,
+        points: 6,
         cardId: 'usbank-cash-plus',
       })
       const row = ordinary.raise.at(-1)
@@ -153,30 +153,29 @@ describe(
       expect(Math.round(row.dollars)).toBe(85)
       expect(
         score(withAdded(answered(catalog, base, ORDINARY), row)).score,
-      ).toBe(96)
+      ).toBe(94)
       expect(score(answered(catalog, base, 'all')).score).toBe(92)
     })
 
-    test('the nine-card example wallet: 60 and 96 as the file stands, 61 and 97 with the quarter activated', async () => {
+    test('the nine-card example wallet: 60 and 94 as the file stands, 61 and 95 with the quarter activated', async () => {
       const file = await exampleInput(catalog)
       const middle = answered(catalog, file, ORDINARY)
       expect(score(file).score).toBe(60)
-      expect(score(middle).score).toBe(96)
+      expect(score(middle).score).toBe(94)
       const active = (i: ScoreInput) =>
         withCard(i, 'chase-freedom-flex', { activated: FLEX_Q4 })
       expect(score(active(file)).score).toBe(61)
       const s = score(active(middle))
-      expect(s.score).toBe(97)
-      expect(s.rank).toBe('10x')
-      // Altitude Connect adds about $25 a year: at the line, so it counts.
+      expect(s.score).toBe(95)
+      expect(s.rank).toBe('5x')
       expect(s.yardstickKind).toBe('add')
       expect(s.rows.cards.cardId).toBe('usbank-altitude-connect')
-      expect(Math.round(s.yardstick - s.netSetUp)).toBe(25)
+      expect(Math.round(s.yardstick - s.netSetUp)).toBe(47)
       const row = s.raise.at(-1)
       expect(row).toMatchObject({
         kind: 'card',
         cardId: 'usbank-altitude-connect',
-        points: 3,
+        points: 5,
       })
       if (row?.kind !== 'card') throw new Error('no card row')
       expect(score(withAdded(active(middle), row)).score).toBe(100)
@@ -222,7 +221,7 @@ describe(
       expect(score(withAdded(input, row)).score).toBe(0)
     })
 
-    test('the cash-back nine reaches 100: no card adds $25 a year', () => {
+    test('the cash-back nine: 97, and 100 with Altitude Connect, which adds $36 a year', () => {
       let input = answered(catalog, plain(CASHBACK_NINE, ['amazon-prime']), {
         'amex-blue-cash-preferred': ['disney-streaming'],
       })
@@ -238,12 +237,17 @@ describe(
         picks: { 'three-percent': ['travel'] },
       })
       const s = score(input)
-      expect(s.score).toBe(100)
+      expect(s.score).toBe(97)
       expect(s.rank).toBe('10x')
-      expect(s.next).toBeNull()
-      expect(s.rows.cards).toEqual({ points: 0, cardId: null })
-      expect(s.raise).toEqual([])
+      expect(s.rows.cards).toEqual({
+        points: 3,
+        cardId: 'usbank-altitude-connect',
+      })
       expect(Math.round(s.net)).toBe(1041)
+      const row = s.raise.at(-1)
+      if (row?.kind !== 'card') throw new Error('no card row')
+      expect(Math.round(row.dollars)).toBe(36)
+      expect(score(withAdded(input, row)).score).toBe(100)
     })
 
     test('three hotel cards, Sapphire Preferred and Freedom Unlimited, every credit used: no card row, since Blue Cash Preferred would take it from 96 to 95', () => {

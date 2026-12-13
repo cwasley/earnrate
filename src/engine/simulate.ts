@@ -54,6 +54,8 @@ import {
   wholeDollars,
   possessive,
   siteLineText,
+  bareRate,
+  inOrder,
   type Voice,
 } from './text.ts'
 import type { MerchantResolution, TravelSiteBooking } from './types.ts'
@@ -994,6 +996,197 @@ export type WalletWhatIf = {
   // Cards that need a membership the wallet doesn't have, each simulated
   // for a member: out of additions.
   membersOnly: MembersOnly<Addition>[]
+  // Additions whose figures book a travel line direct for every card
+  // (`otherWays`), with the year booked that way, which their extra
+  // rewards, gain and picks come from. Their `simulation` stays each card at
+  // its best, for whole-wallet figures.
+  direct: (DirectBooking & { cardId: string; simulation: Simulation })[]
+}
+
+// What one card adds is counted like with like: each travel line that
+// counts travel sites is booked one way for every card, all direct or each
+// card through its own site. Today's way lets every card use its site; the
+// other ways book direct, for every card, lines a card already held took
+// through its site, where its site rate would otherwise stand against a
+// direct booking. Empty when no held card did, so nothing else changes.
+export type BookingWay = { lines: ResolvedLine[]; direct: number[] }
+
+function otherWays(
+  catalog: Catalog,
+  given: ResolvedLine[],
+  without: Simulation,
+  worth: (i: number) => boolean,
+): BookingWay[] {
+  const flippable = given.flatMap((line, i) =>
+    line.direct !== true &&
+    countsTravelSites(catalog, line) &&
+    (without.lines.find((l) => l.label === line.label)?.through ?? []).length >
+      0 &&
+    worth(i)
+      ? [i]
+      : [],
+  )
+  const ways: BookingWay[] = []
+  for (let mask = 1; mask < 1 << flippable.length; mask++) {
+    const direct = flippable.filter((_, bit) => (mask & (1 << bit)) !== 0)
+    ways.push({
+      lines: given.map((l, i) =>
+        direct.includes(i) ? { ...l, direct: true } : l,
+      ),
+      direct,
+    })
+  }
+  return ways
+}
+
+// Travel lines booked direct for every card, and the held cards' site
+// rates that then don't count: "Freedom Flex's 5% through Chase Travel".
+export type DirectBooking = {
+  lines: string[] // labels
+  whats: string[] // "flights", "hotels"
+  // card: "Chase Freedom Flex", rate: "5%" (or "rate" when it varies)
+  sites: { card: string; rate: string; site: string }[]
+}
+
+// The rate a held card earns through its own site on a line, at `start`:
+// null when its site doesn't pay more there then.
+function siteRate(
+  catalog: Catalog,
+  wallet: Wallet,
+  line: ResolvedLine,
+  card: Card,
+  start: string,
+): number | null {
+  const raw = wallet.cards.find((h) => h.id === card.id)
+  if (!raw) return null
+  const held = withCurrentPicks(card, raw, start)
+  const purchase = { amount: null, date: start, country: 'US' } as const
+  const ctx = purchaseContext(
+    catalog,
+    wallet,
+    line.merchant,
+    line.merchant.category,
+    purchase,
+  )
+  const sites = siteContexts(catalog, wallet, line.merchant.category, {
+    ...purchase,
+    channel: line.merchant.channel,
+  })
+  const { evaluation, site } = bestThrough(
+    card,
+    held,
+    evaluateCard(card, held, ctx),
+    sites,
+    start,
+  )
+  return site === null ? null : evaluation.best.rate
+}
+
+export function directBookingFor(
+  catalog: Catalog,
+  wallet: Wallet, // the held cards `without` simulated
+  given: ResolvedLine[],
+  way: BookingWay,
+  without: Simulation,
+  start: string,
+): DirectBooking {
+  const lines = way.direct.flatMap((i) => given[i] ?? [])
+  const through = lines.flatMap((line) =>
+    (without.lines.find((l) => l.label === line.label)?.through ?? []).map(
+      (t) => ({ line, t }),
+    ),
+  )
+  const sites = through.flatMap(({ line, t }) => {
+    const card = catalog.cards.find((c) => c.id === t.cardId)
+    if (!card) return []
+    const rate = siteRate(catalog, wallet, line, card, start)
+    return [
+      {
+        card: card.short_name ?? shortCardName(card.name),
+        rate: rate === null ? 'rate' : bareRate(rate, card.currency),
+        site: t.site,
+      },
+    ]
+  })
+  return {
+    lines: lines.map((l) => l.label),
+    whats: whatsInOrder(through.map(({ t }) => t.what)),
+    sites,
+  }
+}
+
+const WHATS_FIRST = ['flights', 'hotels']
+const whatsInOrder = (whats: string[]) =>
+  [...new Set(whats)].sort(
+    (a, b) =>
+      (WHATS_FIRST.indexOf(a) + 1 || 99) - (WHATS_FIRST.indexOf(b) + 1 || 99),
+  )
+const rateValue = (rate: string) => Number.parseFloat(rate)
+
+// "the 5% Freedom Flex earns through Chase Travel doesn't apply", a card's
+// rates at one site together, lowest first: "the 5x and 10x Capital One
+// Venture X earns through …". No possessive: names like "Spark Cash Plus"
+// and "BofA Travel Rewards" can't take one cleanly.
+function doesntApply(sites: DirectBooking['sites']): string {
+  const groups: { card: string; site: string; rates: string[] }[] = []
+  for (const s of sites) {
+    const g = groups.find((x) => x.card === s.card && x.site === s.site)
+    if (!g) groups.push({ card: s.card, site: s.site, rates: [s.rate] })
+    else if (!g.rates.includes(s.rate)) g.rates.push(s.rate)
+  }
+  const rates = (rs: string[]) =>
+    !rs.includes('rate')
+      ? inOrder([...rs].sort((a, b) => rateValue(a) - rateValue(b)))
+      : rs.length > 1
+        ? 'rates'
+        : 'rate'
+  const each = groups.map(
+    (g) => `the ${rates(g.rates)} ${g.card} earns through ${g.site}`,
+  )
+  const one = groups.length === 1 && (groups[0]?.rates.length ?? 0) === 1
+  return `where ${inOrder(each)} ${one ? "doesn't" : "don't"} apply`
+}
+
+// Said wherever a figure for one card booked a line direct: "Counts flights
+// booked direct, where the 5% Freedom Flex earns through Chase Travel
+// doesn't apply."
+export const directBookingText = (d: DirectBooking): string =>
+  `Counts ${inOrder(d.whats)} booked direct, ${doesntApply(d.sites)}.`
+
+// The same under a list of cards, some of them counted that way; null when
+// none is.
+export function directBookingListText(ds: DirectBooking[]): string | null {
+  if (ds.length === 0) return null
+  const whats = whatsInOrder(ds.flatMap((d) => d.whats))
+  const sites = ds.flatMap((d) => d.sites)
+  return `For a card that adds more that way, counts ${inOrder(whats)} booked direct, ${doesntApply(sites)}.`
+}
+
+// What adding a card (or keeping one) adds, like with like: `withCard` and
+// `without` the year on `given` each card at its best, then each other way
+// tried, keeping the one the card adds the most on. Never less than today's
+// way, which wins a tie. `worth` may rule out a line (by its index in
+// `given`) booking direct can't help on, to save the runs.
+export function addedLikeWithLike(
+  catalog: Catalog,
+  given: ResolvedLine[],
+  without: Simulation,
+  withCard: Simulation,
+  run: (lines: ResolvedLine[]) => { withCard: Simulation; without: Simulation },
+  describe: (way: BookingWay) => DirectBooking,
+  worth: (i: number) => boolean = () => true,
+): { withCard: Simulation; without: Simulation; direct: DirectBooking | null } {
+  let best = { withCard, without, direct: null as DirectBooking | null }
+  let added = withCard.rewards - without.rewards
+  for (const way of otherWays(catalog, given, without, worth)) {
+    const tried = run(way.lines)
+    const extra = tried.withCard.rewards - tried.without.rewards
+    if (extra > added + EPSILON) {
+      added = extra
+      best = { ...tried, direct: describe(way) }
+    }
+  }
+  return best
 }
 
 // wallet-score.ts keeps the first addition across credit answers: never let
@@ -1060,6 +1253,61 @@ export function simulateAdditions(
   const has = membersOf(catalog, wallet.memberships, heldIds, lines)
   const additions: Addition[] = []
   const membersOnly: MembersOnly<Addition>[] = []
+  const direct: WalletWhatIf['direct'] = []
+  // The held cards' year and the words for each other way, the same for
+  // every card tried.
+  const currents = new Map<string, Simulation>()
+  const currentOn = (way: ResolvedLine[]) => {
+    const key = way.map((l) => (l.direct === true ? 'd' : 's')).join('')
+    let sim = currents.get(key)
+    if (!sim) {
+      sim = simulateWallet(
+        catalog,
+        projected,
+        way,
+        options.start,
+        heldIds,
+        'you',
+        true,
+      )
+      currents.set(key, sim)
+    }
+    return sim
+  }
+  // The lowest return the held cards get on a line booked direct: a card
+  // whose best there is no higher takes none of it, so booking it direct
+  // can't add.
+  const floors = new Map<number, number>()
+  const floorOn = (i: number) => {
+    let floor = floors.get(i)
+    if (floor === undefined) {
+      const way = lines.map((l, j) => (j === i ? { ...l, direct: true } : l))
+      const parts =
+        currentOn(way).lines.find((l) => l.label === lines[i]?.label)?.parts ??
+        []
+      floor =
+        parts.length === 0 ? 0 : Math.min(...parts.map((p) => p.returnPct))
+      floors.set(i, floor)
+    }
+    return floor
+  }
+  const described = new Map<string, DirectBooking>()
+  const describe = (way: BookingWay) => {
+    const key = way.direct.join()
+    let d = described.get(key)
+    if (!d) {
+      d = directBookingFor(
+        catalog,
+        projected,
+        lines,
+        way,
+        current,
+        options.start,
+      )
+      described.set(key, d)
+    }
+    return d
+  }
   for (const card of catalog.cards) {
     if (
       held.has(card.id) ||
@@ -1069,16 +1317,53 @@ export function simulateAdditions(
     )
       continue
     const membership = missingMembership(card, has)
-    const simulation = bestSimulation(catalog, projected.cards, card, lines, {
+    const settings = {
       ...options,
       memberships:
         membership === null
           ? wallet.memberships
           : [...wallet.memberships, membership],
       valuations: wallet.valuations,
-      held: heldIds,
-    })
-    const extraRewards = roundCents(simulation.rewards - current.rewards)
+    }
+    const simulateOn = (way: ResolvedLine[]) =>
+      bestSimulation(catalog, projected.cards, card, way, {
+        ...settings,
+        held: heldIds,
+      })
+    const simulation = simulateOn(lines)
+    const added = addedLikeWithLike(
+      catalog,
+      lines,
+      current,
+      simulation,
+      (way) => ({ withCard: simulateOn(way), without: currentOn(way) }),
+      describe,
+      (i) => {
+        const line = lines[i]
+        if (!line) return false
+        const alone = bestSimulation(
+          catalog,
+          [],
+          card,
+          [{ ...line, direct: true }],
+          { ...settings, parts: true },
+        )
+        const best = Math.max(
+          0,
+          ...(alone.lines[0]?.parts ?? []).map((p) => p.returnPct),
+        )
+        return best > floorOn(i) + EPSILON
+      },
+    )
+    if (added.direct !== null)
+      direct.push({
+        ...added.direct,
+        cardId: card.id,
+        simulation: added.withCard,
+      })
+    const extraRewards = roundCents(
+      added.withCard.rewards - added.without.rewards,
+    )
     const annualFee = card.annual_fee ?? 0
     const gain = roundCents(extraRewards - annualFee)
     const credits = allCreditsYear(
@@ -1089,7 +1374,7 @@ export function simulateAdditions(
     ).yearly
     const addition: Addition = {
       cardId: card.id,
-      picks: simulation.cards.at(-1)?.picks ?? {},
+      picks: added.withCard.cards.at(-1)?.picks ?? {},
       extraRewards,
       annualFee,
       gain,
@@ -1105,7 +1390,7 @@ export function simulateAdditions(
     byAcceptance(networkOf(catalog, a.cardId), networkOf(catalog, b.cardId))
   additions.sort(byGain)
   membersOnly.sort(byGain)
-  return { current, additions, membersOnly }
+  return { current, additions, membersOnly, direct }
 }
 
 // Rough monthly amounts for a U.S. household: the starting point when someone

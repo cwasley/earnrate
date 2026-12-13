@@ -576,7 +576,7 @@ export function keepOrReplaceMath(k: KeepOrReplace): string {
         'your other cards would',
         `the ${k.name}`,
       )
-  return `${when} ${basis}, ${earns}${feeCardExtrasText(k.renewal)}, against its ${money(k.fee)} fee.`
+  return `${when} ${basis}, ${earns}${feeCardExtrasText(k.renewal)}, against its ${money(k.fee)} fee.${k.alone || k.renewal.direct === null ? '' : ` ${k.renewal.direct}`}`
 }
 
 // Its credits and free nights the person hasn't said they use, with what
