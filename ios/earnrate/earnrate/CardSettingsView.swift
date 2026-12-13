@@ -596,12 +596,14 @@ struct CreditMarkTile: View {
                         }
                     }
                 } else {
+                    // No Spacer: its own spacing would take 8 points more
+                    // from the title than the credit grid's `reserve` allows.
                     HStack(alignment: .top, spacing: 8) {
                         VStack(alignment: .leading, spacing: 4) {
                             title
                             footer
                         }
-                        Spacer(minLength: 0)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                         mark
                     }
                 }
@@ -627,7 +629,7 @@ struct CreditMarkTile: View {
     }
 
     private var title: some View {
-        Text(tile.name)
+        WholeWords(tile.name)
             .font(.subheadline.weight(.semibold))
             .multilineTextAlignment(.leading)
             .fixedSize(horizontal: false, vertical: true)
