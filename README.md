@@ -255,17 +255,17 @@ Spotted a wrong rate, or want a card added? [Open an issue](https://github.com/c
 
 ## Use it in an AI assistant (MCP)
 
-**In Claude, nothing to install:** add a custom connector (Settings → Connectors) with the address `https://mcp.earnrate.dev`. It works in Claude on the web, desktop and phone. When you add it, an earnrate page opens once, where you start an anonymous wallet: no email, just a recovery code you keep. Then ask anything: with no cards saved it answers from every card. Name your cards for answers about yours, and save them to track caps and welcome bonuses across your Claude apps. From the chat you can export the wallet for the command line, switch to another one, or delete it. To use the same wallet on earnrate.dev, choose "Use the same wallet as Claude or ChatGPT" in My wallet there. In Claude Code:
+**In Claude, nothing to install:** open [earnrate in Claude's connector directory](https://claude.ai/directory/ac378185-a16a-435a-bdbe-ff48456b311b) and connect it, or find it in Claude on the web or the desktop app under Customize → Connectors. It then works in Claude on your phone and in Cowork too. When you connect it, an earnrate page opens once, where you start an anonymous wallet: no email, just a recovery code you keep. Then ask anything: with no cards saved it answers from every card. Name your cards for answers about yours, and save them to track caps and welcome bonuses across your Claude apps. From the chat you can export the wallet for the command line, switch to another one, or delete it. To use the same wallet on earnrate.dev, choose "Use the same wallet as Claude or ChatGPT" in My wallet there.
+
+**In Claude Code:** signed in with the same Claude account, Claude Code has the connector too, with the same wallet; run `/mcp` to check. If Claude Code uses an API key instead, add it there, then run `/mcp` to sign in (the earnrate page starts a new wallet, or opens yours with its recovery code):
 
 ```sh
 claude mcp add --transport http earnrate https://mcp.earnrate.dev
 ```
 
-Or install it as a Claude Code plugin, which connects Claude Code and Cowork to the same server: `/plugin marketplace add cwasley/earnrate`, then `/plugin install earnrate@earnrate`.
-
 **In ChatGPT, nothing to install:** open [earnrate in ChatGPT's plugin directory](https://chatgpt.com/plugins/plugin_asdk_app_6aea9b7f6a508191840c485b05f5672b) and connect it, or find it under Plugins in ChatGPT's sidebar. It's the same server as the Claude connector, with the same tools and the same earnrate sign-in page. To use the wallet you already have in Claude, choose "Already have a wallet?" on that page and type its recovery code.
 
-Use the connector (or plugin) or the local extension, not both: each keeps its own wallet, and with both connected Claude may answer from either. Each one says which wallet it used.
+Use the connector or the local extension, not both: each keeps its own wallet, and with both connected Claude may answer from either. Each one says which wallet it used.
 
 **Or run it on your computer:** `earnrate mcp` runs earnrate as a local MCP server over stdio, with 15 tools (the connector has the same ones, plus `export_wallet`, `import_wallet`, `delete_wallet` and `switch_wallet` for its saved wallets):
 
