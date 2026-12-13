@@ -536,7 +536,34 @@ describe('a brand or a kind of booking named with a travel site or agency', () =
     expect(e.assumptions).not.toContain('Assumes a hotel booking.')
   })
 
-  test('every hotel, airline, rental or cruise brand through every site is never an unknown store', () => {
+  test.each([
+    'Hyatt on AAdvantage Cars',
+    'Hertz through AAdvantage Hotels',
+    'Hilton through AAdvantage Cars',
+    'Delta through AAdvantage Cars',
+    'American Airlines through AAdvantage Hotels',
+    'AAdvantage Cars Hyatt',
+    'Carnival through U.S. Bank Travel Center',
+  ])(
+    '%s, a brand of a kind the site is not listed as selling, is an unknown place',
+    (text) => {
+      const r = resolvePlace(catalog, text, null)
+      expect([r.merchantId, r.bookedThrough, r.confidence]).toEqual([
+        null,
+        undefined,
+        'low',
+      ])
+    },
+  )
+
+  test.each([
+    ['Hilton through AAdvantage Hotels', 'aadvantage-hotels'],
+    ['Hertz through AAdvantage Cars', 'aadvantage-cars'],
+  ])('%s, a brand of the kind the site books, is %s', (text, id) => {
+    expect(resolvePlace(catalog, text, null).merchantId).toBe(id)
+  })
+
+  test('every hotel, airline, rental or cruise brand through every site gets no rate for another kind of booking', () => {
     const brands = [
       ...catalog.merchants.overrides,
       ...catalog.merchants.seed,
@@ -545,17 +572,37 @@ describe('a brand or a kind of booking named with a travel site or agency', () =
         m.kind === undefined &&
         /^travel\.(hotels|flights|car_rental|cruise)/.test(m.category),
     )
+    const entryOf = (id: string | null) =>
+      (catalog.travelSites ?? []).find((s) => s.merchant === id)
     const sites = [...new Set((catalog.travelSites ?? []).map((s) => s.site))]
     const unknown: string[] = []
-    for (const site of sites)
+    const otherKind: string[] = []
+    let listedUnknown = 0
+    for (const site of sites) {
+      const own = entryOf(resolvePlace(catalog, site, null).merchantId)
+      const listed = own !== undefined
       for (const brand of brands) {
         const text = `${brand.name} through ${site}`
         const r = resolvePlace(catalog, text, null)
-        if (r.merchantId === null && r.bookedThrough === undefined)
-          unknown.push(text)
+        if (r.merchantId === null && r.bookedThrough === undefined) {
+          if (listed) listedUnknown++
+          else unknown.push(text)
+          continue
+        }
+        const books = entryOf(r.merchantId)?.books ?? ['travel']
+        const fits = books.some(
+          (c) =>
+            c === 'travel' ||
+            brand.category === c ||
+            brand.category.startsWith(`${c}.`),
+        )
+        if (!fits) otherKind.push(text)
       }
+    }
     expect(brands.length * sites.length).toBeGreaterThan(100)
+    expect(listedUnknown).toBeGreaterThan(0)
     expect(unknown).toEqual([])
+    expect(otherKind).toEqual([])
   })
 
   test.each([

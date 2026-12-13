@@ -248,13 +248,11 @@ const THING_THEN_SITE =
 
 // What a booking typed with a site resolves to beyond a merchant of its
 // own: another merchant under a name that keeps both parts ("Hilton through
-// Chase Travel").
-type Booked = {
-  booked: Merchant
-  name: string
-  brand: string | null
-  site: string
-}
+// Chase Travel"), or nothing earnrate knows (a brand of another kind on a
+// site that is itself one kind of booking).
+type Booked =
+  | { booked: Merchant; name: string; brand: string | null; site: string }
+  | { none: true }
 
 // A booking on a card's travel site, said either way round: "activities
 // booked through Capital One Travel", "hotel via Chase Travel", "Capital
@@ -265,9 +263,12 @@ type Booked = {
 // the site would be, so both forms are the same place. A hotel, airline,
 // rental or cruise brand booked there ("Hilton through Chase Travel") is the
 // site's booking for the brand's kind, since the brand's own rates need a
-// booking made with it, or the site itself when it has no booking of that
-// kind. Booked through an online travel agency (a `travel` merchant that
-// isn't a card's site), a brand or a kind of booking is the agency.
+// booking made with it. With no booking of that kind, it's the site itself
+// only when the site has no travel-sites entry of its own: an entry says what
+// the site sells, so a brand of a kind it doesn't ("Hyatt on AAdvantage
+// Cars", a cruise line through U.S. Bank Travel Center) never gets its rate. Booked through an online travel
+// agency (a `travel` merchant that isn't a card's site), a brand or a kind of
+// booking is the agency.
 function siteBooking(
   catalog: Catalog,
   query: string,
@@ -280,6 +281,8 @@ function siteBooking(
     words.replace(BOOKING_LEAD, '').replace(BOOKING_NOUN, '')
   const kindAt = (at: SiteEntry, kind: string) =>
     at.byKind.get(kind) ?? (covers(at, kind) ? at.site : undefined)
+  const noEntry = (at: SiteEntry) =>
+    !catalog.travelSites?.some((s) => s.merchant === at.site.id)
   const siteName = (at: SiteEntry, to: Merchant) =>
     catalog.travelSites?.find((s) => s.merchant === to.id)?.site ??
     catalog.travelSites?.find((s) => s.merchant === at.site.id)?.site ??
@@ -313,7 +316,10 @@ function siteBooking(
   const brandAt = (at: SiteEntry, words: string): Booked | undefined => {
     const brand = brandIn(words)
     if (!brand) return undefined
-    const to = kindAt(at, kindIn.get(brand.category) ?? '') ?? at.site
+    const to =
+      kindAt(at, kindIn.get(brand.category) ?? '') ??
+      (noEntry(at) ? at.site : undefined)
+    if (!to) return { none: true }
     const site = siteName(at, to)
     return {
       booked: to,
@@ -415,6 +421,7 @@ function resolveQuery(
       : siteBooking(catalog, query)
   if (booking && 'through' in booking)
     return resolveQuery(catalog, booking.through, input, channel)
+  if (booking && 'none' in booking) return unknownPlace(input, channel)
   if (booking && 'booked' in booking) {
     const source = catalog.merchants.overrides.includes(booking.booked)
       ? 'override'
