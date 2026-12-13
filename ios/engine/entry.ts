@@ -3175,7 +3175,7 @@ export type TodoRow = {
   cards: { cardId: string; name: string; art: CardArt }[]
 }
 
-// Rows alike but for the card ("Set up DoorDash non-restaurant credit" on
+// Rows alike but for the card ("Set up DoorDash groceries credit" on
 // three Chase cards) as one row, where the first of them was.
 function groupTodo(rows: (TodoRow & { name: string })[]): TodoRow[] {
   const key = (r: TodoRow & { name: string }) =>

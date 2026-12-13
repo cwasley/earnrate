@@ -2019,7 +2019,7 @@ export const enrollCreditRow = (named: string, s: CreditSetup = ENROLLED) =>
 // airline an airline fee credit pays on): enrolling there is a choice, not a
 // button, so the to-do says what the credit pays on. One that comes with a
 // membership says to activate that: "Activate DashPass with Sapphire
-// Preferred for its DoorDash non-restaurant credit (…)".
+// Preferred for its DoorDash groceries credit (…)".
 export const setUpCreditText = (
   card: string,
   issuer: string,
