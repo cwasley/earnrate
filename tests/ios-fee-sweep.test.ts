@@ -119,11 +119,13 @@ describe("the iPhone's fee section, for every fee card", () => {
               const legend = v.legend
                 .filter((x) => x.kind !== 'potential')
                 .map((x) => x.value)
-              if (
-                legend.join() !==
-                v.parts.map((p) => wholeDollars(p.value)).join()
-              )
-                say('the legend is not the parts')
+              const nonzero = v.parts
+                .map((p) => wholeDollars(p.value))
+                .filter((d) => d !== '$0')
+              if (legend.join() !== nonzero.join())
+                say('the legend is not the parts that are more than $0')
+              if (v.legend.some((x) => x.value === '$0'))
+                say('the legend shows $0')
               if (v.feeLegend.value !== wholeDollars(v.fee))
                 say('the fee legend is not the fee')
               if (v.earns.value !== wholeDollars(v.covered))

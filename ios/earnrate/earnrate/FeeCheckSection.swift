@@ -29,7 +29,9 @@ struct FeeCheckSummary: View {
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 12) {
                 FeeCheckBars(view: view)
-                FeeCheckLegend(legend: view.legend)
+                if !view.legend.isEmpty {
+                    FeeCheckLegend(legend: view.legend)
+                }
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(view.spoken)

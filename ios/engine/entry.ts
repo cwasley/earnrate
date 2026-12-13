@@ -98,7 +98,7 @@ import {
   type FeeCheckPartKind,
   type FeeCheckView,
 } from '../../src/engine/fee-check.ts'
-import { morePerks } from '../../src/format/fee-bar.ts'
+import { feeLegend as legendOf, morePerks } from '../../src/format/fee-bar.ts'
 import {
   catalogCheatSheet,
   cheatSheet,
@@ -323,6 +323,8 @@ import {
   pickName,
 } from '../../src/engine/rule-text.ts'
 import {
+  assumedBooking,
+  bookedThroughAssumptions,
   siteCreditLines,
   siteCredits,
   siteReminder,
@@ -5807,22 +5809,10 @@ export type FeeCheckSection = {
 const WOULD_USE = { used: 'Would use', not: "Wouldn't use" }
 
 function feeCheckScreen(v: FeeCheckView, held: boolean): FeeCheckScreen {
-  const legend: FeeCheckLegend[] = [
-    ...v.parts.map((p) => ({
-      kind: p.kind,
-      label: p.label,
-      value: wholeDollars(p.value),
-    })),
-    ...(v.potential === null
-      ? []
-      : [
-          {
-            kind: 'potential' as const,
-            label: v.potential.label,
-            value: wholeDollars(v.potential.value),
-          },
-        ]),
-  ]
+  const legend: FeeCheckLegend[] = legendOf(v).map((l) => ({
+    ...l,
+    value: wholeDollars(l.value),
+  }))
   const earns = { label: FEE_CHECK_EARNS, value: wholeDollars(v.covered) }
   const feeLegend = { label: FEE_CHECK_FEE, value: wholeDollars(v.fee) }
   const more = v.notCounted?.more.length ?? 0
@@ -6617,6 +6607,7 @@ export type Travel = {
   title: string
   modeLabel: string // the switch that ranks answers for paying abroad
   modeLine: string
+  modeLineOn: string // modeLine while the switch is on
   bestTitle: string
   best: TravelRow | null // the person's best card abroad
   allCharge: string | null // every saved card charges a fee
@@ -6634,6 +6625,7 @@ const TRAVEL = {
   title: TRAVEL_TITLE,
   modeLabel: "I'm abroad now",
   modeLine: 'Then every answer in the app counts foreign fees.',
+  modeLineOn: 'Every answer in the app counts foreign fees.',
   bestTitle: 'Your best card abroad',
   allCharge: 'All of your cards charge a foreign fee',
   yoursTitle: 'Your other cards abroad',
@@ -6726,6 +6718,7 @@ export function travel(request: { wallet?: unknown; today?: string }): Travel {
     title: TRAVEL.title,
     modeLabel: TRAVEL.modeLabel,
     modeLine: TRAVEL.modeLine,
+    modeLineOn: TRAVEL.modeLineOn,
     bestTitle: TRAVEL.bestTitle,
     best: best ?? null,
     allCharge:
@@ -8232,8 +8225,13 @@ export function brief(request: {
   const c = loaded()
   const a = answer({ ...request, all: false })
   const m = resolvePlace(c, splitPurchaseText(request.query).merchant, null)
+  const assumed = assumedBooking(c, m)
   const place =
-    m.source === 'category' ? `for ${categoryTitleMid(c, m)}` : `at ${a.title}`
+    m.source === 'category'
+      ? `for ${categoryTitleMid(c, m)}`
+      : `at ${assumed === null ? a.title : m.resolvedName}`
+  const assumes =
+    assumed === null ? [] : bookedThroughAssumptions(c, assumed.booking)
   const pick = a.pick
   const spoken = (): string => {
     if (pick === null)
@@ -8258,6 +8256,7 @@ export function brief(request: {
         : a.taxFee === null
           ? `It earns ${pick.detail}, ${pick.reason}.`
           : `It ${lowerFirst(pick.detail)}, earning ${pick.reason}.`,
+      ...assumes,
       ...direct,
       ...(pick.ends === null ? [] : [`${pick.ends}.`]),
       ...(a.taxFee === null ? [] : [a.taxFee]),

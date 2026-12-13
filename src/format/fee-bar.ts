@@ -49,7 +49,8 @@ export function feeBar(v: FeeCheckView): FeeBar {
   }
 }
 
-// The legend's lines: with nothing covered, the one part that says so.
+// The legend's lines, leaving out any that would read $0: "Earns $0" over
+// the bars already says nothing is covered.
 export function feeLegend(
   v: FeeCheckView,
 ): { kind: FeeCheckPartKind | 'potential'; label: string; value: number }[] {
@@ -64,7 +65,7 @@ export function feeLegend(
             value: v.potential.value,
           },
         ]),
-  ]
+  ].filter((l) => Math.round(l.value) > 0)
 }
 
 // Behind a tap, the perks not among the first ones shown.

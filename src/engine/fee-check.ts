@@ -1015,10 +1015,9 @@ export function feeCheckCollapsed(v: FeeCheckView): string[] {
     v.headline,
     ...(v.zero === null ? [] : [v.zero.note]),
     `${FEE_CHECK_EARNS} ${wholeDollars(v.covered)}`,
-    ...v.parts.map((p) => `${p.label} ${wholeDollars(p.value)}`),
-    ...(v.potential === null
-      ? []
-      : [`${v.potential.label} ${wholeDollars(v.potential.value)}`]),
+    ...[...v.parts, ...(v.potential === null ? [] : [v.potential])]
+      .filter((p) => Math.round(p.value) > 0)
+      .map((p) => `${p.label} ${wholeDollars(p.value)}`),
     `${FEE_CHECK_FEE} ${wholeDollars(v.fee)}`,
     ...(v.zero === null ? [`${v.result} ${v.resultNote}`] : []),
     ...(v.breakEven === null ? [] : [v.breakEven]),
