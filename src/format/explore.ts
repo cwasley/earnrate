@@ -8,6 +8,7 @@ import {
 import { noteOnly } from '../engine/recommend.ts'
 import {
   byNet,
+  directBookingListText,
   gainOrder,
   type CatalogSimulation,
   type Simulation,
@@ -279,7 +280,14 @@ export function formatAdditions(
     })),
   )
   if (members.length > 0) lines.push('', ...members)
-  const notes = new Set(r.current.notes)
+  const listed = gains.slice(0, shown).map((a) => a.cardId)
+  const direct = directBookingListText(
+    r.direct.filter((d) => listed.includes(d.cardId)),
+  )
+  const notes = new Set([
+    ...r.current.notes,
+    ...(direct === null ? [] : [direct]),
+  ])
   if (notes.size > 0) lines.push('', ...notes)
   lines.push(
     '',
