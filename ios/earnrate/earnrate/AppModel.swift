@@ -203,7 +203,12 @@ enum AppTab: Hashable {
     // Not until the saved wallet has loaded, or it flashes for people with cards.
     var showsNudge: Bool { walletLoaded && !hasCards && !nudgeDismissed }
 
-    var showsReminderOffer: Bool { walletHome.reminderOffer != nil && !remindersOn && !reminderOfferAnswered }
+    var showsReminderOffer: Bool {
+        #if DEBUG
+        if screenshotDetail == "news-offer" { return false }
+        #endif
+        return walletHome.reminderOffer != nil && !remindersOn && !reminderOfferAnswered
+    }
 
     var showsNewsOffer: Bool {
         #if DEBUG
@@ -1912,6 +1917,14 @@ enum AppTab: Hashable {
 
     // Whether notifications were turned off in the Settings app since.
     func checkNotifications() async {
+        #if DEBUG
+        // `-EarnrateOpen settings:notify-off`: as with notifications off in the Settings app.
+        if screenshotDetail == "notify-off" {
+            notificationsDenied = true
+            notificationsAllowed = false
+            return
+        }
+        #endif
         notificationsDenied = await ReminderSchedule.denied()
         notificationsAllowed = await CardChanges.allowed()
         cardChangesOn = CardChanges.on

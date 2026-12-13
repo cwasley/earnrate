@@ -90,6 +90,7 @@ export const SCREENS: Screen[] = [
   { name: 'wallet-news-offer', open: 'wallet:news-offer', wait: 6 },
   { name: 'settings', open: 'settings' },
   { name: 'settings-notify', open: 'settings:news', wait: 6 },
+  { name: 'settings-notify-off', open: 'settings:notify-off', wait: 6 },
   { name: 'settings-apple-pay', open: 'settings:apple-pay', wait: 6 },
   {
     name: 'settings-apple-pay-status',
