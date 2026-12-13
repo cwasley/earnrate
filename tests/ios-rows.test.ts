@@ -66,9 +66,29 @@ test("a card page's credit tiles fill a row they don't share and are sized at th
     page.indexOf('private struct CreditTile: View'),
   )
   expect(grid).toMatch(/min\(3, items\.count, /)
+  expect(page).not.toMatch(/CreditGrid\(items: credits,[^{]*columns:/)
   expect(grid).toContain('tile($0).frame(width: cell)')
   expect(grid).toContain('Color.clear.frame(width: cell)')
   expect(page).toMatch(/CreditGrid\(items: credits,/)
+})
+
+test("the score's credits step keeps two columns where they fit, so a card's lone credit takes half the row", async () => {
+  const page = await readFile(path.join(SWIFT, 'CardPageView.swift'), 'utf8')
+  const grid = page.slice(
+    page.indexOf('struct CreditGrid<'),
+    page.indexOf('private struct CreditTile: View'),
+  )
+  expect(grid).toContain('var columns = 1')
+  expect(grid).toContain(
+    'var n = max(1, min(3, items.count, fit), min(columns, fit))',
+  )
+  const step = await readFile(
+    path.join(SWIFT, 'ScoreCreditsView.swift'),
+    'utf8',
+  )
+  expect(step).toMatch(
+    /CreditGrid\(items: tiles, [^{]*, columns: 2\) \{ tile in/,
+  )
 })
 
 test('"Credits you use" in the fee section reuses card settings\' tiles and taps on the card page\'s grid, with no icon in its row', async () => {

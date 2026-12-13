@@ -187,7 +187,7 @@ struct ScoreCreditsView: View {
         let beside = size.isAccessibilitySize ? 0 : markWidth + 8
         return Section {
             let tiles = shownTiles(card)
-            CreditGrid(items: tiles, words: tiles.map(\.name), font: .subheadline.weight(.semibold), tileWidth: labelWidth + beside + CreditMarkTile.inset * 2, reserve: beside + CreditMarkTile.inset * 2) { tile in
+            CreditGrid(items: tiles, words: tiles.map(\.name), font: .subheadline.weight(.semibold), tileWidth: labelWidth + beside + CreditMarkTile.inset * 2, reserve: beside + CreditMarkTile.inset * 2, columns: 2) { tile in
                 CreditMarkTile(tile: tile, heights: heights[card.id] ?? CreditMarkTile.Heights()) {
                     tapped += 1
                     save(card.id, taps[card.id, default: CreditMarkTaps()].tap(tile), tapped: true)
