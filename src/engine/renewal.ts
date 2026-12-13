@@ -131,6 +131,10 @@ export function renewalRuns(
   against: string | null
   direct: DirectBooking | null
   whole: Simulation
+  // Another way of booking the lines, if it was tried; never rerun here.
+  tried: (
+    lines: ResolvedLine[],
+  ) => { withCard: Simulation; without: Simulation } | null
 } {
   const projected = projectedWallet(wallet, catalog, due)
   const ids = projected.cards.map((c) => c.id)
@@ -149,18 +153,34 @@ export function renewalRuns(
   if (others.length > 0) {
     const rest = { ...projected, cards: others }
     const restIds = ids.filter((id) => id !== card.id)
-    const on = (lines: ResolvedLine[]) => ({
-      withCard: simulateWallet(
-        catalog,
-        projected,
-        lines,
-        due,
-        ids,
-        'you',
-        parts,
-      ),
-      without: simulateWallet(catalog, rest, lines, due, restIds, 'you', parts),
-    })
+    const ways = new Map<
+      string,
+      { withCard: Simulation; without: Simulation }
+    >()
+    const on = (lines: ResolvedLine[]) => {
+      const run = {
+        withCard: simulateWallet(
+          catalog,
+          projected,
+          lines,
+          due,
+          ids,
+          'you',
+          parts,
+        ),
+        without: simulateWallet(
+          catalog,
+          rest,
+          lines,
+          due,
+          restIds,
+          'you',
+          parts,
+        ),
+      }
+      ways.set(wayKey(lines), run)
+      return run
+    }
     const today = {
       withCard,
       without: simulateWallet(
@@ -195,6 +215,7 @@ export function renewalRuns(
       against: null,
       direct: added.direct,
       whole: today.withCard,
+      tried: (lines) => ways.get(wayKey(lines)) ?? null,
     }
   } else {
     const noFee = catalog.cards.filter(
@@ -221,8 +242,18 @@ export function renewalRuns(
       against = bestCard ? shortCardName(bestCard.name) : null
     }
   }
-  return { withCard, without, against, direct: null, whole: withCard }
+  return {
+    withCard,
+    without,
+    against,
+    direct: null,
+    whole: withCard,
+    tried: () => null,
+  }
 }
+
+const wayKey = (lines: ResolvedLine[]) =>
+  lines.map((l) => (l.direct === true ? 'd' : 's')).join('')
 
 export const rewardsAddedBy = (runs: {
   withCard: Simulation

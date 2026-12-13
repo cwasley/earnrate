@@ -269,5 +269,45 @@ describe(
       const alone = renewalCheck(catalog, of(['amex-platinum']), card, TODAY)
       expect(alone.direct).toBeNull()
     })
+
+    test.each([
+      [
+        'amex-hilton-honors-aspire',
+        'few',
+        { Flights: 'Amex Gold already earns 3%' },
+      ],
+      [
+        'chase-united-club',
+        'few',
+        {
+          Flights: 'Amex Gold already earns 3%',
+          Hotels: 'Amex Gold already earns 5%',
+        },
+      ],
+      [
+        'bank-of-america-premium-rewards',
+        'typical',
+        {
+          Flights: 'Amex Gold already earns 3%',
+          Hotels: 'Chase Sapphire Preferred already earns 2%',
+        },
+      ],
+    ] as const)(
+      "in the example wallet, %s's travel rows that add nothing name the rate booked direct",
+      (cardId, level, details) => {
+        const card = catalog.cards.find((c) => c.id === cardId)
+        if (!card) throw new Error(cardId)
+        const b = feeCheckBasis(catalog, card, TODAY, {
+          wallet: wallets.example as Wallet,
+        })
+        if (b === null) throw new Error(cardId)
+        const rows = feeCheckView(b, { against: 'cards', level }).rows.items
+        for (const [label, detail] of Object.entries(details))
+          expect(rows.find((r) => r.label === label)).toMatchObject({
+            detail,
+            value: '$0',
+          })
+      },
+    )
   },
 )
