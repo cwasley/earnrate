@@ -194,7 +194,7 @@ describe('best cards for a purchase', () => {
       /^Assumes Whole Foods Market counts as a supermarket/,
     )
     expect(r.assumptions).toContain(
-      'No memberships like Amazon Prime. Cards that need one are listed on their own.',
+      "No memberships like Amazon Prime. A card's rate with one is named under it, and cards that need one are listed on their own.",
     )
     const unknown = exploreCards(
       catalog,

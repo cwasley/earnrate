@@ -241,7 +241,7 @@ export function placedAmong<T, U>(
 }
 
 export const NO_MEMBERSHIPS =
-  'No memberships like Amazon Prime. Cards that need one are listed on their own.'
+  "No memberships like Amazon Prime. A card's rate with one is named under it, and cards that need one are listed on their own."
 
 // The memberships an answer counted, as its assumptions say them. From the
 // person's own cards, none needs no note on where the others went.
