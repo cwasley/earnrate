@@ -114,8 +114,11 @@ describe("the card page's fee section", () => {
         value: wholeDollars(v.covered),
       })
       expect(feeLegend).toEqual({ label: 'Fee', value: '$650' })
+      expect(spoken).toMatch(/^Earns \$[\d,]+, /)
       expect(spoken).toBe(
-        [...legend, feeLegend].map((x) => `${x.label} ${x.value}`).join(', '),
+        [earns, ...legend, feeLegend]
+          .map((x) => `${x.label} ${x.value}`)
+          .join(', '),
       )
       expect(more).toBe(`and ${String(v.notCounted?.more.length ?? 0)} more`)
       expect(fewer).toBe('Show fewer')

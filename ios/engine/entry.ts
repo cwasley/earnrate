@@ -5787,7 +5787,7 @@ export type FeeCheckScreen = FeeCheckView & {
   // Over the two bars: "Earns", "$459", then "Fee", "$229".
   earns: { label: string; value: string }
   feeLegend: { label: string; value: string }
-  spoken: string // the bars' legend and the fee, for VoiceOver
+  spoken: string // what it earns, the legend and the fee, for VoiceOver
   // "and 4 more" opens the perks not shown; "Show fewer" ends them.
   more: string | null
   fewer: string
@@ -5823,14 +5823,15 @@ function feeCheckScreen(v: FeeCheckView, held: boolean): FeeCheckScreen {
           },
         ]),
   ]
+  const earns = { label: FEE_CHECK_EARNS, value: wholeDollars(v.covered) }
   const feeLegend = { label: FEE_CHECK_FEE, value: wholeDollars(v.fee) }
   const more = v.notCounted?.more.length ?? 0
   return {
     ...v,
     legend,
-    earns: { label: FEE_CHECK_EARNS, value: wholeDollars(v.covered) },
+    earns,
     feeLegend,
-    spoken: [...legend, feeLegend]
+    spoken: [earns, ...legend, feeLegend]
       .map((x) => `${x.label} ${x.value}`)
       .join(', '),
     more: more === 0 ? null : morePerks(v.notCounted?.shown.length ?? 0, more),
