@@ -99,7 +99,7 @@ credits:
   # purchases they pay on.
   - id: doordash-non-restaurant
     listed:
-      name: DoorDash non-restaurant
+      name: DoorDash groceries
       on: a non-restaurant DoorDash order, such as groceries or everyday essentials
     amount: 10
     period: month
