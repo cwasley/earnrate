@@ -3,7 +3,7 @@ import { loadCatalog, loadWallet } from '../src/data/load.ts'
 import { feeCheckAnswer } from '../src/engine/card-details.ts'
 import { ABOUT_EVEN_DOLLARS } from '../src/engine/compare.ts'
 import {
-  FEE_CHECK_GIVES_BACK,
+  FEE_CHECK_EARNS,
   FEE_CHECK_LINE_MAX,
   FEE_CHECK_PERKS_MAX,
   FEE_CHECK_WORDS_MAX,
@@ -76,10 +76,10 @@ function closedBlocks(view: FeeCheckView): string[] {
     .filter((t) => t !== '')
 }
 
-// The "Gives back" total over the first bar is the legend's sum and sits
+// The "Earns" total over the first bar is the legend's sum and sits
 // outside the word budget.
-const givesBackLine = (view: FeeCheckView) =>
-  `${FEE_CHECK_GIVES_BACK} ${wholeDollars(view.covered)}`
+const earnsLine = (view: FeeCheckView) =>
+  `${FEE_CHECK_EARNS} ${wholeDollars(view.covered)}`
 
 const kindOf = (net: number) =>
   net >= ABOUT_EVEN_DOLLARS
@@ -152,11 +152,9 @@ describe('the fee section on every surface', () => {
               const answer = feeCheckAnswer(view)
               const shownBlocks = closedBlocks(view)
               scan(`${where} site`, shownBlocks, minus)
-              if (!shownBlocks.includes(givesBackLine(view)))
-                say('the page does not show what it gives back')
-              const blocks = shownBlocks.filter(
-                (b) => b !== givesBackLine(view),
-              )
+              if (!shownBlocks.includes(earnsLine(view)))
+                say('the page does not show what it earns')
+              const blocks = shownBlocks.filter((b) => b !== earnsLine(view))
               scan(`${where} answer`, answer, minus)
 
               const total = view.parts.reduce((s, p) => s + p.value, 0)

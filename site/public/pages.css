@@ -135,7 +135,7 @@ a {
   font-weight: 600;
 }
 
-/* A card page's "Is the fee worth it?": what it gives back and its fee as
+/* A card page's "Is the fee worth it?": what it earns and its fee as
    two bars on one scale, a legend under them, and the result. One block
    per level, picked with radio buttons and :has() (see .fee-level below). */
 :root {
@@ -209,18 +209,14 @@ a {
   line-height: 1.25;
 }
 
-/* What it gives back over its fee: each row's words, then its bar, the
-   two bars on one scale. */
+/* What it earns over its fee: each row's label and amount, then its bar,
+   the two bars on one scale, rounded only at each bar's two ends. */
 .fee-bars {
   display: grid;
   gap: 12px;
   margin: 14px 0 12px;
 }
 .fee-bars p {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 12px;
-  justify-content: space-between;
   margin-bottom: 6px;
   color: var(--muted);
   font-size: 15px;
@@ -259,9 +255,11 @@ a {
 [data-part='fee'] {
   background: var(--muted);
 }
+/* Credits not yet marked: fainter than the parts, as "if you use them". */
 [data-part='potential'] {
   box-sizing: border-box;
   border: 1.5px dashed var(--fee-credits);
+  opacity: 0.5;
 }
 
 .fee-legend {

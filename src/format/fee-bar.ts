@@ -2,7 +2,7 @@
 // the static card pages and /rate from a `FeeCheckView`. Node-free.
 import {
   FEE_CHECK_FEE,
-  FEE_CHECK_GIVES_BACK,
+  FEE_CHECK_EARNS,
   type FeeCheckPartKind,
   type FeeCheckView,
 } from '../engine/fee-check.ts'
@@ -11,8 +11,8 @@ import { wholeDollars } from '../engine/text.ts'
 export type FeeBarRow = { label: string; value: string }
 
 export type FeeBar = {
-  // What the card gives back, left to right, in percent of the full width.
-  givesBack: FeeBarRow & {
+  // What the card earns, left to right, in percent of the full width.
+  earns: FeeBarRow & {
     segments: { kind: FeeCheckPartKind | 'potential'; width: number }[]
   }
   fee: FeeBarRow & { width: number }
@@ -21,15 +21,15 @@ export type FeeBar = {
 const percent = (part: number, whole: number) =>
   whole <= 0 ? 0 : Math.round((part / whole) * 1000) / 10
 
-// Two bars on one scale: the longer of what it gives back (with a held
+// Two bars on one scale: the longer of what it earns (with a held
 // card's credits not yet marked) and its fee fills the width.
 export function feeBar(v: FeeCheckView): FeeBar {
   const shown = v.zero === null ? v.parts.filter((p) => p.value > 0) : []
   const potential = v.potential?.value ?? 0
   const length = Math.max(v.covered + potential, v.fee)
   return {
-    givesBack: {
-      label: FEE_CHECK_GIVES_BACK,
+    earns: {
+      label: FEE_CHECK_EARNS,
       value: wholeDollars(v.covered),
       segments: [
         ...shown.map((p) => ({

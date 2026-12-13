@@ -158,15 +158,15 @@ export function FeeCheck({
 
 // What the section says before anything is opened.
 function Top({ v }: { v: FeeCheckView }) {
-  const { givesBack, fee } = feeBar(v)
+  const { earns, fee } = feeBar(v)
   return (
     <>
       <p class="fee-headline">{v.headline}</p>
       <div class="fee-bars">
         <div>
-          <BarHead row={givesBack} />
+          <BarHead row={earns} />
           <div class="fee-bar" aria-hidden="true">
-            {givesBack.segments.map((s) => (
+            {earns.segments.map((s) => (
               <span
                 key={s.kind}
                 data-part={s.kind}

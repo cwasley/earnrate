@@ -57,7 +57,7 @@ const words = (lines: string[]) =>
 // lays it out: the headline, the fee over its bar, the legend, the result
 // (or why the fee adds nothing) and a held card's credits not yet marked,
 // the point value, the tap's question and what the level means, and the
-// perks named. The "Gives back" total over the other bar is the legend's
+// perks named. The "Earns" total over the other bar is the legend's
 // sum and sits outside the word budget.
 function closedText(v: FeeCheckScreen, notCountedTitle: string): string[] {
   return [
@@ -126,8 +126,8 @@ describe("the iPhone's fee section, for every fee card", () => {
                 say('the legend is not the parts')
               if (v.feeLegend.value !== wholeDollars(v.fee))
                 say('the fee legend is not the fee')
-              if (v.givesBack.value !== wholeDollars(v.covered))
-                say('gives back is not the total')
+              if (v.earns.value !== wholeDollars(v.covered))
+                say('earns is not the total')
 
               const net = v.covered - v.fee
               const kind =

@@ -87,7 +87,7 @@ import {
   FEE_CHECK_COUNTED,
   FEE_CHECK_FEE,
   FEE_CHECK_FEWER,
-  FEE_CHECK_GIVES_BACK,
+  FEE_CHECK_EARNS,
   FEE_CHECK_NOT_COUNTED,
   FEE_CHECK_TITLE,
   feeCheckBasis,
@@ -5767,7 +5767,7 @@ export function compareCards(request: {
 // Next card: the welcome-offer ranking for the saved cards (or none), and
 // Best setups.
 
-// "Is the fee worth it?" on a card page: what it gives back in four colors
+// "Is the fee worth it?" on a card page: what it earns in four colors
 // over its fee, two bars on one scale, then how far ahead or short. The
 // slow part (`cardFeeCheck`) works out every level once; each tap after that
 // (a level, the brand tap, "Compared with", a credit) is `feeCheckView`,
@@ -5784,8 +5784,8 @@ export type FeeCheckLegend = {
 
 export type FeeCheckScreen = FeeCheckView & {
   legend: FeeCheckLegend[]
-  // Over the two bars: "Gives back", "$459", then "Fee", "$229".
-  givesBack: { label: string; value: string }
+  // Over the two bars: "Earns", "$459", then "Fee", "$229".
+  earns: { label: string; value: string }
   feeLegend: { label: string; value: string }
   spoken: string // the bars' legend and the fee, for VoiceOver
   // "and 4 more" opens the perks not shown; "Show fewer" ends them.
@@ -5828,7 +5828,7 @@ function feeCheckScreen(v: FeeCheckView, held: boolean): FeeCheckScreen {
   return {
     ...v,
     legend,
-    givesBack: { label: FEE_CHECK_GIVES_BACK, value: wholeDollars(v.covered) },
+    earns: { label: FEE_CHECK_EARNS, value: wholeDollars(v.covered) },
     feeLegend,
     spoken: [...legend, feeLegend]
       .map((x) => `${x.label} ${x.value}`)

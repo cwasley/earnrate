@@ -1,7 +1,7 @@
 import SwiftUI
 
 // "Is the fee worth it?" on a card page, as `src/engine/fee-check.ts` says
-// it: what covers the fee, what it gives back over its fee as two bars on
+// it: what covers the fee, what it earns over its fee as two bars on
 // one scale, how far ahead or short, then the taps and what's folded away.
 // Every word is the engine's.
 
@@ -76,13 +76,12 @@ struct FeeCheckSummary: View {
     }
 }
 
-// "Gives back" over what covers the fee in four colors from the left, then
+// "Earns" over what covers the fee in four colors from the left, then
 // a held card's credits not marked used as a dashed stretch; under it
 // "Fee" over one plain bar. Both bars share one scale, the longer filling
-// the width. At the accessibility sizes each amount takes the line under
-// its label.
+// the width. Each amount follows its label, wrapping under it when the
+// line is full.
 struct FeeCheckBars: View {
-    @Environment(\.dynamicTypeSize) private var size
     let view: FeeCheckScreen
 
     var body: some View {
@@ -90,16 +89,24 @@ struct FeeCheckBars: View {
         let top = max(view.covered + potential, view.fee, 1)
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 6) {
-                head(view.givesBack)
+                head(view.earns)
                 FeeCheckBar(top: top) { x in
                     HStack(spacing: 0) {
                         ForEach(view.parts, id: \.self) { part in
                             Rectangle().fill(FeeCheckLegend.color(part.kind)).frame(width: x(part.value))
                         }
                         if potential > 0 {
-                            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                .strokeBorder(Color.positive, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
-                                .frame(width: x(potential))
+                            // Square where it meets the parts; its outer corners
+                            // follow the bar's clip so the dashes aren't cut.
+                            let start: CGFloat = view.covered > 0 ? 0 : feeBarRadius
+                            UnevenRoundedRectangle(
+                                topLeadingRadius: start, bottomLeadingRadius: start,
+                                bottomTrailingRadius: feeBarRadius,
+                                topTrailingRadius: feeBarRadius,
+                                style: .continuous
+                            )
+                            .strokeBorder(FeeCheckLegend.potential, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
+                            .frame(width: x(potential))
                         }
                     }
                 }
@@ -115,21 +122,15 @@ struct FeeCheckBars: View {
     }
 
     private func head(_ row: FeeCheckScreen.FeeLegend) -> some View {
-        let layout = size.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
-            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
-        return layout {
-            Text(row.label)
-                .foregroundStyle(Color.inkSecondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .fixedSize(horizontal: false, vertical: true)
-            Text(row.value)
-                .bold()
-                .fixedSize()
-        }
-        .font(.subheadline)
+        (Text(row.label).foregroundStyle(Color.inkSecondary)
+            + Text(" ") + Text(row.value).bold().foregroundStyle(.primary))
+            .font(.subheadline)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
+
+private let feeBarRadius: CGFloat = 6
 
 // One bar: what `fill` draws from the left, `x` turning dollars into its
 // length on the shared scale, with rounded ends and nothing past them.
@@ -141,7 +142,7 @@ struct FeeCheckBar<Fill: View>: View {
         GeometryReader { g in
             let width = g.size.width
             fill { dollars in width * min(max(dollars / top, 0), 1) }
-                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: feeBarRadius, style: .continuous))
                 .frame(width: width, alignment: .leading)
         }
         .frame(height: 16)
@@ -183,7 +184,7 @@ struct FeeCheckLegend: View {
     @ViewBuilder private func swatch(_ kind: String) -> some View {
         if kind == "potential" {
             RoundedRectangle(cornerRadius: 2)
-                .strokeBorder(Color.positive, style: StrokeStyle(lineWidth: 1.2, dash: [2, 1.5]))
+                .strokeBorder(Self.potential, style: StrokeStyle(lineWidth: 1.2, dash: [2, 1.5]))
                 .frame(width: swatchSize, height: swatchSize)
         } else {
             RoundedRectangle(cornerRadius: 2).fill(Self.color(kind))
@@ -194,6 +195,9 @@ struct FeeCheckLegend: View {
     // Perks and extra earning in the card pages' colors (`--fee-perks`,
     // `--fee-earning` in site/public/pages.css); credits and points in the
     // app's own green and accent, which are close to the pages' ones.
+    // Credits not yet marked: fainter than the parts, as "if you use them".
+    static let potential = Color.positive.opacity(0.5)
+
     static func color(_ kind: String) -> Color {
         switch kind {
         case "credits": .positive

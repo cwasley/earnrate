@@ -31,14 +31,14 @@ export const yourCardsHref = (cardId: string) => `/rate#fee=${cardId}`
 
 const YOUR_CARDS = 'Your cards'
 
-// What it gives back over its fee: two bars on one scale.
+// What it earns over its fee: two bars on one scale.
 function barsHtml(v: FeeCheckView): string {
-  const { givesBack, fee } = feeBar(v)
+  const { earns, fee } = feeBar(v)
   const head = (r: FeeBarRow) =>
     `<p><span>${esc(r.label)}</span> <strong>${esc(r.value)}</strong></p>`
   const span = (kind: string, width: number) =>
     `<span data-part="${kind}" style="width:${String(width)}%"></span>`
-  return `<div class="fee-bars"><div>${head(givesBack)}<div class="fee-bar" aria-hidden="true">${givesBack.segments.map((s) => span(s.kind, s.width)).join('')}</div></div><div>${head(fee)}<div class="fee-bar" aria-hidden="true">${span('fee', fee.width)}</div></div></div>`
+  return `<div class="fee-bars"><div>${head(earns)}<div class="fee-bar" aria-hidden="true">${earns.segments.map((s) => span(s.kind, s.width)).join('')}</div></div><div>${head(fee)}<div class="fee-bar" aria-hidden="true">${span('fee', fee.width)}</div></div></div>`
 }
 
 // What the section says above its tap at one level.

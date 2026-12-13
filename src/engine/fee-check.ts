@@ -71,8 +71,8 @@ export const FEE_CHECK_TITLE = 'Is the fee worth it?'
 export const FEE_CHECK_COUNTED = "What's counted"
 export const FEE_CHECK_NOT_COUNTED = 'Not counted'
 export const FEE_CHECK_COMPARED = 'Compared with'
-// Over the two bars: what the card gives back, then its fee.
-export const FEE_CHECK_GIVES_BACK = 'Gives back'
+// Over the two bars: what the card earns, then its fee.
+export const FEE_CHECK_EARNS = 'Earns'
 export const FEE_CHECK_FEE = 'Fee'
 // Under the perks opened from "and N more", the way back.
 export const FEE_CHECK_FEWER = 'Show fewer'
