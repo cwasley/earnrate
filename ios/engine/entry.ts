@@ -6619,6 +6619,7 @@ export type Travel = {
   title: string
   modeLabel: string // the switch that ranks answers for paying abroad
   modeLine: string
+  modeLineOn: string // modeLine while the switch is on
   bestTitle: string
   best: TravelRow | null // the person's best card abroad
   allCharge: string | null // every saved card charges a fee
@@ -6636,6 +6637,7 @@ const TRAVEL = {
   title: TRAVEL_TITLE,
   modeLabel: "I'm abroad now",
   modeLine: 'Then every answer in the app counts foreign fees.',
+  modeLineOn: 'Every answer in the app counts foreign fees.',
   bestTitle: 'Your best card abroad',
   allCharge: 'All of your cards charge a foreign fee',
   yoursTitle: 'Your other cards abroad',
@@ -6728,6 +6730,7 @@ export function travel(request: { wallet?: unknown; today?: string }): Travel {
     title: TRAVEL.title,
     modeLabel: TRAVEL.modeLabel,
     modeLine: TRAVEL.modeLine,
+    modeLineOn: TRAVEL.modeLineOn,
     bestTitle: TRAVEL.bestTitle,
     best: best ?? null,
     allCharge:

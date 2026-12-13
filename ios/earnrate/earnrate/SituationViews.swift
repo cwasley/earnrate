@@ -131,7 +131,7 @@ struct TravelView: View {
             }
         } footer: {
             VStack(alignment: .leading, spacing: 4) {
-                Text(t.modeLine)
+                Text(AbroadMode.shared.on ? t.modeLineOn : t.modeLine)
                 if AbroadMode.shared.on, let text = model.home?.abroad.until, let until = AbroadMode.shared.untilLine(text) {
                     Text(until)
                 }

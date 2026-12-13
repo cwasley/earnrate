@@ -6181,9 +6181,10 @@ describe('Next card situations', () => {
     )
     expect(t.picks.every((r) => !r.why.includes('..'))).toBe(true)
     expect(t.how.join(' ')).toMatch(/foreign transaction fee/)
-    expect([t.modeLabel, t.modeLine]).toEqual([
+    expect([t.modeLabel, t.modeLine, t.modeLineOn]).toEqual([
       "I'm abroad now",
       'Then every answer in the app counts foreign fees.',
+      'Every answer in the app counts foreign fees.',
     ])
 
     const power = travel({
