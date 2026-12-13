@@ -335,8 +335,13 @@ private struct WalletList: View {
             try? await Task.sleep(for: .milliseconds(1500))
             proxy.scrollTo(Self.worthId, anchor: .bottom)
         case "news-offer":
-            try? await Task.sleep(for: .milliseconds(1500))
-            proxy.scrollTo(Self.newsOfferId, anchor: .bottom)
+            for _ in 0..<40 where !model.showsNewsOffer || home.reminderOffer == nil {
+                try? await Task.sleep(for: .milliseconds(250))
+            }
+            for pause in [800, 800] {
+                try? await Task.sleep(for: .milliseconds(pause))
+                proxy.scrollTo(Self.newsOfferId, anchor: .center)
+            }
         case "deck":
             for step in 1...8 {
                 try? await Task.sleep(for: .milliseconds(1100))
@@ -643,14 +648,9 @@ private struct NewsOfferRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Label {
-                Text(offer.on)
-                    .font(.subheadline.weight(.semibold))
-            } icon: {
-                Image(systemName: "checkmark")
-                    .fontWeight(.semibold)
-            }
-            .foregroundStyle(Color.positive)
+            Text("\(Image(systemName: "checkmark")) \(offer.on)")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Color.positive)
             VStack(alignment: .leading, spacing: 2) {
                 Text(offer.news.ask)
                     .font(.subheadline)
