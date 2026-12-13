@@ -1,9 +1,9 @@
 import SwiftUI
 
 // "Is the fee worth it?" on a card page, as `src/engine/fee-check.ts` says
-// it: what covers the fee, a bar filling toward a tick at the fee, how far
-// ahead or short, then the taps and what's folded away. Every word is the
-// engine's.
+// it: what covers the fee, what it gives back over its fee as two bars on
+// one scale, how far ahead or short, then the taps and what's folded away.
+// Every word is the engine's.
 
 // "Covers $95 of its $229 fee", or "Your cards already cover it".
 struct FeeCheckHeadline: View {
@@ -18,18 +18,18 @@ struct FeeCheckHeadline: View {
     }
 }
 
-// The bar and its legend, then "$136 ahead next to a no-fee 2% card" (or,
-// when the person's cards already cover it, why its fee adds nothing) and
-// what a held card's credits not yet marked would make it, then the point
-// value that would cover the fee.
+// The two bars and their legend, then "$136 ahead next to a no-fee 2%
+// card" (or, when the person's cards already cover it, why its fee adds
+// nothing) and what a held card's credits not yet marked would make it,
+// then the point value that would cover the fee.
 struct FeeCheckSummary: View {
     let view: FeeCheckScreen
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            VStack(alignment: .leading, spacing: 10) {
-                FeeCheckBar(view: view)
-                FeeCheckLegend(legend: view.legend, fee: view.feeLegend)
+            VStack(alignment: .leading, spacing: 12) {
+                FeeCheckBars(view: view)
+                FeeCheckLegend(legend: view.legend)
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(view.spoken)
@@ -76,70 +76,97 @@ struct FeeCheckSummary: View {
     }
 }
 
-// What covers the fee in four colors, from the left, then a held card's
-// credits not marked used as a dashed stretch, against a tick at the fee.
-// The bar runs a little past the larger of the two, so the tick never sits
-// on the end.
-struct FeeCheckBar: View {
+// "Gives back" over what covers the fee in four colors from the left, then
+// a held card's credits not marked used as a dashed stretch; under it
+// "Fee" over one plain bar. Both bars share one scale, the longer filling
+// the width. At the accessibility sizes each amount takes the line under
+// its label.
+struct FeeCheckBars: View {
+    @Environment(\.dynamicTypeSize) private var size
     let view: FeeCheckScreen
+
+    var body: some View {
+        let potential = view.potential?.value ?? 0
+        let top = max(view.covered + potential, view.fee, 1)
+        VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 6) {
+                head(view.givesBack)
+                FeeCheckBar(top: top) { x in
+                    HStack(spacing: 0) {
+                        ForEach(view.parts, id: \.self) { part in
+                            Rectangle().fill(FeeCheckLegend.color(part.kind)).frame(width: x(part.value))
+                        }
+                        if potential > 0 {
+                            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                .strokeBorder(Color.positive, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
+                                .frame(width: x(potential))
+                        }
+                    }
+                }
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                head(view.feeLegend)
+                FeeCheckBar(top: top) { x in
+                    Rectangle().fill(Color.inkTertiary).frame(width: x(view.fee))
+                }
+            }
+        }
+        .animation(.snappy, value: view.parts)
+    }
+
+    private func head(_ row: FeeCheckScreen.FeeLegend) -> some View {
+        let layout = size.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
+        return layout {
+            Text(row.label)
+                .foregroundStyle(Color.inkSecondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(row.value)
+                .bold()
+                .fixedSize()
+        }
+        .font(.subheadline)
+    }
+}
+
+// One bar: what `fill` draws from the left, `x` turning dollars into its
+// length on the shared scale, with rounded ends and nothing past them.
+struct FeeCheckBar<Fill: View>: View {
+    let top: Double
+    @ViewBuilder let fill: (_ x: @escaping (Double) -> CGFloat) -> Fill
 
     var body: some View {
         GeometryReader { g in
             let width = g.size.width
-            let potential = view.potential?.value ?? 0
-            let top = max(view.covered + potential, view.fee, 1) * 1.04
-            let x = { (dollars: Double) in width * min(max(dollars / top, 0), 1) }
-            let track = RoundedRectangle(cornerRadius: 6, style: .continuous)
-            ZStack(alignment: .leading) {
-                track.fill(.fill.tertiary)
-                HStack(spacing: 0) {
-                    ForEach(view.parts, id: \.self) { part in
-                        Rectangle().fill(FeeCheckLegend.color(part.kind)).frame(width: x(part.value))
-                    }
-                    if potential > 0 {
-                        RoundedRectangle(cornerRadius: 3)
-                            .strokeBorder(Color.positive, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
-                            .frame(width: x(potential))
-                    }
-                }
+            fill { dollars in width * min(max(dollars / top, 0), 1) }
+                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
                 .frame(width: width, alignment: .leading)
-                .clipShape(track)
-                Capsule().fill(.primary)
-                    .frame(width: 3, height: 32)
-                    .offset(x: min(max(x(view.fee) - 1.5, 0), width - 3))
-            }
-            .frame(height: 24)
-            .frame(maxHeight: .infinity)
         }
-        .frame(height: 32)
-        .animation(.snappy, value: view.parts)
+        .frame(height: 16)
         .accessibilityHidden(true)
     }
 }
 
-// What covers the fee, one to a line on the left, and the fee on the right
-// with clear space between them. At the accessibility sizes one column,
-// the fee last, so the two never meet.
+// What covers the fee, side by side while they fit on one line, else one
+// to a line, each wrapping in full.
 struct FeeCheckLegend: View {
-    @Environment(\.dynamicTypeSize) private var size
     // As tall as the text's capitals, sitting on its baseline.
     @ScaledMetric(relativeTo: .subheadline) private var swatchSize: CGFloat = 10
     let legend: [FeeCheckScreen.Legend]
-    let fee: FeeCheckScreen.FeeLegend
 
     var body: some View {
-        Group {
-            if size.isAccessibilitySize {
-                VStack(alignment: .leading, spacing: 6) {
-                    items
-                    entry(nil, fee.label, fee.value)
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline, spacing: 20) {
+                ForEach(legend, id: \.self) { item in
+                    entry(item).fixedSize()
                 }
-            } else {
-                HStack(alignment: .top, spacing: 24) {
-                    VStack(alignment: .leading, spacing: 6) { items }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    entry(nil, fee.label, fee.value)
-                        .fixedSize()
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                ForEach(legend, id: \.self) { item in
+                    entry(item)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
@@ -147,20 +174,12 @@ struct FeeCheckLegend: View {
         .foregroundStyle(Color.inkSecondary)
     }
 
-    @ViewBuilder private var items: some View {
-        ForEach(legend, id: \.self) { item in
-            entry(item.kind, item.label, item.value)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-
-    private func entry(_ kind: String?, _ label: String, _ value: String) -> some View {
+    private func entry(_ item: FeeCheckScreen.Legend) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
-            if let kind { swatch(kind) }
-            Text(label) + Text(" ") + Text(value).bold().foregroundStyle(.primary)
+            swatch(item.kind)
+            Text(item.label) + Text(" ") + Text(item.value).bold().foregroundStyle(.primary)
         }
     }
-
     @ViewBuilder private func swatch(_ kind: String) -> some View {
         if kind == "potential" {
             RoundedRectangle(cornerRadius: 2)
@@ -331,11 +350,13 @@ struct FeeCheckRows: View {
 }
 
 // Perks the card has that aren't counted, named: three at most, then "and
-// 4 more", the rest of them a tap away, spaced as the lines above it.
+// 4 more". A tap puts the rest of them in its place, with "Show fewer" at
+// the end of the list, spaced as the lines above it.
 struct FeeCheckNotCounted: View {
     let title: String
     let shown: [String]
     let more: String?
+    let fewer: String
     let rest: [String]
     @Binding var expanded: Bool
 
@@ -347,27 +368,34 @@ struct FeeCheckNotCounted: View {
                 .accessibilityAddTraits(.isHeader)
             lines(shown)
             if let more {
-                Button {
-                    withAnimation(.snappy) { expanded.toggle() }
-                } label: {
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text(more)
-                            .font(.subheadline.weight(.semibold))
-                        Image(systemName: "chevron.right")
-                            .font(.footnote.weight(.semibold))
-                            .rotationEffect(.degrees(expanded ? 90 : 0))
-                            .accessibilityHidden(true)
-                    }
-                    .foregroundStyle(.tint)
-                    .contentShape(Rectangle())
+                if expanded {
+                    lines(rest)
+                    toggle(fewer, chevron: "chevron.up")
+                } else {
+                    toggle(more, chevron: "chevron.down")
                 }
-                .buttonStyle(.plain)
-                .accessibilityValue(expanded ? "Shown" : "")
-                if expanded { lines(rest) }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, 2)
+    }
+
+    private func toggle(_ label: String, chevron: String) -> some View {
+        Button {
+            withAnimation(.snappy) { expanded.toggle() }
+        } label: {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(label)
+                    .font(.subheadline.weight(.semibold))
+                    .fixedSize(horizontal: false, vertical: true)
+                Image(systemName: chevron)
+                    .font(.footnote.weight(.semibold))
+                    .accessibilityHidden(true)
+            }
+            .foregroundStyle(.tint)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     private func lines(_ lines: [String]) -> some View {

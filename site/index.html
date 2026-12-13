@@ -1477,19 +1477,14 @@
           <div class="where-panel where-claude">
             <ol class="steps">
               <li>
-                In Claude on the web or the desktop app, open Settings, then
-                Connectors, and add a custom connector with this address:
-                <div class="copyable">
-                  <pre class="terminal">https://mcp.earnrate.dev</pre>
-                  <button
-                    type="button"
-                    class="copy"
-                    data-copy="https://mcp.earnrate.dev"
-                    data-count="copy-connector"
-                  >
-                    Copy
-                  </button>
-                </div>
+                Open
+                <a
+                  href="https://claude.ai/plugins/id/plugin_01An64uH9xA8BPKRvpcM135K"
+                  data-count="claude-listing"
+                  >earnrate in Claude's connector directory</a
+                >
+                and connect it. Or in Claude on the web or the desktop app, open
+                Customize, then Connectors, and search for earnrate.
               </li>
               <li>
                 An earnrate page opens once to start an anonymous wallet. You
@@ -1497,7 +1492,7 @@
               </li>
               <li>
                 Ask, as in the Trader Joe's example above. It works in Claude on
-                your phone too.
+                your phone and in Cowork too.
               </li>
             </ol>
             <p class="note">
@@ -1528,25 +1523,27 @@
           <div class="where-panel where-code">
             <ol class="steps">
               <li>
-                In Claude Code or Cowork, install the plugin:
+                Connect earnrate in Claude, as in the Claude tab. Claude Code
+                signed in with the same Claude account has it too, with the same
+                wallet. Run <code>/mcp</code> to check.
+              </li>
+              <li>
+                If Claude Code uses an API key instead, add it with:
                 <div class="copyable">
                   <pre
                     class="terminal"
-                  ><span class="prompt">&gt;</span> /plugin marketplace add cwasley/earnrate
-<span class="prompt">&gt;</span> /plugin install earnrate@earnrate</pre>
+                  ><span class="prompt">$</span> claude mcp add --transport http earnrate https://mcp.earnrate.dev</pre>
                   <button
                     type="button"
                     class="copy"
-                    data-copy="/plugin marketplace add cwasley/earnrate&#10;/plugin install earnrate@earnrate"
-                    data-count="copy-plugin"
+                    data-copy="claude mcp add --transport http earnrate https://mcp.earnrate.dev"
+                    data-count="copy-code"
                   >
                     Copy
                   </button>
                 </div>
-              </li>
-              <li>
-                The first time it's used, an earnrate page opens to start an
-                anonymous wallet, as in Claude.
+                Then run <code>/mcp</code> to sign in. The earnrate page starts
+                a new wallet, or opens yours with its recovery code.
               </li>
               <li>Ask which card to use, from any project.</li>
             </ol>

@@ -103,8 +103,9 @@ struct CardPageView: View {
                                 }
                             }
                             // As a fee reminder opens it; with `at=header` the tile's
-                            // first row low, so the heading above it shows; `at=tap`
-                            // (`credits`, `rows`, `perks`) that part under the bar; `low`
+                            // first row low, so the heading above it shows; `at=bars`
+                            // the two bars at the top; `at=tap` (`credits`, `rows`,
+                            // `perks`) that part under the bar; `low`
                             // the section's end at the bottom.
                             let at = parts.first { $0.hasPrefix("at=") }.map { String($0.dropFirst(3)) }
                             let (target, place): (String, UnitPoint) = if parts.contains("low") {
@@ -507,6 +508,7 @@ struct CardPageView: View {
         FeeCheckSummary(view: view)
             .listRowInsets(EdgeInsets(top: 12, leading: 20, bottom: 16, trailing: 20))
             .listRowSeparator(.hidden, edges: .top)
+            .id("fee-bars")
         if let tap = view.tap {
             FeeCheckTap(tap: tap, selected: Binding(get: { level ?? tap.selected }, set: { level = $0 }))
                 .id("fee-tap")
@@ -529,7 +531,7 @@ struct CardPageView: View {
                 .id("fee-rows")
         }
         if let notCounted = view.notCounted {
-            FeeCheckNotCounted(title: section.notCountedTitle, shown: notCounted.shown, more: view.more, rest: notCounted.more, expanded: $moreOpen)
+            FeeCheckNotCounted(title: section.notCountedTitle, shown: notCounted.shown, more: view.more, fewer: view.fewer, rest: notCounted.more, expanded: $moreOpen)
                 .id("fee-perks")
         }
     }
@@ -570,19 +572,22 @@ private struct CreditTiles: View {
 // row as `tileWidth` allows, up to three and no more than there are, fewer
 // when a label's longest word (in `font`) wouldn't fit a tile's line once
 // `reserve` (the tile's padding and anything beside the label) is taken.
+// `columns` keeps that many to a row where they fit, however few the tiles.
 struct CreditGrid<Item: Identifiable, Tile: View>: View {
     let items: [Item]
     let words: [String]
     let font: Font
     let tileWidth: CGFloat
     let reserve: CGFloat
+    var columns = 1
     @ViewBuilder let tile: (Item) -> Tile
     @State private var width: CGFloat = 0
     @State private var longestWord: CGFloat = 0
     private let spacing: CGFloat = 8
 
     private var perRow: Int {
-        var n = max(1, min(3, items.count, Int((width + spacing) / (tileWidth + spacing))))
+        let fit = Int((width + spacing) / (tileWidth + spacing))
+        var n = max(1, min(3, items.count, fit), min(columns, fit))
         while n > 1 && columnWidth(n) - reserve < longestWord {
             n -= 1
         }
@@ -631,7 +636,7 @@ private struct CreditTile: View {
     @State private var open = false
     static let inset: CGFloat = 10
 
-    // "DoorDash non-restaurant" breaks between words only.
+    // A hyphenated credit name breaks between words only, never at its hyphen.
     static func label(_ name: String) -> String {
         name.replacingOccurrences(of: "-", with: "\u{2011}")
     }

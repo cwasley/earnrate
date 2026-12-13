@@ -26,6 +26,7 @@ struct AddCardsFlow: View {
     var body: some View {
         NavigationStack {
             CardPicker(added: $added, before: before)
+                .disabled(closing)
                 .navigationTitle(model.walletHome.addCards.isEmpty ? "Add cards" : model.walletHome.addCards)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
@@ -37,15 +38,19 @@ struct AddCardsFlow: View {
                         }
                     }
                     ToolbarItem(placement: .confirmationAction) {
-                        if !added.isEmpty && (setup?.asksAnything == true || finishLabel == nil) {
-                            Button(setup?.asksAnything == true ? "Next" : "Done") { next() }
-                                .buttonStyle(.glassProminent)
+                        if !added.isEmpty && (leadsOn || finishLabel == nil) {
+                            if closing {
+                                ProgressView()
+                            } else {
+                                Button(leadsOn ? "Next" : "Done") { next() }
+                                    .buttonStyle(.glassProminent)
+                            }
                         }
                     }
                 }
-                .finishBar(added.isEmpty || setup?.asksAnything == true ? nil : finishLabel) { next() }
+                .finishBar(added.isEmpty || leadsOn ? nil : finishLabel, working: closing) { next() }
                 .navigationDestination(isPresented: $asking) {
-                    SetupView(ids: added, finish: finishLabel) { done() }
+                    SetupView(ids: added, finish: finishLabel, working: closing) { done() }
                 }
         }
         .presentationBackground(Color.canvas)
@@ -72,13 +77,28 @@ struct AddCardsFlow: View {
     }
 
     private func done() {
+        guard !closing else { return }
         finished += 1
         closing = true
         let (added, before, unanswered) = (added, before, unanswered)
+        let wordsFirst = creditsNext && model.creditWords == nil
         Task {
+            let closes = model.sheetCloses
+            if wordsFirst { await firstScore() }
+            guard model.sheetCloses == closes else { return }
             await land(added, before, unanswered)
             dismiss()
         }
+    }
+
+    // The credits step's words come with the wallet's first score: worked
+    // out here, under this step's busy button, so the step opens with them
+    // rather than as a blank page waiting for them.
+    private func firstScore() async {
+        for _ in 0..<100 where model.savingCredits > 0 {
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        _ = try? await model.walletScore()
     }
 
     // A swipe down with cards added ends as Close does, on the screen Done
@@ -134,8 +154,19 @@ struct AddCardsFlow: View {
 
     private var firstCards: Bool { before.isEmpty && !model.addingCardsInPlace }
 
-    // The last button's words when the wallet goes from no cards to some.
-    private var finishLabel: String? { firstCards ? scoreOpen() : nil }
+    // The last button's words when the wallet goes from no cards to some:
+    // the score's only on the step just before it.
+    private var finishLabel: String? { firstCards ? (creditsNext ? "Next" : scoreOpen()) : nil }
+
+    // The first cards land on the credits step before the score.
+    private var creditsNext: Bool {
+        guard firstCards, scoreOpen() != nil else { return false }
+        let held = Set(model.walletCards.map(\.id))
+        return (cardsToAnswer(added, unanswered) ?? []).contains(where: held.contains)
+    }
+
+    // Another step follows this one.
+    private var leadsOn: Bool { setup?.asksAnything == true || creditsNext }
 
     // The credits step sits on the score, so Back lands where Done does: on
     // the score, which mints a first score there.
@@ -351,6 +382,7 @@ struct SetupView: View {
     @Environment(AppModel.self) private var model
     let ids: [String]
     var finish: String? = nil
+    var working = false
     let done: () -> Void
     @State private var setup: Setup?
     @State private var refusal: String?
@@ -439,6 +471,7 @@ struct SetupView: View {
                 }
             }
         }
+        .disabled(working)
         .canvasList()
         .navigationTitle(setup?.title ?? "")
         .navigationBarTitleDisplayMode(.inline)
@@ -450,7 +483,7 @@ struct SetupView: View {
                 }
             }
         }
-        .finishBar(finish) { done() }
+        .finishBar(finish, working: working) { done() }
         .task(id: model.revision) {
             if let next = try? await model.setup(for: ids, asked: setup?.asked) {
                 if setup != nil { answered = true }
@@ -465,6 +498,7 @@ struct SetupView: View {
 // of the bar, so it goes under the list instead.
 private struct FinishBar: ViewModifier {
     let label: String?
+    let working: Bool
     let action: () -> Void
 
     func body(content: Content) -> some View {
@@ -475,8 +509,13 @@ private struct FinishBar: ViewModifier {
                         .font(.headline)
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
+                        .opacity(working ? 0 : 1)
+                        .overlay {
+                            if working { ProgressView().tint(.white) }
+                        }
                         .frame(maxWidth: .infinity)
                 }
+                .allowsHitTesting(!working)
                 .buttonStyle(.glassProminent)
                 .controlSize(.large)
                 .padding(.horizontal, 20)
@@ -487,8 +526,8 @@ private struct FinishBar: ViewModifier {
 }
 
 private extension View {
-    func finishBar(_ label: String?, action: @escaping () -> Void) -> some View {
-        modifier(FinishBar(label: label, action: action))
+    func finishBar(_ label: String?, working: Bool, action: @escaping () -> Void) -> some View {
+        modifier(FinishBar(label: label, working: working, action: action))
     }
 }
 

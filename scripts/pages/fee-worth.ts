@@ -8,6 +8,7 @@ import type { Card } from '../../src/schema/card.ts'
 import {
   FEE_CHECK_COMPARED,
   FEE_CHECK_COUNTED,
+  FEE_CHECK_FEWER,
   FEE_CHECK_NOT_COUNTED,
   FEE_CHECK_TITLE,
   feeCheckBasis,
@@ -15,7 +16,12 @@ import {
   type FeeCheckBasis,
   type FeeCheckView,
 } from '../../src/engine/fee-check.ts'
-import { feeBar, feeLegend, morePerks } from '../../src/format/fee-bar.ts'
+import {
+  feeBar,
+  feeLegend,
+  morePerks,
+  type FeeBarRow,
+} from '../../src/format/fee-bar.ts'
 import { wholeDollars } from '../../src/engine/text.ts'
 import type { PageContext } from './context.ts'
 import { esc } from './site.ts'
@@ -25,9 +31,14 @@ export const yourCardsHref = (cardId: string) => `/rate#fee=${cardId}`
 
 const YOUR_CARDS = 'Your cards'
 
-function barHtml(v: FeeCheckView): string {
-  const bar = feeBar(v)
-  return `<div class="fee-bar" aria-hidden="true"><div class="fee-track">${bar.segments.map((s) => `<span data-part="${s.kind}" style="width:${String(s.width)}%"></span>`).join('')}</div><i class="fee-tick" style="--at:${String(bar.tick)}%"></i></div>`
+// What it gives back over its fee: two bars on one scale.
+function barsHtml(v: FeeCheckView): string {
+  const { givesBack, fee } = feeBar(v)
+  const head = (r: FeeBarRow) =>
+    `<p><span>${esc(r.label)}</span> <strong>${esc(r.value)}</strong></p>`
+  const span = (kind: string, width: number) =>
+    `<span data-part="${kind}" style="width:${String(width)}%"></span>`
+  return `<div class="fee-bars"><div>${head(givesBack)}<div class="fee-bar" aria-hidden="true">${givesBack.segments.map((s) => span(s.kind, s.width)).join('')}</div></div><div>${head(fee)}<div class="fee-bar" aria-hidden="true">${span('fee', fee.width)}</div></div></div>`
 }
 
 // What the section says above its tap at one level.
@@ -42,7 +53,7 @@ export function feeTopHtml(v: FeeCheckView): string {
     v.zero === null
       ? `<p class="fee-result" data-kind="${v.kind}"><strong>${esc(v.result)}</strong> ${esc(v.resultNote)}</p>`
       : `<p class="fee-result" data-kind="zero">${esc(v.zero.note)}</p>`
-  return `<p class="fee-headline">${esc(v.headline)}</p>${barHtml(v)}<div class="fee-legend"><ul>${legend}</ul><p>Fee <strong>${esc(wholeDollars(v.fee))}</strong></p></div>${result}${v.breakEven === null ? '' : `<p class="fee-note">${esc(v.breakEven)}</p>`}`
+  return `<p class="fee-headline">${esc(v.headline)}</p>${barsHtml(v)}<ul class="fee-legend">${legend}</ul>${result}${v.breakEven === null ? '' : `<p class="fee-note">${esc(v.breakEven)}</p>`}`
 }
 
 // The dropdowns under the tap, and the perks named.
@@ -66,7 +77,7 @@ export function feeRestHtml(v: FeeCheckView): string {
   const perks =
     n === null || n.shown.length + n.more.length === 0
       ? ''
-      : `<div class="fee-perks"><p class="fee-perks-title">${esc(FEE_CHECK_NOT_COUNTED)}</p>${n.shown.length === 0 ? '' : `<ul>${n.shown.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>`}${n.more.length === 0 ? '' : `<details class="fee-more"><summary>${esc(morePerks(n.shown.length, n.more.length))}</summary><ul>${n.more.map((p) => `<li>${esc(p)}</li>`).join('')}</ul></details>`}</div>`
+      : `<div class="fee-perks"><p class="fee-perks-title">${esc(FEE_CHECK_NOT_COUNTED)}</p>${n.shown.length === 0 ? '' : `<ul>${n.shown.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>`}${n.more.length === 0 ? '' : `<details class="fee-more"><summary><span>${esc(morePerks(n.shown.length, n.more.length))}</span><span>${esc(FEE_CHECK_FEWER)}</span></summary><ul>${n.more.map((p) => `<li>${esc(p)}</li>`).join('')}</ul></details>`}</div>`
   return `${rows}${credits}${perks}`
 }
 

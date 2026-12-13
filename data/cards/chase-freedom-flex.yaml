@@ -137,7 +137,7 @@ rules:
 credits:
   - id: doordash-non-restaurant
     listed:
-      name: DoorDash non-restaurant
+      name: DoorDash groceries
       on: one non-restaurant DoorDash order, such as groceries or retail
     amount: 10
     period: quarter
