@@ -8001,16 +8001,25 @@ export type WidgetSheet = {
 
 // A card's name in the cheat sheet widgets, one rule for every row: the
 // short name without its issuer ("Sapphire Preferred", "Double Cash",
-// "Venture X"), unless that leaves one word ("Amex Gold") or a lowercase
-// one ("Discover it Cash Back").
+// "Venture X"), unless that leaves one word besides a rate ("Amex Gold",
+// "SoFi Unlimited 2%") or a lowercase one ("Discover it Cash Back").
 function narrowName(c: Catalog, cardId: string): string {
   const card = cardOf(cardId)
   const name = card.short_name ?? names().shortName(cardId)
   const rest = withoutIssuer(c, cardId, name)
   if (rest === null) return name
   const first = rest.split(' ')[0] ?? ''
-  return rest.includes(' ') && first !== first.toLowerCase() ? rest : name
+  return withoutRate(rest).includes(' ') && first !== first.toLowerCase()
+    ? rest
+    : name
 }
+
+const withoutRate = (name: string) => name.replace(/ [\d.]+%$/, '')
+
+// A widget's card name and its rate, said once when the name ends with it:
+// "SoFi Unlimited 2%", not "SoFi Unlimited 2% 2%".
+const withRate = (name: string, said: string) =>
+  said === '' || name.endsWith(` ${said}`) ? name : `${name} ${said}`
 
 // `name` after the card's issuer's name or a word people search it by
 // ("Chase Travel" is "Travel" for a Chase card); null when it doesn't
@@ -8119,9 +8128,9 @@ export function widgets(request: { wallet?: unknown; today?: string }): {
           query: item ? rowQuery(item) : null,
           name,
           rate,
-          line: `${row.label} · ${said === '' ? name : `${name} ${said}`}`,
+          line: `${row.label} · ${withRate(name, said)}`,
           short,
-          shortLine: `${row.label} · ${said === '' ? short : `${short} ${said}`}`,
+          shortLine: `${row.label} · ${withRate(short, said)}`,
           via: row.via ?? null,
           viaShort:
             row.via === undefined || row.cardId === null

@@ -3119,6 +3119,19 @@ describe('answers say why where the pick is', () => {
     )
   })
 
+  test('a widget name that ends in its rate says the rate once and keeps its issuer', () => {
+    const rows =
+      widgets({ wallet: walletWith(['sofi-unlimited-2']), today }).sheets[0]
+        ?.rows ?? []
+    const abroad = rows.find((r) => r.label === 'Abroad')
+    expect(abroad).toMatchObject({
+      rate: '2%',
+      short: 'SoFi Unlimited 2%',
+      line: 'Abroad · SoFi Unlimited 2%',
+      shortLine: 'Abroad · SoFi Unlimited 2%',
+    })
+  })
+
   test('a renewal date is asked under the front card until the card has one', () => {
     const home = walletHome({ wallet: walletWith(['amex-gold']), today })
     expect(home.cards[0]).toMatchObject({
