@@ -367,13 +367,13 @@
     },
     "bilt-palladium": {
       "offers": {
-        "passed": "2026-12-12",
+        "passed": "2026-12-13",
         "hash": "edd1b669a4bc6554",
         "by": "hand"
       },
       "full": {
-        "passed": "2026-12-12",
-        "hash": "050f5e9df53a0275",
+        "passed": "2026-12-13",
+        "hash": "fb8ac19e7ad108f5",
         "by": "hand"
       }
     },
@@ -486,13 +486,13 @@
     },
     "capital-one-venture-x": {
       "offers": {
-        "passed": "2026-12-12",
+        "passed": "2026-12-13",
         "hash": "11cd88a46efde9de",
         "by": "hand"
       },
       "full": {
-        "passed": "2026-12-12",
-        "hash": "1cec98bbc66c5fdf",
+        "passed": "2026-12-13",
+        "hash": "0327820452e6546d",
         "by": "hand"
       }
     },
@@ -917,13 +917,13 @@
     },
     "citi-double-cash": {
       "offers": {
-        "passed": "2026-12-12",
+        "passed": "2026-12-13",
         "hash": "06132cbb2275fb57",
         "by": "hand"
       },
       "full": {
-        "passed": "2026-12-12",
-        "hash": "467c737bedc0b091",
+        "passed": "2026-12-13",
+        "hash": "3f7282a9df79aece",
         "by": "hand"
       }
     },
@@ -948,14 +948,14 @@
     },
     "citi-strata-elite": {
       "offers": {
-        "passed": "2026-12-12",
+        "passed": "2026-12-13",
         "hash": "3fa4157bd9e2c368",
-        "by": "automatic"
+        "by": "hand"
       },
       "full": {
-        "passed": "2026-12-12",
-        "hash": "dcdd3b0538d8a766",
-        "by": "automatic"
+        "passed": "2026-12-13",
+        "hash": "12ec781c42104c8e",
+        "by": "hand"
       }
     },
     "citi-strata-premier": {
