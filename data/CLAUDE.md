@@ -11,6 +11,7 @@ The root `CLAUDE.md`'s hard rules come first: rates live only in these files, wi
 ## Checking a card
 
 - Card checks cover every page the issuer publishes about the card (marketing page, rates and fees, rewards and offer terms, FAQ), and `source_urls` lists each one the source check can read, so the fine print is watched too. `verified_by` names who last checked every rule, fee and offer against all of them. When only the welcome offer is re-read after that (a weekly-check fix), set `offer_checked` to that day: offers are dated from it, and the integrity check refuses it once `last_verified` catches up. Claude does these checks; ask Collin only about real ambiguities in the issuer's text or pages Claude can't read (bot protection, PDFs), saying exactly what to look at. Keep it cheap: when the weekly check opens a `card-sources` issue, re-check only the flagged card and page; do a full pass only for a new card, an issuer redesign, or about once a year.
+- An issuer's benefit-guide PDF counts as a source (Collin, 2026-12-13). Where a PDF and the text on one of the card's source pages differ, the page's text wins: record what the page says and quote the page.
 - When a card's `todo:` is something the engine or schema can't express (not a data gap), also add it to `docs/feature-gaps.md`.
 
 ## Evidence and quotes
