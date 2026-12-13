@@ -633,7 +633,7 @@ private struct CreditTile: View {
     @State private var open = false
     static let inset: CGFloat = 10
 
-    // "DoorDash non-restaurant" breaks between words only.
+    // A hyphenated credit name breaks between words only, never at its hyphen.
     static func label(_ name: String) -> String {
         name.replacingOccurrences(of: "-", with: "\u{2011}")
     }
