@@ -27,6 +27,10 @@ export const ANNIVERSARY = 'account anniversary'
 export const addAnniversaryText = (what: string) =>
   `Add this card's ${ANNIVERSARY} so ${what} can be tracked.`
 
+// Said with welcome offers for cards named for one answer, when the saved
+// cards the person has had decided who's eligible.
+export const SAVED_HISTORY_USED = 'Using your saved card history.'
+
 export const num = (n: number) => String(Number(n.toFixed(2)))
 export const pct = (n: number) => `${num(n).replace(/^-/, '−')}%`
 // The gap between two percent rates. Never bare "points": earnrate's points

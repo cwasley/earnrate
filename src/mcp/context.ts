@@ -10,7 +10,12 @@ import {
 } from '../engine/memberships.ts'
 import { EMPTY_WALLET, walletFromCards } from '../engine/transient.ts'
 import type { Channel, MerchantResolution } from '../engine/types.ts'
-import { capitalize, listed, pointValuesText } from '../engine/text.ts'
+import {
+  capitalize,
+  listed,
+  pointValuesText,
+  SAVED_HISTORY_USED,
+} from '../engine/text.ts'
 import { cardValuation, currencyValuation } from '../engine/valuation.ts'
 import { isValuationProfile, savedValueIds } from '../engine/profiles.ts'
 import { cardText } from '../format/card-text.ts'
@@ -289,7 +294,7 @@ export function makeContext(deps: ServerDeps) {
       leaned.memberships,
     ).map((m) => membershipName(catalog, m))
     const past = history && ((await saved()).past_cards ?? []).length > 0
-    return `For the cards named in this conversation.${members.length === 0 ? '' : ` Using your saved memberships (${listed(members)}).`}${past ? ' Using your saved card history.' : ''}\n`
+    return `For the cards named in this conversation.${members.length === 0 ? '' : ` Using your saved memberships (${listed(members)}).`}${past ? ` ${SAVED_HISTORY_USED}` : ''}\n`
   }
 
   // The first line of an answer from every card, when settings saved in the

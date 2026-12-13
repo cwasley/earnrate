@@ -915,3 +915,20 @@ describe('issuers left out of next-card answers', () => {
     expect(wrong.stderr).toMatch(/No card earnrate knows is from 'chse'/)
   })
 })
+
+describe('saved card history with named cards', () => {
+  test('offers --cards says when the saved card history counts', async () => {
+    const had = await walletFile(
+      'cards: []\npast_cards:\n  - id: chase-sapphire-preferred\n    opened: 2025-01\n',
+    )
+    const named = await cli(['offers', '--cards', 'amex-gold'], had)
+    expect(named.stdout).toMatch(/^Using your saved card history\.\n/)
+    const fromWallet = await cli(['offers'], had)
+    expect(fromWallet.stdout).not.toMatch(/saved card history/)
+    const none = await cli(
+      ['offers', '--cards', 'amex-gold'],
+      await walletFile('cards: []\n'),
+    )
+    expect(none.stdout).not.toMatch(/saved card history/)
+  })
+})
