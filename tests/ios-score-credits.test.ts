@@ -160,7 +160,7 @@ test('adding cards ends on the credits step or the score', async () => {
     /model\.tab = \.wallet\s*if let landing = landing\(added, before, unanswered\) \{ model\.walletPath = landing \}/,
   )
   expect(flow).toContain(
-    'SetupView(ids: added, finish: finishLabel, working: closing)',
+    'SetupView(ids: added, finish: finishLabel, working: closing || creditsChecking)',
   )
 })
 
@@ -181,8 +181,17 @@ test('only the step just before the score says so; one with the credits step aft
   )
   expect(flow).toContain('Button(leadsOn ? "Next" : "Done") { next() }')
   expect(flow).toContain(
-    '.finishBar(added.isEmpty || leadsOn ? nil : finishLabel, working: closing) { next() }',
+    '.finishBar(added.isEmpty || leadsOn ? nil : finishLabel, working: closing || creditsChecking) { next() }',
   )
+})
+
+test("the last button stays busy until the first cards' credits are checked, so a quick tap can't skip the credits step's words", async () => {
+  const flow = await swift('AddCardsFlow.swift')
+  const checking = block(flow, 'private var creditsChecking: Bool')
+  expect(checking).toContain(
+    'firstCards && scoreOpen() != nil && cardsToAnswer(added, unanswered) == nil',
+  )
+  expect(flow).toContain('.allowsHitTesting(!working)')
 })
 
 test("the first cards' credits step opens with its words: the first score is worked out under the last step's busy button, not on a blank step", async () => {

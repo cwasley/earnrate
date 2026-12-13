@@ -48,9 +48,9 @@ struct AddCardsFlow: View {
                         }
                     }
                 }
-                .finishBar(added.isEmpty || leadsOn ? nil : finishLabel, working: closing) { next() }
+                .finishBar(added.isEmpty || leadsOn ? nil : finishLabel, working: closing || creditsChecking) { next() }
                 .navigationDestination(isPresented: $asking) {
-                    SetupView(ids: added, finish: finishLabel, working: closing) { done() }
+                    SetupView(ids: added, finish: finishLabel, working: closing || creditsChecking) { done() }
                 }
         }
         .presentationBackground(Color.canvas)
@@ -163,6 +163,12 @@ struct AddCardsFlow: View {
         guard firstCards, scoreOpen() != nil else { return false }
         let held = Set(model.walletCards.map(\.id))
         return (cardsToAnswer(added, unanswered) ?? []).contains(where: held.contains)
+    }
+
+    // The first cards' credits are still being checked, so the last button
+    // can't yet tell Next from the score: it waits, busy, until it can.
+    private var creditsChecking: Bool {
+        firstCards && scoreOpen() != nil && cardsToAnswer(added, unanswered) == nil
     }
 
     // Another step follows this one.
