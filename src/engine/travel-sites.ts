@@ -4,6 +4,7 @@
 import {
   findMerchant,
   merchantFamily,
+  normalizeMerchantName,
   resolveMerchantById,
 } from '../merchants/resolve.ts'
 import type { Card, Credit } from '../schema/card.ts'
@@ -321,8 +322,23 @@ const ruleNames = (catalog: Catalog, ids: readonly string[]) =>
     ),
   )
 
-// A travel site asked about with no kind of booking, where a card's rule
-// names one of its bookings (so what's booked changes what a card earns):
+// Words that may follow a site's name with it still named alone.
+const SITE_WORDS =
+  /\s+(?:site|website|portal|app|booking|bookings|reservation|reservations)$/
+
+// Whether what was typed is the site's name alone ("Capital One Travel
+// portal"), not with other words after it ("Capital One Travel insurance").
+function namedAlone(site: Merchant, input: string): boolean {
+  const typed = normalizeMerchantName(input)
+    .replace(/^the\s+/, '')
+    .replace(SITE_WORDS, '')
+  return [site.name, ...site.aliases, ...site.domains].some(
+    (n) => normalizeMerchantName(n) === typed,
+  )
+}
+
+// A travel site asked about by its name alone, where a card's rule names
+// one of its bookings (so what's booked changes what a card earns):
 // answered as its hotel booking. The site's other bookings and the site
 // itself (with no bookings of its own, so it isn't assumed again) come back
 // to say what earns more on them. Sites that pay one rate on everything
@@ -334,7 +350,8 @@ export function assumedBooking(
   const id = merchant.merchantId
   if (id === null || merchant.bookedThrough || merchant.bookedVia.length === 0)
     return null
-  if (findMerchant(catalog, id)?.kind !== 'portal') return null
+  const site = findMerchant(catalog, id)
+  if (site?.kind !== 'portal' || !namedAlone(site, merchant.input)) return null
   const kind = merchant.bookedVia.find((b) =>
     travelSiteOf(catalog, b)?.books.includes(ASSUMED_KIND),
   )

@@ -664,6 +664,32 @@ describe('a bare travel site whose bookings earn differently assumes a hotel boo
   )
 })
 
+describe('a bare travel site with other words after its name', () => {
+  test.each([
+    ['Amex Travel insurance', 'amex-travel'],
+    ['Capital One Travel insurance', 'capital-one-travel'],
+    ['Capital One Travel credit', 'capital-one-travel'],
+  ])('%s is the site, with no kind of booking assumed', (merchant, id) => {
+    const e = everyCard(merchant)
+    expect([e.merchant.merchantId, e.merchant.bookedThrough]).toEqual([
+      id,
+      undefined,
+    ])
+    expect(e.assumptions).not.toContain('Assumes a hotel booking.')
+  })
+
+  test.each([
+    'Capital One Travel portal',
+    'Capital One Travel app',
+    'the Capital One Travel website',
+    'Capital One Travel booking',
+  ])('%s is the site named alone, a hotel booking', (merchant) => {
+    const e = everyCard(merchant)
+    expect(e.merchant.merchantId).toBe('capital-one-travel-hotels')
+    expect(e.assumptions).toContain('Assumes a hotel booking.')
+  })
+})
+
 describe('a brand booked through a travel site says what that means for cards that name it', () => {
   test.each([
     [
