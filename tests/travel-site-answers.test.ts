@@ -546,7 +546,7 @@ describe('every card, for a brand or kind booked through a site', () => {
     )
     expect(aspire?.effectiveReturnPct).toBeLessThanOrEqual(2)
     expect(e.assumptions).toContain(
-      "Booked through Chase Travel, not with Hilton, so Hilton's own cards earn their everyday rate.",
+      'Booked through Chase Travel, not with Hilton, so a card that earns more at Hilton may earn only its everyday rate here.',
     )
     expect((e.notes ?? []).join(' ')).not.toMatch(/instead/)
   })
@@ -577,7 +577,7 @@ describe('every card, for a brand or kind booked through a site', () => {
       const e = everyCard(merchant)
       expect(top(merchant)).toEqual(['expedia', 'usbank-altitude-connect', 4])
       expect(e.assumptions).toContain(
-        "Booked through Expedia, not with Marriott, so Marriott's own cards earn their everyday rate.",
+        'Booked through Expedia, not with Marriott, so a card that earns more at Marriott may earn only its everyday rate here.',
       )
       expect((e.notes ?? []).join(' ')).not.toMatch(/instead/)
     },
@@ -662,6 +662,50 @@ describe('a bare travel site whose bookings earn differently assumes a hotel boo
       expect(e.assumptions).not.toContain('Assumes a hotel booking.')
     },
   )
+})
+
+describe('a brand booked through a travel site says what that means for cards that name it', () => {
+  test.each([
+    [
+      'Hilton through Chase Travel',
+      'Booked through Chase Travel, not with Hilton, so a card that earns more at Hilton may earn only its everyday rate here.',
+    ],
+    [
+      'Hertz through Chase Travel',
+      'Booked through Chase Travel, not with Hertz, so a card that earns more at Hertz may earn only its everyday rate here.',
+    ],
+    [
+      'Avis through Capital One Travel',
+      'Booked through Capital One Travel, not with Avis, so a card that earns more at Avis may earn only its everyday rate here.',
+    ],
+    [
+      'Enterprise through Amex Travel',
+      'Booked through Amex Travel, not with Enterprise Rent-A-Car, so a card that earns more at Enterprise Rent-A-Car may earn only its everyday rate here.',
+    ],
+    [
+      'Delta Stays through Chase Travel',
+      'Booked through Chase Travel, not with Delta Stays, so a card that earns more at Delta Stays may earn only its everyday rate here.',
+    ],
+    [
+      'Marriott through Expedia',
+      'Booked through Expedia, not with Marriott, so a card that earns more at Marriott may earn only its everyday rate here.',
+    ],
+  ])('%s', (merchant, line) => {
+    const said = everyCard(merchant).assumptions.filter((a) =>
+      a.startsWith('Booked through '),
+    )
+    expect(said).toEqual([line])
+    expect(said.join(' ')).not.toMatch(/\w'/)
+  })
+
+  test('an airline keeps its line about the ticket it bills', () => {
+    expect(everyCard('Delta through Chase Travel').assumptions).toEqual(
+      expect.arrayContaining([
+        'Booked through Chase Travel, not with Delta Air Lines, so a card that earns more at Delta Air Lines may earn only its everyday rate here.',
+        'If Delta Air Lines bills the ticket itself, its own cards may still earn their airline rate.',
+      ]),
+    )
+  })
 })
 
 describe("a bare travel site's lines give every kind of booking there its card and rate", () => {

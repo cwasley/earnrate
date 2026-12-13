@@ -314,15 +314,16 @@ export const siteInsteadText = (
   `${prepaid ? 'Prepaid' : 'Booked'} through ${site} instead, ${card} earns ${pct(returnPct)}.`
 
 // A brand booked through a travel site or agency, ranked as the booking:
-// what was left out. With `ownCards` (a card names the brand), what that
-// means for them.
+// what was left out. With `named` (a card's rule names the brand), what
+// that may mean for such a card. Hedged: the card data doesn't settle every
+// booking the brand bills itself.
 export const bookedThroughText = (
   site: string,
   brand: string,
-  ownCards: boolean,
+  named: boolean,
 ): string =>
-  ownCards
-    ? `Booked through ${site}, not with ${brand}, so ${possessive(brand)} own cards earn their everyday rate.`
+  named
+    ? `Booked through ${site}, not with ${brand}, so a card that earns more at ${brand} may earn only its everyday rate here.`
     : `Booked through ${site}, not with ${brand}.`
 
 // An airline's ticket bought through a travel site may still be billed by

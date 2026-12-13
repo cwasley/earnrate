@@ -262,7 +262,7 @@ describe('the iPhone app bridge', () => {
       'chase-sapphire-reserve',
     ])
     expect(hilton.footer).toContain(
-      "Booked through Chase Travel, not with Hilton, so Hilton's own cards earn their everyday rate.",
+      'Booked through Chase Travel, not with Hilton, so a card that earns more at Hilton may earn only its everyday rate here.',
     )
   })
 
