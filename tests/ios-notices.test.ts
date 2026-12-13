@@ -180,21 +180,19 @@ describe('the Notify me switches', () => {
     expect(changes).toMatch(/forKey: onKey\) as\? Bool \?\? true/)
   })
 
-  test('allowing notifications for one switch never turns card changes on with it', async () => {
+  test('card changes stay on by default, and other switches never write them', async () => {
     const reminders = await swift('Reminders.swift')
     const allow = reminders.slice(
       reminders.indexOf('static func allow() async -> Bool'),
+      reminders.indexOf('\n    }\n', reminders.indexOf('static func allow()')),
     )
-    expect(allow).toMatch(
-      /case \.notDetermined:\s*CardChanges\.keepOffUnlessChosen\(\)\s*return \(try\? await center\.requestAuthorization/,
-    )
+    expect(allow).toContain('case .notDetermined:')
+    expect(allow).not.toContain('CardChanges')
     const changes = await swift('CardChanges.swift')
-    expect(changes).toMatch(
-      /static func keepOffUnlessChosen\(\) \{\s*if !chosen \{ setOn\(false\) \}/,
-    )
-    expect(changes).toMatch(
-      /static var chosen: Bool \{\s*UserDefaults\.standard\.object\(forKey: onKey\) != nil/,
-    )
+    expect(changes).toMatch(/forKey: onKey\) as\? Bool \?\? true/)
+    expect(
+      changes.match(/UserDefaults\.standard\.set\([^)]*forKey: onKey/g),
+    ).toHaveLength(1)
     const model = await swift('AppModel.swift')
     const fn = (start: string) => {
       const from = model.indexOf(start)

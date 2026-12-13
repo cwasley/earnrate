@@ -20,7 +20,6 @@ enum ReminderSchedule {
     static func allow() async -> Bool {
         switch await center.notificationSettings().authorizationStatus {
         case .notDetermined:
-            CardChanges.keepOffUnlessChosen()
             return (try? await center.requestAuthorization(options: [.alert, .sound])) ?? false
         case .denied:
             return false

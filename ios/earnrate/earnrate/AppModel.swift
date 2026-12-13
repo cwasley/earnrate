@@ -1924,14 +1924,20 @@ enum AppTab: Hashable {
             notificationsAllowed = false
             return
         }
+        // `-EarnrateOpen settings:news`: as once notifications are allowed.
+        if screenshotDetail == "news" {
+            notificationsDenied = false
+            notificationsAllowed = true
+            cardChangesOn = CardChanges.on
+            return
+        }
         #endif
         notificationsDenied = await ReminderSchedule.denied()
         notificationsAllowed = await CardChanges.allowed()
         cardChangesOn = CardChanges.on
     }
 
-    // After an ask to allow notifications, which may have kept card changes
-    // off (`CardChanges.keepOffUnlessChosen`).
+    // After an ask to allow notifications.
     private func noteNotifications(_ allowed: Bool) {
         notificationsDenied = !allowed
         notificationsAllowed = allowed
