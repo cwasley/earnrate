@@ -85,6 +85,8 @@ import {
 } from '../../src/engine/card-vs-card.ts'
 import {
   FEE_CHECK_COUNTED,
+  FEE_CHECK_FEE,
+  FEE_CHECK_GIVES_BACK,
   FEE_CHECK_NOT_COUNTED,
   FEE_CHECK_TITLE,
   feeCheckBasis,
@@ -5765,8 +5767,8 @@ export function compareCards(request: {
 // Next card: the welcome-offer ranking for the saved cards (or none), and
 // Best setups.
 
-// "Is the fee worth it?" on a card page: what covers the fee, as a bar in
-// four colors toward a tick at the fee, then how far ahead or short. The
+// "Is the fee worth it?" on a card page: what it gives back in four colors
+// over its fee, two bars on one scale, then how far ahead or short. The
 // slow part (`cardFeeCheck`) works out every level once; each tap after that
 // (a level, the brand tap, "Compared with", a credit) is `feeCheckView`,
 // arithmetic on what it worked out. Every word is the engine's
@@ -5782,8 +5784,10 @@ export type FeeCheckLegend = {
 
 export type FeeCheckScreen = FeeCheckView & {
   legend: FeeCheckLegend[]
-  feeLegend: { label: string; value: string } // "Fee", "$229"
-  spoken: string // the bar and its legend, for VoiceOver
+  // Over the two bars: "Gives back", "$459", then "Fee", "$229".
+  givesBack: { label: string; value: string }
+  feeLegend: { label: string; value: string }
+  spoken: string // the bars' legend and the fee, for VoiceOver
   // "and 4 more" opens the perks not shown.
   more: string | null
   // A card not held: its credits as tiles to try, none of it saved. A held
@@ -5799,7 +5803,6 @@ export type FeeCheckSection = {
   notCountedTitle: string
 }
 
-const FEE_LABEL = 'Fee'
 const WOULD_USE = { used: 'Would use', not: "Wouldn't use" }
 
 function feeCheckScreen(v: FeeCheckView, held: boolean): FeeCheckScreen {
@@ -5819,11 +5822,12 @@ function feeCheckScreen(v: FeeCheckView, held: boolean): FeeCheckScreen {
           },
         ]),
   ]
-  const feeLegend = { label: FEE_LABEL, value: wholeDollars(v.fee) }
+  const feeLegend = { label: FEE_CHECK_FEE, value: wholeDollars(v.fee) }
   const more = v.notCounted?.more.length ?? 0
   return {
     ...v,
     legend,
+    givesBack: { label: FEE_CHECK_GIVES_BACK, value: wholeDollars(v.covered) },
     feeLegend,
     spoken: [...legend, feeLegend]
       .map((x) => `${x.label} ${x.value}`)

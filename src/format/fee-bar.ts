@@ -1,27 +1,51 @@
-// The fee section's bar and the words around it, drawn the same by the
-// static card pages and /rate from a `FeeCheckView`. Node-free.
-import type { FeeCheckPartKind, FeeCheckView } from '../engine/fee-check.ts'
+// The fee section's two bars and the words around them, drawn the same by
+// the static card pages and /rate from a `FeeCheckView`. Node-free.
+import {
+  FEE_CHECK_FEE,
+  FEE_CHECK_GIVES_BACK,
+  type FeeCheckPartKind,
+  type FeeCheckView,
+} from '../engine/fee-check.ts'
+import { wholeDollars } from '../engine/text.ts'
+
+export type FeeBarRow = { label: string; value: string }
 
 export type FeeBar = {
-  // Left to right, in percent of the bar's length.
-  segments: { kind: FeeCheckPartKind; width: number }[]
-  tick: number // where the fee falls, in percent
+  // What the card gives back, left to right, in percent of the full width.
+  givesBack: FeeBarRow & {
+    segments: { kind: FeeCheckPartKind | 'potential'; width: number }[]
+  }
+  fee: FeeBarRow & { width: number }
 }
 
 const percent = (part: number, whole: number) =>
   whole <= 0 ? 0 : Math.round((part / whole) * 1000) / 10
 
-// The bar fills toward the fee, and past it when the card covers more: the
-// longer of the two sets its length, so the tick stays inside.
+// Two bars on one scale: the longer of what it gives back (with a held
+// card's credits not yet marked) and its fee fills the width.
 export function feeBar(v: FeeCheckView): FeeBar {
   const shown = v.zero === null ? v.parts.filter((p) => p.value > 0) : []
-  const length = Math.max(v.covered, v.fee)
+  const potential = v.potential?.value ?? 0
+  const length = Math.max(v.covered + potential, v.fee)
   return {
-    segments: shown.map((p) => ({
-      kind: p.kind,
-      width: percent(p.value, length),
-    })),
-    tick: percent(v.fee, length),
+    givesBack: {
+      label: FEE_CHECK_GIVES_BACK,
+      value: wholeDollars(v.covered),
+      segments: [
+        ...shown.map((p) => ({
+          kind: p.kind,
+          width: percent(p.value, length),
+        })),
+        ...(potential > 0
+          ? [{ kind: 'potential' as const, width: percent(potential, length) }]
+          : []),
+      ],
+    },
+    fee: {
+      label: FEE_CHECK_FEE,
+      value: wholeDollars(v.fee),
+      width: percent(v.fee, length),
+    },
   }
 }
 

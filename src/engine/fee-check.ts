@@ -71,6 +71,9 @@ export const FEE_CHECK_TITLE = 'Is the fee worth it?'
 export const FEE_CHECK_COUNTED = "What's counted"
 export const FEE_CHECK_NOT_COUNTED = 'Not counted'
 export const FEE_CHECK_COMPARED = 'Compared with'
+// Over the two bars: what the card gives back, then its fee.
+export const FEE_CHECK_GIVES_BACK = 'Gives back'
+export const FEE_CHECK_FEE = 'Fee'
 // The section with every dropdown closed: no more words than this, and no
 // line longer than this many characters (`feeCheckCollapsed`).
 export const FEE_CHECK_WORDS_MAX = 60
@@ -977,7 +980,7 @@ export function feeCheckCollapsed(v: FeeCheckView): string[] {
     ...(v.potential === null
       ? []
       : [`${v.potential.label} ${wholeDollars(v.potential.value)}`]),
-    `Fee ${wholeDollars(v.fee)}`,
+    `${FEE_CHECK_FEE} ${wholeDollars(v.fee)}`,
     ...(v.zero === null ? [`${v.result} ${v.resultNote}`] : []),
     ...(v.breakEven === null ? [] : [v.breakEven]),
     ...(v.tap === null ? [] : [v.tap.ask, v.tap.hint]),

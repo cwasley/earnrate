@@ -103,8 +103,9 @@ struct CardPageView: View {
                                 }
                             }
                             // As a fee reminder opens it; with `at=header` the tile's
-                            // first row low, so the heading above it shows; `at=tap`
-                            // (`credits`, `rows`, `perks`) that part under the bar; `low`
+                            // first row low, so the heading above it shows; `at=bars`
+                            // the two bars at the top; `at=tap` (`credits`, `rows`,
+                            // `perks`) that part under the bar; `low`
                             // the section's end at the bottom.
                             let at = parts.first { $0.hasPrefix("at=") }.map { String($0.dropFirst(3)) }
                             let (target, place): (String, UnitPoint) = if parts.contains("low") {
@@ -507,6 +508,7 @@ struct CardPageView: View {
         FeeCheckSummary(view: view)
             .listRowInsets(EdgeInsets(top: 12, leading: 20, bottom: 16, trailing: 20))
             .listRowSeparator(.hidden, edges: .top)
+            .id("fee-bars")
         if let tap = view.tap {
             FeeCheckTap(tap: tap, selected: Binding(get: { level ?? tap.selected }, set: { level = $0 }))
                 .id("fee-tap")

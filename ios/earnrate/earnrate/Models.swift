@@ -1847,6 +1847,8 @@ struct FeeCheckScreen: Decodable, Equatable {
     let credits: Credits?
     let counted: [String]
     let legend: [Legend]
+    // Over the two bars: "Gives back" and its total, then "Fee" and the fee.
+    let givesBack: FeeLegend
     let feeLegend: FeeLegend
     let spoken: String
     // "and 4 more": the perks not shown, a tap away.

@@ -15,7 +15,12 @@ import {
   type FeeCheckBasis,
   type FeeCheckView,
 } from '../../src/engine/fee-check.ts'
-import { feeBar, feeLegend, morePerks } from '../../src/format/fee-bar.ts'
+import {
+  feeBar,
+  feeLegend,
+  morePerks,
+  type FeeBarRow,
+} from '../../src/format/fee-bar.ts'
 import { wholeDollars } from '../../src/engine/text.ts'
 import type { PageContext } from './context.ts'
 import { esc } from './site.ts'
@@ -25,9 +30,14 @@ export const yourCardsHref = (cardId: string) => `/rate#fee=${cardId}`
 
 const YOUR_CARDS = 'Your cards'
 
-function barHtml(v: FeeCheckView): string {
-  const bar = feeBar(v)
-  return `<div class="fee-bar" aria-hidden="true"><div class="fee-track">${bar.segments.map((s) => `<span data-part="${s.kind}" style="width:${String(s.width)}%"></span>`).join('')}</div><i class="fee-tick" style="--at:${String(bar.tick)}%"></i></div>`
+// What it gives back over its fee: two bars on one scale.
+function barsHtml(v: FeeCheckView): string {
+  const { givesBack, fee } = feeBar(v)
+  const head = (r: FeeBarRow) =>
+    `<p><span>${esc(r.label)}</span> <strong>${esc(r.value)}</strong></p>`
+  const span = (kind: string, width: number) =>
+    `<span data-part="${kind}" style="width:${String(width)}%"></span>`
+  return `<div class="fee-bars"><div>${head(givesBack)}<div class="fee-bar" aria-hidden="true">${givesBack.segments.map((s) => span(s.kind, s.width)).join('')}</div></div><div>${head(fee)}<div class="fee-bar" aria-hidden="true">${span('fee', fee.width)}</div></div></div>`
 }
 
 // What the section says above its tap at one level.
@@ -42,7 +52,7 @@ export function feeTopHtml(v: FeeCheckView): string {
     v.zero === null
       ? `<p class="fee-result" data-kind="${v.kind}"><strong>${esc(v.result)}</strong> ${esc(v.resultNote)}</p>`
       : `<p class="fee-result" data-kind="zero">${esc(v.zero.note)}</p>`
-  return `<p class="fee-headline">${esc(v.headline)}</p>${barHtml(v)}<div class="fee-legend"><ul>${legend}</ul><p>Fee <strong>${esc(wholeDollars(v.fee))}</strong></p></div>${result}${v.breakEven === null ? '' : `<p class="fee-note">${esc(v.breakEven)}</p>`}`
+  return `<p class="fee-headline">${esc(v.headline)}</p>${barsHtml(v)}<ul class="fee-legend">${legend}</ul>${result}${v.breakEven === null ? '' : `<p class="fee-note">${esc(v.breakEven)}</p>`}`
 }
 
 // The dropdowns under the tap, and the perks named.
