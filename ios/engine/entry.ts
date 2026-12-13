@@ -8028,6 +8028,16 @@ function withoutIssuer(
   return null
 }
 
+// A travel site's short name beside `shown`, the card's name on a widget,
+// without a word that name ends with: "Venture X Business · Travel", not
+// "· Business Travel".
+function siteBeside(shown: string, site: string | null): string | null {
+  if (site === null) return null
+  const last = shown.split(' ').at(-1)?.toLowerCase()
+  const [first = '', ...rest] = site.split(' ')
+  return rest.length > 0 && first.toLowerCase() === last ? rest.join(' ') : site
+}
+
 // What the widgets say with no cards saved, in full and for the Lock Screen.
 export type WidgetEmpty = { text: string; short: string }
 const WIDGET_EMPTY: WidgetEmpty = {
@@ -8099,7 +8109,7 @@ export function widgets(request: { wallet?: unknown; today?: string }): {
           viaShort:
             row.via === undefined || row.cardId === null
               ? null
-              : withoutIssuer(c, row.cardId, row.via),
+              : siteBeside(short, withoutIssuer(c, row.cardId, row.via)),
           art: row.cardId === null ? null : artOf(row.cardId),
         }
       }),

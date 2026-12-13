@@ -6462,8 +6462,18 @@ describe('travel answers count each card’s travel site', () => {
     [['citi-strata-premier'], 'Citi Travel', 'Travel'],
     [['amex-platinum'], 'Amex Travel', 'Travel'],
     [['usbank-cash-plus'], 'U.S. Bank Travel Center', 'Travel Center'],
+    [
+      ['capital-one-spark-cash'],
+      'Capital One Business Travel',
+      'Business Travel',
+    ],
+    [
+      ['capital-one-venture-x-business'],
+      'Capital One Business Travel',
+      'Travel',
+    ],
   ] as const)(
-    "a widget row's travel site %j shortens to the site without its issuer, never the card's name",
+    "a widget row's travel site %j shortens to the site without its issuer or a word the card's name ends with, never the card's name",
     ([cards, via, short]) => {
       const rows =
         widgets({ wallet: walletWith([...cards]), today }).sheets[0]?.rows ?? []
