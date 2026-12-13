@@ -857,17 +857,20 @@ export const unknownStoreTapText = (name: string) =>
 // A store's name inside a sentence. A travel site booking the data says
 // is for a kind of thing ("activities") reads lowercase there ("earnrate
 // knows activity through Capital One Travel"); a brand ("Airbnb through
-// Amex Travel") and every store keep their capitals.
+// Amex Travel"), a site named for what it books ("AAdvantage Hotels") and
+// every store keep their capitals.
 export function nameInSentence(
   catalog: Pick<Catalog, 'travelSites'> | undefined,
   merchant: Pick<MerchantResolution, 'resolvedName'> & {
     merchantId?: string | null
   },
 ): string {
-  const what = catalog?.travelSites?.find(
+  const site = catalog?.travelSites?.find(
     (s) => s.merchant === merchant.merchantId,
-  )?.what
-  return what !== undefined && /^[a-z]/.test(what)
+  )
+  return site?.what !== undefined &&
+    /^[a-z]/.test(site.what) &&
+    site.site !== merchant.resolvedName
     ? lowerFirst(merchant.resolvedName)
     : merchant.resolvedName
 }

@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { loadCatalog } from '../src/data/load.ts'
 import { recommend } from '../src/engine/recommend.ts'
+import { codesAs, nameInSentence } from '../src/engine/text.ts'
 import { formatRecommendation } from '../src/format/recommendation.ts'
 import { resolvePlace } from '../src/merchants/resolve.ts'
 import type { Wallet } from '../src/schema/wallet.ts'
@@ -95,5 +96,14 @@ describe('a booking on a card travel site, in everyday words', () => {
       'Assumes activity through Capital One Travel counts as travel.',
     )
     expect(out).toContain('Activity through Capital One Travel')
+  })
+
+  test.each([
+    ['hotel through AAdvantage Hotels', 'AAdvantage Hotels'],
+    ['AAdvantage Cars', 'AAdvantage Cars'],
+  ])('%s keeps its own capitals mid-sentence', (text, name) => {
+    const merchant = resolvePlace(catalog, text, null)
+    expect(nameInSentence(catalog, merchant)).toBe(name)
+    expect(codesAs(catalog, merchant)).toBe(`Assumes ${name} counts as travel.`)
   })
 })
