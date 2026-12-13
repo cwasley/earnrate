@@ -7,6 +7,7 @@ struct WalletSettingsSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var scenePhase
     @State private var settings: WalletSettings?
     @State private var failure: String?
     @State private var attempt = 0
@@ -36,11 +37,24 @@ struct WalletSettingsSheet: View {
                         .navigationLinkIndicatorVisibility(.hidden)
                     }
                     .surfaceRows()
+                    // With notifications off in the Settings app, all three
+                    // show off and keep the person's choices for when they're
+                    // back; the one line under them says why.
                     Section {
-                        SwiftUI.Toggle(isOn: Binding(get: { model.remindersOn }, set: { on in
+                        SwiftUI.Toggle(isOn: Binding(get: { model.remindersOn && model.notificationsAllowed }, set: { on in
                             Task { await model.setReminders(on) }
                         })) {
                             NotifyLabel(title: settings.reminders.label, line: settings.reminders.short)
+                        }
+                        SwiftUI.Toggle(isOn: Binding(get: { model.cardChangesOn && model.notificationsAllowed }, set: { on in
+                            Task { await model.setCardChanges(on) }
+                        })) {
+                            NotifyLabel(title: settings.cardChanges.label, line: settings.cardChanges.short)
+                        }
+                        SwiftUI.Toggle(isOn: Binding(get: { model.announcementsOn && model.notificationsAllowed }, set: { on in
+                            Task { await model.setAnnouncements(on) }
+                        })) {
+                            NotifyLabel(title: settings.announcements.label, line: settings.announcements.short)
                         }
                         if model.notificationsDenied {
                             Text(settings.reminders.denied)
@@ -48,22 +62,6 @@ struct WalletSettingsSheet: View {
                             Button(settings.reminders.openSettings) {
                                 if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
                             }
-                        }
-                        // On by default shows as on only while notifications
-                        // are allowed; turned on by the person, it keeps its
-                        // state when they're off. The notifications-off line
-                        // under reminders covers this switch too: once a sheet.
-                        SwiftUI.Toggle(isOn: Binding(get: { model.cardChangesOn && (model.notificationsAllowed || model.cardChangesChosen) }, set: { on in
-                            Task { await model.setCardChanges(on) }
-                        })) {
-                            NotifyLabel(title: settings.cardChanges.label, line: settings.cardChanges.short)
-                        }
-                        // Off until turned on; refused notifications turn it
-                        // back off, and the line under reminders says why.
-                        SwiftUI.Toggle(isOn: Binding(get: { model.announcementsOn }, set: { on in
-                            Task { await model.setAnnouncements(on) }
-                        })) {
-                            NotifyLabel(title: settings.announcements.label, line: settings.announcements.short)
                         }
                     } header: {
                         Text(settings.notify.title).foregroundStyle(Color.inkSecondary)
@@ -172,6 +170,7 @@ struct WalletSettingsSheet: View {
                 }
             }
             .task(id: "\(model.revision)|\(attempt)") {
+                await model.checkNotifications()
                 do {
                     settings = try await model.walletSettings()
                     failure = nil
@@ -179,8 +178,12 @@ struct WalletSettingsSheet: View {
                     settings = nil
                     failure = error.localizedDescription
                 }
-                await model.checkNotifications()
                 await StoreNudges.shared.refreshAccess()
+            }
+            // Back from the Settings app with the sheet still open.
+            .onChange(of: scenePhase) { _, phase in
+                guard phase == .active else { return }
+                Task { await model.checkNotifications() }
             }
             .navigationDestination(for: Page.self) { page in
                 switch page {

@@ -40,7 +40,7 @@ describe('the announcements switch', () => {
     for (const file of files)
       expect(await swift(file)).not.toContain('setAnnouncements')
     expect(await swift('WalletSettingsSheet.swift')).toMatch(
-      /isOn: Binding\(get: \{ model\.announcementsOn \}, set: \{ on in\s*Task \{ await model\.setAnnouncements\(on\) \}\s*\}\)\) \{\s*NotifyLabel\(title: settings\.announcements\.label/,
+      /isOn: Binding\(get: \{ model\.announcementsOn && model\.notificationsAllowed \}, set: \{ on in\s*Task \{ await model\.setAnnouncements\(on\) \}\s*\}\)\) \{\s*NotifyLabel\(title: settings\.announcements\.label/,
     )
     const model = withoutDebug(await swift('AppModel.swift'))
     expect(model.match(/setAnnouncements\(/g)).toHaveLength(2)
