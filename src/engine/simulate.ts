@@ -81,6 +81,9 @@ export type ResolvedLine = {
   label: string
   monthly: number
   merchant: MerchantResolution
+  // Booked direct on a line that counts travel sites: no card's travel-site
+  // rate counts here.
+  direct?: boolean
 }
 
 // A line for a kind of travel a card's own travel site books (flights,
@@ -355,7 +358,7 @@ export function simulateWallet(
     lines.forEach((line, i) => {
       const result = results[i]
       const base = contexts[i]
-      const lineSites = sites[i] ?? []
+      const lineSites = line.direct === true ? [] : (sites[i] ?? [])
       if (!result || !base) return
       let left = line.monthly
       result.spend += left

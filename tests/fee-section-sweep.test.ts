@@ -132,82 +132,96 @@ describe('the fee section on every surface', () => {
               ),
           )
         const labels = labelsOf(card.id)
-        for (const level of basis.levels.map((l) => l.id))
-          for (const against of ['baseline', 'cards'] as const) {
-            const view = feeCheckView(basis, { level, against })
-            views++
-            const where = `${situation} ${card.id} ${level} ${view.against?.selected ?? 'baseline'}`
-            const say = (what: string) => problems.push(`${where}: ${what}`)
-            const answer = feeCheckAnswer(view)
-            const blocks = closedBlocks(view)
-            scan(`${where} site`, blocks, minus)
-            scan(`${where} answer`, answer, minus)
+        const pickings = [
+          undefined,
+          ...(basis.held ? basis.credits.map((x) => [x.id]) : []),
+        ]
+        for (const picked of pickings)
+          for (const level of basis.levels.map((l) => l.id))
+            for (const against of ['baseline', 'cards'] as const) {
+              const view = feeCheckView(basis, { level, against, picked })
+              if (picked === undefined) views++
+              const where = `${situation} ${card.id} ${level} ${view.against?.selected ?? 'baseline'}${picked === undefined ? '' : ` marked ${picked.join()}`}`
+              const say = (what: string) => problems.push(`${where}: ${what}`)
+              const answer = feeCheckAnswer(view)
+              const blocks = closedBlocks(view)
+              scan(`${where} site`, blocks, minus)
+              scan(`${where} answer`, answer, minus)
 
-            const total = view.parts.reduce((s, p) => s + p.value, 0)
-            if (total !== view.covered) say('parts do not add up')
-            const legend = view.parts.map(
-              (p) => `${p.label} ${wholeDollars(p.value)}`,
-            )
-            if (legend.some((l) => !blocks.some((b) => b === l)))
-              say('the page legend is not the parts')
+              const total = view.parts.reduce((s, p) => s + p.value, 0)
+              if (total !== view.covered) say('parts do not add up')
+              const legend = view.parts.map(
+                (p) => `${p.label} ${wholeDollars(p.value)}`,
+              )
+              if (legend.some((l) => !blocks.some((b) => b === l)))
+                say('the page legend is not the parts')
 
-            const kind = kindOf(view.covered - view.fee)
-            if (view.kind !== kind || answer.kind !== kind)
-              say(`${view.result} is not ${kind}`)
-            if (
-              view.zero === null &&
-              !blocks.includes(`${view.result} ${view.resultNote}`)
-            )
-              say('the page does not show the result')
-            if (!answer.text.startsWith(view.sentence))
-              say('the answer is not the sentence')
-            if (/\btap/i.test(answer.text)) say('the answer says to tap')
-            if (
-              view.breakEven !== null &&
-              (view.potential?.value ?? 0) >= view.fee - view.covered
-            )
-              say('a point value beside unmarked credits that cover the gap')
+              const kind = kindOf(view.covered - view.fee)
+              if (view.kind !== kind || answer.kind !== kind)
+                say(`${view.result} is not ${kind}`)
+              if (
+                view.zero === null &&
+                !blocks.includes(`${view.result} ${view.resultNote}`)
+              )
+                say('the page does not show the result')
+              if (!answer.text.startsWith(view.sentence))
+                say('the answer is not the sentence')
+              if (
+                view.zero?.note.includes('adds nothing') === true &&
+                view.ifMarkedLine?.endsWith('ahead.') === true
+              )
+                say('adds nothing beside credits that would put it ahead')
+              if (/\btap/i.test(answer.text)) say('the answer says to tap')
+              if (
+                view.breakEven !== null &&
+                (view.potential?.value ?? 0) >= view.fee - view.covered
+              )
+                say('a point value beside unmarked credits that cover the gap')
 
-            const text = [...blocks, answer.text].join(' ')
-            const named = rivals.find((n) => text.includes(n))
-            if (named !== undefined) say(`names ${named}`)
+              const text = [...blocks, answer.text].join(' ')
+              const named = rivals.find((n) => text.includes(n))
+              if (named !== undefined) say(`names ${named}`)
 
-            const shown = view.notCounted?.shown ?? []
-            if (shown.length > FEE_CHECK_PERKS_MAX) say('more than 3 perks')
-            const perkLines = [...shown, ...(view.notCounted?.more ?? [])]
-            for (const line of perkLines)
-              if (!labels.some((l) => line === l || line.startsWith(`${l}: `)))
-                say(`a perk line not from the labels: ${line}`)
-            const inAnswer = /Not counted: ([^.]+)\./.exec(answer.text)?.[1]
-            if (
-              inAnswer !== undefined &&
-              inAnswer.split(/, | and /).filter((x) => !/^\d+ more$/.test(x))
-                .length > FEE_CHECK_PERKS_MAX
-            )
-              say('the answer names more than 3 perks')
+              const shown = view.notCounted?.shown ?? []
+              if (shown.length > FEE_CHECK_PERKS_MAX) say('more than 3 perks')
+              const perkLines = [...shown, ...(view.notCounted?.more ?? [])]
+              for (const line of perkLines)
+                if (
+                  !labels.some((l) => line === l || line.startsWith(`${l}: `))
+                )
+                  say(`a perk line not from the labels: ${line}`)
+              const inAnswer = /Not counted: ([^.]+)\./.exec(answer.text)?.[1]
+              if (
+                inAnswer !== undefined &&
+                inAnswer.split(/, | and /).filter((x) => !/^\d+ more$/.test(x))
+                  .length > FEE_CHECK_PERKS_MAX
+              )
+                say('the answer names more than 3 perks')
 
-            const counted = view.parts.filter((p) => p.kind === 'perks')
-            if (counted.some((p) => p.label !== 'Checked bags'))
-              say('a perk other than a checked bag is counted')
-            const perkRows = view.rows.items.filter(
-              (r) => labels.includes(r.label) && !r.zero,
-            )
-            if (perkRows.some((r) => r.label !== PERK_LABELS['checked-bag']))
-              say('a perk row other than a checked bag')
+              const counted = view.parts.filter((p) => p.kind === 'perks')
+              if (counted.some((p) => p.label !== 'Checked bags'))
+                say('a perk other than a checked bag is counted')
+              const perkRows = view.rows.items.filter(
+                (r) => labels.includes(r.label) && !r.zero,
+              )
+              if (perkRows.some((r) => r.label !== PERK_LABELS['checked-bag']))
+                say('a perk row other than a checked bag')
 
-            const words = blocks.join(' ').split(/\s+/).length
-            if (words > FEE_CHECK_WORDS_MAX)
-              say(`${String(words)} words with every dropdown closed`)
-            const onRate =
-              words +
-              (view.ifMarkedLine === null
-                ? 0
-                : view.ifMarkedLine.split(/\s+/).length)
-            if (onRate > closedWordsMax(card.id, view.ifMarkedLine))
-              say(`${String(onRate)} words on /rate with every dropdown closed`)
-            for (const line of [...blocks, ...feeCheckCollapsed(view)])
-              if (line.length > FEE_CHECK_LINE_MAX) say(`long line: ${line}`)
-          }
+              const words = blocks.join(' ').split(/\s+/).length
+              if (words > FEE_CHECK_WORDS_MAX)
+                say(`${String(words)} words with every dropdown closed`)
+              const onRate =
+                words +
+                (view.ifMarkedLine === null
+                  ? 0
+                  : view.ifMarkedLine.split(/\s+/).length)
+              if (onRate > closedWordsMax(card.id, view.ifMarkedLine))
+                say(
+                  `${String(onRate)} words on /rate with every dropdown closed`,
+                )
+              for (const line of [...blocks, ...feeCheckCollapsed(view)])
+                if (line.length > FEE_CHECK_LINE_MAX) say(`long line: ${line}`)
+            }
       }
       expect(views).toBe(feeCards.length * 6)
       expect(minus).toEqual([])

@@ -37,6 +37,7 @@ import { renewalDue, type Spending } from './renewal.ts'
 import {
   BRAND_BAGS_A_TRIP,
   BRAND_LEVELS,
+  countsTravelSites,
   simulateSingles,
   typicalSpendLines,
   type BrandLevel,
@@ -664,13 +665,25 @@ export function feeCheckBasis(
       (typicalRun.lines.find((l) => l.label === line.label)?.returnPct ?? 0) >
       card.base_rate * cents + EPSILON,
   )
+  // A travel line the card itself books direct is booked direct for every
+  // card, so another card's rate through its travel site never covers it;
+  // one it books through its own site lets every card use its site.
+  const bookedDirect = (line: ResolvedLine): ResolvedLine =>
+    countsTravelSites(catalog, line) &&
+    !(typicalRun.lines.find((l) => l.label === line.label)?.through ?? []).some(
+      (t) => t.cardId === card.id,
+    )
+      ? { ...line, direct: true }
+      : line
   // `feeLevels` scales every line of `lines` by each of SPENDING_LEVELS.
   const nextToCards = (
-    lines: ResolvedLine[],
-    shown: ResolvedLine[],
+    given: ResolvedLine[],
+    shownGiven: ResolvedLine[],
     runs: (factor: number) => Simulation,
   ) => {
     if (withCard === null) return null
+    const lines = given.map(bookedDirect)
+    const shown = shownGiven.map(bookedDirect)
     const w: FeeYear = {
       card,
       lines: shown,
@@ -987,9 +1000,37 @@ export function feeCheckView(
   const call = feeCall(covered - credits, credits, b.fee, false)
   const fee = wholeDollars(b.fee)
 
+  // One whose membership is paid for after a trial waits until it's marked.
+  const unmarkedIds = b.held
+    ? b.credits
+        .filter(
+          (x) => !picked.includes(x.id) && !x.skipped && x.membership === null,
+        )
+        .map((x) => x.id)
+    : []
+  const unmarked = Math.round(
+    sum(
+      b.credits.filter((x) => unmarkedIds.includes(x.id)).map((x) => x.yearly),
+    ),
+  )
+
+  const marked =
+    unmarkedIds.length === 0
+      ? null
+      : feeCheckView(b, {
+          level: lv.id,
+          against,
+          picked: [...picked, ...unmarkedIds],
+        })
+  const creditsOnly = marked !== null && unmarked > 0 && marked.kind === 'worth'
   const zero =
     against === 'cards' && covered === 0
-      ? { line: ZERO_LINE, note: `Its ${fee} fee adds nothing for you` }
+      ? {
+          line: ZERO_LINE,
+          note: creditsOnly
+            ? `Only its credits can cover its ${fee} fee`
+            : `Its ${fee} fee adds nothing for you`,
+        }
       : null
   const headline =
     zero !== null
@@ -1019,20 +1060,6 @@ export function feeCheckView(
   const some = every.filter((p) => p.value > 0)
   const parts =
     some.length > 0 ? some : every.filter((p) => p.kind === 'earning')
-  // One whose membership is paid for after a trial waits until it's marked.
-  const unmarkedIds = b.held
-    ? b.credits
-        .filter(
-          (x) => !picked.includes(x.id) && !x.skipped && x.membership === null,
-        )
-        .map((x) => x.id)
-    : []
-  const unmarked = Math.round(
-    sum(
-      b.credits.filter((x) => unmarkedIds.includes(x.id)).map((x) => x.yearly),
-    ),
-  )
-
   let pointValue: number | null = null
   if (
     against === 'baseline' &&
@@ -1163,7 +1190,7 @@ export function feeCheckView(
               : `, using ${n === 2 ? 'both' : `all ${String(n)}`} credits (${yr} a year)`
   const sentence =
     zero !== null
-      ? `${lv.lead} your cards already cover what the ${b.name} would add, so its ${fee} fee adds nothing for you.`
+      ? `${lv.lead} your cards already cover what the ${b.name} would add, so ${creditsOnly ? `only its credits can cover its ${fee} fee` : `its ${fee} fee adds nothing for you`}.`
       : `${lv.lead} the ${b.name} ${
           covered >= b.fee
             ? `covers its ${fee} fee`
@@ -1172,14 +1199,6 @@ export function feeCheckView(
               : `covers ${wholeDollars(covered)} of its ${fee} fee`
         } ${resultNote}, ${call.kind === 'even' ? 'about even' : result}${using}.`
 
-  const marked =
-    unmarkedIds.length === 0
-      ? null
-      : feeCheckView(b, {
-          level: lv.id,
-          against,
-          picked: [...picked, ...unmarkedIds],
-        })
   const ifMarkedLine =
     marked === null || unmarked <= 0
       ? null

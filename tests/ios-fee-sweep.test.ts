@@ -100,69 +100,77 @@ describe("the iPhone's fee section, for every fee card", () => {
               !card.name.includes(n) &&
               !shortCardName(card.name).includes(n),
           )
-        for (const { id: level } of basis.levels)
-          for (const against of ['baseline', 'cards'] as const) {
-            const where = `${card.id} ${level} ${against}`
-            const say = (what: string) => problems.push(`${where}: ${what}`)
-            const v = feeCheckView({ basis, level, against })
-            scan(where, v, minus)
+        const pickings = [
+          undefined,
+          ...(basis.held ? basis.credits.map((x) => [x.id]) : []),
+        ]
+        for (const picked of pickings)
+          for (const { id: level } of basis.levels)
+            for (const against of ['baseline', 'cards'] as const) {
+              const where = `${card.id} ${level} ${against}${picked === undefined ? '' : ` marked ${picked.join()}`}`
+              const say = (what: string) => problems.push(`${where}: ${what}`)
+              const v = feeCheckView({ basis, level, against, picked })
+              scan(where, v, minus)
 
-            const total = v.parts.reduce((s, p) => s + p.value, 0)
-            if (total !== v.covered) say('parts do not add up to the total')
-            const legend = v.legend
-              .filter((x) => x.kind !== 'potential')
-              .map((x) => x.value)
-            if (
-              legend.join() !== v.parts.map((p) => wholeDollars(p.value)).join()
-            )
-              say('the legend is not the parts')
-            if (v.feeLegend.value !== wholeDollars(v.fee))
-              say('the fee legend is not the fee')
-
-            const net = v.covered - v.fee
-            const kind =
-              net >= ABOUT_EVEN_DOLLARS
-                ? 'worth'
-                : net <= -ABOUT_EVEN_DOLLARS
-                  ? 'not'
-                  : 'even'
-            const result =
-              kind === 'even'
-                ? 'About even'
-                : kind === 'worth'
-                  ? `${wholeDollars(net)} ahead`
-                  : `${wholeDollars(-net)} short`
-            if (v.kind !== kind || v.result !== result)
-              say(`${v.result} does not follow ${String(net)}`)
-
-            if (v.against === null || v.against.selected === 'baseline') {
-              const text = JSON.stringify(v)
-              const named = rivals.find((n) => text.includes(n))
-              if (named !== undefined) say(`names ${named}`)
-            }
-
-            const shown = v.notCounted?.shown ?? []
-            if (shown.length > FEE_CHECK_PERKS_MAX) say('more than 3 perks')
-            const more = v.notCounted?.more.length ?? 0
-            if (v.more !== (more === 0 ? null : morePerks(shown.length, more)))
-              say(`"${String(v.more)}" for ${String(more)} more`)
-
-            const lines = closedText(v, section.notCountedTitle)
-            const budgeted = lines.filter((l) => l !== v.ifMarkedLine)
-            if (words(budgeted) !== words(feeCheckCollapsed(v)))
-              say("the phone's closed text is not the engine's")
-            if (words(budgeted) > FEE_CHECK_WORDS_MAX)
-              say(`${String(words(budgeted))} words with everything closed`)
-            if (words(lines) > closedWordsMax(card.id, v.ifMarkedLine))
-              say(
-                `${String(words(lines))} words with everything closed, with "${String(v.ifMarkedLine)}"`,
+              const total = v.parts.reduce((s, p) => s + p.value, 0)
+              if (total !== v.covered) say('parts do not add up to the total')
+              const legend = v.legend
+                .filter((x) => x.kind !== 'potential')
+                .map((x) => x.value)
+              if (
+                legend.join() !==
+                v.parts.map((p) => wholeDollars(p.value)).join()
               )
-            for (const line of budgeted)
-              if (line.length > FEE_CHECK_LINE_MAX) say(`long line: ${line}`)
+                say('the legend is not the parts')
+              if (v.feeLegend.value !== wholeDollars(v.fee))
+                say('the fee legend is not the fee')
 
-            if (v.credits !== null && basis.held !== (v.marks === null))
-              say('a held card tries credits here, or one not held does not')
-          }
+              const net = v.covered - v.fee
+              const kind =
+                net >= ABOUT_EVEN_DOLLARS
+                  ? 'worth'
+                  : net <= -ABOUT_EVEN_DOLLARS
+                    ? 'not'
+                    : 'even'
+              const result =
+                kind === 'even'
+                  ? 'About even'
+                  : kind === 'worth'
+                    ? `${wholeDollars(net)} ahead`
+                    : `${wholeDollars(-net)} short`
+              if (v.kind !== kind || v.result !== result)
+                say(`${v.result} does not follow ${String(net)}`)
+
+              if (v.against === null || v.against.selected === 'baseline') {
+                const text = JSON.stringify(v)
+                const named = rivals.find((n) => text.includes(n))
+                if (named !== undefined) say(`names ${named}`)
+              }
+
+              const shown = v.notCounted?.shown ?? []
+              if (shown.length > FEE_CHECK_PERKS_MAX) say('more than 3 perks')
+              const more = v.notCounted?.more.length ?? 0
+              if (
+                v.more !== (more === 0 ? null : morePerks(shown.length, more))
+              )
+                say(`"${String(v.more)}" for ${String(more)} more`)
+
+              const lines = closedText(v, section.notCountedTitle)
+              const budgeted = lines.filter((l) => l !== v.ifMarkedLine)
+              if (words(budgeted) !== words(feeCheckCollapsed(v)))
+                say("the phone's closed text is not the engine's")
+              if (words(budgeted) > FEE_CHECK_WORDS_MAX)
+                say(`${String(words(budgeted))} words with everything closed`)
+              if (words(lines) > closedWordsMax(card.id, v.ifMarkedLine))
+                say(
+                  `${String(words(lines))} words with everything closed, with "${String(v.ifMarkedLine)}"`,
+                )
+              for (const line of budgeted)
+                if (line.length > FEE_CHECK_LINE_MAX) say(`long line: ${line}`)
+
+              if (v.credits !== null && basis.held !== (v.marks === null))
+                say('a held card tries credits here, or one not held does not')
+            }
       }
       expect(minus).toEqual([])
       expect(problems).toEqual([])
