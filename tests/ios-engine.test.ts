@@ -3119,6 +3119,19 @@ describe('answers say why where the pick is', () => {
     )
   })
 
+  test('a widget name that ends in its rate says the rate once and keeps its issuer', () => {
+    const rows =
+      widgets({ wallet: walletWith(['sofi-unlimited-2']), today }).sheets[0]
+        ?.rows ?? []
+    const abroad = rows.find((r) => r.label === 'Abroad')
+    expect(abroad).toMatchObject({
+      rate: '2%',
+      short: 'SoFi Unlimited 2%',
+      line: 'Abroad · SoFi Unlimited 2%',
+      shortLine: 'Abroad · SoFi Unlimited 2%',
+    })
+  })
+
   test('a renewal date is asked under the front card until the card has one', () => {
     const home = walletHome({ wallet: walletWith(['amex-gold']), today })
     expect(home.cards[0]).toMatchObject({
@@ -5227,9 +5240,10 @@ describe('rental counters', () => {
     ])
     const [row] = answer({ query: 'Hertz', wallet, today }).protections
     expect(row?.text).toMatch(/That's when you rent for business\.$/)
-    expect(row?.cards[0]).toBe(
+    expect(row?.cards.slice(0, 2)).toEqual([
+      'Cards with it:',
       'Ink Business Preferred · primary · up to $60,000',
-    )
+    ])
     expect(
       [row?.text, ...(row?.cards ?? [])]
         .join(' ')
@@ -5802,6 +5816,7 @@ describe('answers say what every other surface says', () => {
     )
     expect(rental?.trade).toBeNull()
     expect(rental?.cards).toEqual([
+      'Cards with it:',
       expect.stringMatching(/^Chase Sapphire Preferred · primary · /),
       expect.stringMatching(/^Amex Gold · secondary/),
     ])
@@ -5857,6 +5872,27 @@ describe('answers say what every other surface says', () => {
     expect(unpriced.protections[0]?.trade).toBe('Earns 1% here, not 2%')
   })
 
+  test('an opened coverage row lists the other cards under a lead-in, each note beside its coverage', () => {
+    const wallet = walletWith([
+      'citi-double-cash',
+      'amex-gold',
+      'amex-platinum',
+      'chase-freedom-flex',
+      'usbank-cash-plus',
+    ])
+    const [row] = answer({ query: 'Hertz', wallet, today }).protections
+    expect(row).toMatchObject({
+      label: 'Secondary rental car coverage',
+      line: 'Amex Gold',
+      trade: 'Earns 1% here, not 2%',
+    })
+    expect(row?.cards).toEqual([
+      'Your other cards with it:',
+      'Amex Platinum · secondary. Not for rentals in Australia, Italy or New Zealand.',
+      "Chase Freedom Flex · secondary. That's for rentals in the U.S.",
+    ])
+  })
+
   test('a pick with rental coverage of its own is named with it, and traded only for primary', () => {
     const costco = answer({
       query: 'Hertz 300',
@@ -5873,6 +5909,7 @@ describe('answers say what every other surface says', () => {
       /^Costco Anywhere Visa by Citi comes with rental car coverage\./,
     )
     expect(costco.protections[0]?.cards).toEqual([
+      'Cards with it:',
       "Costco Anywhere Visa by Citi has it, but its terms on file don't say primary or secondary",
       'Amex Gold · secondary. Not for rentals in Australia, Italy or New Zealand.',
     ])
@@ -6462,8 +6499,19 @@ describe('travel answers count each card’s travel site', () => {
     [['citi-strata-premier'], 'Citi Travel', 'Travel'],
     [['amex-platinum'], 'Amex Travel', 'Travel'],
     [['usbank-cash-plus'], 'U.S. Bank Travel Center', 'Travel Center'],
+    [
+      ['capital-one-spark-cash'],
+      'Capital One Business Travel',
+      'Business Travel',
+    ],
+    [
+      ['capital-one-venture-x-business'],
+      'Capital One Business Travel',
+      'Travel',
+    ],
+    [['discover-it-cash-back'], 'Capital One Travel', 'Travel'],
   ] as const)(
-    "a widget row's travel site %j shortens to the site without its issuer, never the card's name",
+    "a widget row's travel site %j shortens to the site without its bank or a word the card's name ends with, never the card's name",
     ([cards, via, short]) => {
       const rows =
         widgets({ wallet: walletWith([...cards]), today }).sheets[0]?.rows ?? []

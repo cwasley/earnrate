@@ -1185,7 +1185,6 @@ function protectionRows(
   ranked: RankedCard[] = [],
   pickId: string | null = null,
 ): ProtectionRow[] {
-  const c = loaded()
   const { shortName } = names()
   return notes.map((p) => {
     const mixed = p.cards.some((x) => x.coverage !== p.coverage)
@@ -1210,27 +1209,55 @@ function protectionRows(
       line,
       trade,
       text: p.text,
-      cards:
-        p.cards.length > 1
-          ? p.cards.map((x, i) => {
-              // The first card's note already ends the text above the list.
-              const own = protectionNote(c, p.kind, x.cardId)
-              const note =
-                i === 0 && own !== null && p.text.includes(own) ? null : own
-              // In a mix, a card whose coverage type isn't on file says
-              // so, never reading as one with no coverage.
-              const parts = [
-                mixed && x.coverage === null
-                  ? `${shortName(x.cardId)} has it, but ${UNSAID_COVERAGE}`
-                  : shortName(x.cardId),
-                ...(mixed && x.coverage !== null ? [x.coverage] : []),
-                protectionTerms(p.kind, x),
-              ].filter((y) => y !== '')
-              return `${parts.join(' · ')}${note === null ? '' : `. ${note}`}`
-            })
-          : [],
+      cards: p.cards.length > 1 ? protectionList(p, mixed, pickId) : [],
     }
   })
+}
+
+// An opened row's cards under a lead-in, each "Name · secondary · up to
+// $X. Its note." The card the text is about, under a pick, is left out
+// when the text already says all there is about it.
+function protectionList(
+  p: ProtectionNote,
+  mixed: boolean,
+  pickId: string | null,
+): string[] {
+  const c = loaded()
+  const { shortName } = names()
+  const entries = p.cards.map((x, i) => {
+    // The first card's note already ends the text above the list.
+    const own = protectionNote(c, p.kind, x.cardId)
+    const note = i === 0 && own !== null && p.text.includes(own) ? null : own
+    const terms = protectionTerms(p.kind, x)
+    const unsaid = mixed && x.coverage === null
+    const said =
+      i === 0 &&
+      pickId !== null &&
+      terms === '' &&
+      note === null &&
+      !unsaid &&
+      p.text.includes(shortName(x.cardId))
+    // A card whose coverage type isn't on file says so, never reading as
+    // one with no coverage. The type goes before a note, which can lean on
+    // it ("secondary. That's for rentals in the U.S.").
+    const parts = [
+      unsaid
+        ? `${shortName(x.cardId)} has it, but ${UNSAID_COVERAGE}`
+        : shortName(x.cardId),
+      ...(x.coverage !== null && (mixed || note !== null) ? [x.coverage] : []),
+      terms,
+    ].filter((y) => y !== '')
+    return {
+      said,
+      line: `${parts.join(' · ')}${note === null ? '' : `. ${note}`}`,
+    }
+  })
+  const lines = entries.filter((e) => !e.said).map((e) => e.line)
+  if (lines.length === 0) return []
+  const lead = entries.some((e) => e.said)
+    ? 'Your other cards with it:'
+    : 'Cards with it:'
+  return [lead, ...lines]
 }
 
 const ASSUMES_TITLE = 'What this assumes'
@@ -8001,16 +8028,25 @@ export type WidgetSheet = {
 
 // A card's name in the cheat sheet widgets, one rule for every row: the
 // short name without its issuer ("Sapphire Preferred", "Double Cash",
-// "Venture X"), unless that leaves one word ("Amex Gold") or a lowercase
-// one ("Discover it Cash Back").
+// "Venture X"), unless that leaves one word besides a rate ("Amex Gold",
+// "SoFi Unlimited 2%") or a lowercase one ("Discover it Cash Back").
 function narrowName(c: Catalog, cardId: string): string {
   const card = cardOf(cardId)
   const name = card.short_name ?? names().shortName(cardId)
   const rest = withoutIssuer(c, cardId, name)
   if (rest === null) return name
   const first = rest.split(' ')[0] ?? ''
-  return rest.includes(' ') && first !== first.toLowerCase() ? rest : name
+  return withoutRate(rest).includes(' ') && first !== first.toLowerCase()
+    ? rest
+    : name
 }
+
+const withoutRate = (name: string) => name.replace(/ [\d.]+%$/, '')
+
+// A widget's card name and its rate, said once when the name ends with it:
+// "SoFi Unlimited 2%", not "SoFi Unlimited 2% 2%".
+const withRate = (name: string, said: string) =>
+  said === '' || name.endsWith(` ${said}`) ? name : `${name} ${said}`
 
 // `name` after the card's issuer's name or a word people search it by
 // ("Chase Travel" is "Travel" for a Chase card); null when it doesn't
@@ -8021,11 +8057,38 @@ function withoutIssuer(
   name: string,
 ): string | null {
   const issuer = c.issuers.find((i) => i.id === cardOf(cardId).issuer)
+  return issuer === undefined ? null : afterIssuer(issuer, name)
+}
+
+function afterIssuer(issuer: Catalog['issuers'][number], name: string) {
   const lower = name.toLowerCase()
-  for (const word of [issuer?.name ?? '', ...(issuer?.search ?? [])])
+  for (const word of [issuer.name, ...issuer.search])
     if (word !== '' && lower.startsWith(`${word.toLowerCase()} `))
       return name.slice(word.length + 1)
   return null
+}
+
+// A travel site without the name of the bank whose site it is, the card's
+// own or another's ("Capital One Travel" is "Travel" for a Discover card
+// too); null when no bank's name starts it.
+function withoutBank(c: Catalog, cardId: string, site: string): string | null {
+  return (
+    withoutIssuer(c, cardId, site) ??
+    c.issuers.reduce<string | null>(
+      (found, i) => found ?? afterIssuer(i, site),
+      null,
+    )
+  )
+}
+
+// A travel site's short name beside `shown`, the card's name on a widget,
+// without a word that name ends with: "Venture X Business · Travel", not
+// "· Business Travel".
+function siteBeside(shown: string, site: string | null): string | null {
+  if (site === null) return null
+  const last = shown.split(' ').at(-1)?.toLowerCase()
+  const [first = '', ...rest] = site.split(' ')
+  return rest.length > 0 && first.toLowerCase() === last ? rest.join(' ') : site
 }
 
 // What the widgets say with no cards saved, in full and for the Lock Screen.
@@ -8092,14 +8155,14 @@ export function widgets(request: { wallet?: unknown; today?: string }): {
           query: item ? rowQuery(item) : null,
           name,
           rate,
-          line: `${row.label} · ${said === '' ? name : `${name} ${said}`}`,
+          line: `${row.label} · ${withRate(name, said)}`,
           short,
-          shortLine: `${row.label} · ${said === '' ? short : `${short} ${said}`}`,
+          shortLine: `${row.label} · ${withRate(short, said)}`,
           via: row.via ?? null,
           viaShort:
             row.via === undefined || row.cardId === null
               ? null
-              : withoutIssuer(c, row.cardId, row.via),
+              : siteBeside(short, withoutBank(c, row.cardId, row.via)),
           art: row.cardId === null ? null : artOf(row.cardId),
         }
       }),
