@@ -2660,7 +2660,7 @@ describe('reminders day by day, as the phone keeps them', () => {
         '2026-12-28',
         '2 credits run out Thursday',
         null,
-        'DoorDash non-restaurant on Chase Freedom Flex and Chase Sapphire Preferred',
+        'DoorDash groceries on Chase Freedom Flex and Chase Sapphire Preferred',
       ],
     ])
     const [instacart] = arrivals(
@@ -2676,6 +2676,36 @@ describe('reminders day by day, as the phone keeps them', () => {
     expect(instacart?.[1]).toBe('2 credits run out Thursday')
     expect(instacart?.[2]).toBeNull()
     expect(instacart?.[3]).toMatch(/IHG.* and .*Ink Business Cash/)
+  })
+
+  test("Sapphire Reserve's two DoorDash credits stay apart beside another card's DoorDash groceries", () => {
+    expect(
+      arrivals(
+        {
+          version: 1,
+          cards: [
+            {
+              id: 'chase-sapphire-reserve',
+              enrolled: ['doordash', 'doordash-non-restaurant'],
+            },
+            {
+              id: 'chase-freedom-unlimited',
+              enrolled: ['doordash-non-restaurant'],
+            },
+          ],
+        },
+        '2026-12-20',
+        '2027-01-06',
+        everyDay,
+      ),
+    ).toEqual([
+      [
+        '2026-12-28',
+        '3 credits run out Thursday',
+        null,
+        'DoorDash groceries on two cards and DoorDash',
+      ],
+    ])
   })
 })
 
