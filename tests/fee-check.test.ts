@@ -1355,6 +1355,43 @@ describe('next to your cards, a rate only through a travel site counts only agai
   })
 })
 
+describe('a held card your cards already cover, with credits not yet marked', () => {
+  const zeroOf = (id: string) => {
+    const v = feeCheckView(basisOf(id, withCard(example, id), real), {
+      against: 'cards',
+    })
+    return {
+      zero: v.zero,
+      sentence: v.sentence,
+      ifMarkedLine: v.ifMarkedLine,
+    }
+  }
+
+  test('says only its credits can cover the fee when they would put it ahead', () => {
+    expect(zeroOf('chase-sapphire-preferred')).toEqual({
+      zero: {
+        line: 'Your cards already cover it',
+        note: 'Only its credits can cover its $95 fee',
+      },
+      sentence:
+        'At typical spending your cards already cover what the Chase Sapphire Preferred would add, so only its credits can cover its $95 fee.',
+      ifMarkedLine: 'Counting its $220 in credits, it would be $125 ahead.',
+    })
+  })
+
+  test('still says the fee adds nothing when its credits would only make it about even', () => {
+    expect(zeroOf('bank-of-america-premium-rewards')).toEqual({
+      zero: {
+        line: 'Your cards already cover it',
+        note: 'Its $95 fee adds nothing for you',
+      },
+      sentence:
+        'At typical spending your cards already cover what the Bank of America Premium Rewards would add, so its $95 fee adds nothing for you.',
+      ifMarkedLine: 'Counting its $100 in credits, it would be about even.',
+    })
+  })
+})
+
 describe('every fee card, in every situation, at every level', () => {
   const catalog = merged()
   const feeCards = catalog.cards.filter(

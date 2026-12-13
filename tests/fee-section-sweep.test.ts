@@ -161,6 +161,11 @@ describe('the fee section on every surface', () => {
               say('the page does not show the result')
             if (!answer.text.startsWith(view.sentence))
               say('the answer is not the sentence')
+            if (
+              view.zero?.note.includes('adds nothing') === true &&
+              view.ifMarkedLine?.endsWith('ahead.') === true
+            )
+              say('adds nothing beside credits that would put it ahead')
             if (/\btap/i.test(answer.text)) say('the answer says to tap')
             if (
               view.breakEven !== null &&
