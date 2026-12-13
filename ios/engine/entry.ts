@@ -3295,7 +3295,14 @@ export type WalletHome = {
   problems: string[]
   // Asked once, beside the to-do, when something in it has a deadline a
   // reminder could fall before.
-  reminderOffer: { text: string; yes: string; no: string } | null
+  reminderOffer: {
+    text: string
+    yes: string
+    no: string
+    on: string
+    // Asked once under `on`, right after Remind me was tapped and allowed.
+    news: { ask: string; line: string; yes: string; no: string }
+  } | null
   // The What changed list's row, while there are saved cards.
   changes: { title: string; count: string } | null
   // The earnrate score's link, shown before the slow score arrives; null
@@ -10216,6 +10223,13 @@ const REMINDER_OFFER = {
   text: 'Get a reminder before deadlines like these.',
   yes: 'Remind me',
   no: 'No thanks',
+  on: 'Reminders on',
+  news: {
+    ask: 'Also tell me about big card news?',
+    line: 'A new card or a short-lived offer, a few times a year at most.',
+    yes: 'Tell me',
+    no: 'No thanks',
+  },
 }
 
 // The date an item is reminded ahead of: its deadline, or the day a bonus

@@ -928,9 +928,18 @@ struct WalletHome: Decodable {
     }
 
     struct ReminderOffer: Decodable, Hashable {
+        struct News: Decodable, Hashable {
+            let ask: String
+            let line: String
+            let yes: String
+            let no: String
+        }
+
         let text: String
         let yes: String
         let no: String
+        let on: String
+        let news: News
     }
 
     static let empty = WalletHome(

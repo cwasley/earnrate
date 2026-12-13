@@ -130,6 +130,9 @@ enum AppTab: Hashable {
     private(set) var nudgeDismissed: Bool
     private(set) var remindersOn: Bool
     private(set) var reminderOfferAnswered: Bool
+    private(set) var newsOfferAnswered: Bool
+    // Only for the visit where Remind me in the to-do turned reminders on.
+    private(set) var newsOfferPending = false
     // The phone has notifications off for earnrate, so reminders can't be.
     private(set) var notificationsDenied = false
     // The phone lets earnrate notify, so card changes can be told.
@@ -184,6 +187,7 @@ enum AppTab: Hashable {
     nonisolated private static let dataCheckedKey = "cardDataChecked"
     private static let remindersKey = "remindersOn"
     private static let reminderOfferKey = "reminderOfferAnswered"
+    private static let newsOfferKey = "newsOfferAnswered"
     private static let indexedKey = "spotlightIndexedPlaces"
     private static let firstOpenedKey = "firstOpenedDay"
     private static let lastOpenedKey = "lastOpenedDay"
@@ -202,11 +206,19 @@ enum AppTab: Hashable {
 
     var showsReminderOffer: Bool { walletHome.reminderOffer != nil && !remindersOn && !reminderOfferAnswered }
 
+    var showsNewsOffer: Bool {
+        #if DEBUG
+        if screenshotDetail == "news-offer" { return walletHome.reminderOffer != nil && !newsOfferAnswered }
+        #endif
+        return newsOfferPending && !newsOfferAnswered && remindersOn && notificationsAllowed && !announcementsOn
+    }
+
     private init() {
         recents = UserDefaults.standard.stringArray(forKey: Self.recentsKey) ?? []
         nudgeDismissed = UserDefaults.standard.bool(forKey: Self.nudgeKey)
         remindersOn = UserDefaults.standard.bool(forKey: Self.remindersKey)
         reminderOfferAnswered = UserDefaults.standard.bool(forKey: Self.reminderOfferKey)
+        newsOfferAnswered = UserDefaults.standard.bool(forKey: Self.newsOfferKey)
         filters = UserDefaults.standard.data(forKey: Self.filtersKey)
             .flatMap { try? JSONDecoder().decode(NextFilters.self, from: $0) } ?? NextFilters()
         // Versions before 1.4 kept no word on whether the reward kind was
@@ -296,8 +308,9 @@ enum AppTab: Hashable {
     // `-EarnrateOpen next`, `big` (Big purchase), `travel` (Abroad), `protection:phone` or `protection:rental`, `store`, `here` (Card for here), `purchases` (Apple Pay purchases), `answer:Whole Foods`, `card:amex-gold`,
     // `compare:amex-gold,chase-sapphire-preferred` (from the first card's page),
     // `wallet:sheet` (scrolled to the cheat sheet), `wallet:deck` (each
-    // card brought forward in turn) or `wallet:worth` (the year's figure's
-    // (i) open), `credits-back` (Back from the score's credits step),
+    // card brought forward in turn), `wallet:worth` (the year's figure's
+    // (i) open) or `wallet:news-offer` (the to-do's big card news offer),
+    // `credits-back` (Back from the score's credits step),
     // `score-race` (a credit marked and put back before its score's card
     // part lands),
     // `settings` (the wallet's settings),
@@ -1887,6 +1900,19 @@ enum AppTab: Hashable {
     func answerReminderOffer() {
         reminderOfferAnswered = true
         UserDefaults.standard.set(true, forKey: Self.reminderOfferKey)
+    }
+
+    // Remind me in the to-do. Allowed, it offers big card news once, with
+    // no second ask to allow notifications.
+    func acceptReminderOffer() async {
+        await setReminders(true)
+        newsOfferPending = remindersOn && !announcementsOn && !newsOfferAnswered
+    }
+
+    func answerNewsOffer(_ yes: Bool) {
+        newsOfferAnswered = true
+        UserDefaults.standard.set(true, forKey: Self.newsOfferKey)
+        if yes { Task { await setAnnouncements(true) } }
     }
 
     // Whether notifications were turned off in the Settings app since.
