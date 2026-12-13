@@ -37,6 +37,7 @@ import { renewalDue, type Spending } from './renewal.ts'
 import {
   BRAND_BAGS_A_TRIP,
   BRAND_LEVELS,
+  countsTravelSites,
   simulateSingles,
   typicalSpendLines,
   type BrandLevel,
@@ -664,13 +665,25 @@ export function feeCheckBasis(
       (typicalRun.lines.find((l) => l.label === line.label)?.returnPct ?? 0) >
       card.base_rate * cents + EPSILON,
   )
+  // A travel line the card itself books direct is booked direct for every
+  // card, so another card's rate through its travel site never covers it;
+  // one it books through its own site lets every card use its site.
+  const bookedDirect = (line: ResolvedLine): ResolvedLine =>
+    countsTravelSites(catalog, line) &&
+    !(typicalRun.lines.find((l) => l.label === line.label)?.through ?? []).some(
+      (t) => t.cardId === card.id,
+    )
+      ? { ...line, direct: true }
+      : line
   // `feeLevels` scales every line of `lines` by each of SPENDING_LEVELS.
   const nextToCards = (
-    lines: ResolvedLine[],
-    shown: ResolvedLine[],
+    given: ResolvedLine[],
+    shownGiven: ResolvedLine[],
     runs: (factor: number) => Simulation,
   ) => {
     if (withCard === null) return null
+    const lines = given.map(bookedDirect)
+    const shown = shownGiven.map(bookedDirect)
     const w: FeeYear = {
       card,
       lines: shown,

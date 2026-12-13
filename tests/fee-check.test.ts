@@ -942,29 +942,36 @@ describe('Amex Gold held with the example wallet', () => {
     expect(two.sentence).toMatch(/, not counting its credits yet\.$/)
   })
 
-  test('next to the other cards it adds only at restaurants', () => {
+  test('next to the other cards it adds at restaurants and on flights booked direct', () => {
     expect(at(b, 'less', 'cards')).toEqual({
-      headline: 'Covers $14 of its $325 fee',
-      result: '$311 short',
-      parts: [['earning', 14]],
+      headline: 'Covers $17 of its $325 fee',
+      result: '$308 short',
+      parts: [['earning', 17]],
     })
     expect(at(b, 'typical', 'cards')).toEqual({
-      headline: 'Covers $28 of its $325 fee',
-      result: '$297 short',
-      parts: [['earning', 28]],
+      headline: 'Covers $35 of its $325 fee',
+      result: '$290 short',
+      parts: [['earning', 35]],
     })
     const v = feeCheckView(b, { against: 'cards' })
     expect(v.resultNote).toBe('next to your other cards')
     expect(v.rows.title).toBe('Where it adds to your cards')
-    expect(v.rows.items[0]).toEqual({
-      label: 'Restaurants',
-      detail: '4% vs. 3% on Chase Sapphire Preferred, on $2,750 a year',
-      value: '+$28',
-      zero: false,
-    })
-    expect(v.rows.items.slice(1).map((r) => [r.label, r.value])).toEqual([
+    expect(v.rows.items.slice(0, 2)).toEqual([
+      {
+        label: 'Restaurants',
+        detail: '4% vs. 3% on Chase Sapphire Preferred, on $2,750 a year',
+        value: '+$28',
+        zero: false,
+      },
+      {
+        label: 'Flights',
+        detail: '3% vs. 2% on Chase Sapphire Preferred',
+        value: '+$7',
+        zero: false,
+      },
+    ])
+    expect(v.rows.items.slice(2).map((r) => [r.label, r.value])).toEqual([
       ['Supermarkets', '$0'],
-      ['Flights', '$0'],
       ['Hotels', '$0'],
     ])
     expect(v.breakEven).toBeNull()
@@ -1293,6 +1300,58 @@ describe('rows worth the same', () => {
       ['Everything else', '$0'],
     ])
     expect(v.parts.find((p) => p.kind === 'earning')?.value).toBe(96)
+  })
+})
+
+describe('next to your cards, a rate only through a travel site counts only against bookings through a travel site', () => {
+  const FLEX = 'chase-freedom-flex'
+  const PLATINUM = 'amex-platinum'
+  const held = (...ids: string[]): Wallet => ({
+    ...example,
+    cards: ids.map(holding),
+  })
+  const rowsOf = (id: string, wallet: Wallet) =>
+    feeCheckView(basisOf(id, wallet, real), { against: 'cards' })
+
+  test("Amex Platinum's flights booked direct are weighed against Freedom Flex booked direct, not through Chase Travel", () => {
+    const v = rowsOf(PLATINUM, held(FLEX, PLATINUM))
+    expect(v.zero).toBeNull()
+    expect(v.rows.items.find((r) => r.label === 'Flights')).toEqual({
+      label: 'Flights',
+      detail: '5% vs. 1% on Chase Freedom Flex',
+      value: '+$29',
+      zero: false,
+    })
+  })
+
+  test("Amex Platinum's hotels through Amex Travel still meet Freedom Flex through Chase Travel", () => {
+    const v = rowsOf(PLATINUM, held(FLEX, PLATINUM))
+    expect(v.rows.items.find((r) => r.label === 'Hotels')).toEqual({
+      label: 'Hotels',
+      detail: 'Chase Freedom Flex already earns 5%',
+      value: '$0',
+      zero: true,
+    })
+  })
+
+  test("Amex Gold's 3% on flights booked direct adds to Freedom Flex", () => {
+    const v = rowsOf(GOLD, held(FLEX, GOLD))
+    expect(v.rows.items.find((r) => r.label === 'Flights')).toEqual({
+      label: 'Flights',
+      detail: '3% vs. 1% on Chase Freedom Flex',
+      value: '+$14',
+      zero: false,
+    })
+  })
+
+  test("a held card's own rate on flights booked direct still covers them", () => {
+    const v = rowsOf(GOLD, held(PLATINUM, GOLD))
+    expect(v.rows.items.find((r) => r.label === 'Flights')).toEqual({
+      label: 'Flights',
+      detail: 'Amex Platinum already earns 5%',
+      value: '$0',
+      zero: true,
+    })
   })
 })
 

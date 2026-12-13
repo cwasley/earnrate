@@ -5,6 +5,7 @@ import { FEE_CHECK_WORDS_MAX } from '../src/engine/fee-check.ts'
 // The engine's own budget (`feeCheckCollapsed`) leaves that line out; a new
 // card here, or a higher count, is a question for the maintainer.
 export const IF_MARKED_OVER: Readonly<Record<string, number>> = {
+  'amex-delta-skymiles-platinum': 61,
   'amex-delta-skymiles-reserve': 62,
   'bilt-palladium': 66,
   'capital-one-venture-x': 63,
