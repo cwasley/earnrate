@@ -130,6 +130,20 @@
       url: https://www.usbank.com/credit-cards/altitude-connect-visa-signature-credit-card.html
       quote: 'on prepaid hotels and car rentals booked directly in the Travel Center when you use this card.'
 
+# Capital One Travel, Citi Travel and Bilt Travel as a whole: what their
+# issuers' pages say they sell. None says cruises, so a cruise line booked
+# there gets no rate. Vacation rentals, activities and attractions have no
+# category of their own yet.
+- merchant: capital-one-travel
+  site: Capital One Travel
+  books: [travel.flights, travel.hotels, travel.car_rental]
+  evidence:
+    - card: capital-one-venture-x
+      url: https://www.capitalone.com/credit-cards/venture-x/
+      quote: '10X Miles on hotels & rental cars booked through Capital One Travel'
+    - card: capital-one-venture-x
+      url: https://www.capitalone.com/credit-cards/venture-x/
+      quote: '5X Miles on flights and vacation rentals booked through Capital One Travel'
 - merchant: capital-one-travel-hotels
   site: Capital One Travel
   what: hotels
@@ -204,6 +218,16 @@
       url: https://disclosures.capitalone.com/disclosure.42243.en-US.html
       quote: '5 miles per dollar on flights and vacation rentals booked through Capital One Business Travel'
 
+- merchant: citi-travel
+  site: Citi Travel
+  books: [travel.flights, travel.hotels, travel.car_rental]
+  evidence:
+    - card: citi-double-cash
+      url: https://www.thankyou.com/dcterms
+      quote: '3 additional ThankYou Points for each $1 spent on hotels, car rentals and attractions booked with Citi Travel'
+    - card: citi-strata-elite
+      url: https://www.thankyou.com/terms
+      quote: '6 ThankYou Points for each $1 spent on air travel booked through Citi Travel'
 - merchant: citi-travel-hotels
   site: Citi Travel
   what: hotels
@@ -237,6 +261,16 @@
       url: https://www.thankyou.com/terms
       quote: '6 ThankYou Points for each $1 spent on air travel booked through Citi Travel'
 
+- merchant: bilt-travel
+  site: Bilt Travel
+  books: [travel.flights, travel.hotels, travel.car_rental]
+  evidence:
+    - card: bilt-palladium
+      url: https://www.bilt.com/card/palladium
+      quote: 'That delivers 4X total on hotels and 3X total on flights booked at biltrewards.com/travel.'
+    - card: bilt-palladium
+      url: https://support.biltrewards.com/hc/en-us/articles/51040634049165-Renting-a-car-through-Bilt
+      quote: 'Bilt Members can now book rental cars through the Travel tab in the Bilt app.'
 - merchant: bilt-travel-hotels
   site: Bilt Travel
   what: hotels

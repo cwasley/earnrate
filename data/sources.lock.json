@@ -658,7 +658,7 @@
       ]
     },
     "https://www.bilt.com/card": {
-      "checked": "2026-12-12",
+      "checked": "2026-12-13",
       "lines": [
         "3d39eb4f2b9ebd9a",
         "51c99526f95751e1",
@@ -699,7 +699,7 @@
       ]
     },
     "https://www.bilt.com/card/palladium": {
-      "checked": "2026-12-12",
+      "checked": "2026-12-13",
       "lines": [
         "462727986f0d33a2",
         "51c99526f95751e1",
@@ -2523,6 +2523,13 @@
       "checked": "2026-12-11",
       "lines": [
         "6a825faacc20228e"
+      ]
+    },
+    "https://support.biltrewards.com/hc/en-us/articles/51040634049165-Renting-a-car-through-Bilt": {
+      "checked": "2026-12-13",
+      "lines": [
+        "0393821e99f328b7",
+        "22d7fbd202d16ec5"
       ]
     }
   }

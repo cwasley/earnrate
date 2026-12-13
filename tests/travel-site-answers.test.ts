@@ -169,6 +169,13 @@ describe('a kind of booking a site books, in another word than its own', () => {
       'citi-strata-elite',
       12,
     ],
+    ['Bilt Travel car', 'bilt-travel', 'usbank-altitude-connect', 4],
+    [
+      'car rental through Bilt Travel',
+      'bilt-travel',
+      'usbank-altitude-connect',
+      4,
+    ],
     [
       'attraction through Capital One Travel',
       'capital-one-travel-activities',
@@ -203,7 +210,6 @@ describe('a kind of booking a site books, in another word than its own', () => {
     'cruise through U.S. Bank Travel Center',
     'activity through U.S. Bank Travel Center',
     'U.S. Bank Travel Center cruise',
-    'Bilt Travel car',
   ])(
     '%s, a kind the site data does not book, is an unknown place',
     (merchant) => {
@@ -519,22 +525,94 @@ describe('a brand or a kind of booking named with a travel site or agency', () =
     expect([r.merchantId, r.confidence]).toEqual([null, 'low'])
   })
 
-  test('a brand whose kind the site does not book is the site, booked through it', () => {
-    const e = everyCard('Carnival through Capital One Travel')
+  test('a brand of a kind a site with no entry of its own has no booking for is the site, booked through it', () => {
+    const e = everyCard('Carnival through Capital One Business Travel')
     expect([
       e.merchant.merchantId,
       e.merchant.resolvedName,
       e.merchant.bookedThrough,
     ]).toEqual([
-      'capital-one-travel',
-      'Carnival Cruise Line through Capital One Travel',
-      { brand: 'Carnival Cruise Line', site: 'Capital One Travel' },
+      'capital-one-business-travel',
+      'Carnival Cruise Line through Capital One Business Travel',
+      { brand: 'Carnival Cruise Line', site: 'Capital One Business Travel' },
     ])
     expect(e.assumptions).toContain(
-      'Booked through Capital One Travel, not with Carnival Cruise Line.',
+      'Booked through Capital One Business Travel, not with Carnival Cruise Line.',
     )
     expect(e.assumptions).not.toContain('Assumes a hotel booking.')
   })
+
+  test.each([
+    'cruise through Citi Travel',
+    'Carnival through Capital One Travel',
+    'Royal Caribbean through Capital One Travel',
+    'Carnival through Citi Travel',
+    'Royal Caribbean through Citi Travel',
+    'Carnival through Bilt Travel',
+    'Royal Caribbean through Bilt Travel',
+  ])(
+    '%s, a cruise on a site no issuer page says sells them, is an unknown place and a guess',
+    (text) => {
+      const r = resolvePlace(catalog, text, null)
+      expect([r.merchantId, r.bookedThrough, r.confidence]).toEqual([
+        null,
+        undefined,
+        'low',
+      ])
+      const { text: said } = answer(['capital-one-venture-x'], text)
+      expect(said).toContain('This is a guess.')
+      expect(said).not.toContain('sure answer')
+    },
+  )
+
+  test.each([
+    [
+      'Capital One Travel',
+      'capital-one-travel-hotels',
+      'Hotel through Capital One Travel',
+      { brand: null, site: 'Capital One Travel', assumed: true },
+      'capital-one-venture-x',
+      10,
+    ],
+    [
+      'Hilton through Capital One Travel',
+      'capital-one-travel-hotels',
+      'Hilton through Capital One Travel',
+      { brand: 'Hilton', site: 'Capital One Travel' },
+      'capital-one-venture-x',
+      10,
+    ],
+    [
+      'Hertz through Bilt Travel',
+      'bilt-travel',
+      'Hertz through Bilt Travel',
+      { brand: 'Hertz', site: 'Bilt Travel' },
+      'usbank-altitude-connect',
+      4,
+    ],
+    [
+      'flight through Citi Travel',
+      'citi-travel-flights',
+      'Flight through Citi Travel',
+      null,
+      'citi-strata-elite',
+      6,
+    ],
+  ])(
+    '%s, a kind the site sells, is %s as a sure answer',
+    (text, id, name, booked, card, pct) => {
+      const e = everyCard(text)
+      const top = e.ranked[0]
+      expect([
+        e.merchant.merchantId,
+        e.merchant.resolvedName,
+        e.merchant.bookedThrough ?? null,
+        e.merchant.confidence,
+        top?.cardId,
+        top?.effectiveReturnPct,
+      ]).toEqual([id, name, booked, 'high', card, pct])
+    },
+  )
 
   test.each([
     'Hyatt on AAdvantage Cars',
