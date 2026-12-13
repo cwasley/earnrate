@@ -103,8 +103,9 @@ struct CardPageView: View {
                                 }
                             }
                             // As a fee reminder opens it; with `at=header` the tile's
-                            // first row low, so the heading above it shows; `at=tap`
-                            // (`credits`, `rows`, `perks`) that part under the bar; `low`
+                            // first row low, so the heading above it shows; `at=bars`
+                            // the two bars at the top; `at=tap` (`credits`, `rows`,
+                            // `perks`) that part under the bar; `low`
                             // the section's end at the bottom.
                             let at = parts.first { $0.hasPrefix("at=") }.map { String($0.dropFirst(3)) }
                             let (target, place): (String, UnitPoint) = if parts.contains("low") {
@@ -507,6 +508,7 @@ struct CardPageView: View {
         FeeCheckSummary(view: view)
             .listRowInsets(EdgeInsets(top: 12, leading: 20, bottom: 16, trailing: 20))
             .listRowSeparator(.hidden, edges: .top)
+            .id("fee-bars")
         if let tap = view.tap {
             FeeCheckTap(tap: tap, selected: Binding(get: { level ?? tap.selected }, set: { level = $0 }))
                 .id("fee-tap")
@@ -529,7 +531,7 @@ struct CardPageView: View {
                 .id("fee-rows")
         }
         if let notCounted = view.notCounted {
-            FeeCheckNotCounted(title: section.notCountedTitle, shown: notCounted.shown, more: view.more, rest: notCounted.more, expanded: $moreOpen)
+            FeeCheckNotCounted(title: section.notCountedTitle, shown: notCounted.shown, more: view.more, fewer: view.fewer, rest: notCounted.more, expanded: $moreOpen)
                 .id("fee-perks")
         }
     }
@@ -634,7 +636,7 @@ private struct CreditTile: View {
     @State private var open = false
     static let inset: CGFloat = 10
 
-    // "DoorDash non-restaurant" breaks between words only.
+    // A hyphenated credit name breaks between words only, never at its hyphen.
     static func label(_ name: String) -> String {
         name.replacingOccurrences(of: "-", with: "\u{2011}")
     }

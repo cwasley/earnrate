@@ -1,6 +1,7 @@
 import { useId, useMemo, useState } from 'preact/hooks'
 import {
   FEE_CHECK_COUNTED,
+  FEE_CHECK_FEWER,
   FEE_CHECK_NOT_COUNTED,
   feeCheckView,
   type FeeCheckAgainst,
@@ -9,7 +10,12 @@ import {
   type FeeCheckView,
 } from '../../src/engine/fee-check.ts'
 import { wholeDollars } from '../../src/engine/text.ts'
-import { feeBar, feeLegend, morePerks } from '../../src/format/fee-bar.ts'
+import {
+  feeBar,
+  feeLegend,
+  morePerks,
+  type FeeBarRow,
+} from '../../src/format/fee-bar.ts'
 import { Check } from '../app/QuickCards.tsx'
 
 // "Is the fee worth it?" for one card, as the card pages draw it (their
@@ -152,35 +158,38 @@ export function FeeCheck({
 
 // What the section says before anything is opened.
 function Top({ v }: { v: FeeCheckView }) {
-  const bar = feeBar(v)
+  const { givesBack, fee } = feeBar(v)
   return (
     <>
       <p class="fee-headline">{v.headline}</p>
-      <div class="fee-bar" aria-hidden="true">
-        <div class="fee-track">
-          {bar.segments.map((s) => (
-            <span
-              key={s.kind}
-              data-part={s.kind}
-              style={{ width: `${String(s.width)}%` }}
-            />
-          ))}
+      <div class="fee-bars">
+        <div>
+          <BarHead row={givesBack} />
+          <div class="fee-bar" aria-hidden="true">
+            {givesBack.segments.map((s) => (
+              <span
+                key={s.kind}
+                data-part={s.kind}
+                style={{ width: `${String(s.width)}%` }}
+              />
+            ))}
+          </div>
         </div>
-        <i class="fee-tick" style={{ '--at': `${String(bar.tick)}%` }} />
+        <div>
+          <BarHead row={fee} />
+          <div class="fee-bar" aria-hidden="true">
+            <span data-part="fee" style={{ width: `${String(fee.width)}%` }} />
+          </div>
+        </div>
       </div>
-      <div class="fee-legend">
-        <ul>
-          {feeLegend(v).map((l) => (
-            <li key={l.kind}>
-              <i data-part={l.kind} />
-              {l.label} <strong>{wholeDollars(l.value)}</strong>
-            </li>
-          ))}
-        </ul>
-        <p>
-          Fee <strong>{wholeDollars(v.fee)}</strong>
-        </p>
-      </div>
+      <ul class="fee-legend">
+        {feeLegend(v).map((l) => (
+          <li key={l.kind}>
+            <i data-part={l.kind} />
+            {l.label} <strong>{wholeDollars(l.value)}</strong>
+          </li>
+        ))}
+      </ul>
       {v.zero === null ? (
         <p class="fee-result" data-kind={v.kind}>
           <strong>{v.result}</strong> {v.resultNote}
@@ -195,6 +204,14 @@ function Top({ v }: { v: FeeCheckView }) {
       )}
       {v.breakEven === null ? null : <p class="fee-note">{v.breakEven}</p>}
     </>
+  )
+}
+
+function BarHead({ row }: { row: FeeBarRow }) {
+  return (
+    <p>
+      <span>{row.label}</span> <strong>{row.value}</strong>
+    </p>
   )
 }
 
@@ -213,7 +230,10 @@ function Perks({ v }: { v: FeeCheckView }) {
       )}
       {n.more.length === 0 ? null : (
         <details class="fee-more">
-          <summary>{morePerks(n.shown.length, n.more.length)}</summary>
+          <summary>
+            <span>{morePerks(n.shown.length, n.more.length)}</span>
+            <span>{FEE_CHECK_FEWER}</span>
+          </summary>
           <ul>
             {n.more.map((p) => (
               <li key={p}>{p}</li>

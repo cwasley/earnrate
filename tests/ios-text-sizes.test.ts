@@ -30,18 +30,23 @@ test("the welcome-bonus Lock Screen line gives way a whole word at a time and do
   expect(bonus).not.toMatch(/inline\(first\)\.dynamicTypeSize/)
 })
 
-test("the fee bar's legend is one column at accessibility sizes, each item wrapping in full and the fee never squeezed", async () => {
+test("the fee bars' amounts take their own line at accessibility sizes, and the legend goes one to a line when it doesn't fit", async () => {
   const section = await swift('earnrate', 'FeeCheckSection.swift')
+  const bars = section.slice(
+    section.indexOf('struct FeeCheckBars'),
+    section.indexOf('struct FeeCheckBar<'),
+  )
+  expect(bars).toContain('size.isAccessibilitySize')
+  expect(bars).toContain(
+    'Text(row.value)\n                .bold()\n                .fixedSize()',
+  )
   const legend = section.slice(
     section.indexOf('struct FeeCheckLegend'),
     section.indexOf('struct FeeChoice'),
   )
-  expect(legend).toContain('if size.isAccessibilitySize')
+  expect(legend).toContain('ViewThatFits(in: .horizontal)')
   expect(legend).toContain(
-    'entry(item.kind, item.label, item.value)\n                .fixedSize(horizontal: false, vertical: true)',
-  )
-  expect(legend).toContain(
-    'entry(nil, fee.label, fee.value)\n                        .fixedSize()',
+    'entry(item)\n                        .fixedSize(horizontal: false, vertical: true)',
   )
 })
 

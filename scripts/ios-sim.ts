@@ -102,6 +102,11 @@ export const SCREENS: Screen[] = [
   },
   { name: 'card-sapphire-preferred', open: 'card:chase-sapphire-preferred' },
   { name: 'card-platinum', open: 'card:amex-platinum' },
+  { name: 'card-fee', open: 'card:amex-gold#fee' },
+  {
+    name: 'card-fee-more',
+    open: 'card:amex-delta-skymiles-reserve#fee&more&at=perks',
+  },
   {
     name: 'compare-marriott-delta',
     open: 'compare:amex-marriott-bonvoy-business,amex-delta-skymiles-platinum',
