@@ -1635,6 +1635,21 @@ describe('phase 2: widgets, Siri, Spotlight and reminders', () => {
     expect(unknown.note).toMatch(/Tap the kind of place/)
   })
 
+  test('Siri names a bare travel site and says it assumed a hotel booking', () => {
+    for (const site of ['Capital One Travel', 'Citi Travel', 'Bilt Travel']) {
+      const said = brief({ query: site, today }).spoken
+      expect(said).toMatch(new RegExp(`^The best card at ${site} is `))
+      expect(said).toContain(' Assumes a hotel booking.')
+      expect(said).not.toContain('Hotel through')
+    }
+    const wallet = walletWith(['chase-freedom-flex'])
+    const brand = brief({ query: 'Hilton through Chase Travel', wallet, today })
+    expect(brand.spoken).toMatch(
+      /^Use Chase Freedom Flex at Hilton through Chase Travel\. It earns 5% back, /,
+    )
+    expect(brand.spoken).not.toContain('Assumes')
+  })
+
   test('a search for the IRS is titled the way the engine writes it, on screen and in Siri', () => {
     const wallet = walletWith(['chase-sapphire-preferred', 'citi-double-cash'])
     for (const query of ['irs 5000', 'IRS 5000', 'Irs'])

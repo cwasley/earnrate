@@ -323,6 +323,8 @@ import {
   pickName,
 } from '../../src/engine/rule-text.ts'
 import {
+  assumedBooking,
+  bookedThroughAssumptions,
   siteCreditLines,
   siteCredits,
   siteReminder,
@@ -8232,8 +8234,13 @@ export function brief(request: {
   const c = loaded()
   const a = answer({ ...request, all: false })
   const m = resolvePlace(c, splitPurchaseText(request.query).merchant, null)
+  const assumed = assumedBooking(c, m)
   const place =
-    m.source === 'category' ? `for ${categoryTitleMid(c, m)}` : `at ${a.title}`
+    m.source === 'category'
+      ? `for ${categoryTitleMid(c, m)}`
+      : `at ${assumed === null ? a.title : m.resolvedName}`
+  const assumes =
+    assumed === null ? [] : bookedThroughAssumptions(c, assumed.booking)
   const pick = a.pick
   const spoken = (): string => {
     if (pick === null)
@@ -8258,6 +8265,7 @@ export function brief(request: {
         : a.taxFee === null
           ? `It earns ${pick.detail}, ${pick.reason}.`
           : `It ${lowerFirst(pick.detail)}, earning ${pick.reason}.`,
+      ...assumes,
       ...direct,
       ...(pick.ends === null ? [] : [`${pick.ends}.`]),
       ...(a.taxFee === null ? [] : [a.taxFee]),
