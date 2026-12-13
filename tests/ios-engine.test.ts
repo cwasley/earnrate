@@ -5240,9 +5240,10 @@ describe('rental counters', () => {
     ])
     const [row] = answer({ query: 'Hertz', wallet, today }).protections
     expect(row?.text).toMatch(/That's when you rent for business\.$/)
-    expect(row?.cards[0]).toBe(
+    expect(row?.cards.slice(0, 2)).toEqual([
+      'Cards with it:',
       'Ink Business Preferred · primary · up to $60,000',
-    )
+    ])
     expect(
       [row?.text, ...(row?.cards ?? [])]
         .join(' ')
@@ -5815,6 +5816,7 @@ describe('answers say what every other surface says', () => {
     )
     expect(rental?.trade).toBeNull()
     expect(rental?.cards).toEqual([
+      'Cards with it:',
       expect.stringMatching(/^Chase Sapphire Preferred · primary · /),
       expect.stringMatching(/^Amex Gold · secondary/),
     ])
@@ -5870,6 +5872,27 @@ describe('answers say what every other surface says', () => {
     expect(unpriced.protections[0]?.trade).toBe('Earns 1% here, not 2%')
   })
 
+  test('an opened coverage row lists the other cards under a lead-in, each note beside its coverage', () => {
+    const wallet = walletWith([
+      'citi-double-cash',
+      'amex-gold',
+      'amex-platinum',
+      'chase-freedom-flex',
+      'usbank-cash-plus',
+    ])
+    const [row] = answer({ query: 'Hertz', wallet, today }).protections
+    expect(row).toMatchObject({
+      label: 'Secondary rental car coverage',
+      line: 'Amex Gold',
+      trade: 'Earns 1% here, not 2%',
+    })
+    expect(row?.cards).toEqual([
+      'Your other cards with it:',
+      'Amex Platinum · secondary. Not for rentals in Australia, Italy or New Zealand.',
+      "Chase Freedom Flex · secondary. That's for rentals in the U.S.",
+    ])
+  })
+
   test('a pick with rental coverage of its own is named with it, and traded only for primary', () => {
     const costco = answer({
       query: 'Hertz 300',
@@ -5886,6 +5909,7 @@ describe('answers say what every other surface says', () => {
       /^Costco Anywhere Visa by Citi comes with rental car coverage\./,
     )
     expect(costco.protections[0]?.cards).toEqual([
+      'Cards with it:',
       "Costco Anywhere Visa by Citi has it, but its terms on file don't say primary or secondary",
       'Amex Gold · secondary. Not for rentals in Australia, Italy or New Zealand.',
     ])

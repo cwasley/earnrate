@@ -1210,27 +1210,54 @@ function protectionRows(
       line,
       trade,
       text: p.text,
-      cards:
-        p.cards.length > 1
-          ? p.cards.map((x, i) => {
-              // The first card's note already ends the text above the list.
-              const own = protectionNote(c, p.kind, x.cardId)
-              const note =
-                i === 0 && own !== null && p.text.includes(own) ? null : own
-              // In a mix, a card whose coverage type isn't on file says
-              // so, never reading as one with no coverage.
-              const parts = [
-                mixed && x.coverage === null
-                  ? `${shortName(x.cardId)} has it, but ${UNSAID_COVERAGE}`
-                  : shortName(x.cardId),
-                ...(mixed && x.coverage !== null ? [x.coverage] : []),
-                protectionTerms(p.kind, x),
-              ].filter((y) => y !== '')
-              return `${parts.join(' · ')}${note === null ? '' : `. ${note}`}`
-            })
-          : [],
+      cards: p.cards.length > 1 ? protectionList(p, mixed, pickId) : [],
     }
   })
+}
+
+// An opened row's cards under a lead-in, each "Name · secondary · up to
+// $X. Its note." The card the text is about, under a pick, is left out
+// when the text already says all there is about it.
+function protectionList(
+  p: ProtectionNote,
+  mixed: boolean,
+  pickId: string | null,
+): string[] {
+  const c = loaded()
+  const { shortName } = names()
+  let skipped = false
+  const lines = p.cards.flatMap((x, i) => {
+    // The first card's note already ends the text above the list.
+    const own = protectionNote(c, p.kind, x.cardId)
+    const note = i === 0 && own !== null && p.text.includes(own) ? null : own
+    const terms = protectionTerms(p.kind, x)
+    const unsaid = mixed && x.coverage === null
+    if (
+      i === 0 &&
+      pickId !== null &&
+      terms === '' &&
+      note === null &&
+      !unsaid &&
+      p.text.includes(shortName(x.cardId))
+    ) {
+      skipped = true
+      return []
+    }
+    // A card whose coverage type isn't on file says so, never reading as
+    // one with no coverage. The type goes before a note, which can lean on
+    // it ("secondary. That's for rentals in the U.S.").
+    const parts = [
+      unsaid
+        ? `${shortName(x.cardId)} has it, but ${UNSAID_COVERAGE}`
+        : shortName(x.cardId),
+      ...(x.coverage !== null && (mixed || note !== null) ? [x.coverage] : []),
+      terms,
+    ].filter((y) => y !== '')
+    return [`${parts.join(' · ')}${note === null ? '' : `. ${note}`}`]
+  })
+  return lines.length === 0
+    ? []
+    : [skipped ? 'Your other cards with it:' : 'Cards with it:', ...lines]
 }
 
 const ASSUMES_TITLE = 'What this assumes'
