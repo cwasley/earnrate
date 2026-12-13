@@ -1491,6 +1491,7 @@ struct Travel: Decodable {
 
     let title: String
     let modeLabel: String
+    let modeLine: String
     let bestTitle: String
     let best: Row?
     let allCharge: String?
