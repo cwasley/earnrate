@@ -136,6 +136,42 @@ struct LogPurchaseIntent: AppIntent {
     }
 }
 
+// The alert's text is read here and dropped: only the store and amount
+// BankAlert finds go on to the purchase log, and nothing is answered or
+// logged when it finds none.
+struct LogAlertIntent: AppIntent {
+    static let title: LocalizedStringResource = "Log a Bank Alert"
+    static let description = IntentDescription("Reads a bank app's purchase alert on this iPhone and logs its store and amount in earnrate. Card numbers in the alert are dropped, and the alert is never saved or sent. Add it to a Notification automation in Shortcuts and set Title and Body from the notification.")
+    static let supportedModes: IntentModes = .background
+    static let authenticationPolicy: IntentAuthenticationPolicy = .alwaysAllowed
+
+    @Parameter(title: "Title")
+    var alertTitle: String?
+
+    @Parameter(title: "Body")
+    var alertBody: String?
+
+    @Parameter(title: "Card")
+    var card: String?
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Log the alert \(\.$alertTitle) \(\.$alertBody)") {
+            \.$card
+        }
+    }
+
+    func perform() async throws -> some IntentResult & ReturnsValue<String> {
+        guard let alert = BankAlert.read(title: alertTitle ?? "", body: alertBody ?? "") else { return .result(value: "") }
+        let named = (card ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let said = await ApplePayLog.shared.receive(
+            merchant: alert.store,
+            amount: alert.amount,
+            card: named.isEmpty ? "\(alert.bank ?? "Bank") alert" : named
+        )
+        return .result(value: said)
+    }
+}
+
 struct OpenStoreIntent: OpenIntent {
     static let title: LocalizedStringResource = "Open a Store's Answer"
 

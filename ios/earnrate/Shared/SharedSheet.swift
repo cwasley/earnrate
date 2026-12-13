@@ -77,7 +77,7 @@ nonisolated struct WidgetSnapshot: Codable {
 // widgets only read it, so they never run the engine. It holds the cheat
 // sheet alone, never the wallet.
 nonisolated enum SharedSheet {
-    static let group = "group.dev.earnrate.app"
+    static let group = "group.dev.earnrate.app.spike"
 
     private static var url: URL? {
         FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)?
