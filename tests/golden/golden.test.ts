@@ -6767,12 +6767,12 @@ describe('#54 a brand or kind booked through a travel site, and a bare travel si
   })
 
   goldenTest(
-    '#54e Capital One Travel, nine cards: assumes a hotel booking and names the flight card',
+    '#54e Capital One Travel, nine cards: assumes a hotel booking and names one card for the rest',
     () => {
       const r = answer(nine, 'Capital One Travel')
       expect(r.assumptions).toContain('Assumes a hotel booking.')
-      expect(r.notes.join(' ')).toMatch(
-        /If you book flights through Capital One Travel, .*Sapphire Preferred.* earns 2%\./,
+      expect(r.notes).toContain(
+        'If you book flights, activities or anything else through Capital One Travel, Sapphire Preferred earns 2%.',
       )
       expect(r.notes.join(' ')).not.toMatch(/hotels through Capital One Travel/)
     },

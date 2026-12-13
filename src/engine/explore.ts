@@ -86,9 +86,12 @@ import { cardValuation, pooledNotes, unpooledNotes } from './valuation.ts'
 import { byAcceptance, EPSILON } from './compare.ts'
 import { namedBy } from './named.ts'
 import {
+  assumedBooking,
   bookedThroughAssumptions,
+  otherBookingLines,
   siteCreditLines,
   travelSiteOf,
+  type OtherBooking,
 } from './travel-sites.ts'
 import { supportingQuote } from './quotes.ts'
 import { taxFeeLines, taxPaidAtHome, type TaxNet } from './tax-payments.ts'
@@ -463,18 +466,13 @@ export function exploreCards(
   options: ExploreOptions,
   resolved?: MerchantResolution,
 ): Exploration {
-  const merchant = byAmount(
-    catalog,
+  const given =
     resolved ??
-      (query.merchant !== null
-        ? resolvePlace(catalog, query.merchant, query.channel)
-        : categoryResolution(
-            catalog,
-            query.category ?? 'other',
-            query.channel,
-          )),
-    query.amount,
-  )
+    (query.merchant !== null
+      ? resolvePlace(catalog, query.merchant, query.channel)
+      : categoryResolution(catalog, query.category ?? 'other', query.channel))
+  const assumed = options.travelSites ? assumedBooking(catalog, given) : null
+  const merchant = byAmount(catalog, assumed?.booking ?? given, query.amount)
   const purchase: Purchase = taxPaidAtHome(
     {
       merchant: merchant.input,
@@ -626,6 +624,12 @@ export function exploreCards(
   const open = ranked
     .filter((e) => e.needsMembership === null)
     .sort(compareExplored)
+  const others = (assumed?.others ?? []).map((other) => ({
+    other,
+    ranked: exploreCards(catalog, query, options, other.merchant).ranked,
+  }))
+  const leads = tieLeader(open, others)
+  if (leads > 0) open.unshift(...open.splice(leads, 1))
   const membersOnly = ranked
     .filter((e) => e.needsMembership !== null)
     .sort(compareExplored)
@@ -682,9 +686,63 @@ export function exploreCards(
       earn: paid.earn,
     })),
     ...(options.travelSites
-      ? { notes: travelSiteNotes(catalog, merchant, open, bookedAs) }
+      ? {
+          notes: [
+            ...travelSiteNotes(catalog, merchant, open, bookedAs),
+            ...otherBookingNotes(open[0], others),
+          ],
+        }
       : {}),
   }
+}
+
+type OtherRanking = { other: OtherBooking; ranked: ExploreEntry[] }
+
+// A bare site answered as one kind of its bookings: among cards that tie
+// at the top there, the first in the site's order of bookings that's also
+// the best card for another of them leads (Collin's call, 2026-12-12).
+// Its place in `open`, or -1 to leave the order as it is.
+function tieLeader(open: ExploreEntry[], others: OtherRanking[]): number {
+  const top = open[0]
+  if (!top) return -1
+  for (const { ranked } of others) {
+    const best = ranked[0]
+    const at = open.findIndex((e) => e.cardId === best?.cardId)
+    const tied = open[at]
+    if (
+      tied &&
+      Math.abs(tied.effectiveReturnPct - top.effectiveReturnPct) <= EPSILON
+    )
+      return at
+  }
+  return -1
+}
+
+// "If you book flights through Capital One Travel, Chase Sapphire Preferred
+// earns 2%.": the other kinds of booking at the site where another card
+// earns more than the pick.
+function otherBookingNotes(
+  top: ExploreEntry | undefined,
+  others: OtherRanking[],
+): string[] {
+  if (!top) return []
+  return otherBookingLines(
+    others.flatMap(({ other, ranked }) => {
+      const best = ranked[0]
+      const picked = ranked.find((e) => e.cardId === top.cardId)
+      return best &&
+        best.effectiveReturnPct > (picked?.effectiveReturnPct ?? 0) + EPSILON
+        ? [
+            {
+              other,
+              card: shortCardName(best.cardName),
+              cardId: best.cardId,
+              pct: best.effectiveReturnPct,
+            },
+          ]
+        : []
+    }),
+  )
 }
 
 // The top pick's rate needs its travel site and a credit there pays part of

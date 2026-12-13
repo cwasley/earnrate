@@ -134,8 +134,10 @@ import type {
 import { cardValuation, unpooledNotes, type Valuation } from './valuation.ts'
 import { isTaxPayment, taxFeeLines, taxPaidAtHome } from './tax-payments.ts'
 import {
+  assumedBooking,
   bookedThroughAssumptions,
   creditOnlyAtSite,
+  otherBookingLines,
   isTravelSite,
   namedByRule,
   noteAtBooking,
@@ -1575,7 +1577,13 @@ export function recommend(
   ),
   options: RecommendOptions = {},
 ): Recommendation {
-  const merchant = byAmount(catalog, given, asked.amount)
+  const assumedKind =
+    options.travelSites === true ? assumedBooking(catalog, given) : null
+  const merchant = byAmount(
+    catalog,
+    assumedKind?.booking ?? given,
+    asked.amount,
+  )
   const purchase = taxPaidAtHome(
     placedPurchase(asked, merchant),
     merchant.category,
@@ -1783,6 +1791,40 @@ export function recommend(
       })
     }
   }
+  // A bare site answered as one kind of its bookings: each other kind (and
+  // anything else there) where another card earns more than the pick.
+  const otherBest: Parameters<typeof otherBookingLines>[0] = []
+  for (const other of assumedKind?.others ?? []) {
+    if (!winner) break
+    const there = rankEntries(
+      catalog,
+      wallet,
+      purchase,
+      other.merchant,
+      other.merchant.category,
+      options,
+    ).entries
+    const best = there[0]
+    const picked = there.find((e) => e.card.id === winner.card.id)
+    if (
+      best &&
+      best.effectiveReturnPct > (picked?.effectiveReturnPct ?? 0) + EPSILON
+    ) {
+      otherBest.push({
+        other,
+        card: displayName(best),
+        cardId: best.card.id,
+        pct: best.rateReturnPct,
+      })
+      bookedAs.push({
+        merchantId: other.merchant.merchantId ?? '',
+        name: other.merchant.resolvedName,
+        cardId: best.card.id,
+        effectiveReturnPct: best.rateReturnPct,
+      })
+    }
+  }
+  notes.push(...otherBookingLines(otherBest))
   const sites = siteMode(
     catalog,
     merchant,

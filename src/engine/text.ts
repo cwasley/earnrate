@@ -354,6 +354,20 @@ export const bookedAsText = (
   return `If you book ${what}, ${card} earns ${pct(returnPct)}.`
 }
 
+// The same for several bookings on one site that one card earns the most
+// on: "If you book flights, activities or anything else through Capital One
+// Travel, Sapphire Preferred earns 2%."
+export const bookedAsKindsText = (
+  bookings: Pick<TravelSite, 'site' | 'what' | 'prepaid'>[],
+  card: string,
+  returnPct: number,
+): string => {
+  const whats = bookings.map(
+    (b) => `${b.prepaid === true ? 'prepaid ' : ''}${b.what ?? 'it'}`,
+  )
+  return `If you book ${listed(whats, 'or')} through ${bookings[0]?.site ?? ''}, ${card} earns ${pct(returnPct)}.`
+}
+
 // A simulated spending line where a card took some of it through its own
 // travel site: "Hotels: counts Capital One Venture X's rate only for hotels
 // booked through Capital One Travel."

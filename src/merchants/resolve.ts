@@ -277,11 +277,26 @@ function siteBooking(
     words.replace(BOOKING_LEAD, '').replace(BOOKING_NOUN, '')
   const kindAt = (at: SiteEntry, kind: string) =>
     at.byKind.get(kind) ?? (covers(at, kind) ? at.site : undefined)
-  const thingAt = (at: SiteEntry, words: string) => {
+  const siteName = (at: SiteEntry, to: Merchant) =>
+    catalog.travelSites?.find((s) => s.merchant === to.id)?.site ??
+    catalog.travelSites?.find((s) => s.merchant === at.site.id)?.site ??
+    at.site.name
+  // A kind of booking made on a site itself, named as the bookings are.
+  const kindBooked = (to: Merchant, thing: string, site: string): Booked => ({
+    booked: to,
+    name: `${thing.charAt(0).toUpperCase()}${thing.slice(1)} through ${site}`,
+    brand: null,
+    site,
+  })
+  const thingAt = (
+    at: SiteEntry,
+    words: string,
+  ): Merchant | Booked | undefined => {
     const thing = bookingThing(words)
     const found = at.things.get(thing)
     if (found || !kinds.has(thing)) return found
-    return kindAt(at, kindOf(thing))
+    const to = kindAt(at, kindOf(thing))
+    return to === at.site ? kindBooked(to, thing, siteName(at, to)) : to
   }
   const brandIn = (words: string) => {
     const thing = bookingThing(words)
@@ -292,10 +307,6 @@ function siteBooking(
       ? found
       : undefined
   }
-  const siteName = (at: SiteEntry, to: Merchant) =>
-    catalog.travelSites?.find((s) => s.merchant === to.id)?.site ??
-    catalog.travelSites?.find((s) => s.merchant === at.site.id)?.site ??
-    at.site.name
   const brandAt = (at: SiteEntry, words: string): Booked | undefined => {
     const brand = brandIn(words)
     if (!brand) return undefined
@@ -319,13 +330,7 @@ function siteBooking(
   }
   const atAgency = (agency: Merchant, words: string): Booked | undefined => {
     const thing = bookingThing(words)
-    if (kinds.has(thing))
-      return {
-        booked: agency,
-        name: `${thing.charAt(0).toUpperCase()}${thing.slice(1)} through ${agency.name}`,
-        brand: null,
-        site: agency.name,
-      }
+    if (kinds.has(thing)) return kindBooked(agency, thing, agency.name)
     const brand = brandIn(words)
     return brand
       ? {

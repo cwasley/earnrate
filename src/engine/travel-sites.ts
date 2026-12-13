@@ -22,7 +22,9 @@ import {
 import { creditWhere } from './rule-text.ts'
 import {
   airlineBillsText,
+  ANYTHING_ELSE,
   assumedBookingText,
+  bookedAsKindsText,
   bookedThroughText,
   creditBack,
   creditTermsAfter,
@@ -273,9 +275,44 @@ export function siteCreditLines(
   }
 }
 
+// The kind of booking a bare travel site's answer assumes, the one each such
+// site pays its top rate on (Collin's call, 2026-12-12).
+const ASSUMED_KIND = 'travel.hotels'
+
 // Issuers pay an airline card's airline rate on what the airline bills,
 // which a ticket bought through a travel site may or may not be.
 const AIRLINES = 'travel.flights'
+
+// A site's other ways to book, beside the one assumed, for the lines that
+// say what earns more there: `site` words them as `bookedAsText` does.
+export type OtherBooking = {
+  merchant: MerchantResolution
+  site: Pick<TravelSite, 'site' | 'what' | 'prepaid'>
+}
+
+// One line per card and rate over the other bookings where a card earns
+// more than the pick, in the site's order.
+export function otherBookingLines(
+  found: { other: OtherBooking; card: string; cardId: string; pct: number }[],
+): string[] {
+  const groups = new Map<string, typeof found>()
+  for (const f of found) {
+    const key = `${f.cardId} ${f.pct.toFixed(4)}`
+    groups.set(key, [...(groups.get(key) ?? []), f])
+  }
+  return [...groups.values()].flatMap((g) => {
+    const [first] = g
+    return first
+      ? [
+          bookedAsKindsText(
+            g.map((f) => f.other.site),
+            first.card,
+            first.pct,
+          ),
+        ]
+      : []
+  })
+}
 
 const ruleNames = (catalog: Catalog, ids: readonly string[]) =>
   catalog.cards.some((card) =>
@@ -283,6 +320,54 @@ const ruleNames = (catalog: Catalog, ids: readonly string[]) =>
       (r.match.merchants ?? []).some((id) => ids.includes(id)),
     ),
   )
+
+// A travel site asked about with no kind of booking, where a card's rule
+// names one of its bookings (so what's booked changes what a card earns):
+// answered as its hotel booking. The site's other bookings and the site
+// itself (with no bookings of its own, so it isn't assumed again) come back
+// to say what earns more on them. Sites that pay one rate on everything
+// (no rule names a booking) stay as they are.
+export function assumedBooking(
+  catalog: Catalog,
+  merchant: MerchantResolution,
+): { booking: MerchantResolution; others: OtherBooking[] } | null {
+  const id = merchant.merchantId
+  if (id === null || merchant.bookedThrough || merchant.bookedVia.length === 0)
+    return null
+  if (findMerchant(catalog, id)?.kind !== 'portal') return null
+  const kind = merchant.bookedVia.find((b) =>
+    travelSiteOf(catalog, b)?.books.includes(ASSUMED_KIND),
+  )
+  const entry = kind === undefined ? null : travelSiteOf(catalog, kind)
+  if (kind === undefined || entry === null) return null
+  if (!ruleNames(catalog, merchant.bookedVia)) return null
+  const at = resolveMerchantById(catalog, kind, merchant.channel)
+  if (!at) return null
+  const kept = {
+    input: merchant.input,
+    ...(merchant.place ? { place: merchant.place } : {}),
+    ...(merchant.channelWords ? { channelWords: merchant.channelWords } : {}),
+  }
+  const others = merchant.bookedVia.flatMap((b): OtherBooking[] => {
+    const site = travelSiteOf(catalog, b)
+    const there = resolveMerchantById(catalog, b, merchant.channel)
+    return b === kind || !site || !there ? [] : [{ merchant: there, site }]
+  })
+  return {
+    booking: {
+      ...at,
+      ...kept,
+      bookedThrough: { brand: null, site: entry.site, assumed: true },
+    },
+    others: [
+      ...others,
+      {
+        merchant: { ...merchant, bookedVia: [] },
+        site: { site: entry.site, what: ANYTHING_ELSE },
+      },
+    ],
+  }
+}
 
 // What an answer took from a booking typed with its site: the kind assumed
 // for a bare site, or the brand left out ("Booked through Chase Travel, not

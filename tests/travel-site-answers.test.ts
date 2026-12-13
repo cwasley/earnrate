@@ -629,7 +629,7 @@ describe('a bare travel site whose bookings earn differently assumes a hotel boo
   test('Amex Travel names the cards that earn more on its other bookings', () => {
     const notes = (everyCard('Amex Travel').notes ?? []).join(' ')
     expect(notes).toMatch(
-      /If you book prepaid car rentals through Amex Travel, U\.S\. Bank Altitude Connect earns 4%\./,
+      /If you book prepaid car rentals, prepaid cruises or anything else through Amex Travel, U\.S\. Bank Altitude Connect earns 4%\./,
     )
     expect(notes).not.toMatch(/flights through Amex Travel/)
   })

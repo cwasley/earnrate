@@ -249,6 +249,23 @@ describe('the iPhone app bridge', () => {
     expect(all.rows.length).toBeGreaterThan(8)
   })
 
+  test('a bare travel site assumes a hotel booking, and a brand booked through one is that booking', () => {
+    const site = answer({ query: 'Capital One Travel', today })
+    expect([site.title, site.pick?.cardId]).toEqual([
+      'Hotel through Capital One Travel',
+      'capital-one-venture-x',
+    ])
+    expect(site.footer).toContain('Assumes a hotel booking.')
+    const hilton = answer({ query: 'Hilton through Chase Travel', today })
+    expect([hilton.title, hilton.pick?.cardId]).toEqual([
+      'Hilton through Chase Travel',
+      'chase-sapphire-reserve',
+    ])
+    expect(hilton.footer).toContain(
+      "Booked through Chase Travel, not with Hilton, so Hilton's own cards earn their everyday rate.",
+    )
+  })
+
   test("with cards saved, the pick is the engine's own recommendation", () => {
     const a = answer({ query: 'Whole Foods $80', wallet: held, today })
     const rec = recommend(
