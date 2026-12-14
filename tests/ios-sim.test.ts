@@ -1,10 +1,15 @@
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
 import { deflateSync } from 'node:zlib'
 import { expect, test } from 'vitest'
 import {
   blackPng,
+  buildInput,
   DEFAULT_PHONES,
   displayChoices,
   knownScreen,
+  missingIntents,
   PHONES,
 } from '../scripts/ios-sim.ts'
 
@@ -87,4 +92,37 @@ test('a screen is found by its name or its -EarnrateOpen value', () => {
   expect(knownScreen('answer:Whole Foods')?.name).toBe('answer-whole-foods')
   expect(knownScreen('welcome')?.open).toBeNull()
   expect(knownScreen('answer:Target')).toBeUndefined()
+})
+
+test('notes and Finder files never make the build stale', () => {
+  expect(buildInput('/repo/ios/CLAUDE.md')).toBe(false)
+  expect(buildInput('/repo/src/engine/CLAUDE.md')).toBe(false)
+  expect(buildInput('/repo/ios/earnrate/.DS_Store')).toBe(false)
+  expect(
+    buildInput('/repo/ios/earnrate/earnrate.xcodeproj/xcuserdata/a/b.plist'),
+  ).toBe(false)
+  expect(buildInput('/repo/ios/earnrate/earnrate/CardData.swift')).toBe(true)
+  expect(buildInput('/repo/data/cards/amex-gold.yaml')).toBe(true)
+  expect(buildInput('/repo/src/engine/rank.ts')).toBe(true)
+})
+
+test('a build without App Intents metadata in the app or the widget is caught', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'ios-sim-intents-'))
+  try {
+    const app = path.join(dir, 'earnrate.app')
+    const widgets = path.join(app, 'PlugIns/earnrateWidgets.appex')
+    mkdirSync(widgets, { recursive: true })
+    expect(missingIntents(app)).toEqual([
+      'earnrate.app',
+      'earnrateWidgets.appex',
+    ])
+    mkdirSync(path.join(app, 'Metadata.appintents'))
+    expect(missingIntents(app)).toEqual(['earnrateWidgets.appex'])
+    mkdirSync(path.join(widgets, 'Metadata.appintents'))
+    expect(missingIntents(app)).toEqual([])
+    rmSync(widgets, { recursive: true })
+    expect(missingIntents(app)).toEqual(['earnrateWidgets.appex'])
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })

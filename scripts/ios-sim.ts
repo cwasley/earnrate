@@ -41,6 +41,7 @@ const APP = path.join(
   DERIVED,
   'Build/Products/Debug-iphonesimulator/earnrate.app',
 )
+const WIDGETS = 'PlugIns/earnrateWidgets.appex'
 // Written after each successful build: xcodebuild leaves files it didn't
 // need to rebuild with their old times.
 const STAMP = path.join(DERIVED, 'built-at')
@@ -264,6 +265,23 @@ function newest(dir: string, skip: (p: string) => boolean): number {
   return latest
 }
 
+export function buildInput(file: string): boolean {
+  return !(
+    file.includes('xcuserdata') ||
+    file.endsWith('.DS_Store') ||
+    file.endsWith('.md')
+  )
+}
+
+// Without Metadata.appintents the system knows none of the bundle's intents:
+// the Card for Here control does nothing and the Lock Screen widget stays a
+// placeholder.
+export function missingIntents(app: string): string[] {
+  return [app, path.join(app, WIDGETS)]
+    .filter((bundle) => !existsSync(path.join(bundle, 'Metadata.appintents')))
+    .map((bundle) => path.basename(bundle))
+}
+
 // The app is rebuilt when anything under ios/ or the engine's sources is
 // newer than it; `force` rebuilds anyway.
 export function stale(): boolean {
@@ -271,8 +289,7 @@ export function stale(): boolean {
   const built = statSync(STAMP).mtimeMs
   const skip = (p: string) =>
     p.startsWith(DERIVED) ||
-    p.includes('xcuserdata') ||
-    p.endsWith('.DS_Store') ||
+    !buildInput(p) ||
     p.startsWith(path.join(ROOT, 'ios', 'earnrate', 'earnrate', 'Engine'))
   return [
     path.join(ROOT, 'ios'),
@@ -281,11 +298,8 @@ export function stale(): boolean {
   ].some((dir) => newest(dir, skip) > built)
 }
 
-// Signed as plain xcodebuild signs for the simulator (ad hoc, with the
-// entitlements); never CODE_SIGNING_ALLOWED=NO, or WidgetKit stops the
-// unsigned widget extension (ios/CLAUDE.md).
 export function build(force = false): void {
-  if (!force && !stale()) {
+  if (!force && !stale() && missingIntents(APP).length === 0) {
     console.log(`Build is current: ${APP}`)
     return
   }
@@ -294,6 +308,32 @@ export function build(force = false): void {
     stdio: ['ignore', 'ignore', 'inherit'],
   })
   const began = new Date()
+  const log = xcodebuild()
+  const missing = missingIntents(APP)
+  if (missing.length > 0) {
+    console.log(
+      `No App Intents metadata in ${missing.join(' or ')}: rebuilding clean…`,
+    )
+    rmSync(path.join(DERIVED, 'Build'), { recursive: true, force: true })
+    xcodebuild()
+    const still = missingIntents(APP)
+    if (still.length > 0)
+      throw new Error(
+        `A clean Debug build still has no App Intents metadata (Metadata.appintents) in ${still.join(' or ')}, so the Card for Here control and the Lock Screen widget won't work (log: ${log})`,
+      )
+  }
+  writeFileSync(STAMP, `${began.toISOString()}\n`)
+  utimesSync(STAMP, began, began)
+  console.log(`Built ${APP}`)
+}
+
+// Signed as plain xcodebuild signs for the simulator (ad hoc, with the
+// entitlements); never CODE_SIGNING_ALLOWED=NO, or WidgetKit stops the
+// unsigned widget extension (ios/CLAUDE.md). ENABLE_DEBUG_DYLIB=NO: with it,
+// the tiny __preview.dylib links last and overwrites the linker's dependency
+// file, so a build with nothing to compile finds no AppIntents.framework and
+// leaves out Metadata.appintents.
+function xcodebuild(): string {
   const log = path.join(DERIVED, 'build.log')
   mkdirSync(DERIVED, { recursive: true })
   try {
@@ -310,6 +350,7 @@ export function build(force = false): void {
         'generic/platform=iOS Simulator',
         '-derivedDataPath',
         DERIVED,
+        'ENABLE_DEBUG_DYLIB=NO',
         'build',
       ],
       { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, timeout: 20 * 60_000 },
@@ -324,9 +365,7 @@ export function build(force = false): void {
       { cause: e },
     )
   }
-  writeFileSync(STAMP, `${began.toISOString()}\n`)
-  utimesSync(STAMP, began, began)
-  console.log(`Built ${APP}`)
+  return log
 }
 
 export async function install(udid: string): Promise<void> {
@@ -1137,7 +1176,8 @@ function stamp(): string {
 
 const HELP = `Usage: node scripts/ios-sim.ts <command> …   (<phone>: 17e, 18pm, duo, a simulator name or UDID)
 
-  build [--force]                 yarn ios:engine + Debug build into ios/earnrate/DerivedData (skipped when current)
+  build [--force]                 yarn ios:engine + Debug build into ios/earnrate/DerivedData (skipped when current);
+                                  a build missing App Intents metadata is rebuilt clean
   boot <phone>                    boot and wait until it's ready
   install <phone>                 install the build
   reset <phone>                   fresh install (empty containers), location allowed, a fixed spot
