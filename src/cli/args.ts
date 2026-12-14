@@ -21,6 +21,9 @@ export const withCountryOption = (assumptions: string[]) =>
 export type CliOptions = {
   merchant: string
   amount: number | null
+  // Every word as typed, the last included: whether a store's own name ends
+  // in that number ("Phillips 66") is known only once the catalog is loaded.
+  typed: string
   channel: Channel | null
   valuation: ValuationProfile | null
   date: string | null
@@ -62,8 +65,9 @@ function parseAmount(text: string): number | string {
 // a merchant named "76" still works on its own.
 export function splitAmount(
   positionals: string[],
-): { text: string; amount: number | null } | string {
+): { text: string; amount: number | null; typed: string } | string {
   const words = [...positionals]
+  const typed = words.join(' ').trim()
   const last = words.at(-1)
   let amount: number | null = null
   if (words.length > 1 && last !== undefined && LOOKS_LIKE_AMOUNT.test(last)) {
@@ -72,7 +76,7 @@ export function splitAmount(
     amount = result
     words.pop()
   }
-  return { text: words.join(' ').trim(), amount }
+  return { text: words.join(' ').trim(), amount, typed }
 }
 
 export function dateProblem(text: string | undefined): string | null {
@@ -190,7 +194,7 @@ export function parseCliArgs(argv: string[]): ParsedArgs {
 
   const split = splitAmount(positionals)
   if (typeof split === 'string') return { kind: 'error', message: split }
-  const { text: merchant, amount } = split
+  const { text: merchant, amount, typed } = split
   if (merchant === '') {
     return { kind: 'error', message: 'Name a store, like "whole foods".' }
   }
@@ -239,6 +243,7 @@ export function parseCliArgs(argv: string[]): ParsedArgs {
     options: {
       merchant,
       amount,
+      typed,
       channel: channelOf(values),
       valuation,
       date: values.date ?? null,

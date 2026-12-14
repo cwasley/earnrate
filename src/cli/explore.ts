@@ -30,6 +30,7 @@ import {
 } from '../format/explore.ts'
 import {
   findMerchant,
+  namedWithNumber,
   normalizeMerchantName,
   resolveMerchant,
   resolvePlace,
@@ -246,8 +247,7 @@ export async function runBest(argv: string[], io: Io): Promise<number> {
     io.stderr(`${split}\n`)
     return USAGE_ERROR
   }
-  const { amount } = split
-  let { text } = split
+  let { text, amount } = split
   if (text === '') {
     io.stderr(`Say what you're buying, e.g. ${CLI_NAME} best groceries.\n`)
     return USAGE_ERROR
@@ -272,6 +272,10 @@ export async function runBest(argv: string[], io: Io): Promise<number> {
     return USAGE_ERROR
   }
   const catalog = await loadCatalog()
+  if (namedWithNumber(catalog, split.typed)) {
+    text = split.typed
+    amount = null
+  }
   if (storeNamedLikeCommand(catalog, 'best', text)) {
     const asStore = ['best', ...argv]
     if (parseCliArgs(asStore).kind === 'run') return runStore(asStore, io)
