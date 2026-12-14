@@ -757,6 +757,12 @@ export function brandOnlyBrand(
   return b ? (b.name ?? brandOnlyWhere(catalog, b.at)) : null
 }
 
+// Said once below the cheat sheet's rows, for rewards a row's card earns
+// that can be spent only at another brand: "REI Co-op Mastercard rewards can
+// be spent only at REI."
+export const brandOnlyText = (rewards: string, where: string) =>
+  `${capitalize(rewards)} can be spent only at ${where}.`
+
 // A ranked card's row figure: "2%", "Costs 1%" (or the surface's own
 // `figure`), or, for rewards spendable only at another brand, its short
 // figure in place of "0%".
@@ -765,11 +771,6 @@ export const rankedFigure = (
   brandOnly?: { short: string } | null,
   figure: (n: number) => string = returnFigure,
 ) => (brandOnly && !costsBelowZero(n) ? brandOnly.short : figure(n))
-
-// Said with a card ranked away from its brand, whose rewards count nothing
-// toward the ranking there.
-export const brandOnlyText = (where: string) =>
-  `Its rewards can be spent only at ${where}, so earnrate counts them only on purchases there.`
 
 // A point rate at a point value, in cents: "3% back".
 export const backText = (rate: number, cents: number) =>

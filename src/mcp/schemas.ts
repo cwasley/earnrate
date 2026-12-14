@@ -1100,6 +1100,9 @@ export const CheatSheetSchema = z.object({
   // From every card: one line per membership the user hasn't given, naming
   // the cards that need it where they'd beat a row's card.
   membersOnly: z.array(z.string()),
+  // Said once below the rows: "REI Co-op Mastercard rewards can be spent
+  // only at REI."
+  brandOnly: z.array(z.string()).optional(),
   assumptions: z.array(z.string()),
 })
 

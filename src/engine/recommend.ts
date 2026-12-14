@@ -82,7 +82,6 @@ import {
   brandOnlyBrand,
   brandOnlyFigure,
   brandOnlyShort,
-  brandOnlyText,
   brandOnlyWhere,
   earnText,
   foreignFeesText,
@@ -1001,8 +1000,6 @@ function warningsFor(
   const { card, valuation, evaluation } = entry
   const { best, nominal } = evaluation
   const warnings: string[] = []
-  if (valuation.onlyAt !== null)
-    warnings.push(brandOnlyText(brandOnlyWhere(catalog, valuation.onlyAt)))
   if (isForeign(purchase) && card.foreign_transaction_fee === null)
     warnings.push(
       `Its foreign transaction fee isn't on file, so earnrate assumes the usual ${pct(entry.fee)} and it ${netsWords(entry.rateReturnPct)}. Check the bank's terms before using it abroad.`,

@@ -3264,6 +3264,9 @@ export type WalletHome = {
       fee: string | null
       travel: boolean
     }[]
+    // Once below the rows: "REI Co-op Mastercard rewards can be spent only
+    // at REI."
+    brandOnly: string[]
     // The sheet as a picture to share: what the site's image says, and
     // nothing else about the person (no notes, amounts or stores asked).
     share: {
@@ -3580,6 +3583,7 @@ export function walletHome(request: {
         values: passDiffers(c, wallet, today) ? PASS_VALUES_NOTE : null,
       },
       rows: sheetRows(c, sheet),
+      brandOnly: sheet.brandOnly,
     },
     cards: wallet.cards
       .filter((h) => names().cards.has(h.id))
@@ -11320,6 +11324,7 @@ export type SentSheet =
       // When picks or activations in it have run out since it was sent.
       old: string | null
       rows: NonNullable<WalletHome['sheet']>['rows']
+      brandOnly: string[]
       cards: CardRow[]
       // Null when every card is already in My wallet.
       add: string | null
@@ -11356,6 +11361,7 @@ export function sentSheet(request: {
       name: r.cardId === null ? 'None of these cards' : r.name,
       narrowName: r.cardId === null ? 'None of these cards' : r.narrowName,
     })),
+    brandOnly: sheet.brandOnly,
     cards: link.wallet.cards.map((h) => cardRow(h.id, held)),
     add:
       adding === 0 ? null : adding === 1 ? 'Add this card' : 'Add these cards',

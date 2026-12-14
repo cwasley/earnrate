@@ -12,7 +12,6 @@ import {
   simulateWallet,
   typicalSpendLines,
 } from '../../src/engine/simulate.ts'
-import { brandOnlyText } from '../../src/engine/text.ts'
 import { walletScore } from '../../src/engine/wallet-score.ts'
 import { formatCheatSheet } from '../../src/format/cheat-sheet.ts'
 import { formatRecommendation } from '../../src/format/recommendation.ts'
@@ -113,7 +112,9 @@ describe('rewards spendable only at one brand count only on purchases there', ()
         figure: '1.5x REI Co-op Mastercard rewards, spendable only at REI',
         short: '1.5x · REI only',
       })
-      expect(top?.warnings).toContain(brandOnlyText('REI'))
+      expect(top?.warnings).toEqual([])
+      expect(text.match(/spendable only at REI/g)).toHaveLength(2)
+      expect(text).not.toMatch(/can be spent only/)
       expect(text).toContain(
         'Use REI Co-op Mastercard: 1.5x REI Co-op Mastercard rewards, spendable only at REI.',
       )
@@ -140,8 +141,19 @@ describe('rewards spendable only at one brand count only on purchases there', ()
     expect(rec.decision?.cardId).toBe(REI)
     expect(rec.ranked[0]?.effectiveReturnPct).toBeCloseTo(5)
     expect(rec.ranked[0]?.brandOnly).toBeUndefined()
-    expect(rec.ranked[0]?.warnings).not.toContain(brandOnlyText('REI'))
+    expect(rec.ranked[0]?.warnings).toEqual([])
   })
+
+  goldenTest(
+    "the Kohl's Rewards Visa abroad: its row's note is that its foreign fee isn't on file",
+    () => {
+      const abroad = cheatSheet(catalog, wallet([KOHLS_VISA]), DATE).rows.find(
+        (r) => r.label === 'Abroad',
+      )
+      expect(abroad?.cardId).toBe(KOHLS_VISA)
+      expect(abroad?.note).toMatch(/^Its foreign transaction fee isn't on file/)
+    },
+  )
 
   goldenTest(
     'two brand-only cards away from their brands: no tie note saying they earn 0%',
@@ -195,7 +207,24 @@ describe('rewards spendable only at one brand count only on purchases there', ()
       expect(
         mixed.rows.find((r) => r.label === 'Abroad')?.brandOnly?.short,
       ).toBe('1.5x · REI only')
-      expect(everything?.note).toBe(brandOnlyText('REI'))
+      expect(everything?.note).toBeNull()
+      expect(alone.brandOnly).toEqual([
+        'REI Co-op Mastercard rewards can be spent only at REI.',
+      ])
+      expect(
+        formatCheatSheet(alone, catalog).match(/can be spent only at REI/g),
+      ).toHaveLength(1)
+      expect(mixed.brandOnly).toEqual(alone.brandOnly)
+      expect(
+        cheatSheet(catalog, wallet([KOHLS_VISA, NORDSTROM_VISA]), DATE)
+          .brandOnly,
+      ).toEqual([
+        "Kohl's Rewards can be spent only at Kohl's.",
+        'Nordy Club points can be spent only at Nordstrom or Nordstrom Rack.',
+      ])
+      expect(
+        cheatSheet(catalog, wallet([ONE_PERCENT]), DATE).brandOnly,
+      ).toEqual([])
       expect(alone.assumptions.join(' ')).not.toMatch(/0¢/)
     },
   )

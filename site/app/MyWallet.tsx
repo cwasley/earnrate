@@ -130,8 +130,8 @@ function CheatSheet({ wallet }: { wallet: Wallet }) {
     [wallet],
   )
   const memberNotes = useMemo(
-    () => sheetMembershipNotes(catalog, wallet),
-    [wallet],
+    () => [...sheet.brandOnly, ...sheetMembershipNotes(catalog, wallet)],
+    [sheet, wallet],
   )
   const send = useSheetSend(wallet)
   useEffect(() => {

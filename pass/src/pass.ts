@@ -222,6 +222,15 @@ export function passContents(
         .filter((t) => t !== null && t !== '')
         .join('\n'),
     })),
+    ...(sheet.brandOnly.length > 0
+      ? [
+          {
+            key: 'brand-only',
+            label: 'Store rewards',
+            value: sheet.brandOnly.join('\n'),
+          },
+        ]
+      : []),
     ...(sheet.notes.length > 0
       ? [{ key: 'to-do', label: 'To do', value: sheet.notes.join('\n') }]
       : []),

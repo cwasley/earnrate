@@ -25,6 +25,7 @@ export function formatCheatSheet(sheet: CheatSheet, catalog: Catalog): string {
     if (row.note)
       lines.push(under(`${sheet.scope === 'wallet' ? '! ' : ''}${row.note}`))
   }
+  if (sheet.brandOnly.length > 0) lines.push('', ...sheet.brandOnly)
   if (sheet.membersOnly.length > 0) lines.push('', ...sheet.membersOnly)
   if (sheet.notes.length > 0) lines.push('', ...sheet.notes)
   if (sheet.assumptions.length > 0) lines.push('', ...sheet.assumptions)

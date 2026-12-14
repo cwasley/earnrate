@@ -33,8 +33,10 @@ import { checklist } from './checklist.ts'
 import { membershipNotes, setupNotes } from './setup.ts'
 import {
   allChargeAbroadText,
+  brandOnlyText,
   capitalize,
   CREDITS_LEFT_OUT,
+  currencyName,
   feeText,
   heldName,
   inOrder,
@@ -259,6 +261,10 @@ export type CheatSheet = {
   // where they'd beat a row's card. "With a Sam's Club membership,
   // Sam's Club Mastercard earns 5% for gas."
   membersOnly: string[]
+  // Once below the rows, for each row's card whose rewards can be spent
+  // only at another brand: "REI Co-op Mastercard rewards can be spent only
+  // at REI."
+  brandOnly: string[]
   assumptions: string[]
 }
 
@@ -452,6 +458,10 @@ export function cheatSheet(
     rows,
     notes,
     membersOnly: [],
+    brandOnly: brandOnlyLines(
+      catalog,
+      ranked.flatMap((r) => r.cards.filter((c) => c.cardId === r.listed)),
+    ),
     assumptions: sheetAssumptions(
       catalog,
       [...ranked.flatMap((r) => r.cards.slice(0, 1)), ...abroad.top],
@@ -655,6 +665,7 @@ export function catalogCheatSheet(
       ),
     ].filter((n) => n !== null),
     membersOnly: membersOnlyRows(catalog, beaten),
+    brandOnly: [],
     assumptions: sheetAssumptions(
       catalog,
       beaten.flatMap(({ r }) => r.ranked.slice(0, 1)),
@@ -663,6 +674,18 @@ export function catalogCheatSheet(
       { values: options.savedValues ?? [] },
     ),
   }
+}
+
+// One line for each brand-only currency the rows' cards earn.
+function brandOnlyLines(catalog: Catalog, picked: RankedCard[]): string[] {
+  const lines = new Map<string, string>()
+  for (const r of picked)
+    if (r.brandOnly && !lines.has(r.currency))
+      lines.set(
+        r.currency,
+        brandOnlyText(currencyName(catalog, r.currency), r.brandOnly.where),
+      )
+  return [...lines.values()]
 }
 
 // Each members-only card that beats a row's card, with the rows it beats
