@@ -273,3 +273,14 @@
   note: Every 1,000 points become a $10 Rewards Certificate, spendable at T.J. Maxx, Marshalls, HomeGoods, Sierra and Homesense. Certificates expire two years after issue and can't buy TJX gift cards; points don't expire while the program runs.
   sources:
     - https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e045275.html
+
+- id: usaa-rewards
+  name: USAA Rewards points
+  value_cents: 1.0
+  redemptions:
+    cash: 0.7
+  redemption_names:
+    cash: as cash
+  note: For a USAA Eagle Navigator holder, 10,000 points are worth $100 redeemed for travel and $70 redeemed for cash back, per USAA's reward terms.
+  sources:
+    - https://www.usaa.com/banking/terms/usaa-eagle-navigator-visa-credit-card-reward-program/

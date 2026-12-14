@@ -1797,3 +1797,68 @@
   name: Banana Republic Factory
   aliases: [banana republic outlet]
   category: clothing
+# Stores on U.S. military bases (militaryonesource.mil's commissaries and
+# exchanges page names each one and its site).
+- id: army-air-force-exchange
+  name: Army and Air Force Exchange
+  aliases: [aafes, army and air force exchange, px, bx, shopmyexchange]
+  domains: [shopmyexchange.com]
+  category: military_base
+  ambiguity:
+    may_code_as: [department_store]
+    note: Other cards may see an exchange purchase as a department or discount store; USAA counts it as a military base purchase.
+- id: navy-exchange
+  name: Navy Exchange
+  aliases: [nex]
+  domains: [mynavyexchange.com]
+  category: military_base
+  ambiguity:
+    may_code_as: [department_store]
+    note: Other cards may see an exchange purchase as a department or discount store; USAA counts it as a military base purchase.
+- id: marine-corps-exchange
+  name: Marine Corps Exchange
+  aliases: [mcx]
+  domains: [mymcx.com]
+  category: military_base
+  ambiguity:
+    may_code_as: [department_store]
+    note: Other cards may see an exchange purchase as a department or discount store; USAA counts it as a military base purchase.
+- id: coast-guard-exchange
+  name: Coast Guard Exchange
+  aliases: [cgx]
+  domains: [shopcgx.com]
+  category: military_base
+  ambiguity:
+    may_code_as: [department_store]
+    note: Other cards may see an exchange purchase as a department or discount store; USAA counts it as a military base purchase.
+- id: commissary
+  name: Commissary
+  aliases: [deca, defense commissary agency, military commissary]
+  domains: [commissaries.com]
+  # A grocery store to every other card; USAA counts it as a military base
+  # purchase, so its rule names it.
+  category: grocery.supermarket
+# Credit One's travel partner: a booking site opened from the link in Credit
+# One's app or online account. The Wander card earns 10 points on hotels and
+# car rentals booked there. Credit One doesn't name the site, which it says
+# may change, so it has no domain.
+- id: credit-one-travel
+  kind: portal
+  name: Credit One's travel partner
+  aliases: [credit one travel]
+  category: travel
+  booked_via: [credit-one-travel-hotels, credit-one-travel-car-rentals]
+- {
+    id: credit-one-travel-hotels,
+    kind: booking,
+    name: Hotel through Credit One's travel partner,
+    aliases: [credit one travel hotel],
+    category: travel,
+  }
+- {
+    id: credit-one-travel-car-rentals,
+    kind: booking,
+    name: Car rental through Credit One's travel partner,
+    aliases: [credit one travel car rental],
+    category: travel,
+  }

@@ -52,6 +52,11 @@
 - id: navy-federal
   name: Navy Federal Credit Union membership
   annual_fee: 0
+# USAA's cards need USAA membership. Who may join is set by USAA, and
+# earnrate can't say it (docs/feature-gaps.md). No yearly fee.
+- id: usaa
+  name: USAA membership
+  annual_fee: 0
 # U.S. Bank Smartly Earning Bonus tiers, by the qualifying balance in Bank
 # Smartly Checking and Safe Debit with a Bank Smartly Savings account.
 - id: usbank-smartly-25

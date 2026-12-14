@@ -230,7 +230,7 @@ On earnrate.dev, the [statement check](https://earnrate.dev/statement) runs the 
 
 ## Supported cards
 
-126 cards, each modeled from the issuer's own terms and checked weekly against them:
+141 cards, each modeled from the issuer's own terms and checked weekly against them:
 
 - **American Express:** Gold, Platinum, Blue Cash Preferred, Blue Cash Everyday, Business Gold, Business Platinum, Blue Business Plus, Blue Business Cash
 - **American Express airline and hotel:** Delta SkyMiles Blue, Gold, Platinum, Reserve; Hilton Honors, Surpass, Aspire, Business; Marriott Bonvoy Brilliant, Bevy, Business
@@ -244,6 +244,8 @@ On earnrate.dev, the [statement check](https://earnrate.dev/statement) runs the 
 - **U.S. Bank:** Cash+, Altitude Go, Altitude Connect, Smartly Visa Signature, Amazon Business World Elite Mastercard, Prime Business World Elite Mastercard
 - **PNC:** Cash Rewards Visa
 - **Bilt:** Blue, Obsidian, Palladium
+- **USAA** (for members): Eagle Adapt, Eagle Ascend, Eagle Ascend Secured, Cashback Rewards Plus, Preferred Cash Rewards, Eagle Navigator
+- **Credit One Bank:** Platinum X5, Omni Rewards, Premier, Wander, Platinum Rewards, Platinum Rewards with No Annual Fee, Platinum Visa for Rebuilding Credit, American Express for Rebuilding Credit, Secured Card
 - **Credit unions:** Navy Federal cashRewards, cashRewards Plus, More Rewards American Express; PenFed Power Cash Rewards; Caltech EFCU Platinum Mastercard; Alliant Cashback Visa Signature
 - **Others:** Apple Card (Goldman Sachs), Discover it Cash Back, Discover it Miles, Discover it Chrome, SoFi Unlimited 2%, JetBlue Plus, Wyndham Rewards Earner, Gap Encore Credit Card and Gap Encore Mastercard (Barclays), Robinhood Gold Card, PayPal Cashback Mastercard, Sam's Club Mastercard, Venmo Credit Card, Verizon Visa Card, Amazon Store Card, MyLowe's Rewards Credit Card, TJX Rewards Credit Card, TJX Rewards Platinum Mastercard and OnePay CashRewards Mastercard (Synchrony), Fidelity Rewards Visa Signature (Elan), Bread Cashback American Express (Bread Financial)
 

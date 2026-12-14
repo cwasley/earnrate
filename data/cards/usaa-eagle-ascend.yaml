@@ -1,0 +1,102 @@
+id: usaa-eagle-ascend
+name: USAA Eagle Ascend American Express Credit Card
+short_name: Eagle Ascend
+color: '#1f4e79'
+issuer: usaa
+network: amex
+currency: cash
+last_verified: 2026-12-13
+verified_by: claude
+# USAA's pages draw their text with scripts. The Eagle Ascend reward terms
+# cover both the Eagle Ascend and the Eagle Ascend Secured card.
+source_urls:
+  - https://www.usaa.com/banking/credit-cards-public/
+  - https://www.usaa.com/banking/credit-cards-public/build-credit/eagle-ascend/
+  - https://www.usaa.com/banking/credit-cards-public/build-credit/eagle-ascend/rates-and-fees/
+  - https://www.usaa.com/banking/terms/eagle-ascend-amex-credit-card-reward-program/
+# Paid as points worth 1¢ each as a Cash Reward, so a point here is 1%.
+base_rate: 1
+annual_fee: 0
+foreign_transaction_fee: 0
+requires_membership: usaa
+choices:
+  # USAA picks the category itself: whichever of the eight had the most
+  # spend in the calendar month. Tell earnrate the one you expect to be top.
+  - id: top-category
+    pick: 1
+    period: month
+    automatic: true
+    names:
+      health-and-wellness: health and wellness
+      home-improvement-and-furnishings: home improvement and home furnishings
+      live-entertainment-and-streaming: live entertainment and streaming
+    options:
+      dining: [dining]
+      gas-and-ev-charging: [gas, ev_charging]
+      grocery: [grocery.supermarket]
+      health-and-wellness: [drugstore, cosmetics, fitness]
+      home-improvement-and-furnishings: [home_improvement, furniture]
+      live-entertainment-and-streaming: [entertainment, streaming]
+      transit: [transit]
+      travel: [travel]
+rules:
+  - id: top-category
+    match: { choice: top-category }
+    exclude: { categories: [entertainment.attractions] }
+    rate: 2
+    note: 2% on every purchase in whichever eligible category had the most spend that calendar month, with no cap. The categories are dining; gas and EV charging; grocery stores (not warehouse clubs); drugstores, cosmetic stores, fitness clubs, country clubs and private golf; home improvement and furnishings; live entertainment, pay TV and streaming; transit; and travel.
+todo:
+  - 'A one-time statement credit of up to $98 for a yearly Walmart+ membership bought online by May 31, 2027 is not modeled: it pays once, not every year.'
+  - 'Cable and satellite TV count as live entertainment, but earnrate files them with internet service (TV and internet service), so that category is left out of the option.'
+evidence:
+  - rule: base_rate
+    url: https://www.usaa.com/banking/terms/eagle-ascend-amex-credit-card-reward-program/
+    quote: 'Earn 1% in "cash back" for each dollar spent for all Qualifying Purchases.'
+  - rule: top-category
+    url: https://www.usaa.com/banking/terms/eagle-ascend-amex-credit-card-reward-program/
+    quote: '2% “cash back”, for each dollar spent for all Qualifying Purchases in your Top Eligible Spend Category'
+  - rule: top-category
+    url: https://www.usaa.com/banking/credit-cards-public/build-credit/eagle-ascend/
+    quote: '2% cash back on your top eligible spend category each month'
+  - rule: top-category
+    url: https://www.usaa.com/banking/terms/eagle-ascend-amex-credit-card-reward-program/
+    quote: 'the eligible merchant category in which you had the highest spend on Qualifying Purchases'
+  - rule: top-category
+    url: https://www.usaa.com/banking/terms/eagle-ascend-amex-credit-card-reward-program/
+    quote: 'such as restaurants and fast-food restaurants.'
+  - rule: top-category
+    url: https://www.usaa.com/banking/terms/eagle-ascend-amex-credit-card-reward-program/
+    quote: 'Gas Stations and Electric Vehicle Charging Stations category'
+  - rule: top-category
+    url: https://www.usaa.com/banking/terms/eagle-ascend-amex-credit-card-reward-program/
+    quote: 'primarily selling non-wholesale groceries to consumers (such as neighborhood grocery stores and supermarkets).'
+  - rule: top-category
+    url: https://www.usaa.com/banking/terms/eagle-ascend-amex-credit-card-reward-program/
+    quote: 'membership clubs (fitness, sports, recreation, athletic), country clubs and private golf courses.'
+  - rule: top-category
+    url: https://www.usaa.com/banking/terms/eagle-ascend-amex-credit-card-reward-program/
+    quote: 'Home Improvement and Home Furnishings category'
+  - rule: top-category
+    url: https://www.usaa.com/banking/terms/eagle-ascend-amex-credit-card-reward-program/
+    quote: 'Live Entertainment and Streaming Services category'
+  - rule: top-category
+    url: https://www.usaa.com/banking/terms/eagle-ascend-amex-credit-card-reward-program/
+    quote: 'taxis, rideshares, limousines, buses, ferries, parking lots, parking meters and garages, tolls and bridge fees'
+  - rule: top-category
+    url: https://www.usaa.com/banking/terms/eagle-ascend-amex-credit-card-reward-program/
+    quote: 'third party travel websites (including the USAA Rewards Center), car rental agencies'
+  - rule: annual_fee
+    url: https://www.usaa.com/banking/credit-cards-public/build-credit/eagle-ascend/rates-and-fees/
+    quote: 'Annual Fee None Transaction Fees'
+  - rule: foreign_transaction_fee
+    url: https://www.usaa.com/banking/credit-cards-public/build-credit/eagle-ascend/rates-and-fees/
+    quote: 'Foreign Transaction None Penalty Fee'
+  - rule: annual_fee
+    url: https://www.usaa.com/banking/credit-cards-public/build-credit/eagle-ascend/
+    quote: 'No Annual Fee; No Foreign Transaction Fees;'
+  - rule: foreign_transaction_fee
+    url: https://www.usaa.com/banking/credit-cards-public/build-credit/eagle-ascend/
+    quote: 'No Annual Fee; No Foreign Transaction Fees;'
+  - rule: requires_membership
+    url: https://www.usaa.com/banking/credit-cards-public/
+    quote: "If you're a USAA member, you can apply for any of the credit cards we offer."

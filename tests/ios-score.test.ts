@@ -258,8 +258,8 @@ describe("the iPhone app's earnrate score", () => {
       expect(one.cardPoints).toEqual([
         {
           cardId: 'amex-blue-cash-preferred',
-          points: '+17',
-          label: 'Adds 17 to your earnrate score',
+          points: '+16',
+          label: 'Adds 16 to your earnrate score',
         },
       ])
     },
@@ -650,10 +650,45 @@ describe("the iPhone app's earnrate score", () => {
       const used = Object.fromEntries(
         HOTEL_FIVE.map((id) => [id, creditIds(catalog, id)]),
       )
+      // Without Credit One Wander, which adds under a point to this wallet,
+      // so the best card left is one that would lower it.
+      useCatalog({
+        ...catalog,
+        cards: catalog.cards.filter((c) => c.id !== 'credit-one-wander-amex'),
+      })
+      try {
+        const wallet = answered(walletWith(HOTEL_FIVE), used)
+        const s = ready(
+          walletScore({
+            wallet,
+            today,
+            scratch: scoreScratch({ wallet, today }),
+          }),
+        )
+        expect(s.score).toBe(96)
+        expect(s.rows.cards.value).toBe('One worth adding')
+        expect(s.raise.rows.some((r) => r.kind === 'card')).toBe(false)
+        expect(s.cardPoints).toEqual([])
+      } finally {
+        useCatalog(catalog)
+      }
+    },
+    TIMEOUT,
+  )
+
+  test(
+    'a card that adds under a point is named with no points chip',
+    () => {
+      const used = Object.fromEntries(
+        HOTEL_FIVE.map((id) => [id, creditIds(catalog, id)]),
+      )
       const s = ready(score(answered(walletWith(HOTEL_FIVE), used)))
       expect(s.score).toBe(96)
-      expect(s.rows.cards.value).toBe('One worth adding')
-      expect(s.raise.rows.some((r) => r.kind === 'card')).toBe(false)
+      const card = s.raise.rows.find((r) => r.kind === 'card')
+      expect(card).toMatchObject({
+        id: 'card:credit-one-wander-amex',
+        points: null,
+      })
       expect(s.cardPoints).toEqual([])
     },
     TIMEOUT,

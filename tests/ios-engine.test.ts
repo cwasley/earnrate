@@ -1627,9 +1627,20 @@ describe('phase 2: widgets, Siri, Spotlight and reminders', () => {
       expect(opened.scope).toBe('every')
       expect(opened.pick?.name, row.label).toBe(row.name)
     }
-    expect(sheet?.rows.find((r) => r.label === 'Gas')?.name).toBe(
-      'Costco Anywhere Visa by Citi',
-    )
+    // Without Credit One's cards, whose 5% on gas would take the row from
+    // the Costco card the membership counts for.
+    useCatalog({
+      ...catalog,
+      cards: catalog.cards.filter((c) => c.issuer !== 'credit-one'),
+    })
+    try {
+      const [gas] = widgets({ wallet, today }).sheets
+      expect(gas?.rows.find((r) => r.label === 'Gas')?.name).toBe(
+        'Costco Anywhere Visa by Citi',
+      )
+    } finally {
+      useCatalog(catalog)
+    }
   })
 
   test('with no cards saved, the widget asks for them instead of a sheet', () => {

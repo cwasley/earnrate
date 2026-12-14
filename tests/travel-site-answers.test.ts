@@ -169,12 +169,12 @@ describe('a kind of booking a site books, in another word than its own', () => {
       'citi-strata-elite',
       12,
     ],
-    ['Bilt Travel car', 'bilt-travel', 'usbank-altitude-connect', 4],
+    ['Bilt Travel car', 'bilt-travel', 'credit-one-wander-amex', 5],
     [
       'car rental through Bilt Travel',
       'bilt-travel',
-      'usbank-altitude-connect',
-      4,
+      'credit-one-wander-amex',
+      5,
     ],
     [
       'attraction through Capital One Travel',
@@ -414,9 +414,14 @@ describe('a store that is booked on one travel site, named with another', () => 
   })
 })
 
-const everyCard = (merchant: string) =>
+const withoutWander = {
+  ...catalog,
+  cards: catalog.cards.filter((c) => c.id !== 'credit-one-wander-amex'),
+}
+
+const everyCard = (merchant: string, from = catalog) =>
   exploreCards(
-    catalog,
+    from,
     { merchant, category: null, amount: null, channel: null, date },
     {
       filters: ALL_PERSONAL_CARDS,
@@ -582,8 +587,8 @@ describe('a brand or a kind of booking named with a travel site or agency', () =
       'bilt-travel',
       'Hertz through Bilt Travel',
       { brand: 'Hertz', site: 'Bilt Travel' },
-      'usbank-altitude-connect',
-      4,
+      'credit-one-wander-amex',
+      5,
     ],
     [
       'flight through Citi Travel',
@@ -772,10 +777,10 @@ describe('every card, for a brand or kind booked through a site', () => {
   })
 
   test.each(['Marriott through Expedia', 'Expedia Marriott'])(
-    '%s: Altitude Connect 4%%, with no other site named',
+    '%s: Credit One Wander 5%%, with no other site named',
     (merchant) => {
       const e = everyCard(merchant)
-      expect(top(merchant)).toEqual(['expedia', 'usbank-altitude-connect', 4])
+      expect(top(merchant)).toEqual(['expedia', 'credit-one-wander-amex', 5])
       expect(e.assumptions).toContain(
         'Booked through Expedia, not with Marriott, so a card that earns more at Marriott may earn only its everyday rate here.',
       )
@@ -791,9 +796,9 @@ describe('every card, for a brand or kind booked through a site', () => {
     ['hotel through Hotels.com', 'hotels-com'],
     ['hotel on Hotels.com', 'hotels-com'],
     ['hotel through Booking.com', 'booking-com'],
-  ])('%s: the agency, Altitude Connect 4%%', (merchant, id) => {
+  ])('%s: the agency, Credit One Wander 5%%', (merchant, id) => {
     const e = everyCard(merchant)
-    expect(top(merchant)).toEqual([id, 'usbank-altitude-connect', 4])
+    expect(top(merchant)).toEqual([id, 'credit-one-wander-amex', 5])
     expect(e.merchant.confidence).not.toBe('low')
   })
 
@@ -820,7 +825,7 @@ describe('a bare travel site whose bookings earn differently assumes a hotel boo
       'capital-one-venture-x',
       10,
     ],
-    ['Amex Travel', 'amex-travel-hotels', 'amex-platinum', 5],
+    ['Amex Travel', 'amex-travel-hotels', 'credit-one-wander-amex', 5],
     ['Citi Travel', 'citi-travel-hotels', 'citi-strata-elite', 12],
   ])('%s, every card: %s, %s', (merchant, id, card, pct) => {
     const e = everyCard(merchant)
@@ -834,7 +839,11 @@ describe('a bare travel site whose bookings earn differently assumes a hotel boo
   })
 
   test('Amex Travel names the cards that earn more on its other bookings', () => {
-    const notes = (everyCard('Amex Travel').notes ?? []).join(' ')
+    // Without Credit One Wander, which earns 5% on every Amex Travel booking
+    // and so leaves no other booking a line of its own.
+    const notes = (everyCard('Amex Travel', withoutWander).notes ?? []).join(
+      ' ',
+    )
     expect(notes).toMatch(
       /If you book prepaid car rentals, prepaid cruises or anything else through Amex Travel, U\.S\. Bank Altitude Connect earns 4%\./,
     )
@@ -844,13 +853,13 @@ describe('a bare travel site whose bookings earn differently assumes a hotel boo
   test('Capital One Travel names the card for anything else booked there', () => {
     const notes = everyCard('Capital One Travel').notes ?? []
     expect(notes).toContain(
-      'If you book anything else through Capital One Travel, U.S. Bank Altitude Connect earns 4%.',
+      'If you book anything else through Capital One Travel, Credit One Bank Wander American Express earns 5%.',
     )
   })
 
   test.each([
     ['Chase Travel', 'chase-travel', 'chase-sapphire-reserve', 8],
-    ['Expedia', 'expedia', 'usbank-altitude-connect', 4],
+    ['Expedia', 'expedia', 'credit-one-wander-amex', 5],
   ])(
     '%s, which earns the same on every booking, is unchanged',
     (merchant, id, card, pct) => {
@@ -1063,14 +1072,14 @@ describe("a bare travel site's lines give every kind of booking there its card a
       [
         'If you book flights or vacation rentals through Capital One Travel, Capital One Venture X Rewards earns 5%.',
         'If you book activities through Capital One Travel, Capital One VentureOne Rewards earns 5%.',
-        'If you book anything else through Capital One Travel, U.S. Bank Altitude Connect earns 4%.',
+        'If you book anything else through Capital One Travel, Credit One Bank Wander American Express earns 5%.',
       ],
     ],
     [
       'Citi Travel',
       [
         'If you book flights through Citi Travel, Citi Strata Elite earns 6%.',
-        'If you book anything else through Citi Travel, U.S. Bank Altitude Connect earns 4%.',
+        'If you book anything else through Citi Travel, Credit One Bank Wander American Express earns 5%.',
       ],
     ],
   ])('%s, every card, names flights at their own rate', (site, expected) => {
