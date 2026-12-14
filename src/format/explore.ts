@@ -45,6 +45,7 @@ import {
   groupedNotes,
   heldCardsEarn,
   rowDollars,
+  nameInSentence,
 } from '../engine/text.ts'
 import { pickName } from '../engine/rule-text.ts'
 import type { Catalog } from '../schema/catalog.ts'
@@ -71,6 +72,10 @@ export function formatExploration(
       : m.source === 'none'
         ? `"${m.input}"`
         : m.resolvedName
+  const midSentence =
+    m.source === 'category' || m.source === 'none'
+      ? title
+      : nameInSentence(catalog, m)
   // The title and what it ranks lead, then a category's note, as a single
   // answer's do.
   const scope =
@@ -85,7 +90,7 @@ export function formatExploration(
   if (noteOnly(r) && r.membersOnly.length === 0)
     return `${[...lead, ...r.assumptions].join('\n').trimEnd()}\n`
   if (r.ranked.length === 0)
-    return `${[...lead, `No cards match at ${title}.`, ...membersOnlyLines(catalog, r.membersOnly)].join('\n')}\n`
+    return `${[...lead, `No cards match at ${midSentence}.`, ...membersOnlyLines(catalog, r.membersOnly)].join('\n')}\n`
   const shown = all ? r.ranked : r.ranked.slice(0, TOP_BEST)
   const width = Math.max(...shown.map((e) => e.cardName.length))
   const lines = [
@@ -96,7 +101,7 @@ export function formatExploration(
     ...(r.credits.length === 0
       ? []
       : [
-          `${creditGroupTitle(r.credits)} at ${title}:`,
+          `${creditGroupTitle(r.credits)} at ${midSentence}:`,
           '',
           ...r.credits.flatMap((c) => [
             `- ${c.cardName}: ${c.text}${c.enroll ? ` (${setUpFirst(c.setup)})` : ''}. ${capitalize(feeText(c))}.`,

@@ -6928,3 +6928,27 @@ describe('#57 a brand booked through a site its own card earns at', () => {
     },
   )
 })
+
+describe('#58 a kind of booking on a travel site, named mid-sentence', () => {
+  goldenTest(
+    '#58a hotel through Citi Travel: the credit group names it as the assumption does',
+    () => {
+      const r = exploreCards(
+        catalog,
+        {
+          merchant: 'hotel through Citi Travel',
+          category: null,
+          amount: null,
+          channel: null,
+          date: TODAY,
+        },
+        { filters: ALL_PERSONAL_CARDS, memberships: [], valuations: {} },
+      )
+      const out = formatExploration(r, catalog, false)
+      expect(out).toContain(
+        'With a statement credit at hotel through Citi Travel:',
+      )
+      expect(out).not.toContain('at Hotel through Citi Travel')
+    },
+  )
+})
