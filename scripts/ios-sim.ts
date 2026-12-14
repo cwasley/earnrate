@@ -97,7 +97,10 @@ export const SCREENS: Screen[] = [
     open: 'settings:apple-pay-status',
     wait: 6,
   },
+  { name: 'settings-icloud', open: 'settings:icloud', wait: 6 },
   { name: 'my-spending', open: 'my-spending', wait: 10 },
+  { name: 'welcome-back', open: 'welcome-back', wait: 6 },
+  { name: 'welcome-back-add', open: 'welcome-back:add', wait: 6 },
   { name: 'purchases', open: 'purchases' },
   {
     name: 'card-marriott-business',

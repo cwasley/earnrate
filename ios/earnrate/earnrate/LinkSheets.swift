@@ -10,6 +10,7 @@ struct IncomingLinkView: View {
         switch link {
         case .move(let fragment): MoveSheet(fragment: fragment)
         case .sheet(let fragment): SentSheetView(fragment: fragment)
+        case .restore(let copy, let phone): RestoreSheet(copy: copy, phone: phone)
         }
     }
 }
@@ -136,6 +137,164 @@ private struct MoveSheet: View {
         saving = true
         Task {
             let failed = await model.applyMove(fragment, replace: replace)
+            saving = false
+            if let failed {
+                error = failed
+                return
+            }
+            finished += 1
+            model.showWallet()
+            dismiss()
+        }
+    }
+}
+
+// Welcome back: the wallet's copy in iCloud, after a reinstall. One tap
+// answers it, so it can't be swiped away; until it's answered, it comes back
+// the next time the app opens.
+private struct RestoreSheet: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    let copy: String
+    let phone: String?
+    @State private var offer: RestoreOffer?
+    @State private var failure: String?
+    @State private var attempt = 0
+    @State private var saving = false
+    @State private var replacing = false
+    @State private var error: String?
+    @State private var finished = 0
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if let offer, let cards = offer.cards {
+                    List {
+                        Section {
+                            ForEach(cards) { card in
+                                HStack(spacing: 12) {
+                                    CardListRow(card: card)
+                                        .opacity(card.held ? 0.5 : 1)
+                                    if card.held {
+                                        Spacer(minLength: 4)
+                                        Text(offer.held ?? "")
+                                            .font(.caption.weight(.semibold))
+                                            .foregroundStyle(Color.inkSecondary)
+                                    }
+                                }
+                                .accessibilityElement(children: .combine)
+                                .surfaceRows()
+                            }
+                        } header: {
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text(offer.title ?? "")
+                                    .font(.title2.bold())
+                                    .foregroundStyle(Color.primary)
+                                    .accessibilityAddTraits(.isHeader)
+                                if let message = offer.message {
+                                    Text(message)
+                                        .font(.body)
+                                        .foregroundStyle(Color.inkSecondary)
+                                }
+                            }
+                            .textCase(nil)
+                            .padding(.bottom, 4)
+                        } footer: {
+                            VStack(alignment: .leading, spacing: 6) {
+                                if let also = offer.also { Text(also) }
+                                if let unknown = offer.unknown { Text(unknown) }
+                            }
+                            .foregroundStyle(Color.inkSecondary)
+                        }
+                    }
+                    .scrollContentBackground(.hidden)
+                    .background(Color.canvas)
+                    .safeAreaInset(edge: .bottom) { buttons(offer) }
+                } else if let failure {
+                    LoadFailed(title: model.home?.failed.link ?? "", message: failure) {
+                        self.failure = nil
+                        attempt += 1
+                    }
+                    .background(Color.canvas)
+                } else {
+                    ProgressView()
+                }
+            }
+            .navigationBarTitleDisplayMode(.inline)
+        }
+        .task(id: attempt) {
+            do {
+                let found = try await model.restoreOffer(copy, phone: phone)
+                if found.kind == "offer" {
+                    offer = found
+                } else {
+                    dismiss()
+                }
+            } catch {
+                failure = error.localizedDescription
+            }
+        }
+        .alert(error ?? "", isPresented: Binding { error != nil } set: { if !$0 { error = nil } }) {}
+        .sensoryFeedback(.success, trigger: finished)
+        .interactiveDismissDisabled(failure == nil)
+    }
+
+    private func buttons(_ offer: RestoreOffer) -> some View {
+        VStack(spacing: 10) {
+            ForEach([offer.restore.map { ("restore", $0) }, offer.add.map { ("add", $0) }].compactMap { $0 }, id: \.0) { mode, label in
+                Button { save(mode) } label: {
+                    Text(label)
+                        .font(.headline)
+                        .foregroundStyle(Color.onAccent)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 6)
+                }
+                .buttonStyle(.glassProminent)
+            }
+            if let replace = offer.replace {
+                Button(role: .destructive) {
+                    if offer.confirmReplace == nil { save("replace") } else { replacing = true }
+                } label: {
+                    Text(replace)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 6)
+                }
+                .buttonStyle(.glass)
+                .destructiveText()
+                .confirmationDialog(offer.confirmReplace?.title ?? "", isPresented: $replacing, titleVisibility: .visible) {
+                    if let ask = offer.confirmReplace {
+                        Button(ask.replace, role: .destructive) { save("replace") }
+                        Button(offer.cancel ?? "Cancel", role: .cancel) {}
+                    }
+                } message: {
+                    if let ask = offer.confirmReplace { Text(ask.message) }
+                }
+            }
+            if let fresh = offer.fresh {
+                Button {
+                    model.keepWithoutCopy()
+                    dismiss()
+                } label: {
+                    Text(fresh)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 6)
+                }
+                .buttonStyle(.glass)
+            }
+        }
+        .disabled(saving)
+        .padding(.horizontal, 24)
+        .padding(.top, 12)
+        .padding(.bottom, 8)
+        // Solid under three buttons: the cards scrolling behind glass made
+        // their labels hard to read.
+        .background(Color.canvas.ignoresSafeArea(edges: .bottom))
+    }
+
+    private func save(_ mode: String) {
+        saving = true
+        Task {
+            let failed = await model.restoreCopy(copy, mode: mode)
             saving = false
             if let failed {
                 error = failed
