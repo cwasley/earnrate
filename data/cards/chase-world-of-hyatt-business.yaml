@@ -69,7 +69,7 @@ evidence:
     quote: 'made at Hyatt hotels and resorts participating in the World of Hyatt Program'
   - rule: hyatt-hotels
     url: https://creditcards.chase.com/business-credit-cards/world-of-hyatt/hyatt-business-card
-    quote: 'on purchases of World of Hyatt Experiences made at hyatt.com/experiences.'
+    quote: 'on purchases of World of Hyatt Experiences made at hyatt.com/experiences'
   - rule: top-three
     url: https://creditcards.chase.com/business-credit-cards/world-of-hyatt/hyatt-business-card
     quote: 'Earn 2 Bonus Points total per $1 spent in your top three spend categories each quarter.'

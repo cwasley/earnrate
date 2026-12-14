@@ -51,7 +51,7 @@ evidence:
     quote: '4 Bonus Points for each $1 USD spent on qualifying purchases made at Hyatt hotels and resorts'
   - rule: hyatt-hotels
     url: https://creditcards.chase.com/travel-credit-cards/world-of-hyatt-credit-card
-    quote: 'on purchases of World of Hyatt Experiences made at hyatt.com/experiences.'
+    quote: 'on purchases of World of Hyatt Experiences made at hyatt.com/experiences'
   - rule: hyatt-hotels
     url: https://creditcards.chase.com/travel-credit-cards/world-of-hyatt-credit-card
     quote: 'Plus, up to 5 Base Points from Hyatt per eligible $1 spent for being a World of Hyatt member.'

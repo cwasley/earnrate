@@ -105,7 +105,7 @@ evidence:
     quote: 'You will receive a $10.00 statement credit applied to your account after $10.00 or more'
   - rule: streaming-credit
     url: https://creditcards.chase.com/rewards-credit-cards/disney/inspire
-    quote: 'You must activate each calendar year on Chase.com, the Chase Mobile® app, or by calling the number'
+    quote: 'You must activate each calendar year on Chase.com'
   - rule: streaming-credit
     url: https://creditcards.chase.com/rewards-credit-cards/disney/inspire
     quote: 'An annual subscription would only be eligible for a one-time $10.00 statement credit in the month of the purchase.'
