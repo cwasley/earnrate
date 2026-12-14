@@ -15,6 +15,7 @@ import {
   type CatalogFile,
 } from '../src/data/catalog-file.ts'
 import { catalogFile, loadCatalog } from '../src/data/load.ts'
+import { CardSchema } from '../src/schema/card.ts'
 
 const ROOT = path.join(import.meta.dirname, '..')
 const run = promisify(execFile)
@@ -121,16 +122,141 @@ describe("the iPhone app's card data download", () => {
     expect(() => parseCatalogFile({ ...copy(), format: 2 })).toThrow(
       /Unknown catalog format 2/,
     )
-    const extra = copy()
-    extra.data.cards[0] = {
-      ...(extra.data.cards[0] as object),
-      new_field: 1,
-    }
-    expect(() => parseCatalogFile(extra)).toThrow(/cards\[0\]/)
     const missing = copy()
     missing.data.cards.push(structuredClone(missing.data.cards[0]))
     expect(() => parseCatalogFile(missing)).toThrow(/duplicate card id/)
     expect(() => parseCatalogFile({ ...copy(), version: 'latest' })).toThrow()
+  })
+
+  test("reads a card with a field this engine doesn't know as the card without it", () => {
+    const added = copy()
+    added.data.cards = added.data.cards.map((card, i) => ({
+      ...(card as object),
+      new_field: { kind: 'lounge', amount: 5 },
+      ...(i === 0 ? { another_field: [1, 2] } : {}),
+    }))
+    expect(parseCatalogFile(added)).toEqual(parseCatalogFile(copy()))
+  })
+
+  test('the card fields iPhone 1.5.3 knows are the card fields earnrate writes', () => {
+    expect(
+      Object.keys(CardSchema.shape),
+      "A card field added reaches iPhone 1.5.3 and later as if it weren't there (1.5.2 and earlier refuse the release). If an answer would be wrong without it, because it replaces, moves or qualifies a field listed here, or a field is removed or renamed, raise CATALOG_FILE_FORMAT instead. Then update this list.",
+    ).toEqual([
+      'id',
+      'name',
+      'short_name',
+      'color',
+      'issuer',
+      'network',
+      'only_at',
+      'currency',
+      'last_verified',
+      'verified_by',
+      'offer_checked',
+      'source_urls',
+      'base_rate',
+      'business',
+      'applications_closed',
+      'annual_fee',
+      'first_year_fee',
+      'foreign_transaction_fee',
+      'welcome_offer',
+      'requires_membership',
+      'pools_into',
+      'caps',
+      'choices',
+      'rules',
+      'milestones',
+      'intro_rates',
+      'credits',
+      'free_nights',
+      'yearly_points',
+      'evidence',
+      'rates_note',
+      'todo',
+    ])
+    expect(CATALOG_FILE_FORMAT).toBe(1)
+  })
+
+  test("still refuses a card it would misread, a wrong type, a nested field it doesn't know and broken data", () => {
+    const at = (
+      index: number,
+      change: (
+        card: Record<string, unknown>,
+      ) => Record<string, unknown> | undefined,
+    ) => {
+      const next = copy()
+      const card = structuredClone(next.data.cards[index]) as Record<
+        string,
+        unknown
+      >
+      next.data.cards[index] = change(card) ?? card
+      return next
+    }
+    const withRules = file.data.cards.findIndex(
+      (c) => (c as { rules?: unknown[] }).rules?.length,
+    )
+    const withFee = file.data.cards.findIndex(
+      (c) => typeof (c as { annual_fee?: unknown }).annual_fee === 'number',
+    )
+    const rename =
+      (from: string, to: string) => (card: Record<string, unknown>) => {
+        const { [from]: value, ...rest } = card
+        return { ...rest, [to]: value }
+      }
+    expect(
+      () => parseCatalogFile(at(0, rename('issuer', 'issuer_id'))),
+      'a required field renamed',
+    ).toThrow(/cards\[0\]/)
+    expect(
+      () => parseCatalogFile(at(withRules, rename('rules', 'earning_rules'))),
+      'a field with a default renamed',
+    ).toThrow(/evidence: unknown rule/)
+    expect(
+      () =>
+        parseCatalogFile(
+          at(withFee, (card) => {
+            card.annual_fee = String(card.annual_fee)
+          }),
+        ),
+      'a known field of another type',
+    ).toThrow(new RegExp(`cards\\[${String(withFee)}\\]`))
+    expect(
+      () =>
+        parseCatalogFile(
+          at(withRules, (card) => {
+            const [rule] = card.rules as Record<string, unknown>[]
+            if (rule) rule.new_field = 1
+          }),
+        ),
+      "a field this engine doesn't know inside a rule",
+    ).toThrow(new RegExp(`cards\\[${String(withRules)}\\]`))
+    expect(
+      () =>
+        parseCatalogFile(
+          at(0, (card) => {
+            card['New Field'] = 1
+          }),
+        ),
+      "a key that isn't a field's name",
+    ).toThrow(/cards\[0\]/)
+    expect(
+      () =>
+        parseCatalogFile(
+          at(withRules, (card) => {
+            card.new_field = 1
+            card.evidence = []
+          }),
+        ),
+      'an integrity rule broken beside a new field',
+    ).toThrow(/The card data has problems/)
+    const file2 = copy()
+    ;(file2.data as Record<string, unknown>).lounges = []
+    expect(() => parseCatalogFile(file2)).toThrow(/catalog file/)
+    expect(() => parseCatalogFile({ ...copy(), extra: 1 })).toThrow(
+      /catalog file/,
+    )
   })
 
   test('newer data versions sort later', () => {

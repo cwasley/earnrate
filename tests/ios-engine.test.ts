@@ -2326,12 +2326,13 @@ describe('reminders for picks at the bank and activations that count late', () =
     expect(morningsOf(flex, '2026-12-11')).toEqual([
       ['2026-12-11', 'Activate your bonus', 1],
       ['2026-12-15', 'Activate your Q1 2027 bonus', 1],
-      ['2027-03-11', 'Activate your bonus', 1],
     ])
-    for (const day of ['2026-12-15', '2026-12-20'])
-      expect(morningsOf(flex, day)).toEqual([
-        ['2027-03-11', 'Activate your Q1 2027 bonus', 1],
-      ])
+    expect(morningsOf(flex, '2026-12-15')).toEqual([
+      ['2026-12-15', 'Activate your Q1 2027 bonus', 1],
+    ])
+    expect(morningsOf(flex, '2026-12-20')).toEqual([
+      ['2027-03-11', 'Activate your Q1 2027 bonus', 1],
+    ])
     expect(morningsOf(flex, '2027-03-11')).toEqual([
       ['2027-03-11', 'Activate your bonus', 1],
     ])
@@ -2351,7 +2352,7 @@ describe('reminders for picks at the bank and activations that count late', () =
           'activate-chase-freedom-flex-Activate bonus: grocery stores, restaurants and 1 more-2026-12-14',
         ],
       }).mornings.map((m) => m.on),
-    ).toEqual(['2026-12-15', '2027-03-11'])
+    ).toEqual(['2026-12-15'])
     expect(
       reminders({
         wallet: flex,
@@ -2536,10 +2537,44 @@ describe('reminders day by day, as the phone keeps them', () => {
   test('a phone opened every day from Dec 10 to Jan 6', () => {
     expect(arrivals(four, '2026-12-10', '2027-01-06', everyDay)).toEqual([
       flexDec11,
+      flexDec15,
       decCashPlus,
       credits('2026-12-28', 'Thursday'),
       discoverDec29,
     ])
+  })
+
+  test("Freedom Flex's Q1 activation arrives once, the morning it opens, however often the app is opened", () => {
+    const Q4 = [
+      'q4-2026-grocery',
+      'q4-2026-dining',
+      'q4-2026-american-red-cross',
+    ]
+    const schedules = {
+      'every day from Dec 10 to Jan 5': everyDay,
+      'Dec 10 and Jan 5': onDays('2026-12-10', '2027-01-05'),
+      'Dec 14 and Dec 16': onDays('2026-12-14', '2026-12-16'),
+      'Dec 10, Dec 15 and Dec 16': onDays(
+        '2026-12-10',
+        '2026-12-15',
+        '2026-12-16',
+      ),
+    }
+    for (const q4 of [false, true]) {
+      const wallet = {
+        version: 1,
+        cards: [{ id: 'chase-freedom-flex', ...(q4 ? { activated: Q4 } : {}) }],
+      }
+      for (const [name, opened] of Object.entries(schedules)) {
+        const q1 = arrivals(wallet, '2026-12-10', '2027-03-31', (day) =>
+          day <= '2027-01-05' ? opened(day) : false,
+        ).filter(([, , , body]) => body.includes('select streaming services'))
+        expect(
+          q1,
+          `${q4 ? 'Q4 activated' : 'Q4 not activated'}, opened ${name}`,
+        ).toEqual([flexDec15])
+      }
+    }
   })
 
   test('a phone opened Nov 5 and next on Dec 24 still hears of Cash+ on Dec 23', () => {
