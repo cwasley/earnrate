@@ -1,3 +1,4 @@
+import Combine
 import CoreSpotlight
 import StoreKit
 import SwiftUI
@@ -100,8 +101,14 @@ struct RootView: View {
         }
         // Midnight with the app open: a trip starting or ending moves abroad
         // mode, My wallet and the reminders on as a new day in the
-        // foreground does.
-        .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
+        // foreground does. The calendar's day change follows the app's own
+        // time zone; the significant time change also comes when the zone
+        // changes. A day already refreshed is never refreshed twice.
+        .onReceive(
+            NotificationCenter.default.publisher(for: .NSCalendarDayChanged)
+                .merge(with: NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification))
+                .receive(on: DispatchQueue.main)
+        ) { _ in
             model.refreshElsewhereIfNewDay()
         }
         // Apple's own prompt, which iOS shows or not, at most 3 times a year.
