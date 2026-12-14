@@ -1277,6 +1277,23 @@ enum AppTab: Hashable {
         try await request("mySpending", ["spending": amounts])
     }
 
+    // "Compared with" on every card's fee section: `cards` or `baseline`,
+    // kept in this app's own storage once tapped. Until then (nil) each
+    // card opens as the engine decides, which differs for held cards.
+    private(set) var feeAgainst: String? = AppModel.loadFeeAgainst()
+    private static let feeAgainstKey = "feeComparedWith"
+    private static let feeAgainstChoices: Set<String> = ["cards", "baseline"]
+
+    func setFeeAgainst(_ next: String) {
+        guard Self.feeAgainstChoices.contains(next), next != feeAgainst else { return }
+        feeAgainst = next
+        UserDefaults.standard.set(next, forKey: Self.feeAgainstKey)
+    }
+
+    private static func loadFeeAgainst() -> String? {
+        UserDefaults.standard.string(forKey: feeAgainstKey).flatMap { feeAgainstChoices.contains($0) ? $0 : nil }
+    }
+
     private static func loadSpending() -> [String: Double] {
         UserDefaults.standard.data(forKey: spendingKey)
             .flatMap { try? JSONDecoder().decode([String: Double].self, from: $0) } ?? [:]

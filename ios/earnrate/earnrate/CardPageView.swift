@@ -19,10 +19,8 @@ struct CardPageView: View {
     // `fee`'s own.
     @State private var feeView: FeeCheckScreen?
     @State private var feeAsks = 0
-    // The level and the comparison tried here, never saved; nil is as the
-    // section opens.
+    // The level tried here, never saved; nil is as the section opens.
     @State private var level: String?
-    @State private var against: String?
     // The credits tried on a card not held; nil is as the section opens.
     // Never saved.
     @State private var whatIf: [String]?
@@ -96,7 +94,7 @@ struct CardPageView: View {
                                 case "use": creditsOpen = true
                                 case "why": rowsOpen = true
                                 case "more": moreOpen = true
-                                case "cards", "baseline": against = part
+                                case "cards", "baseline": model.setFeeAgainst(part)
                                 default:
                                     if part.hasPrefix("level=") { level = String(part.dropFirst(6)) }
                                     if part.hasPrefix("pick=") { whatIf = part.dropFirst(5).split(separator: ",").map(String.init) }
@@ -162,7 +160,6 @@ struct CardPageView: View {
                 fee = nil
                 feeView = nil
                 whatIf = nil
-                against = nil
             } else {
                 await showFee()
             }
@@ -189,7 +186,7 @@ struct CardPageView: View {
         }
         .onChange(of: level) { Task { await showFee() } }
         .onChange(of: whatIf) { Task { await showFee() } }
-        .onChange(of: against) { Task { await showFee() } }
+        .onChange(of: model.feeAgainst) { Task { await showFee() } }
         .refusalAlert($refusal)
         .closedFromOutside($comparing)
         .sheet(isPresented: $comparing) {
@@ -456,7 +453,7 @@ struct CardPageView: View {
 
         // Worked out after the page shows; gone if the card has none.
         if page.feeWorthLater && !feeFailed && (fee == nil || fee?.section.view != nil) {
-            let view = feeView ?? fee?.section.view
+            let view = feeView ?? opening
             Section {
                 if let fee, let view {
                     feeRows(page, fee.section, view)
@@ -492,7 +489,7 @@ struct CardPageView: View {
         // scroll to it can leave the heading in view above (a tall row lands
         // with its heading under the bar).
         if let choice = view.against {
-            FeeCheckAgainst(against: choice, selected: Binding(get: { against ?? choice.selected }, set: { against = $0 }))
+            FeeCheckAgainst(against: choice, selected: Binding(get: { model.feeAgainst ?? choice.selected }, set: { model.setFeeAgainst($0) }))
                 .listRowInsets(EdgeInsets(top: 16, leading: 20, bottom: 0, trailing: 20))
                 .listRowSeparator(.hidden, edges: .bottom)
                 .id(Self.feeAnchor)
@@ -536,6 +533,14 @@ struct CardPageView: View {
         }
     }
 
+    // The section as `fee` opened it, with the engine's own comparison: held
+    // back when the phone remembers the other one, so it never shows first.
+    private var opening: FeeCheckScreen? {
+        guard let view = fee?.section.view else { return nil }
+        if let pick = model.feeAgainst, let choice = view.against, choice.selected != pick { return nil }
+        return view
+    }
+
     // The fee section for the level, comparison and credits picked, from
     // what was worked out: a held card's credits as marked in the wallet, a
     // card not held's as tried here. Should that fail, the section as `fee`
@@ -548,7 +553,7 @@ struct CardPageView: View {
         let picked = held ? (page?.creditUse?.tiles.filter { $0.answer == "used" }.map(\.id) ?? []) : whatIf
         feeAsks += 1
         let ask = feeAsks
-        let next = try? await model.feeCheckView(basis, level: level, picked: picked, against: against)
+        let next = try? await model.feeCheckView(basis, level: level, picked: picked, against: model.feeAgainst)
         guard ask == feeAsks else { return }
         withAnimation(.snappy) { feeView = next }
     }
