@@ -124,18 +124,42 @@ struct TripDatesSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
+    @Environment(\.dynamicTypeSize) private var size
     let sheet: Trip.Sheet
     let saved: SavedTrip?
     // With none saved: the U.S. for a trip from the page's U.S. way.
     let start: String?
 
+    // Filled here, never after the sheet shows: a compact date picker
+    // whose date or range changes before it first draws can show it as
+    // "12/22/26" beside the other's "Dec 15, 2026".
     @State private var country: String?
-    @State private var leave = Calendar.current.startOfDay(for: .now)
-    @State private var back = Calendar.current.startOfDay(for: .now)
-    @State private var remind = false
+    @State private var leave: Date
+    @State private var back: Date
+    @State private var remind: Bool
     @State private var denied = false
     @State private var removing = false
     @State private var all = false
+
+    init(sheet: Trip.Sheet, saved: SavedTrip?, start: String?) {
+        self.sheet = sheet
+        self.saved = saved
+        self.start = start
+        let today = Calendar.current.startOfDay(for: .now)
+        if let saved {
+            let leave = Day.date(saved.from) ?? today
+            _country = State(initialValue: saved.country)
+            _leave = State(initialValue: leave)
+            _back = State(initialValue: Day.date(saved.to) ?? leave)
+            _remind = State(initialValue: saved.remind)
+        } else {
+            let leave = Calendar.current.date(byAdding: .day, value: 1, to: today) ?? today
+            _country = State(initialValue: start)
+            _leave = State(initialValue: leave)
+            _back = State(initialValue: Calendar.current.date(byAdding: .day, value: 7, to: leave) ?? leave)
+            _remind = State(initialValue: false)
+        }
+    }
 
     private var today: Date { Calendar.current.startOfDay(for: .now) }
     // A trip under way keeps the day it left.
@@ -157,8 +181,8 @@ struct TripDatesSheet: View {
                 }
 
                 Section {
-                    DatePicker(sheet.leave, selection: $leave, in: earliest..., displayedComponents: .date)
-                    DatePicker(sheet.back, selection: $back, in: leave..., displayedComponents: .date)
+                    dateRow(sheet.leave, $leave, from: earliest)
+                    dateRow(sheet.back, $back, from: leave)
                 } header: {
                     Text(sheet.when)
                 }
@@ -216,13 +240,46 @@ struct TripDatesSheet: View {
                 }
             }
         }
-        .onAppear(perform: fill)
         .onChange(of: leave) {
             // Back follows a Leave moved past it, so the dates are never the
             // wrong way round.
             if back < leave { back = leave }
         }
         .sensoryFeedback(.selection, trigger: country)
+    }
+
+    // A date as the system's compact picker shows it, drawn here: the
+    // picker itself, now and then, settles on "12/22/26" as the sheet first
+    // lays out, beside the other date's "Dec 15, 2026". The real picker sits
+    // under the drawn one, which lets its taps through, and opens the
+    // calendar.
+    private func dateRow(_ label: String, _ date: Binding<Date>, from: Date) -> some View {
+        let layout = size.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+            : AnyLayout(HStackLayout(spacing: 8))
+        return layout {
+            // VoiceOver reads the picker, which carries the label.
+            Text(label).accessibilityHidden(true)
+            if !size.isAccessibilitySize { Spacer(minLength: 8) }
+            ZStack {
+                DatePicker(label, selection: date, in: from..., displayedComponents: .date)
+                    .labelsHidden()
+                    .fixedSize()
+                    // Faint enough not to show past the drawn capsule's
+                    // edges; UIKit ignores taps at 0.01 and below.
+                    .opacity(0.02)
+                Text(date.wrappedValue.formatted(date: .abbreviated, time: .omitted))
+                    // One line beside its label; wrapped between words only
+                    // at the accessibility sizes, where it has a line of its own.
+                    .fixedSize(horizontal: !size.isAccessibilitySize, vertical: true)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .background(.fill.tertiary, in: Capsule())
+                    .background(Color(.secondarySystemGroupedBackground), in: Capsule())
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+        }
     }
 
     // The chips: the sheet's first places, and one picked from More.
@@ -250,20 +307,6 @@ struct TripDatesSheet: View {
         }
         .buttonStyle(.borderless)
         .accessibilityAddTraits(picked ? [.isSelected] : [])
-    }
-
-    private func fill() {
-        guard country == nil else { return }
-        if let saved {
-            country = saved.country
-            leave = Day.date(saved.from) ?? today
-            back = Day.date(saved.to) ?? leave
-            remind = saved.remind
-        } else {
-            country = start
-            leave = Calendar.current.date(byAdding: .day, value: 1, to: today) ?? today
-            back = Calendar.current.date(byAdding: .day, value: 7, to: leave) ?? leave
-        }
     }
 
     // On asks to allow notifications, as the app's other reminders do;
