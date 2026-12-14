@@ -254,7 +254,7 @@ describe('searchCards', () => {
       'chase-freedom-flex',
       'chase-prime-visa',
       'chase-aeroplan',
-      'chase-freedom-rise',
+      'chase-disney-visa',
     ])
     expect(ids('amex').slice(0, 6)).toEqual([
       'amex-gold',

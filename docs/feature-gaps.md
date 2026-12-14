@@ -137,11 +137,31 @@ A credit (`credits:`) is a fixed dollar amount each period at named merchants or
 - Starting a while after the account opens. `amex-delta-skymiles-gold`'s rideshare credit opens 12 months after the account does; the note says so.
 - Purchases the credit pays for earning nothing. earnrate counts the card's rate on the whole purchase: `chase-sapphire-reserve` ($300 travel credit, and The Edit, not entered), `capital-one-venture-x` and `capital-one-venture-x-business` (travel credits), `citi-strata-premier` (the $100 Annual Hotel Benefit).
 - Excluding part of a category. `chase-sapphire-reserve`'s travel credit covers Chase's travel category, which includes trains, buses, taxis, tolls and parking but not rideshare; earnrate's `transit` includes rideshare, so the credit matches `travel` only.
-- After a spending total or another purchase. Listing one would count it before it's earned. Not entered: `amex-business-platinum` Adobe ($250 after $600), Dell's extra $1,000 (after $5,000) and Airbnb Experiences ($250 after an Airbnb Luxe booking through Amex Travel), `amex-platinum` Airbnb Experiences (the same), `amex-delta-skymiles-gold` Delta flight credit (after $10,000 in a year), `chase-marriott-bonvoy-boundless` airline credit (after $500), `chase-ihg-one-rewards-premier`, `-premier-select` and `-business` airline credit (after $250), `chase-united-business` $125 (after five flights of $100 or more), `citi-aadvantage-executive` Lyft (after three rides a month), `usbank-altitude-go` (after 11 months of streaming).
+- After a spending total or another purchase. Listing one would count it before it's earned. Not entered: `amex-business-platinum` Adobe ($250 after $600), Dell's extra $1,000 (after $5,000) and Airbnb Experiences ($250 after an Airbnb Luxe booking through Amex Travel), `amex-platinum` Airbnb Experiences (the same), `amex-delta-skymiles-gold` Delta flight credit (after $10,000 in a year), `chase-marriott-bonvoy-boundless` airline credit (after $500), `chase-ihg-one-rewards-premier`, `-premier-select` and `-business` airline credit (after $250), `chase-united-business` $125 (after five flights of $100 or more), `citi-aadvantage-executive` Lyft (after three rides a month), `usbank-altitude-go` (after 11 months of streaming), `chase-disney-inspire-visa` ($100 a year after $200 on U.S. Disney theme park tickets bought from Disney).
 - A limit per purchase, booking or stay rather than per period, so there's no period total to list. Not entered: `chase-sapphire-reserve` The Edit ($250 a booking), `chase-united-explorer` and `chase-united-business` United Hotels ($50 on each of the first two stays), the Capital One Premier and Lifestyle Collection experience credits, `amex-hilton-honors-aspire` and `amex-marriott-bonvoy-brilliant` property credits (per stay), `citi-aadvantage-globe` Turo ($30 a trip), `citi-aadvantage-platinum-select` Turo (a credit per trip). The Instacart credits on `chase-united-quest`, `chase-united-club` and `chase-united-club-business` are two credits a month, one per order; they're entered as one monthly amount.
 - Merchants and a category together. Not entered: `amex-business-gold`'s $20 a month at Grubhub, UPS.com and office supply stores.
 - Only some of a merchant's sales, or a merchant you choose first: listed (above).
 - A percentage back rather than dollars. Not entered: the Amex Venue Collection (10% back at select stadiums and arenas).
+
+### An intro rate tied to an application window
+
+`intro_rates` run for a stretch after the account opens, whenever it opened. Some offers apply only to accounts from applications approved in a set window.
+
+- `onepay-cashrewards-mastercard`: the first-90-days 3% is only for applications approved 9/2/26 to 12/31/26. Its `todo:` says to remove it in the first data release after 2026-12-31.
+
+### A milestone that counts one kind of purchase
+
+Spend milestones count every purchase on the card.
+
+- `chase-disney-inspire-visa`: 200 Disney Rewards Dollars each anniversary year after $2,000 on U.S. Disney Resort stays and Disney Cruise Line bookings made with Disney. Not entered.
+
+### Pick-your-categories options with no earnrate category
+
+- `usbank-amazon-business` and `usbank-amazon-prime-business`: two of the 15 options U.S. Bank ranks for the automatic top three, accounting and tax services and the direct-marketing half of advertising and direct marketing, have no earnrate category, so purchases there earn 1%.
+
+### A card's earn rate set by which version you were approved for
+
+- `barclays-gap-encore-mastercard`: World and World Elite Mastercard cardmembers earn 10 points per dollar outside Gap's brands instead of 5. A wallet can't say which version someone holds, so the base 5 is modeled for everyone.
 
 ## Not planned
 

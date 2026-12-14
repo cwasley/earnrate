@@ -581,7 +581,14 @@ describe('categories the issuer applies by spending', () => {
 
 describe('ways of paying that change the answer', () => {
   test('are listed while payment is unknown, the same ones the assumptions name', () => {
-    const r = exploreCards(catalog, query({ merchant: 'Nike' }), casual)
+    // The Gap Encore Mastercard's 3% at clothing stores ties both at Nike.
+    const noGap = {
+      ...catalog,
+      cards: catalog.cards.filter(
+        (c) => c.id !== 'barclays-gap-encore-mastercard',
+      ),
+    }
+    const r = exploreCards(noGap, query({ merchant: 'Nike' }), casual)
     expect(r.ifPaying.map((p) => [p.cardId, p.payment])).toEqual(
       expect.arrayContaining([
         ['apple-card', 'apple-pay'],
@@ -591,7 +598,7 @@ describe('ways of paying that change the answer', () => {
     for (const p of r.ifPaying)
       expect(r.assumptions.join(' ')).toContain(p.cardName)
     const paid = exploreCards(
-      catalog,
+      noGap,
       query({ merchant: 'Nike', payment: 'apple-pay' }),
       casual,
     )

@@ -9,9 +9,18 @@ export function changeDates(
 ): (file: string) => string {
   const dates = new Map<string, string>()
   try {
+    // A merge lists no files without --diff-merges, so a file changed only
+    // by merging would keep an older day than its entries' blame gives.
     const log = execFileSync(
       'git',
-      ['log', '--format=%x00%cs', '--name-only', '--', ...paths],
+      [
+        'log',
+        '--diff-merges=first-parent',
+        '--format=%x00%cs',
+        '--name-only',
+        '--',
+        ...paths,
+      ],
       { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
     )
     let date = today

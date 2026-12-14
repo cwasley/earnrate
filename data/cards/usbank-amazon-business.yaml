@@ -1,0 +1,166 @@
+id: usbank-amazon-business
+name: Amazon Business World Elite Mastercard
+short_name: Amazon Business Card
+issuer: usbank
+network: mastercard
+currency: cash
+last_verified: 2026-12-13
+verified_by: claude
+# Issued by U.S. Bank since May 2026, replacing the Amex-issued Amazon
+# Business card. For business owners without an Amazon Prime membership;
+# with one, U.S. Bank issues the Prime Business Card instead.
+source_urls:
+  - https://www.usbank.com/business-banking/business-credit-cards/amazon-business-credit-cards.html
+  - https://onboarding.usbank.com/access/terms-HD8W35MF2E55E4S
+  - https://onboarding.usbank.com/access/terms-NGVSG0TK3HOH3D8
+  - https://www.usbank.com/splash/amazon-business/card-transition.html
+base_rate: 1
+business: true
+annual_fee: 0
+foreign_transaction_fee: 0
+choices:
+  # U.S. Bank picks these itself: the 3 eligible categories with the most
+  # spending on the account each billing cycle. Tell earnrate the three you
+  # expect.
+  - id: top-three
+    pick: 3
+    period: month
+    automatic: true
+    names:
+      advertising: advertising and direct marketing
+      computer-software: computer and software services
+      gas-ev: gas and EV stations
+      postal-shipping: postal and shipping services
+    options:
+      advertising: [online_advertising]
+      computer-software: [software]
+      office-supply-stores: [office_supply]
+      airlines: [travel.flights]
+      hotels: [travel.hotels]
+      utilities: [utilities]
+      cell-phone: [phone]
+      drugstores: [drugstore]
+      gas-ev: [gas, ev_charging]
+      postal-shipping: [shipping]
+      car-rental: [travel.car_rental]
+      dining: [dining]
+      entertainment: [entertainment, movie_theaters]
+      grocery-stores: [grocery]
+caps:
+  - id: amazon
+    amount: 150000
+    period: calendar_year
+    then_rate: 1
+  - id: top-three
+    amount: 150000
+    period: calendar_year
+    then_rate: 1
+rules:
+  - id: amazon
+    match: { merchants: [amazon, amazon-business, aws, whole-foods] }
+    rate: 3
+    cap: amazon
+    note: Amazon.com, Amazon Business, AWS and Whole Foods Market, on the first $150,000 a calendar year across all cards on the account, then 1%. Not Amazon Pharmacy, Amazon Advertising, Amazon Shipping, Amazon Pay or Amazon's sites outside the U.S. A purchase paid with an ExtendPay plan at checkout earns nothing.
+  - id: travel-center
+    match: { merchants: [usbank-travel-center] }
+    rate: 3
+    note: Prepaid travel booked in the U.S. Bank Travel Center. Rewards post after the booking is processed.
+  - id: top-three
+    match: { choice: top-three }
+    # "Outside of Amazon": Amazon purchases never earn the 2%, even past
+    # their own cap.
+    exclude:
+      { merchants: [amazon, amazon-business, aws, whole-foods, amazon-fresh] }
+    rate: 2
+    cap: top-three
+    note: U.S. Bank applies 2% automatically to the 3 eligible categories with the most combined spending on the account each billing cycle, by category code, on the first $150,000 a calendar year; after the cap is reached, 1% from the next billing cycle. Entertainment includes most cinemas, theme parks, concert venues, professional sports venues and ticket sellers. U.S. Bank says the categories may change without notice.
+todo:
+  - 'Welcome offer not modeled: the card page shows a "$100 or greater Amazon gift card or statement credit" but no spend amount or time window, which the terms leave to "the offer materials". Check the offer shown when applying.'
+  - 'The terms give these rates "If the Business Owner does not have an Amazon Prime membership", and say the reward program "will change" if the owner signs up for Prime after opening, as described in the Program Rules, which no readable page shows. What this card earns with Prime (probably 5%, as on the Prime Business Card) is unconfirmed, so the 3% is modeled for everyone.'
+  - 'Two of the 15 top-category options have no earnrate category: "Accounting and tax services", and the direct-marketing half of "Advertising and direct marketing". They are left out of the choice, so purchases there earn 1% in earnrate.'
+  - "Amazon Fresh, Audible, Prime Video, Amazon Music and Kindle aren't named among the Amazon-covered Sites (Amazon.com, Amazon Business, AWS, Whole Foods Market), so they get no 3% here. Amazon Fresh orders placed on Amazon.com may count as Amazon.com purchases."
+  - "Whether Whole Foods Market stores outside the U.S. count isn't stated: the terms exclude only Amazon sites that operate outside the U.S. Modeled worldwide."
+  - "U.S. Bank's terms don't say what prepaid travel the Travel Center rate covers (flights, hotels, car rentals); modeled on the whole Travel Center, as on Cash+."
+# Issuer text backing each rule; `yarn check-sources` checks it weekly.
+evidence:
+  - rule: annual_fee
+    url: https://www.usbank.com/business-banking/business-credit-cards/amazon-business-credit-cards.html
+    quote: 'Get a decision in as little as 30 seconds with a $0 annual fee'
+  - rule: annual_fee
+    url: https://onboarding.usbank.com/access/terms-HD8W35MF2E55E4S
+    quote: 'Annual Membership Fee None'
+  - rule: foreign_transaction_fee
+    url: https://onboarding.usbank.com/access/terms-HD8W35MF2E55E4S
+    quote: 'Foreign Transaction None'
+  - rule: foreign_transaction_fee
+    url: https://www.usbank.com/business-banking/business-credit-cards/amazon-business-credit-cards.html
+    quote: 'with a $0 annual fee and no foreign transaction fees'
+  - rule: base_rate
+    url: https://www.usbank.com/business-banking/business-credit-cards/amazon-business-credit-cards.html
+    quote: 'Unlimited rewards on all other eligible purchases anywhere Mastercard is accepted'
+  - rule: base_rate
+    url: https://onboarding.usbank.com/access/terms-HD8W35MF2E55E4S
+    quote: '1% for every $1 spent on all other Net Purchases.'
+  - rule: amazon
+    url: https://www.usbank.com/business-banking/business-credit-cards/amazon-business-credit-cards.html
+    quote: 'Rewards at Amazon.com, Amazon Business, AWS and Whole Foods Market'
+  - rule: amazon
+    url: https://www.usbank.com/business-banking/business-credit-cards/amazon-business-credit-cards.html
+    quote: '5% and 3% earn are on the first $150,000 of all Net Purchases made at Amazon-covered Sites'
+  - rule: amazon
+    url: https://onboarding.usbank.com/access/terms-HD8W35MF2E55E4S
+    quote: 'If the Business Owner does not have an Amazon Prime membership and has the Amazon Business Card'
+  - rule: amazon
+    url: https://onboarding.usbank.com/access/terms-HD8W35MF2E55E4S
+    quote: '3% for every $1 spent in Net Purchases on the first $150,000 of Net Purchases made at Amazon-covered Sites'
+  - rule: amazon
+    url: https://onboarding.usbank.com/access/terms-HD8W35MF2E55E4S
+    quote: 'means Amazon.com, Amazon Business, AWS, and Whole Foods Market'
+  - rule: amazon
+    url: https://onboarding.usbank.com/access/terms-HD8W35MF2E55E4S
+    quote: 'Purchases made from other Amazon sites including but not limited to pharmacy.amazon.com'
+  - rule: amazon
+    url: https://onboarding.usbank.com/access/terms-HD8W35MF2E55E4S
+    quote: 'If you choose to create an ExtendPay plan at the checkout, you will not earn Rewards for that Purchase.'
+  - rule: travel-center
+    url: https://www.usbank.com/business-banking/business-credit-cards/amazon-business-credit-cards.html
+    quote: 'Rewards on prepaid travel booked in the U.S. Bank Travel Center using your card'
+  - rule: travel-center
+    url: https://onboarding.usbank.com/access/terms-HD8W35MF2E55E4S
+    quote: '3% for every $1 spent in Net Purchases on prepaid Travel in the U.S. Bank Travel Center'
+  - rule: top-three
+    url: https://www.usbank.com/business-banking/business-credit-cards/amazon-business-credit-cards.html
+    quote: 'Automatic rewards on your top 3 spending categories outside of Amazon'
+  - rule: top-three
+    url: https://www.usbank.com/business-banking/business-credit-cards/amazon-business-credit-cards.html
+    quote: 'Automatically earn 2% back on Net Purchases on your top 3 spending categories'
+  - rule: top-three
+    url: https://www.usbank.com/business-banking/business-credit-cards/amazon-business-credit-cards.html
+    quote: '2% earn is on the first $150,000 spent each calendar year outside of Amazon'
+  - rule: top-three
+    url: https://www.usbank.com/business-banking/business-credit-cards/amazon-business-credit-cards.html
+    quote: 'professional sport venues, and qualifying ticket sellers.'
+  - rule: top-three
+    url: https://onboarding.usbank.com/access/terms-HD8W35MF2E55E4S
+    quote: 'on the first $150,000 spent each calendar year on the top 3 categories'
+  - rule: top-three
+    url: https://onboarding.usbank.com/access/terms-HD8W35MF2E55E4S
+    quote: 'Top Categories are determined based on category code each billing cycle based on the combined spend of all Cardmembers.'
+  - rule: top-three
+    url: https://onboarding.usbank.com/access/terms-HD8W35MF2E55E4S
+    quote: 'After reaching the $150,000 cap you will earn 1% on the Top Categories starting in the next billing cycle'
+  - rule: top-three
+    url: https://www.usbank.com/business-banking/business-credit-cards/amazon-business-credit-cards.html
+    quote: 'Advertising and direct marketing Computer and software services Office supply stores Airlines Hotel Utilities'
+  - rule: top-three
+    url: https://www.usbank.com/business-banking/business-credit-cards/amazon-business-credit-cards.html
+    quote: 'Accounting and tax services Cell phone service providers Drug stores and pharmacies'
+  - rule: top-three
+    url: https://www.usbank.com/business-banking/business-credit-cards/amazon-business-credit-cards.html
+    quote: 'Gas and EV stations Postal and shipping services Car rental Dining Entertainment Grocery stores'
+  - rule: top-three
+    url: https://www.usbank.com/business-banking/business-credit-cards/amazon-business-credit-cards.html
+    quote: 'most cinemas, theme parks, concert venues'
+  - rule: top-three
+    url: https://www.usbank.com/business-banking/business-credit-cards/amazon-business-credit-cards.html
+    quote: 'Top Categories may change in the future without notice.'
