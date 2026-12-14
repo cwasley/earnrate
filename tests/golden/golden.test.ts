@@ -7027,7 +7027,7 @@ describe('#61 a named card that comes out behind still says what it booked direc
       )
       expect(r.offers[0]?.plan?.twoYears ?? 0).toBeLessThan(0)
       expect(r.notes).toContain(
-        'Where a card adds more with flights booked direct, its figure counts them that way, without the 5% Freedom Flex earns through Chase Travel.',
+        'Where a card adds more with flights booked direct, its figure counts them that way, leaving out the 5% Freedom Flex earns through Chase Travel.',
       )
     },
   )

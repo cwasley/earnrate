@@ -1160,13 +1160,13 @@ export const directBookingText = (d: DirectBooking): string => {
 
 // The same under a list of cards, some of them counted that way, as one
 // sentence a reader can carry over whole: "Where a card adds more with
-// flights booked direct, its figure counts them that way, without the 5%
+// flights booked direct, its figure counts them that way, leaving out the 5%
 // Freedom Flex earns through Chase Travel." Null when none is.
 export function directBookingListText(ds: DirectBooking[]): string | null {
   if (ds.length === 0) return null
   const whats = whatsInOrder(ds.flatMap((d) => d.whats))
   const sites = ds.flatMap((d) => d.sites)
-  return `Where a card adds more with ${inOrder(whats)} booked direct, its figure counts them that way, without ${siteRates(sites).text}.`
+  return `Where a card adds more with ${inOrder(whats)} booked direct, its figure counts them that way, leaving out ${siteRates(sites).text}.`
 }
 
 // What adding a card (or keeping one) adds, like with like: `withCard` and

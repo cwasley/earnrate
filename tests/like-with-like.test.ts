@@ -26,7 +26,7 @@ const TODAY = '2026-12-12'
 const FLEX_SENTENCE =
   "Counts flights booked direct, where the 5% Freedom Flex earns through Chase Travel doesn't apply."
 const FLEX_LIST =
-  'Where a card adds more with flights and hotels booked direct, its figure counts them that way, without the 5% Freedom Flex earns through Chase Travel.'
+  'Where a card adds more with flights and hotels booked direct, its figure counts them that way, leaving out the 5% Freedom Flex earns through Chase Travel.'
 
 let catalog: Catalog
 let lines: ResolvedLine[]
@@ -190,14 +190,14 @@ describe(
 
     test("under a list, flights come before hotels and a card's rates go up", () => {
       expect(directBookingListText(additions('ventureX').direct)).toBe(
-        'Where a card adds more with flights and hotels booked direct, its figure counts them that way, without the 5x and 10x Capital One Venture X earns through Capital One Travel.',
+        'Where a card adds more with flights and hotels booked direct, its figure counts them that way, leaving out the 5x and 10x Capital One Venture X earns through Capital One Travel.',
       )
     })
 
     test('under a list, two sites are one plain sentence', () => {
       const text = directBookingListText(additions('flexVentureX').direct) ?? ''
       expect(text).toBe(
-        'Where a card adds more with flights and hotels booked direct, its figure counts them that way, without the 10x Capital One Venture X earns through Capital One Travel and the 5% Freedom Flex earns through Chase Travel.',
+        'Where a card adds more with flights and hotels booked direct, its figure counts them that way, leaving out the 10x Capital One Venture X earns through Capital One Travel and the 5% Freedom Flex earns through Chase Travel.',
       )
       expect(text.split('. ')).toHaveLength(1)
     })
