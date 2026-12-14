@@ -901,6 +901,14 @@ function categoryWords(catalog: Catalog, id: string): string[] {
 
 const SAYS_US = /\bU\.S\.|\bUnited States\b/
 
+// A quote names a word only as a whole word, plural or not: "Avis" isn't
+// in "Avison", nor "travel" in "TravelBank".
+const namesWord = (quote: string, word: string) =>
+  new RegExp(
+    `(?<![\\p{L}\\p{N}])${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:s|es)?(?![\\p{L}\\p{N}])`,
+    'u',
+  ).test(quote)
+
 // data/perks.yaml's trip_credits: each a matched credit on file, listed once,
 // whose quotes name every kind of booking it's tagged with (and the U.S.
 // when it pays only there), and whose own `match` covers each kind: a
@@ -958,7 +966,7 @@ function tripCreditsProblems(catalog: Catalog): string[] {
             : [],
         ),
       ]
-      if (!quotes.some((q) => words.some((w) => q.includes(w))))
+      if (!quotes.some((q) => words.some((w) => namesWord(q, w))))
         problems.push(`${where}: no quote for the credit names ${kind}`)
       const covered =
         (match.categories ?? []).some((c) => categoryMatches(c, kind)) ||
