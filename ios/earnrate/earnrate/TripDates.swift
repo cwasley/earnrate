@@ -328,8 +328,14 @@ struct TripTodoRow: View {
                     Text(trip.title)
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(Color.primary)
-                    Text("\(Text(trip.detail).foregroundStyle(Color.inkSecondary)) · \(Text(trip.when).foregroundStyle(Color.caution))")
-                        .font(.footnote)
+                    Group {
+                        if let detail = trip.detail {
+                            Text("\(Text(detail).foregroundStyle(Color.inkSecondary)) · \(Text(trip.when).foregroundStyle(Color.caution))")
+                        } else {
+                            Text(trip.when).foregroundStyle(Color.caution)
+                        }
+                    }
+                    .font(.footnote)
                 }
                 .fixedSize(horizontal: false, vertical: true)
             }

@@ -7344,7 +7344,8 @@ function tripSheet(): TripSheet {
 export type TripTodo = {
   flag: string
   title: string // "Your trip to Japan"
-  detail: string // "Mar 12 to 22"
+  // "Mar 12 to 22" before it leaves; during it `when` says the back day.
+  detail: string | null
   when: string // "Starts in 12 days", "Through Mar 22"
 }
 
@@ -7356,7 +7357,7 @@ function tripTodo(raw: unknown, today: string): TripTodo | null {
   return {
     flag: flagOf(trip.country.code),
     title: TRIP.todoTitle(tripPlaceWords(trip.country)),
-    detail: tripWhen(trip.from, trip.to, today),
+    detail: trip.from > today ? tripWhen(trip.from, trip.to, today) : null,
     when:
       trip.from > today
         ? TRIP.todoWhen(daysBetween(today, trip.from))
