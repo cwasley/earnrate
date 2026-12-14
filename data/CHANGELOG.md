@@ -2,6 +2,19 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.13.2
+
+Fourteen new cards, from issuers earnrate already reads, chosen by how many people hold them, bringing the catalog to 126 cards. Each is modeled from its issuer's own pages, read on 2026-12-13, with quotes the weekly source check reads from now on.
+
+- Chase: Disney Visa (`chase-disney-visa`), Disney Premier Visa (`chase-disney-premier-visa`) and Disney Inspire Visa (`chase-disney-inspire-visa`), earning Disney Rewards Dollars; World of Hyatt (`chase-world-of-hyatt`) and World of Hyatt Business (`chase-world-of-hyatt-business`), with their Discoverist status as perks.
+- U.S. Bank: Prime Business World Elite Mastercard (`usbank-amazon-prime-business`) and Amazon Business World Elite Mastercard (`usbank-amazon-business`), 5% or 3% at Amazon, Amazon Business, AWS and Whole Foods and an automatic top three of categories at 2%.
+- Synchrony: OnePay CashRewards Mastercard (`onepay-cashrewards-mastercard`), 5% at Walmart with Walmart+ and 3% without; Amazon Store Card (`amazon-store-card`); MyLowe's Rewards Credit Card (`mylowes-rewards-credit-card`); TJX Rewards Platinum Mastercard (`tjx-rewards-platinum-mastercard`) and TJX Rewards Credit Card (`tjx-rewards-credit-card`).
+- Barclays: Gap Encore Mastercard (`barclays-gap-encore-mastercard`) and Gap Encore Credit Card (`barclays-gap-encore-credit-card`). Barclays' own pages couldn't be read, so their annual and foreign transaction fees aren't on file yet.
+
+Eleven stores are new (Walt Disney World, Disneyland Resort, the Disney Store, Aulani, Adventures by Disney, Amazon Business, AWS, Walmart Fuel Station, Homesense, Gap Factory, Banana Republic Factory), with four currencies (World of Hyatt points at a cautious 1¢, Disney Rewards Dollars, TJX Rewards points, Gap Encore points at 0.2¢) and the Walmart+ membership. Hyatt joins the hotel brands, so a Hyatt answer names both World of Hyatt cards.
+
+With the Amazon Business World Elite Mastercard as the best no-fee business card, Amex Business Gold's fee check reads about even, not ahead, if you use only its ChatGPT credit.
+
 ## 2026.12.13.1
 
 Capital One Travel (`capital-one-travel`), Citi Travel (`citi-travel`) and Bilt Travel (`bilt-travel`) now have an entry for the whole site in `data/travel-sites.yaml`, saying what each sells: flights, hotels and car rentals. None of the three banks' pages says the site sells cruises (Capital One Travel's [terms](https://travel.capitalone.com/terms-of-service/) have sections for flights, hotels, vacation rentals, packages, rental cars and activities; Citi Travel's [FAQ](https://www.citi.com/citi-partner/cititravel/login) says hotels, flights, car rentals and attractions; Bilt's help articles say flights, hotels and rental cars; all read in a browser on 2026-12-13), so a cruise line booked through one of them, such as "Carnival through Capital One Travel", is now an unknown store answered as a guess, as "cruise through Citi Travel" already was. It had been answered as the site itself, "a sure answer", at the site's rate. Vacation rentals, activities and attractions have no category of their own, so they aren't listed.
