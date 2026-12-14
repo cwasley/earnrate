@@ -25,6 +25,10 @@ choices:
     pick: 1
     period: month
     automatic: true
+    names:
+      health-and-wellness: health and wellness
+      home-improvement-and-furnishings: home improvement and home furnishings
+      live-entertainment-and-streaming: live entertainment and streaming
     options:
       dining: [dining]
       gas-and-ev-charging: [gas, ev_charging]

@@ -66,8 +66,7 @@
 # everywhere else, in its rule).
 - id: military_base
   name: Military base stores
-  aliases:
-    [military base, base exchange, military exchange, base store]
+  aliases: [military base, base exchange, military exchange, base store]
 
 - id: convenience_store
   name: Convenience stores

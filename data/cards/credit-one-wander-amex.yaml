@@ -1,0 +1,63 @@
+id: credit-one-wander-amex
+name: Credit One Bank Wander American Express Card
+short_name: C1 Wander
+color: '#1c2f5c'
+issuer: credit-one
+network: amex
+currency: cash
+last_verified: 2026-12-13
+verified_by: claude
+# Credit One's pages draw their text with scripts. The terms page needs the
+# card's product code in its address.
+source_urls:
+  - https://www.creditonebank.com/credit-cards/wander-american-express
+  - https://www.creditonebank.com/terms/7as?pc=WXD8
+# Paid as points worth 1¢ each as a statement credit, so a point here is 1%.
+base_rate: 1
+annual_fee: 95
+foreign_transaction_fee: 0
+rules:
+  - id: travel-partner-hotels-cars
+    match:
+      { merchants: [credit-one-travel-hotels, credit-one-travel-car-rentals] }
+    rate: 10
+    note: Hotels and car rentals booked through Credit One's travel partner, opened from the link in Credit One's app or online account. 5 points come when you book and 5 more after the stay or rental. A hotel and car booked together as a package earn 5.
+  - id: travel-dining-gas
+    match: { categories: [travel, dining, gas] }
+    exclude: { categories: [travel.cruise, travel.campgrounds] }
+    rate: 5
+    note: Flights, travel agencies and tour operators, and hotels and car rentals booked anywhere else; restaurants; and gas. Cruise lines, timeshares and hostels earn 1, as do oil, propane and home heating companies.
+evidence:
+  - rule: base_rate
+    url: https://www.creditonebank.com/terms/7as?pc=WXD8
+    quote: '1 point on all other purchases, including the non-eligible purchases listed above.'
+  - rule: base_rate
+    url: https://www.creditonebank.com/terms/7as?pc=WXD8
+    quote: 'Each point redeemed for a statement credit is worth $0.01 (1,000 = $10)'
+  - rule: travel-partner-hotels-cars
+    url: https://www.creditonebank.com/terms/7as?pc=WXD8
+    quote: '10 points on eligible hotel (as defined below) and car rental purchases using the designated travel provider'
+  - rule: travel-partner-hotels-cars
+    url: https://www.creditonebank.com/credit-cards/wander-american-express
+    quote: '10% Cash Back Rewards* on eligible hotels and car rentals booked using the Credit One Bank travel partner'
+  - rule: travel-partner-hotels-cars
+    url: https://www.creditonebank.com/terms/7as?pc=WXD8
+    quote: 'If you book the hotel and car rental as a package, you will only receive 5 points'
+  - rule: travel-dining-gas
+    url: https://www.creditonebank.com/terms/7as?pc=WXD8
+    quote: '5 points on eligible purchases in the travel category (flights, travel agencies, and tour operators;'
+  - rule: travel-dining-gas
+    url: https://www.creditonebank.com/terms/7as?pc=WXD8
+    quote: 'eligible restaurants and gasoline.'
+  - rule: travel-dining-gas
+    url: https://www.creditonebank.com/credit-cards/wander-american-express
+    quote: '5% Cash Back Rewards* on eligible dining, gas, and travel purchases'
+  - rule: travel-dining-gas
+    url: https://www.creditonebank.com/terms/7as?pc=WXD8
+    quote: 'oil, propane, home heating companies, cruise lines; timeshares; and hostels.'
+  - rule: annual_fee
+    url: https://www.creditonebank.com/credit-cards/wander-american-express
+    quote: 'Card has an annual fee of $95.'
+  - rule: foreign_transaction_fee
+    url: https://www.creditonebank.com/credit-cards/wander-american-express
+    quote: 'does not have a foreign transaction fee.'

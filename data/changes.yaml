@@ -3,6 +3,55 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.13.3'
+  date: 2026-12-13
+  changes:
+    - cause: addition
+      cards:
+        [
+          usaa-eagle-adapt,
+          usaa-eagle-ascend,
+          usaa-eagle-ascend-secured,
+          usaa-cashback-rewards-plus,
+          usaa-preferred-cash-rewards,
+          usaa-eagle-navigator,
+          credit-one-platinum-x5,
+          credit-one-omni-rewards-amex,
+          credit-one-premier-amex,
+          credit-one-wander-amex,
+          credit-one-platinum-rewards-visa,
+          credit-one-platinum-rewards-no-fee,
+          credit-one-platinum-rebuilding,
+          credit-one-amex-rebuilding,
+          credit-one-secured,
+        ]
+      summary: "Fifteen cards are new, each from its bank's own pages: USAA's six reward cards for its members, including Eagle Adapt, Eagle Ascend, Cashback Rewards Plus and Eagle Navigator, and nine Credit One Bank cards, including Platinum X5, Omni Rewards and Wander. Answers for every store and category can now name them, and the weekly source check reads their pages."
+    - cause: addition
+      issuers: [usaa, credit-one]
+      summary: USAA and Credit One Bank are new banks, so a search for either finds their cards.
+    - cause: addition
+      memberships: [usaa]
+      summary: USAA membership is new, for current and former military, their spouses and members' children. USAA's cards need it.
+    - cause: addition
+      categories: [military_base]
+      summary: Stores on U.S. military bases, such as exchanges and commissaries, are a kind of place of their own, since USAA's Cashback Rewards Plus card pays 5% there.
+    - cause: addition
+      merchants:
+        [
+          army-air-force-exchange,
+          navy-exchange,
+          marine-corps-exchange,
+          coast-guard-exchange,
+          commissary,
+          credit-one-travel,
+          credit-one-travel-hotels,
+          credit-one-travel-car-rentals,
+        ]
+      summary: The military exchanges and commissaries are known by name, and so is Credit One's travel partner, where the Wander card pays 10 points on hotels and car rentals. A commissary still counts as a grocery store for every other card.
+    - cause: addition
+      currencies: [usaa-rewards]
+      summary: USAA Rewards points, which the Eagle Navigator card earns, count at 1 cent toward travel and 0.7 cents as cash back, from USAA's terms.
+
 - version: '2026.12.13.2'
   date: 2026-12-13
   changes:

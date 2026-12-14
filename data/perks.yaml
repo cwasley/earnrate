@@ -1700,6 +1700,18 @@ card_perks:
             quote: 'Exclusive benefit: TSA PreCheck® or Global Entry® credit'
           - url: https://www.usaa.com/banking/credit-cards-public/rewards/travel-eagle-navigator/
             quote: 'Enjoy up to $120 in a statement credit every 4 years'
+  - card: credit-one-platinum-x5
+    perks: []
+  - card: credit-one-premier-amex
+    perks: []
+  - card: credit-one-wander-amex
+    perks: []
+  - card: credit-one-platinum-rewards-visa
+    perks: []
+  - card: credit-one-platinum-rebuilding
+    perks: []
+  - card: credit-one-amex-rebuilding
+    perks: []
 
 # Co-brand cards and the airline, hotel or store whose name they carry, one
 # brand a card. Atmos Rewards is Alaska's and Hawaiian's program; its cards

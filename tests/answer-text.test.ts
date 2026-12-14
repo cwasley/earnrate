@@ -613,7 +613,7 @@ describe('answers', () => {
       'best_cards_for',
       { merchant: 'doordash' },
     )
-    expect(out).toMatch(/\n10\. PNC Cash Rewards Visa Credit Card +3%/)
+    expect(out).toMatch(/\n10\. Venmo Credit Card +3%/)
     expect(out).not.toContain('With a Robinhood Gold membership')
     expect(out).not.toContain("With a Sam's Club membership")
     expect(out).toContain(

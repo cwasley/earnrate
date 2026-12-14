@@ -2945,12 +2945,12 @@ describe('#39 cards that need a membership, when every card is ranked', () => {
   goldenTest(
     '#39b a card that needs a membership is named only where it would have placed',
     () => {
-      const top4 = topOf(groceries(), 4)
-      expect(top4.membersOnly.map((e) => e.cardId)).toEqual([
+      const top5 = topOf(groceries(), 5)
+      expect(top5.membersOnly.map((e) => e.cardId)).toEqual([
         'verizon-visa-card',
       ])
-      // 4%, the same as #3: a tie isn't named.
-      expect(topOf(groceries(), 3).membersOnly).toEqual([])
+      // 4%, the same as #4: a tie isn't named.
+      expect(topOf(groceries(), 4).membersOnly).toEqual([])
       const top1 = topOf(groceries(), 1)
       expect(top1.membersOnly).toEqual([])
     },
@@ -2961,7 +2961,7 @@ describe('#39 cards that need a membership, when every card is ranked', () => {
     () => {
       const r = groceries(['verizon-account'])
       const ids = r.ranked.map((e) => e.cardId)
-      expect(ids.indexOf('verizon-visa-card')).toBe(2)
+      expect(ids.indexOf('verizon-visa-card')).toBe(3)
       expect(r.membersOnly.some((e) => e.cardId === 'verizon-visa-card')).toBe(
         false,
       )
@@ -3368,11 +3368,15 @@ describe('#40 keep or replace a fee card', () => {
       const robinhood: unknown = expect.stringMatching(
         /^With a Robinhood Gold membership, Robinhood Gold adds about \$[\d,]+ a year after its fee\.$/,
       )
+      const usaa: unknown = expect.stringMatching(
+        /^With a USAA membership, USAA Eagle Adapt Visa adds about \$[\d,]+ a year after its fee; /,
+      )
       expect(k.members).toEqual([
         robinhood,
         expect.stringMatching(
           /^With a Verizon wireless or Fios account, Verizon Visa adds about \$[\d,]+ a year after its fee\.$/,
         ),
+        usaa,
       ])
       const member = ask(
         reserve(
@@ -5138,7 +5142,7 @@ describe('#48 a kind of travel counts each card’s own travel site', () => {
         'Only for hotels booked through Citi Travel.',
       )
       expect(r.notes).toContain(
-        'Booked direct or at the hotel: Wells Fargo Autograph Journey, 5%.',
+        'Booked direct or at the hotel: Credit One Bank Wander American Express, 5%.',
       )
       expectSome(r.assumptions, /own travel site/)
     },
@@ -5156,7 +5160,9 @@ describe('#48 a kind of travel counts each card’s own travel site', () => {
       expect(t.reminder).toBe(
         'Only for prepaid flights booked through Chase Travel.',
       )
-      expect(r.notes).toContain('Booked direct: Amex Platinum, 5%.')
+      expect(r.notes).toContain(
+        'Booked direct: Credit One Bank Wander American Express, 5%.',
+      )
     },
   )
 

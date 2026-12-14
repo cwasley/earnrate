@@ -303,8 +303,13 @@ test("a members-only card's rates share one line on the cheat sheet", async () =
   const { catalogCheatSheet, EVERYDAY_PURCHASES } =
     await import('../src/engine/cheat-sheet.ts')
   const { ALL_PERSONAL_CARDS } = await import('../src/engine/explore.ts')
+  // Without Credit One Wander, whose 5% on gas, dining and travel would
+  // leave Costco Anywhere no line to share.
   const sheet = catalogCheatSheet(
-    catalog,
+    {
+      ...catalog,
+      cards: catalog.cards.filter((c) => c.id !== 'credit-one-wander-amex'),
+    },
     TODAY,
     {
       filters: { ...ALL_PERSONAL_CARDS, kind: 'cash' },

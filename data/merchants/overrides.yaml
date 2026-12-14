@@ -1837,3 +1837,27 @@
   # A grocery store to every other card; USAA counts it as a military base
   # purchase, so its rule names it.
   category: grocery.supermarket
+# Credit One's travel partner: a booking site opened from the link in Credit
+# One's app or online account. The Wander card earns 10 points on hotels and
+# car rentals booked there. Credit One doesn't name the site, which it says
+# may change, so it has no domain.
+- id: credit-one-travel
+  kind: portal
+  name: Credit One's travel partner
+  aliases: [credit one travel]
+  category: travel
+  booked_via: [credit-one-travel-hotels, credit-one-travel-car-rentals]
+- {
+    id: credit-one-travel-hotels,
+    kind: booking,
+    name: Hotel through Credit One's travel partner,
+    aliases: [credit one travel hotel],
+    category: travel,
+  }
+- {
+    id: credit-one-travel-car-rentals,
+    kind: booking,
+    name: Car rental through Credit One's travel partner,
+    aliases: [credit one travel car rental],
+    category: travel,
+  }
