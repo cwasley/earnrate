@@ -278,6 +278,11 @@ private struct AnswerList: View {
                     }
                 }
             }
+            // Resized while a sheet covers it (an iPhone Duo folding), the list
+            // keeps measuring this header at the old width and cuts a headline
+            // that grows after it to one line. A section with a new id is
+            // measured afresh.
+            .id(answer.pick?.detail)
 
             if let credit = answer.pick?.siteCredit {
                 Section {
