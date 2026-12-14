@@ -8,6 +8,13 @@
         "by": "automatic"
       }
     },
+    "amazon-store-card": {
+      "full": {
+        "passed": "2026-12-14",
+        "hash": "a9f8455fb037513b",
+        "by": "browser"
+      }
+    },
     "amex-blue-business-cash": {
       "offers": {
         "passed": "2026-12-14",
@@ -327,6 +334,20 @@
         "by": "browser"
       }
     },
+    "barclays-gap-encore-credit-card": {
+      "full": {
+        "passed": "2026-12-14",
+        "hash": "056579339efa214f",
+        "by": "automatic"
+      }
+    },
+    "barclays-gap-encore-mastercard": {
+      "full": {
+        "passed": "2026-12-14",
+        "hash": "8ed0070691cdf815",
+        "by": "automatic"
+      }
+    },
     "barclays-jetblue-plus": {
       "offers": {
         "passed": "2026-12-14",
@@ -394,15 +415,15 @@
     "capital-one-kohls-card": {
       "full": {
         "passed": "2026-12-14",
-        "hash": "9a02f2a2938128bb",
-        "by": "automatic"
+        "hash": "39c3c4f69309daff",
+        "by": "browser"
       }
     },
     "capital-one-kohls-rewards-visa": {
       "full": {
         "passed": "2026-12-14",
-        "hash": "67098afa974c7e9b",
-        "by": "automatic"
+        "hash": "e97c897f4d6873e5",
+        "by": "browser"
       }
     },
     "capital-one-quicksilver": {
@@ -432,7 +453,7 @@
       },
       "full": {
         "passed": "2026-12-14",
-        "hash": "e936c8150af7e068",
+        "hash": "03b973de5e23b3b4",
         "by": "automatic"
       }
     },
@@ -532,11 +553,47 @@
         "by": "automatic"
       }
     },
+    "chase-disney-inspire-visa": {
+      "offers": {
+        "passed": "2026-12-14",
+        "hash": "ccc81b38eaba70b3",
+        "by": "automatic"
+      },
+      "full": {
+        "passed": "2026-12-14",
+        "hash": "b5a8cc86afe4de50",
+        "by": "automatic"
+      }
+    },
+    "chase-disney-premier-visa": {
+      "offers": {
+        "passed": "2026-12-14",
+        "hash": "402c46660c4d745c",
+        "by": "automatic"
+      },
+      "full": {
+        "passed": "2026-12-14",
+        "hash": "961970b8d39db3ba",
+        "by": "automatic"
+      }
+    },
+    "chase-disney-visa": {
+      "offers": {
+        "passed": "2026-12-14",
+        "hash": "490983741cddaa8e",
+        "by": "automatic"
+      },
+      "full": {
+        "passed": "2026-12-14",
+        "hash": "d591154a18b669c2",
+        "by": "automatic"
+      }
+    },
     "chase-freedom-flex": {
       "offers": {
         "passed": "2026-12-14",
         "hash": "8f0b37dbf2e0ac99",
-        "by": "hand"
+        "by": "automatic"
       },
       "full": {
         "passed": "2026-12-14",
@@ -579,12 +636,12 @@
       "offers": {
         "passed": "2026-12-14",
         "hash": "e6e56e7e15a2d39d",
-        "by": "browser"
+        "by": "automatic"
       },
       "full": {
         "passed": "2026-12-14",
         "hash": "ee3ffc8e16e79edc",
-        "by": "browser"
+        "by": "automatic"
       }
     },
     "chase-ihg-one-rewards-premier": {
@@ -670,7 +727,7 @@
       "offers": {
         "passed": "2026-12-14",
         "hash": "19155a34d3fb6cb2",
-        "by": "hand"
+        "by": "automatic"
       },
       "full": {
         "passed": "2026-12-14",
@@ -826,12 +883,31 @@
       "offers": {
         "passed": "2026-12-14",
         "hash": "ad77048b1826034f",
-        "by": "hand"
+        "by": "automatic"
       },
       "full": {
         "passed": "2026-12-14",
         "hash": "913bb3ce24ebbe87",
-        "by": "hand"
+        "by": "automatic"
+      }
+    },
+    "chase-world-of-hyatt": {
+      "full": {
+        "passed": "2026-12-14",
+        "hash": "cb62d5e5f0a91c96",
+        "by": "automatic"
+      }
+    },
+    "chase-world-of-hyatt-business": {
+      "offers": {
+        "passed": "2026-12-14",
+        "hash": "62758fabf239deae",
+        "by": "automatic"
+      },
+      "full": {
+        "passed": "2026-12-14",
+        "hash": "bd1f1ffbe85373cf",
+        "by": "automatic"
       }
     },
     "citi-aadvantage-business": {
@@ -970,6 +1046,84 @@
         "by": "automatic"
       }
     },
+    "credit-one-amex-rebuilding": {
+      "offers": {
+        "passed": "2026-12-14",
+        "hash": "737d00217ce85e42",
+        "by": "browser"
+      },
+      "full": {
+        "passed": "2026-12-14",
+        "hash": "02df764934f29ee1",
+        "by": "browser"
+      }
+    },
+    "credit-one-omni-rewards-amex": {
+      "offers": {
+        "passed": "2026-12-14",
+        "hash": "69008af318231c57",
+        "by": "browser"
+      },
+      "full": {
+        "passed": "2026-12-14",
+        "hash": "b74e065f55580904",
+        "by": "browser"
+      }
+    },
+    "credit-one-platinum-rebuilding": {
+      "offers": {
+        "passed": "2026-12-14",
+        "hash": "773da5a90f3b1e49",
+        "by": "browser"
+      },
+      "full": {
+        "passed": "2026-12-14",
+        "hash": "dc56d61d8d5cf4b0",
+        "by": "browser"
+      }
+    },
+    "credit-one-platinum-rewards-no-fee": {
+      "full": {
+        "passed": "2026-12-14",
+        "hash": "13aa7e93f9721300",
+        "by": "browser"
+      }
+    },
+    "credit-one-platinum-rewards-visa": {
+      "full": {
+        "passed": "2026-12-14",
+        "hash": "724cfe1e2d214698",
+        "by": "browser"
+      }
+    },
+    "credit-one-platinum-x5": {
+      "full": {
+        "passed": "2026-12-14",
+        "hash": "248d0ccd477e1adf",
+        "by": "browser"
+      }
+    },
+    "credit-one-premier-amex": {
+      "full": {
+        "passed": "2026-12-14",
+        "hash": "948f0c1aa5bc765b",
+        "by": "browser"
+      }
+    },
+    "credit-one-secured": {
+      "full": {
+        "passed": "2026-12-14",
+        "hash": "387c89e577c57db9",
+        "by": "browser"
+      }
+    },
+    "credit-one-wander-amex": {
+      "full": {
+        "passed": "2026-12-14",
+        "hash": "f9ac714b18a85504",
+        "by": "browser"
+      }
+    },
     "discover-it-cash-back": {
       "offers": {
         "passed": "2026-12-14",
@@ -1046,6 +1200,18 @@
         "by": "automatic"
       }
     },
+    "onepay-cashrewards-mastercard": {
+      "offers": {
+        "passed": "2026-12-14",
+        "hash": "2d6f7db2e2e546d3",
+        "by": "automatic"
+      },
+      "full": {
+        "passed": "2026-12-14",
+        "hash": "cfa3f6d89886e0c1",
+        "by": "automatic"
+      }
+    },
     "paypal-cashback-mastercard": {
       "full": {
         "passed": "2026-12-14",
@@ -1069,7 +1235,7 @@
       "offers": {
         "passed": "2026-12-14",
         "hash": "302caddad678cabb",
-        "by": "hand"
+        "by": "browser"
       },
       "full": {
         "passed": "2026-12-14",
@@ -1126,12 +1292,68 @@
       "offers": {
         "passed": "2026-12-14",
         "hash": "60451b0909ee8bb8",
-        "by": "hand"
+        "by": "automatic"
       },
       "full": {
         "passed": "2026-12-14",
         "hash": "29b299a98d9311bb",
         "by": "hand"
+      }
+    },
+    "tjx-rewards-credit-card": {
+      "full": {
+        "passed": "2026-12-14",
+        "hash": "2f05154f2b98fd61",
+        "by": "browser"
+      }
+    },
+    "tjx-rewards-platinum-mastercard": {
+      "full": {
+        "passed": "2026-12-14",
+        "hash": "db9f8ee4cd2f75df",
+        "by": "browser"
+      }
+    },
+    "usaa-cashback-rewards-plus": {
+      "full": {
+        "passed": "2026-12-14",
+        "hash": "06daf6d11f15736b",
+        "by": "browser"
+      }
+    },
+    "usaa-eagle-adapt": {
+      "full": {
+        "passed": "2026-12-14",
+        "hash": "3fd363ac6bfb21e5",
+        "by": "browser"
+      }
+    },
+    "usaa-eagle-ascend": {
+      "full": {
+        "passed": "2026-12-14",
+        "hash": "b04ee06772392a80",
+        "by": "browser"
+      }
+    },
+    "usaa-eagle-ascend-secured": {
+      "full": {
+        "passed": "2026-12-14",
+        "hash": "34face4dcebe1a90",
+        "by": "browser"
+      }
+    },
+    "usaa-eagle-navigator": {
+      "full": {
+        "passed": "2026-12-14",
+        "hash": "09fa4e7d15712d74",
+        "by": "browser"
+      }
+    },
+    "usaa-preferred-cash-rewards": {
+      "full": {
+        "passed": "2026-12-14",
+        "hash": "bf6429664ef2b245",
+        "by": "browser"
       }
     },
     "usbank-altitude-connect": {
@@ -1155,6 +1377,20 @@
       "full": {
         "passed": "2026-12-14",
         "hash": "8ec14d458ad77189",
+        "by": "automatic"
+      }
+    },
+    "usbank-amazon-business": {
+      "full": {
+        "passed": "2026-12-14",
+        "hash": "88b84fdfd1dc4894",
+        "by": "automatic"
+      }
+    },
+    "usbank-amazon-prime-business": {
+      "full": {
+        "passed": "2026-12-14",
+        "hash": "c462d5fa9acaa571",
         "by": "automatic"
       }
     },
