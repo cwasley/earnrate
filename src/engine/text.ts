@@ -1227,11 +1227,15 @@ export const optionList = (names: string[]) =>
   names.join(names.some((n) => n.includes(',')) ? '; ' : ', ')
 
 // Like `listed`, in the given order: when a part has its own "and", the
-// last joiner takes a comma so the parts stay apart.
+// last joiner takes a comma so the parts stay apart. Not for an "and"
+// inside a name ("Renowned Hotels and Resorts stays"), which can't be read
+// as the joiner.
+const ownAnd = (part: string, joiner: string) =>
+  new RegExp(` ${joiner} (?![A-Z])`).test(part)
 export const inOrder = (parts: string[], joiner = 'and') =>
   parts.length <= 1
     ? (parts[0] ?? '')
-    : `${parts.slice(0, -1).join(', ')}${parts.some((p) => p.includes(` ${joiner} `)) ? ',' : ''} ${joiner} ${parts.at(-1) ?? ''}`
+    : `${parts.slice(0, -1).join(', ')}${parts.some((p) => ownAnd(p, joiner)) ? ',' : ''} ${joiner} ${parts.at(-1) ?? ''}`
 
 const NUMBERS: Record<string, string> = {
   one: '1',

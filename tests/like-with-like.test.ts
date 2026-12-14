@@ -16,6 +16,7 @@ import {
   type ResolvedLine,
   type WalletWhatIf,
 } from '../src/engine/simulate.ts'
+import { inOrder } from '../src/engine/text.ts'
 import { formatAdditions } from '../src/format/explore.ts'
 import type { Catalog } from '../src/schema/catalog.ts'
 import type { Wallet } from '../src/schema/wallet.ts'
@@ -199,6 +200,21 @@ describe(
         'Where a card adds more with flights and hotels booked direct, its figure counts them that way, without the 10x Capital One Venture X earns through Capital One Travel and the 5% Freedom Flex earns through Chase Travel.',
       )
       expect(text.split('. ')).toHaveLength(1)
+    })
+
+    test('two kinds, one with its own "and", take no comma between them', () => {
+      expect(
+        directBookingText({
+          lines: ['Flights', 'Hotels'],
+          whats: ['flights', 'Renowned Hotels and Resorts stays'],
+          sites: [{ card: 'United Quest', rate: '5x', site: 'Chase Travel' }],
+        }),
+      ).toBe(
+        "Counts flights and Renowned Hotels and Resorts stays booked direct, where the 5x United Quest earns through Chase Travel doesn't apply.",
+      )
+      expect(inOrder(['hotels', 'flights and cars', 'cruises'])).toBe(
+        'hotels, flights and cars, and cruises',
+      )
     })
 
     test.each([
