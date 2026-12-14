@@ -1791,18 +1791,28 @@ brand_only:
       - card: capital-one-rei-co-op-mastercard
         url: https://www.capitalone.com/credit-cards/rei/
         quote: 'REI Co-op Mastercard Rewards are not available via cash or check.'
+      # The page's footnote 6 sits between these two: "earned⁶ at REI".
       - card: capital-one-rei-co-op-mastercard
         url: https://www.capitalone.com/credit-cards/rei/
-        quote: 'You can shop at REI with your Total REI Rewards.'
+        quote: "your rewards can be redeemed as they're earned"
+      - card: capital-one-rei-co-op-mastercard
+        url: https://www.capitalone.com/credit-cards/rei/
+        quote: 'at REI, online or in-store.'
   - currency: kohls-rewards
     at: [kohls]
     evidence:
       - card: capital-one-kohls-rewards-visa
         url: https://www.capitalone.com/credit-cards/kohls/
         quote: 'Your rewards balance will be converted and issued in $5 Kohl’s Cash increments'
+      - card: capital-one-kohls-rewards-visa
+        url: https://www.kohls.com/feature/rewards-terms.jsp
+        quote: 'All issued Kohl’s Cash coupons can be redeemed at a Kohl’s store or online only during their stated redemption window.'
       - card: capital-one-kohls-card
         url: https://www.capitalone.com/credit-cards/kohls/
         quote: 'Your rewards balance will be converted and issued in $5 Kohl’s Cash increments'
+      - card: capital-one-kohls-card
+        url: https://www.kohls.com/feature/rewards-terms.jsp
+        quote: 'All issued Kohl’s Cash coupons can be redeemed at a Kohl’s store or online only during their stated redemption window.'
   - currency: nordy-club
     at: [nordstrom, nordstrom-rack]
     name: Nordstrom

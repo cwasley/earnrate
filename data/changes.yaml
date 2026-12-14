@@ -9,6 +9,11 @@
     - cause: addition
       currencies: [rei-rewards, kohls-rewards, nordy-club]
       summary: "These rewards can be spent only at REI, Kohl's, or Nordstrom and Nordstrom Rack, so they now count only on purchases there. Elsewhere the REI Co-op Mastercard, Kohl's Rewards Visa and Nordstrom Visa don't rank in answers from every card, Next card, Best setups or the score, and a wallet holding one sees what it earns and where it can be spent. No rate, credit or offer changed."
+    - cause: quote
+      cards: [capital-one-kohls-rewards-visa, capital-one-kohls-card]
+      field: source_urls
+      summary: Kohl's Rewards terms are now a source of both Kohl's cards, for where Kohl's Cash can be spent ("All issued Kohl’s Cash coupons can be redeemed at a Kohl’s store or online only during their stated redemption window."). No rate, credit or offer changed.
+      source: https://www.kohls.com/feature/rewards-terms.jsp
     - cause: addition
       merchants: [rei]
       field: domains
