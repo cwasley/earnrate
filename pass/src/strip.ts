@@ -19,12 +19,12 @@ const esc = (text: string) =>
   text.replace(/[&<>"']/g, (c) => `&#${String(c.charCodeAt(0))};`)
 
 // Inter semibold averages about half an em, so the card column (about 200pt
-// before a rate of up to 4 characters) holds 26 characters at 15px; each
+// before a rate of up to 3 characters) holds 26 characters at 15px; each
 // character of a longer rate ("costs 3%", "1x · TJX only") takes one from the
 // name. Pass names are at most 24 (PASS_NAME_MAX); anything longer is cut
 // short rather than overlap the rate.
 const FITS = 26
-const RATE_FITS = 4
+const RATE_FITS = 3
 
 export const cardFit = (name: string, rate = '') => {
   const fits = FITS - Math.max(0, rate.length - RATE_FITS)
