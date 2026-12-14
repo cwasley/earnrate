@@ -22,7 +22,7 @@ import {
   unwrapWalletKey,
   wrapWalletKey,
 } from './vault-crypto.ts'
-import type { VaultApi } from './vault.ts'
+import { DELETED, MOVING, type VaultApi } from './vault.ts'
 import { onSiteHost, SITE_CLIENT_ID, withSiteClient } from './site-client.ts'
 
 export const ORIGIN = 'https://mcp.earnrate.dev'
@@ -185,6 +185,9 @@ const verified = <T extends { clientName: string }>(
 export function makeAuth<Env extends AuthEnv>(
   vaultFor: VaultFor<Env>,
   onWalletCreated: (env: Env, kind: AppKind) => void = () => undefined,
+  // A failed step the person's request still succeeds without.
+  onCleanupFailed: (env: Env, path: string, e: SignInFailure) => void = () =>
+    undefined,
 ) {
   const server = new OAuthAuthorizationServer<Env>({
     issuer: ORIGIN,
@@ -446,7 +449,8 @@ export function makeAuth<Env extends AuthEnv>(
   // The wallet moves to a new object under the new code and a new key; the
   // old object is deleted, which signs out every app connected with the old
   // code. The old wallet is closed to changes from the moment it's read, so
-  // a card saved during the move is refused, not lost.
+  // a card saved during the move is refused, not lost. Once the old object is
+  // deleted the new code must be shown: it's the only way back in.
   async function changeCode(request: Request, env: Env): Promise<Response> {
     if (request.method === 'GET') return html(changeCodePage())
     if (request.method !== 'POST')
@@ -463,12 +467,13 @@ export function makeAuth<Env extends AuthEnv>(
 
     const moving = await oldVault.moveOut(oldKey)
     if (!moving) return html(changeCodePage(NO_MATCH), 400)
+    if (moving === 'moving') return html(changeCodePage(MOVING), 409)
     const next = newRecoveryCode()
     const keys = await keysFromCode(next)
     const walletKey = newWalletKey()
     const vault = vaultFor(env, keys.walletId)
     const failed = async () => {
-      await oldVault.reopen()
+      await oldVault.reopen(moving.token)
       return html(
         errorPage(
           "Couldn't change the code. Your current code still works.",
@@ -485,8 +490,21 @@ export function makeAuth<Env extends AuthEnv>(
       await vault.destroy()
       return failed()
     }
-    await oldVault.destroy()
-    await signOutEverywhere(env, oldKeys.walletId)
+    const finished = await oldVault.finishMove(moving.token)
+    if (finished !== 'finished') {
+      await vault.destroy()
+      if (finished === 'deleted') return html(changeCodePage(DELETED), 410)
+      return failed()
+    }
+    try {
+      await signOutEverywhere(env, oldKeys.walletId)
+    } catch (e) {
+      onCleanupFailed(
+        env,
+        '/change-code',
+        new SignInFailure('change-sign-out', e),
+      )
+    }
     return html(changedCodePage(next))
   }
 

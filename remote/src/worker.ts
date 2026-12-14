@@ -63,6 +63,9 @@ export class WalletObject extends DurableObject<Env> implements VaultApi {
   reopen(...a: Parameters<VaultApi['reopen']>) {
     return this.vault.reopen(...a)
   }
+  finishMove(...a: Parameters<VaultApi['finishMove']>) {
+    return this.vault.finishMove(...a)
+  }
   started(...a: Parameters<VaultApi['started']>) {
     return this.vault.started(...a)
   }

@@ -39,14 +39,18 @@ type Meta = {
   activeWeek?: number
 }
 
-const DELETED =
+export const DELETED =
   'This saved wallet was deleted. Sign in again to start a new one.'
-const MOVING =
-  "This wallet's recovery code is being changed, so it can't be changed right now. Try again in a minute, and if the code changed, sign in again with the new one."
+export const MOVING =
+  "This wallet's recovery code is being changed, so saves are paused. Try again in a minute; if the code changed, sign in again with the new one."
 
 // How long a wallet stays closed to changes while its code changes. A move
 // takes a few calls; this only matters if one stops halfway.
 const MOVE_MS = 60 * 1000
+
+// A move in progress (see moveOut). A bare time, an older Worker's format,
+// reads as a move no token matches.
+type Move = { since: number; token: string }
 
 // A new wallet nobody has used yet is deleted after a week; any use keeps
 // it for 13 months from then.
@@ -140,10 +144,13 @@ export class WalletVault {
     )
   }
 
-  // Whether the wallet is moving to a new recovery code (see moveOut).
-  private async moving(): Promise<boolean> {
-    const since = await this.storage.get<number>('moving')
-    return since !== undefined && this.now() - since < MOVE_MS
+  // The move in progress, if one started less than a minute ago.
+  private async move(): Promise<Move | null> {
+    const stored = await this.storage.get<Move | number>('moving')
+    if (stored === undefined) return null
+    const move =
+      typeof stored === 'number' ? { since: stored, token: '' } : stored
+    return this.now() - move.since < MOVE_MS ? move : null
   }
 
   // `whileMoving` is what a change answers while the code changes; reads
@@ -157,7 +164,7 @@ export class WalletVault {
     return this.serialized(async () => {
       const meta = await this.touch()
       if (!meta) return missing
-      if (whileMoving !== undefined && (await this.moving())) return whileMoving
+      if (whileMoving !== undefined && (await this.move())) return whileMoving
       return task(this.storeFor(meta, walletKey))
     })
   }
@@ -319,22 +326,41 @@ export class WalletVault {
   }
 
   // The wallet as it is when its recovery code starts to change, read in the
-  // same step that closes it to changes, so nothing saved during the move is
-  // lost. null when the wallet is gone. reopen() undoes it if the move fails;
-  // destroy() ends it.
-  moveOut(walletKey: string): Promise<{ wallet: Wallet | null } | null> {
+  // same step that closes it to changes, so a change during the move is
+  // refused, not lost. null when the wallet is gone, 'moving' while another
+  // move holds it. The token is that move's: reopen(token) undoes it if the
+  // move fails, finishMove(token) ends it.
+  moveOut(
+    walletKey: string,
+  ): Promise<{ wallet: Wallet | null; token: string } | 'moving' | null> {
     return this.serialized(async () => {
       const meta = await this.storage.get<Meta>('meta')
       if (!meta) return null
+      if (await this.move()) return 'moving' as const
       const wallet = await this.storeFor(meta, walletKey).load()
-      await this.storage.put('moving', this.now())
-      return { wallet }
+      const token = crypto.randomUUID()
+      await this.storage.put('moving', { since: this.now(), token })
+      return { wallet, token }
     })
   }
 
-  reopen(): Promise<void> {
+  reopen(token: string): Promise<void> {
     return this.serialized(async () => {
-      await this.storage.delete('moving')
+      if ((await this.move())?.token === token)
+        await this.storage.delete('moving')
+    })
+  }
+
+  // Deletes the wallet once it has moved, only if this move still holds it:
+  // 'deleted' when it was deleted meanwhile, 'expired' when the move's minute
+  // ran out (it may have taken changes since) or another move took over.
+  finishMove(token: string): Promise<'finished' | 'deleted' | 'expired'> {
+    return this.serialized(async () => {
+      if (!(await this.storage.get<Meta>('meta'))) return 'deleted' as const
+      if ((await this.move())?.token !== token) return 'expired' as const
+      await this.storage.deleteAlarm()
+      await this.storage.deleteAll()
+      return 'finished' as const
     })
   }
 
@@ -376,6 +402,7 @@ export type VaultApi = Pick<
   | 'record'
   | 'moveOut'
   | 'reopen'
+  | 'finishMove'
   | 'started'
   | 'destroy'
 >

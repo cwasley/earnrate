@@ -5,7 +5,7 @@ import {
   StreamableHTTPClientTransport,
 } from '@modelcontextprotocol/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import type { Env } from '../remote/src/app.ts'
+import { type Env, makeWorker } from '../remote/src/app.ts'
 import { ALIAS_RESOURCE, appKind, RESOURCE } from '../remote/src/auth.ts'
 import {
   keysFromCode,
@@ -15,7 +15,7 @@ import {
   unwrapWalletKey,
   wrapWalletKey,
 } from '../remote/src/vault-crypto.ts'
-import { WalletVault, weekStart } from '../remote/src/vault.ts'
+import { type VaultApi, WalletVault, weekStart } from '../remote/src/vault.ts'
 import { PAGE_SCRIPT, PAGE_SCRIPT_HASH } from '../remote/src/pages.ts'
 import { claimedLimitKey } from '../remote/src/requests.ts'
 import {
@@ -27,6 +27,7 @@ import { SAVED_WALLET_TOOLS } from '../src/mcp/server.ts'
 import { TODAY } from './golden/fixtures.ts'
 import { text } from './helpers.ts'
 import {
+  BUILD,
   catalog,
   deployment,
   memoryKv,
@@ -175,6 +176,85 @@ async function startWallet(d: ReturnType<typeof deployment>) {
     return unescape(/class="button" href="([^"]+)"/.exec(html)?.[1] ?? '')
   })
   return { token, code }
+}
+
+// Like deployment(), with `before` run ahead of every call to a vault and
+// the vaults on `now`.
+function hookedDeployment(
+  before: (walletId: string, call: string) => Promise<void>,
+  now: () => number = Date.now,
+): ReturnType<typeof deployment> {
+  const storages = new Map<string, ReturnType<typeof memoryStorage>>()
+  const vaults = new Map<string, VaultApi>()
+  const worker = makeWorker<Env>(
+    { catalog, version: '0.0.0-test', build: BUILD },
+    (_env, walletId) => {
+      let vault = vaults.get(walletId)
+      if (!vault) {
+        const storage = memoryStorage()
+        storages.set(walletId, storage)
+        const inner = new WalletVault(storage, catalog, now)
+        vault = new Proxy(inner, {
+          get: (target, call) => {
+            const value: unknown = Reflect.get(target, call)
+            if (typeof value !== 'function' || typeof call !== 'string')
+              return value
+            return async (...args: unknown[]) => {
+              await before(walletId, call)
+              return (value as (...a: unknown[]) => unknown).apply(target, args)
+            }
+          },
+        })
+        vaults.set(walletId, vault)
+      }
+      return vault
+    },
+    () => TODAY,
+  )
+  const env: Env = { OAUTH_KV: memoryKv() }
+  const ctx = { waitUntil: () => undefined }
+  const fetch = (
+    input: string | Request,
+    init?: RequestInit,
+    extra: Partial<Env> = {},
+  ) =>
+    worker.fetch(
+      typeof input === 'string'
+        ? new Request(`${ORIGIN}${input}`, init)
+        : input,
+      { ...env, ...extra },
+      ctx,
+    )
+  return { worker, env, fetch, storages }
+}
+
+const changeCode = (
+  d: ReturnType<typeof deployment>,
+  code: string,
+  extra: Partial<Env> = {},
+) =>
+  d.fetch(
+    '/change-code',
+    {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ code }).toString(),
+    },
+    extra,
+  )
+
+const shownCode = (html: string) =>
+  /<div class="code">([^<]+)<\/div>/.exec(html)?.[1] ?? null
+
+async function cardsUnder(d: ReturnType<typeof deployment>, code: string) {
+  const token = await signIn(d, async (_page, post) => {
+    const res = await post({ choice: 'recover', code })
+    return res.headers.get('location') ?? ''
+  })
+  const listed = await (
+    await connect(d, token)
+  ).callTool({ name: 'list_wallet', arguments: {} })
+  return text(listed)
 }
 
 const post = (
@@ -1571,6 +1651,230 @@ describe('anonymous saved wallets', () => {
     expect(text(listed)).toContain('amex-gold')
   })
 
+  test('the new code is shown even if signing out the old apps fails', async () => {
+    const d = deployment()
+    const first = await startWallet(d)
+    await (
+      await connect(d, first.token)
+    ).callTool({ name: 'add_card', arguments: { cardId: 'amex-gold' } })
+    const points: { blobs?: string[] }[] = []
+    const changed = await changeCode(d, first.code, {
+      OAUTH_KV: {
+        ...(d.env.OAUTH_KV as ReturnType<typeof memoryKv>),
+        list: () => Promise.reject(new Error('KV list limit exceeded')),
+      },
+      USAGE: { writeDataPoint: (p) => points.push(p) },
+    })
+    expect(changed.status).toBe(200)
+    const next = shownCode(await changed.text())
+    expect(next).not.toBeNull()
+    expect(points.map((p) => p.blobs)).toEqual([
+      ['error:/change-code:change-sign-out:Error', 'signed-out'],
+    ])
+    expect(await cardsUnder(d, next ?? '')).toContain('amex-gold')
+    expect(
+      (await post(d, '/', callTool('list_wallet'), first.token)).status,
+    ).toBe(401)
+    const again = await changeCode(d, first.code)
+    expect(again.status).toBe(400)
+    expect(await again.text()).toContain('No saved wallet matches')
+  })
+
+  test('a wallet deleted while its code changes stays deleted', async () => {
+    let during: (() => Promise<void>) | null = null
+    const d = hookedDeployment(async (_walletId, call) => {
+      const run = during
+      if (call === 'finishMove' && run) {
+        during = null
+        await run()
+      }
+    })
+    const first = await startWallet(d)
+    const client = await connect(d, first.token)
+    await client.callTool({
+      name: 'add_card',
+      arguments: { cardId: 'amex-gold' },
+    })
+    during = async () => {
+      const deleted = await client.callTool({
+        name: 'delete_wallet',
+        arguments: { confirm: true, cards: 1 },
+      })
+      expect(deleted.isError).toBeFalsy()
+    }
+    const changed = await changeCode(d, first.code)
+    expect(during).toBeNull()
+    expect(changed.status).toBe(410)
+    const page = await changed.text()
+    expect(shownCode(page)).toBeNull()
+    expect(page).toContain('This saved wallet was deleted.')
+    expect(d.storages.size).toBe(2)
+    for (const storage of d.storages.values()) {
+      expect(storage.values.size).toBe(0)
+      expect(storage.alarm).toBeNull()
+    }
+    expect((await changeCode(d, first.code)).status).toBe(400)
+  })
+
+  test('a delete just before a code change stops it; one after it reaches nothing', async () => {
+    let during: (() => Promise<void>) | null = null
+    const d = hookedDeployment(async (_walletId, call) => {
+      const run = during
+      if (call === 'moveOut' && run) {
+        during = null
+        await run()
+      }
+    })
+    const first = await startWallet(d)
+    const client = await connect(d, first.token)
+    await client.callTool({
+      name: 'add_card',
+      arguments: { cardId: 'amex-gold' },
+    })
+    during = async () => {
+      await client.callTool({
+        name: 'delete_wallet',
+        arguments: { confirm: true, cards: 1 },
+      })
+    }
+    const stopped = await changeCode(d, first.code)
+    expect(stopped.status).toBe(400)
+    expect(shownCode(await stopped.text())).toBeNull()
+    expect(d.storages.size).toBe(1)
+
+    const second = await startWallet(d)
+    const old = await connect(d, second.token)
+    await old.callTool({ name: 'add_card', arguments: { cardId: 'amex-gold' } })
+    const changed = await changeCode(d, second.code)
+    const next = shownCode(await changed.text())
+    expect(next).not.toBeNull()
+    const late = await post(
+      d,
+      '/',
+      callTool('delete_wallet', { confirm: true, cards: 1 }),
+      second.token,
+    )
+    expect(late.status).toBe(401)
+    expect(await cardsUnder(d, next ?? '')).toContain('amex-gold')
+  })
+
+  test('a second code change during the first is refused, and saves stay paused', async () => {
+    let during: (() => Promise<void>) | null = null
+    const d = hookedDeployment(async (_walletId, call) => {
+      const run = during
+      if (call === 'finishMove' && run) {
+        during = null
+        await run()
+      }
+    })
+    const first = await startWallet(d)
+    const client = await connect(d, first.token)
+    await client.callTool({
+      name: 'add_card',
+      arguments: { cardId: 'amex-gold' },
+    })
+    during = async () => {
+      const second = await changeCode(d, first.code)
+      expect(second.status).toBe(409)
+      const page = await second.text()
+      expect(shownCode(page)).toBeNull()
+      expect(page).toContain('recovery code is being changed')
+      const added = await client.callTool({
+        name: 'add_card',
+        arguments: { cardId: 'citi-double-cash' },
+      })
+      expect(added.isError).toBe(true)
+      expect(text(added)).toContain('recovery code is being changed')
+    }
+    const changed = await changeCode(d, first.code)
+    expect(during).toBeNull()
+    expect(changed.status).toBe(200)
+    const next = shownCode(await changed.text())
+    const cards = await cardsUnder(d, next ?? '')
+    expect(cards).toContain('amex-gold')
+    expect(cards).not.toContain('citi-double-cash')
+  })
+
+  test('a code change that outlasts its minute is dropped and the wallet stays put', async () => {
+    let now = Date.UTC(2026, 11, 13)
+    let during: (() => Promise<void>) | null = null
+    const d = hookedDeployment(
+      async (_walletId, call) => {
+        const run = during
+        if (call === 'finishMove' && run) {
+          during = null
+          await run()
+        }
+      },
+      () => now,
+    )
+    const first = await startWallet(d)
+    const client = await connect(d, first.token)
+    await client.callTool({
+      name: 'add_card',
+      arguments: { cardId: 'amex-gold' },
+    })
+    during = async () => {
+      now += 61 * 1000
+      const added = await client.callTool({
+        name: 'add_card',
+        arguments: { cardId: 'citi-double-cash' },
+      })
+      expect(added.isError).toBeFalsy()
+    }
+    const changed = await changeCode(d, first.code)
+    expect(during).toBeNull()
+    expect(changed.status).toBe(500)
+    const page = await changed.text()
+    expect(shownCode(page)).toBeNull()
+    expect(page).toContain('Your current code still works.')
+    const oldId = (await keysFromCode(first.code)).walletId
+    for (const [walletId, storage] of d.storages)
+      if (walletId !== oldId) expect(storage.values.size).toBe(0)
+    const cards = await cardsUnder(d, first.code)
+    expect(cards).toContain('amex-gold')
+    expect(cards).toContain('citi-double-cash')
+    expect(
+      (await post(d, '/', callTool('list_wallet'), first.token)).status,
+    ).toBe(200)
+  })
+
+  test.each(['moveOut', 'create', 'replace', 'finishMove'])(
+    'a card saved before %s during a code change is moved or refused, never lost',
+    async (at) => {
+      let during: (() => Promise<void>) | null = null
+      const d = hookedDeployment(async (_walletId, call) => {
+        const run = during
+        if (call === at && run) {
+          during = null
+          await run()
+        }
+      })
+      const first = await startWallet(d)
+      const client = await connect(d, first.token)
+      await client.callTool({
+        name: 'add_card',
+        arguments: { cardId: 'amex-gold' },
+      })
+      const result = { saved: null as boolean | null }
+      during = async () => {
+        const added = await client.callTool({
+          name: 'add_card',
+          arguments: { cardId: 'citi-double-cash' },
+        })
+        result.saved = !added.isError
+        if (added.isError) expect(text(added)).toContain('being changed')
+      }
+      const changed = await changeCode(d, first.code)
+      expect(changed.status).toBe(200)
+      expect(result.saved).toBe(at === 'moveOut')
+      const cards = await cardsUnder(d, shownCode(await changed.text()) ?? '')
+      expect(cards).toContain('amex-gold')
+      if (result.saved) expect(cards).toContain('citi-double-cash')
+      else expect(cards).not.toContain('citi-double-cash')
+    },
+  )
+
   test('a sign-in failure is counted and answered plainly', async () => {
     const points: { blobs?: string[] }[] = []
     const broken = {
@@ -1755,22 +2059,21 @@ describe('wallet vault', () => {
     const card = { id: 'citi-double-cash' }
     const add = () => vault.addCard(walletKey, card, TODAY)
 
-    // The read and the close are one step: a change queued behind it is
-    // refused, so it can't land in a wallet that's about to be deleted.
     const moveOut = vault.moveOut(walletKey)
     const [moving, during] = await Promise.all([moveOut, add()])
-    expect(moving?.wallet?.cards.map((c) => c.id)).toEqual(['amex-gold'])
+    if (moving === null || moving === 'moving') throw new Error('not moving')
+    expect(moving.wallet?.cards.map((c) => c.id)).toEqual(['amex-gold'])
     expect(during.ok).toBe(false)
     const error = during.ok ? '' : during.error
-    expect(error).toContain('recovery code is being changed')
+    expect(error).toBe(
+      "This wallet's recovery code is being changed, so saves are paused. Try again in a minute; if the code changed, sign in again with the new one.",
+    )
     expect(await saved()).toHaveLength(1)
 
-    // A move that fails reopens it.
-    await vault.reopen()
+    await vault.reopen(moving.token)
     expect((await add()).ok).toBe(true)
     expect(await saved()).toHaveLength(2)
 
-    // A move that stops halfway doesn't close it for good.
     await vault.moveOut(walletKey)
     const remove = () => vault.removeCard(walletKey, 'citi-double-cash')
     expect((await remove()).ok).toBe(false)
@@ -1779,6 +2082,71 @@ describe('wallet vault', () => {
 
     await vault.destroy()
     expect(await vault.moveOut(walletKey)).toBeNull()
+  })
+
+  test('a move reopens or finishes only while it is still the one in progress', async () => {
+    const storage = memoryStorage()
+    let now = Date.UTC(2026, 11, 13)
+    const vault = new WalletVault(storage, catalog, () => now)
+    const keys = await keysFromCode(newRecoveryCode())
+    const walletKey = newWalletKey()
+    await vault.create(keys.walletId, await wrapWalletKey(walletKey, keys))
+    await vault.addCard(walletKey, { id: 'amex-gold' }, TODAY)
+    const add = () =>
+      vault.addCard(walletKey, { id: 'citi-double-cash' }, TODAY)
+    const start = async () => {
+      const moving = await vault.moveOut(walletKey)
+      if (moving === null || moving === 'moving') throw new Error('not moved')
+      return moving
+    }
+
+    const first = await start()
+    expect(await vault.moveOut(walletKey)).toBe('moving')
+    now += 61 * 1000
+    const second = await start()
+    expect(second.token).not.toBe(first.token)
+    await vault.reopen(first.token)
+    expect((await add()).ok).toBe(false)
+    expect(await vault.finishMove(first.token)).toBe('expired')
+    expect((await add()).ok).toBe(false)
+    expect(await vault.finishMove(second.token)).toBe('finished')
+    expect(storage.values.size).toBe(0)
+    expect(await vault.finishMove(second.token)).toBe('deleted')
+  })
+
+  test('a move that outlasts its minute is not finished', async () => {
+    const storage = memoryStorage()
+    let now = Date.UTC(2026, 11, 13)
+    const vault = new WalletVault(storage, catalog, () => now)
+    const keys = await keysFromCode(newRecoveryCode())
+    const walletKey = newWalletKey()
+    await vault.create(keys.walletId, await wrapWalletKey(walletKey, keys))
+    const moving = await vault.moveOut(walletKey)
+    if (moving === null || moving === 'moving') throw new Error('not moved')
+    now += 60 * 1000
+    expect(
+      (await vault.addCard(walletKey, { id: 'amex-gold' }, TODAY)).ok,
+    ).toBe(true)
+    expect(await vault.finishMove(moving.token)).toBe('expired')
+    expect((await vault.load(walletKey))?.cards).toHaveLength(1)
+  })
+
+  test('a pause stored as a bare time still holds for its minute', async () => {
+    const storage = memoryStorage()
+    let now = Date.UTC(2026, 11, 13)
+    const vault = new WalletVault(storage, catalog, () => now)
+    const keys = await keysFromCode(newRecoveryCode())
+    const walletKey = newWalletKey()
+    await vault.create(keys.walletId, await wrapWalletKey(walletKey, keys))
+    await storage.put('moving', now)
+    const add = () => vault.addCard(walletKey, { id: 'amex-gold' }, TODAY)
+    expect((await add()).ok).toBe(false)
+    expect(await vault.moveOut(walletKey)).toBe('moving')
+    now += 61 * 1000
+    expect((await add()).ok).toBe(true)
+    const moving = await vault.moveOut(walletKey)
+    if (moving === null || moving === 'moving') throw new Error('not moved')
+    expect(await vault.finishMove(moving.token)).toBe('finished')
   })
 
   test('a wallet is counted once a day and once a week, Sunday to Saturday UTC', async () => {
