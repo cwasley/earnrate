@@ -1493,6 +1493,19 @@ const DONE: Record<CreditVerb, string> = {
   'opt in': 'opted in to',
 }
 
+// The wallet's mark for a credit set up, in the issuer's word: "then mark it
+// activated". One mark whatever the word (`enrolled` in a wallet file).
+// "in your wallet" is left off "opted in", which would read "in in".
+export const markSetUp = (
+  s: CreditSetup = ENROLLED,
+  many = false,
+  inWallet = false,
+) => {
+  const done = s.verb === 'opt in' ? 'opted in' : DONE[s.verb]
+  const where = inWallet && s.verb !== 'opt in' ? ' in your wallet' : ''
+  return `then mark ${many ? 'them' : 'it'} ${done}${where}`
+}
+
 // "Enroll in", "Activate", "Opt in to": the verb before what's set up.
 const verbOn = (verb: CreditVerb) =>
   verb === 'enroll' ? 'Enroll in' : verb === 'opt in' ? 'Opt in to' : 'Activate'
@@ -1927,7 +1940,7 @@ export function creditAnswerText(
   const credit = `${creditCalled(c)} (${creditBack(c, true)})`
   const has = c.called ? credit : withArticle(credit)
   if (!c.enrolled)
-    return `Has ${has} here: ${setUpStep(c.setup, issuer)}, then mark it enrolled in your wallet. It isn't counted until then.`
+    return `Has ${has} here: ${setUpStep(c.setup, issuer)}, ${markSetUp(c.setup, false, true)}. It isn't counted until then.`
   if (c.left === null)
     return `Has ${has} here; give the card's anniversary to track it.`
   if (c.left <= 0)
@@ -2008,7 +2021,7 @@ export const enrollCreditText = (
 ) => {
   const credits =
     names.length === 1 ? `${names[0] ?? ''} credit` : `${listed(names)} credits`
-  const mark = `then mark ${names.length === 1 ? 'it' : 'them'} enrolled.`
+  const mark = `${markSetUp(s, names.length > 1)}.`
   if (s.with !== null)
     return `${capitalize(s.verb)} ${s.with} with ${card} for its ${credits}, ${mark}`
   return `${verbOn(s.verb)} ${possessive(card)} ${credits} with ${issuer}${eachYear(s)}, ${mark}`

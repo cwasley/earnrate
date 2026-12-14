@@ -7032,3 +7032,52 @@ describe('#61 a named card that comes out behind still says what it booked direc
     },
   )
 })
+
+describe("#62 a credit's setup in the issuer's word, the mark included", () => {
+  const todo = (cards: string[]) =>
+    checklist(
+      catalog,
+      WalletSchema.parse({ cards: cards.map((id) => ({ id })) }),
+      TODAY,
+    ).map((i) => i.text)
+
+  goldenTest(
+    '#62a Sapphire Reserve: Chase says activate, so the to-do says mark them activated',
+    () => {
+      const texts = todo(['chase-sapphire-reserve'])
+      expect(texts).toContain(
+        "Activate Chase Sapphire Reserve's Peloton membership, StubHub and viagogo credits with Chase, then mark them activated.",
+      )
+      expect(texts).toContain(
+        'Activate DashPass with Chase Sapphire Reserve for its DoorDash credit, then mark it activated.',
+      )
+      expect(texts.join(' ')).not.toMatch(/enroll/i)
+    },
+  )
+
+  goldenTest('#62b United Explorer: opt in, then mark it opted in', () => {
+    expect(todo(['chase-united-explorer'])).toContain(
+      "Opt in to United Explorer Card's rideshare and taxis credit with Chase each year, then mark it opted in.",
+    )
+  })
+
+  goldenTest('#62c Amex still says enroll', () => {
+    expect(todo(['amex-gold']).join(' ')).toMatch(
+      /^Enroll in |, then mark (it|them) enrolled\./,
+    )
+  })
+
+  goldenTest(
+    '#62d an answer at DoorDash: activate DashPass, then mark it activated',
+    () => {
+      const r = recommend(
+        catalog,
+        WalletSchema.parse({ cards: [{ id: 'chase-sapphire-reserve' }] }),
+        purchase('DoorDash'),
+      )
+      expect(formatRecommendation(r, purchase('DoorDash'), catalog)).toContain(
+        'activate DashPass with the card, then mark it activated in your wallet.',
+      )
+    },
+  )
+})
