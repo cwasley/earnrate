@@ -1979,11 +1979,15 @@ export function creditShort(c: CreditWords, dollars: number | null): string {
 }
 
 // For the to-do list: "Use your $75 lululemon credit on Amex Platinum by Dec
-// 31, 2026: $35 left."
-export const useCreditText = (card: string, c: CreditWords, left: number) =>
-  c.called
-    ? `Use your ${money(c.periodAmount)} of ${c.called} from ${card}${c.until === null ? '' : ` by ${shortDate(c.until)}`}: ${money(left)} left.`
-    : `Use your ${money(c.periodAmount)} ${creditCalled(c)} on ${card}${c.until === null ? '' : ` by ${shortDate(c.until)}`}: ${money(left)} left.`
+// 31, 2026: $35 left.", without what's left while none of it is used.
+export const useCreditText = (card: string, c: CreditWords, left: number) => {
+  const by = c.until === null ? '' : ` by ${shortDate(c.until)}`
+  const rest =
+    money(left) === money(c.periodAmount) ? '' : `: ${money(left)} left`
+  return c.called
+    ? `Use your ${money(c.periodAmount)} of ${c.called} from ${card}${by}${rest}.`
+    : `Use your ${money(c.periodAmount)} ${creditCalled(c)} on ${card}${by}${rest}.`
+}
 
 // A balance several held cards add to, told as one: "$45 Uber Cash left to
 // use by Dec 31, 2026: $35 from Amex Platinum and $10 from Amex Gold."

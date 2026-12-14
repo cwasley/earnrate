@@ -2092,6 +2092,18 @@ describe('#32 merchant statement credits', () => {
   )
 
   goldenTest(
+    '#32i the to-do list: a credit with nothing used yet says its amount once',
+    () => {
+      const use = checklist(catalog, wallet(enrolled(0)), TODAY).find(
+        (i) => i.kind === 'credit',
+      )
+      expect(use?.text).toBe(
+        'Use your $75 Lululemon credit on The Platinum Card from American Express by Dec 31, 2026.',
+      )
+    },
+  )
+
+  goldenTest(
     '#32h the to-do list: use what is left by the period end, or enroll',
     () => {
       const items = checklist(catalog, wallet(enrolled(40)), TODAY)
