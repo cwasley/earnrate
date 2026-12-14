@@ -77,6 +77,16 @@ export type Screen = {
   wallet?: WalletName
   // Seconds to wait before the screenshot, for a screen that animates.
   wait?: number
+  // More launch arguments, such as a trip saved for this launch.
+  args?: string[]
+}
+
+// A trip saved for one launch (`-EarnrateTrip`), its days counted from
+// today so it never goes stale: one ahead, and one under way.
+function tripArgs(country: string, from: number, to: number): string[] {
+  const day = (n: number) =>
+    new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10)
+  return ['-EarnrateTrip', `${country}:${day(from)}:${day(to)}:remind`]
 }
 
 type WalletName = 'empty' | 'one' | 'nine' | 'smoke' | 'trip'
@@ -140,6 +150,42 @@ export const SCREENS: Screen[] = [
   { name: 'trip-there', open: 'travel:there', wallet: 'trip', wait: 8 },
   { name: 'trip-none', open: 'travel', wallet: 'empty', wait: 12 },
   { name: 'trip-none-us', open: 'travel:us', wallet: 'empty', wait: 12 },
+  { name: 'trip-dates', open: 'travel:dates', wallet: 'trip', wait: 8 },
+  {
+    name: 'trip-dates-filled',
+    open: 'travel:dates',
+    wallet: 'trip',
+    wait: 8,
+    args: tripArgs('JP', 10, 20),
+  },
+  {
+    name: 'trip-saved',
+    open: 'travel',
+    wallet: 'trip',
+    wait: 8,
+    args: tripArgs('JP', 10, 20),
+  },
+  {
+    name: 'trip-saved-us',
+    open: 'travel',
+    wallet: 'trip',
+    wait: 8,
+    args: tripArgs('US', 10, 20),
+  },
+  {
+    name: 'trip-there-dates',
+    open: 'travel',
+    wallet: 'trip',
+    wait: 8,
+    args: tripArgs('JP', -2, 5),
+  },
+  {
+    name: 'wallet-trip-todo',
+    open: 'wallet:todo',
+    wallet: 'trip',
+    wait: 8,
+    args: tripArgs('JP', 10, 20),
+  },
   { name: 'protection-phone', open: 'protection:phone' },
   { name: 'protection-rental', open: 'protection:rental' },
   { name: 'bills', open: 'bills' },
@@ -865,6 +911,7 @@ async function smokePhone(
         udid,
         s.open,
         wallets.get(s.wallet ?? 'smoke') ?? null,
+        s.args ?? [],
       )
       let ok = opened.error === null
       let note = opened.error ?? ''
@@ -1130,6 +1177,7 @@ async function main(): Promise<number> {
             udid,
             known ? known.open : screen,
             known?.wallet ? await wallet(known.wallet) : w,
+            known?.args ?? [],
           )
           if (opened.error) throw new Error(opened.error)
           await pause(Number(f.get('wait') ?? known?.wait ?? 4))

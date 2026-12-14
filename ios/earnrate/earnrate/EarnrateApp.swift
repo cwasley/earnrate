@@ -84,6 +84,8 @@ struct RootView: View {
             CardLight.shared.setActive(scenePhase == .active)
             if scenePhase == .active {
                 AbroadMode.shared.expire()
+                TripStore.shared.dropIfOver()
+                AbroadMode.shared.followTrip()
                 model.noteOpened()
                 model.refreshElsewhereIfNewDay()
                 model.powerChanged()

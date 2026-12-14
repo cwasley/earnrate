@@ -943,6 +943,8 @@ struct WalletHome: Decodable {
     let problems: [String]
     let reminderOffer: ReminderOffer?
     let changes: ChangesRow?
+    // The trip saved on this phone, from two weeks before it leaves.
+    let trip: TripTodo?
     // The earnrate score's link, before the slow score arrives; nil with no cards.
     let score: ScoreLink?
 
@@ -953,6 +955,13 @@ struct WalletHome: Decodable {
     struct ChangesRow: Decodable {
         let title: String
         let count: String
+    }
+
+    struct TripTodo: Decodable, Hashable {
+        let flag: String
+        let title: String // "Your trip to Japan"
+        let detail: String // "Mar 12 to 22"
+        let when: String // "Starts in 12 days"
     }
 
     struct ReminderOffer: Decodable, Hashable {
@@ -972,7 +981,7 @@ struct WalletHome: Decodable {
 
     static let empty = WalletHome(
         todoTitle: "", todoShown: 3, todoMore: nil, todoFewer: "", todo: [], notes: [], sheet: nil, cardsTitle: "",
-        cards: [], cardPage: "", addCards: "", deckShown: 6, deckMore: nil, deckFewer: "", bills: "", past: Past(title: "", count: "", shown: false), settings: "", problems: [], reminderOffer: nil, changes: nil, score: nil
+        cards: [], cardPage: "", addCards: "", deckShown: 6, deckMore: nil, deckFewer: "", bills: "", past: Past(title: "", count: "", shown: false), settings: "", problems: [], reminderOffer: nil, changes: nil, trip: nil, score: nil
     )
 }
 
@@ -1561,12 +1570,60 @@ struct Trip: Decodable {
         let plain: String
         let bestTitle: String
         let packTitle: String
+        // Said already: "You're in Japan", and "through Mar 22".
+        let line: String?
+        let through: String?
+    }
+
+    // The trip saved on this phone, as its line on the page.
+    struct Saved: Decodable, Equatable {
+        let way: String // "abroad" or "us"
+        let country: String
+        let flag: String
+        let line: String // "Japan · Mar 12 to 22"
+        let from: String
+        let to: String
+        let remind: Bool
+        let now: Bool
+    }
+
+    struct Country: Decodable, Hashable, Identifiable {
+        let code: String
+        let name: String
+        let flag: String
+        var id: String { code }
+    }
+
+    struct Sheet: Decodable {
+        let title: String
+        let done: String
+        let cancel: String
+        let `where`: String
+        let more: String
+        let moreTitle: String
+        let when: String
+        let leave: String
+        let back: String
+        let remind: String
+        let remindLine: String
+        let remindOff: String
+        let openSettings: String
+        let kept: String
+        let remove: String
+        let removeAsk: String
+        let common: [Country]
+        let all: [Country]
     }
 
     let title: String
     let abroadLabel: String
     let usLabel: String
     let there: There
+    let saved: Saved?
+    let addDates: String
+    let edit: String
+    let modeAuto: String?
+    let sheet: Sheet
     let abroad: TripState
     let us: TripState
 }
@@ -2105,6 +2162,7 @@ nonisolated struct Reminders: Decodable {
         case settings
         case keep
         case todo
+        case trip
     }
 
     let reminders: [Item]

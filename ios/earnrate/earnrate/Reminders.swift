@@ -65,10 +65,11 @@ enum ReminderSchedule {
         #if DEBUG
         // `-EarnrateRemindSoon YES`: the first morning again, ten seconds
         // out, to see one arrive; `digest` the first with several
-        // reminders; `renewal` the first annual-fee one.
+        // reminders; `renewal` the first annual-fee one; `trip` the trip's.
         let soon = UserDefaults.standard.string(forKey: "EarnrateRemindSoon")
         let pick = switch soon {
         case "renewal": mornings.first { $0.opens == .keep }
+        case "trip": mornings.first { $0.items.contains { $0.hasPrefix("trip-") } }
         case "digest": mornings.first { $0.items.count > 1 }
         case "YES": mornings.first
         default: Reminders.Morning?.none
@@ -146,6 +147,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         let focus = info["focus"] as? String
         let keep = info["opens"] as? String == Reminders.Opens.keep.rawValue
         let todo = info["opens"] as? String == Reminders.Opens.todo.rawValue
+        let trip = info["opens"] as? String == Reminders.Opens.trip.rawValue
         DispatchQueue.main.async {
             if let place {
                 if mute {
@@ -161,6 +163,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
                 AppModel.shared.go(.offer(offer))
             } else if let news {
                 Announcements.open(news)
+            } else if trip {
+                AppModel.shared.go(.trip)
             } else if todo {
                 AppModel.shared.go(.todo)
             } else if let cardId, keep {

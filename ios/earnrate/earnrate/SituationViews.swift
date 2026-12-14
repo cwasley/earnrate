@@ -20,10 +20,14 @@ struct TravelView: View {
     @State private var way: TripWay = .abroad
     @State private var yoursOpen = false
     @State private var picksOpen = false
+    @State private var editing = false
+    @State private var wayFromTrip = false
 
     private struct Key: Equatable {
         let revision: Int
         let attempt: Int
+        // Where location found the phone changes rental coverage there.
+        let found: String?
     }
 
     var body: some View {
@@ -42,13 +46,13 @@ struct TravelView: View {
         }
         .navigationTitle(screen?.title ?? "")
         .navigationBarTitleDisplayMode(.inline)
-        .task(id: Key(revision: model.revision, attempt: attempt)) {
+        .task(id: Key(revision: model.revision, attempt: attempt, found: AbroadMode.shared.found)) {
             if let ready = model.cachedTravel() {
-                screen = ready
+                show(ready)
                 return
             }
             do {
-                screen = try await model.travel()
+                show(try await model.travel())
                 failure = nil
             } catch {
                 failure = error.localizedDescription
@@ -57,11 +61,29 @@ struct TravelView: View {
         .onAppear {
             #if DEBUG
             if model.screenshotDetail?.hasPrefix("us") == true { way = .us }
+            if model.screenshotDetail?.hasPrefix("dates") == true { editing = true }
             #endif
+        }
+        .closedFromOutside($editing)
+        .sheet(isPresented: $editing) {
+            if let sheet = screen?.trip.sheet {
+                TripDatesSheet(sheet: sheet, saved: TripStore.shared.trip, start: way == .us ? "US" : nil)
+            }
         }
         .sensoryFeedback(.selection, trigger: open)
         .sensoryFeedback(.selection, trigger: way)
         .sensoryFeedback(.selection, trigger: AbroadMode.shared.on)
+    }
+
+    // A saved trip opens the page on its own way, once per trip saved.
+    private func show(_ t: Travel) {
+        screen = t
+        if let saved = t.trip.saved, !wayFromTrip {
+            wayFromTrip = true
+            way = saved.way == "us" ? .us : .abroad
+        } else if t.trip.saved == nil {
+            wayFromTrip = false
+        }
     }
 
     private var abroad: Binding<Bool> {
@@ -108,6 +130,15 @@ struct TravelView: View {
                 }
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets(top: 4, leading: 20, bottom: 4, trailing: 20))
+
+                // The trip's dates: in the way of its place, or "Add dates".
+                let shown = trip.saved.flatMap { ($0.way == "us") == (way == .us) ? $0 : nil }
+                if shown != nil || trip.saved == nil {
+                    Section {
+                        TripDatesRow(trip: trip, saved: shown) { editing = true }
+                    }
+                    .surfaceRows()
+                }
             }
 
             if away {
@@ -197,7 +228,7 @@ struct TravelView: View {
             }
         } footer: {
             // While it's on, the band over the page says until when.
-            Text(AbroadMode.shared.on ? t.modeLineOn : t.modeLine)
+            Text(AbroadMode.shared.on ? t.modeLineOn : t.trip.modeAuto ?? t.modeLine)
                 .foregroundStyle(Color.inkSecondary)
         }
         .surfaceRows()
@@ -219,22 +250,28 @@ enum TripWay: Hashable {
 // it's abroad, and when a hand-set "on" ends.
 private struct ThereRow: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var size
     let trip: Trip
     private var mode: AbroadMode { .shared }
 
     var body: some View {
-        let line = mode.countryName.map { trip.there.named.replacingOccurrences(of: "{country}", with: $0) } ?? trip.there.plain
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            if let flag = mode.flag {
-                Text(flag).accessibilityHidden(true)
-            } else {
-                Image(systemName: "globe").accessibilityHidden(true)
+        let line = trip.there.line ?? mode.countryName.map { trip.there.named.replacingOccurrences(of: "{country}", with: $0) } ?? trip.there.plain
+        let layout = size.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
+        layout {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                if let flag = mode.flag {
+                    Text(flag).accessibilityHidden(true)
+                } else {
+                    Image(systemName: "globe").accessibilityHidden(true)
+                }
+                Text(line)
+                    .font(.subheadline.weight(.semibold))
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            Text(line)
-                .font(.subheadline.weight(.semibold))
-                .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 8)
-            if let text = model.home?.abroad.until, let until = mode.untilLine(text) {
+            if !size.isAccessibilitySize { Spacer(minLength: 8) }
+            if let until = trip.there.through ?? model.home.flatMap({ mode.untilLine($0.abroad.until) }) {
                 Text(until)
                     .font(.subheadline)
                     .multilineTextAlignment(.trailing)
