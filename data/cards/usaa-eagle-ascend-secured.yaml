@@ -33,7 +33,7 @@ choices:
       dining: [dining]
       gas-and-ev-charging: [gas, ev_charging]
       grocery: [grocery.supermarket]
-      health-and-wellness: [drugstore, cosmetics, fitness, golf]
+      health-and-wellness: [drugstore, cosmetics, fitness]
       home-improvement-and-furnishings: [home_improvement, furniture]
       live-entertainment-and-streaming: [entertainment, streaming]
       transit: [transit]

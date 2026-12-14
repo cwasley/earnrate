@@ -24,13 +24,12 @@ caps:
 rules:
   - id: everyday-categories
     match: { categories: [gas, grocery.supermarket, phone, tv_internet] }
-    exclude: { categories: [gas.superstore] }
+    exclude: { categories: [gas.superstore], payment: [paypal] }
     rate: 5
     cap: five-percent
     note: 5% on the first $5,000 a calendar year across gas, grocery, mobile phone service and internet, cable and satellite TV combined, then 1%. Warehouse clubs, discount supercenters (Walmart, Target), drugstores, bakeries and candy stores, oil, propane and home heating, and purchases through PayPal earn 1%.
 todo:
   - "Pay TV and streaming services may count as cable and satellite TV, but earnrate's streaming category also covers digital goods, so streaming is left out of the rule."
-  - "Purchases through PayPal earn only 1%; earnrate can't yet tell a PayPal purchase apart."
 evidence:
   - rule: base_rate
     url: https://www.creditonebank.com/terms/8o?pc=WS44

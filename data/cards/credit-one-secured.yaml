@@ -21,24 +21,26 @@ foreign_transaction_fee: 0
 rules:
   - id: gas
     match: { categories: [gas] }
-    exclude: { categories: [gas.superstore] }
+    exclude: { categories: [gas.superstore], payment: [paypal] }
     rate: 1
-    note: Gas stations, fuel dispensers and marinas. Warehouse clubs and discount supercenters (Walmart, Target) earn nothing, nor do oil, propane and home heating companies.
+    note: Gas stations, fuel dispensers and marinas. Warehouse clubs and discount supercenters (Walmart, Target) earn nothing, nor do oil, propane and home heating companies. Purchases through PayPal earn nothing.
   - id: grocery
     match: { categories: [grocery.supermarket, convenience_store] }
+    exclude: { payment: [paypal] }
     rate: 1
-    note: Grocery stores and supermarkets, convenience stores and specialty food markets. Superstores, drugstores, bakeries and candy stores don't count, and warehouse clubs earn nothing.
+    note: Grocery stores and supermarkets, convenience stores and specialty food markets. Superstores, drugstores, bakeries and candy stores don't count, and warehouse clubs earn nothing. Purchases through PayPal earn nothing.
   - id: phone
     match: { categories: [phone] }
+    exclude: { payment: [paypal] }
     rate: 1
-    note: Mobile phone service.
+    note: Mobile phone service. Purchases through PayPal earn nothing.
   - id: tv-internet
     match: { categories: [tv_internet] }
+    exclude: { payment: [paypal] }
     rate: 1
-    note: Internet, cable and satellite TV service.
+    note: Internet, cable and satellite TV service. Purchases through PayPal earn nothing.
 todo:
   - "The terms count pay TV, radio and streaming services under internet, cable and satellite TV, but earnrate's streaming category also covers digital goods, so streaming is left out of the rule."
-  - "Purchases through PayPal earn nothing on this card; earnrate can't yet tell a PayPal purchase apart."
 evidence:
   - rule: base_rate
     url: https://www.creditonebank.com/terms/7dc?pc=WSB5
@@ -70,3 +72,15 @@ evidence:
   - rule: foreign_transaction_fee
     url: https://www.creditonebank.com/credit-cards/secured-card-visa
     quote: 'does not have a foreign transaction fee.'
+  - rule: gas
+    url: https://www.creditonebank.com/terms/7dc?pc=WSB5
+    quote: 'home heating companies, PayPal, warehouse clubs'
+  - rule: grocery
+    url: https://www.creditonebank.com/terms/7dc?pc=WSB5
+    quote: 'home heating companies, PayPal, warehouse clubs'
+  - rule: phone
+    url: https://www.creditonebank.com/terms/7dc?pc=WSB5
+    quote: 'home heating companies, PayPal, warehouse clubs'
+  - rule: tv-internet
+    url: https://www.creditonebank.com/terms/7dc?pc=WSB5
+    quote: 'home heating companies, PayPal, warehouse clubs'

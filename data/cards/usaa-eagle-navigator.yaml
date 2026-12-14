@@ -17,18 +17,13 @@ base_rate: 2
 annual_fee: 95
 foreign_transaction_fee: 0
 requires_membership: usaa
-welcome_offer:
-  points: 50000
-  spend: 3000
-  months: 3
-  valid_to: 2027-03-31
-  note: 'USAA sets a date, not a window from account opening: spend $3,000 on qualifying purchases by March 31, 2027.'
 rules:
   - id: travel-and-transit
     match: { categories: [travel, transit] }
     rate: 3
     note: Airlines, hotels, timeshares, vacation rentals, cruise lines, travel agencies and travel sites (including the USAA Rewards Center), car, boat, RV, truck and trailer rentals, campgrounds; and taxis, rideshares, limousines, buses, ferries, parking, tolls and passenger trains.
 todo:
+  - "Welcome offer not recorded: 50,000 points after $3,000 of purchases by March 31, 2027, a fixed date rather than a window from account opening, which earnrate can't hold yet."
   - 'Once a calendar year, a booking of at least $100 through the USAA Rewards Center that includes a hotel or car rental earns 10,000 bonus points. Not modeled: it is a yearly bonus for one booking, not a rate.'
   - 'Not modeled on purpose: a TSA PreCheck or Global Entry application fee credit of up to $120 every four years.'
 evidence:
@@ -44,9 +39,6 @@ evidence:
   - rule: travel-and-transit
     url: https://www.usaa.com/banking/terms/usaa-eagle-navigator-visa-credit-card-reward-program/
     quote: 'taxis, rideshares, limousines, buses, ferries, parking lots, parking meters and garages, tolls and bridge fees'
-  - rule: welcome_offer
-    url: https://www.usaa.com/banking/credit-cards-public/rewards/travel-eagle-navigator/
-    quote: 'Earn 50,000 bonus points after spending $3,000 on qualifying purchases by March 31, 2027.'
   - rule: annual_fee
     url: https://www.usaa.com/banking/credit-cards-public/rewards/travel-eagle-navigator/
     quote: '$95 Annual Fee; No Foreign Transaction Fees;'

@@ -16,13 +16,9 @@ base_rate: 1.5
 annual_fee: 0
 foreign_transaction_fee: 0
 requires_membership: usaa
-welcome_offer:
-  dollars: 200
-  spend: 1000
-  months: 3
-  valid_to: 2027-03-31
-  note: 'USAA sets a date, not a window from account opening: spend $1,000 on qualifying purchases by March 31, 2027.'
 rules: []
+todo:
+  - "Welcome offer not recorded: $200 after $1,000 of purchases by March 31, 2027, a fixed date rather than a window from account opening, which earnrate can't hold yet."
 evidence:
   - rule: base_rate
     url: https://www.usaa.com/banking/credit-cards-public/cash-back/preferred-cash/
@@ -30,9 +26,6 @@ evidence:
   - rule: base_rate
     url: https://www.usaa.com/banking/terms/preferred-cash-rewards-visa-credit-card-reward-program/
     quote: 'You will earn 1.5% in Cash Back for each dollar ($1.00) spent for all Qualifying Purchases'
-  - rule: welcome_offer
-    url: https://www.usaa.com/banking/credit-cards-public/cash-back/preferred-cash/
-    quote: 'Earn a $200 reward bonus after spending $1,000 on qualifying purchases by March 31, 2027.'
   - rule: annual_fee
     url: https://www.usaa.com/banking/credit-cards-public/cash-back/preferred-cash/
     quote: 'No Annual Fee; No Foreign Transaction Fees;'

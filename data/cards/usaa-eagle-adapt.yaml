@@ -18,12 +18,6 @@ base_rate: 1
 annual_fee: 0
 foreign_transaction_fee: 0
 requires_membership: usaa
-welcome_offer:
-  dollars: 200
-  spend: 1000
-  months: 3
-  valid_to: 2027-03-31
-  note: 'USAA sets a date, not a window from account opening: spend $1,000 on qualifying purchases by March 31, 2027.'
 caps:
   # One $3,000 a quarter across all eight categories combined.
   - id: eligible-categories
@@ -47,7 +41,7 @@ rules:
     cap: eligible-categories
     note: Non-wholesale grocery stores and supermarkets. Wholesale clubs (Costco, Sam's Club) and some discount and variety stores (Dollar General) don't count. Shares the $3,000 quarterly cap.
   - id: health-and-wellness
-    match: { categories: [drugstore, cosmetics, fitness, golf] }
+    match: { categories: [drugstore, cosmetics, fitness] }
     rate: 3
     cap: eligible-categories
     note: Drug stores and pharmacies, cosmetic stores, fitness, sports and recreation membership clubs, country clubs and private golf courses. Fees for at-home exercise equipment services, monitoring devices and fitness streaming don't count. Shares the $3,000 quarterly cap.
@@ -72,6 +66,7 @@ rules:
     cap: eligible-categories
     note: Airlines, hotels, timeshares, vacation rentals, cruise lines, travel agencies and travel sites (including the USAA Rewards Center), car, boat, RV, truck and trailer rentals, and campgrounds. Shares the $3,000 quarterly cap.
 todo:
+  - "Welcome offer not recorded: $200 after $1,000 of purchases by March 31, 2027, a fixed date rather than a window from account opening, which earnrate can't hold yet."
   - 'Cable and satellite TV count as live entertainment, but earnrate files them with internet service (TV and internet service), so that category is left out of the rule.'
   - 'The rates and fees page (cash-back/eagle-adapt/rates-and-fees/) was not read; the card page states the annual and foreign transaction fees.'
 evidence:
@@ -120,9 +115,6 @@ evidence:
   - rule: foreign_transaction_fee
     url: https://www.usaa.com/banking/credit-cards-public/cash-back/eagle-adapt/
     quote: 'No Annual Fee; No Foreign Transaction Fees;'
-  - rule: welcome_offer
-    url: https://www.usaa.com/banking/credit-cards-public/cash-back/eagle-adapt/
-    quote: 'Earn a $200 reward bonus after spending $1,000 on qualifying purchases by March 31, 2027.'
   - rule: requires_membership
     url: https://www.usaa.com/banking/credit-cards-public/
     quote: "If you're a USAA member, you can apply for any of the credit cards we offer."

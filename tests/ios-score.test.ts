@@ -677,6 +677,24 @@ describe("the iPhone app's earnrate score", () => {
   )
 
   test(
+    'a card that adds under a point is named with no points chip',
+    () => {
+      const used = Object.fromEntries(
+        HOTEL_FIVE.map((id) => [id, creditIds(catalog, id)]),
+      )
+      const s = ready(score(answered(walletWith(HOTEL_FIVE), used)))
+      expect(s.score).toBe(96)
+      const card = s.raise.rows.find((r) => r.kind === 'card')
+      expect(card).toMatchObject({
+        id: 'card:credit-one-wander-amex',
+        points: null,
+      })
+      expect(s.cardPoints).toEqual([])
+    },
+    TIMEOUT,
+  )
+
+  test(
     'a Platinum alone, no credits used, still names a card to add, with no points chip',
     () => {
       const s = ready(score(platinumUnused()))

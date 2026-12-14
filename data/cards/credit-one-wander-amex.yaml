@@ -26,7 +26,7 @@ rules:
     match: { categories: [travel, dining, gas] }
     exclude: { categories: [travel.cruise, travel.campgrounds] }
     rate: 5
-    note: Flights, travel agencies and tour operators, and hotels and car rentals booked anywhere else; restaurants; and gas. Cruise lines, timeshares and hostels earn 1, as do oil, propane and home heating companies.
+    note: Flights, travel agencies and tour operators, and hotels and car rentals booked anywhere else; restaurants; and gas. Cruise lines, timeshares and hostels earn 1, as do oil, propane and home heating companies. Campgrounds aren't in the travel list, so they earn 1 too.
 evidence:
   - rule: base_rate
     url: https://www.creditonebank.com/terms/7as?pc=WXD8
@@ -46,6 +46,9 @@ evidence:
   - rule: travel-dining-gas
     url: https://www.creditonebank.com/terms/7as?pc=WXD8
     quote: '5 points on eligible purchases in the travel category (flights, travel agencies, and tour operators;'
+  - rule: travel-dining-gas
+    url: https://www.creditonebank.com/terms/7as?pc=WXD8
+    quote: 'hotels, motels, inns, resorts, and car rentals not purchased using the designated travel provider'
   - rule: travel-dining-gas
     url: https://www.creditonebank.com/terms/7as?pc=WXD8
     quote: 'eligible restaurants and gasoline.'

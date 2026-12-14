@@ -31,7 +31,7 @@
       summary: USAA and Credit One Bank are new banks, so a search for either finds their cards.
     - cause: addition
       memberships: [usaa]
-      summary: USAA membership is new, for current and former military, their spouses and members' children. USAA's cards need it.
+      summary: USAA membership is new. USAA's cards need it.
     - cause: addition
       categories: [military_base]
       summary: Stores on U.S. military bases, such as exchanges and commissaries, are a kind of place of their own, since USAA's Cashback Rewards Plus card pays 5% there.

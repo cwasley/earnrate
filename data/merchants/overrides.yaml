@@ -1799,7 +1799,7 @@
 # Stores on U.S. military bases (militaryonesource.mil's commissaries and
 # exchanges page names each one and its site).
 - id: army-air-force-exchange
-  name: The Exchange
+  name: Army and Air Force Exchange
   aliases: [aafes, army and air force exchange, px, bx, shopmyexchange]
   domains: [shopmyexchange.com]
   category: military_base
