@@ -2,6 +2,10 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.14
+
+Nordstrom's card offer dropped from $60 to $40. The **Nordstrom Credit Card** (`td-bank-nordstrom-credit-card`) and **Nordstrom Visa** (`td-bank-nordstrom-visa`) offer is now a $40 Nordstrom Note for getting approved for a new Nordstrom credit card, with no purchase required: "Get $40 Off Your Next Purchase. Apply Today!" ([card page](https://www.nordstrom.com/becomecardmember), read in a browser and by the source checker on 2026-12-14, the same on two clean loads). The $60 offer ended December 13 as recorded. The offer terms, which open on click, give no end date ("Offer terms subject to change, extension or cancellation at any time"), so none is recorded. The Note still posts to the Nordy Club account 7-10 business days after approval, can't be used as a statement credit, and current and previous Nordstrom cardmembers and Nordstrom employees still aren't eligible. Answers show $40, and `/changes` and the cards' earnrate.dev pages list the change.
+
 ## 2026.12.13.2
 
 Three names for stores and travel sites earnrate already knows. "Uber Eat" finds Uber Eats (`uber-eats`); it had matched Uber, the start of the name, so it was answered as a ride. "Wholefoods" as one word finds Whole Foods Market (`whole-foods`), which answers took for an unknown store. "AAdvantage car rentals" finds AAdvantage Cars (`aadvantage-cars`), as "AAdvantage car rental" already did. No rate, credit or offer changed.
