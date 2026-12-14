@@ -956,7 +956,7 @@ export function home(request: { ios?: number } = {}): Home {
       title: 'earnrate',
       lead: 'Know which card to use at every store, and why.',
       privacy:
-        "Your cards stay on this phone and in your own iCloud. You don't need an account, and earnrate never asks for a card number.",
+        "Your cards stay on this phone, with a copy in your own iCloud if it's on. You don't need an account, and earnrate never asks for a card number.",
       add: 'Add my cards',
       skip: 'Check a store',
       art: ['chase-sapphire-preferred', 'amex-gold']
@@ -5941,7 +5941,7 @@ export function about(request: {
     },
     app: `Version ${request.appVersion}`,
     privacy:
-      'Your searches stay on this phone, and your cards on it and in your own iCloud. The app downloads card data from earnrate.dev and sends earnrate nothing else, except what Add to Apple Wallet needs when you tap it.',
+      "Your searches stay on this phone. Your cards do too, with a copy in your own iCloud if it's on. The app downloads card data from earnrate.dev and sends earnrate nothing else, except what Add to Apple Wallet needs when you tap it.",
     links: [
       {
         id: 'wrong-rate',
@@ -6203,7 +6203,7 @@ const MY_SPENDING = {
   infoTitle: 'About these amounts',
   info: [
     "Next card, Best setups, Compare, whether a fee is worth it and your cards' yearly figure use these amounts.",
-    'What you set in My spending is saved on your phone and in your own iCloud.',
+    "What you set in My spending is saved on your phone, and in your own iCloud if it's on.",
   ],
 } as const
 
@@ -6950,7 +6950,8 @@ const BILLS = {
   title: 'Bills',
   link: 'Which card for each bill',
   lead: 'Tap the bills you pay.',
-  privacy: 'What you pick stays on this phone and in your own iCloud.',
+  privacy:
+    "What you pick stays on this phone, and in your own iCloud if it's on.",
   pickTitle: 'Your bills',
   picked: (n: number) => `${String(n)} picked`,
   single: 'One card for all of them',
@@ -10234,7 +10235,7 @@ const ICLOUD_SETTING = {
   label: 'Keep a copy in iCloud',
   short: 'Brings your cards back if you delete the app',
   footer:
-    "Your cards and their settings, My spending and your bills, kept in your own iCloud, where earnrate can't see them. Turning this off deletes the copy.",
+    "Your cards and their settings, My spending and your bills, kept in your own iCloud, where earnrate can't see them. The copy is the last one saved from any of your iPhones. Turning this off deletes the copy.",
 }
 
 const REMINDER_OFFER = {
