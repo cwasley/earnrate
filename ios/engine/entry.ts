@@ -361,6 +361,8 @@ import {
   costsFigure,
   dollarsAndCents,
   earnsWords,
+  rankedFigure,
+  brandOnlyHeadline,
   returnWords,
   roundCents,
   categoryAs,
@@ -1583,6 +1585,14 @@ function returnFigure(n: number, inLine = false): string {
   return `${inLine ? 'costs' : 'Costs'} ${pct(-n)}`
 }
 
+// A held card's figure in a row: its rewards spendable only at another
+// brand read "1.5% · REI only" in place of "0%".
+const rowFigure = (
+  n: number,
+  brandOnly: { short: string } | undefined,
+  inLine = false,
+): string => rankedFigure(n, brandOnly, (x) => returnFigure(x, inLine))
+
 // What one purchase earns beside its return: a cost reads as a plain
 // amount, since the return beside it already says "Costs".
 const earnedFigure = (n: number | null) =>
@@ -1647,8 +1657,8 @@ function yourRow(
     rate:
       leads && r.credit?.left != null
         ? creditLeftFigure(r.credit.left, r.credit.called)
-        : returnFigure(r.effectiveReturnPct),
-    earned: leads ? null : earnedFigure(r.earned),
+        : rowFigure(r.effectiveReturnPct, r.brandOnly),
+    earned: leads || r.brandOnly ? null : earnedFigure(r.earned),
     tag:
       enrollable.has(r.cardId) && r.credit?.left != null
         ? creditLeftFigure(r.credit.left, r.credit.called)
@@ -1913,6 +1923,10 @@ export function answer(request: {
                   : top.charged === 0 && top.credit?.dollars
                     ? `${creditPlus(top.credit, top.credit.dollars)} covers all of it`
                     : (rec.taxNet?.headline ??
+                      brandOnlyHeadline(
+                        decided.effectiveReturnPct,
+                        top.brandOnly,
+                      ) ??
                       answerDetail(
                         decided.effectiveReturnPct,
                         top.earned,
@@ -3254,6 +3268,9 @@ export type WalletHome = {
       fee: string | null
       travel: boolean
     }[]
+    // Once below the rows: "REI Co-op Mastercard rewards can be spent only
+    // at REI."
+    brandOnly: string[]
     // The sheet as a picture to share: what the site's image says, and
     // nothing else about the person (no notes, amounts or stores asked).
     share: {
@@ -3415,7 +3432,7 @@ function sheetRows(
       rate:
         row.effectiveReturnPct === null
           ? ''
-          : returnFigure(row.effectiveReturnPct),
+          : rowFigure(row.effectiveReturnPct, row.brandOnly),
       note: item ? row.note : null,
       condition: item ? rowCondition(c, item, row) : null,
       fee: fee === null || fee === 0 ? null : travelFee(fee).fee,
@@ -3570,6 +3587,7 @@ export function walletHome(request: {
         values: passDiffers(c, wallet, today) ? PASS_VALUES_NOTE : null,
       },
       rows: sheetRows(c, sheet),
+      brandOnly: sheet.brandOnly,
     },
     cards: wallet.cards
       .filter((h) => names().cards.has(h.id))
@@ -6530,7 +6548,7 @@ function situationRows(
         ? `${narrowName(c, abroad.cardId)} · ${
             abroad.effectiveReturnPct < -EPSILON
               ? `${returnFigure(abroad.effectiveReturnPct, true)} abroad`
-              : pct(abroad.effectiveReturnPct)
+              : rowFigure(abroad.effectiveReturnPct, abroad.brandOnly)
           }`
         : null,
       art: abroad ? artOf(abroad.cardId) : null,
@@ -6676,7 +6694,7 @@ function travelRow(
   const fee = travelFee(card.foreign_transaction_fee)
   return {
     card: cardRow(r.cardId, held),
-    rate: returnFigure(r.effectiveReturnPct),
+    rate: rowFigure(r.effectiveReturnPct, r.brandOnly),
     ...fee,
     kinds: kinds.flatMap(({ label, ranked }) => {
       const k = ranked.find((x) => x.cardId === r.cardId)
@@ -8159,8 +8177,8 @@ export function widgets(request: { wallet?: unknown; today?: string }): {
           row.effectiveReturnPct === null
             ? ['', '']
             : [
-                returnFigure(row.effectiveReturnPct),
-                returnFigure(row.effectiveReturnPct, true),
+                rowFigure(row.effectiveReturnPct, row.brandOnly),
+                rowFigure(row.effectiveReturnPct, row.brandOnly, true),
               ]
         return {
           label: row.label,
@@ -8787,7 +8805,11 @@ export function nearby(request: {
       if (pick)
         card = {
           name: shortName(pick.cardId),
-          rate: returnFigure(pick.effectiveReturnPct, true),
+          rate: rowFigure(
+            pick.effectiveReturnPct,
+            rec.ranked.find((r) => r.cardId === pick.cardId)?.brandOnly,
+            true,
+          ),
           art: artOf(pick.cardId),
         }
       else if (why !== '') note = `${NONE_OF_YOURS} ${why}`
@@ -9139,6 +9161,7 @@ function arrivalRate(
   place: MerchantResolution,
 ): string {
   const n = r.effectiveReturnPct
+  if (r.brandOnly && n >= -EPSILON) return r.brandOnly.figure
   const back =
     n >= -EPSILON ? `${pct(Math.max(n, 0))} back` : returnFigure(n, true)
   const card = cardOf(r.cardId)
@@ -11305,6 +11328,7 @@ export type SentSheet =
       // When picks or activations in it have run out since it was sent.
       old: string | null
       rows: NonNullable<WalletHome['sheet']>['rows']
+      brandOnly: string[]
       cards: CardRow[]
       // Null when every card is already in My wallet.
       add: string | null
@@ -11341,6 +11365,7 @@ export function sentSheet(request: {
       name: r.cardId === null ? 'None of these cards' : r.name,
       narrowName: r.cardId === null ? 'None of these cards' : r.narrowName,
     })),
+    brandOnly: sheet.brandOnly,
     cards: link.wallet.cards.map((h) => cardRow(h.id, held)),
     add:
       adding === 0 ? null : adding === 1 ? 'Add this card' : 'Add these cards',

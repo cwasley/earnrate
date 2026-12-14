@@ -71,7 +71,7 @@ import {
   issuerName,
   issuers,
   membershipName,
-  returnText,
+  rowReturnText,
   sheetNote,
   shortName,
 } from './format.ts'
@@ -130,8 +130,8 @@ function CheatSheet({ wallet }: { wallet: Wallet }) {
     [wallet],
   )
   const memberNotes = useMemo(
-    () => sheetMembershipNotes(catalog, wallet),
-    [wallet],
+    () => [...sheet.brandOnly, ...sheetMembershipNotes(catalog, wallet)],
+    [sheet, wallet],
   )
   const send = useSheetSend(wallet)
   useEffect(() => {
@@ -179,7 +179,7 @@ function CheatSheet({ wallet }: { wallet: Wallet }) {
               >
                 {row.effectiveReturnPct === null
                   ? ''
-                  : returnText(row.effectiveReturnPct)}
+                  : rowReturnText(row.effectiveReturnPct, row.brandOnly)}
               </span>
             </li>
           )

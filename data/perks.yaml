@@ -1931,3 +1931,95 @@ brand_prices:
     - rule: delta.checked-bag
       url: https://www.delta.com/us/en/baggage/overview
       quote: '$45 USD For your first standard checked bag under 50 lbs.'
+
+# Rewards that can be spent only at one brand's stores. They count only on a
+# purchase there (`at`, merchant ids): anywhere else a card earning them is
+# ranked as earning nothing, and the answer says what it earns and where it
+# can be spent. Each card earning the currency quotes where they can be used.
+# `name` is the brand where a row has room for its rate only ("2% · Nordstrom
+# only"), when its stores' names are too long.
+brand_only:
+  - currency: rei-rewards
+    at: [rei]
+    evidence:
+      - card: capital-one-rei-co-op-mastercard
+        url: https://www.capitalone.com/credit-cards/rei/
+        quote: 'REI Co-op Mastercard Rewards are not available via cash or check.'
+      # The page's footnote 6 sits between these two: "earned⁶ at REI".
+      - card: capital-one-rei-co-op-mastercard
+        url: https://www.capitalone.com/credit-cards/rei/
+        quote: "your rewards can be redeemed as they're earned"
+      - card: capital-one-rei-co-op-mastercard
+        url: https://www.capitalone.com/credit-cards/rei/
+        quote: 'at REI, online or in-store.'
+  - currency: kohls-rewards
+    at: [kohls]
+    evidence:
+      - card: capital-one-kohls-rewards-visa
+        url: https://www.capitalone.com/credit-cards/kohls/
+        quote: 'Your rewards balance will be converted and issued in $5 Kohl’s Cash increments'
+      - card: capital-one-kohls-rewards-visa
+        url: https://www.kohls.com/feature/rewards-terms.jsp
+        quote: 'All issued Kohl’s Cash coupons can be redeemed at a Kohl’s store or online only during their stated redemption window.'
+      - card: capital-one-kohls-card
+        url: https://www.capitalone.com/credit-cards/kohls/
+        quote: 'Your rewards balance will be converted and issued in $5 Kohl’s Cash increments'
+      - card: capital-one-kohls-card
+        url: https://www.kohls.com/feature/rewards-terms.jsp
+        quote: 'All issued Kohl’s Cash coupons can be redeemed at a Kohl’s store or online only during their stated redemption window.'
+  - currency: nordy-club
+    at: [nordstrom, nordstrom-rack]
+    name: Nordstrom
+    evidence:
+      - card: td-bank-nordstrom-visa
+        url: https://www.nordstrom.com/browse/nordy-club/terms-conditions
+        quote: 'redeemed to make a purchase in store and online at Nordstrom, Nordstrom Local, Nordstrom Rack, and Last Chance'
+      - card: td-bank-nordstrom-visa
+        url: https://www.nordstrom.com/browse/nordy-club/terms-conditions
+        quote: 'Points and Notes have no cash value, cannot be exchanged for cash or credit'
+      - card: td-bank-nordstrom-credit-card
+        url: https://www.nordstrom.com/browse/nordy-club/terms-conditions
+        quote: 'redeemed to make a purchase in store and online at Nordstrom, Nordstrom Local, Nordstrom Rack, and Last Chance'
+      - card: td-bank-nordstrom-credit-card
+        url: https://www.nordstrom.com/browse/nordy-club/terms-conditions
+        quote: 'Points and Notes have no cash value, cannot be exchanged for cash or credit'
+  - currency: gap-encore
+    at:
+      [
+        gap,
+        gap-factory,
+        old-navy,
+        banana-republic,
+        banana-republic-factory,
+        athleta,
+      ]
+    name: Gap
+    evidence:
+      - card: barclays-gap-encore-mastercard
+        url: https://www.gap.com/customer-service/encore-program-credit-card-faq?cid=1099006
+        quote: 'Points can only be used toward purchases of merchandise in-store or online at Old Navy, Old Navy Outlet, Gap'
+      - card: barclays-gap-encore-mastercard
+        url: https://www.gap.com/customer-service/encore-program-credit-card-faq?cid=1099006
+        quote: 'Points also can’t be used to make payments on an Encore Credit Card account.'
+      - card: barclays-gap-encore-credit-card
+        url: https://www.gap.com/customer-service/encore-program-credit-card-faq?cid=1099006
+        quote: 'Points can only be used toward purchases of merchandise in-store or online at Old Navy, Old Navy Outlet, Gap'
+      - card: barclays-gap-encore-credit-card
+        url: https://www.gap.com/customer-service/encore-program-credit-card-faq?cid=1099006
+        quote: 'Points also can’t be used to make payments on an Encore Credit Card account.'
+  - currency: tjx-rewards
+    at: [tj-maxx, marshalls, homegoods, sierra, homesense]
+    name: TJX
+    evidence:
+      - card: tjx-rewards-platinum-mastercard
+        url: https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e045275.html
+        quote: 'Rewards Certificates are only valid for purchases at participating T.J. Maxx, Marshalls, HomeGoods, Sierra, and Homesense stores'
+      - card: tjx-rewards-platinum-mastercard
+        url: https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e045275.html
+        quote: 'Rewards Certificates have no cash value and may not be redeemed for cash or its equivalent'
+      - card: tjx-rewards-credit-card
+        url: https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e045275.html
+        quote: 'Rewards Certificates are only valid for purchases at participating T.J. Maxx, Marshalls, HomeGoods, Sierra, and Homesense stores'
+      - card: tjx-rewards-credit-card
+        url: https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e045275.html
+        quote: 'Rewards Certificates have no cash value and may not be redeemed for cash or its equivalent'

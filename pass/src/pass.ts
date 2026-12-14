@@ -14,6 +14,7 @@ import {
   longDate,
   possessive,
   quarterName,
+  rankedFigure,
   returnWords,
   shortDate,
 } from '../../src/engine/text.ts'
@@ -131,7 +132,11 @@ export function passContents(
           {
             label,
             card: passName(row.cardId),
-            rate: returnWords(row.effectiveReturnPct),
+            rate: rankedFigure(
+              row.effectiveReturnPct,
+              row.brandOnly,
+              returnWords,
+            ),
           },
         ]
   })
@@ -211,12 +216,21 @@ export function passContents(
       value: [
         row.cardId === null || row.effectiveReturnPct === null
           ? 'None of these cards'
-          : `${text.shortName(row.cardId)} · ${returnWords(row.effectiveReturnPct)}`,
+          : `${text.shortName(row.cardId)} · ${rankedFigure(row.effectiveReturnPct, row.brandOnly, returnWords)}`,
         ...noteLines(row),
       ]
         .filter((t) => t !== null && t !== '')
         .join('\n'),
     })),
+    ...(sheet.brandOnly.length > 0
+      ? [
+          {
+            key: 'brand-only',
+            label: 'Store rewards',
+            value: sheet.brandOnly.join('\n'),
+          },
+        ]
+      : []),
     ...(sheet.notes.length > 0
       ? [{ key: 'to-do', label: 'To do', value: sheet.notes.join('\n') }]
       : []),

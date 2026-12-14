@@ -33,8 +33,10 @@ import { checklist } from './checklist.ts'
 import { membershipNotes, setupNotes } from './setup.ts'
 import {
   allChargeAbroadText,
+  brandOnlyText,
   capitalize,
   CREDITS_LEFT_OUT,
+  currencyName,
   feeText,
   heldName,
   inOrder,
@@ -165,7 +167,10 @@ function bestSource<F extends { source: RowSource; top: Ranked | undefined }>(
   found: F[],
 ): F | undefined {
   const facts = (t: Ranked): Earning => {
-    const range = currencyValuation(catalog, { valuations }, t.currency).range
+    // Brand-only rewards away from their brand have no upside here.
+    const range = t.brandOnly
+      ? [0, 0]
+      : currencyValuation(catalog, { valuations }, t.currency).range
     return {
       returnPct: t.effectiveReturnPct,
       upside: t.rate * (range?.[1] ?? t.centsPerUnit),
@@ -241,6 +246,9 @@ export type CheatSheetRow = {
   // The travel site its card's rate needs, by its short name ("Chase
   // Travel"), for surfaces with no room for the note's reminder.
   via?: string
+  // Its card's rewards can be spent only at another brand: `short` is the
+  // row's figure in place of "0%" (`rankedFigure`).
+  brandOnly?: { short: string }
 }
 
 export type CheatSheet = {
@@ -253,6 +261,10 @@ export type CheatSheet = {
   // where they'd beat a row's card. "With a Sam's Club membership,
   // Sam's Club Mastercard earns 5% for gas."
   membersOnly: string[]
+  // Once below the rows, for each row's card whose rewards can be spent
+  // only at another brand: "REI Co-op Mastercard rewards can be spent only
+  // at REI."
+  brandOnly: string[]
   assumptions: string[]
 }
 
@@ -352,6 +364,7 @@ export function cheatSheet(
           .filter((t) => t !== undefined)
           .join(' ') || null,
       ...(site ? { via: site.via } : {}),
+      ...(top?.brandOnly ? { brandOnly: { short: top.brandOnly.short } } : {}),
     }
   })
   const abroad = abroadRow(catalog, wallet, date)
@@ -445,6 +458,10 @@ export function cheatSheet(
     rows,
     notes,
     membersOnly: [],
+    brandOnly: brandOnlyLines(
+      catalog,
+      ranked.flatMap((r) => r.cards.filter((c) => c.cardId === r.listed)),
+    ),
     assumptions: sheetAssumptions(
       catalog,
       [...ranked.flatMap((r) => r.cards.slice(0, 1)), ...abroad.top],
@@ -528,6 +545,7 @@ function abroadRow(
         allCharge && top?.foreignFee
           ? allChargeAbroadText(top.foreignFee, top.effectiveReturnPct)
           : (top?.warnings[0] ?? null),
+      ...(top?.brandOnly ? { brandOnly: { short: top.brandOnly.short } } : {}),
     },
     top: top === undefined ? [] : [top],
     ranked: rec.ranked,
@@ -647,6 +665,7 @@ export function catalogCheatSheet(
       ),
     ].filter((n) => n !== null),
     membersOnly: membersOnlyRows(catalog, beaten),
+    brandOnly: [],
     assumptions: sheetAssumptions(
       catalog,
       beaten.flatMap(({ r }) => r.ranked.slice(0, 1)),
@@ -655,6 +674,18 @@ export function catalogCheatSheet(
       { values: options.savedValues ?? [] },
     ),
   }
+}
+
+// One line for each brand-only currency the rows' cards earn.
+function brandOnlyLines(catalog: Catalog, picked: RankedCard[]): string[] {
+  const lines = new Map<string, string>()
+  for (const r of picked)
+    if (r.brandOnly && !lines.has(r.currency))
+      lines.set(
+        r.currency,
+        brandOnlyText(currencyName(catalog, r.currency), r.brandOnly.where),
+      )
+  return [...lines.values()]
 }
 
 // Each members-only card that beats a row's card, with the rows it beats

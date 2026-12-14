@@ -533,6 +533,8 @@ export function exploreCards(
       excluded.push(...rec.excluded)
       continue
     }
+    // Rewards spendable only at another brand never rank here.
+    if (top.brandOnly) continue
     if (options.travelSites)
       for (const b of rec.bookedAs ?? [])
         bookedAs.push({ ...b, cardName: top.cardName })

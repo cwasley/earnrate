@@ -13,6 +13,7 @@ import { Network } from '../schema/common.ts'
 import type { WalletCard } from '../schema/wallet.ts'
 import {
   findCategory,
+  findMerchant,
   namesUsState,
   onlineCategory,
 } from '../merchants/resolve.ts'
@@ -728,6 +729,57 @@ export function earnText(
     : `${num(rate)}x ${currencyName(catalog, currency)}`
 }
 
+// Where brand-only rewards can be spent, by the brand's stores' names:
+// "REI", "Nordstrom or Nordstrom Rack".
+export const brandOnlyWhere = (catalog: Catalog, at: readonly string[]) =>
+  listed(
+    at.map((id) => findMerchant(catalog, id)?.name ?? id),
+    'or',
+  )
+
+// A pick's figure, and a card's reason, away from the brand its rewards are
+// spent at: "1.5x REI Co-op Mastercard rewards, spendable only at REI".
+export const brandOnlyFigure = (earn: string, where: string) =>
+  `${earn}, spendable only at ${where}`
+
+// A row's figure for such a card, where a row has room for its rate only:
+// what it's worth at the brand, "1% · Gap only" for 5x at 0.2¢ a point, so
+// a points multiplier never reads as a percent back.
+export const brandOnlyShort = (rate: number, cents: number, brand: string) =>
+  `${pct(rate * cents)} · ${brand} only`
+
+// The brand in a row's figure: its `name` in data/perks.yaml, else its
+// stores' names.
+export function brandOnlyBrand(
+  catalog: Catalog,
+  currency: string,
+): string | null {
+  const b = catalog.perks?.brand_only?.find((x) => x.currency === currency)
+  return b ? (b.name ?? brandOnlyWhere(catalog, b.at)) : null
+}
+
+// Said once below the cheat sheet's rows, for rewards a row's card earns
+// that can be spent only at another brand: "REI Co-op Mastercard rewards can
+// be spent only at REI."
+export const brandOnlyText = (rewards: string, where: string) =>
+  `${capitalize(rewards)} can be spent only at ${where}.`
+
+// A pick's headline for such a card: its figure, unless a foreign fee makes
+// the card cost money here, which the headline then says instead.
+export const brandOnlyHeadline = (
+  n: number,
+  brandOnly?: { figure: string } | null,
+) => (brandOnly && !costsBelowZero(n) ? brandOnly.figure : null)
+
+// A ranked card's row figure: "2%", "Costs 1%" (or the surface's own
+// `figure`), or, for rewards spendable only at another brand, its short
+// figure in place of "0%".
+export const rankedFigure = (
+  n: number,
+  brandOnly?: { short: string } | null,
+  figure: (n: number) => string = returnFigure,
+) => (brandOnly && !costsBelowZero(n) ? brandOnly.short : figure(n))
+
 // A point rate at a point value, in cents: "3% back".
 export const backText = (rate: number, cents: number) =>
   `${pct(rate * cents)} back`
@@ -1003,8 +1055,11 @@ export function pointValuesText(
   saved: readonly string[] = [],
 ): string | null {
   const values = new Map<string, number>()
+  // Brand-only rewards away from their brand count at 0¢, which their
+  // card's own line explains.
   for (const e of shown)
-    if (e.currency !== 'cash') values.set(e.currency, e.centsPerUnit)
+    if (e.currency !== 'cash' && e.centsPerUnit > 0)
+      values.set(e.currency, e.centsPerUnit)
   if (values.size === 0) return null
   const own = [...values].filter(([id]) => saved.includes(id))
   const rest = [...values].filter(([id]) => !saved.includes(id))

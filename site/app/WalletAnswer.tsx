@@ -5,6 +5,7 @@ import { localToday } from '../../src/engine/periods.ts'
 import { shortReason } from '../../src/engine/short-reason.ts'
 import { ABROAD, noteOnly, recommend } from '../../src/engine/recommend.ts'
 import {
+  brandOnlyHeadline,
   cantUseLines,
   CREDIT_LEFT,
   creditLeadLine,
@@ -35,7 +36,7 @@ import { CardArt } from './CardArt.tsx'
 import {
   costVerdict,
   returnCostMark,
-  returnText,
+  rowReturnText,
   rowWarning,
   shortName,
 } from './format.ts'
@@ -159,6 +160,9 @@ export function WalletAnswer({
         top?.credit?.dollars ?? null,
       )
     : null
+  const brandHeadline = decided
+    ? brandOnlyHeadline(decided.effectiveReturnPct, top?.brandOnly)
+    : null
   const lead = rec.creditLead
   // With an amount, what Uber Cash pays goes right under the pick.
   const balanceLine = rec.balance && !lead ? rec.balance.text : null
@@ -206,13 +210,15 @@ export function WalletAnswer({
           {rec.bonus ? ` ${FOR_WELCOME_BONUS}` : ''}
           {rec.taxNet
             ? `: ${lowerFirst(rec.taxNet.headline)}.`
-            : cost === null
-              ? `: ${verdictDetail(
-                  decided.effectiveReturnPct,
-                  top?.earned ?? null,
-                  top?.credit ?? null,
-                )}.`
-              : `. ${cost}.`}
+            : brandHeadline
+              ? `: ${brandHeadline}.`
+              : cost === null
+                ? `: ${verdictDetail(
+                    decided.effectiveReturnPct,
+                    top?.earned ?? null,
+                    top?.credit ?? null,
+                  )}.`
+                : `. ${cost}.`}
         </p>
       ) : (
         <p class="verdict">{NONE_OF_YOURS}</p>
@@ -307,7 +313,7 @@ export function WalletAnswer({
                     class="rate"
                     data-cost={returnCostMark(r.effectiveReturnPct)}
                   >
-                    {returnText(r.effectiveReturnPct)}
+                    {rowReturnText(r.effectiveReturnPct, r.brandOnly)}
                   </span>
                 )}
               </div>

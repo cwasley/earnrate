@@ -1361,7 +1361,7 @@
     domains: [apple.com],
     category: electronics,
   }
-- { id: rei, name: REI, category: sporting_goods }
+- { id: rei, name: REI, domains: [rei.com], category: sporting_goods }
 - {
     id: dicks-sporting-goods,
     name: "Dick's Sporting Goods",

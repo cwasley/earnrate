@@ -617,6 +617,22 @@ describe('the iPhone app bridge', () => {
     ).toBeNull()
   })
 
+  test("My wallet's cheat sheet with only the REI card: its rows say what it earns and where, and one line below says so", () => {
+    const w = walletHome({
+      wallet: walletWith(['capital-one-rei-co-op-mastercard']),
+      today,
+    })
+    const rows = w.sheet?.rows.filter((r) => r.cardId !== null) ?? []
+    expect(rows.length).toBeGreaterThan(0)
+    for (const r of rows) {
+      expect(r.rate).toBe('1.5% · REI only')
+      expect(r.note ?? '').not.toMatch(/spent only/)
+    }
+    expect(w.sheet?.brandOnly).toEqual([
+      'REI Co-op Mastercard rewards can be spent only at REI.',
+    ])
+  })
+
   test('My wallet has the to-do, the cheat sheet and each card', () => {
     const wallet = walletWith([
       'amex-gold',

@@ -739,7 +739,7 @@
       "lines": []
     },
     "https://www.capitalone.com/credit-cards/kohls/": {
-      "checked": "2026-11-13",
+      "checked": "2026-12-14",
       "lines": [
         "249e8b304c3dae74",
         "892d39ae3c1cd909",
@@ -751,7 +751,7 @@
       ]
     },
     "https://disclosures.capitalone.com/disclosure.41856.en-US.html": {
-      "checked": "2026-11-13",
+      "checked": "2026-12-14",
       "lines": [
         "e14153ac4ce54e0e"
       ]
@@ -779,7 +779,7 @@
       ]
     },
     "https://www.capitalone.com/credit-cards/rei/": {
-      "checked": "2026-12-07",
+      "checked": "2026-12-14",
       "lines": [
         "0a0ca955982259a8",
         "12e1bb7baf852590",
@@ -2534,6 +2534,19 @@
       "lines": [
         "0393821e99f328b7",
         "22d7fbd202d16ec5"
+      ]
+    },
+    "https://www.kohls.com/feature/rewards-terms.jsp": {
+      "checked": "2026-12-14",
+      "lines": [
+        "01cb4d693ee77a56",
+        "57b4262b2560fc70",
+        "5ce6c6c5fbb7c4a6",
+        "5e6071fbef12a8bf",
+        "82e82c54620a7fad",
+        "b83900de28a24eac",
+        "d6f5cf6710f4837f",
+        "d77825b135a107e2"
       ]
     },
     "https://www.synchrony.com/amazon": {
