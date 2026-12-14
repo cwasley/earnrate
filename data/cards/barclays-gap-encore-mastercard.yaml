@@ -72,6 +72,9 @@ evidence:
   - rule: apparel
     url: https://www.gap.com/customer-service/encore-program-credit-card-faq?cid=1099006
     quote: 'Encore Mastercard cardmembers earn 3x on eligible retail apparel purchases outside our brands'
+  - rule: apparel
+    url: https://www.gap.com/customer-service/encore-program-credit-card-faq?cid=1099006
+    quote: 'Eligible retail apparel brand purchases are identified by "clothing store" merchant category codes.'
   - rule: apparel.not_earning
     url: https://www.gap.com/customer-service/encore-program-credit-card-faq?cid=1099006
     quote: 'which excludes purchases at wholesale clubs, Amazon, Target®, and Walmart®.'
