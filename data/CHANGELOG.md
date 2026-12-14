@@ -2,6 +2,18 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.14.3
+
+The three Delta SkyMiles business cards from American Express, bringing the catalog to 144 cards. Each was read from Amex's own card page and terms on 2026-12-13.
+
+- Delta SkyMiles Gold Business (`amex-delta-skymiles-gold-business`): 2 miles on Delta, at restaurants, and on U.S. shipping and U.S. advertising (the first $50,000 a year each), $0 the first year then $150 ([terms](https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-gold/73754-9-0#offer-terms)).
+- Delta SkyMiles Platinum Business (`amex-delta-skymiles-platinum-business`): 3 miles on Delta and at hotels booked directly, 1.5 on transit, U.S. shipping and single purchases of $5,000 or more (the first $100,000 a year across the three), $350 ([terms](https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-platinum/73773-9-0#offer-terms)).
+- Delta SkyMiles Reserve Business (`amex-delta-skymiles-reserve-business`): 3 miles on Delta, 1.5 on transit, U.S. shipping and U.S. office supply stores, $650 ([terms](https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-reserve/73819-9-0#offer-terms)). Its 1.5 miles on everything after $150,000 in a calendar year can't be held yet.
+
+Their Delta Stays, Resy and rideshare credits, the Gold Business card's $200 flight credit after $10,000 a year, the Reserve Business card's unlimited Sky Club access after $75,000 a year, and their perks (checked bags, companion certificates, lounges) are recorded too.
+
+The American Express Green Card was also on the list to add, but its page on Amex's site now leads to the list of all cards, so there were no terms to read it from.
+
 ## 2026.12.14.2
 
 Fifteen new cards from two issuers earnrate didn't have yet, USAA and Credit One Bank, bringing the catalog to 141 cards. Both banks' pages draw their text with scripts, so each card was read in a browser on 2026-12-13, and every quote was checked against the live page.
