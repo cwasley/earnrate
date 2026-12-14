@@ -1,0 +1,166 @@
+id: amex-delta-skymiles-gold-business
+name: Delta SkyMiles Gold Business American Express Card
+short_name: Delta Gold Business
+color: '#b8933f'
+issuer: amex
+network: amex
+currency: delta-skymiles
+business: true
+last_verified: 2026-12-13
+verified_by: claude
+source_urls:
+  - https://www.americanexpress.com/en-us/business/credit-cards/delta-skymiles-gold/
+  - https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-gold/73754-9-0#offer-terms
+base_rate: 1
+annual_fee: 150
+first_year_fee: 0
+foreign_transaction_fee: 0
+welcome_offer:
+  points: 85000
+  spend: 6000
+  months: 6
+  varies: true
+  repeat: { may: true }
+  note: 'The public offer is "as high as" 85,000 bonus miles; Amex shows the exact miles (which may be lower, or no offer) after you apply and before you accept. Amex: "You may not be eligible to receive a welcome offer if you have or have had this Card or previous versions of this Card." Amex may also decline based on your card history.'
+caps:
+  - id: us-shipping
+    amount: 50000
+    period: calendar_year
+    then_rate: 1
+  - id: us-advertising
+    amount: 50000
+    period: calendar_year
+    then_rate: 1
+rules:
+  - id: delta
+    match: { merchants: [delta, delta-vacations, delta-stays] }
+    rate: 2
+    note: Charged directly by Delta (delta.com, the Fly Delta app, phone, ticket counters), including Basic Economy fares, upgrades, seats, Sky Club membership, Delta-operated in-flight food and drinks, Delta Vacations packages and new Delta Stays bookings. Not Delta gift cards, deltashop.com, the Delta Flight Museum or in-flight Wi-Fi.
+  - id: restaurants
+    match: { categories: [dining] }
+    exclude: { merchants: [dodger-stadium, bellagio], mccs: [5813] }
+    rate: 2
+    note: Worldwide, including takeout; third-party delivery counts only in the U.S. Not at restaurants inside hotels, casinos or event venues, or at bars, nightclubs, cafeterias and convenience stores.
+  - id: us-shipping
+    match: { categories: [shipping] }
+    rate: 2
+    geography: us_only
+    cap: us-shipping
+    note: Courier, postal and freight shippers in the U.S., the first $50,000 a calendar year. Not shipping added to a store purchase, or moving services.
+  - id: us-advertising
+    match: { categories: [online_advertising] }
+    rate: 2
+    geography: us_only
+    cap: us-advertising
+    note: Online, TV and radio advertising bought from U.S. media providers to promote a business, the first $50,000 a calendar year. Not direct mail, list or lead generation.
+milestones:
+  - id: flight-credit-10k
+    spend: 10000
+    period: calendar_year
+    rewards:
+      - $200 Delta Flight Credit
+    note: A Delta eCredit for Delta flights bought on delta.com or with Delta Reservations (also the airfare part of a Delta Vacations package), not bag fees, upgrades or other fees. It expires one year after it's issued. Additional Card Members' purchases count; gift cards, prepaid cards and cash equivalents don't.
+# Merchant statement credits, on top of what the purchase earns.
+credits:
+  - id: delta-stays
+    match: { merchants: [delta-stays] }
+    amount: 150
+    period: calendar_year
+    note: 'A new prepaid hotel or vacation rental booked on Delta Stays (delta.com/stays). Not resort, property or cancellation fees.'
+  - id: rideshare
+    match: { merchants: [uber, lyft, curb, alto] }
+    amount: 10
+    period: month
+    enroll: true
+    note: 'U.S. rides with Uber, Lyft, Curb or Alto. Enrollment opens 12 months after the account opens.'
+evidence:
+  - rule: base_rate
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-gold/73754-9-0#offer-terms
+    quote: '1X Mile on eligible purchases: Basic Card Members will earn 1 mile for each dollar'
+  - rule: delta
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-gold/73754-9-0#offer-terms
+    quote: '2X Miles on Delta Purchases: Basic Card Members will earn 1 additional mile'
+  - rule: delta
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-gold/73754-9-0#offer-terms
+    quote: 'charged directly with Delta where Delta is the merchant of record'
+  - rule: delta
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-gold/73754-9-0#offer-terms
+    quote: 'Delta Purchases do not include Delta Gift Cards and purchases made at deltashop.com'
+  - rule: delta
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-gold/73754-9-0#offer-terms
+    quote: 'Delta Purchases include Delta Vacations® packages but not other all-inclusive packages.'
+  - rule: delta
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-gold/73754-9-0#offer-terms
+    quote: 'Delta Purchases include new Delta Stays prepaid hotel or vacation rental bookings'
+  - rule: restaurants
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-gold/73754-9-0#offer-terms
+    quote: '2X Miles at Restaurants: Basic Card Members will earn 1 additional mile'
+  - rule: restaurants
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-gold/73754-9-0#offer-terms
+    quote: 'or for purchases made through third-party food delivery services outside of the U.S.'
+  - rule: restaurants
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-gold/73754-9-0#offer-terms
+    quote: 'will not earn additional miles for purchases at bars, nightclubs, cafeterias, and convenience stores'
+  - rule: us-shipping
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-gold/73754-9-0#offer-terms
+    quote: '2X Miles on U.S. Shipping: Basic Card Members will earn 1 additional mile'
+  - rule: us-shipping
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-gold/73754-9-0#offer-terms
+    quote: 'must be made at courier, postal, and freight shippers located in the U.S.'
+  - rule: us-shipping
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-gold/73754-9-0#offer-terms
+    quote: 'for shipping costs added to retail purchases or moving services'
+  - rule: us-shipping
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-gold/73754-9-0#offer-terms
+    quote: 'on up to a total of $50,000 in purchases per calendar year per Card Account'
+  - rule: us-advertising
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-gold/73754-9-0#offer-terms
+    quote: '2X Miles on U.S. Advertising in Select Media: Basic Card Members will earn 1 additional mile'
+  - rule: us-advertising
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-gold/73754-9-0#offer-terms
+    quote: 'eligible purchases of online, television, and radio advertising must be purchased from media'
+  - rule: us-advertising
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-gold/73754-9-0#offer-terms
+    quote: 'will not earn additional miles for direct mail services including list or lead generation'
+  - rule: flight-credit-10k
+    url: https://www.americanexpress.com/en-us/business/credit-cards/delta-skymiles-gold/
+    quote: 'After you spend $10,000 in purchases in a year, you can receive a $200 Delta Flight Credit'
+  - rule: flight-credit-10k
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-gold/73754-9-0#offer-terms
+    quote: 'the Basic Card Member will receive a $200 Delta eCredit'
+  - rule: annual_fee
+    url: https://www.americanexpress.com/en-us/business/credit-cards/delta-skymiles-gold/
+    quote: 'Annual Fee: $0 intro annual fee for the first year, then $150'
+  - rule: first_year_fee
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-gold/73754-9-0#offer-terms
+    quote: '$0 intro annual fee for the first year, then $150'
+  - rule: welcome_offer
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-gold/73754-9-0#offer-terms
+    quote: 'As High As 85,000 Bonus Miles Welcome Offer'
+  - rule: welcome_offer
+    url: https://www.americanexpress.com/en-us/business/credit-cards/delta-skymiles-gold/
+    quote: 'after you spend $6,000 in purchases on your new Card within the first 6 months'
+  - rule: welcome_offer
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-gold/73754-9-0#offer-terms
+    quote: 'within the first 6 months of Card Membership starting from the date your account is opened'
+  - rule: repeat
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-gold/73754-9-0#offer-terms
+    quote: 'You may not be eligible to receive a welcome offer if you have or have had this Card'
+  - rule: foreign_transaction_fee
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-gold/73754-9-0#offer-terms
+    quote: 'Foreign Transaction None Penalty Fees'
+  - rule: delta-stays
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-gold/73754-9-0#offer-terms
+    quote: 'can earn up to $150 in statement credits per calendar year when a Basic Card'
+  - rule: rideshare
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-gold/73754-9-0#offer-terms
+    quote: 'Enrolled Basic Card Members can earn up to $10 in statement credits per month each year'
+  - rule: rideshare
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-gold/73754-9-0#offer-terms
+    quote: 'is available starting 12 months from the date the Card Account is opened'
+  - rule: rideshare
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-gold/73754-9-0#offer-terms
+    quote: 'rideshare services: Uber, Lyft, Curb, and Alto'
+todo:
+  - Not modeled (statement credits and perks, not miles per dollar) 20% back on Delta in-flight food and drinks, and TakeOff 15 (15% off Delta award flights).
+  - 'Amex''s rewards terms count eligible purchases as "purchases for goods and services minus returns and other credits" and don''t say whether that takes out benefit statement credits. Its credits are modeled as earning the card''s rate on the whole purchase, with the credit on top.'

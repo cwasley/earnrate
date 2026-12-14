@@ -1,0 +1,150 @@
+id: amex-delta-skymiles-reserve-business
+name: Delta SkyMiles Reserve Business American Express Card
+short_name: Delta Reserve Business
+color: '#1f2126'
+issuer: amex
+network: amex
+currency: delta-skymiles
+business: true
+last_verified: 2026-12-13
+verified_by: claude
+source_urls:
+  - https://www.americanexpress.com/en-us/business/credit-cards/delta-skymiles-reserve/
+  - https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-reserve/73819-9-0#offer-terms
+base_rate: 1
+annual_fee: 650
+foreign_transaction_fee: 0
+welcome_offer:
+  points: 125000
+  spend: 15000
+  months: 6
+  varies: true
+  repeat: { may: true }
+  note: 'The public offer is "as high as" 125,000 bonus miles; Amex shows the exact miles (which may be lower, or no offer) after you apply and before you accept. Amex: "You may not be eligible to receive a welcome offer if you have or have had this Card or previous versions of this Card." Amex may also decline based on your card history.'
+rules:
+  - id: delta
+    match: { merchants: [delta, delta-vacations, delta-stays] }
+    rate: 3
+    note: Charged directly by Delta (delta.com, the Fly Delta app, phone, ticket counters), including Basic Economy fares, upgrades, seats, Sky Club membership, Delta-operated in-flight food and drinks, Delta Vacations packages and new Delta Stays bookings. Not Delta gift cards, deltashop.com, the Delta Flight Museum or in-flight Wi-Fi.
+  - id: transit
+    match: { categories: [transit] }
+    rate: 1.5
+    note: Trains, taxis, rideshare, ferries, tolls, parking, buses and subways, not airfare, car rentals or cruises.
+  - id: us-shipping
+    match: { categories: [shipping] }
+    rate: 1.5
+    geography: us_only
+    note: Courier, postal and freight shippers in the U.S. Not shipping added to a store purchase, or moving services.
+  - id: us-office-supply
+    match: { categories: [office_supply] }
+    rate: 1.5
+    geography: us_only
+    note: Office supply stores in the U.S. Office supplies bought at other stores earn 1X.
+milestones:
+  - id: unlimited-sky-club-75k
+    spend: 75000
+    period: calendar_year
+    rewards:
+      - Unlimited Delta Sky Club access
+    note: Replaces the 15 yearly Visits for the Basic and Additional Reserve Card Members. Gift cards, prepaid cards and cash equivalents don't count.
+# Merchant statement credits, on top of what the purchase earns.
+credits:
+  - id: resy
+    match: { merchants: [resy] }
+    amount: 20
+    period: month
+    enroll: true
+    note: 'U.S. restaurants that take Resy reservations, and purchases on Resy.com, in the Resy app or through Resy Pay.'
+  - id: rideshare
+    match: { merchants: [uber, lyft, curb, alto] }
+    amount: 10
+    period: month
+    enroll: true
+    note: 'U.S. rides with Uber, Lyft, Curb or Alto.'
+  - id: delta-stays
+    match: { merchants: [delta-stays] }
+    amount: 250
+    period: calendar_year
+    note: 'A new prepaid hotel or vacation rental booked on Delta Stays (delta.com/stays). Not resort, property or cancellation fees.'
+evidence:
+  - rule: base_rate
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-reserve/73819-9-0#offer-terms
+    quote: '1x Mile on eligible purchases: Basic Card Members will earn 1 mile for each dollar'
+  - rule: delta
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-reserve/73819-9-0#offer-terms
+    quote: '3x Miles on Delta Purchases: Basic Card Members will earn 2 additional miles'
+  - rule: delta
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-reserve/73819-9-0#offer-terms
+    quote: 'charged directly with Delta where Delta is the merchant of record'
+  - rule: delta
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-reserve/73819-9-0#offer-terms
+    quote: 'Delta Purchases do not include Delta Gift Cards and purchases made at deltashop.com'
+  - rule: delta
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-reserve/73819-9-0#offer-terms
+    quote: 'Delta Purchases include Delta Vacations® packages but not other all-inclusive packages.'
+  - rule: delta
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-reserve/73819-9-0#offer-terms
+    quote: 'Delta Purchases include new Delta Stays prepaid hotel or vacation rental bookings'
+  - rule: transit
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-reserve/73819-9-0#offer-terms
+    quote: '1.5x Miles on Transit: Basic Card Members will earn 0.5 additional miles'
+  - rule: transit
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-reserve/73819-9-0#offer-terms
+    quote: 'Eligible transit purchases include purchases with train, taxicab, ride share service, ferry, toll, parking, bus, and subway merchants.'
+  - rule: transit
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-reserve/73819-9-0#offer-terms
+    quote: 'Purchases of airfare, car rental and cruises are not considered eligible transit purchases.'
+  - rule: us-shipping
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-reserve/73819-9-0#offer-terms
+    quote: '1.5x Miles on U.S. Shipping: Basic Card Members will earn 0.5 additional miles'
+  - rule: us-shipping
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-reserve/73819-9-0#offer-terms
+    quote: 'must be made at courier, postal, and freight shippers located in the U.S.'
+  - rule: us-shipping
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-reserve/73819-9-0#offer-terms
+    quote: 'for shipping costs added to retail purchases or moving services'
+  - rule: us-office-supply
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-reserve/73819-9-0#offer-terms
+    quote: '1.5x Miles at U.S. Office Supply Stores: Basic Card Members will earn 0.5 additional miles'
+  - rule: us-office-supply
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-reserve/73819-9-0#offer-terms
+    quote: 'Office supplies purchased at other retail stores will not earn additional miles.'
+  - rule: unlimited-sky-club-75k
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-reserve/73819-9-0#offer-terms
+    quote: 'must equal or exceed $75,000 (the "Purchase Requirement") in each calendar year'
+  - rule: annual_fee
+    url: https://www.americanexpress.com/en-us/business/credit-cards/delta-skymiles-reserve/
+    quote: 'Annual Fee: $650'
+  - rule: welcome_offer
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-reserve/73819-9-0#offer-terms
+    quote: 'As High As 125,000 Bonus Miles Welcome Offer'
+  - rule: welcome_offer
+    url: https://www.americanexpress.com/en-us/business/credit-cards/delta-skymiles-reserve/
+    quote: 'after you spend $15,000 in purchases on your new Card within the first 6 months'
+  - rule: welcome_offer
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-reserve/73819-9-0#offer-terms
+    quote: 'within the first 6 months of Card Membership starting from the date your account is opened'
+  - rule: repeat
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-reserve/73819-9-0#offer-terms
+    quote: 'You may not be eligible to receive a welcome offer if you have or have had this Card'
+  - rule: foreign_transaction_fee
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-reserve/73819-9-0#offer-terms
+    quote: 'Foreign Transaction None Penalty Fees'
+  - rule: resy
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-reserve/73819-9-0#offer-terms
+    quote: 'Enrolled Basic Card Members can earn up to $20 in statement credits each month'
+  - rule: rideshare
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-reserve/73819-9-0#offer-terms
+    quote: 'Enrolled Basic Card Members can earn up to $10 in statement credits per month each year'
+  - rule: rideshare
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-reserve/73819-9-0#offer-terms
+    quote: 'rideshare services: Uber, Lyft, Curb, and Alto'
+  - rule: delta-stays
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-reserve/73819-9-0#offer-terms
+    quote: 'can earn up to $250 in statement credits per calendar year when a Basic Card'
+todo:
+  - '1.5X on every purchase after $150,000 of eligible purchases in a calendar year, through December 31, can''t be expressed: earnrate has no rate that starts after a yearly spending total.'
+  - MQD Boost ($1 Medallion Qualification Dollar per $10 of purchases each calendar year) can't be expressed, since it's a second per-dollar currency, not miles and not a one-time spend total.
+  - Not tied to spending, so not modeled as milestones the $2,500 MQD Headstart each Medallion Qualification Year and the Companion Certificate each year after renewal.
+  - Not modeled (perks, not miles per dollar) 15 Sky Club Visits a year, Centurion Lounge access and TakeOff 15 (15% off Delta award flights).
+  - 'Amex''s rewards terms count eligible purchases as "purchases for goods and services minus returns and other credits" and don''t say whether that takes out benefit statement credits. Its credits are modeled as earning the card''s rate on the whole purchase, with the credit on top.'

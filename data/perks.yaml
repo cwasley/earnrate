@@ -1234,6 +1234,97 @@ card_perks:
         evidence:
           - url: https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-reserve-american-express-card/
             quote: 'Take 15% off anytime you book Award Travel with miles on Delta flights'
+  - card: amex-delta-skymiles-gold-business
+    perks:
+      - kind: checked-bag
+        order: 1
+        brand: delta
+        evidence:
+          - url: https://www.americanexpress.com/en-us/business/credit-cards/delta-skymiles-gold/
+            quote: 'Your first checked bag flies free on international and domestic Delta flights.'
+      - kind: priority-boarding
+        order: 2
+        with: Zone 5
+        evidence:
+          - url: https://www.americanexpress.com/en-us/business/credit-cards/delta-skymiles-gold/
+            quote: 'enjoy plenty of time to settle in before takeoff on your next Delta flight with Zone 5 Priority Boarding.'
+      - kind: award-discount
+        order: 3
+        evidence:
+          - url: https://www.americanexpress.com/en-us/business/credit-cards/delta-skymiles-gold/
+            quote: 'Save 15% anytime you book Award Travel with miles on Delta flights'
+      - kind: inflight-discount
+        order: 4
+        evidence:
+          - url: https://www.americanexpress.com/en-us/business/credit-cards/delta-skymiles-gold/
+            quote: 'Receive a 20% savings in the form of a statement credit'
+  - card: amex-delta-skymiles-platinum-business
+    perks:
+      - kind: companion
+        order: 1
+        evidence:
+          - url: https://www.americanexpress.com/en-us/business/credit-cards/delta-skymiles-platinum/
+            quote: 'Receive a Companion Certificate on a Delta Main domestic, Caribbean, or Central American round-trip flight'
+      - kind: checked-bag
+        order: 2
+        brand: delta
+        evidence:
+          - url: https://www.americanexpress.com/en-us/business/credit-cards/delta-skymiles-platinum/
+            quote: 'Your first checked bag flies free'
+      - kind: trusted-traveler-credit
+        order: 3
+        evidence:
+          - url: https://www.americanexpress.com/en-us/business/credit-cards/delta-skymiles-platinum/
+            quote: 'Receive either a $120 statement credit for a Global Entry application fee'
+      - kind: special
+        order: 4
+        label: On the upgrade list
+        evidence:
+          - url: https://www.americanexpress.com/en-us/business/credit-cards/delta-skymiles-platinum/
+            quote: 'Card Members with an eligible ticket will be added to the Complimentary Upgrade list'
+      - kind: priority-boarding
+        order: 5
+        with: Zone 5
+        evidence:
+          - url: https://www.americanexpress.com/en-us/business/credit-cards/delta-skymiles-platinum/
+            quote: 'enjoy plenty of time to settle in before takeoff on your next Delta flight with Zone 5 Priority Boarding.'
+      - kind: award-discount
+        order: 6
+        evidence:
+          - url: https://www.americanexpress.com/en-us/business/credit-cards/delta-skymiles-platinum/
+            quote: 'Save 15% anytime you book Award Travel with miles on Delta flights'
+  - card: amex-delta-skymiles-reserve-business
+    perks:
+      - kind: lounge
+        order: 1
+        with: Delta Sky Club
+        evidence:
+          - url: https://www.americanexpress.com/en-us/business/credit-cards/delta-skymiles-reserve/
+            quote: 'Reserve Business Card Members receive 15 Visits each Medallion® Year to the Delta Sky Club'
+          - url: https://www.americanexpress.com/en-us/business/credit-cards/delta-skymiles-reserve/
+            quote: 'you will receive complimentary access to The Centurion® Lounge'
+      - kind: companion
+        order: 2
+        evidence:
+          - url: https://www.americanexpress.com/en-us/business/credit-cards/delta-skymiles-reserve/
+            quote: 'Enjoy a Companion Certificate on a Delta First, Delta Comfort, or Delta Main domestic'
+      - kind: special
+        order: 3
+        label: $2,500 toward Medallion
+        evidence:
+          - url: https://www.americanexpress.com/en-us/business/credit-cards/delta-skymiles-reserve/
+            quote: 'you can receive $2,500 Medallion® Qualification Dollars each Medallion Qualification Year'
+      - kind: checked-bag
+        order: 4
+        brand: delta
+        evidence:
+          - url: https://www.americanexpress.com/en-us/business/credit-cards/delta-skymiles-reserve/
+            quote: 'Your first checked bag flies free on international and domestic Delta flights.'
+      - kind: award-discount
+        order: 5
+        evidence:
+          - url: https://www.americanexpress.com/en-us/business/credit-cards/delta-skymiles-reserve/
+            quote: 'Save 15% anytime you book Award Travel with miles on Delta flights'
   - card: amex-marriott-bonvoy-bevy
     perks:
       - kind: elite-status
@@ -1744,6 +1835,9 @@ brands:
       - amex-delta-skymiles-gold
       - amex-delta-skymiles-platinum
       - amex-delta-skymiles-reserve
+      - amex-delta-skymiles-gold-business
+      - amex-delta-skymiles-platinum-business
+      - amex-delta-skymiles-reserve-business
   - merchant: american-airlines
     kind: airline
     short_name: American
