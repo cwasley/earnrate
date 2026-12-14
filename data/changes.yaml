@@ -3,6 +3,18 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.13.2'
+  date: 2026-12-13
+  changes:
+    - cause: addition
+      merchants: [uber-eats, whole-foods]
+      field: aliases
+      summary: '"Uber Eat" finds Uber Eats, where answers had taken it for an Uber ride, and "Wholefoods" written as one word finds Whole Foods Market, which answers took for an unknown store. No rates, credits or offers changed.'
+    - cause: addition
+      merchants: [aadvantage-cars]
+      field: aliases
+      summary: '"AAdvantage car rentals" finds AAdvantage Cars, as "AAdvantage car rental" already did; answers had taken it for an unknown store. No rates, credits or offers changed.'
+
 - version: '2026.12.13.1'
   date: 2026-12-13
   changes:

@@ -240,6 +240,11 @@ function siteBookings(catalog: Catalog): SiteIndex {
   return index
 }
 
+// A vacation rental site or agency (Airbnb, Vrbo, Expedia): booked through a
+// card's site, it's the site only where the site's own `books` says
+// `travel`, since no data says which of them any other site sells.
+const TRAVEL = 'travel'
+
 const BOOKING_LEAD =
   /^(?:(?:book|booking|reserve|reserving)\s+(?:(?:a|an|the|my|some)\s+)?)/
 const BOOKING_NOUN = /\s+(?:booking|bookings|reservation|reservations)$/
@@ -309,7 +314,7 @@ function siteBooking(
     const found = (lookup(overrides, thing) ?? lookup(seeds, thing))?.merchant
     return found?.kind === undefined &&
       !siteIds.has(found?.id ?? '') &&
-      kindIn.has(found?.category ?? '')
+      (kindIn.has(found?.category ?? '') || found?.category === TRAVEL)
       ? found
       : undefined
   }
@@ -317,8 +322,10 @@ function siteBooking(
     const brand = brandIn(words)
     if (!brand) return undefined
     const to =
-      kindAt(at, kindIn.get(brand.category) ?? '') ??
-      (noEntry(at) ? at.site : undefined)
+      brand.category === TRAVEL
+        ? kindAt(at, '')
+        : (kindAt(at, kindIn.get(brand.category) ?? '') ??
+          (noEntry(at) ? at.site : undefined))
     if (!to) return { none: true }
     const site = siteName(at, to)
     return {
@@ -750,12 +757,16 @@ export function resolvePlace(
       resolveWords(catalog, at, channel).source !== 'none')
   )
     return asGiven
-  // A store whose own name has "in" or "at" in it (Jack in the Box).
+  // A store whose own name has "in" or "at" in it (Jack in the Box). A
+  // booking through a travel site before the place is that booking, not the
+  // brand the whole text starts with.
   if (
     found.source === 'none' ||
     (asGiven.source !== 'none' &&
       (asGiven.merchantId !== found.merchantId ||
-        asGiven.category !== found.category))
+        asGiven.category !== found.category) &&
+      (found.bookedThrough === undefined ||
+        asGiven.bookedThrough !== undefined))
   )
     return asGiven
   return { ...found, place: { words, abroad: abroad !== null } }

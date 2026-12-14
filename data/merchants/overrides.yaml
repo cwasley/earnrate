@@ -54,7 +54,8 @@
   category: travel
 - id: aadvantage-cars
   name: AAdvantage Cars
-  aliases: [american airlines cars, aadvantage car rental]
+  aliases:
+    [american airlines cars, aadvantage car rental, aadvantage car rentals]
   domains: [aadvantagecars.com]
   category: travel
 - id: amex-travel
@@ -157,7 +158,7 @@
 - id: whole-foods
   name: Whole Foods Market
   # WHOLEFDS is how it appears on card statements.
-  aliases: [whole foods, wholefds]
+  aliases: [whole foods, wholefoods, wholefds]
   domains: [wholefoodsmarket.com]
   category: grocery.supermarket
   likely_mcc: 5411

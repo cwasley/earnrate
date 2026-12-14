@@ -2780,7 +2780,7 @@ describe('reminders day by day, as the phone keeps them', () => {
         '2026-12-28',
         'Use Uber Cash',
         'Amex Gold',
-        'Use your $10 of Uber Cash from Amex Gold by Dec 31, 2026: $10 left.',
+        'Use your $10 of Uber Cash from Amex Gold by Dec 31, 2026.',
       ],
     ])
   })

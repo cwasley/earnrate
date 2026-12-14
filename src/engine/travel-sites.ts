@@ -322,6 +322,23 @@ const ruleNames = (catalog: Catalog, ids: readonly string[]) =>
     ),
   )
 
+// Whether a card's rule names the brand but not the site it's booked
+// through: only such a card may earn less there than with the brand.
+const loseBrandRate = (
+  catalog: Catalog,
+  brand: readonly string[],
+  site: readonly string[],
+) =>
+  catalog.cards.some((card) =>
+    card.rules.some((r) => {
+      const ids = r.match.merchants ?? []
+      return (
+        ids.some((id) => brand.includes(id)) &&
+        !ids.some((id) => site.includes(id))
+      )
+    }),
+  )
+
 // Words that may follow a site's name with it still named alone.
 const SITE_WORDS =
   /\s+(?:site|website|portal|app|booking|bookings|reservation|reservations)$/
@@ -409,7 +426,11 @@ export function bookedThroughAssumptions(
   ].find((m) => m.name === booked.brand && m.kind === undefined)
   if (brand === undefined)
     return [bookedThroughText(booked.site, booked.brand, false)]
-  const own = ruleNames(catalog, merchantFamily(catalog, brand.id))
+  const own = loseBrandRate(
+    catalog,
+    merchantFamily(catalog, brand.id),
+    merchantFamily(catalog, merchant.merchantId),
+  )
   return [
     bookedThroughText(booked.site, booked.brand, own),
     ...(own && brand.category === AIRLINES
