@@ -98,6 +98,12 @@ struct RootView: View {
                 OfferWatch.scheduleRefresh()
             }
         }
+        // Midnight with the app open: a trip starting or ending moves abroad
+        // mode, My wallet and the reminders on as a new day in the
+        // foreground does.
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
+            model.refreshElsewhereIfNewDay()
+        }
         // Apple's own prompt, which iOS shows or not, at most 3 times a year.
         .onChange(of: model.ratingRequests) { requestReview() }
         .sheet(isPresented: $model.showingWelcome) {
