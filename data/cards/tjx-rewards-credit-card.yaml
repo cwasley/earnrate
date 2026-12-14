@@ -1,0 +1,52 @@
+id: tjx-rewards-credit-card
+name: TJX Rewards Credit Card
+# Issued by Synchrony Bank; the store-only version of the TJX Rewards
+# Platinum Mastercard. Every 1,000 points become a $10 Rewards Certificate.
+issuer: synchrony
+network: store
+only_at: [tj-maxx, marshalls, homegoods, sierra, homesense]
+currency: tjx-rewards
+last_verified: 2026-12-13
+verified_by: claude
+source_urls:
+  - https://www.synchrony.com/partner/tjx
+  - https://apply.syf.com/tjx
+  - https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e045275.html
+  # Rates and fees for both TJX cards, linked from homegoods.com's card page.
+  - https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e044647.pdf
+  - https://homegoods.com/tjx-rewards-credit-card
+# Units are TJX Rewards points per dollar, worth 1¢ each as certificates.
+base_rate: 0
+annual_fee: 0
+foreign_transaction_fee: null
+rules:
+  - id: tjx-stores
+    match: { merchants: [tj-maxx, marshalls, homegoods, sierra, homesense] }
+    rate: 5
+    note: T.J. Maxx, Marshalls, HomeGoods, Sierra and Homesense stores in the U.S. and Puerto Rico, and online at tjmaxx.com, marshalls.com and sierra.com. Gift cards bought at Cashstar.com don't earn 5%.
+todo:
+  - "Foreign transaction fee not on file: the rates and fees PDF's TJX Rewards Credit Card agreement has no foreign transaction fee section. It works only at U.S. and Puerto Rico TJX stores and their sites, so it doesn't matter abroad."
+  - "No fixed-amount welcome offer. New cardholders get 10% off their first in-store purchase (a coupon, gift cards excluded), a percentage discount, so it isn't modeled as welcome_offer."
+  - "tjx.syf.com refuses automated reads, so the card's own Synchrony page there isn't in source_urls; synchrony.com/partner/tjx and apply.syf.com/tjx state the same rates."
+evidence:
+  - rule: base_rate
+    url: https://www.synchrony.com/partner/tjx
+    quote: 'The TJX Rewards credit card can be used at all U.S. and Puerto Rico-based TJX stores, inclusive of TJ Maxx,'
+  - rule: base_rate
+    url: https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e045275.html
+    quote: 'a $10 Rewards Certificate will be issued for every 1,000 points earned.'
+  - rule: tjx-stores
+    url: https://www.synchrony.com/partner/tjx
+    quote: '5% back in Rewards Points every time you shop our family of stores.'
+  - rule: tjx-stores
+    url: https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e045275.html
+    quote: 'five (5) points for each dollar at T.J. Maxx, Marshalls, HomeGoods, Sierra, and Homesense stores'
+  - rule: tjx-stores
+    url: https://www.synchrony.com/partner/tjx
+    quote: 'Marshalls, HomeGoods, Sierra, Homesense, and online at tjmaxx.com, marshalls.com, sierra.com.'
+  - rule: tjx-stores
+    url: https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e045275.html
+    quote: 'Gift card purchases made at Cashstar.com do not qualify for 5% back in rewards.'
+  - rule: annual_fee
+    url: https://homegoods.com/tjx-rewards-credit-card
+    quote: 'No annual fee'

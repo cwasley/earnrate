@@ -58,12 +58,14 @@ describe('which store pages are indexed', () => {
   })
 
   test('many stores that differ from their category in only one shared ranking are answered by the category page', () => {
-    expect(decisions.get('gap')).toMatchObject({
+    expect(decisions.get('j-crew')).toMatchObject({
       reasons: ['a ranking unlike its category'],
       indexed: false,
       parent: null,
     })
-    expect(storeHref('gap', false, 'clothes')).toBe('/best/clothes#gap')
+    expect(storeHref('j-crew', false, 'clothes')).toBe('/best/clothes#j-crew')
+    // A store with its own store card keeps its page.
+    expect(indexed('gap')).toBe(true)
   })
 
   test('a store page people found in search stays indexed', () => {

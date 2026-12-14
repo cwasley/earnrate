@@ -2,13 +2,26 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
-## 2026.12.14.1
+## 2026.12.14.2
 
 Rewards that can be spent only at one store's brand now count only on purchases there. Three currencies are marked in `data/perks.yaml` (`brand_only`), each quoted from its cards' own pages: REI Co-op Mastercard rewards (`rei-rewards`, at REI: "REI Co-op Mastercard Rewards are not available via cash or check." and "your rewards can be redeemed as they're earned at REI, online or in-store", [card page](https://www.capitalone.com/credit-cards/rei/)), Kohl's Rewards (`kohls-rewards`, at Kohl's: "Your rewards balance will be converted and issued in $5 Kohl’s Cash increments", [card page](https://www.capitalone.com/credit-cards/kohls/), and "All issued Kohl’s Cash coupons can be redeemed at a Kohl’s store or online only during their stated redemption window.", [Kohl's Rewards terms](https://www.kohls.com/feature/rewards-terms.jsp), now a source of both Kohl's cards) and Nordy Club points (`nordy-club`, at Nordstrom and Nordstrom Rack: Notes are "redeemed to make a purchase in store and online at Nordstrom, Nordstrom Local, Nordstrom Rack, and Last Chance" and "Points and Notes have no cash value, cannot be exchanged for cash or credit", [Nordy Club terms](https://www.nordstrom.com/browse/nordy-club/terms-conditions)). Anywhere else, the REI Co-op Mastercard, Kohl's Rewards Visa and Nordstrom Visa no longer rank in answers from every card, Next card, Best setups, the score or the cheat sheet; a wallet holding one sees what it earns and that its rewards can be spent only at that store, ranked below any card that earns cash or points spendable anywhere. At REI, Kohl's, Nordstrom and Nordstrom Rack nothing changes. My Best Buy points aren't marked: Citi's page says they also redeem for "gift cards to top merchants". Welcome offers are still counted at face value. No rate, credit or offer changed.
 
 A row with room for only a figure shows what such a card earns and where its rewards go ("1.5x · REI only", "2x · Nordstrom only": the brand's `name` in `brand_only`), never 0%.
 
 "rei.com" now finds REI, which answers took for an unknown store, so the REI Co-op Mastercard earns its REI rate there.
+
+## 2026.12.14.1
+
+Fourteen new cards, from issuers earnrate already reads, chosen by how many people hold them, bringing the catalog to 126 cards. Each is modeled from its issuer's own pages, read on 2026-12-13, with quotes the weekly source check reads from now on.
+
+- Chase: Disney Visa (`chase-disney-visa`), Disney Premier Visa (`chase-disney-premier-visa`) and Disney Inspire Visa (`chase-disney-inspire-visa`), earning Disney Rewards Dollars ([Inspire's page](https://creditcards.chase.com/rewards-credit-cards/disney/inspire)); World of Hyatt (`chase-world-of-hyatt`) and World of Hyatt Business (`chase-world-of-hyatt-business`), with their Discoverist status as perks ([card page](https://creditcards.chase.com/travel-credit-cards/world-of-hyatt-credit-card)).
+- U.S. Bank: Prime Business World Elite Mastercard (`usbank-amazon-prime-business`) and Amazon Business World Elite Mastercard (`usbank-amazon-business`), 5% or 3% at Amazon, Amazon Business, AWS and Whole Foods and an automatic top three of categories at 2% ([U.S. Bank's page](https://www.usbank.com/business-banking/business-credit-cards/amazon-business-credit-cards.html)).
+- Synchrony: OnePay CashRewards Mastercard (`onepay-cashrewards-mastercard`), 5% at Walmart with Walmart+ and 3% without ([card page](https://www.onepay.com/credit-card)); Amazon Store Card (`amazon-store-card`, [Synchrony's page](https://www.synchrony.com/amazon)); MyLowe's Rewards Credit Card (`mylowes-rewards-credit-card`, [Lowe's page](https://www.lowes.com/l/Credit), with its annual fee not on file yet); TJX Rewards Platinum Mastercard (`tjx-rewards-platinum-mastercard`) and TJX Rewards Credit Card (`tjx-rewards-credit-card`) ([Synchrony's page](https://www.synchrony.com/partner/tjx)).
+- Barclays: Gap Encore Mastercard (`barclays-gap-encore-mastercard`) and Gap Encore Credit Card (`barclays-gap-encore-credit-card`) ([Gap's Encore page](https://www.gap.com/customer-service/encore-program?cid=1099008)). Barclays' own pages couldn't be read, so their annual and foreign transaction fees aren't on file yet.
+
+Eleven stores are new (Walt Disney World, Disneyland Resort, the Disney Store, Aulani, Adventures by Disney, Amazon Business, AWS, Walmart Fuel Station, Homesense, Gap Factory, Banana Republic Factory), with four currencies (World of Hyatt points at a cautious 1¢, Disney Rewards Dollars, TJX Rewards points, Gap Encore points at 0.2¢) and the Walmart+ membership. Hyatt joins the hotel brands, so a Hyatt answer names both World of Hyatt cards.
+
+With the Amazon Business World Elite Mastercard as the best no-fee business card, Amex Business Gold's fee check reads about even, not ahead, if you use only its ChatGPT credit.
 
 ## 2026.12.14
 

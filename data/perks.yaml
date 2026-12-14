@@ -1659,6 +1659,40 @@ card_perks:
         evidence:
           - url: https://www.bankofamerica.com/credit-cards/products/premium-rewards-credit-card/
             quote: 'Get up to $100 in Airport Security Statement Credits for TSA PreCheck or Global Entry application fees'
+  - card: chase-disney-premier-visa
+    perks: []
+  - card: chase-disney-inspire-visa
+    perks: []
+  - card: chase-world-of-hyatt
+    perks:
+      - kind: elite-status
+        order: 1
+        with: Discoverist
+        evidence:
+          - url: https://creditcards.chase.com/travel-credit-cards/world-of-hyatt-credit-card
+            quote: 'Receive World of Hyatt Discoverist status for as long as your account is open.'
+            in_popup: true
+      - kind: special
+        order: 2
+        label: 5 elite night credits a year
+        evidence:
+          - url: https://creditcards.chase.com/travel-credit-cards/world-of-hyatt-credit-card
+            quote: 'You receive 5 qualifying night credits towards your next tier status every calendar year.'
+            in_popup: true
+  - card: chase-world-of-hyatt-business
+    perks:
+      - kind: elite-status
+        order: 1
+        with: Discoverist
+        evidence:
+          - url: https://creditcards.chase.com/business-credit-cards/world-of-hyatt/hyatt-business-card
+            quote: 'Discoverist status in the World of Hyatt program as long as your World of Hyatt Business Card account is open'
+      - kind: special
+        order: 2
+        label: Discoverist for 5 employees
+        evidence:
+          - url: https://creditcards.chase.com/business-credit-cards/world-of-hyatt/hyatt-business-card
+            quote: 'with which you will be able to gift Discoverist Status in the World of Hyatt program to 5 employees'
 
 # Co-brand cards and the airline, hotel or store whose name they carry, one
 # brand a card. Atmos Rewards is Alaska's and Hawaiian's program; its cards
@@ -1732,6 +1766,11 @@ brands:
       - chase-ihg-one-rewards-premier
       - chase-ihg-one-rewards-premier-select
       - chase-ihg-one-rewards-business
+  - merchant: hyatt
+    kind: hotel
+    cards:
+      - chase-world-of-hyatt
+      - chase-world-of-hyatt-business
   - merchant: best-buy
     kind: store
     cards: [citi-my-best-buy-visa]

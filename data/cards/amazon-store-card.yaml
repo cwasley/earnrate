@@ -1,0 +1,34 @@
+id: amazon-store-card
+name: Amazon Store Card
+# Issued by Synchrony Bank. With an eligible Prime membership it's the Prime
+# Store Card, which earns 5% back as rewards points on Amazon.com purchases.
+issuer: synchrony
+network: store
+only_at: [amazon]
+currency: cash
+last_verified: 2026-12-13
+verified_by: claude
+source_urls:
+  - https://www.synchrony.com/amazon
+  - https://pay.amazon.com/using-amazon-pay/amazon-store-card-earn-points
+base_rate: 0
+foreign_transaction_fee: null
+rules:
+  - id: amazon-prime
+    match: { merchants: [amazon] }
+    rate: 5
+    requires: { membership: amazon-prime }
+    note: As the Prime Store Card, with an eligible Prime membership, on qualifying Amazon.com purchases. Paid as rewards points, after returns and credits. Not on purchases paid with special financing or equal monthly payments; Amazon has you choose one or the other.
+todo:
+  - "Amazon's own card pages (amazon.com/dp/B008A0GNA8, the cobrandcard marketing page and the help page 'Earning and Redeeming Rewards with Your Prime Store Card') refuse automated reads (robots), so the 5% is quoted from Amazon Pay's page about the card, and synchrony.com/amazon states only an 'applicable %'. Re-read the amazon.com pages in Chrome: the rate, annual fee, what non-Prime holders earn, and the points' cash value."
+  - 'Annual fee not on file: no readable Amazon or Synchrony page states it.'
+  - "Foreign transaction fee not on file: no readable page states one. It works only at Amazon, so it matters only for Amazon's international sites."
+  - 'Whole Foods Market stores take the card through the Amazon In-Store Code (not the physical card), and synchrony.com/amazon says the % back applies there, without the rate. Add whole-foods to only_at with a rule once a readable page states its rate.'
+  - 'Without Prime (the plain Amazon Store Card) no readable page states a rewards rate, so it earns nothing here.'
+evidence:
+  - rule: base_rate
+    url: https://www.synchrony.com/amazon
+    quote: 'receiving rewards points equal to the applicable % of such purchases on your Amazon Store Card'
+  - rule: amazon-prime
+    url: https://pay.amazon.com/using-amazon-pay/amazon-store-card-earn-points
+    quote: 'earn 5% back on qualifying purchases with an eligible Prime membership and Prime Store Card.'

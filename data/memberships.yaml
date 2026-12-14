@@ -87,3 +87,8 @@
 - id: robinhood-gold
   name: Robinhood Gold membership
   annual_fee: 50
+# The OnePay CashRewards card pays 5% at Walmart with Walmart+ ($98 a year),
+# 3% without.
+- id: walmart-plus
+  name: Walmart+ membership
+  ask: I have Walmart+
