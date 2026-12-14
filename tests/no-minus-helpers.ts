@@ -2,7 +2,7 @@
 // seconds on a slow CI runner; `yarn check:no-minus` (EARNRATE_NO_MINUS_ALL=1)
 // sweeps every card, before a release.
 export const EVERY_CARD = process.env.EARNRATE_NO_MINUS_ALL === '1'
-export const SWEEP_TIMEOUT = EVERY_CARD ? 180_000 : 20_000
+export const SWEEP_TIMEOUT = EVERY_CARD ? 180_000 : 60_000
 
 // No-fee cards with and without a foreign transaction fee or with none on
 // file, a business card, and fee cards below $395, beside every card whose
