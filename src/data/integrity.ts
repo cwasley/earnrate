@@ -882,6 +882,33 @@ function perksProblems(
         problems.push(`${where}: no quote names ${month}`)
     }
   }
+  const brandOnly = new Set<string>()
+  for (const b of perks.brand_only ?? []) {
+    const where = `perks brand_only ${b.currency}`
+    if (brandOnly.has(b.currency)) problems.push(`${where}: listed twice`)
+    brandOnly.add(b.currency)
+    if (b.currency === 'cash') {
+      problems.push(`${where}: cash back is spendable anywhere`)
+      continue
+    }
+    if (!catalog.currencies.some((c) => c.id === b.currency))
+      problems.push(`${where}: '${b.currency}' is not a currency`)
+    for (const m of b.at)
+      if (!merchantIds.has(m))
+        problems.push(`${where}: '${m}' is not a merchant`)
+    for (const e of b.evidence) evidence(where, e.card, [e])
+    for (const card of catalog.cards)
+      if (
+        card.currency === b.currency &&
+        !b.evidence.some((e) => e.card === card.id)
+      )
+        problems.push(`${where}: no quote from ${card.id}, which earns it`)
+    for (const e of b.evidence) {
+      const card = catalog.cards.find((c) => c.id === e.card)
+      if (card && card.currency !== b.currency)
+        problems.push(`${where}: ${e.card} doesn't earn ${b.currency}`)
+    }
+  }
   problems.push(...feeBaselineProblems(catalog))
   problems.push(...tripCreditsProblems(catalog))
   problems.push(...cardPerksProblems(catalog, merchantIds))

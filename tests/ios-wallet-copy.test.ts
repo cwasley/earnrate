@@ -470,7 +470,7 @@ describe('the offer after a reinstall', () => {
 
   test("Keep this phone's cards asks once, whether the copy adds cards or only settings", () => {
     const keepAsk = {
-      title: "Keep this phone's cards?",
+      title: 'Keep these cards?',
       message:
         'Your wallet in iCloud will be replaced once you change anything.',
       fresh: 'Keep',
@@ -544,7 +544,7 @@ describe('the offer after a reinstall', () => {
       restore: null,
       replace: null,
       fresh: "Keep this phone's cards",
-      confirmFresh: { title: "Keep this phone's cards?", fresh: 'Keep' },
+      confirmFresh: { title: 'Keep these cards?', fresh: 'Keep' },
     })
     const restored = applyRestore({
       copy,

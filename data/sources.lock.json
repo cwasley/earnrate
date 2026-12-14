@@ -739,7 +739,7 @@
       "lines": []
     },
     "https://www.capitalone.com/credit-cards/kohls/": {
-      "checked": "2026-11-13",
+      "checked": "2026-12-14",
       "lines": [
         "249e8b304c3dae74",
         "892d39ae3c1cd909",
@@ -751,7 +751,7 @@
       ]
     },
     "https://disclosures.capitalone.com/disclosure.41856.en-US.html": {
-      "checked": "2026-11-13",
+      "checked": "2026-12-14",
       "lines": [
         "e14153ac4ce54e0e"
       ]
@@ -779,7 +779,7 @@
       ]
     },
     "https://www.capitalone.com/credit-cards/rei/": {
-      "checked": "2026-12-07",
+      "checked": "2026-12-14",
       "lines": [
         "0a0ca955982259a8",
         "12e1bb7baf852590",
@@ -914,7 +914,7 @@
       ]
     },
     "https://www.chase.com/personal/credit-cards/rewards-category-faq": {
-      "checked": "2026-12-12",
+      "checked": "2026-12-14",
       "lines": []
     },
     "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65070.html": {
@@ -1787,34 +1787,38 @@
       ]
     },
     "https://www.nordstrom.com/browse/nordy-club": {
-      "checked": "2026-12-07",
+      "checked": "2026-12-14",
       "lines": [
         "17b073a6a0208338",
         "55c4bd448c2303dd",
         "5d62514e8e7b87fa",
-        "cdbc8fe65042cb5e"
+        "cdbc8fe65042cb5e",
+        "d22c1f641ba51c64"
       ]
     },
     "https://www.nordstrom.com/browse/nordy-club/faq": {
-      "checked": "2026-12-07",
+      "checked": "2026-12-14",
       "lines": [
-        "a1ff4527e1b2d393"
+        "a1ff4527e1b2d393",
+        "d22c1f641ba51c64"
       ]
     },
     "https://www.nordstrom.com/browse/nordy-club/terms-conditions": {
-      "checked": "2026-12-07",
+      "checked": "2026-12-14",
       "lines": [
         "217e58b59e4c6717",
+        "57b1e6189161bc3f",
         "6ca0c491bfc1a753",
         "ee44b052dacfebb3"
       ]
     },
     "https://www.nordstrom.com/becomecardmember": {
-      "checked": "2026-12-07",
+      "checked": "2026-12-14",
       "lines": [
         "03a23796e6824ffd",
-        "28364b8d9a8bc550",
+        "57b1e6189161bc3f",
         "c1ce20057db5e752",
+        "d22c1f641ba51c64",
         "d84912ff159713fd"
       ]
     },
@@ -2530,6 +2534,647 @@
       "lines": [
         "0393821e99f328b7",
         "22d7fbd202d16ec5"
+      ]
+    },
+    "https://www.kohls.com/feature/rewards-terms.jsp": {
+      "checked": "2026-12-14",
+      "lines": [
+        "01cb4d693ee77a56",
+        "57b4262b2560fc70",
+        "5ce6c6c5fbb7c4a6",
+        "5e6071fbef12a8bf",
+        "82e82c54620a7fad",
+        "b83900de28a24eac",
+        "d6f5cf6710f4837f",
+        "d77825b135a107e2"
+      ]
+    },
+    "https://www.synchrony.com/amazon": {
+      "checked": "2026-12-14",
+      "lines": [
+        "722f78784cabf682"
+      ]
+    },
+    "https://pay.amazon.com/using-amazon-pay/amazon-store-card-earn-points": {
+      "checked": "2026-12-14",
+      "lines": [
+        "1f9481d055baf9df",
+        "371c37fbb888eaef",
+        "7892b5968d3fd45e",
+        "7a0d92e7219524b1",
+        "919aff30d14f65cb",
+        "c8d5f922873bd39d",
+        "d74656d76b8dc884",
+        "e3ca8a45bad8b2ff",
+        "e563a75e8eb29d72"
+      ]
+    },
+    "https://www.gap.com/customer-service/encore-program?cid=1099008": {
+      "checked": "2026-12-14",
+      "lines": [
+        "2c77ef851e4c7288",
+        "a56dff4fad527b8a",
+        "acc02ad68ae48362",
+        "aef192dd685fa567",
+        "b5d318b592cd1d0b",
+        "d8cad45e01ac8b81",
+        "dc7bbce685d42c3a",
+        "e5423a3d5d947450",
+        "e90a4ee6f4dcff83",
+        "ecfc0b55cead0076"
+      ]
+    },
+    "https://www.gap.com/customer-service/encore-program-credit-card-faq?cid=1099006": {
+      "checked": "2026-12-14",
+      "lines": [
+        "05752506d1fdce1b",
+        "240edac3736e7495",
+        "4e6f1fc3eba81aa1",
+        "507b5233b50bfabe",
+        "51ed06477cb18859",
+        "52a42d0f87b49169",
+        "94b04b9826bee5a6",
+        "9c4ba71e91884e0f",
+        "a529fc63a1c5bb82",
+        "a56dff4fad527b8a",
+        "c03a832e162ebfc7",
+        "d0bc95473d4e8459",
+        "d8cad45e01ac8b81",
+        "e3b4a61ab21f1c5e"
+      ]
+    },
+    "https://creditcards.chase.com/rewards-credit-cards/disney/inspire": {
+      "checked": "2026-12-14",
+      "lines": [
+        "2a15c73b79c425c6",
+        "cb1caa6ca74a5e59",
+        "e5115319e5581123",
+        "f059336d2a36279c",
+        "fd4d0baf94e4cccd",
+        "fd9e7c5eed7f75bc"
+      ]
+    },
+    "https://asset.chase.com/content/dam/card/rulesregulations/en/RPC0044_0474_0553.pdf": {
+      "checked": "2026-12-14",
+      "lines": [
+        "00a908929569468d",
+        "031e9e60a59897c7",
+        "094d3d3220c4599f",
+        "16a840096d73a51a",
+        "1cf02ef0d405140b",
+        "2070e8b3192e3ada",
+        "3269f3e46b15b6b5",
+        "36841869bc9635fe",
+        "4363e36b0f83459e",
+        "48945ffd4043726e",
+        "7334aa2992d969e0",
+        "77c3bbc8d667017b",
+        "796d0aa9174c6d76",
+        "814b98acbb00e323",
+        "893678a932c1bad7",
+        "9a4ec5cbc14c9726",
+        "a43112d0b1acf9dc",
+        "be6c39cfc7970652",
+        "c76363059a68e631",
+        "e28339a89f7d9f08",
+        "ec55a66a03027f25"
+      ]
+    },
+    "https://disneyrewards.com/rewards-dollars/inspire-and-premier-earn/": {
+      "checked": "2026-12-14",
+      "lines": [
+        "0eb6c5f649679833",
+        "23555e1b1427f656",
+        "326d53b966b6d10e",
+        "5a429974c378c0e3",
+        "63c01545d901f6d1",
+        "6c8103b989ee5eed",
+        "7259c4ca5336c080",
+        "92173a4c187aaaa9",
+        "a8ad0dcd3dda9e4d",
+        "b9bc0973ee7a22d5",
+        "dcee71fbd9829450",
+        "e5115319e5581123",
+        "eb24fad7527fc842",
+        "ecc9f8454ad95137",
+        "feed04de94b9a278"
+      ]
+    },
+    "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC64083.html": {
+      "checked": "2026-12-14",
+      "lines": [
+        "1661d1dd310f3cb0",
+        "444f2a7b16b80787",
+        "502280aa5eceac64",
+        "749128751b4a132b",
+        "e1dd23c3e5f832c9"
+      ]
+    },
+    "https://creditcards.chase.com/rewards-credit-cards/disney/premier": {
+      "checked": "2026-12-14",
+      "lines": [
+        "0af025d90164a1ff",
+        "2a15c73b79c425c6",
+        "66d3053c134b5c04",
+        "ad903da685ab0461",
+        "c3b5daca4c067155",
+        "cb24ae8322d4fb31",
+        "d3ffad8fb9a5ff23"
+      ]
+    },
+    "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC63172.html": {
+      "checked": "2026-12-14",
+      "lines": [
+        "1661d1dd310f3cb0",
+        "444f2a7b16b80787",
+        "502280aa5eceac64",
+        "749128751b4a132b",
+        "97e92c6357325306",
+        "e1dd23c3e5f832c9"
+      ]
+    },
+    "https://creditcards.chase.com/rewards-credit-cards/disney/rewards": {
+      "checked": "2026-12-14",
+      "lines": [
+        "26787348dc74ffde",
+        "2d295c3af4fefc34",
+        "56b1fa18232fc2d7",
+        "a0146cf11850718c",
+        "e3454d8dbc014f7c"
+      ]
+    },
+    "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC63171.html": {
+      "checked": "2026-12-14",
+      "lines": [
+        "1661d1dd310f3cb0",
+        "444f2a7b16b80787",
+        "502280aa5eceac64",
+        "749128751b4a132b",
+        "97e92c6357325306",
+        "e1dd23c3e5f832c9"
+      ]
+    },
+    "https://creditcards.chase.com/business-credit-cards/world-of-hyatt/hyatt-business-card": {
+      "checked": "2026-12-14",
+      "lines": []
+    },
+    "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65087.html": {
+      "checked": "2026-12-14",
+      "lines": [
+        "1661d1dd310f3cb0",
+        "29f2aac9a943305c",
+        "444f2a7b16b80787",
+        "46311fe706cc594a",
+        "749128751b4a132b",
+        "9b2a50a10a0f0f76"
+      ]
+    },
+    "https://creditcards.chase.com/travel-credit-cards/world-of-hyatt-credit-card": {
+      "checked": "2026-12-14",
+      "lines": [
+        "6464a82769bbd5c1",
+        "b2a66b0a7821cbbf"
+      ]
+    },
+    "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65549.html": {
+      "checked": "2026-12-14",
+      "lines": [
+        "1661d1dd310f3cb0",
+        "444f2a7b16b80787",
+        "46311fe706cc594a",
+        "502280aa5eceac64",
+        "749128751b4a132b"
+      ]
+    },
+    "https://www.onepay.com/credit-card": {
+      "checked": "2026-12-14",
+      "lines": [
+        "30f10de12dee4e04",
+        "4eedfcf1884ef486",
+        "7e40b4cd0ceb2e31",
+        "aac8a125d1cc4758",
+        "bc5d9cf54512c15d",
+        "cd7537a4bc1f978b",
+        "d9fc36f392f5c741",
+        "e344079e99a102ba",
+        "fce282448dcb2a77"
+      ]
+    },
+    "https://www.onepay.com/legal/onepay-rewards-terms": {
+      "checked": "2026-12-14",
+      "lines": [
+        "0470a7b740740f6b",
+        "0ea8e93e9a5a5947",
+        "448bb255a681536c",
+        "67f62842620ee590",
+        "6f026df4ad2a1610",
+        "b6d285a9944a3e45",
+        "bbef924e34d4feb4",
+        "f35ca81bc82fc6a4",
+        "fe6c9f08418781bf"
+      ]
+    },
+    "https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e079073.pdf": {
+      "checked": "2026-12-14",
+      "lines": [
+        "4a558449009841af",
+        "af0a2bc72d72ce9c",
+        "b5330f9052885214",
+        "c4c45895a22a7a92",
+        "e2024149c37ec0b3"
+      ]
+    },
+    "https://www.synchrony.com/partner/tjx": {
+      "checked": "2026-12-14",
+      "lines": []
+    },
+    "https://apply.syf.com/tjx": {
+      "checked": "2026-12-14",
+      "lines": [],
+      "plain": true
+    },
+    "https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e045275.html": {
+      "checked": "2026-12-14",
+      "lines": [
+        "c552a9f331c0ddfd"
+      ]
+    },
+    "https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e044647.pdf": {
+      "checked": "2026-12-14",
+      "lines": [
+        "b27ffa20d784279b",
+        "b48b1a4be94f0a56"
+      ]
+    },
+    "https://homegoods.com/tjx-rewards-credit-card": {
+      "checked": "2026-12-14",
+      "lines": [
+        "89162819b6aa5567",
+        "a42f22f39464d0a6",
+        "a615ea82846fdb63",
+        "ad9d84abd4fa128f",
+        "b5db9844ad2ad213"
+      ]
+    },
+    "https://www.usbank.com/business-banking/business-credit-cards/amazon-business-credit-cards.html": {
+      "checked": "2026-12-14",
+      "lines": [
+        "60d3fa1fb1a24b59",
+        "9aa013cebf9efcc2"
+      ]
+    },
+    "https://onboarding.usbank.com/access/terms-HD8W35MF2E55E4S": {
+      "checked": "2026-12-14",
+      "lines": [
+        "020025a845d88ecf",
+        "135a61e43c5f4959",
+        "14791aa1df34f926",
+        "351d3b7049092a03",
+        "5e0d37e44fc05d41",
+        "66ed01da5e663b62",
+        "6726af04a091eae3",
+        "b7aa5287ab1f8ce2",
+        "c13a1150a838c085",
+        "c2de36de7ee2da1d",
+        "f7a0c41a009ab440"
+      ]
+    },
+    "https://onboarding.usbank.com/access/terms-NGVSG0TK3HOH3D8": {
+      "checked": "2026-12-14",
+      "lines": [
+        "020025a845d88ecf",
+        "135a61e43c5f4959",
+        "14791aa1df34f926",
+        "351d3b7049092a03",
+        "5e0d37e44fc05d41",
+        "66ed01da5e663b62",
+        "6726af04a091eae3",
+        "b7aa5287ab1f8ce2",
+        "c13a1150a838c085",
+        "c2de36de7ee2da1d",
+        "f7a0c41a009ab440"
+      ]
+    },
+    "https://www.usbank.com/splash/amazon-business/card-transition.html": {
+      "checked": "2026-12-14",
+      "lines": [
+        "56b2c68540d9aff0",
+        "9aa013cebf9efcc2",
+        "9ff67e915e5772a2"
+      ]
+    },
+    "https://www.usaa.com/banking/credit-cards-public/": {
+      "checked": "2026-12-14",
+      "lines": [
+        "027ffab3917144ba",
+        "89e0ce634caede4d",
+        "9fa7d9b962f2c1a5",
+        "ba1ac946f9909160",
+        "df136cca049d5166",
+        "e5a6a693b4e63748",
+        "e8fde3f639beb325"
+      ]
+    },
+    "https://www.usaa.com/banking/credit-cards-public/cash-back/rewards-plus/": {
+      "checked": "2026-12-14",
+      "lines": [
+        "86f5fad57afea3e8",
+        "d59011770be72f14"
+      ]
+    },
+    "https://www.usaa.com/banking/credit-cards-public/cash-back/rewards-plus/rates-and-fees/": {
+      "checked": "2026-12-14",
+      "lines": [
+        "91d0b033681e7d96"
+      ]
+    },
+    "https://www.usaa.com/banking/terms/cashback-rewards-plus-amex-credit-card-reward-program/": {
+      "checked": "2026-12-14",
+      "lines": [
+        "0f3be8c8a122a5e8",
+        "16fe77e3f9686d2e",
+        "222d23b149947fe8",
+        "24b2389ebaf56172",
+        "5b7b36084293ec93",
+        "9166cae17f70252b",
+        "9aee8ca3fd3d9b82",
+        "9d1df7da94776e2f",
+        "a87902f35ba1cc08",
+        "df305ad1599c6448",
+        "e7fadcc77fc3178f"
+      ]
+    },
+    "https://www.usaa.com/banking/credit-cards-public/cash-back/eagle-adapt/": {
+      "checked": "2026-12-14",
+      "lines": []
+    },
+    "https://www.usaa.com/banking/credit-cards-public/cash-back/eagle-adapt/rates-and-fees/": {
+      "checked": "2026-12-14",
+      "lines": [
+        "91d0b033681e7d96"
+      ]
+    },
+    "https://www.usaa.com/banking/terms/eagle-adapt-visa-credit-card-reward-program/": {
+      "checked": "2026-12-14",
+      "lines": [
+        "0ddd567172c3f1b8",
+        "57866d3197208588",
+        "67c8cb75ab773845",
+        "b7b77687733a7500",
+        "beb8962e0cc58220"
+      ]
+    },
+    "https://www.usaa.com/banking/credit-cards-public/build-credit/secured-american-express/": {
+      "checked": "2026-12-14",
+      "lines": []
+    },
+    "https://www.usaa.com/banking/credit-cards-public/build-credit/secured-american-express/rates-and-fees/": {
+      "checked": "2026-12-14",
+      "lines": [
+        "91d0b033681e7d96"
+      ]
+    },
+    "https://www.usaa.com/banking/terms/eagle-ascend-amex-credit-card-reward-program/": {
+      "checked": "2026-12-14",
+      "lines": [
+        "8e4d7cf521c0a0ea",
+        "966aff9812fd833c"
+      ]
+    },
+    "https://www.usaa.com/banking/credit-cards-public/build-credit/eagle-ascend/": {
+      "checked": "2026-12-14",
+      "lines": []
+    },
+    "https://www.usaa.com/banking/credit-cards-public/build-credit/eagle-ascend/rates-and-fees/": {
+      "checked": "2026-12-14",
+      "lines": [
+        "91d0b033681e7d96"
+      ]
+    },
+    "https://www.usaa.com/banking/credit-cards-public/rewards/travel-eagle-navigator/": {
+      "checked": "2026-12-14",
+      "lines": [
+        "715d4303093f4148"
+      ]
+    },
+    "https://www.usaa.com/banking/credit-cards-public/rewards/travel-eagle-navigator/rates-and-fees/": {
+      "checked": "2026-12-14",
+      "lines": [
+        "91d0b033681e7d96"
+      ]
+    },
+    "https://www.usaa.com/banking/terms/usaa-eagle-navigator-visa-credit-card-reward-program/": {
+      "checked": "2026-12-14",
+      "lines": [
+        "313f548114a8f6d8"
+      ]
+    },
+    "https://www.usaa.com/banking/credit-cards-public/cash-back/preferred-cash/": {
+      "checked": "2026-12-14",
+      "lines": [
+        "2a38234ae61d1ba5"
+      ]
+    },
+    "https://www.usaa.com/banking/credit-cards-public/cash-back/preferred-cash/rates-and-fees/": {
+      "checked": "2026-12-14",
+      "lines": [
+        "91d0b033681e7d96"
+      ]
+    },
+    "https://www.usaa.com/banking/terms/preferred-cash-rewards-visa-credit-card-reward-program/": {
+      "checked": "2026-12-14",
+      "lines": [
+        "6f4ae631cb1f3e70",
+        "8fa31a9964d1447f",
+        "b74184311820d306"
+      ]
+    },
+    "https://www.creditonebank.com/credit-cards/american-express-for-rebuilding-credit": {
+      "checked": "2026-12-14",
+      "lines": [
+        "7cb84bca06495fcd",
+        "e85a2782541565bb"
+      ]
+    },
+    "https://www.creditonebank.com/terms/9al?pc=WXM3": {
+      "checked": "2026-12-14",
+      "lines": [
+        "3668654a23dcbc8d",
+        "a2c6abb382dc4912"
+      ]
+    },
+    "https://www.creditonebank.com/credit-cards/omni-american-express": {
+      "checked": "2026-12-14",
+      "lines": [
+        "4d655474731391c5"
+      ]
+    },
+    "https://www.creditonebank.com/terms/7cn?pc=WO14": {
+      "checked": "2026-12-14",
+      "lines": [
+        "a20d85700c2f8cb8",
+        "a2c6abb382dc4912"
+      ]
+    },
+    "https://www.creditonebank.com/credit-cards/platinum-visa-for-rebuilding-credit": {
+      "checked": "2026-12-14",
+      "lines": [
+        "7cb84bca06495fcd",
+        "e85a2782541565bb"
+      ]
+    },
+    "https://www.creditonebank.com/terms/7de?pc=WL96": {
+      "checked": "2026-12-14",
+      "lines": [
+        "3668654a23dcbc8d",
+        "a2c6abb382dc4912"
+      ]
+    },
+    "https://www.creditonebank.com/credit-cards/platinum-no-fee": {
+      "checked": "2026-12-14",
+      "lines": [
+        "7cb84bca06495fcd",
+        "8570ee67db63c9d5"
+      ]
+    },
+    "https://www.creditonebank.com/terms/7dt?pc=WL79": {
+      "checked": "2026-12-14",
+      "lines": [
+        "a2c6abb382dc4912",
+        "d0a79d43bcc201fc"
+      ]
+    },
+    "https://www.creditonebank.com/credit-cards/platinum-suite-visa": {
+      "checked": "2026-12-14",
+      "lines": [
+        "770a3e7ce069ef6b",
+        "ed1d347079505ffa"
+      ]
+    },
+    "https://www.creditonebank.com/terms/7eb?pc=WL92": {
+      "checked": "2026-12-14",
+      "lines": [
+        "a2c6abb382dc4912",
+        "d0a79d43bcc201fc"
+      ]
+    },
+    "https://www.creditonebank.com/credit-cards/platinum-x5-visa": {
+      "checked": "2026-12-14",
+      "lines": [
+        "145e0b9759b519b0",
+        "8b2f3bd43059de91",
+        "9ab904cced09082a",
+        "b291a923bd6c5cdc"
+      ]
+    },
+    "https://www.creditonebank.com/terms/8o?pc=WS44": {
+      "checked": "2026-12-14",
+      "lines": [
+        "3d4af8c36a9ca779",
+        "62469cb7a97a35a4",
+        "9eb14c97b6b586e0",
+        "a2c6abb382dc4912"
+      ]
+    },
+    "https://www.creditonebank.com/credit-cards/american-express-card": {
+      "checked": "2026-12-14",
+      "lines": [
+        "db27839bd7307ef0"
+      ]
+    },
+    "https://www.creditonebank.com/terms/7gs?pc=WXR2": {
+      "checked": "2026-12-14",
+      "lines": [
+        "041b2835f42849dc",
+        "a2c6abb382dc4912"
+      ]
+    },
+    "https://www.creditonebank.com/credit-cards/secured-card-visa": {
+      "checked": "2026-12-14",
+      "lines": [
+        "7cb84bca06495fcd",
+        "e85a2782541565bb"
+      ]
+    },
+    "https://www.creditonebank.com/terms/7dc?pc=WSB5": {
+      "checked": "2026-12-14",
+      "lines": [
+        "3668654a23dcbc8d",
+        "a2c6abb382dc4912"
+      ]
+    },
+    "https://www.creditonebank.com/credit-cards/wander-american-express": {
+      "checked": "2026-12-14",
+      "lines": [
+        "1c7871354d59cfd2",
+        "7e09da045d98476e",
+        "875f56fcedc2de99"
+      ]
+    },
+    "https://www.creditonebank.com/terms/7as?pc=WXD8": {
+      "checked": "2026-12-14",
+      "lines": [
+        "a2c6abb382dc4912",
+        "a526fe82af760ce4"
+      ]
+    },
+    "https://www.americanexpress.com/en-us/business/credit-cards/delta-skymiles-gold/": {
+      "checked": "2026-12-14",
+      "lines": [
+        "7c6ab886626f73e4",
+        "976471ff09334a35"
+      ]
+    },
+    "https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-gold/73754-9-0": {
+      "checked": "2026-12-14",
+      "lines": [
+        "4db3311144b50bb6",
+        "56f120e8a90bf874",
+        "657e66482d5fbf9c",
+        "76fc301f7d67aafb",
+        "9e5fa8fd9b4a79f5",
+        "aa33b464ae841679",
+        "f1e53528aba8b6a2",
+        "fbda5ba221ced42f"
+      ]
+    },
+    "https://www.americanexpress.com/en-us/business/credit-cards/delta-skymiles-platinum/": {
+      "checked": "2026-12-14",
+      "lines": [
+        "66ed7be6a7d03a76"
+      ]
+    },
+    "https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-platinum/73773-9-0": {
+      "checked": "2026-12-14",
+      "lines": [
+        "494d991774bf392b",
+        "4db3311144b50bb6",
+        "56f120e8a90bf874",
+        "657e66482d5fbf9c",
+        "76fc301f7d67aafb",
+        "9985ed28acd35d21",
+        "aa33b464ae841679",
+        "f1e53528aba8b6a2",
+        "fbda5ba221ced42f"
+      ]
+    },
+    "https://www.americanexpress.com/en-us/business/credit-cards/delta-skymiles-reserve/": {
+      "checked": "2026-12-14",
+      "lines": [
+        "659d3a2526e46b8b"
+      ]
+    },
+    "https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-reserve/73819-9-0": {
+      "checked": "2026-12-14",
+      "lines": [
+        "050922484db41cb7",
+        "4db3311144b50bb6",
+        "56f120e8a90bf874",
+        "657e66482d5fbf9c",
+        "76fc301f7d67aafb",
+        "aa33b464ae841679",
+        "f1e53528aba8b6a2",
+        "fbda5ba221ced42f"
       ]
     }
   }

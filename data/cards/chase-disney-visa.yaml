@@ -1,0 +1,51 @@
+id: chase-disney-visa
+name: Disney Visa Card
+color: '#3b5fa8'
+issuer: chase
+network: visa
+currency: disney-rewards-dollars
+last_verified: 2026-12-13
+verified_by: claude
+source_urls:
+  - https://creditcards.chase.com/rewards-credit-cards/disney/rewards
+  - https://asset.chase.com/content/dam/card/rulesregulations/en/RPC0044_0474_0553.pdf
+  - https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC63171.html
+# Units are cents of Disney Rewards Dollars per dollar, so 1 is 1%.
+base_rate: 1
+annual_fee: 0
+foreign_transaction_fee: 3
+welcome_offer:
+  dollars: 150
+  spend: 500
+  months: 3
+  repeat: { after_months: 24, from: bonus }
+  note: 'A $100 Disney Gift Card eGift on approval, for use at participating Disney locations, plus a $50 statement credit after $500 in purchases in the first 3 months. Not for current cardmembers of this card, or past ones who got a new cardmember bonus for it in the last 24 months. disneyrewards.com shows the same total as one $150 statement credit after $500.'
+todo:
+  - "A year of DashPass (activate by Dec 31, 2027) and, once DashPass is first activated between 09/01/2026 and 12/31/2027, $10 off one non-restaurant DoorDash order each calendar month, isn't modeled: it needs a data/perks.yaml DashPass entry and an end date the page doesn't give."
+# Issuer text backing each rule; `yarn check-sources` checks it weekly.
+evidence:
+  - rule: base_rate
+    url: https://creditcards.chase.com/rewards-credit-cards/disney/rewards
+    quote: 'Earn 1% in Disney Rewards Dollars on all card purchases with no limits to the amount you can earn.'
+  - rule: base_rate
+    url: https://asset.chase.com/content/dam/card/rulesregulations/en/RPC0044_0474_0553.pdf
+    quote: '1% in Rewards Dollars for each $1 spent on Qualifying Purchases on the Card'
+  - rule: annual_fee
+    url: https://creditcards.chase.com/rewards-credit-cards/disney/rewards
+    quote: 'ANNUAL FEE $0'
+  - rule: annual_fee
+    url: https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC63171.html
+    quote: 'Annual Membership Fee None'
+  - rule: foreign_transaction_fee
+    url: https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC63171.html
+    quote: 'Foreign Transactions 3% of the amount of each transaction in U.S. dollars'
+  - rule: welcome_offer
+    url: https://creditcards.chase.com/rewards-credit-cards/disney/rewards
+    quote: 'Get a $100 Disney Gift Card eGift to use today upon approval'
+  - rule: welcome_offer
+    url: https://creditcards.chase.com/rewards-credit-cards/disney/rewards
+    quote: 'earn a $50 statement credit after you spend $500 on purchases in the first 3 months from account opening.'
+  - rule: repeat
+    url: https://creditcards.chase.com/rewards-credit-cards/disney/rewards
+    quote: 'who received a new cardmember bonus for this credit card within the last 24 months.'
+    in_collapsed: true

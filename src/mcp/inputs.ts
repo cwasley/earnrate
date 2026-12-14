@@ -107,7 +107,7 @@ const NamedCard = strictShape('A card in cards', {
     .array(z.string())
     .optional()
     .describe(
-      "Statement credits the user says they have enrolled in with the bank, and free nights the user says they use, as ids from the card's search result. A credit that needs enrolling counts only when it's here.",
+      "Statement credits the user says they have enrolled in with the bank (also where a credit the bank calls activated or opted in is marked), and free nights the user says they use, as ids from the card's search result. A credit that needs enrolling counts only when it's here.",
     ),
   skippedCredits: z
     .array(z.string())
@@ -173,7 +173,7 @@ const cardFields = {
     .array(z.string())
     .optional()
     .describe(
-      'Statement credit ids the user says they have enrolled in with the bank, or, for a credit that needs no enrolling, the user says they use, and free night ids the user says they use (the card\'s search result and the wallet listing give each card\'s credit and free night ids, e.g. "lululemon" on Amex Platinum, "anniversary-night" on IHG Premier). A credit that needs enrolling counts in answers only once it\'s here, and any credit or free night counts against the annual fee only once it\'s here (or, for a credit, has been used). Replaces the current list.',
+      'Statement credit ids the user says they have enrolled in with the bank (also where a credit the bank calls activated or opted in is marked), or, for a credit that needs no enrolling, the user says they use, and free night ids the user says they use (the card\'s search result and the wallet listing give each card\'s credit and free night ids, e.g. "lululemon" on Amex Platinum, "anniversary-night" on IHG Premier). A credit that needs enrolling counts in answers only once it\'s here, and any credit or free night counts against the annual fee only once it\'s here (or, for a credit, has been used). Replaces the current list.',
     ),
   creditUsed: z
     .record(z.string(), z.number().nonnegative())

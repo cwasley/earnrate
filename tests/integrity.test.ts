@@ -613,6 +613,37 @@ test("paid_after_trial needs the membership, a quote with its yearly price, and 
   ])
 })
 
+test('brand-only rewards name a real currency and stores, and every card earning them quotes where they can be spent', async () => {
+  const real = await loadCatalog()
+  const perks = real.perks ?? { checkout: [], perks: [], activate: [] }
+  const [rei, kohls, ...rest] = perks.brand_only ?? []
+  if (!rei || !kohls) throw new Error('brand_only')
+  const broken: Catalog = {
+    ...real,
+    perks: {
+      ...perks,
+      brand_only: [
+        { ...rei, at: ['rei', 'rei-outlet'] },
+        {
+          ...kohls,
+          evidence: kohls.evidence.filter(
+            (e) => e.card !== 'capital-one-kohls-card',
+          ),
+        },
+        { ...rei, currency: 'cash' },
+        ...rest,
+      ],
+    },
+  }
+  expect(
+    catalogProblems(broken).filter((p) => p.startsWith('perks brand_only')),
+  ).toEqual([
+    "perks brand_only rei-rewards: 'rei-outlet' is not a merchant",
+    'perks brand_only kohls-rewards: no quote from capital-one-kohls-card, which earns it',
+    'perks brand_only cash: cash back is spendable anywhere',
+  ])
+})
+
 test("a rental coverage's U.S.-only terms and the countries it leaves out are backed by its quotes", async () => {
   const real = await loadCatalog()
   const protections = real.protections ?? { cell_phone: [], car_rental: [] }

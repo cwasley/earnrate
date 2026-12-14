@@ -79,6 +79,10 @@ import {
   creditOwnRateText,
   creditThenText,
   currencyName,
+  brandOnlyBrand,
+  brandOnlyFigure,
+  brandOnlyShort,
+  brandOnlyWhere,
   earnText,
   foreignFeesText,
   ENROLLED,
@@ -131,7 +135,11 @@ import type {
   RankedCard,
   Recommendation,
 } from './types.ts'
-import { cardValuation, unpooledNotes, type Valuation } from './valuation.ts'
+import {
+  purchaseValuation,
+  unpooledNotes,
+  type PurchaseValuation,
+} from './valuation.ts'
 import { isTaxPayment, taxFeeLines, taxPaidAtHome } from './tax-payments.ts'
 import {
   assumedBooking,
@@ -198,7 +206,7 @@ const NEAR_CAP_SHARE = 0.2
 type Entry = {
   card: Card
   held: WalletCard
-  valuation: Valuation
+  valuation: PurchaseValuation
   // The held cards it combines its points through.
   poolsWith: WalletCard[]
   evaluation: CardEvaluation
@@ -476,7 +484,13 @@ function rankEntries(
       })
       continue
     }
-    const valuation = cardValuation(catalog, wallet, card, options.poolWith)
+    const valuation = purchaseValuation(
+      catalog,
+      wallet,
+      card,
+      ctx.merchantIds,
+      options.poolWith,
+    )
     const direct = evaluateCard(card, held, ctx)
     // The card's own travel site bookings, where one of its rules pays.
     const named = card.rules.flatMap((r) => r.match.merchants ?? [])
@@ -814,9 +828,11 @@ function reasoningFor(
     currency,
   )
   const valued =
-    currency === 'cash'
-      ? ''
-      : `, ${pct(best.rate * valuation.centsPerUnit)} back at ${num(valuation.centsPerUnit)}¢ a point`
+    valuation.onlyAt !== null
+      ? `, spendable only at ${brandOnlyWhere(catalog, valuation.onlyAt)}`
+      : currency === 'cash'
+        ? ''
+        : `, ${pct(best.rate * valuation.centsPerUnit)} back at ${num(valuation.centsPerUnit)}¢ a point`
   if (best.rule) {
     const rule = best.rule
     const needed = rule.requires?.membership
@@ -1147,6 +1163,23 @@ function toRanked(
       creditSaid,
     ),
     warnings: warningsFor(catalog, entry, purchase, today),
+    ...(valuation.onlyAt === null
+      ? {}
+      : {
+          brandOnly: {
+            where: brandOnlyWhere(catalog, valuation.onlyAt),
+            figure: brandOnlyFigure(
+              earnText(catalog, evaluation.best.rate, valuation.currency),
+              brandOnlyWhere(catalog, valuation.onlyAt),
+            ),
+            short: brandOnlyShort(
+              evaluation.best.rate,
+              valuation.brandCents ?? 0,
+              brandOnlyBrand(catalog, valuation.currency) ??
+                brandOnlyWhere(catalog, valuation.onlyAt),
+            ),
+          },
+        }),
     ...(entry.through
       ? {
           through: siteBooking(entry.through),
@@ -1180,7 +1213,9 @@ function tieNote(
   covered: (tiedIds: string[]) => string | null,
 ): string | null {
   const [winner, ...rest] = entries
-  if (!winner) return null
+  // Brand-only rewards away from their brand count nothing: "also earns 0%"
+  // would say nothing the rows don't.
+  if (!winner || winner.valuation.onlyAt !== null) return null
   const tied = rest.filter(
     (e) =>
       Math.abs(e.effectiveReturnPct - winner.effectiveReturnPct) <= EPSILON,

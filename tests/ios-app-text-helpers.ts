@@ -127,8 +127,9 @@ function look(where: string, key: string, text: string, out: Finding[]): void {
     if (IDS.has(m[0])) out.push({ where, text: `raw id ${m[0]} in: ${text}` })
 }
 
-// The updated wallet a change hands back, which the app saves.
-const DATA_FIELD = /^wallet$/
+// The updated wallet a change hands back, which the app saves, and the
+// ids setup asked about, which the app passes back in.
+const DATA_FIELD = /^(wallet|asked)$/
 
 export function sweep(
   where: string,
@@ -145,6 +146,22 @@ export function sweep(
   else if (value !== null && typeof value === 'object')
     for (const [k, v] of Object.entries(value))
       sweep(`${where}.${k}`, v, out, k)
+}
+
+// Away from their brand these cards' rewards count nothing: their rows say
+// what they earn and where, never "0%".
+const BRAND_ONLY_WALLET = 'cards whose rewards are spent at one brand'
+const ZERO = /(?<![\d.])0%/
+
+const zeroes = (where: string, value: unknown, out: Finding[]): void => {
+  if (typeof value === 'string') {
+    if (ZERO.test(value)) out.push({ where, text: `"0%" in: ${value}` })
+  } else if (Array.isArray(value))
+    value.forEach((v, i) => {
+      zeroes(`${where}[${String(i)}]`, v, out)
+    })
+  else if (value !== null && typeof value === 'object')
+    for (const [k, v] of Object.entries(value)) zeroes(`${where}.${k}`, v, out)
 }
 
 type Wallets = Record<
@@ -171,6 +188,13 @@ export const WALLETS: Wallets = {
   },
   'the nine-card example': example,
   'every rotating card': { cards: rotating },
+  [BRAND_ONLY_WALLET]: {
+    cards: [
+      { id: 'capital-one-rei-co-op-mastercard' },
+      { id: 'td-bank-nordstrom-visa' },
+      { id: 'capital-one-kohls-rewards-visa' },
+    ],
+  },
 }
 
 const STORES = [
@@ -462,10 +486,13 @@ export function cardPagesClean(group: string[]): void {
 export function walletScreensClean(name: string): void {
   const ids: Finding[] = []
   const minus: Finding[] = []
+  const zero: Finding[] = []
   for (const [where, value] of screens(WALLETS[name])) {
     sweep(where, value, ids)
     scan(where, value, minus)
+    if (name === BRAND_ONLY_WALLET) zeroes(where, value, zero)
   }
   expect(kinds(ids)).toEqual([])
   expect(kinds(minus)).toEqual([])
+  expect(kinds(zero)).toEqual([])
 }

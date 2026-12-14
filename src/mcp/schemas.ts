@@ -143,6 +143,11 @@ const RankedCardSchema = z.object({
   siteOption: TravelSiteBookingSchema.extend({
     effectiveReturnPct: z.number(),
   }).optional(),
+  // Rewards spendable only at one brand, on a purchase elsewhere: they count
+  // nothing toward the ranking. Say `figure` in place of the 0% return.
+  brandOnly: z
+    .object({ where: z.string(), figure: z.string(), short: z.string() })
+    .optional(),
 })
 
 const IfPayingSchema = z.array(
@@ -1086,12 +1091,18 @@ export const CheatSheetSchema = z.object({
       note: z.string().nullable(),
       // The travel site the rate needs ("Chase Travel"), when it's site-only.
       via: z.string().optional(),
+      // Its card's rewards can be spent only at another brand: `short` is
+      // the row's figure ("1.5% · REI only"), as `returnText` says it.
+      brandOnly: z.object({ short: z.string() }).optional(),
     }),
   ),
   notes: z.array(z.string()),
   // From every card: one line per membership the user hasn't given, naming
   // the cards that need it where they'd beat a row's card.
   membersOnly: z.array(z.string()),
+  // Said once below the rows: "REI Co-op Mastercard rewards can be spent
+  // only at REI."
+  brandOnly: z.array(z.string()).optional(),
   assumptions: z.array(z.string()),
 })
 

@@ -8,7 +8,9 @@ import { FEE_CHECK_WORDS_MAX } from '../src/engine/fee-check.ts'
 export const IF_MARKED_OVER: Readonly<Record<string, number>> = {
   'amex-business-platinum': 61,
   'amex-delta-skymiles-platinum': 63,
+  'amex-delta-skymiles-platinum-business': 64,
   'amex-delta-skymiles-reserve': 64,
+  'amex-delta-skymiles-reserve-business': 64,
   'amex-marriott-bonvoy-brilliant': 61,
   'amex-platinum': 62,
   'bilt-palladium': 65,

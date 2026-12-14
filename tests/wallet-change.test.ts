@@ -48,6 +48,34 @@ describe('wallet changes without a file', () => {
     expect(mark(open, [rule.id], before).ok).toBe(true)
   })
 
+  test('a credit passed as activated is refused with the input that marks it', () => {
+    const mark = (id: string, ids: string[]) =>
+      updateInWallet(
+        catalog,
+        walletOf(addToWallet(catalog, null, { id }, TODAY)),
+        { id, activated: ids },
+        TODAY,
+      )
+    const error = (change: ReturnType<typeof mark>) =>
+      !change.ok && change.error
+    expect(error(mark('chase-sapphire-reserve', ['doordash']))).toBe(
+      "'doordash' is a credit on chase-sapphire-reserve, not a rule: mark it with enrolled.",
+    )
+    expect(error(mark('chase-sapphire-reserve', ['stubhub']))).toBe(
+      "'stubhub' is a credit on chase-sapphire-reserve, not a rule: mark it with enrolled.",
+    )
+    expect(error(mark('chase-sapphire-reserve', ['nope']))).toBe(
+      'chase-sapphire-reserve has no rules that need activating.',
+    )
+    expect(error(mark('discover-it-cash-back', ['nope']))).toMatch(
+      /^'nope' isn't a discover-it-cash-back rule that needs activating\. Those are: /,
+    )
+    const rule = mark('discover-it-cash-back', ['q4-2026-restaurants'])
+    expect(rule.ok && rule.wallet.cards[0]?.activated).toEqual([
+      'q4-2026-restaurants',
+    ])
+  })
+
   test('picks are checked and filed under the current period', () => {
     const wallet = walletOf(
       addToWallet(catalog, null, { id: 'usbank-cash-plus' }, TODAY),

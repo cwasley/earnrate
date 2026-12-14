@@ -55,6 +55,53 @@ export function cardValuation(
   }
 }
 
+// Rewards in `currency` that can be spent only at one brand's stores
+// (data/perks.yaml `brand_only`): that brand's merchant ids, else null.
+export const brandOnlyAt = (
+  catalog: Pick<Catalog, 'perks'>,
+  currency: string,
+): string[] | null =>
+  catalog.perks?.brand_only?.find((b) => b.currency === currency)?.at ?? null
+
+// Whether rewards in `currency` count on a purchase at `merchantIds` (the
+// merchant and its parent, `PurchaseContext.merchantIds`): brand-only
+// rewards count only at their brand, which keeps them out of the ranking
+// everywhere else.
+export function countsAt(
+  catalog: Pick<Catalog, 'perks'>,
+  currency: string,
+  merchantIds: readonly string[],
+): boolean {
+  const at = brandOnlyAt(catalog, currency)
+  return at === null || merchantIds.some((m) => at.includes(m))
+}
+
+// A card's valuation for one purchase, at `merchantIds`: brand-only rewards
+// away from their brand are worth nothing here, `onlyAt` names where they
+// can be spent and `brandCents` what each is worth there.
+export type PurchaseValuation = Valuation & {
+  onlyAt: string[] | null
+  brandCents: number | null
+}
+export function purchaseValuation(
+  catalog: Catalog,
+  wallet: Wallet,
+  card: Card,
+  merchantIds: readonly string[],
+  alsoHeld: readonly { id: string }[] = [],
+): PurchaseValuation {
+  const valuation = cardValuation(catalog, wallet, card, alsoHeld)
+  return countsAt(catalog, valuation.currency, merchantIds)
+    ? { ...valuation, onlyAt: null, brandCents: null }
+    : {
+        ...valuation,
+        centsPerUnit: 0,
+        range: null,
+        onlyAt: brandOnlyAt(catalog, valuation.currency),
+        brandCents: valuation.centsPerUnit,
+      }
+}
+
 // Shown cards that earn their own currency here though they combine into one
 // the person saved a higher value for, since no card they'd combine through
 // is in the wallet: one sentence per currency they'd combine into.

@@ -1,0 +1,133 @@
+id: chase-disney-inspire-visa
+name: Disney Inspire Visa Card
+color: '#1b2a5c'
+issuer: chase
+network: visa
+currency: disney-rewards-dollars
+last_verified: 2026-12-13
+verified_by: claude
+source_urls:
+  - https://creditcards.chase.com/rewards-credit-cards/disney/inspire
+  - https://asset.chase.com/content/dam/card/rulesregulations/en/RPC0044_0474_0553.pdf
+  - https://disneyrewards.com/rewards-dollars/inspire-and-premier-earn/
+  - https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC64083.html
+  - https://www.chase.com/personal/credit-cards/rewards-category-faq
+# Units are cents of Disney Rewards Dollars per dollar, so 3 is 3%.
+base_rate: 1
+annual_fee: 149
+foreign_transaction_fee: 0
+welcome_offer:
+  dollars: 500
+  spend: 1000
+  months: 3
+  repeat: { after_months: 24, from: bonus }
+  note: 'A $300 Disney Gift Card eGift on approval, for use at participating Disney locations, plus a $200 statement credit after $1,000 in purchases in the first 3 months. Not for current cardmembers of this card, or past ones who got a new cardmember bonus for it in the last 24 months. disneyrewards.com shows the same total as one $500 statement credit after $1,000.'
+rules:
+  - id: disney-streaming
+    match: { merchants: [disney-plus, hulu, espn] }
+    rate: 10
+    note: Bought directly at DisneyPlus.com, Hulu.com or Stream.ESPN.com, subscriptions, bundles and add-ons included. Not through a third-party device or platform (unless it sends you to the Disney site to buy), not as a cable or other bundle, and not Disney+, Hulu or ESPN gift or subscription cards bought elsewhere.
+  - id: disney-locations
+    match:
+      {
+        merchants:
+          [
+            walt-disney-world,
+            disneyland-resort,
+            disney-cruise-line,
+            disney-store,
+            aulani,
+            adventures-by-disney,
+          ],
+      }
+    rate: 3
+    geography: us_only
+    note: Disney-branded points of sale in the U.S. that Disney Rewards lists, such as park tickets, Disney hotel room charges, Disney-run restaurants and shops, Disney Cruise Line and DisneyStore.com, plus a few third-party locations it names. Disney locations outside the U.S. don't count. Dining at these locations earns 3%, not the 2% restaurant rate.
+  - id: gas
+    match: { categories: [gas] }
+    rate: 3
+  - id: grocery-dining
+    match: { categories: [grocery.supermarket, dining] }
+    rate: 2
+    note: "Dining includes takeout and eligible delivery services. Delivery services count as grocery only if they code as a grocery store. Bakeries, caterers, meal kit delivery and gift card sellers don't count as dining."
+# Merchant statement credits, on top of what the purchase earns.
+credits:
+  - id: streaming-credit
+    match: { merchants: [disney-plus, hulu, espn] }
+    amount: 10
+    period: month
+    enroll: true
+    subscription: true
+    note: "After $10 or more in qualifying subscriptions bought directly at DisneyPlus.com, Hulu.com or Stream.ESPN.com in a month. Activate it each calendar year. An annual plan gets one $10 credit, in the month it's bought. Not through a third-party device or platform."
+todo:
+  - "The $100 statement credit each anniversary year after $200 on U.S. Disney Theme Park tickets bought directly from Disney (annual passes and water park tickets included, vacation packages not) isn't modeled: earnrate can't express a credit paid after a category spend total."
+  - "The 200 Disney Rewards Dollars each anniversary year after $2,000 on U.S. Disney Resort stays and Disney Cruise Line bookings made directly with Disney isn't modeled: milestones count every purchase, not one kind."
+  - "Disney Rewards also lists Disney Springs and Downtown Disney District shops and restaurants, Disney Vacation Club, Disney's Hilton Head Island and Vero Beach resorts, D23, DisneyGiftCard.com and merchandise at Disney Live! and Disney on Ice as earning 3%; earnrate has no stores for them yet."
+  - "Chase's pricing and terms page (LGC64083) couldn't be read from this sandbox; add it to source_urls with an annual fee and foreign transaction quote."
+  - "A year of DashPass (activate by Dec 31, 2027) and, once DashPass is first activated between 09/01/2026 and 12/31/2027, $10 off one non-restaurant DoorDash order each calendar month, isn't modeled: it needs a data/perks.yaml DashPass entry and an end date the page doesn't give."
+# Issuer text backing each rule; `yarn check-sources` checks it weekly.
+evidence:
+  - rule: base_rate
+    url: https://creditcards.chase.com/rewards-credit-cards/disney/inspire
+    quote: 'Earn 1% on all other card purchases.'
+  - rule: disney-streaming
+    url: https://creditcards.chase.com/rewards-credit-cards/disney/inspire
+    quote: 'Earn 10% on card purchases made directly at DisneyPlus.com, Hulu.com or Stream.ESPN.com.'
+  - rule: disney-streaming
+    url: https://creditcards.chase.com/rewards-credit-cards/disney/inspire
+    quote: 'will not earn an additional 9% in Disney Rewards Dollars if your purchase is made through a third-party device'
+  - rule: disney-locations
+    url: https://creditcards.chase.com/rewards-credit-cards/disney/inspire
+    quote: 'Earn 3% on card purchases at gas stations and most other U.S. Disney locations.'
+  - rule: disney-locations
+    url: https://asset.chase.com/content/dam/card/rulesregulations/en/RPC0044_0474_0553.pdf
+    quote: '"Disney Locations" means Disney branded point of sale locations in the U.S.'
+  - rule: disney-locations
+    url: https://disneyrewards.com/rewards-dollars/inspire-and-premier-earn/
+    quote: 'Only Disney locations within the U.S. qualify.'
+  - rule: gas
+    url: https://creditcards.chase.com/rewards-credit-cards/disney/inspire
+    quote: 'Earn 3% on card purchases at gas stations and most other U.S. Disney locations.'
+  - rule: grocery-dining
+    url: https://creditcards.chase.com/rewards-credit-cards/disney/inspire
+    quote: 'Earn 2% on card purchases at grocery stores and restaurants.'
+  - rule: grocery-dining
+    url: https://creditcards.chase.com/rewards-credit-cards/disney/inspire
+    quote: 'dining purchases made at Disney Locations in the U.S. that qualify for 3% total in Disney Rewards Dollars'
+  - rule: grocery-dining
+    url: https://www.chase.com/personal/credit-cards/rewards-category-faq
+    quote: 'Delivery service merchants will be included if they classify as a grocery store merchant.'
+  - rule: grocery-dining
+    url: https://www.chase.com/personal/credit-cards/rewards-category-faq
+    quote: 'Bakeries, caterers, meal kit delivery services, and gift card merchants are not included in the category.'
+  - rule: streaming-credit
+    url: https://creditcards.chase.com/rewards-credit-cards/disney/inspire
+    quote: 'You will receive a $10.00 statement credit applied to your account after $10.00 or more'
+  - rule: streaming-credit
+    url: https://creditcards.chase.com/rewards-credit-cards/disney/inspire
+    quote: 'You must activate each calendar year on Chase.com'
+  - rule: streaming-credit
+    url: https://creditcards.chase.com/rewards-credit-cards/disney/inspire
+    quote: 'An annual subscription would only be eligible for a one-time $10.00 statement credit in the month of the purchase.'
+  - rule: streaming-credit
+    url: https://creditcards.chase.com/rewards-credit-cards/disney/inspire
+    quote: 'on qualifying subscriptions directly at DisneyPlus.com, Hulu.com or Stream.ESPN.com'
+  - rule: annual_fee
+    url: https://creditcards.chase.com/rewards-credit-cards/disney/inspire
+    quote: 'ANNUAL FEE $149'
+  - rule: annual_fee
+    url: https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC64083.html
+    quote: 'Annual Membership Fee $149'
+  - rule: foreign_transaction_fee
+    url: https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC64083.html
+    quote: 'Foreign Transactions None'
+  - rule: welcome_offer
+    url: https://creditcards.chase.com/rewards-credit-cards/disney/inspire
+    quote: 'Get a $300 Disney Gift Card eGift to use today upon approval'
+  - rule: welcome_offer
+    url: https://creditcards.chase.com/rewards-credit-cards/disney/inspire
+    quote: 'earn a $200 statement credit after you spend $1,000 on purchases in the first 3 months from account opening'
+  - rule: repeat
+    url: https://creditcards.chase.com/rewards-credit-cards/disney/inspire
+    quote: 'who received a new cardmember bonus for this credit card within the last 24 months'
+    in_collapsed: true

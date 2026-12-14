@@ -1,0 +1,110 @@
+id: chase-world-of-hyatt
+name: The World of Hyatt Credit Card
+short_name: World of Hyatt
+color: '#1c4f7c'
+issuer: chase
+network: visa
+currency: world-of-hyatt
+last_verified: 2026-12-13
+verified_by: claude
+source_urls:
+  - https://creditcards.chase.com/travel-credit-cards/world-of-hyatt-credit-card
+  - https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65549.html
+  - https://www.chase.com/personal/credit-cards/rewards-category-faq
+base_rate: 1
+annual_fee: 95
+foreign_transaction_fee: 0
+rules:
+  - id: hyatt-hotels
+    match: { merchants: [hyatt] }
+    rate: 4
+    note: Card points only, at Hyatt hotels and resorts in the World of Hyatt program, and on World of Hyatt Experiences bought at hyatt.com/experiences. Chase advertises "up to 9 total Points per $1", which adds up to 5 base points Hyatt posts for World of Hyatt members; those aren't card earnings.
+  - id: dining-transit-fitness
+    match: { categories: [dining, transit, fitness] }
+    rate: 2
+    note: "Restaurants; local transit and commuting (taxis, mass transit, tolls, parking and rideshare); and fitness club and gym memberships. Dining includes takeout and eligible delivery services; bakeries, caterers, meal kit delivery and gift card sellers don't count. Gyms must be membership clubs."
+  - id: flights-direct
+    match: { categories: [travel.flights] }
+    rate: 2
+    note: Airline tickets bought directly from the airline. Not through travel agencies or online travel sites.
+milestones:
+  - id: spend-15k
+    spend: 15000
+    period: calendar_year
+    rewards:
+      - a Category 1-4 Free Night Award at Hyatt
+    note: Once each calendar year, for the primary cardmember.
+# One a year after the account anniversary. Chase caps it by hotel category
+# (1-4), not by points, so it has no point cap here.
+free_nights:
+  - id: anniversary-night
+    note: 'A free night at any Category 1-4 Hyatt hotel or resort each year after the account anniversary; Chase says to allow up to 10 weeks for it to be issued. The stay must check out before the award expires.'
+evidence:
+  - rule: base_rate
+    url: https://creditcards.chase.com/travel-credit-cards/world-of-hyatt-credit-card
+    quote: 'Plus, earn 1 Bonus Point per $1 spent on all other purchases.'
+  - rule: hyatt-hotels
+    url: https://creditcards.chase.com/travel-credit-cards/world-of-hyatt-credit-card
+    quote: '4 Bonus Points per $1 spent on qualifying purchases at Hyatt Hotels.'
+  - rule: hyatt-hotels
+    url: https://creditcards.chase.com/travel-credit-cards/world-of-hyatt-credit-card
+    quote: '4 Bonus Points for each $1 USD spent on qualifying purchases made at Hyatt hotels and resorts'
+  - rule: hyatt-hotels
+    url: https://creditcards.chase.com/travel-credit-cards/world-of-hyatt-credit-card
+    quote: 'on purchases of World of Hyatt Experiences made at hyatt.com/experiences'
+  - rule: hyatt-hotels
+    url: https://creditcards.chase.com/travel-credit-cards/world-of-hyatt-credit-card
+    quote: 'Plus, up to 5 Base Points from Hyatt per eligible $1 spent for being a World of Hyatt member.'
+  - rule: dining-transit-fitness
+    url: https://creditcards.chase.com/travel-credit-cards/world-of-hyatt-credit-card
+    quote: 'Earn unlimited 2X Bonus Points per $1 spent at restaurants'
+  - rule: dining-transit-fitness
+    url: https://creditcards.chase.com/travel-credit-cards/world-of-hyatt-credit-card
+    quote: 'on local transit and commuting (taxis, mass transit, tolls, parking, ride-share), and on fitness club & gym memberships.'
+  - rule: dining-transit-fitness
+    url: https://www.chase.com/personal/credit-cards/rewards-category-faq
+    quote: 'Delivery and takeout services will be included if they classify as a restaurant merchant'
+  - rule: dining-transit-fitness
+    url: https://www.chase.com/personal/credit-cards/rewards-category-faq
+    quote: 'Bakeries, caterers, meal kit delivery services, and gift card merchants are not included in the category.'
+  - rule: dining-transit-fitness
+    url: https://www.chase.com/personal/credit-cards/rewards-category-faq
+    quote: 'Merchants in this category include operators of passenger trains, buses, taxis, limousines, rideshare, ferries'
+  - rule: dining-transit-fitness
+    url: https://www.chase.com/personal/credit-cards/rewards-category-faq
+    quote: 'Merchants in this category include health clubs, exercise, or athletic facilities requiring membership'
+  - rule: flights-direct
+    url: https://creditcards.chase.com/travel-credit-cards/world-of-hyatt-credit-card
+    quote: 'on airline tickets purchased directly from airlines'
+  - rule: flights-direct
+    url: https://www.chase.com/personal/credit-cards/rewards-category-faq
+    quote: 'Only purchases for airline tickets made directly with the airline will qualify'
+  - rule: spend-15k
+    url: https://creditcards.chase.com/travel-credit-cards/world-of-hyatt-credit-card
+    quote: 'As a one-time bonus each calendar year'
+  - rule: spend-15k
+    url: https://creditcards.chase.com/travel-credit-cards/world-of-hyatt-credit-card
+    quote: 'Category 1 through 4 Free Night Award after you spend $15,000 in purchases'
+  - rule: anniversary-night
+    url: https://creditcards.chase.com/travel-credit-cards/world-of-hyatt-credit-card
+    quote: 'Receive one free night at any Category 1–4 Hyatt hotel or resort every year after your cardmember anniversary.'
+  - rule: anniversary-night
+    url: https://creditcards.chase.com/travel-credit-cards/world-of-hyatt-credit-card
+    quote: 'Please allow up to 10 weeks after your cardmember anniversary each year for your Free Night Award'
+  - rule: anniversary-night
+    url: https://creditcards.chase.com/travel-credit-cards/world-of-hyatt-credit-card
+    quote: 'must be redeemed for a reservation with a checkout date before the expiration date of the award'
+  - rule: annual_fee
+    url: https://creditcards.chase.com/travel-credit-cards/world-of-hyatt-credit-card
+    quote: 'ANNUAL FEE $95'
+  - rule: annual_fee
+    url: https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65549.html
+    quote: 'Annual Membership Fee $95'
+  - rule: foreign_transaction_fee
+    url: https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65549.html
+    quote: 'Foreign Transactions None'
+todo:
+  - 'The welcome offer isn''t recorded: Chase offers 4 free nights at any Category 1-4 Hyatt hotel after $5,000 in purchases in the first 3 months, and a welcome offer holds only points or dollars. Chase: "This product is available to you if you do not have this card and have not received a new cardmember bonus for this card in the past 24 months."'
+  - The anniversary and $15,000 free nights are capped by Hyatt hotel category (1-4), not by points, so the anniversary night has no point value here and counts only at what the cardholder says it's worth.
+  - 2 Tier-Qualifying Night credits for every $5,000 in purchases, with no limit, aren't modeled (milestones are once a period); nor are the 5 Tier-Qualifying Night credits each year and Discoverist status, which don't depend on spending.
+  - The pricing-and-terms page (sites.chase.com LGC65549) wasn't readable from this sandbox, so the foreign transaction fee is quoted from the card page; add the pricing page to source_urls with its Foreign Transactions row.

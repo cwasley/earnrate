@@ -50,6 +50,10 @@
   name: Bread Financial
   color: '#2b2f6b'
   search: [bread, comenity]
+- id: credit-one
+  name: Credit One Bank
+  color: '#1c2f5c'
+  search: [credit one]
 - id: discover
   name: Discover
   color: '#e8751a'
@@ -88,6 +92,10 @@
   name: TD Bank
   color: '#2f6b3a'
   search: [td]
+- id: usaa
+  name: USAA
+  color: '#12284c'
+  search: [usaa bank, usaa federal savings bank]
 - id: usbank
   name: U.S. Bank
   color: '#3c4655'

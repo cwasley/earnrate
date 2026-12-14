@@ -1,0 +1,169 @@
+id: amex-delta-skymiles-platinum-business
+name: Delta SkyMiles Platinum Business American Express Card
+short_name: Delta Platinum Business
+color: '#355f8f'
+issuer: amex
+network: amex
+currency: delta-skymiles
+business: true
+last_verified: 2026-12-13
+verified_by: claude
+source_urls:
+  - https://www.americanexpress.com/en-us/business/credit-cards/delta-skymiles-platinum/
+  - https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-platinum/73773-9-0#offer-terms
+base_rate: 1
+annual_fee: 350
+foreign_transaction_fee: 0
+welcome_offer:
+  points: 100000
+  spend: 10000
+  months: 6
+  varies: true
+  repeat: { may: true }
+  note: 'The public offer is "as high as" 100,000 bonus miles; Amex shows the exact miles (which may be lower, or no offer) after you apply and before you accept. Amex: "You may not be eligible to receive a welcome offer if you have or have had this Card or previous versions of this Card." Amex may also decline based on your card history.'
+caps:
+  - id: one-and-a-half-x
+    amount: 100000
+    period: calendar_year
+    then_rate: 1
+rules:
+  - id: delta
+    match: { merchants: [delta, delta-vacations, delta-stays] }
+    rate: 3
+    note: Charged directly by Delta (delta.com, the Fly Delta app, phone, ticket counters), including Basic Economy fares, upgrades, seats, Sky Club membership, Delta-operated in-flight food and drinks, Delta Vacations packages and new Delta Stays bookings. Not Delta gift cards, deltashop.com, the Delta Flight Museum or in-flight Wi-Fi.
+  - id: hotels
+    match: { categories: [travel.hotels] }
+    rate: 3
+    note: Worldwide, paid directly to the hotel, including paying at check-in or check-out for a stay reserved through a third party. Not hotels prepaid through an online travel agency or in a vacation package. Shops, spas and restaurants inside a hotel don't count unless charged to the room and paid at checkout.
+  - id: transit
+    match: { categories: [transit] }
+    rate: 1.5
+    cap: one-and-a-half-x
+    note: Trains, taxis, rideshare, ferries, tolls, parking, buses and subways, not airfare, car rentals or cruises. The first $100,000 a calendar year across transit, U.S. shipping and purchases of $5,000 or more, then 1X.
+  - id: us-shipping
+    match: { categories: [shipping] }
+    rate: 1.5
+    geography: us_only
+    cap: one-and-a-half-x
+    note: Courier, postal and freight shippers in the U.S. Not shipping added to a store purchase, or moving services. Shares the $100,000 yearly cap.
+  - id: large-purchases
+    match: { any: true }
+    rate: 1.5
+    min_amount: 5000
+    cap: one-and-a-half-x
+    note: A single eligible purchase of $5,000 or more, anywhere. It doesn't count if the store splits a purchase into charges under $5,000. A large Delta or hotel purchase earns 3X instead. Shares the $100,000 yearly cap.
+# Merchant statement credits, on top of what the purchase earns.
+credits:
+  - id: resy
+    match: { merchants: [resy] }
+    amount: 10
+    period: month
+    enroll: true
+    note: 'U.S. restaurants that take Resy reservations, and purchases on Resy.com, in the Resy app or through Resy Pay.'
+  - id: rideshare
+    match: { merchants: [uber, lyft, curb, alto] }
+    amount: 10
+    period: month
+    enroll: true
+    note: 'U.S. rides with Uber, Lyft, Curb or Alto.'
+  - id: delta-stays
+    match: { merchants: [delta-stays] }
+    amount: 200
+    period: calendar_year
+    note: 'A new prepaid hotel or vacation rental booked on Delta Stays (delta.com/stays). Not resort, property or cancellation fees.'
+evidence:
+  - rule: base_rate
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-platinum/73773-9-0#offer-terms
+    quote: '1X Mile on eligible purchases: Basic Card Members will earn 1 mile for each dollar'
+  - rule: delta
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-platinum/73773-9-0#offer-terms
+    quote: '3X Miles on Delta Purchases: Basic Card Members will earn 2 additional miles'
+  - rule: delta
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-platinum/73773-9-0#offer-terms
+    quote: 'charged directly with Delta where Delta is the merchant of record'
+  - rule: delta
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-platinum/73773-9-0#offer-terms
+    quote: 'Delta Purchases do not include Delta Gift Cards and purchases made at deltashop.com'
+  - rule: delta
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-platinum/73773-9-0#offer-terms
+    quote: 'Delta Purchases include Delta Vacations® packages but not other all-inclusive packages.'
+  - rule: delta
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-platinum/73773-9-0#offer-terms
+    quote: 'Delta Purchases include new Delta Stays prepaid hotel or vacation rental bookings'
+  - rule: hotels
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-platinum/73773-9-0#offer-terms
+    quote: '3X Miles at Hotels: Basic Card Members will earn 2 additional miles'
+  - rule: hotels
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-platinum/73773-9-0#offer-terms
+    quote: 'charged on their Card or any Additional Cards on the Card Account directly with hotels worldwide'
+  - rule: hotels
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-platinum/73773-9-0#offer-terms
+    quote: 'will not earn additional miles if they prepay for their hotel with a third party'
+  - rule: hotels
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-platinum/73773-9-0#offer-terms
+    quote: 'when purchases are charged to their room and paid for with their Card at checkout'
+  - rule: transit
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-platinum/73773-9-0#offer-terms
+    quote: '1.5X Miles on eligible purchases: Basic Card Members will earn 0.5 additional miles'
+  - rule: transit
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-platinum/73773-9-0#offer-terms
+    quote: 'Eligible transit purchases include purchases with train, taxicab, ride share service, ferry, toll, parking, bus, and subway merchants.'
+  - rule: transit
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-platinum/73773-9-0#offer-terms
+    quote: 'Purchases of airfare, car rental and cruises are not considered eligible transit purchases.'
+  - rule: transit
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-platinum/73773-9-0#offer-terms
+    quote: 'on up to a total of $100,000 in the above purchase categories per calendar year'
+  - rule: us-shipping
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-platinum/73773-9-0#offer-terms
+    quote: 'eligible transit purchases, eligible U.S. shipping purchases'
+  - rule: us-shipping
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-platinum/73773-9-0#offer-terms
+    quote: 'Eligible shipping purchases must be made at courier, postal, and freight shippers located in the U.S.'
+  - rule: us-shipping
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-platinum/73773-9-0#offer-terms
+    quote: 'Eligible shipping purchases do not include shipping costs added to retail purchases or moving services.'
+  - rule: large-purchases
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-platinum/73773-9-0#offer-terms
+    quote: 'for each single eligible purchase of $5,000 or more made with their Delta SkyMiles® Platinum Business Card'
+  - rule: large-purchases
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-platinum/73773-9-0#offer-terms
+    quote: 'if the merchant divides the entire transaction into two or more purchases of less than $5,000'
+  - rule: large-purchases
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-platinum/73773-9-0#offer-terms
+    quote: 'a single Delta purchase or a single Hotel purchase of $5,000 or more will earn two additional miles'
+  - rule: annual_fee
+    url: https://www.americanexpress.com/en-us/business/credit-cards/delta-skymiles-platinum/
+    quote: 'Annual Fee: $350'
+  - rule: welcome_offer
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-platinum/73773-9-0#offer-terms
+    quote: 'As High As 100,000 Bonus Miles Welcome Offer'
+  - rule: welcome_offer
+    url: https://www.americanexpress.com/en-us/business/credit-cards/delta-skymiles-platinum/
+    quote: 'after you spend $10,000 in purchases on your new Card within the first 6 months'
+  - rule: welcome_offer
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-platinum/73773-9-0#offer-terms
+    quote: 'within the first 6 months of Card Membership starting from the date your account is opened'
+  - rule: repeat
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-platinum/73773-9-0#offer-terms
+    quote: 'You may not be eligible to receive a welcome offer if you have or have had this Card'
+  - rule: foreign_transaction_fee
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-platinum/73773-9-0#offer-terms
+    quote: 'Foreign Transaction None Penalty Fees'
+  - rule: resy
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-platinum/73773-9-0#offer-terms
+    quote: 'Enrolled Basic Card Members can earn up to $10 in statement credits each month'
+  - rule: rideshare
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-platinum/73773-9-0#offer-terms
+    quote: 'Enrolled Basic Card Members can earn up to $10 in statement credits per month each year'
+  - rule: rideshare
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-platinum/73773-9-0#offer-terms
+    quote: 'rideshare services: Uber, Lyft, Curb, and Alto'
+  - rule: delta-stays
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-platinum/73773-9-0#offer-terms
+    quote: 'can earn up to $200 in statement credits per calendar year when a Basic Card'
+todo:
+  - MQD Boost ($1 Medallion Qualification Dollar per $20 of purchases each calendar year) can't be expressed, since it's a second per-dollar currency, not miles and not a one-time spend total.
+  - Not tied to spending, so not modeled as a milestone the Companion Certificate each year after renewal.
+  - Not modeled (perks, not miles per dollar) TakeOff 15 (15% off Delta award flights) and the Global Entry or TSA PreCheck credit.
+  - 'Amex''s rewards terms count eligible purchases as "purchases for goods and services minus returns and other credits" and don''t say whether that takes out benefit statement credits. Its credits are modeled as earning the card''s rate on the whole purchase, with the credit on top.'

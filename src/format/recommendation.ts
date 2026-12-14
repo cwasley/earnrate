@@ -10,7 +10,8 @@ import {
   dollarsAndCents,
   money,
   pct,
-  returnFigure,
+  brandOnlyHeadline,
+  rankedFigure,
   confidenceText,
   backWords,
   rowDollars,
@@ -36,7 +37,7 @@ const label = (c: RankedCard | ExcludedCard) => c.checkoutLabel ?? c.cardName
 const figure = (c: RankedCard) =>
   c.leadsOnCredit && c.credit?.left != null
     ? creditLeftFigure(c.credit.left, c.credit.called)
-    : returnFigure(c.effectiveReturnPct)
+    : rankedFigure(c.effectiveReturnPct, c.brandOnly)
 
 function header(
   catalog: Catalog,
@@ -74,7 +75,7 @@ function cardLines(
   const under = ' '.repeat(String(rankWidth).length + 4)
   cards.forEach((c) => {
     const earned =
-      (c.earned === null ? '' : rowDollars(c.earned)) +
+      (c.earned === null || c.brandOnly ? '' : rowDollars(c.earned)) +
       (c.milestoneBonus === null
         ? ''
         : ` + ${money(c.milestoneBonus.dollars)} spend bonus`) +
@@ -178,7 +179,8 @@ export function formatRecommendation(
       covered ??
       (rec.taxNet
         ? lowerFirst(rec.taxNet.headline)
-        : `${backWords(top.effectiveReturnPct)}${pct(top.effectiveReturnPct) === '0%' ? '' : earned}${milestone}${credit}`)
+        : (brandOnlyHeadline(top.effectiveReturnPct, top.brandOnly) ??
+          `${backWords(top.effectiveReturnPct)}${pct(top.effectiveReturnPct) === '0%' ? '' : earned}${milestone}${credit}`))
     lines.push(
       `${style('bold', `Use ${label(top)}${why}: ${figure}.`)} ${confidenceText(confidence, rec.merchant, catalog)}`,
     )

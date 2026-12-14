@@ -207,7 +207,7 @@ test('picks the issuer applies itself read as expected, by month name', () => {
 
 test('search shows the published welcome offer with its fine print', () => {
   expect(search('td-bank-nordstrom-visa')).toMatch(
-    /welcome offer \(published\): \$60 with no spending required; the offer ends Dec 13, 2026\. A \$60 Nordstrom Note, not a statement credit/,
+    /welcome offer \(published\): \$40 with no spending required\. A \$40 Nordstrom Note for applying/,
   )
 })
 
@@ -303,8 +303,13 @@ test("a members-only card's rates share one line on the cheat sheet", async () =
   const { catalogCheatSheet, EVERYDAY_PURCHASES } =
     await import('../src/engine/cheat-sheet.ts')
   const { ALL_PERSONAL_CARDS } = await import('../src/engine/explore.ts')
+  // Without Credit One Wander, whose 5% on gas, dining and travel would
+  // leave Costco Anywhere no line to share.
   const sheet = catalogCheatSheet(
-    catalog,
+    {
+      ...catalog,
+      cards: catalog.cards.filter((c) => c.id !== 'credit-one-wander-amex'),
+    },
     TODAY,
     {
       filters: { ...ALL_PERSONAL_CARDS, kind: 'cash' },

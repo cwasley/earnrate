@@ -40,7 +40,11 @@ import type { Classifier } from '../merchants/classifier.ts'
 import { DEFAULT_MAX_CALLS } from '../merchants/fallback.ts'
 import { llmEnabled, openLlmSession } from '../merchants/from-env.ts'
 import { missedPath, missLogAt } from '../merchants/missed.ts'
-import { resolvePlace, withCallerCategory } from '../merchants/resolve.ts'
+import {
+  namedWithNumber,
+  resolvePlace,
+  withCallerCategory,
+} from '../merchants/resolve.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
 import { packageVersion } from '../version.ts'
@@ -314,9 +318,10 @@ export async function runStore(argv: string[], io: Io): Promise<number> {
   const catalog = await loadCatalog()
   const loaded = await cardsToUse(catalog, walletPath(io.env), io, options)
   if (loaded === null) return RUNTIME_ERROR
+  const numbered = namedWithNumber(catalog, options.typed)
   const purchase: Purchase = {
-    merchant: options.merchant,
-    amount: options.amount,
+    merchant: numbered ? options.typed : options.merchant,
+    amount: numbered ? null : options.amount,
     channel: options.channel,
     date: options.date ?? io.today,
     country: options.country,

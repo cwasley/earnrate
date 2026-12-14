@@ -6,7 +6,8 @@ import {
   capitalize,
   costsFigure,
   gainYearText,
-  returnFigure,
+  brandOnlyHeadline,
+  rankedFigure,
   twoYearText,
 } from '../engine/text.ts'
 import type { Recommendation } from '../engine/types.ts'
@@ -30,16 +31,25 @@ export const PROTECTIONS_ON_FILE_NOTE =
 // zero, from the same functions the text answers use, so a client shows
 // "Costs 1%" rather than printing -1 itself.
 
-const withReturnText = <T extends { effectiveReturnPct: number }>(r: T) => ({
+const withReturnText = <
+  T extends { effectiveReturnPct: number; brandOnly?: { short: string } },
+>(
+  r: T,
+) => ({
   ...r,
-  returnText: returnFigure(r.effectiveReturnPct),
+  returnText: rankedFigure(r.effectiveReturnPct, r.brandOnly),
 })
 
 export const recommendationPhrases = <R extends Recommendation>(rec: R) => ({
   ...rec,
   decision: rec.decision && {
     ...rec.decision,
-    returnText: capitalize(backWords(rec.decision.effectiveReturnPct)),
+    returnText: capitalize(
+      brandOnlyHeadline(
+        rec.decision.effectiveReturnPct,
+        rec.ranked.find((r) => r.cardId === rec.decision?.cardId)?.brandOnly,
+      ) ?? backWords(rec.decision.effectiveReturnPct),
+    ),
   },
   ranked: rec.ranked.map(withReturnText),
 })
@@ -60,7 +70,9 @@ export const sheetPhrases = (sheet: CheatSheet) => ({
   rows: sheet.rows.map((r) => ({
     ...r,
     returnText:
-      r.effectiveReturnPct === null ? null : returnFigure(r.effectiveReturnPct),
+      r.effectiveReturnPct === null
+        ? null
+        : rankedFigure(r.effectiveReturnPct, r.brandOnly),
   })),
 })
 
