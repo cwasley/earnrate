@@ -283,7 +283,7 @@ test('only a real Back pop counts: a path replaced from outside the app or by a 
   )
   const links = await swift('LinkSheets.swift')
   expect(links).not.toContain('model.walletPath =')
-  expect(links.match(/model\.showWallet\(\)/g)).toHaveLength(2)
+  expect(links.match(/model\.showWallet\(\)/g)).toHaveLength(3)
   const sources = await Promise.all(
     (await readdir(SWIFT))
       .filter((file) => file.endsWith('.swift'))

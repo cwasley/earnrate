@@ -15,6 +15,7 @@ struct WalletSettingsSheet: View {
     @State private var explainingNudges = false
     @State private var path: [Page] = []
     @State private var detent = PresentationDetent.medium
+    private static let icloudAnchor = "icloud"
 
     // Counted in `model.savingCredits` from the tap, so the score under the
     // sheet asks once it's saved.
@@ -28,6 +29,7 @@ struct WalletSettingsSheet: View {
 
     var body: some View {
         NavigationStack(path: $path) {
+            ScrollViewReader { proxy in
             Form {
                 if let settings {
                     Section {
@@ -115,6 +117,17 @@ struct WalletSettingsSheet: View {
                         }
                         .surfaceRows()
                     }
+                    Section {
+                        SwiftUI.Toggle(isOn: Binding(get: { model.walletCopyOn }, set: { next in
+                            Task { await model.setWalletCopy(next) }
+                        })) {
+                            NotifyLabel(title: settings.icloud.label, line: settings.icloud.short)
+                        }
+                    } footer: {
+                        Text(settings.icloud.footer).foregroundStyle(Color.inkSecondary)
+                    }
+                    .surfaceRows()
+                    .id(Self.icloudAnchor)
                 } else if let failure {
                     Section {
                         Button(model.home?.failed.retry ?? "") {
@@ -135,6 +148,21 @@ struct WalletSettingsSheet: View {
                     RowLinkTo(title: "About earnrate") { AboutView() }
                 }
                 .surfaceRows()
+            }
+            #if DEBUG
+            // `-EarnrateOpen settings:icloud` opens at full height, scrolled
+            // to the iCloud switch.
+            .task {
+                guard model.screenshotDetail == "icloud" else { return }
+                detent = .large
+                while settings == nil {
+                    try? await Task.sleep(for: .milliseconds(300))
+                    if Task.isCancelled { return }
+                }
+                try? await Task.sleep(for: .seconds(1))
+                withAnimation { proxy.scrollTo(Self.icloudAnchor, anchor: .center) }
+            }
+            #endif
             }
             #if DEBUG
             // `-EarnrateOpen settings:apple-pay` opens Log Apple Pay
