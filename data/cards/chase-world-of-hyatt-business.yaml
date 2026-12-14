@@ -1,0 +1,140 @@
+id: chase-world-of-hyatt-business
+name: The World of Hyatt Business Credit Card
+short_name: World of Hyatt Business
+color: '#1d2a3a'
+issuer: chase
+network: visa
+currency: world-of-hyatt
+last_verified: 2026-12-13
+verified_by: claude
+source_urls:
+  - https://creditcards.chase.com/business-credit-cards/world-of-hyatt/hyatt-business-card
+  - https://www.chase.com/personal/credit-cards/rewards-category-faq
+base_rate: 1
+business: true
+annual_fee: 199
+foreign_transaction_fee: 0
+welcome_offer:
+  points: 70000
+  spend: 7000
+  months: 3
+  note: The page and its offer details state no bonus-eligibility rule for this card beyond the account being open and not in default when the bonus is paid.
+choices:
+  # Chase picks these itself: the 3 of 8 categories with the most purchases
+  # each calendar quarter. Tell earnrate the three you expect.
+  - id: top-three
+    pick: 3
+    period: quarter
+    automatic: true
+    names:
+      airline-tickets: airline tickets bought directly from the airline
+      local-transit-commuting: local transit and commuting
+      internet-cable-phone: internet, cable and phone services
+    notes:
+      airline-tickets: Only tickets bought directly from the airline, not through travel agencies or online travel sites.
+      car-rental-agencies: Only rentals booked directly with the rental agency.
+      social-media-search-advertising: Advertising bought directly from a social media site or search engine, not through an ad agency.
+    options:
+      dining: [dining]
+      shipping: [shipping]
+      airline-tickets: [travel.flights]
+      local-transit-commuting: [transit]
+      social-media-search-advertising: [online_advertising]
+      car-rental-agencies: [travel.car_rental]
+      gas-stations: [gas]
+      internet-cable-phone: [tv_internet, phone]
+rules:
+  - id: hyatt-hotels
+    match: { merchants: [hyatt] }
+    rate: 4
+    note: Card points only, at Hyatt hotels and resorts in the World of Hyatt program, and on World of Hyatt Experiences bought at hyatt.com/experiences. Hyatt posts its own base points for World of Hyatt members on top; those aren't card earnings.
+  - id: top-three
+    match: { choice: top-three }
+    rate: 2
+    note: "Chase applies 2X automatically to the 3 of its 8 categories where you spend the most each calendar quarter (January-March, April-June, July-September, October-December), with no cap; the other 5 earn 1X. Only tickets bought directly from the airline, not through travel agencies or online travel sites. Only rentals booked directly with the rental agency. Advertising bought directly from a social media site or search engine, not through an ad agency. Dining includes takeout and eligible delivery services; bakeries, caterers, meal kit delivery and gift card sellers don't count. Chase may change the list before a new calendar year."
+  - id: fitness
+    match: { categories: [fitness] }
+    rate: 2
+    note: Fitness club and gym memberships, at membership clubs.
+evidence:
+  - rule: base_rate
+    url: https://creditcards.chase.com/business-credit-cards/world-of-hyatt/hyatt-business-card
+    quote: "You'll earn 1 Bonus Point for each $1 USD spent on all other purchases."
+  - rule: hyatt-hotels
+    url: https://creditcards.chase.com/business-credit-cards/world-of-hyatt/hyatt-business-card
+    quote: '4 Bonus Points per $1 spent on qualifying purchases at Hyatt Hotels.'
+  - rule: hyatt-hotels
+    url: https://creditcards.chase.com/business-credit-cards/world-of-hyatt/hyatt-business-card
+    quote: 'made at Hyatt hotels and resorts participating in the World of Hyatt Program'
+  - rule: hyatt-hotels
+    url: https://creditcards.chase.com/business-credit-cards/world-of-hyatt/hyatt-business-card
+    quote: 'on purchases of World of Hyatt Experiences made at'
+  - rule: top-three
+    url: https://creditcards.chase.com/business-credit-cards/world-of-hyatt/hyatt-business-card
+    quote: 'Earn 2 Bonus Points total per $1 spent in your top three spend categories each quarter.'
+  - rule: top-three
+    url: https://creditcards.chase.com/business-credit-cards/world-of-hyatt/hyatt-business-card
+    quote: 'in which you spend the most each calendar quarter.'
+  - rule: top-three
+    url: https://creditcards.chase.com/business-credit-cards/world-of-hyatt/hyatt-business-card
+    quote: 'Your total spend from purchases made in the top rewards categories will be calculated'
+  - rule: top-three
+    url: https://creditcards.chase.com/business-credit-cards/world-of-hyatt/hyatt-business-card
+    quote: 'Dining Shipping Airline tickets when purchased directly with the airline'
+  - rule: top-three
+    url: https://creditcards.chase.com/business-credit-cards/world-of-hyatt/hyatt-business-card
+    quote: 'Local transit & Commuting Social Media & Search Engine Advertising'
+  - rule: top-three
+    url: https://creditcards.chase.com/business-credit-cards/world-of-hyatt/hyatt-business-card
+    quote: 'Car Rental Agencies Gas stations'
+  - rule: top-three
+    url: https://creditcards.chase.com/business-credit-cards/world-of-hyatt/hyatt-business-card
+    quote: 'Internet, Cable & Phone Services'
+  - rule: top-three
+    url: https://creditcards.chase.com/business-credit-cards/world-of-hyatt/hyatt-business-card
+    quote: 'We may change the select list of rewards categories available from time to time.'
+  - rule: top-three
+    url: https://www.chase.com/personal/credit-cards/rewards-category-faq
+    quote: 'Only purchases for airline tickets made directly with the airline will qualify'
+  - rule: top-three
+    url: https://www.chase.com/personal/credit-cards/rewards-category-faq
+    quote: 'Car rentals not booked directly with the car rental agency will not qualify'
+  - rule: top-three
+    url: https://www.chase.com/personal/credit-cards/rewards-category-faq
+    quote: 'advertising purchases made through a third party such as an ad agency or web designer'
+  - rule: top-three
+    url: https://www.chase.com/personal/credit-cards/rewards-category-faq
+    quote: 'Delivery and takeout services will be included if they classify as a restaurant merchant'
+  - rule: top-three
+    url: https://www.chase.com/personal/credit-cards/rewards-category-faq
+    quote: 'Bakeries, caterers, meal kit delivery services, and gift card merchants are not included in the category.'
+  - rule: top-three
+    url: https://www.chase.com/personal/credit-cards/rewards-category-faq
+    quote: 'Merchants in this category specialize in mailing packages, hauling freight, and transporting goods'
+  - rule: top-three
+    url: https://www.chase.com/personal/credit-cards/rewards-category-faq
+    quote: 'Only purchases for internet, cable, satellite television and radio, cellular, wireless data'
+  - rule: top-three
+    url: https://www.chase.com/personal/credit-cards/rewards-category-faq
+    quote: 'Merchants in this category sell automotive gasoline that can be paid for either at the pump or inside the station'
+  - rule: fitness
+    url: https://creditcards.chase.com/business-credit-cards/world-of-hyatt/hyatt-business-card
+    quote: 'Earn 2 Bonus Points per $1 spent on fitness club and gym memberships.'
+  - rule: fitness
+    url: https://www.chase.com/personal/credit-cards/rewards-category-faq
+    quote: 'Merchants in this category include health clubs, exercise, or athletic facilities requiring membership'
+  - rule: annual_fee
+    url: https://creditcards.chase.com/business-credit-cards/world-of-hyatt/hyatt-business-card
+    quote: 'ANNUAL FEE $199'
+  - rule: foreign_transaction_fee
+    url: https://creditcards.chase.com/business-credit-cards/world-of-hyatt/hyatt-business-card
+    quote: 'You will pay no foreign transaction fees when you use your card for purchases made outside the United States.'
+  - rule: welcome_offer
+    url: https://creditcards.chase.com/business-credit-cards/world-of-hyatt/hyatt-business-card
+    quote: 'Earn 70,000 Bonus Points after you spend $7,000 on purchases in the first 3 months of account opening.'
+todo:
+  - "The $50 statement credit on each Hyatt purchase of $50 or more, up to 2 a cardmember year ($100), isn't entered: a limit per purchase rather than per period (docs/feature-gaps.md)."
+  - 10% of redeemed points back (up to 200,000 points redeemed a calendar year) after $50,000 in purchases a calendar year isn't modeled; it depends on redemptions, not purchases.
+  - 5 Tier-Qualifying Night credits for every $10,000 in purchases each calendar year, with no limit, aren't modeled (milestones are once a period).
+  - The pricing-and-terms page (sites.chase.com LGC65087) wasn't readable from this sandbox, so the foreign transaction fee is quoted from the card page; add the pricing page to source_urls with its Foreign Transactions row.
+  - The card page doesn't name the network; Visa is from Chase's launch release ("a Visa Signature® Business Credit card"), not a source page.
