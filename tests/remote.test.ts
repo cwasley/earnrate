@@ -919,13 +919,15 @@ describe('registration limits', () => {
   test('an app that registers itself is held to every limit', async () => {
     const d = deployment()
     expect((await register(d, APP)).status).toBe(201)
-    for (const [what, change] of [...ON_SITE, ...TOO_BIG]) {
-      const res = await register(d, { ...APP, ...change })
-      expect(res.status, what).toBe(400)
-      expect(await res.json(), what).toMatchObject({
-        error: 'invalid_client_metadata',
-      })
-    }
+    for (const [error, cases] of [
+      ['invalid_redirect_uri', ON_SITE],
+      ['invalid_client_metadata', TOO_BIG],
+    ] as const)
+      for (const [what, change] of cases) {
+        const res = await register(d, { ...APP, ...change })
+        expect(res.status, what).toBe(400)
+        expect(await res.json(), what).toMatchObject({ error })
+      }
   })
 
   test("an app with a client metadata document can't use earnrate's own callbacks", async () => {
@@ -1739,6 +1741,44 @@ describe('wallet vault', () => {
       'chase-prime-visa',
     ])
     await expect(vault.load(newWalletKey())).rejects.toThrow()
+  })
+
+  test('a wallet whose code is changing refuses changes until it moves or reopens', async () => {
+    const storage = memoryStorage()
+    let now = Date.UTC(2026, 11, 12)
+    const vault = new WalletVault(storage, catalog, () => now)
+    const keys = await keysFromCode(newRecoveryCode())
+    const walletKey = newWalletKey()
+    await vault.create(keys.walletId, await wrapWalletKey(walletKey, keys))
+    await vault.addCard(walletKey, { id: 'amex-gold' }, TODAY)
+    const saved = async () => (await vault.load(walletKey))?.cards ?? []
+    const card = { id: 'citi-double-cash' }
+    const add = () => vault.addCard(walletKey, card, TODAY)
+
+    // The read and the close are one step: a change queued behind it is
+    // refused, so it can't land in a wallet that's about to be deleted.
+    const moveOut = vault.moveOut(walletKey)
+    const [moving, during] = await Promise.all([moveOut, add()])
+    expect(moving?.wallet?.cards.map((c) => c.id)).toEqual(['amex-gold'])
+    expect(during.ok).toBe(false)
+    const error = during.ok ? '' : during.error
+    expect(error).toContain('recovery code is being changed')
+    expect(await saved()).toHaveLength(1)
+
+    // A move that fails reopens it.
+    await vault.reopen()
+    expect((await add()).ok).toBe(true)
+    expect(await saved()).toHaveLength(2)
+
+    // A move that stops halfway doesn't close it for good.
+    await vault.moveOut(walletKey)
+    const remove = () => vault.removeCard(walletKey, 'citi-double-cash')
+    expect((await remove()).ok).toBe(false)
+    now += 61 * 1000
+    expect((await remove()).ok).toBe(true)
+
+    await vault.destroy()
+    expect(await vault.moveOut(walletKey)).toBeNull()
   })
 
   test('a wallet is counted once a day and once a week, Sunday to Saturday UTC', async () => {

@@ -64,7 +64,9 @@ function registrationProblem(metadata: Record<string, unknown>) {
     return { description: 'Too many redirect URIs.' }
   if (typeof name === 'string' && name.length > 100)
     return { description: 'The client name is too long.' }
-  if (Array.isArray(uris) && uris.some(onSiteHost)) return SITE_REDIRECT
+  // RFC 7591 names this error for a redirect URI that isn't allowed.
+  if (Array.isArray(uris) && uris.some(onSiteHost))
+    return { code: 'invalid_redirect_uri', ...SITE_REDIRECT }
   return undefined
 }
 
@@ -443,7 +445,8 @@ export function makeAuth<Env extends AuthEnv>(
 
   // The wallet moves to a new object under the new code and a new key; the
   // old object is deleted, which signs out every app connected with the old
-  // code.
+  // code. The old wallet is closed to changes from the moment it's read, so
+  // a card saved during the move is refused, not lost.
   async function changeCode(request: Request, env: Env): Promise<Response> {
     if (request.method === 'GET') return html(changeCodePage())
     if (request.method !== 'POST')
@@ -458,24 +461,27 @@ export function makeAuth<Env extends AuthEnv>(
     const oldKey = wrapped && (await unwrapWalletKey(wrapped, oldKeys))
     if (!oldKey) return html(changeCodePage(NO_MATCH), 400)
 
-    const wallet = await oldVault.load(oldKey)
+    const moving = await oldVault.moveOut(oldKey)
+    if (!moving) return html(changeCodePage(NO_MATCH), 400)
     const next = newRecoveryCode()
     const keys = await keysFromCode(next)
     const walletKey = newWalletKey()
     const vault = vaultFor(env, keys.walletId)
-    const failed = () =>
-      html(
+    const failed = async () => {
+      await oldVault.reopen()
+      return html(
         errorPage(
           "Couldn't change the code. Your current code still works.",
           'Try again in a few minutes.',
         ),
         500,
       )
+    }
     if (
       !(await vault.create(keys.walletId, await wrapWalletKey(walletKey, keys)))
     )
       return failed()
-    if (wallet && !(await vault.replace(walletKey, wallet)).ok) {
+    if (moving.wallet && !(await vault.replace(walletKey, moving.wallet)).ok) {
       await vault.destroy()
       return failed()
     }

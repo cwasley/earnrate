@@ -41,6 +41,12 @@ type Meta = {
 
 const DELETED =
   'This saved wallet was deleted. Sign in again to start a new one.'
+const MOVING =
+  "This wallet's recovery code is being changed, so it can't be changed right now. Try again in a minute, and if the code changed, sign in again with the new one."
+
+// How long a wallet stays closed to changes while its code changes. A move
+// takes a few calls; this only matters if one stops halfway.
+const MOVE_MS = 60 * 1000
 
 // A new wallet nobody has used yet is deleted after a week; any use keeps
 // it for 13 months from then.
@@ -110,37 +116,62 @@ export class WalletVault {
     return meta
   }
 
+  private storeFor(meta: Meta, walletKey: string): JsonWalletStore {
+    return new JsonWalletStore(
+      this.catalog,
+      {
+        read: async () => {
+          const sealed = await this.storage.get<string>('wallet')
+          return sealed === undefined
+            ? null
+            : decryptWallet(sealed, walletKey, meta.walletId)
+        },
+        write: async (text) => {
+          await this.storage.put(
+            'wallet',
+            await encryptWallet(text, walletKey, meta.walletId),
+          )
+        },
+        remove: async () => {
+          await this.storage.delete('wallet')
+        },
+      },
+      'your saved wallet',
+    )
+  }
+
+  // Whether the wallet is moving to a new recovery code (see moveOut).
+  private async moving(): Promise<boolean> {
+    const since = await this.storage.get<number>('moving')
+    return since !== undefined && this.now() - since < MOVE_MS
+  }
+
+  // `whileMoving` is what a change answers while the code changes; reads
+  // leave it out and go ahead.
   private withStore<T>(
     walletKey: string,
     missing: T,
     task: (store: JsonWalletStore) => Promise<T>,
+    whileMoving?: T,
   ): Promise<T> {
     return this.serialized(async () => {
       const meta = await this.touch()
       if (!meta) return missing
-      const store = new JsonWalletStore(
-        this.catalog,
-        {
-          read: async () => {
-            const sealed = await this.storage.get<string>('wallet')
-            return sealed === undefined
-              ? null
-              : decryptWallet(sealed, walletKey, meta.walletId)
-          },
-          write: async (text) => {
-            await this.storage.put(
-              'wallet',
-              await encryptWallet(text, walletKey, meta.walletId),
-            )
-          },
-          remove: async () => {
-            await this.storage.delete('wallet')
-          },
-        },
-        'your saved wallet',
-      )
-      return task(store)
+      if (whileMoving !== undefined && (await this.moving())) return whileMoving
+      return task(this.storeFor(meta, walletKey))
     })
+  }
+
+  private change<T>(
+    walletKey: string,
+    task: (store: JsonWalletStore) => Promise<T>,
+  ): Promise<T | ReturnType<typeof failed>> {
+    return this.withStore<T | ReturnType<typeof failed>>(
+      walletKey,
+      failed(),
+      task,
+      failed(MOVING),
+    )
   }
 
   // False when this wallet already exists.
@@ -227,7 +258,7 @@ export class WalletVault {
     input: CardInput,
     today: string,
   ): Promise<SetupResult> {
-    return this.withStore(walletKey, failed(), (s) => s.addCard(input, today))
+    return this.change(walletKey, (s) => s.addCard(input, today))
   }
 
   updateCard(
@@ -235,9 +266,7 @@ export class WalletVault {
     input: CardInput,
     today: string,
   ): Promise<SetupResult> {
-    return this.withStore(walletKey, failed(), (s) =>
-      s.updateCard(input, today),
-    )
+    return this.change(walletKey, (s) => s.updateCard(input, today))
   }
 
   removeCard(
@@ -245,9 +274,7 @@ export class WalletVault {
     cardId: string,
     keep: { today: string } | null = null,
   ): Promise<SetupResult> {
-    return this.withStore(walletKey, failed(), (s) =>
-      s.removeCard(cardId, keep),
-    )
+    return this.change(walletKey, (s) => s.removeCard(cardId, keep))
   }
 
   setPastCards(
@@ -255,38 +282,32 @@ export class WalletVault {
     list: PastCardInput[],
     today: string,
   ): Promise<SetupResult> {
-    return this.withStore(walletKey, failed(), (s) =>
-      s.setPastCards(list, today),
-    )
+    return this.change(walletKey, (s) => s.setPastCards(list, today))
   }
 
   setMemberships(
     walletKey: string,
     memberships: string[],
   ): Promise<SetupResult> {
-    return this.withStore(walletKey, failed(), (s) =>
-      s.setMemberships(memberships),
-    )
+    return this.change(walletKey, (s) => s.setMemberships(memberships))
   }
 
   setSkippedIssuers(
     walletKey: string,
     issuers: string[],
   ): Promise<SetupResult> {
-    return this.withStore(walletKey, failed(), (s) =>
-      s.setSkippedIssuers(issuers),
-    )
+    return this.change(walletKey, (s) => s.setSkippedIssuers(issuers))
   }
 
   setValuations(
     walletKey: string,
     changes: Record<string, number | null>,
   ): Promise<SetupResult> {
-    return this.withStore(walletKey, failed(), (s) => s.setValuations(changes))
+    return this.change(walletKey, (s) => s.setValuations(changes))
   }
 
   replace(walletKey: string, wallet: Wallet): Promise<SetupResult> {
-    return this.withStore(walletKey, failed(), (s) => s.replace(wallet))
+    return this.change(walletKey, (s) => s.replace(wallet))
   }
 
   record(
@@ -294,9 +315,27 @@ export class WalletVault {
     purchase: RecordedPurchase,
     merchant: MerchantResolution,
   ): Promise<RecordResult> {
-    return this.withStore(walletKey, failed(), (s) =>
-      s.record(purchase, merchant),
-    )
+    return this.change(walletKey, (s) => s.record(purchase, merchant))
+  }
+
+  // The wallet as it is when its recovery code starts to change, read in the
+  // same step that closes it to changes, so nothing saved during the move is
+  // lost. null when the wallet is gone. reopen() undoes it if the move fails;
+  // destroy() ends it.
+  moveOut(walletKey: string): Promise<{ wallet: Wallet | null } | null> {
+    return this.serialized(async () => {
+      const meta = await this.storage.get<Meta>('meta')
+      if (!meta) return null
+      const wallet = await this.storeFor(meta, walletKey).load()
+      await this.storage.put('moving', this.now())
+      return { wallet }
+    })
+  }
+
+  reopen(): Promise<void> {
+    return this.serialized(async () => {
+      await this.storage.delete('moving')
+    })
   }
 
   // When the wallet began, as milliseconds since 1970; null once it's gone.
@@ -316,7 +355,7 @@ export class WalletVault {
 export type CheckIn =
   'refused' | { firstToday: boolean; firstThisWeek: boolean }
 
-const failed = () => ({ ok: false as const, error: DELETED })
+const failed = (error = DELETED) => ({ ok: false as const, error })
 
 // What the Worker calls, on a Durable Object stub or a vault in tests.
 export type VaultApi = Pick<
@@ -335,6 +374,8 @@ export type VaultApi = Pick<
   | 'setValuations'
   | 'replace'
   | 'record'
+  | 'moveOut'
+  | 'reopen'
   | 'started'
   | 'destroy'
 >
