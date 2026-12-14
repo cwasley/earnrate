@@ -12,7 +12,7 @@ The three Delta SkyMiles business cards from American Express, bringing the cata
 
 Their Delta Stays, Resy and rideshare credits, the Gold Business card's $200 flight credit after $10,000 a year, the Reserve Business card's unlimited Sky Club access after $75,000 a year, and their perks (checked bags, companion certificates, lounges) are recorded too.
 
-The American Express Green Card was also on the list to add, but Amex stopped taking applications for it in 2026 and its page now leads to the list of all cards, so there was nothing to read it from.
+The American Express Green Card was also on the list to add, but its page on Amex's site now leads to the list of all cards, so there were no terms to read it from.
 
 ## 2026.12.13.3
 
