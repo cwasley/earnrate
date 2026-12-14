@@ -10352,19 +10352,10 @@ export function reminders(request: {
     stableReminderId(
       `${item.kind}-${item.cardId}-${item.ref ?? item.row.title}-${due}`,
     )
-  // An activation reminded the morning it opens is the same reminder as the
-  // one before its deadline: it takes that id, so once either arrives the
-  // other isn't booked, and the app keeps the arrived id until the deadline.
-  const openingId = (item: ChecklistRowItem, opens: string) => {
-    const open = rows(opens).find(
-      (i) =>
-        i.kind === 'activate' &&
-        i.cardId === item.cardId &&
-        i.due !== null &&
-        idOf(i, '') === idOf(item, ''),
-    )
-    return open?.due ? idOf(item, open.due) : idOf(item, opens)
-  }
+  // An activation that opens later has two reminders, each its own id: the
+  // morning it opens, and three days before its deadline while it's still
+  // not activated. Don't change how ids are made: phones keep the ids that
+  // arrived under earlier versions, and a changed one would arrive again.
   // Worked out on the morning it opens, before 9, its row already counts to
   // the deadline, so the day before's row keeps that morning's reminder.
   const yesterday = addDays(today, -1)
@@ -10396,10 +10387,7 @@ export function reminders(request: {
       const lead = reminderLead(item)
       const due = reminderDue(item)
       if (lead === null || due === null || due < today) continue
-      const id =
-        lead === 0 && activationNotOpen(item, day)
-          ? openingId(item, due)
-          : idOf(item, due)
+      const id = idOf(item, due)
       if (found.has(id) || sent.has(id)) continue
       labels.set(id, reminderLabel(c, item))
       const card = c.cards.find((k) => k.id === item.cardId)
