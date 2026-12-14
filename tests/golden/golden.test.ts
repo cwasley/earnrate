@@ -6820,3 +6820,70 @@ describe('#55 names typed loosely, and a brand booked through a travel site', ()
     ])
   })
 })
+
+describe('#56 Airbnb and Vrbo booked through a travel site', () => {
+  const DATE = '2026-12-12'
+  const answer = (merchant: string) =>
+    recommend(
+      catalog,
+      nine,
+      purchase(merchant, { date: DATE }),
+      resolvePlace(catalog, merchant, null),
+      { today: DATE, travelSites: true },
+    )
+
+  goldenTest.each([
+    ['Airbnb through Chase Travel', 'Airbnb', 'Chase Travel'],
+    ['Vrbo through Chase Travel', 'Vrbo', 'Chase Travel'],
+    ['Chase Travel vrbo', 'Vrbo', 'Chase Travel'],
+    ['Vrbo through Expedia', 'Vrbo', 'Expedia'],
+    ['Airbnb through Expedia', 'Airbnb', 'Expedia'],
+  ])(
+    '#56a %s is booked through the site, which sells any travel',
+    (typed, brand, site) => {
+      const r = resolvePlace(catalog, typed, null)
+      expect([r.resolvedName, r.bookedThrough, r.confidence]).toEqual([
+        `${brand} through ${site}`,
+        { brand, site },
+        'high',
+      ])
+    },
+  )
+
+  goldenTest.each([
+    'Airbnb through Capital One Travel',
+    'Vrbo through Capital One Travel',
+    'Capital One Travel airbnb',
+    'Airbnb through Citi Travel',
+    'Vrbo through Bilt Travel',
+    'Airbnb through U.S. Bank Travel Center',
+    'Vrbo through Amex Travel',
+  ])(
+    '#56b %s, a site whose data lists no such booking, is an unknown place, not Airbnb or Vrbo direct',
+    (typed) => {
+      const r = resolvePlace(catalog, typed, null)
+      expect([r.merchantId, r.confidence]).toEqual([null, 'low'])
+    },
+  )
+
+  goldenTest('#56c Airbnb through Amex Travel stays its own booking', () => {
+    expect(
+      resolvePlace(catalog, 'Airbnb through Amex Travel', null).merchantId,
+    ).toBe('airbnb-amex-travel')
+  })
+
+  goldenTest(
+    '#56d Airbnb through Chase Travel, nine cards: earns what Chase Travel earns, and says it',
+    () => {
+      const r = answer('Airbnb through Chase Travel')
+      const top = r.ranked.find((x) => x.cardId === r.decision?.cardId)
+      expect([r.merchant.merchantId, top?.cardId]).toEqual([
+        'chase-travel',
+        'chase-freedom-flex',
+      ])
+      expect(r.assumptions).toContain(
+        'Booked through Chase Travel, not with Airbnb, so a card that earns more at Airbnb may earn only its everyday rate here.',
+      )
+    },
+  )
+})
