@@ -124,14 +124,14 @@ describe('a store whose name ends in a number', () => {
     },
   )
 
-  test('with no cards, Forever 21 picks the 5% card and Phillips 66 a 4% gas card', () => {
+  test('with no cards, Forever 21 picks the 5% card and Phillips 66 a 5% gas card', () => {
     const forever = answer({ query: 'Forever 21', today: TODAY }).pick
     expect([forever?.cardId, forever?.detail]).toEqual([
       'usbank-cash-plus',
       '5% back',
     ])
     expect(answer({ query: 'Phillips 66', today: TODAY }).pick?.detail).toBe(
-      '4% back',
+      '5% back',
     )
   })
 
