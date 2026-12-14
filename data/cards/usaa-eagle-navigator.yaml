@@ -1,0 +1,58 @@
+id: usaa-eagle-navigator
+name: USAA Eagle Navigator Visa Signature Credit Card
+short_name: Eagle Navigator
+color: '#12284c'
+issuer: usaa
+network: visa
+currency: usaa-rewards
+last_verified: 2026-12-13
+verified_by: claude
+# USAA's pages draw their text with scripts; the reward terms state the
+# rates, the categories and what points are worth.
+source_urls:
+  - https://www.usaa.com/banking/credit-cards-public/
+  - https://www.usaa.com/banking/credit-cards-public/rewards/travel-eagle-navigator/
+  - https://www.usaa.com/banking/terms/usaa-eagle-navigator-visa-credit-card-reward-program/
+base_rate: 2
+annual_fee: 95
+foreign_transaction_fee: 0
+requires_membership: usaa
+welcome_offer:
+  points: 50000
+  spend: 3000
+  months: 3
+  valid_to: 2027-03-31
+  note: 'USAA sets a date, not a window from account opening: spend $3,000 on qualifying purchases by March 31, 2027.'
+rules:
+  - id: travel-and-transit
+    match: { categories: [travel, transit] }
+    rate: 3
+    note: Airlines, hotels, timeshares, vacation rentals, cruise lines, travel agencies and travel sites (including the USAA Rewards Center), car, boat, RV, truck and trailer rentals, campgrounds; and taxis, rideshares, limousines, buses, ferries, parking, tolls and passenger trains.
+todo:
+  - 'Once a calendar year, a booking of at least $100 through the USAA Rewards Center that includes a hotel or car rental earns 10,000 bonus points. Not modeled: it is a yearly bonus for one booking, not a rate.'
+  - 'Not modeled on purpose: a TSA PreCheck or Global Entry application fee credit of up to $120 every four years.'
+evidence:
+  - rule: base_rate
+    url: https://www.usaa.com/banking/terms/usaa-eagle-navigator-visa-credit-card-reward-program/
+    quote: 'Earn two Points for each dollar spent for all Qualifying Purchases.'
+  - rule: travel-and-transit
+    url: https://www.usaa.com/banking/terms/usaa-eagle-navigator-visa-credit-card-reward-program/
+    quote: 'Earn an additional one Point (for a total of three Points) for each dollar spent'
+  - rule: travel-and-transit
+    url: https://www.usaa.com/banking/terms/usaa-eagle-navigator-visa-credit-card-reward-program/
+    quote: 'third party travel websites (including the USAA Rewards'
+  - rule: travel-and-transit
+    url: https://www.usaa.com/banking/terms/usaa-eagle-navigator-visa-credit-card-reward-program/
+    quote: 'taxis, rideshares, limousines, buses, ferries, parking lots, parking meters and garages, tolls and bridge fees'
+  - rule: welcome_offer
+    url: https://www.usaa.com/banking/credit-cards-public/rewards/travel-eagle-navigator/
+    quote: 'Earn 50,000 bonus points after spending $3,000 on qualifying purchases by March 31, 2027.'
+  - rule: annual_fee
+    url: https://www.usaa.com/banking/credit-cards-public/rewards/travel-eagle-navigator/
+    quote: '$95 Annual Fee; No Foreign Transaction Fees;'
+  - rule: foreign_transaction_fee
+    url: https://www.usaa.com/banking/credit-cards-public/rewards/travel-eagle-navigator/
+    quote: '$95 Annual Fee; No Foreign Transaction Fees;'
+  - rule: requires_membership
+    url: https://www.usaa.com/banking/credit-cards-public/
+    quote: "If you're a USAA member, you can apply for any of the credit cards we offer."

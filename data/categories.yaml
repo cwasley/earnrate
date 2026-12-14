@@ -61,6 +61,13 @@
   name: Warehouse clubs
   aliases: [warehouse club, wholesale clubs]
   mccs: [5300]
+# Commissaries and exchanges on U.S. military bases. USAA's Cashback Rewards
+# Plus card pays extra here (it names commissaries, which code as supermarkets
+# everywhere else, in its rule).
+- id: military_base
+  name: Military base stores
+  aliases:
+    [military base, base exchange, military exchange, base store]
 
 - id: convenience_store
   name: Convenience stores

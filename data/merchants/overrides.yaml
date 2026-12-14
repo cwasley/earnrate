@@ -1796,3 +1796,44 @@
   name: Banana Republic Factory
   aliases: [banana republic outlet]
   category: clothing
+# Stores on U.S. military bases (militaryonesource.mil's commissaries and
+# exchanges page names each one and its site).
+- id: army-air-force-exchange
+  name: The Exchange
+  aliases: [aafes, army and air force exchange, px, bx, shopmyexchange]
+  domains: [shopmyexchange.com]
+  category: military_base
+  ambiguity:
+    may_code_as: [department_store]
+    note: Other cards may see an exchange purchase as a department or discount store; USAA counts it as a military base purchase.
+- id: navy-exchange
+  name: Navy Exchange
+  aliases: [nex]
+  domains: [mynavyexchange.com]
+  category: military_base
+  ambiguity:
+    may_code_as: [department_store]
+    note: Other cards may see an exchange purchase as a department or discount store; USAA counts it as a military base purchase.
+- id: marine-corps-exchange
+  name: Marine Corps Exchange
+  aliases: [mcx]
+  domains: [mymcx.com]
+  category: military_base
+  ambiguity:
+    may_code_as: [department_store]
+    note: Other cards may see an exchange purchase as a department or discount store; USAA counts it as a military base purchase.
+- id: coast-guard-exchange
+  name: Coast Guard Exchange
+  aliases: [cgx]
+  domains: [shopcgx.com]
+  category: military_base
+  ambiguity:
+    may_code_as: [department_store]
+    note: Other cards may see an exchange purchase as a department or discount store; USAA counts it as a military base purchase.
+- id: commissary
+  name: Commissary
+  aliases: [deca, defense commissary agency, military commissary]
+  domains: [commissaries.com]
+  # A grocery store to every other card; USAA counts it as a military base
+  # purchase, so its rule names it.
+  category: grocery.supermarket

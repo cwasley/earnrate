@@ -1,0 +1,128 @@
+id: usaa-eagle-adapt
+name: USAA Eagle Adapt Visa Credit Card
+short_name: Eagle Adapt
+color: '#1f4e79'
+issuer: usaa
+network: visa
+currency: cash
+last_verified: 2026-12-13
+verified_by: claude
+# USAA's pages draw their text with scripts; the reward terms page states
+# every rate, category and cap.
+source_urls:
+  - https://www.usaa.com/banking/credit-cards-public/
+  - https://www.usaa.com/banking/credit-cards-public/cash-back/eagle-adapt/
+  - https://www.usaa.com/banking/terms/eagle-adapt-visa-credit-card-reward-program/
+# Paid as points worth 1¢ each as a Cash Reward, so a point here is 1%.
+base_rate: 1
+annual_fee: 0
+foreign_transaction_fee: 0
+requires_membership: usaa
+welcome_offer:
+  dollars: 200
+  spend: 1000
+  months: 3
+  valid_to: 2027-03-31
+  note: 'USAA sets a date, not a window from account opening: spend $1,000 on qualifying purchases by March 31, 2027.'
+caps:
+  # One $3,000 a quarter across all eight categories combined.
+  - id: eligible-categories
+    amount: 3000
+    period: quarter
+    then_rate: 1
+rules:
+  - id: dining
+    match: { categories: [dining] }
+    rate: 3
+    cap: eligible-categories
+    note: Restaurants and fast food. 3% on the first $3,000 a calendar quarter across all eight eligible categories combined, then 1%.
+  - id: gas-and-ev-charging
+    match: { categories: [gas, ev_charging] }
+    rate: 3
+    cap: eligible-categories
+    note: Businesses primarily selling automobile gasoline, and EV charging stations. Shares the $3,000 quarterly cap with the other eligible categories.
+  - id: grocery
+    match: { categories: [grocery.supermarket] }
+    rate: 3
+    cap: eligible-categories
+    note: Non-wholesale grocery stores and supermarkets. Wholesale clubs (Costco, Sam's Club) and some discount and variety stores (Dollar General) don't count. Shares the $3,000 quarterly cap.
+  - id: health-and-wellness
+    match: { categories: [drugstore, cosmetics, fitness, golf] }
+    rate: 3
+    cap: eligible-categories
+    note: Drug stores and pharmacies, cosmetic stores, fitness, sports and recreation membership clubs, country clubs and private golf courses. Fees for at-home exercise equipment services, monitoring devices and fitness streaming don't count. Shares the $3,000 quarterly cap.
+  - id: home-improvement-and-furnishings
+    match: { categories: [home_improvement, furniture] }
+    rate: 3
+    cap: eligible-categories
+    note: Home supply warehouses, home furnishings, appliance, hardware, paint and floor covering stores, lumber and building materials, nurseries and lawn and garden stores, landscaping and carpet cleaning. Florists, wholesale construction and glass stores don't count. Shares the $3,000 quarterly cap.
+  - id: live-entertainment-and-streaming
+    match: { categories: [entertainment, streaming] }
+    rate: 3
+    cap: eligible-categories
+    note: Ticketing agencies, live sports, theater, amusement parks, concerts, cable, satellite and other pay TV, radio and streaming services. Shares the $3,000 quarterly cap.
+  - id: transit
+    match: { categories: [transit] }
+    rate: 3
+    cap: eligible-categories
+    note: Taxis, rideshares, limousines, buses, ferries, parking, tolls and bridge fees, and passenger trains. Shares the $3,000 quarterly cap.
+  - id: travel
+    match: { categories: [travel] }
+    rate: 3
+    cap: eligible-categories
+    note: Airlines, hotels, timeshares, vacation rentals, cruise lines, travel agencies and travel sites (including the USAA Rewards Center), car, boat, RV, truck and trailer rentals, and campgrounds. Shares the $3,000 quarterly cap.
+todo:
+  - 'Cable and satellite TV count as live entertainment, but earnrate files them with internet service (TV and internet service), so that category is left out of the rule.'
+  - 'The rates and fees page (cash-back/eagle-adapt/rates-and-fees/) was not read; the card page states the annual and foreign transaction fees.'
+evidence:
+  - rule: base_rate
+    url: https://www.usaa.com/banking/terms/eagle-adapt-visa-credit-card-reward-program/
+    quote: 'Earn 1% in “cash back” for each dollar spent for all other Qualifying Purchases.'
+  - rule: dining
+    url: https://www.usaa.com/banking/credit-cards-public/
+    quote: '3% cash back on your first $3,000 in combined quarterly purchases across eligible spend categories'
+  - rule: dining
+    url: https://www.usaa.com/banking/terms/eagle-adapt-visa-credit-card-reward-program/
+    quote: 'such as restaurants and fast-food restaurants.'
+  - rule: gas-and-ev-charging
+    url: https://www.usaa.com/banking/terms/eagle-adapt-visa-credit-card-reward-program/
+    quote: 'Gas Stations and Electric Vehicle Charging Stations category'
+  - rule: grocery
+    url: https://www.usaa.com/banking/terms/eagle-adapt-visa-credit-card-reward-program/
+    quote: 'primarily selling non-wholesale groceries to consumers (such as neighborhood grocery stores and supermarkets).'
+  - rule: grocery
+    url: https://www.usaa.com/banking/terms/eagle-adapt-visa-credit-card-reward-program/
+    quote: "Purchases of grocery items at wholesale stores and clubs (such as Costco® and Sam's Club®)"
+  - rule: health-and-wellness
+    url: https://www.usaa.com/banking/terms/eagle-adapt-visa-credit-card-reward-program/
+    quote: 'membership clubs (fitness, sports, recreation, athletic), country clubs and private golf courses.'
+  - rule: home-improvement-and-furnishings
+    url: https://www.usaa.com/banking/terms/eagle-adapt-visa-credit-card-reward-program/
+    quote: 'Home Improvement and Home Furnishings category'
+  - rule: home-improvement-and-furnishings
+    url: https://www.usaa.com/banking/terms/eagle-adapt-visa-credit-card-reward-program/
+    quote: 'Excludes florists and florists’ supply stores, nursery stock, wholesale construction stores and glass stores.'
+  - rule: live-entertainment-and-streaming
+    url: https://www.usaa.com/banking/terms/eagle-adapt-visa-credit-card-reward-program/
+    quote: 'Live Entertainment and Streaming Services category'
+  - rule: transit
+    url: https://www.usaa.com/banking/terms/eagle-adapt-visa-credit-card-reward-program/
+    quote: 'taxis, rideshares, limousines, buses, ferries, parking lots, parking meters and garages, tolls and bridge fees'
+  - rule: travel
+    url: https://www.usaa.com/banking/terms/eagle-adapt-visa-credit-card-reward-program/
+    quote: 'third party travel websites (including the USAA Rewards Center), car rental agencies'
+  - rule: dining
+    url: https://www.usaa.com/banking/terms/eagle-adapt-visa-credit-card-reward-program/
+    quote: 'you will continue to earn 1% “cash back” on any subsequent Qualifying Purchases made in the Eligible Spend Categories'
+  - rule: annual_fee
+    url: https://www.usaa.com/banking/credit-cards-public/cash-back/eagle-adapt/
+    quote: 'No Annual Fee; No Foreign Transaction Fees;'
+  - rule: foreign_transaction_fee
+    url: https://www.usaa.com/banking/credit-cards-public/cash-back/eagle-adapt/
+    quote: 'No Annual Fee; No Foreign Transaction Fees;'
+  - rule: welcome_offer
+    url: https://www.usaa.com/banking/credit-cards-public/cash-back/eagle-adapt/
+    quote: 'Earn a $200 reward bonus after spending $1,000 on qualifying purchases by March 31, 2027.'
+  - rule: requires_membership
+    url: https://www.usaa.com/banking/credit-cards-public/
+    quote: "If you're a USAA member, you can apply for any of the credit cards we offer."

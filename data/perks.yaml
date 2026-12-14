@@ -1691,6 +1691,15 @@ card_perks:
         evidence:
           - url: https://creditcards.chase.com/business-credit-cards/world-of-hyatt/hyatt-business-card
             quote: 'with which you will be able to gift Discoverist Status in the World of Hyatt program to 5 employees'
+  - card: usaa-eagle-navigator
+    perks:
+      - kind: trusted-traveler-credit
+        order: 1
+        evidence:
+          - url: https://www.usaa.com/banking/credit-cards-public/rewards/travel-eagle-navigator/
+            quote: 'Exclusive benefit: TSA PreCheck® or Global Entry® credit'
+          - url: https://www.usaa.com/banking/credit-cards-public/rewards/travel-eagle-navigator/
+            quote: 'Enjoy up to $120 in a statement credit every 4 years'
 
 # Co-brand cards and the airline, hotel or store whose name they carry, one
 # brand a card. Atmos Rewards is Alaska's and Hawaiian's program; its cards
