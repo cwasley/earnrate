@@ -1215,7 +1215,9 @@ function tieNote(
   covered: (tiedIds: string[]) => string | null,
 ): string | null {
   const [winner, ...rest] = entries
-  if (!winner) return null
+  // Brand-only rewards away from their brand count nothing: "also earns 0%"
+  // would say nothing the rows don't.
+  if (!winner || winner.valuation.onlyAt !== null) return null
   const tied = rest.filter(
     (e) =>
       Math.abs(e.effectiveReturnPct - winner.effectiveReturnPct) <= EPSILON,

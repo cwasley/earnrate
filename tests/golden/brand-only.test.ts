@@ -144,6 +144,15 @@ describe('rewards spendable only at one brand count only on purchases there', ()
   })
 
   goldenTest(
+    'two brand-only cards away from their brands: no tie note saying they earn 0%',
+    () => {
+      const { rec, text } = ask(wallet([KOHLS_VISA, NORDSTROM_VISA]), 'Nike')
+      expect(rec.notes.join(' ')).not.toMatch(/also earns?/)
+      expect(text).not.toMatch(/(?<![\d.])0%/)
+    },
+  )
+
+  goldenTest(
     "the Nordstrom Visa counts at Nordstrom Rack, part of Nordstrom's store family",
     () => {
       const { rec } = ask(
