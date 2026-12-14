@@ -128,7 +128,17 @@ describe('the trip page', () => {
     ])
     expect(u.coverage[0]?.title).toBe('Rental car')
     expect(u.coverage[0]?.tag).toBe('Primary')
-    expect(u.credits.map((c) => c.creditId)).toEqual(['chase-travel-hotels'])
+    expect(
+      u.credits.map((c) => [c.creditId, c.figure, c.name, c.detail]),
+    ).toEqual([
+      [
+        'chase-travel-hotels',
+        '$100',
+        'Hotel credit',
+        'Sapphire Preferred, through Chase Travel',
+      ],
+      ['uber-cash', '$10', 'Uber Cash', 'Amex Gold, this month'],
+    ])
     expect(
       u.whileThere.map((w) => [w.label, w.card.id, w.rate, w.query]),
     ).toContainEqual(['Dining', 'amex-gold', '4%', 'Dining'])

@@ -946,7 +946,18 @@ function tripCreditsProblems(catalog: Catalog): string[] {
         problems.push(`${where}: '${kind}' is not a category`)
         continue
       }
-      const words = categoryWords(catalog, kind)
+      // A store of that kind the credit matches, named, names the kind too:
+      // "the Uber, Uber Eats and/or Postmates apps" names rides and dining.
+      const words = [
+        ...categoryWords(catalog, kind),
+        ...merchants.flatMap((m) =>
+          m.merchant !== undefined &&
+          m.merchant.kind === undefined &&
+          categoryMatches(kind, m.merchant.category)
+            ? [m.merchant.name.toLowerCase()]
+            : [],
+        ),
+      ]
       if (!quotes.some((q) => words.some((w) => q.includes(w))))
         problems.push(`${where}: no quote for the credit names ${kind}`)
       const covered =

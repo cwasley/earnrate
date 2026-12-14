@@ -79,6 +79,20 @@ describe('trip_credits', () => {
     ])
   })
 
+  test('a store of the kind the credit matches, named in its quotes, names the kind', () => {
+    const uber: TripCredit = {
+      card: 'amex-gold',
+      credit: 'uber-cash',
+      books: ['transit.rideshare', 'dining'],
+      us_only: true,
+    }
+    expect(tagProblems([uber])).toEqual([])
+    expect(tagProblems([{ ...uber, books: ['grocery'] }])).toEqual([
+      'perks trip_credits amex-gold uber-cash: no quote for the credit names grocery',
+      "perks trip_credits amex-gold uber-cash: the credit's match doesn't cover grocery",
+    ])
+  })
+
   test('only in the U.S. needs a quote that says so', () => {
     expect(tagProblems([{ ...hotel, us_only: true }])).toEqual([
       'perks trip_credits chase-sapphire-preferred chase-travel-hotels: no quote for the credit names the U.S.',

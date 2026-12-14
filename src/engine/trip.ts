@@ -34,6 +34,7 @@ import {
   capitalize,
   categoryPhrase,
   categorySingular,
+  CREDIT_THIS_PERIOD,
   creditTerms,
   dateRange,
   listed,
@@ -402,11 +403,17 @@ function creditRow(
         ? {}
         : { min_amount: state.credit.min_amount },
     ).trim() || null
-  const where = site === null ? name : `${name}, ${TRIP_TEXT.through(site)}`
+  // A credit that renews within a trip's weeks says for when its figure is.
+  const period = state.credit.period
+  const at = site === null ? name : `${name}, ${TRIP_TEXT.through(site)}`
+  const where =
+    period === 'month' || period === 'quarter'
+      ? `${at}, ${CREDIT_THIS_PERIOD[period]}`
+      : at
   return {
     cardId,
     creditId: tag.credit,
-    name: TRIP_TEXT.creditName(what),
+    name: state.called ?? TRIP_TEXT.creditName(what),
     books: tag.books,
     amount: state.periodAmount,
     left: state.left,

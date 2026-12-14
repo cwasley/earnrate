@@ -126,9 +126,22 @@ describe('#59 the trip page', () => {
       expect(rental?.where).toBe('in the U.S.')
       expect(rental?.cardId).toBe('chase-sapphire-preferred')
       expect(rental?.coverage).toBe('primary')
-      expect(p.credits.map((c) => c.cardId)).toEqual([
-        'chase-sapphire-preferred',
+      // Uber Cash pays only in the U.S., so a U.S. trip lists it, by the
+      // issuer's name for it and with what's left this month.
+      expect(
+        p.credits.map((c) => [c.cardId, c.name, c.figure, c.detail]),
+      ).toEqual([
+        [
+          'chase-sapphire-preferred',
+          'Hotel credit',
+          '$100',
+          'Chase Sapphire Preferred, through Chase Travel',
+        ],
+        ['amex-gold', 'Uber Cash', '$10', 'Amex Gold, this month'],
       ])
+      expect(plan(wallet(SAMPLE), 'JP').credits.map((c) => c.creditId)).toEqual(
+        ['chase-travel-hotels'],
+      )
       const there = Object.fromEntries(
         p.whileThere.map((r) => [r.label, [r.card.cardId, r.card.rate]]),
       )
@@ -204,7 +217,7 @@ describe('#59 the trip page', () => {
       expect(hotels?.pick?.cardId).toBe('chase-freedom-flex')
       expect(hotels?.credit).toBeNull()
       expect(hotels?.tie).toBe('engine')
-      expect(used.credits).toEqual([])
+      expect(used.credits.map((c) => c.creditId)).toEqual(['uber-cash'])
 
       const merchant = categoryResolution(catalog, 'travel.hotels', null)
       const answer = recommend(
