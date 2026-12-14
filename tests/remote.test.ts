@@ -1680,6 +1680,29 @@ describe('anonymous saved wallets', () => {
     expect(await again.text()).toContain('No saved wallet matches')
   })
 
+  test('the new code is shown even if counting a failed sign-out fails too', async () => {
+    const d = deployment()
+    const first = await startWallet(d)
+    await (
+      await connect(d, first.token)
+    ).callTool({ name: 'add_card', arguments: { cardId: 'amex-gold' } })
+    const changed = await changeCode(d, first.code, {
+      OAUTH_KV: {
+        ...(d.env.OAUTH_KV as ReturnType<typeof memoryKv>),
+        list: () => Promise.reject(new Error('KV list limit exceeded')),
+      },
+      USAGE: {
+        writeDataPoint: () => {
+          throw new Error('usage is down')
+        },
+      },
+    })
+    expect(changed.status).toBe(200)
+    const next = shownCode(await changed.text())
+    expect(next).not.toBeNull()
+    expect(await cardsUnder(d, next ?? '')).toContain('amex-gold')
+  })
+
   test('a wallet deleted while its code changes stays deleted', async () => {
     let during: (() => Promise<void>) | null = null
     const d = hookedDeployment(async (_walletId, call) => {

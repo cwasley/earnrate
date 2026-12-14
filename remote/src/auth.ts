@@ -499,11 +499,15 @@ export function makeAuth<Env extends AuthEnv>(
     try {
       await signOutEverywhere(env, oldKeys.walletId)
     } catch (e) {
-      onCleanupFailed(
-        env,
-        '/change-code',
-        new SignInFailure('change-sign-out', e),
-      )
+      try {
+        onCleanupFailed(
+          env,
+          '/change-code',
+          new SignInFailure('change-sign-out', e),
+        )
+      } catch {
+        // The old wallet is gone: nothing here may stop the new code being shown.
+      }
     }
     return html(changedCodePage(next))
   }
