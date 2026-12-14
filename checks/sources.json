@@ -111,6 +111,18 @@
         "by": "automatic"
       }
     },
+    "amex-delta-skymiles-gold-business": {
+      "offers": {
+        "passed": "2026-12-14",
+        "hash": "672f3b93b5605249",
+        "by": "automatic"
+      },
+      "full": {
+        "passed": "2026-12-14",
+        "hash": "95590a2c755b048b",
+        "by": "automatic"
+      }
+    },
     "amex-delta-skymiles-platinum": {
       "offers": {
         "passed": "2026-12-14",
@@ -123,6 +135,18 @@
         "by": "automatic"
       }
     },
+    "amex-delta-skymiles-platinum-business": {
+      "offers": {
+        "passed": "2026-12-14",
+        "hash": "3db50097d8404960",
+        "by": "automatic"
+      },
+      "full": {
+        "passed": "2026-12-14",
+        "hash": "4338e433e532cc40",
+        "by": "automatic"
+      }
+    },
     "amex-delta-skymiles-reserve": {
       "offers": {
         "passed": "2026-12-14",
@@ -132,6 +156,18 @@
       "full": {
         "passed": "2026-12-14",
         "hash": "9012ea668be31184",
+        "by": "automatic"
+      }
+    },
+    "amex-delta-skymiles-reserve-business": {
+      "offers": {
+        "passed": "2026-12-14",
+        "hash": "05ac3d02a28f8af2",
+        "by": "automatic"
+      },
+      "full": {
+        "passed": "2026-12-14",
+        "hash": "017093a17da8d03a",
         "by": "automatic"
       }
     },
